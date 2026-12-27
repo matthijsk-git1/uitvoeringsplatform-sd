@@ -1,6 +1,8 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type {
   NieuwAanvraagbericht,
   NieuwBeschikkingbericht,
@@ -64,10 +66,19 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   producten = new Map<string, ProductVanGemeente>([
     [
       'hulp-bij-het-huishouden',
-      { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '01', code: 'VH01' },
+      { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '01', code: 'VH01', laatsteDag: null },
     ],
-    ['begeleiding', { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '02', code: 'VB01' }],
+    [
+      'begeleiding',
+      { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '02', code: 'VB01', laatsteDag: null },
+    ],
   ]);
+  /** De gemeente legt vast tot en met welke dag hulp met dit product nog kan ingaan. */
+  stopProduct(voorziening: string, laatsteDag: Kalenderdatum | null): void {
+    const product = this.producten.get(voorziening);
+    if (product === undefined) throw new Error(`Geen product bij ${voorziening}`);
+    this.producten.set(voorziening, { ...product, laatsteDag });
+  }
   /** Persoon naar BSN; wie er niet in staat, heeft geen BSN. */
   bsns = new Map<string, string>();
   toewijzingen: Toewijzing[] = [];
@@ -104,8 +115,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   beschikkingen: (VastgesteldeBeschikking & { readonly aanvraag: string })[] = [];
   verzendingen: (Verzending & { readonly aanvraag: string })[] = [];
   intrekkingen: (VastgelegdeIntrekking & { readonly aanvraag: string })[] = [];
-  /** Persoon naar voornamen en achternaam. */
-  namen = new Map<string, string>();
+  /** Persoon naar naam en geboortedatum. */
+  personen = new Map<string, PersoonInHetKort>();
   /** Melding naar de laatst verstrekte versie van het verslag. */
   verslagen = new Map<string, VerstrektVerslag>();
   /** Melding naar het aantal open correctieverzoeken; wie er niet in staat, heeft er geen. */
@@ -165,6 +176,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
         }
         return this.meldingen.find((m) => m.id === id);
       },
+      zaaknummers: async (meldingen) =>
+        new Map(this.meldingen.filter((m) => meldingen.includes(m.id)).map((m) => [m.id, m.zaaknummer])),
       cliëntVan: async (melding) => this.cliënten.get(melding),
       heeftInstemming: async (persoon) => this.instemmingen.has(persoon),
       voegInstemmingBijAanvragenToe: async (persoon) => void this.instemmingen.add(persoon),
@@ -229,7 +242,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
         return { ingetrokkenOp, weg, door, op };
       },
       vastgesteldeTekst: async (aanvraag) => this.beschikkingen.find((b) => b.aanvraag === aanvraag)?.inhoud,
-      naamVan: async (persoon) => this.namen.get(persoon) ?? '',
+      wieIs: async (persoon) => this.personen.get(persoon) ?? null,
       aangebodenAanvragen: async () =>
         this.aanvragen.flatMap((a) => {
           const laatste = this.versies
@@ -256,6 +269,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
               uitkomst: toets?.uitkomst ?? null,
               verslagversie: aanbieding.verslagversie,
               inrichting: aanbieding.inrichting,
+              ingangsdatum: laatste.ingangsdatum,
+              laatsteDag: this.producten.get(a.voorziening.id)?.laatsteDag ?? null,
             },
           ];
         }),

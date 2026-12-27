@@ -38,6 +38,9 @@ import { GEBRUIK, leesOpdracht, objectenregel, registerregel, verslagregels } fr
 // Elke regel begint met de gemeente (ADR-0003); alleen nummers van zaken, redenen en aantallen. Van een fout alleen
 // de soort.
 
+// Een mens en de scripts lezen deze uitvoer; daarom tekst en geen JSON (ADR-0003, aanvulling 2026-12-25).
+log.schrijfTekst();
+
 /** Het systeem in de verklaring van vernietiging (B-038 art. 4.2) [P]. */
 const SYSTEEM = 'uitvoeringsplatform sociaal domein';
 

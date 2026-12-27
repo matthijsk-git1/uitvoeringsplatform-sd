@@ -19,6 +19,8 @@ export const TARA = { id: 'T-1', gemeente: vlietdorp, rollen: ['teamleider', 'to
 export const ALLEEN_TOETSER = { id: 'T-2', gemeente: vlietdorp, rollen: ['toetser'] };
 export const ALLEEN_TEAMLEIDER = { id: 'T-3', gemeente: vlietdorp, rollen: ['teamleider'] };
 /** 2027-02-15 om 11:00 Nederlandse tijd (GC-151). */
+/** De versie van het programma in GC-250. */
+export const PROGRAMMAVERSIE = '2027.02-proef';
 export const BEKENDMAKEN = '2027-02-15T10:00:00.000Z';
 export const MOTIVERING =
   'Synthetische motivering: uit het onderzoek volgt dat ondersteuning bij het huishouden nodig is.';
@@ -48,7 +50,7 @@ export const KEES = { ...KEES_IN_DE_BRP, bsn: TESTBSN_A };
 export const BERICHT_PAST: Pick<ToewijzingBijBekendmaken, 'toets'> = {
   toets: async () => ({
     kan: {
-      product: { aanbieder: 'AB-1', agbCode: '01000001', categorie: '01', code: '01A01' },
+      product: { aanbieder: 'AB-1', agbCode: '01000001', categorie: '01', code: '01A01', laatsteDag: null },
       gemeentecode: '0518',
       cliënt: undefined,
     },
@@ -85,6 +87,7 @@ export function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
   opslag.meldingen = [
     {
       id: 'M-1',
+      zaaknummer: '2027-000001',
       meldingsdatum: '2027-01-11',
       toegewezenAan: 'C-15',
       status: 'in behandeling',
@@ -94,7 +97,7 @@ export function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
   ];
   opslag.cliënten.set('M-1', 'P-1');
   opslag.instemmingen.add('P-1');
-  opslag.namen.set('P-1', 'Kees de Hoop');
+  opslag.personen.set('P-1', { voornamen: 'Kees', achternaam: 'de Hoop', geboortedatum: '1967-04-19' });
   opslag.aanvragen = [
     {
       id: 'A-1',
@@ -123,7 +126,7 @@ export function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
       new ToewijzingBijBekendmaken(nieuwId, bron, formaat),
     ),
     besluiten: new Besluiten(opslag, () => klok.nu),
-    vaststellen: new BeschikkingVaststellen(opslag, () => klok.nu, nieuwId, bron, formaat),
+    vaststellen: new BeschikkingVaststellen(opslag, () => klok.nu, nieuwId, PROGRAMMAVERSIE, bron, formaat),
     perPost: new BeschikkingPerPost(opslag, () => klok.nu, nieuwId, bron, formaat),
     audit: () =>
       opslag.audit.map(

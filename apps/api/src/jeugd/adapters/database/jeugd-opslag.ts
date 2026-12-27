@@ -1,6 +1,6 @@
 import { sql, type Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
-import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
+import { databasefoutZonderInhoud, vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import type { Schema } from '../../../database/schema.js';
 import { MEDIATYPEN } from '../../../documentinhoud/domain/inhoud.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
@@ -8,6 +8,7 @@ import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js'
 import { isDubbeleInzending } from '../../../inzending/dubbele-inzending.js';
 import { InzendingBestaatAl } from '../../../inzending/inzending.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { adresVanInzending, nieuweVoorkeurIn, voorkeurIn } from '../../../kennisgeving/adapters/database/gedeeld.js';
 import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
 import { datumVoorDeMail, type Jeugdbericht, JEUGDBERICHTSOORTEN } from '../../application/jeugdbericht.js';
@@ -26,6 +27,7 @@ import { jeugdvoorziening } from '../../domain/voorziening.js';
 
 interface AanvraagRij {
   id: string;
+  zaaknummer: string;
   team: string;
   ontvangen_op: Date;
   datum_van_ontvangst: string;
@@ -41,6 +43,7 @@ export function aanvraagUit(rij: AanvraagRij): Jeugdaanvraag {
   if (voorziening === undefined) throw new Error('Onbekende voorziening van een aanvraag jeugdhulp in de database');
   return {
     id: rij.id,
+    zaaknummer: rij.zaaknummer,
     team: rij.team,
     ontvangenOp: rij.ontvangen_op.toISOString(),
     datumVanOntvangst: kalenderdatum(rij.datum_van_ontvangst),
@@ -60,6 +63,7 @@ export const aanvragenVanJeugd = (trx: Transaction<Schema>) =>
     .leftJoin('jeugdinstemming as i', 'i.aanvraag', 'a.id')
     .select((eb) => [
       'a.id',
+      'a.zaaknummer',
       'a.team',
       'a.ontvangen_op',
       'a.datum_van_ontvangst',
@@ -184,6 +188,8 @@ const berichtUit = (rij: Awaited<ReturnType<ReturnType<typeof berichten>['execut
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
   return {
     personen: personenopslagIn(trx),
+    ...voorkeurIn(trx),
+    ...nieuweVoorkeurIn(trx),
     // Alleen een team van Jeugd telt (R-041): wijst de instelling naar een Wmo-team, dan is er geen Jeugdteam.
     jeugdteam: async () =>
       (
@@ -195,7 +201,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
           .executeTakeFirst()
       )?.id,
     voegAanvraagToe: async (a) => {
-      await trx
+      const { zaaknummer } = await trx
         .insertInto('jeugdaanvraag')
         .values({
           id: a.id,
@@ -208,14 +214,18 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
           instemming_portaal_op: a.instemmingPortaalOp,
           inzending: a.inzending ?? null,
         })
-        .execute();
+        .returning('zaaknummer')
+        .executeTakeFirstOrThrow();
+      return zaaknummer;
     },
     aanvraagBijInzending: async (inzending) => {
       const rij = await aanvragenVanJeugd(trx)
         .select('a.instemming_portaal_op as bij_het_aanvragen')
         .where('a.inzending', '=', inzending)
         .executeTakeFirst();
-      return rij && { ...aanvraagUit(rij), instemmingPortaal: rij.bij_het_aanvragen !== null };
+      if (rij === undefined) return undefined;
+      const emailadres = await adresVanInzending(trx, rij.aanvrager, rij.ontvangen_op);
+      return { ...aanvraagUit(rij), instemmingPortaal: rij.bij_het_aanvragen !== null, emailadres };
     },
     voegBetrokkenheidToe: async (b) => {
       await trx
@@ -295,11 +305,8 @@ export async function zonderDatabasefout<T>(werk: () => Promise<T>): Promise<T> 
   } catch (fout) {
     if (isDubbelBsn(fout)) throw new BsnBestaatAl();
     if (isDubbeleInzending(fout, 'jeugdaanvraag')) throw new InzendingBestaatAl();
-    if (typeof fout === 'object' && fout !== null && 'code' in fout && 'severity' in fout) {
-      const { code, constraint } = fout as { code?: unknown; constraint?: unknown };
-      // eslint-disable-next-line preserve-caught-error -- zie hierboven
-      throw new Error(`Databasefout in de opslag van Jeugd: ${String(code)} ${String(constraint ?? '')}`.trim());
-    }
+    const veilig = databasefoutZonderInhoud(fout, 'opslag van Jeugd');
+    if (veilig !== null) throw veilig;
     throw fout;
   }
 }

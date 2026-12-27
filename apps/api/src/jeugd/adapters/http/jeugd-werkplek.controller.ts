@@ -3,8 +3,11 @@ import { z } from 'zod';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import {
+  type EigenJeugdteam,
+  type JeugdaanvraagNaarTeam,
   type JeugdaanvraagToegewezen,
   type JeugdteamMetWerk,
+  type JeugdwerkOvergedragen,
   JeugdwerkVerdelen,
 } from '../../application/jeugdwerk-verdelen.js';
 import {
@@ -23,11 +26,20 @@ import {
 import { WoonplaatsVastleggen } from '../../application/woonplaats-vastleggen.js';
 import type { Jeugdstand } from '../../domain/toewijzen.js';
 import { lees, leesId, metHttpFout } from './werkplek-verzoek.js';
+import type { MetJeugdzaakkop } from '../../application/zaakkop.js';
 
 const toewijsSchema = z.strictObject({
   van: z.string().min(1).max(64).nullable(),
   // De inhoud toetst de use case (422 met de reden), ook of er iemand is gekozen; hier alleen een grens aan de grootte.
   naar: z.string().trim().max(64).default(''),
+  reden: z.string().max(100).optional(),
+  toelichting: z.string().max(2000).optional(),
+});
+
+// Wat er ontbreekt, zegt de use case met 422 en een auditregel, zoals bij de Wmo.
+const overdraagSchema = z.strictObject({
+  van: z.string().max(64).optional(),
+  naar: z.string().max(64).optional(),
   reden: z.string().max(100).optional(),
   toelichting: z.string().max(2000).optional(),
 });
@@ -78,6 +90,27 @@ export class JeugdWerkplekController {
     return metHttpFout(() => this.werk.teams(gebruiker));
   }
 
+  /** De eigen teams met de consulenten op naam, zonder de aanvragen: voor werk overdragen. */
+  @Get('mijn-teams')
+  @Rollen('jeugdteamleider')
+  eigenTeams(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<EigenJeugdteam[]> {
+    return metHttpFout(() => this.werk.eigenTeams(gebruiker));
+  }
+
+  /** Het werk van een consulent in één keer naar een ander in hetzelfde team, met een reden (AUD-069). */
+  @Post('teams/:team/overdragen')
+  @HttpCode(200)
+  @Rollen('jeugdteamleider')
+  draagOver(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('team') team: unknown,
+    @Body() body: unknown,
+  ): Promise<JeugdwerkOvergedragen> {
+    const teamId = leesId(team);
+    const invoer = lees(overdraagSchema, body ?? {});
+    return metHttpFout(() => this.werk.draagOver(gebruiker, teamId, invoer));
+  }
+
   @Get('aanvragen/:id')
   @ToegangInUseCase()
   aanvraag(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<JeugdzaakVoorDeConsulent> {
@@ -88,7 +121,10 @@ export class JeugdWerkplekController {
   /** De laatste versie van de beoordeling (R-042); versie 0 als er nog geen is. */
   @Get('aanvragen/:id/beoordeling')
   @ToegangInUseCase()
-  beoordeling(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<BeoordelingVoorDeConsulent> {
+  beoordeling(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<BeoordelingVoorDeConsulent & MetJeugdzaakkop> {
     const aanvraag = leesId(id);
     return metHttpFout(() => this.beoordelen.inzien(gebruiker, aanvraag));
   }
@@ -129,6 +165,20 @@ export class JeugdWerkplekController {
     const aanvraag = leesId(id);
     const invoer = lees(toewijsSchema, body);
     return metHttpFout(() => this.werk.wijsToe(gebruiker, aanvraag, invoer));
+  }
+
+  /** Naar een ander Jeugdteam, met een reden (AUD-017); 409 als de aanvraag intussen bij een ander ligt. */
+  @Post('aanvragen/:id/ander-team')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  naarAnderTeam(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<JeugdaanvraagNaarTeam> {
+    const aanvraag = leesId(id);
+    const invoer = lees(toewijsSchema, body);
+    return metHttpFout(() => this.werk.naarAnderTeam(gebruiker, aanvraag, invoer));
   }
 
   /** Wat er over de andere ouder met gezag bekend is (R-040); de laatste vastlegging telt. */

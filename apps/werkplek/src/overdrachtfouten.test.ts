@@ -36,4 +36,14 @@ describe('de fouten van de API bij overdragen', () => {
     expect(controller).toContain(`throw new BadRequestException('${VORMFOUT.team}');`);
     expect(controller).toContain(`throw new BadRequestException('${VORMFOUT.invoer}');`);
   });
+
+  it('bij Jeugd noemt een 400 het nummer in het pad met een andere zin', async () => {
+    const { VORMFOUT_JEUGD } = await import('./bff/overdragen');
+    const verzoek = readFileSync(
+      new URL('../../api/src/jeugd/adapters/http/werkplek-verzoek.ts', import.meta.url),
+      'utf8',
+    );
+    expect(verzoek).toContain(`throw new BadRequestException('${VORMFOUT_JEUGD.team}');`);
+    expect(verzoek).toContain(`throw new BadRequestException('${VORMFOUT_JEUGD.invoer}');`);
+  });
 });

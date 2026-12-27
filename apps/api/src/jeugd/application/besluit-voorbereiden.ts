@@ -1,5 +1,7 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { isGestopt, isTeKiezen } from '../../berichtenverkeer/domain/aanbod.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { NaamVanDeel } from '../domain/beoordeling.js';
 import {
   type Besluitdeel,
@@ -33,32 +35,38 @@ import {
 } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Jeugdaanvraag } from './jeugdopslag.js';
-import type { Jeugdwerkopslag, Jeugdwerktransacties, Terugsturing } from './jeugdwerkopslag.js';
+import type { AanbiederMetProduct, Jeugdwerkopslag, Jeugdwerktransacties, Terugsturing } from './jeugdwerkopslag.js';
 import { aantalRetouren } from './jeugddossier.js';
 import { takenVan } from './jeugdzaken-behandelen.js';
 import type { Toewijzingsberichten } from './toewijzingsberichten.js';
+import { jeugdzaakkopVan, type MetJeugdzaakkop } from './zaakkop.js';
 
 // R-043 Het besluit voorbereiden en aanbieden, door de jeugdconsulent met de zaak (docs/context/jeugd/regels.md). Elke keer
 // opslaan is een nieuwe versie. Aanbieden geldt voor precies die versie en voor de beoordeling van dat moment: verandert een
 // van beide, of wie er namens de gemeente ondertekent, dan staat het concept weer bij de consulent. De inhoud staat nooit in de audit.
+// Dat geldt ook als de aanbieder of het product stopt vóór de ingangsdatum (AUD-071).
 // Aanbieden kan pas als er ook een geldig bericht voor de aanbieder te maken is (R-044): na het besluit is het te laat om te
 // merken dat er iets mist.
 
 /** Het besluit zoals de consulent het voorbereidt; versie 0 en lege delen als er nog niets is. */
 export interface BesluitVoorDeConsulent extends Besluitinhoud {
   readonly aanvraag: string;
+  /** Het zaaknummer (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
   /** Zo ziet de consulent of de ingangsdatum daarbij past. */
   readonly datumVanOntvangst: Kalenderdatum;
   readonly stand: Besluitstand;
   /** Het concept was aangeboden, maar daarna wijzigde de gemeente wie er ondertekent: bied het opnieuw aan. */
   readonly inrichtingVeranderd: boolean;
+  /** Het concept was aangeboden, maar de aanbieder of het product is op de ingangsdatum gestopt: pas het aan en bied het opnieuw aan. */
+  readonly productBeeindigd: boolean;
   /** De reden waarom de jeugdbesluitvormer het terugstuurde, tot er opnieuw is aangeboden; anders null. */
   readonly teruggestuurd: Terugsturing | null;
   readonly versie: number;
   /** ISO-tijdstip, of null. */
   readonly opgeslagenOp: string | null;
-  /** Waaruit de consulent kiest. */
-  readonly aanbieders: readonly { readonly id: string; readonly naam: string }[];
+  /** Waaruit de consulent kiest: wie nog niet is gestopt, en de aanbieder die al in het concept staat. */
+  readonly aanbieders: readonly AanbiederMetProduct[];
   readonly vast: VasteTekst;
   /** Wat er nog moet voordat aanbieden kan. */
   readonly ontbreekt: readonly Besluitdeel[];
@@ -73,9 +81,11 @@ export interface BesluitVoorDeConsulent extends Besluitinhoud {
 
 export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'aanvraag',
+  'zaaknummer',
   'datumVanOntvangst',
   'stand',
   'inrichtingVeranderd',
+  'productBeeindigd',
   'teruggestuurd',
   'versie',
   'opgeslagenOp',
@@ -95,26 +105,38 @@ export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'verzondenOp',
 ] as const satisfies readonly (keyof BesluitVoorDeConsulent)[];
 
+/** Na zijn laatste dag kiest niemand een aanbieder meer. Wie al in het concept staat, blijft staan: de ingangsdatum kan ervoor liggen. */
+async function teKiezenAanbieders(
+  opslag: Jeugdwerkopslag,
+  voorziening: string,
+  gekozen: string | null,
+  vandaag: Kalenderdatum,
+): Promise<readonly AanbiederMetProduct[]> {
+  const aanbieders = await opslag.aanbiedersVoor(voorziening);
+  return aanbieders.filter((a) => a.id === gekozen || isTeKiezen(a.laatsteDag, vandaag));
+}
+
 async function voorDeConsulent(
   opslag: Jeugdwerkopslag,
   gemeente: GemeenteId,
-  aanvraag: Pick<Jeugdaanvraag, 'id' | 'voorziening' | 'datumVanOntvangst'>,
+  aanvraag: Pick<Jeugdaanvraag, 'id' | 'zaaknummer' | 'voorziening' | 'datumVanOntvangst'>,
+  vandaag: Kalenderdatum,
 ): Promise<BesluitVoorDeConsulent> {
-  const { stukken, stand, beoordelingOntbreekt, inrichtingVeranderd, teruggestuurd } = await leesBesluit(
-    opslag,
-    aanvraag.id,
-  );
+  const overzicht = await leesBesluit(opslag, aanvraag.id);
+  const { stukken, stand, beoordelingOntbreekt, inrichtingVeranderd, productBeeindigd, teruggestuurd } = overzicht;
   const inhoud = stukken.laatste?.inhoud ?? LEGE_BESLUITINHOUD;
   return {
     aanvraag: aanvraag.id,
+    zaaknummer: aanvraag.zaaknummer,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
     stand,
     inrichtingVeranderd,
+    productBeeindigd,
     teruggestuurd,
     versie: stukken.laatste?.versie ?? 0,
     opgeslagenOp: stukken.laatste?.tijdstip ?? null,
     ...inhoud,
-    aanbieders: await opslag.aanbiedersVoor(aanvraag.voorziening),
+    aanbieders: await teKiezenAanbieders(opslag, aanvraag.voorziening, inhoud.aanbieder, vandaag),
     vast: await vasteTekstVan(opslag, gemeente),
     ontbreekt: ontbreektInBesluit(inhoud),
     beoordelingOntbreekt,
@@ -145,12 +167,18 @@ export class BesluitVoorbereiden {
     private readonly nu: () => string,
   ) {}
 
-  async inzien(consulent: Jeugdmedewerker, id: string): Promise<BesluitVoorDeConsulent> {
+  /** Met de kop van de zaak; opslaan en aanbieden geven die niet. */
+  async inzien(consulent: Jeugdmedewerker, id: string): Promise<BesluitVoorDeConsulent & MetJeugdzaakkop> {
     const gevonden = await this.transacties.binnen(consulent.gemeente, async (opslag) => {
       const aanvraag = await eigenAanvraag(opslag, consulent, id);
       const handeling = aanvraag === undefined ? 'raadplegen geweigerd' : 'raadplegen';
       await opslag.schrijfAudit(auditregelVanMedewerker(consulent, handeling, id, BEOORDELEN, JEUGDBESLUIT));
-      return aanvraag && voorDeConsulent(opslag, consulent.gemeente, aanvraag);
+      return (
+        aanvraag && {
+          ...(await voorDeConsulent(opslag, consulent.gemeente, aanvraag, this.#vandaag())),
+          zaakkop: await jeugdzaakkopVan(opslag, aanvraag, this.#vandaag()),
+        }
+      );
     });
     if (gevonden === undefined) throw new JeugdaanvraagNietGevonden();
     return gevonden;
@@ -173,7 +201,8 @@ export class BesluitVoorbereiden {
         const { stukken, stand } = await leesBesluit(opslag, id);
         const vast = redenNietMeerTeWijzigen(stand);
         if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
-        const aanbieders = await opslag.aanbiedersVoor(aanvraag.voorziening);
+        const gekozen = stukken.laatste?.inhoud.aanbieder ?? null;
+        const aanbieders = await teKiezenAanbieders(opslag, aanvraag.voorziening, gekozen, this.#vandaag());
         const toets = toetsBesluitinvoer(
           invoer,
           aanbieders.map((a) => a.id),
@@ -195,7 +224,7 @@ export class BesluitVoorbereiden {
             auditregelVanMedewerker(consulent, 'niet via het berichtenverkeer', id, BEOORDELEN, JEUGDBESLUIT),
           );
         }
-        return { klaar: await voorDeConsulent(opslag, consulent.gemeente, aanvraag) };
+        return { klaar: await voorDeConsulent(opslag, consulent.gemeente, aanvraag, this.#vandaag()) };
       },
       JEUGDBESLUIT,
     );
@@ -218,6 +247,11 @@ export class BesluitVoorbereiden {
         const ontbreekt = [...beoordelingOntbreekt, ...ontbreektInBesluit(laatste?.inhoud ?? LEGE_BESLUITINHOUD)];
         if (laatste === undefined || beoordeling === undefined || ontbreekt.length > 0) {
           return { weigering: new JeugdbesluitOnvolledig(ontbreekt) };
+        }
+        const { aanbieder, ingangsdatum } = laatste.inhoud;
+        const aanbod = (await opslag.aanbiedersVoor(aanvraag.voorziening)).find((a) => a.id === aanbieder);
+        if (isGestopt(aanbod?.laatsteDag ?? null, ingangsdatum)) {
+          return { weigering: new JeugdinvoerGeweigerd('product beëindigd') };
         }
         const ondertekening = await opslag.ondertekening();
         if (!isIngesteld(ondertekening)) return { weigering: new JeugdinvoerGeweigerd('gemeente niet ingesteld') };
@@ -245,7 +279,7 @@ export class BesluitVoorbereiden {
           tijdstip,
           actor: consulent.id,
         });
-        return { klaar: await voorDeConsulent(opslag, consulent.gemeente, aanvraag) };
+        return { klaar: await voorDeConsulent(opslag, consulent.gemeente, aanvraag, this.#vandaag()) };
       },
       JEUGDBESLUIT,
     );
@@ -287,5 +321,9 @@ export class BesluitVoorbereiden {
       });
       return { klaar: { id, taak: welke } };
     });
+  }
+
+  #vandaag(): Kalenderdatum {
+    return kalenderdatum(dagInNederland(this.nu()));
   }
 }

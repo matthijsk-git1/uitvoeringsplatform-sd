@@ -21,7 +21,9 @@ export type Verdeeld =
   /** Het team heeft geen verdeelregel: er gebeurt niets, ook geen auditregel (ADR-0027). */
   | { readonly melding: string; readonly uitkomst: 'geen verdeelregel' }
   /** Al toegewezen, bijvoorbeeld door een gelijktijdige verdeling: niets veranderd. */
-  | { readonly melding: string; readonly uitkomst: 'al toegewezen' };
+  | { readonly melding: string; readonly uitkomst: 'al toegewezen' }
+  /** De regel besloot al eerder dat er niemand is (geen tweede signaal, GC-041), of de melding is niet meer nieuw, zoals na intrekken. */
+  | { readonly melding: string; readonly uitkomst: 'al verdeeld' };
 
 export class MeldingOnbekend extends Error {
   constructor() {
@@ -52,6 +54,8 @@ export class MeldingVerdelen {
       // Na de lock opnieuw lezen: een gelijktijdige verdeling kan hem net hebben toegewezen.
       const melding = (await opslag.haalMelding(id)) ?? eerst;
       if (melding.toegewezenAan !== null) return { melding: id, uitkomst: 'al toegewezen' };
+
+      if (melding.status !== 'nieuw' || (await opslag.isVerdeeld(id))) return { melding: id, uitkomst: 'al verdeeld' };
 
       const regel = await opslag.verdeelregelVan(melding.team);
       if (regel === undefined) return { melding: id, uitkomst: 'geen verdeelregel' };

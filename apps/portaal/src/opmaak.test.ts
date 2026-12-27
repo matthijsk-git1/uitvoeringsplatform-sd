@@ -10,6 +10,8 @@ describe('paginaUitPad', () => {
     ['/meldingen/M%201', { soort: 'zaak', id: 'M 1' }],
     ['/meldingen/M-1/verslag', { soort: 'verslag', id: 'M-1' }],
     ['/meldingen/M-1/correcties/C-1', { soort: 'correctie', id: 'M-1', correctie: 'C-1' }],
+    ['/bijstand/aanvragen/', { soort: 'bijstand aanvragen' }],
+    ['/bijstand/aanvragen/IA-1', { soort: 'bijstandsaanvraag', id: 'IA-1' }],
     ['/berichten/B-1', { soort: 'bericht', id: 'B-1' }],
   ])('%s', (pad, pagina) => {
     expect(paginaUitPad(pad)).toEqual(pagina);
@@ -25,6 +27,7 @@ describe('paginaUitPad', () => {
     '/meldingen/M-1/correcties/%E0',
     '/berichten/%E0',
     '/jeugd/aanvragen/%E0',
+    '/bijstand/aanvragen/%E0',
   ])('%s: niet gevonden', (pad) => {
     expect(paginaUitPad(pad)).toEqual({ soort: 'niet gevonden' });
   });

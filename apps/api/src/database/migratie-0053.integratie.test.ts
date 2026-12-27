@@ -4,6 +4,7 @@ import { leesCategorieen } from '../archief/adapters/database/bewaring-opslag.js
 import { AF_TE_SLUITEN_TAKEN } from '../jeugd/domain/taken.js';
 import { beheerdatabase, maakJeugdLeeg, zetJeugdbesluitKlaar } from '../testhulp/jeugd.testhulp.js';
 import * as m0053 from './migraties/0053-jeugddossier-sluiten.js';
+import * as m0110 from './migraties/0110-bewaartermijn-inkomen.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0053 (R-046 in docs/context/jeugd/regels.md): wie een sluiting ziet en schrijft, een categorie per domein, en dat up en down
@@ -148,6 +149,8 @@ describe('migratie 0053: het dossier van Jeugd sluiten en bewaren', () => {
   it('up mag twee keer en laat een aangepaste termijn staan; down weigert zolang er een dossier dicht is', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       await trx.updateTable('bewaarcategorie').set({ bewaartermijn_jaren: 25 }).where('nummer', '=', '8.1.2').execute();
+      // De nieuwste eerst terug: 0053 kent de termijnen van Inkomen niet.
+      await m0110.down(trx);
       await m0053.up(trx);
       expect((await leesCategorieen(trx, 'jeugd')).map((c) => c.bewaartermijnJaren)).toEqual([25]);
       await sluit(trx);

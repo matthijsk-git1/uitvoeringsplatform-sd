@@ -13,6 +13,7 @@ import { EigenAanvraagInzien } from './eigen-aanvraag.js';
 import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
 import { BeschikkingVaststellen } from './vaststellen.js';
 import { BERICHT_PAST } from './vaststellen.testhulp.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 // #505: lezen werkt ook als de beslistermijn niet te bepalen is, omdat de feestdagentabel het jaar niet dekt
 // (ADR-0015, aanvulling 2026-12-22). Vastleggen gokt niet: zonder datum voor de inwoner blijft het een fout.
@@ -44,6 +45,7 @@ function opzet(nu = '2027-02-15T10:00:00.000Z') {
   };
   const melding = (id: string, meldingsdatum: string, eersteVerstrekking: string) => ({
     id,
+    zaaknummer: zaaknummerBij(id),
     meldingsdatum,
     toegewezenAan: 'C-15',
     status: 'in behandeling' as const,
@@ -95,6 +97,7 @@ function opzet(nu = '2027-02-15T10:00:00.000Z') {
       opslag,
       klok,
       nieuwId,
+      'proefversie',
       { bevraag: nooit },
       { maakToewijzingsbericht: nooit, leesRetourbericht: nooit },
     ),

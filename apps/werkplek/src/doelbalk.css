@@ -1,0 +1,37 @@
+.doelbalk {
+  margin-block-end: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+}
+
+.doelbalk p {
+  margin: 0;
+  max-inline-size: 60rem;
+}
+
+.doelbalk p + p {
+  margin-block-start: 0.25rem;
+}
+
+.doelbalk strong {
+  color: var(--uitvoeringsplatform-color-text);
+}
+
+/* Een knop die leest als een link in de regel; minstens 24 pixels hoog (WCAG 2.2, 2.5.8). */
+.doelbalk button {
+  min-block-size: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--nl-link-color);
+  text-decoration: underline;
+  text-underline-offset: var(--nl-link-text-underline-offset);
+  cursor: pointer;
+}
+
+.doelbalk button:hover {
+  color: var(--nl-link-hover-color);
+  text-decoration-thickness: var(--nl-link-hover-text-decoration-thickness);
+}

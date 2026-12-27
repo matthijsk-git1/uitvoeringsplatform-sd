@@ -6,7 +6,9 @@ import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configurat
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { VerdeelOpslag } from './adapters/database/verdeel-opslag.js';
+import { MeldingHerverdelen } from './application/melding-herverdelen.js';
 import { MeldingVerdelen } from './application/melding-verdelen.js';
+import type { Onverdeeld } from './application/onverdeeld-verdelen.js';
 
 // Verdelen tegen de echte database (job omgeving; R-009, ADR-0027). Teams, verdeelregels en
 // afwezigheid zet de beheerrol klaar, want de app-rol mag ze alleen lezen. Het verdelen zelf draait
@@ -168,6 +170,114 @@ describe('verdelen in de database (R-009, ADR-0027)', () => {
       .where('id', 'in', [id('C-1'), id('C-2')])
       .execute();
     expect(toegewezen.map((m) => m.toegewezen_aan).sort()).toEqual([id('C-15'), id('C-20')]);
+  });
+
+  it('onverdeeld is alleen: nieuw, lang genoeg geleden ontvangen, zonder consulent, zonder geschiedenis en met een verdeelregel (AUD-045)', async () => {
+    // In een verre toekomst: de ronde van een draaiende API raakt deze meldingen niet aan.
+    const rij = (naam: string, deel: object = {}) => ({
+      id: id(naam),
+      meldingsdatum: '2098-11-17',
+      team: id('wijk'),
+      wijkcode: 'W-OOST',
+      toegewezen_aan: null as string | null,
+      ontvangen_op: '2098-11-17T08:50:00Z' as string | null,
+      ...deel,
+    });
+    await beheerder
+      .insertInto('team')
+      .values({ id: id('zonder-regel'), naam: 'Team zonder verdeelregel' })
+      .execute();
+    await beheerder
+      .insertInto('melding')
+      .values([
+        rij('O-2'),
+        rij('O-1', { ontvangen_op: '2098-11-17T08:40:00Z' }),
+        rij('O-pas', { ontvangen_op: '2098-11-17T08:55:00Z' }),
+        rij('O-zonder-tijdstip', { ontvangen_op: null }),
+        rij('O-toegewezen', { toegewezen_aan: id('C-15') }),
+        rij('O-afgerond', { status: 'afgerond' }),
+        rij('O-geen-regel', { team: id('zonder-regel') }),
+        rij('O-besloten'),
+      ])
+      .execute();
+    await verdelen().verdeel(vlietdorp, id('O-besloten'));
+    const lezer = new VerdeelOpslag(databases);
+    const zoek = (hoogstens: number, na?: Onverdeeld) =>
+      lezer.onverdeeld(vlietdorp, '2098-11-17T08:55:00.000Z', hoogstens, na);
+    const vanDezeRun = async (na?: Onverdeeld) =>
+      (await zoek(1000, na)).map((m) => m.id).filter((m) => m.endsWith(`-${run}`));
+
+    expect(await vanDezeRun()).toEqual([id('O-1'), id('O-2')]);
+    // Verder na een melding: ook bij hetzelfde tijdstip, en hoogstens zoveel als gevraagd.
+    const ontvangenOp = '2098-11-17T08:40:00.000Z';
+    expect(await zoek(1000)).toContainEqual({ id: id('O-1'), ontvangenOp });
+    expect(await vanDezeRun({ id: id('O-1'), ontvangenOp })).toEqual([id('O-2')]);
+    expect(await vanDezeRun({ id: id('O-0'), ontvangenOp })).toEqual([id('O-1'), id('O-2')]);
+    expect(await zoek(1)).toHaveLength(1);
+
+    // Twee processen tegelijk: de lock op het team laat er één beslissen, dus één signaal en één auditregel.
+    const uitkomsten = await Promise.all([1, 2].map(() => verdelen().verdeel(vlietdorp, id('O-1'))));
+    expect(uitkomsten.map((u) => u.uitkomst).sort()).toEqual(['al verdeeld', 'verdeeld']);
+    expect(await auditVan(id('O-1'))).toHaveLength(1);
+    expect(await vanDezeRun()).toEqual([id('O-2')]);
+  });
+
+  it('na een herstel ligt een melding bij niemand, terwijl de geschiedenis een consulent noemt: toewijzen kan zonder reden (AUD-067)', async () => {
+    // Zoals `herstel-toegang.ts` haar achterlaat: wie haar na de back-up kreeg, is niet meer bekend.
+    await beheerder
+      .insertInto('melding')
+      .values({ id: id('H-1'), meldingsdatum: '2026-11-02', team: id('wijk'), toegewezen_aan: null })
+      .execute();
+    await beheerder
+      .insertInto('toewijzing')
+      .values({
+        melding: id('H-1'),
+        soort: 'herverdelen',
+        consulent: id('C-20'),
+        actor: id('TL'),
+        reden: 'afwezig',
+        tijdstip: '2026-11-03T09:00:00Z',
+      })
+      .execute();
+    const teamleider = { id: id('TL'), gemeente: vlietdorp, rollen: ['teamleider'] };
+    const herverdelen = new MeldingHerverdelen(new VerdeelOpslag(databases), () => new Date().toISOString());
+
+    expect(await herverdelen.herverdeel(teamleider, id('H-1'), { van: null, naar: id('C-15') })).toEqual({
+      melding: id('H-1'),
+      consulent: id('C-15'),
+    });
+    expect(await auditVan(id('H-1'))).toMatchObject([{ handeling: 'herverdelen' }]);
+  });
+
+  it('een team dat stopte met zijn regel (soort geen) verdeelt niet, en krijgt geen tweede ronde (AUD-097)', async () => {
+    const team = id('gestopt');
+    await beheerder.insertInto('team').values({ id: team, naam: 'Team gestopt' }).execute();
+    await beheerder
+      .insertInto('verdeelregel')
+      .values([
+        { id: id('VR-S'), versie: 1, team, soort: 'caseload' },
+        { id: id('VR-S'), versie: 2, team, soort: 'geen' },
+      ])
+      .execute();
+    await beheerder
+      .insertInto('melding')
+      .values({ id: id('S-1'), meldingsdatum: '2098-11-17', team, ontvangen_op: '2098-11-17T08:40:00Z' })
+      .execute();
+    expect(await verdelen().verdeel(vlietdorp, id('S-1'))).toEqual({
+      melding: id('S-1'),
+      uitkomst: 'geen verdeelregel',
+    });
+    const lezer = new VerdeelOpslag(databases);
+    const onverdeeld = async () =>
+      (await lezer.onverdeeld(vlietdorp, '2098-11-17T08:55:00.000Z', 1000)).map((m) => m.id);
+    expect(await onverdeeld()).not.toContain(id('S-1'));
+
+    // Begint het team weer, met een nieuwe versie, dan doet de melding weer mee.
+    await beheerder
+      .insertInto('verdeelregel')
+      .values({ id: id('VR-S'), versie: 3, team, soort: 'caseload' })
+      .execute();
+    expect(await onverdeeld()).toContain(id('S-1'));
   });
 
   it('opnieuw verdelen van een toegewezen melding verandert niets en schrijft geen auditregel', async () => {

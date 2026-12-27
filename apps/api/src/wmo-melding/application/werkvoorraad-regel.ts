@@ -6,6 +6,7 @@ import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
 import type { Status } from '../domain/status.js';
 import { ONDERZOEK_UITGEVOERD, type Termijnstatus, uitgevoerdOpPeildatum } from '../domain/termijnstatus.js';
+import { wachtOp, type WachtOp } from '../domain/wacht-op.js';
 import { sorteerWerkvoorraad } from '../domain/werkvoorraad-volgorde.js';
 import type { MeldingGegevens } from './poorten.js';
 
@@ -14,7 +15,10 @@ import type { MeldingGegevens } from './poorten.js';
  * of R-026), de termijnstatus (R-002 of R-027) en de status (R-004).
  */
 export interface WerkvoorraadRegel {
+  /** Voor het adres van het scherm. Wat de medewerker leest, is het zaaknummer. */
   readonly id: string;
+  /** Het nummer van de zaak, zoals de inwoner het ook ziet (R-051). */
+  readonly zaaknummer: string;
   readonly meldingsdatum: Kalenderdatum;
   readonly status: Status;
   /** Welke termijn nu loopt: zonder aanvraag de onderzoekstermijn, met een aanvraag de beslistermijn (R-027). */
@@ -32,6 +36,7 @@ export interface WerkvoorraadRegel {
  */
 export const WERKVOORRAAD_VELDEN = [
   'id',
+  'zaaknummer',
   'meldingsdatum',
   'status',
   'termijn',
@@ -64,7 +69,7 @@ export function regelVoor(melding: MeldingGegevens, peildatum: Kalenderdatum): W
         ? null
         : kalenderdatum(melding.aanvraagdatum),
   };
-  const vast = { id: melding.id, meldingsdatum, status: melding.status };
+  const vast = { id: melding.id, zaaknummer: melding.zaaknummer, meldingsdatum, status: melding.status };
   try {
     const lopend = bepaalLopendeTermijn(termijnen, peildatum);
     return {
@@ -90,6 +95,16 @@ export function regelVoor(melding: MeldingGegevens, peildatum: Kalenderdatum): W
     };
   }
 }
+
+/** Wie nu aan zet is (R-004): de stand van nu, los van de peildatum. */
+export const wachtOpBij = (melding: MeldingGegevens): WachtOp =>
+  wachtOp({
+    toegewezen: melding.toegewezenAan !== null,
+    openTaak: melding.openTaak === true || (melding.openTaken ?? []).length > 0,
+    verslagVerstrekt: (melding.eersteVerstrekking ?? null) !== null,
+    aanvraag: (melding.aanvraagdatum ?? null) !== null,
+    besluitWachtOp: melding.besluitWachtOp ?? null,
+  });
 
 const opMeldingsdatumEnId = <T extends WerkvoorraadRegel>(a: T, b: T): number =>
   a.meldingsdatum < b.meldingsdatum

@@ -3,6 +3,11 @@ import { type AuditRegel, auditrij } from '../../../audit/audittrail.js';
 import type { MeldingTabel, Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import type { OpenKennisgeving } from '../../../kennisgeving/domain/kennisgeving.js';
+import { dagInNederland } from '../../../kalender/domain/dag-in-nederland.js';
+import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import type { AfgerondeZaak, AfgerondeZakenLezer } from '../../application/afgerond-bekijken.js';
+import type { OpenKennisgevingenLezer } from '../../application/teamwerkvoorraad-bekijken.js';
 import type {
   MeldingenSchrijver,
   MeldingInhoud,
@@ -12,11 +17,18 @@ import type {
   StatusWijziging,
 } from '../../application/poorten.js';
 import { parseStatus, type Status } from '../../domain/status.js';
-import { alsRetourtaak, alsTaaksoort, TAAKSOORTEN } from '../../domain/taak.js';
+import { vorigeConsulent } from '../../domain/herverdelen.js';
+import { alsRetourtaak, alsTaaksoort, TAAKSOORTEN, type Taaksoort } from '../../domain/taak.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
+import { besluitenBijEenAnder } from '../../../wmo-aanvraag/adapters/database/aangeboden-lezen.js';
+import { wieIsCliënt } from './client-lezen.js';
+import { heeftOpenTaak, nietVervallen } from './open-taak.js';
+import { toewijzingenVan } from './toewijzingen-lezen.js';
 
 export interface MeldingRecord {
   id: string;
+  /** Van de database (R-051). */
+  zaaknummer: string;
   /** JJJJ-MM-DD */
   meldingsdatum: string;
   /** Intern ID van de consulent. */
@@ -30,7 +42,10 @@ export interface MeldingRecord {
   aanvraagdatum: string | null;
   /** Heeft de melding een open taak? Voor de teamwerkvoorraad bij een afgeronde melding (ADR-0038, optie 6A). */
   openTaak?: boolean;
-  besluitTeruggestuurd?: boolean;
+  /** Alleen bij `toegewezenAan`. */
+  openTaken?: readonly Taaksoort[];
+  /** Alleen in de lijsten. */
+  besluitWachtOp?: 'toetser' | 'besluitvormer' | null;
 }
 
 type MeldingRij = Selectable<MeldingTabel> & {
@@ -41,6 +56,7 @@ type MeldingRij = Selectable<MeldingTabel> & {
 
 const naarRecord = (rij: MeldingRij): MeldingRecord => ({
   id: rij.id,
+  zaaknummer: rij.zaaknummer,
   meldingsdatum: rij.meldingsdatum,
   toegewezenAan: rij.toegewezen_aan,
   status: parseStatus(rij.status),
@@ -73,19 +89,7 @@ const meldingen = (db: Kysely<Schema>) =>
         .as('aanvraagdatum'),
     )
     // Een open taak telt, ook bij een afgeronde melding (ADR-0038, optie 6A).
-    .select((eb) =>
-      eb
-        .exists(
-          eb
-            .selectFrom('taak')
-            .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
-            .select('taak.id')
-            .whereRef('taak.melding', '=', 'melding.id')
-            .where('taakafhandeling.taak', 'is', null)
-            .where('taak.soort', 'in', TAAKSOORTEN),
-        )
-        .as('open_taak'),
-    );
+    .select((eb) => heeftOpenTaak(eb).as('open_taak'));
 
 // AUD-020: alleen de toets van de hoogste aangeboden versie telt. Een tussentijds
 // opgeslagen concept laat het werk open. De reden blijft achter de aparte raadpleging.
@@ -120,19 +124,31 @@ function teruggestuurd(db: Kysely<Schema>) {
 }
 
 // R-028 van wmo-aanvraag: de laatste aanbieding ging uit van een andere toets of ondertekening dan de gemeente nu heeft
-// (`isOpHuidigeInrichting`). Een aanbieding zonder toets is van vóór migratie 0066 en telt niet.
+// (`isOpHuidigeInrichting`), of de hulp gaat in als het product al is gestopt (`isGestopt`). Een aanbieding zonder toets is van vóór
+// migratie 0066; daarvan is niet bekend wat er gold, en telt alleen het product.
 function opnieuwAanTeBieden(db: Kysely<Schema>) {
   return db
     .selectFrom('aanvraag as a')
     .innerJoin('aanbieding as ab', 'ab.aanvraag', 'a.id')
     .innerJoin('gemeente_instelling as i', (j) => j.onTrue())
+    .innerJoin('conceptbeschikking as c', (j) =>
+      j.onRef('c.aanvraag', '=', 'ab.aanvraag').onRef('c.volgnummer', '=', 'ab.volgnummer'),
+    )
+    .leftJoin('voorziening_product as p', 'p.voorziening', 'a.voorziening')
+    .leftJoin('aanbieder as l', 'l.id', 'p.aanbieder')
     .select(['a.melding', 'ab.volgnummer', 'ab.aangeboden_op'])
-    .where('ab.toets', 'is not', null)
     .where((eb) =>
       eb.or([
-        eb('ab.toets', 'is distinct from', eb.ref('i.toets')),
-        eb('ab.functie', 'is distinct from', eb.ref('i.functie')),
-        eb('ab.mandaatbesluit', 'is distinct from', eb.ref('i.mandaatbesluit')),
+        eb.and([
+          eb('ab.toets', 'is not', null),
+          eb.or([
+            eb('ab.toets', 'is distinct from', eb.ref('i.toets')),
+            eb('ab.functie', 'is distinct from', eb.ref('i.functie')),
+            eb('ab.mandaatbesluit', 'is distinct from', eb.ref('i.mandaatbesluit')),
+          ]),
+        ]),
+        eb('c.ingangsdatum', '>', eb.ref('p.laatste_dag')),
+        eb('c.ingangsdatum', '>', eb.ref('l.laatste_dag')),
       ]),
     )
     .where(({ not, exists, selectFrom }) =>
@@ -192,8 +208,17 @@ function besluitTaak(rij: { melding: string; volgnummer: number }) {
   };
 }
 
+/** Bij wie een aangeboden besluit nu ligt (R-004): in een paar queries voor de hele lijst, alleen voor wat een aanvraag heeft en nog loopt. */
+async function metBesluit(db: Kysely<Schema>, rijen: readonly MeldingRij[]): Promise<MeldingRecord[]> {
+  const lopend = rijen.filter((rij) => rij.aanvraagdatum !== null && rij.status !== 'afgerond').map((rij) => rij.id);
+  const bijEenAnder = await besluitenBijEenAnder(db, lopend);
+  return rijen.map((rij) => ({ ...naarRecord(rij), besluitWachtOp: bijEenAnder.get(rij.id) ?? null }));
+}
+
 /** Opslag van meldingen; elke aanroep is gebonden aan één gemeente (ADR-0012). */
-export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, OpenTakenLezer {
+export class MeldingOpslag
+  implements MeldingenSchrijver, MeldingInhoudLezer, OpenTakenLezer, OpenKennisgevingenLezer, AfgerondeZakenLezer
+{
   readonly #databases: GemeenteDatabases;
 
   constructor(databases: GemeenteDatabases) {
@@ -203,7 +228,9 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
   /** Zonder status wordt een melding nieuw (R-004). */
   async opslaan(
     gemeente: GemeenteId,
-    melding: Omit<MeldingRecord, 'status' | 'eersteVerstrekking' | 'aanvraagdatum'> & { status?: Status },
+    melding: Omit<MeldingRecord, 'zaaknummer' | 'status' | 'eersteVerstrekking' | 'aanvraagdatum'> & {
+      status?: Status;
+    },
   ): Promise<void> {
     await this.#databases
       .voor(gemeente)
@@ -224,7 +251,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
   }
 
   /**
-   * Hulpvraag, document- en verslagmomenten, eerste verstrekking en de taken; de use case leest dit pas na de
+   * Van wie de zaak is, hulpvraag, document- en verslagmomenten, eerste verstrekking en de taken; de use case leest dit pas na de
    * toegangscontrole. De eigenaar van een taak leidt de use case af (ADR-0029).
    */
   async inhoud(gemeente: GemeenteId, id: string): Promise<MeldingInhoud> {
@@ -279,6 +306,8 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .orderBy('taak.id')
       .execute();
     return {
+      cliënt: await wieIsCliënt(db, id),
+      toewijzingen: (await toewijzingenVan(db, [id])).get(id) ?? [],
       reactietijden: reacties.map((r) => ({ versie: r.versie, tijdstip: new Date(r.tijdstip).toISOString() })),
       correctietijden: correcties.map((v) => ({
         ingediendOp: new Date(v.ingediend_op).toISOString(),
@@ -309,21 +338,25 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
   }
 
   /**
-   * De open taken van de meldingen die nu aan deze consulent zijn toegewezen (W7): geen rij in `taakafhandeling`. Alleen
+   * De open taken van de meldingen die nu aan deze consulent zijn toegewezen (W7): geen rij in `taakafhandeling`, en van de
+   * overdrachten alleen de laatste, met van wie de melding kwam (R-010, AUD-067). Alleen
    * de bekende soorten; niets van persoon of kandidaat (besluit 4).
    */
   async openTakenVan(gemeente: GemeenteId, consulentId: string): Promise<OpenTaak[]> {
     const db = this.#databases.voor(gemeente);
     const terug = await teruggestuurd(db)
       .innerJoin('melding', 'melding.id', 'a.melding')
+      .select('melding.zaaknummer')
       .where('melding.toegewezen_aan', '=', consulentId)
       .execute();
     const opnieuw = await opnieuwAanTeBieden(db)
       .innerJoin('melding', 'melding.id', 'a.melding')
+      .select('melding.zaaknummer')
       .where('melding.toegewezen_aan', '=', consulentId)
       .execute();
     const versturen = await teVersturen(db)
       .innerJoin('melding', 'melding.id', 'a.melding')
+      .select('melding.zaaknummer')
       .where('melding.toegewezen_aan', '=', consulentId)
       .orderBy('b.vastgesteld_op')
       .execute();
@@ -336,6 +369,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
         'taak.id',
         'taak.soort',
         'taak.melding',
+        'melding.zaaknummer',
         'taak.correctieverzoek',
         'taak.aanleiding',
         'retourbericht.retourcodes',
@@ -344,29 +378,49 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .where('melding.toegewezen_aan', '=', consulentId)
       .where('taakafhandeling.taak', 'is', null)
       .where('taak.soort', 'in', TAAKSOORTEN)
+      .where(nietVervallen)
       .orderBy('taak.aangemaakt')
       .orderBy('taak.id')
       .execute();
+    const toewijzingen = await toewijzingenVan(
+      db,
+      rijen.filter((t) => t.soort === 'overdracht').map((t) => t.melding),
+    );
     return [
-      ...terug.map((t) => ({ ...besluitTaak(t), melding: t.melding, sinds: new Date(t.getoetst_op).toISOString() })),
+      ...terug.map((t) => ({
+        ...besluitTaak(t),
+        melding: t.melding,
+        zaaknummer: t.zaaknummer,
+        sinds: new Date(t.getoetst_op).toISOString(),
+      })),
       // Wanneer de instelling veranderde, weet de app-rol niet (ADR-0051): de dag van aanbieden.
       ...opnieuw.map((t) => ({
         ...opnieuwAanbiedenTaak(t),
         melding: t.melding,
+        zaaknummer: t.zaaknummer,
         sinds: new Date(t.aangeboden_op).toISOString(),
       })),
       ...versturen.flatMap((t) =>
         // De check in migratie 0059 laat per post geen beschikking zonder tijdstip toe.
         t.vastgesteld_op === null
           ? []
-          : [{ ...versturenTaak(t), melding: t.melding, sinds: new Date(t.vastgesteld_op).toISOString() }],
+          : [
+              {
+                ...versturenTaak(t),
+                melding: t.melding,
+                zaaknummer: t.zaaknummer,
+                sinds: new Date(t.vastgesteld_op).toISOString(),
+              },
+            ],
       ),
       ...rijen.map((t) => ({
         id: t.id,
         soort: alsTaaksoort(t.soort),
         melding: t.melding,
+        zaaknummer: t.zaaknummer,
         correctieverzoek: t.correctieverzoek,
         retourbericht: alsRetourtaak(t.aanleiding, t.retourcodes),
+        vorigeConsulent: vorigeConsulent(toewijzingen.get(t.melding) ?? [], consulentId),
         sinds: new Date(t.aangemaakt).toISOString(),
       })),
     ];
@@ -375,22 +429,85 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
   /** De meldingen die aan deze consulent zijn toegewezen, in de database van de eigen gemeente. */
   async toegewezenAan(gemeente: GemeenteId, consulentId: string): Promise<MeldingRecord[]> {
     const db = this.#databases.voor(gemeente);
-    const rijen = await meldingen(db)
-      .leftJoin(teruggestuurd(db).as('terug'), 'terug.melding', 'melding.id')
-      .select('terug.volgnummer as terugversie')
-      .where('melding.toegewezen_aan', '=', consulentId)
-      .execute();
-    return rijen.map((rij) => ({
-      ...naarRecord(rij),
-      ...(rij.terugversie !== null ? { besluitTeruggestuurd: true } : {}),
+    const rijen = await meldingen(db).where('melding.toegewezen_aan', '=', consulentId).execute();
+    const taken = await this.openTakenVan(gemeente, consulentId);
+    return (await metBesluit(db, rijen)).map((melding) => ({
+      ...melding,
+      openTaken: taken.filter((taak) => taak.melding === melding.id).map((taak) => taak.soort),
     }));
+  }
+
+  /**
+   * De afgeronde meldingen van deze consulent, afgerond op of na `vanaf` (R-004): bekendgemaakt, via het portaal op de dagtekening en per
+   * post op de dag van verzending (R-030), of ingetrokken op de dag van vastleggen (R-048 van wmo-aanvraag).
+   */
+  async afgerondeVan(gemeente: GemeenteId, consulentId: string, vanaf: Kalenderdatum): Promise<AfgerondeZaak[]> {
+    const rijen = await this.#databases
+      .voor(gemeente)
+      .selectFrom('melding as m')
+      .innerJoin('aanvraag as a', 'a.melding', 'm.id')
+      .leftJoin('beschikking as b', 'b.aanvraag', 'a.id')
+      .leftJoin('beschikking_verzending as v', 'v.aanvraag', 'a.id')
+      .leftJoin('aanvraagintrekking as i', 'i.aanvraag', 'a.id')
+      .select(['m.id', 'm.zaaknummer', 'm.meldingsdatum', 'b.dagtekening', 'b.kanaal', 'v.verzonden_op', 'i.tijdstip'])
+      .where('m.toegewezen_aan', '=', consulentId)
+      .where('m.status', '=', 'afgerond')
+      .where((eb) =>
+        eb.or([
+          eb.and([eb('b.kanaal', '=', 'portaal'), eb('b.dagtekening', '>=', vanaf)]),
+          eb('v.verzonden_op', '>=', vanaf),
+          eb('i.tijdstip', '>=', new Date(`${vanaf}T00:00:00Z`)),
+        ]),
+      )
+      .execute();
+    return rijen.flatMap((rij) => {
+      const bekendgemaaktOp = rij.kanaal === 'post' ? rij.verzonden_op : rij.dagtekening;
+      const afgerondOp = rij.tijdstip === null ? bekendgemaaktOp : dagInNederland(rij.tijdstip.toISOString());
+      if (afgerondOp === null) return [];
+      return [
+        {
+          id: rij.id,
+          zaaknummer: rij.zaaknummer,
+          meldingsdatum: kalenderdatum(rij.meldingsdatum),
+          afgerondOp: kalenderdatum(afgerondOp),
+          wijze: rij.tijdstip === null ? 'besluit bekendgemaakt' : 'aanvraag ingetrokken',
+        },
+      ];
+    });
   }
 
   /** De meldingen die bij een van deze teams liggen, in de database van de eigen gemeente (ADR-0020). */
   async bijTeams(gemeente: GemeenteId, teams: readonly string[]): Promise<MeldingRecord[]> {
     if (teams.length === 0) return [];
-    const rijen = await meldingen(this.#databases.voor(gemeente)).where('melding.team', 'in', teams).execute();
-    return rijen.map(naarRecord);
+    const db = this.#databases.voor(gemeente);
+    return metBesluit(db, await meldingen(db).where('melding.team', 'in', teams).execute());
+  }
+
+  /** Van een poging leest de app-rol alleen bericht en uitkomst (migratie 0074; R-021, AUD-045). */
+  async openKennisgevingen(gemeente: GemeenteId, teams: readonly string[]): Promise<OpenKennisgeving[]> {
+    if (teams.length === 0) return [];
+    const rijen = await this.#databases
+      .voor(gemeente)
+      .selectFrom('bericht as b')
+      .innerJoin('melding as m', 'm.id', 'b.melding')
+      .select(['m.id', 'm.zaaknummer', 'b.toegankelijk_op'])
+      .where('m.team', 'in', teams)
+      .where(({ exists, not, selectFrom }) =>
+        not(
+          exists(
+            selectFrom('kennisgevingverzending as v')
+              .select('v.bericht')
+              .whereRef('v.bericht', '=', 'b.id')
+              .where('v.uitkomst', '<>', 'mislukt'),
+          ),
+        ),
+      )
+      .execute();
+    return rijen.map((r) => ({
+      zaak: r.id,
+      zaaknummer: r.zaaknummer,
+      toegankelijkOp: r.toegankelijk_op.toISOString(),
+    }));
   }
 
   /**

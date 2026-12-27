@@ -204,6 +204,8 @@ describe('/portaal/jeugd', () => {
       aanvraag(sleutel, { ouder: 'P-1' }),
       aanvraag(TESTKINDEREN.kyona.bsn),
       aanvraag(sleutel, { hulpvraag: ' ' }),
+      // Zonder instemming met berichten komt er geen mail, dus hoort er ook geen adres bij.
+      aanvraag(sleutel, { emailadres: 'karolien@example.org' }),
       {},
     ]) {
       const { status, body: antwoord } = await vraag('/aanvragen', token, body);
@@ -215,13 +217,17 @@ describe('/portaal/jeugd', () => {
     expect(opslag.audit).toEqual([]);
   });
 
-  it('een onbekende voorziening en een gemeente zonder Jeugdteam: 422 met een reden', async () => {
+  it('een onbekende voorziening, een ongeldig e-mailadres en een gemeente zonder Jeugdteam: 422 met een reden', async () => {
     const token = await ouder('karolien');
     const sleutel = await sleutelVanKyona();
     expect(await vraag('/aanvragen', token, aanvraag(sleutel, { voorziening: 'verblijf' }))).toMatchObject({
       status: 422,
       body: { reden: 'onbekende voorziening' },
     });
+    const metAdres = aanvraag(sleutel, { instemmingPortaal: true, emailadres: 'karolien@' });
+    const ongeldig = await vraag('/aanvragen', token, metAdres);
+    expect(ongeldig).toMatchObject({ status: 422, body: { reden: 'geen geldig e-mailadres' } });
+    expect(JSON.stringify(ongeldig.body)).not.toContain('karolien@');
     opslag.team = undefined;
     expect(await vraag('/aanvragen', token, aanvraag(sleutel))).toMatchObject({
       status: 422,

@@ -81,10 +81,11 @@ const GELDIG = {
 };
 
 describe('migratie 0037: de bewaarcategorieën van de gemeente', () => {
-  it('de app-rol leest alleen; de kennisgever, teambeheer en de ketenverzender krijgen niets', async () => {
+  it('de app-rol en sinds migratie 0078 het beheer lezen alleen; de kennisgever en de ketenverzender krijgen niets', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       expect(await rechten(trx, 'app_vlietdorp')).toBe('S');
-      for (const rol of ['kennisgever_vlietdorp', 'teambeheer_vlietdorp', 'ketenverzender_vlietdorp']) {
+      expect(await rechten(trx, 'teambeheer_vlietdorp')).toBe('S');
+      for (const rol of ['kennisgever_vlietdorp', 'ketenverzender_vlietdorp']) {
         expect(await rechten(trx, rol)).toBe('');
       }
     });
@@ -97,6 +98,8 @@ describe('migratie 0037: de bewaarcategorieën van de gemeente', () => {
         nummer: '8.1.1',
         omschrijving: 'Wmo-voorziening verstrekt',
         bewaartermijn_jaren: 15,
+        // Migratie 0110: een termijn in weken bestaat alleen bij Inkomen.
+        bewaartermijn_weken: null,
         grondslag: 'Wmo 2015 art. 5.3.4',
         resultaat: 'verstrekt',
         // Migratie 0053: elke categorie hoort bij een domein.

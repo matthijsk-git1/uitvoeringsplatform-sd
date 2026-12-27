@@ -1,4 +1,10 @@
-import { type Herverdeelreden, type Redenfout, toetsReden } from '../../herverdeling/domain/reden.js';
+import {
+  type Herverdeelreden,
+  type Redenfout,
+  toetsReden,
+  toetsRedenBijToewijzing,
+  type Toewijsredenfout,
+} from '../../herverdeling/domain/reden.js';
 
 // R-041 Behandelen: wie de zaak heeft (docs/context/jeugd/regels.md). Eigen productregel [P], geen wettelijke eis. Zonder
 // framework, klok of opslag.
@@ -32,11 +38,38 @@ export function standVan(
 }
 
 /** De invoerfouten bij toewijzen, als vaste waarden (422 met `reden`). */
-export type Toewijsfout =
-  | 'consulent ontbreekt'
-  | Redenfout
-  | 'reden hoort niet bij een eerste toewijzing'
-  | 'nieuwe consulent is dezelfde als de huidige';
+export type Toewijsfout = 'consulent ontbreekt' | Toewijsredenfout | 'nieuwe consulent is dezelfde als de huidige';
+
+/** De invoerfouten bij werk overdragen in één keer; dezelfde woorden als bij de Wmo (R-010). */
+export type Overdraagfout =
+  Redenfout | 'vorige consulent ontbreekt' | 'consulent ontbreekt' | 'nieuwe consulent is dezelfde als de vorige';
+
+export type Overdraagtoets =
+  | {
+      readonly geldig: true;
+      readonly van: string;
+      readonly naar: string;
+      readonly reden: Herverdeelreden;
+      readonly toelichting: string | null;
+    }
+  | { readonly geldig: false; readonly fout: Overdraagfout };
+
+/** Klopt de invoer bij werk overdragen? Eén fout per keer: eerst de reden, dan van wie, dan naar wie. */
+export function toetsOverdracht(invoer: {
+  readonly van?: string | undefined;
+  readonly naar?: string | undefined;
+  readonly reden?: string | undefined;
+  readonly toelichting?: string | undefined;
+}): Overdraagtoets {
+  const reden = toetsReden(invoer.reden, invoer.toelichting);
+  if (!reden.geldig) return reden;
+  const van = invoer.van?.trim() ?? '';
+  const naar = invoer.naar?.trim() ?? '';
+  if (van === '') return { geldig: false, fout: 'vorige consulent ontbreekt' };
+  if (naar === '') return { geldig: false, fout: 'consulent ontbreekt' };
+  if (van === naar) return { geldig: false, fout: 'nieuwe consulent is dezelfde als de vorige' };
+  return { ...reden, van, naar };
+}
 
 export interface Toewijsinvoer {
   /** Leeg als er niemand is gekozen. */
@@ -51,17 +84,9 @@ export type Toewijstoets =
 
 /** Klopt de invoer bij wie de zaak nu heeft (null als niemand)? */
 export function toetsToewijzing(huidig: string | null, invoer: Toewijsinvoer): Toewijstoets {
-  const reden = invoer.reden?.trim() ?? '';
-  const toelichting = invoer.toelichting?.trim() ?? '';
   if (invoer.naar === '') return { geldig: false, fout: 'consulent ontbreekt' };
-  if (huidig === null) {
-    if (reden !== '' || toelichting !== '') {
-      return { geldig: false, fout: 'reden hoort niet bij een eerste toewijzing' };
-    }
-    return { geldig: true, reden: null, toelichting: null };
-  }
   if (invoer.naar === huidig) return { geldig: false, fout: 'nieuwe consulent is dezelfde als de huidige' };
-  return toetsReden(reden, toelichting);
+  return toetsRedenBijToewijzing(huidig, invoer.reden, invoer.toelichting);
 }
 
 /** De volgorde van een werkvoorraad van Jeugd: wat het eerst besloten moet zijn bovenaan; zonder einddatum onderaan. */

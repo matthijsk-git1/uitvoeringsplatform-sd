@@ -2,6 +2,7 @@
 // voorbeelden van het portaal in het schermenboek: geen kopie die uit de pas kan lopen.
 import { ONDERWERPEN } from '../../../api/src/wmo-melding/domain/verslag';
 import { type Onderwerp, type Verslag, verslagSchema } from '../bff/verslag';
+import { kees } from './client';
 
 // Voorbeelden van het verslag van het onderzoek (W4), zoals de BFF ze geeft (`GET /api/meldingen/:id/verslag`).
 // Alleen synthetisch, met vaste datums. De componenttests en het schermenboek lezen dezelfde voorbeelden;
@@ -27,9 +28,11 @@ function zeven(invulling: Partial<Record<Onderwerp['letter'], Invulling>> = {}):
   });
 }
 
-/** Nog geen verslag: de zeven lege onderwerpen met de wettekst (de API schrijft dan geen auditregel). */
+/** Nog geen verslag: de zeven lege onderwerpen met de wettekst, en van wie de zaak is. */
 export const geenVerslag: Verslag = {
   melding: 'M-1',
+  zaaknummer: '2026-000001',
+  cliënt: kees,
   verslag: null,
   status: 'concept',
   conceptversie: null,
@@ -44,6 +47,8 @@ export const geenVerslag: Verslag = {
  */
 export const concept: Verslag = {
   melding: 'M-1',
+  zaaknummer: '2026-000001',
+  cliënt: kees,
   verslag: 'V-1',
   status: 'concept',
   conceptversie: 1,

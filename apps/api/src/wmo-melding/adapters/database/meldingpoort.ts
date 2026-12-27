@@ -3,7 +3,9 @@ import type { Schema } from '../../../database/schema.js';
 import type { Meldingpoort } from '../../application/meldingpoort.js';
 import { parseStatus } from '../../domain/status.js';
 import { alsRetourtaak } from '../../domain/taak.js';
+import { cliëntVan } from './client-lezen.js';
 import { onderwerpenVan, versiesVan } from './verslag-opslag.js';
+import { laatsteVerslagversies } from './verslagversies-lezen.js';
 
 /**
  * De poort van wmo-melding voor de context wmo-aanvraag (ADR-0037, optie 1A), binnen de transactie van de aanroeper,
@@ -16,7 +18,7 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
     vergrendelMelding: async (id) => {
       const rij = await trx
         .selectFrom('melding')
-        .select(['id', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'])
+        .select(['id', 'zaaknummer', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'])
         .where('id', '=', id)
         .forNoKeyUpdate()
         .executeTakeFirst();
@@ -29,6 +31,7 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
         .executeTakeFirst();
       return {
         id: rij.id,
+        zaaknummer: rij.zaaknummer,
         meldingsdatum: rij.meldingsdatum,
         toegewezenAan: rij.toegewezen_aan,
         status: parseStatus(rij.status),
@@ -36,15 +39,7 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
         eersteVerstrekking: eerste?.eerste ? new Date(eerste.eerste).toISOString() : null,
       };
     },
-    cliëntVan: async (melding) =>
-      (
-        await trx
-          .selectFrom('betrokkenheid')
-          .select('persoon')
-          .where('melding', '=', melding)
-          .where('rol', '=', 'cliënt')
-          .executeTakeFirst()
-      )?.persoon,
+    cliëntVan: (melding) => cliëntVan(trx, melding),
     heeftInstemming: async (persoon) =>
       (await trx.selectFrom('instemming_portaal').select('id').where('persoon', '=', persoon).executeTakeFirst()) !==
       undefined,
@@ -99,17 +94,12 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
         onderwerpen: await onderwerpenVan(trx, kop.id, laatste.versie),
       };
     },
-    laatsteVerslagversies: async (meldingen) => {
+    zaaknummers: async (meldingen) => {
       if (meldingen.length === 0) return new Map();
-      const rijen = await trx
-        .selectFrom('verslagversie')
-        .innerJoin('verslag', 'verslag.id', 'verslagversie.verslag')
-        .select(['verslag.melding', (eb) => eb.fn.max('verslagversie.versie').as('versie')])
-        .where('verslag.melding', 'in', meldingen)
-        .groupBy('verslag.melding')
-        .execute();
-      return new Map(rijen.map((r) => [r.melding, r.versie]));
+      const rijen = await trx.selectFrom('melding').select(['id', 'zaaknummer']).where('id', 'in', meldingen).execute();
+      return new Map(rijen.map((r) => [r.id, r.zaaknummer]));
     },
+    laatsteVerslagversies: (meldingen) => laatsteVerslagversies(trx, meldingen),
     aantalOpenCorrectieverzoeken: async (melding) => {
       const { aantal } = await trx
         .selectFrom('correctieverzoek')

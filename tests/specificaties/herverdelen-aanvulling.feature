@@ -65,6 +65,17 @@ Functionaliteit: Herverdelen van een melding, aanvulling
     Als "Fatima" haar werkvoorraad bekijkt
     Dan ziet zij melding "M-1" niet
 
+  # --- De taak na meer dan één overdracht -------------------------------------------
+
+  # R-010, GC-246 (AUD-067, akkoord van Matthijs op 2026-12-25): alleen de laatste overdracht is een open taak; de taak
+  # noemt de consulent van wie de melding kwam.
+  Scenario: Na twee keer herverdelen is er één open taak, met de vorige consulent
+    Gegeven "Daan" is consulent in "Team Noord"
+    En melding "M-1" bij "Team Noord" is toegewezen aan "Fatima"
+    En "Tara" heeft melding "M-1" herverdeeld naar "Daan" met reden "afwezig"
+    Als "Tara" melding "M-1" herverdeelt naar "Fatima" met reden "te hoge belasting"
+    Dan heeft "Fatima" één open taak voor de overdracht van melding "M-1", met "Daan" als vorige consulent
+
 # Niet opgenomen
 # - Herverdelen van een afgeronde melding: een [Q] in R-010 (vervolgcases in GC-044).
 # - Of een afwezige consulent toegang houdt tot een afgeronde melding: een [Q] in R-010 (GC-047, twijfels-briefing-c.md).

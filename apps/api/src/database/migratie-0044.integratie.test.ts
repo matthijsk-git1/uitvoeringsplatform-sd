@@ -2,6 +2,7 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import { maakInkomenLeeg } from '../testhulp/inkomen.testhulp.js';
 import { maakJeugdLeeg } from '../testhulp/jeugd.testhulp.js';
 import * as m0044 from './migraties/0044-domein-bij-team.js';
 import type { Schema } from './schema.js';
@@ -58,7 +59,7 @@ async function foutVan(trx: Transaction<Schema>, opdracht: () => Promise<unknown
 const ID = 'proef-0044';
 
 describe('migratie 0044: een team hoort bij één domein', () => {
-  it('zonder opgave van de Wmo; Jeugd kan; een ander domein niet', async () => {
+  it('zonder opgave van de Wmo; Jeugd kan; een onbekend domein niet', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       await trx.insertInto('team').values({ id: ID, naam: 'Proef' }).execute();
       await trx
@@ -73,7 +74,7 @@ describe('migratie 0044: een team hoort bij één domein', () => {
       const fout = await foutVan(trx, () =>
         trx
           .insertInto('team')
-          .values({ id: `${ID}-x`, naam: 'Proef', domein: 'inkomen' })
+          .values({ id: `${ID}-x`, naam: 'Proef', domein: 'schuldhulp' })
           .execute(),
       );
       expect(fout).toContain('team_domein_geldig');
@@ -96,6 +97,9 @@ describe('migratie 0044: een team hoort bij één domein', () => {
 
   it('up mag twee keer; down mag twee keer, en weigert zolang er een team van een ander domein is', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      // Een andere test kan een team van Jeugd of Inkomen met aanvragen hebben achtergelaten (LES-0011); alleen binnen deze transactie weg. Inkomen al
+      // vóór up, want deze migratie kent dat domein nog niet.
+      await maakInkomenLeeg(trx);
       await m0044.up(trx);
       await m0044.up(trx);
       await trx
@@ -103,7 +107,6 @@ describe('migratie 0044: een team hoort bij één domein', () => {
         .values({ id: `${ID}-j`, naam: 'Proef Jeugd', domein: 'jeugd' })
         .execute();
       expect(await foutVan(trx, () => m0044.down(trx))).toContain('teams van een ander domein');
-      // Een andere test kan een Jeugdteam met aanvragen hebben achtergelaten (LES-0011); alleen binnen deze transactie weg.
       await maakJeugdLeeg(trx);
       await sql`update gemeente_instelling set jeugdteam = null`.execute(trx);
       await sql`delete from team where domein <> 'wmo'`.execute(trx);

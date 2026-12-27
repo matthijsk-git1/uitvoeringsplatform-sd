@@ -25,9 +25,9 @@ export const scherm: Scherm = {
   toestanden: [
     {
       naam: 'terug-naar-vandaag',
-      beschrijving: 'Vanuit de gevonden zaak M-550 terug naar de eerdere termijnkeuze Vandaag',
+      beschrijving: 'Vanuit de gevonden zaak 2026-000550 terug naar de eerdere termijnkeuze Vandaag',
       adres: `${adres('M-550')}#werkvoorraad-vandaag`,
-      bff: { 'GET /api/meldingen/M-550': ok({ ...meldingZonderHulpvraag, id: 'M-550' }) },
+      bff: { 'GET /api/meldingen/M-550': ok({ ...meldingZonderHulpvraag, id: 'M-550', zaaknummer: '2026-000550' }) },
       klaar: (pagina) => pagina.getByRole('region', { name: 'Termijnen' }),
     },
     {
@@ -39,7 +39,7 @@ export const scherm: Scherm = {
         [`GET /api/meldingen/${meldingInBehandeling.id}`]: ok(meldingInBehandeling),
         'GET /api/ik': ok(consulentC15),
       },
-      klaar: (pagina) => pagina.getByRole('table', { name: `Taken bij melding ${meldingInBehandeling.id}` }),
+      klaar: (pagina) => pagina.getByRole('region', { name: 'Eerst nodig' }),
     },
     {
       naam: 'afgehandelde-taken',
@@ -50,14 +50,14 @@ export const scherm: Scherm = {
         'GET /api/ik': ok(consulentC15),
       },
       handeling: (pagina) => pagina.getByText('Afgehandelde taken (1)').click(),
-      klaar: (pagina) => pagina.getByRole('table', { name: 'Afgehandelde taken bij melding M-1' }),
+      klaar: (pagina) => pagina.getByRole('table', { name: 'Afgehandelde taken bij melding 2026-000001' }),
     },
     {
       naam: 'nieuw',
       beschrijving: 'Een nieuwe melding, met de knop Oppakken',
       adres: adres(nieuweMelding.id),
       bff: { [`GET /api/meldingen/${nieuweMelding.id}`]: ok(nieuweMelding) },
-      klaar: (pagina) => pagina.getByRole('button', { name: `Oppakken melding ${nieuweMelding.id}` }),
+      klaar: (pagina) => pagina.getByRole('button', { name: `Oppakken melding ${nieuweMelding.zaaknummer}` }),
     },
     {
       naam: 'opgepakt',
@@ -68,7 +68,8 @@ export const scherm: Scherm = {
           ok({ ...nieuweMelding, status: eerder.includes(opgepakt) ? 'in behandeling' : 'nieuw' }),
         [opgepakt]: ok({ id: nieuweMelding.id, status: 'in behandeling' }),
       },
-      handeling: (pagina) => pagina.getByRole('button', { name: `Oppakken melding ${nieuweMelding.id}` }).click(),
+      handeling: (pagina) =>
+        pagina.getByRole('button', { name: `Oppakken melding ${nieuweMelding.zaaknummer}` }).click(),
       klaar: (pagina) => pagina.getByRole('status').getByText('is opgepakt'),
     },
     {
@@ -79,7 +80,8 @@ export const scherm: Scherm = {
         [`GET /api/meldingen/${nieuweMelding.id}`]: ok(nieuweMelding),
         [opgepakt]: { status: 503, headers: { 'Retry-After': '2' } },
       },
-      handeling: (pagina) => pagina.getByRole('button', { name: `Oppakken melding ${nieuweMelding.id}` }).click(),
+      handeling: (pagina) =>
+        pagina.getByRole('button', { name: `Oppakken melding ${nieuweMelding.zaaknummer}` }).click(),
       klaar: (pagina) => pagina.getByRole('status').getByText(/is niet gelukt/),
     },
     {

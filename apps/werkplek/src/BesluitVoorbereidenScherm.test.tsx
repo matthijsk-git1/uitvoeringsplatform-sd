@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
@@ -18,6 +18,7 @@ import {
   teruggestuurd,
   vastgesteldTeVersturen,
   vervallenDoorInrichting,
+  vervallenDoorProduct,
   wachtOpToets,
   wachtOpVaststellen,
   zonderAanvraag,
@@ -55,19 +56,20 @@ beforeEach(() => {
 });
 
 describe('het scherm zelf', () => {
-  it('één verzoek bij het openen; de doelbalk noemt besluit voorbereiden; de link terug houdt de peildatum', async () => {
+  it('één verzoek bij het openen; de doelbalk noemt besluit voorbereiden; de link naar het overzicht houdt de peildatum', async () => {
     bff.routes[BESCHIKKING] = ok(zonderConcept);
     open('?peildatum=2026-11-18');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Besluit bij melding M-6' })).toBeDefined();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Melding 2026-000006, besluit' })).toBeDefined();
+    expect(screen.getByText('Cliënt: Kees de Hoop, geboren op 19 april 1967')).toBeDefined();
     expect(screen.getByText('Doel: besluit voorbereiden.')).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Terug naar de melding' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Overzicht' }).getAttribute('href')).toBe(
       '/meldingen/M-6?peildatum=2026-11-18',
     );
     // De kop staat er al voor het verzoek vertrekt: wacht op de inhoud, tel daarna.
     await kaart('Wat je invult');
     expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => `${v.methode} ${v.pad}`)).toEqual([
-      BESCHIKKING,
+      `${BESCHIKKING}?peildatum=2026-11-18`,
     ]);
   });
 
@@ -77,7 +79,7 @@ describe('het scherm zelf', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Deze melding is niet gevonden of niet aan jou toegewezen.',
     );
-    expect(screen.queryByRole('button')?.textContent).toBe('Uitloggen');
+    expect(screen.getAllByRole('button').map((knop) => knop.textContent)).toEqual(['Uitloggen', 'Meer over dit doel']);
   });
 
   it('de API antwoordt niet goed (500): een fout', async () => {
@@ -465,7 +467,50 @@ describe('de conceptbeschikking (R-028)', () => {
     expect(verzoekenNaar(OPSLAAN)[1]?.body).toMatchObject({ conceptversie: 1, motivering: 'Mijn synthetische tekst' });
   });
 
-  it.each([401, 403, 404])('vergelijking geweigerd (%i): toon geen dossiergegevens', async (status) => {
+  it('sessie verlopen (401): de tekst blijft staan, en na opnieuw inloggen lukt opslaan alsnog (AUD-064)', async () => {
+    bff.routes[BESCHIKKING] = ok(zonderConcept);
+    bff.routes[OPSLAAN] = () => ({ status: 401 });
+    open();
+    await kaart('Wat je invult');
+    fireEvent.change(veld('Motivering'), { target: { value: 'Mijn synthetische tekst' } });
+    const bewaar = () => fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+    bewaar();
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Je sessie is verlopen. Het concept is niet opgeslagen. Wat je invulde, staat nog op dit scherm.',
+    );
+    expect(veld('Motivering').value).toBe('Mijn synthetische tekst');
+
+    bff.routes[OPSLAAN] = ok(conceptVolledig);
+    bewaar();
+    await screen.findByText('Het concept is opgeslagen.');
+    expect(verzoekenNaar(OPSLAAN)[1]?.body).toMatchObject({ motivering: 'Mijn synthetische tekst' });
+  });
+
+  it('sessie verlopen bij het vergelijken (401): de tekst blijft staan (AUD-064)', async () => {
+    bff.routes[BESCHIKKING] = ok(zonderConcept);
+    bff.routes[OPSLAAN] = () => ({ status: 409, lichaam: { reden: 'concept veranderd' } });
+    open();
+    await kaart('Wat je invult');
+    bff.routes[BESCHIKKING] = () => ({ status: 401 });
+    fireEvent.change(veld('Motivering'), { target: { value: 'Mijn synthetische tekst' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Je sessie is verlopen.');
+    expect(veld('Motivering').value).toBe('Mijn synthetische tekst');
+    expect(screen.queryByRole('button', { name: 'Verder met mijn invoer' })).toBeNull();
+  });
+
+  it.each([403, 404])('toegang vervallen bij het opslaan (%i): toon geen dossiergegevens', async (status) => {
+    bff.routes[BESCHIKKING] = ok(zonderConcept);
+    bff.routes[OPSLAAN] = () => ({ status });
+    open();
+    await kaart('Wat je invult');
+    fireEvent.change(veld('Motivering'), { target: { value: 'Mijn synthetische tekst' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('geen toegang meer');
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it.each([403, 404])('vergelijking geweigerd (%i): toon geen dossiergegevens', async (status) => {
     bff.routes[BESCHIKKING] = ok(zonderConcept);
     bff.routes[OPSLAAN] = () => ({ status: 409, lichaam: { reden: 'concept veranderd' } });
     open();
@@ -585,7 +630,9 @@ describe('de conceptbeschikking (R-028)', () => {
     bff.routes[AANBIEDEN] = ok(wachtOpToets);
     open();
 
-    const uitleg = within(await kaart('Stand')).getByText(/^Aanbieding vervallen \(versie 2/);
+    expect(within(await kaart('Stand')).getByText(/^Aanbieding vervallen \(versie 2/)).toBeDefined();
+    const uitleg = await kaart('Eerst nodig');
+    expect(uitleg.textContent).toContain('Houdt het besluit tegen: aanbieding vervallen.');
     expect(uitleg.textContent).toContain('een nieuwe versie van het verslag verstrekt');
     // Het scherm biedt niet uit zichzelf aan.
     expect(verzoekenNaar(AANBIEDEN)).toHaveLength(0);
@@ -600,12 +647,40 @@ describe('de conceptbeschikking (R-028)', () => {
     bff.routes[AANBIEDEN] = ok(wachtOpToets);
     open();
 
-    const uitleg = within(await kaart('Stand')).getByText(/^Aanbieding vervallen \(versie 2/);
+    expect(within(await kaart('Stand')).getByText(/^Aanbieding vervallen \(versie 2/)).toBeDefined();
+    const uitleg = await kaart('Eerst nodig');
+    expect(uitleg.textContent).toContain('Houdt het besluit tegen: aanbieding vervallen.');
     expect(uitleg.textContent).toContain('wijzigde de gemeente de toets of wie het besluit ondertekent');
     expect(uitleg.textContent).not.toContain('verslag');
     fireEvent.click(screen.getByRole('button', { name: 'Aanbieden voor de toets' }));
 
     await screen.findByText(/is aangeboden voor de toets/);
+  });
+
+  it('aanbieding vervallen doordat het product stopt: tot wanneer het kan, en weigert de API, dan staat dat bij de ingangsdatum (GC-248)', async () => {
+    bff.routes[BESCHIKKING] = ok(vervallenDoorProduct);
+    bff.routes[AANBIEDEN] = () => ({ status: 422, lichaam: { message: 'een zin', reden: 'product beëindigd' } });
+    open();
+
+    expect(within(await kaart('Stand')).getByText(/^Aanbieding vervallen \(versie 2/)).toBeDefined();
+    const uitleg = await kaart('Eerst nodig');
+    expect(uitleg.textContent).toContain('Houdt het besluit tegen: aanbieding vervallen.');
+    expect(uitleg.textContent).toContain('een laatste dag vast voor dit product: 30 november 2026');
+    expect(veld('Ingangsdatum').getAttribute('aria-describedby')).not.toBeNull();
+    expect(screen.getByText(/^Uiterlijk 30 november 2026\./)).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aanbieden voor de toets' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'De ingangsdatum ligt na de laatste dag van het product. Kies een eerdere ingangsdatum. Het concept is niet aangeboden.',
+    );
+    expect(veld('Ingangsdatum').getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('zonder laatste dag staat er niets bij de ingangsdatum', async () => {
+    bff.routes[BESCHIKKING] = ok(wachtOpToets);
+    open();
+    await kaart('Wat je invult');
+    expect(screen.queryByText(/^Uiterlijk /)).toBeNull();
   });
 
   it('teruggestuurd: de reden van de toetser, en geen knop Aanbieden tot er een nieuwe versie is', async () => {
@@ -614,7 +689,11 @@ describe('de conceptbeschikking (R-028)', () => {
 
     const stand = await kaart('Stand');
     expect(within(stand).getByText(/^Teruggestuurd na de toets/)).toBeDefined();
-    expect(within(stand).getByText(teruggestuurd.teruggestuurd?.reden ?? '')).toBeDefined();
+    const eerst = await kaart('Eerst nodig');
+    expect(within(eerst).getByText(teruggestuurd.teruggestuurd?.reden ?? '')).toBeDefined();
+    // Van de reden meteen naar het veld waar je het herstelt.
+    fireEvent.click(within(eerst).getByRole('button', { name: 'Naar de motivering' }));
+    await waitFor(() => expect(document.activeElement).toBe(veld('Motivering')));
     expect(screen.queryByRole('button', { name: 'Aanbieden voor de toets' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Concept opslaan' })).toBeDefined();
   });
@@ -906,6 +985,22 @@ describe('een aanvraag intrekken (R-048)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Per telefoon' }));
     await klik(VASTLEGGEN);
   }
+
+  it('minder vaak nodig, dus dicht; met de link van de zaak staat het open, met de focus erbij (AUD-060)', async () => {
+    const formulier = async () =>
+      (await screen.findByRole('region', { name: 'Minder vaak nodig' })).querySelector('details');
+    open();
+    expect((await formulier())?.open).toBe(false);
+    cleanup();
+
+    open('#aanvraag-intrekken');
+    // Het scherm opent het blok en zet de focus pas nadat het blok in beeld staat.
+    const blok = await formulier();
+    await waitFor(() => {
+      expect(blok?.open).toBe(true);
+      expect(document.activeElement?.textContent).toBe('Aanvraag intrekken');
+    });
+  });
 
   it('de dag en de manier, dan bevestigen met het gevolg; daarna de stand ingetrokken (GC-203)', async () => {
     open();

@@ -6,10 +6,16 @@ import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
 import type { OpgeslagenTaak } from '../domain/taak.js';
 import { type Geheugenmelding, GeheugenVerdeelopslag } from './geheugen-verdeelopslag.testhulp.js';
-import { MeldingHerverdelen, OngeldigeInvoer, ToewijzingVeranderd } from './melding-herverdelen.js';
+import {
+  type InvoerMetReden,
+  MeldingHerverdelen,
+  OngeldigeInvoer,
+  ToewijzingVeranderd,
+} from './melding-herverdelen.js';
 import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import { MeldingVerdelen } from './melding-verdelen.js';
 import { WerkOverdragen } from './werk-overdragen.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 // Golden cases GC-044 t/m GC-049: herverdelen en overdragen door de teamleider (R-010;
 // besluiten-briefing-c.md; ADR-0027). Gemeente Vlietdorp, team T-V1 met teamleider TL-1 en de
@@ -73,10 +79,12 @@ function inzienOp(
   opslag: GeheugenVerdeelopslag,
   audit: { gemeente: GemeenteId; regel: AuditRegel }[],
   taken: readonly OpgeslagenTaak[] = [],
+  namen: Readonly<Record<string, string>> = {},
 ) {
   const gelezen = () =>
     opslag.meldingen.map((m) => ({
       id: m.id,
+      zaaknummer: zaaknummerBij(m.id),
       meldingsdatum: m.meldingsdatum,
       toegewezenAan: m.toegewezenAan,
       status: m.status,
@@ -92,11 +100,15 @@ function inzienOp(
     () => kalenderdatum('2026-11-16'),
     {
       inhoud: async () => ({
+        cliënt: null,
         reactietijden: [],
         correctietijden: [],
         documenttijden: [],
         hulpvraag: null,
         eersteVerstrekking: null,
+        toewijzingen: opslag.toewijzingen.flatMap((t) =>
+          t.consulent === null ? [] : [{ consulent: t.consulent, naam: namen[t.consulent] ?? null }],
+        ),
         taken,
       }),
     },
@@ -224,7 +236,7 @@ describe('herverdelen en overdragen (golden cases GC-044 t/m GC-049)', () => {
   it('GC-047: overdragen bij afwezigheid: M-1 en M-2 naar C-20, M-3 (afgerond) blijft bij C-15', async () => {
     const { opslag, overgedragen } = await na047();
 
-    expect(overgedragen.meldingen).toEqual(['M-1', 'M-2']);
+    expect(overgedragen.meldingen.map((m) => m.id)).toEqual(['M-1', 'M-2']);
     expect(vind(opslag, 'M-1')).toMatchObject({ toegewezenAan: 'C-20', status: 'nieuw', team: 'T-V1' });
     expect(vind(opslag, 'M-2')).toMatchObject({ toegewezenAan: 'C-20', status: 'in behandeling', team: 'T-V1' });
     expect(vind(opslag, 'M-3')).toMatchObject({ toegewezenAan: 'C-15', status: 'afgerond', team: 'T-V1' });
@@ -443,10 +455,40 @@ describe('herverdelen en overdragen: randgevallen (R-010)', () => {
   it('een melding zonder toewijzing valt niet onder die toets: herverdelen gaat door', async () => {
     const { opslag, herverdelen } = vlietdorpT_V1([melding('M-1', { toegewezenAan: null, status: 'nieuw' })]);
 
-    await herverdelen.herverdeel(tl1, 'M-1', { van: null, naar: 'C-20', reden: 'te hoge belasting' });
+    await herverdelen.herverdeel(tl1, 'M-1', { van: null, naar: 'C-20' });
 
     expect(vind(opslag, 'M-1')?.toegewezenAan).toBe('C-20');
     expect(handelingen(opslag)).toEqual(['herverdelen']);
+  });
+
+  it('GC-246: drie keer in andere handen geeft één open taak, met de vorige consulent; toewijzen vraagt geen reden (AUD-067)', async () => {
+    const { opslag, herverdelen, overdragen } = vlietdorpT_V1([melding('M-1', { toegewezenAan: null })]);
+    opslag.teamleden.push({ team: 'T-V1', medewerker: 'C-21', rol: 'consulent' });
+    const namen = { 'C-15': 'Fatima El Amrani', 'C-20': 'Daan Vermeer' };
+    const gezien = async (consulent: string) => {
+      const taken = opslag.taken.map((t, i) => ({ ...t, id: `T-${i}`, correctieverzoek: null, afgehandeld: null }));
+      const medewerker = { id: consulent, gemeente: vlietdorp, rollen: ['consulent'] };
+      const detail = await inzienOp(opslag, [], taken, namen).inzien(medewerker, 'M-1');
+      return {
+        taken: detail.taken.map((t) => [t.id, t.soort, t.status]),
+        vorige: detail.vorigeConsulent,
+      };
+    };
+
+    const metReden = await fout(
+      herverdelen.herverdeel(tl1, 'M-1', { van: null, naar: 'C-15', reden: 'anders', toelichting: 'x' }),
+    );
+    expect((metReden as InvoerMetReden).reden).toBe('reden hoort niet bij een eerste toewijzing');
+    await herverdelen.herverdeel(tl1, 'M-1', { van: null, naar: 'C-15', reden: '', toelichting: ' ' });
+    expect(opslag.toewijzingen).toMatchObject([{ consulent: 'C-15', reden: null, toelichting: null }]);
+    expect(await gezien('C-15')).toEqual({ taken: [['T-0', 'overdracht', 'open']], vorige: null });
+
+    const zonderReden = await fout(herverdelen.herverdeel(tl1, 'M-1', { van: 'C-15', naar: 'C-20' }));
+    expect((zonderReden as InvoerMetReden).reden).toBe('reden ontbreekt');
+    await herverdelen.herverdeel(tl1, 'M-1', { van: 'C-15', naar: 'C-20', reden: 'te hoge belasting' });
+    await overdragen.draagOver(tl1, 'T-V1', { van: 'C-20', naar: 'C-21', reden: 'afwezig' });
+
+    expect(await gezien('C-21')).toEqual({ taken: [['T-2', 'overdracht', 'open']], vorige: { naam: 'Daan Vermeer' } });
   });
 
   describe('besluit 11: de melding ligt intussen bij een ander (T6, W7; ADR-0027, aanvulling 2026-12-06; V-HV1)', () => {

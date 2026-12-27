@@ -29,10 +29,13 @@ import type { ZaakVoorBewaring } from './bewaring-afleiden.js';
 // vernietigt hier niets (R-036).
 
 const DOEL: Doel = 'bewaartermijn bewaken';
+const ZAKEN_TEGELIJK = 500;
 
 /** Een afgeronde zaak die op de lijst kan staan, voordat de audit is gelezen. */
 export interface Kandidaat {
   readonly melding: string;
+  /** Het zaaknummer (R-051). */
+  readonly zaaknummer: string;
   /** De dag waarop de beschikking is bekendgemaakt. */
   readonly bekendgemaaktOp: Kalenderdatum;
 }
@@ -57,13 +60,14 @@ export interface Vernietigingslijstopslag {
   categorieen(): Promise<Bewaarcategorie[]>;
   /**
    * De eerste stap van een oordeel (ADR-0033): een lock op de melding tot het einde van de transactie. Geeft het
-   * team van de melding, of undefined als de gemeente haar niet kent.
+   * team en het zaaknummer van de melding, of undefined als de gemeente haar niet kent.
    */
-  vergrendelMelding(id: string): Promise<{ readonly team: string } | undefined>;
+  vergrendelMelding(id: string): Promise<{ readonly team: string; readonly zaaknummer: string } | undefined>;
   teamrollenVan(team: string, medewerker: string): Promise<Teamrol[]>;
-  /** De zaak met haar auditregels (R-034), of undefined als de melding er niet is. */
-  zaak(melding: string): Promise<ZaakVoorBewaring | undefined>;
-  oordelen(melding: string): Promise<Vernietigingsoordeel[]>;
+  /** De zaken met hun auditregels (R-034); een melding die er niet is, ontbreekt. */
+  zaken(meldingen: readonly string[]): Promise<ReadonlyMap<string, ZaakVoorBewaring>>;
+  /** De oordelen per zaak, op volgorde; een zaak zonder oordeel ontbreekt. */
+  oordelen(meldingen: readonly string[]): Promise<ReadonlyMap<string, readonly Vernietigingsoordeel[]>>;
   voegOordeelToe(oordeel: NieuwOordeel): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
@@ -75,8 +79,10 @@ export interface Vernietigingslijsttransacties {
 
 /** Een zaak op de vernietigingslijst zoals de teamleider haar ziet: vaste velden, zonder inhoud. */
 export interface Lijstregel {
-  /** Het nummer van de zaak: het ID van de melding. */
+  /** Het ID van de melding. */
   readonly zaak: string;
+  /** Het nummer waaronder de zaak bekend is (R-051). */
+  readonly zaaknummer: string;
   readonly categorie: { readonly nummer: string; readonly omschrijving: string };
   readonly grondslag: string;
   readonly laatsteWijziging: Kalenderdatum;
@@ -92,6 +98,7 @@ export interface Lijstregel {
  */
 export const VERNIETIGINGSLIJST_VELDEN = [
   'zaak',
+  'zaaknummer',
   'categorie',
   'grondslag',
   'laatsteWijziging',
@@ -107,12 +114,14 @@ export interface Vernietigingslijst {
 
 function regelVoor(
   zaak: string,
+  zaaknummer: string,
   bewaring: BewaringVanZaak,
   toegekendTot: Kalenderdatum | null,
   stand: StandVanDeControle,
 ): Lijstregel {
   return {
     zaak,
+    zaaknummer,
     categorie: bewaring.categorie,
     grondslag: bewaring.grondslag,
     laatsteWijziging: bewaring.laatsteWijziging,
@@ -130,7 +139,11 @@ const isTeamleider = (medewerker: Medewerker): boolean =>
  * nooit eerder dan het bekendmaken (dat is zelf een vastlegging). Zo hoeft de audit alleen gelezen te worden van
  * zaken die op de lijst kunnen staan.
  */
-export function kanOpDeLijst(kandidaat: Kandidaat, kortsteTermijn: number, peildatum: Kalenderdatum): boolean {
+export function kanOpDeLijst(
+  kandidaat: Pick<Kandidaat, 'bekendgemaaktOp'>,
+  kortsteTermijn: number,
+  peildatum: Kalenderdatum,
+): boolean {
   const jaar = Number(kandidaat.bekendgemaaktOp.slice(0, 4)) + kortsteTermijn;
   return `${String(jaar).padStart(4, '0')}${kandidaat.bekendgemaaktOp.slice(4)}` < peildatum;
 }
@@ -156,20 +169,23 @@ export class VernietigingslijstBekijken {
       if (categorieen.length === 0) return [];
       const kortste = Math.min(...categorieen.map((c) => c.bewaartermijnJaren));
 
+      const nummers = new Map(
+        (await opslag.kandidaten(teams))
+          .filter((k) => kanOpDeLijst(k, kortste, peildatum))
+          .map((k) => [k.melding, k.zaaknummer]),
+      );
+      const kandidaten = [...nummers.keys()];
       const regels: Lijstregel[] = [];
-      for (const kandidaat of await opslag.kandidaten(teams)) {
-        if (!kanOpDeLijst(kandidaat, kortste, peildatum)) continue;
-        const zaak = await opslag.zaak(kandidaat.melding);
-        if (zaak === undefined) continue;
-        const bewaring = bewaringVanZaak(zaak.afhandeling, zaak.sporen, categorieen, peildatum);
-        const plaats = plaatsOpDeLijst(
-          bewaring,
-          zaak.toegekendTot,
-          await opslag.oordelen(kandidaat.melding),
-          peildatum,
-        );
-        if (bewaring === GEEN_CATEGORIE || !plaats.opDeLijst) continue;
-        regels.push(regelVoor(kandidaat.melding, bewaring, zaak.toegekendTot, plaats.stand));
+      // In delen: van elke zaak komen alle auditregels mee, en dat zijn er bij duizenden zaken te veel om tegelijk vast te houden.
+      for (let vanaf = 0; vanaf < kandidaten.length; vanaf += ZAKEN_TEGELIJK) {
+        const deel = kandidaten.slice(vanaf, vanaf + ZAKEN_TEGELIJK);
+        const oordelen = await opslag.oordelen(deel);
+        for (const [melding, zaak] of await opslag.zaken(deel)) {
+          const bewaring = bewaringVanZaak(zaak.afhandeling, zaak.sporen, categorieen, peildatum);
+          const plaats = plaatsOpDeLijst(bewaring, zaak.toegekendTot, oordelen.get(melding) ?? [], peildatum);
+          if (bewaring === GEEN_CATEGORIE || !plaats.opDeLijst) continue;
+          regels.push(regelVoor(melding, nummers.get(melding) ?? '', bewaring, zaak.toegekendTot, plaats.stand));
+        }
       }
       // Wat het langst aan de beurt is eerst; bij een gelijke dag op het nummer van de zaak.
       regels.sort(
@@ -274,10 +290,11 @@ export class VernietigingOordelen {
           if (!isTeamleiderVanTeam(await opslag.teamrollenVan(melding.team, teamleider.id))) {
             return weiger('niet gevonden');
           }
-          const zaak = await opslag.zaak(id);
+          const zaak = (await opslag.zaken([id])).get(id);
           if (zaak === undefined) return weiger('niet gevonden');
           const bewaring = bewaringVanZaak(zaak.afhandeling, zaak.sporen, await opslag.categorieen(), vandaag);
-          const plaats = plaatsOpDeLijst(bewaring, zaak.toegekendTot, await opslag.oordelen(id), vandaag);
+          const oordelen = (await opslag.oordelen([id])).get(id) ?? [];
+          const plaats = plaatsOpDeLijst(bewaring, zaak.toegekendTot, oordelen, vandaag);
           if (bewaring === GEEN_CATEGORIE || !plaats.opDeLijst) {
             return weiger(new OordeelNietMogelijk('niet op de lijst'));
           }
@@ -297,7 +314,10 @@ export class VernietigingOordelen {
             laatsteWijziging: bewaring.laatsteWijziging,
           });
           await opslag.schrijfAudit(audit(HANDELING[soort]));
-          return { regel: soort === 'akkoord' ? regelVoor(id, bewaring, zaak.toegekendTot, 'akkoord') : null };
+          return {
+            regel:
+              soort === 'akkoord' ? regelVoor(id, melding.zaaknummer, bewaring, zaak.toegekendTot, 'akkoord') : null,
+          };
         }),
       bezet,
     );

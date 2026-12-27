@@ -9,9 +9,11 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { metPeildatum } from './adres';
 import { correctieverzoekAnker, taakAnker } from './anker';
 import { toegangVerloren } from './ConceptVergelijken';
+import { DubbeleBeoordelen } from './DubbeleBeoordelen';
 import {
   haalTaken,
   handelAfZonderVersturen,
@@ -21,22 +23,21 @@ import {
   REDEN_NIET_OPNIEUW_VERSTUREN_MAX,
   verstuurOpnieuw,
 } from './bff/taken';
-import { aanleiding, aanleidingRetourtaak, heeftAfkeur, isBesluittaak, taaksoort, tijdstip } from './opmaak';
+import { aanleidingVan, heeftAfkeur, isBesluittaak, taaksoort, tijdstip } from './opmaak';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
-import './overzicht.css';
 import './taken.css';
 
 // Mijn taken (W7; lofi-walking-skeleton.md): de open taken van de meldingen die aan jou zijn toegewezen, uit één
 // verzoek (`GET /api/taken`), in de volgorde van de API (de oudste eerst). Per taak de soort, de melding, de aanleiding
-// en sinds wanneer. Van een mogelijke dubbele persoon alleen dat de taak er is (besluit 4). Een overdracht handel je
+// en sinds wanneer. Een overdracht handel je
 // hier af, met één klik en zonder vraag vooraf [P] (besluit 6, R-010); daarna de lijst opnieuw en een zin in de
-// statusregio. Een correctieverzoek handel je af op het verslag (R-017), een mogelijke dubbele persoon nog niet (V7).
+// statusregio. Een correctieverzoek handel je af op het verslag (R-017), een mogelijke dubbele persoon onder de taak (`DubbeleBeoordelen`, R-006).
 // Bij een retourbericht bepalen de aanleiding en R-033 of opnieuw versturen kan. Afhandelen met een reden
 // gebeurt direct onder de betreffende taak (ADR-0038, aanvulling 2026-12-20).
 
 const KOLOMMEN = [
   { kop: 'Taak', smal: 'vrij' },
-  { kop: 'Melding', smal: 'accent' },
+  { kop: 'Melding', smal: 'accent', heel: true },
   { kop: 'Aanleiding' },
   { kop: 'Sinds' },
   { kop: 'Actie', smal: 'acties' },
@@ -124,7 +125,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
     zetBezig(false);
   }
 
-  function openNietVersturen(taak: MijnTaak, knop: HTMLButtonElement) {
+  function openFormulier(taak: MijnTaak, knop: HTMLButtonElement) {
     if (geblokkeerd) return;
     opener.current = knop;
     zetBericht('');
@@ -154,7 +155,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
       zetBezig(false);
       return;
     }
-    await vernieuw(berichtNaNietVersturen(taak.melding, uitkomst), ![200, 404, 409].includes(uitkomst.status));
+    await vernieuw(berichtNaNietVersturen(taak.zaaknummer, uitkomst), ![200, 404, 409].includes(uitkomst.status));
   }
 
   async function afhandelen(taak: MijnTaak) {
@@ -166,7 +167,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
       status: 0,
       opnieuwNa: null,
     }));
-    await vernieuw(berichtNaAfhandelen(taak.melding, status, opnieuwNa));
+    await vernieuw(berichtNaAfhandelen(taak.zaaknummer, status, opnieuwNa));
   }
 
   async function opnieuwVersturen(taak: MijnTaak) {
@@ -179,7 +180,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
       opnieuwVerstuurd: null,
       opnieuwNa: null,
     }));
-    await vernieuw(berichtNaOpnieuwVersturen(taak.melding, uitkomst));
+    await vernieuw(berichtNaOpnieuwVersturen(taak.zaaknummer, uitkomst));
   }
 
   function actieBij(t: MijnTaak): ReactNode {
@@ -188,19 +189,31 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
         <Link
           key="besluit"
           href={metPeildatum(`/meldingen/${encodeURIComponent(t.melding)}/besluit`, peildatum)}
-          aria-label={`Bekijk besluit bij melding ${t.melding}`}
+          aria-label={`Bekijk besluit bij melding ${t.zaaknummer}`}
         >
           Bekijk besluit
         </Link>
       );
-    if (t.soort === 'mogelijke dubbele persoon') return 'Beoordelen kan nog niet.';
+    if (t.soort === 'mogelijke dubbele persoon') {
+      return (
+        <Button
+          key="beoordelen"
+          purpose="secondary"
+          aria-label={`Mogelijke dubbele persoon bij melding ${t.zaaknummer} beoordelen`}
+          disabled={geblokkeerd}
+          onClick={(e) => openFormulier(t, e.currentTarget)}
+        >
+          Beoordelen
+        </Button>
+      );
+    }
     if (t.soort === 'correctieverzoek' && t.correctieverzoek !== null) {
       const adres = metPeildatum(`/meldingen/${encodeURIComponent(t.melding)}/verslag`, peildatum);
       return (
         <Link
           key="verzoek"
           href={`${adres}#${correctieverzoekAnker(t.correctieverzoek)}`}
-          aria-label={`Bekijk correctieverzoek bij melding ${t.melding}`}
+          aria-label={`Bekijk correctieverzoek bij melding ${t.zaaknummer}`}
         >
           Bekijk correctieverzoek
         </Link>
@@ -211,7 +224,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
         <Button
           key="afhandelen"
           purpose="secondary"
-          aria-label={`Overdracht van melding ${t.melding} van ${tijdstip(t.sinds)} afhandelen`}
+          aria-label={`Overdracht van melding ${t.zaaknummer} van ${tijdstip(t.sinds)} afhandelen`}
           disabled={geblokkeerd}
           onClick={() => void afhandelen(t)}
         >
@@ -226,9 +239,9 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
         <Button
           key="niet-verzonden"
           purpose="secondary"
-          aria-label={`Taak afhandelen bij melding ${t.melding}, de toewijzing is niet verzonden`}
+          aria-label={`Taak afhandelen bij melding ${t.zaaknummer}, de toewijzing is niet verzonden`}
           disabled={geblokkeerd}
-          onClick={(e) => openNietVersturen(t, e.currentTarget)}
+          onClick={(e) => openFormulier(t, e.currentTarget)}
         >
           Taak afhandelen
         </Button>
@@ -239,7 +252,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
         <>
           <Button
             purpose="secondary"
-            aria-label={`Toewijzing van melding ${t.melding} opnieuw versturen naar de aanbieder`}
+            aria-label={`Toewijzing van melding ${t.zaaknummer} opnieuw versturen naar de aanbieder`}
             disabled={geblokkeerd}
             onClick={() => void opnieuwVersturen(t)}
           >
@@ -247,9 +260,9 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
           </Button>
           <Button
             purpose="secondary"
-            aria-label={`Niet opnieuw versturen: taak bij melding ${t.melding} afhandelen met een reden`}
+            aria-label={`Niet opnieuw versturen: taak bij melding ${t.zaaknummer} afhandelen met een reden`}
             disabled={geblokkeerd}
-            onClick={(e) => openNietVersturen(t, e.currentTarget)}
+            onClick={(e) => openFormulier(t, e.currentTarget)}
           >
             Niet opnieuw versturen
           </Button>
@@ -259,12 +272,27 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
     return false;
   }
 
+  function annuleer() {
+    sluitFormulier();
+    opener.current?.focus();
+  }
+
+  const beoordelen = (taak: MijnTaak) => (
+    <DubbeleBeoordelen
+      taak={taak}
+      bezig={bezig}
+      zetBezig={zetBezig}
+      onAnnuleren={annuleer}
+      onKlaar={(zin) => vernieuw(zin)}
+    />
+  );
+
   function redenformulier(taak: MijnTaak) {
     const nietVerzonden = wachtOpVerzenden(taak);
     return (
       <form noValidate onSubmit={(e) => void afhandelenZonderVersturen(e, taak)}>
         <Heading level={3}>
-          Taak bij melding {taak.melding} afhandelen{!nietVerzonden && ' zonder opnieuw te versturen'}
+          Taak bij melding {taak.zaaknummer} afhandelen{!nietVerzonden && ' zonder opnieuw te versturen'}
         </Heading>
         <Paragraph>
           {nietVerzonden
@@ -298,9 +326,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
             purpose="secondary"
             disabled={bezig}
             onClick={() => {
-              if (bezig) return;
-              sluitFormulier();
-              opener.current?.focus();
+              if (!bezig) annuleer();
             }}
           >
             Annuleren
@@ -311,8 +337,8 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
   }
 
   return (
-    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht mijn-taken">
-      <Heading level={1}>Mijn taken</Heading>
+    <div className="mijn-taken">
+      <Schermkop titel="Mijn taken" />
       <div role="status" ref={statusregio} tabIndex={-1}>
         {stand === undefined && <Paragraph>Bezig met laden…</Paragraph>}
         {bezig && <Paragraph>Bezig met verwerken en vernieuwen…</Paragraph>}
@@ -344,17 +370,15 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
                       {taaksoort[t.soort]}
                     </strong>,
                     <Link key="melding" href={metPeildatum(`/meldingen/${encodeURIComponent(t.melding)}`, peildatum)}>
-                      {t.melding}
+                      {t.zaaknummer}
                     </Link>,
-                    t.soort === 'retourbericht' && t.retourbericht
-                      ? aanleidingRetourtaak(t.retourbericht)
-                      : aanleiding[t.soort],
+                    aanleidingVan(t),
                     <time key="sinds" dateTime={t.sinds}>
                       {tijdstip(t.sinds)}
                     </time>,
                     actieBij(t),
                   ],
-                  onder: formulier === t.id && redenformulier(t),
+                  onder: formulier === t.id && (t.soort === 'retourbericht' ? redenformulier(t) : beoordelen(t)),
                 }))}
               />
             </>
@@ -377,65 +401,66 @@ function redenfout(reden: string): string | undefined {
 
 /** De zin in de statusregio na afhandelen zonder opnieuw te versturen (R-033). */
 function berichtNaNietVersturen(
-  melding: string,
+  zaaknummer: string,
   u: { status: number; reden: string | null; opnieuwNa: number | null },
 ): string {
-  if (u.status === 200) return `De taak bij melding ${melding} is afgehandeld. Er is niets opnieuw verstuurd.`;
-  if (u.status === 409) return `De taak bij melding ${melding} was al afgehandeld.`;
-  if (u.status === 404) return `Melding ${melding} is niet (meer) aan jou toegewezen. De taak is niet afgehandeld.`;
+  if (u.status === 200) return `De taak bij melding ${zaaknummer} is afgehandeld. Er is niets opnieuw verstuurd.`;
+  if (u.status === 409) return `De taak bij melding ${zaaknummer} was al afgehandeld.`;
+  if (u.status === 404) return `Melding ${zaaknummer} is niet (meer) aan jou toegewezen. De taak is niet afgehandeld.`;
   if (u.status === 503) {
     return u.opnieuwNa === null
-      ? `Melding ${melding} is even bezet. Probeer het zo opnieuw.`
-      : `Melding ${melding} is even bezet. Probeer het over ${u.opnieuwNa} seconden opnieuw.`;
+      ? `Melding ${zaaknummer} is even bezet. Probeer het zo opnieuw.`
+      : `Melding ${zaaknummer} is even bezet. Probeer het over ${u.opnieuwNa} seconden opnieuw.`;
   }
-  return `Afhandelen van de taak bij melding ${melding} is niet gelukt. Probeer het opnieuw.`;
+  return `Afhandelen van de taak bij melding ${zaaknummer} is niet gelukt. Probeer het opnieuw.`;
 }
 
 /** Wat er na afhandelen gebeurde, in een zin; de lijst komt daarna opnieuw uit de API. */
-function berichtNaAfhandelen(melding: string, status: number, opnieuwNa: number | null): string {
-  if (status === 200) return `De overdracht van melding ${melding} is afgehandeld.`;
-  if (status === 409) return `De overdracht van melding ${melding} was al afgehandeld.`;
-  if (status === 404) return `Melding ${melding} is niet (meer) aan jou toegewezen. De overdracht is niet afgehandeld.`;
+function berichtNaAfhandelen(zaaknummer: string, status: number, opnieuwNa: number | null): string {
+  if (status === 200) return `De overdracht van melding ${zaaknummer} is afgehandeld.`;
+  if (status === 409) return `De overdracht van melding ${zaaknummer} was al afgehandeld.`;
+  if (status === 404)
+    return `Melding ${zaaknummer} is niet (meer) aan jou toegewezen. De overdracht is niet afgehandeld.`;
   if (status === 503) {
     return opnieuwNa === null
-      ? `Melding ${melding} is even bezet. Probeer het zo opnieuw.`
-      : `Melding ${melding} is even bezet. Probeer het over ${opnieuwNa} seconden opnieuw.`;
+      ? `Melding ${zaaknummer} is even bezet. Probeer het zo opnieuw.`
+      : `Melding ${zaaknummer} is even bezet. Probeer het over ${opnieuwNa} seconden opnieuw.`;
   }
-  return `Afhandelen van de overdracht van melding ${melding} is niet gelukt. Probeer het opnieuw.`;
+  return `Afhandelen van de overdracht van melding ${zaaknummer} is niet gelukt. Probeer het opnieuw.`;
 }
 
 /** De zin in de statusregio na opnieuw versturen (R-033); de redenen zijn die van de API. */
 function berichtNaOpnieuwVersturen(
-  melding: string,
+  zaaknummer: string,
   u: { status: number; reden: string | null; opnieuwVerstuurd: boolean | null; opnieuwNa: number | null },
 ): string {
   if (u.status === 200) {
     return u.opnieuwVerstuurd === false
-      ? `De aanbieder keurde de toewijzing van melding ${melding} intussen goed. Er is niets opnieuw verstuurd; de taak is afgehandeld.`
-      : `De toewijzing van melding ${melding} wordt opnieuw naar de aanbieder verstuurd. De taak is afgehandeld.`;
+      ? `De aanbieder keurde de toewijzing van melding ${zaaknummer} intussen goed. Er is niets opnieuw verstuurd; de taak is afgehandeld.`
+      : `De toewijzing van melding ${zaaknummer} wordt opnieuw naar de aanbieder verstuurd. De taak is afgehandeld.`;
   }
   if (u.status === 409) {
     return u.reden === 'al een bericht onderweg'
-      ? `Voor melding ${melding} is al een nieuw bericht naar de aanbieder onderweg. Er is niets verstuurd.`
-      : `De toewijzing van melding ${melding} was al opnieuw verstuurd.`;
+      ? `Voor melding ${zaaknummer} is al een nieuw bericht naar de aanbieder onderweg. Er is niets verstuurd.`
+      : `De toewijzing van melding ${zaaknummer} was al opnieuw verstuurd.`;
   }
   if (u.status === 422) {
     if (u.reden === 'cliënt zonder BSN') {
-      return `De cliënt van melding ${melding} heeft geen BSN. De toewijzing is niet verstuurd.`;
+      return `De cliënt van melding ${zaaknummer} heeft geen BSN. De toewijzing is niet verstuurd.`;
     }
     if (u.reden === 'cliënt niet in de BRP') {
-      return `De BRP kent de cliënt van melding ${melding} niet. De toewijzing is niet verstuurd.`;
+      return `De BRP kent de cliënt van melding ${zaaknummer} niet. De toewijzing is niet verstuurd.`;
     }
     if (u.reden === 'bericht niet geldig') {
-      return `De gegevens van de cliënt van melding ${melding} passen niet in het bericht aan de aanbieder. De toewijzing is niet verstuurd. Neem contact op met beheer.`;
+      return `De gegevens van de cliënt van melding ${zaaknummer} passen niet in het bericht aan de aanbieder. De toewijzing is niet verstuurd. Neem contact op met beheer.`;
     }
-    return `De toewijzing van melding ${melding} kan nu niet worden verstuurd. Neem contact op met beheer.`;
+    return `De toewijzing van melding ${zaaknummer} kan nu niet worden verstuurd. Neem contact op met beheer.`;
   }
-  if (u.status === 404) return `Melding ${melding} is niet (meer) aan jou toegewezen. Er is niets verstuurd.`;
+  if (u.status === 404) return `Melding ${zaaknummer} is niet (meer) aan jou toegewezen. Er is niets verstuurd.`;
   if (u.status === 503) {
     return u.opnieuwNa === null
-      ? `Melding ${melding} is even bezet. Probeer het zo opnieuw.`
-      : `Melding ${melding} is even bezet. Probeer het over ${u.opnieuwNa} seconden opnieuw.`;
+      ? `Melding ${zaaknummer} is even bezet. Probeer het zo opnieuw.`
+      : `Melding ${zaaknummer} is even bezet. Probeer het over ${u.opnieuwNa} seconden opnieuw.`;
   }
-  return `Opnieuw versturen van de toewijzing van melding ${melding} is niet gelukt. Probeer het opnieuw.`;
+  return `Opnieuw versturen van de toewijzing van melding ${zaaknummer} is niet gelukt. Probeer het opnieuw.`;
 }

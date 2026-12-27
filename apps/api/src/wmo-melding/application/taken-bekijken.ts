@@ -1,5 +1,6 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
+import type { VorigeConsulent } from '../domain/herverdelen.js';
 import type { Retourtaak, Taaksoort } from '../domain/taak.js';
 import type { AuditSchrijver, Medewerker, OpenTakenLezer } from './poorten.js';
 import { GeenConsulent } from './werkvoorraad-bekijken.js';
@@ -16,10 +17,14 @@ export interface MijnTaak {
   readonly id: string;
   readonly soort: Taaksoort;
   readonly melding: string;
+  /** Het zaaknummer van de melding (R-051). */
+  readonly zaaknummer: string;
   /** Bij een taak `correctieverzoek` het verzoek, anders null. */
   readonly correctieverzoek: string | null;
   /** Bij een taak `retourbericht` de aanleiding en de retourcodes (R-032), anders null. Niets van de cliënt. */
   readonly retourbericht: Retourtaak | null;
+  /** Bij een taak `overdracht` van wie de melding kwam (R-010, AUD-067), of null als er nog niemand was. */
+  readonly vorigeConsulent: VorigeConsulent | null;
   /** Wanneer de taak ontstond (ISO). */
   readonly sinds: string;
 }
@@ -29,8 +34,10 @@ export const MIJN_TAAK_VELDEN = [
   'id',
   'soort',
   'melding',
+  'zaaknummer',
   'correctieverzoek',
   'retourbericht',
+  'vorigeConsulent',
   'sinds',
 ] as const satisfies readonly (keyof MijnTaak)[];
 
@@ -72,8 +79,10 @@ export class TakenBekijken {
         id: t.id,
         soort: t.soort,
         melding: t.melding,
+        zaaknummer: t.zaaknummer,
         correctieverzoek: t.correctieverzoek,
         retourbericht: t.retourbericht ?? null,
+        vorigeConsulent: t.vorigeConsulent ?? null,
         sinds: t.sinds,
       })),
     };

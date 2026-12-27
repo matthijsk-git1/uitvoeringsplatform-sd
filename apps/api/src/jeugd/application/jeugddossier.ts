@@ -36,15 +36,27 @@ export const takenVanGesloten = (
     ...afgesloten.flatMap((a) => (a.taak === 'retourbericht na sluiten' ? (a.retourenGezien ?? []) : [])),
   ]);
 
-/** Is dit dossier dicht en is er ook niets meer mee te doen? Dan staat het in geen enkele lijst met werk. */
-export async function isAfgedaan(
-  opslag: Pick<Jeugdwerkopslag, 'aanbiedertoewijzing' | 'taakafsluitingen'>,
-  { id, retourenBijSluiten }: Pick<JeugdaanvraagMetToewijzing, 'id' | 'retourenBijSluiten'>,
-): Promise<boolean> {
-  if (retourenBijSluiten === null) return false;
-  const [toewijzing, afgesloten] = [await opslag.aanbiedertoewijzing(id), await opslag.taakafsluitingen(id)];
-  return takenVanGesloten(retourenBijSluiten, toewijzing, afgesloten).length === 0;
+/**
+ * De aanvragen waar nog iets mee te doen is. Is een dossier dicht en is er ook geen antwoord van de aanbieder te lezen, dan staat het in
+ * geen enkele lijst met werk. In één keer voor de hele lijst: een team heeft na jaren duizenden gesloten dossiers (AUD-089).
+ */
+export async function zonderAfgedane<T extends Pick<JeugdaanvraagMetToewijzing, 'id' | 'retourenBijSluiten'>>(
+  opslag: Pick<Jeugdwerkopslag, 'retouren'>,
+  aanvragen: readonly T[],
+): Promise<T[]> {
+  const gesloten = aanvragen.filter((a) => a.retourenBijSluiten !== null).map((a) => a.id);
+  const retouren = await opslag.retouren(gesloten);
+  return aanvragen.filter(({ id, retourenBijSluiten }) => {
+    if (retourenBijSluiten === null) return true;
+    const { aantal, gezien } = retouren.get(id) ?? { aantal: 0, gezien: 0 };
+    return takenNaSluiten(aantal, [retourenBijSluiten, gezien]).length > 0;
+  });
 }
+
+export const isAfgedaan = async (
+  opslag: Pick<Jeugdwerkopslag, 'retouren'>,
+  aanvraag: Pick<JeugdaanvraagMetToewijzing, 'id' | 'retourenBijSluiten'>,
+): Promise<boolean> => (await zonderAfgedane(opslag, [aanvraag])).length === 0;
 
 export async function dossierVan(
   opslag: Pick<Jeugdwerkopslag, 'heeftOpenMail' | 'bewaarcategorieen' | 'sporen'>,

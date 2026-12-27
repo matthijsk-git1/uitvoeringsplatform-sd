@@ -11,6 +11,7 @@ import type { MeldingGegevens } from './poorten.js';
 import { TeamwerkvoorraadBekijken } from './teamwerkvoorraad-bekijken.js';
 import { VerslagVerstrekken } from './verslag-verstrekken.js';
 import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
+import { geenOpenKennisgevingen } from './open-kennisgevingen.testhulp.js';
 
 // Golden cases in voorbereiding: termijnstatus, sortering, onderzoek uitgevoerd en feestdagen 2028 (R-001, R-002,
 // R-003, R-013). Gemeente Vlietdorp; ID's synthetisch [A], zoals in de cases. De use cases draaien met de
@@ -61,14 +62,23 @@ function opzet(opslag: GeheugenVerslagopslag, vandaag: Kalenderdatum) {
   return {
     audit,
     werkvoorraad: new WerkvoorraadBekijken(lezer, schrijver, () => vandaag),
-    teamwerkvoorraad: new TeamwerkvoorraadBekijken(teams, lezer, schrijver, () => vandaag),
+    teamwerkvoorraad: new TeamwerkvoorraadBekijken(
+      teams,
+      lezer,
+      schrijver,
+      () => vandaag,
+      geenOpenKennisgevingen,
+      () => `${vandaag}T09:00:00.000Z`,
+    ),
     inzien: new MeldingInzien(lezer, schrijver, () => vandaag, {
       inhoud: async (_g, id) => ({
+        cliënt: null,
         reactietijden: [],
         correctietijden: [],
         documenttijden: [],
         hulpvraag: null,
         eersteVerstrekking: eersteVerstrekking(id),
+        toewijzingen: [],
         taken: [],
       }),
     }),
@@ -79,7 +89,14 @@ function opzet(opslag: GeheugenVerslagopslag, vandaag: Kalenderdatum) {
 function metM1(meldingsdatum: string, extra: MeldingGegevens[] = []): GeheugenVerslagopslag {
   const opslag = new GeheugenVerslagopslag();
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum, toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum,
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
     ...extra,
   ];
   opslag.cliënten.set('M-1', 'P-1');
@@ -161,8 +178,22 @@ describe('termijn: status, sortering, onderzoek uitgevoerd en feestdagen 2028 (g
   it('GC-125: een uitgevoerd onderzoek onderaan: M-2, M-3, M-1, ook in de teamwerkvoorraad', async () => {
     const opslag = metM1('2026-09-28', [
       // Einde 2026-11-20 en 2026-12-28; beide nog niet verstrekt.
-      { id: 'M-2', meldingsdatum: '2026-10-09', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
-      { id: 'M-3', meldingsdatum: '2026-11-13', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+      {
+        id: 'M-2',
+        zaaknummer: '2027-000002',
+        meldingsdatum: '2026-10-09',
+        toegewezenAan: 'C-15',
+        status: 'in behandeling',
+        team: 'T-V1',
+      },
+      {
+        id: 'M-3',
+        zaaknummer: '2027-000003',
+        meldingsdatum: '2026-11-13',
+        toegewezenAan: 'C-15',
+        status: 'in behandeling',
+        team: 'T-V1',
+      },
     ]);
     await new VerslagVerstrekken(opslag, () => '2026-11-09T09:00:00.000Z').verstrekken(
       C15,
@@ -194,7 +225,14 @@ describe('termijn: status, sortering, onderzoek uitgevoerd en feestdagen 2028 (g
 
     const opslag = new GeheugenVerslagopslag();
     opslag.meldingen = [
-      { id: 'M-1', meldingsdatum: '2028-03-03', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+      {
+        id: 'M-1',
+        zaaknummer: '2027-000001',
+        meldingsdatum: '2028-03-03',
+        toegewezenAan: 'C-15',
+        status: 'in behandeling',
+        team: 'T-V1',
+      },
     ];
     const { werkvoorraad } = opzet(opslag, kalenderdatum('2028-04-10'));
 
@@ -216,7 +254,14 @@ describe('termijn: status, sortering, onderzoek uitgevoerd en feestdagen 2028 (g
 
     const opslag = new GeheugenVerslagopslag();
     opslag.meldingen = [
-      { id: 'M-1', meldingsdatum: '2028-04-13', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+      {
+        id: 'M-1',
+        zaaknummer: '2027-000001',
+        meldingsdatum: '2028-04-13',
+        toegewezenAan: 'C-15',
+        status: 'in behandeling',
+        team: 'T-V1',
+      },
     ];
     const { werkvoorraad } = opzet(opslag, kalenderdatum('2028-05-22'));
 

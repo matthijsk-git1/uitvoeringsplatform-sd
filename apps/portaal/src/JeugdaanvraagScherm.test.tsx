@@ -34,6 +34,7 @@ describe('mijn aanvraag voor jeugdhulp (R-039)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Jeugdhulp voor Kyona' })).toBeTruthy();
     for (const tekst of [
+      jeugdaanvraag.zaaknummer,
       'ambulante jeugdhulp',
       '16 november 2026',
       '11 januari 2027',

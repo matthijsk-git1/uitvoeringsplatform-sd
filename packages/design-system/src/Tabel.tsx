@@ -15,6 +15,8 @@ export interface Kolom {
   smal?: 'vrij' | 'accent' | 'acties';
   /** Kort label bij een eigen regel, standaard de kolomkop. */
   labelSmal?: string;
+  /** De inhoud breekt niet af, zoals een zaaknummer: over twee regels leest dat slecht. */
+  heel?: boolean;
 }
 
 export interface Rij {
@@ -34,6 +36,11 @@ export interface TabelProps {
   variant?: 'standaard' | 'overzicht';
   kolommen: readonly Kolom[];
   rijen: readonly Rij[];
+}
+
+function klassen(kolom: Kolom, overzicht: boolean): string | undefined {
+  const namen = [overzicht && (kolom.smal ?? 'regel'), kolom.heel && 'heel'].filter((naam) => typeof naam === 'string');
+  return namen.length === 0 ? undefined : namen.map((naam) => `uitvoeringsplatform-tabel__${naam}`).join(' ');
 }
 
 export function Tabel({ bijschrift, bijschriftVerborgen = false, variant, kolommen, rijen }: TabelProps) {
@@ -65,10 +72,7 @@ export function Tabel({ bijschrift, bijschriftVerborgen = false, variant, kolomm
           <Fragment key={rij.sleutel}>
             <tr>
               {kolommen.map((kolom, i) => (
-                <td
-                  key={kolom.kop}
-                  className={overzicht ? `uitvoeringsplatform-tabel__${kolom.smal ?? 'regel'}` : undefined}
-                >
+                <td key={kolom.kop} className={klassen(kolom, overzicht)}>
                   {overzicht && !kolom.smal && !kolom.verborgen && (
                     <span className="uitvoeringsplatform-tabel__label" aria-hidden="true">
                       {kolom.labelSmal ?? kolom.kop}{' '}

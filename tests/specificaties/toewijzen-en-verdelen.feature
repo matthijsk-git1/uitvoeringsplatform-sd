@@ -100,23 +100,21 @@ Functionaliteit: Toewijzen en verdelen
 
   # --- De teamleider wijst toe --------------------------------------------------------
 
-  # R-010 (de teamleider van het team wijst toe aan een consulent in dat team, met een reden uit de vaste lijst; de
-  # regel "naar de huidige consulent" geldt niet voor een melding zonder toewijzing), R-022. [F] De API kent geen eigen
+  # R-010 (de teamleider van het team wijst toe aan een consulent in dat team, zonder reden: er is niemand van wie de
+  # melding weggaat, AUD-067; de regel "naar de huidige consulent" geldt niet voor een melding zonder toewijzing), R-022. [F] De API kent geen eigen
   # handeling: toewijzen is herverdelen van een melding zonder consulent (melding-herverdelen.ts; de unittest "een
   # melding zonder toewijzing valt niet onder die toets"). Daarom een taak "overdracht" voor Fatima en een auditregel
   # "herverdelen". De termijn: R-001 en R-010 (meldingsdatum en onderzoekstermijn blijven gelijk); dezelfde datums als
   # GC-043 (melding 2026-11-02, uiterste datum 2026-12-14). GC-043 toetst het bij de toewijzing door de verdeelregel; die
   # gebeurt in de keten op de dag van de melding zelf, zodat een scenario daar niets kan onderscheiden (zie onder). Hier
-  # valt het toewijzen ruim na de meldingsdatum. [Q] Geen golden case voor toewijzen door de teamleider. [Q] Welke reden
-  # past bij een eerste toewijzing? De vaste lijst (afwezig, uit dienst, te hoge belasting, anders) is gemaakt voor
-  # herverdelen; dit scenario neemt "anders" met een toelichting.
+  # valt het toewijzen ruim na de meldingsdatum. [Q] Geen golden case voor toewijzen door de teamleider.
   Scenario: Een teamleider wijst een melding zonder consulent toe, en de termijn verandert niet
     Gegeven de peildatum is 2026-11-16
     En "Team Noord" is een team van gemeente "Vlietdorp"
     En "Tara" is teamleider van "Team Noord"
     En "Fatima" is consulent in "Team Noord"
     En melding "M-3" van 2026-11-02 bij "Team Noord" is aan niemand toegewezen
-    Als "Tara" melding "M-3" toewijst aan "Fatima" met reden "anders" en toelichting "nog aan niemand toegewezen"
+    Als "Tara" melding "M-3" toewijst aan "Fatima"
     Dan is melding "M-3" toegewezen aan "Fatima"
     En heeft "Fatima" een open taak voor de overdracht van melding "M-3"
     En is de uiterste datum van het onderzoek van melding "M-3" nog steeds 2026-12-14
@@ -137,4 +135,4 @@ Functionaliteit: Toewijzen en verdelen
 #   weghalen; de hoogste versie geldt, en de demo van pnpm lokaal zet er een. De ketentest toetst het alleen in een
 #   omgeving zonder demogegevens.
 # - Een melding die al is toegewezen, wordt niet opnieuw verdeeld: geen route of handeling leidt daar in de keten heen.
-# - Wie afwezigheid vastlegt en hoe: een [Q] in R-009; hier alleen testgegevens.
+# - Afwezigheid vastleggen door de teamleider: staat in `afwezigheid.feature`; hier zijn het testgegevens.

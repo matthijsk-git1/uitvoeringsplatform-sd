@@ -3,7 +3,9 @@ import { auditrij } from '../../../audit/audittrail.js';
 import type { JeugdbesluitconceptTabel, Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { teamsMetTeamleider, teamVanDomein } from '../../../herverdeling/adapters/database/teams-van-domein.js';
 import { INTREKWEGEN } from '../../../intrekking/domain/intrekking.js';
+import { vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { GEZAGSANTWOORDEN } from '../../../personen/domain/gezag.js';
@@ -39,8 +41,8 @@ import {
 } from './jeugd-opslag.js';
 
 // De tabellen van Jeugd voor de medewerkers (migratie 0045 en 0046; R-041) in één transactie per gemeente. De app-rol leest
-// en voegt toe. Een `select ... for update` vraagt het recht om te wijzigen, en dat heeft ze hier niet; daarom een
-// advisory lock per aanvraag.
+// en voegt toe; ze wijzigt alleen het team van een aanvraag (migratie 0075). Met een advisory lock per aanvraag wachten alle
+// handelingen op elkaar, ook die alleen iets toevoegen.
 
 const metToewijzing = (trx: Transaction<Schema>) =>
   aanvragenVanJeugd(trx)
@@ -109,6 +111,10 @@ const conceptUit = (rij: Selectable<JeugdbesluitconceptTabel>): Besluitconcept =
   tijdstip: rij.tijdstip.toISOString(),
 });
 
+const datumOfNull = (waarde: string | null) => (waarde === null ? null : kalenderdatum(waarde));
+const laatsteDagUit = (rij: { readonly product_stopt: string | null; readonly aanbieder_stopt: string | null }) =>
+  vroegsteLaatsteDag(datumOfNull(rij.product_stopt), datumOfNull(rij.aanbieder_stopt));
+
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopslag {
   const vergrendel = async (sleutel: string) => {
     await sql`select pg_advisory_xact_lock(hashtextextended(${sleutel}, 0))`.execute(trx);
@@ -133,6 +139,85 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
               .where('a.team', 'in', [...teams])
               .execute()
           ).map(uitRij),
+    bekendgemaakt: async (aanvragen) => {
+      const rijen = await trx
+        .selectFrom('jeugdbesluit as b')
+        .leftJoin('jeugdbesluit_verzending as v', 'v.aanvraag', 'b.aanvraag')
+        .select('b.aanvraag')
+        .where(sql<boolean>`b.aanvraag = any(${[...aanvragen]})`)
+        // Zoals `bekendgemaakt` hierboven: per post telt pas vanaf de verzending.
+        .where((eb) => eb.or([eb('b.kanaal', '<>', 'post'), eb('v.verzonden_op', 'is not', null)]))
+        .execute();
+      return new Set(rijen.map((r) => r.aanvraag));
+    },
+    misschienBijEenAnder: async (aanvragen) => {
+      const deze = [...aanvragen];
+      const aangeboden = await trx
+        .selectFrom('jeugdaanbieding as ab')
+        .leftJoin('jeugdbesluit as b', 'b.aanvraag', 'ab.aanvraag')
+        .select('ab.aanvraag')
+        .distinct()
+        .where(sql<boolean>`ab.aanvraag = any(${deze})`)
+        .where('b.aanvraag', 'is', null)
+        .execute();
+      const zonderAntwoord = await trx
+        .selectFrom('jeugdaanbiedertoewijzing as t')
+        .innerJoin('jeugduitgaandbericht as u', 'u.toewijzing', 't.id')
+        .leftJoin('jeugdretourbericht as r', 'r.bericht', 'u.id')
+        .select('t.aanvraag')
+        .distinct()
+        .where(sql<boolean>`t.aanvraag = any(${deze})`)
+        .where('r.bericht', 'is', null)
+        .execute();
+      return new Set([...aangeboden, ...zonderAntwoord].map((rij) => rij.aanvraag));
+    },
+    retouren: async (aanvragen) => {
+      const deze = [...aanvragen];
+      const aantallen = await trx
+        .selectFrom('jeugdretourbericht as r')
+        .innerJoin('jeugduitgaandbericht as b', 'b.id', 'r.bericht')
+        .innerJoin('jeugdaanbiedertoewijzing as t', 't.id', 'b.toewijzing')
+        .select(['t.aanvraag', ({ fn }) => fn.countAll<string>().as('aantal')])
+        .where(sql<boolean>`t.aanvraag = any(${deze})`)
+        .groupBy('t.aanvraag')
+        .execute();
+      const gezien = await trx
+        .selectFrom('jeugdtaakafsluiting')
+        .select(['aanvraag', ({ fn }) => fn.max('retouren_gezien').as('gezien')])
+        .where('taak', '=', 'retourbericht na sluiten')
+        .where(sql<boolean>`aanvraag = any(${deze})`)
+        .groupBy('aanvraag')
+        .execute();
+      const gezienBij = new Map(gezien.map((g) => [g.aanvraag, g.gezien ?? 0]));
+      return new Map(
+        aantallen.map((a) => [a.aanvraag, { aantal: Number(a.aantal), gezien: gezienBij.get(a.aanvraag) ?? 0 }]),
+      );
+    },
+    openKennisgevingen: async (teams) =>
+      teams.length === 0
+        ? []
+        : (
+            await trx
+              .selectFrom('jeugdbericht as b')
+              .innerJoin('jeugdaanvraag as a', 'a.id', 'b.aanvraag')
+              .select(['b.aanvraag', 'a.zaaknummer', 'b.toegankelijk_op'])
+              .where('a.team', 'in', [...teams])
+              .where(({ exists, not, selectFrom }) =>
+                not(
+                  exists(
+                    selectFrom('jeugdkennisgeving as k')
+                      .select('k.bericht')
+                      .whereRef('k.bericht', '=', 'b.id')
+                      .where('k.uitkomst', '<>', 'mislukt'),
+                  ),
+                ),
+              )
+              .execute()
+          ).map((b) => ({
+            zaak: b.aanvraag,
+            zaaknummer: b.zaaknummer,
+            toegankelijkOp: b.toegankelijk_op.toISOString(),
+          })),
     teamsGeleidDoor: async (medewerker) =>
       trx
         .selectFrom('teamlid as l')
@@ -155,8 +240,25 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
               .execute()
           ).map((r) => ({ team: r.team, id: r.medewerker, naam: r.weergavenaam })),
     wieIs: (persoon) => personenopslagIn(trx).wieIs(persoon),
+    teamsMetTeamleider: () => teamsMetTeamleider(trx, 'jeugd'),
+    jeugdteam: (id) => teamVanDomein(trx, 'jeugd', id),
+    volgendNummer: async (aanvraag) => {
+      const rij = await trx
+        .selectFrom('jeugdtoewijzing')
+        .select((eb) => eb.fn.max('nummer').as('laatste'))
+        .where('aanvraag', '=', aanvraag)
+        .executeTakeFirst();
+      return (rij?.laatste ?? 0) + 1;
+    },
     voegToewijzingToe: async (t) => {
       await trx.insertInto('jeugdtoewijzing').values(t).execute();
+    },
+    naarTeam: async ({ vanTeam, naarTeam, ...t }) => {
+      await trx.updateTable('jeugdaanvraag').set({ team: naarTeam }).where('id', '=', t.aanvraag).execute();
+      await trx
+        .insertInto('jeugdtoewijzing')
+        .values({ ...t, consulent: null, van_team: vanTeam, naar_team: naarTeam })
+        .execute();
     },
     voegOppakkingToe: async (aanvraag, nummer, tijdstip) => {
       await trx.insertInto('jeugdoppakking').values({ aanvraag, nummer, tijdstip }).execute();
@@ -303,13 +405,15 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
       await trx.insertInto('jeugdwoonplaats').values(rij).execute();
     },
     aanbiedersVoor: async (voorziening) =>
-      trx
-        .selectFrom('jeugdproduct as p')
-        .innerJoin('aanbieder as b', 'b.id', 'p.aanbieder')
-        .select(['b.id', 'b.naam'])
-        .where('p.voorziening', '=', voorziening)
-        .orderBy('b.naam')
-        .execute(),
+      (
+        await trx
+          .selectFrom('jeugdproduct as p')
+          .innerJoin('aanbieder as b', 'b.id', 'p.aanbieder')
+          .select(['b.id', 'b.naam', 'p.laatste_dag as product_stopt', 'b.laatste_dag as aanbieder_stopt'])
+          .where('p.voorziening', '=', voorziening)
+          .orderBy('b.naam')
+          .execute()
+      ).map((rij) => ({ id: rij.id, naam: rij.naam, laatsteDag: laatsteDagUit(rij) })),
     ondertekening: async () =>
       (await trx
         .selectFrom('gemeente_instelling')
@@ -327,6 +431,14 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .execute();
       const aanbiedingen = await trx
         .selectFrom('jeugdaanbieding as a')
+        .innerJoin('jeugdaanvraag as j', 'j.id', 'a.aanvraag')
+        .innerJoin('jeugdbesluitconcept as c', (join) =>
+          join.onRef('c.aanvraag', '=', 'a.aanvraag').onRef('c.versie', '=', 'a.concept'),
+        )
+        .leftJoin('jeugdproduct as p', (join) =>
+          join.onRef('p.voorziening', '=', 'j.voorziening').onRef('p.aanbieder', '=', 'c.aanbieder'),
+        )
+        .leftJoin('aanbieder as b', 'b.id', 'c.aanbieder')
         .leftJoin('jeugdterugsturing as t', (join) =>
           join
             .onRef('t.aanvraag', '=', 'a.aanvraag')
@@ -334,7 +446,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
             .onRef('t.beoordeling', '=', 'a.beoordeling'),
         )
         .selectAll('a')
-        .select(['t.reden', 't.tijdstip as teruggestuurd_op'])
+        .select(['t.reden', 't.tijdstip as teruggestuurd_op', 'c.ingangsdatum'])
+        .select(['p.laatste_dag as product_stopt', 'b.laatste_dag as aanbieder_stopt'])
         .where('a.aanvraag', '=', aanvraag)
         .orderBy('a.tijdstip')
         .orderBy('a.concept')
@@ -367,6 +480,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
           concept: a.concept,
           beoordeling: a.beoordeling,
           ondertekening: a.ondertekening_vastgelegd ? { functie: a.functie, mandaatbesluit: a.mandaatbesluit } : null,
+          ingangsdatum: datumOfNull(a.ingangsdatum),
+          laatsteDag: laatsteDagUit(a),
           tijdstip: a.tijdstip.toISOString(),
           teruggestuurd:
             a.reden === null || a.teruggestuurd_op === null
@@ -444,6 +559,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
           kanaal: b.kanaal,
           bekendgemaakt_op: b.bekendgemaaktOp,
           vastgesteld_door: b.actor,
+          programmaversie: b.programmaversie,
+          rol: b.rol,
         })
         .execute();
     },

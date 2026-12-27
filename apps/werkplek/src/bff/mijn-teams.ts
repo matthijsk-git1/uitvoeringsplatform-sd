@@ -11,8 +11,16 @@ import { haal } from '../sessie';
 /** Een consulent in een eigen team: het interne ID (voor `naar`) en de weergavenaam, of null als die er niet is. */
 export const collegaSchema = z.object({ id: z.string(), naam: z.string().nullable() }).strict();
 
+/** Een team waar een zaak van dit team heen kan: alleen ID en naam (R-010, AUD-017). */
+export const anderTeamSchema = z.object({ id: z.string(), naam: z.string() }).strict();
+
 export const mijnTeamSchema = z
-  .object({ id: z.string(), naam: z.string(), consulenten: z.array(collegaSchema) })
+  .object({
+    id: z.string(),
+    naam: z.string(),
+    consulenten: z.array(collegaSchema),
+    andereTeams: z.array(anderTeamSchema),
+  })
   .strict();
 
 export const mijnTeamsSchema = z.object({ teams: z.array(mijnTeamSchema) }).strict();

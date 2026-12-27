@@ -1,6 +1,11 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { InzendingBestaatAl } from '../../inzending/inzending.js';
+import {
+  adresVanInzending,
+  type OpgeslagenVoorkeur,
+  voorkeurInHetGeheugen,
+} from '../../kennisgeving/application/geheugen-voorkeur.testhulp.js';
 import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../personen/application/personenopslag.js';
 import type { BestaandePersoon, Bsn } from '../../personen/domain/koppelen.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
@@ -14,6 +19,7 @@ import {
   type Transacties,
   type Zaakopslag,
 } from './zaakopslag.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 /** Een melding zoals hij in de geheugenopslag staat. */
 export interface OpgeslagenMelding extends NieuweMelding {
@@ -40,6 +46,7 @@ export class GeheugenZaakopslag implements Transacties {
    * het lezen, maar botst bij het schrijven. Na deze transactie staat het in `contactmomentmeldingen`.
    */
   tegelijkGeregistreerd = new Map<string, { melding: string; door: string; tijdstip: string }>();
+  voorkeuren: OpgeslagenVoorkeur[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   /**
    * Een andere transactie houdt een lock te lang vast (ADR-0033, aanvulling 2026-11-14): elke schrijvende stap behalve
@@ -53,6 +60,7 @@ export class GeheugenZaakopslag implements Transacties {
   zietInzendingenPasNaBotsing = false;
   /** Of de gemeente melden namens een ander aanzette (R-007). Standaard zoals Vlietdorp. */
   namensEenAnder = true;
+  ontvangendTeam = 'standaard';
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Zaakopslag) => Promise<T>): Promise<T> {
     const kopie = {
@@ -64,6 +72,7 @@ export class GeheugenZaakopslag implements Transacties {
       instemmingen: [...this.instemmingen],
       contactmomenten: [...this.contactmomenten],
       berichten: [...this.berichten],
+      voorkeuren: [...this.voorkeuren],
       contactmomentmeldingen: new Map(this.contactmomentmeldingen),
       audit: [...this.audit],
     };
@@ -71,6 +80,7 @@ export class GeheugenZaakopslag implements Transacties {
       if (this.bezet) throw new MeldingBezet();
     };
     const opslag: Zaakopslag = {
+      ...voorkeurInHetGeheugen(this.voorkeuren),
       personen: {
         metBsn: async (bsn: Bsn) => this.personen.filter((p) => p.bsn === bsn).map(alsBestaand),
         metAchternaamEnGeboortedatum: async (achternaam, geboortedatum) =>
@@ -105,17 +115,28 @@ export class GeheugenZaakopslag implements Transacties {
           throw new InzendingBestaatAl();
         }
         this.meldingen.push({ ...melding, status: 'nieuw' });
+        return zaaknummerBij(melding.id);
       },
       meldingBijInzending: async (inzending) => {
         const m = this.meldingen.find((x) => x.inzending === inzending);
         if (m === undefined || this.zietInzendingenPasNaBotsing) return undefined;
         const cliënt = this.betrokkenheden.find((b) => b.melding === m.id && b.rol === 'cliënt')?.persoon ?? '';
         const instemmingPortaal = this.instemmingen.some((i) => i.persoon === cliënt && i.tijdstip === m.ontvangenOp);
-        return { id: m.id, cliënt, meldingsdatum: m.meldingsdatum, hulpvraag: m.hulpvraag, instemmingPortaal };
+        const emailadres = adresVanInzending(this.voorkeuren, cliënt, m.ontvangenOp);
+        return {
+          id: m.id,
+          zaaknummer: zaaknummerBij(m.id),
+          cliënt,
+          meldingsdatum: m.meldingsdatum,
+          hulpvraag: m.hulpvraag,
+          instemmingPortaal,
+          emailadres,
+        };
       },
       voegInstemmingToe: async (persoon, tijdstip) => void this.instemmingen.push({ persoon, tijdstip }),
       heeftInstemming: async (persoon) => this.instemmingen.some((i) => i.persoon === persoon),
       magNamensEenAnder: async () => this.namensEenAnder,
+      ontvangendTeam: async () => this.ontvangendTeam,
       voegBerichtToe: async (bericht) => void this.berichten.push(bericht),
       voegContactmomentToe: async (k) => {
         wachtOpLock();

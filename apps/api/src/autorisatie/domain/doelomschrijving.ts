@@ -2,7 +2,7 @@
 // in deze vorm; `doel.ts` telt ze op.
 
 /** De domeinen van het platform. Een team, een rol en een doel horen bij hoogstens één domein (ADR-0042). */
-export const DOMEINEN = ['wmo', 'jeugd'] as const;
+export const DOMEINEN = ['wmo', 'jeugd', 'inkomen'] as const;
 
 export type Domein = (typeof DOMEINEN)[number];
 

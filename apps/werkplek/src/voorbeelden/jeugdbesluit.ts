@@ -8,15 +8,17 @@ export const schema = jeugdbesluitVoorbereidenSchema;
 /** Nog niets opgeslagen; de beoordeling en de woonplaats ontbreken ook. */
 export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
   aanvraag: 'JA-1',
+  zaaknummer: '2026-000041',
   datumVanOntvangst: '2027-02-08',
   stand: 'geen concept',
   inrichtingVeranderd: false,
+  productBeeindigd: false,
   teruggestuurd: null,
   versie: 0,
   opgeslagenOp: null,
   aanbieders: [
-    { id: 'jeugdhulp-de-vlinder', naam: 'Jeugdhulp De Vlinder (synthetisch)' },
-    { id: 'jeugdhulp-het-kompas', naam: 'Jeugdhulp Het Kompas (synthetisch)' },
+    { id: 'jeugdhulp-de-vlinder', naam: 'Jeugdhulp De Vlinder (synthetisch)', laatsteDag: null },
+    { id: 'jeugdhulp-het-kompas', naam: 'Jeugdhulp Het Kompas (synthetisch)', laatsteDag: null },
   ],
   aanbieder: null,
   motivering: null,
@@ -59,6 +61,16 @@ export const conceptJeugdbesluit: JeugdbesluitVoorbereiden = {
 export const opnieuwAanTeBiedenJeugdbesluit: JeugdbesluitVoorbereiden = {
   ...conceptJeugdbesluit,
   inrichtingVeranderd: true,
+};
+
+/** Aangeboden, en daarna legde de gemeente vast dat de gekozen aanbieder stopt vóór de ingangsdatum (R-043, AUD-071). */
+export const gestopteAanbiederJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...conceptJeugdbesluit,
+  productBeeindigd: true,
+  aanbieders: [
+    { id: 'jeugdhulp-de-vlinder', naam: 'Jeugdhulp De Vlinder (synthetisch)', laatsteDag: '2027-02-28' },
+    { id: 'jeugdhulp-het-kompas', naam: 'Jeugdhulp Het Kompas (synthetisch)', laatsteDag: null },
+  ],
 };
 
 /** De jeugdbesluitvormer stuurde het terug, met waarom (R-043, AUD-066). */

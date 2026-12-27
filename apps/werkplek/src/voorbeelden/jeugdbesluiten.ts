@@ -8,6 +8,12 @@ export const schema = jeugdbesluitenSchema;
 
 export const jeugdbesluiten: Jeugdbesluiten = jeugdwerkvoorraad
   .slice(0, 2)
-  .map(({ id, voorziening, datumVanOntvangst, beslissing }) => ({ id, voorziening, datumVanOntvangst, beslissing }));
+  .map(({ id, zaaknummer, voorziening, datumVanOntvangst, beslissing }) => ({
+    id,
+    zaaknummer,
+    voorziening,
+    datumVanOntvangst,
+    beslissing,
+  }));
 
 export const geenJeugdbesluiten: Jeugdbesluiten = [];

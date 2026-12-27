@@ -5,7 +5,7 @@ import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzie
 import type { Medewerker } from '../../wmo-melding/application/poorten.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { meldingsdatumUit } from '../../wmo-melding/domain/meldingsdatum.js';
-import { eisDoel } from '../../autorisatie/domain/rol-doel.js';
+import { eisDoel, type Rol } from '../../autorisatie/domain/rol-doel.js';
 import {
   type Beschikkingbericht,
   bepaalBezwaartermijn,
@@ -56,6 +56,7 @@ import { ToewijzingBijBekendmaken } from './toewijzing-bij-bekendmaken.js';
 // toewijzing loopt ook dan al hier: na het versturen valt er niets meer te herstellen.
 
 const DOEL: Doel = 'besluit nemen';
+const ROL: Rol = 'besluitvormer';
 const HANDELING = 'vaststellen en bekendmaken';
 const VASTSTELLEN = 'vaststellen';
 
@@ -63,8 +64,9 @@ const VASTSTELLEN = 'vaststellen';
 export interface Vastgesteld {
   /** Het ID van de aanvraag. */
   readonly aanvraag: string;
-  /** Het zaaknummer. */
   readonly melding: string;
+  /** Het zaaknummer (R-051). */
+  readonly zaaknummer: string;
   readonly stand: 'vastgesteld, nog te versturen' | 'bekendgemaakt';
   /** De dag van vaststellen in Nederlandse tijd. */
   readonly dagtekening: string;
@@ -79,6 +81,7 @@ export interface Vastgesteld {
 export const VASTGESTELD_VELDEN = [
   'aanvraag',
   'melding',
+  'zaaknummer',
   'stand',
   'dagtekening',
   'bekendgemaaktOp',
@@ -97,6 +100,8 @@ export class BeschikkingVaststellen {
     private readonly nu: () => string,
     /** Een nieuw ID: voor het bericht aan de cliënt, de toewijzing en het bericht in de wachtrij. */
     private readonly nieuwId: () => string,
+    /** Welke versie van het programma draait; komt bij de beschikking te staan (AUD-073). */
+    private readonly programmaversie: string,
     brp: Brp,
     formaat: Berichtenformaat,
     /** De eis van R-005; alleen een test geeft een andere mee, om te zien dat hij bij het opstarten loopt. */
@@ -180,10 +185,18 @@ export class BeschikkingVaststellen {
               vastgesteldOp: tijdstip,
               bekendgemaaktOp: perPost ? null : tijdstip,
               vastgesteldDoor: medewerker.id,
+              programmaversie: this.programmaversie,
+              rol: ROL,
             });
             await opslag.schrijfAudit(regel(perPost ? VASTSTELLEN : HANDELING));
             const einde = beslistermijnOmTeTonen(bekend.aanvraagdatum).einddatum;
-            const antwoord = { aanvraag: bekend.id, melding: bekend.melding, dagtekening, uitersteDatum: einde };
+            const antwoord = {
+              aanvraag: bekend.id,
+              melding: bekend.melding,
+              zaaknummer: dossier.zaaknummer,
+              dagtekening,
+              uitersteDatum: einde,
+            };
             if (perPost) {
               const stand = 'vastgesteld, nog te versturen';
               return { gelukt: { ...antwoord, stand, bekendgemaaktOp: null, binnenBeslistermijn: null } };

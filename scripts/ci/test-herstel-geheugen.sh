@@ -168,9 +168,10 @@ done
 geval "de auditregels van na de back-up staan er nog" "$(sql_proef "select count(*) from audit where actor like 'erna-%'")" 2500
 geval "elk geslaagd herstel heeft een auditregel, een mislukt herstel niet" \
   "$(sql_proef "select count(*) from audit where handeling like 'herstel uit groot.dump, %'")" 2
-# De audit, de reeks van de audit en de twee regels hierboven zijn getoetst; de rest is de back-up.
+geval "elk geslaagd herstel legt het betalen stil, een mislukt herstel niet (ADR-0049)" "$(sql_proef "select count(*) from betaalstop")" 2
+# De audit, de reeks van de audit, de twee regels hierboven en de betaalstop zijn getoetst; de rest is de back-up.
 hele_stand >"$map/na"
 geval "elke andere tabel, elke andere reeks en het schema zijn zoals in de back-up" \
-  "$(diff <(grep -v '^audit' "$map/voor") <(grep -v '^audit' "$map/na") | head -5)" ""
+  "$(diff <(grep -Ev '^(audit|betaalstop )' "$map/voor") <(grep -Ev '^(audit|betaalstop )' "$map/na") | head -5)" ""
 [ "$fouten" = 0 ] || exit 1
 echo "Een herstel met $aantal auditregels past in $limiet MiB, en een fout onderweg verandert niets."

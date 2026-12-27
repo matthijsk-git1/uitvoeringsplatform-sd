@@ -2,6 +2,7 @@ import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import {
   geenRaadplegingen,
   raadplegingen,
+  raadplegingenBijTweeMeldingen,
   raadplegingenMetBesluit,
   raadplegingenMetVerstrekking,
 } from '../../../apps/portaal/src/voorbeelden/raadplegingen.ts';
@@ -35,6 +36,13 @@ export const scherm: Scherm = {
       adres: '/raadplegingen',
       bff: { [LIJST]: ok(raadplegingenMetVerstrekking) },
       klaar: (pagina) => pagina.getByText(/Verstrekt aan Aanbieder Vlietdorp/),
+    },
+    {
+      naam: 'twee-meldingen',
+      beschrijving: 'Bij meer dan één melding kan de inwoner er een kiezen',
+      adres: '/raadplegingen',
+      bff: { [LIJST]: ok(raadplegingenBijTweeMeldingen) },
+      klaar: (pagina) => pagina.getByRole('combobox', { name: 'Toon' }),
     },
     {
       naam: 'leeg',

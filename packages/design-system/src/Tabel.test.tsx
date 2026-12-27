@@ -37,6 +37,14 @@ describe('Tabel', () => {
     expect(screen.getByText('Taken bij deze melding').className).toBe('uitvoeringsplatform-verborgen');
   });
 
+  it.each(['standaard', 'overzicht'] as const)('een kolom die heel blijft, breekt niet af (%s)', (variant) => {
+    const metNummer = [{ kop: 'Melding', heel: true }, ...kolommen.slice(1)];
+    render(<Tabel bijschrift="Werkvoorraad" variant={variant} kolommen={metNummer} rijen={rijen} />);
+
+    const cellen = within(screen.getAllByRole('row')[1] as HTMLElement).getAllByRole('cell');
+    expect(cellen.map((c) => c.classList.contains('uitvoeringsplatform-tabel__heel'))).toEqual([true, false, false]);
+  });
+
   it('een rij met iets eronder: één cel over alle kolommen, direct na die rij', () => {
     const metFormulier = [
       {

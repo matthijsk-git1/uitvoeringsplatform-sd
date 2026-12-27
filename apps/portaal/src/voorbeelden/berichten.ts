@@ -2,6 +2,9 @@ import { type BerichtInDeLijst, berichtenSchema } from '../bff';
 import {
   aanvraagIngetrokken,
   beschikking,
+  bijstandsaanvullingGevraagd,
+  bijstandsbesluit,
+  bijstandsontvangstbevestiging,
   jeugdbesluit,
   jeugdontvangstbevestiging,
   ontvangstbevestiging,
@@ -75,6 +78,32 @@ export const berichtenVanTweeDomeinen: BerichtInDeLijst[] = [
     toegankelijkOp,
   })),
   inDeLijst(ontvangstbevestiging),
+];
+
+/** Ook berichten van Inkomen (R-060, R-063 en R-068 van inkomen). */
+export const berichtenVanDrieDomeinen: BerichtInDeLijst[] = [
+  {
+    domein: bijstandsbesluit.domein,
+    id: bijstandsbesluit.id,
+    aanvraag: bijstandsbesluit.aanvraag,
+    soort: bijstandsbesluit.soort,
+    toegankelijkOp: bijstandsbesluit.toegankelijkOp,
+  },
+  {
+    domein: bijstandsaanvullingGevraagd.domein,
+    id: bijstandsaanvullingGevraagd.id,
+    aanvraag: bijstandsaanvullingGevraagd.aanvraag,
+    soort: bijstandsaanvullingGevraagd.soort,
+    toegankelijkOp: bijstandsaanvullingGevraagd.toegankelijkOp,
+  },
+  {
+    domein: bijstandsontvangstbevestiging.domein,
+    id: bijstandsontvangstbevestiging.id,
+    aanvraag: bijstandsontvangstbevestiging.aanvraag,
+    soort: bijstandsontvangstbevestiging.soort,
+    toegankelijkOp: bijstandsontvangstbevestiging.toegankelijkOp,
+  },
+  ...berichtenVanTweeDomeinen,
 ];
 
 export const geenBerichten: BerichtInDeLijst[] = [];

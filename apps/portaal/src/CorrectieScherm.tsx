@@ -1,4 +1,3 @@
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
@@ -6,6 +5,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useRef, useState } from 'react';
 import { type Correctie, haalCorrectie } from './bff';
 import { dagVan } from './opmaak';
+import { Schermkop } from './Schermkop';
 
 // Eén eigen correctieverzoek (R-017; GC-061): de eigen tekst, de status en wat de consulent ermee deed.
 // Alleen een status is te weinig: bij `niet overgenomen` staat de uitleg er volledig bij (B-025). De taak
@@ -42,7 +42,7 @@ export function CorrectieScherm({ id, correctie }: { id: string; correctie: stri
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
         <div ref={kop} tabIndex={-1}>
-          <Heading level={1}>Correctieverzoek niet gevonden</Heading>
+          <Schermkop titel="Correctieverzoek niet gevonden" />
           <Mededeling soort="fout" rol="alert">
             Dit correctieverzoek kunt u niet bekijken.
           </Mededeling>
@@ -56,7 +56,7 @@ export function CorrectieScherm({ id, correctie }: { id: string; correctie: stri
       {stand.soort === 'gevonden' && (
         <>
           <div ref={kop} tabIndex={-1}>
-            <Heading level={1}>Uw correctieverzoek</Heading>
+            <Schermkop titel="Uw correctieverzoek" />
           </div>
           <dl className="uitvoeringsplatform-gegevens">
             <dt>Verstuurd op</dt>

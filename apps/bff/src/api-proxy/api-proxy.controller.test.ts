@@ -105,6 +105,7 @@ const ikAls = (rollen: string[]): Api => ({
 let app: INestApplication | undefined;
 let api: Server | undefined;
 afterEach(async () => {
+  vi.restoreAllMocks();
   await app?.close();
   api?.close();
   app = undefined;
@@ -340,6 +341,7 @@ describe('/api/* naar de API (ADR-0018)', () => {
     ['werkplek', '/api/meldingen/M-1/documenten'],
     ['werkplek', '/api/jeugd/aanvragen/JA-1/documenten'],
     ['portaal', '/api/portaal/meldingen/M-1/persoonlijk-plan'],
+    ['portaal', '/api/portaal/inkomen/aanvragen/IA-1/documenten'],
   ] as const)('%s, zonder sessie: 401 op %s vóórdat de body binnen is', async (soort, pad) => {
     const { basis, vraag, ontvangen } = await opzet(undefined, soort);
     const gewoon = await vraag('/api/ik', { method: 'POST', headers: { 'x-werkplek': '1' } });
@@ -362,6 +364,7 @@ describe('/api/* naar de API (ADR-0018)', () => {
     ['werkplek', '/api/meldingen/M-1/documenten'],
     ['werkplek', '/api/jeugd/aanvragen/JA-1/documenten'],
     ['portaal', '/api/portaal/meldingen/M-1/persoonlijk-plan'],
+    ['portaal', '/api/portaal/inkomen/aanvragen/IA-1/documenten'],
   ] as const)('%s, zonder de CSRF-header: 403 op %s vóórdat de body binnen is', async (soort, pad) => {
     const { basis, vraag, sessie, ontvangen } = await opzet(undefined, soort);
     const gewoon = await vraag('/api/ik', { method: 'POST', headers: { cookie: sessie } });
@@ -465,7 +468,43 @@ describe('/api/* naar de API (ADR-0018)', () => {
     api?.close();
     api?.closeAllConnections();
 
-    expect((await vraag('/api/ik', { headers: { cookie: sessie } })).status).toBe(502);
+    const regels: Record<string, unknown>[] = [];
+    vi.spyOn(console, 'error').mockImplementation((regel: string) => void regels.push(JSON.parse(regel)));
+    const antwoord = await vraag('/api/ik', { headers: { cookie: sessie } });
+
+    expect(antwoord.status).toBe(502);
+    // De API weet hier niets van: alleen deze regel hoort bij het nummer op het foutscherm (AUD-009).
+    expect(regels).toMatchObject([
+      {
+        gemeente: 'vlietdorp',
+        tekst: 'de API gaf geen antwoord bij GET',
+        soort: expect.stringMatching(/^TypeError/) as unknown,
+        verzoek: antwoord.headers.get('x-verzoeknummer'),
+      },
+    ]);
+  });
+
+  it('504 als de API niet op tijd antwoordt, met een regel in de log', async () => {
+    const { vraag, sessie } = await opzet();
+    const regels: Record<string, unknown>[] = [];
+    vi.spyOn(console, 'error').mockImplementation((regel: string) => void regels.push(JSON.parse(regel)));
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort(new DOMException('te laat', 'TimeoutError')));
+
+    expect((await vraag('/api/ik', { headers: { cookie: sessie } })).status).toBe(504);
+    expect(regels).toMatchObject([
+      { tekst: 'de API gaf niet op tijd antwoord bij GET', soort: expect.stringMatching(/^TimeoutError/) as unknown },
+    ]);
+  });
+
+  it('stuurt per verzoek een eigen nummer mee, en geeft het aan de browser (AUD-009)', async () => {
+    const { vraag, sessie, ontvangen } = await opzet();
+    const headers = { cookie: sessie, 'x-verzoeknummer': 'AAAA-AAAA-AAAA' };
+    const nummers = [await vraag('/api/ik', { headers }), await vraag('/api/ik', { headers })].map((a) =>
+      a.headers.get('x-verzoeknummer'),
+    );
+
+    expect(ontvangen.map((o) => o.headers['x-verzoeknummer'])).toEqual(nummers);
+    expect(new Set([...nummers, 'AAAA-AAAA-AAAA']).size).toBe(3);
   });
 });
 
@@ -562,9 +601,10 @@ describe('per app alleen de eigen routes (ADR-0026)', () => {
     ]);
   });
 
-  // Eén grote route per app (DOC4): de route van de andere app krijgt de standaardgrens van 100 kB.
+  // De grote routes per app (DOC4): een route van de andere app krijgt de standaardgrens van 100 kB.
   it.each([
     ['werkplek', '/api/portaal/meldingen/M-1/persoonlijk-plan'],
+    ['werkplek', '/api/portaal/inkomen/aanvragen/IA-1/documenten'],
     ['portaal', '/api/meldingen/M-1/documenten'],
     ['portaal', '/api/jeugd/aanvragen/JA-1/documenten'],
   ] as const)('%s: 200 kB naar %s (de grote route van de andere app) geeft 413', async (soort, pad) => {
@@ -646,6 +686,9 @@ describe('de time-out naar de API (B3)', () => {
     ['werkplek', 'POST', '/jeugd/aanvragen/JA-1/documenten', GROTE_TIMEOUT_MS],
     ['werkplek', 'POST', '/meldingen/M-1/documenten/', GROTE_TIMEOUT_MS],
     ['portaal', 'POST', '/portaal/meldingen/M-1/persoonlijk-plan', GROTE_TIMEOUT_MS],
+    ['portaal', 'POST', '/portaal/inkomen/aanvragen/IA-1/documenten', GROTE_TIMEOUT_MS],
+    ['portaal', 'POST', '/portaal/inkomen/aanvragen', TIMEOUT_MS],
+    ['werkplek', 'POST', '/portaal/inkomen/aanvragen/IA-1/documenten', TIMEOUT_MS],
     ['werkplek', 'GET', '/meldingen/M-1/documenten', TIMEOUT_MS],
     ['werkplek', 'POST', '/meldingen/M-1/documenten/DOC-1/vrijgeven', TIMEOUT_MS],
     ['werkplek', 'POST', '/meldingen/M-1/oppakken', TIMEOUT_MS],

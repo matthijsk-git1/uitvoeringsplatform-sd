@@ -2,12 +2,12 @@ import { Global, Module } from '@nestjs/common';
 import { laatsteMigratie } from '../database/migraties/index.js';
 import { Beschikbaarheid } from './beschikbaarheid.js';
 import { leesConfiguratie } from './configuratie.js';
-import { GemeenteDatabases } from './gemeente-databases.js';
+import { databasesVanDeApi, GemeenteDatabases } from './gemeente-databases.js';
 
 @Global()
 @Module({
   providers: [
-    { provide: GemeenteDatabases, useFactory: () => new GemeenteDatabases(leesConfiguratie(process.env)) },
+    { provide: GemeenteDatabases, useFactory: () => databasesVanDeApi(leesConfiguratie(process.env)) },
     {
       provide: Beschikbaarheid,
       inject: [GemeenteDatabases],

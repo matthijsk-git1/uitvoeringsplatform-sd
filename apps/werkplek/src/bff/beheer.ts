@@ -12,27 +12,61 @@ import { haal } from '../sessie';
 export const TEAMROLLEN = {
   wmo: ['consulent', 'teamleider'],
   jeugd: ['jeugdconsulent', 'jeugdteamleider'],
+  inkomen: ['inkomensconsulent', 'inkomensteamleider'],
 } as const;
 
 export const beheerLidSchema = z
   .object({
     medewerker: z.string(),
     naam: z.string().nullable(),
-    rol: z.enum([...TEAMROLLEN.wmo, ...TEAMROLLEN.jeugd]),
+    rol: z.enum([...TEAMROLLEN.wmo, ...TEAMROLLEN.jeugd, ...TEAMROLLEN.inkomen]),
     /** Of er ooit met dit account is ingelogd (AUD-018). */
     ingelogd: z.boolean(),
   })
   .strict();
 export const beheerTeamSchema = z
-  .object({ id: z.string(), naam: z.string(), domein: z.enum(['wmo', 'jeugd']), leden: z.array(beheerLidSchema) })
+  .object({
+    id: z.string(),
+    naam: z.string(),
+    domein: z.enum(['wmo', 'jeugd', 'inkomen']),
+    /** Of nieuwe meldingen (Wmo) of aanvragen (Jeugd en Inkomen) bij dit team binnenkomen: hoogstens één team per domein (AUD-017). */
+    ontvangtNieuweZaken: z.boolean(),
+    leden: z.array(beheerLidSchema),
+  })
   .strict();
 export const beheerTeamsSchema = z.object({ teams: z.array(beheerTeamSchema) }).strict();
+const wieSchema = z.object({ id: z.string(), naam: z.string().nullable() }).strict();
+/** Eén wijziging van een team (AUD-075); wat niet bij de soort hoort, is null. */
+export const teamwijzigingSchema = z
+  .object({
+    tijdstip: z.string(),
+    soort: z.enum([
+      'team aangemaakt',
+      'naam gewijzigd',
+      'lid toegevoegd',
+      'lidmaatschap beeindigd',
+      'nieuwe zaken hier',
+      'nieuwe zaken elders',
+    ]),
+    /** Wie het deed, of null als het buiten de werkplek om gebeurde. */
+    door: wieSchema.nullable(),
+    naam: z.string().nullable(),
+    naamOud: z.string().nullable(),
+    lid: wieSchema.nullable(),
+    rol: beheerLidSchema.shape.rol.nullable(),
+  })
+  .strict();
+export const beheerTeamMetWijzigingenSchema = z
+  .object({ team: beheerTeamSchema, wijzigingen: z.array(teamwijzigingSchema), meer: z.boolean() })
+  .strict();
 export const beheerMedewerkerSchema = z.object({ id: z.string(), naam: z.string(), ingelogd: z.boolean() }).strict();
 export const beheerMedewerkersSchema = z.object({ medewerkers: z.array(beheerMedewerkerSchema) }).strict();
 
 export type BeheerLid = z.infer<typeof beheerLidSchema>;
 export type BeheerTeam = z.infer<typeof beheerTeamSchema>;
 export type BeheerTeams = z.infer<typeof beheerTeamsSchema>;
+export type Teamwijziging = z.infer<typeof teamwijzigingSchema>;
+export type BeheerTeamMetWijzigingen = z.infer<typeof beheerTeamMetWijzigingenSchema>;
 export type BeheerMedewerker = z.infer<typeof beheerMedewerkerSchema>;
 export type BeheerMedewerkers = z.infer<typeof beheerMedewerkersSchema>;
 export type Teamrol = BeheerLid['rol'];
@@ -41,6 +75,11 @@ export type Domein = BeheerTeam['domein'];
 /** Alle teams van de gemeente met de leden; een auditregel per team met het doel `toegang inrichten`. */
 export async function haalBeheerTeams(): Promise<BeheerTeams> {
   return json(await haal('/api/beheer/teams'), beheerTeamsSchema);
+}
+
+/** Eén team met de leden en de laatste wijzigingen; een auditregel voor het team en een voor de geschiedenis (AUD-075). */
+export async function haalBeheerTeam(id: string): Promise<BeheerTeamMetWijzigingen> {
+  return json(await haal(team(id)), beheerTeamMetWijzigingenSchema);
 }
 
 /** De medewerkers van de gemeente met hun naam; een auditregel per medewerker. */
@@ -105,6 +144,8 @@ export const voegLidToe = (id: string, medewerker: string, rol: Teamrol) =>
   wijzig('POST', `${team(id)}/leden`, { medewerker, rol });
 export const beeindigLid = (id: string, medewerker: string, rol: Teamrol) =>
   wijzig('POST', `${team(id)}/leden/beeindigen`, { medewerker, rol });
+/** Nieuwe zaken van het domein van dit team komen vanaf nu bij dit team binnen. */
+export const laatOntvangen = (id: string) => wijzig('POST', `${team(id)}/nieuwe-zaken`, {});
 export const voegMedewerkerToe = (id: string, naam: string) => wijzig('POST', '/api/beheer/medewerkers', { id, naam });
 export const wijzigNaam = (id: string, naam: string) =>
   wijzig('PUT', `/api/beheer/medewerkers/${encodeURIComponent(id)}/naam`, { naam });

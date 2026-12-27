@@ -1,8 +1,8 @@
 import type { Locator, Page } from 'playwright';
 import type { UitkomstBesluit } from '../../../dsl/poorten.ts';
-import { idUitSpecificatie, isVanDitScenario, legIdVast } from '../../context.ts';
+import { dagInNederland, idUitSpecificatie, isVanDitScenario, legIdVast } from '../../context.ts';
 import { kalenderdatum } from '../datum.ts';
-import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
+import { type Handeling, idsBijNummers, type IngelogdePagina, werkplek } from './browser.ts';
 
 // De aanvraag en het besluit in de werkplek (R-025, R-028 tot en met R-030; ADR-0037): Besluit voorbereiden van de
 // consulent (`/meldingen/:id/besluit`, W6) en Besluiten van de toetser en de besluitvormer (`/besluiten` en
@@ -38,14 +38,6 @@ const TOEKENNING = {
   eenheid: 'uur',
   frequentie: 'per week',
 };
-
-/** De dag in Nederland, met zoveel dagen erbij; de specificatie zegt "vandaag" (ADR-0015). */
-function dagInNederland(plusDagen = 0): string {
-  const dag = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(new Date());
-  const datum = new Date(`${dag}T00:00:00Z`);
-  datum.setUTCDate(datum.getUTCDate() + plusDagen);
-  return datum.toISOString().slice(0, 10);
-}
 
 /** Opent Besluit voorbereiden en wacht tot het formulier, de aanvraag of een fout er staat. */
 async function openVoorbereiden(ingelogd: IngelogdePagina, melding: string): Promise<Page> {
@@ -150,12 +142,11 @@ export const biedConceptAan: Handeling<'biedConceptAan'> = async (ingelogd, meld
   throw new Error(`Aanbieden: ${zin}`);
 };
 
-/** De kaart Stand: de stand in woorden, en de reden als het concept is teruggestuurd. */
+/** De kaart Stand: de stand in woorden. Is het concept teruggestuurd, dan staat de reden in het blok Eerst nodig. */
 async function leesStand(pagina: Page): Promise<{ stand: string | null; teruggestuurdMet: string | null }> {
   const kaart = pagina.getByRole('region', { name: 'Stand' });
   await kaart.waitFor();
-  const alineas = (await kaart.getByRole('paragraph').allInnerTexts()).map((a) => a.trim());
-  const zin = alineas[0] ?? '';
+  const zin = (await kaart.getByRole('paragraph').first().innerText()).trim();
   const stand = zin.startsWith('Er is nog geen concept')
     ? null
     : zin.startsWith('Concept (')
@@ -172,9 +163,14 @@ async function leesStand(pagina: Page): Promise<{ stand: string | null; terugges
                 ? 'bekendgemaakt'
                 : undefined;
   if (stand === undefined) throw new Error(`Een onbekende stand op Besluit voorbereiden: ${zin}`);
-  // De reden staat in de alinea na "Reden van het terugsturen, op …:".
-  const kop = alineas.findIndex((a) => a.startsWith('Reden van het terugsturen'));
-  return { stand, teruggestuurdMet: stand === 'teruggestuurd' && kop >= 0 ? (alineas[kop + 1] ?? null) : null };
+  if (stand !== 'teruggestuurd') return { stand, teruggestuurdMet: null };
+  const punt = pagina
+    .getByRole('region', { name: 'Eerst nodig' })
+    .getByRole('listitem')
+    .filter({ hasText: 'teruggestuurd na de toets.' });
+  // Na de naam van het punt de reden, en daaronder wat de consulent doet.
+  const reden = /teruggestuurd na de toets\.\s*([\s\S]+?)\s*Pas het concept aan/.exec(await punt.innerText());
+  return { stand, teruggestuurdMet: reden?.[1] ?? null };
 }
 
 export const conceptbeschikking: Handeling<'conceptbeschikking'> = async (ingelogd, melding) => {
@@ -202,10 +198,14 @@ export const besluiten: Handeling<'besluiten'> = async (ingelogd) => {
     return index;
   };
   const [zaak, datum, stand] = [kolom('Zaak'), kolom('Uiterste beslisdatum'), kolom('Stand')];
+  const ids = await idsBijNummers(
+    pagina,
+    cellen.filter((_, i) => i % koppen.length === zaak),
+  );
   const lijst = [];
   for (let start = 0; start < cellen.length; start += koppen.length) {
     const rij = cellen.slice(start, start + koppen.length);
-    const melding = rij[zaak] ?? '';
+    const melding = ids.get(rij[zaak] ?? '') ?? '';
     if (!isVanDitScenario(melding)) continue;
     const waarde = STAND[rij[stand] ?? ''];
     if (!waarde) throw new Error(`Een onbekende stand in Besluiten: ${rij[stand]}`);
@@ -349,6 +349,7 @@ export const verstuurBeschikkingPerPost: Handeling<'verstuurBeschikkingPerPost'>
 
 export const trekAanvraagIn: Handeling<'trekAanvraagIn'> = async (ingelogd, melding, dag) => {
   const pagina = await openVoorbereiden(ingelogd, melding);
+  await pagina.locator('summary', { hasText: 'Aanvraag intrekken' }).click();
   await pagina.getByLabel('Dag waarop de inwoner dit liet weten').fill(dag);
   await pagina.getByRole('radio', { name: 'Per telefoon' }).check();
   await pagina.getByRole('button', { name: 'Intrekken vastleggen' }).click();

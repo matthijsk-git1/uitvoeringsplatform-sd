@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import { DOELEN } from './autorisatie/domain/doel.js';
 import { DOMEINEN, type Domein } from './autorisatie/domain/doelomschrijving.js';
+import { DOELEN_PER_ROL, ROLLEN } from './autorisatie/domain/rol-doel.js';
+import { TEAMROLLEN_PER_DOMEIN } from './autorisatie/domain/teamrollen.js';
 import { type Bestand, doelVan, lees, verwijzingen } from './testhulp/grenzen.testhulp.js';
 
 // De grens tussen de domeinen (ADR-0042, optie 1A; dreigingsmodel `jeugd.md` JG-I6): code van het ene domein importeert
 // niets van het andere en noemt geen tabel van het andere. Beide kanten. Een gedeelde module kent geen enkel domein: een domein
-// sluit zich bij haar aan. Alleen wat hieronder bij SAMENSTELLING staat, kent de domeinen wel. Een map of tabel die nergens is
-// ingedeeld, laat de test falen: anders valt een nieuw domein er stil buiten (AUD-052).
+// sluit zich bij haar aan. Alleen wat hieronder bij SAMENSTELLING staat, kent de domeinen wel. Een map, tabel of rol die nergens is
+// ingedeeld, laat de test falen: anders valt een nieuw domein er stil buiten (AUD-052) of telt het vanzelf als de Wmo (AUD-054).
 
 const MODULES: Readonly<Record<Domein, readonly string[]>> = {
   wmo: ['wmo-melding', 'wmo-aanvraag'],
   jeugd: ['jeugd'],
+  // Het betaalproces, en het nagebootste systeem waar het tegen praat (ADR-0049).
+  inkomen: ['inkomen', 'betaler', 'financieel-nagebootst'],
 };
 
 /** Wat onder `src` geen enkel domein kent. */
@@ -34,8 +39,10 @@ const GEDEELD = [
   'main.ts',
   'objectopslag',
   'personen',
+  'programmaversie.ts',
   'vernietiger',
   'volgorde.ts',
+  'zaakverwijzing.ts',
   'wachtrij',
 ];
 
@@ -54,6 +61,61 @@ const SAMENSTELLING: Readonly<Record<string, string>> = {
 
 /** De tabellen per domein. Een nieuwe tabel komt hier of bij de gedeelde. */
 const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
+  inkomen: [
+    'parameter',
+    'inkomensaanvraag',
+    'inkomensfeit',
+    'inkomensafhandeling',
+    'inkomenssluiting',
+    'gesloten_inkomensdossier',
+    'inkomensrekening',
+    'inkomensdocument',
+    'inkomensbericht',
+    'inkomenskennisgeving',
+    'inkomensbericht_voor_kennisgeving',
+    'inkomenstoewijzing',
+    'inkomensoppakking',
+    'inkomen_open_werk',
+    'inkomensraadsbesluit',
+    'inkomensmelding',
+    'inkomensaanvulling',
+    'inkomensontvangst',
+    'inkomensbeoordeling',
+    'inkomensberekening',
+    'inkomensberekening_feit',
+    'inkomensberekening_parameter',
+    'inkomensberekening_andere_kosten',
+    'inkomensbesluitconcept',
+    'inkomensaanbieding',
+    'inkomensbesluit',
+    'inkomensterugsturing',
+    'draagkrachtperiode',
+    'draagkrachtvaststelling',
+    'draagkrachtverbruik',
+    'inkomensberekening_draagkracht',
+    'inkomensbekendmaking',
+    'inkomensinstemming',
+    'bekend_betaalkenmerk',
+    'betaalafhandeling',
+    'betaalantwoord',
+    'betaalbeslissing',
+    'betaalhervatting',
+    'betaallijst',
+    'betaallijst_te_lezen',
+    'betaalopdracht',
+    'betaalpoging',
+    'betaalrekening',
+    'betaalstop',
+    'betaalvergelijking',
+    'betaalvrijgave',
+    'betaling_bij_besluit',
+    'betaling_nagegaan',
+    'betaling_om_aan_te_bieden',
+    'betaling_voor_betaler',
+    'betaling_zonder_aanvraag',
+    'gevonden_betaling',
+    'gevonden_betaling_uitkomst',
+  ],
   wmo: [
     'melding',
     'betrokkenheid',
@@ -138,11 +200,13 @@ const GEDEELDE_TABELLEN = [
   'team_geschiedenis',
   'teamlid_geschiedenis',
   'medewerker_geschiedenis',
+  'teamwijziging',
   'herkomst',
   'persoon',
   'afwezigheid',
   'gemeente_instelling',
   'inrichting_geschiedenis',
+  'inrichting_laatst_gewijzigd',
   'aanbieder',
   'instemming_portaal',
   'kennisgevingvoorkeur',
@@ -153,6 +217,16 @@ const GEDEELDE_TABELLEN = [
   'te_vernietigen_object',
   'nagebootste_gezagsbron_aanwijzing',
 ];
+
+/** De rollen per domein. Een nieuwe rol komt hier of bij de gedeelde. */
+const ROLLEN_PER_DOMEIN: Readonly<Record<Domein, readonly string[]>> = {
+  wmo: ['consulent', 'teamleider', 'toetser', 'besluitvormer'],
+  jeugd: ['jeugdconsulent', 'jeugdteamleider', 'jeugdbesluitvormer'],
+  inkomen: ['inkomensconsulent', 'inkomensteamleider', 'inkomensbesluitvormer', 'uitkeringsadministrateur'],
+};
+
+/** Rollen die bij geen domein horen: zij komen in elk domein, of juist in geen enkel. */
+const GEDEELDE_ROLLEN = ['inwoner', 'beheerder', 'systeem', 'beheer'];
 
 const hier = import.meta.dirname;
 const bestanden = lees(hier);
@@ -207,7 +281,7 @@ function laagovertredingen(bestand: Bestand): string[] {
   if (laag === undefined || /\.(test|testhulp)\.ts$/.test(pad)) return [];
   const mag = (doel: string) =>
     laag === 'domain'
-      ? /(^|\/)domain\//.test(doel) || doel === 'volgorde.js'
+      ? /(^|\/)domain\//.test(doel) || ['volgorde.js', 'zaakverwijzing.js'].includes(doel)
       : doel === 'node:crypto' ||
         (/^[^:@]+\.js$/.test(doel) && !/(^|\/)(adapters|database)\//.test(doel) && !doel.endsWith('.module.js'));
   return verwijzingen(bestand, [])
@@ -225,6 +299,7 @@ const waarStaat = (patroon: RegExp): string[] =>
 describe('een regel die niet van één domein is, staat één keer in de code (AUD-090)', () => {
   it.each([
     ['de zes weken van een termijn', /= 42;/, 'kalender/domain/zes-weken.ts'],
+    ['de acht weken om te beslissen', /= 56;/, 'kalender/domain/acht-weken.ts'],
     ['de redenen om te herverdelen', /\[[^\]]*'te hoge belasting'/, 'herverdeling/domain/reden.ts'],
     [
       'de eenheden van de iStandaarden',
@@ -252,9 +327,31 @@ describe('de grens tussen de domeinen (ADR-0042)', () => {
     expect([...verdeeld].sort()).toEqual([...tabellen].sort());
   });
 
+  it('elke rol hoort bij precies één domein of is gedeeld (AUD-054)', () => {
+    const verdeeld = [...DOMEINEN.flatMap((d) => ROLLEN_PER_DOMEIN[d]), ...GEDEELDE_ROLLEN];
+    expect([...verdeeld].sort()).toEqual([...ROLLEN].sort());
+  });
+
+  it.each(DOMEINEN)(
+    'een rol van %s heeft geen doel van een ander domein, en alleen eigen rollen zitten in een team',
+    (d) => {
+      const domeinVanDoel = new Map<string, Domein | null>(DOELEN.map((doel) => [doel.code, doel.domein]));
+      for (const rol of ROLLEN.filter((r) => ROLLEN_PER_DOMEIN[d].includes(r))) {
+        const domeinen = DOELEN_PER_ROL[rol].map((doel) => domeinVanDoel.get(doel));
+        expect(
+          domeinen.filter((van) => van !== d && van !== null),
+          rol,
+        ).toEqual([]);
+      }
+      const { behandelt, leidt } = TEAMROLLEN_PER_DOMEIN[d];
+      expect(ROLLEN_PER_DOMEIN[d]).toEqual(expect.arrayContaining([behandelt, leidt]));
+    },
+  );
+
   it('geen module van een domein en geen gedeelde module gaat over de grens', () => {
     expect(bestanden.flatMap(overtredingen)).toEqual([]);
-  });
+    // Ontleedt elk bestand van de API. Alleen duurt dat een seconde, naast de andere tests op een drukke machine soms meer dan vijf.
+  }, 30_000);
 
   it('alleen de module personen noemt de tabellen persoon en herkomst', () => {
     expect(bestanden.flatMap(personenOvertredingen)).toEqual([]);
@@ -277,6 +374,15 @@ describe('de grens tussen de domeinen (ADR-0042)', () => {
       `vi.mock('../../wmo-melding/domain/status.js');`,
     ])('Jeugd mag niet: %s', (tekst) => {
       expect(jeugd(tekst)).toHaveLength(1);
+    });
+
+    it('Inkomen kent geen ander domein, en geen ander kent Inkomen', () => {
+      const inkomen = (tekst: string) => overtredingen({ pad: 'inkomen/domain/x.ts', tekst });
+      expect(inkomen(`import { x } from '../../jeugd/domain/besluit.js';`)).toHaveLength(1);
+      expect(inkomen(`trx.selectFrom('melding')`)).toHaveLength(1);
+      expect(inkomen(`import { x } from './centen.js';`)).toEqual([]);
+      expect(wmo(`import { x } from '../../inkomen/domain/centen.js';`)).toHaveLength(1);
+      expect(jeugd(`import { x } from '../../inkomen/domain/centen.js';`)).toHaveLength(1);
     });
 
     it.each([

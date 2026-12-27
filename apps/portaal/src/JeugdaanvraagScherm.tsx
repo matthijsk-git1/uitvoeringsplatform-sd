@@ -1,4 +1,3 @@
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
@@ -15,6 +14,7 @@ import {
 } from './bff';
 import { GedeeldeDocumenten } from './GedeeldeDocumenten';
 import { datum, datumOfOnbekend } from './opmaak';
+import { Schermkop } from './Schermkop';
 
 // Eén aanvraag voor jeugdhulp (R-039). Bestaat ze niet, of mag deze ouder nu niet meekijken, dan staat er hetzelfde:
 // het scherm verraadt niet welke van de twee (JG-I1 van het dreigingsmodel).
@@ -40,7 +40,7 @@ export function JeugdaanvraagScherm({ id }: { id: string }) {
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
         <>
-          <Heading level={1}>Aanvraag niet gevonden</Heading>
+          <Schermkop titel="Aanvraag niet gevonden" />
           <Mededeling soort="fout" rol="alert">
             U kunt deze aanvraag nu niet bekijken. Heeft u een vraag? Neem contact op met de gemeente.
           </Mededeling>
@@ -64,8 +64,10 @@ function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
   const loopt = aanvraag.besluit === null && aanvraag.intrekking === null;
   return (
     <>
-      <Heading level={1}>Jeugdhulp voor {aanvraag.voornaam}</Heading>
+      <Schermkop titel="Jeugdhulp" zaaknummer={aanvraag.zaaknummer}>{`Jeugdhulp voor ${aanvraag.voornaam}`}</Schermkop>
       <dl className="uitvoeringsplatform-gegevens">
+        <dt>Zaaknummer</dt>
+        <dd>{aanvraag.zaaknummer}</dd>
         <dt>Aangevraagd</dt>
         <dd>{aanvraag.voorziening}</dd>
         <dt>Ontvangen op</dt>

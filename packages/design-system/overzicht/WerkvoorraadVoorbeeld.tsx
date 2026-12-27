@@ -125,7 +125,7 @@ export function WerkvoorraadVoorbeeld({ groot = false }: { groot?: boolean }) {
 
   return (
     <div
-      className={`werkvoorraadvoorbeeld uitvoeringsplatform-thema${variantA ? ' uitvoeringsplatform-werkplek' : ''}`}
+      className={`werkvoorraadvoorbeeld uitvoeringsplatform-thema${variantA ? ' uitvoeringsplatform-variant-a' : ''}`}
     >
       <Kop
         titel="Vlietdorp · Werkplek Wmo"

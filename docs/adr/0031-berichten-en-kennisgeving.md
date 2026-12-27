@@ -688,3 +688,76 @@ de bouw bijkwam, staat onder "Bij de bouw".
 - Wie de instemming leest, neemt het tijdstip uit een van beide. Instemmen en vaststellen nemen dezelfde lock op de aanvraag.
 - Een herstel van de gemeentedatabase neemt de tabel mee zoals de andere van Jeugd (ADR-0041); vernietigen haalt de rij weg met de aanvraag.
 - Omkeerbaarheid: hoog zolang er geen rij is. Daarna weigert het terugdraaien van de migratie.
+
+## Aanvulling (2026-12-25): het e-mailadres bij de eerste melding of aanvraag (AUD-046)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "inwoner en consulent".
+
+### Aanleiding
+
+- [F] De gemeente stuurt binnen 48 uur een kennisgeving, tenzij de inwoner die niet wil (B-007 art. 2:10 lid 1).
+- [F] Een voorkeur hoort bij een persoon, en een persoon ontstaat pas bij de eerste melding of aanvraag. Wie nog geen zaak had, kreeg onder
+  Berichten "Probeer het later opnieuw" en kon geen adres opgeven. De mail over de ontvangstbevestiging kwam dan nooit.
+
+### Opties
+
+- **Het adres vragen bij de eerste melding of aanvraag** [P]: het wordt samen met de zaak opgeslagen. Eén vraag erbij in het formulier.
+- **Een adres opslaan zonder zaak**: de pagina Berichten werkt dan altijd. Maar een persoon zonder zaak heeft geen bewaartermijn en gaat dus
+  nooit weg.
+- **Alleen de tekst onder Berichten verbeteren**: eerlijker, maar de eerste mail komt er nog steeds niet.
+
+### Besluit
+
+- Het adres vragen bij de eerste melding of aanvraag, bij de Wmo en bij Jeugd. Niet verplicht. Het veld staat bij het vakje voor berichten via het
+  portaal en verschijnt pas als dat is aangekruist: zonder berichten komt er geen mail.
+- De tekst: "E-mailadres (niet verplicht). Wij mailen u als er een bericht voor u klaarstaat. Dat geldt voor al uw berichten van de gemeente in
+  dit portaal."
+- Het portaal vraagt het alleen als de inwoner nog niets koos. De API bewaakt dat zelf: is er al een voorkeur, ook een afmelding, dan blijft die
+  gelden. Twee inzendingen tegelijk wachten daarvoor op elkaar, met een lock per persoon; kiezen onder Berichten neemt dezelfde lock en
+  telt dus altijd als laatste. Duurt het wachten te lang, dan 503 met een auditregel `... bezet` (ADR-0033).
+- De voorkeur komt er in dezelfde transactie bij als de melding of de aanvraag, met het tijdstip van ontvangst en een eigen auditregel
+  `kennisgeving instellen` zonder het adres. Geen nieuwe tabel of kolom.
+- Een ongeldig adres geeft 422 en er ontstaat niets. De inwoner staat nog in het formulier en kan het meteen verbeteren.
+- Het adres hoort bij de inhoud van een inzending (ADR-0046). Een nieuwe poging met een ander adres krijgt 409, zodat een verbeterd adres niet
+  ongemerkt verdwijnt. Het adres van de eerste poging is te herkennen aan het tijdstip van ontvangst. Bleef er een eerdere keuze gelden, dan is
+  er geen adres vastgelegd en telt het bij een herhaling niet mee: de inwoner krijgt het eerste antwoord.
+- De pagina Berichten zegt bij iemand zonder zaak dat het adres bij de eerste melding of aanvraag wordt gevraagd.
+
+### Gevolgen
+
+- Positief: de ontvangstbevestiging van de eerste zaak geeft al een mail.
+- Negatief: de eerste mail gaat meteen naar een adres dat niemand heeft bevestigd (dreigingsmodel KG6, open).
+- Negatief: gaf iemand in een ander tabblad net een ander adres op, dan vervalt het tweede adres zonder melding. De geldende keuze staat onder
+  Berichten.
+- Omkeerbaarheid: hoog. Het veld kan weg; de voorkeuren die er zijn, blijven gewone voorkeuren.
+
+## Aanvulling (2026-12-25): een signaal voor de teamleider na 48 uur (AUD-045, migratie 0074)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "inwoner en consulent".
+
+### Aanleiding
+
+- [F] De kennisgeving hoort binnen 48 uur weg te zijn (B-007 art. 2:10 lid 1). Lukt dat niet, dan blijft de kennisgever het proberen, maar dat stond
+  alleen in de log. Niemand in de gemeente zag dat inwoners niet wisten dat er een bericht of besluit klaarstond.
+
+### Opties
+
+- **Bij de teamleider** [P]: een storing raakt vaak veel zaken tegelijk, en de teamleider bewaakt de termijnen van het team.
+- **Bij de consulent op de zaak**: dichter bij de inwoner, maar elke consulent ziet dan een stukje van dezelfde storing.
+- **Als taak**: een taak moet iemand afhandelen, terwijl dit vanzelf overgaat.
+
+### Besluit
+
+- Boven de teamwerkvoorraad van de Wmo en van Jeugd staat één signaal met de nummers van de zaken waarbij de e-mail na 48 uur nog niet weg is.
+- De API rekent het bij elk ophalen uit: een bericht dat langer dan 48 uur toegankelijk is, zonder poging met de uitkomst `verstuurd` of `niet
+  verstuurd`. Er is geen tabel, geen taak en niets om weg te klikken.
+- Ook een zaak die niet meer in de lijst staat, telt mee: juist bij het besluit is de Wmo-melding afgerond.
+- Alleen nummers. Het adres, de inwoner, de soort bericht en de reden staan er niet bij. Elke getoonde zaak geeft een auditregel.
+- De app-rol krijgt voor de Wmo het leesrecht op twee kolommen van `kennisgevingverzending`: `bericht` en `uitkomst` (migratie 0074). Bij Jeugd had
+  ze dat al (migratie 0053). [F] Het voorstel noemde geen wijziging van het datamodel; er komt geen tabel of kolom bij, alleen dit recht.
+
+### Gevolgen
+
+- Positief: een storing bij het versturen valt op bij wie er iets mee kan.
+- Negatief: de teamleider kan de storing zelf niet oplossen; het scherm verwijst naar het beheer van het platform.
+- Omkeerbaarheid: hoog. Het signaal en het recht kunnen weg zonder gegevens te verliezen.

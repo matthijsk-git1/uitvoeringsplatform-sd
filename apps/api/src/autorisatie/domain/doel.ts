@@ -1,3 +1,4 @@
+import { INKOMEN_DOELEN } from '../../inkomen/domain/inkomen-doelen.js';
 import { JEUGD_DOELEN } from '../../jeugd/domain/jeugd-doelen.js';
 import { WMO_DOELEN } from '../../wmo-melding/domain/wmo-doelen.js';
 import type { Doelomschrijving } from './doelomschrijving.js';
@@ -15,6 +16,7 @@ export const DOELEN = [
   ...GEDEELDE_DOELEN,
   ...WMO_DOELEN,
   ...JEUGD_DOELEN,
+  ...INKOMEN_DOELEN,
 ] as const satisfies readonly Doelomschrijving[];
 
 export type Doel = (typeof DOELEN)[number]['code'];

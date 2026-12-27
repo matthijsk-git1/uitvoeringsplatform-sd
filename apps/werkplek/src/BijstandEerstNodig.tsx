@@ -1,0 +1,102 @@
+import { Link } from '@nl-design-system-candidate/link-react/css';
+import { type Bijstandszaak, bijstandsaanvraagscherm } from './bff/inkomen';
+import { EerstNodig, type Punt } from './EerstNodig';
+import { hoofdletter } from './Jeugdhandeling';
+import { datum } from './opmaak';
+import { aanvulstand, BUITEN_DE_ROUTE, ontbrekend } from './opmaak-bijstand';
+
+// Het blok "Eerst nodig" bij een aanvraag voor bijzondere bijstand (AUD-060): wat het besluit, de bekendmaking of de betaling tegenhoudt, en wat er na het
+// besluit nog te doen is. Wat er speelt, leidt de API af (R-062, R-063 en R-068 tot en met R-071 van inkomen); hier staat alleen hoe zwaar het weegt [P].
+
+/** Buiten de route wijst het systeem niets af (R-062): een mens behandelt de aanvraag, en de termijn loopt door. */
+export function puntBuitenDeRoute(redenen: Bijstandszaak['buitenDeRoute']): Punt[] {
+  if (redenen.length === 0) return [];
+  return [
+    {
+      sleutel: 'buiten de route',
+      soort: 'aandacht',
+      naam: 'deze aanvraag past niet in de route',
+      tekst: `${redenen.map((r) => BUITEN_DE_ROUTE[r]).join(' ')} Behandel haar buiten dit systeem; de termijn loopt door. Dit is geen reden om haar af te wijzen.`,
+    },
+  ];
+}
+
+/** De betaling kwam terug, of het financiële systeem weigerde het rekeningnummer (R-069). */
+export const puntRekeningnummer = (actie?: Punt['actie']): Punt => ({
+  sleutel: 'rekeningnummer',
+  soort: 'houdt tegen',
+  houdt: 'de betaling',
+  naam: 'ander rekeningnummer nodig',
+  tekst: 'De inwoner heeft het geld niet gekregen. Vraag de inwoner om een ander rekeningnummer.',
+  actie,
+});
+
+function puntBijDeStukken({ aanvulling, besluit }: Bijstandszaak, naarBesluit: Punt['actie']): Punt[] {
+  if (aanvulling?.stand === 'wacht') {
+    return [{ sleutel: 'stukken', soort: 'informatie', naam: 'wacht op stukken', tekst: aanvulstand(aanvulling) }];
+  }
+  const nogTeBeslissen = besluit === 'geen concept' || besluit === 'concept' || besluit === 'teruggestuurd';
+  if (aanvulling?.stand !== 'termijn verstreken' || !nogTeBeslissen) return [];
+  const stukken = aanvulling.stukken.filter((s) => s.ontvangenOp === null).map((s) => s.soort);
+  return [
+    {
+      sleutel: 'stukken',
+      soort: 'aandacht',
+      naam: 'gevraagde stukken kwamen niet',
+      tekst: `${hoofdletter(ontbrekend(stukken))}. De inwoner kon dit sturen tot en met ${datum(aanvulling.uiterlijk)}. Beslis met wat er is, of stel voor om de aanvraag niet te behandelen.`,
+      actie: naarBesluit,
+    },
+  ];
+}
+
+export function BijstandEerstNodig({ zaak }: { zaak: Bijstandszaak }) {
+  const naarBesluit = <Link href={`${bijstandsaanvraagscherm(zaak.id)}/besluit`}>Naar het besluit</Link>;
+  const punten: Punt[] = [
+    ...puntBuitenDeRoute(zaak.buitenDeRoute),
+    ...puntBijDeStukken(zaak, zaak.buitenDeRoute.length === 0 ? naarBesluit : undefined),
+  ];
+  if (zaak.besluit === 'teruggestuurd') {
+    punten.push({
+      sleutel: 'teruggestuurd',
+      soort: 'houdt tegen',
+      houdt: 'het besluit',
+      naam: 'besluit teruggestuurd',
+      tekst: 'Lees waarom, pas het aan en bied het opnieuw aan. De beslistermijn loopt door.',
+      actie: naarBesluit,
+    });
+  }
+  if (zaak.besluit === 'vastgesteld, nog te versturen') {
+    punten.push({
+      sleutel: 'versturen',
+      soort: 'houdt tegen',
+      houdt: 'de bekendmaking',
+      naam: 'brief nog niet verstuurd',
+      tekst: 'Stuur de brief per post en leg vast op welke dag. Pas dan is het besluit bekendgemaakt.',
+      actie: naarBesluit,
+    });
+  }
+  if (zaak.rekeningnummerNodig) {
+    punten.push(
+      puntRekeningnummer(<Link href={`${bijstandsaanvraagscherm(zaak.id)}/betaling`}>Naar de betaling</Link>),
+    );
+  }
+  if (zaak.vervolgNodig) {
+    punten.push({
+      sleutel: 'vervolg',
+      soort: 'aandacht',
+      naam: 'wijziging na het besluit',
+      tekst: 'De eigen bijdrage of de toevoeging veranderde na het besluit, of een later besluit moet nog op de post.',
+      actie: <Link href={`${bijstandsaanvraagscherm(zaak.id)}/vervolg`}>Naar de wijziging</Link>,
+    });
+  }
+  if (zaak.sluitenNodig) {
+    punten.push({
+      sleutel: 'sluiten',
+      soort: 'informatie',
+      naam: 'dossier te sluiten',
+      tekst: 'Er staat al een maand niets meer open.',
+      actie: <Link href={`${bijstandsaanvraagscherm(zaak.id)}/dossier`}>Naar het dossier</Link>,
+    });
+  }
+  return <EerstNodig punten={punten} />;
+}

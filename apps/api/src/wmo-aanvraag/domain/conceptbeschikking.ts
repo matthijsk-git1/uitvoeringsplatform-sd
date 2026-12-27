@@ -211,6 +211,8 @@ export interface Verloop {
   readonly opLaatsteVerslag: boolean;
   /** Is er sinds het aanbieden niets veranderd aan de toets en de ondertekening (`isOpHuidigeInrichting`)? */
   readonly opHuidigeInrichting: boolean;
+  /** Gaat de hulp pas in als de gemeente het product niet meer toekent (`isGestopt`)? */
+  readonly productBeeindigd: boolean;
 }
 
 /** Waar een aangeboden besluit op steunt, uit de instelling van de gemeente (R-029, R-030). */
@@ -234,7 +236,19 @@ export function isOpHuidigeInrichting(aangebodenOp: Besluitinrichting | null, nu
 }
 
 /** Waarom een aanbieding is vervallen. */
-export type Vervalreden = 'verslag veranderd' | 'inrichting veranderd';
+export type Vervalreden = 'verslag veranderd' | 'product beëindigd' | 'inrichting veranderd';
+
+type Geldigheid = Pick<Verloop, 'opLaatsteVerslag' | 'opHuidigeInrichting' | 'productBeeindigd'>;
+
+/**
+ * Waarom een aanbieding niet meer geldt, of null. Is er meer veranderd, dan gaat het verslag voor, want dat moet de consulent lezen. Een
+ * gestopt product gaat voor de inrichting: daar moet hij iets voor aanpassen, voor een andere ondertekening niet.
+ */
+export function redenVervallen(aanbieding: Geldigheid): Vervalreden | null {
+  if (!aanbieding.opLaatsteVerslag) return 'verslag veranderd';
+  if (aanbieding.productBeeindigd) return 'product beëindigd';
+  return aanbieding.opHuidigeInrichting ? null : 'inrichting veranderd';
+}
 
 /** In een aanbieding: er was geen verstrekt verslag (R-028, GC-194). Een versie van het verslag begint bij 1. */
 export const ZONDER_VERSLAG = 0;
@@ -258,8 +272,8 @@ export function zagLaatsteVerslag(gezien: number | null | undefined, laatsteVers
 /**
  * De stand van de conceptbeschikking (R-029), afgeleid. Bij de instelling `nooit` wacht een aangeboden versie meteen
  * op vaststellen. De toets gaat over de versie zoals ze is aangeboden: een nieuwe versie is weer `concept`. Komt er
- * na het aanbieden een nieuwe versie van het verslag, of verandert de toets of de ondertekening van de gemeente, dan
- * vervalt de aanbieding met haar goedkeuring (R-028); wat de
+ * na het aanbieden een nieuwe versie van het verslag, verandert de toets of de ondertekening van de gemeente, of stopt het product
+ * vóór de ingangsdatum, dan vervalt de aanbieding met haar goedkeuring (R-028); wat de
  * toetser terugstuurde, blijft teruggestuurd. Wat vaststaat of is ingetrokken
  * (R-048), verandert niet meer.
  */
@@ -269,7 +283,7 @@ export function standVan(verloop: Verloop): Stand {
   if (verloop.vastgesteld) return 'vastgesteld, nog te versturen';
   if (!verloop.aangeboden) return 'concept';
   if (verloop.uitkomst === 'teruggestuurd') return 'teruggestuurd';
-  if (!verloop.opLaatsteVerslag || !verloop.opHuidigeInrichting) return 'aanbieding vervallen';
+  if (redenVervallen(verloop) !== null) return 'aanbieding vervallen';
   if (verloop.toets === 'nooit' || verloop.uitkomst === 'goedgekeurd') return 'wacht op vaststellen';
   return 'wacht op toets';
 }

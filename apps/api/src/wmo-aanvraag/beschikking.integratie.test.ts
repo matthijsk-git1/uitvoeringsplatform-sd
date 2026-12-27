@@ -14,6 +14,7 @@ import type { Brp, BrpPersoon } from '../personen/application/brp.js';
 import { willekeurigTestnummer } from '../testhulp/bsn.testhulp.js';
 import { RaadplegingenOpslag } from '../wmo-melding/adapters/database/raadplegingen-opslag.js';
 import { MeldingInzien, MeldingNietGevonden } from '../wmo-melding/application/melding-inzien.js';
+import { wachtOpBij } from '../wmo-melding/application/werkvoorraad-regel.js';
 import { AanvraagOpslag } from './adapters/database/aanvraag-opslag.js';
 import { IwmoBerichten } from './adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from './adapters/iwmo/xsd.js';
@@ -203,7 +204,14 @@ const besluiten = () => new Besluiten(new AanvraagOpslag(databases), () => NU);
 /** 2027-02-15 om 11:00 Nederlandse tijd (GC-151). */
 const BEKENDMAKEN = '2027-02-15T10:00:00.000Z';
 const vaststellen = () =>
-  new BeschikkingVaststellen(new AanvraagOpslag(databases), () => BEKENDMAKEN, randomUUID, brp, new IwmoBerichten(xsd));
+  new BeschikkingVaststellen(
+    new AanvraagOpslag(databases),
+    () => BEKENDMAKEN,
+    randomUUID,
+    'proefversie',
+    brp,
+    new IwmoBerichten(xsd),
+  );
 /** 2027-02-17 om 11:00 Nederlandse tijd: twee dagen na het vaststellen (GC-199). */
 const VERSTUREN = '2027-02-17T10:00:00.000Z';
 const perPost = () =>
@@ -328,6 +336,7 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
       {
         aanvraag,
         melding,
+        zaaknummer: expect.stringMatching(/^\d{4}-\d{6}$/),
         voorziening: 'hulp bij het huishouden',
         uitersteDatum: '2027-02-22',
         stand: 'wacht op toets',
@@ -359,6 +368,59 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
       'tara: raadplegen (besluit nemen)',
     ]);
     expect((await auditOp(vd, aanvraag)).every((a) => a.objecttype === 'beschikking')).toBe(true);
+  });
+
+  it('AUD-071: stopt het product vóór de ingangsdatum, dan vervalt de aanbieding en krijgt de consulent een taak; een eerdere ingangsdatum kan', async () => {
+    const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    await stemIn(vd, persoon);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+    await voorbereiden().aanbieden(FATIMA, melding, V1);
+    await besluiten().keurGoed(TARA, aanvraag, V1);
+    const taken = async () =>
+      (await new TakenBekijken(new MeldingOpslag(databases), new Audittrail(databases)).voor(FATIMA)).taken.filter(
+        (t) => t.melding === melding,
+      );
+    const dag = CONCEPT.ingangsdatum;
+    const stopProduct = (laatste_dag: string | null) =>
+      vd.updateTable('voorziening_product').set({ laatste_dag }).where('voorziening', '=', 'begeleiding').execute();
+    const stopAanbieder = (laatste_dag: string | null) =>
+      vd.updateTable('aanbieder').set({ laatste_dag }).where('id', '=', 'aanbieder-vlietdorp').execute();
+
+    try {
+      // Op de laatste dag zelf kan hulp nog ingaan.
+      await stopProduct(dag);
+      expect((await inDeLijst(TARA, aanvraag))?.stand).toBe('wacht op vaststellen');
+      expect(await taken()).toEqual([]);
+
+      // De vroegste van het product en de aanbieder telt.
+      await stopAanbieder('2027-02-10');
+      expect(await fout(vaststellen().stelVast(TARA, aanvraag, V1))).toMatchObject({ reden: 'product beëindigd' });
+      expect(await inDeLijst(TARA, aanvraag)).toBeUndefined();
+      expect(await taken()).toMatchObject([{ soort: 'besluit opnieuw aanbieden', sinds: NU }]);
+      expect(await voorbereiden().inzien(FATIMA, melding)).toMatchObject({
+        stand: 'aanbieding vervallen',
+        vervallenDoor: 'product beëindigd',
+        laatsteDag: '2027-02-10',
+      });
+      expect(await fout(voorbereiden().aanbieden(FATIMA, melding, V1))).toMatchObject({ reden: 'product beëindigd' });
+
+      await voorbereiden().opslaan(FATIMA, melding, { ...CONCEPT, ingangsdatum: '2027-02-10' }, 1);
+      const V2 = { ...V1, versie: 2 };
+      expect(await voorbereiden().aanbieden(FATIMA, melding, V2)).toMatchObject({ stand: 'wacht op toets' });
+      expect(await taken()).toEqual([]);
+      await besluiten().keurGoed(TARA, aanvraag, V2);
+      await vaststellen().stelVast(TARA, aanvraag, V2);
+      // Hulp die is toegekend, loopt door: na het besluit verandert er niets.
+      await stopAanbieder('2027-01-31');
+      expect(await voorbereiden().inzien(FATIMA, melding)).toMatchObject({
+        stand: 'bekendgemaakt',
+        vervallenDoor: null,
+      });
+      expect(await taken()).toEqual([]);
+    } finally {
+      await stopProduct(null);
+      await stopAanbieder(null);
+    }
   });
 
   it('AUD-016: wijzigt de gemeente de ondertekening, dan vervalt de aanbieding en krijgt de consulent een taak; teruggezet geldt ze weer', async () => {
@@ -424,7 +486,7 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
       const werk = (await taken.voor(wie)).taken.filter((t) => t.melding === melding);
       const zaak = (await detail.inzien(wie, melding)).taken;
       expect(regel).toBeDefined();
-      expect(Boolean(regel?.besluitTeruggestuurd)).toBe(open);
+      expect(regel?.taken).toEqual(open ? ['besluit teruggestuurd'] : []);
       expect(werk).toHaveLength(open ? 1 : 0);
       expect(zaak).toHaveLength(werk.length);
       expect(JSON.stringify({ regel, werk, zaak })).not.toContain('Synthetische reden');
@@ -457,6 +519,78 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
     await controle(false, ander);
     await besluiten().stuurTerug(TARA, aanvraag, { versie: 2, verslagversie: 1, reden: 'Synthetische reden' });
     expect(await controle(true, ander)).not.toBe(eerste);
+  });
+
+  it('AUD-065: op wie een zaak wacht, in de eigen lijst en in die van het team, en daarna de lijst met afgeronde zaken', async () => {
+    const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    await stemIn(vd, persoon);
+    const opslag = new MeldingOpslag(databases);
+    const wachtOp = async () => {
+      const eigen = (await opslag.toegewezenAan(vlietdorp, FATIMA.id)).find((m) => m.id === melding);
+      const team = (await opslag.bijTeams(vlietdorp, ['standaard'])).find((m) => m.id === melding);
+      if (eigen === undefined || team === undefined) throw new Error('De melding staat niet in beide lijsten');
+      expect(wachtOpBij(team)).toBe(wachtOpBij(eigen));
+      return wachtOpBij(eigen);
+    };
+    const afgerond = async (consulent: string, vanaf: string) =>
+      (await opslag.afgerondeVan(vlietdorp, consulent, kalenderdatum(vanaf))).filter((z) => z.id === melding);
+
+    expect(await wachtOp()).toBe('consulent');
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+    expect(await wachtOp()).toBe('consulent');
+    await voorbereiden().aanbieden(FATIMA, melding, V1);
+    expect(await wachtOp()).toBe('toetser');
+    await besluiten().keurGoed(TARA, aanvraag, V1);
+    expect(await wachtOp()).toBe('besluitvormer');
+    // Een nieuw verslag laat de aanbieding vervallen (GC-192): dan is het weer aan de consulent.
+    await verstrekVersie(vd, melding, 2);
+    expect(await wachtOp()).toBe('consulent');
+    const V2 = { versie: 2, verslagversie: 2 };
+    await voorbereiden().aanbieden(FATIMA, melding, { versie: 1, verslagversie: 2 });
+    await besluiten().stuurTerug(TARA, aanvraag, { ...V2, reden: 'Synthetische reden' });
+    expect(await wachtOp()).toBe('consulent');
+    await voorbereiden().opslaan(FATIMA, melding, { ...CONCEPT, motivering: `${CONCEPT.motivering} Aangevuld.` }, 2);
+    await voorbereiden().aanbieden(FATIMA, melding, { versie: 3, verslagversie: 2 });
+    await besluiten().keurGoed(TARA, aanvraag, { versie: 3, verslagversie: 2 });
+    expect(await afgerond(FATIMA.id, '2027-01-01')).toEqual([]);
+    await vaststellen().stelVast(TARA, aanvraag, { versie: 3, verslagversie: 2 });
+
+    expect(await afgerond(FATIMA.id, '2027-02-15')).toEqual([
+      {
+        id: melding,
+        zaaknummer: expect.any(String),
+        meldingsdatum: '2027-01-11',
+        afgerondOp: '2027-02-15',
+        wijze: 'besluit bekendgemaakt',
+      },
+    ]);
+    expect(await afgerond(FATIMA.id, '2027-02-16')).toEqual([]);
+    expect(await afgerond(TARA.id, '2027-02-15')).toEqual([]);
+  });
+
+  it('AUD-065: per post telt de dag van verzending, en bij intrekken de dag van vastleggen', async () => {
+    const opslag = new MeldingOpslag(databases);
+    const postzaak = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    const ingetrokken = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    const afgerond = async () =>
+      (await opslag.afgerondeVan(vlietdorp, FATIMA.id, kalenderdatum('2027-02-01')))
+        .filter((z) => [postzaak.melding, ingetrokken.melding].includes(z.id))
+        .map((z) => [z.id, z.afgerondOp, z.wijze]);
+
+    await voorbereiden().opslaan(FATIMA, postzaak.melding, CONCEPT, null);
+    await voorbereiden().aanbieden(FATIMA, postzaak.melding, V1);
+    await besluiten().keurGoed(TARA, postzaak.aanvraag, V1);
+    await vaststellen().stelVast(TARA, postzaak.aanvraag, V1);
+    expect(await afgerond()).toEqual([]);
+    await perPost().legVerzendingVast(FATIMA, postzaak.melding, '2027-02-17');
+    await intrekken().trekIn(FATIMA, ingetrokken.melding, INTREKKING);
+
+    expect((await afgerond()).sort()).toEqual(
+      [
+        [postzaak.melding, '2027-02-17', 'besluit bekendgemaakt'],
+        [ingetrokken.melding, '2027-02-15', 'aanvraag ingetrokken'],
+      ].sort(),
+    );
   });
 
   it('terugsturen met een reden, een nieuwe versie, opnieuw aanbieden; elke versie blijft een rij (GC-148)', async () => {
@@ -857,6 +991,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     expect(antwoord).toEqual({
       aanvraag,
       melding,
+      zaaknummer: expect.stringMatching(/^\d{4}-\d{6}$/),
       stand: 'bekendgemaakt',
       dagtekening: '2027-02-15',
       bekendgemaaktOp: BEKENDMAKEN,
@@ -874,6 +1009,8 @@ describe('vaststellen en bekendmaken (R-030)', () => {
       toets: 'altijd',
       dagtekening: '2027-02-15',
       vastgesteld_door: TARA.id,
+      programmaversie: 'proefversie',
+      rol: 'besluitvormer',
       inhoud: {
         dagtekening: '2027-02-15',
         aanvraagdatum: '2027-02-08',
@@ -1081,6 +1218,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
       new AanvraagOpslag(databases),
       () => BEKENDMAKEN,
       randomUUID,
+      'proefversie',
       verhuisd,
       bericht,
     );

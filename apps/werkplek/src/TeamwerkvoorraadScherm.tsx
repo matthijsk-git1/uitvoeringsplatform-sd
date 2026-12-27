@@ -1,25 +1,27 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { DataBadge } from '@nl-design-system-candidate/data-badge-react/css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
-import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { haalMijnTeams, type MijnTeams } from './bff/mijn-teams';
-import { herverdeel } from './bff/herverdelen';
+import { herverdeel, naarAnderTeam } from './bff/herverdelen';
 import { haalTeamwerkvoorraad, type Teamwerkvoorraad, type Teamwerkvoorraadregel } from './bff/teamwerkvoorraad';
+import { WACHT_OP } from './bff/werkvoorraad';
+import { Emailsignaal } from './Emailsignaal';
 import { type Afloop, HerverdeelFormulier, handelingVoor } from './HerverdeelFormulier';
 import { type Bericht, berichtNaAfloop } from './herverdeelbericht';
 import './herverdelen.css';
+import { Bladeren, Lijstkaart, NummerMetTeam, telling, WachtOp } from './Lijstdelen';
 import { datum } from './opmaak';
-import { alles, selecteer, Teamfilters } from './Teamfilters';
+import { Teamfilters, TERMIJNKEUZES } from './Teamfilters';
+import { useTeamlijst } from './teamlijst';
 import { teamnamen, zonderNamen } from './teamnamen';
 import { TermijnBadge } from './Termijn';
 import { useFocusNa } from './focus-na';
-import './overzicht.css';
 import './werkvoorraad.css';
 import './teamwerkvoorraad.css';
 
@@ -35,17 +37,24 @@ import './teamwerkvoorraad.css';
 // Toegewezen (beslispunt C); geen extra veld in de teamwerkvoorraad. Na het herverdelen haalt het scherm de lijst
 // opnieuw op, niet de teams: de consulenten van een team veranderen er niet door.
 
-// Filter en blader lokaal over dezelfde geautoriseerde lijst. De API auditeert ook de andere pagina's.
-const PAGINAGROOTTE = 15;
+// Zoeken, filteren en bladeren gaan lokaal over dezelfde geautoriseerde lijst (`./teamlijst.ts`). De API auditeert ook de
+// andere pagina's.
 const KOLOMMEN = [
-  { kop: 'Melding', smal: 'vrij' },
-  { kop: 'Team' },
+  { kop: 'Melding', smal: 'vrij', heel: true },
   { kop: 'Termijn', smal: 'accent' },
   { kop: 'Einde termijn', labelSmal: 'Uiterlijk' },
+  { kop: 'Wacht op' },
   { kop: 'Status' },
   { kop: 'Toegewezen', labelSmal: 'Consulent' },
   { kop: 'Actie', verborgen: true, smal: 'acties' },
 ] as const;
+
+const TERMIJNEN = [
+  ...TERMIJNKEUZES,
+  { waarde: 'onderzoek uitgevoerd', label: 'Onderzoek uitgevoerd' },
+  { waarde: 'onbekend', label: 'Onbekend' },
+  { waarde: 'afgerond', label: 'Afgerond met open taak' },
+];
 
 /** De eigen teams: nog niet binnen, binnen, of niet op te halen. */
 type Teams = { soort: 'laden' } | { soort: 'binnen'; teams: MijnTeams } | { soort: 'fout' };
@@ -60,17 +69,18 @@ const formulierId = (melding: string) => `herverdelen-formulier-${melding}`;
 const BERICHT_ID = 'herverdelen-bericht';
 
 /** Wat er met de termijn gebeurt als deze melding naar een ander gaat. */
-function gevolgVanHerverdelen(melding: Teamwerkvoorraadregel): string {
-  const termijn =
-    melding.status === 'afgerond'
-      ? 'De melding blijft afgerond.'
-      : melding.termijnstatus === 'onderzoek uitgevoerd'
-        ? 'Het onderzoek is al uitgevoerd.'
-        : melding.termijn === 'beslistermijn'
-          ? 'De beslistermijn loopt door.'
-          : 'De termijn van het onderzoek loopt door.';
-  return `De consulent krijgt een taak voor de overdracht. ${termijn}`;
+function termijnBijVerdelen(melding: Teamwerkvoorraadregel): string {
+  if (melding.status === 'afgerond') return 'De melding blijft afgerond.';
+  if (melding.termijnstatus === 'onderzoek uitgevoerd') return 'Het onderzoek is al uitgevoerd.';
+  return melding.termijn === 'beslistermijn'
+    ? 'De beslistermijn loopt door.'
+    : 'De termijn van het onderzoek loopt door.';
 }
+
+const alsTeamregel = (melding: Teamwerkvoorraadregel) => ({
+  ...melding,
+  termijnkeuze: melding.status === 'afgerond' ? 'afgerond' : (melding.termijnstatus ?? 'onbekend'),
+});
 
 export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | undefined }) {
   const [teamwerkvoorraad, zetTeamwerkvoorraad] = useState<Teamwerkvoorraad | undefined>();
@@ -79,28 +89,18 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
   const [open, zetOpen] = useState<string | undefined>();
   const [bericht, zetBericht] = useState<Bericht | undefined>();
   const focusNa = useFocusNa();
-  const [keuze, zetKeuze] = useState(alles);
-  const [pagina, zetPagina] = useState(0);
-  const [terug, zetTerug] = useState<string>();
+  const [metUitleg, zetMetUitleg] = useState(false);
   const [bezig, zetBezig] = useState(false);
   const [metToelichting, zetMetToelichting] = useState(false);
-  const regels = teamwerkvoorraad?.meldingen ?? [];
-  const selectie = selecteer(regels, keuze);
-  const zichtbaar = selectie.slice(pagina * PAGINAGROOTTE, (pagina + 1) * PAGINAGROOTTE);
   const geblokkeerd = open !== undefined || bezig;
-
-  function kies(nieuw: typeof alles, nummer = 0) {
-    zetKeuze(nieuw);
-    zetPagina(nummer);
-    zetBericht(undefined);
-    zetTerug(undefined);
-  }
-
-  function blader(nummer: number) {
-    if (geblokkeerd || nummer < 0 || nummer * PAGINAGROOTTE >= selectie.length) return;
-    kies(keuze, nummer);
-    focusNa('teamlijst');
-  }
+  const regels = (teamwerkvoorraad?.meldingen ?? []).map(alsTeamregel);
+  const namen = teams.soort === 'binnen' ? teamnamen(teams.teams) : undefined;
+  const lijst = useTeamlijst(regels, {
+    bekend: new Set(namen?.consulenten.map((c) => c.id)),
+    knopId,
+    onWijzig: () => zetBericht(undefined),
+  });
+  const { keuze, selectie, pagina } = lijst;
 
   /** Haalt de lijst (opnieuw) op; geeft hem terug, of undefined als dat niet lukte. */
   const laad = useCallback(async (): Promise<Teamwerkvoorraad | undefined> => {
@@ -126,9 +126,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
     );
   }, []);
 
-  const namen = teams.soort === 'binnen' ? teamnamen(teams.teams) : undefined;
-
-  async function afloop(melding: string, gedaan: string, uitkomst: Afloop) {
+  async function afloop({ id: melding, zaaknummer }: Teamwerkvoorraadregel, gedaan: string, uitkomst: Afloop) {
     zetOpen(undefined);
     if (uitkomst.soort === 'geannuleerd') {
       focusNa(knopId(melding));
@@ -137,50 +135,48 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
     // Eerst de lijst opnieuw, dan pas het bericht: dat zegt alleen "opnieuw opgehaald" als dat ook lukte (review
     // PR #249, punt 1).
     zetBezig(true);
-    const lijst = await laad();
+    const nieuw = await laad();
     zetBezig(false);
-    const actueel = lijst?.meldingen.find((m) => m.id === melding);
-    const filters =
-      lijst && keuze.team && !lijst.meldingen.some((m) => m.team === keuze.team) ? { ...keuze, team: '' } : keuze;
-    zetKeuze(filters);
-
+    const actueel = nieuw?.meldingen.find((m) => m.id === melding);
     zetBericht(
       berichtNaAfloop(
-        { woord: 'melding', id: melding, gedaan, lijst: 'je teamwerkvoorraad' },
+        { woord: 'melding', zaaknummer, gedaan, lijst: 'je teamwerkvoorraad' },
         uitkomst,
-        lijst && { ligtBij: actueel && (namen ?? zonderNamen).toegewezen(actueel.toegewezenAan) },
+        nieuw && { ligtBij: actueel && (namen ?? zonderNamen).toegewezen(actueel.toegewezenAan) },
         namen,
       ),
     );
-    // Behoud de selectie. Volg de regel als die door de nieuwe volgorde op een andere pagina staat.
-    const nieuw = selecteer(lijst?.meldingen ?? regels, filters);
-    const index = nieuw.findIndex((m) => m.id === melding);
-    zetPagina(
-      index >= 0
-        ? Math.floor(index / PAGINAGROOTTE)
-        : Math.min(pagina, Math.max(0, Math.ceil(nieuw.length / PAGINAGROOTTE) - 1)),
-    );
-    if (index < 0 && actueel) zetTerug(melding);
-    focusNa(index >= 0 ? knopId(melding) : BERICHT_ID);
+    const inBeeld = lijst.volg(melding, nieuw?.meldingen.map(alsTeamregel) ?? regels);
+    focusNa(inBeeld ? knopId(melding) : BERICHT_ID);
   }
 
   function openFormulier(melding: string) {
     // Een getypte toelichting verdwijnt alleen met Annuleren (AUD-021).
     if (bezig || metToelichting) return;
-    zetTerug(undefined);
+    lijst.vergeetBuiten();
     zetBericht(undefined);
     zetOpen((huidig) => (huidig === melding ? undefined : melding));
   }
 
   return (
-    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht werkvoorraad teamwerkvoorraad">
+    <div className="werkvoorraad teamwerkvoorraad">
       <div className="werkvoorraad__titel">
-        <Heading level={1}>Teamwerkvoorraad</Heading>
+        <Schermkop titel="Teamwerkvoorraad" />
         {teamwerkvoorraad && <span>Peildatum {datum(teamwerkvoorraad.peildatum)}.</span>}
       </div>
       {!teamwerkvoorraad && !fout && <p role="status">Teamwerkvoorraad ophalen…</p>}
+      <Emailsignaal zaken={teamwerkvoorraad?.emailNietVerstuurd ?? []} woord="melding" />
       {regels.length > 0 && (
-        <Teamfilters regels={regels} namen={namen} keuze={keuze} geblokkeerd={geblokkeerd} kies={kies} />
+        <Teamfilters
+          regels={regels}
+          keuze={keuze}
+          teams={Array.from(new Set(regels.map((m) => m.team)), (id) => ({ waarde: id, label: namen?.team(id) ?? id }))}
+          termijnen={TERMIJNEN}
+          consulenten={namen?.consulenten.map((c) => ({ waarde: c.id, label: c.label })) ?? []}
+          wachtOp={WACHT_OP}
+          geblokkeerd={geblokkeerd}
+          kies={lijst.kies}
+        />
       )}
       {/* Eén blok voor de bevestiging en de fout, zodat de focus erheen kan als de regel weg is. */}
       <div id={BERICHT_ID} tabIndex={-1}>
@@ -192,17 +188,11 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
             {bericht.tekst}
           </Mededeling>
         )}
-        {terug && (
+        {lijst.buiten && (
           <p>
             De melding valt buiten je selectie.{' '}
-            <Button
-              purpose="secondary"
-              onClick={() => {
-                kies(alles, Math.floor(regels.findIndex((m) => m.id === terug) / PAGINAGROOTTE));
-                focusNa(knopId(terug));
-              }}
-            >
-              Toon {terug} in de lijst
+            <Button purpose="secondary" onClick={lijst.toonBuiten}>
+              Toon {lijst.buiten.zaaknummer} in de lijst
             </Button>
           </p>
         )}
@@ -222,117 +212,95 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
         <Paragraph>Er liggen geen meldingen bij jouw teams.</Paragraph>
       )}
       {teamwerkvoorraad && teamwerkvoorraad.meldingen.length > 0 && (
-        <div id="teamlijst" tabIndex={-1}>
-          <Kaart
-            variant="overzicht"
-            titel={keuze.termijn === 'afgerond' ? 'Afgerond met open taak' : 'Meldingen van mijn teams'}
-          >
-            {!zichtbaar.length ? (
-              <p role="status">Geen meldingen met deze filters. Pas je selectie aan of wis de filters.</p>
-            ) : (
-              <>
-                <p className="werkvoorraad__volgorde">
-                  {keuze.termijn === 'afgerond'
-                    ? 'Deze meldingen zijn afgerond. Er staat nog een taak open.'
-                    : 'Op volgorde van de einddatum. Afgeronde meldingen met een open taak hebben geen lopende termijn.'}
-                </p>
-                <Tabel
-                  variant="overzicht"
-                  bijschriftVerborgen
-                  bijschrift="Teamwerkvoorraad: meldingen van jouw teams op volgorde van het einde van de lopende termijn"
-                  kolommen={KOLOMMEN}
-                  rijen={zichtbaar.map((m) => {
-                    const handeling = handelingVoor(m);
-                    return {
-                      sleutel: m.id,
-                      cellen: [
-                        <strong key="nummer">{m.id}</strong>,
-                        <div key="team" className="teamnaam">
-                          {namen?.team(m.team) ?? m.team}
-                        </div>,
-                        <div key="termijn">
-                          {m.status === 'afgerond' ? <DataBadge>Open taak</DataBadge> : <TermijnBadge melding={m} />}
-                          <details>
-                            <summary>
-                              Datums en uitleg<span className="uitvoeringsplatform-verborgen"> bij {m.id}</span>
-                            </summary>
-                            Gemeld op <time dateTime={m.meldingsdatum}>{datum(m.meldingsdatum)}</time>.{' '}
-                            <p>{m.uitleg}</p>
-                          </details>
-                        </div>,
-                        m.status === 'afgerond' ? (
-                          'Geen termijn'
-                        ) : m.einddatum ? (
-                          <time key="einde" dateTime={m.einddatum}>
-                            {datum(m.einddatum)}
-                          </time>
-                        ) : (
-                          'onbekend'
-                        ),
-                        <span key="status" className="werkvoorraad__status">
-                          {m.status}
-                        </span>,
-                        <div key="consulent" className="teamconsulent">
-                          {(namen ?? zonderNamen).toegewezen(m.toegewezenAan)}
-                        </div>,
-                        namen && (
-                          <Button
-                            key="herverdelen"
-                            id={knopId(m.id)}
-                            disabled={bezig || metToelichting}
-                            purpose="secondary"
-                            aria-label={`${handeling.naam} melding ${m.id}`}
-                            aria-expanded={open === m.id}
-                            aria-controls={open === m.id ? formulierId(m.id) : undefined}
-                            onClick={() => openFormulier(m.id)}
-                          >
-                            {handeling.naam}
-                          </Button>
-                        ),
-                      ],
-                      onder: namen && open === m.id && (
-                        <HerverdeelFormulier
-                          id={formulierId(m.id)}
-                          zaak={m}
-                          woord="melding"
-                          verstuur={herverdeel}
-                          metReden
-                          gevolg={gevolgVanHerverdelen(m)}
-                          namen={namen}
-                          bezig={bezig}
-                          zetBezig={zetBezig}
-                          onToelichting={zetMetToelichting}
-                          onAfloop={(uitkomst) => void afloop(m.id, handeling.gedaan, uitkomst)}
-                        />
+        <Lijstkaart
+          titel={keuze.termijn === 'afgerond' ? 'Afgerond met open taak' : 'Meldingen van mijn teams'}
+          kop={
+            selectie.length > 0
+              ? `${telling(selectie.length, regels.length, 'melding')}, eerst wat het eerst af moet`
+              : undefined
+          }
+          metUitleg={metUitleg}
+          onUitleg={zetMetUitleg}
+        >
+          {selectie.length === 0 ? (
+            <p role="status">Geen meldingen met deze filters. Pas je selectie aan of wis de filters.</p>
+          ) : (
+            <>
+              <Tabel
+                variant="overzicht"
+                bijschriftVerborgen
+                bijschrift="Teamwerkvoorraad: meldingen van jouw teams op volgorde van het einde van de lopende termijn"
+                kolommen={KOLOMMEN}
+                rijen={pagina.regels.map((m) => {
+                  const handeling = handelingVoor(m);
+                  return {
+                    sleutel: m.id,
+                    cellen: [
+                      <NummerMetTeam key="nummer" zaaknummer={m.zaaknummer} team={namen?.team(m.team) ?? m.team} />,
+                      <Fragment key="termijn">
+                        {m.status === 'afgerond' ? <DataBadge>Open taak</DataBadge> : <TermijnBadge melding={m} />}
+                        {/* Zonder badge zegt alleen de uitleg waarom er geen termijn staat. */}
+                        {(metUitleg || (m.status !== 'afgerond' && !m.termijnstatus)) && (
+                          <p className="uitvoeringsplatform-uitleg">
+                            Gemeld op <time dateTime={m.meldingsdatum}>{datum(m.meldingsdatum)}</time>. {m.uitleg}
+                          </p>
+                        )}
+                      </Fragment>,
+                      m.status === 'afgerond' ? (
+                        'Geen termijn'
+                      ) : m.einddatum ? (
+                        <time key="einde" dateTime={m.einddatum}>
+                          {datum(m.einddatum)}
+                        </time>
+                      ) : (
+                        'onbekend'
                       ),
-                    };
-                  })}
-                />
-                {selectie.length > PAGINAGROOTTE && (
-                  <div className="teambladeren">
-                    <Button
-                      purpose="secondary"
-                      disabled={geblokkeerd || pagina === 0}
-                      onClick={() => blader(pagina - 1)}
-                    >
-                      Vorige
-                    </Button>
-                    <span role="status">
-                      Pagina {pagina + 1} van {Math.ceil(selectie.length / PAGINAGROOTTE)}
-                    </span>
-                    <Button
-                      purpose="secondary"
-                      disabled={geblokkeerd || (pagina + 1) * PAGINAGROOTTE >= selectie.length}
-                      onClick={() => blader(pagina + 1)}
-                    >
-                      Volgende
-                    </Button>
-                  </div>
-                )}
-              </>
-            )}
-          </Kaart>
-        </div>
+                      <WachtOp key="wacht-op" wie={m.wachtOp} />,
+                      <span key="status" className="werkvoorraad__status">
+                        {m.status}
+                      </span>,
+                      <div key="consulent" className="teamconsulent">
+                        {(namen ?? zonderNamen).toegewezen(m.toegewezenAan)}
+                      </div>,
+                      namen && (
+                        <Button
+                          key="herverdelen"
+                          id={knopId(m.id)}
+                          disabled={bezig || metToelichting}
+                          purpose="secondary"
+                          aria-label={`${handeling.naam} melding ${m.zaaknummer}`}
+                          aria-expanded={open === m.id}
+                          aria-controls={open === m.id ? formulierId(m.id) : undefined}
+                          onClick={() => openFormulier(m.id)}
+                        >
+                          {handeling.naam}
+                        </Button>
+                      ),
+                    ],
+                    onder: namen && open === m.id && (
+                      <HerverdeelFormulier
+                        id={formulierId(m.id)}
+                        zaak={m}
+                        woord="melding"
+                        verstuur={herverdeel}
+                        verstuurNaarTeam={naarAnderTeam}
+                        metReden={m.toegewezenAan !== null}
+                        gevolg="De consulent krijgt een taak voor de overdracht."
+                        termijn={termijnBijVerdelen(m)}
+                        namen={namen}
+                        bezig={bezig}
+                        zetBezig={zetBezig}
+                        onToelichting={zetMetToelichting}
+                        onAfloop={(uitkomst, gedaan) => void afloop(m, gedaan, uitkomst)}
+                      />
+                    ),
+                  };
+                })}
+              />
+              <Bladeren pagina={pagina} geblokkeerd={geblokkeerd} onBlader={lijst.blader} />
+            </>
+          )}
+        </Lijstkaart>
       )}
     </div>
   );

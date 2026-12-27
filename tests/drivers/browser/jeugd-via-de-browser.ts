@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from 'playwright';
+import type { Page } from 'playwright';
 import type {
   Geweigerd,
   JeugdaanvraagBevestigd,
@@ -6,47 +6,17 @@ import type {
   JeugddossierVoorDeConsulent,
 } from '../../dsl/poorten-jeugd.ts';
 import { TEKSTEN } from '../../dsl/poorten-jeugd.ts';
-import { type Verzoek, VraagJeugdhulpInHetPortaalViaDeApi, WerkMetJeugdViaDeApi } from '../api/jeugd-via-de-api.ts';
-import { omgeving } from '../context.ts';
+import { VraagJeugdhulpInHetPortaalViaDeApi, WerkMetJeugdViaDeApi } from '../api/jeugd-via-de-api.ts';
 import { kalenderdatum } from './datum.ts';
-import { logIn, logInInHetPortaal, nieuweContext } from './werk-via-de-browser.ts';
+import { pad, sessieVan, waardeBij } from './sessie.ts';
+import { logIn, logInInHetPortaal } from './werk-via-de-browser.ts';
+import { nummerOpHetScherm } from './werkplek/browser.ts';
 
 // Browserdriver van Jeugd (ADR-0006). Wat de vijf scenario's via de browser toetsen, gaat over het scherm: aanvragen, de
 // eigen aanvraag en het besluit lezen, vaststellen en het dossier sluiten. Wat een scenario alleen klaarzet (de beoordeling,
 // het concept, aanbieden), gaat met dezelfde verzoeken als in de API-driver, maar door de BFF heen en met de sessie van
 // de ingelogde browser: zo werkt het ook tegen het cluster, waar de API niet van buiten te bereiken is. De schermen
 // daarvoor toetsen axe (`tests/toegankelijkheid/werkplek/70-jeugd.ts`), de componenttests en het schermenboek.
-
-/** Logt in bij het eerste gebruik, in een eigen context; daarna steeds dezelfde sessie. */
-function sessieVan(app: string, inloggen: (context: BrowserContext) => Promise<Page>) {
-  let sessie: Promise<Page> | undefined;
-  const pagina = (): Promise<Page> => (sessie ??= nieuweContext().then(inloggen));
-  const url = (pad: string): string => new URL(pad, omgeving(app)).href;
-  const verzoek: Verzoek = async (methode, pad, body) => {
-    const antwoord = await (
-      await pagina()
-    ).request.fetch(url(`/api${pad}`), {
-      method: methode,
-      // De header die de BFF bij elke wijziging eist (CSRF, ADR-0018).
-      headers: { 'X-Werkplek': '1' },
-      ...(body === undefined ? {} : { data: body as object }),
-    });
-    return { status: antwoord.status(), tekst: await antwoord.text() };
-  };
-  return { pagina, url, verzoek };
-}
-
-/** De waarde bij een term in een gegevenslijst. */
-const waardeBij = async (binnen: Page | ReturnType<Page['getByRole']>, term: string): Promise<string> =>
-  (
-    await binnen
-      .getByRole('term')
-      .filter({ hasText: new RegExp(`^${term}$`) })
-      .locator('xpath=following-sibling::dd[1]')
-      .innerText()
-  ).trim();
-
-const pad = (basis: string, id: string): string => `${basis}/${encodeURIComponent(id)}`;
 
 export class VraagJeugdhulpInHetPortaalViaDeBrowser extends VraagJeugdhulpInHetPortaalViaDeApi {
   readonly #sessie: ReturnType<typeof sessieVan>;
@@ -147,9 +117,10 @@ export class WerkMetJeugdViaDeBrowser extends WerkMetJeugdViaDeApi {
     return pagina;
   }
 
-  async #kaartDossier(aanvraag: string) {
+  /** Het overzicht van de aanvraag; de kaart Aanvraag staat er altijd. */
+  async #overzicht(aanvraag: string) {
     const pagina = await this.#open(pad('/jeugd/aanvragen', aanvraag));
-    const kaart = pagina.getByRole('region', { name: 'Dossier en bewaren' });
+    const kaart = pagina.getByRole('region', { name: 'Aanvraag', exact: true });
     await kaart.waitFor();
     return { pagina, kaart };
   }
@@ -157,7 +128,7 @@ export class WerkMetJeugdViaDeBrowser extends WerkMetJeugdViaDeApi {
   /** Van de lijst met besluiten naar het besluit, en dan pas vaststellen. */
   override async stelVast(aanvraag: string): Promise<{ readonly bezwaarTot: string } | Geweigerd> {
     const pagina = await this.#open('/jeugd/besluiten');
-    await pagina.getByRole('link', { name: aanvraag, exact: true }).click();
+    await pagina.getByRole('link', { name: await nummerOpHetScherm(pagina, aanvraag), exact: true }).click();
     await pagina.getByRole('button', { name: 'Vaststellen en bekendmaken', exact: true }).click();
     await pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken', exact: true }).click();
     const gelukt = pagina.getByRole('status').getByText(/^Het besluit is vastgesteld en bekendgemaakt/);
@@ -169,20 +140,24 @@ export class WerkMetJeugdViaDeBrowser extends WerkMetJeugdViaDeApi {
   }
 
   override async dossier(aanvraag: string): Promise<JeugddossierVoorDeConsulent> {
-    const { kaart } = await this.#kaartDossier(aanvraag);
-    const gesloten = await kaart.getByText(/^Het dossier is gesloten op /).isVisible();
-    const heeft = async (term: string) =>
+    const { pagina, kaart: overDeAanvraag } = await this.#overzicht(aanvraag);
+    // Deze kaart is er pas als het dossier dicht is.
+    const dossier = pagina.getByRole('region', { name: 'Dossier en bewaren' });
+    const gesloten = await dossier.getByText(/^Het dossier is gesloten op /).isVisible();
+    const heeft = async (kaart: typeof dossier, term: string) =>
       (await kaart
         .getByRole('term')
         .filter({ hasText: new RegExp(`^${term}$`) })
         .count()) > 0;
+    // Na het sluiten staat de laatste dag voor bezwaar bij het dossier, ervoor bij de aanvraag.
+    const metBezwaar = gesloten ? dossier : overDeAanvraag;
     return {
       gesloten,
-      bewaartermijnJaren: (await heeft('Bewaartermijn'))
-        ? Number.parseInt(await waardeBij(kaart, 'Bewaartermijn'))
+      bewaartermijnJaren: (await heeft(dossier, 'Bewaartermijn'))
+        ? Number.parseInt(await waardeBij(dossier, 'Bewaartermijn'))
         : null,
-      bezwaarTot: (await heeft('Bezwaar kan tot en met'))
-        ? kalenderdatum(await waardeBij(kaart, 'Bezwaar kan tot en met'))
+      bezwaarTot: (await heeft(metBezwaar, 'Bezwaar kan tot en met'))
+        ? kalenderdatum(await waardeBij(metBezwaar, 'Bezwaar kan tot en met'))
         : null,
     };
   }
@@ -191,7 +166,9 @@ export class WerkMetJeugdViaDeBrowser extends WerkMetJeugdViaDeApi {
   override async sluitDossier(
     aanvraag: string,
   ): Promise<'gesloten' | (Geweigerd & { readonly openstaand: readonly string[] })> {
-    const { pagina, kaart } = await this.#kaartDossier(aanvraag);
+    const { pagina } = await this.#overzicht(aanvraag);
+    const kaart = pagina.getByRole('region', { name: 'Minder vaak nodig' });
+    await kaart.locator('summary').filter({ hasText: 'Dossier sluiten' }).click();
     await kaart.getByRole('button', { name: 'Dossier sluiten', exact: true }).click();
     await kaart.getByRole('button', { name: 'Ja, dossier sluiten', exact: true }).click();
     await pagina.getByText(/^Het dossier is gesloten\. /).waitFor();

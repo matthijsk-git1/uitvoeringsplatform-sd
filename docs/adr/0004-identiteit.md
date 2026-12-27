@@ -53,6 +53,28 @@ Aanvulling (2026-11-12, besluit van Matthijs): Keycloak naar 26.8.2.
   portaal) en de CI-job `cluster` (keyless ondertekenen met de realm `bouw`, de policy-controller op de
   nieuwe digest). Pas mergen als beide groen zijn (LES-0003).
 
+Aanvulling (2026-12-25, AUD-012; akkoord van Matthijs op 2026-12-24): wie wanneer een account of rol wijzigde, en een tweede factor als eis.
+
+- Aanleiding: [F] rollen leven alleen in Keycloak, en Keycloak legde niet vast wie ze gaf. De rollen `toetser`, `besluitvormer` en `jeugdbesluitvormer`
+  werken voor de hele gemeente, dus één verkeerde toekenning opent elk aangeboden besluit, en dat was achteraf niet te herleiden.
+- Besloten: elke realm bewaart de beheergebeurtenissen, met de inhoud erbij (`adminEventsEnabled` en `adminEventsDetailsEnabled`).
+  `controleer-realms.mjs` wordt rood als een realm dat uitzet.
+- [F] Nagemeten op Keycloak 26.8.4: een gebeurtenis noemt het account van de beheerder, het tijdstip, het account dat wijzigde en de soort wijziging.
+  Zonder de inhoud staat er wel dat iemand een rol kreeg, maar niet welke. Een wachtwoord staat er in geen van beide gevallen in.
+- [F] Met de inhoud erbij staan bij een wijziging van een account ook de naam, het e-mailadres en, bij een inwoner, het BSN in de gebeurtenis. Dat
+  is in deze proefomgeving alleen synthetisch. Ze staan in dezelfde database als het account zelf, en niet in de log van Keycloak. [P] In het
+  echt logt een inwoner in met DigiD en heeft hij hier geen account.
+- **Niet bewaard:** wanneer een medewerker inlogt. Dat was geen deel van het akkoord, en het volgt mensen in hun werk (AUD-018 bewaart om die
+  reden alleen óf iemand ooit inlogde).
+- **Grenzen.** [F] Wie Keycloak beheert, kan de gebeurtenissen ook wissen, en dat laat geen spoor na; uitzetten laat er wel een na. [F] De realm
+  `master`, met de beheerders van Keycloak zelf, staat niet als code in de repository en bewaart nog niets. Beide zijn alleen op te lossen door de
+  gebeurtenissen naar een plek buiten Keycloak te sturen, en die hoort bij de hosting.
+- **Eis vóór echte gegevens:** elke medewerker logt in met een tweede factor. In de proefomgeving staat die niet aan, want daar zijn alleen
+  testaccounts met verzonnen gegevens. Sluit een gemeente haar eigen inlogdienst aan, dan geldt de eis daar.
+- [Q] CISO: welk normenkader de gemeente hanteert en wat dat vraagt van de tweede factor, hoelang de gebeurtenissen blijven, wie ze leest, en of de
+  inhoud van een gewijzigd account erin mag staan. Er staat nu geen termijn ingesteld.
+- Getest in `test-controles.sh` (de controle van de realms) en `authenticatie.integratie.test.ts` (een rol geven en nemen tegen een echte Keycloak).
+
 ## Gevolgen
 
 - Positief: open, standaard OIDC, lokaal te draaien.

@@ -9,6 +9,7 @@ export const schema = jeugdhulpAangevraagdSchema;
 
 export const jeugdhulpAangevraagd: JeugdhulpAangevraagd = {
   id: 'JA-1',
+  zaaknummer: '2026-000041',
   ontvangstbevestiging: {
     datumVanOntvangst: '2026-11-16',
     beslissing: {

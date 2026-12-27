@@ -249,3 +249,17 @@ de dag van verstrekken bepaalt of het onderzoek op tijd was (punt 1). [P]
   De consulent vergelijkt de verschillen en verwerpt de eigen invoer of hervat de bewerking. Alleen een nieuwe
   opdracht tot opslaan vervangt het hele concept. Ook die opdracht controleert de versie. Bij 401, 403 of 404
   tijdens opslaan of vergelijken verdwijnt het formulier. De invoer blijft alleen tijdens het bewerken in geheugen.
+
+## Aanvulling (2026-12-25): de tekst blijft staan bij een verlopen sessie (AUD-064)
+
+- Status: besloten (Matthijs, 2026-12-24: akkoord op het voorstel over de inwoner en de consulent, AUD-064). Wijzigt de laatste zin van de
+  aanvulling 2026-12-23 (AUD-021), voor het verslag en voor het besluit van de Wmo.
+- [F] Een sessie vervalt na dertig minuten zonder verzoek, en typen is geen verzoek. Bij een 401 op Opslaan verdween het formulier met alles
+  wat de consulent had geschreven. Bij Jeugd en in het portaal bleef het al staan.
+- **Bij 401** blijven het formulier en de invoer staan. Het scherm zegt dat het concept niet is opgeslagen en hoe je opnieuw inlogt, in een
+  nieuw tabblad. Daarna slaat de consulent hier gewoon op; de `conceptversie` geldt nog steeds, dus een wijziging van een ander wordt niet
+  overschreven. Hetzelfde geldt als de sessie verloopt tijdens het vergelijken.
+- **Bij 403 en 404** verdwijnt het formulier nog steeds: dan is de toegang weg.
+- [P] De tekst staat dan nog op een scherm zonder sessie. Dat is hetzelfde als vóór het klikken op Opslaan, en zonder sessie geeft de API niets
+  meer: geen andere zaak, geen nieuwe versie. Logt een ander in, dan beslist de API voor die ander opnieuw (404 en het formulier sluit).
+- Het scherm Mijn taken verandert niet: daar verdwijnen de taken en de reden bij een 401 nog steeds.

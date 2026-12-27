@@ -3,6 +3,7 @@ import { type Browser, type BrowserContext, chromium, type Page } from 'playwrig
 import type { WerkMetHetPlatform } from '../../../dsl/poorten.ts';
 import { wachtwoord } from '../../api/aanmelden.ts';
 import { gebruikersnaam, gemeenteVan, omgeving } from '../../context.ts';
+import { idsBij, zaaknummerVan } from '../../database/zaaknummers.ts';
 
 // Wat elke browserdriver deelt: de browser, een context met de CSP-controle en sporen, en inloggen in de
 // werkplek of het portaal. Zoeken op rol en toegankelijke naam (testen.md); alleen het inlogformulier van
@@ -123,6 +124,21 @@ export type Handeling<N extends keyof WerkMetHetPlatform> = WerkMetHetPlatform[N
   ? (ingelogd: IngelogdePagina, ...args: A) => R
   : never;
 
+/** Bij welke gemeente de actor van deze pagina is ingelogd. */
+const gemeenteVanPagina = new WeakMap<Page, string>();
+function gemeenteBij(pagina: Page): string {
+  const gemeente = gemeenteVanPagina.get(pagina);
+  if (!gemeente) throw new Error('Op deze pagina is niemand ingelogd');
+  return gemeente;
+}
+
+/** Hoe het scherm de zaak met dit ID noemt: haar zaaknummer (R-051 van wmo-melding). */
+export const nummerOpHetScherm = (pagina: Page, id: string): Promise<string> => zaaknummerVan(gemeenteBij(pagina), id);
+
+/** De ID's bij de zaaknummers die het scherm noemt. */
+export const idsBijNummers = (pagina: Page, nummers: readonly string[]): Promise<ReadonlyMap<string, string>> =>
+  idsBij(gemeenteBij(pagina), nummers);
+
 /** Het volledige adres van een pad in de werkplek. */
 export const werkplek = (pad: string): string => new URL(pad, omgeving('WERKPLEK_URL')).href;
 
@@ -169,6 +185,7 @@ async function logInOp(context: BrowserContext, startscherm: string, gebruiker: 
 async function stuurInlog(context: BrowserContext, startscherm: string, gebruiker: string): Promise<Page> {
   const pagina = await context.newPage();
   const gemeente = gemeenteVan(gebruiker);
+  gemeenteVanPagina.set(pagina, gemeente);
   for (let poging = 1; ; poging++) {
     await pagina.goto(startscherm);
     const [antwoord] = await Promise.all([

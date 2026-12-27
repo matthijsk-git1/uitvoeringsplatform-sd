@@ -65,11 +65,8 @@ Then(
 
 // --- De teamleider wijst toe (R-010) ---
 
-When(
-  '{string} melding {string} toewijst aan {string} met reden {string} en toelichting {string}',
-  (teamleider: string, melding: string, naar: string, reden: string, toelichting: string) => {
-    laatste.consulent = teamleider;
-    laatste.melding = melding;
-    return actorCalled(teamleider).attemptsTo(WijsToe(melding, naar, reden, toelichting));
-  },
-);
+When('{string} melding {string} toewijst aan {string}', (teamleider: string, melding: string, naar: string) => {
+  laatste.consulent = teamleider;
+  laatste.melding = melding;
+  return actorCalled(teamleider).attemptsTo(WijsToe(melding, naar));
+});

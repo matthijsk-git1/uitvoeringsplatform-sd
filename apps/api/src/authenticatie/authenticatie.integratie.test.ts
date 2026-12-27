@@ -1,15 +1,21 @@
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../app.module.js';
 import { pasInstellingenToe } from '../app-instellingen.js';
 import {
+  beheerderId,
+  beheergebeurtenissen,
   hefBlokkadeOp,
   isGeblokkeerd,
+  maakAccount,
   meldAan,
   probeerWachtwoord,
   type TestGebruiker,
+  verwijderAccount,
+  wijzigRol,
   zetWachtwoord,
 } from '../testhulp/keycloak.testhulp.js';
 
@@ -121,5 +127,39 @@ describe('brute-forcebescherming in de realm', () => {
     await hefBlokkadeOp('vlietdorp', daan.id);
 
     expect(await probeerWachtwoord('vlietdorp', 'daan', daan.wachtwoord)).toBe(true);
+  });
+});
+
+// AUD-012 (ADR-0004, aanvulling 2026-12-25; BE-E2 in beheer.md): `jeugdbesluitvormer` werkt voor de hele gemeente. Wie die rol krijgt en van
+// wie, is achteraf terug te vinden. Met een eigen account, dat na afloop weer weg is.
+describe.each(['vlietdorp', 'heuvelstad'])('de beheergebeurtenissen van Keycloak in %s', (realm) => {
+  it('een rol geven en nemen: wie, wanneer, bij welk account en welke rol; een wachtwoord staat er niet in', async () => {
+    const naam = `proef-${randomUUID()}`;
+    const begin = Date.now();
+    const id = await maakAccount(realm, naam);
+    try {
+      await wijzigRol(realm, id, 'jeugdbesluitvormer', 'POST');
+      const { wachtwoord } = await zetWachtwoord(realm, naam);
+      await wijzigRol(realm, id, 'jeugdbesluitvormer', 'DELETE');
+
+      const gebeurtenissen = await beheergebeurtenissen(realm, id);
+      expect(gebeurtenissen.map((g) => [g.operationType, g.resourceType])).toEqual([
+        ['CREATE', 'USER'],
+        ['CREATE', 'REALM_ROLE_MAPPING'],
+        ['ACTION', 'USER'],
+        ['DELETE', 'REALM_ROLE_MAPPING'],
+      ]);
+      const beheerder = await beheerderId();
+      for (const { authDetails, time } of gebeurtenissen) {
+        expect(authDetails.userId).toBe(beheerder);
+        // Keycloak en deze test draaien op dezelfde klok; een seconde speling.
+        expect(time).toBeGreaterThan(begin - 1000);
+      }
+      const rollen = gebeurtenissen.filter((g) => g.resourceType === 'REALM_ROLE_MAPPING');
+      for (const { representation } of rollen) expect(representation).toContain('"name":"jeugdbesluitvormer"');
+      expect(JSON.stringify(gebeurtenissen)).not.toContain(wachtwoord);
+    } finally {
+      await verwijderAccount(realm, id);
+    }
   });
 });

@@ -10,6 +10,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
 import { Conceptinhoud } from './BesluitVoorbereidenScherm';
 import { BffFout } from './bff/basis';
@@ -27,6 +28,7 @@ import {
 } from './bff/besluit';
 import type { Ik } from './bff/ik';
 import { useFocusNa } from './focus-na';
+import { Schrijfindeling } from './Schrijfscherm';
 import { datum, datumOfOnbekend, tijdstip } from './opmaak';
 import { Uitkomstplek } from './Uitkomstplek';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
@@ -57,7 +59,7 @@ export function BesluitenScherm() {
 
   return (
     <>
-      <Heading level={1}>Besluiten</Heading>
+      <Schermkop titel="Besluiten" />
       <Paragraph>
         De conceptbeschikkingen die op de toets of op vaststellen wachten, op volgorde van de uiterste beslisdatum.
       </Paragraph>
@@ -75,7 +77,7 @@ export function BesluitenScherm() {
           variant="overzicht"
           bijschrift="Besluiten: conceptbeschikkingen op volgorde van de uiterste beslisdatum"
           kolommen={[
-            { kop: 'Zaak', smal: 'vrij' },
+            { kop: 'Zaak', smal: 'vrij', heel: true },
             { kop: 'Voorziening' },
             { kop: 'Uiterste beslisdatum' },
             { kop: 'Stand' },
@@ -84,7 +86,7 @@ export function BesluitenScherm() {
             sleutel: b.aanvraag,
             cellen: [
               <Link key="zaak" href={`/besluiten/${encodeURIComponent(b.aanvraag)}`}>
-                {b.melding}
+                {b.zaaknummer}
               </Link>,
               b.voorziening,
               datumOfOnbekend(b.uitersteDatum),
@@ -164,6 +166,8 @@ function weigering(u: Geweigerd, handeling: 'goedgekeurd' | 'teruggestuurd' | 'v
       return `Er is een nieuwe versie van het verslag. ${niet} De consulent controleert het concept en biedt het opnieuw aan; daarna staat de zaak weer bij Besluiten.`;
     if (u.reden === 'inrichting veranderd')
       return `De gemeente wijzigde na het aanbieden de toets of wie het besluit ondertekent. ${niet} De consulent biedt het concept opnieuw aan; daarna staat de zaak weer bij Besluiten.`;
+    if (u.reden === 'product beëindigd')
+      return `De gemeente legde na het aanbieden een laatste dag vast voor dit product, en de ingangsdatum ligt daarna. ${niet} De consulent past het concept aan en biedt het opnieuw aan; daarna staat de zaak weer bij Besluiten.`;
     if (u.reden === 'ingetrokken') return `De inwoner trok de aanvraag in. ${niet} Er komt geen besluit.`;
     if (u.reden === 'al vastgesteld') return 'De beschikking is al vastgesteld. De consulent verstuurt haar per post.';
     if (u.reden === 'al bekendgemaakt') return 'De beschikking is al vastgesteld en bekendgemaakt.';
@@ -236,6 +240,8 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
   }, [laad]);
 
   const besluit = stand.soort === 'gevonden' ? stand.besluit : undefined;
+  // Ook na het vaststellen: dan is het besluit van dit scherm weg, maar gaat het nog over dezelfde zaak.
+  const zaaknummer = stand.soort === 'vastgesteld' ? stand.uitkomst.zaaknummer : besluit?.zaaknummer;
   const magToetsen = besluit?.stand === 'wacht op toets' && ik.rollen.includes('toetser');
   const vaststelwoorden = VASTSTELLEN[besluit?.kanaal ?? 'portaal'];
   const magVaststellen = besluit?.stand === 'wacht op vaststellen' && ik.rollen.includes('besluitvormer');
@@ -310,7 +316,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
       <Paragraph>
         <Link href="/besluiten">Terug naar Besluiten</Link>
       </Paragraph>
-      <Heading level={1}>{besluit ? `Besluit bij zaak ${besluit.aanvraag.melding}` : 'Besluit'}</Heading>
+      <Schermkop titel="Besluit" bij="bij zaak" zaaknummer={zaaknummer} />
       <Uitkomstplek id={UITKOMST} bericht={bericht} />
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
@@ -331,23 +337,30 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
       {stand.soort === 'vastgesteld' && <Uitkomstkaart uitkomst={stand.uitkomst} />}
       {besluit && (
         <>
-          <Kaart titel="Aanvraag">
-            <dl className="uitvoeringsplatform-gegevens">
-              <dt>Voorziening</dt>
-              <dd>{besluit.aanvraag.voorziening.naam}</dd>
-              <dt>Aanvraagdatum</dt>
-              <dd>{datum(besluit.aanvraag.aanvraagdatum)}</dd>
-              <dt>Uiterste beslisdatum</dt>
-              <dd>{datumOfOnbekend(besluit.aanvraag.beslistermijn.einddatum)}</dd>
-              <dt>Stand</dt>
-              <dd>{besluit.stand === 'wacht op toets' ? 'wacht op de toets' : besluit.stand}</dd>
-            </dl>
-            <p className="uitvoeringsplatform-uitleg">{besluit.aanvraag.beslistermijn.uitleg}</p>
-          </Kaart>
-
-          <Verslag verslag={besluit.verslag} openCorrectieverzoeken={besluit.openCorrectieverzoeken} />
-          <Beschikkingdelen vast={besluit.vast} />
-          <Conceptinhoud concept={besluit.concept} />
+          {/* Links wat je toetst, rechts wat vastligt; pas daaronder beslis je. */}
+          <Schrijfindeling
+            ernaast={
+              <>
+                <Kaart titel="Aanvraag">
+                  <dl className="uitvoeringsplatform-gegevens">
+                    <dt>Voorziening</dt>
+                    <dd>{besluit.aanvraag.voorziening.naam}</dd>
+                    <dt>Aanvraagdatum</dt>
+                    <dd>{datum(besluit.aanvraag.aanvraagdatum)}</dd>
+                    <dt>Uiterste beslisdatum</dt>
+                    <dd>{datumOfOnbekend(besluit.aanvraag.beslistermijn.einddatum)}</dd>
+                    <dt>Stand</dt>
+                    <dd>{besluit.stand === 'wacht op toets' ? 'wacht op de toets' : besluit.stand}</dd>
+                  </dl>
+                  <p className="uitvoeringsplatform-uitleg">{besluit.aanvraag.beslistermijn.uitleg}</p>
+                </Kaart>
+                <Beschikkingdelen vast={besluit.vast} />
+              </>
+            }
+          >
+            <Conceptinhoud concept={besluit.concept} />
+            <Verslag verslag={besluit.verslag} openCorrectieverzoeken={besluit.openCorrectieverzoeken} />
+          </Schrijfindeling>
 
           {(magToetsen || magVaststellen) && (
             <Kaart titel={magToetsen ? 'Toetsen' : vaststelwoorden.knop}>
@@ -495,7 +508,7 @@ function Uitkomstkaart({ uitkomst }: { uitkomst: Vastgesteld }) {
     <Kaart titel={uitkomst.bekendgemaaktOp === null ? 'Vastgesteld' : 'Bekendgemaakt'}>
       <dl className="uitvoeringsplatform-gegevens">
         <dt>Zaak</dt>
-        <dd>{uitkomst.melding}</dd>
+        <dd>{uitkomst.zaaknummer}</dd>
         <dt>Dagtekening</dt>
         <dd>{datum(uitkomst.dagtekening)}</dd>
         {uitkomst.bekendgemaaktOp !== null && (

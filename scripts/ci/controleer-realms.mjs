@@ -1,4 +1,4 @@
-// Bewaakt de realm-exports in infra/keycloak/realms (dreigingsmodel M1 en M2). Die gaan
+// Bewaakt de realm-exports in infra/keycloak/realms (dreigingsmodel M1 en M2, en BE-E2 in beheer.md). Die gaan
 // straks mee naar elke omgeving; wat alleen voor tests is, hoort er niet in. Draait in pnpm controle.
 // Elke inwoner in een realm moet een testinwoner uit de tabel zijn, in de eigen gemeente en met het eigen
 // testnummer (apps/api/src/personen/adapters/testinwoners.ts; plan-testgegevens-brp-v.md, keuze 6). De tabel is
@@ -21,6 +21,10 @@ const MEDEWERKERSROLLEN = [
   'jeugdconsulent',
   'jeugdteamleider',
   'jeugdbesluitvormer',
+  'inkomensconsulent',
+  'inkomensteamleider',
+  'inkomensbesluitvormer',
+  'uitkeringsadministrateur',
 ];
 
 // De tabel met testinwoners: per account de gemeente en het BSN. Zonder tabel is geen inwoner toegestaan.
@@ -96,6 +100,13 @@ for (const naam of bestanden) {
   // M1: brute-forcebescherming aan, nooit permanent blokkeren.
   if (realm.bruteForceProtected !== true) fouten.push(`${naam}: bruteForceProtected staat niet aan`);
   if (realm.permanentLockout === true) fouten.push(`${naam}: permanentLockout hoort uit te staan`);
+  // AUD-012: achteraf is te zien wie wanneer een account of rol wijzigde (ADR-0004, aanvulling 2026-12-25; BE-E2 in beheer.md).
+  // Zonder de inhoud staat er wel dat iemand een rol kreeg, maar niet welke.
+  if (realm.adminEventsEnabled !== true) {
+    fouten.push(`${naam}: Keycloak bewaart niet wie een account of rol wijzigde (adminEventsEnabled)`);
+  } else if (realm.adminEventsDetailsEnabled !== true) {
+    fouten.push(`${naam}: Keycloak bewaart niet welke rol iemand kreeg (adminEventsDetailsEnabled)`);
+  }
 }
 
 if (fouten.length > 0) {
@@ -103,5 +114,5 @@ if (fouten.length > 0) {
   process.exit(1);
 }
 console.log(
-  `ok: ${bestanden.length} realm-exports zonder testclient of wachtwoordgrant, met brute-forcebescherming, elke inwoner een testinwoner uit de tabel met het eigen testnummer, het BSN alleen in de client portaal, geen beheerder met een andere rol, geen inwoner die ook medewerker is, in welk domein ook`,
+  `ok: ${bestanden.length} realm-exports zonder testclient of wachtwoordgrant, met brute-forcebescherming, met de beheergebeurtenissen bewaard, elke inwoner een testinwoner uit de tabel met het eigen testnummer, het BSN alleen in de client portaal, geen beheerder met een andere rol, geen inwoner die ook medewerker is, in welk domein ook`,
 );

@@ -100,6 +100,7 @@ const toets: Pick<KinderenToetsen, 'vanDeAanvrager'> = {
         berichten,
         () => NU,
         () => 'bericht-1',
+        'proefversie',
       ),
     },
     { provide: BesluitPerPost, useValue: new BesluitPerPost(transacties, toets, berichten, () => NU) },
@@ -198,6 +199,8 @@ function zetVastgesteldBesluitNeer(): void {
     besluit,
     kanaal: 'post',
     bekendgemaaktOp: null,
+    programmaversie: 'proefversie',
+    rol: 'jeugdbesluitvormer',
   });
 }
 
@@ -482,7 +485,7 @@ describe('de route van de medewerkers van Jeugd', () => {
       body: { reden: 'brief nog niet geopend' },
     });
     const brief = await doe('/brief');
-    expect(brief).toMatchObject({ status: 200, body: { aanvraag: 'JA-1', dagtekening: '2027-02-22' } });
+    expect(brief).toMatchObject({ status: 200, body: { zaaknummer: '2027-000001', dagtekening: '2027-02-22' } });
     expect(brief.kop.get('cache-control')).toBe('no-store');
     for (const body of [{ dag: 3 }, { dag: '2027-02-22', adres: 'x' }]) {
       expect((await doe('/verzending', body)).status).toBe(400);
@@ -517,7 +520,7 @@ describe('de route van de medewerkers van Jeugd', () => {
       body: { id: 'JA-1', ingetrokkenOp: '2027-02-22', weg: 'telefoon', kanaal: 'post' },
     });
     const brief = await doe('/brief');
-    expect(brief).toMatchObject({ status: 200, body: { aanvraag: 'JA-1', dagtekening: '2027-02-22' } });
+    expect(brief).toMatchObject({ status: 200, body: { zaaknummer: '2027-000001', dagtekening: '2027-02-22' } });
     expect(brief.kop.get('cache-control')).toBe('no-store');
     expect(await doe('', invoer)).toMatchObject({ status: 409, body: { reden: 'dossier gesloten' } });
   });

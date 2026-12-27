@@ -53,7 +53,8 @@ export function laatsteOordeel(
  * R-035: een zaak staat op de vernietigingslijst als ze een categorie heeft, de vroegste dag van vernietigen vóór de
  * peildatum ligt, de toekenning voorbij is, en ze niet is uitgezonderd. Op de vroegste dag zelf nog niet; de dag erna
  * wel. Een uitzondering geldt tot en met haar einddatum; daarna staat de zaak er weer, zonder akkoord. Een akkoord
- * geldt voor de zaak zoals ze toen was: is de laatste wijziging sindsdien een andere, dan is het vervallen.
+ * geldt voor de zaak zoals ze toen was: is de laatste wijziging sindsdien een andere, dan is het vervallen. Een akkoord
+ * van tijdens de toekenning telt nooit, ook niet als ze voorbij is: het einde is geen wijziging (GC-252).
  */
 export function plaatsOpDeLijst(
   bewaring: BewaringVanZaak | typeof GEEN_CATEGORIE,
@@ -69,7 +70,12 @@ export function plaatsOpDeLijst(
   if (oordeel?.oordeel === 'uitzondering' && oordeel.einddatum !== null && peildatum <= oordeel.einddatum) {
     return { opDeLijst: false, reden: 'uitgezonderd' };
   }
-  if (oordeel?.oordeel === 'akkoord' && oordeel.laatsteWijziging === bewaring.laatsteWijziging) {
+  const tijdensDeToekenning = oordeel !== null && toegekendTot !== null && oordeel.dag <= toegekendTot;
+  if (
+    oordeel?.oordeel === 'akkoord' &&
+    !tijdensDeToekenning &&
+    oordeel.laatsteWijziging === bewaring.laatsteWijziging
+  ) {
     return { opDeLijst: true, stand: 'akkoord', akkoord: oordeel };
   }
   return { opDeLijst: true, stand: 'wacht op controle', akkoord: null };

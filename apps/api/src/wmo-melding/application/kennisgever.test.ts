@@ -46,7 +46,6 @@ function opzet(mailserver: 'werkt' | 'weg' = 'werkt', ontvangen = ONTVANGEN) {
     new PersoonKoppelen(new GesimuleerdeBrp({}), volgende),
     volgende,
     () => ontvangen,
-    'standaard',
   );
   const voorkeuren: (Voorkeursrij & { persoon: string })[] = [];
   const pogingen: NieuwePoging[] = [];

@@ -12,7 +12,7 @@ import { Objectopslag } from '../objectopslag/objectopslag.js';
 import { Objectvernietiger } from '../objectopslag/objectvernietiger.js';
 import type { Medewerker } from '../wmo-melding/application/poorten.js';
 import { ObjectWachtrij } from './adapters/database/object-wachtrij.js';
-import { DOMEINEN_MET_PERSONEN, GAAT_MEE_MET_PERSOON } from './adapters/database/persoon-in-gebruik.js';
+import { GAAT_MEE_MET_PERSOON, PERSONEN_PER_DOMEIN } from './adapters/database/persoon-in-gebruik.js';
 import { VernietigOpslag, verwijderZaakMetPersonen } from './adapters/database/vernietig-opslag.js';
 import { VernietigingslijstOpslag } from './adapters/database/vernietigingslijst-opslag.js';
 import { ObjectenOpruimen, type Objectverwijderaar } from './application/objecten-opruimen.js';
@@ -364,7 +364,8 @@ describe('de tabellen van een zaak (migratie 0039)', () => {
   it('elke tabel die naar een melding of een persoon verwijst, mag de vernietiger verwijderen', async () => {
     // De vreemde sleutels zijn `no action`: een tabel zonder het recht laat het vernietigen mislukken. Een contactmoment
     // is geen deel van een zaak (R-034): een persoon met een contactmoment blijft, dus die tabel hoort er niet bij. Ook de
-    // tabellen van Jeugd niet: kent Jeugd de persoon, dan blijft hij (ADR-0042, optie 4A; R-046 van jeugd).
+    // tabellen van Jeugd en Inkomen niet: kent een van die twee de persoon, dan blijft hij (ADR-0042, optie 4A; R-046 van jeugd; R-071 van
+    // inkomen).
     const { rows } = await sql<{ tabel: string }>`
       with recursive afhankelijk as (
         select c.conrelid as tabel from pg_constraint c
@@ -376,6 +377,8 @@ describe('de tabellen van een zaak (migratie 0039)', () => {
       select distinct a.tabel::regclass::text as tabel from afhankelijk a
       where a.tabel <> 'contactmoment'::regclass
         and a.tabel::regclass::text not like 'jeugd%'
+        and a.tabel::regclass::text not like 'inkomen%'
+        and a.tabel::regclass::text not like 'draagkracht%'
         and not has_table_privilege('vernietiger_vlietdorp', a.tabel, 'DELETE')
       order by 1`.execute(vd);
 
@@ -391,7 +394,7 @@ describe('de tabellen van een zaak (migratie 0039)', () => {
       where c.contype = 'f' and c.confrelid = 'persoon'::regclass
       order by 1`.execute(vd);
 
-    const bekend = [...DOMEINEN_MET_PERSONEN.flatMap((d) => d.verwijzingen), ...GAAT_MEE_MET_PERSOON];
+    const bekend = [...Object.values(PERSONEN_PER_DOMEIN).flatMap((d) => d.verwijzingen), ...GAAT_MEE_MET_PERSOON];
     expect(rows.map((r) => r.kolom)).toEqual([...bekend].sort());
   });
 });

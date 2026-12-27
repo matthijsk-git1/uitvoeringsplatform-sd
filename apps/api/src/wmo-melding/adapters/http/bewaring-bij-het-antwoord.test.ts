@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
+import type { AfgerondBekijken } from '../../application/afgerond-bekijken.js';
 import { describe, expect, it } from 'vitest';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
@@ -10,6 +11,7 @@ import type {
 } from '../../application/documenten-consulent.js';
 import type { EigenZaakInzien } from '../../application/eigen-zaak-inzien.js';
 import { type MeldingInzien, MeldingNietGevonden } from '../../application/melding-inzien.js';
+import type { MeldingAanAnderTeam } from '../../application/melding-aan-ander-team.js';
 import type { MeldingHerverdelen } from '../../application/melding-herverdelen.js';
 import type { MeldingOppakken } from '../../application/melding-oppakken.js';
 import type { TeamwerkvoorraadBekijken } from '../../application/teamwerkvoorraad-bekijken.js';
@@ -57,10 +59,19 @@ function werkvoorraad(inzien: MeldingInzien['inzien'], bewaring: Bewaringlezer):
     {} as MeldingOppakken,
     {} as TeamwerkvoorraadBekijken,
     {} as MeldingHerverdelen,
+    {} as MeldingAanAnderTeam,
     {} as WerkOverdragen,
     bewaring,
+    {} as AfgerondBekijken,
   );
 }
+
+const zaakkop = {
+  status: 'in behandeling',
+  termijn: 'onderzoekstermijn',
+  termijnstatus: 'ruim',
+  resterendeDagen: 12,
+} as const;
 
 function documenten(lijst: DocumentenBekijken['lijst'], bewaring: Bewaringlezer): DocumentenController {
   return new DocumentenController(
@@ -91,7 +102,11 @@ function portaal(inzien: EigenZaakInzien['inzien'], bewaring: Bewaringlezer): Po
 }
 
 const detail = { id: 'M-1', status: 'afgerond' } as Awaited<ReturnType<MeldingInzien['inzien']>>;
-const document = { id: 'D-1', melding: 'M-1' } as Awaited<ReturnType<DocumentenBekijken['lijst']>>[number];
+const document = { id: 'D-1', melding: 'M-1' } as Awaited<
+  ReturnType<DocumentenBekijken['lijst']>
+>['documenten'][number];
+const zaaknummer = '2027-000001';
+const cliënt = { naam: 'Kees de Hoop', geboortedatum: '1967-04-19' };
 const eigenZaak = { id: 'M-1', status: 'afgerond' } as Awaited<ReturnType<EigenZaakInzien['inzien']>>;
 
 describe('de bewaring bij de zaak in de werkplek (GET /meldingen/:id)', () => {
@@ -136,25 +151,34 @@ describe('de bewaring bij de documenten (GET /meldingen/:id/documenten)', () => 
     // V-1 en een bericht hebben geen eigen bewaring in een antwoord: ze gaan mee met de zaak (R-034).
     const d1 = { ...document, toegevoegdOp: '2027-01-20T10:00:00+01:00' };
 
-    const antwoord = await documenten(async () => [d1, { ...document, id: 'D-2' }], bewaring).lijst(FATIMA, 'M-1');
+    const lijst = async () => ({ zaaknummer, cliënt, zaakkop, documenten: [d1, { ...document, id: 'D-2' }] });
+    const antwoord = await documenten(lijst, bewaring).lijst(FATIMA, 'M-1', undefined);
 
     const verwacht = {
       categorie: { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' },
       grondslag: 'Wmo 2015 art. 5.3.4',
       vroegsteDagVanVernietigen: '2042-02-15',
     };
-    expect(antwoord).toEqual([
-      { id: 'D-1', melding: 'M-1', toegevoegdOp: '2027-01-20T10:00:00+01:00', bewaring: verwacht },
-      { id: 'D-2', melding: 'M-1', bewaring: verwacht },
-    ]);
+    expect(antwoord).toEqual({
+      zaaknummer,
+      cliënt,
+      zaakkop,
+      documenten: [
+        { id: 'D-1', melding: 'M-1', toegevoegdOp: '2027-01-20T10:00:00+01:00', bewaring: verwacht },
+        { id: 'D-2', melding: 'M-1', bewaring: verwacht },
+      ],
+    });
     expect(bewaring.gevraagd).toEqual([[FATIMA.gemeente, 'M-1']]);
   });
 
   it('zonder documenten wordt de bewaring niet opgevraagd; een weigering ook niet', async () => {
     const bewaring = lezer(M1);
 
-    expect(await documenten(async () => [], bewaring).lijst(FATIMA, 'M-1')).toEqual([]);
-    await expect(documenten(weigert, bewaring).lijst(FATIMA, 'M-1')).rejects.toBeInstanceOf(NotFoundException);
+    const leeg = { zaaknummer, cliënt, zaakkop, documenten: [] };
+    expect(await documenten(async () => leeg, bewaring).lijst(FATIMA, 'M-1', undefined)).toEqual(leeg);
+    await expect(documenten(weigert, bewaring).lijst(FATIMA, 'M-1', undefined)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
     expect(bewaring.gevraagd).toEqual([]);
   });
 });

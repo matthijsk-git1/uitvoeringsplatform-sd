@@ -3,7 +3,9 @@ import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { type Gemeente, haalGemeenten } from './bff/gemeenten';
+import { inloggenBij, type Zaakdoel } from './zaakdoel';
 
 /** Wat de BFF na het inloggen in `?inloggen=` meegeeft (ADR-0018, ADR-0026). */
 export type Inlogmelding = 'mislukt' | 'geweigerd' | null;
@@ -12,10 +14,13 @@ export type Inlogmelding = 'mislukt' | 'geweigerd' | null;
 export function Startscherm({
   inlogmelding,
   opEenAdres = false,
+  zaakdoel,
 }: {
   inlogmelding: Inlogmelding;
-  /** Iemand opende het adres van een scherm. Na het inloggen komt hij daar niet vanzelf terug (ADR-0018). */
+  /** Iemand opende het adres van een scherm. */
   opEenAdres?: boolean;
+  /** Is dat een scherm over één zaak, dan komt hij daar na het inloggen terug (ADR-0018, aanvulling 2026-12-25). */
+  zaakdoel?: Zaakdoel | undefined;
 }) {
   const [gemeenten, zetGemeenten] = useState<Gemeente[] | undefined>();
   const [fout, zetFout] = useState(false);
@@ -26,11 +31,14 @@ export function Startscherm({
 
   return (
     <>
-      <Heading level={1}>Werkplek Wmo</Heading>
+      <Schermkop titel="Inloggen">Werkplek</Schermkop>
       <Paragraph>Proof of concept. Alleen synthetische gegevens.</Paragraph>
       {opEenAdres && (
         <Mededeling soort="info">
-          <p>Je bent niet ingelogd, of je sessie is verlopen. Log eerst in. Open daarna deze link opnieuw.</p>
+          <p>
+            Je bent niet ingelogd, of je sessie is verlopen. Log eerst in.{' '}
+            {zaakdoel ? 'Na het inloggen kom je terug bij deze zaak.' : 'Open daarna deze link opnieuw.'}
+          </p>
         </Mededeling>
       )}
       <div role="status">
@@ -46,7 +54,7 @@ export function Startscherm({
           <ul className="uitvoeringsplatform-lijst">
             {gemeenten.map((g) => (
               <li key={g.id}>
-                <Link href={`/auth/inloggen/${encodeURIComponent(g.id)}`}>Inloggen bij {g.naam}</Link>
+                <Link href={inloggenBij(g.id, zaakdoel)}>Inloggen bij {g.naam}</Link>
               </li>
             ))}
           </ul>

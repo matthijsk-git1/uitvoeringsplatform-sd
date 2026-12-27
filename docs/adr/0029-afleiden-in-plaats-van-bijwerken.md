@@ -121,3 +121,34 @@ Spoor 3 van `docs/ontwerp/plan-vervolg-in-sporen.md`, met akkoord van Matthijs o
 - [F] Een open taak telt ook bij een afgeronde melding: `GET /taken` toont haar, en de melding blijft in de
   teamwerkvoorraad en herverdeelbaar zolang de taak open is (`inTeamwerkvoorraad`, `teOverdragen`).
 
+## Aanvulling (2026-12-25): alleen de laatste overdracht is een taak (AUD-067)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-25 op het vierde voorstel.
+- Aanleiding [F]: elke herverdeling zet een taak `overdracht` klaar, en alleen de consulent van dat moment kan haar afhandelen. Ging een melding
+  door naar een volgende consulent, dan had die twee open taken voor dezelfde zaak, en geen daarvan zei van wie de zaak kwam.
+- **Afleiden, niet bijwerken** [P]: een taak `overdracht` telt alleen als er bij dezelfde melding geen nieuwere is. Er wordt niets afgesloten: een rij
+  in `taakafhandeling` zou zeggen dat iemand haar afhandelde. De regel staat in het domein (`zonderVervallenOverdracht`) en in één SQL-voorwaarde
+  (`nietVervallen` in `open-taak.ts`), die elke vraag naar een open taak gebruikt.
+- Een vervallen taak afhandelen geeft 409, zoals een taak die al is afgehandeld: het scherm was van vóór de overdracht.
+- **De vorige consulent** [P] volgt uit `toewijzing`: de laatste consulent vóór die van nu. De taak en de zaak noemen de naam uit
+  `medewerker` (ADR-0034), of zeggen dat er nog geen consulent was of dat de naam niet bekend is. Een ID gaat niet naar buiten.
+- Bij Jeugd verandert niets: daar pakt de consulent de zaak op, en is er geen taak voor een overdracht (R-041).
+- Niet gekozen: de reden in de taak, of een notitie voor de opvolger. De toelichting is vrije tekst voor de geschiedenis (R-010); een
+  notitie vraagt eigen regels over inhoud en bewaren (GC-069).
+- Gevolg [F]: teambeheer mag `taak.aangemaakt` lezen (migratie 0081), want de teamwerkvoorraad telt open taken met dezelfde voorwaarde.
+- **Omkeerbaarheid**: hoog. De oude taken staan er nog; zonder de voorwaarde zijn ze weer open. [F]
+
+## Aanvulling (2026-12-25): een mogelijke dubbele persoon beoordelen (AUD-076)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-25 op het vierde voorstel.
+- Aanleiding [F]: de taak `mogelijke dubbele persoon` was te zien en niet af te handelen. Ze bleef dus altijd open, en hield een afgeronde melding in de
+  werkvoorraad van het team (ADR-0038, optie 6A).
+- **Afhandelen** [P] zoals een overdracht: een rij in `taakafhandeling`, door de consulent van de melding, met één auditregel `taak afhandelen`. Er is
+  altijd een reden, uit een vaste lijst van twee. Een trigger bewaakt de lijst (migratie 0082), want de soort staat in een andere tabel.
+- **Wat de consulent ziet** [P]: of drie gegevens gelijk zijn. De API vergelijkt, en geeft de gegevens van de andere persoon niet (B-020, art. 5 lid 1
+  onder c). Ook dat zegt iets over die persoon. Daarom is het een eigen vraag aan de API, en geen veld bij elke taak in de lijst: het gebeurt alleen als
+  iemand beoordeelt, en het staat dan in de audit van beide personen. Afhandelen met de reden dat de gegevens verschillen, vergelijkt opnieuw en staat
+  daarom ook bij de andere persoon in de audit, ook als de reden wordt geweigerd.
+- **Samenvoegen** hoort hier niet bij: dan veranderen zaken van eigenaar, en dat vraagt een eigen ADR (ADR-0024 P4). Tot dan blijft de taak open.
+- Niet gekozen: een toelichting in vrije tekst. Die zou over iemand gaan van wie de consulent niets hoort te weten.
+- **Omkeerbaarheid**: hoog. De routes en de trigger kunnen weg; de afhandelingen blijven kloppen. [F]

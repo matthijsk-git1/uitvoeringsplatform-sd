@@ -1,6 +1,6 @@
 # Stand van de bevindingen uit de platformaudit
 
-- **Datum:** 2026-12-25
+- **Datum:** 2026-12-25. Bijgewerkt op 2026-12-26: wat gebouwd was, staat nu op `main` (#599 tot en met #606)
 - **Bron:** de platformaudit van Wmo en Jeugd op `4ae466f`, 106 bevindingen (AUD-001 tot en met AUD-106). Het rapport
   staat in de projectbestanden, niet in de repository.
 - **Opgesteld door:** Claude Code. De standen zijn een voorstel [P]; de merge door Matthijs is het besluit.
@@ -9,7 +9,7 @@
 wat is opgepakt, is gebouwd of wacht op een antwoord van buiten. Het werklog in de projectbestanden houdt de voortgang per
 bevinding bij; dit document verandert alleen als een besluit verandert.
 
-## Oppakken: op main
+## Oppakken
 
 | Nr. | Bevinding | Reden, of waar het staat |
 | --- | --- | --- |
@@ -21,11 +21,14 @@ bevinding bij; dit document verandert alleen als een besluit verandert.
 | AUD-006 | Herstel mislukt zodra de audittrail groeit | Klaar: #555 |
 | AUD-007 | Een storing bij één gemeente haalt alle gemeenten offline | Klaar: #556 |
 | AUD-008 | Er is geen geplande, versleutelde en volledige back-up, en er zijn geen herstelafspraken | Deels klaar: weggooien van het lokale cluster wist geen back-ups (#582). Geplande en versleutelde back-ups wachten op de keuze van de hosting |
-| AUD-009 | Er is geen bewaking, alarmering of draaiboek | Deels klaar: een draaiboek per storing (#582). Logregels met een verzoeknummer: gebouwd, volgt als eigen pull request. Alarmering wacht op de hosting |
+| AUD-009 | Er is geen bewaking, alarmering of draaiboek | Deels klaar: een draaiboek per storing (#582). Logregels met een verzoeknummer (#603). Alarmering wacht op de hosting |
+| AUD-012 | Wie een rol geeft of krijgt is nergens vastgelegd, en medewerkers loggen in zonder tweede factor | Klaar: #603 |
+| AUD-014 | Vrijwel alle inrichting is alleen met SQL, een migratie of code te wijzigen | Klaar: #602 |
 | AUD-015 | Inrichting heeft geen geschiedenis, ingangsdatum, goedkeuring of audit en werkt direct door in lopende zaken | Klaar: #578. ADR-0051 |
 | AUD-016 | Een aangeboden besluit volgt ongemerkt de inrichting van nu | Klaar: #581 |
-| AUD-017 | Een nieuw Wmo-team kan geen werk krijgen | Deels klaar: de waarschuwing bij een nieuw team (#576). Welk team nieuwe zaken krijgt: gebouwd, volgt als eigen pull request |
+| AUD-017 | Een nieuw Wmo-team kan geen werk krijgen | Klaar: de waarschuwing bij een nieuw team (#576) en welk team nieuwe zaken krijgt (#602) |
 | AUD-018 | Een medewerker zonder account of rol krijgt automatisch zaken | Klaar: #594 |
+| AUD-019 | Zaken zijn niet te herkennen: een UUID als naam, en bij de Wmo geen persoon | Klaar: #604. De naam in de werkvoorraad en zoeken op naam zijn een vraag aan de privacyfunctionaris |
 | AUD-020 | Een teruggestuurd Wmo-besluit blijft onopgemerkt | Klaar: #547 |
 | AUD-021 | Getypte tekst gaat verloren in de Wmo | Klaar: #568, en de reden van terugsturen in #576 |
 | AUD-022 | Een zaak gaat dicht terwijl een correctieverzoek openstaat, en wie beslist ziet dat niet | Klaar: #587 |
@@ -46,49 +49,39 @@ bevinding bij; dit document verandert alleen als een besluit verandert.
 | AUD-040 | Geen hersteltoets bevat een jeugdzaak, en niets dwingt dat af | Klaar: #549 |
 | AUD-043 | Eén bericht met een onverwachte fout blokkeert de hele wachtrij | Klaar: #577. LES-0033 |
 | AUD-044 | Een geslaagde aanname door de keten laat geen spoor na als het opslaan daarna mislukt | Klaar: #596 |
+| AUD-045 | Een kennisgeving of verdeling die niet lukt, ziet niemand in de werkplek | Klaar: #601 |
+| AUD-046 | Wie nog geen zaak heeft, kan geen e-mailadres opgeven en mist de mail over de eerste zaak | Klaar: #600 |
 | AUD-047 | Een onmogelijke ingangsdatum komt tot in het bericht aan de aanbieder | Klaar: #585 |
 | AUD-048 | De uitrol bewaakt niet of het schema bij de code past | Klaar: #566 |
-| AUD-049 | Verbindingen, geheimen en verzenders groeien per gemeente, met gedeelde uitval | Deels klaar: een begroting van de verbindingen (#582). Een query die te lang duurt, stopt: gebouwd, volgt als eigen pull request |
+| AUD-049 | Verbindingen, geheimen en verzenders groeien per gemeente, met gedeelde uitval | Deels klaar: een begroting van de verbindingen (#582). Een query die te lang duurt, stopt (#603) |
+| AUD-050 | Een nieuwe gemeente krijgt een lege inrichting, en de lijst voor aansluiten is onvolledig | Klaar: #606 |
+| AUD-051 | De tests zeggen niets over volume en storing | Klaar: #603 |
 | AUD-052 | De grenstests laten omwegen toe en een nieuwe module valt erbuiten | Klaar: #582 |
+| AUD-054 | "Niet Jeugd" betekent op veel plekken "Wmo", en een domein aanmelden is handwerk | Klaar: #603 |
 | AUD-056 | In de Wmo-besluitketen valt de bevestiging buiten beeld en raakt de focus kwijt | Klaar: #576 |
 | AUD-057 | Twee portaalformulieren melden een fout niet aan een schermlezer | Klaar: #575 |
 | AUD-058 | De toegankelijkheidstests zien focus, aankondiging en smalle werkplekschermen niet | Deels klaar: de geautomatiseerde checks (#576). De proef met een schermlezer moet een mens doen |
 | AUD-062 | Zes werkplekschermen worden breder dan een smal scherm | Klaar: #576 |
-| AUD-064 | Een verlopen sessie wordt ongelijk uitgelegd, en de gebruiker raakt de plek kwijt | Deels klaar: overal dezelfde uitleg bij een verlopen sessie (#586). Na het inloggen terug naar dezelfde zaak: gebouwd, volgt als eigen pull request |
+| AUD-064 | Een verlopen sessie wordt ongelijk uitgelegd, en de gebruiker raakt de plek kwijt | Klaar: overal dezelfde uitleg bij een verlopen sessie (#586), en na het inloggen terug naar dezelfde zaak (#601) |
+| AUD-066 | Een besluitvormer van Jeugd kan een besluit niet teruggeven | Klaar: #599 |
+| AUD-067 | Overdragen verplaatst het werk maar niet de kennis, en een eerste toewijzing vraagt een onpassende reden | Klaar: #605 |
+| AUD-069 | Vervanging kent geen periode, geen afwezigheid in het scherm en geen terugkeer | Klaar: #602. De bewaartermijn van een afwezigheid is een vraag aan de privacyfunctionaris |
+| AUD-071 | Een aanbieder of product beëindigen kan niet netjes | Klaar: #605 |
+| AUD-073 | De inrichting bij een eerder besluit is maar gedeeltelijk te reconstrueren | Klaar: #606 |
 | AUD-074 | De werkplek toont bij een bekendgemaakt Wmo-besluit de ondertekening van nu | Klaar: #581 |
-| AUD-075 | Het beheerscherm mist overzicht, historie en bescherming tegen vergissingen | Deels klaar: de kop, een bevestiging en de fout bij het veld (#586). Een pagina per team en de geschiedenis: gebouwd, volgt als eigen pull request |
+| AUD-075 | Het beheerscherm mist overzicht, historie en bescherming tegen vergissingen | Klaar: de kop, een bevestiging en de fout bij het veld (#586), een pagina per team en de geschiedenis (#602) |
+| AUD-076 | De taak "mogelijke dubbele persoon" kan niemand afhandelen | Klaar: #605. Twee personen samenvoegen vraagt een eigen ADR |
 | AUD-077 | Bekende punten uit eigen reviews blijven zonder opvolging openstaan | Dit document |
 | AUD-085 | De teamleider keurt vernietiging goed zonder te zien dat een toekenning nog loopt | Klaar: #593 |
 | AUD-086 | README, enkele ADR's en een test lopen achter | Klaar: #582 |
 | AUD-087 | Binnen een gemeente scheidt alleen de code de domeinen | Klaar: #582. Samen met AUD-052 |
+| AUD-089 | Lijsten zonder grens, met een losse auditregel per getoonde zaak | Klaar: #603. De lijsten blijven snel met de jaren. De groei van de audit zelf wacht op opschaling; het dreigingsmodel aanvaardt die voor de PoC |
 | AUD-090 | Algemene regels staan per domein opnieuw in de code | Klaar: #585 |
 | AUD-093 | De bouwsteen Veld dekt datum, e-mail, bestand en keuzevakje niet | Klaar: #586 |
 | AUD-094 | Het portaal kan niet omgaan met een verkeerd adres | Klaar: #586 |
 | AUD-096 | Kleine afwerkingsfouten die het beeld onrustig maken | Klaar: #586 |
+| AUD-097 | Een gebruikte versie van de verdeelregel is nog te wijzigen | Klaar: #606 |
 | AUD-102 | Er is geen bronbasis voor Werk en Inkomen | Deels klaar: bronnen en ontwerp in #567 en #569. Bouwen is een apart besluit |
-
-## Oppakken: gebouwd, nog niet op main
-
-Elk punt is gebouwd op akkoord van Matthijs (2026-12-24 en 2026-12-25) en volgt na dit document als eigen pull request.
-
-| Nr. | Bevinding | Reden, of waar het staat |
-| --- | --- | --- |
-| AUD-012 | Wie een rol geeft of krijgt is nergens vastgelegd, en medewerkers loggen in zonder tweede factor | Gebouwd, volgt als eigen pull request |
-| AUD-014 | Vrijwel alle inrichting is alleen met SQL, een migratie of code te wijzigen | Gebouwd, volgt als eigen pull request |
-| AUD-019 | Zaken zijn niet te herkennen: een UUID als naam, en bij de Wmo geen persoon | Gebouwd, volgt als eigen pull request. De naam in de werkvoorraad en zoeken op naam zijn een vraag aan de privacyfunctionaris |
-| AUD-045 | Een kennisgeving of verdeling die niet lukt, ziet niemand in de werkplek | Gebouwd, volgt als eigen pull request |
-| AUD-046 | Wie nog geen zaak heeft, kan geen e-mailadres opgeven en mist de mail over de eerste zaak | Gebouwd, volgt als eigen pull request |
-| AUD-050 | Een nieuwe gemeente krijgt een lege inrichting, en de lijst voor aansluiten is onvolledig | Gebouwd, volgt als eigen pull request |
-| AUD-051 | De tests zeggen niets over volume en storing | Gebouwd, volgt als eigen pull request |
-| AUD-054 | "Niet Jeugd" betekent op veel plekken "Wmo", en een domein aanmelden is handwerk | Gebouwd, volgt als eigen pull request |
-| AUD-066 | Een besluitvormer van Jeugd kan een besluit niet teruggeven | Gebouwd, volgt als eigen pull request |
-| AUD-067 | Overdragen verplaatst het werk maar niet de kennis, en een eerste toewijzing vraagt een onpassende reden | Gebouwd, volgt als eigen pull request |
-| AUD-069 | Vervanging kent geen periode, geen afwezigheid in het scherm en geen terugkeer | Gebouwd, volgt als eigen pull request. De bewaartermijn van een afwezigheid is een vraag aan de privacyfunctionaris |
-| AUD-071 | Een aanbieder of product beëindigen kan niet netjes | Gebouwd, volgt als eigen pull request |
-| AUD-073 | De inrichting bij een eerder besluit is maar gedeeltelijk te reconstrueren | Gebouwd, volgt als eigen pull request |
-| AUD-076 | De taak "mogelijke dubbele persoon" kan niemand afhandelen | Gebouwd, volgt als eigen pull request. Twee personen samenvoegen vraagt een eigen ADR |
-| AUD-089 | Lijsten zonder grens, met een losse auditregel per getoonde zaak | Gebouwd, volgt als eigen pull request. De lijsten blijven snel met de jaren. De groei van de audit zelf wacht op opschaling; het dreigingsmodel aanvaardt die voor de PoC |
-| AUD-097 | Een gebruikte versie van de verdeelregel is nog te wijzigen | Gebouwd, volgt als eigen pull request |
 
 ## Uitgesteld
 
@@ -103,16 +96,16 @@ Elk punt is gebouwd op akkoord van Matthijs (2026-12-24 en 2026-12-25) en volgt 
 | AUD-041 | Audit, contactmomenten en medewerkergegevens hebben geen bewaartermijn | Tot het antwoord van de archivaris over de termijnen |
 | AUD-042 | Een nieuwe bewaartermijn werkt met terugwerkende kracht | Tot het antwoord van de archivaris: welke selectielijst geldt over een jaargrens |
 | AUD-053 | Het contract tussen API en schermen is overgetypt | Tot een derde domein. Vraagt een ADR |
-| AUD-055 | Navigatie, titels en gesloten lijsten gaan uit van twee domeinen | Tot een derde domein, na AUD-054 |
-| AUD-059 | Het eerste beeld bestaat uit uitleg en filters, niet uit werk | Hangt af van AUD-078 |
-| AUD-060 | Uitzonderingen zien er hetzelfde uit als gewone gegevens | Hangt af van AUD-078 |
-| AUD-061 | Het Wmo-verslag is een lang wettelijk formulier, ook voor de inwoner | Tot de titels zijn vastgesteld en getoetst bij inwoners |
-| AUD-063 | Lange lijsten zijn niet te overzien | Hangt af van AUD-078 |
-| AUD-065 | De lijst zegt niet wie aan zet is, en afgerond werk is onvindbaar | Hangt af van AUD-078 |
-| AUD-068 | Wmo en Jeugd gedragen zich verschillend zonder functionele reden | Hangt af van AUD-078 |
+| AUD-055 | Navigatie, titels en gesloten lijsten gaan uit van twee domeinen | De kop en de titel van de werkplek zijn klaar voor meer domeinen (2026-12-26); de rest bij het derde domein |
+| AUD-059 | Het eerste beeld bestaat uit uitleg en filters, niet uit werk | Klaar (2026-12-26): de doelbalk is één regel, de filters staan op één regel en de uitleg bij de termijnen staat achter één knop. Op 1280 bij 720 staan er minstens vijf zaken in beeld |
+| AUD-060 | Uitzonderingen zien er hetzelfde uit als gewone gegevens | Klaar (2026-12-26): wat tegenhoudt, aandacht vraagt of goed is om te weten staat bij Wmo en Jeugd in één blok "Eerst nodig", met een eigen woord en pictogram en de knop erbij |
+| AUD-061 | Het Wmo-verslag is een lang wettelijk formulier, ook voor de inwoner | De stijl is om (2026-12-26). De inhoud wacht tot de titels zijn vastgesteld en getoetst bij inwoners |
+| AUD-063 | Lange lijsten zijn niet te overzien | Klaar (2026-12-26). De vier werkvoorraden hebben zoeken, filters met aantallen en vijftien regels per pagina. "Wie zag mijn gegevens" in het portaal heeft één kop per dag |
+| AUD-065 | De lijst zegt niet wie aan zet is, en afgerond werk is onvindbaar | Klaar (2026-12-26): elke werkvoorraad van Wmo en Jeugd zegt op wie een zaak wacht, ook voor de teamleider, en de Wmo-consulent vindt een afgeronde zaak nog zes weken in de lijst Afgerond |
+| AUD-068 | Wmo en Jeugd gedragen zich verschillend zonder functionele reden | De lijsten werken gelijk en Jeugd heeft de termijnkleuren van de Wmo (2026-12-26); de zaakkop, het intrekken en de open taken in de lijst zijn gelijk (2026-12-26). Ook de schermen waar je iets invult, toetst of vaststelt hebben één indeling (2026-12-26). Het zaakverloop bij Jeugd is niet gebouwd |
 | AUD-070 | De productinrichting is te smal voor een echte gemeente | Tot het besluit of tarieven en facturatie bij het platform horen |
 | AUD-072 | Gemeentenaam, teksten, signaalgrenzen en afzender zijn voor elke gemeente gelijk of afgeleid | Tot een gemeente aansluit, zoals eerder besloten bij issue #487 |
-| AUD-078 | Twee ontwerpstijlen in één taak, en een schil die niet uitlijnt | Tot de keuze of ontwerpvariant A de standaard wordt, na een proef met gebruikers |
+| AUD-078 | Twee ontwerpstijlen in één taak, en een schil die niet uitlijnt | Variant A is voorlopig de standaard (ADR-0007, aanvulling 2026-12-26). De werkplek en het portaal zijn om. De proef met gebruikers moet nog |
 | AUD-079 | De status van een Wmo-melding is nergens een voorwaarde | Geen gevolg voor een besluit gevonden, de telling van nieuwe zaken klopt alleen minder goed. Mee met een wijziging in de Wmo-route |
 | AUD-080 | De BRP wordt bevraagd terwijl de zaak is vergrendeld | Tot een echte koppeling met de BRP, zoals eerder besloten bij issue #484 |
 | AUD-081 | Een nieuwe taak "bevoegdheid veranderd" kan door een tijdvenster als afgesloten gelden | Klein tijdvenster. Mee met een wijziging in de gezagstoets |

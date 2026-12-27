@@ -1,0 +1,30 @@
+/* Wie zag mijn gegevens (RaadplegingenScherm.tsx): in de kaart van een dag een regel per raadpleging. */
+.raadplegingen {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.raadplegingen > li {
+  padding-block: 0.75rem;
+}
+
+.raadplegingen > li + li {
+  border-block-start: 1px solid var(--uitvoeringsplatform-color-rand);
+}
+
+.raadplegingen > li:last-child {
+  padding-block-end: 0;
+}
+
+.raadplegingen p {
+  margin: 0;
+}
+
+.raadplegingen__wie {
+  font-weight: 600;
+}
+
+.raadplegingen__waarvoor {
+  color: var(--uitvoeringsplatform-color-ondersteunend, currentColor);
+}

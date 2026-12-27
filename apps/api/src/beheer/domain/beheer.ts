@@ -27,6 +27,8 @@ export const BEHEERFOUTEN = [
   'nog werk in dit team',
   'laatste teamleider',
   'rol past niet bij het team',
+  'team zonder teamleider',
+  'domein staat uit',
 ] as const;
 
 export type Beheerfout = (typeof BEHEERFOUTEN)[number];
@@ -74,3 +76,33 @@ export function magLidmaatschapEindigen(lid: Lid, leden: readonly Lid[], openWer
   }
   return null;
 }
+
+/**
+ * R-023 (AUD-017): welk team de nieuwe zaken van zijn domein krijgt; één team tegelijk, en zaken die er al zijn blijven waar ze zijn.
+ * - Zonder teamleider ziet niemand de zaken die er binnenkomen (R-022). De laatste teamleider gaat niet weg, dus daarna blijft het kloppen.
+ * - Een domein zonder ontvangend team staat uit: bij Jeugd kan een ouder dan niets aanvragen (R-037 van jeugd). Aanzetten is inrichting
+ *   die de gemeente nog niet zelf doet: er hoort meer bij, zoals producten en een mandaat.
+ */
+export function magNieuweZakenKrijgen(
+  leden: readonly Lid[],
+  /** Het team dat de nieuwe zaken van dit domein nu krijgt, of null als het domein uit staat. */
+  huidig: string | null,
+): Beheerfout | null {
+  if (huidig === null) return 'domein staat uit';
+  return leden.some((l) => leidt(l.rol)) ? null : 'team zonder teamleider';
+}
+
+/** Hoeveel wijzigingen de beheerder per team ziet: de nieuwste [P] (AUD-075). De geschiedenis zelf blijft heel. */
+export const LAATSTE_WIJZIGINGEN = 20;
+
+/** Wat er aan een team kan veranderen (de view `teamwijziging`, migratie 0077). */
+export const SOORTEN_TEAMWIJZIGING = [
+  'team aangemaakt',
+  'naam gewijzigd',
+  'lid toegevoegd',
+  'lidmaatschap beeindigd',
+  'nieuwe zaken hier',
+  'nieuwe zaken elders',
+] as const;
+
+export type SoortTeamwijziging = (typeof SOORTEN_TEAMWIJZIGING)[number];

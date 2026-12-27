@@ -1,5 +1,7 @@
+import type { Rol } from '../../autorisatie/domain/rol-doel.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import type { Bekendmakingskanaal, Beschikkingtekst } from '../domain/beschikking.js';
 import type { Besluitinrichting, Conceptinhoud, Toetsinstelling, Toetsuitkomst } from '../domain/conceptbeschikking.js';
@@ -89,6 +91,9 @@ export interface VastgesteldeBeschikking {
   readonly bekendgemaaktOp: string | null;
   /** Intern ID van de besluitvormer; staat niet in de beschikking zelf (besluit 6). */
   readonly vastgesteldDoor: string;
+  /** Welke versie van het programma de beschikking maakte, en de rol waarin hij besloot (AUD-073); geen van beide staat in de tekst. */
+  readonly programmaversie: string;
+  readonly rol: Rol;
 }
 
 /** Wat er over een vastgestelde beschikking te zeggen is zonder haar tekst. */
@@ -128,6 +133,9 @@ export interface AangebodenAanvraag {
   readonly verslagversie: number | null;
   /** Zoals in `Aanbieding`. */
   readonly inrichting: Besluitinrichting | null;
+  readonly ingangsdatum: Kalenderdatum | null;
+  /** De laatste dag waarop deze voorziening nog kan ingaan, of null. */
+  readonly laatsteDag: Kalenderdatum | null;
 }
 
 /** Een nieuwe aanbieding weet altijd op welke versie van het verslag en welke inrichting zij rust. */
@@ -177,8 +185,8 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   intrekking(aanvraag: string): Promise<VastgelegdeIntrekking | undefined>;
   /** De vastgestelde tekst, met persoonsgegevens: nooit loggen. */
   vastgesteldeTekst(aanvraag: string): Promise<Beschikkingtekst | undefined>;
-  /** Voornamen en achternaam, voor op de brief. */
-  naamVan(persoon: string): Promise<string>;
+  /** Naam en geboortedatum: voor op de brief, en voor de consulent van de zaak (R-052 van wmo-melding). */
+  wieIs(persoon: string): Promise<PersoonInHetKort | null>;
   /** Voor de lijst Besluiten (PL6): in één query, zonder inhoud. */
   aangebodenAanvragen(): Promise<AangebodenAanvraag[]>;
   voegConceptversieToe(melding: string, aanvraag: string, versie: Conceptversie): Promise<void>;

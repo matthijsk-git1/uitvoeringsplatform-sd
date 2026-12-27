@@ -50,19 +50,23 @@
   overflow-wrap: normal;
 }
 
-.uitvoeringsplatform-werkplek .uitvoeringsplatform-tabel--overzicht > thead > tr > th {
+.uitvoeringsplatform-variant-a .uitvoeringsplatform-tabel--overzicht > thead > tr > th {
   color: var(--uitvoeringsplatform-color-ondersteunend);
   background-color: var(--uitvoeringsplatform-color-vlak);
   font-size: 0.875rem;
   font-weight: 600;
 }
 
-.uitvoeringsplatform-werkplek .uitvoeringsplatform-tabel--overzicht > tbody > tr:last-child > td {
+.uitvoeringsplatform-variant-a .uitvoeringsplatform-tabel--overzicht > tbody > tr:last-child > td {
   border-block-end: 0;
 }
 
 .uitvoeringsplatform-tabel__label {
   display: none;
+}
+
+.uitvoeringsplatform-tabel__heel {
+  white-space: nowrap;
 }
 
 /* Een lang nummer mag de andere kolommen niet verdringen. */

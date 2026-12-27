@@ -63,6 +63,7 @@ import {
 import { ErBijGekomen, OnthoudWatAlBekendWas, vandaag } from '../dsl/raadplegingen.ts';
 import { VerstrekHetVerslag, VulHetVerslagIn, WijsDeMeldingToe, ZEVEN_ONDERWERPEN } from '../dsl/verslag.ts';
 import {
+  AfgerondVolgensDeLijst,
   AuditregelsOver,
   BekijkDeTeamwerkvoorraad,
   BekijkDeWerkvoorraad,
@@ -73,6 +74,7 @@ import {
   TekstVanDeRegel,
   TermijnVan,
   UitkomstVanDePoging,
+  WieAanZetIsBij,
 } from '../dsl/werkvoorraad.ts';
 import type { Ketengedrag } from '../dsl/poorten.ts';
 import { LaatDeAanbieder } from '../dsl/toewijzing.ts';
@@ -414,6 +416,22 @@ When('{string} de conceptbeschikking aanbiedt', (behandelaar: string) =>
   actorCalled(behandelaar).attemptsTo(BiedDeConceptbeschikkingAan(cliënt())),
 );
 
+// GC-254: dezelfde uitkomst voor de consulent en de teamleider. De teamleider is daar net als hierboven een testgegeven.
+Then(
+  'wacht de melding van {string} op de {string}, in de lijst van {string} en in die van teamleider {string}',
+  async (inwoner: string, wie: string, behandelaar: string, teamleider: string) => {
+    await actorCalled(TESTBEHEER).attemptsTo(MaakLidVanHetPortaalteam(teamleider, 'teamleider'));
+    await actorCalled(behandelaar).attemptsTo(
+      BekijkDeWerkvoorraad(),
+      Ensure.that(WieAanZetIsBij(meldingVan(inwoner)), equals(wie)),
+    );
+    return actorCalled(teamleider).attemptsTo(
+      BekijkDeTeamwerkvoorraad(),
+      Ensure.that(WieAanZetIsBij(meldingVan(inwoner)), equals(wie)),
+    );
+  },
+);
+
 When('{string} probeert de conceptbeschikking aan te bieden', (behandelaar: string) => {
   laatste.consulent = behandelaar;
   return actorCalled(behandelaar).attemptsTo(ProbeerDeConceptbeschikkingAanTeBieden(cliënt()));
@@ -716,6 +734,14 @@ Then(
       Ensure.that(MeldingenInDeWerkvoorraad(), not(contain(meldingVan(inwoner)))),
     );
   },
+);
+
+Then(
+  'staat de melding van {string} in de lijst Afgerond van {string}, met vandaag en {string}',
+  (inwoner: string, behandelaar: string, wijze: string) =>
+    actorCalled(behandelaar).attemptsTo(
+      Ensure.that(AfgerondVolgensDeLijst(meldingVan(inwoner)), equals({ afgerondOp: vandaag(), wijze })),
+    ),
 );
 
 Then(

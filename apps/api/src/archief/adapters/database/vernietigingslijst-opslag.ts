@@ -7,8 +7,9 @@ import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { datumInNederland } from '../../../wmo-melding/domain/raadpleging.js';
 import { parseTeamrol } from '../../../wmo-melding/domain/team.js';
+import type { Vernietigingsoordeel } from '../../domain/vernietigingslijst.js';
 import type { Vernietigingslijstopslag, Vernietigingslijsttransacties } from '../../application/vernietigingslijst.js';
-import { BEKENDGEMAAKT_OP, leesCategorieen, leesZaak } from './bewaring-opslag.js';
+import { BEKENDGEMAAKT_OP, leesCategorieen, leesZaken } from './bewaring-opslag.js';
 
 // De vernietigingslijst en het oordeel (R-035; ADR-0041, optie 1A; migratie 0038), in één transactie in de database
 // van één gemeente. De lijst is er niet als tabel: de kandidaten zijn de afgeronde meldingen met een bekendgemaakte
@@ -31,19 +32,23 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Vernietigings
       ).map((r) => r.team),
     kandidaten: async (teams) => {
       if (teams.length === 0) return [];
-      const { rows } = await sql<{ melding: string; bekendgemaakt_op: string }>`
-        select z.melding, z.bekendgemaakt_op
+      const { rows } = await sql<{ melding: string; zaaknummer: string; bekendgemaakt_op: string }>`
+        select z.melding, z.zaaknummer, z.bekendgemaakt_op
         from (
-          select m.id as melding, ${BEKENDGEMAAKT_OP} as bekendgemaakt_op
+          select m.id as melding, m.zaaknummer, ${BEKENDGEMAAKT_OP} as bekendgemaakt_op
           from melding m
           where m.status = 'afgerond' and m.team = any(${[...teams]})) z
         where z.bekendgemaakt_op is not null
         order by z.melding`.execute(trx);
-      return rows.map((r) => ({ melding: r.melding, bekendgemaaktOp: kalenderdatum(r.bekendgemaakt_op) }));
+      return rows.map((r) => ({
+        melding: r.melding,
+        zaaknummer: r.zaaknummer,
+        bekendgemaaktOp: kalenderdatum(r.bekendgemaakt_op),
+      }));
     },
     categorieen: () => leesCategorieen(trx, 'wmo'),
     vergrendelMelding: async (id) =>
-      trx.selectFrom('melding').select('team').where('id', '=', id).forNoKeyUpdate().executeTakeFirst(),
+      trx.selectFrom('melding').select(['team', 'zaaknummer']).where('id', '=', id).forNoKeyUpdate().executeTakeFirst(),
     teamrollenVan: async (team, medewerker) =>
       (
         await trx
@@ -53,24 +58,30 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Vernietigings
           .where('medewerker', '=', medewerker)
           .execute()
       ).map((r) => parseTeamrol(r.rol)),
-    zaak: (melding) => leesZaak(trx, gemeente, melding),
-    oordelen: async (melding) =>
-      (
-        await trx
-          .selectFrom('vernietigingsoordeel')
-          .select(['volgnummer', 'oordeel', 'einddatum', 'door', 'tijdstip', 'laatste_wijziging'])
-          .where('zaak', '=', melding)
-          .orderBy('volgnummer')
-          .execute()
-      ).map((r) => ({
-        volgnummer: Number(r.volgnummer),
-        // De check op de tabel laat alleen deze twee toe (migratie 0038).
-        oordeel: r.oordeel as 'akkoord' | 'uitzondering',
-        dag: kalenderdatum(datumInNederland(new Date(r.tijdstip).toISOString())),
-        door: r.door,
-        laatsteWijziging: kalenderdatum(r.laatste_wijziging),
-        einddatum: r.einddatum === null ? null : kalenderdatum(r.einddatum),
-      })),
+    zaken: (meldingen) => leesZaken(trx, gemeente, meldingen),
+    oordelen: async (meldingen) => {
+      const rijen = await trx
+        .selectFrom('vernietigingsoordeel')
+        .select(['zaak', 'volgnummer', 'oordeel', 'einddatum', 'door', 'tijdstip', 'laatste_wijziging'])
+        .where(sql<boolean>`zaak = any(${[...meldingen]})`)
+        .orderBy('volgnummer')
+        .execute();
+      const perZaak = new Map<string, Vernietigingsoordeel[]>();
+      for (const r of rijen) {
+        const eerdere = perZaak.get(r.zaak) ?? [];
+        eerdere.push({
+          volgnummer: Number(r.volgnummer),
+          // De check op de tabel laat alleen deze twee toe (migratie 0038).
+          oordeel: r.oordeel as 'akkoord' | 'uitzondering',
+          dag: kalenderdatum(datumInNederland(new Date(r.tijdstip).toISOString())),
+          door: r.door,
+          laatsteWijziging: kalenderdatum(r.laatste_wijziging),
+          einddatum: r.einddatum === null ? null : kalenderdatum(r.einddatum),
+        });
+        perZaak.set(r.zaak, eerdere);
+      }
+      return perZaak;
+    },
     voegOordeelToe: async (o) => {
       await trx
         .insertInto('vernietigingsoordeel')

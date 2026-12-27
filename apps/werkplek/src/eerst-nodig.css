@@ -1,0 +1,82 @@
+/* Het blok "Eerst nodig" (EerstNodig.tsx): een regel per punt over de volle breedte van de kaart. */
+.eerstnodig .uitvoeringsplatform-kaart {
+  padding: 0;
+  overflow: hidden;
+}
+
+.eerstnodig .uitvoeringsplatform-kaart__kop {
+  margin: 0;
+  padding: 0.75rem 1.25rem;
+}
+
+.eerstnodig .uitvoeringsplatform-kaart > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.eerstnodig__punt {
+  --eerstnodig-kleur: var(--uitvoeringsplatform-color-primair);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1.25rem 0.75rem 1rem;
+  border-block-start: 1px solid var(--uitvoeringsplatform-color-rand);
+  border-inline-start: 0.375rem solid var(--eerstnodig-kleur);
+  background-color: var(--uitvoeringsplatform-color-info-vlak);
+}
+
+.eerstnodig__punt--houdt-tegen {
+  --eerstnodig-kleur: var(--uitvoeringsplatform-color-fout);
+  background-color: var(--uitvoeringsplatform-color-fout-vlak);
+}
+
+.eerstnodig__punt--aandacht {
+  --eerstnodig-kleur: var(--uitvoeringsplatform-color-aandacht);
+  background-color: var(--uitvoeringsplatform-color-aandacht-vlak);
+}
+
+.eerstnodig__punt > svg {
+  flex: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  fill: none;
+  stroke: var(--eerstnodig-kleur);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.eerstnodig__tekst {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+}
+
+.eerstnodig__actie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+/* Kan er nu niets, dan is er ook geen plek voor een knop. */
+.eerstnodig__actie:empty {
+  display: none;
+}
+
+/* Een open formulier krijgt de hele regel, op een wit vlak. */
+.eerstnodig__actie:has(form, section) {
+  flex: 1 1 100%;
+  display: block;
+}
+
+.eerstnodig__actie form {
+  padding: 1rem 1.25rem;
+  border-radius: var(--uitvoeringsplatform-kaart-radius);
+  background-color: var(--uitvoeringsplatform-color-oppervlak);
+}
+
+/* Wat een ander schreef, op een eigen regel: het hoeft niet met een punt te eindigen. */
+.eerstnodig__tekst .uitvoeringsplatform-vrije-tekst {
+  display: block;
+}

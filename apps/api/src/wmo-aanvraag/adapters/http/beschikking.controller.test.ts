@@ -76,6 +76,7 @@ const FORMAAT = {
         perGemeente,
         () => NU,
         () => 'BER-1',
+        'proefversie',
         BRP,
         FORMAAT,
       ),
@@ -155,6 +156,7 @@ beforeEach(() => {
   opslag.meldingen = [
     {
       id: 'M-1',
+      zaaknummer: '2027-000001',
       meldingsdatum: '2027-01-11',
       toegewezenAan: 'u-fatima',
       status: 'in behandeling',
@@ -457,6 +459,7 @@ describe('de lijst Besluiten en de toets over HTTP (R-029, PL6)', () => {
         {
           aanvraag: 'A-1',
           melding: 'M-1',
+          zaaknummer: '2027-000001',
           voorziening: 'begeleiding',
           uitersteDatum: '2027-02-22',
           stand: 'wacht op toets',
@@ -641,6 +644,7 @@ describe('vaststellen en bekendmaken over HTTP (R-030)', () => {
     expect(await antwoord.json()).toEqual({
       aanvraag: 'A-1',
       melding: 'M-1',
+      zaaknummer: '2027-000001',
       stand: 'bekendgemaakt',
       dagtekening: '2027-02-09',
       bekendgemaaktOp: NU,

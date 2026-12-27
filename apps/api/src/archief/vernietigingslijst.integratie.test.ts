@@ -170,6 +170,7 @@ describe('de vernietigingslijst tegen de database (R-035, ADR-0041)', () => {
     expect(eigen(zaken, melding)).toEqual([
       {
         zaak: melding,
+        zaaknummer: expect.stringMatching(/^\d{4}-\d{6}$/),
         categorie: { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' },
         grondslag: 'Wmo 2015 art. 5.3.4',
         laatsteWijziging: '2011-02-15',

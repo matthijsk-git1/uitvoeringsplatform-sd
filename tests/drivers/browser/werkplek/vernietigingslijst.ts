@@ -1,7 +1,7 @@
 import type { Page } from 'playwright';
 import type { ZaakOpDeVernietigingslijst } from '../../../dsl/poorten.ts';
 import { kalenderdatum } from '../datum.ts';
-import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
+import { type Handeling, idsBijNummers, type IngelogdePagina, nummerOpHetScherm, werkplek } from './browser.ts';
 
 // Het scherm Vernietigingslijst van de teamleider (`/vernietigingslijst`, R-035). Een zaak staat er bij haar nummer
 // zoals de gemeente het kent. Uitzonderen draait alleen via de API (ALLEEN_VIA_DE_API in tests/scenarios.ts).
@@ -47,13 +47,17 @@ export const vernietigingslijst: Handeling<'vernietigingslijst'> = async (ingelo
     kolom('Vernietigen vanaf'),
     kolom('Controle'),
   ];
+  const ids = await idsBijNummers(
+    pagina,
+    cellen.filter((_, i) => i % koppen.length === zaak).map((c) => c.trim()),
+  );
   const zaken: ZaakOpDeVernietigingslijst[] = [];
   for (let start = 0; start < cellen.length; start += koppen.length) {
     const rij = cellen.slice(start, start + koppen.length).map((c) => c.trim());
     const stand = STAND[rij[controle] ?? ''];
     if (!stand) throw new Error(`Een onbekende stand op de vernietigingslijst: ${rij[controle]}`);
     zaken.push({
-      zaak: rij[zaak] ?? '',
+      zaak: ids.get(rij[zaak] ?? '') ?? '',
       categorie: (rij[categorie] ?? '').split(' ')[0] ?? '',
       grondslag: rij[grondslag] ?? '',
       laatsteWijziging: kalenderdatum(rij[laatste] ?? ''),
@@ -69,7 +73,9 @@ export const vernietigingslijst: Handeling<'vernietigingslijst'> = async (ingelo
 export const geefAkkoordOpVernietigen: Handeling<'geefAkkoordOpVernietigen'> = async (ingelogd, zaak) => {
   const pagina = await openLijst(ingelogd);
   if (pagina === 'geweigerd') return 'geweigerd';
-  const knop = pagina.getByRole('button', { name: `Akkoord op het vernietigen van zaak ${zaak}` });
+  const knop = pagina.getByRole('button', {
+    name: `Akkoord op het vernietigen van zaak ${await nummerOpHetScherm(pagina, zaak)}`,
+  });
   if (!(await knop.isVisible())) return 'geweigerd';
   await knop.click();
   const status = pagina.getByRole('status');

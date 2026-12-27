@@ -123,7 +123,7 @@ beforeAll(() => {
         }),
     }),
   };
-  besluiten = new Jeugdbesluiten(opslag, toets, berichten, klok, randomUUID);
+  besluiten = new Jeugdbesluiten(opslag, toets, berichten, klok, randomUUID, 'proefversie');
   perPost = new BesluitPerPost(opslag, toets, berichten, klok);
   opnieuw = new ToewijzingOpnieuwVersturen(opslag, berichten, klok);
   zelfAfronden = new ToewijzingZelfAfronden(opslag, klok);
@@ -427,6 +427,12 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
         perPost: await o.besluitPerPost(aanvraag),
       }));
     expect(await ouder()).toEqual({ berichten: 0, perPost: undefined });
+    // Voor een hele lijst in één keer (AUD-089).
+    const bekend = () =>
+      new JeugdwerkOpslag(databases).binnen(VLIETDORP, async (o) => [
+        ...(await o.bekendgemaakt([aanvraag, 'onbekend'])),
+      ]);
+    expect(await bekend()).toEqual([]);
 
     expect(await perPost.openBrief(JASMIJN, aanvraag)).toMatchObject({
       aan: 'Olga Synthetisch',
@@ -443,6 +449,7 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     expect(uitkomsten.find((u) => u.status === 'rejected')?.reason).toEqual(new JeugdstandPastNiet('al bekendgemaakt'));
 
     expect(await berichten()).toHaveLength(1);
+    expect(await bekend()).toEqual([aanvraag]);
     expect(await ouder()).toEqual({
       berichten: 0,
       perPost: { dagtekening: '2027-03-15', verzondenOp: '2027-03-17' },
@@ -496,11 +503,12 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     await beheer.deleteFrom('jeugdinstemming').where('aanvraag', '=', aanvraag).execute();
     const [vastgesteld, ingestemd] = await Promise.allSettled([maakBekend(), instemmen.stemIn(ouder, aanvraag)]);
     expect(vastgesteld.status).toBe('fulfilled');
-    const { kanaal } = await beheer
+    const { kanaal, ...vastgelegd } = await beheer
       .selectFrom('jeugdbesluit')
-      .select('kanaal')
+      .select(['kanaal', 'programmaversie', 'rol'])
       .where('aanvraag', '=', aanvraag)
       .executeTakeFirstOrThrow();
+    expect(vastgelegd).toEqual({ programmaversie: 'proefversie', rol: 'jeugdbesluitvormer' });
     expect({ kanaal, rijen: (await rijen()).length }).toEqual(
       ingestemd.status === 'fulfilled' ? { kanaal: 'portaal', rijen: 1 } : { kanaal: 'post', rijen: 0 },
     );
@@ -540,6 +548,67 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
       `${JASMIJN.id}: aanvraag intrekken (jeugdhulp beoordelen)`,
       `${JASMIJN.id}: aanvraag intrekken geweigerd (jeugdhulp beoordelen)`,
     ]);
+  });
+
+  it('AUD-065: op wie een aanvraag wacht; alleen wat bij een ander kan liggen, wordt voor de teamleider helemaal gelezen (R-041)', async () => {
+    const wachtOp = async () => {
+      const [regel] = await zaken.werkvoorraad(JASMIJN);
+      const kandidaten = await new JeugdwerkOpslag(databases).binnen(VLIETDORP, (o) =>
+        o.misschienBijEenAnder([aanvraag, 'onbekend']),
+      );
+      return [regel?.wachtOp, [...kandidaten]];
+    };
+    expect(await wachtOp()).toEqual(['consulent', []]);
+    await voorbereiden.slaOp(JASMIJN, aanvraag, 0, {
+      aanbieder: 'aanbieder-vlietdorp',
+      motivering: 'Synthetisch',
+      ingangsdatum: '2027-04-01',
+      einddatum: '2027-09-30',
+      omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+    });
+    await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
+    expect(await wachtOp()).toEqual(['besluitvormer', [aanvraag]]);
+    await besluiten.stelVast(JAMILA, aanvraag, { versie: 1, beoordelingsversie: 1 });
+    expect(await wachtOp()).toEqual(['aanbieder', [aanvraag]]);
+    await zetGedrag('goedkeuren');
+    await ronde('2027-03-15T10:01:00.000Z');
+    expect(await wachtOp()).toEqual(['consulent', []]);
+  });
+
+  it('AUD-071: stopt de aanbieder vóór de ingangsdatum, dan is het geen fout maar een reden, en ligt het besluit weer bij de consulent (R-043)', async () => {
+    const invoer = {
+      aanbieder: 'aanbieder-vlietdorp',
+      motivering: 'Synthetisch',
+      ingangsdatum: '2027-04-01',
+      einddatum: '2027-09-30',
+      omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+    };
+    await voorbereiden.slaOp(JASMIJN, aanvraag, 0, invoer);
+    await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
+    const stop = (laatste_dag: string | null) =>
+      beheer.updateTable('jeugdproduct').set({ laatste_dag }).where('aanbieder', '=', 'aanbieder-vlietdorp').execute();
+    try {
+      await stop('2027-03-31');
+
+      const eerste = { versie: 1, beoordelingsversie: 1 };
+      await expect(besluiten.stelVast(JAMILA, aanvraag, eerste)).rejects.toMatchObject({ reden: 'product beëindigd' });
+      expect((await zaken.inzien(JASMIJN, aanvraag)).taken).toEqual(['besluit opnieuw aanbieden']);
+      const besluit = await voorbereiden.inzien(JASMIJN, aanvraag);
+      expect(besluit).toMatchObject({ stand: 'concept', productBeeindigd: true });
+      expect(besluit.aanbieders.find((a) => a.id === 'aanbieder-vlietdorp')?.laatsteDag).toBe('2027-03-31');
+      await expect(voorbereiden.biedAan(JASMIJN, aanvraag, 1)).rejects.toMatchObject({ reden: 'product beëindigd' });
+
+      // Weghalen, zoals de gemeente eerst deed, kan niet meer: dan zou het besluit vastlopen op een fout.
+      await expect(
+        beheer.deleteFrom('jeugdproduct').where('aanbieder', '=', 'aanbieder-vlietdorp').execute(),
+      ).rejects.toThrow(/geef het een laatste dag/);
+      await voorbereiden.slaOp(JASMIJN, aanvraag, 1, { ...invoer, ingangsdatum: '2027-03-31' });
+      await voorbereiden.biedAan(JASMIJN, aanvraag, 2);
+      await besluiten.stelVast(JAMILA, aanvraag, { versie: 2, beoordelingsversie: 1 });
+      expect((await zaken.inzien(JASMIJN, aanvraag)).taken).toEqual([]);
+    } finally {
+      await stop(null);
+    }
   });
 
   it('AUD-016: wijzigt de gemeente de ondertekening na het aanbieden, dan wacht het besluit weer op de consulent (R-043)', async () => {
@@ -789,8 +858,18 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     expect(await zaken.werkvoorraad(JASMIJN)).toMatchObject([
       { id: aanvraag, stand: 'gesloten', taken: ['retourbericht na sluiten'] },
     ]);
+    const inEenKeer = () =>
+      new JeugdwerkOpslag(databases).binnen(VLIETDORP, async (o) => ({
+        retouren: [...(await o.retouren([aanvraag, 'onbekend']))],
+        bekendgemaakt: [...(await o.bekendgemaakt([aanvraag, 'onbekend']))],
+      }));
+    expect(await inEenKeer()).toEqual({
+      retouren: [[aanvraag, { aantal: 1, gezien: 0 }]],
+      bekendgemaakt: [aanvraag],
+    });
     await voorbereiden.sluitTaakAf(JASMIJN, aanvraag, 'retourbericht na sluiten');
     expect(await zaken.werkvoorraad(JASMIJN)).toEqual([]);
+    expect((await inEenKeer()).retouren).toEqual([[aanvraag, { aantal: 1, gezien: 1 }]]);
   });
 
   it('elke vastlegging over het dossier telt mee voor de bewaartermijn, ook die over de berichten aan de aanbieder', async () => {

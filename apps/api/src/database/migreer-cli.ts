@@ -11,6 +11,9 @@ import { migraties } from './migraties/index.js';
 // Met `--tot <migratie>` alleen tot en met die migratie, en zonder buckets: voor de toets van het herstel uit een
 // oudere back-up (`scripts/ci/test-herstel-schema.sh`, LES-0014).
 
+// Een mens en de scripts lezen deze uitvoer; daarom tekst en geen JSON (ADR-0003, aanvulling 2026-12-25).
+log.schrijfTekst();
+
 const argumenten = process.argv.slice(2);
 let tot: string | undefined;
 if (argumenten.length > 0) {

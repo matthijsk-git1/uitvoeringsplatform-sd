@@ -60,9 +60,8 @@ beforeAll(async () => {
   await melding('T-M3', daan);
   await melding('T-H1', iris, heuvelstad);
 
-  // M1: een open overdracht en een afgehandelde. M2: een mogelijke dubbele persoon, via het echte koppelen.
+  // M1: een afgehandelde overdracht en daarna een open (alleen de laatste telt, R-010). M2: een mogelijke dubbele persoon, via het echte koppelen.
   // M3 (van Daan) en H1 (Heuvelstad): elk een open overdracht.
-  taakIds['open'] = await voegOverdrachtToe(vlietdorp, id('T-M1'));
   const af = await voegOverdrachtToe(vlietdorp, id('T-M1'));
   await databases
     .voor(vlietdorp)
@@ -70,6 +69,7 @@ beforeAll(async () => {
     .values({ taak: af, afgehandeld_door: fatima, tijdstip: '2026-11-20T10:00:00.000Z' })
     .execute();
   taakIds['af'] = af;
+  taakIds['open'] = await voegOverdrachtToe(vlietdorp, id('T-M1'));
   taakIds['daan'] = await voegOverdrachtToe(vlietdorp, id('T-M3'));
   taakIds['heuvelstad'] = await voegOverdrachtToe(heuvelstad, id('T-H1'));
 
@@ -93,7 +93,10 @@ beforeAll(async () => {
     koppelen.koppel(vlietdorp, o, elders, 'cliënt', { soort: 'zonder bsn', gegevens }),
   );
   await zaak.binnen(vlietdorp, (o) =>
-    koppelen.koppel(vlietdorp, o, id('T-M2'), 'cliënt', { soort: 'zonder bsn', gegevens }),
+    koppelen.koppel(vlietdorp, o, id('T-M2'), 'cliënt', {
+      soort: 'zonder bsn',
+      gegevens: { ...gegevens, postcode: '0000zz', huisnummer: '9' },
+    }),
   );
 
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -140,7 +143,16 @@ describe('GET /taken (W7)', () => {
     expect(eigen[0]).toMatchObject({ id: taakIds['open'], correctieverzoek: null });
     expect(eigen.map((t) => t.id)).not.toContain(taakIds['af']);
     for (const t of eigen)
-      expect(Object.keys(t).sort()).toEqual(['correctieverzoek', 'id', 'melding', 'retourbericht', 'sinds', 'soort']);
+      expect(Object.keys(t).sort()).toEqual([
+        'correctieverzoek',
+        'id',
+        'melding',
+        'retourbericht',
+        'sinds',
+        'soort',
+        'vorigeConsulent',
+        'zaaknummer',
+      ]);
     expect(JSON.stringify(eigen)).not.toContain(`Taken-${run}`);
   });
 
@@ -257,5 +269,65 @@ describe('POST /meldingen/:id/taken/:taak/afhandelen (besluit 6)', () => {
     const { melding, taak } = await eigenOverdracht('T-A4');
 
     expect((await handelAf(melding, taak)).status).toBe(401);
+  });
+});
+
+describe('een mogelijke dubbele persoon beoordelen (R-006, AUD-076)', () => {
+  const pad = (taak: string) => `${basis}/meldingen/${id('T-M2')}/taken/${taak}`;
+  const kop = (gebruiker: string) => ({ authorization: `Bearer ${gebruikers[gebruiker]?.token ?? ''}` });
+  const auditVan = (wie: string, objecttypen: string[]) =>
+    databases
+      .voor(vlietdorp)
+      .selectFrom('audit')
+      .innerJoin('taak', (j) =>
+        j.on((eb) =>
+          eb.or([
+            eb('taak.kandidaat', '=', eb.ref('audit.object_id')),
+            eb(eb.cast('taak.id', 'text'), '=', eb.ref('audit.object_id')),
+          ]),
+        ),
+      )
+      .select(['audit.handeling', 'audit.objecttype'])
+      .where('taak.melding', '=', id('T-M2'))
+      .where('audit.actor', '=', gebruikers[wie]?.id ?? '')
+      .where('audit.objecttype', 'in', objecttypen)
+      .orderBy('audit.id')
+      .execute();
+
+  it('fatima vergelijkt en legt vast dat het een ander is; daan en iris krijgen 404', async () => {
+    const taak = vanDezeRun((await taken('fatima')).taken).find((t) => t.soort === 'mogelijke dubbele persoon')?.id;
+    if (taak === undefined) throw new Error('de taak ontbreekt');
+
+    for (const ander of ['daan', 'iris']) {
+      expect((await fetch(`${pad(taak)}/vergelijking`, { headers: kop(ander) })).status).toBe(404);
+    }
+    const vergeleken = await fetch(`${pad(taak)}/vergelijking`, { headers: kop('fatima') });
+    expect(await vergeleken.json()).toEqual({ taak, voornamen: 'gelijk', postcode: 'gelijk', huisnummer: 'verschilt' });
+    expect(await auditVan('fatima', ['taak', 'persoon'])).toEqual([
+      { handeling: 'raadplegen', objecttype: 'taak' },
+      { handeling: 'raadplegen', objecttype: 'persoon' },
+    ]);
+
+    const geenDubbele = () =>
+      fetch(`${pad(taak)}/geen-dubbele`, {
+        method: 'POST',
+        headers: { ...kop('fatima'), 'content-type': 'application/json' },
+        body: JSON.stringify({ reden: 'gegevens verschillen' }),
+      });
+    expect((await geenDubbele()).status).toBe(200);
+    expect((await geenDubbele()).status).toBe(409);
+    expect((await auditVan('fatima', ['taak', 'persoon'])).slice(2)).toEqual([
+      { handeling: 'raadplegen', objecttype: 'persoon' },
+      { handeling: 'taak afhandelen', objecttype: 'taak' },
+      { handeling: 'taak afhandelen geweigerd', objecttype: 'taak' },
+    ]);
+    expect(vanDezeRun((await taken('fatima')).taken).map((t) => t.id)).not.toContain(taak);
+    const { reden } = await databases
+      .voor(vlietdorp)
+      .selectFrom('taakafhandeling')
+      .select('reden')
+      .where('taak', '=', taak)
+      .executeTakeFirstOrThrow();
+    expect(reden).toBe('gegevens verschillen');
   });
 });

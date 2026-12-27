@@ -9,7 +9,8 @@ export const schema = mijnTeamsSchema;
 
 /**
  * Twee teams. In Noord drie consulenten, van wie één zonder naam in de tabel `medewerker` (naam null). C-22, aan wie
- * melding M-1 in de teamwerkvoorraad is toegewezen, staat in geen van beide: die heeft het team verlaten.
+ * melding M-1 in de teamwerkvoorraad is toegewezen, staat in geen van beide: die heeft het team verlaten. Een melding kan ook
+ * naar Team Oost, waar een ander teamleider van is.
  */
 export const mijnTeams: MijnTeams = {
   teams: [
@@ -21,8 +22,27 @@ export const mijnTeams: MijnTeams = {
         { id: 'C-20', naam: 'Daan Synthetisch' },
         { id: 'C-23', naam: null },
       ],
+      andereTeams: [
+        { id: 'oost', naam: 'Team Oost' },
+        { id: 'zuid', naam: 'Team Zuid' },
+      ],
     },
-    { id: 'zuid', naam: 'Team Zuid', consulenten: [{ id: 'C-41', naam: 'Ravi Synthetisch' }] },
+    {
+      id: 'zuid',
+      naam: 'Team Zuid',
+      consulenten: [{ id: 'C-41', naam: 'Ravi Synthetisch' }],
+      andereTeams: [
+        { id: 'noord', naam: 'Team Noord' },
+        { id: 'oost', naam: 'Team Oost' },
+      ],
+    },
+  ],
+};
+
+/** Een gemeente met één team: een melding kan nergens anders heen. */
+export const eenTeam: MijnTeams = {
+  teams: [
+    { id: 'noord', naam: 'Team Noord', consulenten: [{ id: 'C-15', naam: 'Fatima Synthetisch' }], andereTeams: [] },
   ],
 };
 
@@ -32,7 +52,12 @@ export const geenTeams: MijnTeams = { teams: [] };
 /** Het team dat een nieuwe gemeente krijgt, met een naam die als één woord in een smalle kolom moet passen (AUD-096). */
 export const teamsEchteLengte: MijnTeams = {
   teams: [
-    { id: 'standaard', naam: 'Standaardteam', consulenten: [{ id: 'C-15', naam: 'Fatima Synthetisch' }] },
-    { id: 'zuid', naam: 'Team Zuid', consulenten: [{ id: 'C-41', naam: 'Ravi Synthetisch' }] },
+    {
+      id: 'standaard',
+      naam: 'Standaardteam',
+      consulenten: [{ id: 'C-15', naam: 'Fatima Synthetisch' }],
+      andereTeams: [],
+    },
+    { id: 'zuid', naam: 'Team Zuid', consulenten: [{ id: 'C-41', naam: 'Ravi Synthetisch' }], andereTeams: [] },
   ],
 };

@@ -1,5 +1,6 @@
 import { uniekId } from '../../drivers/context.ts';
 import { legOverdrachtVastAlsTestgegeven } from '../../drivers/database/testgegevens-via-de-database.ts';
+import { zaaknummerVan } from '../../drivers/database/zaaknummers.ts';
 import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
 // Mijn taken (W7) van de consulent. Het verslag (`./35-verslag.ts`) zet een gedeeld verslag met een open
@@ -16,10 +17,10 @@ const MET_OVERDRACHT = 'T-taak-overdracht';
 const { naam: consulent, gemeente } = TESTGEBRUIKERS.consulent;
 
 /** De knop in de regel van de overdracht van deze run; het tijdstip in de naam laat de check vrij. */
-function afhandelen(id: string): RegExp {
-  const letterlijk = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`^Overdracht van melding ${letterlijk} van .+ afhandelen$`);
-}
+const afhandelen = (nummer: string) => new RegExp(`^Overdracht van melding ${nummer} van .+ afhandelen$`);
+
+/** Hoe het scherm deze melding noemt (R-051). */
+const zaaknummer = () => zaaknummerVan(gemeente, uniekId(MET_OVERDRACHT));
 
 export const scherm: Scherm = {
   wie: 'consulent',
@@ -36,17 +37,17 @@ export const scherm: Scherm = {
         await pagina.waitForURL(url('/taken'));
         await pagina
           .getByRole('table', { name: /^Mijn taken/ })
-          .getByRole('button', { name: afhandelen(uniekId(MET_OVERDRACHT)) })
+          .getByRole('button', { name: afhandelen(await zaaknummer()) })
           .waitFor();
       },
     },
     {
       naam: 'mijn taken, de overdracht afgehandeld',
       async zet(pagina) {
-        const id = uniekId(MET_OVERDRACHT);
-        await pagina.getByRole('button', { name: afhandelen(id) }).click();
-        await pagina.getByRole('status').getByText(`De overdracht van melding ${id} is afgehandeld.`).waitFor();
-        await pagina.getByRole('button', { name: afhandelen(id) }).waitFor({ state: 'detached' });
+        const nummer = await zaaknummer();
+        await pagina.getByRole('button', { name: afhandelen(nummer) }).click();
+        await pagina.getByRole('status').getByText(`De overdracht van melding ${nummer} is afgehandeld.`).waitFor();
+        await pagina.getByRole('button', { name: afhandelen(nummer) }).waitFor({ state: 'detached' });
       },
     },
   ],

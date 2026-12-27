@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { omgeving } from '../context.ts';
+import { bekendeGebruikers, gebruikersnaam, gemeenteVan, omgeving } from '../context.ts';
 
 // Aanmelden bij Keycloak (ADR-0014). Per gebruiker eenmalig een willekeurig wachtwoord via de
 // Admin REST API; daarna per aanroep een vers token via de testclient. Niets staat in de repo.
@@ -61,6 +61,19 @@ export async function wachtwoord(realm: string, gebruiker: string): Promise<stri
 /** Het Keycloak-ID (= sub in het token) van een gebruiker. */
 export async function gebruikerId(realm: string, gebruiker: string): Promise<string> {
   return (await aanmelding(realm, gebruiker)).id;
+}
+
+/**
+ * Wie dit is in de specificatie, uit het ID van het account of de weergavenaam ("Fatima Synthetisch"), of "een ander". Alleen de
+ * gebruikers van deze gemeente die het scenario noemt.
+ */
+export async function wieIs(idOfNaam: string, gemeente: string): Promise<string> {
+  for (const naam of bekendeGebruikers()) {
+    if (gemeenteVan(naam) !== gemeente) continue;
+    if (idOfNaam === `${naam} Synthetisch` || idOfNaam === (await gebruikerId(gemeente, gebruikersnaam(naam))))
+      return naam;
+  }
+  return 'een ander';
 }
 
 export async function token(realm: string, gebruiker: string): Promise<string> {

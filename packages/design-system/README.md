@@ -22,11 +22,12 @@ De zoektekst blijft in het geheugen van deze pagina. **Oppakken** en **Herstel**
 tot je de pagina herlaadt. De vijf fictieve meldingen gebruiken de [voorbeelden van de werkplek](../../apps/werkplek/src/voorbeelden/werkvoorraadregel.ts).
 Er zijn geen API-verzoeken, termijnberekeningen, tellers of opgeslagen wijzigingen.
 
-- Activeer A per scherm met `uitvoeringsplatform-werkplek` op hetzelfde element als `uitvoeringsplatform-thema`.
-  Zo gebruiken de afhankelijke NL Design System-tokens meteen de juiste waarden. Alleen het voorbeeld doet dit.
+- Variant A is voorlopig de standaard van de werkplek en het portaal (ADR-0007, aanvulling 2026-12-26). De app zet `uitvoeringsplatform-variant-a`
+  één keer, op `body` naast `uitvoeringsplatform-thema`; een scherm zet zelf geen thema aan. Op hetzelfde element, omdat de
+  afhankelijke NL Design System-tokens dan meteen de juiste waarden gebruiken.
 - Houd de vier keuzes zichtbaar, de datums volledig en de knoppen minimaal 2,75 rem hoog. De beschikbare ruimte
   van de tabel bepaalt wanneer de cellen per melding onder elkaar komen.
-- Houd gemeente, peildatum, doel, auditinformatie en termijnuitleg zichtbaar. Uitloggen blijft bij de sessie in
+- Houd gemeente, peildatum, doel en dat de raadpleging in de audittrail komt zichtbaar; de uitleg erbij mag één klik verder staan. Uitloggen blijft bij de sessie in
   de werkplek. In het voorbeeld zonder sessie staan op die plek de twee themaknoppen.
 - Gebruik de bestaande bouwstenen en de kandidaat-Button. De voorbeeldlinks en termijnteksten gebruiken
   de tokens van Link en DataBadge. De werkplek gebruikt bij integratie de kandidaten die daar al beschikbaar zijn.
@@ -51,7 +52,7 @@ en de gewone tabel gelijk.
 
 | Wat | Waar | Waarvoor |
 | --- | --- | --- |
-| Het thema | `src/thema.css`, als `@uitvoeringsplatform/design-system/thema.css` | De tokens (`--uitvoeringsplatform-*`, en de `--nl-*` van de kandidaten), plus een paar patronen zonder eigen bouwsteen. De app zet de klasse `uitvoeringsplatform-thema` op `body` |
+| Het thema | `src/thema.css`, als `@uitvoeringsplatform/design-system/thema.css` | De tokens (`--uitvoeringsplatform-*`, en de `--nl-*` van de kandidaten), plus een paar patronen zonder eigen bouwsteen. De app zet de klasse `uitvoeringsplatform-thema` op `body`, de werkplek ook `uitvoeringsplatform-variant-a` voor de nieuwe stijl |
 | De bouwstenen | `src/<Naam>.tsx` met `src/<naam>.css` ernaast, als `@uitvoeringsplatform/design-system/<naam>` | React-componenten op semantische HTML en de tokens; elk met een test in `src/<Naam>.test.tsx` |
 | Het overzicht | `overzicht/` | Een pagina met elke bouwsteen, alleen voor het schermenboek; geen deel van een app |
 
@@ -67,7 +68,7 @@ en de gewone tabel gelijk.
 
 | Bouwsteen | Import | Kies hem voor | Let op |
 | --- | --- | --- | --- |
-| Kop | `kop` | De balk boven elk scherm: titel, navigatie tussen de schermen en handelingen die overal gelden, zoals uitloggen | Een `header` met een `nav` met een eigen naam. De titel is geen kop: de kop van niveau 1 hoort bij het scherm. `huidig` zet `aria-current="page"` |
+| Kop | `kop` | De balk boven elk scherm: titel, de domeinen waarin je werkt, handelingen die overal gelden, zoals uitloggen, en de navigatie tussen de schermen | Een `header` met per soort links een `nav` met een eigen naam. De titel is geen kop: de kop van niveau 1 hoort bij het scherm. `huidig` zet `aria-current`: `page` bij een scherm, `true` bij een domein. De domeinen staan er vanaf twee |
 | Mededeling | `mededeling` | Tekst die opvalt: uitleg bij het hele scherm (`neutraal`), een bevestiging (`info`) of een fout (`fout`) | De soort bepaalt alleen de opmaak; de tekst zegt zelf wat er is (WCAG 1.4.1). Geef `rol` alleen als de mededeling verschijnt na een handeling of bij het laden: `alert` voor een fout, `status` voor een bevestiging |
 | Kaart | `kaart` | Een afgebakend blok met een eigen kop, zoals de hulpvraag of de termijnen op een zaak | Een `section` met de kop als naam. Kies het kopniveau onder de kop waarin de kaart staat (standaard 2). Met `id` een anker, voor een link als `#kennisgeving` |
 | Tabel | `tabel` | Rijen met dezelfde kolommen, zoals een werkvoorraad | Het bijschrift is de naam van de tabel; zet het alleen verborgen als een kop erboven al zegt wat de tabel is. Een kolom met knoppen krijgt een verborgen kop. Iets onder een rij (`onder`) staat in een eigen rij over alle kolommen |

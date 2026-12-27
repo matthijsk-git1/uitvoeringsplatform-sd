@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Bewaarcategorie } from '../../archief/domain/bewaartermijn.js';
 import type { Aanbieding, Keten } from '../../berichtenverkeer/application/keten.js';
 import type { Toewijzingsbericht } from '../../berichtenverkeer/domain/toewijzingsbericht.js';
@@ -100,7 +100,7 @@ async function opzet(): Promise<void> {
       await o.voegVaststellingToe({ ...toets, ...zei });
     },
   });
-  besluiten = new Jeugdbesluiten(opslag, { vanDeAanvrager }, berichten, klok, () => 'bericht-1');
+  besluiten = new Jeugdbesluiten(opslag, { vanDeAanvrager }, berichten, klok, () => 'bericht-1', 'proefversie');
   perPost = new BesluitPerPost(opslag, { vanDeAanvrager }, berichten, klok);
   opnieuw = new ToewijzingOpnieuwVersturen(opslag, berichten, klok);
   zelfAfronden = new ToewijzingZelfAfronden(opslag, klok);
@@ -197,6 +197,45 @@ const weigering = (werk: Promise<unknown>) =>
 const handelingen = () => opslag.audit.map(({ regel: r }) => `${r.actor}: ${r.handeling}`);
 const VERANDERD = 'toewijzing: gezagsdrager veranderd';
 const GEREGELD = { uitkomst: 'hulp op een andere manier toegewezen', toelichting: 'Telefonisch geregeld MERKWOORD' };
+
+describe('wacht op (R-041, AUD-065)', () => {
+  it('de consulent en de teamleider lezen hetzelfde, van het aanbieden tot het sluiten', async () => {
+    const team = {
+      gemeente: 'vlietdorp',
+      id: 'jeugd',
+      naam: 'Jeugd',
+      leiders: ['u-joost'],
+      consulenten: ['u-jasmijn'],
+    };
+    opslag.teams = [team];
+    const verdelen = new JeugdwerkVerdelen(opslag, () => nu);
+    const wachtOp = async () => {
+      const [eigen] = await zaken.werkvoorraad(JASMIJN);
+      const [bijHetTeam] = await verdelen.teams(wie('u-joost', 'jeugdteamleider'));
+      expect(bijHetTeam?.aanvragen.map((a) => a.wachtOp)).toEqual(eigen === undefined ? [] : [eigen.wachtOp]);
+      return eigen?.wachtOp;
+    };
+    expect(await wachtOp()).toBe('consulent');
+    await biedAan();
+    expect(await wachtOp()).toBe('besluitvormer');
+    await stelVast();
+    expect(await wachtOp()).toBe('aanbieder');
+    retour = { '41': ['0001'] };
+    await ronde('2027-03-17T10:00:00.000Z');
+    // Afgekeurd: een open taak.
+    expect(await wachtOp()).toBe('consulent');
+    await opnieuw.verstuurOpnieuw(JASMIJN, 'JA-1', '');
+    expect(await wachtOp()).toBe('aanbieder');
+    // De ouder verloor het gezag: het bericht staat nog klaar, en er is een taak.
+    gezagsdragers = [];
+    await ronde('2027-03-17T10:30:00.000Z');
+    expect(await wachtOp()).toBe('consulent');
+    gezagsdragers = [TESTBSN_A];
+    retour = { '42': [] };
+    await ronde('2027-03-17T11:00:00.000Z');
+    expect(await wachtOp()).toBe('consulent');
+  });
+});
 
 describe('bij het besluit', () => {
   it('V-J16: precies één toewijzing en één bericht, met het kind en de ouder, en zonder de inhoud van de zaak', async () => {
@@ -790,9 +829,16 @@ describe('het dossier sluiten (R-046, V-J20)', () => {
     async (codes) => {
       await laatAntwoord(codes);
       const [regel] = await zaken.werkvoorraad(JASMIJN);
-      expect(regel).toMatchObject({ id: 'JA-1', stand: 'gesloten', taken: ['retourbericht na sluiten'] });
+      expect(regel).toMatchObject({
+        id: 'JA-1',
+        stand: 'gesloten',
+        termijn: null,
+        taken: ['retourbericht na sluiten'],
+      });
       expect(await zaak()).toMatchObject({ mag: false, taken: ['retourbericht na sluiten'] });
-      expect((await verdelen.teams(JOOST))[0]?.aanvragen).toMatchObject([{ id: 'JA-1', stand: 'gesloten' }]);
+      expect((await verdelen.teams(JOOST))[0]?.aanvragen).toMatchObject([
+        { id: 'JA-1', stand: 'gesloten', termijn: null },
+      ]);
       // Is de consulent er niet meer, dan geeft de teamleider haar aan een ander.
       await verdelen.wijsToe(JOOST, 'JA-1', { van: JASMIJN.id, naar: 'u-jelle', reden: 'uit dienst' });
       const JELLE = wie('u-jelle', 'jeugdconsulent');
@@ -803,6 +849,30 @@ describe('het dossier sluiten (R-046, V-J20)', () => {
       expect((await zaken.inzien(JELLE, 'JA-1')).dossier).toMatchObject({ geslotenOp: '2027-03-22T10:00:00.000Z' });
     },
   );
+
+  it('AUD-089: een lijst vraagt niets per gesloten dossier, want na jaren heeft een team er duizenden', async () => {
+    await laatAntwoord(['0001']);
+    const gevraagd: string[] = [];
+    const binnen = opslag.binnen.bind(opslag);
+    vi.spyOn(opslag, 'binnen').mockImplementation((gemeente, werk) =>
+      binnen(gemeente, (o) =>
+        werk({
+          ...o,
+          aanbiedertoewijzing: (id) => (gevraagd.push(`toewijzing ${id}`), o.aanbiedertoewijzing(id)),
+          taakafsluitingen: (id) => (gevraagd.push(`afsluitingen ${id}`), o.taakafsluitingen(id)),
+          besluitstukken: (id) => (gevraagd.push(`besluit ${id}`), o.besluitstukken(id)),
+          retouren: (ids) => (gevraagd.push(`retouren ${ids.length}`), o.retouren(ids)),
+          bekendgemaakt: (ids) => (gevraagd.push(`bekendgemaakt ${ids.length}`), o.bekendgemaakt(ids)),
+        }),
+      ),
+    );
+    expect((await verdelen.teams(JOOST))[0]?.aanvragen).toMatchObject([{ id: 'JA-1', bekendgemaakt: true }]);
+    expect(gevraagd).toEqual(['retouren 1', 'bekendgemaakt 1']);
+    await voorbereiden.sluitTaakAf(JASMIJN, 'JA-1', 'retourbericht na sluiten');
+    gevraagd.length = 0;
+    expect(await zaken.werkvoorraad(JASMIJN)).toEqual([]);
+    expect(gevraagd).toEqual(['retouren 1']);
+  });
 
   it('ook een antwoord uit een ronde die vóór het sluiten begon, is een taak', async () => {
     // De ronde begon om 09:59:30 en haalde het antwoord pas op na het sluiten van 10:00.

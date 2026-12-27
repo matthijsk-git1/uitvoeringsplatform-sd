@@ -14,6 +14,9 @@ paths:
   de e-mail als er een bericht klaarstaat (`/berichten`, `/berichten/:id`), het verslag met reageren en correctie vragen
   (`/meldingen/:id/verslag`), één correctieverzoek (`/meldingen/:id/correcties/:correctie`) en wie zag mijn gegevens
   (`/raadplegingen`, R-024), jeugdhulp aanvragen voor een kind (`/jeugd/aanvragen`, R-037 van jeugd) en één aanvraag
-  (`/jeugd/aanvragen/:id`, na het bekendmaken met een link naar het besluit bij de berichten), met de lijst onder de meldingen op mijn zaken; de Wmo alleen
-  voor zichzelf melden. In het cluster op
+  (`/jeugd/aanvragen/:id`, na het bekendmaken met een link naar het besluit bij de berichten), met de lijst onder de meldingen op mijn zaken; bijzondere bijstand aanvragen
+  (`/bijstand/aanvragen`, R-060 van inkomen; ook het besluit van de Raad toevoegen) en één aanvraag (`/bijstand/aanvragen/:id`): op mijn zaken alleen als
+  de gemeente een team van Inkomen heeft en er voor vandaag een vermogensgrens is; de Wmo alleen
+  voor zichzelf melden. De nieuwe stijl staat op `body` (`index.html`), zoals in de werkplek (ADR-0007): gegevens staan
+  op een kaart, met de telefoon als uitgangspunt. In het cluster op
   `https://localhost:5174`, met een eigen image en een eigen BFF-Deployment (`bff-portaal`)

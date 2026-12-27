@@ -10,8 +10,8 @@ en een back-up buiten het cluster zijn er nog niet: dat wacht op de keuze voor d
    vernietigingsregister meer weet dan de nieuwe database.
 3. Zoek de laatste back-up, en zet een kopie buiten de map van het cluster voordat je iets opnieuw opbouwt.
 4. Maak de database opnieuw, als de beheerrol: `create database gemeente_<gemeente>`. Zet daarna dezelfde rechten als
-   `infra/compose/init/01-gemeenten.sh`: eerst `revoke all on database gemeente_<gemeente> from public`, dan `grant connect` aan de
-   vijf rollen van deze gemeente. Sla dat niet over: zonder de `revoke` kan de rol van een andere gemeente verbinden. Draai dan de
+   `infra/compose/init/01-gemeenten.sh`: eerst `revoke all on database gemeente_<gemeente> from public`, dan `grant connect` aan
+   elke rol van deze gemeente (`infra/compose/init/rollen-per-gemeente.txt`). Sla dat niet over: zonder de `revoke` kan de rol van een andere gemeente verbinden. Draai dan de
    migraties. Een script hiervoor is er niet.
 5. Zet de back-up terug: `pnpm cluster:herstel <gemeente> <bestand>`. De nieuwe database kent de back-up niet, dus het herstel
    weigert eerst. Lees de melding en geef dan `--toegang-uit-back-up`.
@@ -24,7 +24,7 @@ en een back-up buiten het cluster zijn er nog niet: dat wacht op de keuze voor d
    - **van een andere gemeente**: stop, en zoek uit hoe dat kan.
 8. Alleen als je weet dat er na de back-up niets is vernietigd, of als je het risico neemt: `--zonder-volledig-register`. De
    auditregel van het herstel noemt dat. Laat zaken die terugkwamen opnieuw vernietigen.
-9. Loop daarna de teams, de toewijzingen en de blokkades van ouders na. Wat na de back-up is ingetrokken, weet niemand meer.
+9. Loop daarna de teams, welk team nieuwe zaken krijgt, de toewijzingen en de blokkades van ouders na. Wat na de back-up is ingetrokken, weet niemand meer.
 10. Draai `pnpm cluster:vernietig <gemeente> --voer-uit`. Dat ruimt op wat in de objectopslag nog weg moest en werkt het register bij.
 
 ## De objectopslag is weg

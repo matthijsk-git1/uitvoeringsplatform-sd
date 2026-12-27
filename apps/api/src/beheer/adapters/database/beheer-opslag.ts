@@ -5,10 +5,20 @@ import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { wmoOpenWerk } from '../../../wmo-melding/adapters/database/open-werk.js';
+import { inkomenOpenWerk } from '../../../inkomen/adapters/database/open-werk.js';
 import { jeugdOpenWerk } from '../../../jeugd/adapters/database/open-werk.js';
+import type { Doel } from '../../../autorisatie/domain/doel.js';
 import { DOMEINEN, type Domein } from '../../../autorisatie/domain/doelomschrijving.js';
 import { parseRolInTeam } from '../../../autorisatie/domain/teamrollen.js';
-import type { Beheeropslag, Beheertransacties, MedewerkerRij, TeamRij } from '../../application/poorten.js';
+import type {
+  Beheeropslag,
+  Beheertransacties,
+  MedewerkerRij,
+  Teamwijziging,
+  TeamRij,
+} from '../../application/poorten.js';
+import { SOORTEN_TEAMWIJZIGING } from '../../domain/beheer.js';
+import { leesInrichting } from './inrichting-lezen.js';
 
 // De opslag van het beheer (R-023, ADR-0035). `databases` verbindt als teambeheer_<gemeente> (migratie 0027,
 // `leesTeambeheerConfiguratie`), niet als de app-rol: die mag teams alleen lezen. Elke transactie zet eerst de
@@ -19,16 +29,40 @@ import type { Beheeropslag, Beheertransacties, MedewerkerRij, TeamRij } from '..
  * Het open werk van een medewerker in een team, per domein (ADR-0042, optie 4A). Het beheer telt ze op en zegt alleen "nog
  * werk in dit team", nooit van welk domein (dreigingsmodel `jeugd.md` JG-I7).
  */
-const OPEN_WERK_PER_DOMEIN: readonly ((
-  trx: Transaction<Schema>,
-  team: string,
-  medewerker: string,
-) => Promise<number>)[] = [wmoOpenWerk, jeugdOpenWerk];
+const OPEN_WERK_PER_DOMEIN: Readonly<
+  Record<Domein, (trx: Transaction<Schema>, team: string, medewerker: string) => Promise<number>>
+> = { wmo: wmoOpenWerk, jeugd: jeugdOpenWerk, inkomen: inkomenOpenWerk };
 
-function teamUit(rij: { id: string; naam: string; domein: string }): TeamRij {
+/** Waar de instelling het ontvangende team van een domein bewaart (AUD-017). */
+const ONTVANGEND_TEAM = { wmo: 'wmo_team', jeugd: 'jeugdteam', inkomen: 'inkomensteam' } as const satisfies Readonly<
+  Record<Domein, string>
+>;
+
+const teamsMetOntvangst = (trx: Transaction<Schema>) =>
+  trx
+    .selectFrom('team as t')
+    .leftJoin('gemeente_instelling as i', (join) =>
+      join.on((eb) =>
+        eb.or([
+          eb('i.wmo_team', '=', eb.ref('t.id')),
+          eb('i.jeugdteam', '=', eb.ref('t.id')),
+          eb('i.inkomensteam', '=', eb.ref('t.id')),
+        ]),
+      ),
+    )
+    .select(['t.id', 't.naam', 't.domein', 'i.wmo_team', 'i.jeugdteam', 'i.inkomensteam']);
+
+function teamUit(rij: {
+  id: string;
+  naam: string;
+  domein: string;
+  wmo_team: string | null;
+  jeugdteam: string | null;
+  inkomensteam: string | null;
+}): TeamRij {
   const domein = DOMEINEN.find((d): d is Domein => d === rij.domein);
   if (domein === undefined) throw new Error(`Onbekend domein van een team: ${JSON.stringify(rij.domein)}`);
-  return { id: rij.id, naam: rij.naam, domein };
+  return { id: rij.id, naam: rij.naam, domein, ontvangtNieuweZaken: rij[ONTVANGEND_TEAM[domein]] === rij.id };
 }
 
 const medewerkersMetInlog = (trx: Transaction<Schema>) =>
@@ -43,6 +77,17 @@ const medewerkerUit = (rij: { id: string; weergavenaam: string; ingelogd: string
   ingelogd: rij.ingelogd !== null,
 });
 
+function soortUit(waarde: string): Teamwijziging['soort'] {
+  const soort = SOORTEN_TEAMWIJZIGING.find((s) => s === waarde);
+  if (soort === undefined) throw new Error(`Onbekende wijziging van een team: ${JSON.stringify(waarde)}`);
+  return soort;
+}
+
+/** Het doel waarmee de triggers vastleggen: teams en leden (migratie 0026) een ander dan de inrichting (migratie 0065). */
+async function zetDoel(trx: Transaction<Schema>, doel: Doel): Promise<void> {
+  await sql`select set_config('uitvoeringsplatform.doel', ${doel}, true)`.execute(trx);
+}
+
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag {
   return {
     // Dezelfde sleutel als verdelen, herverdelen en overdragen (`verdeel-opslag.ts`): ze wachten op elkaar (BE-T3).
@@ -52,9 +97,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     vergrendelMedewerker: async (medewerker) => {
       await sql`select pg_advisory_xact_lock(hashtextextended(${`medewerker:${medewerker}`}, 0))`.execute(trx);
     },
-    teams: async () => (await trx.selectFrom('team').select(['id', 'naam', 'domein']).execute()).map(teamUit),
+    teams: async () => (await teamsMetOntvangst(trx).execute()).map(teamUit),
     team: async (id) => {
-      const rij = await trx.selectFrom('team').select(['id', 'naam', 'domein']).where('id', '=', id).executeTakeFirst();
+      const rij = await teamsMetOntvangst(trx).where('t.id', '=', id).executeTakeFirst();
       return rij && teamUit(rij);
     },
     leden: async (teams) => {
@@ -80,6 +125,30 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
         ingelogd: r.ingelogd !== null,
       }));
     },
+    // Alleen de view van migratie 0077: op de geschiedenis zelf heeft deze rol geen rechten.
+    wijzigingen: async (team, hoogstens) => {
+      const rijen = await trx
+        .selectFrom('teamwijziging as w')
+        .leftJoin('medewerker as a', 'a.id', 'w.actor')
+        .leftJoin('medewerker as m', 'm.id', 'w.medewerker')
+        .select(['w.tijdstip', 'w.soort', 'w.actor', 'w.actortype', 'w.naam', 'w.naam_oud', 'w.medewerker', 'w.rol'])
+        .select(['a.weergavenaam as naam_actor', 'm.weergavenaam as naam_lid'])
+        .where('w.team', '=', team)
+        .orderBy('w.tijdstip', 'desc')
+        .orderBy('w.bron', 'desc')
+        .orderBy('w.nummer', 'desc')
+        .limit(hoogstens)
+        .execute();
+      return rijen.map((r) => ({
+        tijdstip: r.tijdstip,
+        soort: soortUit(r.soort),
+        door: r.actortype === 'medewerker' ? { id: r.actor, naam: r.naam_actor } : null,
+        naam: r.naam,
+        naamOud: r.naam_oud,
+        lid: r.medewerker === null ? null : { id: r.medewerker, naam: r.naam_lid },
+        rol: r.rol === null ? null : parseRolInTeam(r.rol),
+      }));
+    },
     medewerkers: async () => (await medewerkersMetInlog(trx).execute()).map(medewerkerUit),
     medewerker: async (id) => {
       const rij = await medewerkersMetInlog(trx).where('medewerker.id', '=', id).executeTakeFirst();
@@ -87,8 +156,23 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     },
     openWerk: async (team, medewerker) => {
       let aantal = 0;
-      for (const tel of OPEN_WERK_PER_DOMEIN) aantal += await tel(trx, team, medewerker);
+      for (const tel of Object.values(OPEN_WERK_PER_DOMEIN)) aantal += await tel(trx, team, medewerker);
       return aantal;
+    },
+    ontvangendTeam: async (domein) => {
+      const rij = await trx
+        .selectFrom('gemeente_instelling')
+        .select(['wmo_team', 'jeugdteam', 'inkomensteam'])
+        .executeTakeFirst();
+      return rij?.[ONTVANGEND_TEAM[domein]] ?? null;
+    },
+    kiesOntvangendTeam: async (domein, team) => {
+      await zetDoel(trx, 'inrichting beheren');
+      await trx
+        .updateTable('gemeente_instelling')
+        .set({ [ONTVANGEND_TEAM[domein]]: team })
+        .execute();
+      await zetDoel(trx, 'toegang inrichten');
     },
     maakTeam: async (team) => {
       await trx.insertInto('team').values(team).execute();
@@ -117,6 +201,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
         .where('id', '=', medewerker.id)
         .execute();
     },
+    inrichting: () => leesInrichting(trx),
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
     },
@@ -138,8 +223,8 @@ export class BeheerOpslag implements Beheertransacties {
         .voor(gemeente)
         .transaction()
         .execute(async (trx) => {
-          await sql`select set_config('uitvoeringsplatform.actor', ${actor}, true),
-            set_config('uitvoeringsplatform.doel', 'toegang inrichten', true)`.execute(trx);
+          await sql`select set_config('uitvoeringsplatform.actor', ${actor}, true)`.execute(trx);
+          await zetDoel(trx, 'toegang inrichten');
           return werk(opslagIn(trx, gemeente));
         }),
     );

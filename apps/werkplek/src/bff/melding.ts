@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { metPeildatum } from '../adres';
 import { CSRF, json } from './basis';
-import { werkvoorraadregelSchema } from './werkvoorraad';
+import { cliëntSchema } from './client';
+import { taaksoortSchema, werkvoorraadregelSchema } from './werkvoorraad';
 import { haal } from '../sessie';
 
 // Eén melding, de zaak (W2): ophalen en oppakken.
@@ -13,18 +14,14 @@ const onderzoekSchema = z.object({
   binnenTermijn: z.enum(['ja', 'nee']).nullable(),
 });
 
+/** De vorige consulent (R-010, AUD-067): alleen de naam, of null als de gemeente die niet kent. */
+export const vorigeConsulentSchema = z.object({ naam: z.string().nullable() });
+export type VorigeConsulent = z.infer<typeof vorigeConsulentSchema>;
+
 /** Een taak bij de melding (ADR-0029): de eigenaar is afgeleid in de API, het scherm toont hem (nog) niet. */
 const taakSchema = z.object({
   id: z.string(),
-  soort: z.enum([
-    'mogelijke dubbele persoon',
-    'overdracht',
-    'correctieverzoek',
-    'retourbericht',
-    'besluit teruggestuurd',
-    'besluit opnieuw aanbieden',
-    'besluit versturen',
-  ]),
+  soort: taaksoortSchema,
   correctieverzoek: z.string().nullable(),
   /** Bij een taak `retourbericht` (R-032): waarom ze ontstond, en bij een afkeur de retourcodes van de keten. */
   retourbericht: z
@@ -54,6 +51,7 @@ export const bewaringSchema = z.object({
 export type Bewaring = z.infer<typeof bewaringSchema>;
 
 export const meldingSchema = werkvoorraadregelSchema.extend({
+  cliënt: cliëntSchema,
   hulpvraag: z.string().nullable(),
   /** Het einde van de onderzoekstermijn (R-001), ook als de beslistermijn loopt (R-027); null als het niet te bepalen is. */
   verslagmomenten: z.array(
@@ -63,6 +61,8 @@ export const meldingSchema = werkvoorraadregelSchema.extend({
   aanvraagdatum: z.string().nullable(),
   eindeOnderzoekstermijn: z.string().nullable(),
   onderzoek: onderzoekSchema,
+  /** Van wie de melding kwam (R-010, AUD-067); null als er nog niemand was. */
+  vorigeConsulent: vorigeConsulentSchema.nullable(),
   taken: z.array(taakSchema),
   bewaring: bewaringSchema.nullable(),
 });

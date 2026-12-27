@@ -57,6 +57,8 @@ const TERUGSTUREN = 'terugsturen';
 /** Een regel in de lijst: vaste velden, zonder inhoud en zonder naam van het kind. */
 export interface JeugdbesluitInDeLijst {
   readonly id: string;
+  /** Het zaaknummer (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
   readonly voorziening: string;
   readonly datumVanOntvangst: Kalenderdatum;
   readonly beslissing: Beslissing;
@@ -64,6 +66,7 @@ export interface JeugdbesluitInDeLijst {
 
 export const JEUGDBESLUIT_IN_DE_LIJST_VELDEN = [
   'id',
+  'zaaknummer',
   'voorziening',
   'datumVanOntvangst',
   'beslissing',
@@ -131,13 +134,14 @@ async function aangeboden(
 ): Promise<Aangeboden | { readonly weigering: Error }> {
   const aanvraag = heeftDoel(besluitvormer, ROL, DOEL) ? await opslag.aanvraag(id) : undefined;
   if (aanvraag === undefined) return { weigering: new JeugdaanvraagNietGevonden() };
-  const { stukken, stand, beoordeling, inrichtingVeranderd } = await leesBesluit(opslag, id);
+  const { stukken, stand, beoordeling, inrichtingVeranderd, productBeeindigd } = await leesBesluit(opslag, id);
   // Wat nooit is aangeboden, bestaat voor hem niet; wat intussen weer bij de consulent ligt, is veranderd.
   if (stukken.aanbiedingen.length === 0) return { weigering: new JeugdaanvraagNietGevonden() };
   const vast = redenNietMeerTeWijzigen(stand);
   if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
   if (stand === 'teruggestuurd') return { weigering: new JeugdstandPastNiet(stand) };
   if (stand !== 'wacht op vaststellen' || stukken.laatste === undefined || beoordeling === undefined) {
+    if (productBeeindigd) return { weigering: new JeugdstandPastNiet('product beëindigd') };
     return { weigering: new JeugdstandPastNiet(inrichtingVeranderd ? 'inrichting veranderd' : 'concept veranderd') };
   }
   return { aanvraag, concept: stukken.laatste, beoordeling, voorbereiders: stukken.voorbereiders };
@@ -190,6 +194,8 @@ export class Jeugdbesluiten {
     private readonly nu: () => string,
     /** Een willekeurig ID voor het bericht. */
     private readonly nieuwId: () => string,
+    /** Welke versie van het programma draait; komt bij het besluit te staan (AUD-073). */
+    private readonly programmaversie: string,
   ) {}
 
   /** Wat nu op vaststellen wacht, wat het eerst besloten moet zijn bovenaan; een auditregel per aanvraag. */
@@ -199,8 +205,9 @@ export class Jeugdbesluiten {
       const regels: JeugdbesluitInDeLijst[] = [];
       for (const aanvraag of await opslag.aanvragenMetAanbieding()) {
         if ((await leesBesluit(opslag, aanvraag.id)).stand !== 'wacht op vaststellen') continue;
-        const { id, voorziening, datumVanOntvangst, beslissing } = await zaakdeelVan(opslag, aanvraag, this.#vandaag());
-        regels.push({ id, voorziening, datumVanOntvangst, beslissing });
+        const zaak = await zaakdeelVan(opslag, aanvraag, this.#vandaag());
+        const { id, zaaknummer, voorziening, datumVanOntvangst, beslissing } = zaak;
+        regels.push({ id, zaaknummer, voorziening, datumVanOntvangst, beslissing });
       }
       regels.sort(opBeslisdatum);
       for (const { id } of regels) await opslag.schrijfAudit(this.#regel(besluitvormer, 'raadplegen', id));
@@ -221,6 +228,7 @@ export class Jeugdbesluiten {
       const kanaal = kanaalVoor({ instemming: zaak.instemmingPortaal, leeftijd: zaak.kind.leeftijd });
       return {
         id,
+        zaaknummer: aanvraag.zaaknummer,
         voorziening: zaak.voorziening,
         datumVanOntvangst: zaak.datumVanOntvangst,
         beslissing: zaak.beslissing,
@@ -303,7 +311,13 @@ export class Jeugdbesluiten {
             dagtekening,
           );
           if (vastgesteld === undefined) throw new Error('Een aangeboden besluit is niet volledig');
-          const nieuw = { aanvraag: id, concept: concept.versie, actor: besluitvormer.id };
+          const nieuw = {
+            aanvraag: id,
+            concept: concept.versie,
+            actor: besluitvormer.id,
+            programmaversie: this.programmaversie,
+            rol: ROL,
+          } as const;
           // B-007 art. 2:8: via het portaal alleen met instemming, en alleen als de ouder het daar kan openen. Per post maakt pas de
           // verzending het besluit bekend.
           if (kanaalVoor({ instemming: zaak.instemmingPortaal, leeftijd: zaak.kind.leeftijd }) === 'post') {

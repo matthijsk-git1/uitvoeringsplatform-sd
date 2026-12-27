@@ -5,7 +5,16 @@ import type { GemeenteId } from '../gemeente/gemeente.js';
 import { VOORKEUR_OPNIEUW_INSTELLEN } from '../wmo-melding/domain/bericht.js';
 import type { Doel } from '../autorisatie/domain/doel.js';
 import { opdrachtenUit } from './back-up-sql.js';
-import { DOEL_HERSTEL, HerstelGeweigerd, INTERN_ID, magGetoond } from './herstel-gedeeld.js';
+import { bewaarBetalingen, type BetalingenUitkomst, zetBetalingenTerug } from './herstel-betalingen.js';
+import {
+  type BewaardeTabel,
+  DOEL_HERSTEL,
+  HerstelGeweigerd,
+  INTERN_ID,
+  kolommenVan,
+  magGetoond,
+  zetTerug,
+} from './herstel-gedeeld.js';
 import { neemRegisterOver, type Registergebruik, type RegisterOpties } from './herstel-register.js';
 import {
   bewaarToegang,
@@ -34,6 +43,7 @@ export { HerstelGeweigerd, magGetoond };
 // niet, omdat ze leeg of opnieuw begonnen is, dan komen de verklaringen uit het vernietigingsregister (AUD-038): zie
 // herstel-register.ts.
 // Niemand krijgt meer toegang dan vlak ervoor (AUD-005): zie herstel-toegang.ts.
+// Geen betaling gaat twee keer weg (R-069 van inkomen; ADR-0049): het betaaljournaal blijft, en het betalen staat stil: zie herstel-betalingen.ts.
 
 /** Een migratie faalde binnen het herstel; de transactie gaat terug. */
 export class MigratieMislukt extends Error {
@@ -94,6 +104,8 @@ export interface HerstelUitkomst {
   opnieuwVernietigd: string[];
   /** Wat er met de toegang gebeurde: blokkades, toewijzingen en lidmaatschappen (AUD-005). */
   toegang: ToegangUitkomst;
+  /** Wat er met het betalen gebeurde (ADR-0049). */
+  betalingen: BetalingenUitkomst;
 }
 
 /** De auditregel per zaak die het herstel opnieuw vernietigt [P]. */
@@ -109,13 +121,16 @@ const DOEL_VERNIETIGEN: Doel = 'bewaartermijn bewaken';
 
 /**
  * Reeksen waarvan een waarde het platform verlaat (R-031, R-033: het toewijzingsnummer en de identificatie van een
- * bericht aan de aanbieder; voor Jeugd R-044 en R-045). Het herstel zet ze nooit terug onder de stand van vóór het herstel.
+ * bericht aan de aanbieder; voor Jeugd R-044 en R-045; en het zaaknummer dat de inwoner kent, R-051). Het herstel zet ze nooit terug
+ * onder de stand van vóór het herstel.
  */
 export const REEKSEN_DIE_NIET_TERUG_GAAN = [
   'toewijzingsnummer_reeks',
   'berichtidentificatie_reeks',
   'jeugdtoewijzingsnummer_reeks',
   'jeugdberichtidentificatie_reeks',
+  'zaaknummer_reeks',
+  'inkomensbesluitkenmerk_reeks',
 ] as const;
 
 /** De volgende waarde die de reeks zou geven, of null als ze niet bestaat. Verbruikt geen nummer. */
@@ -347,51 +362,13 @@ async function schemaOpnieuw(trx: Transaction<unknown>): Promise<string[]> {
   return rows.map((r) => r.statement);
 }
 
-async function kolommenVan(trx: Transaction<unknown>, relatie: string): Promise<string[]> {
-  const { rows } = await sql<{ attname: string }>`
-    select attname from pg_attribute
-    where attrelid = ${relatie}::regclass and attnum > 0 and not attisdropped order by attnum`.execute(trx);
-  return rows.map((r) => r.attname);
-}
-
 const kolommenVanAudit = (trx: Transaction<unknown>): Promise<string[]> => kolommenVan(trx, 'public.audit');
 
-/**
- * De tabellen die de vernietiging overleven, met de kolom waarop een rij herkend wordt (migratie 0038). Vaste namen;
- * ze komen als identifier in de SQL.
- */
+/** De tabellen die de vernietiging overleven, met de kolom waarop een rij herkend wordt (migratie 0038). */
 const VERNIETIGING_BEWAREN = [
-  { tabel: 'vernietigingsoordeel', bewaard: 'oordeel_bewaard', sleutel: 'volgnummer' },
-  { tabel: 'vernietigingsverklaring', bewaard: 'verklaring_bewaard', sleutel: 'zaak' },
-] as const;
-
-/** Zet de rijen van vóór het herstel terug die de back-up niet heeft. Geeft het aantal. */
-async function zetTerug(
-  trx: Transaction<unknown>,
-  { tabel, bewaard, sleutel }: (typeof VERNIETIGING_BEWAREN)[number],
-): Promise<number> {
-  const namen = await kolommenVan(trx, `public.${tabel}`);
-  // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- kolomnamen uit pg_attribute en vaste tabelnamen (VERNIETIGING_BEWAREN), als identifier gequote
-  const kolommen = sql.join(namen.map((k) => sql.id(k)));
-  // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- kolomnamen uit pg_attribute en vaste tabelnamen (VERNIETIGING_BEWAREN), als identifier gequote
-  const bKolommen = sql.join(namen.map((k) => sql.id('b', k)));
-  // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- vaste tabelnaam uit VERNIETIGING_BEWAREN, als identifier gequote
-  const doel = sql.id('public', tabel);
-  // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- vaste tabelnaam uit VERNIETIGING_BEWAREN, als identifier gequote
-  const bron = sql.id('pg_temp', bewaard);
-  // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- vaste kolomnaam uit VERNIETIGING_BEWAREN, als identifier gequote
-  const tSleutel = sql.id('t', sleutel);
-  // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- vaste kolomnaam uit VERNIETIGING_BEWAREN, als identifier gequote
-  const bSleutel = sql.id('b', sleutel);
-  const { rows } = await sql<{ aantal: string }>`
-    with terug as (
-      insert into ${doel} (${kolommen})
-      select ${bKolommen} from ${bron} b
-      where not exists (select 1 from ${doel} t where ${tSleutel} = ${bSleutel})
-      returning 1)
-    select count(*) as aantal from terug`.execute(trx);
-  return Number(rows[0]?.aantal ?? 0);
-}
+  { tabel: 'vernietigingsoordeel', bewaard: 'oordeel_bewaard', sleutel: ['volgnummer'] },
+  { tabel: 'vernietigingsverklaring', bewaard: 'verklaring_bewaard', sleutel: ['zaak'] },
+] as const satisfies readonly BewaardeTabel[];
 
 export interface HerstelOpties extends ToegangOpties, RegisterOpties {
   gemeente: GemeenteId;
@@ -467,6 +444,7 @@ async function herstelIn(
     as select * from public.vernietigingsverklaring`.execute(trx);
   await sql`create temp table object_bewaard on commit drop as select * from public.te_vernietigen_object`.execute(trx);
   await bewaarToegang(trx);
+  await bewaarBetalingen(trx);
   const opnieuw = await schemaOpnieuw(trx);
 
   // 3. Het schema public weg en opnieuw, met dezelfde eigenaar, grants en hetzelfde commentaar.
@@ -517,6 +495,9 @@ async function herstelIn(
 
   // 7c. Weet de database welke zaken na de back-up zijn vernietigd? Zo niet, dan het register erbij (AUD-038).
   const register = await neemRegisterOver(trx, opties.gemeente, opvolger, opties);
+
+  // 7d. Het betaaljournaal terug, en het betalen stil (ADR-0049). Nog vóór stap 8: nu zegt de audit wat het laatste moment van de back-up is.
+  const betalingen = await zetBetalingenTerug(trx, opvolger);
 
   // 8. De bewaarde auditregels terug, met een expliciete kolomlijst. In een opvolger van de back-up is een regel met hetzelfde
   // ID dezelfde regel: eerst tellen wat afwijkt; de back-up wint. In een andere database is het een andere gebeurtenis: die
@@ -678,5 +659,6 @@ async function herstelIn(
     verklaringenBewaard,
     opnieuwVernietigd,
     toegang,
+    betalingen,
   };
 }

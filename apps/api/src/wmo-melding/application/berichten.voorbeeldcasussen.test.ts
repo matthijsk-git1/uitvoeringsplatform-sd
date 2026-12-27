@@ -81,6 +81,7 @@ function opzet(...ids: string[]) {
         bericht: async (id) => alle().find((b) => b.id === id),
         laatsteVersie: async (verslag) => laatsteVersies.get(verslag),
         voorkeur: async (p) => voorkeuren.filter((v) => v.persoon === p).at(-1),
+        vergrendelVoorkeur: async () => {},
         voegVoorkeurToe: async (p, voorkeur) =>
           void voorkeuren.push({ id: `VK-${voorkeuren.length + 1}`, persoon: p, ...voorkeur }),
         moetOpnieuwInstellen: async () => false,
@@ -145,9 +146,9 @@ function opzet(...ids: string[]) {
     audit,
     pogingen,
     mails,
-    melden: new MeldingIndienen(zaken, koppelen, volgende, klok, 'standaard'),
+    melden: new MeldingIndienen(zaken, koppelen, volgende, klok),
     vastleggen: new ContactmomentVastleggen(zaken, klok, volgende),
-    registreren: new ContactmomentRegistreren(zaken, koppelen, volgende, klok, 'standaard', async () => {}),
+    registreren: new ContactmomentRegistreren(zaken, koppelen, volgende, klok, async () => {}),
     berichten: new Berichten(portaal, berichttransacties, klok),
     kennisgever: new Kennisgever([kennisgevingsbron], mailer, () => 'Vlietdorp', PORTAAL_URL),
   };
@@ -170,7 +171,14 @@ const alsBericht = (b: NieuwVerslagbericht): Bericht => ({
 function verslagopzet() {
   const opslag = new GeheugenVerslagopslag();
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-12-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-12-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   opslag.cliënten.set('M-1', 'P-1');
   opslag.instemmingen.add('P-1');
@@ -503,7 +511,7 @@ describe('berichten en de kennisgeving (concept-cases; R-008, R-019, R-021; ADR-
     // 1. Versie 2 verstrekt aan P-1; versie 1 vervangen en ongewijzigd; CV-1 verwerkt.
     expect(verwerkt).toMatchObject({ verslag: 'V-1', versie: 2, verstrektAan: 'P-1', status: 'verwerkt' });
     expect(meldingsdatumUit(verwerkt.verstrektOp)).toBe('2027-01-19');
-    const concept = await new ConceptInzien(opslag).inzien(C15, 'M-1');
+    const concept = await new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')).inzien(C15, 'M-1');
     expect(concept.versies.map((v) => [v.versie, v.status])).toEqual([
       [1, 'vervangen'],
       [2, 'verstrekt'],

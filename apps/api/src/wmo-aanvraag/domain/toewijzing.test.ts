@@ -13,7 +13,13 @@ const inhoud: Conceptinhoud = {
   omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
   redenNietViaBerichtenverkeer: null,
 };
-const product = { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '01', code: 'VH01' };
+const product = {
+  aanbieder: 'aanbieder-vlietdorp',
+  agbCode: '00000001',
+  categorie: '01',
+  code: 'VH01',
+  laatsteDag: null,
+};
 const basis = {
   id: 'TW-1',
   aanvraag: 'A-1',

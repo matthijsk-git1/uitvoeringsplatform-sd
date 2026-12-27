@@ -11,8 +11,20 @@ Er is nog geen alarm: een storing staat in de log en niemand krijgt bericht (AUD
 - De log van een onderdeel: `kubectl --context kind-uitvoeringsplatform -n uitvoeringsplatform logs deployment/api --timestamps --since=1h`.
   In plaats van `api` ook `bff`, `bff-portaal`, `kennisgever` of `ketenverzender`. Na een herstart staat de reden in de vorige log:
   voeg `--previous` toe.
-- Een regel begint met de gemeente. Een `-` betekent: hoort niet bij één gemeente. Van een fout staan er alleen de soort en de code,
-  want de melding zelf kan persoonsgegevens bevatten. Zet die ook niet in een ticket of een chat.
+- Elke regel is JSON, met `tijd` (UTC), `niveau`, `gemeente` en `tekst`. Bij `gemeente` betekent een `-`: hoort niet bij één gemeente. Van een
+  fout staan er alleen de soort, de code en de plek in de code, want de melding zelf kan persoonsgegevens bevatten. Zet die ook niet in een
+  ticket of een chat.
+- Alleen de fouten van één gemeente: zet achter het commando hierboven `| grep '"niveau":"fout","gemeente":"vlietdorp"'`.
+
+## Een medewerker geeft een verzoeknummer door
+
+- **Wat de gebruiker ziet:** boven het scherm staat een nummer, zoals `7K2M-Q9XD-4TWH`. Dat nummer hoort bij één verzoek en zegt niets over de zaak
+  of de cliënt; je mag het dus in een ticket zetten.
+- **Doen:** zoek het nummer in de log van `bff` en van `api`: zet `| grep 7K2M-Q9XD-4TWH` achter het commando hierboven. De regel zegt bij welke route het
+  misging, welke soort fout het was en waar in de code (`plek`).
+- **Staat het alleen in de log van de BFF**, met `geen antwoord bij`, `niet op tijd antwoord bij` of `TimeoutError`, dan antwoordde de API niet
+  of niet binnen tien seconden. Kijk of de API draait, en in haar log wat er op dat moment gebeurde.
+- **Staat het nergens**, dan is de log al weg, bijvoorbeeld na een herstart. Vraag de medewerker om het nummer van een nieuwe poging.
 
 ## Eén gemeente krijgt een storing, de andere werkt
 
@@ -30,6 +42,15 @@ Er is nog geen alarm: een storing staat in de log en niemand krijgt bericht (AUD
   kan de migratie opnieuw. Bij een andere fout: laat het schema staan zoals het is en zoek eerst de oorzaak. Pas het schema niet met de
   hand aan.
 - **Andersom:** `is nieuwer dan de code` is een waarschuwing. De gemeente werkt, maar er draait een oude versie.
+
+## Eén gemeente is traag
+
+- **In de log van de API:** `query duurde te lang en is gestopt bij`, met de route. Een query van de API stopt na dertig seconden, zodat ze geen
+  verbinding bezet houdt.
+- **Wat de gebruiker ziet:** het scherm zegt na tien seconden dat er geen antwoord kwam. Wat iemand wilde opslaan, is dan niet opgeslagen.
+- **Doen:** kijk als beheerrol wat er loopt: `select pid, usename, state, now() - query_start as duur from pg_stat_activity order by duur desc`.
+  Komt dezelfde route telkens terug, geef die dan door aan wie het platform bouwt.
+- **Verhoog de grens niet zomaar** (`DB_STATEMENT_TIMEOUT_MS`): dan houdt dezelfde query een verbinding langer vast.
 
 ## Geen enkele gemeente werkt
 
@@ -50,6 +71,8 @@ Er is nog geen alarm: een storing staat in de log en niemand krijgt bericht (AUD
 ## Inwoners krijgen geen mail
 
 - **In de log van de kennisgever:** `na de termijn van 48 uur nog niet verstuurd`, of een ronde met een aantal achter `mislukt`.
+- **In de werkplek:** de teamleider ziet boven de teamwerkvoorraad bij welke zaken de e-mail na 48 uur nog niet weg is. Het signaal verdwijnt
+  vanzelf als de mail alsnog lukt.
 - **Wat er doorgaat:** het bericht zelf staat in het portaal. Alleen het seintje per mail ontbreekt. De kennisgever probeert het om de vijf
   minuten opnieuw, zonder einde.
 - **Doen:** kijk of de mailserver bereikbaar is. Is die terug, dan gaat alles wat nog open staat vanzelf weg.
@@ -71,8 +94,10 @@ Er is nog geen alarm: een storing staat in de log en niemand krijgt bericht (AUD
 
 - **In de log:** `verwerken mislukt` of `verdelen van melding`, met het interne nummer.
 - **Wat er doorgaat:** de andere berichten gaan gewoon door.
-- **Doen:** een melding die niet is verdeeld, staat in de werkvoorraad van het team; de teamleider wijst haar daar toe. Bij een bericht: geef
-  het nummer en de soort fout door aan wie het platform bouwt.
+- **Wat er vanzelf gebeurt:** een melding die niet is verdeeld, probeert de API elke vijf minuten opnieuw. Lukt het, dan staat er `alsnog verdeeld
+  na een mislukte poging` met een aantal.
+- **Doen:** blijft hetzelfde nummer terugkomen, dan kan de teamleider de melding intussen zelf toewijzen; ze staat in de werkvoorraad van het
+  team. Geef het nummer en de soort fout door aan wie het platform bouwt, ook bij een bericht.
 
 ## De kennisgever of de ketenverzender staat stil
 
@@ -84,8 +109,8 @@ Er is nog geen alarm: een storing staat in de log en niemand krijgt bericht (AUD
 ## Losse fouten in de schermen
 
 - **In de log van de API of een BFF:** `onverwachte fout bij`, met de route en de soort fout.
-- **Doen:** staat er vaak dezelfde route, geef dan de route, de soort fout en het tijdstip door. Eén verzoek is nog niet te volgen van BFF
-  tot database (AUD-009).
+- **Doen:** staat er vaak dezelfde route, geef dan de hele regel door aan wie het platform bouwt. Er staan geen persoonsgegevens in, en
+  `plek` zegt waar in de code het misging. Met `verzoek` vind je de andere regels van hetzelfde verzoek.
 - `melding bezet (lock_timeout) bij` is geen fout: twee mensen werkten tegelijk aan dezelfde melding. Komt het telkens terug bij dezelfde
   gemeente, zoek dan naar een transactie die blijft hangen in `pg_stat_activity`.
 

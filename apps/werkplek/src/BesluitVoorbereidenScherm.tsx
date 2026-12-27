@@ -1,10 +1,10 @@
+import { type WmozaakInDeKop, WmoZaakkop } from './Zaakkop';
 import { Datumcontrole } from './Datumcontrole';
 import { useFocusNa } from './focus-na';
-import { ConceptVergelijken, toegangVerloren } from './ConceptVergelijken';
+import { ConceptVergelijken, sessieVerlopen, toegangVerloren } from './ConceptVergelijken';
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
-import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
@@ -14,7 +14,6 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
-import { metPeildatum } from './adres';
 import { BffFout } from './bff/basis';
 import {
   type Beschikking,
@@ -33,6 +32,8 @@ import {
   type Weg,
   WEGEN,
 } from './bff/besluit';
+import { EerstNodig, type Punt } from './EerstNodig';
+import { Opslagbalk, Schrijfindeling, Veldenrij } from './Schrijfscherm';
 import { AanvraagIntrekken, Intrekkingsbrief } from './AanvraagIntrekken';
 import { intrekwegInWoorden } from './Intrekformulier';
 import { Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
@@ -103,22 +104,29 @@ const CONCEPTFOUTEN: Record<string, string> = {
   'volume is geen positief geheel getal': 'Het volume is geen heel getal boven nul.',
   'eenheid staat niet in de lijst': 'Kies een eenheid uit de lijst.',
   'frequentie staat niet in de lijst': 'Kies een frequentie uit de lijst.',
+  'product beëindigd': 'De ingangsdatum ligt na de laatste dag van het product. Kies een eerdere ingangsdatum.',
 };
 
 /** Bij welk veld een fout over een datum hoort: daar staat de uitleg ook, en daar gaat de focus heen. */
 const DATUMVELDEN: Readonly<Record<string, 'ingangsdatum' | 'einddatum'>> = {
   'ingangsdatum is geen datum': 'ingangsdatum',
   'ingangsdatum voor 2015': 'ingangsdatum',
+  'product beëindigd': 'ingangsdatum',
   'einddatum is geen datum': 'einddatum',
   'einddatum voor 2015': 'einddatum',
   'einddatum voor de ingangsdatum': 'einddatum',
 };
+
+/** Hoe je weer inlogt, staat boven het scherm (`Sessiemelding` in App.tsx). */
+const sessieVerlopenBij = (handeling: 'opgeslagen' | 'aangeboden'): string =>
+  `Je sessie is verlopen. Het concept is niet ${handeling}. Wat je invulde, staat nog op dit scherm.`;
 
 function conceptfout(
   u: Exclude<Uitkomst<unknown>, { gelukt: unknown }>,
   handeling: 'opgeslagen' | 'aangeboden',
 ): string {
   const niet = `Het concept is niet ${handeling}.`;
+  if (u.status === 401) return sessieVerlopenBij(handeling);
   if (u.status === 404) return `Deze melding is niet gevonden of niet (meer) aan jou toegewezen. ${niet}`;
   if (u.status === 503) return `${bezet(u.opnieuwNa)} ${niet}`;
   if (u.status === 409) {
@@ -145,6 +153,8 @@ function conceptfout(
 
 export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peildatum: string | undefined }) {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
+  /** De kop van de zaak zoals ze bij het laatste ophalen was; opslaan en aanbieden veranderen hem niet. */
+  const [zaak, zetZaak] = useState<WmozaakInDeKop>();
   const [bericht, zetBericht] = useState('');
   const focusNa = useFocusNa();
 
@@ -155,12 +165,13 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
 
   const laad = useCallback(async () => {
     try {
-      const gevonden = await haalBeschikking(id);
+      const gevonden = await haalBeschikking(id, peildatum);
+      zetZaak(gevonden);
       zetStand(gevonden ? { soort: 'gevonden', beschikking: gevonden } : { soort: 'niet gevonden' });
     } catch (fout) {
       zetStand(fout instanceof BffFout && fout.status === 404 ? { soort: 'niet gevonden' } : { soort: 'fout' });
     }
-  }, [id]);
+  }, [id, peildatum]);
 
   useEffect(() => {
     void laad();
@@ -168,14 +179,17 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
 
   return (
     <>
-      <Paragraph>
-        <Link href={metPeildatum(`/meldingen/${encodeURIComponent(id)}`, peildatum)}>Terug naar de melding</Link>
-      </Paragraph>
-      <Heading level={1}>Besluit bij melding {id}</Heading>
+      <WmoZaakkop
+        id={id}
+        peildatum={peildatum}
+        deel="Besluit"
+        geenToegang={stand.soort === 'niet gevonden' || stand.soort === 'gesloten'}
+        zaak={stand.soort === 'gevonden' ? zaak : undefined}
+      />
       <Uitkomstplek id={UITKOMST} bericht={bericht}>
         {stand.soort === 'gesloten' && (
           <Mededeling soort="fout" rol="alert">
-            Je sessie is verlopen of je hebt geen toegang meer. Het concept is niet opgeslagen.
+            Je hebt geen toegang meer tot deze melding. Het concept is niet opgeslagen.
           </Mededeling>
         )}
       </Uitkomstplek>
@@ -380,15 +394,13 @@ function standInWoorden(b: BeschikkingMetAanvraag): string {
     case 'wacht op toets':
       return `Aangeboden (${versie}). De conceptbeschikking wacht op de toets.`;
     case 'teruggestuurd':
-      return `Teruggestuurd na de toets (${versie}). Pas het concept aan, sla het op en bied het opnieuw aan.`;
+      return `Teruggestuurd na de toets${b.teruggestuurd ? `, op ${tijdstip(b.teruggestuurd.op)}` : ''}.`;
     case 'wacht op vaststellen':
       return b.toets === 'altijd'
         ? `Goedgekeurd bij de toets (${versie}). De conceptbeschikking wacht op vaststellen.`
         : `Aangeboden (${versie}). De conceptbeschikking wacht op vaststellen; deze gemeente toetst niet vooraf.`;
     case 'aanbieding vervallen':
-      return b.vervallenDoor === 'inrichting veranderd'
-        ? `Aanbieding vervallen (${versie}). Na het aanbieden wijzigde de gemeente de toets of wie het besluit ondertekent. Controleer het concept en bied het opnieuw aan.`
-        : `Aanbieding vervallen (${versie}). Na het aanbieden is een nieuwe versie van het verslag verstrekt. Lees het verslag, controleer het concept en bied het opnieuw aan.`;
+      return `Aanbieding vervallen (${versie}).`;
     case 'vastgesteld, nog te versturen':
       return `De beschikking is vastgesteld op ${datumOfOnbekend(b.vastgesteld?.dagtekening ?? null)}, en moet nog per post naar de inwoner. Tot die dag is ze niet bekendgemaakt, en loopt de beslistermijn door.`;
     case 'bekendgemaakt':
@@ -396,6 +408,58 @@ function standInWoorden(b: BeschikkingMetAanvraag): string {
         return 'De beschikking is vastgesteld en bekendgemaakt aan de inwoner.';
       return `De beschikking is vastgesteld op ${datum(b.vastgesteld.dagtekening)} en per post verstuurd op ${datumOfOnbekend(b.vastgesteld.bekendgemaaktOp)}. Bezwaar kan tot en met ${datumOfOnbekend(b.vastgesteld.bezwaarTot)}.`;
   }
+}
+
+const MOTIVERING_VELD = 'concept-motivering';
+const INGANGSDATUM_VELD = 'concept-ingangsdatum';
+
+/** Wat er eerst moet gebeuren voordat het besluit verder kan (R-028, R-029), met de weg erheen. */
+function watEerstMoet(b: BeschikkingMetAanvraag, ga: (veld: string) => void): Punt[] {
+  const houdtTegen = { soort: 'houdt tegen', houdt: 'het besluit' } as const;
+  const naar = (veld: string, tekst: string) => (
+    <Button purpose="secondary" onClick={() => ga(veld)}>
+      {tekst}
+    </Button>
+  );
+  const punten: Punt[] = [];
+  if (b.stand === 'teruggestuurd' && b.teruggestuurd) {
+    punten.push({
+      sleutel: 'teruggestuurd',
+      ...houdtTegen,
+      naam: 'teruggestuurd na de toets',
+      tekst: (
+        <>
+          <span className="uitvoeringsplatform-vrije-tekst">{b.teruggestuurd.reden}</span> Pas het concept aan, sla het
+          op en bied het opnieuw aan.
+        </>
+      ),
+      actie: naar(MOTIVERING_VELD, 'Naar de motivering'),
+    });
+  }
+  if (b.stand === 'aanbieding vervallen') {
+    const product = b.vervallenDoor === 'product beëindigd';
+    punten.push({
+      sleutel: 'vervallen',
+      ...houdtTegen,
+      naam: 'aanbieding vervallen',
+      tekst: product
+        ? `De gemeente legde na het aanbieden een laatste dag vast voor dit product: ${datumOfOnbekend(b.laatsteDag)}. De ingangsdatum ligt daarna. Pas de ingangsdatum aan, sla het concept op en bied het opnieuw aan. Kan dat niet, neem dan contact op met beheer.`
+        : b.vervallenDoor === 'inrichting veranderd'
+          ? 'Na het aanbieden wijzigde de gemeente de toets of wie het besluit ondertekent. Controleer het concept en bied het opnieuw aan.'
+          : 'Na het aanbieden is een nieuwe versie van het verslag verstrekt. Lees het verslag, controleer het concept en bied het opnieuw aan.',
+      ...(product ? { actie: naar(INGANGSDATUM_VELD, 'Naar de ingangsdatum') } : {}),
+    });
+  }
+  if (b.vast.namens === null || b.vast.mandaatbesluit === null) {
+    punten.push({
+      sleutel: 'inrichting',
+      ...houdtTegen,
+      naam: 'ondertekening niet ingesteld',
+      tekst:
+        'De gemeente heeft nog niet vastgelegd wie het besluit ondertekent, of met welk mandaatbesluit. Neem contact op met beheer.',
+    });
+  }
+  return punten;
 }
 
 function Voorbereiden({
@@ -430,6 +494,14 @@ function Voorbereiden({
     focusNa(CONCEPTUITKOMST);
   }
 
+  /** Gaat de weigering over een datum, dan staat ze ook bij dat veld. */
+  function bijDatum(uitkomst: Exclude<Uitkomst<unknown>, { gelukt: unknown }>): void {
+    const veld = uitkomst.status === 422 ? DATUMVELDEN[uitkomst.reden] : undefined;
+    if (uitkomst.status !== 422 || veld === undefined) return;
+    zetDatumfout({ veld, tekst: CONCEPTFOUTEN[uitkomst.reden] });
+    focusNa(`concept-${veld}`);
+  }
+
   async function opslaan(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
     if (bezig || nieuw) return;
@@ -447,7 +519,7 @@ function Voorbereiden({
       if (uitkomst.gelukt.aanvraag !== null) zetFormulier(formulierVan(uitkomst.gelukt.concept));
       onVeranderd(uitkomst.gelukt);
       meld('Het concept is opgeslagen.');
-    } else if ([401, 403, 404].includes(uitkomst.status)) {
+    } else if (uitkomst.status === 403 || uitkomst.status === 404) {
       onSluiten();
     } else if (uitkomst.status === 409 && uitkomst.reden === 'concept veranderd') {
       try {
@@ -455,7 +527,8 @@ function Voorbereiden({
         if (!actueel || !actueel.aanvraag) onSluiten();
         else zetNieuw(actueel);
       } catch (fout) {
-        if (toegangVerloren(fout)) onSluiten();
+        if (sessieVerlopen(fout)) zetFout(sessieVerlopenBij('opgeslagen'));
+        else if (toegangVerloren(fout)) onSluiten();
         else
           zetFout(
             'Het concept is gewijzigd. Vergelijken lukt nu niet. Je invoer is niet opgeslagen. Probeer het opnieuw.',
@@ -463,11 +536,7 @@ function Voorbereiden({
       }
     } else {
       zetFout(conceptfout(uitkomst, 'opgeslagen'));
-      const veld = uitkomst.status === 422 ? DATUMVELDEN[uitkomst.reden] : undefined;
-      if (uitkomst.status === 422 && veld !== undefined) {
-        zetDatumfout({ veld, tekst: CONCEPTFOUTEN[uitkomst.reden] });
-        focusNa(`concept-${veld}`);
-      }
+      bijDatum(uitkomst);
     }
     zetBezig(false);
   }
@@ -475,6 +544,7 @@ function Voorbereiden({
   async function aanbieden() {
     if (bezig || nieuw) return;
     zetBericht('');
+    zetDatumfout(undefined);
     if (b.concept === null) {
       zetFout('Er is nog geen concept opgeslagen. Sla het concept eerst op.');
       return;
@@ -498,6 +568,7 @@ function Voorbereiden({
       );
     } else {
       zetFout(conceptfout(uitkomst, 'aangeboden'));
+      bijDatum(uitkomst);
     }
     zetBezig(false);
   }
@@ -521,7 +592,15 @@ function Voorbereiden({
     frequentie: 'Frequentie',
     redenNietVia: 'Reden buiten berichtenverkeer',
   };
-  return (
+  const stand = (
+    <Kaart titel="Stand">
+      <Paragraph>{standInWoorden(b)}</Paragraph>
+      {b.concept && b.concept.ontbreekt.length > 0 && !afgerond && (
+        <Paragraph>Nog niet ingevuld: {b.concept.ontbreekt.map((d) => DEELNAMEN[d]).join(', ')}.</Paragraph>
+      )}
+    </Kaart>
+  );
+  const vastligt = (
     <>
       <Kaart titel="Aanvraag">
         <dl className="uitvoeringsplatform-gegevens">
@@ -547,34 +626,35 @@ function Voorbereiden({
         {!ingetrokken && <p className="uitvoeringsplatform-uitleg">{b.aanvraag.beslistermijn.uitleg}</p>}
       </Kaart>
 
-      <Kaart titel="Stand">
-        <Paragraph>{standInWoorden(b)}</Paragraph>
-        {b.stand === 'teruggestuurd' && b.teruggestuurd && (
+      {!ingetrokken && <Beschikkingdelen kort vast={b.vast} vastgesteld={b.vastgesteld !== null} />}
+    </>
+  );
+  if (afgerond) {
+    return (
+      <Schrijfindeling ernaast={vastligt}>
+        {stand}
+        {b.stand === 'vastgesteld, nog te versturen' && <BesluitVersturen melding={melding} onVerstuurd={onAfgerond} />}
+        {ingetrokken && b.kanaal === 'post' && <Intrekkingsbrief melding={melding} />}
+        {b.toewijzing && <ToewijzingAanAanbieder toewijzing={b.toewijzing} />}
+        {b.concept && <Conceptinhoud concept={b.concept} />}
+      </Schrijfindeling>
+    );
+  }
+  return (
+    <>
+      <EerstNodig punten={watEerstMoet(b, focusNa)} />
+      <Schrijfindeling
+        ernaast={
           <>
-            <Paragraph>Reden van het terugsturen, op {tijdstip(b.teruggestuurd.op)}:</Paragraph>
-            <Paragraph className="uitvoeringsplatform-vrije-tekst">{b.teruggestuurd.reden}</Paragraph>
+            {stand}
+            {vastligt}
           </>
-        )}
-        {b.concept && b.concept.ontbreekt.length > 0 && !afgerond && (
-          <Paragraph>Nog niet ingevuld: {b.concept.ontbreekt.map((d) => DEELNAMEN[d]).join(', ')}.</Paragraph>
-        )}
-      </Kaart>
-
-      {b.stand === 'vastgesteld, nog te versturen' && <BesluitVersturen melding={melding} onVerstuurd={onAfgerond} />}
-
-      {ingetrokken && b.kanaal === 'post' && <Intrekkingsbrief melding={melding} />}
-
-      {b.toewijzing && <ToewijzingAanAanbieder toewijzing={b.toewijzing} />}
-
-      {!ingetrokken && <Beschikkingdelen vast={b.vast} vastgesteld={b.vastgesteld !== null} />}
-
-      {afgerond ? (
-        b.concept && <Conceptinhoud concept={b.concept} />
-      ) : (
+        }
+      >
         <Kaart titel="Wat je invult">
           <form noValidate onSubmit={(e) => void opslaan(e)}>
             <Veld
-              id="concept-motivering"
+              id={MOTIVERING_VELD}
               label="Motivering"
               uitleg="Waarom de gemeente dit besluit neemt, voor de inwoner. Gewone tekst; de inwoner leest haar in de beschikking."
             >
@@ -588,85 +668,94 @@ function Voorbereiden({
                 />
               )}
             </Veld>
-            <Veld
-              id="concept-ingangsdatum"
-              label="Ingangsdatum"
-              fout={datumfout?.veld === 'ingangsdatum' ? datumfout.tekst : undefined}
-            >
-              {(koppeling) => (
-                <input
-                  type="date"
-                  className="uitvoeringsplatform-veld__kort"
-                  {...koppeling}
-                  value={formulier.ingangsdatum}
-                  onChange={(e) => zet('ingangsdatum')(e.target.value)}
-                  readOnly={bezig}
-                />
-              )}
-            </Veld>
-            <Veld
-              id="concept-einddatum"
-              label="Einddatum"
-              fout={datumfout?.veld === 'einddatum' ? datumfout.tekst : undefined}
-            >
-              {(koppeling) => (
-                <input
-                  type="date"
-                  className="uitvoeringsplatform-veld__kort"
-                  {...koppeling}
-                  value={formulier.einddatum}
-                  onChange={(e) => zet('einddatum')(e.target.value)}
-                  readOnly={bezig}
-                />
-              )}
-            </Veld>
+            <Veldenrij>
+              <Veld
+                id={INGANGSDATUM_VELD}
+                label="Ingangsdatum"
+                {...(b.laatsteDag === null
+                  ? {}
+                  : {
+                      uitleg: `Uiterlijk ${datum(b.laatsteDag)}. Dat is de laatste dag van dit product in deze gemeente.`,
+                    })}
+                fout={datumfout?.veld === 'ingangsdatum' ? datumfout.tekst : undefined}
+              >
+                {(koppeling) => (
+                  <input
+                    type="date"
+                    className="uitvoeringsplatform-veld__kort"
+                    {...koppeling}
+                    value={formulier.ingangsdatum}
+                    onChange={(e) => zet('ingangsdatum')(e.target.value)}
+                    readOnly={bezig}
+                  />
+                )}
+              </Veld>
+              <Veld
+                id="concept-einddatum"
+                label="Einddatum"
+                fout={datumfout?.veld === 'einddatum' ? datumfout.tekst : undefined}
+              >
+                {(koppeling) => (
+                  <input
+                    type="date"
+                    className="uitvoeringsplatform-veld__kort"
+                    {...koppeling}
+                    value={formulier.einddatum}
+                    onChange={(e) => zet('einddatum')(e.target.value)}
+                    readOnly={bezig}
+                  />
+                )}
+              </Veld>
+            </Veldenrij>
             <Datumcontrole
               ingangsdatum={formulier.ingangsdatum}
               einddatum={formulier.einddatum}
               aanvraagdatum={b.aanvraag.aanvraagdatum}
             />
-            <Veld id="concept-volume" label="Omvang: volume" uitleg="Een heel getal, zoals 3.">
-              {(koppeling) => (
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  className="uitvoeringsplatform-veld__kort"
-                  {...koppeling}
-                  value={formulier.volume}
-                  onChange={(e) => zet('volume')(e.target.value)}
-                  readOnly={bezig}
-                />
-              )}
-            </Veld>
-            {/* Uit de lijsten van de standaard (R-031): de toewijzing voor de aanbieder neemt ze over. Een keuzelijst
+            <Veldenrij>
+              <Veld id="concept-volume" label="Omvang: volume" uitleg="Een heel getal, zoals 3.">
+                {(koppeling) => (
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    className="uitvoeringsplatform-veld__kort"
+                    {...koppeling}
+                    value={formulier.volume}
+                    onChange={(e) => zet('volume')(e.target.value)}
+                    readOnly={bezig}
+                  />
+                )}
+              </Veld>
+              {/* Uit de lijsten van de standaard (R-031): de toewijzing voor de aanbieder neemt ze over. Een keuzelijst
                 kent geen alleen-lezen; tijdens het opslaan verandert de keuze niet. */}
-            <Veld id="concept-eenheid" label="Omvang: eenheid">
-              {(koppeling) => (
-                <Keuzelijst
-                  koppeling={koppeling}
-                  leeg="Kies een eenheid"
-                  opties={EENHEDEN.map((e) => ({ waarde: e, label: e }))}
-                  gekozen={formulier.eenheid}
-                  onKies={(waarde) => {
-                    if (!bezig) zet('eenheid')(waarde);
-                  }}
-                />
-              )}
-            </Veld>
-            <Veld id="concept-frequentie" label="Omvang: frequentie">
-              {(koppeling) => (
-                <Keuzelijst
-                  koppeling={koppeling}
-                  leeg="Kies een frequentie"
-                  opties={FREQUENTIES.map((f) => ({ waarde: f, label: f }))}
-                  gekozen={formulier.frequentie}
-                  onKies={(waarde) => {
-                    if (!bezig) zet('frequentie')(waarde);
-                  }}
-                />
-              )}
-            </Veld>
+              <Veld id="concept-eenheid" label="Omvang: eenheid">
+                {(koppeling) => (
+                  <Keuzelijst
+                    koppeling={koppeling}
+                    leeg="Kies een eenheid"
+                    opties={EENHEDEN.map((e) => ({ waarde: e, label: e }))}
+                    gekozen={formulier.eenheid}
+                    onKies={(waarde) => {
+                      if (!bezig) zet('eenheid')(waarde);
+                    }}
+                  />
+                )}
+              </Veld>
+              <Veld id="concept-frequentie" label="Omvang: frequentie">
+                {(koppeling) => (
+                  <Keuzelijst
+                    koppeling={koppeling}
+                    leeg="Kies een frequentie"
+                    opties={FREQUENTIES.map((f) => ({ waarde: f, label: f }))}
+                    gekozen={formulier.frequentie}
+                    onKies={(waarde) => {
+                      if (!bezig) zet('frequentie')(waarde);
+                    }}
+                  />
+                )}
+              </Veld>
+            </Veldenrij>
             <Veld
               id="concept-niet-via-berichtenverkeer"
               label="Reden om de toewijzing niet via het berichtenverkeer te sturen (optioneel)"
@@ -688,11 +777,6 @@ function Voorbereiden({
                 je opnieuw aan.
               </Paragraph>
             )}
-            {fout && (
-              <Mededeling soort="fout" rol="alert">
-                {fout}
-              </Mededeling>
-            )}
             {nieuw && (
               <ConceptVergelijken
                 velden={(Object.keys(namen) as (keyof Formulier)[]).map((k) => ({
@@ -704,8 +788,20 @@ function Voorbereiden({
                 overnemen={() => gaVerder(nieuw, false)}
               />
             )}
-            <Uitkomstplek id={CONCEPTUITKOMST} bericht={bericht} />
-            <div className="uitvoeringsplatform-verslag__knoppen">
+            <Opslagbalk
+              opgeslagenOp={b.concept?.opgeslagenOp ?? null}
+              gewijzigd={!zelfde(formulier, opgeslagen)}
+              uitkomst={
+                <>
+                  {fout && (
+                    <Mededeling soort="fout" rol="alert">
+                      {fout}
+                    </Mededeling>
+                  )}
+                  <Uitkomstplek id={CONCEPTUITKOMST} bericht={bericht} />
+                </>
+              }
+            >
               <Button type="submit" purpose="secondary" disabled={bezig || !!nieuw}>
                 Concept opslaan
               </Button>
@@ -714,12 +810,11 @@ function Voorbereiden({
                   {b.toets === 'altijd' ? 'Aanbieden voor de toets' : 'Aanbieden om vast te stellen'}
                 </Button>
               )}
-            </div>
+            </Opslagbalk>
           </form>
         </Kaart>
-      )}
-
-      {!afgerond && <AanvraagIntrekken melding={melding} onVeranderd={onAfgerond} />}
+      </Schrijfindeling>
+      <AanvraagIntrekken melding={melding} onVeranderd={onAfgerond} />
     </>
   );
 }

@@ -55,6 +55,16 @@ export const UITGEVOERD: readonly string[] = [
   'Herverdelen naar een consulent buiten het team kan niet',
   'Een teamleider kan een melding van een ander team niet herverdelen',
   'Een consulent kan een melding niet herverdelen',
+  // afwezigheid.feature (R-009; AUD-069)
+  'Een consulent die de teamleider afwezig meldt, krijgt geen nieuwe melding',
+  'Is de consulent er weer, dan krijgt zij weer nieuwe meldingen',
+  'Meldingen die al op naam staan, blijven bij een afwezige consulent',
+  'Een teamleider kan in een ander team geen afwezigheid vastleggen',
+  // ander-team.feature (R-010; AUD-017)
+  'Een teamleider draagt een melding over aan een ander team',
+  'Na het overdragen aan een ander team kan de consulent van het oude team de melding niet meer inzien',
+  'Na het overdragen aan een ander team ziet de teamleider van het oude team de melding niet meer',
+  'Een melding overdragen aan een ander team zonder reden kan niet',
   // documenten.feature (D2, plan-werkplek-documenten.md)
   'De consulent voegt een document toe; de inwoner ziet het pas na het vrijgeven',
   'Na het vrijgeven haalt de inwoner het document op',
@@ -73,14 +83,19 @@ export const UITGEVOERD: readonly string[] = [
   'Een contactmoment wordt maar één keer een melding',
   'Een anoniem contactmoment kan geen melding worden',
   'Een teamleider kan geen contactmoment vastleggen',
+  // inrichting.feature (R-050; AUD-014)
+  'Een beheerder ziet hoe de gemeente is ingericht',
+  'Een beheerder ziet de inrichting van de eigen gemeente en niet die van een andere',
   // beheer.feature (R-023, ADR-0035; goedgekeurd door Matthijs op 2026-12-07)
   'Een beheerder ziet de teams van de eigen gemeente met de leden op naam en rol',
   'Een beheerder maakt een team',
   'Een team zonder naam wordt niet aangemaakt',
   'Een beheerder maakt een consulent lid van een team',
   'Een beheerder beëindigt een lidmaatschap zonder open werk',
+  'Een beheerder ziet wie een team het laatst heeft gewijzigd',
   'Een consulent met open werk in het team blijft lid',
   'De laatste teamleider van een team blijft lid',
+  'Bij een team zonder teamleider kunnen geen nieuwe meldingen binnenkomen',
   'Een beheerder voegt een medewerker toe en wijzigt de naam',
   'Een beheerder kan een team van een andere gemeente niet wijzigen',
   'Een teamleider kan geen lid aan een team toevoegen',
@@ -117,6 +132,8 @@ export const UITGEVOERD: readonly string[] = [
   'Na opnieuw openen verstrekt de consulent het verslag zoals het nu is',
   'Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan niet', // zaak-voorbereiden.feature (R-011, R-013; goedgekeurd door Matthijs op 2026-12-08)
   'De consulent bereidt het gesprek voor met alleen de eigen melding',
+  'De consulent ziet op de eigen zaak van wie die is', // R-052 (AUD-019)
+  'De consulent legt vast dat een mogelijke dubbele persoon iemand anders is', // R-006 (AUD-076)
   'Een eerdere melding van dezelfde inwoner is niet zichtbaar',
   'Verstrekt op de laatste dag van de termijn is binnen de termijn',
   'Verstrekt een dag na de termijn is na de termijn',
@@ -132,6 +149,7 @@ export const UITGEVOERD: readonly string[] = [
   'Herverdelen naar de consulent die de melding al heeft, kan niet',
   'Na herverdelen kan de vorige consulent de melding niet meer inzien',
   'Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent',
+  'Na twee keer herverdelen is er één open taak, met de vorige consulent',
   // berichten-en-kennisgeving.feature (R-008, R-021; ADR-0031; goedgekeurd door Matthijs op 2026-12-08)
   'De inwoner opent de ontvangstbevestiging bij de berichten',
   'Een inwoner kan het bericht van een ander niet openen',
@@ -222,6 +240,7 @@ export const UITGEVOERD: readonly string[] = [
   'De andere ouder heeft bezwaar',
   'Een toekenning van jeugdhulp vaststellen en bekendmaken',
   'Een besluit over jeugdhulp terugsturen naar de consulent',
+  'Een aanbieder van jeugdhulp stopt terwijl het besluit wacht',
   'De e-mail over het besluit noemt het kind en Jeugd niet',
   'Een besluit over jeugdhulp dat nog op de post moet, is niet bekendgemaakt',
   'Een besluit over jeugdhulp per post bekendmaken',
@@ -238,6 +257,21 @@ export const UITGEVOERD: readonly string[] = [
   'De Wmo ziet niets van Jeugd',
   'Jeugd ziet niets van de Wmo',
   'Een aanvraag jeugdhulp herverdelen terwijl iemand eraan werkt',
+  // bijzondere-bijstand-aanvragen.feature (R-060 tot en met R-062 en R-072 van inkomen; ADR-0047 en ADR-0050)
+  'Een inwoner vraagt bijzondere bijstand aan',
+  'Het besluit van de Raad voor Rechtsbijstand komt later',
+  'Wie samenwoont, krijgt geen afwijzing maar een medewerker',
+  'Een andere inwoner kan de aanvraag bijzondere bijstand niet openen',
+  // bijzondere-bijstand-behandelen.feature (R-061, R-063 en R-072 van inkomen; ADR-0050)
+  'De gemeente vraagt om stukken die ontbreken',
+  'Een gevraagd stuk dat de inwoner stuurt, is er meteen voor de consulent',
+  'Een consulent van de Wmo ziet niets van de aanvraag bijzondere bijstand',
+  // bijzondere-bijstand-besluiten.feature (R-068 van inkomen; ADR-0047)
+  'Een besluit over bijzondere bijstand vaststellen en bekendmaken',
+  'Een besluit over bijzondere bijstand per post',
+  'Een voorstel voor bijzondere bijstand terugsturen naar de consulent',
+  'Een aanvraag voor bijzondere bijstand niet behandelen omdat een stuk uitbleef',
+  'De consulent stelt het eigen voorstel voor bijzondere bijstand niet vast',
 ];
 
 export const UITGESTELD: Readonly<Record<string, string>> = {};
@@ -253,6 +287,8 @@ const HERVERDELEN_NIET_AANGEBODEN =
   'het scherm biedt deze poging niet aan; de weigering van de API toetst alleen de API-run (T2)';
 const OVERDRAGEN_NIET_AANGEBODEN =
   'Werk overdragen biedt deze poging niet aan; de weigering van de API toetst alleen de API-run (T3, T6)';
+const AFWEZIGHEID_NIET_AANGEBODEN =
+  'het scherm Afwezigheid biedt alleen de eigen teams aan; de weigering van de API toetst alleen de API-run (AUD-069)';
 const TEAMLEIDER_ZONDER_OPPAKKEN =
   'de teamwerkvoorraad biedt de teamleider geen oppakken; de weigering van de API toetst alleen de API-run (T1)';
 // Daan komt in de werkplek niet bij een knop om af te handelen: het verslagscherm geeft hem "niet gevonden", en dat
@@ -363,6 +399,7 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Zonder uitkomst over de andere ouder komt er geen besluit': JEUGD_SCHERM_ELDERS,
   'De andere ouder heeft bezwaar': JEUGD_SCHERM_ELDERS,
   'Een besluit over jeugdhulp terugsturen naar de consulent': JEUGD_SCHERM_ELDERS,
+  'Een aanbieder van jeugdhulp stopt terwijl het besluit wacht': JEUGD_SCHERM_ELDERS,
   'De e-mail over het besluit noemt het kind en Jeugd niet': JEUGD_ZONDER_SCHERM,
   'Een besluit over jeugdhulp dat nog op de post moet, is niet bekendgemaakt': JEUGD_SCHERM_ELDERS,
   'Een besluit over jeugdhulp per post bekendmaken': JEUGD_SCHERM_ELDERS,
@@ -378,6 +415,26 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'De Wmo ziet niets van Jeugd': JEUGD_NIET_AANGEBODEN,
   'Jeugd ziet niets van de Wmo': JEUGD_NIET_AANGEBODEN,
   'Een aanvraag jeugdhulp herverdelen terwijl iemand eraan werkt': JEUGD_SCHERM_ELDERS,
+  // bijzondere-bijstand-aanvragen.feature. Via de browser lopen "Een inwoner vraagt bijzondere bijstand aan" en "Het besluit van de Raad voor
+  // Rechtsbijstand komt later" (portaal).
+  'Wie samenwoont, krijgt geen afwijzing maar een medewerker':
+    'het scherm is hetzelfde op een zin na; de componenttest en het schermenboek toetsen die (R-062 van inkomen, ADR-0021)',
+  'Een andere inwoner kan de aanvraag bijzondere bijstand niet openen':
+    'het scherm biedt een aanvraag van een ander niet aan; de weigering van de API en de auditregel toetst alleen de API-run (R-072 van inkomen)',
+  // bijzondere-bijstand-behandelen.feature. Via de browser loopt "De gemeente vraagt om stukken die ontbreken" (werkplek en portaal).
+  'Een gevraagd stuk dat de inwoner stuurt, is er meteen voor de consulent':
+    'een stuk toevoegen loopt al via de browser; hoe het bij de consulent staat, toetsen de componenttest en het schermenboek (R-063 van inkomen)',
+  'Een consulent van de Wmo ziet niets van de aanvraag bijzondere bijstand':
+    'de werkplek biedt hem het scherm niet aan; dat toetst de componenttest, en de weigering van de API alleen de API-run (R-072 van inkomen)',
+  // bijzondere-bijstand-besluiten.feature. Via de browser loopt "Een besluit over bijzondere bijstand vaststellen en bekendmaken" (werkplek en portaal).
+  'Een besluit over bijzondere bijstand per post':
+    'de verzending vastleggen toetsen de componenttest, axe en het schermenboek (R-068 van inkomen, ADR-0021)',
+  'Een voorstel voor bijzondere bijstand terugsturen naar de consulent':
+    'terugsturen en de reden lezen toetsen de componenttesten en het schermenboek (R-068 van inkomen, ADR-0021)',
+  'Een aanvraag voor bijzondere bijstand niet behandelen omdat een stuk uitbleef':
+    'de keuze en de brief toetsen de componenttesten, axe en het schermenboek (R-063 en R-068 van inkomen, ADR-0021)',
+  'De consulent stelt het eigen voorstel voor bijzondere bijstand niet vast':
+    'de werkplek biedt een consulent dat scherm niet aan; de weigering van de API toetst alleen de API-run (R-068 van inkomen)',
   // bewaren-en-vernietigen.feature. Via de browser lopen "Een melding die nog loopt, heeft geen categorie" (werkplek),
   // "De inwoner ziet hoe lang de gemeente bewaart" (portaal) en "De teamleider geeft akkoord" (werkplek).
   'De consulent ziet bij de zaak hoe lang ze bewaard wordt': KAART_BEWAREN_IN_GEEN_CATEGORIE,
@@ -479,6 +536,8 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Overdragen aan een consulent buiten het team kan niet': OVERDRAGEN_NIET_AANGEBODEN,
   'Een teamleider kan het werk in een ander team niet overdragen': OVERDRAGEN_NIET_AANGEBODEN,
   'Een consulent kan geen werk overdragen': OVERDRAGEN_NIET_AANGEBODEN,
+  // afwezigheid.feature. De andere drie lopen ook via de browser, op het scherm Afwezigheid.
+  'Een teamleider kan in een ander team geen afwezigheid vastleggen': AFWEZIGHEID_NIET_AANGEBODEN,
 };
 
 // De scenario's die de job cluster op een pull request en op main via de browser draait (ADR-0006 en ADR-0021,
@@ -503,8 +562,20 @@ export const IN_HET_CLUSTER: readonly string[] = [
   'De teamleider geeft akkoord',
   // jeugdhulp-aanvragen.feature: van de aanvraag in het portaal tot het besluit, het bericht en de toewijzing.
   'Een toekenning van jeugdhulp vaststellen en bekendmaken',
+  // bijzondere-bijstand-aanvragen.feature: aanvragen als de databaserol van Inkomen, en het besluit van de Raad in de eigen opslag.
+  'Het besluit van de Raad voor Rechtsbijstand komt later',
+  // bijzondere-bijstand-behandelen.feature: verdelen, oppakken en om stukken vragen als de databaserol van Inkomen, met het bericht in het portaal.
+  'De gemeente vraagt om stukken die ontbreken',
+  // bijzondere-bijstand-besluiten.feature: vaststellen en bekendmaken als de databaserol van Inkomen, met het besluit in het portaal.
+  'Een besluit over bijzondere bijstand vaststellen en bekendmaken',
+  // afwezigheid.feature: de app-rol schrijft in een tabel waar ze tot migratie 0076 alleen in las.
+  'Een consulent die de teamleider afwezig meldt, krijgt geen nieuwe melding',
+  // ander-team.feature: de toewijzing gaat eraf en het team verandert, als de app-rol.
+  'Een teamleider draagt een melding over aan een ander team',
   // beheer.feature: een wijziging als de rol teambeheer.
   'Een beheerder maakt een consulent lid van een team',
+  // inrichting.feature: het beheer leest tabellen waar het tot migratie 0078 geen recht op had.
+  'Een beheerder ziet hoe de gemeente is ingericht',
   // berichten-en-kennisgeving.feature: een bericht lezen en de voorkeur voor de kennisgeving schrijven.
   'De inwoner opent de ontvangstbevestiging bij de berichten',
   'De inwoner geeft een e-mailadres op voor de kennisgeving',

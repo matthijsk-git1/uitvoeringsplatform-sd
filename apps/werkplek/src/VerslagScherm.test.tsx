@@ -64,7 +64,8 @@ describe('nog geen verslag', () => {
   it('de zeven onderwerpen a tot en met g, elk met de wettekst uit de API als uitleg, leeg', async () => {
     await open();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Verslag van melding M-1' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Melding 2026-000001, verslag' })).toBeDefined();
+    expect(screen.getByText('Cliënt: Kees de Hoop, geboren op 19 april 1967')).toBeDefined();
     expect(screen.getAllByRole('heading', { level: 2, name: /^Onderwerp / }).map((k) => k.textContent)).toEqual(
       LETTERS.map((l) => `Onderwerp ${l}`),
     );
@@ -79,27 +80,24 @@ describe('nog geen verslag', () => {
       expect(nietVanToepassing(letter).checked).toBe(false);
       expect(onderwerp(letter).queryByRole('textbox', { name: `Reden onderwerp ${letter}` })).toBeNull();
     }
-    expect(waarde('Status')).toBe('concept, nog niet gedeeld met de inwoner');
+    expect(waarde('Status van het verslag')).toBe('concept, nog niet gedeeld met de inwoner');
     expect(waarde('Laatst opgeslagen')).toBe('nog niet');
     expect(waarde('Versie')).toBeUndefined();
   });
 
-  it('één verzoek naar de API; de doelbalk; terug naar de zaak met de peildatum', async () => {
+  it('één verzoek naar de API, met de peildatum voor de termijn; de doelbalk; terug naar het overzicht', async () => {
     await open('?peildatum=2026-11-16');
 
     expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => `${v.methode} ${v.pad}`)).toEqual([
-      `GET ${PAD}`,
+      `GET ${PAD}?peildatum=2026-11-16`,
     ]);
     expect(screen.getByText('Doel: onderzoek.')).toBeDefined();
     expect(screen.getByText(/verslag van het onderzoek na deze melding/)).toBeDefined();
-    // Zonder verslag schrijft openen geen auditregel (R-012): de doelbalk zegt niet dat deze raadpleging erin komt.
+    // Ook zonder verslag (R-052): het scherm zegt van wie de zaak is.
     expect(
-      screen.getByText(
-        /als er al een verslag is of als het wordt geweigerd; elke keer opslaan, delen en een correctie afhandelen ook\./,
-      ),
+      screen.getByText(/Openen komt met dit doel in de audittrail; elke keer opslaan, delen en een correctie/),
     ).toBeDefined();
-    expect(screen.queryByText(/Deze raadpleging komt met dit doel in de audittrail/)).toBeNull();
-    expect(screen.getByRole('link', { name: 'Terug naar de zaak' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Overzicht' }).getAttribute('href')).toBe(
       '/meldingen/M-1?peildatum=2026-11-16',
     );
   });
@@ -287,7 +285,35 @@ describe('opslaan lukt niet', () => {
     fireEvent.change(inhoud('f'), { target: { value: 'Synthetisch: nog niet opgeslagen.' } });
   });
 
-  it.each([401, 403, 404])('toegang vervallen (%i): verberg de dossierinhoud', async (status) => {
+  it('sessie verlopen (401): de tekst blijft staan, en na opnieuw inloggen lukt opslaan alsnog (AUD-064)', async () => {
+    bewaar(() => ({ status: 401 }));
+    opslaan();
+    const fout = await screen.findByRole('alert');
+    expect(fout.textContent).toContain('Je sessie is verlopen; het concept is niet opgeslagen.');
+    expect(within(fout).getByRole('link', { name: 'log opnieuw in in een nieuw tabblad' }).getAttribute('target')).toBe(
+      '_blank',
+    );
+    expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
+    expect(inhoud('f').readOnly).toBe(false);
+
+    bewaar(() => ({ status: 200, lichaam: concept }));
+    opslaan();
+    await screen.findByText('Het concept is opgeslagen.');
+    expect(opgeslagen.at(-1)?.onderwerpen.find((o) => o.letter === 'f')?.inhoud).toBe(
+      'Synthetisch: nog niet opgeslagen.',
+    );
+  });
+
+  it('sessie verlopen bij het vergelijken (401): de tekst blijft staan, zonder de tekst van een ander', async () => {
+    bewaar(() => ({ status: 409, lichaam: { reden: 'concept veranderd' } }));
+    bff.routes[`GET ${PAD}`] = () => ({ status: 401 });
+    opslaan();
+    expect((await screen.findByRole('alert')).textContent).toContain('Je sessie is verlopen');
+    expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
+    expect(screen.queryByRole('button', { name: 'Verder met mijn invoer' })).toBeNull();
+  });
+
+  it.each([403, 404])('toegang vervallen (%i): verberg de dossierinhoud', async (status) => {
     bewaar(() => ({ status }));
     opslaan();
     expect((await screen.findByRole('alert')).textContent).toContain('geen toegang meer');
@@ -385,7 +411,7 @@ describe('gedeeld met de inwoner: op slot ([P] in het plan; R-014, R-017)', () =
     bff.routes[`GET ${PAD}`] = ok(verstrekt);
     await open();
 
-    expect(waarde('Status')).toBe('gedeeld met de inwoner');
+    expect(waarde('Status van het verslag')).toBe('gedeeld met de inwoner');
     expect(waarde('Versie')).toBe('1');
     expect(waarde('Gedeeld op')).toBe('12 november 2026 om 11:15');
     expect(screen.getByText(/Een nieuwe versie komt er alleen met een correctieverzoek/)).toBeDefined();
@@ -486,7 +512,7 @@ describe('delen met de inwoner (R-014; plan stap 3)', () => {
     expect(posts()[0]?.headers.get('x-werkplek')).toBe('1');
     // Besluit B5 (#257): `bijgewerkt` van het concept zoals het scherm het ophaalde.
     expect(posts()[0]?.body).toEqual({ bijgewerkt: volledig.bijgewerkt });
-    expect(waarde('Status')).toBe('gedeeld met de inwoner');
+    expect(waarde('Status van het verslag')).toBe('gedeeld met de inwoner');
     expect(waarde('Versie')).toBe('1');
     expect(waarde('Gedeeld op')).toBe('16 november 2026 om 14:05');
     // Op slot zoals na het laden van een gedeeld verslag, zonder het verslag opnieuw op te halen (één auditregel).
@@ -498,6 +524,28 @@ describe('delen met de inwoner (R-014; plan stap 3)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText('P-1')).toBeNull();
   });
+
+  // De API rekent met de peildatum (R-002): uitgevoerd is het onderzoek pas vanaf de dag van verstrekken, in Nederlandse tijd.
+  it.each([
+    ['', '2026-11-16T13:05:00.000Z', true],
+    ['?peildatum=2026-11-16', '2026-11-16T13:05:00.000Z', true],
+    ['?peildatum=2026-11-15', '2026-11-16T13:05:00.000Z', false],
+    ['?peildatum=2026-11-16', '2026-11-16T23:30:00.000Z', false],
+  ])(
+    'na delen de termijn in de kop, met "%s" en gedeeld op %s: uitgevoerd is %s',
+    async (zoek, verstrektOp, uitgevoerd) => {
+      deelt(ok({ ...gedeeld, verstrektOp }));
+      await open(zoek);
+      const kop = screen.getByRole('heading', { level: 1 }).closest('.zaakkop');
+      expect(kop?.textContent).not.toContain('onderzoek uitgevoerd');
+
+      delen();
+      jaDelen();
+
+      await screen.findByText(/^Het verslag is gedeeld met de inwoner/);
+      expect(kop?.textContent?.includes('onderzoek uitgevoerd')).toBe(uitgevoerd);
+    },
+  );
 
   it('met wijzigingen die nog niet zijn opgeslagen: eerst opslaan, geen vraag en niets gestuurd', async () => {
     deelt(ok(gedeeld));
@@ -698,7 +746,7 @@ describe('delen met de inwoner (R-014; plan stap 3)', () => {
         'Het verslag is niet gedeeld: het is intussen opgeslagen, in een ander tabblad of door een collega. Hierboven staat nu wat er is opgeslagen. Lees het na en deel het opnieuw als het klopt.',
       );
       expect(inhoud('a').value).toBe('Synthetisch: in een ander tabblad aangepast.');
-      expect(waarde('Status')).toBe('concept, nog niet gedeeld met de inwoner');
+      expect(waarde('Status van het verslag')).toBe('concept, nog niet gedeeld met de inwoner');
       expect(gets()).toHaveLength(2);
       await waitFor(() =>
         expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delen met de inwoner' })),
@@ -843,7 +891,7 @@ describe('delen met de inwoner (R-014; plan stap 3)', () => {
         ),
       ).toBeDefined();
       await waitFor(() =>
-        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Verslag van melding M-1' })),
+        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: /^Melding.*, verslag$/ })),
       );
     });
 
@@ -970,7 +1018,7 @@ describe('geen verslag te zien', () => {
     render(<App />);
 
     expect((await screen.findByRole('alert')).textContent).toContain('Deze melding is niet gevonden');
-    expect(screen.getByRole('heading', { level: 1, name: 'Verslag van melding M-1' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: /^Melding.*, verslag$/ })).toBeDefined();
     expect(screen.queryByRole('region')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Opslaan' })).toBeNull();
   });

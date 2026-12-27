@@ -1,14 +1,26 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { type ColumnType, Kysely, PostgresDialect, sql } from 'kysely';
+import { type ColumnType, type Generated, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
+import type {
+  InkomensaanvraagTabel,
+  InkomensaanvullingTabel,
+  InkomensdocumentTabel,
+  InkomensfeitTabel,
+} from '../../../apps/api/src/database/schema.ts';
+import {
+  type GeldendeRegel,
+  geldendeRegel,
+  zetRegelTerug,
+} from '../../../apps/api/src/testhulp/verdeelregel.testhulp.ts';
 import {
   type Auditregel,
   type AuditregelOverDeToewijzing,
   type AuditregelOverDeZaak,
   type AuditregelOverMelding,
   type BerichtVoorDeAanbieder,
+  type CliëntVanDeZaak,
   type Ketengedrag,
   type ToewijzingInDeWachtrij,
   type Verzendmoment,
@@ -22,7 +34,7 @@ import {
   type ZaakUitHetVerleden,
 } from '../../dsl/poorten.ts';
 import { gebruikerId, herstelRollen, voegRolToe } from '../api/aanmelden.ts';
-import { bsnVan, ONBEKEND_BSN } from '../bsn.ts';
+import { brpGegevensBij, bsnVan, ONBEKEND_BSN } from '../bsn.ts';
 import {
   eigenAdres,
   apiId,
@@ -35,6 +47,7 @@ import {
   idVanTeam,
   isVanDitScenario,
   legTeamVast,
+  STANDAARDTEAM,
   teamnaam,
   teamsVanHetScenario,
   teamUitNaam,
@@ -50,6 +63,8 @@ import {
 interface Schema {
   melding: {
     id: string;
+    /** Uit de reeks van de gemeente (migratie 0080, R-051). */
+    zaaknummer: ColumnType<string, never, never>;
     meldingsdatum: string;
     toegewezen_aan: string | null;
     team: string;
@@ -73,7 +88,28 @@ interface Schema {
   verdeelregel_wijk: { regel: string; versie: number; wijkcode: string; consulent: string };
   /** Zonder domein is een team van de Wmo (migratie 0044, ADR-0042). */
   team: { id: string; naam: string; domein?: string };
-  gemeente_instelling: { jeugdteam: string | null };
+  gemeente_instelling: {
+    jeugdteam: string | null;
+    inkomensteam: string | null;
+    /** Wie besluiten van Inkomen ondertekent (R-068 van inkomen, migratie 0096). */
+    inkomen_functie: string | null;
+    inkomen_mandaatbesluit: string | null;
+  };
+  /** De bedragen van Inkomen (ADR-0048, migratie 0088). */
+  parameter: {
+    id: Generated<number>;
+    naam: string;
+    niveau: string;
+    eenheid: string;
+    waarde: number;
+    geldt_van: string;
+    geldt_tot_en_met: string;
+    bron: string;
+  };
+  inkomensaanvraag: InkomensaanvraagTabel;
+  inkomensfeit: InkomensfeitTabel;
+  inkomensaanvulling: InkomensaanvullingTabel;
+  inkomensdocument: InkomensdocumentTabel;
   teamlid: { team: string; medewerker: string; rol: string };
   medewerker: { id: string; weergavenaam: string };
   /** Wie ooit inlogde (AUD-018, migratie 0070). */
@@ -143,11 +179,14 @@ interface Schema {
     voornamen: ColumnType<string | null, string | null | undefined, string | null>;
     achternaam: ColumnType<string | null, string | null | undefined, string | null>;
     geboortedatum: ColumnType<string | null, string | null | undefined, string | null>;
+    postcode: ColumnType<string | null, string | null | undefined, string | null>;
+    huisnummer: ColumnType<string | null, string | null | undefined, string | null>;
     gegevens_herkomst: string;
   };
   /** Migratie 0045 (R-037 van jeugd). */
   jeugdaanvraag: {
     id: string;
+    zaaknummer: ColumnType<string, never, never>;
     team: string;
     weg: string;
     ontvangen_op: string;
@@ -200,7 +239,15 @@ interface Schema {
     tijdstip: string;
   };
   /** `aangemaakt` heeft een standaardwaarde (now()); een testgegeven zet een vast tijdstip. */
-  taak: { id: string; soort: string; melding: string; correctieverzoek: string | null; aangemaakt?: string };
+  taak: {
+    id: string;
+    soort: string;
+    melding: string;
+    correctieverzoek: string | null;
+    persoon?: string;
+    kandidaat?: string;
+    aangemaakt?: string;
+  };
   taakafhandeling: { taak: string; afgehandeld_door: string; tijdstip: string };
 }
 
@@ -213,9 +260,8 @@ interface Geschiedenisrij {
   actortype: string | null;
 }
 
-// Een stap die geen team noemt, legt de melding bij het standaardteam uit migratie 0004
-// (ADR-0020); zo blijft werkvoorraad.feature ongewijzigd geldig.
-const STANDAARDTEAM = 'standaard';
+// Een stap die geen team noemt, legt de melding bij het standaardteam (ADR-0020); zo blijft werkvoorraad.feature
+// ongewijzigd geldig.
 
 // idleTimeoutMillis 0: verbindingen blijven open tot sluitDatabases. Tegen het cluster lopen ze
 // door kubectl port-forward, en een verbinding die halverwege de run sluit, kan de hele
@@ -801,7 +847,7 @@ export async function kenInwonerAlsTestgegeven(gemeente: string, bsn: string): P
       await trx.insertInto('herkomst').values({ id: herkomst, soort: 'brp' }).execute();
       await trx
         .insertInto('persoon')
-        .values({ id: randomUUID(), bsn, bsn_herkomst: herkomst, gegevens_herkomst: herkomst })
+        .values({ id: randomUUID(), bsn, bsn_herkomst: herkomst, ...brpGegevensBij(bsn), gegevens_herkomst: herkomst })
         .execute();
     });
 }
@@ -916,10 +962,13 @@ export async function geefMedewerkerEenNaamAlsTestgegeven(medewerker: string, we
  * de teamwerkvoorraad van Tara niet in een omgeving die blijft staan (#275).
  */
 const tijdelijk = {
-  regels: [] as { gemeente: string; id: string; versie: number }[],
+  /** Welke verdeelregel voor het standaardteam gold vóór de eerste van dit scenario. */
+  regels: [] as { gemeente: string; was: GeldendeRegel | undefined }[],
   leden: [] as { gemeente: string; medewerker: string }[],
   hulpmeldingen: [] as { gemeente: string; id: string }[],
   afwezigheden: [] as { gemeente: string; id: string }[],
+  /** Wat een teamleider in dit scenario zelf voor deze medewerker vastlegde: alles behalve wat er al was (AUD-069). */
+  afwezigen: [] as { gemeente: string; medewerker: string; behalve: readonly string[] }[],
   /** Wie voor dit scenario nog nooit inlogde, en daarna weer wel (AUD-018). */
   nooitIngelogd: [] as { gemeente: string; medewerker: string }[],
   teamleden: [] as { gemeente: string; team: string; medewerker: string }[],
@@ -978,10 +1027,9 @@ async function gemeenteVanMedewerkerId(id: string): Promise<string> {
 }
 
 async function ruimHetPortaalteamOp(): Promise<void> {
-  for (const { gemeente, id, versie } of tijdelijk.regels.splice(0)) {
-    const db = alsBeheerder(gemeente);
-    await db.deleteFrom('verdeelregel_wijk').where('regel', '=', id).where('versie', '=', versie).execute();
-    await db.deleteFrom('verdeelregel').where('id', '=', id).where('versie', '=', versie).execute();
+  // Een regel die een melding toewees, gaat niet meer weg (AUD-097). Wat ervoor gold, komt terug als nieuwe versie.
+  for (const { gemeente, was } of tijdelijk.regels.splice(0)) {
+    await zetRegelTerug(alsBeheerder(gemeente), STANDAARDTEAM, was);
   }
   for (const { gemeente, medewerker } of tijdelijk.leden.splice(0)) {
     await alsBeheerder(gemeente)
@@ -996,6 +1044,13 @@ async function ruimHetPortaalteamOp(): Promise<void> {
   for (const { gemeente, medewerker } of tijdelijk.nooitIngelogd.splice(0)) await logdeOoitIn(gemeente, medewerker);
   for (const { gemeente, id } of tijdelijk.afwezigheden.splice(0)) {
     await alsBeheerder(gemeente).deleteFrom('afwezigheid').where('id', '=', id).execute();
+  }
+  for (const { gemeente, medewerker, behalve } of tijdelijk.afwezigen.splice(0)) {
+    await alsBeheerder(gemeente)
+      .deleteFrom('afwezigheid')
+      .where('medewerker', '=', medewerker)
+      .$if(behalve.length > 0, (qb) => qb.where('id', 'not in', behalve))
+      .execute();
   }
 }
 
@@ -1095,6 +1150,39 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
   // auditregel, net als de andere testgegevens. Een besluit van Matthijs (2026-12-08): testgegevens via de database waar
   // de API dat niet kan.
 
+  async cliëntLijktOpEenBekende(melding: string): Promise<void> {
+    const [id, herkomst, persoon, kandidaat] = [uniekId(melding), randomUUID(), randomUUID(), randomUUID()];
+    // Een achternaam van deze run: zo lijkt niemand anders erop.
+    const wie = { voornamen: 'Sam', achternaam: `Synthetisch ${id}`, geboortedatum: '1985-02-14' };
+    await alsBeheerder(await gemeenteVanMelding(id))
+      .transaction()
+      .execute(async (trx) => {
+        await trx.insertInto('herkomst').values({ id: herkomst, soort: 'invoer' }).execute();
+        await trx
+          .insertInto('persoon')
+          .values([
+            { id: kandidaat, ...wie, postcode: '0000 YY', huisnummer: '12', gegevens_herkomst: herkomst },
+            { id: persoon, ...wie, postcode: '0000 ZZ', huisnummer: '7', gegevens_herkomst: herkomst },
+          ])
+          .execute();
+        await trx
+          .insertInto('betrokkenheid')
+          .values({ melding: id, persoon, rol: 'cliënt', koppelgrond: 'zonder BSN', koppelherkomst: herkomst })
+          .execute();
+        await trx
+          .insertInto('taak')
+          .values({
+            id: randomUUID(),
+            soort: 'mogelijke dubbele persoon',
+            melding: id,
+            correctieverzoek: null,
+            persoon,
+            kandidaat,
+          })
+          .execute();
+      });
+  }
+
   async meldingVanInwoner(
     melding: string,
     inwoner: string,
@@ -1116,7 +1204,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
           persoon = randomUUID();
           await trx
             .insertInto('persoon')
-            .values({ id: persoon, bsn, bsn_herkomst: herkomst, gegevens_herkomst: herkomst })
+            .values({ id: persoon, bsn, bsn_herkomst: herkomst, ...brpGegevensBij(bsn), gegevens_herkomst: herkomst })
             .execute();
         }
         await trx
@@ -1204,6 +1292,20 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
           )
           .execute();
       });
+  }
+
+  async cliëntVan(melding: string): Promise<CliëntVanDeZaak> {
+    const id = apiId(melding);
+    const { voornamen, achternaam, geboortedatum } = await alsBeheerder(await gemeenteVanMelding(id))
+      .selectFrom('betrokkenheid')
+      .innerJoin('persoon', 'persoon.id', 'betrokkenheid.persoon')
+      .select(['persoon.voornamen', 'persoon.achternaam'])
+      .select(sql<string | null>`to_char(persoon.geboortedatum, 'YYYY-MM-DD')`.as('geboortedatum'))
+      .where('betrokkenheid.melding', '=', id)
+      .where('betrokkenheid.rol', '=', 'cliënt')
+      .executeTakeFirstOrThrow();
+    const naam = [voornamen, achternaam].filter((deel) => deel !== null).join(' ');
+    return { naam: naam === '' ? null : naam, geboortedatum };
   }
 
   async kenmerkenVan(melding: string): Promise<readonly string[]> {
@@ -1452,6 +1554,16 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     return rij.toegewezen_aan === (await medewerkerId(consulent));
   }
 
+  async ligtZonderConsulentBij(melding: string, team: string): Promise<boolean> {
+    const rij = await database(gemeenteVanTeam(team))
+      .selectFrom('melding')
+      .select(['team', 'toegewezen_aan'])
+      .where('id', '=', apiId(melding))
+      .executeTakeFirst();
+    if (!rij) throw new Error(`${melding} bestaat niet in de gemeente van ${team}`);
+    return rij.team === idVanTeam(team) && rij.toegewezen_aan === null;
+  }
+
   async heeftNooitIngestemd(inwoner: string): Promise<void> {
     await sql`delete from instemming_portaal
       where persoon in (select id from persoon where bsn = ${bsnVan(inwoner)})`.execute(
@@ -1472,13 +1584,13 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
   async verdeelPortaalmeldingen(gemeente: string, soort: Verdeling): Promise<void> {
     const code = gemeentecode(gemeente);
     const db = alsBeheerder(code);
-    const bestaand = await db.selectFrom('verdeelregel').select('versie').where('team', '=', STANDAARDTEAM).execute();
-    const regel = { id: uniekId(`VR-${soort}`), versie: Math.max(0, ...bestaand.map((r) => r.versie)) + 1 };
+    const was = await geldendeRegel(db, STANDAARDTEAM);
+    const regel = { id: uniekId(`VR-${soort}`), versie: (was?.versie ?? 0) + 1 };
     await db
       .insertInto('verdeelregel')
       .values({ ...regel, team: STANDAARDTEAM, soort })
       .execute();
-    tijdelijk.regels.push({ gemeente: code, ...regel });
+    if (!tijdelijk.regels.some((r) => r.gemeente === code)) tijdelijk.regels.push({ gemeente: code, was });
     // Een wijk met een synthetische consulent; een melding uit het portaal heeft geen wijkcode (GC-041).
     if (soort === 'wijk') {
       await db
@@ -1580,6 +1692,17 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     await afwezigVandaag(gemeenteVan(medewerker), await medewerkerId(medewerker));
   }
 
+  async ruimAfwezigheidOp(medewerker: string): Promise<void> {
+    const [gemeente, id] = [gemeenteVan(medewerker), await medewerkerId(medewerker)];
+    if (tijdelijk.afwezigen.some((a) => a.gemeente === gemeente && a.medewerker === id)) return;
+    const eerdere = await alsBeheerder(gemeente)
+      .selectFrom('afwezigheid')
+      .select('id')
+      .where('medewerker', '=', id)
+      .execute();
+    tijdelijk.afwezigen.push({ gemeente, medewerker: id, behalve: eerdere.map((r) => r.id) });
+  }
+
   async logdeNooitIn(medewerker: string): Promise<void> {
     const [gemeente, id] = [gemeenteVan(medewerker), await medewerkerId(medewerker)];
     const weg = await alsBeheerder(gemeente)
@@ -1652,8 +1775,9 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     return personen.length > 0;
   }
 
+  // Als beheerrol: de app-rol ziet de auditregels van Inkomen niet (row level security, ADR-0050, migratie 0086).
   async merkAudittrail(gemeente: string): Promise<string> {
-    const rij = await database(gemeentecode(gemeente))
+    const rij = await alsBeheerder(gemeentecode(gemeente))
       .selectFrom('audit')
       .select((eb) => eb.fn.max('id').as('hoogste'))
       .executeTakeFirst();
@@ -1665,7 +1789,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     merkteken: string,
     medewerker: string,
   ): Promise<readonly NieuweAuditregel[]> {
-    const rijen = await database(gemeentecode(gemeente))
+    const rijen = await alsBeheerder(gemeentecode(gemeente))
       .selectFrom('audit')
       .select(['actor', 'actortype', 'handeling', 'objecttype', 'object_id', 'doel', 'tijdstip'])
       .where('actor', '=', await medewerkerId(medewerker))

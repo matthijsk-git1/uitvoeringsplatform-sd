@@ -15,8 +15,18 @@ export interface Werkvoorraadregel {
   readonly einddatum: string | null;
   /** `beslistermijn` als die loopt (R-027); anders wat de driver weet, of null. */
   readonly termijn: string | null;
+  /** Wie nu aan zet is (R-004), zoals `toetser`. */
+  readonly wachtOp: string;
   /** Alles wat de regel toont (het antwoord of de rij), voor wat er níet in mag staan. */
   readonly tekst: string;
+}
+
+/** Een zaak in de lijst Afgerond van de consulent (R-004). */
+export interface AfgerondeZaak {
+  readonly melding: string;
+  /** JJJJ-MM-DD. */
+  readonly afgerondOp: string;
+  readonly wijze: string;
 }
 
 export type UitkomstInzien = 'getoond' | 'geweigerd';
@@ -46,6 +56,10 @@ export interface VerschilInEenOnderwerp {
 export type UitkomstAfhandelen = 'afgehandeld' | 'geweigerd';
 
 export type UitkomstHerverdelen = 'herverdeeld' | 'geweigerd';
+/** Een melding naar een ander team (R-010, AUD-017). */
+export type UitkomstNaarAnderTeam = 'overgedragen' | 'geweigerd';
+/** Afwezigheid vastleggen door de teamleider (R-009, AUD-069). */
+export type UitkomstAfwezigheid = 'vastgelegd' | 'geweigerd';
 /** Hoeveel meldingen er overgingen, of geweigerd (R-010, C-R06). */
 export type UitkomstOverdragen = { readonly overgedragen: number } | 'geweigerd';
 
@@ -180,6 +194,7 @@ export type Beheerweigering =
   | 'medewerker bestaat al'
   | 'nog werk in dit team'
   | 'laatste teamleider'
+  | 'team zonder teamleider'
   | 'niet gevonden'
   | 'geen beheerder';
 
@@ -197,14 +212,40 @@ export interface TeamVoorDeBeheerder {
   readonly leden: readonly LidOpNaam[];
 }
 
+/** Wat de beheerder van de inrichting van de eigen gemeente ziet, voor zover de specificatie ernaar kijkt (R-050; AUD-014). */
+export interface InrichtingVanDeGemeente {
+  /** Of een collega een besluit van de Wmo toetst voordat het wordt vastgesteld (R-029). */
+  readonly toets: 'altijd' | 'nooit';
+  /** De functie onder een besluit van de Wmo (R-030). */
+  readonly ondertekenaarWmo: string | null;
+}
+
+/**
+ * Een wijziging van een team zoals de beheerder haar op de pagina van het team ziet (AUD-075). `lid` en `door` zijn namen uit de
+ * specificatie, of "een ander". Van wat geen lidmaatschap is, alleen dat het iets anders was.
+ */
+export interface Teamwijziging {
+  readonly wat: 'lid toegevoegd' | 'lidmaatschap beëindigd' | 'iets anders';
+  readonly lid: string | null;
+  readonly rol: string | null;
+  readonly door: string;
+}
+
 /** Een eigen team van de teamleider met de consulenten op naam (ADR-0034); null is een consulent zonder naam. */
 export interface EigenTeam {
   readonly team: string;
   readonly consulenten: readonly (string | null)[];
 }
 
+export interface CliëntVanDeZaak {
+  readonly naam: string | null;
+  readonly geboortedatum: string | null;
+}
+
 /** Eén melding zoals de consulent haar bij het voorbereiden ziet (R-011, R-013): de zaak in de werkplek. */
 export interface ZaakVoorDeConsulent {
+  /** Van wie de zaak is (R-052): naam en geboortedatum (JJJJ-MM-DD), elk null als de gemeente ze niet kent. */
+  readonly cliënt: CliëntVanDeZaak;
   readonly hulpvraag: string | null;
   /** De uiterste datum van het onderzoek (JJJJ-MM-DD), of null als die niet te bepalen is (R-001). */
   readonly einddatum: string | null;
@@ -387,6 +428,8 @@ export abstract class WerkMetHetPlatform extends Ability {
   /** Aanmelden, zoals de medewerker de werkplek opent (in de browser: inloggen; de werkvoorraad is het startscherm). */
   abstract meldAan(): Promise<void>;
   abstract werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]>;
+  /** De eigen meldingen die de laatste zes weken zijn afgerond (R-004). */
+  abstract afgerondeZaken(): Promise<readonly AfgerondeZaak[]>;
   /** De teamwerkvoorraad van een teamleider (ADR-0020). */
   abstract teamwerkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]>;
   abstract bekijkMelding(melding: string): Promise<UitkomstInzien>;
@@ -407,6 +450,12 @@ export abstract class WerkMetHetPlatform extends Ability {
    * taken raadpleegt alleen de meldingen die ze toont; een melding zonder open taak raadpleegt ze dus niet.
    */
   abstract openOverdrachtenInMijnTaken(melding: string): Promise<number>;
+  /** Per open overdracht van de melding in Mijn taken: de naam van de vorige consulent, of `null` als er geen is. */
+  abstract vorigeConsulentenInMijnTaken(melding: string): Promise<readonly (string | null)[]>;
+  /** Hoeveel open taken over een mogelijke dubbele persoon er bij de melding staan in Mijn taken (R-006). */
+  abstract mogelijkeDubbelen(melding: string): Promise<number>;
+  /** Vergelijkt, en legt dan vast dat het iemand anders is. Geeft wat de consulent van de vergelijking zag (R-006, AUD-076). */
+  abstract legGeenDubbeleVast(melding: string, reden: RedenGeenDubbele): Promise<VergelekenPersonen>;
   /** Wat er veranderde in een versie ten opzichte van de vorige, per onderwerp; geweigerd: versie 1 of geen toegang. */
   abstract verschillenIn(melding: string, versie: number): Promise<readonly VerschilInEenOnderwerp[] | 'geweigerd'>;
   /** Het verslag openen, zoals in de werkplek: de driver onthoudt het concept zoals de consulent het toen zag (B5). */
@@ -417,6 +466,18 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract verwerkCorrectieZoalsGeopend(melding: string, correctie: string): Promise<UitkomstVerwerkenZoalsGeopend>;
   /** De laatste reactie van de cliënt op de nieuwste verstrekte versie van het verslag, of null (R-015, ADR-0029). */
   abstract reactieOpDeNieuwsteVersie(melding: string): Promise<ReactieOpHetVerslag | null>;
+  /** Een melding naar een ander team van hetzelfde domein brengen, met een reden (R-010, AUD-017). */
+  abstract draagAanAnderTeamOver(melding: string, team: string, reden: string | null): Promise<UitkomstNaarAnderTeam>;
+  /**
+   * Afwezigheid van een consulent vastleggen zonder laatste dag, en later die laatste dag (R-009, AUD-069). `team` is null voor het team
+   * dat de meldingen uit het portaal krijgt.
+   */
+  abstract legAfwezigheidVast(
+    team: string | null,
+    medewerker: string,
+    vanaf: 'vandaag' | 'gisteren',
+  ): Promise<UitkomstAfwezigheid>;
+  abstract legLaatsteDagVast(team: string | null, medewerker: string, dag: 'vandaag' | 'gisteren'): Promise<void>;
   /** Een melding bij een andere consulent leggen, met een reden en zo nodig een toelichting (R-010). */
   abstract herverdeel(
     melding: string,
@@ -452,10 +513,16 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract mijnTeams(): Promise<readonly EigenTeam[] | 'geweigerd'>;
   /** Als beheerder: de teams van de gemeente met de leden op naam en rol; alleen de teams van dit scenario (BH9). */
   abstract teamsVanDeGemeente(): Promise<readonly TeamVoorDeBeheerder[]>;
+  /** Als beheerder: wat er aan dit team het laatst veranderde, de laatste eerst (AUD-075). */
+  abstract laatsteWijzigingen(team: string): Promise<readonly Teamwijziging[]>;
+  /** Als beheerder: hoe de eigen gemeente is ingericht (AUD-014). */
+  abstract inrichting(): Promise<InrichtingVanDeGemeente>;
   /** Een team aanmaken; het ID maakt het systeem (BH1). Een lege naam is "zonder naam". */
   abstract maakTeam(team: string): Promise<UitkomstBeheer>;
   abstract hernoemTeam(team: string, nieuweNaam: string): Promise<UitkomstBeheer>;
   abstract voegLidToe(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer>;
+  /** Nieuwe meldingen vanaf nu bij dit team laten binnenkomen (R-023, AUD-017). */
+  abstract laatNieuweMeldingenBinnenkomen(team: string): Promise<UitkomstBeheer>;
   /** Alleen een lidmaatschap eindigt; de medewerker blijft bestaan (BH8). */
   abstract beeindigLidmaatschap(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer>;
   /** Een nieuwe medewerker met een vers ID in de vorm van een account-ID (BH4); geeft dat ID, of de weigering. */
@@ -659,6 +726,15 @@ export interface Auditregel {
 }
 
 /** Testgegevens klaarzetten en de audittrail uitlezen, buiten de gebruikersinterface om. */
+/** Van een mogelijke dubbele persoon alleen of een gegeven gelijk is (R-006, AUD-076). */
+export type Overeenkomst = 'gelijk' | 'verschilt' | 'onbekend';
+export interface VergelekenPersonen {
+  readonly voornamen: Overeenkomst;
+  readonly postcode: Overeenkomst;
+  readonly huisnummer: Overeenkomst;
+}
+export type RedenGeenDubbele = 'identiteit vastgesteld' | 'gegevens verschillen';
+
 export abstract class BeheerTestgegevens extends Ability {
   abstract gemeentenBestaan(gemeenten: readonly string[]): Promise<void>;
   abstract consulentWerktVoor(consulent: string, gemeente: string): Promise<void>;
@@ -691,6 +767,11 @@ export abstract class BeheerTestgegevens extends Ability {
     consulent: string,
     opties: { readonly hulpvraag: boolean; readonly afgerond: boolean },
   ): Promise<void>;
+  /**
+   * De cliënt van de melding heeft geen BSN, en de gemeente kende al iemand met dezelfde achternaam, geboortedatum en voornamen op een ander
+   * adres: met de open taak die het koppelen dan maakt (R-006). Als testgegeven, want een melding zonder BSN kan nog niet via de API.
+   */
+  abstract cliëntLijktOpEenBekende(melding: string): Promise<void>;
   /** Versie 1 van het verslag, verstrekt op die dag om 10:00 Nederlandse tijd (R-013), als testgegeven (ADR-0015). */
   abstract verslagVerstrektOp(melding: string, dag: string): Promise<void>;
   /** Wat een melding herkenbaar maakt in een andere zaak: haar ID van de API en haar hulpvraag. */
@@ -698,6 +779,9 @@ export abstract class BeheerTestgegevens extends Ability {
   /** De status zoals die in de database van de gemeente staat, buiten de gebruiker om. */
   abstract statusVan(gemeente: string, melding: string): Promise<string>;
   // Berichten en de kennisgeving (R-021, ADR-0031; berichten-en-kennisgeving.feature).
+  /** De naam en de geboortedatum van de cliënt van een melding zoals de gemeente ze kent (R-052). */
+  abstract cliëntVan(melding: string): Promise<CliëntVanDeZaak>;
+
   /** De hulpvraag van een melding zoals de gemeente hem kent, of null. */
   abstract hulpvraagBij(gemeente: string, melding: string): Promise<string | null>;
   /** Het ID van de ontvangstbevestiging bij een melding, in de database van de gemeente. */
@@ -738,6 +822,8 @@ export abstract class BeheerTestgegevens extends Ability {
   abstract isToegewezen(gemeente: string, melding: string): Promise<boolean>;
   /** Of de melding aan deze consulent is toegewezen, in de database van diens gemeente. */
   abstract isToegewezenAan(melding: string, consulent: string): Promise<boolean>;
+  /** Of de melding bij dit team ligt en aan niemand is toegewezen, in de database van de gemeente van het team. */
+  abstract ligtZonderConsulentBij(melding: string, team: string): Promise<boolean>;
   /** Wijst een melding die een inwoner in het portaal deed, toe aan een consulent van dezelfde gemeente. */
   abstract wijsGemeldeMeldingToe(melding: string, consulent: string): Promise<void>;
   /**
@@ -757,6 +843,8 @@ export abstract class BeheerTestgegevens extends Ability {
   abstract logdeNooitIn(medewerker: string): Promise<void>;
   /** Afwezig op de dag van vandaag in Nederland (R-009), voor de duur van het scenario. */
   abstract isVandaagAfwezig(medewerker: string): Promise<void>;
+  /** Wat een teamleider hierna voor deze medewerker vastlegt, gaat na het scenario weg. */
+  abstract ruimAfwezigheidOp(medewerker: string): Promise<void>;
   /**
    * Elke consulent in het portaalteam is vandaag afwezig, voor de duur van het scenario: in de gemeente van de
    * verdeelregel die het scenario het laatst zette (`verdeelPortaalmeldingen`).

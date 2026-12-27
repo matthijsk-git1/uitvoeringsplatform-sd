@@ -1,60 +1,87 @@
 # Open vragen: inkomen
 
-Alle vragen zijn [Q]. De kolom "Tot dan" zegt wat de ontwerpstukken nu aannemen [P]. "Houdt tegen" zegt wat er niet kan voordat er een
-antwoord is. De nummers staan ook in `regels.md`.
+**Matthijs koos op 2026-12-26 alle voorstellen hieronder als uitgangspunt voor het ontwerp** [P]. Dat is een productkeuze en geen antwoord van een deskundige: elke vraag blijft [Q] tot de
+deskundige haar bevestigt. Zegt die iets anders, dan passen we het ontwerp aan. Het is ook geen besluit om te bouwen.
+
+**Open vragen houden de bouw niet op, wel de productie** (Matthijs, 2026-12-26). Voordat dit domein in productie gaat, heeft elke vraag hieronder een antwoord, een plan of een geaccepteerd risico.
+Een voorstel vanaf J18 noemt ook zijn belangrijkste nadeel.
+
+De kolom "Voorstel" zegt wat de ontwerpstukken aannemen, nagelezen bij de bronnen. "Zekerheid" is hoog als een wet, rechter of officiële instantie het zegt, middel als het daaruit is afgeleid, en laag als er geen bron is
+gevonden. "Houdt tegen" zegt wat er niet kan voordat er een antwoord is. De nummers staan ook in `regels.md`.
+
+**Eerst naar de jurist:** J1, J5, J7, J8, J12 en J15. Daar is de bron het dunst, of verandert een ander antwoord het meest.
 
 ## Jurist
 
-| # | Vraag | Tot dan | Houdt tegen |
+| # | Vraag | Voorstel | Zekerheid | Houdt tegen |
+| --- | --- | --- | --- | --- |
+| J1 | Telt bij bijzondere bijstand een melding vóór de aanvraag (B-073 art. 44), en legt het portaal die apart vast? | Ja: `gemeld op` staat naast `aangevraagd op`. Er is geen uitspraak gevonden waarin dit de doorslag gaf | Middel | R-060, R-064 |
+| J3 | Mag bij een toevoeging ook worden aangenomen dat de kosten uit bijzondere omstandigheden voortkomen? B-081 r.o. 4.9 en B-092 r.o. 4.9 lieten dat in het midden | De consulent beantwoordt de vraag zelf, met "ja, tenzij" als toelichting | Middel | R-063 |
+| J4 | Op welke dag ontstaan de kosten: bij de toevoeging, de nota of de betaling? | Op de dag waarop de advocaat het besluit van de Raad ontvangt (B-090). Eerder aanvragen mag | Hoog | R-064 |
+| J5 | De Raad past de verlaging zelf toe (B-094), maar B-078 en B-079 noemen het diagnosedocument nog. Blijft dat in 2027 zo, en mag de gemeente dan altijd het bedrag van de Raad volgen? | Ja: geen eigen aftrek, wel een signaal als de verlaging ontbreekt | Middel | R-064 |
+| J6 | Verandert de norm op 1 juli: telt dan de norm van de maand van aanvraag voor de hele draagkrachtperiode? | Ja. Op verzoek kan de draagkracht omlaag, nooit omhoog | Middel | R-065 |
+| J7 | Is het drempelbedrag een drempel of een eigen risico, en mag een gemeente kiezen? B-081 en B-082 laten beide zien | Een drempel. Een gemeente mag een lager bedrag kiezen | Middel | R-066 |
+| J8 | Wanneer beginnen de twaalf maanden van de drempel, en tellen eerdere kosten zonder aanvraag mee? | Twaalf maanden terug vanaf de aanvraag; eerdere kosten tellen mee als ze aannemelijk zijn | Laag | R-066 |
+| J9 | Welke delen van het besluit mogen automatisch worden voorbereid, en valt een vaste rekenregel onder de AI-verordening? | Termijnen, volledigheid, berekening en concepttekst mogen. Elk oordeel en elk besluit is van een mens. De vaste rekenregel is geen AI-systeem; de bron daarvoor staat nog niet in het register | Middel | R-068 |
+| J10 | Kan de gemeente op grond van art. 58 lid 2 onder f 2° terugvorderen zonder het eerste besluit te herzien? | Ja: een eigen besluit. B-093 zegt het voor de grond onder 1°, niet voor 2° | Middel | R-070, ADR-0047 |
+| J11 | Wordt de eigen bijdrage achteraf hoger: nieuwe aanvraag of herziening? | Nieuwe aanvraag, met het besluit na hercontrole als bewijs | Middel | R-070 |
+| J12 | Wat betekent het voor de bijstand als de toevoeging wordt ingetrokken of vervalt (B-077 art. 33, 34a en 34g)? De inwoner betaalt zijn advocaat dan soms zelf, en kan de eigen bijdrage soms terugvragen | Een feit met een reden en een taak voor een mens; nooit vanzelf een terugvordering | Middel | R-070 |
+| J13 | Welk recht geldt in 2027 voor kosten of een besluit uit 2026? In B-075 is voor art. 54 en 58 geen overgangsregel gevonden | Besluiten vanaf 2027-01-01 volgen de nieuwe regels (B-096); voor de bedragen telt de maand van aanvraag. De route begint bij aanvragen vanaf die dag | Middel | gebruik voor oudere zaken |
+| J14 | Is afzien van terugvordering een besluit waartegen bezwaar kan, en moet de inwoner het schriftelijk krijgen? | Ja, met een brief en een bezwaarclausule. Deels afzien is een terugvordering met een lager bedrag | Middel | R-068, R-070, ADR-0047 |
+| J15 | Verlaagt de Raad de eigen bijdrage bij een eerdere aanvraag, dan komt er achteraf draagkracht vrij. Mag of moet een latere toekenning daardoor omlaag? | Nee: het verbruik en de latere toekenning blijven staan, en de consulent krijgt een melding | Laag | R-065, R-070, ADR-0048 |
+| J16 | De gemeente maakt een besluit om niet te behandelen bekend binnen vier weken (B-007 art. 4:5 lid 4). Schuift die termijn door als de laatste dag een weekend of feestdag is, en wat als een stuk te laat maar vóór het besluit komt? | De termijn schuift niet door. Een stuk dat er is telt mee, en ontbreekt er niets meer, dan beslist de gemeente op de aanvraag | Middel | R-063, R-068, ADR-0047 |
+| J17 | Week de gemeente bij de toekenning af van haar eigen beleid en verlaagt de Raad daarna de eigen bijdrage, wat had de bijstand dan moeten zijn? | Het deel dat de inwoner zelf betaalt, blijft in euro's gelijk. Zo houdt hij het voordeel dat de gemeente gaf | Laag | R-068, R-070, ADR-0047 |
+| J18 | Moet de inwoner eerst mogen reageren voordat de gemeente terugvordert? Dat moet als hij niet om het besluit vroeg, er waarschijnlijk bezwaar tegen heeft, en het rust op gegevens die hij niet zelf gaf (B-007 art. 4:8). Bij een besluit over geld mag het achterwege blijven als bezwaar kan en de gevolgen daarna helemaal terug te draaien zijn (art. 4:12) | De consulent beoordeelt het en schrijft in de motivering wat de inwoner zei. Het systeem dwingt het niet af. Nadeel: niemand ziet het als hij het vergeet | Middel | R-063, R-070 |
+| J19 | De gemeente vorderde te veel terug, bijvoorbeeld omdat een teruggave later lager bleek. Moet er dan een besluit komen dat de terugvordering verlaagt? | Er komt een taak die de consulent afhandelt, met een toelichting. Nadeel: één medewerker kan haar sluiten terwijl de inwoner nog geld tegoed heeft. Waarschijnlijk is een herstelbesluit met een brief en bezwaar nodig; dat bouwen we na het antwoord, en in elk geval vóór productie | Laag | R-070, ADR-0047 |
+
+Voorbeeld bij J15 [A], met de cijfers van V-I3: aanvraag 1 is € 424,00 en verbruikt alle draagkracht van € 374,04. Aanvraag 2 van € 424,00 wordt daarna geheel toegekend. Verlaagt de Raad de
+eigen bijdrage van aanvraag 1 naar € 196,00, dan had die maar € 196,00 verbruikt. Voor aanvraag 2 was dan nog € 178,04 over, en was de bijstand € 245,96 geweest.
+
+### Beantwoord
+
+| # | Vraag | Antwoord | Bron |
 | --- | --- | --- | --- |
-| J1 | Telt bij bijzondere bijstand een melding vóór de aanvraag (B-073 art. 44), en legt het portaal die apart vast? | Alleen de aanvraag telt | R-060 |
-| J2 | Is acht weken de juiste uiterste termijn, of geldt voor bijstand een andere? | Acht weken, B-007 art. 4:13 | R-061 |
-| J3 | Mag bij een toevoeging ook worden aangenomen dat de kosten uit bijzondere omstandigheden voortkomen? B-081 r.o. 4.9 liet dat in het midden | De consulent beantwoordt de vraag zelf | R-063 |
-| J4 | Op welke dag ontstaan de kosten: bij de toevoeging, de nota of de betaling? | De datum van de toevoeging | R-064 |
-| J5 | Wanneer telt het hele bedrag, ook al is de verlaging gemist? | Een mens beslist en motiveert | R-064 |
-| J6 | Verandert de norm op 1 juli: telt dan de norm van de maand van aanvraag voor de hele draagkrachtperiode? | Ja | R-065 |
-| J7 | Is het drempelbedrag een drempel of een eigen risico, en mag een gemeente kiezen? B-081 en B-082 laten beide zien | Een drempel | R-066 |
-| J8 | Wanneer beginnen de twaalf maanden van de drempel, en tellen eerdere kosten zonder aanvraag mee? | Twaalf maanden terug vanaf de aanvraag | R-066 |
-| J9 | Welke delen van het besluit mogen automatisch worden voorbereid, en valt een vaste rekenregel onder de AI-verordening? | Alles eindigt bij een mens | R-068 |
-| J10 | Kan de gemeente op grond van art. 58 lid 2 onder f 2° terugvorderen zonder het eerste besluit te herzien? | Ja: een eigen besluit | R-070, O1 |
-| J11 | Wordt de eigen bijdrage achteraf hoger: nieuwe aanvraag of herziening? | Nieuwe aanvraag | R-070 |
-| J12 | Wat betekent het voor de bijstand als de toevoeging met terugwerkende kracht wordt ingetrokken (B-077 art. 34g)? | Buiten de route | R-070 |
-| J13 | Welk recht geldt in 2027 voor kosten of een besluit uit 2026? In B-075 is voor art. 54 en 58 geen overgangsregel gevonden | De route begint bij aanvragen vanaf 2027-01-01 | gebruik voor oudere zaken |
-| J14 | Is afzien van terugvordering een besluit waartegen bezwaar kan, en moet de inwoner het schriftelijk krijgen? | Ja, met een brief | R-068, R-070, ADR-0047 |
+| J2 | Is acht weken de juiste uiterste termijn, of geldt voor bijstand een andere? | Acht weken | B-091 r.o. 4.3 [F], B-007 art. 4:13 [F] |
 
 ## Uitkeringsadministrateur of domeinexpert
 
-| # | Vraag | Tot dan | Houdt tegen |
-| --- | --- | --- | --- |
-| U1 | Klopt de volgorde van werken, en welke stukken vraagt een consulent hier echt? | R-063 | schermen |
-| U2 | Van wie krijgt de inwoner het te veel betaalde in de praktijk terug, van de Raad of van de advocaat, en hoe komt de gemeente dat te weten? | De inwoner meldt het | R-064, R-070 |
-| U3 | Welk inkomen telt voor draagkracht: netto, met vakantietoeslag, en over welke maand? | Netto per maand met vakantietoeslag, één bedrag dat de consulent vaststelt | R-065 |
-| U4 | Hoe telt draagkracht die in dezelfde periode al voor andere kosten is gebruikt? | De consulent vult dat bedrag in en het gaat eraf; nog geen rekenvoorbeeld | R-065 |
-| U5 | Hoe wordt er in de praktijk afgerond, en waarop berust dat? | Aan het eind, in het voordeel van de inwoner | R-067 |
-| U6 | Komt een lagere eigen bijdrage achteraf vaak genoeg voor om er een route op te bouwen? | Ja, als bewijs voor de tweede beschikking | IB1 |
+| # | Vraag | Voorstel | Zekerheid | Houdt tegen |
+| --- | --- | --- | --- | --- |
+| U1 | Klopt de volgorde van werken, en welke stukken vraagt een consulent hier echt? | Ja, R-063. Standaard twee stukken: het besluit van de Raad en een bewijs van inkomen. De nota alleen bij twijfel | Middel | schermen |
+| U2 | Van wie krijgt de inwoner het te veel betaalde in de praktijk terug, van de Raad of van de advocaat, en hoe komt de gemeente dat te weten? | Van de Raad (B-095); de advocaat kan ook. De inwoner meldt het, en de toekenningsbrief vraagt daarom | Middel | R-064, R-070 |
+| U3 | Welk inkomen telt voor draagkracht: netto, met vakantietoeslag, en over welke maand? | Netto met vakantietoeslag, over de maand vóór de aanvraag; bij wisselend inkomen het gemiddelde van drie maanden | Middel | R-065 |
+| U4 | Hoe telt draagkracht die in dezelfde periode al voor andere kosten is gebruikt? En telt een weigering wegens het drempelbedrag ook als verbruik? | Eén draagkracht per periode, min wat is verbruikt. Verbruik buiten het systeem vult de consulent in. Een weigering wegens de drempel verbruikt ook: zo is het gebouwd (stap I6), en dat is nog niet voorgelegd | Middel | R-065, ADR-0048 |
+| U5 | Hoe wordt er in de praktijk afgerond, en waarop berust dat? | Eén keer, aan het eind, naar beneden op hele centen. Laat de gemeente het in haar beleid zetten | Laag | R-067 |
+| U6 | Komt een lagere eigen bijdrage achteraf vaak genoeg voor om er een route op te bouwen? | Vaak waarschijnlijk niet. Als bewijs voor het tweede besluit is het genoeg | Middel | IB1 |
+| U7 | Hoe betaalt een inwoner een terugvordering, en wie stuurt daarvoor een rekening? | De brief zegt dat hij dit apart hoort. Innen gebeurt in het financiële systeem. Nadeel: tot die rekening er is, loopt de termijn van zes weken al | Laag | R-070 |
 
 ## Privacyfunctionaris
 
-| # | Vraag | Tot dan | Houdt tegen |
-| --- | --- | --- | --- |
-| P1 | Welke gegevens over inkomen en vermogen zijn voor deze ene kostensoort nodig, en mag het besluit van de Raad in zijn geheel worden bewaard? | Alleen de bedragen en dat ene stuk | R-060 |
-| P2 | Is een nieuwe DPIA nodig voor dit domein naast Wmo en Jeugd? | Ja | gebruik met echte gegevens |
-| P3 | Mag iemand die voor twee domeinen werkt, dezelfde inwoner in beide behandelen? | Technisch gescheiden schermen | R-072 |
+| # | Vraag | Voorstel | Zekerheid | Houdt tegen |
+| --- | --- | --- | --- | --- |
+| P1 | Welke gegevens over inkomen en vermogen zijn voor deze ene kostensoort nodig, en mag het besluit van de Raad in zijn geheel worden bewaard? | Vermogen eerst als ja of nee, vijf gegevens uit het besluit van de Raad, en het stuk zelf afgeschermd bewaren | Middel | R-060 |
+| P2 | Is een nieuwe DPIA nodig voor dit domein naast Wmo en Jeugd? | Ja, een eigen DPIA. Voor de PoC met verzonnen gegevens niet | Middel | gebruik met echte gegevens |
+| P3 | Mag iemand die voor twee domeinen werkt, dezelfde inwoner in beide behandelen? | Ja, met gescheiden schermen en een eigen toewijzing per domein. Geen waarschuwing, want die verraadt dat er een zaak is. Controle achteraf | Middel | R-072 |
 
 ## Archivaris
 
-| # | Vraag | Tot dan | Houdt tegen |
-| --- | --- | --- | --- |
-| A1 | Wanneer begint de termijn van tien jaar bij een eenmalige betaling: bij de betaling, het sluiten of het laatste besluit? | Bij het sluiten | R-071 |
-| A2 | Valt een terugvordering onder de zaak (8.1), het onderzoek (12.1.1) of het innen (18.3)? | De langste termijn wint | R-071 |
-| A3 | Wanneer komt er een nieuw selectiebesluit, en verandert dat deze termijnen? | De lijst van 2020 | R-071 |
+| # | Vraag | Voorstel | Zekerheid | Houdt tegen |
+| --- | --- | --- | --- | --- |
+| A1 | Wanneer begint de termijn van tien jaar bij een eenmalige betaling: bij de betaling, het sluiten of het laatste besluit? | Bij het sluiten, en na heropenen bij de laatste sluiting | Middel | R-071 |
+| A2 | Valt een terugvordering onder de zaak (8.1), het onderzoek (12.1.1) of het innen (18.3)? Mag het rekeningnummer eerder weg dan de rest? | Onder de zaak; de langste termijn wint. Innen gebeurt in het financiële systeem | Middel | R-071, ADR-0049 |
+| A3 | Wat zegt het nieuwe selectiebesluit over 8.1, 12.1.1 en 18.3? | De lijst van 2020, tot het Selectiebesluit 2027 er is (verwacht in het voorjaar van 2027, met terugwerkende kracht; B-097) | Hoog | R-071 |
+| A4 | Een afgebroken aanvraag blijft zes weken. Mag het dossier weg terwijl er nog bezwaar loopt, of kan komen? | Nee: nooit vóór het einde van de termijn voor bezwaar. Nadeel: het systeem weet niet of er echt bezwaar is gemaakt, want bezwaar zit niet in deze route. Vóór het vernietigen moet een mens dat nagaan | Middel | vernietigen |
+| A5 | Valt een aanvraag die de gemeente niet behandelt omdat er stukken ontbreken onder afgebroken (8.4.1, zes weken) of onder geweigerd (8.2, vijf jaar)? | Afgebroken, want er is niet over de aanvraag zelf beslist. Nadeel als dat niet klopt: het dossier zou bijna vijf jaar te vroeg weg mogen | Middel | R-071 |
 
 ## Controller of accountant
 
-| # | Vraag | Tot dan | Houdt tegen |
-| --- | --- | --- | --- |
-| F1 | Welke scheiding tussen voorbereiden, vaststellen en vrijgeven is nodig, en vanaf welk bedrag? In de gelezen wetten is geen vierogenplicht voor bijstand gevonden | Drie personen, bij elk bedrag | R-068, R-069 |
-| F2 | Wat levert een financieel systeem terug: aangenomen, uitgevoerd, geweigerd, en op welk moment? | De standen van R-069 | O3 |
-| F3 | Herkent het financiële systeem een dubbel kenmerk, en hoe lang? | Wij rekenen er niet op | O3 |
-| F4 | Welke aansluiting wil een controller zien: per dag, per run of per maand? | Per dag, aantal en totaal | O3 |
-| F5 | Is deze bijstand belast, en wie draagt dan af (B-073 art. 35 lid 8)? | Geen loonheffing in de route | echte betalingen |
+| # | Vraag | Voorstel | Zekerheid | Houdt tegen |
+| --- | --- | --- | --- | --- |
+| F1 | Welke scheiding tussen voorbereiden, vaststellen en vrijgeven is nodig, en vanaf welk bedrag? In de gelezen wetten is geen vierogenplicht voor bijstand gevonden | Drie personen, bij elk bedrag. Vrijgeven kan voor een hele run tegelijk | Middel | R-068, R-069 |
+| F2 | Wat levert een financieel systeem terug: aangenomen, uitgevoerd, geweigerd, teruggeboekt, en op welk moment? | De standen van R-069, met `teruggeboekt`. Wat het pakket van een gemeente doorgeeft, en of het bij een weigering een reden noemt, is niet bekend. Ook niet of het een lijst kan geven van alles wat het sinds een dag ontving: die is nodig als de hele database weg was. Tot die tijd vraagt het systeem na `uitgevoerd` nog dertig dagen na of een betaling is teruggekomen [A] | Middel | ADR-0049 |
+| F3 | Herkent het financiële systeem een dubbel kenmerk, en hoe lang? | Wij rekenen er niet op. Het kenmerk is hoogstens 35 tekens (B-099) | Middel | ADR-0049 |
+| F4 | Welke aansluiting wil een controller zien: per dag, per run of per maand? | Per dag, aantal en totaal, met een maandtotaal voor het grootboek. Terugboekingen en wat buiten het systeem is betaald apart. Een run is er niet. Nog te bevestigen: is de dag waarop dit systeem het hoorde genoeg, of moet het de boekdatum zijn? | Laag | ADR-0049 |
+| F5 | Is deze bijstand belast, en wie draagt dan af (B-073 art. 35 lid 8)? | Nee, eenmalige bijzondere bijstand is onbelast (B-100, uitgave 2024). De uitgave van 2027 nog nalezen | Hoog | echte betalingen |
+| F6 | Hoe gaat een consulent na dat een nieuw rekeningnummer echt van de inwoner is, en komt het nummer dat hij intypt van de inwoner zelf? | Het systeem toetst alleen of het nummer kan kloppen. Een derde persoon geeft de betaling vrij, met de naam en het nummer voor zich. Hoe de gemeente het nagaat, is haar eigen werkwijze | Middel | R-069, IN-S1 |
+| F7 | Na een herstel uit een back-up neemt de gemeente een besluit opnieuw, en kent een ander bedrag toe dan er al is betaald. Betaalt ze het verschil, en hoe? | Het systeem doet niets vanzelf: er komt geen tweede opdracht, en de uitkeringsadministrateur ziet de betaling staan. Hij zoekt het met de consulent uit | Laag | R-069, ADR-0049 |
+| F8 | Een betaling wordt geweigerd om een andere reden dan het rekeningnummer, en de gemeente lost dat buiten het systeem op. Wie legt vast dat het klaar is? | Besloten door Matthijs op 2026-12-27: een uitkeringsadministrateur die niet bij de toekenning betrokken was, legt met een dag en een toelichting vast dat er buiten het systeem is betaald. Nadeel: één persoon verklaart dat, zonder bewijs uit het financiële systeem. Nog te bevestigen door een uitkeringsadministrateur: is dat genoeg voor de controller, en hoe komt deze betaling in de aansluiting (F4)? | Laag | R-069, R-071 |

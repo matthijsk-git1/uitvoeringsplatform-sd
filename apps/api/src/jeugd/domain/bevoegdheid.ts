@@ -1,7 +1,7 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { GEZAGSANTWOORDEN } from '../../personen/domain/gezag.js';
 import { andereOuderNodig } from './andere-ouder.js';
-import { leeftijdOp } from './leeftijd.js';
+import { leeftijdOp } from '../../kalender/domain/leeftijd.js';
 
 // R-039 De bevoegdheid om voor een kind te handelen (docs/context/jeugd/regels.md; ADR-0043).
 // - B-057, BW art. 1:245 en 1:253i [F]: wie het gezag heeft, vertegenwoordigt het kind; samen, of alleen als er één

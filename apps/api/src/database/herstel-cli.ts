@@ -21,6 +21,9 @@ import { migraties } from './migraties/index.js';
 // leest de regels `bewaard`, `afwijkend`, `voorkeur`, `opnieuw instellen`, `zonder persoon`, `reeks verder`, `hernummerd`, die over het register, die over de toegang
 // en `herstel klaar`.
 
+// Een mens en `herstel.sh` lezen deze uitvoer; daarom tekst en geen JSON (ADR-0003, aanvulling 2026-12-25).
+log.schrijfTekst();
+
 const VERVALT = '--blokkade-vervalt=';
 const UIT_BACK_UP = '--toegang-uit-back-up';
 const ZONDER_REGISTER = '--zonder-volledig-register';
@@ -105,9 +108,13 @@ try {
   for (const { team, medewerker, rol } of toegang.ledenToevoegen) {
     log.info(gemeente, `lid opnieuw toevoegen ${alsGetoond(team)} ${alsGetoond(medewerker)} ${rol}`);
   }
+  for (const team of toegang.teamsTerug) log.info(gemeente, `team terug zonder leden ${alsGetoond(team)}`);
   for (const team of toegang.teamsZonderTeamleider) {
     log.info(gemeente, `team zonder teamleider ${alsGetoond(team)}`);
   }
+  // Het betalen van Inkomen staat stil (ADR-0049): alleen aantallen.
+  log.info(gemeente, `betaalopdrachten bewaard ${uitkomst.betalingen.opdrachten}`);
+  log.info(gemeente, `betaaljournaal ${uitkomst.betalingen.journaalBekend ? 'bekend' : 'niet bekend'}`);
   log.info(gemeente, 'herstel klaar');
 } catch (fout) {
   // De tekst van HerstelGeweigerd en MigratieMislukt noemt geen gegevens; die mag in de log. Van andere fouten

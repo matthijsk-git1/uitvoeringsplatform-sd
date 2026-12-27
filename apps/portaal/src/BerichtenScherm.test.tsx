@@ -5,6 +5,9 @@ import { gebruikNepBff } from './test/nep-bff';
 import {
   aanvraagIngetrokken,
   beschikking,
+  bijstandsaanvullingGevraagd,
+  bijstandsbesluit,
+  bijstandsontvangstbevestiging,
   jeugdaanvraagIngetrokken,
   jeugdbesluit,
   jeugdontvangstbevestiging,
@@ -13,10 +16,12 @@ import {
   verslagVersie1Vervangen,
   verslagVersie2,
 } from './voorbeelden/bericht';
+import { bijstandAangevraagd } from './voorbeelden/bijstand-aangevraagd';
 import {
   berichtenMetAanvraag,
   berichtenMetBeschikking,
   berichtenMetIntrekking,
+  berichtenVanDrieDomeinen,
   berichtenVanTweeDomeinen,
 } from './voorbeelden/berichten';
 
@@ -73,6 +78,17 @@ describe('mijn zaken (P3)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Uw melding is ontvangen' })).toBeTruthy();
     expect(screen.getByText('4 januari 2027')).toBeTruthy();
     expect(screen.getByText('27 november 2026')).toBeTruthy();
+  });
+
+  it('nog geen zaak (404): de uitleg dat het adres bij de eerste melding of aanvraag komt, geen foutmelding (AUD-046)', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: [] });
+    render(<App />);
+
+    const uitleg = await screen.findByText(/Bij uw eerste melding of aanvraag vragen wij uw e-mailadres/);
+    expect(uitleg.textContent).toContain('Daarna kunt u het hier wijzigen');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 
   it('kennisgeving per e-mail: opslaan met de CSRF-header; aanmelden zonder geldig adres geeft een foutmelding', async () => {
@@ -448,5 +464,72 @@ describe('de bevestiging dat de aanvraag is ingetrokken (R-048, GC-203)', () => 
     expect(screen.getByText(aanvraagIngetrokken.inhoud.gevolg)).toBeTruthy();
     expect(screen.getByText(aanvraagIngetrokken.inhoud.daarna)).toBeTruthy();
     expect(screen.queryByText(/bezwaar/i)).toBeNull();
+  });
+});
+
+describe('berichten van Inkomen in dezelfde lijst (R-060 van inkomen)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  it('in de lijst: wat het is, zonder een bedrag', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: berichtenVanDrieDomeinen });
+    render(<App />);
+
+    const link = await screen.findByRole('link', {
+      name: 'Ontvangstbevestiging van uw aanvraag voor bijzondere bijstand van 8 februari 2027',
+    });
+    expect(link.getAttribute('href')).toBe('/berichten/IB-1');
+    // Of het een toekenning of een afwijzing is, staat pas in het bericht.
+    const besluit = screen.getByRole('link', { name: /^Besluit over uw bijzondere bijstand/ });
+    expect(besluit.textContent).not.toMatch(/€|toe|afgewezen/);
+  });
+
+  it('het besluit (R-068): wat, waarom, hoe er is gerekend, en tot wanneer bezwaar kan', async () => {
+    window.history.replaceState({}, '', '/berichten/IB-3');
+    bff.routes['GET /api/portaal/berichten/IB-3'] = () => ({ status: 200, lichaam: bijstandsbesluit });
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Besluit over uw bijzondere bijstand' })).toBeTruthy();
+    expect(screen.getByText(/kennen wij u €\s49,96 bijzondere bijstand toe/)).toBeTruthy();
+    expect(screen.getByText(/^Synthetische motivering: u heeft een advocaat/)).toBeTruthy();
+    expect(screen.getByText('Dit deel betaalt u zelf').nextElementSibling?.textContent).toMatch(/^€\s374,04$/);
+    expect(screen.getByText('Bezwaar maken kan tot en met 5 april 2027.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Bekijk uw aanvraag' }).getAttribute('href')).toBe(
+      '/bijstand/aanvragen/IA-1',
+    );
+  });
+
+  it('de ontvangstbevestiging: de datums, wat er nu gebeurt en een link naar de aanvraag', async () => {
+    window.history.replaceState({}, '', '/berichten/IB-1');
+    bff.routes['GET /api/portaal/berichten/IB-1'] = () => ({ status: 200, lichaam: bijstandsontvangstbevestiging });
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Uw aanvraag voor bijzondere bijstand is ontvangen' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Ontvangen op').nextElementSibling?.textContent).toBe('8 februari 2027');
+    expect(screen.getByText('Beslissing uiterlijk op').nextElementSibling?.textContent).toBe('5 april 2027');
+    expect(screen.getByText(bijstandAangevraagd.ontvangstbevestiging.beslissing.uitleg)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Bekijk uw aanvraag' }).getAttribute('href')).toBe(
+      '/bijstand/aanvragen/IA-1',
+    );
+  });
+
+  it('de vraag om stukken (R-063): welke, tot en met wanneer, en een link om ze te sturen', async () => {
+    window.history.replaceState({}, '', '/berichten/IB-2');
+    bff.routes['GET /api/portaal/berichten/IB-2'] = () => ({ status: 200, lichaam: bijstandsaanvullingGevraagd });
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'De gemeente vraagt om stukken voor uw aanvraag' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Sturen tot en met').nextElementSibling?.textContent).toBe('1 maart 2027');
+    expect(screen.getByText(/^Een bewijs van uw inkomen in januari 2027/)).toBeTruthy();
+    expect(
+      screen.getByText(/Heeft de Raad voor Rechtsbijstand nog niet beslist\? Dan blijft uw aanvraag staan/),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Stuur de stukken bij uw aanvraag' }).getAttribute('href')).toBe(
+      '/bijstand/aanvragen/IA-1',
+    );
   });
 });

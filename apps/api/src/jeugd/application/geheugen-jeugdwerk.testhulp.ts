@@ -10,7 +10,9 @@ import { Geheugentoewijzingen } from './geheugen-toewijzing.testhulp.js';
 import type { Jeugddocument } from './jeugddocument.js';
 import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Bevoegdheidsvaststelling, Jeugdaanvraag } from './jeugdopslag.js';
+import { aantalRetouren } from './jeugddossier.js';
 import type {
+  AanbiederMetProduct,
   Aanbieding,
   JeugdaanvraagMetToewijzing,
   Jeugdwerkopslag,
@@ -20,12 +22,16 @@ import type {
   NieuweToewijzing,
   NieuweUitkomst,
   OuderEnKind,
+  Retouren,
+  Teamoverdracht,
   LaatsteGezag,
 } from './jeugdwerkopslag.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 /** Een aanvraag jeugdhulp met verzonnen inhoud. */
 export const jeugdaanvraag = (id: string, anders: Partial<Jeugdaanvraag> = {}): Jeugdaanvraag => ({
   id,
+  zaaknummer: zaaknummerBij(id),
   team: 'jeugd',
   ontvangenOp: '2027-02-08T09:15:00.000Z',
   datumVanOntvangst: kalenderdatum('2027-02-08'),
@@ -43,6 +49,7 @@ const paar = ({ ouder, jeugdige }: OuderEnKind): string => `${ouder} ${jeugdige}
 export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   aanvragen: { gemeente: string; aanvraag: Jeugdaanvraag }[] = [];
   toewijzingen: NieuweToewijzing[] = [];
+  teamoverdrachten: Teamoverdracht[] = [];
   oppakkingen: { aanvraag: string; nummer: number }[] = [];
   uitkomsten: NieuweUitkomst[] = [];
   blokkades: NieuweBlokkade[] = [];
@@ -58,7 +65,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   berichten: Jeugdbericht[] = [];
   vaststellingen: Bevoegdheidsvaststelling[] = [];
   afsluitingen: Parameters<Jeugdwerkopslag['voegTaakafsluitingToe']>[0][] = [];
-  aanbieders = [{ id: 'aanbieder-a', naam: 'Aanbieder A (synthetisch)' }];
+  aanbieders: AanbiederMetProduct[] = [{ id: 'aanbieder-a', naam: 'Aanbieder A (synthetisch)', laatsteDag: null }];
   ondertekening: Awaited<ReturnType<Jeugdwerkopslag['ondertekening']>> = {
     functie: 'teammanager',
     mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)',
@@ -81,7 +88,9 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Jeugdwerkopslag) => Promise<T>): Promise<T> {
     const kopie = {
+      aanvragen: [...this.aanvragen],
       toewijzingen: [...this.toewijzingen],
+      teamoverdrachten: [...this.teamoverdrachten],
       oppakkingen: [...this.oppakkingen],
       uitkomsten: [...this.uitkomsten],
       blokkades: [...this.blokkades],
@@ -115,6 +124,11 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
     this.audit.push({ gemeente, regel });
   }
 
+  /** Zoals `jeugdtoewijzing`: wie de aanvraag kreeg, of niemand als ze naar een ander team ging. */
+  get #geschiedenis(): { readonly aanvraag: string; readonly nummer: number; readonly consulent: string | null }[] {
+    return [...this.toewijzingen, ...this.teamoverdrachten.map((o) => ({ ...o, consulent: null }))];
+  }
+
   #opslag(gemeente: GemeenteId): Jeugdwerkopslag {
     const sloten = new Set<string>();
     const vergrendel = async (slot: string) => {
@@ -128,13 +142,13 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
     const alles = this.aanvragen
       .filter((a) => a.gemeente === gemeente)
       .map(({ aanvraag }): JeugdaanvraagMetToewijzing => {
-        const laatste = this.toewijzingen
+        const laatste = this.#geschiedenis
           .filter((t) => t.aanvraag === aanvraag.id)
           .sort((a, b) => b.nummer - a.nummer)[0];
         const sluiting = this.sluitingen.find((s) => s.aanvraag === aanvraag.id);
         return {
           ...aanvraag,
-          toewijzing: laatste
+          toewijzing: laatste?.consulent
             ? {
                 nummer: laatste.nummer,
                 consulent: laatste.consulent,
@@ -153,6 +167,41 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       aanvraag: async (id) => alles.find((a) => a.id === id),
       aanvragenBij: async (consulent) => alles.filter((a) => a.toewijzing?.consulent === consulent),
       aanvragenInTeams: async (ids) => alles.filter((a) => ids.includes(a.team)),
+      bekendgemaakt: async (ids) =>
+        new Set(
+          this.besluiten
+            .filter((b) => b.kanaal !== 'post' || this.verzendingen.some((v) => v.aanvraag === b.aanvraag))
+            .map((b) => b.aanvraag)
+            .filter((id) => ids.includes(id)),
+        ),
+      misschienBijEenAnder: async (ids) => {
+        const bij = this.aanbieder.opslag(() => undefined);
+        const uit = new Set<string>();
+        for (const id of ids) {
+          const aangeboden = this.aanbiedingen.some((a) => a.aanvraag === id);
+          const toewijzing = await bij.aanbiedertoewijzing(id);
+          if (aangeboden && !this.besluiten.some((b) => b.aanvraag === id)) uit.add(id);
+          if (toewijzing?.berichten.some((b) => b.retour === null)) uit.add(id);
+        }
+        return uit;
+      },
+      retouren: async (ids) => {
+        const uit = new Map<string, Retouren>();
+        for (const id of ids) {
+          const aantal = aantalRetouren(await this.aanbieder.opslag(() => undefined).aanbiedertoewijzing(id));
+          const keren = this.afsluitingen.filter((a) => a.aanvraag === id && a.taak === 'retourbericht na sluiten');
+          if (aantal > 0) uit.set(id, { aantal, gezien: Math.max(0, ...keren.map((a) => a.retourenGezien ?? 0)) });
+        }
+        return uit;
+      },
+      openKennisgevingen: async (ids) =>
+        this.berichten
+          .filter((b) => !this.gemaild.has(b.id) && alles.some((a) => a.id === b.aanvraag && ids.includes(a.team)))
+          .map((b) => ({
+            zaak: b.aanvraag,
+            zaaknummer: zaaknummerBij(b.aanvraag),
+            toegankelijkOp: b.toegankelijkOp,
+          })),
       teamsGeleidDoor: async (wie) =>
         teams.filter((t) => t.leiders.includes(wie)).map(({ id, naam }) => ({ id, naam })),
       consulentenVan: async (ids) =>
@@ -160,6 +209,21 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
           .filter((t) => ids.includes(t.id))
           .flatMap((t) => t.consulenten.map((id) => ({ team: t.id, id, naam: this.namen[id] ?? null }))),
       wieIs: async (persoon) => this.personen[persoon] ?? null,
+      teamsMetTeamleider: async () => teams.filter((t) => t.leiders.length > 0).map(({ id, naam }) => ({ id, naam })),
+      jeugdteam: async (id) => {
+        const team = teams.find((t) => t.id === id);
+        return team && { id, heeftTeamleider: team.leiders.length > 0 };
+      },
+      volgendNummer: async (aanvraag) =>
+        Math.max(0, ...this.#geschiedenis.filter((t) => t.aanvraag === aanvraag).map((t) => t.nummer)) + 1,
+      naarTeam: async (o) => {
+        eis(`team:${o.vanTeam}`);
+        eis(`aanvraag:${o.aanvraag}`);
+        this.teamoverdrachten.push(o);
+        this.aanvragen = this.aanvragen.map((a) =>
+          a.aanvraag.id === o.aanvraag ? { ...a, aanvraag: { ...a.aanvraag, team: o.naarTeam } } : a,
+        );
+      },
       voegToewijzingToe: async (t) => {
         eis(`team:${alles.find((a) => a.id === t.aanvraag)?.team ?? ''}`);
         eis(`aanvraag:${t.aanvraag}`);
@@ -218,12 +282,18 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         const besluit = this.besluiten.find((b) => b.aanvraag === aanvraag);
         const verzending = this.verzendingen.find((v) => v.aanvraag === aanvraag);
         const intrekking = this.intrekkingen.find((i) => i.aanvraag === aanvraag);
+        const aanbodVan = (versie: number) => {
+          const inhoud = concepten.find((c) => c.versie === versie)?.inhoud;
+          const laatsteDag = this.aanbieders.find((a) => a.id === inhoud?.aanbieder)?.laatsteDag ?? null;
+          return { ingangsdatum: inhoud?.ingangsdatum ?? null, laatsteDag };
+        };
         const bevestigd = this.berichten.some((b) => b.aanvraag === aanvraag && b.soort === 'aanvraag ingetrokken');
         return {
           laatste: concepten.at(-1),
           voorbereiders: [...beoordelingen, ...concepten, ...aanbiedingen].map((x) => x.actor),
           aanbiedingen: aanbiedingen.map((a) => ({
             ...a,
+            ...aanbodVan(a.concept),
             teruggestuurd:
               this.terugsturingen
                 .filter((t) => t.aanvraag === aanvraag && t.concept === a.concept && t.beoordeling === a.beoordeling)

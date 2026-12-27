@@ -134,8 +134,12 @@ describe('documenten voor de consulent (R-018, GC-067)', () => {
   });
 
   it('de lijst en ophalen: elk een auditregel; de inhoud als bijlage, gelijk aan wat er werd opgestuurd', async () => {
-    const lijst = (await (await vraag('GET', documenten(), 'fatima')).json()) as { id: string }[];
-    expect(lijst.map((d) => d.id)).toEqual([id]);
+    const lijst = (await (await vraag('GET', documenten(), 'fatima')).json()) as {
+      zaaknummer: string;
+      documenten: { id: string }[];
+    };
+    expect(lijst.zaaknummer).toMatch(/^\d{4}-\d{6}$/);
+    expect(lijst.documenten.map((d) => d.id)).toEqual([id]);
 
     const antwoord = await vraag('GET', `${documenten()}/${id}`, 'fatima');
     expect(antwoord.status).toBe(200);
@@ -244,12 +248,9 @@ describe('het persoonlijk plan in het portaal (R-020, GC-037)', () => {
     };
     expect(zaak.persoonlijkPlan.ontvangen).toHaveLength(1);
     const lijst = (await (await vraag('GET', documenten(), 'fatima')).json()) as {
-      id: string;
-      soort: string;
-      herkomst: string;
-      zichtbaarVoorDeInwoner: string;
-    }[];
-    expect(lijst.find((d) => d.id === ontvangen.document)).toMatchObject({
+      documenten: { id: string; soort: string; herkomst: string; zichtbaarVoorDeInwoner: string }[];
+    };
+    expect(lijst.documenten.find((d) => d.id === ontvangen.document)).toMatchObject({
       soort: 'persoonlijk plan',
       herkomst: 'inwoner',
       zichtbaarVoorDeInwoner: 'nee',

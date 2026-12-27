@@ -45,7 +45,7 @@ export const GEDEELDE_DOELEN = [
     // docs/dreigingsmodel/beheer.md.
     grondslag: 'Eigen productregel (R-050; ADR-0051)',
     omschrijving:
-      'De inrichting van de gemeente wijzigen: toets en ondertekening, voorzieningen, producten, aanbieders, bewaartermijnen en verdeelregels.',
+      'De inrichting van de gemeente bekijken en wijzigen: toets en ondertekening, voorzieningen, producten, aanbieders, bewaartermijnen en verdeelregels.',
   },
   {
     code: 'gegevens veiligstellen',

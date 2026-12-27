@@ -5,7 +5,8 @@ import {
   stelJeugdbesluitVastPerPostAlsTestgegeven,
   zetJeugdaanvraagKlaarAlsTestgegeven,
 } from '../../drivers/database/testgegevens-via-de-database.ts';
-import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
+import { zaaknummerVan } from '../../drivers/database/zaaknummers.ts';
+import { type Scherm, TESTGEBRUIKERS, url, zoekZaak } from './scherm.ts';
 
 // De werkplek van Jeugd (R-041 van jeugd): Joost wijst een aanvraag van deze run toe aan Jasmijn, die haar opent, oppakt en
 // behandelt: de andere ouder, een blokkade, de beoordeling en een document (R-039, R-040, R-042), de woonplaats en het besluit
@@ -28,9 +29,11 @@ const BEOORDELING = [
 ];
 const { jeugdconsulent, jeugdteamleider } = TESTGEBRUIKERS;
 let aanvraag = '';
+/** Hoe het scherm de aanvraag noemt (R-051 van wmo-melding). */
+let nummer = '';
 
-const toewijzen = (pagina: Page) => pagina.getByRole('form', { name: `Aanvraag ${aanvraag} toewijzen` });
-const oppakken = (pagina: Page) => pagina.getByRole('button', { name: `Oppakken aanvraag ${aanvraag}`, exact: true });
+const toewijzen = (pagina: Page) => pagina.getByRole('form', { name: `Aanvraag ${nummer} toewijzen` });
+const oppakken = (pagina: Page) => pagina.getByRole('button', { name: `Oppakken aanvraag ${nummer}`, exact: true });
 
 export const scherm: Scherm = {
   wie: 'jeugdteamleider',
@@ -39,15 +42,17 @@ export const scherm: Scherm = {
       [jeugdteamleider.naam]: 'jeugdteamleider',
       [jeugdconsulent.naam]: 'jeugdconsulent',
     });
+    nummer = await zaaknummerVan(jeugdteamleider.gemeente, aanvraag);
   },
   toestanden: [
     {
       naam: 'jeugd: de teamwerkvoorraad, nog niet toegewezen',
       async zet(pagina) {
         await pagina.goto(url('/jeugd/team'));
+        await zoekZaak(pagina, nummer);
         await pagina
-          .getByRole('table', { name: new RegExp(`^Aanvragen van ${teamnaam(TEAM)} `) })
-          .getByRole('cell', { name: aanvraag, exact: true })
+          .getByRole('table', { name: /^Teamwerkvoorraad Jeugd/ })
+          .getByText(nummer, { exact: true })
           .waitFor();
         await pagina.getByText('Doel: jeugd werk verdelen.', { exact: true }).waitFor();
       },
@@ -55,7 +60,7 @@ export const scherm: Scherm = {
     {
       naam: 'jeugd toewijzen: het formulier, zonder consulent de fout van de API bij het veld',
       async zet(pagina) {
-        await pagina.getByRole('button', { name: `Toewijzen aanvraag ${aanvraag}`, exact: true }).click();
+        await pagina.getByRole('button', { name: `Toewijzen aanvraag ${nummer}`, exact: true }).click();
         await toewijzen(pagina).getByRole('button', { name: 'Bevestigen' }).click();
         await toewijzen(pagina).getByText('Kies een consulent.', { exact: true }).waitFor();
       },
@@ -69,8 +74,23 @@ export const scherm: Scherm = {
         await toewijzen(pagina).getByRole('button', { name: 'Bevestigen' }).click();
         await pagina
           .getByRole('status')
-          .getByText(`Aanvraag ${aanvraag} is toegewezen aan ${jeugdconsulent.naam}`)
+          .getByText(`Aanvraag ${nummer} is toegewezen aan ${jeugdconsulent.naam}`)
           .waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: werk in één keer overdragen, zonder keuzes de fout van de API bij het veld',
+      async zet(pagina) {
+        await pagina.goto(url('/jeugd/team/overdragen'));
+        const formulier = pagina.getByRole('form', { name: 'Werk overdragen' });
+        await formulier.waitFor();
+        // Met één team staat het er als zin, met meer is het een keuze (LES-0011: een andere run kan hem een team gegeven hebben).
+        const teamkeuze = formulier.getByRole('combobox', { name: 'Team' });
+        if ((await teamkeuze.count()) > 0) await teamkeuze.selectOption({ label: teamnaam(TEAM) });
+        else await formulier.getByText(`Het werk gaat over binnen ${teamnaam(TEAM)}.`, { exact: true }).waitFor();
+        await formulier.getByRole('button', { name: 'Overdragen' }).click();
+        await formulier.getByText('Kies een reden.', { exact: true }).waitFor();
+        await pagina.getByText('Doel: jeugd werk verdelen.', { exact: true }).waitFor();
       },
     },
     {
@@ -78,6 +98,7 @@ export const scherm: Scherm = {
       wie: 'jeugdconsulent',
       async zet(pagina) {
         await pagina.goto(url('/jeugd'));
+        await zoekZaak(pagina, nummer);
         await oppakken(pagina).waitFor();
         await pagina.getByText('Doel: jeugdhulp beoordelen.', { exact: true }).waitFor();
       },
@@ -86,8 +107,8 @@ export const scherm: Scherm = {
       naam: 'jeugd: één aanvraag, nog niet opgepakt',
       wie: 'jeugdconsulent',
       async zet(pagina) {
-        await pagina.getByRole('link', { name: aanvraag, exact: true }).click();
-        await pagina.getByRole('heading', { level: 1, name: `Aanvraag ${aanvraag}` }).waitFor();
+        await pagina.getByRole('link', { name: nummer, exact: true }).click();
+        await pagina.getByRole('heading', { level: 1, name: `Aanvraag ${nummer}` }).waitFor();
         await oppakken(pagina).waitFor();
       },
     },
@@ -117,7 +138,10 @@ export const scherm: Scherm = {
         await pagina.getByRole('radio', { name: 'Telefoon', exact: true }).check();
         await pagina.getByRole('button', { name: 'Vastleggen', exact: true }).click();
         await pagina.getByText('Niet bereikt (telefoon)', { exact: true }).waitFor();
-        await pagina.getByRole('region', { name: 'Taken' }).waitFor();
+        await pagina
+          .getByRole('region', { name: 'Eerst nodig' })
+          .getByText(/^Houdt het besluit tegen: andere ouder/)
+          .waitFor();
       },
     },
     {
@@ -151,7 +175,7 @@ export const scherm: Scherm = {
       naam: 'jeugd: de documenten, toevoegen zonder bestand en soort',
       wie: 'jeugdconsulent',
       async zet(pagina) {
-        await pagina.getByRole('link', { name: 'Terug naar de aanvraag', exact: true }).click();
+        await pagina.getByRole('link', { name: 'Overzicht', exact: true }).click();
         await pagina.getByRole('link', { name: 'Documenten', exact: true }).click();
         await pagina.getByRole('button', { name: 'Document toevoegen', exact: true }).click();
         await pagina.getByText('Kies de soort.', { exact: true }).waitFor();
@@ -257,7 +281,7 @@ export const scherm: Scherm = {
       wie: 'jeugdbesluitvormer',
       async zet(pagina) {
         await pagina.goto(url('/jeugd/besluiten'));
-        await pagina.getByRole('link', { name: aanvraag, exact: true }).waitFor();
+        await pagina.getByRole('link', { name: nummer, exact: true }).waitFor();
         await pagina.getByText(/Doel: jeugdbesluit nemen/).waitFor();
       },
     },
@@ -265,7 +289,7 @@ export const scherm: Scherm = {
       naam: 'jeugd: een besluit vaststellen, met de vraag',
       wie: 'jeugdbesluitvormer',
       async zet(pagina) {
-        await pagina.getByRole('link', { name: aanvraag, exact: true }).click();
+        await pagina.getByRole('link', { name: nummer, exact: true }).click();
         await pagina.getByRole('button', { name: 'Vaststellen en bekendmaken', exact: true }).click();
         await pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken', exact: true }).waitFor();
       },
@@ -321,6 +345,7 @@ export const scherm: Scherm = {
         await pagina.getByRole('radio', { name: 'Hulp op een andere manier toegewezen', exact: true }).check();
         await pagina.getByLabel('Toelichting', { exact: true }).fill('Synthetisch: telefonisch geregeld.');
         await pagina.getByRole('button', { name: 'Taak afhandelen', exact: true }).click();
+        await pagina.locator('summary', { hasText: 'Dossier sluiten' }).click();
         await pagina.getByRole('button', { name: 'Dossier sluiten', exact: true }).click();
         await pagina.getByRole('button', { name: 'Ja, dossier sluiten', exact: true }).waitFor();
       },

@@ -7,6 +7,9 @@ import { haal } from './sessie';
 /** Verplicht bij elk wijzigend verzoek; de BFF weigert anders (CSRF, ADR-0026: dezelfde header). */
 const CSRF = { 'X-Werkplek': '1' };
 
+/** Het nummer waarmee de inwoner en de gemeente een zaak noemen (R-051 van wmo-melding). Het geeft nooit toegang: links houden het ID. */
+const zaaknummerSchema = z.string();
+
 export const ikSchema = z.object({ gemeente: z.string(), rollen: z.array(z.string()) });
 export const gemeentenSchema = z.array(z.object({ id: z.string(), naam: z.string() }));
 const termijnSchema = z.object({ einddatum: z.string(), uitleg: z.string() });
@@ -21,6 +24,7 @@ export const eigenGegevensSchema = z.object({
 });
 export const ingediendSchema = z.object({
   id: z.string(),
+  zaaknummer: zaaknummerSchema,
   meldingsdatum: z.string(),
   bevestiging: z.object({
     onderzoek: termijnSchema,
@@ -30,6 +34,7 @@ export const ingediendSchema = z.object({
 });
 const eigenMeldingSchema = z.object({
   id: z.string(),
+  zaaknummer: zaaknummerSchema,
   meldingsdatum: z.string(),
   status: z.string(),
   onderzoekstermijn: leestermijnSchema,
@@ -315,6 +320,7 @@ export const kinderenSchema = z.array(
 const uitlegSchema = z.object({ uitleg: z.string() });
 const eigenJeugdaanvraagSchema = z.object({
   id: z.string(),
+  zaaknummer: zaaknummerSchema,
   voornaam: z.string(),
   voorziening: z.string(),
   datumVanOntvangst: z.string(),
@@ -351,6 +357,7 @@ const jeugdontvangstbevestigingSchema = z.object({
 });
 export const jeugdhulpAangevraagdSchema = z.object({
   id: z.string(),
+  zaaknummer: zaaknummerSchema,
   ontvangstbevestiging: jeugdontvangstbevestigingSchema,
 });
 // De berichten over een aanvraag voor jeugdhulp (R-037, R-043 en R-049 van jeugd; ADR-0031, aanvulling 2026-12-22). Ze staan in
@@ -383,8 +390,117 @@ const jeugdberichtSchema = z.discriminatedUnion('soort', [
     inhoud: intrekkingsbevestigingSchema.extend({ voorziening: z.string(), kind: z.string() }),
   }),
 ]);
-const berichtInDeLijstSchema = z.union([wmoBerichtInDeLijstSchema, jeugdberichtInDeLijstSchema]);
-export const berichtSchema = z.union([wmoBerichtSchema, jeugdberichtSchema]);
+// Bijzondere bijstand (R-060 tot en met R-062 van inkomen; ADR-0047, ADR-0050). Alle bedragen in centen. Past iemand niet in de route, dan
+// staat er alleen dat een medewerker de aanvraag behandelt; de reden krijgt het portaal niet.
+export const LEEFVORMEN = ['alleen', 'met partner', 'met kind', 'met anderen'] as const;
+const centenSchema = z.number().int().nonnegative();
+/** Wat het formulier toont; null als aanvragen in deze gemeente nu niet kan. */
+export const bijstandsformulierSchema = z.object({
+  formulier: z.object({ inkomensmaand: z.string(), vermogensgrens: centenSchema }).nullable(),
+});
+const bijstandsbevestigingSchema = z.object({
+  datumVanOntvangst: z.string(),
+  beslissing: termijnSchema,
+  behandeling: uitlegSchema.nullable(),
+});
+export const bijstandAangevraagdSchema = z.object({
+  id: z.string(),
+  zaaknummer: zaaknummerSchema,
+  ontvangstbevestiging: bijstandsbevestigingSchema,
+});
+const eigenBijstandsaanvraagSchema = bijstandsbevestigingSchema.extend({
+  id: z.string(),
+  zaaknummer: zaaknummerSchema,
+  /** `staatStil`: de gemeente wacht op stukken, en de einddatum is dan nog niet bekend (R-061). */
+  beslissing: termijnSchema.extend({ staatStil: z.boolean() }),
+  /** De dag waarop het laatste besluit is bekendgemaakt (R-068); null zolang dat er niet is. */
+  beslotenOp: z.string().nullable(),
+});
+export const eigenBijstandsaanvragenSchema = z.array(eigenBijstandsaanvraagSchema);
+const bijstandsdocumentsoortSchema = z.enum(['besluit van de Raad', 'bewijs van inkomen', 'nota van de advocaat']);
+/** Een document dat de inwoner toevoegde, zonder de inhoud. */
+export const bijstandsdocumentSchema = z.object({
+  id: z.string(),
+  soort: bijstandsdocumentsoortSchema,
+  toegevoegdOp: z.string(),
+});
+/** Een bekendgemaakt besluit (R-068): de tekst uit de API, met de berekening in stappen. */
+export const bijstandsbesluittekstSchema = z.object({
+  volgnummer: z.number().int().positive(),
+  kenmerk: z.string(),
+  dagtekening: z.string(),
+  besluit: z.string(),
+  motivering: z.string(),
+  /** Waarom de gemeente van haar eigen regels afwijkt, of null. */
+  afwijking: z.string().nullable(),
+  berekening: z.array(z.object({ stap: z.string(), uitkomst: z.string() })),
+  uitleg: z.array(z.string()),
+  wettelijkVoorschrift: z.string(),
+  rechtsmiddelen: z.string(),
+  bezwaarTot: z.string(),
+  namens: z.string(),
+  mandaatbesluit: z.string(),
+});
+export const bijstandsaanvraagSchema = eigenBijstandsaanvraagSchema.extend({
+  leefvorm: z.enum(LEEFVORMEN),
+  inkomensmaand: z.string(),
+  maandinkomen: centenSchema,
+  getoondeGrens: centenSchema,
+  /** Null als het niet boven de getoonde grens ligt. */
+  vermogen: centenSchema.nullable(),
+  rekeningnummer: z.string(),
+  instemmingPortaal: z.boolean(),
+  /** Kan de inwoner nog alsnog instemmen? Tot het besluit is vastgesteld. */
+  kanNogInstemmen: z.boolean(),
+  documenten: z.array(bijstandsdocumentSchema),
+  /** Waar de gemeente om vroeg (R-063); null als ze nergens om vroeg. */
+  aanvulling: z
+    .object({
+      uiterlijk: z.string(),
+      stukken: z.array(
+        z.object({ soort: bijstandsdocumentsoortSchema, uitleg: z.string(), ontvangenOp: z.string().nullable() }),
+      ),
+    })
+    .nullable(),
+  /** De bekendgemaakte besluiten, op volgorde; ook als het per post kwam. */
+  besluiten: z.array(
+    bijstandsbesluittekstSchema.extend({ kanaal: z.enum(['portaal', 'post']), bekendgemaaktOp: z.string() }),
+  ),
+});
+const bijstandsberichtBasis = {
+  domein: z.literal('inkomen'),
+  id: z.string(),
+  aanvraag: z.string(),
+  toegankelijkOp: z.string(),
+};
+const bijstandsberichtInDeLijstSchema = z.object({
+  ...bijstandsberichtBasis,
+  soort: z.enum(['ontvangstbevestiging', 'aanvulling gevraagd', 'besluit']),
+});
+const bijstandsberichtSchema = z.discriminatedUnion('soort', [
+  z.object({
+    ...bijstandsberichtBasis,
+    soort: z.literal('ontvangstbevestiging'),
+    inhoud: bijstandsbevestigingSchema,
+  }),
+  z.object({
+    ...bijstandsberichtBasis,
+    soort: z.literal('aanvulling gevraagd'),
+    inhoud: z.object({
+      gevraagdOp: z.string(),
+      uiterlijk: z.string(),
+      stukken: z.array(z.object({ soort: bijstandsdocumentsoortSchema, uitleg: z.string() })),
+      uitleg: z.array(z.string()),
+    }),
+  }),
+  z.object({ ...bijstandsberichtBasis, soort: z.literal('besluit'), inhoud: bijstandsbesluittekstSchema }),
+]);
+const berichtInDeLijstSchema = z.union([
+  wmoBerichtInDeLijstSchema,
+  jeugdberichtInDeLijstSchema,
+  bijstandsberichtInDeLijstSchema,
+]);
+export const berichtSchema = z.union([wmoBerichtSchema, jeugdberichtSchema, bijstandsberichtSchema]);
 export const berichtenSchema = z.array(berichtInDeLijstSchema);
 export const planOntvangenSchema = z.object({ ontvangenOp: z.string() });
 
@@ -417,6 +533,14 @@ export type Kind = z.infer<typeof kinderenSchema>[number];
 export type EigenJeugdaanvraag = z.infer<typeof eigenJeugdaanvraagSchema>;
 export type Jeugdaanvraag = z.infer<typeof jeugdaanvraagSchema>;
 export type JeugdhulpAangevraagd = z.infer<typeof jeugdhulpAangevraagdSchema>;
+export type Leefvorm = (typeof LEEFVORMEN)[number];
+export type Bijstandsformulier = NonNullable<z.infer<typeof bijstandsformulierSchema>['formulier']>;
+export type BijstandAangevraagd = z.infer<typeof bijstandAangevraagdSchema>;
+export type EigenBijstandsaanvraag = z.infer<typeof eigenBijstandsaanvraagSchema>;
+export type Bijstandsaanvraag = z.infer<typeof bijstandsaanvraagSchema>;
+export type Bijstandsbesluittekst = z.infer<typeof bijstandsbesluittekstSchema>;
+export type Bijstandsdocument = z.infer<typeof bijstandsdocumentSchema>;
+export type Bijstandsbericht = z.infer<typeof bijstandsberichtSchema>;
 
 export class BffFout extends Error {
   /**
@@ -428,7 +552,7 @@ export class BffFout extends Error {
   constructor(
     readonly status: number,
     opnieuwNa: number | null = null,
-    /** De vaste reden bij een 409, zoals `verslag veranderd`; null als die ontbreekt. */
+    /** De vaste reden bij een 409 of 422, zoals `verslag veranderd`; null als die ontbreekt. */
     readonly reden: string | null = null,
   ) {
     super(`BFF antwoordde ${status}`);
@@ -456,9 +580,9 @@ export function bezetTekst(fout: unknown, wat: string, wie = 'Uw melding'): stri
 
 async function alsBffFout(antwoord: Response): Promise<BffFout> {
   if (antwoord.status === 503) return new BffFout(503, opnieuwNa(antwoord));
-  if (antwoord.status !== 409) return new BffFout(antwoord.status);
+  if (antwoord.status !== 409 && antwoord.status !== 422) return new BffFout(antwoord.status);
   const lichaam = z.object({ reden: z.string() }).safeParse(await antwoord.json().catch(() => null));
-  return new BffFout(409, null, lichaam.success ? lichaam.data.reden : null);
+  return new BffFout(antwoord.status, null, lichaam.success ? lichaam.data.reden : null);
 }
 
 async function json<T>(antwoord: Response, schema: z.ZodType<T>): Promise<T> {
@@ -489,11 +613,17 @@ export async function haalEigenGegevens(): Promise<EigenGegevens | undefined> {
  * inwoner het vakje aanvinkte (Awb art. 2:8). `inzending` is bij elke poging dezelfde (ADR-0046); 409 als er met die sleutel al
  * iets anders is ontvangen.
  */
-export async function meld(hulpvraag: string, instemmingPortaal: boolean, inzending: string): Promise<Ingediend> {
+export async function meld(
+  hulpvraag: string,
+  instemmingPortaal: boolean,
+  inzending: string,
+  /** Alleen samen met `instemmingPortaal`; 422 met een reden als het geen geldig adres is (R-021). */
+  emailadres?: string,
+): Promise<Ingediend> {
   const antwoord = await haal('/api/portaal/meldingen', {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
-    body: JSON.stringify({ hulpvraag, melding: { voor: 'zichzelf', inzending }, instemmingPortaal }),
+    body: JSON.stringify({ hulpvraag, melding: { voor: 'zichzelf', inzending, emailadres }, instemmingPortaal }),
   });
   return json(antwoord, ingediendSchema);
 }
@@ -540,6 +670,10 @@ export const stemInVoorWmo = (melding: string): Promise<void> =>
 /** Voor de berichten over deze ene aanvraag jeugdhulp (R-037). */
 export const stemInVoorJeugd = (aanvraag: string): Promise<void> =>
   stemIn(`/api/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}`);
+
+/** Hetzelfde bij een aanvraag voor bijzondere bijstand (R-060 van inkomen). */
+export const stemInVoorBijstand = (aanvraag: string): Promise<void> =>
+  stemIn(`/api/portaal/inkomen/aanvragen/${encodeURIComponent(aanvraag)}`);
 
 /** Het verslag van een eigen melding; undefined als er nog geen verstrekt verslag is of het niet van jou is (404). */
 export async function haalEigenVerslag(id: string): Promise<EigenVerslag | undefined> {
@@ -675,6 +809,8 @@ export async function vraagJeugdhulpAan(aanvraag: {
   instemmingPortaal: boolean;
   /** Bij elke poging dezelfde (ADR-0046); 409 als er met die sleutel al iets anders is ontvangen. */
   inzending: string;
+  /** Alleen samen met `instemmingPortaal`; 422 met een reden als het geen geldig adres is (R-021 van wmo-melding). */
+  emailadres?: string | undefined;
 }): Promise<JeugdhulpAangevraagd> {
   const antwoord = await haal('/api/portaal/jeugd/aanvragen', {
     method: 'POST',
@@ -706,6 +842,61 @@ export async function haalJeugddocumenten(aanvraag: string): Promise<EigenJeugdd
 /** Waar de browser zo'n document ophaalt; de API toetst elke keer opnieuw of deze ouder het mag. */
 export const jeugddocumentUrl = (aanvraag: string, document: string): string =>
   `/api/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/documenten/${encodeURIComponent(document)}`;
+
+/** De maand en de vermogensgrens voor het formulier (R-060); null als aanvragen in deze gemeente nu niet kan. */
+export async function haalBijstandsformulier(): Promise<Bijstandsformulier | null> {
+  return (await json(await haal('/api/portaal/inkomen/formulier'), bijstandsformulierSchema)).formulier;
+}
+
+/**
+ * Bijzondere bijstand aanvragen (R-060). 422 met een reden als het zo niet kan; `inzending` is bij elke poging dezelfde (ADR-0046), en 409 als er
+ * met die sleutel al iets anders is ontvangen.
+ */
+export async function vraagBijstandAan(
+  aanvraag: Pick<
+    Bijstandsaanvraag,
+    | 'leefvorm'
+    | 'inkomensmaand'
+    | 'maandinkomen'
+    | 'getoondeGrens'
+    | 'vermogen'
+    | 'rekeningnummer'
+    | 'instemmingPortaal'
+  > & { inzending: string },
+): Promise<BijstandAangevraagd> {
+  const antwoord = await haal('/api/portaal/inkomen/aanvragen', {
+    method: 'POST',
+    headers: { ...CSRF, 'content-type': 'application/json' },
+    body: JSON.stringify(aanvraag),
+  });
+  return json(antwoord, bijstandAangevraagdSchema);
+}
+
+export async function haalEigenBijstandsaanvragen(): Promise<EigenBijstandsaanvraag[]> {
+  return json(await haal('/api/portaal/inkomen/aanvragen'), eigenBijstandsaanvragenSchema);
+}
+
+/** Eén eigen aanvraag; undefined als die niet bestaat of niet van jou is (404). */
+export async function haalBijstandsaanvraag(id: string): Promise<Bijstandsaanvraag | undefined> {
+  const antwoord = await haal(`/api/portaal/inkomen/aanvragen/${encodeURIComponent(id)}`);
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, bijstandsaanvraagSchema);
+}
+
+/** Een stuk toevoegen (R-060 en R-063); 422 of 413 bij een verkeerd bestand, 409 zoals bij het plan. */
+export async function voegBijstandsdocumentToe(
+  aanvraag: string,
+  soort: Bijstandsdocument['soort'],
+  bestand: Blob,
+  inzending: string,
+): Promise<Bijstandsdocument> {
+  const antwoord = await haal(`/api/portaal/inkomen/aanvragen/${encodeURIComponent(aanvraag)}/documenten`, {
+    method: 'POST',
+    headers: { ...CSRF, 'content-type': 'application/json' },
+    body: JSON.stringify({ soort, inhoud: alsBase64(new Uint8Array(await bestand.arrayBuffer())), inzending }),
+  });
+  return json(antwoord, bijstandsdocumentSchema);
+}
 
 export async function logUit(): Promise<string> {
   const antwoord = await fetch('/auth/uitloggen', { method: 'POST', headers: CSRF });

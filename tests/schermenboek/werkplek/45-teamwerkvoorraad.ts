@@ -4,7 +4,9 @@ import { consulentEnTeamleider, teamleider } from '../../../apps/werkplek/src/vo
 import { mijnTeams, teamsEchteLengte } from '../../../apps/werkplek/src/voorbeelden/mijn-teams.ts';
 import {
   legeTeamwerkvoorraad,
+  metEmailsignaal,
   metOpenTaak,
+  metVeelEmailsignalen,
   teamwerkvoorraad,
   tweePaginasEchteLengte,
 } from '../../../apps/werkplek/src/voorbeelden/teamwerkvoorraad.ts';
@@ -20,9 +22,12 @@ import { type Antwoord, ok, PEILDATUM, type Scherm } from '../scherm.ts';
 const LIJST = 'GET /api/teamwerkvoorraad';
 const TEAMS = 'GET /api/mijn-teams';
 const TOEWIJZEN = 'POST /api/meldingen/M-3/herverdelen';
+const NAAR_TEAM = `POST /api/meldingen/${naarDaan.melding}/ander-team`;
 const HERVERDELEN = `POST /api/meldingen/${naarDaan.melding}/herverdelen`;
+/** Het zaaknummer van die melding: dat staat op het scherm. */
+const NUMMER = '2026-000002';
 
-/** De lijst; na het herverdelen staat melding M-2 bij Daan. */
+/** De lijst; na het herverdelen staat melding 2026-000002 bij Daan. */
 const lijstNaHerverdelen = (eerder: readonly string[]): Antwoord =>
   ok(
     eerder.includes(HERVERDELEN)
@@ -41,13 +46,29 @@ const ongeldig = (fout: string): Antwoord => ({
   lichaam: { message: `Ongeldige invoer: ${fout}`, error: 'Unprocessable Entity', statusCode: 422, reden: fout },
 });
 
-const formulier = (pagina: Page) => pagina.getByRole('form', { name: `Melding ${naarDaan.melding} herverdelen` });
+/** De lijst; na het overdragen ligt melding 2026-000002 bij een ander team en staat ze hier niet meer. */
+const lijstNaOverdragen = (eerder: readonly string[]): Antwoord =>
+  ok(
+    eerder.includes(NAAR_TEAM)
+      ? { ...teamwerkvoorraad, meldingen: teamwerkvoorraad.meldingen.filter((m) => m.id !== naarDaan.melding) }
+      : teamwerkvoorraad,
+  );
 
-/** Opent het formulier van M-2 en kiest Daan, met deze reden (of geen). */
+const formulier = (pagina: Page) => pagina.getByRole('form', { name: `Melding ${NUMMER} herverdelen` });
+
+/** Opent het formulier van 2026-000002 en kiest Daan, met deze reden (of geen). */
 async function herverdeelNaarDaan(pagina: Page, reden?: string): Promise<void> {
-  await pagina.getByRole('button', { name: `Herverdelen melding ${naarDaan.melding}` }).click();
+  await pagina.getByRole('button', { name: `Herverdelen melding ${NUMMER}` }).click();
   await formulier(pagina).getByRole('combobox', { name: 'Consulent' }).selectOption(naarDaan.consulent);
   if (reden) await formulier(pagina).getByRole('combobox', { name: 'Reden' }).selectOption(reden);
+}
+
+/** Opent het formulier van 2026-000002 en kiest Team Oost in plaats van een consulent. */
+async function kiesTeamOost(pagina: Page): Promise<void> {
+  await pagina.getByRole('button', { name: `Herverdelen melding ${NUMMER}` }).click();
+  await formulier(pagina).getByRole('radio', { name: 'Naar een ander team' }).check();
+  await formulier(pagina).getByRole('combobox', { name: 'Team' }).selectOption('oost');
+  await formulier(pagina).getByRole('combobox', { name: 'Reden' }).selectOption('hoort bij een ander team');
 }
 
 const bevestig = (pagina: Page) => formulier(pagina).getByRole('button', { name: 'Bevestigen' }).click();
@@ -63,7 +84,7 @@ export const scherm: Scherm = {
         'uit de eigen teams en per regel toewijzen of herverdelen',
       adres: `/?peildatum=${PEILDATUM}`,
       bff: { [LIJST]: ok(teamwerkvoorraad), [TEAMS]: ok(mijnTeams) },
-      klaar: (pagina) => pagina.getByRole('button', { name: 'Herverdelen melding M-1' }),
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Herverdelen melding 2026-000001' }),
     },
     {
       naam: 'echte-lengte',
@@ -71,7 +92,31 @@ export const scherm: Scherm = {
         'Een nummer en een teamnaam van echte lengte, en bladeren: Vorige kan nog niet en oogt lichter dan Volgende',
       adres: `/team?peildatum=${PEILDATUM}`,
       bff: { [LIJST]: ok(tweePaginasEchteLengte), [TEAMS]: ok(teamsEchteLengte) },
-      klaar: (pagina) => pagina.getByText('Pagina 1 van 2'),
+      klaar: (pagina) => pagina.getByText(/^1 tot en met 15 van/),
+    },
+    {
+      naam: 'met-uitleg',
+      beschrijving: 'De datum van de melding en de uitleg bij alle termijnen, met één knop aangezet',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(teamwerkvoorraad), [TEAMS]: ok(mijnTeams) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Toon uitleg bij de termijnen' }).click(),
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Verberg uitleg bij de termijnen' }),
+    },
+    {
+      naam: 'email-niet-verstuurd',
+      beschrijving:
+        'Bij twee meldingen is de e-mail na 48 uur nog niet weg: het signaal boven de lijst, met alleen de nummers',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(metEmailsignaal), [TEAMS]: ok(mijnTeams) },
+      klaar: (pagina) => pagina.getByText('Bij 2 meldingen is de e-mail na 48 uur nog niet verstuurd.'),
+    },
+    {
+      naam: 'veel-email-niet-verstuurd',
+      beschrijving: 'Een storing bij het versturen: twaalf meldingen, de nummers uitgeklapt',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(metVeelEmailsignalen), [TEAMS]: ok(teamsEchteLengte) },
+      handeling: (pagina) => pagina.getByText('Toon de 12 meldingen').click(),
+      klaar: (pagina) => pagina.getByText('Bij 12 meldingen is de e-mail na 48 uur nog niet verstuurd.'),
     },
     {
       naam: 'vandaag-te-verdelen',
@@ -81,9 +126,9 @@ export const scherm: Scherm = {
       handeling: async (pagina) => {
         await pagina.getByRole('combobox', { name: 'Team' }).selectOption('zuid');
         await pagina.getByRole('combobox', { name: 'Termijn' }).selectOption('vandaag');
-        await pagina.getByRole('combobox', { name: 'Toewijzing' }).selectOption('nee');
+        await pagina.getByRole('combobox', { name: 'Consulent' }).selectOption('niemand');
       },
-      klaar: (pagina) => pagina.getByRole('button', { name: 'Toewijzen melding M-4' }),
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Toewijzen melding 2026-000004' }),
     },
     {
       naam: 'open-taak',
@@ -93,7 +138,7 @@ export const scherm: Scherm = {
       handeling: async (pagina) => {
         await pagina.getByRole('combobox', { name: 'Termijn' }).selectOption('afgerond');
       },
-      klaar: (pagina) => pagina.getByRole('button', { name: 'Herverdelen melding M-10' }),
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Herverdelen melding 2026-000010' }),
     },
     {
       naam: 'herverdelen-formulier',
@@ -101,8 +146,39 @@ export const scherm: Scherm = {
         'Herverdelen: onder de regel de consulenten van het team van die melding op naam, de reden en de toelichting',
       adres: `/team?peildatum=${PEILDATUM}`,
       bff: { [LIJST]: ok(teamwerkvoorraad), [TEAMS]: ok(mijnTeams) },
-      handeling: (pagina) => pagina.getByRole('button', { name: `Herverdelen melding ${naarDaan.melding}` }).click(),
+      handeling: (pagina) => pagina.getByRole('button', { name: `Herverdelen melding ${NUMMER}` }).click(),
       klaar: (pagina) => formulier(pagina),
+    },
+    {
+      naam: 'toewijzen-formulier',
+      beschrijving: 'Toewijzen: de melding heeft nog geen consulent, dus er is geen reden te kiezen',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(teamwerkvoorraad), [TEAMS]: ok(mijnTeams) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Toewijzen melding 2026-000003' }).click(),
+      klaar: (pagina) => pagina.getByRole('form', { name: 'Melding 2026-000003 toewijzen' }),
+    },
+    {
+      naam: 'ander-team-formulier',
+      beschrijving: 'De melding naar een ander team: de teams met een teamleider, en de redenen die daarbij horen',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(teamwerkvoorraad), [TEAMS]: ok(mijnTeams) },
+      handeling: kiesTeamOost,
+      klaar: (pagina) => formulier(pagina).getByText(/^Team Noord kan daarna niet meer bij de melding/),
+    },
+    {
+      naam: 'naar-ander-team',
+      beschrijving: 'De melding ligt bij Team Oost: de bevestiging, en de melding staat niet meer in de lijst',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: {
+        [LIJST]: lijstNaOverdragen,
+        [TEAMS]: ok(mijnTeams),
+        [NAAR_TEAM]: ok({ melding: naarDaan.melding, team: 'oost' }),
+      },
+      handeling: async (pagina) => {
+        await kiesTeamOost(pagina);
+        await bevestig(pagina);
+      },
+      klaar: (pagina) => pagina.getByRole('status').getByText(/ligt nu bij Team Oost/),
     },
     {
       naam: 'herverdelen-zonder-reden',
@@ -136,7 +212,8 @@ export const scherm: Scherm = {
         await herverdeelNaarDaan(pagina, 'te hoge belasting');
         await bevestig(pagina);
       },
-      klaar: (pagina) => pagina.getByRole('status').getByText('Melding M-2 is toegewezen aan Daan Synthetisch.'),
+      klaar: (pagina) =>
+        pagina.getByRole('status').getByText('Melding 2026-000002 is toegewezen aan Daan Synthetisch.'),
     },
     {
       naam: 'collega-eerder',
@@ -167,14 +244,13 @@ export const scherm: Scherm = {
         },
       },
       handeling: async (pagina) => {
-        await pagina.getByRole('combobox', { name: 'Toewijzing' }).selectOption('nee');
-        await pagina.getByRole('button', { name: 'Toewijzen melding M-3' }).click();
-        const form = pagina.getByRole('form', { name: 'Melding M-3 toewijzen' });
+        await pagina.getByRole('combobox', { name: 'Consulent' }).selectOption('niemand');
+        await pagina.getByRole('button', { name: 'Toewijzen melding 2026-000003' }).click();
+        const form = pagina.getByRole('form', { name: 'Melding 2026-000003 toewijzen' });
         await form.getByRole('combobox', { name: 'Consulent' }).selectOption('C-20');
-        await form.getByRole('combobox', { name: 'Reden' }).selectOption('afwezig');
         await form.getByRole('button', { name: 'Bevestigen' }).click();
       },
-      klaar: (pagina) => pagina.getByRole('button', { name: 'Toon M-3 in de lijst' }),
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Toon 2026-000003 in de lijst' }),
     },
     {
       naam: 'herverdelen-geweigerd',

@@ -50,6 +50,7 @@ describe('scheiding tussen gemeenten', () => {
 
     expect(await opslag.haal(vlietdorp, id)).toEqual({
       id,
+      zaaknummer: expect.stringMatching(/^\d{4}-\d{6}$/),
       meldingsdatum: '2026-11-02',
       toegewezenAan: 'consulent-fatima',
       status: 'nieuw',
@@ -121,6 +122,22 @@ describe('de rol vernietiger_<gemeente> (ADR-0041, migratie 0038)', () => {
       { rol: 'vernietiger_heuvelstad', db: 'gemeente_vlietdorp', mag: false },
       { rol: 'vernietiger_vlietdorp', db: 'gemeente_heuvelstad', mag: false },
       { rol: 'vernietiger_vlietdorp', db: 'gemeente_vlietdorp', mag: true },
+    ]);
+  });
+});
+
+describe('de rol betaler_<gemeente> (ADR-0050, migratie 0103)', () => {
+  it('verbindt alleen met de eigen gemeente', async () => {
+    const { rows } = await sql<{ rol: string; db: string; mag: boolean }>`
+      select r as rol, d as db, has_database_privilege(r, d, 'CONNECT') as mag
+      from unnest(array['betaler_vlietdorp', 'betaler_heuvelstad']) r,
+        unnest(array['gemeente_vlietdorp', 'gemeente_heuvelstad']) d
+      order by r, d`.execute(databases.voor(vlietdorp));
+    expect(rows).toEqual([
+      { rol: 'betaler_heuvelstad', db: 'gemeente_heuvelstad', mag: true },
+      { rol: 'betaler_heuvelstad', db: 'gemeente_vlietdorp', mag: false },
+      { rol: 'betaler_vlietdorp', db: 'gemeente_heuvelstad', mag: false },
+      { rol: 'betaler_vlietdorp', db: 'gemeente_vlietdorp', mag: true },
     ]);
   });
 });
@@ -377,10 +394,9 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
       sql`insert into verdeelregel (id, versie, team, soort) values ('indringer', 1, 'standaard', 'caseload')`,
     ],
     ['een wijk in een verdeelregel wijzigen', sql`update verdeelregel_wijk set consulent = 'x'`],
-    [
-      'een afwezigheid aanmaken',
-      sql`insert into afwezigheid (medewerker, van, tot_en_met) values ('x', '2026-11-16', '2026-11-20')`,
-    ],
+    // Sinds migratie 0076 legt de teamleider afwezigheid vast (AUD-069); van wie ze is en wanneer ze begint, wijzigt niemand.
+    ['een afwezigheid van een ander maken', sql`update afwezigheid set medewerker = 'x'`],
+    ['het begin van een afwezigheid wijzigen', sql`update afwezigheid set van = '2026-11-16'`],
     ['een toewijzing wijzigen (de geschiedenis groeit alleen)', sql`update toewijzing set consulent = 'x'`],
     ['een toewijzing verwijderen', sql`delete from toewijzing`],
     ['een signaal verwijderen', sql`delete from signaal`],

@@ -1,0 +1,63 @@
+import type { Doelomschrijving } from '../../autorisatie/domain/doelomschrijving.js';
+
+// R-005 en R-072 De doelen van Inkomen, en welke rol ze mag gebruiken (docs/context/inkomen/regels.md; ADR-0042, optie 3A).
+
+export const INKOMEN_DOELEN = [
+  {
+    code: 'bijstand aanvragen',
+    domein: 'inkomen',
+    grondslag: 'B-073, art. 41 lid 2 en 43 lid 1; B-007, art. 4:1',
+    omschrijving: 'Een inwoner vraagt voor zichzelf bijzondere bijstand aan.',
+  },
+  {
+    code: 'bijstand zaak volgen',
+    domein: 'inkomen',
+    grondslag: 'B-020, art. 15',
+    omschrijving: 'Een inwoner ziet de eigen aanvragen bijzondere bijstand.',
+  },
+  {
+    code: 'bijstand beoordelen',
+    domein: 'inkomen',
+    grondslag: 'B-073, art. 35 lid 1',
+    omschrijving: 'De inkomensconsulent behandelt een aanvraag bijzondere bijstand die aan hem is toegewezen.',
+  },
+  {
+    code: 'inkomen werk verdelen',
+    domein: 'inkomen',
+    // [Q] Zelfde open vraag als bij `werk verdelen` van de Wmo: onder welke grondslag het verdelen valt.
+    grondslag: 'Eigen productregel (R-072 van inkomen; IB3)',
+    omschrijving: 'De inkomensteamleider ziet de aanvragen van het eigen team zonder de inhoud, en wijst ze toe.',
+  },
+  {
+    code: 'inkomensbesluit nemen',
+    domein: 'inkomen',
+    grondslag: 'B-007, art. 3:41, 3:46 en 10:3; B-073, art. 35',
+    omschrijving: 'De inkomensbesluitvormer stelt een aangeboden besluit vast of stuurt het terug.',
+  },
+  {
+    code: 'bijstand betalen',
+    domein: 'inkomen',
+    grondslag: 'B-007, art. 4:87 en 4:89',
+    omschrijving:
+      'De uitkeringsadministrateur geeft een betaalopdracht vrij, en ziet daarvan alleen de naam, het rekeningnummer, het bedrag en het kenmerk. Het systeem biedt haar daarna aan het financiële systeem aan.',
+  },
+  {
+    code: 'berekeningen narekenen',
+    domein: 'inkomen',
+    grondslag: 'Eigen productregel (R-067 van inkomen; ADR-0048, derde aanvulling 2026-12-26)',
+    omschrijving:
+      'Het systeem rekent elke bewaarde berekening opnieuw uit en meldt welke nu iets anders geeft, zonder bedrag.',
+  },
+] as const satisfies readonly Doelomschrijving[];
+
+type InkomenDoel = (typeof INKOMEN_DOELEN)[number]['code'];
+
+/** De doelen van Inkomen per rol. */
+export const INKOMEN_DOELEN_PER_ROL = {
+  inwoner: ['bijstand aanvragen', 'bijstand zaak volgen'],
+  inkomensconsulent: ['bijstand beoordelen'],
+  inkomensteamleider: ['inkomen werk verdelen'],
+  inkomensbesluitvormer: ['inkomensbesluit nemen'],
+  uitkeringsadministrateur: ['bijstand betalen'],
+  systeem: ['berekeningen narekenen', 'bijstand betalen'],
+} as const satisfies Readonly<Record<string, readonly InkomenDoel[]>>;

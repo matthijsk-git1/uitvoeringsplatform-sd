@@ -10,6 +10,7 @@ import {
 } from '../../../documentinhoud/adapters/http/bijlage.js';
 import {
   JeugddocumentenBehandelen,
+  type JeugddocumentenVoorDeConsulent,
   type JeugddocumentVoorDeConsulent,
 } from '../../application/jeugddocumenten-consulent.js';
 import { lees, leesId, metHttpFout } from './werkplek-verzoek.js';
@@ -37,7 +38,7 @@ export class JeugddocumentenController {
 
   @Get()
   @ToegangInUseCase()
-  lijst(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<JeugddocumentVoorDeConsulent[]> {
+  lijst(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<JeugddocumentenVoorDeConsulent> {
     const aanvraag = leesId(id);
     return metHttpFout(() => this.documenten.lijst(gebruiker, aanvraag));
   }

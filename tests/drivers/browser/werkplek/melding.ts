@@ -1,9 +1,9 @@
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import type { Taak, UitkomstInzien, UitkomstOppakken, ZaakVoorDeConsulent } from '../../../dsl/poorten.ts';
 import { kalenderdatum } from '../datum.ts';
 import { correctieverzoekAnker } from '../../../../apps/werkplek/src/anker.ts';
 import { apiId, uniekId } from '../../context.ts';
-import { type IngelogdePagina, werkplek } from './browser.ts';
+import { type IngelogdePagina, nummerOpHetScherm, werkplek } from './browser.ts';
 
 // Het scherm van één melding (`/meldingen/:id`): bekijken, oppakken, de status en de taken.
 
@@ -43,6 +43,7 @@ export async function zaak(
   const uitgevoerd = await waarde('Onderzoek uitgevoerd');
   const op = /^Uitgevoerd op (\d{1,2} \p{L}+ \d{4})/u.exec(uitgevoerd);
   return {
+    cliënt: await cliëntOpDeZaak(pagina),
     hulpvraag: hulpvraagtekst === 'Geen hulpvraag vastgelegd.' ? null : hulpvraagtekst,
     einddatum: einde === 'onbekend' ? null : kalenderdatum(einde),
     onderzoek: {
@@ -55,6 +56,17 @@ export async function zaak(
     },
     tekst: await pagina.getByRole('main').innerText(),
     bewaring: await bewaringOpDeZaak(pagina),
+  };
+}
+
+/** De regel "Cliënt: Kees de Hoop, geboren op 19 april 1967" onder de kop (R-052; `Clientregel.tsx`). */
+async function cliëntOpDeZaak(pagina: Page): Promise<ZaakVoorDeConsulent['cliënt']> {
+  const regel = await pagina.getByText(/^Cliënt: /).innerText();
+  const [, naam = '', geboren] = /^Cliënt: (.+), (?:geboren op (.+)|geboortedatum onbekend)$/u.exec(regel.trim()) ?? [];
+  if (naam === '') throw new Error(`Onbekende regel over de cliënt: ${regel}`);
+  return {
+    naam: naam === 'naam onbekend' ? null : naam,
+    geboortedatum: geboren === undefined ? null : kalenderdatum(geboren),
   };
 }
 
@@ -86,7 +98,9 @@ async function bewaringOpDeZaak(pagina: Page): Promise<ZaakVoorDeConsulent['bewa
 
 export async function pakOp(ingelogd: IngelogdePagina, melding: string): Promise<UitkomstOppakken> {
   const pagina = await openMelding(ingelogd, melding);
-  const knop = pagina.getByRole('button', { name: `Oppakken melding ${uniekId(melding)}` });
+  const knop = pagina.getByRole('button', {
+    name: `Oppakken melding ${await nummerOpHetScherm(pagina, uniekId(melding))}`,
+  });
   if (!(await knop.isVisible())) return 'geweigerd';
   await knop.click();
   const status = pagina.getByRole('status');
@@ -104,18 +118,33 @@ export async function statusVan(ingelogd: IngelogdePagina, melding: string): Pro
   return (await status.innerText()).trim();
 }
 
-/** De soort van een taak zoals de zaak hem noemt, terug naar de waarde van de API (ADR-0029). */
-const SOORT: Readonly<Record<string, string>> = {
-  Overdracht: 'overdracht',
-  Correctieverzoek: 'correctieverzoek',
-  'Besluit opnieuw aanbieden': 'besluit opnieuw aanbieden',
-  'Besluit versturen': 'besluit versturen',
-};
+/** De soort van een taak zoals de zaak hem noemt, met een kleine letter: dat is de waarde van de API (ADR-0029). */
+const SOORTEN: ReadonlySet<string> = new Set([
+  'overdracht',
+  'correctieverzoek',
+  'besluit opnieuw aanbieden',
+  'besluit versturen',
+]);
+
+/** Het correctieverzoek waar de link van een taak heen gaat; het anker is dat van `anker.ts` van de werkplek. */
+async function correctieverzoekVan(punt: Locator): Promise<string | null> {
+  const link = punt.getByRole('link');
+  const href = (await link.count()) === 1 ? await link.getAttribute('href') : null;
+  const fragment = decodeURIComponent(href?.split('#')[1] ?? '');
+  const voorvoegsel = correctieverzoekAnker('');
+  return fragment.startsWith(voorvoegsel) ? fragment.slice(voorvoegsel.length) : null;
+}
+
+function soortVan(naam: string): string {
+  const soort = naam.toLowerCase();
+  if (!SOORTEN.has(soort)) throw new Error(`Een onbekende soort taak op de zaak: ${naam}`);
+  return soort;
+}
 
 /**
- * De taken bij de melding, van de kaart Taken op de zaak (V4): per rij de soort, de status en van wie. "Van jou" is
- * `vanMij`; de zaak vergelijkt daarvoor de eigenaar met het ID uit `/api/ik` en toont het ID zelf niet. Het ID van een
- * correctieverzoek staat in de link van de taak naar het verzoek op het verslag. Een melding uit de specificatie
+ * De taken bij de melding (V4): de open taken in het blok "Eerst nodig" en de afgehandelde in de kaart Taken. Het blok zegt alleen
+ * van wie een taak is als ze niet van jou is; de zaak vergelijkt daarvoor de eigenaar met het ID uit `/api/ik` en toont het ID zelf
+ * niet. Het ID van een correctieverzoek staat in de link van de taak naar het verzoek op het verslag. Een melding uit de specificatie
  * ("M-1") of een melding uit het portaal (bij haar ID van de API), zoals in de API-driver.
  */
 export async function takenBij(ingelogd: IngelogdePagina, melding: string): Promise<readonly Taak[]> {
@@ -123,33 +152,40 @@ export async function takenBij(ingelogd: IngelogdePagina, melding: string): Prom
   if (await pagina.getByRole('alert').first().isVisible()) {
     throw new Error(`De zaak is niet te openen: ${await pagina.getByRole('alert').first().innerText()}`);
   }
-  const kaart = pagina.getByRole('region', { name: 'Taken' });
-  const tabel = kaart.getByRole('table');
-  const geen = kaart.getByText('Er zijn geen taken bij deze melding.');
-  const eerder = kaart.locator('summary').filter({ hasText: /^Afgehandelde taken / });
-  await tabel.or(geen).or(eerder).first().waitFor();
-  if (await geen.isVisible()) return [];
-  // Een taak kan intussen afgehandeld zijn. Lees beide groepen via dezelfde bediening als de consulent.
-  if (await eerder.isVisible()) await eerder.click();
+  // De zaak staat er in haar geheel, maar van wie de taken zijn is een tweede verzoek.
+  await pagina.getByRole('region', { name: 'Termijnen' }).waitFor();
+  await pagina.getByText('Bezig met laden…').waitFor({ state: 'detached' });
 
   const taken: Taak[] = [];
-  for (const rij of await tabel.getByRole('row').all()) {
+  for (const punt of await pagina.getByRole('region', { name: 'Eerst nodig' }).getByRole('listitem').all()) {
+    const tekst = await punt.innerText();
+    if (tekst.includes('is nu niet bekend')) {
+      throw new Error('De zaak weet niet van wie de taak is: /api/ik lukte niet');
+    }
+    // "Aandacht: overdracht." of "Houdt de bekendmaking tegen: besluit versturen."
+    const naam = /^[^:]+: (.+)\.$/.exec((await punt.locator('strong').innerText()).trim())?.[1] ?? '';
+    taken.push({
+      soort: soortVan(naam),
+      correctieverzoek: await correctieverzoekVan(punt),
+      status: 'open',
+      vanMij: !/Deze taak is van (een collega|niemand)\./.test(tekst),
+    });
+  }
+
+  // Een taak kan intussen afgehandeld zijn. Lees die via dezelfde bediening als de consulent.
+  const kaart = pagina.getByRole('region', { name: 'Taken' });
+  const eerder = kaart.locator('summary').filter({ hasText: /^Afgehandelde taken / });
+  if (!(await eerder.isVisible())) return taken;
+  await eerder.click();
+  for (const rij of await kaart.getByRole('table').getByRole('row').all()) {
     const cellen = rij.getByRole('cell');
     if ((await cellen.count()) === 0) continue; // de rij met de kolomkoppen
     const [taak, status, van] = (await cellen.allInnerTexts()).map((t) => t.trim());
-    const soort = SOORT[taak ?? ''];
-    if (!soort) throw new Error(`Een onbekende soort taak op de zaak: ${taak}`);
-    if (status !== 'open' && status !== 'afgehandeld') throw new Error(`Een onbekende status van een taak: ${status}`);
+    if (status !== 'afgehandeld') throw new Error(`Een onbekende status van een taak: ${status}`);
     if (van === 'onbekend') throw new Error('De zaak weet niet van wie de taak is: /api/ik lukte niet');
-    const link = rij.getByRole('link');
-    const href = (await link.count()) === 1 ? await link.getAttribute('href') : null;
-    // Het anker van de link, zoals de zaak het maakt (`anker.ts` van de werkplek).
-    const fragment = decodeURIComponent(href?.split('#')[1] ?? '');
-    const voorvoegsel = correctieverzoekAnker('');
-    const anker = fragment.startsWith(voorvoegsel) ? fragment.slice(voorvoegsel.length) : undefined;
     taken.push({
-      soort,
-      correctieverzoek: anker ?? null,
+      soort: soortVan(taak ?? ''),
+      correctieverzoek: await correctieverzoekVan(rij),
       status,
       vanMij: van === 'van jou',
     });

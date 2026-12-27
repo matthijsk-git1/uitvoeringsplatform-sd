@@ -115,6 +115,13 @@ Functionaliteit: Jeugdhulp aanvragen voor een kind
     En leest "Jasmijn" die reden bij het besluit over jeugdhulp
     En heeft "Karolien" geen besluit bij de berichten
 
+  # R-043 [P] (AUD-071; ADR-0051, aanvulling 2026-12-25). De weigering bij het vaststellen, en opnieuw aanbieden bij een andere aanbieder: GC-249.
+  Scenario: Een aanbieder van jeugdhulp stopt terwijl het besluit wacht
+    Gegeven "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    Als gemeente "Vlietdorp" vastlegt dat de jeugdhulpaanbieder stopt voordat de hulp ingaat
+    Dan heeft "Jasmijn" bij de aanvraag jeugdhulp een taak "besluit opnieuw aanbieden"
+    En heeft "Karolien" geen besluit bij de berichten
+
   # R-043; B-007 art. 2:10 [F]; ADR-0031, aanvulling 2026-12-22 [P]. V-J14.
   Scenario: De e-mail over het besluit noemt het kind en Jeugd niet
     Gegeven "Karolien" krijgt een e-mail op een eigen adres als er een bericht klaarstaat

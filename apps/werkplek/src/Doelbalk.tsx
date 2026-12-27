@@ -1,7 +1,9 @@
-import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
+import { useId, useState } from 'react';
+import './doelbalk.css';
 
 // De doelbalk (lo-fi W2; lofi-walking-skeleton.md, "Wat we leerden"): bovenaan elk scherm dat persoonsgegevens
-// raadpleegt staat met welk doel (R-005, ADR-0024), en dat de raadpleging in de audittrail komt.
+// raadpleegt staat met welk doel (R-005, ADR-0024), en dat de raadpleging in de audittrail komt. Eén regel, zodat het
+// werk in beeld komt; de uitleg met de grondslag staat één klik verder (AUD-059).
 //
 // [A] Een vaste tekst per scherm (besluit 4 in docs/ontwerp/plan-werkplek-zaak-en-verslag.md), met het doel dat de
 // route van dat scherm in de audit schrijft. Nagekeken in de API op 2026-11-14:
@@ -11,7 +13,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 // - het verslag, `GET` en `PUT /meldingen/:id/verslag`: `onderzoek` (verslag-opstellen.ts), en delen,
 //   `POST /meldingen/:id/verslag/verstrekken`, ook `onderzoek` (verslag-verstrekken.ts);
 // - de documenten, `GET`, `POST /meldingen/:id/documenten`, het ophalen en het vrijgeven: `onderzoek`
-//   (documenten-consulent.ts), met een auditregel per document in de lijst.
+//   (documenten-consulent.ts), met een auditregel per document in de lijst, of één op de melding als ze leeg is.
 // De omschrijving volgt het doel `onderzoek` in apps/api/src/wmo-melding/domain/wmo-doelen.ts: het onderzoek na een
 // melding uitvoeren, grondslag Wmo 2015 art. 5.1.1 lid 1 (B-001). Kent een scherm meer dan één doel, dan komt het
 // doel eerst als veld in de API; dan is deze tabel weg.
@@ -23,6 +25,8 @@ export interface Doel {
   uitleg: string;
   /** Wanneer er een regel in de audittrail komt, als dat niet bij elke raadpleging is. */
   audit?: string;
+  /** De zin over de audittrail die altijd in beeld staat, als de gewone zin niet klopt voor dit scherm. */
+  auditKort?: string;
 }
 
 export const DOELEN = {
@@ -30,6 +34,14 @@ export const DOELEN = {
     code: 'onderzoek',
     uitleg:
       'Je ziet de meldingen die aan jou zijn toegewezen, voor het onderzoek na de melding (Wmo 2015, art. 5.1.1 lid 1).',
+  },
+  // De lijst Afgerond (R-004, AUD-065), `GET /werkvoorraad/afgerond`: `raadplegen` met `onderzoek` per getoonde melding
+  // (afgerond-bekijken.ts; nagekeken op 2026-12-26).
+  afgerond: {
+    code: 'onderzoek',
+    uitleg:
+      'Je ziet van de meldingen die aan jou zijn toegewezen welke de afgelopen zes weken zijn afgerond, voor het onderzoek na de ' +
+      'melding (Wmo 2015, art. 5.1.1 lid 1). Elke melding in de lijst telt als een raadpleging.',
   },
   // Mijn taken (W7), `GET /taken`: `raadplegen` met `onderzoek` per getoonde melding (taken-bekijken.ts; besluit 5 in
   // plan-vervolg-in-sporen.md, nagekeken op 2026-12-05). Een overdracht afhandelen,
@@ -43,7 +55,7 @@ export const DOELEN = {
       'Je ziet de open taken bij de meldingen die aan jou zijn toegewezen, voor het onderzoek na de melding ' +
       '(Wmo 2015, art. 5.1.1 lid 1). Elke melding in de lijst telt als een raadpleging.',
     audit:
-      'Deze raadpleging komt met dit doel in de audittrail; een overdracht afhandelen ook. ' +
+      'Deze raadpleging komt met dit doel in de audittrail; een overdracht afhandelen of een mogelijke dubbele persoon beoordelen ook. ' +
       'Een toewijzing opnieuw versturen of een taak retourbericht afhandelen komt erin met het doel besluit voorbereiden.',
   },
   // GET /meldingen/:id/beschikking/momenten is een afzonderlijke raadpleging op verzoek (ADR-0037).
@@ -56,14 +68,14 @@ export const DOELEN = {
   documenten: {
     code: 'onderzoek',
     uitleg:
-      'Je ziet de documenten bij deze melding, voor het onderzoek na de melding (Wmo 2015, art. 5.1.1 lid 1). Elk document in de lijst telt als een raadpleging.',
+      'Je ziet de documenten bij deze melding, voor het onderzoek na de melding (Wmo 2015, art. 5.1.1 lid 1). Elk document in de lijst telt als een raadpleging, en het openen ook als er geen documenten zijn.',
   },
   // De teamwerkvoorraad, `GET /teamwerkvoorraad`: `termijnen bewaken` (teamwerkvoorraad-bekijken.ts, nagekeken op
   // 2026-11-14). De omschrijving en de grondslag volgen dat doel in doel.ts: bewaken dat de wettelijke termijnen
   // worden gehaald, zonder de inhoud; B-001, art. 2.3.2 lid 1 en art. 2.3.5 lid 2. Zonder inhoud: T4.
   // Sinds T2 (2026-11-14) vraagt het scherm ook `GET /mijn-teams` voor de namen en herverdeelt het
   // (`POST /meldingen/:id/herverdelen`): beide met het doel `werk verdelen` (mijn-teams-bekijken.ts,
-  // melding-herverdelen.ts). [A] Een scherm met twee doelen, zonder het doel als veld in de API: de tweede staat in
+  // melding-herverdelen.ts). Naar een ander team ook (melding-aan-ander-team.ts, AUD-017). [A] Een scherm met twee doelen, zonder het doel als veld in de API: de tweede staat in
   // de zin over de audit, als vaste tekst.
   teamwerkvoorraad: {
     code: 'termijnen bewaken',
@@ -72,7 +84,7 @@ export const DOELEN = {
       '(Wmo 2015, art. 2.3.2 lid 1 en art. 2.3.5 lid 2).',
     audit:
       'Deze raadpleging komt met dit doel in de audittrail. De namen van de consulenten van jouw teams komen er per ' +
-      'team in met het doel werk verdelen, en elke toewijzing en herverdeling ook.',
+      'team in met het doel werk verdelen, en elke toewijzing, herverdeling en overdracht aan een ander team ook.',
   },
   // [A] Werk overdragen (T3), `/team/overdragen`: `GET /mijn-teams` en `POST /teams/:team/overdragen` schrijven beide
   // `werk verdelen` (mijn-teams-bekijken.ts, werk-overdragen.ts; nagekeken op 2026-11-14): per team in het antwoord
@@ -91,6 +103,18 @@ export const DOELEN = {
       'De namen komen per team met dit doel in de audittrail, elke overgedragen melding ook, en een poging die de API ' +
       'inhoudelijk weigert.',
   },
+  // Afwezigheid (R-009, AUD-069), `/team/afwezigheid`: `GET /mijn-teams` (`raadplegen` per team) en de routes onder
+  // `/teams/:team/afwezigheid` (afwezigheid-bijhouden.ts; nagekeken op 2026-12-25): de lijst en een weigering om de inhoud op het team,
+  // vastleggen, wijzigen en verwijderen op de medewerker.
+  afwezigheid: {
+    code: 'werk verdelen',
+    uitleg:
+      'Je ziet en wijzigt wanneer de consulenten van jouw teams afwezig zijn, zodat ze in die periode geen nieuwe ' +
+      'meldingen krijgen (R-009).',
+    audit:
+      'De lijst komt per team met dit doel in de audittrail, elke wijziging bij de consulent ook, en een poging die de ' +
+      'API inhoudelijk weigert.',
+  },
   // De vernietigingslijst (R-035, ADR-0041), `/vernietigingslijst`: `GET /vernietigingslijst` schrijft per getoonde
   // zaak `raadplegen` met het doel `bewaartermijn bewaken`, een akkoord `akkoord op vernietigen` en een uitzondering
   // `uitzonderen van vernietigen`, en een weigering om de inhoud ook (apps/api/src/archief/application/
@@ -104,15 +128,15 @@ export const DOELEN = {
       'Elke zaak in de lijst komt met dit doel in de audittrail; een akkoord, een uitzondering en een poging die de ' +
       'API inhoudelijk weigert ook.',
   },
-  // Het verslag: zonder verslag schrijft openen geen auditregel, want er zijn geen persoonsgegevens; een weigering,
-  // elke keer opslaan en elke poging om te delen wel (R-012, R-014; verslag-opstellen.ts, verslag-verstrekken.ts). Een
+  // Het verslag: openen schrijft altijd een auditregel, ook zonder verslag, want er staat van wie de zaak is (R-052); een weigering,
+  // elke keer opslaan en elke poging om te delen ook (R-012, R-014; verslag-opstellen.ts, verslag-verstrekken.ts). Een
   // correctie afhandelen (verwerken of niet overnemen) ook, met hetzelfde doel (R-017; correctie-afhandelen.ts, V4).
   verslag: {
     code: 'onderzoek',
     uitleg: 'Je ziet en schrijft het verslag van het onderzoek na deze melding (Wmo 2015, art. 5.1.1 lid 1).',
     audit:
-      'Openen komt met dit doel in de audittrail als er al een verslag is of als het wordt geweigerd; elke keer ' +
-      'opslaan, delen en een correctie afhandelen ook.',
+      'Openen komt met dit doel in de audittrail; elke keer opslaan, delen en een correctie afhandelen ook, net als ' +
+      'een poging die wordt geweigerd.',
   },
   // [A] Het contactmoment (W8): `POST /contactmomenten` schrijft `contact vastleggen`, maar alleen met een BSN, ook
   // bij een weigering; anoniem geen regel (R-019, GC-033). Registreren (`POST /contactmomenten/:id/melding`) schrijft
@@ -121,6 +145,7 @@ export const DOELEN = {
   contactmoment: {
     code: 'contact vastleggen',
     uitleg: 'Je legt een vraag vast die geen melding is (R-019).',
+    auditKort: 'Vastleggen met een BSN komt in de audittrail.',
     audit:
       'Met een BSN komt het vastleggen met dit doel in de audittrail, ook als het wordt geweigerd; een anoniem ' +
       'contactmoment niet. Registreren als melding komt erin met het doel melding ontvangen.',
@@ -138,6 +163,28 @@ export const DOELEN = {
     audit:
       'Elk team en elke medewerker in de lijsten komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
       'die de API weigert.',
+  },
+  // Eén team (`/beheer/teams/:team`, AUD-075): `raadplegen` en `geschiedenis raadplegen` op het team, en `raadplegen` per medewerker voor de
+  // keuzelijst. Kiezen welk team nieuwe zaken krijgt (AUD-017), schrijft `inrichting beheren`, ook bij een weigering; dat staat in de zin
+  // over de audit, zoals bij de teamwerkvoorraad.
+  beheerTeam: {
+    code: 'toegang inrichten',
+    uitleg:
+      'Je richt dit team in: wie erin zit, met welke rol (R-023). Je ziet ook wat collega’s het laatst aan dit team ' +
+      'veranderden, niet de meldingen.',
+    audit:
+      'Dat je dit team en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke medewerker in de keuzelijst ook, ' +
+      'elke wijziging, en een poging die de API weigert. Kies je dat nieuwe meldingen of aanvragen hier binnenkomen, dan is het ' +
+      'doel inrichting beheren.',
+  },
+  // De inrichting van de gemeente (`/beheer/inrichting`, R-050, AUD-014): `raadplegen` op de inrichting, en op elk team met een verdeelregel
+  // op wijk, want daar staan collega's in. De grondslag van `inrichting beheren` is een open vraag, zoals die van `toegang inrichten`.
+  beheerInrichting: {
+    code: 'inrichting beheren',
+    uitleg:
+      'Je bekijkt hoe de gemeente is ingericht (R-050). Bij een verdeelregel op wijk zie je de namen van collega’s, geen ' +
+      'meldingen.',
+    audit: 'Dat je dit bekijkt, komt met dit doel in de audittrail, en ook bij elk team met een verdeelregel op wijk.',
   },
   // Besluit voorbereiden (W6), `/meldingen/:id/besluit`: `GET /meldingen/:id/beschikking`, het concept opslaan en
   // aanbieden schrijven `besluit voorbereiden` (beschikking-voorbereiden.ts), een aanvraag registreren ook
@@ -172,6 +219,93 @@ export const DOELEN = {
       'Je ziet de conceptbeschikkingen die op vaststellen wachten, met de aanvraag, het verstrekte verslag en het ' +
       'concept (Wmo 2015, art. 5.1.1 lid 1, voor art. 2.3.5; R-030).',
     audit: 'Elke zaak die je ziet komt met dit doel in de audittrail, vaststellen en bekendmaken ook.',
+  },
+  // Bijzondere bijstand (R-072 van inkomen): `GET /inkomen/werkvoorraad`, `GET /inkomen/aanvragen/:id`, een document ophalen en oppakken schrijven
+  // `bijstand beoordelen` (bijstand-behandelen.ts); `GET /inkomen/teams` en toewijzen `inkomen werk verdelen` (inkomenswerk-verdelen.ts).
+  // Nagekeken op 2026-12-26. De grondslag volgt inkomen-doelen.ts: B-073 art. 35 lid 1. Die van het verdelen is een open vraag, zoals bij de Wmo.
+  bijstandswerkvoorraad: {
+    code: 'bijstand beoordelen',
+    uitleg:
+      'Je ziet de aanvragen voor bijzondere bijstand die aan jou zijn toegewezen (Participatiewet, art. 35 lid 1). ' +
+      'Elke aanvraag in de lijst telt als een raadpleging.',
+  },
+  bijstandszaak: {
+    code: 'bijstand beoordelen',
+    uitleg: 'Je ziet wat je nodig hebt om deze aanvraag te beoordelen (Participatiewet, art. 35 lid 1).',
+    audit:
+      'Deze raadpleging komt met dit doel in de audittrail; een document ophalen, oppakken en om stukken vragen ook.',
+  },
+  // `GET .../beoordeling` en alles wat dat scherm vastlegt (bijstand-beoordelen.ts), en `GET .../berekening`, op proef en vastleggen
+  // (bijstand-berekenen.ts). Nagekeken op 2026-12-26.
+  bijstandsbeoordeling: {
+    code: 'bijstand beoordelen',
+    uitleg: 'Je beoordeelt of de inwoner recht heeft op bijzondere bijstand (Participatiewet, art. 35 lid 1).',
+    audit: 'Openen en vastleggen komen met dit doel in de audittrail, zonder bedragen of toelichting.',
+  },
+  bijstandsberekening: {
+    code: 'bijstand beoordelen',
+    uitleg: 'Je rekent uit welk deel van de kosten de inwoner zelf draagt (Participatiewet, art. 35 lid 1).',
+    audit: 'Openen, rekenen en vastleggen komen met dit doel in de audittrail, zonder bedragen.',
+  },
+  // `GET .../besluit`, opslaan en aanbieden (bijstandsbesluit-voorbereiden.ts), en de verzending per post (bijstandsbesluit-versturen.ts). Nagekeken op
+  // 2026-12-26.
+  bijstandsbesluitVoorbereiden: {
+    code: 'bijstand beoordelen',
+    uitleg:
+      'Je bereidt het besluit over bijzondere bijstand voor (Participatiewet, art. 35 lid 1). Een ander stelt het vast.',
+    audit: 'Openen, opslaan, aanbieden en versturen komen met dit doel in de audittrail, zonder bedrag of motivering.',
+  },
+  // `GET /inkomen/aanvragen/:id/betaling`, het rekeningnummer en de vervangende betaling (rekeningnummer-wijzigen.ts). Nagekeken op 2026-12-27.
+  bijstandsrekening: {
+    code: 'bijstand beoordelen',
+    uitleg:
+      'Je ziet hoe het met de betaling van bijzondere bijstand staat, en legt een ander rekeningnummer vast (Algemene wet bestuursrecht, art. 4:87 en 4:89).',
+    audit: 'Openen en vastleggen komen met dit doel in de audittrail, zonder rekeningnummer.',
+  },
+  // `GET .../vervolg`, een gegeven vastleggen en een taak afhandelen (bijstand-vervolgen.ts), en `GET .../vervolgbesluit`, opslaan en aanbieden
+  // (vervolgbesluit-voorbereiden.ts) en de verzending (bijstandsbesluit-versturen.ts). Nagekeken op 2026-12-27.
+  bijstandsvervolg: {
+    code: 'bijstand beoordelen',
+    uitleg:
+      'Je ziet wat er na de toekenning van bijzondere bijstand bekend werd, en of er iets terug te vorderen is (Participatiewet, art. 35 lid 1 en art. 58).',
+    audit: 'Openen, vastleggen en afhandelen komen met dit doel in de audittrail, zonder bedragen of toelichting.',
+  },
+  bijstandsvervolgbesluit: {
+    code: 'bijstand beoordelen',
+    uitleg:
+      'Je bereidt een besluit over het terugvorderen van bijzondere bijstand voor (Participatiewet, art. 58). Een ander stelt het vast.',
+    audit: 'Openen, opslaan, aanbieden en versturen komen met dit doel in de audittrail, zonder bedrag of motivering.',
+  },
+  // `GET .../dossier` en sluiten (dossier-sluiten.ts). Nagekeken op 2026-12-27.
+  bijstandsdossier: {
+    code: 'bijstand beoordelen',
+    uitleg:
+      'Je ziet of het dossier dicht kan, en hoe lang de gemeente het bewaart (Participatiewet, art. 35 lid 1; Archiefwet).',
+    audit: 'Openen en sluiten komen met dit doel in de audittrail.',
+  },
+  // `GET /inkomen/besluiten` en alles onder `/inkomen/besluiten/:id` (bijstandsbesluiten.ts). Nagekeken op 2026-12-26.
+  bijstandsbesluitNemen: {
+    code: 'inkomensbesluit nemen',
+    uitleg:
+      'Je stelt besluiten over bijzondere bijstand vast die een consulent voorbereidde (Participatiewet, art. 35 lid 1).',
+    audit:
+      'Elk besluit dat je ziet komt met dit doel in de audittrail; een document ophalen, vaststellen en terugsturen ook.',
+  },
+  // `GET /inkomen/betalingen`, de aansluiting, vrijgeven, opnieuw laten aanbieden en buiten het systeem betaald (bijstand-betalen.ts), en alles onder
+  // `/inkomen/betaalstop` (betalen-hervatten.ts). Nagekeken op 2026-12-27. De grondslag volgt inkomen-doelen.ts: B-007 art. 4:87 en 4:89.
+  bijstandBetalen: {
+    code: 'bijstand betalen',
+    uitleg:
+      'Je geeft betalingen van bijzondere bijstand vrij (Algemene wet bestuursrecht, art. 4:87 en 4:89). Je ziet aan wie, niet waarvoor.',
+    audit:
+      'Elke betaling die je ziet komt met dit doel in de audittrail, zonder bedrag of rekeningnummer; alles wat je ermee doet ook. Van de aansluiting staat er alleen welke maand je bekeek.',
+  },
+  bijstandteam: {
+    code: 'inkomen werk verdelen',
+    uitleg:
+      'Je ziet van de aanvragen van jouw teams de termijn, de stand en aan wie ze zijn toegewezen, niet van wie ze zijn ' +
+      'of wat erin staat (R-072 van inkomen).',
+    audit: 'Elk team en elke aanvraag in de lijst komt met dit doel in de audittrail; elke toewijzing ook.',
   },
   // Jeugd (R-041 van jeugd): `GET /jeugd/werkvoorraad`, `GET /jeugd/aanvragen/:id` en oppakken schrijven `jeugdhulp
   // beoordelen` (jeugdzaken-behandelen.ts); `GET /jeugd/teams` en toewijzen `jeugd werk verdelen` (jeugdwerk-verdelen.ts).
@@ -228,18 +362,36 @@ export const DOELEN = {
       'Je ziet van de aanvragen van jouw Jeugdteams de datums, de stand en bij wie ze liggen, niet de inhoud, en je ' +
       'verdeelt het werk (R-041 van jeugd).',
     audit:
-      'Elk team en elke aanvraag in de lijst komt met dit doel in de audittrail, elke toewijzing ook, en een poging die ' +
-      'de API inhoudelijk weigert.',
+      'Elk team en elke aanvraag in de lijst komt met dit doel in de audittrail, elke toewijzing en overdracht aan ' +
+      'een ander team ook, en een poging die de API inhoudelijk weigert.',
+  },
+  // Werk overdragen bij Jeugd (AUD-069), `/jeugd/team/overdragen`: `GET /jeugd/mijn-teams` en `POST /jeugd/teams/:team/overdragen`
+  // (jeugdwerk-verdelen.ts; nagekeken op 2026-12-25), met dezelfde regels als bij de Wmo hierboven.
+  jeugdOverdragen: {
+    code: 'jeugd werk verdelen',
+    uitleg:
+      'Je draagt het werk van een consulent over aan een andere consulent in hetzelfde Jeugdteam, met een reden (R-041 ' +
+      'van jeugd). Je ziet de namen van de consulenten van jouw teams, niet de inhoud van de aanvragen.',
+    audit:
+      'De namen komen per team met dit doel in de audittrail, elke overgedragen aanvraag ook, en een poging die de API ' +
+      'inhoudelijk weigert.',
   },
 } as const satisfies Record<string, Doel>;
 
 export function Doelbalk({ doel }: { doel: Doel }) {
+  const uitlegId = useId();
+  const [open, zetOpen] = useState(false);
   return (
-    <Mededeling soort="neutraal">
+    <div className="doelbalk">
       <p>
-        <strong>Doel: {doel.code}.</strong> {doel.uitleg}{' '}
-        {doel.audit ?? 'Deze raadpleging komt met dit doel in de audittrail.'}
+        <strong>Doel: {doel.code}.</strong> {doel.auditKort ?? 'Elke raadpleging komt in de audittrail.'}{' '}
+        <button type="button" aria-expanded={open} aria-controls={uitlegId} onClick={() => zetOpen(!open)}>
+          Meer over dit doel
+        </button>
       </p>
-    </Mededeling>
+      <p id={uitlegId} hidden={!open}>
+        {doel.uitleg} {doel.audit ?? 'Deze raadpleging komt met dit doel in de audittrail.'}
+      </p>
+    </div>
   );
 }

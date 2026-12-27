@@ -2,7 +2,6 @@ import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
-import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
@@ -93,7 +92,7 @@ export function Intrekformulier({
   }
 
   return (
-    <Kaart titel="Aanvraag intrekken">
+    <>
       {uitleg}
       {fout && (
         <Mededeling soort="fout" rol="alert">
@@ -144,7 +143,7 @@ export function Intrekformulier({
           Je legt vast dat de {wie} de aanvraag op {datum(dag)} introk, {intrekwegInWoorden(weg)}. {gevolg}
         </Bevestiging>
       )}
-    </Kaart>
+    </>
   );
 }
 

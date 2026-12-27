@@ -22,6 +22,7 @@ const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const fatima = { id: 'u-fatima', gemeente: vlietdorp, rollen: ['consulent'] };
 const M1: MeldingGegevens = {
   id: 'M-1',
+  zaaknummer: '2027-000001',
   meldingsdatum: '2026-11-02',
   toegewezenAan: 'u-fatima',
   status: 'nieuw',

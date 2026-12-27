@@ -7,6 +7,7 @@ import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-b
 import { InvoerMetReden, OngeldigeInvoer } from './melding-herverdelen.js';
 import type { Medewerker } from './poorten.js';
 import type { Verdeeltransacties } from './verdeelopslag.js';
+import { type Zaakverwijzing, zaakverwijzingen } from '../../zaakverwijzing.js';
 
 // R-010 Overdragen bij afwezigheid (docs/context/wmo-melding/regels.md; besluiten-briefing-c.md punt 5;
 // ADR-0027). De teamleider draagt in één opdracht het werk van een consulent in het eigen team over aan
@@ -37,8 +38,8 @@ export interface Overdrachtinvoer {
 export interface Overgedragen {
   readonly team: string;
   readonly consulent: string;
-  /** De overgedragen meldingen, op volgorde van ID. */
-  readonly meldingen: readonly string[];
+  /** De overgedragen meldingen, op volgorde van zaaknummer. */
+  readonly meldingen: readonly Zaakverwijzing[];
 }
 
 type Uitkomst = { readonly overgedragen: Overgedragen } | { readonly weigering: 'niet gevonden' | OngeldigeInvoer };
@@ -94,8 +95,8 @@ export class WerkOverdragen {
           }
           if (!(await opslag.teamrollenVan(team, naar)).includes('consulent')) return weiger('niet gevonden');
 
-          const meldingen = teOverdragen(await opslag.meldingenVan(team, van)).sort();
-          for (const id of meldingen) {
+          const meldingen = teOverdragen(await opslag.meldingenVan(team, van));
+          for (const id of meldingen.map((m) => m.id).sort()) {
             // Alles of niets: is één melding intussen gewijzigd, dan draait de fout de hele opdracht terug.
             if (!(await opslag.herverdeel(id, van, naar)))
               throw new Error('Een toewijzing veranderde tijdens het overdragen');
@@ -111,7 +112,7 @@ export class WerkOverdragen {
             await opslag.voegTaakToe({ soort: 'overdracht', melding: id });
             await opslag.schrijfAudit(regel('overdragen', 'melding', id));
           }
-          return { overgedragen: { team, consulent: naar, meldingen } };
+          return { overgedragen: { team, consulent: naar, meldingen: zaakverwijzingen(meldingen) } };
         }),
       bezet,
     );

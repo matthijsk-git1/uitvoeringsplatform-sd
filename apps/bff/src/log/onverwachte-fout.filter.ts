@@ -7,7 +7,7 @@ import {
   IntrinsicException,
 } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
-import { GEEN_GEMEENTE, logFout } from './log.js';
+import { GEEN_GEMEENTE, log } from './log.js';
 
 // Hetzelfde filter als in de API (`apps/api/src/log/onverwachte-fout.filter.ts`; besluit B9, #196 punt 3), zonder
 // `MeldingBezet`: dat is een fout van de API, die de BFF als 503 doorgeeft. De tekst die NestJS bij een onverwachte
@@ -71,6 +71,6 @@ export class OnverwachteFoutFilter extends BaseExceptionFilter {
     } catch {
       // Zonder te lezen sessie blijft het "-"; de fout zelf gaat voor.
     }
-    logFout(gemeente, `onverwachte fout bij ${verzoek.method ?? '?'} ${routeVan(verzoek)}`, fout);
+    log.fout(gemeente, `onverwachte fout bij ${verzoek.method ?? '?'} ${routeVan(verzoek)}`, fout);
   }
 }

@@ -13,7 +13,7 @@ function doelenPerRolUitRegels(): Record<string, string[]> {
   const r005 = /^## R-005 [\s\S]*?(?=^## )/m.exec(tekst)?.[0] ?? '';
   const lijst: Record<string, string[]> = {};
   for (const [, rol, rest] of r005.matchAll(
-    /^ {4}- (consulent|teamleider|toetser|besluitvormer|jeugdconsulent|jeugdteamleider|jeugdbesluitvormer|inwoner|beheerder|systeemactor|beheerrol): ([\s\S]*?)(?=\n {4}- |\n\n)/gm,
+    /^ {4}- (consulent|teamleider|toetser|besluitvormer|jeugdconsulent|jeugdteamleider|jeugdbesluitvormer|inkomensconsulent|inkomensteamleider|inkomensbesluitvormer|uitkeringsadministrateur|inwoner|beheerder|systeemactor|beheerrol): ([\s\S]*?)(?=\n {4}- |\n\n)/gm,
   )) {
     const code = { systeemactor: 'systeem', beheerrol: 'beheer' }[rol ?? ''] ?? rol ?? '';
     lijst[code] = [...(rest ?? '').matchAll(/`([^`]+)`/g)].map((m) => m[1] ?? '').sort();
@@ -45,6 +45,11 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['jeugdconsulent', 'jeugdhulp beoordelen'],
     ['jeugdteamleider', 'jeugd werk verdelen'],
     ['jeugdbesluitvormer', 'jeugdbesluit nemen'],
+    // Inkomen ook, met een vierde rol voor het betalen (R-072 van inkomen; AUD-104).
+    ['inkomensconsulent', 'bijstand beoordelen'],
+    ['inkomensteamleider', 'inkomen werk verdelen'],
+    ['inkomensbesluitvormer', 'inkomensbesluit nemen'],
+    ['uitkeringsadministrateur', 'bijstand betalen'],
     ['systeem', 'persoon koppelen'],
     ['systeem', 'werk verdelen'],
     ['systeem', 'kennisgeving sturen'],
@@ -52,10 +57,16 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['systeem', 'levering door aanbieder'],
     // ADR-0044, optie 2A: hetzelfde voor Jeugd, met een eigen doel (R-044 van jeugd).
     ['systeem', 'jeugdhulp laten leveren'],
+    // ADR-0048: bewaarde berekeningen narekenen, en verder niets van Inkomen (R-067 van inkomen).
+    ['systeem', 'berekeningen narekenen'],
+    // ADR-0049: het betaalproces biedt een vrijgegeven opdracht aan (R-069 van inkomen). Vrijgeven doet alleen de uitkeringsadministrateur.
+    ['systeem', 'bijstand betalen'],
     ['beheerder', 'toegang inrichten'],
+    // Kiezen welk team nieuwe zaken krijgt (R-023, AUD-017), en de inrichting bekijken (R-050, AUD-014).
+    ['beheerder', 'inrichting beheren'],
     ['beheer', 'toegang inrichten'],
     ['beheer', 'gegevens veiligstellen'],
-    // ADR-0051: alleen de beheerrol van de database, tot er een beheerscherm is (AUD-014).
+    // ADR-0051: al het andere van de inrichting wijzigt alleen de beheerrol van de database.
     ['beheer', 'inrichting beheren'],
   ] as const)('%s mag %s', (rol, doel) => {
     expect(toetsDoel([rol], doel)).toEqual({ regel: 'R-005', toegestaan: true, rol });
@@ -74,6 +85,9 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['inwoner', 'persoon koppelen'],
     ['systeem', 'onderzoek'],
     ['systeem', 'melden'],
+    ['systeem', 'bijstand beoordelen'],
+    ['inkomensconsulent', 'berekeningen narekenen'],
+    ['beheer', 'berekeningen narekenen'],
     ['systeem', 'termijnen bewaken'],
     ['inwoner', 'kennisgeving sturen'],
     ['consulent', 'kennisgeving sturen'],
@@ -82,7 +96,6 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['beheerder', 'werk verdelen'],
     ['beheerder', 'termijnen bewaken'],
     ['beheerder', 'gegevens veiligstellen'],
-    ['beheerder', 'inrichting beheren'],
     ['teamleider', 'inrichting beheren'],
     ['systeem', 'inrichting beheren'],
     ['beheer', 'onderzoek'],
@@ -123,6 +136,22 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['inwoner', 'jeugdhulp beoordelen'],
     ['beheerder', 'jeugd werk verdelen'],
     ['jeugdconsulent', 'jeugdhulp aanvragen'],
+    // Beoordelen, vaststellen en betalen zijn drie rollen (R-069 van inkomen), en geen rol van een ander domein krijgt een van deze doelen.
+    ['inkomensconsulent', 'inkomensbesluit nemen'],
+    ['inkomensconsulent', 'bijstand betalen'],
+    ['inkomensteamleider', 'bijstand beoordelen'],
+    ['inkomensbesluitvormer', 'bijstand beoordelen'],
+    ['inkomensbesluitvormer', 'bijstand betalen'],
+    ['uitkeringsadministrateur', 'bijstand beoordelen'],
+    ['uitkeringsadministrateur', 'inkomensbesluit nemen'],
+    ['consulent', 'bijstand beoordelen'],
+    ['jeugdconsulent', 'bijstand beoordelen'],
+    ['besluitvormer', 'inkomensbesluit nemen'],
+    ['teamleider', 'inkomen werk verdelen'],
+    ['beheerder', 'bijstand betalen'],
+    ['inwoner', 'bijstand beoordelen'],
+    ['inkomensconsulent', 'onderzoek'],
+    ['inkomensconsulent', 'jeugdhulp beoordelen'],
   ] as const)('%s mag %s niet', (rol, doel) => {
     expect(toetsDoel([rol], doel)).toEqual({ regel: 'R-005', toegestaan: false, rol: null });
   });
@@ -167,7 +196,12 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
   it('een rol van een medewerker heeft alleen doelen van het eigen domein of gedeelde', () => {
     const domeinVan = new Map<string, string | null>(DOELEN.map((d) => [d.code, d.domein]));
     for (const rol of MEDEWERKERSROLLEN) {
-      const eigen = rol.startsWith('jeugd') ? ['jeugd', null] : ['wmo', null];
+      const domein = rol.startsWith('jeugd')
+        ? 'jeugd'
+        : rol.startsWith('inkomen') || rol === 'uitkeringsadministrateur'
+          ? 'inkomen'
+          : 'wmo';
+      const eigen = [domein, null];
       for (const doel of DOELEN_PER_ROL[rol]) expect(eigen, `${rol}: ${doel}`).toContain(domeinVan.get(doel));
     }
   });

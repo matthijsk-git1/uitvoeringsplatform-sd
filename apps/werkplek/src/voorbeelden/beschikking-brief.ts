@@ -10,7 +10,7 @@ const { aanvraag, vast } = vastgesteldTeVersturen;
 
 export const beschikkingBrief: Beschikkingbrief = {
   aanvraag: aanvraag.id,
-  melding: aanvraag.melding,
+  zaaknummer: vastgesteldTeVersturen.zaaknummer,
   aan: 'Marieke Synthetisch',
   sjabloonversie: vast.sjabloonversie,
   dagtekening: '2026-11-24',

@@ -7,6 +7,7 @@ import {
   Inject,
   Param,
   Post,
+  Query,
   Res,
   StreamableFile,
 } from '@nestjs/common';
@@ -20,13 +21,15 @@ import {
   uitBase64,
 } from '../../../documentinhoud/adapters/http/bijlage.js';
 import { type BewaringBijEenDocument, bewaringBijEenDocument, Bewaringlezer } from '../../application/bewaring.js';
+import type { CliëntVanDeZaak } from '../../application/client-van-de-zaak.js';
 import {
   DocumentenBekijken,
   DocumentToevoegen,
   type DocumentVoorDeConsulent,
   DocumentVrijgeven,
 } from '../../application/documenten-consulent.js';
-import { alsHttpFout, leesMeldingId } from './werkvoorraad.controller.js';
+import type { Zaakkop } from '../../application/zaakkop.js';
+import { alsHttpFout, leesMeldingId, leesPeildatum } from './werkvoorraad.controller.js';
 
 // Documenten bij een melding voor de consulent (R-018; ADR-0030). Zod controleert alleen de vorm; of soort,
 // herkomst, onderwerp en inhoud kloppen, toetst de use case, zodat een invoerfout 422 met een auditregel
@@ -83,13 +86,20 @@ export class DocumentenController {
   async lijst(
     @HuidigeGebruiker() gebruiker: Gebruiker,
     @Param('id') id: unknown,
-  ): Promise<(DocumentVoorDeConsulent & { readonly bewaring: BewaringBijEenDocument | null })[]> {
+    @Query('peildatum') peildatum: unknown,
+  ): Promise<{
+    readonly zaaknummer: string;
+    readonly cliënt: CliëntVanDeZaak;
+    readonly zaakkop: Zaakkop;
+    readonly documenten: (DocumentVoorDeConsulent & { readonly bewaring: BewaringBijEenDocument | null })[];
+  }> {
     const meldingId = leesMeldingId(id);
+    const dag = leesPeildatum(peildatum);
     try {
-      const documenten = await this.bekijken.lijst(gebruiker, meldingId);
-      if (documenten.length === 0) return [];
+      const { zaaknummer, cliënt, zaakkop, documenten } = await this.bekijken.lijst(gebruiker, meldingId, dag);
+      if (documenten.length === 0) return { zaaknummer, cliënt, zaakkop, documenten: [] };
       const bewaring = bewaringBijEenDocument(await this.bewaring.vanMelding(gebruiker.gemeente, meldingId));
-      return documenten.map((d) => ({ ...d, bewaring }));
+      return { zaaknummer, cliënt, zaakkop, documenten: documenten.map((d) => ({ ...d, bewaring })) };
     } catch (fout) {
       throw alsHttpFout(fout);
     }

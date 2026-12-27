@@ -4,6 +4,7 @@ import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js
 import { AlVrijgegeven, DocumentenBekijken, DocumentToevoegen, DocumentVrijgeven } from './documenten-consulent.js';
 import { GeheugenDocumentopslag } from './geheugen-documentopslag.testhulp.js';
 import { InvoerMetReden } from './melding-herverdelen.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 
 // Golden case GC-067 en randgevallen bij documenten voor de consulent (R-018; besluiten-briefing-d.md punt
 // 7 en 11; ADR-0030). Gemeente Vlietdorp; ID's synthetisch [A]. M-1 is van P-1, toegewezen aan C-15,
@@ -18,15 +19,29 @@ function opzet(ids: string[] = ['DOC-1', 'DOC-2', 'DOC-3']) {
   // Schrijven zonder lock op de melding is een fout (ADR-0033).
   opslag.eisLock = true;
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
-    { id: 'M-2', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
+    {
+      id: 'M-2',
+      zaaknummer: '2027-000002',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   const volgende = [...ids];
   const nu = () => '2026-10-19T10:00:00.000Z';
   return {
     opslag,
     toevoegen: new DocumentToevoegen(opslag, opslag, nu, () => volgende.shift() ?? 'DOC-X'),
-    bekijken: new DocumentenBekijken(opslag, opslag),
+    bekijken: new DocumentenBekijken(opslag, opslag, () => kalenderdatum('2027-01-20')),
     vrijgeven: new DocumentVrijgeven(opslag, nu),
   };
 }
@@ -228,7 +243,9 @@ describe('documenten: randgevallen (R-018)', () => {
     });
     opslag.audit = [];
 
-    const lijst = await bekijken.lijst(C15, 'M-1');
+    const { zaaknummer, documenten: lijst } = await bekijken.lijst(C15, 'M-1');
+
+    expect(zaaknummer).toBe('2027-000001');
 
     expect(lijst.map((d) => [d.id, d.soort, d.zichtbaarVoorDeInwoner])).toEqual([
       ['DOC-1', 'offerte', 'nee'],

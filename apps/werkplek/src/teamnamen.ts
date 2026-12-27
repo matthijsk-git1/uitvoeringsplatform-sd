@@ -22,6 +22,8 @@ export interface Teamnamen {
   toegewezen(consulent: string | null): string;
   /** De naam van een consulent, of een omschrijving zonder ID: voor "nu bij" en na het herverdelen. */
   consulent(id: string): string;
+  /** Elke consulent van de eigen teams met een naam, één keer, voor het filter op de teamwerkvoorraad. */
+  consulenten: Keuze[];
   /** De consulenten van een team voor de keuzelijst, in de volgorde van de API; wie de melding nu heeft, met een opmerking. */
   keuzes(team: string, huidig: string | null): Keuze[];
 }
@@ -31,7 +33,7 @@ export type Zaakwoord = 'melding' | 'aanvraag';
 
 const ONBEKEND = 'Naam onbekend';
 
-/** De teams voor een keuzelijst, op naam; bij twee teams met dezelfde naam zegt de keuzelijst dat, zonder ID. */
+/** Teams of consulenten voor een keuzelijst, op naam; bij twee met dezelfde naam zegt de keuzelijst dat, zonder ID. */
 export function teamkeuzes(teams: readonly { readonly id: string; readonly naam: string }[]): Keuze[] {
   return teams.map((t, i) => {
     const zelfde = teams.filter((ander) => ander.naam === t.naam).length;
@@ -53,6 +55,7 @@ export function teamnamen(mijnTeams: MijnTeams, zaakwoord: Zaakwoord = 'melding'
       if (!namen.has(consulent)) return 'toegewezen, niet aan een consulent van jouw teams';
       return namen.get(consulent) ?? 'toegewezen, naam onbekend';
     },
+    consulenten: teamkeuzes([...namen].flatMap(([id, naam]) => (naam === null ? [] : [{ id, naam }]))),
     consulent(id) {
       if (!namen.has(id)) return 'een consulent buiten jouw teams';
       return namen.get(id) ?? 'een consulent zonder bekende naam';

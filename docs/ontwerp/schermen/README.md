@@ -44,13 +44,21 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad, Vijf meldingen, elk met een andere termijnstatus](werkplek/werkvoorraad--vol.png)
 
+#### De uitleg bij alle termijnen, met één knop aangezet
+
+![Werkvoorraad, De uitleg bij alle termijnen, met één knop aangezet](werkplek/werkvoorraad--met-uitleg.png)
+
+#### Vierenzestig meldingen: vijftien per pagina, hier de tweede
+
+![Werkvoorraad, Vierenzestig meldingen: vijftien per pagina, hier de tweede](werkplek/werkvoorraad--lange-lijst.png)
+
 #### Alleen meldingen in behandeling met een beslistermijn
 
 ![Werkvoorraad, Alleen meldingen in behandeling met een beslistermijn](werkplek/werkvoorraad--in-behandeling-beslistermijn.png)
 
-#### Vandaag geselecteerd, alleen 2026-000004 met de volledige termijnuitleg
+#### Vandaag geselecteerd, alleen 2026-000004
 
-![Werkvoorraad, Vandaag geselecteerd, alleen 2026-000004 met de volledige termijnuitleg](werkplek/werkvoorraad--vandaag.png)
+![Werkvoorraad, Vandaag geselecteerd, alleen 2026-000004](werkplek/werkvoorraad--vandaag.png)
 
 #### 2026-000550 valt buiten Vandaag. De consulent kan de zoekopdracht uitbreiden
 
@@ -550,6 +558,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teamwerkvoorraad, Een nummer en een teamnaam van echte lengte, en bladeren: Vorige kan nog niet en oogt lichter dan Volgende](werkplek/teamwerkvoorraad--echte-lengte.png)
 
+#### De datum van de melding en de uitleg bij alle termijnen, met één knop aangezet
+
+![Teamwerkvoorraad, De datum van de melding en de uitleg bij alle termijnen, met één knop aangezet](werkplek/teamwerkvoorraad--met-uitleg.png)
+
 #### Bij twee meldingen is de e-mail na 48 uur nog niet weg: het signaal boven de lijst, met alleen de nummers
 
 ![Teamwerkvoorraad, Bij twee meldingen is de e-mail na 48 uur nog niet weg: het signaal boven de lijst, met alleen de nummers](werkplek/teamwerkvoorraad--email-niet-verstuurd.png)
@@ -842,6 +854,18 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad Jeugd, Een aanvraag waarover al is besloten staat onderaan, met de taken die nog open zijn](werkplek/jeugd-werkvoorraad--besloten.png)
 
+#### Twintig aanvragen met elke termijnstatus: de aantallen bij de filters, en vijftien per pagina
+
+![Werkvoorraad Jeugd, Twintig aanvragen met elke termijnstatus: de aantallen bij de filters, en vijftien per pagina](werkplek/jeugd-werkvoorraad--lange-lijst.png)
+
+#### De datum van ontvangst en de uitleg bij alle termijnen, met één knop aangezet
+
+![Werkvoorraad Jeugd, De datum van ontvangst en de uitleg bij alle termijnen, met één knop aangezet](werkplek/jeugd-werkvoorraad--met-uitleg.png)
+
+#### Alleen de aanvragen waar binnen veertien dagen een besluit nodig is
+
+![Werkvoorraad Jeugd, Alleen de aanvragen waar binnen veertien dagen een besluit nodig is](werkplek/jeugd-werkvoorraad--let-op.png)
+
 #### Er is geen aanvraag aan jou toegewezen
 
 ![Werkvoorraad Jeugd, Er is geen aanvraag aan jou toegewezen](werkplek/jeugd-werkvoorraad--leeg.png)
@@ -1005,6 +1029,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Eén team: 2026-000042 in behandeling bij Jasmijn, 2026-000041 nog niet toegewezen
 
 ![Teamwerkvoorraad Jeugd, Eén team: 2026-000042 in behandeling bij Jasmijn, 2026-000041 nog niet toegewezen](werkplek/jeugd-team--vol.png)
+
+#### Twee teams in één lijst, met zoeken, filters en vijftien regels per pagina
+
+![Teamwerkvoorraad Jeugd, Twee teams in één lijst, met zoeken, filters en vijftien regels per pagina](werkplek/jeugd-team--lange-lijst.png)
+
+#### Toegewezen vanuit het filter Niet toegewezen: de aanvraag valt buiten de selectie, met de weg erheen
+
+![Teamwerkvoorraad Jeugd, Toegewezen vanuit het filter Niet toegewezen: de aanvraag valt buiten de selectie, met de weg erheen](werkplek/jeugd-team--niet-toegewezen-buiten-selectie.png)
 
 #### Bij één aanvraag is de e-mail na 48 uur nog niet weg: het signaal boven de teams
 

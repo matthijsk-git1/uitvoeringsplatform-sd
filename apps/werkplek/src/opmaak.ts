@@ -43,9 +43,11 @@ export const pogingZonderUitkomst = ({ uitkomstOnbekendOp: op }: { uitkomstOnbek
 export const weergavenaam = (gemeente: string): string =>
   gemeente.charAt(0).toUpperCase() + gemeente.slice(1).replace(/_/g, ' ');
 
-/** De termijnstatus in woorden (R-002), met de resterende dagen erbij. */
-export function termijn(melding: Werkvoorraadregel): string {
-  const { termijnstatus, resterendeDagen } = melding;
+/** De termijnstatus in woorden (R-002, en R-038 van jeugd), met de resterende dagen erbij. */
+export function termijn({
+  termijnstatus,
+  resterendeDagen,
+}: Pick<Werkvoorraadregel, 'termijnstatus' | 'resterendeDagen'>): string {
   // Na de eerste verstrekking loopt de termijn niet meer; de API geeft dan geen resterende dagen (besluit 9).
   if (termijnstatus === 'onderzoek uitgevoerd') return 'onderzoek uitgevoerd';
   if (termijnstatus === null || resterendeDagen === null) return 'onbekend';

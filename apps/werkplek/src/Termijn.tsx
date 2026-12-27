@@ -15,7 +15,12 @@ export function Termijn({ melding: m }: { melding: Werkvoorraadregel }) {
   );
 }
 
-export function TermijnBadge({ melding: m }: { melding: Werkvoorraadregel }) {
+/** De badge, in elke lijst en op de zaak gelijk. Bij Jeugd loopt er maar één termijn; die krijgt geen naam ervoor. */
+export function TermijnBadge({
+  melding: m,
+}: {
+  melding: Pick<Werkvoorraadregel, 'termijnstatus' | 'resterendeDagen'> & Partial<Pick<Werkvoorraadregel, 'termijn'>>;
+}) {
   if (!m.termijnstatus) return null;
   return (
     <DataBadge

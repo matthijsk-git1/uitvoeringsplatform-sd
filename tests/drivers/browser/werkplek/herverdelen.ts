@@ -38,8 +38,7 @@ async function openFormulier(
     .waitFor();
   if (await fout.isVisible()) throw new Error(`De teamwerkvoorraad: ${await fout.innerText()}`);
   const knop = tabel.getByRole('button', { name: new RegExp(`^(Toewijzen|Herverdelen) melding ${nummer}$`) });
-  const volgende = pagina.getByRole('button', { name: 'Volgende', exact: true });
-  while (!(await knop.count()) && (await volgende.isVisible()) && (await volgende.isEnabled())) await volgende.click();
+  await pagina.getByRole('searchbox', { name: 'Zoek op zaaknummer' }).fill(nummer);
   if ((await knop.count()) !== 1) throw new Error(`De teamwerkvoorraad biedt ${melding} niet aan om te herverdelen`);
   await knop.click();
   const formulier = pagina.getByRole('form', { name: new RegExp(`^Melding ${nummer} (toewijzen|herverdelen)$`) });

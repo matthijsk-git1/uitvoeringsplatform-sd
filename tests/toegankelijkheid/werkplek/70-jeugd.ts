@@ -6,7 +6,7 @@ import {
   zetJeugdaanvraagKlaarAlsTestgegeven,
 } from '../../drivers/database/testgegevens-via-de-database.ts';
 import { zaaknummerVan } from '../../drivers/database/zaaknummers.ts';
-import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
+import { type Scherm, TESTGEBRUIKERS, url, zoekZaak } from './scherm.ts';
 
 // De werkplek van Jeugd (R-041 van jeugd): Joost wijst een aanvraag van deze run toe aan Jasmijn, die haar opent, oppakt en
 // behandelt: de andere ouder, een blokkade, de beoordeling en een document (R-039, R-040, R-042), de woonplaats en het besluit
@@ -49,8 +49,9 @@ export const scherm: Scherm = {
       naam: 'jeugd: de teamwerkvoorraad, nog niet toegewezen',
       async zet(pagina) {
         await pagina.goto(url('/jeugd/team'));
+        await zoekZaak(pagina, nummer);
         await pagina
-          .getByRole('table', { name: new RegExp(`^Aanvragen van ${teamnaam(TEAM)} `) })
+          .getByRole('table', { name: /^Teamwerkvoorraad Jeugd/ })
           .getByRole('cell', { name: nummer, exact: true })
           .waitFor();
         await pagina.getByText('Doel: jeugd werk verdelen.', { exact: true }).waitFor();
@@ -97,6 +98,7 @@ export const scherm: Scherm = {
       wie: 'jeugdconsulent',
       async zet(pagina) {
         await pagina.goto(url('/jeugd'));
+        await zoekZaak(pagina, nummer);
         await oppakken(pagina).waitFor();
         await pagina.getByText('Doel: jeugdhulp beoordelen.', { exact: true }).waitFor();
       },

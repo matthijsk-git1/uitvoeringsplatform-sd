@@ -1,0 +1,176 @@
+/* De delen van een werkvoorraad (Lijstdelen.tsx): op 1280 bij 720 staan er minstens vijf zaken in beeld (AUD-059). */
+.lijstfilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.lijstfilters .uitvoeringsplatform-veld {
+  flex: 1 1 12rem;
+  max-inline-size: 18rem;
+  min-inline-size: 0;
+  margin: 0;
+}
+
+/* Naast de keuzerondjes blijft er zo ruimte voor de knoppen; op een telefoon is het veld zo breed als het scherm. */
+.lijstfilters .uitvoeringsplatform-veld:has(+ .uitvoeringsplatform-keuzegroep) {
+  flex-basis: 13rem;
+  max-inline-size: 14rem;
+}
+
+.lijstfilters .uitvoeringsplatform-keuzegroep ~ .uitvoeringsplatform-veld {
+  flex-basis: 9rem;
+}
+
+@media (max-width: 52rem) {
+  .lijstfilters .uitvoeringsplatform-veld.uitvoeringsplatform-veld {
+    flex-basis: 16rem;
+    max-inline-size: none;
+  }
+}
+
+.lijstfilters :is(.uitvoeringsplatform-veld label, legend) {
+  font-size: 0.875rem;
+}
+
+.lijstfilters .uitvoeringsplatform-keuzelijst {
+  min-block-size: var(--nl-button-min-block-size);
+  border-radius: var(--nl-button-border-radius);
+}
+
+/* De termijnkeuzes zijn zo breed als hun woord, zodat ze naast het zoekveld passen. */
+.lijstfilters .uitvoeringsplatform-keuzegroep {
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.lijstfilters .uitvoeringsplatform-keuzegroep .uitvoeringsplatform-keuzegroep__optie {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  padding: 0.375rem 0.75rem;
+}
+
+.lijstfilters__meer {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.lijstfilters__meer[hidden] {
+  display: none;
+}
+
+.lijstfilters__aantal {
+  display: inline-block;
+  min-inline-size: 1.5rem;
+  margin-inline-start: 0.25rem;
+  padding-inline: 0.375rem;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background-color: var(--nl-data-badge-background-color);
+  color: var(--uitvoeringsplatform-color-text);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+/* Titel links, aantal en uitleg rechts op dezelfde regel; op een smal scherm onder elkaar. */
+.lijst > .uitvoeringsplatform-kaart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 1.5rem;
+}
+
+.lijst > .uitvoeringsplatform-kaart > * {
+  flex: 1 1 100%;
+  min-inline-size: 0;
+}
+
+.lijst > .uitvoeringsplatform-kaart > .uitvoeringsplatform-kaart__kop {
+  flex: 0 1 auto;
+}
+
+.lijst > .uitvoeringsplatform-kaart > .lijst__kop {
+  flex: 0 1 auto;
+  margin: 0 0 0.75rem;
+  margin-inline-start: auto;
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+  font-size: 0.875rem;
+}
+
+/* Een knop die leest als een link in de regel, zoals in de doelbalk; minstens 24 pixels hoog (WCAG 2.2, 2.5.8). */
+.lijst__kop button {
+  min-block-size: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--nl-link-color);
+  text-decoration: underline;
+  text-underline-offset: var(--nl-link-text-underline-offset);
+  cursor: pointer;
+}
+
+.lijst__kop button:hover {
+  color: var(--nl-link-hover-color);
+  text-decoration-thickness: var(--nl-link-hover-text-decoration-thickness);
+}
+
+.lijst__bladeren {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: end;
+  gap: 0.75rem;
+  padding-block-start: 0.75rem;
+}
+
+.lijst__bladeren span {
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+  font-size: 0.875rem;
+}
+
+/* Op een smal scherm staat de termijn naast het zaaknummer: het nummer houdt zijn hele breedte. */
+@container tabel (max-width: 56rem) {
+  .lijst .uitvoeringsplatform-tabel--overzicht > tbody > tr:not(.uitvoeringsplatform-tabel__onder) {
+    grid-template-columns: minmax(min-content, 1fr) fit-content(72%);
+  }
+
+  /* Met uitleg erbij is die plek te smal: dan staat de termijn onder het nummer, over de hele breedte. */
+  .lijst .uitvoeringsplatform-tabel--overzicht .uitvoeringsplatform-tabel__accent:has(> .uitvoeringsplatform-uitleg) {
+    grid-area: auto;
+    grid-column: 1 / -1;
+    justify-self: start;
+    max-inline-size: none;
+  }
+}
+
+/* Lage regels: een regel met een knop is 52 pixels. */
+@container tabel (min-width: 56.01rem) {
+  .lijst .uitvoeringsplatform-tabel--overzicht > thead > tr > th {
+    padding-block: 0.375rem;
+  }
+
+  .lijst .uitvoeringsplatform-tabel--overzicht > tbody > tr:not(.uitvoeringsplatform-tabel__onder) > td {
+    block-size: 3.25rem;
+    padding-block: 0.1875rem;
+    box-sizing: border-box;
+  }
+
+  .lijst .uitvoeringsplatform-tabel__knoppen {
+    justify-content: end;
+  }
+}
+
+@container tabel (min-width: 64rem) {
+  .lijst .uitvoeringsplatform-termijn {
+    white-space: nowrap;
+  }
+}

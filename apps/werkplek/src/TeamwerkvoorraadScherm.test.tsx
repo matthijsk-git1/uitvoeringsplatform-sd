@@ -58,10 +58,12 @@ describe('teamwerkvoorraad (ingelogd als teamleider)', () => {
     expect(await kolom('Team')).toEqual(['Team Noord', 'Team Zuid', 'Team Noord', 'Team Noord']);
     expect(await kolom('Status')).toEqual(['in behandeling', 'nieuw', 'nieuw', 'in behandeling']);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Toon uitleg bij de termijnen' }));
     const m3 = within((await rijen())[2] as HTMLElement);
     expect(m3.getByText('12 oktober 2026')).toBeDefined();
     expect(m3.getByText('23 november 2026')).toBeDefined();
     expect(m3.getByText('let op, nog 7 dagen')).toBeDefined();
+    expect(m3.getByText(/^Gemeld op/)).toBeDefined();
     expect(m3.getByText(/zes weken na de melding van 12 oktober 2026 \(Wmo 2015, art\. 2\.3\.2\)/)).toBeDefined();
   });
 
@@ -206,7 +208,7 @@ describe('peildatum in de URL van de teamwerkvoorraad', () => {
   });
 });
 
-it('bladert door 312 meldingen en combineert drie filters zonder extra raadpleging', async () => {
+it('bladert door 312 meldingen en combineert zoeken en drie filters zonder extra raadpleging', async () => {
   bff.ingelogd(teamleider);
   window.history.replaceState({}, '', '/team');
   bff.routes['GET /api/mijn-teams'] = ok(mijnTeams);
@@ -229,11 +231,18 @@ it('bladert door 312 meldingen en combineert drie filters zonder extra raadplegi
     fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
   kies('Team', 'zuid');
   kies('Termijn', 'vandaag');
-  kies('Toewijzing', 'nee');
+  kies('Consulent', 'niemand');
   expect(await kolom('Melding')).toEqual(['2026-000004']);
-  kies('Toewijzing', 'ja');
+  expect(screen.getByRole('option', { name: 'Team Zuid (1)' })).toBeDefined();
+  expect(screen.getByRole('option', { name: 'Vandaag (1)' })).toBeDefined();
+  expect(screen.getByRole('option', { name: 'Fatima Synthetisch (0)' })).toBeDefined();
+  kies('Consulent', 'C-15');
   expect(screen.getByText(/Geen meldingen met deze filters/)).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: 'Filters wissen' }));
   expect((await kolom('Melding'))[0]).toBe('2025-000000');
+  expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Zoek op zaaknummer' }));
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: '2025-307' } });
+  expect(await kolom('Melding')).toEqual(['2025-000307']);
+  expect(screen.getByText(/^1 van 312 meldingen/)).toBeDefined();
   expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/'))).toHaveLength(2);
 });

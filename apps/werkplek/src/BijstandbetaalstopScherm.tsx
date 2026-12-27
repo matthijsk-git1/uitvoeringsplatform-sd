@@ -268,7 +268,7 @@ function Koppelen({
   onKlaar: (bericht: string) => Promise<void>;
   onAnnuleren: () => void;
 }) {
-  const { bezig, doe, foutBij, melding, formulier } = useBijstandshandeling(VELDEN, NIET_GEVONDEN);
+  const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling(VELDEN, NIET_GEVONDEN);
   const [keuze, zetKeuze] = useState<string>();
   const [nummer, zetNummer] = useState('');
 
@@ -304,7 +304,7 @@ function Koppelen({
           ]}
           gekozen={keuze}
           fout={foutBij('keuze')}
-          onKies={zetKeuze}
+          onKies={tenzijBezig(zetKeuze)}
         />
       </div>
       {keuze === ANDER && (
@@ -316,7 +316,7 @@ function Koppelen({
                 type="text"
                 autoComplete="off"
                 value={nummer}
-                onChange={(e) => zetNummer(e.target.value)}
+                onChange={(e) => tenzijBezig(zetNummer)(e.target.value)}
               />
             )}
           </Veld>

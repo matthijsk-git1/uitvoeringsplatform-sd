@@ -241,7 +241,7 @@ function Afhandelen({
   onVastgelegd: (vervolg: Bijstandsvervolg, bericht: string) => void;
   onAnnuleren: () => void;
 }) {
-  const { bezig, doe, foutBij, melding, formulier } = useBijstandshandeling(['toelichting']);
+  const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling(['toelichting']);
   const [toelichting, zetToelichting] = useState('');
   useWaarschuwBijVertrek(toelichting !== '');
 
@@ -273,7 +273,7 @@ function Afhandelen({
                 rows={4}
                 readOnly={bezig}
                 value={toelichting}
-                onChange={(e) => zetToelichting(e.target.value)}
+                onChange={(e) => tenzijBezig(zetToelichting)(e.target.value)}
               />
             )}
           </Veld>

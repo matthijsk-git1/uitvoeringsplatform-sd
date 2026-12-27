@@ -117,7 +117,7 @@ function OpnieuwAanbieden({ betaling, onKlaar, onAnnuleren }: Props) {
 const VELDEN = ['datum', 'betaaldOp', 'toelichting'] as const;
 
 function Afhandelen({ betaling, onKlaar, onAnnuleren }: Props) {
-  const { bezig, doe, foutBij, melding, formulier } = useBijstandshandeling(VELDEN, NIET_GEVONDEN);
+  const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling(VELDEN, NIET_GEVONDEN);
   const [dag, zetDag] = useState('');
   const [toelichting, zetToelichting] = useState('');
   useWaarschuwBijVertrek(toelichting !== '');
@@ -150,7 +150,7 @@ function Afhandelen({ betaling, onKlaar, onAnnuleren }: Props) {
             label="Dag waarop de gemeente betaalde"
             fout={foutBij('datum') ?? foutBij('betaaldOp')}
             waarde={dag}
-            onWijzig={zetDag}
+            onWijzig={tenzijBezig(zetDag)}
           />
         </div>
       </div>
@@ -167,7 +167,7 @@ function Afhandelen({ betaling, onKlaar, onAnnuleren }: Props) {
               rows={3}
               value={toelichting}
               readOnly={bezig}
-              onChange={(e) => zetToelichting(e.target.value)}
+              onChange={(e) => tenzijBezig(zetToelichting)(e.target.value)}
             />
           )}
         </Veld>

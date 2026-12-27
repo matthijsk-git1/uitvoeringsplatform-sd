@@ -105,7 +105,7 @@ const alsOpties = <W extends string>(waarden: readonly W[]) =>
   waarden.map((waarde) => ({ waarde, label: hoofdletter(waarde) }));
 
 function Formulier({ vervolg, onVastgelegd, onAnnuleren }: Vervolgprops & { onAnnuleren: () => void }) {
-  const { bezig, doe, foutBij, melding, formulier } = useBijstandshandeling(VELDEN);
+  const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling(VELDEN);
   const [wat, zetWat] = useState<NieuwVervolg['soort']>();
   const [vervangt, zetVervangt] = useState<string>();
   const [bedrag, zetBedrag] = useState('');
@@ -194,10 +194,10 @@ function Formulier({ vervolg, onVastgelegd, onAnnuleren }: Vervolgprops & { onAn
           opties={WAT}
           gekozen={wat}
           fout={foutBij('wat')}
-          onKies={(gekozen) => {
+          onKies={tenzijBezig((gekozen) => {
             zetWat(gekozen);
             zetVervangt(undefined);
-          }}
+          })}
         />
       </div>
       {wat && (
@@ -216,7 +216,7 @@ function Formulier({ vervolg, onVastgelegd, onAnnuleren }: Vervolgprops & { onAn
                 ]}
                 gekozen={vervangt}
                 fout={foutBij('vervangt')}
-                onKies={zetVervangt}
+                onKies={tenzijBezig(zetVervangt)}
               />
             </div>
           )}
@@ -229,7 +229,7 @@ function Formulier({ vervolg, onVastgelegd, onAnnuleren }: Vervolgprops & { onAn
                   verbetering && { uitleg: 'In euro’s. Kreeg de inwoner dit geld toch niet, vul dan 0 in.' })}
                 fout={foutBij('bedrag')}
                 waarde={bedrag}
-                onWijzig={zetBedrag}
+                onWijzig={tenzijBezig(zetBedrag)}
               />
             </div>
           )}
@@ -242,7 +242,7 @@ function Formulier({ vervolg, onVastgelegd, onAnnuleren }: Vervolgprops & { onAn
                   opties={alsOpties(TOEVOEGINGSOORTEN)}
                   gekozen={soort}
                   fout={foutBij('soort')}
-                  onKies={zetSoort}
+                  onKies={tenzijBezig(zetSoort)}
                 />
               </div>
               <div data-veld="verlaging">
@@ -252,7 +252,7 @@ function Formulier({ vervolg, onVastgelegd, onAnnuleren }: Vervolgprops & { onAn
                   opties={JA_NEE}
                   gekozen={verlaging}
                   fout={foutBij('verlaging')}
-                  onKies={zetVerlaging}
+                  onKies={tenzijBezig(zetVerlaging)}
                 />
               </div>
             </Veldenrij>
@@ -265,7 +265,7 @@ function Formulier({ vervolg, onVastgelegd, onAnnuleren }: Vervolgprops & { onAn
                 opties={TERUGBETALERS.map((t) => ({ waarde: t, label: `De ${t}` }))}
                 gekozen={betaaldDoor}
                 fout={foutBij('betaaldDoor')}
-                onKies={zetBetaaldDoor}
+                onKies={tenzijBezig(zetBetaaldDoor)}
               />
             </div>
           )}
@@ -277,7 +277,7 @@ function Formulier({ vervolg, onVastgelegd, onAnnuleren }: Vervolgprops & { onAn
                 opties={alsOpties(INTREKKINGSREDENEN)}
                 gekozen={intrekking}
                 fout={foutBij('intrekking')}
-                onKies={zetIntrekking}
+                onKies={tenzijBezig(zetIntrekking)}
               />
             </div>
           )}
@@ -287,7 +287,7 @@ function Formulier({ vervolg, onVastgelegd, onAnnuleren }: Vervolgprops & { onAn
               label={DATUMLABEL[wat]}
               fout={foutBij('datum')}
               waarde={dag}
-              onWijzig={zetDag}
+              onWijzig={tenzijBezig(zetDag)}
             />
           </div>
           {wat === 'teruggave' && (
@@ -297,7 +297,7 @@ function Formulier({ vervolg, onVastgelegd, onAnnuleren }: Vervolgprops & { onAn
               uitleg={`Bijvoorbeeld een brief van de Raad, met de datum. Hoogstens ${MAX_STUK} tekens.`}
               fout={foutBij('stuk')}
               waarde={stuk}
-              onWijzig={zetStuk}
+              onWijzig={tenzijBezig(zetStuk)}
             />
           )}
           {wat === 'besluit van de Raad' && (
@@ -306,7 +306,7 @@ function Formulier({ vervolg, onVastgelegd, onAnnuleren }: Vervolgprops & { onAn
               label="Kenmerk van de Raad"
               fout={foutBij('kenmerk')}
               waarde={kenmerk}
-              onWijzig={zetKenmerk}
+              onWijzig={tenzijBezig(zetKenmerk)}
             />
           )}
           <div data-veld="bekendOp">
@@ -315,7 +315,7 @@ function Formulier({ vervolg, onVastgelegd, onAnnuleren }: Vervolgprops & { onAn
               label="Dag waarop de gemeente dit hoorde"
               fout={foutBij('bekendOp')}
               waarde={bekendOp}
-              onWijzig={zetBekendOp}
+              onWijzig={tenzijBezig(zetBekendOp)}
             />
           </div>
         </>

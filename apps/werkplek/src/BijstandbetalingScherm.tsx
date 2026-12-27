@@ -143,7 +143,7 @@ function Rekeningnummer({
   betaling: Bijstandsrekening;
   onVastgelegd: (betaling: Bijstandsrekening, bericht: string) => void;
 }) {
-  const { bezig, doe, foutBij, melding, formulier } = useBijstandshandeling(['rekeningnummer']);
+  const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling(['rekeningnummer']);
   const [nummer, zetNummer] = useState('');
   const vervangen = betaling.mogelijk === 'vervangen';
 
@@ -190,7 +190,7 @@ function Rekeningnummer({
                 autoComplete="off"
                 spellCheck={false}
                 value={nummer}
-                onChange={(e) => zetNummer(e.target.value)}
+                onChange={(e) => tenzijBezig(zetNummer)(e.target.value)}
               />
             )}
           </Veld>

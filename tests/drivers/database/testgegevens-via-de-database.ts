@@ -43,6 +43,8 @@ import {
   gemeentecode,
   gemeenteVan,
   geplandeOndertekeningen,
+  geplandeProducten,
+  nieuweAanbieders,
   gemeenteVanTeam,
   idUitSpecificatie,
   idVanTeam,
@@ -1044,6 +1046,21 @@ async function trekDeGeplandeOndertekeningenIn(): Promise<void> {
   }
 }
 
+/** Wat dit scenario met het aanbod deed (R-075): wat gepland staat gaat niet door, en een aanbieder zonder product gaat weer weg. */
+async function herstelHetAanbod(): Promise<void> {
+  for (const { gemeente, voorziening, dag } of geplandeProducten.splice(0)) {
+    // Alleen als de laatste vastlegging voor die dag nog staat: het scenario kan haar zelf al hebben ingetrokken.
+    await sql`insert into voorziening_product (voorziening, aanbieder, categorie, code, geldt_van, ingetrokken)
+      select voorziening, aanbieder, categorie, code, geldt_van, true from (
+        select p.* from voorziening_product p join voorziening v on v.id = p.voorziening
+        where v.naam = ${voorziening} and p.geldt_van = ${dag}::date order by p.id desc limit 1) laatste
+      where not ingetrokken`.execute(alsBeheerder(gemeente));
+  }
+  for (const { gemeente, agbCode } of nieuweAanbieders.splice(0)) {
+    await alsBeheerder(gemeente).deleteFrom('aanbieder').where('agb_code', '=', agbCode).execute();
+  }
+}
+
 /**
  * Wie een regel in de geschiedenis schreef, of wie er lid werd: een naam uit de specificatie, "het beheer" (de
  * beheerrol, zoals de testgegevens) of "een ander". Alleen de medewerkers en inwoners die het scenario noemt.
@@ -1438,6 +1455,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       await ruimDeTeamledenOp();
       await ruimDeTeamsVanHetScenarioOp();
       await trekDeGeplandeOndertekeningenIn();
+      await herstelHetAanbod();
       await herstelDeAanbieders();
     } finally {
       await herstelRollen();

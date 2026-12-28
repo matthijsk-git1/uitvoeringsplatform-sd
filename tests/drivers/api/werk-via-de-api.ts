@@ -51,6 +51,8 @@ import {
   gebruikersnaam,
   gemeenteVan,
   geplandeOndertekeningen,
+  geplandeProducten,
+  nieuweAanbieders,
   idUitSpecificatie,
   isVanDitScenario,
   idVanTeam,
@@ -699,6 +701,64 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     return beheeruitkomst(await this.#vraag(pad, 'POST', { ingangsdag: dagInNederland(overDagen) }), `POST ${pad}`);
   }
 
+  async #aanbod(): Promise<Aanbodoverzicht> {
+    const antwoord = await this.#vraag(AANBOD);
+    if (antwoord.status !== 200) throw new Error(`GET ${AANBOD}: ${antwoord.status}`);
+    return (await antwoord.json()) as Aanbodoverzicht;
+  }
+
+  async #voorziening(naam: string): Promise<Aanbodoverzicht['voorzieningen'][number]> {
+    const voorziening = (await this.#aanbod()).voorzieningen.find((v) => v.naam === naam);
+    if (voorziening === undefined) throw new Error(`Voorziening ${naam} staat niet in het aanbod`);
+    return voorziening;
+  }
+
+  async aanbiedersInHetAanbod(): Promise<readonly string[]> {
+    return (await this.#aanbod()).aanbieders.map((a) => a.naam);
+  }
+
+  async voegAanbiederToe(naam: string, agbCode: string): Promise<UitkomstBeheer> {
+    nieuweAanbieders.push({ gemeente: gemeenteVan(this.#consulent), agbCode });
+    return beheeruitkomst(
+      await this.#vraag(AANBOD, 'POST', { soort: 'aanbieder toevoegen', naam, agbCode }),
+      `POST ${AANBOD}`,
+    );
+  }
+
+  async productcodeVan(voorziening: string, overDagen: number): Promise<string | null> {
+    const { nu, gepland } = await this.#voorziening(voorziening);
+    if (overDagen === 0) return nu?.code ?? null;
+    return gepland.find(({ ingangsdag }) => ingangsdag === dagInNederland(overDagen))?.code ?? null;
+  }
+
+  async wijzigProductcode(voorziening: string, code: string, overDagen: number): Promise<UitkomstBeheer> {
+    const { id, nu } = await this.#voorziening(voorziening);
+    if (nu === null) throw new Error(`Voorziening ${voorziening} heeft nu geen product`);
+    const ingangsdag = dagInNederland(overDagen);
+    if (overDagen > 0) geplandeProducten.push({ gemeente: gemeenteVan(this.#consulent), voorziening, dag: ingangsdag });
+    const { aanbieder, categorie } = nu;
+    return beheeruitkomst(
+      await this.#vraag(AANBOD, 'POST', {
+        soort: 'product wijzigen',
+        voorziening: id,
+        aanbieder,
+        categorie,
+        code,
+        ingangsdag,
+      }),
+      `POST ${AANBOD}`,
+    );
+  }
+
+  async trekProductwijzigingIn(voorziening: string, overDagen: number): Promise<UitkomstBeheer> {
+    const van = { domein: 'wmo', voorziening: (await this.#voorziening(voorziening)).id };
+    const ingangsdag = dagInNederland(overDagen);
+    return beheeruitkomst(
+      await this.#vraag(AANBOD, 'POST', { soort: 'geplande wijziging intrekken', van, ingangsdag }),
+      `POST ${AANBOD}`,
+    );
+  }
+
   async teamsVanDeGemeente(): Promise<readonly TeamVoorDeBeheerder[]> {
     const antwoord = await this.#vraag('/beheer/teams');
     if (antwoord.status !== 200) throw new Error(`GET /beheer/teams: ${antwoord.status}`);
@@ -1049,6 +1109,18 @@ const ONDERTEKENING_WMO = '/beheer/inrichting/ondertekening/wmo';
 interface Ondertekeningsoverzicht {
   nu: { functie: string | null; mandaatbesluit: string | null };
   gepland: { ingangsdag: string; functie: string | null }[];
+}
+
+const AANBOD = '/beheer/inrichting/aanbod';
+/** Wat deze driver ervan leest (`AANBOD_VELDEN` in apps/api/src/beheer/application/aanbod-beheren.ts). */
+interface Aanbodoverzicht {
+  aanbieders: { naam: string }[];
+  voorzieningen: {
+    id: string;
+    naam: string;
+    nu: { aanbieder: string; categorie: string; code: string } | null;
+    gepland: { ingangsdag: string; code: string }[];
+  }[];
 }
 
 /** De vaste redenen van een 422 bij het beheer (`BEHEERFOUTEN` in apps/api/src/beheer/domain/beheer.ts). */

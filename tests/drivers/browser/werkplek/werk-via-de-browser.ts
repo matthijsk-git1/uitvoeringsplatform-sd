@@ -46,6 +46,7 @@ import { gemeenteVan } from '../../context.ts';
 import * as afgerondscherm from './afgerond.ts';
 import * as afwezigheidscherm from './afwezigheid.ts';
 import * as beheerscherm from './beheer.ts';
+import * as aanbodscherm from './aanbod.ts';
 import * as inrichtingscherm from './inrichting.ts';
 import * as besluitscherm from './besluit.ts';
 import { logIn, nieuweContext } from './browser.ts';
@@ -272,6 +273,27 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   trekOndertekeningVanDeWmoIn(overDagen: number): Promise<UitkomstBeheer> {
     return inrichtingscherm.trekOndertekeningVanDeWmoIn(this.#ingelogd, overDagen);
+  }
+
+  aanbiedersInHetAanbod(): Promise<readonly string[]> {
+    return aanbodscherm.aanbiedersInHetAanbod(this.#ingelogd);
+  }
+
+  voegAanbiederToe(naam: string, agbCode: string): Promise<UitkomstBeheer> {
+    return aanbodscherm.voegAanbiederToe(this.#ingelogd, naam, agbCode, gemeenteVan(this.#consulent));
+  }
+
+  productcodeVan(voorziening: string, overDagen: number): Promise<string | null> {
+    return aanbodscherm.productcodeVan(this.#ingelogd, voorziening, overDagen);
+  }
+
+  wijzigProductcode(voorziening: string, code: string, overDagen: number): Promise<UitkomstBeheer> {
+    const gemeente = gemeenteVan(this.#consulent);
+    return aanbodscherm.wijzigProductcode(this.#ingelogd, voorziening, code, overDagen, gemeente);
+  }
+
+  trekProductwijzigingIn(voorziening: string, overDagen: number): Promise<UitkomstBeheer> {
+    return aanbodscherm.trekProductwijzigingIn(this.#ingelogd, voorziening, overDagen);
   }
 
   maakTeam(team: string): Promise<UitkomstBeheer> {

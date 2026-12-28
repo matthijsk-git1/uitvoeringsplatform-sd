@@ -5,7 +5,7 @@ name: uitvoeringsplatform-sd
 services:
   postgres:
     # Tag plus digest; Dependabot houdt beide bij.
-    image: postgres:19.0@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553
+    image: postgres:19.0@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
     restart: unless-stopped
     # Zoals in het cluster (ADR-0050, aanvulling 2026-12-26; verbindingen.test.ts).
     command: [postgres, -c, max_connections=200]
@@ -79,7 +79,7 @@ services:
     # SeaweedFS (ADR-0030): de inhoud van documenten, per gemeente een bucket met Object Lock.
     # Tag plus digest; Dependabot houdt beide bij. Het image is keyless ondertekend door de
     # release-workflow van seaweedfs/seaweedfs (scripts/cluster/op.sh controleert dat).
-    image: chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
     restart: unless-stopped
     # Niet als root: de gebruiker seaweed uit het image, eigenaar van /data (een nieuw volume neemt
     # dat over).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { aanvragenMogelijkOp, bevestigOntvangstAanvraag, toetsRegistratie } from './aanvraag.js';
 
 const dag = kalenderdatum;
@@ -27,7 +27,7 @@ describe('R-025 de aanvraag', () => {
       });
     });
 
-    it('een verslag van na de aanvraagdatum telt niet; een verstreken onderzoekstermijn wel (V-E4)', () => {
+    it('een verslag van na de aanvraagdatum telt niet; een verstreken onderzoekstermijn wel (GC-132)', () => {
       expect(aanvragenMogelijkOp(dag('2027-02-23'), dag('2027-03-02'), EINDE)).toEqual({
         mogelijk: true,
         reden: 'onderzoekstermijn voorbij',
@@ -54,7 +54,7 @@ describe('R-025 de aanvraag', () => {
       });
     });
 
-    it('de dag van ontvangst ligt niet na de peildatum (V-E6)', () => {
+    it('de dag van ontvangst ligt niet na de peildatum (GC-134)', () => {
       expect(toetsRegistratie({ ...invoer, dagVanOntvangst: '2027-02-10' }, peildatum).geldig).toBe(true);
       expect(toetsRegistratie({ ...invoer, dagVanOntvangst: '2027-02-11' }, peildatum)).toEqual({
         geldig: false,
@@ -70,7 +70,7 @@ describe('R-025 de aanvraag', () => {
     });
   });
 
-  it('de ontvangstbevestiging noemt de voorziening en de uiterste datum van de beslissing, met de bronnen (V-E1)', () => {
+  it('de ontvangstbevestiging noemt de voorziening en de uiterste datum van de beslissing, met de bronnen (GC-129)', () => {
     const bevestiging = bevestigOntvangstAanvraag({
       aanvraagdatum: dag('2027-02-08'),
       ontvangenOp: '2027-02-08T09:15:00.000Z',

@@ -1,0 +1,7 @@
+app
+kennisgever
+teambeheer
+ketenverzender
+vernietiger
+inkomen
+betaler

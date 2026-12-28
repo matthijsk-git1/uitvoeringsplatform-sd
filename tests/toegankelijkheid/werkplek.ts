@@ -1,6 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page, Request } from 'playwright';
 import { legVast, nieuwScenario } from '../drivers/context.ts';
+import { BeheerInkomenstestgegevensViaDeDatabase } from '../drivers/database/inkomenstestgegevens.ts';
 import { BeheerTestgegevensViaDeDatabase, sluitDatabases } from '../drivers/database/testgegevens-via-de-database.ts';
 import {
   bewaarSporen,
@@ -9,6 +10,7 @@ import {
   nieuweContext,
   sluitBrowser,
 } from '../drivers/browser/werk-via-de-browser.ts';
+import { formatenVoor } from './formaten.ts';
 import { alleSchermen, type Gebruiker, TESTGEBRUIKERS } from './werkplek/scherm.ts';
 
 // Geautomatiseerde toegankelijkheidscheck van de werkplek (PoC-plan week 2, ADR-0006): axe op
@@ -20,6 +22,9 @@ import { alleSchermen, type Gebruiker, TESTGEBRUIKERS } from './werkplek/scherm.
 // op de volgorde van hun nummer, en per scherm de toestanden op volgorde.
 
 const NORMEN = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+const FORMATEN = formatenVoor(process.env['AXE_FORMATEN']);
+// Een groene run zegt alleen iets over wat hij controleerde (LES-0003).
+console.log(`Formaten: ${FORMATEN.map((formaat) => `${formaat.naam} (${formaat.breedte} pixels breed)`).join(' en ')}`);
 
 let overtredingen = 0;
 
@@ -27,7 +32,7 @@ let overtredingen = 0;
 // (`Doelbalk.tsx`), maar het doel in de audit zet de API. Per toestand merken we de audittrail van de gemeente vóór
 // `zet`, en lezen daarna de nieuwe auditregels van deze gebruiker. Staat er een doelbalk op het scherm, dan moet de
 // laatste auditregel, en elke andere die erbij kwam, een doel hebben dat de balk noemt: de code ("Doel: …") of de
-// zin over de audit (zoals "werk verdelen" op de teamwerkvoorraad). Zonder balk of zonder nieuwe regel valt er niets
+// zin over de audit (zoals "werk verdelen" op de teamwerkvoorraad), ook als die nog dichtgeklapt is. Zonder balk of zonder nieuwe regel valt er niets
 // te vergelijken. Verandert de API het doel van een route, dan faalt deze check in plaats van dat de balk stil fout is.
 let doelbalkVergeleken = 0;
 
@@ -58,9 +63,9 @@ async function vergelijkDoelbalk(
   merkteken: string | undefined,
 ): Promise<void> {
   if (wie === 'anoniem' || merkteken === undefined) return;
-  const balk = pagina.locator('p', { has: pagina.locator('strong', { hasText: /^Doel: / }) });
+  const balk = pagina.locator('.doelbalk');
   if ((await balk.count()) === 0) return;
-  const tekst = (await balk.first().innerText()).replace(/\s+/g, ' ');
+  const tekst = ((await balk.first().textContent()) ?? '').replace(/\s+/g, ' ');
   const code = /Doel: ([^.]+)\./.exec(tekst)?.[1];
   const { naam: medewerker, gemeente } = TESTGEBRUIKERS[wie];
   // Wacht tot de verzoeken van het scherm klaar zijn, zodat hun auditregels er staan en niet in de volgende toestand
@@ -83,16 +88,23 @@ async function vergelijkDoelbalk(
 }
 
 async function controleer(pagina: Page, naam: string): Promise<void> {
-  const { violations } = await new AxeBuilder({ page: pagina }).withTags(NORMEN).analyze();
-  if (violations.length === 0) {
-    console.log(`ok: ${naam}`);
-    return;
-  }
-  overtredingen += violations.length;
-  console.log(`FOUT: ${naam}: ${violations.length} overtreding(en)`);
-  for (const v of violations) {
-    console.log(`  - ${v.id} (${v.impact ?? 'onbekend'}): ${v.help}`);
-    for (const n of v.nodes) console.log(`      ${n.target.join(' ')}`);
+  for (const formaat of FORMATEN) {
+    await pagina.setViewportSize({ width: formaat.breedte, height: formaat.hoogte });
+    const { violations } = await new AxeBuilder({ page: pagina }).withTags(NORMEN).analyze();
+    // Als tekst: de tests hebben geen DOM-typen; de browser voert het uit.
+    const teBreed = (await pagina.evaluate('document.documentElement.scrollWidth > window.innerWidth')) === true;
+    if (violations.length === 0 && !teBreed) {
+      console.log(`ok: ${naam} (${formaat.naam})`);
+      continue;
+    }
+    overtredingen += violations.length + (teBreed ? 1 : 0);
+    console.log(
+      `FOUT: ${naam} (${formaat.naam}): ${violations.length} overtreding(en)${teBreed ? ', breder dan het scherm' : ''}`,
+    );
+    for (const v of violations) {
+      console.log(`  - ${v.id} (${v.impact ?? 'onbekend'}): ${v.help}`);
+      for (const n of v.nodes) console.log(`      ${n.target.join(' ')}`);
+    }
   }
 }
 
@@ -150,6 +162,7 @@ try {
   // de lidmaatschappen van de testteams, zodat de teamwerkvoorraad van Tara niet groeit (#275).
   try {
     await beheer.ruimOp();
+    await new BeheerInkomenstestgegevensViaDeDatabase().ruimOp();
   } finally {
     await sluitDatabases();
   }

@@ -15,7 +15,9 @@ import type { MeldingGegevens } from '../../application/poorten.js';
 import { toetsReactie } from '../../domain/reactie.js';
 import { parseStatus } from '../../domain/status.js';
 import { type Letter, LETTERS } from '../../domain/verslag.js';
-import { vertaalLockTimeout } from './lock-timeout.js';
+import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
+import { cliëntVan, wieIsCliënt } from './client-lezen.js';
+import { termijnfeitenVan } from './termijnfeiten-lezen.js';
 
 // Het verslag in één transactie per gemeente (ADR-0028). Het concept wordt vervangen met een upsert per
 // onderwerp: de app-rol mag het concept bijwerken, maar niets verwijderen.
@@ -81,10 +83,10 @@ function afhandelingUit(r: {
   throw new Error('Onbekende afhandeling van een correctieverzoek in de database');
 }
 
-/** De correctieverzoeken met hun afhandeling; `waar` kiest op verslag of op ID. */
+/** De correctieverzoeken met hun afhandeling; `waar` kiest op verslag, op ID of op de sleutel van de inzending. */
 async function correctieverzoekenWaar(
   db: Kysely<Schema> | Transaction<Schema>,
-  waar: { readonly verslag: string } | { readonly id: string },
+  waar: { readonly verslag: string } | { readonly id: string } | { readonly inzending: string },
 ): Promise<OpgeslagenCorrectieverzoek[]> {
   let vraag = db
     .selectFrom('correctieverzoek as v')
@@ -102,7 +104,9 @@ async function correctieverzoekenWaar(
       'a.afgehandeld_door',
       'a.tijdstip',
     ]);
-  vraag = 'id' in waar ? vraag.where('v.id', '=', waar.id) : vraag.where('v.verslag', '=', waar.verslag);
+  if ('id' in waar) vraag = vraag.where('v.id', '=', waar.id);
+  else if ('inzending' in waar) vraag = vraag.where('v.inzending', '=', waar.inzending);
+  else vraag = vraag.where('v.verslag', '=', waar.verslag);
   const rijen = await vraag.orderBy('v.ingediend_op').orderBy('v.id').execute();
   return rijen.map((r) => ({
     id: r.id,
@@ -115,17 +119,26 @@ async function correctieverzoekenWaar(
   }));
 }
 
-const MELDING = ['id', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'] as const;
+const MELDING = ['id', 'zaaknummer', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'] as const;
 
 async function meldingUit(vraag: {
   executeTakeFirst(): Promise<
-    { id: string; meldingsdatum: string; toegewezen_aan: string | null; status: string; team: string } | undefined
+    | {
+        id: string;
+        zaaknummer: string;
+        meldingsdatum: string;
+        toegewezen_aan: string | null;
+        status: string;
+        team: string;
+      }
+    | undefined
   >;
 }): Promise<MeldingGegevens | undefined> {
   const rij = await vraag.executeTakeFirst();
   return (
     rij && {
       id: rij.id,
+      zaaknummer: rij.zaaknummer,
       meldingsdatum: rij.meldingsdatum,
       toegewezenAan: rij.toegewezen_aan,
       status: parseStatus(rij.status),
@@ -137,6 +150,8 @@ async function meldingUit(vraag: {
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag {
   return {
     haalMelding: (id) => meldingUit(trx.selectFrom('melding').select(MELDING).where('id', '=', id)),
+    wieIsCliënt: (melding) => wieIsCliënt(trx, melding),
+    termijnfeiten: (melding) => termijnfeitenVan(trx, melding),
     // ADR-0033: `for no key update`, niet `for update`; dat zou een insert met een foreign key naar de
     // melding (een taak, een verslag) laten wachten. De app-rol heeft UPDATE op `melding` (migratie 0007).
     vergrendelMelding: (id) =>
@@ -155,7 +170,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
     concept: async (verslag) => {
       const kop = await trx
         .selectFrom('verslagconcept')
-        .select(['bijgewerkt', 'bijgewerkt_door'])
+        .select(['conceptversie', 'bijgewerkt', 'bijgewerkt_door'])
         .where('verslag', '=', verslag)
         .executeTakeFirst();
       if (kop === undefined) return undefined;
@@ -167,6 +182,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
         .execute();
       return {
         verslag,
+        conceptversie: kop.conceptversie,
         bijgewerkt: new Date(kop.bijgewerkt).toISOString(),
         bijgewerktDoor: kop.bijgewerkt_door,
         onderwerpen: onderwerpen.map(onderwerpUit),
@@ -176,7 +192,13 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
       await trx
         .insertInto('verslagconcept')
         .values({ verslag, bijgewerkt, bijgewerkt_door: door })
-        .onConflict((oc) => oc.column('verslag').doUpdateSet({ bijgewerkt, bijgewerkt_door: door }))
+        .onConflict((oc) =>
+          oc.column('verslag').doUpdateSet((eb) => ({
+            conceptversie: eb('verslagconcept.conceptversie', '+', 1),
+            bijgewerkt,
+            bijgewerkt_door: door,
+          })),
+        )
         .execute();
       await trx
         .insertInto('conceptonderwerp')
@@ -199,15 +221,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
         .execute();
     },
     versies: (verslag) => versiesVan(trx, verslag),
-    cliëntVan: async (melding) =>
-      (
-        await trx
-          .selectFrom('betrokkenheid')
-          .select('persoon')
-          .where('melding', '=', melding)
-          .where('rol', '=', 'cliënt')
-          .executeTakeFirst()
-      )?.persoon,
+    cliëntVan: (melding) => cliëntVan(trx, melding),
     heeftInstemming: async (persoon) =>
       (await trx.selectFrom('instemming_portaal').select('id').where('persoon', '=', persoon).executeTakeFirst()) !==
       undefined,
@@ -287,6 +301,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
     onderwerpenVan: (verslag, versie) => onderwerpenVan(trx, verslag, versie),
     correctieverzoeken: (verslag) => correctieverzoekenWaar(trx, { verslag }),
     correctieverzoek: async (id) => (await correctieverzoekenWaar(trx, { id }))[0],
+    correctieverzoekBijInzending: async (inzending) => (await correctieverzoekenWaar(trx, { inzending }))[0],
     voegCorrectieverzoekToe: async (v) => {
       await trx
         .insertInto('correctieverzoek')
@@ -297,6 +312,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
           persoon: v.persoon,
           tekst: v.tekst,
           ingediend_op: v.ingediendOp,
+          inzending: v.inzending ?? null,
         })
         .execute();
     },

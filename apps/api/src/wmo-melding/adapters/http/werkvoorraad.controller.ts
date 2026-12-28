@@ -14,11 +14,15 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { InzendingAlOntvangen } from '../../../inzending/inzending.js';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import { type BewaringBijDeZaak, bewaringBijDeZaak, Bewaringlezer } from '../../application/bewaring.js';
 import { AlGeregistreerd } from '../../application/contactmoment.js';
+import { type AfgerondeZaken, AfgerondBekijken } from '../../application/afgerond-bekijken.js';
 import { AlAfgehandeld } from '../../application/correctie-afhandelen.js';
 import { AlVrijgegeven } from '../../application/documenten-consulent.js';
+import { MeldingAanAnderTeam, type NaarAnderTeam } from '../../application/melding-aan-ander-team.js';
 import {
   type Herverdeeld,
   InvoerMetReden,
@@ -26,7 +30,8 @@ import {
   OngeldigeInvoer,
   ToewijzingVeranderd,
 } from '../../application/melding-herverdelen.js';
-import { MeldingInzien, MeldingNietGevonden } from '../../application/melding-inzien.js';
+import { VerslagVeranderd } from '../../application/verslag-veranderd.js';
+import { type MeldingDetail, MeldingInzien, MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { MeldingOppakken, type Opgepakt, OppakkenNietMogelijk } from '../../application/melding-oppakken.js';
 import { NietVerstrekt } from '../../application/niet-verstrekt.js';
 import {
@@ -37,8 +42,7 @@ import {
 import { AlVerstrekt } from '../../application/verslag-verstrekken.js';
 import { GeenConsulent, type Werkvoorraad, WerkvoorraadBekijken } from '../../application/werkvoorraad-bekijken.js';
 import { type Overgedragen, TeamNietGevonden, WerkOverdragen } from '../../application/werk-overdragen.js';
-import type { WerkvoorraadRegel } from '../../application/werkvoorraad-regel.js';
-import { type Kalenderdatum, kalenderdatum } from '../../domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 
 // Invoer aan de grens altijd met Zod (security.md).
 const peildatumSchema = z
@@ -75,7 +79,9 @@ export function statusVoorWeigering(fout: unknown): 404 | 409 | 422 | undefined 
     fout instanceof AlAfgehandeld ||
     fout instanceof AlVrijgegeven ||
     fout instanceof AlGeregistreerd ||
-    fout instanceof ToewijzingVeranderd
+    fout instanceof ToewijzingVeranderd ||
+    fout instanceof VerslagVeranderd ||
+    fout instanceof InzendingAlOntvangen
   ) {
     return 409;
   }
@@ -86,8 +92,9 @@ export function statusVoorWeigering(fout: unknown): 404 | 409 | 422 | undefined 
 export function alsHttpFout(fout: unknown): unknown {
   const status = statusVoorWeigering(fout);
   if (status === 404) return new NotFoundException();
-  // Herverdelen op een verouderde lijst: de reden als veld naast de zin (besluit 11; ADR-0027, aanvulling 2026-12-06).
-  if (fout instanceof ToewijzingVeranderd) {
+  // Herverdelen op een verouderde lijst (besluit 11; ADR-0027, aanvulling 2026-12-06), reageren op een verouderd verslag
+  // (GC-209) of een gewijzigde inzending met dezelfde sleutel (ADR-0046): de reden als veld naast de zin.
+  if (fout instanceof ToewijzingVeranderd || fout instanceof VerslagVeranderd || fout instanceof InzendingAlOntvangen) {
     return new ConflictException({
       ...(new ConflictException(fout.message).getResponse() as object),
       reden: fout.reden,
@@ -123,7 +130,7 @@ export function leesMeldingId(waarde: unknown): string {
   return uitkomst.data;
 }
 
-function leesPeildatum(waarde: unknown): Kalenderdatum | undefined {
+export function leesPeildatum(waarde: unknown): Kalenderdatum | undefined {
   const uitkomst = peildatumSchema.safeParse(waarde);
   if (!uitkomst.success) throw new BadRequestException('Ongeldige peildatum');
   if (uitkomst.data === undefined) return undefined;
@@ -147,7 +154,10 @@ export class WerkvoorraadController {
     @Inject(MeldingOppakken) private readonly oppakken: MeldingOppakken,
     @Inject(TeamwerkvoorraadBekijken) private readonly teamwerkvoorraad: TeamwerkvoorraadBekijken,
     @Inject(MeldingHerverdelen) private readonly herverdelen: MeldingHerverdelen,
+    @Inject(MeldingAanAnderTeam) private readonly anderTeam: MeldingAanAnderTeam,
     @Inject(WerkOverdragen) private readonly overdragen: WerkOverdragen,
+    @Inject(Bewaringlezer) private readonly bewaring: Bewaringlezer,
+    @Inject(AfgerondBekijken) private readonly afgerond: AfgerondBekijken,
   ) {}
 
   @Get('werkvoorraad')
@@ -160,6 +170,21 @@ export class WerkvoorraadController {
       return await this.werkvoorraad.voor(gebruiker, leesPeildatum(peildatum));
     } catch (fout) {
       // De guard laat alleen een consulent door; de use case toetst rol en doel nog eens (R-005, B1).
+      if (fout instanceof GeenConsulent) throw new ForbiddenException();
+      throw fout;
+    }
+  }
+
+  /** De eigen afgeronde zaken, nog zes weken (R-004): dezelfde toegang als de werkvoorraad, en een auditregel per getoonde zaak. */
+  @Get('werkvoorraad/afgerond')
+  @Rollen('consulent')
+  async bekijkAfgerond(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Query('peildatum') peildatum: unknown,
+  ): Promise<AfgerondeZaken> {
+    try {
+      return await this.afgerond.voor(gebruiker, leesPeildatum(peildatum));
+    } catch (fout) {
       if (fout instanceof GeenConsulent) throw new ForbiddenException();
       throw fout;
     }
@@ -183,17 +208,25 @@ export class WerkvoorraadController {
     }
   }
 
-  /** De use case controleert rol en toewijzing; elke weigering is 404 met een auditregel (ADR-0020). */
+  /**
+   * De use case controleert rol en toewijzing; elke weigering is 404 met een auditregel (ADR-0020). Daarna de
+   * bewaring van de zaak erbij (R-034 van archief; ADR-0040, optie 4A): de categorie, de grondslag, de laatste
+   * wijziging en de vroegste dag van vernietigen, of null bij "geen categorie". Geen nieuwe raadpleging: de
+   * auditregel van het inzien dekt het.
+   */
   @Get('meldingen/:id')
   @ToegangInUseCase()
   async inzien(
     @HuidigeGebruiker() gebruiker: Gebruiker,
     @Param('id') id: unknown,
     @Query('peildatum') peildatum: unknown,
-  ): Promise<WerkvoorraadRegel> {
+  ): Promise<MeldingDetail & { readonly bewaring: BewaringBijDeZaak | null }> {
     const meldingId = leesMeldingId(id);
+    const dag = leesPeildatum(peildatum);
     try {
-      return await this.melding.inzien(gebruiker, meldingId, leesPeildatum(peildatum));
+      const detail = await this.melding.inzien(gebruiker, meldingId, dag);
+      const bewaring = bewaringBijDeZaak(await this.bewaring.vanMelding(gebruiker.gemeente, meldingId, dag));
+      return { ...detail, bewaring };
     } catch (fout) {
       if (fout instanceof MeldingNietGevonden) throw new NotFoundException();
       throw fout;
@@ -236,6 +269,27 @@ export class WerkvoorraadController {
     const invoer = leesBody(herverdeelSchema, body);
     try {
       return await this.herverdelen.herverdeel(gebruiker, meldingId, invoer);
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /**
+   * Naar een ander team van de Wmo, door de teamleider van het team waar de melding ligt (R-010, AUD-017). Weigeringen zoals bij
+   * herverdelen; ook een team dat niet bestaat of van een ander domein is, geeft 404.
+   */
+  @Post('meldingen/:id/ander-team')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async naarAnderTeam(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<NaarAnderTeam> {
+    const meldingId = leesMeldingId(id);
+    const invoer = leesBody(herverdeelSchema, body);
+    try {
+      return await this.anderTeam.draagOver(gebruiker, meldingId, invoer);
     } catch (fout) {
       throw alsHttpFout(fout);
     }

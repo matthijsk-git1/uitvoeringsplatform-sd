@@ -1,20 +1,27 @@
 import type { BrowserContext, Page } from 'playwright';
 import {
   type Beheerweigering,
+  type AfgerondeZaak,
   type BesluitInDeLijst,
   type BesluitVoorDeToets,
   type Conceptstand,
   type UitkomstAanvragen,
   type UitkomstBesluit,
+  type UitkomstOordeel,
+  type ZaakOpDeVernietigingslijst,
   type DocumentBijDeMelding,
   type EigenTeam,
   type Teamrol,
+  type InrichtingVanDeGemeente,
+  type Teamwijziging,
   type TeamVoorDeBeheerder,
   type UitkomstBeheer,
   type NieuwContactmoment,
   type NieuwDocument,
   type ReactieOpHetVerslag,
+  type RedenGeenDubbele,
   type RetourtaakInMijnTaken,
+  type VergelekenPersonen,
   type UitkomstOpnieuwVersturen,
   type ZaakVoorDeConsulent,
   type UitkomstVerwerkenZoalsGeopend,
@@ -22,6 +29,8 @@ import {
   type Taak,
   type UitkomstAfhandelen,
   type UitkomstHerverdelen,
+  type UitkomstNaarAnderTeam,
+  type UitkomstAfwezigheid,
   type UitkomstOverdragen,
   type UitkomstInzien,
   type UitkomstOppakken,
@@ -34,7 +43,10 @@ import {
   type Werkvoorraadregel,
 } from '../../../dsl/poorten.ts';
 import { gemeenteVan } from '../../context.ts';
+import * as afgerondscherm from './afgerond.ts';
+import * as afwezigheidscherm from './afwezigheid.ts';
 import * as beheerscherm from './beheer.ts';
+import * as inrichtingscherm from './inrichting.ts';
 import * as besluitscherm from './besluit.ts';
 import { logIn, nieuweContext } from './browser.ts';
 import * as contactmomentscherm from './contactmoment.ts';
@@ -44,6 +56,7 @@ import * as meldingscherm from './melding.ts';
 import * as overdragenscherm from './overdragen.ts';
 import * as takenscherm from './taken.ts';
 import * as teamwerkvoorraadscherm from './teamwerkvoorraad.ts';
+import * as vernietigingslijstscherm from './vernietigingslijst.ts';
 import * as verslagscherm from './verslag.ts';
 import * as werkvoorraadscherm from './werkvoorraad.ts';
 
@@ -78,6 +91,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
     return werkvoorraadscherm.werkvoorraad(this.#ingelogd, peildatum);
+  }
+
+  afgerondeZaken(): Promise<readonly AfgerondeZaak[]> {
+    return afgerondscherm.afgerondeZaken(this.#ingelogd);
   }
 
   teamwerkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
@@ -146,6 +163,18 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return takenscherm.openOverdrachtenInMijnTaken(this.#ingelogd, melding);
   }
 
+  vorigeConsulentenInMijnTaken(melding: string): Promise<readonly (string | null)[]> {
+    return takenscherm.vorigeConsulentenInMijnTaken(this.#ingelogd, melding);
+  }
+
+  mogelijkeDubbelen(melding: string): Promise<number> {
+    return takenscherm.mogelijkeDubbelen(this.#ingelogd, melding);
+  }
+
+  legGeenDubbeleVast(melding: string, reden: RedenGeenDubbele): Promise<VergelekenPersonen> {
+    return takenscherm.legGeenDubbeleVast(this.#ingelogd, melding, reden);
+  }
+
   retourtakenInMijnTaken(melding: string): Promise<readonly RetourtaakInMijnTaken[]> {
     return takenscherm.retourtakenInMijnTaken(this.#ingelogd, melding);
   }
@@ -170,6 +199,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return herverdelenscherm.herverdeel(this.#ingelogd, melding, naar, reden, toelichting);
   }
 
+  draagAanAnderTeamOver(melding: string, team: string, reden: string | null): Promise<UitkomstNaarAnderTeam> {
+    return herverdelenscherm.draagAanAnderTeamOver(this.#ingelogd, melding, team, reden);
+  }
+
   draagWerkOver(
     team: string,
     van: string,
@@ -178,6 +211,18 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     toelichting: string | null,
   ): Promise<UitkomstOverdragen> {
     return overdragenscherm.draagWerkOver(this.#ingelogd, team, van, naar, reden, toelichting);
+  }
+
+  legAfwezigheidVast(
+    team: string | null,
+    medewerker: string,
+    vanaf: 'vandaag' | 'gisteren',
+  ): Promise<UitkomstAfwezigheid> {
+    return afwezigheidscherm.legAfwezigheidVast(this.#ingelogd, team, medewerker, vanaf);
+  }
+
+  legLaatsteDagVast(team: string | null, medewerker: string, dag: 'vandaag' | 'gisteren'): Promise<void> {
+    return afwezigheidscherm.legLaatsteDagVast(this.#ingelogd, team, medewerker, dag);
   }
 
   voegDocumentToe(melding: string, document: NieuwDocument): Promise<UitkomstToevoegen> {
@@ -208,12 +253,24 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return beheerscherm.teamsVanDeGemeente(this.#ingelogd);
   }
 
+  laatsteWijzigingen(team: string): Promise<readonly Teamwijziging[]> {
+    return beheerscherm.laatsteWijzigingen(this.#ingelogd, team);
+  }
+
+  inrichting(): Promise<InrichtingVanDeGemeente> {
+    return inrichtingscherm.inrichting(this.#ingelogd);
+  }
+
   maakTeam(team: string): Promise<UitkomstBeheer> {
     return beheerscherm.maakTeam(this.#ingelogd, team, gemeenteVan(this.#consulent));
   }
 
   hernoemTeam(team: string, nieuweNaam: string): Promise<UitkomstBeheer> {
     return beheerscherm.hernoemTeam(this.#ingelogd, team, nieuweNaam);
+  }
+
+  laatNieuweMeldingenBinnenkomen(team: string): Promise<UitkomstBeheer> {
+    return beheerscherm.laatNieuweMeldingenBinnenkomen(this.#ingelogd, team);
   }
 
   voegLidToe(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer> {
@@ -268,7 +325,37 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return besluitscherm.stuurTerug(this.#ingelogd, aanvraag, reden);
   }
 
-  stelVastEnMaakBekend(aanvraag: string): Promise<UitkomstBesluit> {
-    return besluitscherm.stelVastEnMaakBekend(this.#ingelogd, aanvraag);
+  stelVast(aanvraag: string): Promise<UitkomstBesluit> {
+    return besluitscherm.stelVast(this.#ingelogd, aanvraag);
+  }
+
+  verstuurBeschikkingPerPost(melding: string, dag: string): Promise<string> {
+    return besluitscherm.verstuurBeschikkingPerPost(this.#ingelogd, melding, dag);
+  }
+
+  trekAanvraagIn(melding: string, dag: string): Promise<void> {
+    return besluitscherm.trekAanvraagIn(this.#ingelogd, melding, dag);
+  }
+
+  openOmVastTeStellen(aanvraag: string): Promise<void> {
+    return besluitscherm.openOmVastTeStellen(this.#ingelogd, aanvraag);
+  }
+
+  stelVastVanafHetOpenScherm(aanvraag: string): Promise<UitkomstBesluit> {
+    return besluitscherm.stelVastVanafHetOpenScherm(this.#ingelogd, aanvraag);
+  }
+
+  vernietigingslijst(): Promise<readonly ZaakOpDeVernietigingslijst[] | 'geweigerd'> {
+    return vernietigingslijstscherm.vernietigingslijst(this.#ingelogd);
+  }
+
+  geefAkkoordOpVernietigen(zaak: string): Promise<UitkomstOordeel> {
+    return vernietigingslijstscherm.geefAkkoordOpVernietigen(this.#ingelogd, zaak);
+  }
+
+  // Het scherm houdt een uitzondering zonder reden zelf tegen, zodat de weigering van de API niet in beeld komt. Het
+  // scenario draait alleen via de API (ALLEEN_VIA_DE_API in tests/scenarios.ts).
+  zonderUitVanVernietigen(): Promise<UitkomstOordeel> {
+    return Promise.reject(new Error('Uitzonderen van vernietigen: alleen via de API'));
   }
 }

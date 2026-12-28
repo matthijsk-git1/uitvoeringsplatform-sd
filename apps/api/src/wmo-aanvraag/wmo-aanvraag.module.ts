@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Module, type OnModuleDestroy } from '@nestjs/common';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip } from '../klok.js';
+import { leesProgrammaversie } from '../programmaversie.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
 import { PortaalOpslag } from '../wmo-melding/adapters/database/portaal-opslag.js';
 import { AanvraagOpslag } from './adapters/database/aanvraag-opslag.js';
@@ -13,12 +14,16 @@ import {
 } from './adapters/http/beschikking.controller.js';
 import { IwmoBerichten } from './adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from './adapters/iwmo/xsd.js';
+import { AanvraagIntrekken } from './application/aanvraag-intrekken.js';
 import { AanvraagRegistreren } from './application/aanvraag-registreren.js';
 import { AanvraagDoen } from './application/aanvragen.js';
+import { AlsnogInstemmen } from './application/alsnog-instemmen.js';
+import { BeschikkingPerPost } from './application/beschikking-per-post.js';
 import { BeschikkingVoorbereiden } from './application/beschikking-voorbereiden.js';
 import { Besluiten } from './application/besluiten.js';
 import { EigenAanvraagInzien } from './application/eigen-aanvraag.js';
 import { ToewijzingOpnieuwVersturen } from './application/opnieuw-versturen.js';
+import { ToewijzingBijBekendmaken } from './application/toewijzing-bij-bekendmaken.js';
 import { BeschikkingVaststellen } from './application/vaststellen.js';
 
 // De context wmo-aanvraag (ADR-0037, optie 1A): koppelt de applicatielaag aan de adapters, met expliciete tokens.
@@ -47,16 +52,32 @@ import { BeschikkingVaststellen } from './application/vaststellen.js';
       inject: [GemeenteDatabases],
     },
     {
+      provide: AlsnogInstemmen,
+      useFactory: (databases: GemeenteDatabases) =>
+        new AlsnogInstemmen(new PortaalOpslag(databases), new AanvraagOpslag(databases), () => nuAlsTijdstip()),
+      inject: [GemeenteDatabases],
+    },
+    {
       provide: AanvraagRegistreren,
       useFactory: (databases: GemeenteDatabases) =>
         new AanvraagRegistreren(new AanvraagOpslag(databases), () => nuAlsTijdstip(), randomUUID),
       inject: [GemeenteDatabases],
     },
     {
-      provide: BeschikkingVoorbereiden,
+      provide: AanvraagIntrekken,
       useFactory: (databases: GemeenteDatabases) =>
-        new BeschikkingVoorbereiden(new AanvraagOpslag(databases), () => nuAlsTijdstip()),
+        new AanvraagIntrekken(new AanvraagOpslag(databases), () => nuAlsTijdstip(), randomUUID),
       inject: [GemeenteDatabases],
+    },
+    {
+      provide: BeschikkingVoorbereiden,
+      useFactory: (databases: GemeenteDatabases, xsd: IwmoXsd) =>
+        new BeschikkingVoorbereiden(
+          new AanvraagOpslag(databases),
+          () => nuAlsTijdstip(),
+          new ToewijzingBijBekendmaken(randomUUID, new GesimuleerdeBrp(SYNTHETISCHE_BRP), new IwmoBerichten(xsd)),
+        ),
+      inject: [GemeenteDatabases, IwmoXsd],
     },
     {
       provide: Besluiten,
@@ -68,6 +89,19 @@ import { BeschikkingVaststellen } from './application/vaststellen.js';
       // De BRP is de gesimuleerde (ADR-0025, optie 2A), dezelfde vaste set als in wmo-melding.
       useFactory: (databases: GemeenteDatabases, xsd: IwmoXsd) =>
         new BeschikkingVaststellen(
+          new AanvraagOpslag(databases),
+          () => nuAlsTijdstip(),
+          randomUUID,
+          leesProgrammaversie(process.env),
+          new GesimuleerdeBrp(SYNTHETISCHE_BRP),
+          new IwmoBerichten(xsd),
+        ),
+      inject: [GemeenteDatabases, IwmoXsd],
+    },
+    {
+      provide: BeschikkingPerPost,
+      useFactory: (databases: GemeenteDatabases, xsd: IwmoXsd) =>
+        new BeschikkingPerPost(
           new AanvraagOpslag(databases),
           () => nuAlsTijdstip(),
           randomUUID,

@@ -1,12 +1,11 @@
-import type { Page } from 'playwright';
-import { beheerTeams, geenTeams } from '../../../apps/werkplek/src/voorbeelden/beheer.ts';
+import { beheerTeams, geenTeams, teamsVanTweeDomeinen } from '../../../apps/werkplek/src/voorbeelden/beheer.ts';
 import { beheerMedewerkers } from '../../../apps/werkplek/src/voorbeelden/beheer-medewerkers.ts';
 import { beheerder } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { type Antwoord, ok, type Scherm } from '../scherm.ts';
 
 // Teams en medewerkers (R-023, ADR-0035; plan-beheer-teams-en-medewerkers.md, stap 5): alleen voor de beheerder. De
-// teams met hun leden, team aanmaken en hernoemen, een lid toevoegen of het lidmaatschap beëindigen, en de medewerkers
-// met het ID van hun account. Het scherm toetst niets zelf: de weigering van de API in woorden bovenaan. De voorbeelden
+// teams met een zoekveld (AUD-075; de pagina van één team is een eigen scherm), team aanmaken, en de medewerkers
+// met het ID van hun account. Het scherm toetst niets zelf: de weigering van de API in woorden bij het formulier. De voorbeelden
 // zijn die van de componenttests (`apps/werkplek/src/BeheerScherm.test.tsx`).
 
 const TEAMS = 'GET /api/beheer/teams';
@@ -22,23 +21,39 @@ const ongeldig = (reden: string): Antwoord => ({
   lichaam: { message: `Ongeldige invoer: ${reden}`, error: 'Unprocessable Entity', statusCode: 422, reden },
 });
 
-const beeindigFatima = (pagina: Page) =>
-  pagina
-    .getByRole('button', {
-      name: `Lidmaatschap beëindigen van Fatima Synthetisch (${FATIMA}) als consulent in Team Noord`,
-    })
-    .click();
-
 export const scherm: Scherm = {
   titel: 'Teams en medewerkers',
   wie: beheerder,
   toestanden: [
     {
       naam: 'lijsten',
-      beschrijving: 'De teams met hun leden op naam en rol (Anker nog zonder leden), en de medewerkers met het ID',
+      beschrijving: 'De teams met teamleider, aantal leden en of ze nieuwe zaken krijgen, en de medewerkers met het ID',
       adres: ADRES,
       bff: lijsten,
       klaar: (pagina) => pagina.getByRole('table', { name: 'Medewerkers' }),
+    },
+    {
+      naam: 'twee-domeinen',
+      beschrijving: 'Een team van Jeugd en een team van de Wmo (ADR-0042)',
+      adres: ADRES,
+      bff: { [TEAMS]: ok(teamsVanTweeDomeinen), [MEDEWERKERS]: ok(beheerMedewerkers) },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Team Jeugd' }),
+    },
+    {
+      naam: 'gezocht',
+      beschrijving: 'Een team gezocht op de naam van een lid: hoeveel er over zijn, en alleen dat team (AUD-075)',
+      adres: ADRES,
+      bff: lijsten,
+      handeling: (pagina) => pagina.getByRole('searchbox', { name: 'Zoek een team' }).fill('fatima'),
+      klaar: (pagina) => pagina.getByText('1 van de 2 teams.'),
+    },
+    {
+      naam: 'niets-gevonden',
+      beschrijving: 'Geen team met deze tekst: dat staat er, zonder lege tabel',
+      adres: ADRES,
+      bff: lijsten,
+      handeling: (pagina) => pagina.getByRole('searchbox', { name: 'Zoek een team' }).fill('zuid'),
+      klaar: (pagina) => pagina.getByText('Geen team gevonden.'),
     },
     {
       naam: 'geen-teams',
@@ -53,7 +68,10 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: {
         ...lijsten,
-        'POST /api/beheer/teams': { status: 201, lichaam: { id: 't-1', naam: 'Team Oost', leden: [] } },
+        'POST /api/beheer/teams': {
+          status: 201,
+          lichaam: { id: 't-1', naam: 'Team Oost', domein: 'wmo', ontvangtNieuweZaken: false, leden: [] },
+        },
       },
       async handeling(pagina) {
         const f = pagina.getByRole('form', { name: 'Team aanmaken' });
@@ -64,29 +82,12 @@ export const scherm: Scherm = {
     },
     {
       naam: 'naam-ongeldig',
-      beschrijving: 'Een team zonder naam: de API weigert (422), de reden in woorden bovenaan',
+      beschrijving: 'Een team zonder naam: de API weigert (422), de reden in woorden bij het veld',
       adres: ADRES,
       bff: { ...lijsten, 'POST /api/beheer/teams': ongeldig('naam ongeldig') },
       handeling: (pagina) =>
         pagina.getByRole('form', { name: 'Team aanmaken' }).getByRole('button', { name: 'Team aanmaken' }).click(),
       klaar: (pagina) => pagina.getByRole('alert').getByText(/Vul een naam in van 1 tot 200 tekens/),
-    },
-    {
-      naam: 'nog-werk',
-      beschrijving: 'Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)',
-      adres: ADRES,
-      bff: { ...lijsten, 'POST /api/beheer/teams/noord/leden/beeindigen': ongeldig('nog werk in dit team') },
-      handeling: beeindigFatima,
-      klaar: (pagina) => pagina.getByRole('alert').getByText(/nog meldingen die niet zijn afgerond/),
-    },
-    {
-      naam: 'lid-beeindigd',
-      beschrijving: 'Een lidmaatschap beëindigd: de bevestiging bovenaan',
-      adres: ADRES,
-      bff: { ...lijsten, 'POST /api/beheer/teams/noord/leden/beeindigen': ok(beheerTeams.teams[1]) },
-      handeling: beeindigFatima,
-      klaar: (pagina) =>
-        pagina.getByRole('status').getByText('Fatima Synthetisch is geen consulent meer in Team Noord.'),
     },
     {
       naam: 'id-geen-account',

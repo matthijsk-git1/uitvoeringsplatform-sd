@@ -1,15 +1,20 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { useEffect, useRef, useState } from 'react';
+import { AlOntvangen } from './AlOntvangen';
 import { BevestigingScherm } from './BevestigingScherm';
-import { bezetTekst, type EigenGegevens, haalEigenGegevens, type Ingediend, meld } from './bff';
+import { BffFout, bezetTekst, type EigenGegevens, haalEigenGegevens, type Ingediend, meld } from './bff';
+import { EersteEmailadres, EMAILADRES_ID, GEEN_GELDIG_ADRES, useVraagtOmEmailadres } from './EersteEmailadres';
 import { datum } from './opmaak';
+import { useFocusOpInvoer } from './useFocusOpInvoer';
+import { useInzending } from './useInzending';
+import { useVerzending } from './useVerzending';
+import { Schermkop } from './Schermkop';
 
 // P1 Melden (flows stap 1; lo-fi P1): drie stappen met voortgang. De eigen gegevens komen uit de
 // gesimuleerde BRP en zijn hier niet te wijzigen; de hulpvraag is het enige antwoord. Daarna nakijken,
@@ -32,10 +37,14 @@ export function MeldenScherm() {
   const [gegevens, zetGegevens] = useState<Gegevensstand>({ soort: 'laden' });
   const [hulpvraag, zetHulpvraag] = useState('');
   const [instemming, zetInstemming] = useState(false);
+  const vraagtOmEmailadres = useVraagtOmEmailadres();
+  const [emailadres, zetEmailadres] = useState('');
+  const focusOpInvoer = useFocusOpInvoer();
   const [invoerfout, zetInvoerfout] = useState<string | undefined>();
   // Bij een 503 de tekst "even bezet" (ADR-0033), anders de algemene fout.
-  const [verzendfout, zetVerzendfout] = useState<'fout' | { bezet: string } | null>(null);
-  const [bezig, zetBezig] = useState(false);
+  const [verzendfout, zetVerzendfout] = useState<'fout' | 'adres' | 'al ontvangen' | { bezet: string } | null>(null);
+  const [inzending] = useInzending();
+  const { bezig, verzend } = useVerzending();
   const [ingediend, zetIngediend] = useState<Ingediend | undefined>();
   const kop = useRef<HTMLDivElement>(null);
   const veld = useRef<HTMLTextAreaElement>(null);
@@ -74,15 +83,17 @@ export function MeldenScherm() {
   }
 
   async function versturen() {
-    zetBezig(true);
     zetVerzendfout(null);
     try {
-      zetIngediend(await meld(hulpvraag.trim(), instemming));
+      const adres = instemming && vraagtOmEmailadres ? emailadres.trim() : '';
+      zetIngediend(await meld(hulpvraag.trim(), instemming, inzending, adres === '' ? undefined : adres));
     } catch (fout) {
       const bezet = bezetTekst(fout, 'Uw melding is niet verstuurd', 'Het portaal');
-      zetVerzendfout(bezet === null ? 'fout' : { bezet });
-    } finally {
-      zetBezig(false);
+      if (bezet !== null) zetVerzendfout({ bezet });
+      else if (fout instanceof BffFout && fout.status === 422 && fout.reden === GEEN_GELDIG_ADRES) {
+        zetVerzendfout('adres');
+        focusOpInvoer(EMAILADRES_ID);
+      } else zetVerzendfout(fout instanceof BffFout && fout.status === 409 ? 'al ontvangen' : 'fout');
     }
   }
 
@@ -96,7 +107,7 @@ export function MeldenScherm() {
       </Paragraph>
       <div ref={kop} tabIndex={-1}>
         <Paragraph className="uitvoeringsplatform-voortgang">Stap {nummer} van 3</Paragraph>
-        <Heading level={1}>{titel}</Heading>
+        <Schermkop titel={titel} />
       </div>
 
       {stap === 'gegevens' && (
@@ -184,18 +195,22 @@ export function MeldenScherm() {
                 </label>
               )}
             </Veld>
+            {instemming && vraagtOmEmailadres && (
+              <EersteEmailadres adres={emailadres} onWijzig={zetEmailadres} ongeldig={verzendfout === 'adres'} />
+            )}
           </Kaart>
           {verzendfout === 'fout' && (
             <Mededeling soort="fout" rol="alert">
               Uw melding kon niet worden verstuurd. Probeer het opnieuw.
             </Mededeling>
           )}
+          {verzendfout === 'al ontvangen' && <AlOntvangen wat="melding" />}
           {typeof verzendfout === 'object' && verzendfout !== null && (
             <Mededeling soort="fout" rol="alert">
               {verzendfout.bezet}
             </Mededeling>
           )}
-          <Button purpose="primary" disabled={bezig} onClick={() => void versturen()}>
+          <Button purpose="primary" disabled={bezig} onClick={() => void verzend(versturen)}>
             Melding versturen
           </Button>
         </>

@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { BuitenFeestdagentabel, geenWerkdagVolgensAtw } from '../../wmo-melding/domain/feestdagen.js';
-import { type Kalenderdatum, kalenderdatum, plusDagen } from '../../wmo-melding/domain/kalenderdatum.js';
+import { BuitenFeestdagentabel, geenWerkdagVolgensAtw } from '../../kalender/domain/feestdagen.js';
+import { type Kalenderdatum, kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 import { aanvraagdatumUit, toetsDagVanOntvangst } from './aanvraagdatum.js';
 import { bepaalBeslistermijn, binnenBeslistermijn } from './beslistermijn.js';
 
 const termijn = (aanvraagdatum: string) => bepaalBeslistermijn(kalenderdatum(aanvraagdatum));
 
-// De gevallen zijn de concept-cases V-E… uit docs/context/wmo-aanvraag/wacht-op-plan/ (voorstellen; de golden cases
-// schrijft Matthijs). concept-cases-wmo-aanvraag.test.ts rekent de datums in die bestanden zelf na.
+// De gevallen zijn de cases GC-137 tot en met GC-140 (R-026); de golden cases schrijft Matthijs.
 describe('R-026 de beslistermijn', () => {
-  it('V-E9: aanvraag op maandag 8 februari 2027 eindigt op maandag 22 februari 2027', () => {
+  it('GC-137: aanvraag op maandag 8 februari 2027 eindigt op maandag 22 februari 2027', () => {
     expect(termijn('2027-02-08')).toEqual({
       regel: 'R-026',
       aanvraagdatum: '2027-02-08',
@@ -22,7 +21,7 @@ describe('R-026 de beslistermijn', () => {
     });
   });
 
-  it('V-E10: einde op zondag 28 februari 2027 schuift naar maandag 1 maart 2027', () => {
+  it('GC-138: einde op zondag 28 februari 2027 schuift naar maandag 1 maart 2027', () => {
     const uitkomst = termijn('2027-02-14');
 
     expect(uitkomst.tweeWekenNaAanvraag).toBe('2027-02-28');
@@ -34,7 +33,7 @@ describe('R-026 de beslistermijn', () => {
     expect(uitkomst.bronnen).toEqual(['B-001', 'B-006']);
   });
 
-  it('V-E11: einde op Eerste Kerstdag 2026 schuift over Tweede Kerstdag en zondag naar maandag 28 december', () => {
+  it('GC-139: einde op Eerste Kerstdag 2026 schuift over Tweede Kerstdag en zondag naar maandag 28 december', () => {
     const uitkomst = termijn('2026-12-11');
 
     expect(uitkomst.tweeWekenNaAanvraag).toBe('2026-12-25');
@@ -42,7 +41,7 @@ describe('R-026 de beslistermijn', () => {
     expect(uitkomst.verschuiving).toEqual({ van: '2026-12-25', reden: { soort: 'feestdag', naam: 'Eerste Kerstdag' } });
   });
 
-  it('V-E12: einde op Goede Vrijdag 2027 schuift over het weekend en Tweede Paasdag naar dinsdag 30 maart', () => {
+  it('GC-140: einde op Goede Vrijdag 2027 schuift over het weekend en Tweede Paasdag naar dinsdag 30 maart', () => {
     const uitkomst = termijn('2027-03-12');
 
     expect(uitkomst.tweeWekenNaAanvraag).toBe('2027-03-26');
@@ -50,19 +49,24 @@ describe('R-026 de beslistermijn', () => {
     expect(uitkomst.verschuiving).toEqual({ van: '2027-03-26', reden: { soort: 'feestdag', naam: 'Goede Vrijdag' } });
   });
 
-  it('V-E2: bevestigd op zaterdag 00:20 Nederlandse tijd (vrijdag 23:20 UTC) telt als zaterdag; einde op maandag 1 maart', () => {
+  it('GC-130: bevestigd op zaterdag 00:20 Nederlandse tijd (vrijdag 23:20 UTC) telt als zaterdag; einde op maandag 1 maart', () => {
     const aanvraagdatum = aanvraagdatumUit('2027-02-12T23:20:00Z');
 
     expect(aanvraagdatum).toBe('2027-02-13');
     expect(bepaalBeslistermijn(aanvraagdatum).einddatum).toBe('2027-03-01');
+    // Veertien dagen later is zaterdag 27 februari; het einde schuift over de zondag (Atw art. 1).
+    expect(bepaalBeslistermijn(aanvraagdatum).verschuiving).toEqual({
+      van: '2027-02-27',
+      reden: { soort: 'zaterdag' },
+    });
     expect(aanvraagdatumUit('2027-02-13T00:20:00+01:00')).toBe('2027-02-13');
   });
 
-  it('V-E4: een aanvraag na een te laat onderzoek is een gewone aanvraag: 23 februari tot 9 maart 2027', () => {
+  it('een aanvraag na een te laat onderzoek is een gewone aanvraag: 23 februari tot 9 maart 2027 (GC-132)', () => {
     expect(termijn('2027-02-23').einddatum).toBe('2027-03-09');
   });
 
-  it('V-E29: een aanvraag op 8 maart 2027 eindigt op maandag 22 maart 2027', () => {
+  it('een aanvraag op 8 maart 2027 eindigt op maandag 22 maart 2027 (GC-157)', () => {
     expect(termijn('2027-03-08').einddatum).toBe('2027-03-22');
   });
 
@@ -104,15 +108,15 @@ describe('R-026 de beslistermijn', () => {
 describe('R-026 binnen de beslistermijn bekendgemaakt (afgeleid, niet opgeslagen)', () => {
   const einde = kalenderdatum('2027-02-22');
 
-  it('V-E26 (a): bekendgemaakt op de laatste dag is binnen de termijn', () => {
+  it('GC-154 (a): bekendgemaakt op de laatste dag is binnen de termijn', () => {
     expect(binnenBeslistermijn(kalenderdatum('2027-02-22'), einde)).toEqual({ regel: 'R-026', binnenTermijn: true });
   });
 
-  it('V-E26 (b): bekendgemaakt op de dag erna is niet binnen de termijn', () => {
+  it('GC-154 (b): bekendgemaakt op de dag erna is niet binnen de termijn', () => {
     expect(binnenBeslistermijn(kalenderdatum('2027-02-23'), einde)).toEqual({ regel: 'R-026', binnenTermijn: false });
   });
 
-  it('V-E23: bekendgemaakt op 15 februari is binnen de termijn', () => {
+  it('bekendgemaakt op 15 februari is binnen de termijn (GC-151)', () => {
     expect(binnenBeslistermijn(kalenderdatum('2027-02-15'), einde).binnenTermijn).toBe(true);
   });
 });
@@ -120,7 +124,7 @@ describe('R-026 binnen de beslistermijn bekendgemaakt (afgeleid, niet opgeslagen
 describe('R-025 de dag van ontvangst bij registreren door de consulent', () => {
   const peildatum = kalenderdatum('2027-02-10');
 
-  it('V-E5: een eerdere dag mag', () => {
+  it('een eerdere dag mag (GC-133)', () => {
     expect(toetsDagVanOntvangst(kalenderdatum('2027-02-08'), peildatum)).toEqual({
       regel: 'R-025',
       toegestaan: true,
@@ -132,7 +136,7 @@ describe('R-025 de dag van ontvangst bij registreren door de consulent', () => {
     expect(toetsDagVanOntvangst(peildatum, peildatum).toegestaan).toBe(true);
   });
 
-  it('V-E6: een dag in de toekomst wordt geweigerd', () => {
+  it('een dag in de toekomst wordt geweigerd (GC-134)', () => {
     expect(toetsDagVanOntvangst(kalenderdatum('2027-02-11'), peildatum)).toEqual({
       regel: 'R-025',
       toegestaan: false,

@@ -4,6 +4,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
 import { type Gemeente, haalGemeenten } from './bff';
+import { Schermkop } from './Schermkop';
 
 /** Wat de BFF na het inloggen in `?inloggen=` meegeeft (ADR-0018, ADR-0026). */
 export type Inlogmelding = 'mislukt' | 'geweigerd' | null;
@@ -19,7 +20,16 @@ export function inloggenBij(gemeente: string, bericht?: string): string {
  * Kies uw gemeente en log in met de gesimuleerde DigiD (ADR-0025); de keuze bepaalt alleen de realm. Opent de
  * inwoner de link uit de kennisgeving (`/berichten/:id`), dan gaat dat bericht mee als doel na het inloggen.
  */
-export function Startscherm({ inlogmelding, bericht }: { inlogmelding: Inlogmelding; bericht?: string | undefined }) {
+export function Startscherm({
+  inlogmelding,
+  bericht,
+  opEenAdres = false,
+}: {
+  inlogmelding: Inlogmelding;
+  bericht?: string | undefined;
+  /** De inwoner opende een andere pagina dan een bericht; daar komt hij na het inloggen niet vanzelf terug (ADR-0026). */
+  opEenAdres?: boolean;
+}) {
   const [gemeenten, zetGemeenten] = useState<Gemeente[] | undefined>();
   const [fout, zetFout] = useState(false);
 
@@ -29,11 +39,16 @@ export function Startscherm({ inlogmelding, bericht }: { inlogmelding: Inlogmeld
 
   return (
     <>
-      <Heading level={1}>Mijn Wmo</Heading>
+      <Schermkop titel="Inloggen">Mijn Wmo</Schermkop>
       <Paragraph>
         Hier meldt u zich voor ondersteuning en volgt u uw melding. Proof of concept: inloggen gaat met een gesimuleerde
         DigiD, met alleen synthetische gegevens.
       </Paragraph>
+      {opEenAdres && (
+        <Mededeling soort="info">
+          <p>U bent niet ingelogd, of uw sessie is verlopen. Log eerst in. Open daarna deze link opnieuw.</p>
+        </Mededeling>
+      )}
       <div role="status">
         {inlogmelding === 'mislukt' && (
           <Mededeling soort="fout">Inloggen is niet gelukt. Probeer het opnieuw.</Mededeling>

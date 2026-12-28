@@ -645,3 +645,57 @@ hand ophogen van postgres, Mailpit en SeaweedFS binnen de wachttijd van Dependab
   basisimage nog steeds.
 - [F] Met de negen meldt de nagedane scan weer 73 bevindingen met HIGH of CRITICAL, geen ervan met een fix. In het
   basisimage van API en BFF vindt Trivy ook met deze database geen HIGH of CRITICAL.
+
+## Aanvulling (2026-12-22, glibc in het basisimage van API en BFF)
+
+- [F] Sinds 2026-12-22 meldt Trivy CVE-2026-146838 (HIGH, zonder fix) in `libc6` 2.41-12+deb13u6 in
+  `gcr.io/distroless/nodejs24-debian13`. De jobs `images` en `cluster` blokkeren daarop, op elke branch. De gepinde
+  digest (`5fdb66b6...`) is de nieuwste, dus ophogen kan niet. Debian heeft de fix alleen in sid; Debian 12 is ook
+  kwetsbaar (Debian-tracker, gelezen 2026-12-22).
+- [F] De fout zit in `wcrtomb` en `wcsrtombs` van glibc, onder een locale met de tekenset CP1255. Debian noemt het een
+  klein probleem (`no-dsa`).
+- [F] Nagegaan in de lagen van de gepinde digest, amd64 en arm64: er staat geen localebestand in het image en het zet geen
+  `LANG` of `LC_*`. Alleen de omzetter van glibc zelf (`gconv/CP1255.so`) is er. Node roept `wcrtomb` en
+  `wcsrtombs` niet aan; `libstdc++` noemt `wcrtomb` en `wcsnrtombs` wel. Zonder localebestand kan geen proces een locale met
+  CP1255 kiezen, dus het kwetsbare deel wordt niet bereikt.
+- [F] Een uitzondering onder `# Eigen images`, met `expired_at: 2027-01-05`: ze geldt tot en met 4 januari. Akkoord van de
+  eigenaar (Matthijs, 2026-12-22, #527). Daarna telt de bevinding weer mee.
+- [F] Getoetst met Trivy 0.77.0 op de SBOM van het basisimage: met de purl op deze versie valt de bevinding weg, met een
+  andere versie in de purl blijft ze staan.
+- [F] `postgres:19.0` heeft dezelfde versie van `libc6`; daar verdwijnt de bevinding op dat ene pakket ook uit het rapport.
+  Bij `libc-bin`, `libc-l10n` en `locales` blijft ze staan, dus het rapport noemt haar nog. Ze blokkeert daar niet, want er is
+  geen fix.
+- Omkeerbaarheid: hoog. Komt er een digest met een nieuwere `libc6`, dan ophogen en de uitzondering weghalen.
+
+## Aanvulling (2026-12-22, Keycloak 26.8.4 en twee uitzonderingen voor sqlite)
+
+- [F] De job `images-van-anderen` blokkeert sinds 2026-12-22 op `quay.io/keycloak/keycloak:26.8.3-0`: glibc en
+  `sqlite-libs` hebben bevindingen met HIGH waarvoor Red Hat een fix heeft.
+- [F] Keycloak gaat naar 26.8.4-0 (quay.io, 2026-12-21), in compose en k8s met dezelfde tag en digest. Dat lost de
+  bevindingen in glibc op, en ook 16 CVE's in Keycloak zelf. Het is een ophoging binnen de wachttijd van zeven dagen uit
+  ADR-0009; akkoord van de eigenaar (Matthijs, 2026-12-22, #527).
+- [F] Wat blijft: CVE-2026-154739 en CVE-2026-154740 in `sqlite-libs` 3.34.1-12.el9_9. Red Hat heeft de fix in
+  3.34.1-13.el9_9 (RHSA-2026:120656, 2026-12-21), maar geen uitgebracht Keycloak-image heeft hem.
+- [F] Nagegaan in de lagen van het image, amd64 en arm64: alleen `libsoftokn3` van NSS en vier losse testprogramma's van
+  NSS gebruiken `libsqlite3`, en er zijn geen setuid-bestanden. Misbruik vraagt eigen SQL of een vervalste
+  SQLite-database.
+- [F] Twee uitzonderingen, met `expired_at: 2027-01-02`: ze gelden tot en met 1 januari. Akkoord van de eigenaar
+  (Matthijs, 2026-12-22, #527). De purl noemt de versie, dus een nieuwere `sqlite-libs` valt er niet onder.
+- [F] Getoetst met Trivy 0.77.0 op de SBOM van het nieuwe image: met de twee uitzonderingen blijft geen bevinding met
+  HIGH of CRITICAL en een fix over. De omgeving en het cluster met dit image toetst de CI.
+- Omkeerbaarheid: hoog. Komt er een image met de nieuwe `sqlite-libs`, dan ophogen en de twee uitzonderingen weghalen.
+
+## Aanvulling (2026-12-23, Keycloak 26.8.4-2)
+
+- [F] De job `images-van-anderen` blokkeert sinds 2026-12-23 op `quay.io/keycloak/keycloak:26.8.4-0`: CVE-2026-149235
+  (HIGH) in `nspr` 4.39.0-7.el9_8 en in `nss`, `nss-softokn`, `nss-softokn-freebl`, `nss-sysinit` en `nss-util`
+  3.124.0-7.el9_8. Red Hat heeft de fix in 4.39.0-8.el9_8 en 3.124.0-8.el9_8.
+- [F] Keycloak gaat naar 26.8.4-2 (quay.io, 2026-12-23), in compose en k8s met dezelfde tag en digest. Het is een ophoging
+  binnen de wachttijd van zeven dagen uit ADR-0009; akkoord van de eigenaar (Matthijs, 2026-12-23, #556).
+- [F] Nagegaan in de pakketlijst van het image, amd64 en arm64: de zes pakketten hebben de versie met de fix, en
+  `sqlite-libs` staat op 3.34.1-13.el9_9. Dat is de versie met de fix voor CVE-2026-154739 en CVE-2026-154740, dus de
+  twee uitzonderingen van 2026-12-22 zijn weg.
+- [F] Niet getoetst in de cloudsessie: een scan van dit image met Trivy, en de omgeving en het cluster met dit image. De
+  jobs `images-van-anderen`, `omgeving`, `omgeving-browser` en `cluster` zijn de toets.
+- Omkeerbaarheid: hoog. Terug zijn de oude tag en digest op drie regels en de twee uitzonderingen; dan blokkeert de scan
+  weer op CVE-2026-149235.

@@ -1,20 +1,25 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { type Correctiestatus, correctiestatus, toetsCorrectietekst } from '../domain/correctie.js';
-import type { Doel } from '../domain/doel.js';
-import { toetsDoel } from '../domain/rol-doel.js';
-import { type ActorVanInwoner, actorVanInwoner } from './actor-van-inwoner.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
+import { InzendingAlOntvangen } from '../../inzending/inzending.js';
+import { type ActorVanInwoner, actorVanInwoner } from '../../personen/application/actor-van-inwoner.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
-import type { Inwoner } from './melding-indienen.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
+import type { Inwoner } from '../../personen/application/inwoner.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
-import type { Verslagtransacties } from './verslagopslag.js';
+import type { NieuwCorrectieverzoek, Verslagtransacties } from './verslagopslag.js';
+import { type GelezenVersie, isVeranderd, VerslagVeranderd } from './verslag-veranderd.js';
 
 // R-017 Correctie vragen en de afhandeling zien, in het portaal (docs/context/wmo-melding/regels.md;
 // besluiten-briefing-d.md punt 8, 11, 12 en 16; ADR-0029). Alleen de cliënt, met doel `eigen zaak volgen`
 // (grondslag B-001 art. 5.3.2: inzage en een verzoek om correctie).
 // - Vragen kan op de laatste verstrekte versie. Het verzoek en een taak voor de consulent ontstaan samen,
 //   met één auditregel `correctie vragen` op het verslag (GC-058). Het verslag zelf verandert niet.
+// - Hetzelfde verzoek nog een keer (RG13, ADR-0046): met dezelfde sleutel, tekst en gelezen versie het antwoord van de eerste
+//   keer, met een auditregel `correctie vragen herhaald`; anders `409`. De lock op de melding houdt twee verzoeken tegelijk uit
+//   elkaar.
 // - Inzien geeft de eigen tekst, de status en de uitleg van de consulent; de taak is intern (GC-061).
 // Weigeren: niet de cliënt, geen verstrekte versie of een onbekend verzoek `404`; een lege of te lange
 // tekst `422`; altijd met een auditregel. De tekst komt nooit in de audit of een foutmelding.
@@ -63,6 +68,15 @@ const regel = (wie: ActorVanInwoner, handeling: string, objecttype: string, obje
   doel: DOEL,
 });
 
+const gevraagd = (melding: string, verzoek: NieuwCorrectieverzoek): Gevraagd => ({
+  melding,
+  verslag: verzoek.verslag,
+  versie: verzoek.versie,
+  correctieverzoek: verzoek.id,
+  status: 'open',
+  ingediendOp: verzoek.ingediendOp,
+});
+
 type Uitkomst<T> = { readonly gelukt: T } | { readonly weigering: Error };
 
 export class CorrectieVragen {
@@ -74,7 +88,11 @@ export class CorrectieVragen {
     private readonly nieuwId: () => string,
   ) {}
 
-  async vragen(inwoner: Inwoner, melding: string, invoer: { readonly tekst?: string | undefined }): Promise<Gevraagd> {
+  async vragen(
+    inwoner: Inwoner,
+    melding: string,
+    invoer: GelezenVersie & { readonly tekst?: string | undefined; readonly inzending?: string | undefined },
+  ): Promise<Gevraagd> {
     const tijdstip = this.nu();
     const { persoon, wie } = await alsCliënt(this.portaal, inwoner, melding);
 
@@ -108,27 +126,32 @@ export class CorrectieVragen {
           const toets = toetsCorrectietekst(invoer.tekst, 'tekst');
           if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout));
 
-          const id = this.nieuwId();
-          await opslag.voegCorrectieverzoekToe({
-            id,
+          const { inzending } = invoer;
+          const eerder = inzending === undefined ? undefined : await opslag.correctieverzoekBijInzending(inzending);
+          if (eerder !== undefined) {
+            const zelfdeVersie = invoer.versie === undefined || invoer.versie === eerder.versie;
+            const zelfde =
+              eerder.verslag === verslag && zelfdeVersie && eerder.persoon === persoon && eerder.tekst === toets.tekst;
+            if (!zelfde) return weiger(new InzendingAlOntvangen());
+            await opslag.schrijfAudit(regel(wie, 'correctie vragen herhaald', 'verslag', verslag));
+            return { gelukt: gevraagd(melding, eerder) };
+          }
+          // Na de toets op een herhaling: het eerste verzoek kan zijn aangekomen vóór de nieuwe versie.
+          if (isVeranderd(invoer, laatste)) return weiger(new VerslagVeranderd());
+
+          const verzoek: NieuwCorrectieverzoek = {
+            id: this.nieuwId(),
             verslag,
             versie: laatste.versie,
             persoon,
             tekst: toets.tekst,
             ingediendOp: tijdstip,
-          });
-          await opslag.voegCorrectietaakToe(melding, id);
-          await opslag.schrijfAudit(regel(wie, 'correctie vragen', 'verslag', verslag));
-          return {
-            gelukt: {
-              melding,
-              verslag,
-              versie: laatste.versie,
-              correctieverzoek: id,
-              status: 'open',
-              ingediendOp: tijdstip,
-            },
+            inzending,
           };
+          await opslag.voegCorrectieverzoekToe(verzoek);
+          await opslag.voegCorrectietaakToe(melding, verzoek.id);
+          await opslag.schrijfAudit(regel(wie, 'correctie vragen', 'verslag', verslag));
+          return { gelukt: gevraagd(melding, verzoek) };
         }),
       bezet,
     );

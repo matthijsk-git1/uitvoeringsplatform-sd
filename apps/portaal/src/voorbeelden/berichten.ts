@@ -1,6 +1,12 @@
 import { type BerichtInDeLijst, berichtenSchema } from '../bff';
 import {
+  aanvraagIngetrokken,
   beschikking,
+  bijstandsaanvullingGevraagd,
+  bijstandsbesluit,
+  bijstandsontvangstbevestiging,
+  jeugdbesluit,
+  jeugdontvangstbevestiging,
   ontvangstbevestiging,
   ontvangstbevestigingAanvraag,
   verslagVersie1,
@@ -18,9 +24,10 @@ export const schema = berichtenSchema;
 const inDeLijst = (b: {
   id: string;
   melding: string;
-  soort: 'ontvangstbevestiging' | 'verslag' | 'ontvangstbevestiging aanvraag' | 'beschikking';
+  soort: 'ontvangstbevestiging' | 'verslag' | 'ontvangstbevestiging aanvraag' | 'beschikking' | 'aanvraag ingetrokken';
   toegankelijkOp: string;
 }): BerichtInDeLijst => ({
+  domein: 'wmo',
   id: b.id,
   melding: b.melding,
   soort: b.soort,
@@ -32,6 +39,7 @@ export const berichten: BerichtInDeLijst[] = [inDeLijst(ontvangstbevestiging)];
 /** Na een herstel uit een back-up: ook het bericht om de keuze voor e-mail opnieuw in te stellen (KG9). */
 export const berichtenNaHerstel: BerichtInDeLijst[] = [
   {
+    domein: 'wmo',
     id: voorkeurOpnieuwInstellen.id,
     melding: null,
     soort: 'voorkeur opnieuw instellen',
@@ -56,5 +64,46 @@ export const berichtenMetAanvraag: BerichtInDeLijst[] = [
 
 /** Na het bekendmaken (R-030): ook de beschikking, bovenaan. */
 export const berichtenMetBeschikking: BerichtInDeLijst[] = [inDeLijst(beschikking), ...berichtenMetAanvraag];
+
+/** Na het intrekken van de aanvraag (R-048): ook de bevestiging, bovenaan. */
+export const berichtenMetIntrekking: BerichtInDeLijst[] = [inDeLijst(aanvraagIngetrokken), ...berichtenMetAanvraag];
+
+/** Berichten van twee domeinen door elkaar, de nieuwste eerst (ADR-0031, aanvulling 2026-12-22). */
+export const berichtenVanTweeDomeinen: BerichtInDeLijst[] = [
+  ...[jeugdbesluit, jeugdontvangstbevestiging].map(({ domein, id, aanvraag, soort, toegankelijkOp }) => ({
+    domein,
+    id,
+    aanvraag,
+    soort,
+    toegankelijkOp,
+  })),
+  inDeLijst(ontvangstbevestiging),
+];
+
+/** Ook berichten van Inkomen (R-060, R-063 en R-068 van inkomen). */
+export const berichtenVanDrieDomeinen: BerichtInDeLijst[] = [
+  {
+    domein: bijstandsbesluit.domein,
+    id: bijstandsbesluit.id,
+    aanvraag: bijstandsbesluit.aanvraag,
+    soort: bijstandsbesluit.soort,
+    toegankelijkOp: bijstandsbesluit.toegankelijkOp,
+  },
+  {
+    domein: bijstandsaanvullingGevraagd.domein,
+    id: bijstandsaanvullingGevraagd.id,
+    aanvraag: bijstandsaanvullingGevraagd.aanvraag,
+    soort: bijstandsaanvullingGevraagd.soort,
+    toegankelijkOp: bijstandsaanvullingGevraagd.toegankelijkOp,
+  },
+  {
+    domein: bijstandsontvangstbevestiging.domein,
+    id: bijstandsontvangstbevestiging.id,
+    aanvraag: bijstandsontvangstbevestiging.aanvraag,
+    soort: bijstandsontvangstbevestiging.soort,
+    toegankelijkOp: bijstandsontvangstbevestiging.toegankelijkOp,
+  },
+  ...berichtenVanTweeDomeinen,
+];
 
 export const geenBerichten: BerichtInDeLijst[] = [];

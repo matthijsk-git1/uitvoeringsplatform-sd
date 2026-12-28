@@ -2,6 +2,7 @@ import type { Page } from 'playwright';
 import { TESTINWONERS } from '../../apps/api/src/personen/adapters/testinwoners.ts';
 import { legVast, nieuwScenario, omgeving, uniekId } from '../drivers/context.ts';
 import { BeheerTestgegevensViaDeDatabase, sluitDatabases } from '../drivers/database/testgegevens-via-de-database.ts';
+import { zaaknummerVan } from '../drivers/database/zaaknummers.ts';
 import {
   bewaarSporen,
   cspSchendingen,
@@ -94,7 +95,8 @@ try {
   const id = uniekId('T-terug');
   const werkplek = await logIn(await nieuweContext(true), 'Fatima');
   await werkplek.goto(new URL(`/meldingen/${id}?peildatum=${PEILDATUM}`, omgeving('WERKPLEK_URL')).href);
-  const oppakken = werkplek.getByRole('button', { name: `Oppakken melding ${id}` });
+  // De knop noemt het zaaknummer en niet het ID (R-051 van wmo-melding).
+  const oppakken = werkplek.getByRole('button', { name: `Oppakken melding ${await zaaknummerVan('vlietdorp', id)}` });
   await oppakken.waitFor();
   const werkplekbeleid = await cachebeleid(werkplek);
   await oppakken.waitFor();

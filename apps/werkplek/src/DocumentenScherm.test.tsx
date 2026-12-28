@@ -2,14 +2,25 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import type { Document } from './bff/documenten';
+import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
-import { fotoVanDeConsulent, medischAdvies, offerte, persoonlijkPlan } from './voorbeelden/documenten';
+import { kees } from './voorbeelden/client';
+import {
+  fotoVanDeConsulent,
+  medischAdvies,
+  offerte,
+  offerteMetBewaring,
+  offerteZonderCategorie,
+  persoonlijkPlan,
+} from './voorbeelden/documenten';
 
 // De documenten bij een melding (W5; R-018, R-020) in elke toestand, op `/meldingen/:id/documenten`.
 
 const bff = gebruikNepBff();
 
 const LIJST = 'GET /api/meldingen/M-1/documenten';
+/** Het antwoord op `LIJST`, met deze documenten. */
+const lijst = (documenten: unknown[]) => ({ zaaknummer: '2026-000001', cliënt: kees, documenten });
 const TOEVOEGEN = 'POST /api/meldingen/M-1/documenten';
 const vrijgeven = (id: string) => `POST /api/meldingen/M-1/documenten/${id}/vrijgeven`;
 
@@ -32,12 +43,9 @@ async function status(): Promise<string | null> {
   return screen.getByRole('status').textContent;
 }
 
-const tabel = () => screen.getByRole('table', { name: 'Documenten bij melding M-1' });
+const tabel = () => screen.getByRole('table', { name: 'Documenten bij melding 2026-000001' });
 const rijen = () => within(tabel()).getAllByRole('row').slice(1);
-const cellen = (rij: HTMLElement) =>
-  within(rij)
-    .getAllByRole('cell')
-    .map((c) => c.textContent);
+const cellen = (rij: HTMLElement) => within(rij).getAllByRole('cell').map(celtekst);
 
 /** Vult het formulier in; zonder waarde blijft een veld leeg. */
 function vulIn({
@@ -68,14 +76,15 @@ function foutBij(veld: HTMLElement): string | null | undefined {
 
 beforeEach(() => {
   bff.ingelogd();
-  bff.routes[LIJST] = ok([offerte, medischAdvies, persoonlijkPlan]);
+  bff.routes[LIJST] = ok(lijst([offerte, medischAdvies, persoonlijkPlan]));
 });
 
 describe('de lijst', () => {
   it('per document de omschrijving, soort, herkomst, dag, het bestand en of de inwoner het ziet', async () => {
     await open();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Documenten bij melding M-1' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Melding 2026-000001, documenten' })).toBeDefined();
+    expect(screen.getByText('Cliënt: Kees de Hoop, geboren op 19 april 1967')).toBeDefined();
     expect(
       within(tabel())
         .getAllByRole('columnheader')
@@ -115,21 +124,21 @@ describe('de lijst', () => {
     expect(within(derde as HTMLElement).getByRole('button', { name: 'Vrijgeven: persoonlijk plan' })).toBeDefined();
   });
 
-  it('één verzoek naar de API, de doelbalk en de link terug naar de zaak met de peildatum', async () => {
+  it('één verzoek naar de API, de doelbalk en de link naar het overzicht, met de peildatum', async () => {
     await open('M-1', '?peildatum=2026-11-16');
 
     expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual([
-      '/api/meldingen/M-1/documenten',
+      '/api/meldingen/M-1/documenten?peildatum=2026-11-16',
     ]);
     expect(screen.getByText('Doel: onderzoek.')).toBeDefined();
     expect(screen.getByText(/Elk document in de lijst telt als een raadpleging/)).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Terug naar de zaak' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Overzicht' }).getAttribute('href')).toBe(
       '/meldingen/M-1?peildatum=2026-11-16',
     );
   });
 
   it('leeg: dat staat er, zonder tabel, met het formulier', async () => {
-    bff.routes[LIJST] = ok([]);
+    bff.routes[LIJST] = ok(lijst([]));
     await open();
 
     expect(screen.getByText('Er zijn nog geen documenten bij deze melding.')).toBeDefined();
@@ -151,7 +160,7 @@ describe('de lijst', () => {
   });
 
   it('lukt het ophalen niet, of past het antwoord niet bij het schema: een foutmelding, geen halve lijst', async () => {
-    bff.routes[LIJST] = ok([{ ...offerte, soort: 'brief' }]);
+    bff.routes[LIJST] = ok(lijst([{ ...offerte, soort: 'brief' }]));
     window.history.replaceState({}, '', '/meldingen/M-1/documenten');
     render(<App />);
 
@@ -180,6 +189,7 @@ describe('toevoegen', () => {
       herkomst: 'consulent',
       onderwerp: 'Synthetisch: foto van de drempel bij de achterdeur',
       inhoud: btoa('%PDF-   '),
+      inzending: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,
     });
     const post = bff.verzoeken.find((v) => v.methode === 'POST');
     expect(post?.headers.get('x-werkplek')).toBe('1');
@@ -205,6 +215,107 @@ describe('toevoegen', () => {
     // Het formulier is weer leeg.
     expect((screen.getByLabelText('Omschrijving van het document') as HTMLInputElement).value).toBe('');
     expect((screen.getByLabelText('Bestand') as HTMLInputElement).value).toBe('');
+  });
+
+  it('waarschuwt bij vertrek zolang er een bestand of omschrijving staat; na het toevoegen niet meer (AUD-021)', async () => {
+    const vraagt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    bff.routes[TOEVOEGEN] = () => ({ status: 500 });
+    await open();
+    expect(vraagt()).toBe(false);
+
+    vulIn({ bestand: pdf() });
+    expect(vraagt()).toBe(true);
+    fireEvent.change(screen.getByLabelText('Bestand'), { target: { files: [] } });
+    expect(vraagt()).toBe(false);
+
+    vulIn({ omschrijving: 'offerte' });
+    expect(vraagt()).toBe(true);
+    vulIn({ bestand: pdf(), soort: 'Overig', herkomst: 'Consulent' });
+    voegToe();
+    await screen.findByRole('alert');
+    expect(vraagt()).toBe(true);
+
+    bff.routes[TOEVOEGEN] = () => ({ status: 201, lichaam: fotoVanDeConsulent });
+    voegToe();
+    expect(await status()).toContain('is toegevoegd');
+    expect(vraagt()).toBe(false);
+  });
+
+  it('twee keer klikken terwijl het antwoord uitblijft: één verzoek (AUD-026)', async () => {
+    bff.routes[TOEVOEGEN] = () => ({ status: 201, lichaam: fotoVanDeConsulent });
+    await open();
+
+    vulIn({ bestand: pdf(), soort: 'Overig', herkomst: 'Consulent', omschrijving: 'foto' });
+    voegToe();
+    fireEvent.click(screen.getByRole('button', { name: /^(Document toevoegen|Bezig met toevoegen…)$/ }));
+
+    expect(await status()).toContain('is toegevoegd');
+    expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toHaveLength(1);
+  });
+
+  // ADR-0046: de API herkent dezelfde inzending aan de sleutel.
+  let sleutels: unknown[] = [];
+  beforeEach(() => {
+    sleutels = [];
+  });
+  /** Een antwoord op toevoegen dat de sleutel uit de body onthoudt. */
+  const onthoud =
+    (antwoord: ReturnType<Route>): Route =>
+    (init) => {
+      sleutels.push((JSON.parse(String(init?.body)) as { inzending?: unknown }).inzending);
+      return antwoord;
+    };
+
+  it('opnieuw na een onzeker antwoord: dezelfde sleutel en één rij; het volgende document krijgt een nieuwe', async () => {
+    let gevraagd = 0;
+    bff.routes[LIJST] = () => ({
+      status: 200,
+      lichaam: lijst(gevraagd++ === 0 ? [offerte] : [offerte, fotoVanDeConsulent]),
+    });
+    bff.routes[TOEVOEGEN] = onthoud({ status: 504 });
+    await open();
+    vulIn({ bestand: pdf(), soort: 'Overig', herkomst: 'Consulent', omschrijving: 'foto' });
+    voegToe();
+    await screen.findByRole('alert');
+    await waitFor(() => expect(rijen()).toHaveLength(2));
+
+    bff.routes[TOEVOEGEN] = onthoud({ status: 201, lichaam: fotoVanDeConsulent });
+    voegToe();
+    expect(await status()).toContain('is toegevoegd');
+    expect(rijen()).toHaveLength(2);
+
+    vulIn({ bestand: pdf(), soort: 'Overig', herkomst: 'Consulent', omschrijving: 'nog een foto' });
+    voegToe();
+    await waitFor(() => expect(sleutels).toHaveLength(3));
+    const [eerste, tweede, nieuw] = sleutels;
+    expect(eerste).toMatch(/^[0-9a-f-]{36}$/);
+    expect(tweede).toBe(eerste);
+    expect(nieuw).not.toBe(eerste);
+  });
+
+  it('na een wijziging was het eerste document al toegevoegd (409): dat staat er, met de lijst opnieuw; nog een keer voegt het nieuwe toe', async () => {
+    let gevraagd = 0;
+    bff.routes[LIJST] = () => ({ status: 200, lichaam: lijst(gevraagd++ === 0 ? [] : [offerte]) });
+    bff.routes[TOEVOEGEN] = onthoud({ status: 409, lichaam: { reden: 'al ontvangen' } });
+    await open();
+    vulIn({ bestand: pdf(), soort: 'Overig', herkomst: 'Consulent', omschrijving: 'foto' });
+    voegToe();
+
+    const melding = (await screen.findByRole('alert')).textContent;
+    expect(melding).toContain('Je vorige document was al toegevoegd en staat in de lijst');
+    expect(melding).toContain('Dit document is nog niet toegevoegd');
+    await waitFor(() => expect(rijen()).toHaveLength(1));
+    expect((screen.getByLabelText('Omschrijving van het document') as HTMLInputElement).value).toBe('foto');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Document toevoegen' })),
+    );
+
+    bff.routes[TOEVOEGEN] = onthoud({ status: 201, lichaam: fotoVanDeConsulent });
+    voegToe();
+    expect(await status()).toContain('is toegevoegd');
+    expect(rijen()).toHaveLength(2);
+    const [eerste, tweede] = sleutels;
+    expect(tweede).not.toBe(eerste);
   });
 
   it('de omschrijving zonder spaties eromheen', async () => {
@@ -393,7 +504,7 @@ describe('toevoegen', () => {
     let gevraagd = 0;
     bff.routes[LIJST] = () => {
       gevraagd++;
-      return { status: 200, lichaam: gevraagd === 1 ? [offerte] : [offerte, fotoVanDeConsulent] };
+      return { status: 200, lichaam: lijst(gevraagd === 1 ? [offerte] : [offerte, fotoVanDeConsulent]) };
     };
     bff.routes[TOEVOEGEN] = route;
     await open();
@@ -462,7 +573,7 @@ describe('vrijgeven', () => {
     let gevraagd = 0;
     bff.routes[LIJST] = () => {
       gevraagd++;
-      return { status: 200, lichaam: gevraagd === 1 ? [offerte] : [vrijgegeven] };
+      return { status: 200, lichaam: lijst(gevraagd === 1 ? [offerte] : [vrijgegeven]) };
     };
     bff.routes[vrijgeven('DOC-1')] = () => ({ status: 409, lichaam: { message: 'Het document is al vrijgegeven' } });
     await open();
@@ -555,7 +666,7 @@ describe('vrijgeven', () => {
     let gevraagd = 0;
     bff.routes[LIJST] = () => {
       gevraagd++;
-      return { status: 200, lichaam: gevraagd === 1 ? [offerte] : [vrijgegeven] };
+      return { status: 200, lichaam: lijst(gevraagd === 1 ? [offerte] : [vrijgegeven]) };
     };
     bff.routes[vrijgeven('DOC-1')] = route;
     await open();
@@ -581,11 +692,55 @@ describe('vanuit de zaak', () => {
     window.history.replaceState({}, '', '/meldingen/M-1?peildatum=2026-11-16');
     render(<App />);
 
-    const blok = await screen.findByRole('region', { name: 'Documenten' });
-    expect(within(blok).getByRole('link', { name: 'Naar de documenten bij melding M-1' }).getAttribute('href')).toBe(
+    const blok = await screen.findByRole('navigation', { name: 'Onderdelen van de zaak' });
+    expect(within(blok).getByRole('link', { name: 'Documenten' }).getAttribute('href')).toBe(
       '/meldingen/M-1/documenten?peildatum=2026-11-16',
     );
     // De zaak vraagt de documenten niet op: de lijst schrijft een auditregel per document.
     expect(bff.verzoeken.some((v) => v.pad.includes('/documenten'))).toBe(false);
+  });
+});
+
+// R-034 van archief (docs/context/archief/regels.md; B-052 par. 1.5): de documenten volgen de zaak.
+describe('bewaren en vernietigen bij de documenten (R-034)', () => {
+  const waarde = (begrip: string): string | null | undefined =>
+    screen.getAllByRole('term').find((t) => t.textContent === begrip)?.nextElementSibling?.textContent;
+
+  it('de categorie, de grondslag en de vroegste dag van de zaak, één keer voor alle documenten (GC-177)', async () => {
+    bff.routes[LIJST] = ok(lijst([offerteMetBewaring, { ...medischAdvies, bewaring: offerteMetBewaring.bewaring }]));
+    await open();
+
+    expect(screen.getByText('Bewaren en vernietigen: de documenten volgen de zaak.')).toBeDefined();
+    expect(waarde('Categorie')).toBe('8.1.1 Wmo-voorziening verstrekt');
+    expect(waarde('Grondslag')).toBe('Wmo 2015 art. 5.3.4');
+    expect(waarde('Vroegste dag van vernietigen')).toBe('15 februari 2042');
+    expect(screen.getAllByText('8.1.1 Wmo-voorziening verstrekt')).toHaveLength(1);
+  });
+
+  it('bij een zaak die nog loopt: geen categorie, geen dag (GC-176)', async () => {
+    bff.routes[LIJST] = ok(lijst([offerteZonderCategorie]));
+    await open();
+
+    expect(screen.getByText(/^Bewaren en vernietigen: geen categorie\./)).toBeDefined();
+    expect(screen.queryByText('Vroegste dag van vernietigen')).toBeNull();
+  });
+
+  it('na het vrijgeven van het enige document blijft de bewaring staan (het antwoord heeft het veld niet)', async () => {
+    bff.routes[LIJST] = ok(lijst([offerteMetBewaring]));
+    bff.routes[vrijgeven('DOC-1')] = ok({ ...offerte, zichtbaarVoorDeInwoner: 'ja' });
+    await open();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Vrijgeven: Synthetisch: offerte traplift' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, vrijgeven' }));
+
+    expect(await status()).toContain('is vrijgegeven aan de inwoner.');
+    expect(waarde('Categorie')).toBe('8.1.1 Wmo-voorziening verstrekt');
+    expect(waarde('Vroegste dag van vernietigen')).toBe('15 februari 2042');
+  });
+
+  it('zonder het veld in het antwoord staat er niets over bewaren', async () => {
+    await open();
+
+    expect(screen.queryByText(/Bewaren en vernietigen/)).toBeNull();
   });
 });

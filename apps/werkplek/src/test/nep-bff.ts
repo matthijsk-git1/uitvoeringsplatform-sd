@@ -3,6 +3,8 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import type { Ik } from '../bff/ik';
 import { gemeenten } from '../voorbeelden/gemeenten';
 import { consulent } from '../voorbeelden/ik';
+import { kai } from '../voorbeelden/jeugdzaakkop';
+import { inOnderzoek } from '../voorbeelden/zaakkop';
 
 // Een nep-BFF voor de componenttests: per methode en pad een antwoord. Alles gaat via de BFF (ADR-0018);
 // de werkplek ziet nooit een token. De antwoorden komen uit `src/voorbeelden/`, dezelfde gegevens die het
@@ -26,6 +28,16 @@ export interface NepBff {
   verzoeken: Verzoek[];
   /** Er is een sessie: `GET /auth/ik` geeft deze gebruiker. */
   ingelogd(ik?: Ik): void;
+}
+
+/** Een `GET` onder een zaak geeft ook de kop (`zaakkop`); de voorbeelden van het verslag, de beoordeling en het besluit niet. */
+const KOPPEN: readonly [RegExp, unknown][] = [
+  [/^\/api\/meldingen\/[^/]+\/(verslag|documenten|beschikking)$/, inOnderzoek],
+  [/^\/api\/jeugd\/aanvragen\/[^/]+\/(beoordeling|documenten|besluit)$/, kai],
+];
+function metZaakkop(methode: string, pad: string, lichaam: unknown): unknown {
+  const kop = methode === 'GET' && KOPPEN.find(([vorm]) => vorm.test(pad))?.[1];
+  return kop && typeof lichaam === 'object' ? { zaakkop: kop, ...lichaam } : lichaam;
 }
 
 /**
@@ -65,13 +77,17 @@ export function gebruikNepBff(): NepBff {
         headers: new Headers(init?.headers),
         ...(body === undefined ? {} : { body }),
       });
-      const route = bff.routes[`${methode} ${pad.split('?')[0]}`];
+      const kaalPad = pad.split('?')[0] ?? pad;
+      const route = bff.routes[`${methode} ${kaalPad}`];
       if (!route) return new Response(null, { status: 404 });
       const { status, lichaam, headers } = route(init);
-      return new Response(lichaam === undefined ? null : JSON.stringify(lichaam), {
-        status,
-        headers: { 'content-type': 'application/json', ...headers },
-      });
+      return new Response(
+        lichaam === undefined ? null : JSON.stringify(status === 200 ? metZaakkop(methode, kaalPad, lichaam) : lichaam),
+        {
+          status,
+          headers: { 'content-type': 'application/json', ...headers },
+        },
+      );
     });
     window.history.replaceState({}, '', '/');
   });

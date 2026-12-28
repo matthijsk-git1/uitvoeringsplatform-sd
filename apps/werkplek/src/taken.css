@@ -1,0 +1,62 @@
+.mijn-taken h1 {
+  margin-block: 0 1rem;
+}
+
+.mijn-taken__uitleg {
+  margin-block: 0 1rem;
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+  font-size: 0.875rem;
+}
+
+.mijn-taken__knoppen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.mijn-taken__vergelijking {
+  margin-block: 0 1rem;
+  padding-inline-start: 1.25rem;
+}
+
+.mijn-taken form {
+  max-inline-size: 40rem;
+}
+
+.mijn-taken h3 {
+  margin-block-start: 0;
+}
+
+@container tabel (width > 56rem) {
+  .mijn-taken .uitvoeringsplatform-tabel__vrij {
+    inline-size: 18%;
+  }
+
+  .mijn-taken .uitvoeringsplatform-tabel__acties {
+    inline-size: 15.5rem;
+  }
+
+  .mijn-taken time {
+    display: block;
+    inline-size: 10rem;
+  }
+}
+
+@container tabel (max-width: 56rem) {
+  .mijn-taken .uitvoeringsplatform-tabel__acties {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .mijn-taken .uitvoeringsplatform-tabel__accent {
+    max-inline-size: 35cqi;
+  }
+}
+
+.mijn-taken tr:has(strong:focus) {
+  background-color: var(--uitvoeringsplatform-color-info-vlak);
+}
+
+.mijn-taken strong[tabindex] {
+  scroll-margin-block: 4rem;
+}

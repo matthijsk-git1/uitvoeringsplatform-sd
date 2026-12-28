@@ -4,20 +4,20 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { alsBrpPersoon } from '../../../personen/adapters/gesimuleerde-brp.js';
 import { NAAMGENOTEN, type Testinwoner, TESTINWONERS } from '../../../personen/adapters/testinwoners.js';
-import { kalenderdatum } from '../../../wmo-melding/domain/kalenderdatum.js';
-import { OngeldigBericht } from '../../application/berichtenformaat.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { OngeldigBericht } from '../../../berichtenverkeer/application/berichtenformaat.js';
 import { maakToewijzing, stelToewijzingsberichtOp } from '../../domain/toewijzing.js';
-import type { Toewijzingsbericht } from '../../domain/toewijzingsbericht.js';
+import type { Toewijzingsbericht } from '../../../berichtenverkeer/domain/toewijzingsbericht.js';
 import { IwmoBerichten } from './iwmo-berichten.js';
 import { BERICHT_MAX_BYTES, IwmoXsd, IwmoXsdOntbreekt } from './xsd.js';
 
-// R-031 en R-032, concept-case V-K4: het toewijzingsbericht is XML die geldig is tegen de XSD van iWmo 3.2 (B-056),
+// R-031 en R-032, concept-case GC-161: het toewijzingsbericht is XML die geldig is tegen de XSD van iWmo 3.2 (B-056),
 // met de verplichte delen en het product. De XSD's staan niet in de repository (ADR-0039): ontbreken ze, dan faalt
 // deze test met de aanwijzing om `bash scripts/ci/iwmo-xsd.sh` te draaien; ze slaat nooit stil over.
 
 const kees = TESTINWONERS.kees;
 
-/** V-K4: Kees de Hoop, hulp bij het huishouden, 3 uur per week, bekendgemaakt op 2027-02-15 om 11:00. */
+/** GC-161: Kees de Hoop, hulp bij het huishouden, 3 uur per week, bekendgemaakt op 2027-02-15 om 11:00. */
 const VK4: Toewijzingsbericht = {
   afzender: '0518',
   ontvanger: '98000001',
@@ -70,7 +70,7 @@ function fouten(doe: () => unknown): OngeldigBericht {
   throw new Error('verwachtte OngeldigBericht');
 }
 
-describe('het toewijzingsbericht als WMO301 (R-031, V-K4)', () => {
+describe('het toewijzingsbericht als WMO301 (R-031, GC-161)', () => {
   it('is geldig tegen de XSD en noemt de header, de cliënt en het product', () => {
     const xml = berichten.maakToewijzingsbericht(VK4);
 
@@ -108,7 +108,13 @@ describe('het toewijzingsbericht als WMO301 (R-031, V-K4)', () => {
       aanvraag: 'A-1',
       melding: 'M-1',
       toewijzingsnummer: 1,
-      product: { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '01', code: 'VH01' },
+      product: {
+        aanbieder: 'aanbieder-vlietdorp',
+        agbCode: '00000001',
+        categorie: '01',
+        code: 'VH01',
+        laatsteDag: null,
+      },
       bekendgemaaktOp: '2027-02-15T10:00:00.000Z',
       inhoud: {
         motivering: 'Synthetische motivering.',

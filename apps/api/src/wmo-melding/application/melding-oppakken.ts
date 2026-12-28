@@ -1,7 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
-import type { Doel } from '../domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import { pakOp, type Status } from '../domain/status.js';
-import { metAuditBijBezet } from './melding-bezet.js';
+import { metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import {
   type AuditSchrijver,

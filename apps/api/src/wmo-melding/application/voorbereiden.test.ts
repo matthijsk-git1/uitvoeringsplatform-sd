@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import type { MeldingGegevens } from './poorten.js';
 
@@ -14,8 +14,22 @@ const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
 
 const meldingen: MeldingGegevens[] = [
-  { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
-  { id: 'M-2', meldingsdatum: '2025-03-03', toegewezenAan: 'C-20', status: 'afgerond', team: 'T-V1' },
+  {
+    id: 'M-1',
+    zaaknummer: '2027-000001',
+    meldingsdatum: '2026-09-28',
+    toegewezenAan: 'C-15',
+    status: 'in behandeling',
+    team: 'T-V1',
+  },
+  {
+    id: 'M-2',
+    zaaknummer: '2027-000002',
+    meldingsdatum: '2025-03-03',
+    toegewezenAan: 'C-20',
+    status: 'afgerond',
+    team: 'T-V1',
+  },
 ];
 const hulpvragen: Record<string, string> = { 'M-1': 'HV-1', 'M-2': 'HV-2' };
 
@@ -33,7 +47,16 @@ function opzet() {
     {
       inhoud: async (_g, id) => {
         gelezenInhoud.push(id);
-        return { hulpvraag: hulpvragen[id] ?? null, eersteVerstrekking: null, taken: [] };
+        return {
+          cliënt: null,
+          reactietijden: [{ versie: 1, tijdstip: '2026-10-19T13:00:00Z' }],
+          correctietijden: [{ ingediendOp: '2026-10-19T14:00:00Z', afgehandeldOp: null }],
+          documenttijden: [{ toegevoegdOp: '2026-10-19T12:00:00Z', vrijgegevenOp: null }],
+          hulpvraag: hulpvragen[id] ?? null,
+          eersteVerstrekking: null,
+          toewijzingen: [],
+          taken: [],
+        };
       },
     },
   );
@@ -56,6 +79,11 @@ describe('voorbereiden: alleen de eigen melding (golden cases GC-052 en GC-053)'
     const antwoord = await inzien.inzien(C15, 'M-1');
 
     expect(antwoord).toMatchObject({ id: 'M-1', hulpvraag: 'HV-1', status: 'in behandeling' });
+    expect(antwoord.verslagmomenten).toEqual([
+      { dag: '2026-10-19', soort: 'correctieverzoek' },
+      { dag: '2026-10-19', soort: 'reactie' },
+    ]);
+    expect(antwoord.documentmomenten).toEqual([{ dag: '2026-10-19', soort: 'toegevoegd' }]);
     expect(antwoord.onderzoek).toEqual({ uitgevoerdOp: null, dag: null, binnenTermijn: null });
     const tekst = JSON.stringify(antwoord);
     for (const iets of ['M-2', 'HV-2', 'afgerond', 'C-20']) expect(tekst).not.toContain(iets);

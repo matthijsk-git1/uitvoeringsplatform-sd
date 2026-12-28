@@ -15,11 +15,36 @@ export const DEELNAMEN: Record<OntbrekendDeel, string> = {
   omvang: 'de omvang (volume, eenheid en frequentie)',
 };
 
-export function Beschikkingdelen({ vast }: { vast: VasteBlokken }) {
+type Beschikkingdelenprops = {
+  vast: VasteBlokken;
+  /** Er is vastgesteld: de API geeft de delen dan zoals ze in de beschikking staan (R-030). */
+  vastgesteld?: boolean;
+  /** Naast het formulier: wat voor elke zaak gelijk is, staat dicht. Wie toetst of vaststelt, ziet alles. */
+  kort?: boolean;
+};
+
+export function Beschikkingdelen({ vast, vastgesteld = false, kort = false }: Beschikkingdelenprops) {
+  const ondertekening = (
+    <>
+      <dt>Rechtsmiddelen</dt>
+      <dd>{vast.rechtsmiddelen}</dd>
+      <dt>Ondertekening</dt>
+      <dd>
+        {vast.namens === null
+          ? 'De functie van wie namens het college besluit, is voor deze gemeente nog niet ingesteld. Vaststellen kan dan niet.'
+          : vast.namens}
+      </dd>
+      <dt>Mandaatbesluit</dt>
+      <dd>{vast.mandaatbesluit ?? 'Nog niet ingesteld.'}</dd>
+    </>
+  );
   return (
     <Kaart titel="Vaste delen van de beschikking">
       <Paragraph>
-        Deze delen komen uit de aanvraag, het verslag en de instelling van de gemeente (sjabloon {vast.sjabloonversie}).
+        {vastgesteld
+          ? 'Zo staan deze delen in de vastgestelde beschikking'
+          : 'Deze delen komen uit de aanvraag, het verslag en de instelling van de gemeente'}{' '}
+        (sjabloon {vast.sjabloonversie}).
       </Paragraph>
       <dl className="uitvoeringsplatform-gegevens">
         <dt>Besluit</dt>
@@ -36,17 +61,14 @@ export function Beschikkingdelen({ vast }: { vast: VasteBlokken }) {
             ? `versie ${vast.verslag.versie}, verstrekt op ${tijdstip(vast.verslag.verstrektOp)}`
             : 'Er is geen verstrekt verslag bij deze melding.'}
         </dd>
-        <dt>Rechtsmiddelen</dt>
-        <dd>{vast.rechtsmiddelen}</dd>
-        <dt>Ondertekening</dt>
-        <dd>
-          {vast.namens === null
-            ? 'De functie van wie namens het college besluit, is voor deze gemeente nog niet ingesteld. Vaststellen kan dan niet.'
-            : vast.namens}
-        </dd>
-        <dt>Mandaatbesluit</dt>
-        <dd>{vast.mandaatbesluit ?? 'Nog niet ingesteld.'}</dd>
+        {!kort && ondertekening}
       </dl>
+      {kort && (
+        <details>
+          <summary>Rechtsmiddelen en ondertekening</summary>
+          <dl className="uitvoeringsplatform-gegevens">{ondertekening}</dl>
+        </details>
+      )}
     </Kaart>
   );
 }

@@ -2,16 +2,20 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { Kysely } from 'kysely';
+import { type Kysely, sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../app.module.js';
 import { pasInstellingenToe } from '../app-instellingen.js';
+import { Audittrail } from '../audit/audittrail.js';
 import type { Schema } from '../database/schema.js';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import { vandaagInNederland } from '../klok.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
-import { TEAMWERKVOORRAAD_VELDEN } from './application/teamwerkvoorraad-bekijken.js';
+import { MeldingOpslag } from './adapters/database/melding-opslag.js';
+import { TeamOpslag } from './adapters/database/team-opslag.js';
+import { TEAMWERKVOORRAAD_VELDEN, TeamwerkvoorraadBekijken } from './application/teamwerkvoorraad-bekijken.js';
 
 // Tegen de echte database en Keycloak (job omgeving). Teams en lidmaatschappen zet de beheerrol
 // klaar, want de app-rol mag ze alleen lezen (ADR-0020). Een achtervoegsel per run houdt de test
@@ -160,6 +164,72 @@ const auditVan = (gemeente: GemeenteId, actor: string) =>
     .execute();
 
 describe('GET /teamwerkvoorraad', () => {
+  it('boven de lijst het signaal over e-mail die na 48 uur niet weg is: alleen nummers van het eigen team (R-021, AUD-045)', async () => {
+    const antwoord = await vraag('/teamwerkvoorraad?peildatum=2026-11-16', token('tara'));
+    const lijst = (await antwoord.json()) as { emailNietVerstuurd: string[] };
+    expect(Object.keys(lijst).sort()).toEqual(['emailNietVerstuurd', 'meldingen', 'peildatum']);
+    expect(lijst.emailNietVerstuurd.filter((m) => m.endsWith(`-${run}`))).toEqual([]);
+
+    // Berichten in een verre toekomst, met een klok die nog verder staat: een draaiende kennisgever raakt ze niet aan.
+    const beheerder = alsBeheerder(vlietdorp);
+    const bericht = (melding: string, toegankelijkOp: string) => ({
+      id: id(`B-${melding}`),
+      persoon: id('P'),
+      melding: id(melding),
+      soort: 'aanvraag ingetrokken',
+      inhoud: '{}',
+      toegankelijk_op: toegankelijkOp,
+    });
+    try {
+      await sql`insert into herkomst (id, soort) values (${id('H')}, 'brp')`.execute(beheerder);
+      await sql`insert into persoon (id, voornamen, achternaam, geboortedatum, gegevens_herkomst)
+        values (${id('P')}, 'Kees', 'Synthetisch', '1950-01-01', ${id('H')})`.execute(beheerder);
+      await beheerder
+        .insertInto('bericht')
+        .values([
+          bericht('T-1', '2098-01-03T09:00:00Z'),
+          bericht('T-2', '2098-01-02T09:00:00Z'),
+          bericht('T-3', '2098-01-02T09:00:00Z'),
+          bericht('T-4', '2098-01-01T09:00:00Z'),
+        ])
+        .execute();
+      await beheerder
+        .insertInto('kennisgevingverzending')
+        .values({
+          bericht: id('B-T-2'),
+          tijdstip: '2098-01-02T09:01:00Z',
+          uitkomst: 'niet verstuurd',
+          reden: 'geen adres',
+          voorkeur: null,
+        })
+        .execute();
+    } finally {
+      await beheerder.destroy();
+    }
+
+    const opslag = new MeldingOpslag(databases);
+    const bekijken = (nu: string) =>
+      new TeamwerkvoorraadBekijken(
+        new TeamOpslag(databases),
+        opslag,
+        new Audittrail(databases),
+        () => vandaagInNederland(),
+        opslag,
+        () => nu,
+      ).voor({ id: sub('tara'), gemeente: vlietdorp, rollen: ['teamleider'] });
+    const signaalOp = async (nu: string) =>
+      (await bekijken(nu)).emailNietVerstuurd.map((m) => m.id).filter((m) => m.endsWith(`-${run}`));
+
+    // T-4 is afgerond en telt mee; T-2 kreeg bewust geen mail en T-3 ligt bij een ander team.
+    expect(await signaalOp('2098-01-05T09:00:00.001Z')).toEqual([id('T-4'), id('T-1')]);
+    expect(await signaalOp('2098-01-05T09:00:00.000Z')).toEqual([id('T-4')]);
+    const regels = (await auditVan(vlietdorp, sub('tara'))).filter((r) => r.object_id === id('T-4'));
+    expect(regels.map((r) => [r.handeling, r.doel])).toEqual([
+      ['raadplegen', 'termijnen bewaken'],
+      ['raadplegen', 'termijnen bewaken'],
+    ]);
+  });
+
   it('tara ziet de meldingen van Team Noord, ook de niet-toegewezen, op volgorde van de termijn; niet de afgeronde', async () => {
     const regels = vanDezeRun(await teamwerkvoorraadVan('tara'));
 

@@ -5,6 +5,7 @@ import { AuditOverDeMeldingVan, MaakLidVanHetPortaalteam } from '../dsl/portaal.
 import {
   GeefEenLatereToewijzing,
   MaakAlleConsulentenAfwezig,
+  MaakDatNooitIsIngelogd,
   MaakDeOpenstaandeMeldingen,
   MaakVandaagAfwezig,
   WijsToe,
@@ -40,6 +41,11 @@ Given('{string} is vandaag afwezig', (medewerker: string) =>
   actorCalled(TESTBEHEER).attemptsTo(MaakVandaagAfwezig(medewerker)),
 );
 
+// AUD-018: een account dat niet bestaat, bijvoorbeeld door een typefout in het ID, logt nooit in.
+Given('{string} logde nog nooit in', (medewerker: string) =>
+  actorCalled(TESTBEHEER).attemptsTo(MaakDatNooitIsIngelogd(medewerker)),
+);
+
 // Het team van de verdeelregel die het scenario zette ("meldingen uit het portaal in gemeente … worden verdeeld").
 Given('alle consulenten in dat team zijn vandaag afwezig', () =>
   actorCalled(TESTBEHEER).attemptsTo(MaakAlleConsulentenAfwezig()),
@@ -59,11 +65,8 @@ Then(
 
 // --- De teamleider wijst toe (R-010) ---
 
-When(
-  '{string} melding {string} toewijst aan {string} met reden {string} en toelichting {string}',
-  (teamleider: string, melding: string, naar: string, reden: string, toelichting: string) => {
-    laatste.consulent = teamleider;
-    laatste.melding = melding;
-    return actorCalled(teamleider).attemptsTo(WijsToe(melding, naar, reden, toelichting));
-  },
-);
+When('{string} melding {string} toewijst aan {string}', (teamleider: string, melding: string, naar: string) => {
+  laatste.consulent = teamleider;
+  laatste.melding = melding;
+  return actorCalled(teamleider).attemptsTo(WijsToe(melding, naar));
+});

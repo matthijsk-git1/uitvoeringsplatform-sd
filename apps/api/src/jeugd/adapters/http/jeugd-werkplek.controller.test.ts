@@ -1,0 +1,657 @@
+import 'reflect-metadata';
+import { type INestApplication, Module } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { pasInstellingenToe } from '../../../app-instellingen.js';
+import { AuthenticatieModule } from '../../../authenticatie/authenticatie.module.js';
+import { leesAuthenticatieConfiguratie } from '../../../authenticatie/configuratie.js';
+import {
+  AUDIENCE,
+  KEYCLOAK_URL,
+  maakTestSleutels,
+  maakToken,
+  type TestSleutels,
+} from '../../../authenticatie/sleutels.testhulp.js';
+import { TokenControle } from '../../../authenticatie/token-controle.js';
+import { GeheugenInhoudsopslag } from '../../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
+import { parseGemeente } from '../../../gemeente/gemeente.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { LogModule } from '../../../log/log.module.js';
+import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
+import { GeheugenJeugdwerk, jeugdaanvraag } from '../../application/geheugen-jeugdwerk.testhulp.js';
+import { BesluitVoorbereiden } from '../../application/besluit-voorbereiden.js';
+import { Beoordelen } from '../../application/beoordelen.js';
+import { GezagBehandelen } from '../../application/gezag-behandelen.js';
+import { Jeugdbesluiten } from '../../application/jeugdbesluiten.js';
+import { JeugddocumentenBehandelen } from '../../application/jeugddocumenten-consulent.js';
+import { JeugdwerkVerdelen } from '../../application/jeugdwerk-verdelen.js';
+import type { KinderenToetsen } from '../../application/kinderen-toetsen.js';
+import { BesluitPerPost } from '../../application/besluit-per-post.js';
+import { JeugdzakenBehandelen } from '../../application/jeugdzaken-behandelen.js';
+import { toewijzingsberichtenInDeTest } from '../../application/geheugen-toewijzing.testhulp.js';
+import { ToewijzingOpnieuwVersturen, ToewijzingZelfAfronden } from '../../application/toewijzing-volgen.js';
+import { DossierSluiten } from '../../application/dossier-sluiten.js';
+import { JeugdaanvraagIntrekken } from '../../application/jeugdaanvraag-intrekken.js';
+import { WoonplaatsVastleggen } from '../../application/woonplaats-vastleggen.js';
+import { type Besluitinhoud, stelBesluitOp, vasteTekst } from '../../domain/besluit.js';
+import { JeugdbesluitController } from './jeugdbesluit.controller.js';
+import { JeugddocumentenController } from './jeugddocumenten.controller.js';
+import { JeugdWerkplekController } from './jeugd-werkplek.controller.js';
+
+// De routes van Jeugd in de werkplek over HTTP (R-041 in docs/context/jeugd/regels.md), met de echte guards en
+// tokencontrole en de opslag in het geheugen. Elke route met elke rol (V-J21; dreigingsmodel `jeugd.md` JG-I6): de Wmo
+// krijgt op een nummer precies het antwoord van "bestaat niet", en op een lijst 403.
+const namen = ['vlietdorp', 'heuvelstad'];
+const gemeenten = namen.map((g) => parseGemeente(g, namen));
+const NU = '2027-02-22T10:00:00.000Z';
+let opslag = new GeheugenJeugdwerk();
+const transacties: Pick<GeheugenJeugdwerk, 'binnen'> = { binnen: (gemeente, werk) => opslag.binnen(gemeente, werk) };
+
+const inhoud = new GeheugenInhoudsopslag();
+const berichten = toewijzingsberichtenInDeTest();
+
+/** De bron zegt altijd "bevoegd"; elke toets wordt vastgelegd, zoals in het echt. */
+const toets: Pick<KinderenToetsen, 'vanDeAanvrager'> = {
+  vanDeAanvrager: async (_gemeente, aanvraag, handeling, tijdstip) => ({
+    bevoegdheid: { regel: 'R-039', uitkomst: 'bevoegd', andereOuderNodig: false },
+    legVast: (o) =>
+      o.voegVaststellingToe({
+        id: `JV-${opslag.vaststellingen.length + 1}`,
+        ouder: 'p-ouder',
+        jeugdige: 'p-kind',
+        aanvraag,
+        handeling,
+        bron: 'test',
+        antwoord: 'eenhoofdig ouderlijk gezag',
+        inOnderzoek: false,
+        uitkomst: 'bevoegd',
+        tijdstip,
+      }),
+  }),
+};
+
+@Module({
+  controllers: [JeugdWerkplekController, JeugdbesluitController, JeugddocumentenController],
+  providers: [
+    { provide: JeugdzakenBehandelen, useValue: new JeugdzakenBehandelen(transacties, () => NU) },
+    { provide: JeugdwerkVerdelen, useValue: new JeugdwerkVerdelen(transacties, () => NU) },
+    { provide: Beoordelen, useValue: new Beoordelen(transacties, () => NU) },
+    {
+      provide: JeugddocumentenBehandelen,
+      useValue: new JeugddocumentenBehandelen(
+        transacties,
+        inhoud,
+        () => NU,
+        () => 'JD-1',
+      ),
+    },
+    { provide: WoonplaatsVastleggen, useValue: new WoonplaatsVastleggen(transacties, () => NU) },
+    { provide: BesluitVoorbereiden, useValue: new BesluitVoorbereiden(transacties, berichten, () => NU) },
+    {
+      provide: ToewijzingOpnieuwVersturen,
+      useValue: new ToewijzingOpnieuwVersturen(transacties, berichten, () => NU),
+    },
+    { provide: ToewijzingZelfAfronden, useValue: new ToewijzingZelfAfronden(transacties, () => NU) },
+    {
+      provide: Jeugdbesluiten,
+      useValue: new Jeugdbesluiten(
+        transacties,
+        toets,
+        berichten,
+        () => NU,
+        () => 'bericht-1',
+        'proefversie',
+      ),
+    },
+    { provide: BesluitPerPost, useValue: new BesluitPerPost(transacties, toets, berichten, () => NU) },
+    { provide: GezagBehandelen, useValue: new GezagBehandelen(transacties, () => NU) },
+    { provide: DossierSluiten, useValue: new DossierSluiten(transacties, () => NU) },
+    {
+      provide: JeugdaanvraagIntrekken,
+      useValue: new JeugdaanvraagIntrekken(
+        transacties,
+        toets,
+        () => NU,
+        () => 'bericht-2',
+      ),
+    },
+  ],
+})
+class TestModule {}
+
+let sleutels: TestSleutels;
+let app: INestApplication;
+let basis: string;
+
+beforeAll(async () => {
+  sleutels = await maakTestSleutels(namen);
+  const controle = new TokenControle(
+    leesAuthenticatieConfiguratie({ KEYCLOAK_URL, API_AUDIENCE: AUDIENCE }, gemeenten),
+    sleutels.bron,
+  );
+  const module = await Test.createTestingModule({ imports: [LogModule, AuthenticatieModule, TestModule] })
+    .overrideProvider(TokenControle)
+    .useValue(controle)
+    .compile();
+  app = module.createNestApplication({ logger: false });
+  pasInstellingenToe(app);
+  await app.listen(0, '127.0.0.1');
+  basis = await app.getUrl();
+});
+afterAll(async () => {
+  await app?.close();
+});
+beforeEach(() => {
+  opslag = new GeheugenJeugdwerk();
+  opslag.teams = [
+    {
+      gemeente: 'vlietdorp',
+      id: 'jeugd',
+      naam: 'Team Jeugd',
+      leiders: ['u-joost'],
+      consulenten: ['u-jasmijn', 'u-jelle'],
+    },
+  ];
+  opslag.aanvragen = [{ gemeente: 'vlietdorp', aanvraag: jeugdaanvraag('JA-1') }];
+});
+
+const token = (sub: string, rollen: string[], realm = 'vlietdorp') =>
+  maakToken(sleutels, { realm, sub, rollen, ...(rollen.includes('inwoner') && { bsn: TESTBSN_A }) });
+const joost = () => token('u-joost', ['jeugdteamleider']);
+const jasmijn = () => token('u-jasmijn', ['jeugdconsulent']);
+
+async function vraag(methode: string, pad: string, bearer?: string, body?: unknown) {
+  const antwoord = await fetch(`${basis}/jeugd${pad}`, {
+    method: methode,
+    headers: {
+      ...(bearer !== undefined && { authorization: `Bearer ${bearer}` }),
+      ...(body !== undefined && { 'content-type': 'application/json' }),
+    },
+    ...(body !== undefined && { body: JSON.stringify(body) }),
+  });
+  return { status: antwoord.status, body: (await antwoord.json()) as unknown, kop: antwoord.headers };
+}
+
+/** Jamila stelde het besluit van JA-1 vast, voor een ouder die niet instemde met het portaal. */
+function zetVastgesteldBesluitNeer(): void {
+  const inhoud: Besluitinhoud = {
+    aanbieder: 'aanbieder-a',
+    motivering: 'x',
+    ingangsdatum: kalenderdatum('2027-04-01'),
+    einddatum: kalenderdatum('2027-09-30'),
+    omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+    redenNietViaBerichtenverkeer: null,
+    telefoonOuder: null,
+  };
+  const besluit = stelBesluitOp(
+    vasteTekst({ gemeente: 'Vlietdorp', functie: 'teammanager', mandaatbesluit: 'Mandaatbesluit (synthetisch)' }),
+    { datumVanOntvangst: kalenderdatum('2027-02-08'), voorziening: 'x', kind: 'Kai', aanbieder: 'Aanbieder A' },
+    inhoud,
+    kalenderdatum('2027-02-22'),
+  );
+  if (besluit === undefined) throw new Error('geen besluit');
+  const bij = { aanvraag: 'JA-1', tijdstip: NU, actor: 'u-jasmijn' };
+  opslag.concepten.push({ ...bij, versie: 1, inhoud });
+  opslag.besluiten.push({
+    aanvraag: 'JA-1',
+    concept: 1,
+    actor: 'u-jamila',
+    besluit,
+    kanaal: 'post',
+    bekendgemaaktOp: null,
+    programmaversie: 'proefversie',
+    rol: 'jeugdbesluitvormer',
+  });
+}
+
+const PDF = Buffer.from('%PDF-1.7 synthetisch').toString('base64');
+const EERSTE = { van: null, naar: 'u-jasmijn' };
+const OP_EEN_AANVRAAG: [string, string, unknown?][] = [
+  ['GET', ''],
+  ['POST', '/oppakken'],
+  ['POST', '/toewijzen', { van: 'u-jasmijn', naar: 'u-jelle', reden: 'afwezig' }],
+  ['POST', '/andere-ouder', { uitkomst: 'bezwaar', dag: '2027-02-10', manier: 'telefoon' }],
+  ['POST', '/blokkade', { reden: 'uitspraak nog niet in de bron' }],
+  ['POST', '/blokkade/opheffen'],
+  ['GET', '/beoordeling'],
+  ['PUT', '/beoordeling', { versie: 0 }],
+  ['POST', '/woonplaats', { uitkomst: 'in deze gemeente', grond: 'woonadres' }],
+  ['GET', '/besluit'],
+  ['PUT', '/besluit', { versie: 0 }],
+  ['POST', '/besluit/aanbieden', { versie: 0 }],
+  ['POST', '/besluit/brief'],
+  ['POST', '/besluit/verzending', { dag: '2027-02-22' }],
+  ['POST', '/taken/afhandelen', { taak: 'bevoegdheid veranderd' }],
+  ['POST', '/toewijzing/opnieuw-versturen', {}],
+  ['POST', '/toewijzing/zelf-afronden', { uitkomst: 'anders', toelichting: 'Synthetisch' }],
+  ['GET', '/documenten'],
+  ['POST', '/documenten', { soort: 'ander stuk', inhoud: PDF }],
+  ['GET', '/documenten/JD-1'],
+  ['POST', '/documenten/JD-1/vrijgeven'],
+  ['POST', '/sluiten'],
+  ['POST', '/intrekking', { dag: '2027-02-22', weg: 'telefoon' }],
+  ['POST', '/intrekking/brief'],
+];
+const ROUTES: [string, string, unknown?][] = [
+  ['GET', '/werkvoorraad'],
+  ['GET', '/teams'],
+  ['GET', '/besluiten'],
+  ['GET', '/besluiten/JA-1'],
+  ['POST', '/besluiten/JA-1/vaststellen', { versie: 1, beoordelingsversie: 1 }],
+  ['POST', '/besluiten/JA-1/terugsturen', { versie: 1, beoordelingsversie: 1, reden: 'x' }],
+  ...OP_EEN_AANVRAAG.map(([m, p, b]): [string, string, unknown?] => [m, `/aanvragen/JA-1${p}`, b]),
+];
+
+describe('de route van de medewerkers van Jeugd', () => {
+  it('toewijzen, zien, oppakken en herverdelen, zonder iets te bewaren in een cache', async () => {
+    expect(await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE)).toMatchObject({
+      status: 200,
+      body: { id: 'JA-1', consulent: 'u-jasmijn' },
+    });
+    const lijst = await vraag('GET', '/werkvoorraad', await jasmijn());
+    expect(lijst).toMatchObject({ status: 200, body: [{ id: 'JA-1', stand: 'toegewezen' }] });
+    expect(lijst.kop.get('cache-control')).toBe('no-store');
+    expect(await vraag('GET', '/aanvragen/JA-1', await jasmijn())).toMatchObject({ status: 200, body: { id: 'JA-1' } });
+    expect(await vraag('POST', '/aanvragen/JA-1/oppakken', await jasmijn())).toMatchObject({
+      status: 200,
+      body: { id: 'JA-1', stand: 'in behandeling' },
+    });
+    expect(await vraag('GET', '/teams', await joost())).toMatchObject({
+      status: 200,
+      body: [{ id: 'jeugd', aanvragen: [{ id: 'JA-1', consulent: 'u-jasmijn' }] }],
+    });
+  });
+
+  it('een verouderde lijst 409 en een fout in de inhoud 422, elk met de reden', async () => {
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    expect(await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE)).toMatchObject({
+      status: 409,
+      body: { reden: 'toewijzing veranderd' },
+    });
+    const zonderReden = { van: 'u-jasmijn', naar: 'u-jelle' };
+    expect(await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), zonderReden)).toMatchObject({
+      status: 422,
+      body: { reden: 'reden ontbreekt' },
+    });
+  });
+
+  it('de andere ouder en de blokkade: pas na het oppakken, met de reden als het niet past', async () => {
+    const wie = await jasmijn();
+    const doe = (pad: string, body?: unknown) => vraag('POST', `/aanvragen/JA-1${pad}`, wie, body);
+    const uitkomst = { uitkomst: 'niet bereikt', dag: '2027-02-10', manier: 'brief' };
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    expect(await doe('/andere-ouder', uitkomst)).toMatchObject({ status: 409, body: { reden: 'nog niet opgepakt' } });
+
+    await doe('/oppakken');
+    expect(await doe('/andere-ouder', uitkomst)).toMatchObject({ status: 200, body: { uitkomst: 'niet bereikt' } });
+    expect(await doe('/andere-ouder', {})).toMatchObject({ status: 422, body: { reden: 'uitkomst ontbreekt' } });
+    expect((await doe('/andere-ouder', { ...uitkomst, naam: 'x' })).status).toBe(400);
+    expect(await doe('/blokkade/opheffen')).toMatchObject({ status: 409, body: { reden: 'geen blokkade' } });
+    const blokkade = { reden: 'onduidelijk wie het gezag heeft' };
+    expect(await doe('/blokkade', blokkade)).toMatchObject({ status: 200, body: { geblokkeerd: true } });
+    expect(await vraag('GET', '/aanvragen/JA-1', wie)).toMatchObject({
+      body: { blokkade, andereOuder: { uitkomsten: [uitkomst] } },
+    });
+    expect(await doe('/blokkade/opheffen')).toMatchObject({ status: 200, body: { geblokkeerd: false } });
+  });
+
+  it('sluiten kan niet zolang er iets openstaat: 409 met precies wat (R-046)', async () => {
+    const wie = await jasmijn();
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    expect(await vraag('POST', '/aanvragen/JA-1/sluiten', wie)).toMatchObject({
+      status: 409,
+      body: { reden: 'nog niet opgepakt' },
+    });
+    await vraag('POST', '/aanvragen/JA-1/oppakken', wie);
+    expect(await vraag('POST', '/aanvragen/JA-1/sluiten', wie)).toMatchObject({
+      status: 409,
+      body: { reden: 'er staat nog iets open', openstaand: ['besluit niet bekendgemaakt'] },
+    });
+  });
+
+  it('de beoordeling: opslaan, wat er ontbreekt, een oude versie 409 en een fout 422', async () => {
+    const wie = await jasmijn();
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    await vraag('POST', '/aanvragen/JA-1/oppakken', wie);
+    const slaOp = (body: unknown) => vraag('PUT', '/aanvragen/JA-1/beoordeling', wie, body);
+    expect(await slaOp({ versie: 0, hulpvraag: 'x' })).toMatchObject({ status: 200, body: { versie: 1 } });
+    expect(await vraag('GET', '/aanvragen/JA-1/beoordeling', wie)).toMatchObject({
+      status: 200,
+      body: { versie: 1, hulpvraag: 'x', ontbreekt: expect.arrayContaining(['betrokkenheid van het kind']) },
+    });
+    expect(await slaOp({ versie: 0 })).toMatchObject({ status: 409, body: { reden: 'beoordeling veranderd' } });
+    // Zes volle onderdelen in tekens van drie bytes passen in de standaardgrens van een verzoek.
+    const vol = '€'.repeat(4000);
+    const delen = ['hulpvraag', 'problemen', 'nodigeHulp', 'eigenMogelijkheden', 'andereWet', 'betrokkenheidKind'];
+    const volleBody = { versie: 1, ...Object.fromEntries(delen.map((d) => [d, vol])) };
+    expect(await slaOp(volleBody)).toMatchObject({ status: 200, body: { versie: 2 } });
+    expect(await slaOp({ versie: 2, problemen: `${vol}x` })).toMatchObject({
+      status: 422,
+      body: { reden: 'tekst te lang' },
+    });
+    for (const body of [{}, { versie: 1, onbekend: 'x' }, { versie: -1 }]) expect((await slaOp(body)).status).toBe(400);
+  });
+
+  it('het besluit: woonplaats, concept, aanbieden en vaststellen, met de reden als het niet kan', async () => {
+    const wie = await jasmijn();
+    const jamila = await token('u-jamila', ['jeugdbesluitvormer']);
+    const doe = (methode: string, pad: string, body?: unknown) => vraag(methode, `/aanvragen/JA-1${pad}`, wie, body);
+    const aanvraag = jeugdaanvraag('JA-1', { instemmingPortaalOp: NU });
+    opslag.aanvragen = [{ gemeente: 'vlietdorp', aanvraag }];
+    // Onder de twaalf: anders gaat het besluit per post.
+    opslag.personen = { 'p-kind': { voornamen: 'Kai', achternaam: 'Synthetisch', geboortedatum: '2019-05-01' } };
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    const concept = {
+      aanbieder: 'aanbieder-a',
+      motivering: 'x',
+      ingangsdatum: '2027-04-01',
+      einddatum: '2027-09-30',
+      omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+    };
+    expect(await doe('PUT', '/besluit', { versie: 0, ...concept })).toMatchObject({
+      status: 409,
+      body: { reden: 'nog niet opgepakt' },
+    });
+    await doe('POST', '/oppakken');
+    expect(await doe('PUT', '/besluit', { versie: 0 })).toMatchObject({ status: 200, body: { versie: 1 } });
+    expect(await doe('PUT', '/besluit', { versie: 1, aanbieder: 'onbekend' })).toMatchObject({
+      status: 422,
+      body: { reden: 'onbekende aanbieder' },
+    });
+    expect((await doe('PUT', '/besluit', { versie: 1, tarief: 3 })).status).toBe(400);
+    expect(await doe('PUT', '/besluit', { versie: 1, ...concept })).toMatchObject({ status: 200, body: { versie: 2 } });
+    expect(await doe('POST', '/besluit/aanbieden', { versie: 2 })).toMatchObject({
+      status: 422,
+      body: { reden: 'onvolledig', ontbreekt: expect.arrayContaining(['betrokkenheid van het kind']) },
+    });
+    const delen = ['hulpvraag', 'problemen', 'nodigeHulp', 'eigenMogelijkheden', 'andereWet', 'betrokkenheidKind'];
+    const beoordeling = Object.fromEntries(delen.map((d) => [d, 'x']));
+    await doe('PUT', '/beoordeling', { versie: 0, ...beoordeling, verantwoordelijke: 'jeugdprofessional' });
+    expect(await doe('POST', '/woonplaats', { uitkomst: 'in deze gemeente' })).toMatchObject({
+      status: 422,
+      body: { reden: 'grond ontbreekt' },
+    });
+    const woonplaats = { uitkomst: 'in deze gemeente', grond: 'woonadres' };
+    expect((await doe('POST', '/woonplaats', woonplaats)).status).toBe(200);
+    expect(await vraag('GET', '/besluiten/JA-1', jamila)).toMatchObject({ status: 404 });
+    expect(await doe('POST', '/besluit/aanbieden', { versie: 2 })).toMatchObject({
+      status: 200,
+      body: { stand: 'wacht op vaststellen' },
+    });
+
+    expect(await vraag('GET', '/besluiten', jamila)).toMatchObject({ status: 200, body: [{ id: 'JA-1' }] });
+    expect(await vraag('GET', '/besluiten/JA-1', jamila)).toMatchObject({
+      status: 200,
+      body: { versie: 2, beoordelingsversie: 1 },
+    });
+    // Terugsturen met een reden (AUD-066); daarna biedt de consulent versie 2 nog eens aan, als versie 3.
+    const stuurTerug = (body: unknown) => vraag('POST', '/besluiten/JA-1/terugsturen', jamila, body);
+    for (const body of [{}, { versie: 2, reden: 'x' }, { versie: 2, beoordelingsversie: 1, reden: 'x', wie: 'y' }]) {
+      expect((await stuurTerug(body)).status).toBe(400);
+    }
+    expect(await stuurTerug({ versie: 2, beoordelingsversie: 1 })).toMatchObject({
+      status: 422,
+      body: { reden: 'reden ontbreekt' },
+    });
+    expect(await stuurTerug({ versie: 2, beoordelingsversie: 1, reden: 'Leg uit.' })).toEqual({
+      status: 200,
+      kop: expect.anything(),
+      body: { id: 'JA-1' },
+    });
+    expect(await doe('GET', '/besluit')).toMatchObject({
+      body: { stand: 'teruggestuurd', teruggestuurd: { reden: 'Leg uit.' } },
+    });
+    expect(await vraag('GET', '/besluiten/JA-1', jamila)).toMatchObject({ status: 404 });
+    expect((await doe('POST', '/besluit/aanbieden', { versie: 2 })).body).toMatchObject({ versie: 3 });
+
+    const stelVast = (body: unknown) => vraag('POST', '/besluiten/JA-1/vaststellen', jamila, body);
+    expect(await stelVast({ versie: 1, beoordelingsversie: 1 })).toMatchObject({
+      status: 409,
+      body: { reden: 'concept veranderd' },
+    });
+    expect(await stelVast({ versie: 3, beoordelingsversie: 0 })).toMatchObject({
+      status: 409,
+      body: { reden: 'beoordeling veranderd' },
+    });
+    for (const body of [{}, { versie: 2 }, { beoordelingsversie: 1 }]) expect((await stelVast(body)).status).toBe(400);
+    expect(await stelVast({ versie: 3, beoordelingsversie: 1 })).toMatchObject({
+      status: 200,
+      body: { id: 'JA-1', dagtekening: '2027-02-22', bezwaarTot: '2027-04-05' },
+    });
+    expect(await stelVast({ versie: 3, beoordelingsversie: 1 })).toMatchObject({
+      status: 409,
+      body: { reden: 'al bekendgemaakt' },
+    });
+    expect(await doe('GET', '')).toMatchObject({
+      body: { toewijzing: { toewijzingsnummer: 1, stand: 'klaargezet', magOpnieuwVersturen: false } },
+    });
+    const opnieuw = (body: unknown) => doe('POST', '/toewijzing/opnieuw-versturen', body);
+    expect(await opnieuw({ telefoon: '' })).toMatchObject({
+      status: 409,
+      body: { reden: 'bericht nog niet verzonden' },
+    });
+    const bericht = opslag.aanbieder.berichten[0]?.id ?? '';
+    const taakOver = (id: string, reden: 'afgekeurd' | 'niet verzonden') =>
+      opslag.aanbieder.voegTaakToe({
+        toewijzing: opslag.aanbieder.toewijzingen[0]?.id ?? '',
+        bericht: id,
+        reden,
+        tijdstip: NU,
+      });
+    taakOver(bericht, 'afgekeurd');
+    expect(await opnieuw({ telefoon: '112' })).toMatchObject({
+      status: 422,
+      body: { reden: 'geen Nederlands telefoonnummer' },
+    });
+    expect((await opnieuw({ telefoon: '', nummer: 3 })).status).toBe(400);
+    expect(await opnieuw({ telefoon: '' })).toMatchObject({ status: 200, body: { id: 'JA-1', stand: 'klaargezet' } });
+    expect(await doe('POST', '/taken/afhandelen', { taak: 'iets' })).toMatchObject({
+      status: 422,
+      body: { reden: 'onbekende taak' },
+    });
+    expect(await doe('POST', '/taken/afhandelen', { taak: 'toewijzing: afgekeurd', uitkomst: 'anders' })).toMatchObject(
+      {
+        status: 422,
+        body: { reden: 'toelichting ontbreekt' },
+      },
+    );
+
+    // Zelf afronden (R-044): alleen zolang het bericht wacht, met een uitkomst en een toelichting.
+    const rondAf = (body: unknown) => doe('POST', '/toewijzing/zelf-afronden', body);
+    const GEREGELD = { uitkomst: 'hulp gaat niet door', toelichting: 'Synthetische toelichting' };
+    expect(await rondAf(GEREGELD)).toMatchObject({ status: 409, body: { reden: 'niets af te ronden' } });
+    taakOver(opslag.aanbieder.berichten[1]?.id ?? '', 'niet verzonden');
+    expect(await rondAf({ uitkomst: 'geregeld' })).toMatchObject({
+      status: 422,
+      body: { reden: 'onbekende uitkomst' },
+    });
+    expect((await rondAf({ ...GEREGELD, bericht: 'JU-1' })).status).toBe(400);
+    expect(await rondAf(GEREGELD)).toMatchObject({ status: 200, body: { id: 'JA-1', stand: 'ingetrokken' } });
+    expect(await doe('GET', '')).toMatchObject({
+      body: { taken: [], toewijzing: { stand: 'ingetrokken', afrondingen: [{ ...GEREGELD, vastgelegdOp: NU }] } },
+    });
+  });
+
+  it('een besluit per post: de brief, en de dag van verzending, elk met de reden als het niet kan', async () => {
+    const wie = await jasmijn();
+    const doe = (pad: string, body?: unknown) => vraag('POST', `/aanvragen/JA-1/besluit${pad}`, wie, body);
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    await vraag('POST', '/aanvragen/JA-1/oppakken', wie);
+    expect(await doe('/brief')).toMatchObject({ status: 409, body: { reden: 'nog niet vastgesteld' } });
+    zetVastgesteldBesluitNeer();
+
+    expect(await doe('/verzending', { dag: '2027-02-22' })).toMatchObject({
+      status: 422,
+      body: { reden: 'brief nog niet geopend' },
+    });
+    const brief = await doe('/brief');
+    expect(brief).toMatchObject({ status: 200, body: { zaaknummer: '2027-000001', dagtekening: '2027-02-22' } });
+    expect(brief.kop.get('cache-control')).toBe('no-store');
+    for (const body of [{ dag: 3 }, { dag: '2027-02-22', adres: 'x' }]) {
+      expect((await doe('/verzending', body)).status).toBe(400);
+    }
+    expect(await doe('/verzending', {})).toMatchObject({ status: 422, body: { reden: 'verzenddag is geen datum' } });
+    expect(await doe('/verzending', { dag: '2027-02-22' })).toMatchObject({
+      status: 200,
+      body: { id: 'JA-1', verzondenOp: '2027-02-22', bezwaarTot: '2027-04-05' },
+    });
+    expect(await doe('/verzending', { dag: '2027-02-22' })).toMatchObject({
+      status: 409,
+      body: { reden: 'al bekendgemaakt' },
+    });
+  });
+
+  it('een aanvraag intrekken (R-049): de brief, en de reden als het niet kan', async () => {
+    const wie = await jasmijn();
+    const doe = (pad: string, body?: unknown) => vraag('POST', `/aanvragen/JA-1/intrekking${pad}`, wie, body);
+    const invoer = { dag: '2027-02-22', weg: 'telefoon' };
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    expect(await doe('', invoer)).toMatchObject({ status: 409, body: { reden: 'nog niet opgepakt' } });
+    await vraag('POST', '/aanvragen/JA-1/oppakken', wie);
+    expect(await doe('/brief')).toMatchObject({ status: 409, body: { reden: 'niet ingetrokken' } });
+    for (const body of [
+      { dag: 3, weg: 'brief' },
+      { ...invoer, reden: 'x' },
+    ])
+      expect((await doe('', body)).status).toBe(400);
+    expect(await doe('', {})).toMatchObject({ status: 422, body: { reden: 'onbekende manier van intrekken' } });
+    expect(await doe('', invoer)).toMatchObject({
+      status: 200,
+      body: { id: 'JA-1', ingetrokkenOp: '2027-02-22', weg: 'telefoon', kanaal: 'post' },
+    });
+    const brief = await doe('/brief');
+    expect(brief).toMatchObject({ status: 200, body: { zaaknummer: '2027-000001', dagtekening: '2027-02-22' } });
+    expect(brief.kop.get('cache-control')).toBe('no-store');
+    expect(await doe('', invoer)).toMatchObject({ status: 409, body: { reden: 'dossier gesloten' } });
+  });
+
+  it('een document: toevoegen, ophalen als bijlage en vrijgeven', async () => {
+    const wie = await jasmijn();
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    await vraag('POST', '/aanvragen/JA-1/oppakken', wie);
+    const pad = '/aanvragen/JA-1/documenten';
+    expect(await vraag('POST', pad, wie, { soort: 'ander stuk', inhoud: PDF })).toMatchObject({
+      status: 201,
+      body: { id: 'JD-1', soort: 'ander stuk', vrijgegevenOp: null },
+    });
+    const bijlage = await fetch(`${basis}/jeugd${pad}/JD-1`, { headers: { authorization: `Bearer ${wie}` } });
+    expect(bijlage.headers.get('content-disposition')).toBe('attachment; filename="document-JD-1.pdf"');
+    expect(Buffer.from(await bijlage.arrayBuffer()).toString('base64')).toBe(PDF);
+    expect(await vraag('POST', `${pad}/JD-1/vrijgeven`, wie)).toMatchObject({
+      status: 200,
+      body: { vrijgegevenOp: NU },
+    });
+    expect(await vraag('POST', `${pad}/JD-1/vrijgeven`, wie)).toMatchObject({
+      status: 409,
+      body: { reden: 'al vrijgegeven' },
+    });
+    expect(await vraag('POST', pad, wie, { inhoud: PDF })).toMatchObject({
+      status: 422,
+      body: { reden: 'soort ontbreekt' },
+    });
+    for (const body of [{ soort: 'ander stuk' }, { soort: 'ander stuk', inhoud: '%' }, { inhoud: PDF, naam: 'x' }]) {
+      expect((await vraag('POST', pad, wie, body)).status).toBe(400);
+    }
+    // Groter dan 5 MB, maar binnen de 7 MB die deze route mag lezen: 422 met de reden, geen 413.
+    const teGroot = Buffer.concat([Buffer.from('%PDF-1.7'), Buffer.alloc(5 * 1024 * 1024)]).toString('base64');
+    expect(await vraag('POST', pad, wie, { soort: 'ander stuk', inhoud: teGroot })).toMatchObject({
+      status: 422,
+      body: { reden: 'het document is groter dan 5 MB' },
+    });
+  });
+
+  it.each([{ van: null }, { van: null, naar: ' ' }])('zonder consulent: 422 met de reden (%j)', async (body) => {
+    expect(await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), body)).toMatchObject({
+      status: 422,
+      body: { reden: 'consulent ontbreekt' },
+    });
+  });
+
+  it.each([
+    [{ naar: 'u-jelle' }],
+    [{ van: null, naar: 'x'.repeat(65) }],
+    [{ van: null, naar: 'u-jelle', team: 'ander' }],
+    [{ van: null, naar: 'u-jelle', toelichting: 'x'.repeat(2001) }],
+  ])('een vormfout: 400 zonder auditregel (%j)', async (body) => {
+    expect((await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), body)).status).toBe(400);
+    expect(opslag.audit).toEqual([]);
+  });
+
+  it('een bezette aanvraag: 503 met Retry-After', async () => {
+    opslag.bezet = true;
+    const antwoord = await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    expect(antwoord.status).toBe(503);
+    expect(antwoord.kop.get('retry-after')).toBe('2');
+  });
+});
+
+describe('elke route met elke rol (V-J21, V-J23)', () => {
+  it.each(ROUTES)('%s %s zonder token: 401', async (methode, pad, body) => {
+    expect((await vraag(methode, pad, undefined, body)).status).toBe(401);
+  });
+
+  it.each(ROUTES)('%s %s voor een inwoner: 403, zonder auditregel', async (methode, pad, body) => {
+    expect((await vraag(methode, pad, await token('u-kees', ['inwoner']), body)).status).toBe(403);
+    expect(opslag.audit).toEqual([]);
+  });
+
+  const WMO = [['consulent'], ['teamleider'], ['toetser'], ['besluitvormer'], ['beheerder']];
+
+  it.each(WMO)('met alleen de rol %s: de lijsten 403', async (rol) => {
+    for (const pad of ['/werkvoorraad', '/teams', '/besluiten']) {
+      expect((await vraag('GET', pad, await token('u-jasmijn', [rol]))).status).toBe(403);
+    }
+    expect(opslag.audit).toEqual([]);
+  });
+
+  it.each([
+    ...WMO.map(([rol]) => [rol, 'vlietdorp']),
+    ['jeugdbesluitvormer', 'vlietdorp'],
+    ['jeugdconsulent', 'heuvelstad'],
+    ['jeugdteamleider', 'heuvelstad'],
+  ])('%s in %s: op een nummer precies het antwoord van een nummer dat niet bestaat', async (rol, realm) => {
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    const wie = await token('u-jasmijn', [rol ?? ''], realm);
+    for (const [methode, pad, body] of OP_EEN_AANVRAAG) {
+      const vanaf = opslag.audit.length;
+      const bestaat = await vraag(methode, `/aanvragen/JA-1${pad}`, wie, body);
+      const bestaatNiet = await vraag(methode, `/aanvragen/JA-9${pad}`, wie, body);
+      expect(bestaat.status).toBe(404);
+      expect(bestaat.body).toEqual(bestaatNiet.body);
+      expect(opslag.audit.slice(vanaf).map((a) => [a.gemeente, a.regel.objectId])).toEqual([
+        [realm, 'JA-1'],
+        [realm, 'JA-9'],
+      ]);
+    }
+    expect(opslag.toewijzingen).toHaveLength(1);
+    expect([opslag.uitkomsten, opslag.blokkades, opslag.beoordelingen, opslag.documenten]).toEqual([[], [], [], []]);
+  });
+
+  it.each([
+    ...WMO.map(([rol]) => [rol, 'vlietdorp']),
+    ['jeugdconsulent', 'vlietdorp'],
+    ['jeugdteamleider', 'vlietdorp'],
+    ['jeugdbesluitvormer', 'heuvelstad'],
+  ])('%s in %s: een aangeboden besluit bestaat niet, met één auditregel per poging', async (rol, realm) => {
+    const actor = 'u-jasmijn';
+    opslag.aanbiedingen = [{ aanvraag: 'JA-1', concept: 1, beoordeling: 1, ondertekening: null, actor, tijdstip: NU }];
+    const wie = await token('u-ander', [rol ?? ''], realm);
+    for (const [methode, pad, body] of [
+      ['GET', '', undefined],
+      ['POST', '/vaststellen', { versie: 1, beoordelingsversie: 1 }],
+      ['POST', '/terugsturen', { versie: 1, beoordelingsversie: 1, reden: 'x' }],
+    ] as const) {
+      const vanaf = opslag.audit.length;
+      const bestaat = await vraag(methode, `/besluiten/JA-1${pad}`, wie, body);
+      const bestaatNiet = await vraag(methode, `/besluiten/JA-9${pad}`, wie, body);
+      expect(bestaat.status).toBe(404);
+      expect(bestaat.body).toEqual(bestaatNiet.body);
+      expect(opslag.audit.slice(vanaf).map((a) => a.regel.objectId)).toEqual(['JA-1', 'JA-9']);
+    }
+    expect([opslag.besluiten, opslag.terugsturingen]).toEqual([[], []]);
+  });
+
+  it('een nummer met andere tekens: 400', async () => {
+    expect((await vraag('GET', '/aanvragen/JA%201', await jasmijn())).status).toBe(400);
+  });
+});

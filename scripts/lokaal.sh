@@ -1,8 +1,8 @@
 #!/bin/bash
 # Start het hele platform lokaal met één commando: postgres, Keycloak, de objectopslag (ADR-0030) en
 # Mailpit (ADR-0031) in infra/compose, de migraties, synthetische demomeldingen, de API, de BFF en de
-# werkplek in de devserver, de BFF en het portaal van de inwoner (ADR-0026), de kennisgever en de ketenverzender.
-# Ctrl-C stopt API, BFF's, werkplek, portaal, kennisgever en ketenverzender; de infra blijft draaien tot `pnpm infra:down`.
+# werkplek in de devserver, de BFF en het portaal van de inwoner (ADR-0026), de kennisgever, de ketenverzender en het betaalproces.
+# Ctrl-C stopt API, BFF's, werkplek, portaal, kennisgever, ketenverzender en betaalproces; de infra blijft draaien tot `pnpm infra:down`.
 #
 # Maakt `.env` aan met willekeurige wachtwoorden als die nog niet bestaat. Per start krijgen
 # de clients werkplek (ADR-0018) en portaal (ADR-0026) en de testgebruikers een vers secret en
@@ -19,9 +19,9 @@ docker info >/dev/null 2>&1 || fout "Docker draait niet."
 for programma in jq openssl curl node pnpm; do
   command -v "$programma" >/dev/null || fout "$programma ontbreekt."
 done
-for poort in 3000 3001 3002 5173 5174; do
+for poort in 3000 3001 3002 3004 5173 5174; do
   if curl -s -o /dev/null "http://localhost:$poort/"; then
-    fout "poort $poort is bezet (draait er nog een API, BFF of devserver?)"
+    fout "poort $poort is bezet (draait er nog een API, BFF, devserver of betaalproces?)"
   fi
 done
 
@@ -29,7 +29,7 @@ if [ ! -f .env ]; then
   stap ".env aanmaken met willekeurige wachtwoorden"
   while IFS= read -r regel || [ -n "$regel" ]; do
     case "$regel" in
-      *_PASSWORD=*) echo "${regel%%=*}=$(openssl rand -hex 16)" ;;
+      *_PASSWORD=* | *_GEHEIM=*) echo "${regel%%=*}=$(openssl rand -hex 16)" ;;
       *) echo "$regel" ;;
     esac
   done <.env.example >.env
@@ -43,7 +43,7 @@ else
     esac
     grep -q "^${regel%%=*}=" .env && continue
     case "$regel" in
-      *_PASSWORD=*) echo "${regel%%=*}=$(openssl rand -hex 16)" ;;
+      *_PASSWORD=* | *_GEHEIM=*) echo "${regel%%=*}=$(openssl rand -hex 16)" ;;
       *) echo "$regel" ;;
     esac >>.env
     echo "toegevoegd aan .env: ${regel%%=*}"
@@ -57,6 +57,9 @@ set +a
 : "${KEYCLOAK_URL:=http://127.0.0.1:8080}" "${API_AUDIENCE:=uitvoeringsplatform-api}"
 : "${OBJECTOPSLAG_URL:=http://127.0.0.1:8333}"
 # Mailpit (ADR-0031): lokaal SMTP zonder TLS op 127.0.0.1, zoals postgres.
+# Het financiële systeem is nagebootst (ADR-0049, optie 5A): een eigen proces op 127.0.0.1.
+: "${FINANCIEEL_SYSTEEM:=nagebootst}" "${FINANCIEEL_SYSTEEM_URL:=http://127.0.0.1:3004}"
+export FINANCIEEL_SYSTEEM FINANCIEEL_SYSTEEM_URL
 : "${SMTP_HOST:=127.0.0.1}" "${SMTP_PORT:=1025}" "${SMTP_TLS:=nee}"
 export DB_HOST DB_PORT GEMEENTEN KEYCLOAK_URL API_AUDIENCE OBJECTOPSLAG_URL SMTP_HOST SMTP_PORT SMTP_TLS
 gemeenten=$(echo "$GEMEENTEN" | tr ',' ' ')
@@ -70,12 +73,23 @@ fi
 stap "Postgres, Keycloak, de objectopslag en Mailpit starten"
 pnpm --silent infra:up
 
+stap "Databaserollen die in een ouder volume nog ontbreken (ADR-0050)"
+pnpm --silent --filter @uitvoeringsplatform/api rollen --voer-uit
+
 stap "Migraties per gemeente"
 pnpm --silent --filter @uitvoeringsplatform/api migreer
+
+# Een eigen database op dezelfde postgres: een herstel van een gemeente zet haar niet terug. Er gaat niets weg.
+stap "Database van het nagebootste financiële systeem (ADR-0049)"
+node apps/api/dist/financieel-nagebootst/inrichten-cli.js
+
+stap "Landelijke bedragen van Inkomen (ADR-0048)"
+pnpm --silent --filter @uitvoeringsplatform/api normen "$PWD/infra/normen/inkomen.json" --voer-uit
 
 # De API leest ze bij de start (ADR-0039); ze staan niet in de repository. Ligt de zip er al, dan haalt het niets op.
 stap "XSD's van iWmo 3.2 (istandaarden.nl, op checksum)"
 bash scripts/ci/iwmo-xsd.sh
+bash scripts/ci/ijw-xsd.sh
 
 stap "Keycloak: secrets van de clients werkplek en portaal en wachtwoorden van de testgebruikers"
 beheertoken=$(curl -sf -X POST "$KEYCLOAK_URL/realms/master/protocol/openid-connect/token" \
@@ -127,7 +141,8 @@ done
 # dus in Vlietdorp krijgt Tara die melding als niet toegewezen in de teamwerkvoorraad. Fatima en Daan zijn in Vlietdorp
 # consulent van het standaardteam (plan herverdelen en overdragen, besluit E), zodat Tara zo'n melding aan een van hen
 # kan geven; de regel blijft op wijk, dus de melding zelf blijft eerst niet toegewezen. Ook dit gaat er bij elke
-# start af en weer op. De regel krijgt een versie boven de hoogste op het team, zodat hij altijd geldt (ADR-0027).
+# start af en weer op. De verdeelregel blijft staan: een gebruikte versie ligt vast (ADR-0027, aanvulling 2026-12-25).
+# Geldt er iets anders, dan komt er een versie boven de hoogste op het team bij, zodat de regel van de demo altijd geldt.
 demomelding() { # id, dagen geleden, ID van de consulent (gecontroleerd hierboven) of leeg, status, team
   local toewijzing="null"
   [ -n "$3" ] && toewijzing="'$3'"
@@ -145,27 +160,75 @@ standaardteam() { # soort verdeelregel, dan per lid: ID van de medewerker (gecon
     shift 2
   done
   echo "delete from teamlid where team = 'standaard' and medewerker in ($ids);
-    delete from verdeelregel_wijk where regel = 'demo-standaard';
-    delete from verdeelregel where id = 'demo-standaard';
     insert into teamlid (team, medewerker, rol) values $leden;
     insert into verdeelregel (id, versie, team, soort)
-      select 'demo-standaard', coalesce(max(versie), 0) + 1, 'standaard', '$soort' from verdeelregel where team = 'standaard';"
+      select 'demo-standaard', coalesce(max(versie), 0) + 1, 'standaard', '$soort' from verdeelregel where team = 'standaard'
+      having (select id || ' ' || soort from verdeelregel where team = 'standaard' order by versie desc limit 1)
+        is distinct from 'demo-standaard $soort';"
+}
+# Het Jeugdteam waar een aanvraag jeugdhulp uit het portaal terechtkomt (R-037 en R-041 van jeugd, ADR-0042). Het blijft
+# staan als het er al is: aanvragen verwijzen ernaar, en het domein van een team verandert nooit (migratie 0044). De
+# testmedewerkers van Jeugd gaan er bij elke start uit en weer in, zoals bij het standaardteam.
+jeugdteam() { # per lid: ID van de medewerker (gecontroleerd hierboven) en rol
+  local ids="" leden=""
+  while [ $# -ge 2 ]; do
+    ids="$ids${ids:+, }'$1'"
+    leden="$leden${leden:+, }$(lidmaatschap jeugd "$1" "$2")"
+    shift 2
+  done
+  echo "insert into team (id, naam, domein) values ('jeugd', 'Team Jeugd', 'jeugd') on conflict (id) do nothing;
+    update gemeente_instelling set jeugdteam = 'jeugd';
+    delete from teamlid where team = 'jeugd' and medewerker in ($ids);
+    insert into teamlid (team, medewerker, rol) values $leden;"
+}
+# Het team waar een aanvraag voor bijzondere bijstand uit het portaal terechtkomt (R-060 en R-072 van inkomen), op dezelfde manier als het Jeugdteam, met de bewaartermijnen (R-071).
+# De inkomensbesluitvormer en de uitkeringsadministrateur werken voor de hele gemeente en zitten in geen team (ADR-0050).
+inkomensteam() { # per lid: ID van de medewerker (gecontroleerd hierboven) en rol
+  local ids="" leden=""
+  while [ $# -ge 2 ]; do
+    ids="$ids${ids:+, }'$1'"
+    leden="$leden${leden:+, }$(lidmaatschap inkomen "$1" "$2")"
+    shift 2
+  done
+  echo "insert into team (id, naam, domein) values ('inkomen', 'Team Inkomen', 'inkomen') on conflict (id) do nothing;
+    update gemeente_instelling set inkomensteam = 'inkomen', inkomen_functie = coalesce(inkomen_functie, 'teammanager Inkomen'),
+      inkomen_mandaatbesluit = coalesce(inkomen_mandaatbesluit, 'Mandaatbesluit Inkomen 2027 (synthetisch)');
+    insert into bewaarcategorie (nummer, omschrijving, bewaartermijn_jaren, bewaartermijn_weken, grondslag, resultaat, domein) values
+      ('8.1', 'Uitkering of inkomensvoorziening verstrekt', 10, null, 'Selectielijst gemeenten 2020, 8.1', 'verstrekt', 'inkomen'),
+      ('8.2', 'Uitkering of inkomensvoorziening geweigerd', 5, null, 'Selectielijst gemeenten 2020, 8.2', 'afgewezen', 'inkomen'),
+      ('8.4.1', 'Voorziening in het sociaal domein afgebroken', null, 6, 'Selectielijst gemeenten 2020, 8.4.1', 'afgebroken', 'inkomen')
+      on conflict do nothing;
+    delete from teamlid where team = 'inkomen' and medewerker in ($ids);
+    insert into teamlid (team, medewerker, rol) values $leden;"
+}
+# Het beleid waar de berekening van bijzondere bijstand mee rekent (R-064 tot en met R-066 van inkomen, de tabel bij R-065): verzonnen, en per
+# gemeente anders. Een bedrag verandert nooit (ADR-0048), dus alleen wat er nog niet staat, komt erbij. Zonder dit beleid rekent het systeem niet.
+inkomensbeleid() { # vrijgesteld en draagkrachtpercentage in honderdste procent, drempel toepassen (1 of 0)
+  echo "insert into parameter (naam, niveau, eenheid, waarde, geldt_van, geldt_tot_en_met, bron)
+    select naam, 'gemeente', eenheid, waarde, date '2027-01-01', date '2027-12-31', 'Beleidsregels bijzondere bijstand 2027 (synthetisch)'
+    from (values ('vrijgesteld percentage', 'honderdste procent', $1), ('draagkrachtpercentage', 'honderdste procent', $2),
+      ('draagkrachtperiode', 'maanden', 12), ('drempelbedrag toepassen', 'ja of nee', $3), ('aanvraagtermijn', 'maanden', 3))
+      as beleid (naam, eenheid, waarde)
+    where not exists (select 1 from parameter p where p.naam = beleid.naam);"
 }
 # De testmedewerkers met hun synthetische naam uit de realm in de tabel medewerker (ADR-0034), zodat een teamleider
 # een collega op naam ziet (GET /mijn-teams). Een naam die er al staat, krijgt de naam uit de realm. Alleen letters,
 # spaties en -, omdat de naam in SQL komt.
 naampatroon='^[A-Za-z][A-Za-z -]{0,99}$'
+# Ze tellen als iemand die ooit inlogde (AUD-018): anders kreeg in Heuvelstad niemand een portaalmelding voordat Iris inlogt.
 medewerkers() { # gebruikersnamen (gecontroleerd hierboven)
-  local gebruiker idvar naamvar waarden=""
+  local gebruiker idvar naamvar waarden="" ids=""
   for gebruiker in "$@"; do
     idvar="ID_$(hoofdletters "$gebruiker")"
     naamvar="NAAM_$(hoofdletters "$gebruiker")"
     [ -n "${!idvar:-}" ] || fout "testgebruiker $gebruiker ontbreekt"
     [[ "${!naamvar:-}" =~ $naampatroon ]] || fout "geen bruikbare naam in de realm voor $gebruiker: '${!naamvar:-}'"
     waarden="$waarden${waarden:+, }('${!idvar}', '${!naamvar}')"
+    ids="$ids${ids:+, }('${!idvar}')"
   done
   echo "insert into medewerker (id, weergavenaam) values $waarden
-    on conflict (id) do update set weergavenaam = excluded.weergavenaam;"
+    on conflict (id) do update set weergavenaam = excluded.weergavenaam;
+    insert into ooit_ingelogd (medewerker) values $ids on conflict do nothing;"
 }
 laad_demogegevens() { # gemeente, SQL voor het demoteam (of leeg), regels uit demomelding
   local waarden
@@ -187,8 +250,12 @@ for gemeente in $gemeenten; do
     vlietdorp)
       [ -n "${ID_TARA:-}" ] && [ -n "${ID_FATIMA:-}" ] && [ -n "${ID_DAAN:-}" ] ||
         fout "testgebruiker tara, fatima of daan ontbreekt in vlietdorp"
+      [ -n "${ID_JOOST:-}" ] && [ -n "${ID_JASMIJN:-}" ] && [ -n "${ID_JELLE:-}" ] && [ -n "${ID_JAMILA:-}" ] ||
+        fout "testgebruiker joost, jasmijn, jelle of jamila ontbreekt in vlietdorp (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
+      [ -n "${ID_IMKE:-}" ] && [ -n "${ID_IVO:-}" ] && [ -n "${ID_ILONA:-}" ] && [ -n "${ID_INES:-}" ] && [ -n "${ID_UDO:-}" ] ||
+        fout "testgebruiker imke, ivo, ilona, ines of udo ontbreekt in vlietdorp (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
       # Als toewijzing, zodat een fout in medewerkers het script stopt (set -e).
-      namen=$(medewerkers tara fatima daan)
+      namen=$(medewerkers tara fatima daan joost jasmijn jelle jamila imke ivo ilona ines udo)
       laad_demogegevens vlietdorp \
         "insert into team (id, naam) values ('demo-noord', 'Team Noord');
          insert into teamlid (team, medewerker, rol) values
@@ -196,6 +263,9 @@ for gemeente in $gemeenten; do
          $(lidmaatschap demo-noord "$ID_FATIMA" consulent),
          $(lidmaatschap demo-noord "$ID_DAAN" consulent);
          $(standaardteam wijk "$ID_TARA" teamleider "$ID_FATIMA" consulent "$ID_DAAN" consulent)
+         $(jeugdteam "$ID_JOOST" jeugdteamleider "$ID_JASMIJN" jeugdconsulent "$ID_JELLE" jeugdconsulent)
+         $(inkomensteam "$ID_IMKE" inkomensteamleider "$ID_IVO" inkomensconsulent "$ID_ILONA" inkomensconsulent)
+         $(inkomensbeleid 12000 5000 0)
          $namen" \
         "$(demomelding DEMO-VD-001 2 "${ID_FATIMA:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-002 12 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
@@ -206,7 +276,7 @@ for gemeente in $gemeenten; do
         "$(demomelding DEMO-VD-007 10 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-008 38 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-009 5 '' nieuw demo-noord)"
-      echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, ook van het standaardteam, met een regel op wijk, en fatima en daan als consulent; namen van tara, fatima en daan)"
+      echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, ook van het standaardteam, met een regel op wijk, en fatima en daan als consulent; namen van tara, fatima en daan; Team Jeugd: joost teamleider, jasmijn en jelle als consulent; Team Inkomen: imke teamleider, ivo en ilona als consulent)"
       verwachting="$verwachting  vlietdorp    fatima     6 meldingen: DEMO-VD-001 tot en met 006
   vlietdorp    daan       2 meldingen: DEMO-VD-007 en 008
   vlietdorp    tara       teamleider van Team Noord en van het standaardteam: in de werkplek de teamwerkvoorraad,
@@ -216,24 +286,47 @@ for gemeente in $gemeenten; do
                           GET /api/mijn-teams geeft het Standaardteam en Team Noord, elk met Daan en Fatima op naam;
                           ook toetser en besluitvormer (ADR-0037; Vlietdorp toetst elke beschikking), nog zonder scherm
   (DEMO-VD-009 is aan niemand toegewezen en hoort bij geen consulent te staan)
+  vlietdorp    joost      teamleider van Team Jeugd: in de werkplek elke aanvraag voor jeugdhulp uit het portaal, zonder
+                          de inhoud, om toe te wijzen of te herverdelen; geen melding van de Wmo
+  vlietdorp    jasmijn    jeugdconsulent in Team Jeugd: ziet een aanvraag pas als joost haar toewijst; jelle ook
+  vlietdorp    jamila     jeugdbesluitvormer: stelt een besluit over jeugdhulp vast dat jasmijn of jelle aanbood; geen
+                          beschikking van de Wmo
+  vlietdorp    karolien   inwoner: in het portaal jeugdhulp aanvragen voor haar kind Kyona (zij heeft als enige het gezag)
+  vlietdorp    karel      inwoner: ook ouder van Kyona, zonder gezag; ziet in het portaal geen kind en geen aanvraag
+  vlietdorp    edwina     inwoner: heeft samen met ewald het gezag over Esmee; elk van beiden kan voor haar aanvragen, en de
+                          consulent legt vast wat de andere ouder ervan vindt
+  vlietdorp    imke       teamleider van Team Inkomen: in de werkplek elke aanvraag voor bijzondere bijstand, zonder de
+                          inwoner of de bedragen, om toe te wijzen of te herverdelen
+  vlietdorp    ivo        inkomensconsulent in Team Inkomen: ziet een aanvraag pas als imke haar toewijst; ilona ook
+  vlietdorp    ines       inkomensbesluitvormer: stelt een besluit over bijzondere bijstand vast dat ivo of ilona aanbood
+  vlietdorp    udo        uitkeringsadministrateur: nog zonder scherm
+  vlietdorp    kees       inwoner: in het portaal melden, en vanaf 1 januari 2027 bijzondere bijstand aanvragen (de landelijke bedragen
+                          beginnen dan)
   vlietdorp    bram       beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
 " ;;
     heuvelstad)
       [ -n "${ID_HANNA:-}" ] && [ -n "${ID_IRIS:-}" ] || fout "testgebruiker hanna of iris ontbreekt in heuvelstad"
-      namen=$(medewerkers hanna iris)
+      [ -n "${ID_JORIEN:-}" ] || fout "testgebruiker jorien ontbreekt in heuvelstad (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
+      [ -n "${ID_INGE:-}" ] || fout "testgebruiker inge ontbreekt in heuvelstad (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
+      namen=$(medewerkers hanna iris jorien inge)
       laad_demogegevens heuvelstad \
         "$(standaardteam caseload "$ID_HANNA" teamleider "$ID_IRIS" consulent)
+         $(jeugdteam "$ID_JORIEN" jeugdconsulent)
+         $(inkomensteam "$ID_INGE" inkomensconsulent)
+         $(inkomensbeleid 10000 3500 1)
          $namen" \
         "$(demomelding DEMO-HS-001 7 "${ID_IRIS:-}" nieuw standaard)" \
         "$(demomelding DEMO-HS-002 30 "${ID_IRIS:-}" nieuw standaard)" \
         "$(demomelding DEMO-HS-003 40 "${ID_IRIS:-}" 'in behandeling' standaard)" \
         "$(demomelding DEMO-HS-004 46 "${ID_IRIS:-}" nieuw standaard)"
-      echo "ok: heuvelstad (iris 4; hanna teamleider van het standaardteam, met een regel op caseload; namen van hanna en iris)"
+      echo "ok: heuvelstad (iris 4; hanna teamleider van het standaardteam, met een regel op caseload; namen van hanna, iris, jorien en inge; Team Jeugd: jorien als consulent, nog zonder teamleider; Team Inkomen: inge als consulent, nog zonder teamleider)"
       verwachting="$verwachting  heuvelstad   iris       4 meldingen: DEMO-HS-001 tot en met 004, niets uit vlietdorp
   heuvelstad   iris       krijgt ook elke nieuwe portaalmelding van Heuvelstad (regel op caseload, de enige consulent)
   heuvelstad   hanna      teamleider van het standaardteam: GET /api/teamwerkvoorraad geeft de 4 DEMO-HS-*
                           en de portaalmeldingen van Heuvelstad; GET /api/mijn-teams het Standaardteam met Iris op naam;
                           ook besluitvormer (ADR-0037; Heuvelstad toetst niet), nog zonder scherm
+  heuvelstad   jorien     jeugdconsulent in Team Jeugd, met een lege werkvoorraad: niets uit vlietdorp
+  heuvelstad   inge       inkomensconsulent in Team Inkomen, met een lege werkvoorraad: niets uit vlietdorp
   heuvelstad   lotte      beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
 " ;;
     *) echo "geen demomeldingen voor $gemeente" ;;
@@ -269,7 +362,7 @@ logs=$(mktemp -d)
 pids=""
 stoppen() {
   trap - EXIT INT TERM
-  echo; echo "API, BFF's, werkplek, portaal, kennisgever en ketenverzender stoppen. De infra draait door; weggooien met: pnpm infra:down"
+  echo; echo "API, BFF's, werkplek, portaal, kennisgever, ketenverzender en betaalproces stoppen. De infra draait door; weggooien met: pnpm infra:down"
   # shellcheck disable=SC2086
   [ -n "$pids" ] && kill $pids >/dev/null 2>&1
   wait 2>/dev/null
@@ -282,7 +375,7 @@ wacht_op() { # naam, url, logbestand
   echo "ok: $1 op $2"
 }
 
-stap "API, BFF's, werkplek, portaal, kennisgever en ketenverzender starten (logs in $logs)"
+stap "API, BFF's, werkplek, portaal, kennisgever, ketenverzender en betaalproces starten (logs in $logs)"
 HOST=127.0.0.1 PORT=3000 node apps/api/dist/main.js >"$logs/api.log" 2>&1 &
 pids="$pids $!"
 wacht_op API http://127.0.0.1:3000/health "$logs/api.log"
@@ -319,11 +412,24 @@ for _ in $(seq 1 30); do
 done
 grep -q "eerste ronde klaar" "$logs/ketenverzender.log" || { tail -20 "$logs/ketenverzender.log"; fout "ketenverzender start niet"; }
 echo "ok: ketenverzender, de keten is nagebootst (er gaat niets naar buiten)"
+# Het nagebootste financiële systeem en het betaalproces (ADR-0049), elke 10 seconden een ronde. Navragen ook, zodat `uitgevoerd` snel te zien is.
+FINANCIEEL_NAGEBOOTST_HOST=127.0.0.1 FINANCIEEL_NAGEBOOTST_PORT=3004 \
+  node apps/api/dist/financieel-nagebootst/main.js >"$logs/financieel-nagebootst.log" 2>&1 &
+pids="$pids $!"
+wacht_op "nagebootst financieel systeem" http://127.0.0.1:3004/health "$logs/financieel-nagebootst.log"
+BETALER_INTERVAL_SECONDEN=10 BETALER_NAVRAAG_NA_SECONDEN=10 node apps/api/dist/betaler/main.js >"$logs/betaler.log" 2>&1 &
+pids="$pids $!"
+for _ in $(seq 1 30); do
+  grep -q "eerste ronde klaar" "$logs/betaler.log" && break
+  sleep 1
+done
+grep -q "eerste ronde klaar" "$logs/betaler.log" || { tail -20 "$logs/betaler.log"; fout "het betaalproces start niet"; }
+echo "ok: betaalproces, het financiële systeem is nagebootst (er gaat geen geld ergens heen)"
 
 cat <<EOT
 
-Alles draait. Open http://localhost:5173 (werkplek) of http://localhost:5174 (portaal, als kees, marieke
-of anita) en kies een gemeente. De mail van de kennisgever staat in Mailpit: http://127.0.0.1:8025
+Alles draait. Open http://localhost:5173 (werkplek) of http://localhost:5174 (portaal, als kees, marieke,
+karolien, karel, edwina, ewald of anita) en kies een gemeente. De mail van de kennisgever staat in Mailpit: http://127.0.0.1:8025
 
 Testgebruikers (wachtwoorden gelden tot de volgende start):
 $aanmeldgegevens
@@ -332,6 +438,6 @@ $verwachting${groei:+
 Let op, deze omgeving is gegroeid; de teamwerkvoorraad toont dan meer dan hierboven staat:
 $groei  Schoon beginnen: Ctrl-C, pnpm infra:down en opnieuw pnpm lokaal (dat gooit ook de audit weg).
 }
-Ctrl-C stopt API, BFF's, werkplek, portaal, kennisgever en ketenverzender.
+Ctrl-C stopt API, BFF's, werkplek, portaal, kennisgever, ketenverzender en betaalproces.
 EOT
 wait

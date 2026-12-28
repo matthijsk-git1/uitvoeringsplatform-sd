@@ -11,14 +11,30 @@ import {
   sluitContexten,
   WerkMetHetPlatformViaDeBrowser,
 } from '../drivers/browser/werk-via-de-browser.ts';
+import { VraagJeugdhulpInHetPortaalViaDeApi, WerkMetJeugdViaDeApi } from '../drivers/api/jeugd-via-de-api.ts';
+import {
+  VraagJeugdhulpInHetPortaalViaDeBrowser,
+  WerkMetJeugdViaDeBrowser,
+} from '../drivers/browser/jeugd-via-de-browser.ts';
+import { BehandelBijstandViaDeApi, VraagBijstandInHetPortaalViaDeApi } from '../drivers/api/inkomen-via-de-api.ts';
+import {
+  BehandelBijstandViaDeBrowser,
+  VraagBijstandInHetPortaalViaDeBrowser,
+} from '../drivers/browser/inkomen-via-de-browser.ts';
+import { BeheerInkomenstestgegevensViaDeDatabase } from '../drivers/database/inkomenstestgegevens.ts';
+import { BeheerJeugdtestgegevensViaDeDatabase } from '../drivers/database/jeugdtestgegevens.ts';
 import { GebruikHetPortaalViaDeApi } from '../drivers/api/portaal-via-de-api.ts';
 import { GebruikHetPortaalViaDeBrowser } from '../drivers/browser/portaal-via-de-browser.ts';
 import { nieuwScenario as nieuwDriverScenario } from '../drivers/context.ts';
 import { nieuwScenario as nieuwAanvraagScenario } from '../dsl/aanvraag.ts';
+import { nieuwScenario as nieuwArchiefScenario } from '../dsl/archief.ts';
 import { nieuwScenario as nieuwBeheerScenario } from '../dsl/beheer.ts';
 import { nieuwScenario as nieuwBerichtenScenario } from '../dsl/berichten.ts';
 import { nieuwScenario as nieuwContactmomentScenario } from '../dsl/contactmoment.ts';
 import { nieuwScenario as nieuwDocumentenScenario } from '../dsl/documenten.ts';
+import { nieuwScenario as nieuwInkomenScenario } from '../dsl/inkomen.ts';
+import { nieuwScenario as nieuwInrichtingScenario } from '../dsl/inrichting.ts';
+import { nieuwScenario as nieuwJeugdScenario } from '../dsl/jeugd.ts';
 import { nieuwScenario as nieuwMijnTeamsScenario } from '../dsl/mijn-teams.ts';
 import { nieuwScenario as nieuwPortaalScenario } from '../dsl/portaal.ts';
 import { nieuwScenario as nieuwRaadplegingenScenario } from '../dsl/raadplegingen.ts';
@@ -39,10 +55,28 @@ const viaDeBrowser = process.env['DRIVER'] === 'browser';
 configure({
   actors: Cast.where((actor) =>
     actor.name === TESTBEHEER
-      ? actor.whoCan(new BeheerTestgegevensViaDeDatabase())
+      ? actor.whoCan(
+          new BeheerTestgegevensViaDeDatabase(),
+          new BeheerJeugdtestgegevensViaDeDatabase(),
+          new BeheerInkomenstestgegevensViaDeDatabase(),
+        )
       : viaDeBrowser
-        ? actor.whoCan(new WerkMetHetPlatformViaDeBrowser(actor.name), new GebruikHetPortaalViaDeBrowser(actor.name))
-        : actor.whoCan(new WerkMetHetPlatformViaDeApi(actor.name), new GebruikHetPortaalViaDeApi(actor.name)),
+        ? actor.whoCan(
+            new WerkMetHetPlatformViaDeBrowser(actor.name),
+            new GebruikHetPortaalViaDeBrowser(actor.name),
+            new WerkMetJeugdViaDeBrowser(actor.name),
+            new VraagJeugdhulpInHetPortaalViaDeBrowser(actor.name),
+            new VraagBijstandInHetPortaalViaDeBrowser(actor.name),
+            new BehandelBijstandViaDeBrowser(actor.name),
+          )
+        : actor.whoCan(
+            new WerkMetHetPlatformViaDeApi(actor.name),
+            new GebruikHetPortaalViaDeApi(actor.name),
+            new WerkMetJeugdViaDeApi(actor.name),
+            new VraagJeugdhulpInHetPortaalViaDeApi(actor.name),
+            new VraagBijstandInHetPortaalViaDeApi(actor.name),
+            new BehandelBijstandViaDeApi(actor.name),
+          ),
   ),
   crew: [ConsoleReporter.fromJSON({ theme: 'auto' })],
 });
@@ -70,14 +104,20 @@ Before(({ pickle }) => {
   nieuwMijnTeamsScenario();
   nieuwRaadplegingenScenario();
   nieuwAanvraagScenario();
+  nieuwArchiefScenario();
   nieuwToewijzingScenario();
+  nieuwInrichtingScenario();
+  nieuwJeugdScenario();
+  nieuwInkomenScenario();
   nieuwStappenScenario();
 });
 
 // Wat een scenario verandert (een extra rol in Keycloak, een verdeelregel of lidmaatschap van het
-// portaalteam, de lidmaatschappen van de teams van het scenario), gaat er na elk scenario weer af, ook als het
-// scenario faalt.
+// portaalteam, de lidmaatschappen van de teams van het scenario; bij Jeugd wat de gezagsbron zegt, de laatste dag van
+// een product en de leden van het Jeugdteam), gaat er na elk scenario weer af, ook als het scenario faalt.
 After(() => new BeheerTestgegevensViaDeDatabase().ruimOp());
+After(() => new BeheerJeugdtestgegevensViaDeDatabase().ruimOp());
+After(() => new BeheerInkomenstestgegevensViaDeDatabase().ruimOp());
 
 // Werkt de werkplek alleen door de CSP te schenden, dan faalt het scenario (LES-0006). Bij een
 // fout, ook zo'n schending, de trace en schermafdrukken van de browser bewaren (BROWSER_SPOREN).

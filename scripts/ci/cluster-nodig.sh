@@ -27,11 +27,14 @@ relevant() { # pad
     # Adapter van de objectopslag; alleen het cluster spreekt https met de objectopslag.
     apps/api/src/objectopslag/*) return 0 ;;
     # Adapter van SMTP; alleen het cluster spreekt SMTP met TLS met Mailpit.
-    apps/api/src/wmo-melding/adapters/smtp/*) return 0 ;;
+    apps/api/src/kennisgeving/adapters/smtp/*) return 0 ;;
     # De kennisgever draait in het cluster als eigen Deployment.
     apps/api/src/kennisgever/*) return 0 ;;
     # De ketenverzender ook (ADR-0038).
     apps/api/src/ketenverzender/*) return 0 ;;
+    # Het betaalproces en het nagebootste financiële systeem ook (ADR-0049).
+    apps/api/src/betaler/*) return 0 ;;
+    apps/api/src/financieel-nagebootst/*) return 0 ;;
     # Het startpunt van de API: luisteradres, poort en wat er bij de start gebeurt.
     apps/api/src/main.ts) return 0 ;;
     # Een npm-bump verandert wat BFF en API draaien (express, openid-client, nodemailer).

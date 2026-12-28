@@ -4,6 +4,7 @@ import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js
 import { AlVrijgegeven, DocumentenBekijken, DocumentToevoegen, DocumentVrijgeven } from './documenten-consulent.js';
 import { GeheugenDocumentopslag } from './geheugen-documentopslag.testhulp.js';
 import { InvoerMetReden } from './melding-herverdelen.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 
 // Golden case GC-067 en randgevallen bij documenten voor de consulent (R-018; besluiten-briefing-d.md punt
 // 7 en 11; ADR-0030). Gemeente Vlietdorp; ID's synthetisch [A]. M-1 is van P-1, toegewezen aan C-15,
@@ -18,15 +19,29 @@ function opzet(ids: string[] = ['DOC-1', 'DOC-2', 'DOC-3']) {
   // Schrijven zonder lock op de melding is een fout (ADR-0033).
   opslag.eisLock = true;
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
-    { id: 'M-2', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
+    {
+      id: 'M-2',
+      zaaknummer: '2027-000002',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   const volgende = [...ids];
   const nu = () => '2026-10-19T10:00:00.000Z';
   return {
     opslag,
     toevoegen: new DocumentToevoegen(opslag, opslag, nu, () => volgende.shift() ?? 'DOC-X'),
-    bekijken: new DocumentenBekijken(opslag, opslag),
+    bekijken: new DocumentenBekijken(opslag, opslag, () => kalenderdatum('2027-01-20')),
     vrijgeven: new DocumentVrijgeven(opslag, nu),
   };
 }
@@ -76,6 +91,96 @@ describe('documenten voor de consulent (golden case GC-067)', () => {
         objectId: 'DOC-1',
         doel: 'onderzoek',
       },
+    ]);
+  });
+});
+
+describe('hetzelfde document nog een keer (GC-208; RG13, ADR-0046)', () => {
+  const invoer = {
+    soort: 'offerte',
+    herkomst: 'externe partij',
+    onderwerp: 'traplift',
+    inhoud: pdf,
+    inzending: '3f2c1a90-7c55-4c1e-9a53-0d8f1f6f2b11',
+  };
+
+  it('GC-208: hetzelfde document terug, niets opnieuw in de objectopslag, en een eigen auditregel; iets anders geweigerd', async () => {
+    const { opslag, toevoegen, vrijgeven } = opzet();
+    const eerste = await toevoegen.toevoegen(C15, 'M-1', invoer);
+    await vrijgeven.vrijgeven(C15, 'M-1', eerste.id);
+    opslag.audit = [];
+
+    // Het antwoord is het document zoals het nu is: intussen vrijgegeven.
+    expect(await toevoegen.toevoegen(C15, 'M-1', invoer)).toEqual({ ...eerste, zichtbaarVoorDeInwoner: 'ja' });
+
+    expect(opslag.documenten).toHaveLength(1);
+    expect(opslag.objecten.size).toBe(1);
+    expect(regels(opslag)).toEqual([
+      {
+        actor: 'C-15',
+        actortype: 'medewerker',
+        handeling: 'toevoegen herhaald',
+        objecttype: 'document',
+        objectId: 'DOC-1',
+        doel: 'onderzoek',
+      },
+    ]);
+
+    opslag.audit = [];
+    const geweigerd = await fout(toevoegen.toevoegen(C15, 'M-1', { ...invoer, onderwerp: 'drempelhulp' }));
+    expect(geweigerd).toMatchObject({ reden: 'al ontvangen' });
+    expect(regels(opslag).map((r) => [r.handeling, r.objectId])).toEqual([['toevoegen geweigerd', 'DOC-1']]);
+    expect(opslag.objecten.size).toBe(1);
+
+    opslag.meldingen = opslag.meldingen.map((m) => ({ ...m, toegewezenAan: 'C-99' }));
+    const vanEenAnder = await fout(toevoegen.toevoegen(C15, 'M-1', invoer));
+    expect(`${statusVoorWeigering(vanEenAnder)}`).toBe('404');
+  });
+
+  it('de eerste poging loopt nog bij de objectopslag: de tweede vindt onder de lock het document van de eerste', async () => {
+    const { opslag, toevoegen } = opzet();
+    const [een, twee] = await Promise.all([
+      toevoegen.toevoegen(C15, 'M-1', invoer),
+      toevoegen.toevoegen(C15, 'M-1', invoer),
+    ]);
+    expect(twee).toEqual(een);
+    expect(opslag.documenten).toHaveLength(1);
+    expect(
+      regels(opslag)
+        .map((r) => r.handeling)
+        .sort(),
+    ).toEqual(['toevoegen', 'toevoegen herhaald']);
+  });
+
+  it.each([
+    ['een ander bestand', { inhoud: new TextEncoder().encode('%PDF-1.7 een ander bestand') }],
+    ['een andere soort', { soort: 'overig' }],
+    ['een andere herkomst', { herkomst: 'inwoner' }],
+    ['een andere omschrijving', { onderwerp: 'Geheim' }],
+  ])('%s: 409, niets opgeslagen, met een auditregel op het bestaande document', async (_naam, anders) => {
+    const { opslag, toevoegen } = opzet();
+    await toevoegen.toevoegen(C15, 'M-1', invoer);
+    opslag.audit = [];
+
+    expect(statusVoorWeigering(await fout(toevoegen.toevoegen(C15, 'M-1', { ...invoer, ...anders })))).toBe(409);
+
+    expect(opslag.documenten).toHaveLength(1);
+    expect(opslag.objecten.size).toBe(1);
+    expect(regels(opslag).map((r) => [r.handeling, r.objecttype, r.objectId])).toEqual([
+      ['toevoegen geweigerd', 'document', 'DOC-1'],
+    ]);
+    expect(JSON.stringify(opslag.audit)).not.toContain('Geheim');
+  });
+
+  it('de sleutel van een document bij een andere melding: dezelfde 409, en de audit noemt dat document niet', async () => {
+    const { opslag, toevoegen } = opzet();
+    await toevoegen.toevoegen(C15, 'M-1', invoer);
+    const eigen = await fout(toevoegen.toevoegen(C15, 'M-1', { ...invoer, onderwerp: 'x' }));
+    opslag.audit = [];
+
+    expect(await fout(toevoegen.toevoegen(C15, 'M-2', invoer))).toEqual(eigen);
+    expect(regels(opslag).map((r) => [r.handeling, r.objecttype, r.objectId])).toEqual([
+      ['toevoegen geweigerd', 'melding', 'M-2'],
     ]);
   });
 });
@@ -138,7 +243,9 @@ describe('documenten: randgevallen (R-018)', () => {
     });
     opslag.audit = [];
 
-    const lijst = await bekijken.lijst(C15, 'M-1');
+    const { zaaknummer, documenten: lijst } = await bekijken.lijst(C15, 'M-1');
+
+    expect(zaaknummer).toBe('2027-000001');
 
     expect(lijst.map((d) => [d.id, d.soort, d.zichtbaarVoorDeInwoner])).toEqual([
       ['DOC-1', 'offerte', 'nee'],

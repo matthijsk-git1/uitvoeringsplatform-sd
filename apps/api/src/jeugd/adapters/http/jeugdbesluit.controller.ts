@@ -1,0 +1,212 @@
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
+import { z } from 'zod';
+import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
+import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import { type Besluitbrief, BesluitPerPost, type JeugdbesluitVerzonden } from '../../application/besluit-per-post.js';
+import { type BesluitVoorDeConsulent, BesluitVoorbereiden } from '../../application/besluit-voorbereiden.js';
+import {
+  type JeugdbesluitVastgesteld,
+  Jeugdbesluiten,
+  type JeugdbesluitInDeLijst,
+  type JeugdbesluitTerVaststelling,
+} from '../../application/jeugdbesluiten.js';
+import type { Toewijzingsstand } from '../../domain/aanbiedertoewijzing.js';
+import { ToewijzingOpnieuwVersturen, ToewijzingZelfAfronden } from '../../application/toewijzing-volgen.js';
+import { lees, leesId, metHttpFout } from './werkplek-verzoek.js';
+import type { MetJeugdzaakkop } from '../../application/zaakkop.js';
+
+const versie = z.number().int().min(0);
+const keuze = z.string().trim().max(100).default('');
+const conceptSchema = z.strictObject({
+  versie,
+  aanbieder: keuze,
+  // Ruimer dan de grens van het domein: te lang geeft daar 422 met de reden.
+  motivering: z.string().max(20_000).default(''),
+  ingangsdatum: keuze,
+  einddatum: keuze,
+  omvang: z
+    .strictObject({ volume: z.number().nullable().optional(), eenheid: keuze, frequentie: keuze })
+    .default({ eenheid: '', frequentie: '' }),
+  nietViaBerichtenverkeer: z.boolean().default(false),
+  redenNietViaBerichtenverkeer: z.string().max(2_000).default(''),
+  telefoonOuder: keuze,
+});
+const versieSchema = z.strictObject({ versie });
+const gezienSchema = z.strictObject({ versie, beoordelingsversie: versie });
+// Ruimer dan de grens van het domein: te lang geeft daar 422 met de reden.
+const terugSchema = z.strictObject({ versie, beoordelingsversie: versie, reden: z.string().max(4_000).default('') });
+const opnieuwSchema = z.strictObject({ telefoon: keuze });
+// De inhoud toetst de use case (422 met de reden).
+const verzendingSchema = z.strictObject({ dag: keuze });
+// Ruimer dan de grens van het domein: te lang geeft daar 422 met de reden.
+const afronding = { uitkomst: keuze, toelichting: z.string().max(2_000).default('') };
+const afrondenSchema = z.strictObject(afronding);
+const taakSchema = z.strictObject({ taak: keuze, ...afronding });
+
+/**
+ * Het besluit bij een aanvraag jeugdhulp (R-043 in docs/context/jeugd/regels.md): de jeugdconsulent bereidt het voor en biedt het
+ * aan, de jeugdbesluitvormer stelt het vast. Gaat het per post, dan verstuurt de consulent het daarna. De lijst eist de rol (403); op één aanvraag beslist de use
+ * case, zodat elke weigering een 404 met een auditregel is.
+ */
+@Controller('jeugd')
+export class JeugdbesluitController {
+  constructor(
+    @Inject(BesluitVoorbereiden) private readonly voorbereiden: BesluitVoorbereiden,
+    @Inject(Jeugdbesluiten) private readonly besluiten: Jeugdbesluiten,
+    @Inject(BesluitPerPost) private readonly perPost: BesluitPerPost,
+    @Inject(ToewijzingOpnieuwVersturen) private readonly opnieuw: ToewijzingOpnieuwVersturen,
+    @Inject(ToewijzingZelfAfronden) private readonly zelfAfronden: ToewijzingZelfAfronden,
+  ) {}
+
+  /** Het concept met wat er nog ontbreekt; versie 0 als er nog geen is. */
+  @Get('aanvragen/:id/besluit')
+  @ToegangInUseCase()
+  concept(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<BesluitVoorDeConsulent & MetJeugdzaakkop> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.voorbereiden.inzien(gebruiker, aanvraag));
+  }
+
+  /** Een nieuwe versie; onvolledig mag. 409 als een ander scherm intussen opsloeg. */
+  @Put('aanvragen/:id/besluit')
+  @ToegangInUseCase()
+  slaConceptOp(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BesluitVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const { versie: gezien, ...invoer } = lees(conceptSchema, body);
+    return metHttpFout(() => this.voorbereiden.slaOp(gebruiker, aanvraag, gezien, invoer));
+  }
+
+  /** 422 met `ontbreekt` als het concept of de beoordeling niet volledig is. */
+  @Post('aanvragen/:id/besluit/aanbieden')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  biedAan(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BesluitVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const { versie: gezien } = lees(versieSchema, body);
+    return metHttpFout(() => this.voorbereiden.biedAan(gebruiker, aanvraag, gezien));
+  }
+
+  /**
+   * De brief met het vastgestelde besluit, om af te drukken; het gezag wordt nu opnieuw opgevraagd. POST, want de toets wordt
+   * vastgelegd. 409 als er niets te versturen is.
+   */
+  @Post('aanvragen/:id/besluit/brief')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  openBrief(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<Besluitbrief> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.perPost.openBrief(gebruiker, aanvraag));
+  }
+
+  /** De dag waarop de brief op de post ging: die maakt het besluit bekend. Eén keer; 422 als de dag niet kan. */
+  @Post('aanvragen/:id/besluit/verzending')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legVerzendingVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<JeugdbesluitVerzonden> {
+    const aanvraag = leesId(id);
+    const { dag } = lees(verzendingSchema, body);
+    return metHttpFout(() => this.perPost.legVerzendingVast(gebruiker, aanvraag, dag));
+  }
+
+  /** Een nieuw bericht voor de aanbieder bij dezelfde toewijzing (R-045); 409 als er niets te versturen is. */
+  @Post('aanvragen/:id/toewijzing/opnieuw-versturen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  verstuurOpnieuw(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<{ readonly id: string; readonly stand: Toewijzingsstand }> {
+    const aanvraag = leesId(id);
+    const { telefoon } = lees(opnieuwSchema, body);
+    return metHttpFout(() => this.opnieuw.verstuurOpnieuw(gebruiker, aanvraag, telefoon));
+  }
+
+  /** Trekt het wachtende bericht in, met hoe het met de hulp verder gaat (R-044); 409 als het weg is of niet wacht. Niet terug te draaien. */
+  @Post('aanvragen/:id/toewijzing/zelf-afronden')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  rondZelfAf(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<{ readonly id: string; readonly stand: Toewijzingsstand }> {
+    const aanvraag = leesId(id);
+    const invoer = lees(afrondenSchema, body);
+    return metHttpFout(() => this.zelfAfronden.rondAf(gebruiker, aanvraag, invoer));
+  }
+
+  /** Alleen een taak die een oordeel vraagt; de andere verdwijnen vanzelf. Over de toewijzing alleen met een uitkomst (R-045). */
+  @Post('aanvragen/:id/taken/afhandelen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  sluitTaakAf(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<{ readonly id: string; readonly taak: string }> {
+    const aanvraag = leesId(id);
+    const { taak, ...invoer } = lees(taakSchema, body);
+    return metHttpFout(() => this.voorbereiden.sluitTaakAf(gebruiker, aanvraag, taak, invoer));
+  }
+
+  /** Wat nu op vaststellen wacht; vaste velden zonder inhoud. */
+  @Get('besluiten')
+  @Rollen('jeugdbesluitvormer')
+  lijst(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<JeugdbesluitInDeLijst[]> {
+    return metHttpFout(() => this.besluiten.lijst(gebruiker));
+  }
+
+  @Get('besluiten/:id')
+  @ToegangInUseCase()
+  besluit(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<JeugdbesluitTerVaststelling> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.besluiten.inzien(gebruiker, aanvraag));
+  }
+
+  /**
+   * Vaststellen, en met instemming voor het portaal meteen bekendmaken; anders is `bezwaarTot` null en verstuurt de consulent het
+   * besluit per post. Het gezag wordt nu opnieuw opgevraagd. 409 als het concept of de beoordeling
+   * intussen veranderde.
+   */
+  @Post('besluiten/:id/vaststellen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  stelVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<JeugdbesluitVastgesteld> {
+    const aanvraag = leesId(id);
+    const gezien = lees(gezienSchema, body);
+    return metHttpFout(() => this.besluiten.stelVast(gebruiker, aanvraag, gezien));
+  }
+
+  /** Terug naar de consulent, met een reden; 422 zonder. 409 als het concept of de beoordeling intussen veranderde (R-043). */
+  @Post('besluiten/:id/terugsturen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  stuurTerug(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<{ readonly id: string }> {
+    const aanvraag = leesId(id);
+    const { reden, ...gezien } = lees(terugSchema, body);
+    return metHttpFout(() => this.besluiten.stuurTerug(gebruiker, aanvraag, gezien, reden));
+  }
+}

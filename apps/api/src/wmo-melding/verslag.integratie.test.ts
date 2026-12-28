@@ -103,6 +103,8 @@ const auditVan = (gemeente: GemeenteId, actor: string) =>
     .execute();
 
 interface Concept {
+  cliënt: { naam: string | null; geboortedatum: string | null };
+  conceptversie: number | null;
   verslag: string | null;
   onderwerpen: { letter: string; wettekst: string; inhoud: string | null; nietVanToepassingReden: string | null }[];
 }
@@ -115,7 +117,7 @@ describe('het concept van het verslag (R-012, ADR-0028)', () => {
 
   it('een consulent zonder toewijzing: 404, met een auditregel op de melding', async () => {
     expect((await vraag(pad(), 'daan')).status).toBe(404);
-    expect((await vraag(pad(), 'daan', { onderwerpen: [] })).status).toBe(404);
+    expect((await vraag(pad(), 'daan', { conceptversie: null, onderwerpen: [] })).status).toBe(404);
     const regels = (await auditVan(vlietdorp, sub('daan'))).map((r) => [r.handeling, r.objecttype]);
     expect(regels).toEqual(
       expect.arrayContaining([
@@ -131,7 +133,10 @@ describe('het concept van het verslag (R-012, ADR-0028)', () => {
   });
 
   it('een consulent van een andere gemeente werkt het concept bij: 404, geweigerd in Heuvelstad, niets in Vlietdorp', async () => {
-    const antwoord = await vraag(pad(), 'iris', { onderwerpen: [{ letter: 'a', inhoud: 'Synthetisch: van iris' }] });
+    const antwoord = await vraag(pad(), 'iris', {
+      conceptversie: null,
+      onderwerpen: [{ letter: 'a', inhoud: 'Synthetisch: van iris' }],
+    });
 
     expect(antwoord.status).toBe(404);
     expect((await auditVan(heuvelstad, sub('iris'))).map((r) => [r.handeling, r.objecttype, r.doel])).toContainEqual([
@@ -151,19 +156,25 @@ describe('het concept van het verslag (R-012, ADR-0028)', () => {
     expect(inVlietdorp).toEqual([]);
   });
 
-  it('nog geen verslag: de zeven onderwerpen, leeg, zonder auditregel', async () => {
+  it('nog geen verslag: de zeven onderwerpen, leeg, van wie de zaak is, en een auditregel op de melding (R-052)', async () => {
     const antwoord = await vraag(pad(), 'fatima');
 
     expect(antwoord.status).toBe(200);
     const concept = (await antwoord.json()) as Concept;
     expect(concept.verslag).toBeNull();
     expect(concept.onderwerpen.map((o) => o.letter)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
-    expect(await auditVan(vlietdorp, sub('fatima'))).toEqual([]);
+    // De inwoner van deze melding heeft in de database geen naam: dan staat er null.
+    expect(concept.cliënt).toEqual({ naam: null, geboortedatum: null });
+    expect(await auditVan(vlietdorp, sub('fatima'))).toEqual([
+      { handeling: 'raadplegen', objecttype: 'melding', doel: 'onderzoek' },
+    ]);
   });
 
   it('een invoerfout: 422, geen verslag, een auditregel; een onbekend veld: 400', async () => {
-    expect((await vraag(pad(), 'fatima', { onderwerpen: [{ letter: 'h', inhoud: 'x' }] })).status).toBe(422);
-    expect((await vraag(pad(), 'fatima', { onderwerpen: [], extra: 1 })).status).toBe(400);
+    expect(
+      (await vraag(pad(), 'fatima', { conceptversie: null, onderwerpen: [{ letter: 'h', inhoud: 'x' }] })).status,
+    ).toBe(422);
+    expect((await vraag(pad(), 'fatima', { conceptversie: null, onderwerpen: [], extra: 1 })).status).toBe(400);
     const verslagen = await databases
       .voor(vlietdorp)
       .selectFrom('verslag')
@@ -171,19 +182,29 @@ describe('het concept van het verslag (R-012, ADR-0028)', () => {
       .where('melding', '=', id('M-1'))
       .execute();
     expect(verslagen).toEqual([]);
-    expect((await auditVan(vlietdorp, sub('fatima'))).map((r) => r.handeling)).toEqual(['verslag bijwerken geweigerd']);
+    // De eerste is van het openen hierboven.
+    expect((await auditVan(vlietdorp, sub('fatima'))).map((r) => r.handeling)).toEqual([
+      'raadplegen',
+      'verslag bijwerken geweigerd',
+    ]);
   });
 
   it('fatima werkt het concept bij en leest het terug, met een auditregel per keer', async () => {
     const eerste = await vraag(pad(), 'fatima', {
+      conceptversie: null,
       onderwerpen: [
         { letter: 'a', inhoud: 'Synthetisch: woont alleen', herkomst: 'gesprek 2026-10-19' },
         { letter: 'd', nietVanToepassing: { reden: 'Geen mantelzorger' } },
       ],
     });
     expect(eerste.status).toBe(200);
-    const tweede = await vraag(pad(), 'fatima', { onderwerpen: [{ letter: 'b', inhoud: 'Synthetisch' }] });
+    const tweede = await vraag(pad(), 'fatima', {
+      conceptversie: 1,
+      onderwerpen: [{ letter: 'b', inhoud: 'Synthetisch' }],
+    });
+    expect(tweede.status).toBe(200);
     const concept = (await tweede.json()) as Concept;
+    expect(concept.conceptversie).toBe(2);
 
     expect(concept.verslag).not.toBeNull();
     const per = Object.fromEntries(concept.onderwerpen.map((o) => [o.letter, o]));
@@ -199,6 +220,7 @@ describe('het concept van het verslag (R-012, ADR-0028)', () => {
       .execute();
     expect(rijen).toHaveLength(7);
     expect((await auditVan(vlietdorp, sub('fatima'))).map((r) => [r.handeling, r.objecttype, r.doel])).toEqual([
+      ['raadplegen', 'melding', 'onderzoek'],
       ['verslag bijwerken geweigerd', 'melding', 'onderzoek'],
       ['verslag bijwerken', 'verslag', 'onderzoek'],
       ['verslag bijwerken', 'verslag', 'onderzoek'],
@@ -220,6 +242,7 @@ describe('het concept van het verslag (R-012, ADR-0028)', () => {
   // komt aan en wordt bewaard. Na de test over het onderzoek: een vol concept is nog geen verstrekt verslag.
   it('een vol concept in tekens van 3 bytes (meer dan 100 kB) wordt bewaard', async () => {
     const vol = {
+      conceptversie: 2,
       onderwerpen: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((letter) => ({
         letter,
         inhoud: `Synthetisch ${'€'.repeat(9_988)}`,

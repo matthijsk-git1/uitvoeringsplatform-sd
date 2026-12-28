@@ -7,6 +7,7 @@ import { ConceptBijwerken, ConceptInzien } from '../../application/verslag-opste
 import { VerslagVerstrekken } from '../../application/verslag-verstrekken.js';
 import { LETTERS, type Onderwerp } from '../../domain/verslag.js';
 import { VerslagController } from './verslag.controller.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 
 // De vorm van een weigering bij verstrekken en verwerken (R-014, R-017; ADR-0028, aanvulling 2026-11-14;
 // besluit 1 van Matthijs). Een 422 heeft naast `message` het veld `reden`, en bij een leeg onderwerp `leeg`;
@@ -32,7 +33,14 @@ const body = (a: string) => ({
 function opzet(letters: readonly string[] = LETTERS) {
   const opslag = new GeheugenVerslagopslag();
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   opslag.cliënten.set('M-1', 'P-1');
   opslag.instemmingen.add('P-1');
@@ -43,7 +51,7 @@ function opzet(letters: readonly string[] = LETTERS) {
   );
   const nu = () => '2026-10-26T09:00:00.000Z';
   const controller = new VerslagController(
-    new ConceptInzien(opslag),
+    new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')),
     new ConceptBijwerken(opslag, nu, () => 'V-NIEUW'),
     new VerslagVerstrekken(opslag, nu),
     new CorrectieVerwerken(opslag, nu),
@@ -259,10 +267,22 @@ describe('verwerken: 422 met reden (R-017; ADR-0028, aanvulling 2026-11-14)', ()
 });
 
 describe('andere routes van het verslag: een 422 zonder reden (besluit 1 gaat over verstrekken en verwerken)', () => {
+  it('bijwerken vereist de bewerkte versie en weigert een verouderde eerste opslag', async () => {
+    const { controller } = await metCorrectie();
+    const leeg = { onderwerpen: [] };
+    expect(antwoord(await fout(controller.bijwerken(C15, 'M-1', leeg)))).toMatchObject({ statusCode: 400 });
+    expect(antwoord(await fout(controller.bijwerken(C15, 'M-1', { ...leeg, conceptversie: null })))).toMatchObject({
+      statusCode: 409,
+      reden: 'concept veranderd',
+    });
+  });
+
   it('het concept bijwerken met een onbekende letter en niet overnemen zonder uitleg', async () => {
     const { controller } = await metCorrectie();
 
-    const bijwerken = await fout(controller.bijwerken(C15, 'M-1', { onderwerpen: [{ letter: 'h', inhoud: 'x' }] }));
+    const bijwerken = await fout(
+      controller.bijwerken(C15, 'M-1', { conceptversie: 1, onderwerpen: [{ letter: 'h', inhoud: 'x' }] }),
+    );
     const nietOvernemen = await fout(controller.neemNietOver(C15, 'M-1', 'CV-1', { uitleg: ' ' }));
 
     expect(antwoord(bijwerken)).toEqual(

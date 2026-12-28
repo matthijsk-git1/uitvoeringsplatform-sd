@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { LETTERS, type Onderwerp } from '../domain/verslag.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
@@ -46,7 +46,14 @@ const invoer = (a: string) =>
 function opzet(nu: string) {
   const opslag = new GeheugenVerslagopslag();
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   opslag.cliënten.set('M-1', 'P-1');
   opslag.instemmingen.add('P-1');
@@ -71,8 +78,13 @@ function opzet(nu: string) {
     () => kalenderdatum('2026-11-16'),
     {
       inhoud: async () => ({
+        cliënt: null,
+        reactietijden: [],
+        correctietijden: [],
+        documenttijden: [],
         hulpvraag: null,
         eersteVerstrekking: opslag.versies.get('V-1')?.[0]?.verstrektOp ?? null,
+        toewijzingen: [],
         taken: opslag.taken.map((t) => ({
           id: `taak-${t.correctieverzoek}`,
           soort: 'correctieverzoek' as const,
@@ -93,7 +105,7 @@ function opzet(nu: string) {
     inzien: new CorrectieInzien(portaal, opslag),
     verwerken: new CorrectieVerwerken(opslag, () => nu),
     nietOvernemen: new CorrectieNietOvernemen(opslag, () => nu),
-    concept: new ConceptInzien(opslag),
+    concept: new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')),
     melding,
   };
 }

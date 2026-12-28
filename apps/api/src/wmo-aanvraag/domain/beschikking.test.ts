@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
   bepaalBezwaartermijn,
   BESCHIKKINGTEKST_VELDEN,
@@ -9,8 +10,8 @@ import {
 } from './beschikking.js';
 import { type Conceptinhoud, vasteBlokken } from './conceptbeschikking.js';
 
-// R-030 Vaststellen en bekendmaken; concept-cases V-E18, V-E23 en V-E28 (V-E26 in beslistermijn.test.ts)
-// (docs/context/wmo-aanvraag/wacht-op-plan/). Synthetische gegevens.
+// R-030 Vaststellen en bekendmaken; concept-cases GC-146, GC-151 en GC-156 (GC-154 in beslistermijn.test.ts)
+// (docs/context/wmo-aanvraag/golden-cases/). Synthetische gegevens.
 
 const INHOUD: Conceptinhoud = {
   motivering: 'Uit het onderzoek blijkt dat hulp bij het huishouden nodig is.',
@@ -34,7 +35,7 @@ const vast = (
   });
 
 describe('R-030 de laatste dag van de bezwaartermijn [A] (B-007 art. 6:7 en 6:8 lid 1; B-006 art. 1)', () => {
-  it('V-E23: bekendgemaakt op maandag 2027-02-15; zes weken later is tweede paasdag, dus dinsdag 2027-03-30', () => {
+  it('bekendgemaakt op maandag 2027-02-15; zes weken later is tweede paasdag, dus dinsdag 2027-03-30 (GC-151)', () => {
     const termijn = bepaalBezwaartermijn(kalenderdatum('2027-02-15'));
     expect(termijn.zesWekenNaBekendmaken).toBe('2027-03-29');
     expect(termijn.laatsteDag).toBe('2027-03-30');
@@ -60,15 +61,16 @@ describe('R-030 de laatste dag van de bezwaartermijn [A] (B-007 art. 6:7 en 6:8 
 });
 
 describe('R-030 punt 2 en 3: wanneer vaststellen kan', () => {
-  it('alleen in de stand `wacht op vaststellen`; anders de reden (V-E16, V-E17)', () => {
+  it('alleen in de stand `wacht op vaststellen`; anders de reden (GC-144, GC-145)', () => {
     expect(redenNietVaststellen('wacht op vaststellen')).toBeNull();
     expect(redenNietVaststellen('wacht op toets')).toBe('toets ontbreekt');
     expect(redenNietVaststellen('teruggestuurd')).toBe('teruggestuurd');
+    expect(redenNietVaststellen('aanbieding vervallen')).toBe('aanbieding vervallen');
     expect(redenNietVaststellen('concept')).toBe('niet aangeboden');
     expect(redenNietVaststellen(null)).toBe('niet aangeboden');
   });
 
-  it('V-E18: wat ontbreekt, ook de functie en het mandaatbesluit uit de configuratie', () => {
+  it('wat ontbreekt, ook de functie en het mandaatbesluit uit de configuratie (GC-146)', () => {
     expect(ontbreektVoorVaststellen(INHOUD, { functie: 'teammanager Wmo', mandaatbesluit: 'M' })).toEqual([]);
     expect(ontbreektVoorVaststellen({ ...INHOUD, motivering: null }, { functie: null, mandaatbesluit: null })).toEqual([
       'motivering',
@@ -79,7 +81,7 @@ describe('R-030 punt 2 en 3: wanneer vaststellen kan', () => {
 });
 
 describe('R-030 de beschikking als momentopname', () => {
-  it('V-E23, V-E27: de aanvraag, de voorziening, de motivering, de rechtsmiddelen, namens wie en de dagtekening', () => {
+  it('GC-151, GC-155: de aanvraag, de voorziening, de motivering, de rechtsmiddelen, namens wie en de dagtekening', () => {
     const tekst = stelBeschikkingOp(vast(), INHOUD, kalenderdatum('2027-02-15'));
     expect(tekst).toEqual({
       sjabloonversie: '2026-12',
@@ -104,13 +106,25 @@ describe('R-030 de beschikking als momentopname', () => {
     });
   });
 
-  it('V-E28: de ondertekening noemt de functie en het college; er is geen veld voor een medewerker', () => {
+  // Uit een oude beschikking is met de sjabloonversie terug te vinden welke vaste tekst toen gold (AUD-073). Faalt deze test, dan is de
+  // tekst veranderd: geef SJABLOONVERSIE een nieuwe waarde en zet die er hier bij. Een bestaande regel verandert nooit.
+  it('de vaste tekst verandert niet zonder een nieuwe sjabloonversie', () => {
+    const vastgelegd: Record<string, string> = { '2026-12': '954cf25a952db94e' };
+    const { sjabloonversie = '', ...tekst } = stelBeschikkingOp(vast(), INHOUD, kalenderdatum('2027-02-15')) ?? {};
+    const controlegetal = createHash('sha256')
+      .update(JSON.stringify(Object.entries(tekst).sort()))
+      .digest('hex')
+      .slice(0, 16);
+    expect(controlegetal).toBe(vastgelegd[sjabloonversie]);
+  });
+
+  it('de ondertekening noemt de functie en het college; er is geen veld voor een medewerker (GC-156)', () => {
     const tekst = stelBeschikkingOp(vast(), INHOUD, kalenderdatum('2027-02-15'));
     expect(tekst?.namens).toBe('namens het college van burgemeester en wethouders van Vlietdorp, teammanager Wmo');
     expect(Object.keys(tekst ?? {}).sort()).toEqual([...BESCHIKKINGTEKST_VELDEN].sort());
   });
 
-  it('V-E18: zonder een verplicht deel of zonder ondertekening is er geen beschikking', () => {
+  it('zonder een verplicht deel of zonder ondertekening is er geen beschikking (GC-146)', () => {
     expect(stelBeschikkingOp(vast(), { ...INHOUD, motivering: null }, kalenderdatum('2027-02-15'))).toBeUndefined();
     expect(
       stelBeschikkingOp(

@@ -12,6 +12,7 @@ import { Kop } from '../src/Kop';
 import { Mededeling } from '../src/Mededeling';
 import { Tabel } from '../src/Tabel';
 import { Veld } from '../src/Veld';
+import { WerkvoorraadVoorbeeld } from './WerkvoorraadVoorbeeld';
 
 // Het overzicht van de bouwstenen in `src/`, elk met een voorbeeld, voor het schermenboek
 // (`tests/schermenboek/bouwstenen/`). Wat elke bouwsteen is en wanneer je hem kiest, staat in de README ernaast.
@@ -36,6 +37,10 @@ function Overzicht() {
       <Kop
         titel="Vlietdorp · Werkplek Wmo"
         toelichting="Ingelogd als consulent"
+        domeinen={[
+          { tekst: 'Wmo', href: '#wmo', huidig: true },
+          { tekst: 'Jeugd', href: '#jeugd' },
+        ]}
         navigatie={[
           { tekst: 'Mijn werkvoorraad', href: '#kop', huidig: true },
           { tekst: 'Mijn taken', href: '#taken' },
@@ -50,7 +55,10 @@ function Overzicht() {
           Hierboven de kop.
         </p>
 
-        <Bouwsteen naam="Kop" waarvoor="Boven elk scherm: titel, navigatie en de handelingen die overal gelden.">
+        <Bouwsteen
+          naam="Kop"
+          waarvoor="Boven elk scherm: titel, de domeinen waarin je werkt, de handelingen die overal gelden en de navigatie."
+        >
           <p>Zie de bovenkant van deze pagina.</p>
         </Bouwsteen>
 
@@ -74,8 +82,9 @@ function Overzicht() {
 
         <Bouwsteen naam="Tabel" waarvoor="Rijen met dezelfde kolommen, met een bijschrift als naam.">
           <Tabel
+            variant="overzicht"
             bijschrift="Meldingen"
-            kolommen={[{ kop: 'Melding' }, { kop: 'Status' }, { kop: 'Uiterlijk klaar' }]}
+            kolommen={[{ kop: 'Melding', smal: 'vrij' }, { kop: 'Status', smal: 'accent' }, { kop: 'Uiterlijk klaar' }]}
             rijen={[
               { sleutel: 'M-1', cellen: ['Melding van 20 oktober 2026', 'in behandeling', '1 december 2026'] },
               { sleutel: 'M-2', cellen: ['Melding van 7 november 2026', 'nieuw', '21 december 2026'] },
@@ -88,7 +97,25 @@ function Overzicht() {
             {(koppeling) => <textarea {...koppeling} rows={2} defaultValue="Synthetisch" />}
           </Veld>
           <Veld id="voorbeeld-fout" label="Uw e-mailadres" fout="Vul een geldig e-mailadres in.">
-            {(koppeling) => <input {...koppeling} type="text" defaultValue="kees" />}
+            {(koppeling) => <input {...koppeling} type="email" defaultValue="kees" />}
+          </Veld>
+          <Veld id="voorbeeld-tekst" label="Naam van het team">
+            {(koppeling) => <input {...koppeling} type="text" defaultValue="Team Noord" />}
+          </Veld>
+          <Veld id="voorbeeld-email" label="E-mailadres van het team">
+            {(koppeling) => <input {...koppeling} type="email" defaultValue="team@example.org" />}
+          </Veld>
+          <Veld id="voorbeeld-datum" label="Ingangsdatum">
+            {(koppeling) => <input {...koppeling} type="date" defaultValue="2026-12-01" />}
+          </Veld>
+          <Veld id="voorbeeld-datum-fout" label="Einddatum" fout="Kies een dag na de ingangsdatum.">
+            {(koppeling) => <input {...koppeling} type="date" defaultValue="2026-11-01" />}
+          </Veld>
+          <Veld id="voorbeeld-bestand" label="Bijlage">
+            {(koppeling) => <input {...koppeling} type="file" />}
+          </Veld>
+          <Veld id="voorbeeld-bestand-fout" label="Bestand" fout="Kies een bestand.">
+            {(koppeling) => <input {...koppeling} type="file" />}
           </Veld>
         </Bouwsteen>
 
@@ -143,8 +170,12 @@ function Overzicht() {
 const wortel = document.getElementById('root');
 if (!wortel) throw new Error('Element #root ontbreekt in index.html');
 
+const parameters = new URLSearchParams(window.location.search);
+const werkvoorraad = parameters.get('voorbeeld') === 'werkvoorraad';
+if (werkvoorraad) document.title = 'Mijn werkvoorraad · Bouwstenen';
+
 createRoot(wortel).render(
   <StrictMode>
-    <Overzicht />
+    {werkvoorraad ? <WerkvoorraadVoorbeeld groot={parameters.get('lijst') === 'groot'} /> : <Overzicht />}
   </StrictMode>,
 );

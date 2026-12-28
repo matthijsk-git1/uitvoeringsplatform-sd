@@ -47,14 +47,21 @@ spec:
             # De rol teambeheer_<gemeente>, alleen voor de beheerroutes (ADR-0035, migratie 0027).
             - secretRef:
                 name: database-teambeheer
-            # Per gemeente de sleutel app_<gemeente>; niet de sleutel beheer (ADR-0030).
+            # De rol inkomen_<gemeente>, alleen voor de module Inkomen (ADR-0050, migraties 0086 tot en met 0089).
+            - secretRef:
+                name: database-inkomen
+            # Per gemeente de sleutels app_<gemeente> en inkomen_<gemeente>; niet de sleutel beheer (ADR-0030).
             - secretRef:
                 name: objectopslag-gemeenten
+            # Het geheim voor de sleutel van een kind (Jeugd, ADR-0043, optie 2A).
+            - secretRef:
+                name: kindsleutel
           ports:
             - name: http
               containerPort: 3000
-          # Gereed pas als de database van elke gemeente antwoordt (GET /gereed, ADR-0014, aanvulling 2026-12-05);
-          # levend zolang het proces antwoordt (GET /health, zonder databasecontact).
+          # Gereed zolang minstens één gemeente te bedienen is (GET /gereed, ADR-0014, aanvulling 2026-12-23): elke pod deelt
+          # dezelfde databases, dus uit dienst gaan helpt de gemeente met een storing niet en sluit de andere af. Levend
+          # zolang het proces antwoordt (GET /health, zonder databasecontact).
           readinessProbe:
             httpGet:
               path: /gereed

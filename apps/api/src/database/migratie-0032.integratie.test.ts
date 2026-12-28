@@ -3,9 +3,20 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
-import { EENHEDEN, FREQUENTIES } from '../wmo-aanvraag/domain/toewijzingsbericht.js';
+import { EENHEDEN, FREQUENTIES } from '../berichtenverkeer/domain/toewijzingsbericht.js';
+import { maakJeugdLeeg } from '../testhulp/jeugd.testhulp.js';
+import { geefPogingenEenUitkomst } from '../testhulp/verzendpoging.testhulp.js';
 import * as m0032 from './migraties/0032-toewijzing-en-uitgaande-wachtrij.js';
 import * as m0034 from './migraties/0034-taak-retourbericht.js';
+import * as m0049 from './migraties/0049-jeugdbesluit.js';
+import * as m0050 from './migraties/0050-jeugdkennisgeving.js';
+import * as m0052 from './migraties/0052-jeugdtoewijzing-aan-aanbieder.js';
+import * as m0055 from './migraties/0055-ketenverzender-leest-tot-aangenomen.js';
+import * as m0058 from './migraties/0058-jeugdbesluit-per-post.js';
+import * as m0059 from './migraties/0059-beschikking-per-post.js';
+import * as m0071 from './migraties/0071-jeugdtoewijzing-zelf-afronden.js';
+import * as m0072 from './migraties/0072-verzendpoging-zonder-uitkomst.js';
+import * as m0073 from './migraties/0073-jeugdbesluit-terugsturen.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0032 (R-031, R-032, R-033; ADR-0038, optie 2A, 3A en 4A): de toewijzing aan de aanbieder, de uitgaande
@@ -92,9 +103,10 @@ const BUITEN_BEREIK = [
   'beschikking',
   'bericht',
   'taak',
+  'taakafhandeling',
 ];
 
-/** Een bekendgemaakte beschikking (V-K1: bekendgemaakt op 2027-02-15 om 11:00 Nederlandse tijd); geeft aanvraag en melding. */
+/** Een bekendgemaakte beschikking (GC-158: bekendgemaakt op 2027-02-15 om 11:00 Nederlandse tijd); geeft aanvraag en melding. */
 async function beschikking(trx: Transaction<Schema>, naam: string): Promise<{ aanvraag: string; melding: string }> {
   const team = await trx.selectFrom('team').select('id').executeTakeFirstOrThrow();
   const melding = id(`M-${naam}`);
@@ -200,7 +212,7 @@ async function bericht(
 }
 
 describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij', () => {
-  it('de app-rol leest de configuratie en voegt een toewijzing en een bericht toe; kennisgever en teambeheer niets', async () => {
+  it('de app-rol leest de configuratie en voegt een toewijzing en een bericht toe; de kennisgever niets, het beheer alleen de inrichting', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       expect(await rechten(trx, 'app_vlietdorp', ALLE)).toEqual({
         aanbieder: 'S',
@@ -213,7 +225,12 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
       });
       const niets = Object.fromEntries(ALLE.map((t) => [t, '']));
       expect(await rechten(trx, 'kennisgever_vlietdorp', ALLE)).toEqual(niets);
-      expect(await rechten(trx, 'teambeheer_vlietdorp', ALLE)).toEqual(niets);
+      // Sinds migratie 0078 (AUD-014).
+      expect(await rechten(trx, 'teambeheer_vlietdorp', ALLE)).toEqual({
+        ...niets,
+        aanbieder: 'S',
+        voorziening_product: 'S',
+      });
     });
   });
 
@@ -247,10 +264,11 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
         // Sinds migratie 0034 voegt de verzender de taak `retourbericht` toe (R-032).
         taak: 'I',
       });
-      // Ook geen enkele kolom van wat buiten bereik is; van een taak alleen of ze er is (migratie 0034).
+      // Ook geen enkele kolom van wat buiten bereik is; van een taak alleen of ze er is, waarom, en of ze is afgehandeld
+      // (migratie 0034 en 0064).
       for (const tabel of BUITEN_BEREIK) {
         expect(await leesbaar(trx, 'ketenverzender_vlietdorp', tabel)).toEqual(
-          tabel === 'taak' ? ['id', 'soort', 'uitgaand_bericht'] : [],
+          { taak: ['id', 'soort', 'uitgaand_bericht', 'aanleiding'], taakafhandeling: ['taak'] }[tabel] ?? [],
         );
       }
       // De verzender van de ene gemeente bestaat niet als rol met rechten in deze database voor een andere gemeente.
@@ -314,11 +332,28 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
         '0518',
       );
       expect(await trx.selectFrom('aanbieder').selectAll().execute()).toEqual([
-        { id: 'aanbieder-vlietdorp', naam: 'Aanbieder Vlietdorp (synthetisch)', agb_code: '00000001' },
+        {
+          id: 'aanbieder-vlietdorp',
+          naam: 'Aanbieder Vlietdorp (synthetisch)',
+          agb_code: '00000001',
+          laatste_dag: null,
+        },
       ]);
       expect(await trx.selectFrom('voorziening_product').selectAll().orderBy('categorie').execute()).toEqual([
-        { voorziening: 'hulp-bij-het-huishouden', aanbieder: 'aanbieder-vlietdorp', categorie: '01', code: 'VH01' },
-        { voorziening: 'begeleiding', aanbieder: 'aanbieder-vlietdorp', categorie: '02', code: 'VB01' },
+        {
+          voorziening: 'hulp-bij-het-huishouden',
+          aanbieder: 'aanbieder-vlietdorp',
+          categorie: '01',
+          code: 'VH01',
+          laatste_dag: null,
+        },
+        {
+          voorziening: 'begeleiding',
+          aanbieder: 'aanbieder-vlietdorp',
+          categorie: '02',
+          code: 'VB01',
+          laatste_dag: null,
+        },
       ]);
     });
   });
@@ -558,6 +593,20 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
       );
 
       // De taak `retourbericht` (migratie 0034) verwijst naar het uitgaande bericht: die gaat eerst terug.
+      // Een product van Jeugd verwijst naar een aanbieder.
+      await maakJeugdLeeg(trx);
+      // Een beschikking per post houdt migratie 0059 tegen.
+      await sql`truncate beschikking cascade`.execute(trx);
+      await geefPogingenEenUitkomst(trx);
+      await m0073.down(trx);
+      await m0072.down(trx);
+      await m0071.down(trx);
+      await m0059.down(trx);
+      await m0058.down(trx);
+      await m0055.down(trx);
+      await m0052.down(trx);
+      await m0050.down(trx);
+      await m0049.down(trx);
       await m0034.down(trx);
       await m0032.down(trx);
       await m0032.down(trx);

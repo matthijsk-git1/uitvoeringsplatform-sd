@@ -1,19 +1,19 @@
 #!/bin/bash
 # De job wijzigingen van ci.yml: zegt per job of hij voor deze gebeurtenis moet draaien (ADR-0021, aanvullingen
-# 2026-11-12, 2026-12-08, twee van 2026-12-09, 2026-12-10 en 2026-12-12; ADR-0022, aanvulling 2026-12-08). Schrijft naar GITHUB_OUTPUT per job
+# 2026-11-12, 2026-12-08, twee van 2026-12-09, 2026-12-10, 2026-12-12, 2026-12-21 en 2026-12-25; ADR-0022, aanvulling 2026-12-08). Schrijft naar GITHUB_OUTPUT per job
 # precies `ja` (draaien) of `nee` (overslaan): controles, geheimen, kwetsbaarheden, sast, images, cluster,
-# images_van_anderen (de job images-van-anderen), omgeving en schermenboek. Per job een regel met de reden naar
+# images_van_anderen (de job images-van-anderen), omgeving, schermenboek en omgeving_browser (de job omgeving-browser). Per job een regel met de reden naar
 # GITHUB_STEP_SUMMARY. Daarnaast cluster_scenarios: `cluster` (de selectie) of `alle`. Exitcode altijd 0.
 #
 # Een pull request: de gewijzigde paden tussen BASE en HEAD (`git diff --name-only --no-renames`, zodat van een
 #   hernoemd bestand ook het oude pad telt) door cluster-nodig.sh (cluster), zware-jobs-nodig.sh (omgeving,
-#   schermenboek en images) en images-van-anderen-nodig.sh (images-van-anderen). controles en de scans draaien altijd.
+#   omgeving-browser, schermenboek en images) en images-van-anderen-nodig.sh (images-van-anderen). controles en de scans draaien altijd.
 #   Daarna de poort (poort.mjs, daar staan de voorwaarden): de zware jobs (ZWAAR hieronder) slaan over zolang de
 #   pull request toch niet gemerged kan worden: een draft, of achter op main. Met het label volle-run draaien ze wel.
 # Een push naar main: een job slaat over als hij op de pull request al groen was op precies dezelfde inhoud
 #   (al-groen.mjs, daar staan de voorwaarden). cluster draait dus als de pull request hem oversloeg.
 #   Daarna de paden tussen VOOR en SHA (de vorige en de nieuwe commit van main): is elk pad documentatie
-#   (zware-jobs-nodig.sh), dan slaan omgeving, schermenboek, images en cluster ook over; geen van de vier leest docs/. Na een
+#   (zware-jobs-nodig.sh), dan slaan omgeving, omgeving-browser, schermenboek, images en cluster ook over; geen van de vijf leest docs/. Na een
 #   pull request met alleen documentatie draaien ze dus ook op main niet. controles en de scans beslist alleen
 #   al-groen.mjs.
 # De dagelijkse schedule (DAGELIJKS hieronder, dezelfde regel als in ci.yml): alleen kwetsbaarheden en images, zodat
@@ -42,14 +42,15 @@ kop="${HEAD:-}"
 
 # De cron van de dagelijkse scan, letterlijk zoals in ci.yml (test-wijzigingen.sh bewaakt dat ze gelijk zijn).
 DAGELIJKS='37 5 * * 0,2-6'
-# De jobs van ci.yml, behalve wijzigingen zelf, met de naam van hun output (test-wijzigingen.sh bewaakt de lijst).
-JOBS="controles geheimen kwetsbaarheden sast images cluster images_van_anderen omgeving schermenboek"
+# De jobs van ci.yml, behalve wijzigingen zelf, met de naam van hun output: de naam van de job met _ voor -
+# (test-wijzigingen.sh bewaakt de lijst).
+JOBS="controles geheimen kwetsbaarheden sast images cluster images_van_anderen omgeving schermenboek omgeving_browser"
 # De zware jobs: die slaan over zolang de poort dicht is. controles en de scans van de broncode draaien op elke push.
-ZWAAR="images cluster images_van_anderen omgeving schermenboek"
-# Wat op main ook overslaat als de push alleen documentatie raakt: geen van de vier leest docs/ of een .md in de root
+ZWAAR="images cluster images_van_anderen omgeving schermenboek omgeving_browser"
+# Wat op main ook overslaat als de push alleen documentatie raakt: geen van de vijf leest docs/ of een .md in de root
 # (schermenboek --controle schrijft niets in docs/ontwerp/schermen/ en leest er niets).
 # controles (leest docs/adr/ en docs/context/) en de scans van de broncode horen hier niet bij.
-ALLEEN_DOCUMENTATIE="images cluster omgeving schermenboek"
+ALLEEN_DOCUMENTATIE="images cluster omgeving schermenboek omgeving_browser"
 # De poort van deze pull request, voor de samenvatting; leeg buiten een pull request.
 poort=""
 # Welke scenario's de job cluster via de browser draait (output cluster_scenarios; aanvulling 2026-12-12): `cluster`
@@ -58,9 +59,13 @@ poort=""
 # Het label cluster op de pull request geeft ook alles; dat leest ci.yml zelf, zoals bij de `if` van de job.
 scenarios=alle
 scenarios_reden="${gebeurtenis:-geen gebeurtenis}: altijd alle scenario's"
-# Een pad dat de uitrol zelf verandert: daar komt een fout die alleen het cluster vindt het vaakst vandaan.
+# Een pad dat de uitrol zelf verandert: daar komt een fout die alleen het cluster vindt het vaakst vandaan. Niet de
+# scripts voor back-up, herstel, vernietigen en de oefeningen: die draaien in cluster.sh pas na de scenario's en
+# veranderen daar dus niets aan (aanvulling 2026-12-25; test-wijzigingen.sh bewaakt dat). De job oefent ze ook met de selectie.
 uitrol() { # pad
   case "$1" in
+    scripts/cluster/back-up.sh | scripts/cluster/herstel.sh | scripts/cluster/herstelzaken.sh) return 1 ;;
+    scripts/cluster/oefen-herstel.sh | scripts/cluster/oefen-uitval.sh | scripts/cluster/vernietig.sh) return 1 ;;
     infra/* | scripts/cluster/*) return 0 ;;
   esac
   return 1
@@ -120,11 +125,11 @@ case "$gebeurtenis" in
     else
       for job in controles geheimen kwetsbaarheden sast; do zet "$job" ja "altijd op een pull request"; done
       vraag cluster-nodig.sh cluster
-      vraag zware-jobs-nodig.sh images omgeving schermenboek
+      vraag zware-jobs-nodig.sh images omgeving schermenboek omgeving_browser
       vraag images-van-anderen-nodig.sh images_van_anderen
       # De selectie alleen als er paden zijn en elk pad een gewoon pad buiten de uitrol is.
       scenarios=cluster
-      scenarios_reden="geen pad raakt de uitrol (infra/, scripts/cluster/): de selectie IN_HET_CLUSTER"
+      scenarios_reden="geen pad raakt de uitrol (infra/, scripts/cluster/ zonder herstel en oefeningen): de selectie IN_HET_CLUSTER"
       [ -n "$paden" ] || { scenarios=alle; scenarios_reden="geen gewijzigd pad: bij twijfel alle scenario's"; }
       while IFS= read -r pad; do
         if [ -z "$pad" ] || [[ "$pad" == [\"/]* ]] || [[ "$pad" == *[[:cntrl:]]* ]]; then
@@ -154,7 +159,8 @@ case "$gebeurtenis" in
     ;;
   push)
     # al-groen.mjs schrijft per job die mag overslaan `<job><tab><run-ID>`. Faalt het, of is er geen tijdelijke map,
-    # dan telt geen enkele regel. Een naam buiten JOBS of een regel in een andere vorm wordt genegeerd.
+    # dan telt geen enkele regel. Een naam buiten JOBS of een regel in een andere vorm wordt genegeerd. al-groen.mjs
+    # noemt de job zoals hij in ci.yml heet (omgeving-browser); JOBS noemt de output (omgeving_browser).
     waarom="al-groen.mjs gaf geen antwoord: bij twijfel ja"
     if [ -n "$tijdelijk" ] && node "$hier/al-groen.mjs" >"$tijdelijk/groen" 2>"$tijdelijk/reden"; then
       waarom=$(tail -1 "$tijdelijk/reden")
@@ -162,7 +168,7 @@ case "$gebeurtenis" in
         [ -z "$rest" ] && [[ "$run" =~ ^[0-9]+$ ]] || continue
         for job in $JOBS; do
           # images-van-anderen draait niet op main; daar valt niets over te slaan.
-          [ "$job" != images_van_anderen ] && [ "$job" = "$naam" ] || continue
+          [ "$job" != images_van_anderen ] && [ "${job//_/-}" = "$naam" ] || continue
           zet "$job" nee "al groen op de pull request, op dezelfde inhoud (run $run)"
         done
       done <"$tijdelijk/groen"

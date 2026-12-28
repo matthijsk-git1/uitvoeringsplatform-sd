@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kalenderdatum } from './kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Verdeelsituatie, kiesConsulent } from './verdelen.js';
 
 const peildatum = kalenderdatum('2026-11-16');
@@ -20,6 +20,7 @@ const situatie = (deel: Partial<Verdeelsituatie>): Verdeelsituatie => ({
   wijkcode: null,
   consulenten: ['C-15', 'C-20'],
   afwezigheden: [],
+  nooitIngelogd: [],
   meldingenInTeam: [],
   laatsteToewijzing: new Map(),
   ...deel,
@@ -50,6 +51,27 @@ describe('R-009 verdelen op wijk (C-R01)', () => {
       soort: 'geen consulent',
       reden: 'niemand beschikbaar',
     });
+  });
+});
+
+describe('R-009 verdelen: wie nog nooit inlogde, krijgt niets vanzelf (AUD-018)', () => {
+  const niemand = { soort: 'geen consulent', reden: 'niemand beschikbaar' };
+
+  it('op wijk: de consulent van de wijk logde nooit in, dus niemand beschikbaar', () => {
+    expect(kiesConsulent(situatie({ wijkcode: 'W-NOORD', nooitIngelogd: ['C-15'] })).uitkomst).toEqual(niemand);
+    expect(kiesConsulent(situatie({ wijkcode: 'W-ZUID', nooitIngelogd: ['C-15'] })).uitkomst).toEqual({
+      soort: 'consulent',
+      consulent: 'C-20',
+    });
+  });
+
+  it('op caseload: een collega met meer werk gaat voor; blijft er niemand over, dan niemand beschikbaar', () => {
+    const druk = { regel: caseloadregel, meldingenInTeam: [{ toegewezenAan: 'C-20', status: 'nieuw' }] } as const;
+    expect(kiesConsulent(situatie({ ...druk, nooitIngelogd: ['C-15'] })).uitkomst).toEqual({
+      soort: 'consulent',
+      consulent: 'C-20',
+    });
+    expect(kiesConsulent(situatie({ ...druk, nooitIngelogd: ['C-15', 'C-20'] })).uitkomst).toEqual(niemand);
   });
 });
 

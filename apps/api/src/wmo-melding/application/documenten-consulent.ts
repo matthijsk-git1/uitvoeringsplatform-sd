@@ -1,17 +1,22 @@
+import { createHash } from 'node:crypto';
 import type { AuditRegel } from '../../audit/audittrail.js';
-import type { Doel } from '../domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import type { Documentinhoud, Inhoudsopslag } from '../../documentinhoud/application/inhoudsopslag.js';
+import { type Mediatype, toetsInhoud } from '../../documentinhoud/domain/inhoud.js';
 import {
   type Documentgegevens,
   type DocumentInvoer,
   type Documentsoort,
   type Herkomst,
-  type Mediatype,
   toetsDocument,
-  toetsInhoud,
 } from '../domain/document.js';
-import type { Documentopslag, Documenttransacties, Inhoudsopslag, OpgeslagenDocument } from './documentopslag.js';
+import { InzendingAlOntvangen } from '../../inzending/inzending.js';
+import type { Documentopslag, Documenttransacties, OpgeslagenDocument } from './documentopslag.js';
 import { InvoerMetReden } from './melding-herverdelen.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { type CliëntVanDeZaak, cliëntOmTeTonen } from './client-van-de-zaak.js';
+import { type MetZaakkop, zaakkopVan } from './zaakkop.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
 
@@ -21,8 +26,12 @@ import { magBehandelen, type Medewerker } from './poorten.js';
 //   buiten de transactie; dan de transactie: lock op de melding, de toegang opnieuw, en het document met
 //   één auditregel `toevoegen` (ADR-0033: geen trage stap onder de lock). Mislukt de transactie, dan
 //   blijft hoogstens een los object over; de database verwijst nooit naar iets wat er niet is (ADR-0030).
+// - Hetzelfde document nog een keer (RG13, ADR-0046), bijvoorbeeld na een 504: dezelfde sleutel, gegevens en inhoud geven het
+//   document dat er al is, met een auditregel `toevoegen herhaald`; anders `409`. De eerste toets kijkt al, zodat er geen tweede
+//   object in de opslag komt. Onder de lock nog een keer: de eerste poging kan toen nog bezig zijn geweest.
 // - De lijst: per document een auditregel `raadplegen`, zoals de werkvoorraad per melding; de lijst
-//   toont persoonsgegevens (soort, onderwerp).
+//   toont persoonsgegevens (soort, onderwerp). Boven de lijst staat van wie de zaak is (R-052): zonder documenten is
+//   er daarom één auditregel, op de melding.
 // - Ophalen: eerst de inhoud, met controle van het SHA-256; dan de auditregel `raadplegen`; dan het
 //   antwoord. Zo staat er geen raadpleging in de audit als er niets is geleverd.
 // - Vrijgeven aan de inwoner: één keer, met een auditregel `vrijgeven`; daarna 409. De lock op de melding
@@ -54,10 +63,17 @@ export interface DocumentVoorDeConsulent {
   readonly zichtbaarVoorDeInwoner: 'ja' | 'nee';
 }
 
-export interface Documentinhoud {
-  readonly id: string;
+interface Getoetst {
+  readonly gegevens: Documentgegevens;
   readonly mediatype: Mediatype;
-  readonly inhoud: Uint8Array;
+}
+
+/** De documenten bij een melding, met het nummer waaronder de zaak bekend is (R-051). */
+export interface DocumentenVoorDeConsulent extends MetZaakkop {
+  readonly zaaknummer: string;
+  /** Van wie de zaak is (R-052). */
+  readonly cliënt: CliëntVanDeZaak;
+  readonly documenten: readonly DocumentVoorDeConsulent[];
 }
 
 type Uitkomst<T> = { readonly gelukt: T } | { readonly weigering: Error };
@@ -131,7 +147,7 @@ export class DocumentToevoegen {
   async toevoegen(
     medewerker: Medewerker,
     melding: string,
-    invoer: DocumentInvoer & { readonly inhoud: Uint8Array },
+    invoer: DocumentInvoer & { readonly inhoud: Uint8Array; readonly inzending?: string | undefined },
   ): Promise<DocumentVoorDeConsulent> {
     const tijdstip = this.nu();
     const regel = regelVoor(medewerker);
@@ -144,20 +160,42 @@ export class DocumentToevoegen {
         return { weigering };
       };
 
+    /** Wat er al is met deze sleutel: hetzelfde document, een weigering, of niets. */
+    const eerder = async (
+      opslag: Documentopslag,
+      gegevens: Documentgegevens,
+    ): Promise<Uitkomst<DocumentVoorDeConsulent> | undefined> => {
+      const document = invoer.inzending === undefined ? undefined : await opslag.documentBijInzending(invoer.inzending);
+      if (document === undefined) return undefined;
+      const weigering = new InzendingAlOntvangen();
+      // De audit koppelt het document van een ander, of bij een andere melding, niet aan dit verzoek.
+      if (document.melding !== melding || document.toegevoegdDoor !== medewerker.id) return weiger(opslag)(weigering);
+      const zelfde =
+        document.soort === gegevens.soort &&
+        document.herkomst === gegevens.herkomst &&
+        document.onderwerp === gegevens.onderwerp &&
+        document.sha256 === createHash('sha256').update(invoer.inhoud).digest('hex');
+      await opslag.schrijfAudit(regel(zelfde ? 'toevoegen herhaald' : 'toevoegen geweigerd', 'document', document.id));
+      return zelfde ? { gelukt: voorDeConsulent(document) } : { weigering };
+    };
+
     // 1. De toegang en de invoer, zonder lock.
     const getoetst = uit(
       await this.transacties.binnen(
         gemeente,
-        async (opslag): Promise<Uitkomst<{ gegevens: Documentgegevens; mediatype: Mediatype }>> => {
+        async (opslag): Promise<Uitkomst<Getoetst | { readonly eerder: DocumentVoorDeConsulent }>> => {
           if (!(await magHet(opslag, medewerker, melding))) return weiger(opslag)(new MeldingNietGevonden());
           const gegevens = toetsDocument(invoer);
           if (!gegevens.geldig) return weiger(opslag)(new InvoerMetReden(gegevens.fout));
           const inhoud = toetsInhoud(invoer.inhoud);
           if (!inhoud.geldig) return weiger(opslag)(new InvoerMetReden(inhoud.fout));
+          const al = await eerder(opslag, gegevens.gegevens);
+          if (al !== undefined) return 'gelukt' in al ? { gelukt: { eerder: al.gelukt } } : al;
           return { gelukt: { gegevens: gegevens.gegevens, mediatype: inhoud.mediatype } };
         },
       ),
     );
+    if ('eerder' in getoetst) return getoetst.eerder;
 
     // 2. De inhoud naar de objectopslag, buiten de transactie en dus buiten de lock (ADR-0033).
     const bewaard = await this.inhoudsopslag.bewaar(gemeente, invoer.inhoud, getoetst.mediatype);
@@ -172,6 +210,8 @@ export class DocumentToevoegen {
             await opslag.vergrendelMelding(melding);
             // Intussen herverdeeld: 404. Het object blijft los in de bucket; dat accepteert ADR-0030.
             if (!(await magHet(opslag, medewerker, melding))) return weiger(opslag)(new MeldingNietGevonden());
+            const al = await eerder(opslag, getoetst.gegevens);
+            if (al !== undefined) return al;
             const document = {
               id: this.nieuwId(),
               melding,
@@ -183,6 +223,7 @@ export class DocumentToevoegen {
               objectversie: bewaard.versie,
               toegevoegdDoor: medewerker.id,
               toegevoegdOp: tijdstip,
+              inzending: invoer.inzending,
             };
             await opslag.voegDocumentToe(document);
             await opslag.schrijfAudit(regel('toevoegen', 'document', document.id));
@@ -198,21 +239,35 @@ export class DocumentenBekijken {
   constructor(
     private readonly transacties: Documenttransacties,
     private readonly inhoudsopslag: Inhoudsopslag,
+    private readonly vandaag: () => Kalenderdatum,
   ) {}
 
-  async lijst(medewerker: Medewerker, melding: string): Promise<DocumentVoorDeConsulent[]> {
+  async lijst(
+    medewerker: Medewerker,
+    melding: string,
+    peildatum: Kalenderdatum = this.vandaag(),
+  ): Promise<DocumentenVoorDeConsulent> {
     const regel = regelVoor(medewerker);
     return uit(
       await this.transacties.binnen(
         medewerker.gemeente,
-        async (opslag): Promise<Uitkomst<DocumentVoorDeConsulent[]>> => {
-          if (!(await magHet(opslag, medewerker, melding))) {
+        async (opslag): Promise<Uitkomst<DocumentenVoorDeConsulent>> => {
+          const gegevens = await opslag.haalMelding(melding);
+          if (!magBehandelen(medewerker, gegevens, DOEL)) {
             await opslag.schrijfAudit(regel('raadplegen geweigerd', 'melding', melding));
             return { weigering: new MeldingNietGevonden() };
           }
           const documenten = await opslag.documenten(melding);
+          if (documenten.length === 0) await opslag.schrijfAudit(regel('raadplegen', 'melding', melding));
           for (const d of documenten) await opslag.schrijfAudit(regel('raadplegen', 'document', d.id));
-          return { gelukt: documenten.map(voorDeConsulent) };
+          return {
+            gelukt: {
+              zaaknummer: gegevens.zaaknummer,
+              cliënt: cliëntOmTeTonen(await opslag.wieIsCliënt(melding)),
+              zaakkop: zaakkopVan(gegevens, await opslag.termijnfeiten(melding), peildatum),
+              documenten: documenten.map(voorDeConsulent),
+            },
+          };
         },
       ),
     );

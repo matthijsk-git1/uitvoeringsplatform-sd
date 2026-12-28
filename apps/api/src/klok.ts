@@ -1,4 +1,4 @@
-import { type Kalenderdatum, kalenderdatum } from './wmo-melding/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from './kalender/domain/kalenderdatum.js';
 
 // De enige plek die de klok leest (ADR-0015). Domein- en applicatielaag krijgen de datum
 // binnen als parameter.

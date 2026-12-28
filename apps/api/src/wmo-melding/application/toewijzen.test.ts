@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../gemeente/gemeente.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
 import { type Geheugenmelding, GeheugenVerdeelopslag } from './geheugen-verdeelopslag.testhulp.js';
-import { DoelNietToegestaan, type eisDoel } from '../domain/rol-doel.js';
+import { DoelNietToegestaan, type eisDoel } from '../../autorisatie/domain/rol-doel.js';
 import { MeldingOnbekend, MeldingVerdelen, VERDEELACTOR } from './melding-verdelen.js';
 
 // Golden cases GC-038 t/m GC-043: automatisch toewijzen (R-009; besluiten-briefing-c.md; ADR-0027).
@@ -224,6 +224,30 @@ describe('automatisch toewijzen (golden cases GC-038 t/m GC-043)', () => {
     expect(m?.toegewezenAan).toBe('C-15');
     expect(m?.meldingsdatum).toBe('2026-11-02');
     expect(bepaalOnderzoekstermijn(kalenderdatum(m?.meldingsdatum ?? '')).einddatum).toBe('2026-12-14');
+  });
+});
+
+describe('wie nog nooit inlogde (AUD-018)', () => {
+  it('GC-228: C-15 logde nooit in: M-1 gaat naar C-20, ook met meer werk; logde niemand in, dan een signaal', async () => {
+    const meldingen = () => [
+      melding('M-1', 'T-H1'),
+      melding('M-2', 'T-H1', { toegewezenAan: 'C-20', status: 'in behandeling' }),
+    ];
+    const eerst = heuvelstadOpCaseload(meldingen());
+    eerst.opslag.nooitIngelogd = ['C-15'];
+    await eerst.verdelen.verdeel(heuvelstad, 'M-1');
+
+    expect(toegewezen(eerst.opslag, 'M-1')).toMatchObject({ toegewezenAan: 'C-20', status: 'nieuw' });
+    expect(eerst.opslag.signalen).toEqual([]);
+    expect(auditVan(eerst.opslag)).toMatchObject([{ handeling: 'toewijzen', doel: 'werk verdelen' }]);
+
+    const daarna = heuvelstadOpCaseload(meldingen());
+    daarna.opslag.nooitIngelogd = ['C-15', 'C-20'];
+    await daarna.verdelen.verdeel(heuvelstad, 'M-1');
+
+    expect(toegewezen(daarna.opslag, 'M-1')).toMatchObject({ toegewezenAan: null, team: 'T-H1' });
+    expect(daarna.opslag.signalen).toMatchObject([{ melding: 'M-1', reden: 'niemand beschikbaar' }]);
+    expect(auditVan(daarna.opslag)).toMatchObject([{ handeling: 'toewijzen zonder consulent' }]);
   });
 });
 

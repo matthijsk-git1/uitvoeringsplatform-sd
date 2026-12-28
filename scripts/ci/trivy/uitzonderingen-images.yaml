@@ -27,7 +27,18 @@
 #       Waarom het nu kan, en wie akkoord gaf op welke datum.
 #     expired_at: JJJJ-MM-DD
 vulnerabilities:
-  # Eigen images: api en bff, uit gcr.io/distroless/nodejs24-debian13 (ADR-0022, aanvulling 2026-11-23); nu geen
+  # Eigen images: api en bff, uit gcr.io/distroless/nodejs24-debian13 (ADR-0022, aanvulling 2026-11-23)
+  - id: CVE-2026-146838
+    purls:
+      - pkg:deb/debian/libc6@2.41-12+deb13u6
+    statement: >-
+      libc6 2.41-12+deb13u6 (glibc) in distroless nodejs24-debian13, de nieuwste digest (5fdb66b6..., nagegaan
+      2026-12-22). HIGH, zonder fix: Debian 13 en 12 hebben er geen. De fout zit in het omzetten van tekens onder
+      een locale met de tekenset CP1255. In het image staat geen enkel localebestand en geen LANG of LC_*, dus geen
+      proces kan zo'n locale kiezen; Node zelf roept de functies niet aan, libstdc++ wel (amd64 en arm64 nagegaan).
+      De purl noemt de versie, zodat een nieuwe libc6 weer meetelt (ADR-0022, aanvulling 2026-12-22). Akkoord
+      eigenaar 2026-12-22 (#527).
+    expired_at: 2027-01-05
   # chrislusf/seaweedfs:4.58
   - id: CVE-2026-97044
     purls:

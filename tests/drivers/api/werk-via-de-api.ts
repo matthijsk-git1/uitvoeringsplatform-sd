@@ -1,5 +1,9 @@
 import {
   type Beheerweigering,
+  type BewaringVanDeZaak,
+  type UitkomstOordeel,
+  type ZaakOpDeVernietigingslijst,
+  type AfgerondeZaak,
   type BesluitInDeLijst,
   type BesluitVoorDeToets,
   type Conceptstand,
@@ -8,6 +12,8 @@ import {
   type DocumentBijDeMelding,
   type EigenTeam,
   type Teamrol,
+  type InrichtingVanDeGemeente,
+  type Teamwijziging,
   type TeamVoorDeBeheerder,
   type UitkomstBeheer,
   type Documentsoort,
@@ -15,6 +21,7 @@ import {
   type NieuwContactmoment,
   type NieuwDocument,
   type ReactieOpHetVerslag,
+  type RedenGeenDubbele,
   type RetourtaakInMijnTaken,
   type UitkomstOpnieuwVersturen,
   type ZaakVoorDeConsulent,
@@ -25,22 +32,28 @@ import {
   type UitkomstVrijgeven,
   type UitkomstAfhandelen,
   type UitkomstHerverdelen,
+  type UitkomstNaarAnderTeam,
+  type UitkomstAfwezigheid,
   type UitkomstOverdragen,
   type UitkomstInzien,
   type UitkomstOppakken,
   type UitkomstRegistreren,
   type UitkomstVastleggen,
   type UitkomstVerstrekken,
+  type VergelekenPersonen,
   WerkMetHetPlatform,
   type Werkvoorraadregel,
 } from '../../dsl/poorten.ts';
 import {
   apiId,
+  dagInNederland,
+  dagUitSpecificatie,
   gebruikersnaam,
   gemeenteVan,
   idUitSpecificatie,
   isVanDitScenario,
   idVanTeam,
+  idVanTeamOfPortaalteam,
   legIdVast,
   legTeamIdVast,
   omgeving,
@@ -50,7 +63,7 @@ import {
 } from '../context.ts';
 import { randomUUID } from 'node:crypto';
 import { bsnBij } from '../bsn.ts';
-import { gebruikerId, token } from './aanmelden.ts';
+import { gebruikerId, token, wieIs } from './aanmelden.ts';
 
 // API-driver (ADR-0016): alle HTTP-details staan hier, niet in de DSL.
 
@@ -60,22 +73,37 @@ interface ApiRegel {
   uitleg: string;
   einddatum: string | null;
   termijn: string | null;
+  wachtOp: string;
 }
 
-/** De dag in Nederland, met zoveel dagen erbij; de API leest de echte klok (ADR-0015), de specificatie zegt "vandaag". */
-function dagInNederland(plusDagen = 0): string {
-  const dag = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(new Date());
-  const datum = new Date(`${dag}T00:00:00Z`);
-  datum.setUTCDate(datum.getUTCDate() + plusDagen);
-  return datum.toISOString().slice(0, 10);
+/** De bewaring zoals de API haar bij een zaak en op de vernietigingslijst geeft (R-034, R-035). */
+interface BewaringVanDeApi {
+  categorie: { nummer: string };
+  grondslag: string;
+  laatsteWijziging: string;
+  vroegsteDagVanVernietigen: string;
 }
+
+const bewaringUit = (b: BewaringVanDeApi): BewaringVanDeZaak => ({
+  categorie: b.categorie.nummer,
+  grondslag: b.grondslag,
+  laatsteWijziging: b.laatsteWijziging,
+  vroegsteDagVanVernietigen: b.vroegsteDagVanVernietigen,
+});
 
 /** Wat de driver leest van `GET /meldingen/:id/beschikking` als er een aanvraag is. */
 interface BeschikkingVanDeApi {
   stand: string | null;
   concept: { versie: number } | null;
+  vast: { verslag: { versie: number } | null };
   teruggestuurd: { reden: string } | null;
 }
+
+/** De wijzigingen van een lidmaatschap in de woorden van de specificatie (AUD-075); de rest is "iets anders". */
+const WAT: Readonly<Record<string, Teamwijziging['wat']>> = {
+  'lid toegevoegd': 'lid toegevoegd',
+  'lidmaatschap beeindigd': 'lidmaatschap beëindigd',
+};
 
 /** Een toekenning met elk verplicht deel (R-028); synthetisch, met vaste datums. */
 const TOEKENNING = {
@@ -130,8 +158,18 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
         uitleg: m.uitleg,
         einddatum: m.einddatum,
         termijn: m.termijn ?? null,
+        wachtOp: m.wachtOp,
         tekst: JSON.stringify(m),
       }));
+  }
+
+  async afgerondeZaken(): Promise<readonly AfgerondeZaak[]> {
+    const antwoord = await this.#vraag('/werkvoorraad/afgerond');
+    if (antwoord.status !== 200) throw new Error(`GET /werkvoorraad/afgerond: ${antwoord.status}`);
+    const { zaken } = (await antwoord.json()) as { zaken: { id: string; afgerondOp: string; wijze: string }[] };
+    return zaken
+      .filter((z) => isVanDitScenario(z.id))
+      .map(({ id, afgerondOp, wijze }) => ({ melding: idUitSpecificatie(id), afgerondOp, wijze }));
   }
 
   async bekijkMelding(melding: string): Promise<UitkomstInzien> {
@@ -150,15 +188,19 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     if (antwoord.status !== 200) throw new Error(`GET /meldingen/:id: onverwacht ${antwoord.status}`);
     const tekst = await antwoord.text();
     const zaak = JSON.parse(tekst) as {
+      cliënt: { naam: string | null; geboortedatum: string | null };
       hulpvraag: string | null;
       einddatum: string | null;
       onderzoek: { dag: string | null; binnenTermijn: 'ja' | 'nee' | null };
+      bewaring: BewaringVanDeApi | null;
     };
     return {
+      cliënt: { naam: zaak.cliënt.naam, geboortedatum: zaak.cliënt.geboortedatum },
       hulpvraag: zaak.hulpvraag,
       einddatum: zaak.einddatum,
       onderzoek: { dag: zaak.onderzoek.dag, binnenTermijn: zaak.onderzoek.binnenTermijn },
       tekst,
+      bewaring: zaak.bewaring === null ? null : bewaringUit(zaak.bewaring),
     };
   }
 
@@ -180,7 +222,10 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
 
   async vulVerslagIn(melding: string, letters: readonly string[]): Promise<void> {
     const pad = `/meldingen/${encodeURIComponent(melding)}/verslag`;
-    const antwoord = await this.#vraag(pad, 'PUT', { onderwerpen: letters.map((l) => onderwerp(l)) });
+    const geopend = await this.#vraag(pad);
+    if (geopend.status !== 200) throw new Error(`GET ${pad}: ${geopend.status}`);
+    const { conceptversie } = (await geopend.json()) as { conceptversie: number | null };
+    const antwoord = await this.#vraag(pad, 'PUT', { conceptversie, onderwerpen: letters.map((l) => onderwerp(l)) });
     if (antwoord.status !== 200) throw new Error(`PUT ${pad}: ${antwoord.status}`);
   }
 
@@ -333,6 +378,40 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     return taken.filter((t) => t.soort === 'overdracht' && t.melding === apiId(melding)).length;
   }
 
+  async vorigeConsulentenInMijnTaken(melding: string): Promise<readonly (string | null)[]> {
+    const antwoord = await this.#vraag('/taken');
+    if (antwoord.status !== 200) throw new Error(`GET /taken: onverwacht ${antwoord.status}`);
+    const { taken } = (await antwoord.json()) as {
+      taken: { soort: string; melding: string; vorigeConsulent: { naam: string | null } | null }[];
+    };
+    return taken
+      .filter((t) => t.soort === 'overdracht' && t.melding === apiId(melding))
+      .map((t) => t.vorigeConsulent?.naam ?? null);
+  }
+
+  async #dubbelen(melding: string): Promise<{ id: string }[]> {
+    const antwoord = await this.#vraag('/taken');
+    if (antwoord.status !== 200) throw new Error(`GET /taken: onverwacht ${antwoord.status}`);
+    const { taken } = (await antwoord.json()) as { taken: { id: string; soort: string; melding: string }[] };
+    return taken.filter((t) => t.soort === 'mogelijke dubbele persoon' && t.melding === apiId(melding));
+  }
+
+  async mogelijkeDubbelen(melding: string): Promise<number> {
+    return (await this.#dubbelen(melding)).length;
+  }
+
+  async legGeenDubbeleVast(melding: string, reden: RedenGeenDubbele): Promise<VergelekenPersonen> {
+    const [taak] = await this.#dubbelen(melding);
+    if (taak === undefined) throw new Error(`Geen open taak over een mogelijke dubbele persoon bij ${melding}`);
+    const pad = `/meldingen/${encodeURIComponent(apiId(melding))}/taken/${encodeURIComponent(taak.id)}`;
+    const vergeleken = await this.#vraag(`${pad}/vergelijking`);
+    if (vergeleken.status !== 200) throw new Error(`GET .../vergelijking: onverwacht ${vergeleken.status}`);
+    const { voornamen, postcode, huisnummer } = (await vergeleken.json()) as VergelekenPersonen;
+    const antwoord = await this.#vraag(`${pad}/geen-dubbele`, 'POST', { reden });
+    if (antwoord.status !== 200) throw new Error(`POST .../geen-dubbele: onverwacht ${antwoord.status}`);
+    return { voornamen, postcode, huisnummer };
+  }
+
   async herverdeel(
     melding: string,
     naar: string,
@@ -353,6 +432,19 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     throw new Error(`POST /meldingen/:id/herverdelen: onverwacht ${antwoord.status}`);
   }
 
+  async draagAanAnderTeamOver(melding: string, team: string, reden: string | null): Promise<UitkomstNaarAnderTeam> {
+    const id = apiId(melding);
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(id)}/ander-team`, 'POST', {
+      van: await this.#toegewezenInDeTeamwerkvoorraad(id),
+      naar: idVanTeam(team),
+      ...(reden === null ? {} : { reden }),
+    });
+    if (antwoord.status === 200) return 'overgedragen';
+    // 404: geen teamleider van het team, of geen team van dit domein; 422: een invoerfout (R-010).
+    if (antwoord.status === 404 || antwoord.status === 422) return 'geweigerd';
+    throw new Error(`POST /meldingen/:id/ander-team: onverwacht ${antwoord.status}`);
+  }
+
   async draagWerkOver(
     team: string,
     van: string,
@@ -368,13 +460,43 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
       ...(toelichting === null ? {} : { toelichting }),
     });
     if (antwoord.status === 200) {
-      const { meldingen } = (await antwoord.json()) as { meldingen: readonly string[] };
+      const { meldingen } = (await antwoord.json()) as { meldingen: readonly unknown[] };
       return { overgedragen: meldingen.length };
     }
     // 403: zonder de rol teamleider (T6); 404: geen teamleider van dit team, of de nieuwe consulent zit er niet in;
     // 422: een invoerfout (R-010).
     if (antwoord.status === 403 || antwoord.status === 404 || antwoord.status === 422) return 'geweigerd';
     throw new Error(`POST /teams/:team/overdragen: onverwacht ${antwoord.status}`);
+  }
+
+  async legAfwezigheidVast(
+    team: string | null,
+    medewerker: string,
+    vanaf: 'vandaag' | 'gisteren',
+  ): Promise<UitkomstAfwezigheid> {
+    const antwoord = await this.#vraag(`/teams/${idVanTeamOfPortaalteam(team)}/afwezigheid`, 'POST', {
+      medewerker: await gebruikerId(gemeenteVan(medewerker), gebruikersnaam(medewerker)),
+      van: dagUitSpecificatie(vanaf),
+      totEnMet: null,
+    });
+    if (antwoord.status === 201) return 'vastgelegd';
+    // 404: geen teamleider van dit team, of geen consulent in dit team (R-022).
+    if (antwoord.status === 404) return 'geweigerd';
+    throw new Error(`POST /teams/:team/afwezigheid: onverwacht ${antwoord.status}`);
+  }
+
+  async legLaatsteDagVast(team: string | null, medewerker: string, dag: 'vandaag' | 'gisteren'): Promise<void> {
+    const pad = `/teams/${idVanTeamOfPortaalteam(team)}/afwezigheid`;
+    const lijst = await this.#vraag(pad, 'GET');
+    if (lijst.status !== 200) throw new Error(`GET /teams/:team/afwezigheid: onverwacht ${lijst.status}`);
+    const { afwezigheden } = (await lijst.json()) as { afwezigheden: readonly { id: string; medewerker: string }[] };
+    const wie = await gebruikerId(gemeenteVan(medewerker), gebruikersnaam(medewerker));
+    const eigen = afwezigheden.filter((a) => a.medewerker === wie);
+    if (eigen.length !== 1) throw new Error(`${medewerker} heeft ${eigen.length} afwezigheden in de lijst, verwacht 1`);
+    const antwoord = await this.#vraag(`${pad}/${eigen[0]?.id}/einddatum`, 'POST', {
+      totEnMet: dagUitSpecificatie(dag),
+    });
+    if (antwoord.status !== 200) throw new Error(`POST …/einddatum: onverwacht ${antwoord.status}`);
   }
 
   /**
@@ -420,12 +542,15 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     // 404: niet toegewezen, onbekend of geen consulent (ADR-0020).
     if (antwoord.status === 404) return 'geweigerd';
     if (antwoord.status !== 200) throw new Error(`GET /meldingen/:id/documenten: onverwacht ${antwoord.status}`);
-    const documenten = (await antwoord.json()) as {
-      id: string;
-      soort: Documentsoort;
-      herkomst: Herkomst;
-      zichtbaarVoorDeInwoner: 'ja' | 'nee';
-    }[];
+    const { documenten } = (await antwoord.json()) as {
+      documenten: {
+        id: string;
+        soort: Documentsoort;
+        herkomst: Herkomst;
+        zichtbaarVoorDeInwoner: 'ja' | 'nee';
+        bewaring: { categorie: { nummer: string }; vroegsteDagVanVernietigen: string } | null;
+      }[];
+    };
     return documenten.map((d) => {
       legIdVast(d.id);
       return {
@@ -433,6 +558,13 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
         soort: d.soort,
         herkomst: d.herkomst,
         zichtbaarVoorDeInwoner: d.zichtbaarVoorDeInwoner === 'ja',
+        bewaring:
+          d.bewaring === null
+            ? null
+            : {
+                categorie: d.bewaring.categorie.nummer,
+                vroegsteDagVanVernietigen: d.bewaring.vroegsteDagVanVernietigen,
+              },
       };
     });
   }
@@ -526,6 +658,19 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     });
   }
 
+  async inrichting(): Promise<InrichtingVanDeGemeente> {
+    const antwoord = await this.#vraag('/beheer/inrichting');
+    if (antwoord.status !== 200) throw new Error(`GET /beheer/inrichting: ${antwoord.status}`);
+    const { instelling } = (await antwoord.json()) as {
+      instelling: { toets: 'altijd' | 'nooit'; ondertekening: { domein: string; functie: string | null }[] } | null;
+    };
+    if (instelling === null) throw new Error('De gemeente heeft geen instelling');
+    return {
+      toets: instelling.toets,
+      ondertekenaarWmo: instelling.ondertekening.find((o) => o.domein === 'wmo')?.functie ?? null,
+    };
+  }
+
   async teamsVanDeGemeente(): Promise<readonly TeamVoorDeBeheerder[]> {
     const antwoord = await this.#vraag('/beheer/teams');
     if (antwoord.status !== 200) throw new Error(`GET /beheer/teams: ${antwoord.status}`);
@@ -536,6 +681,24 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
       const team = teamBijId(t.id);
       return team === undefined ? [] : [{ team, leden: t.leden.map(({ naam, rol }) => ({ naam, rol })) }];
     });
+  }
+
+  async laatsteWijzigingen(team: string): Promise<readonly Teamwijziging[]> {
+    const pad = `/beheer/teams/${encodeURIComponent(idVanTeam(team))}`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    const { wijzigingen } = (await antwoord.json()) as {
+      wijzigingen: { soort: string; door: { id: string } | null; lid: { id: string } | null; rol: string | null }[];
+    };
+    const gemeente = gemeenteVan(this.#consulent);
+    return Promise.all(
+      wijzigingen.map(async ({ soort, door, lid, rol }) => ({
+        wat: WAT[soort] ?? 'iets anders',
+        lid: lid && (await wieIs(lid.id, gemeente)),
+        rol,
+        door: door === null ? 'het beheer' : await wieIs(door.id, gemeente),
+      })),
+    );
   }
 
   async maakTeam(team: string): Promise<UitkomstBeheer> {
@@ -551,6 +714,11 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   async hernoemTeam(team: string, nieuweNaam: string): Promise<UitkomstBeheer> {
     const pad = `/beheer/teams/${encodeURIComponent(idVanTeam(team))}/naam`;
     return beheeruitkomst(await this.#vraag(pad, 'PUT', { naam: teamnaam(nieuweNaam) }), `PUT ${pad}`);
+  }
+
+  async laatNieuweMeldingenBinnenkomen(team: string): Promise<UitkomstBeheer> {
+    const pad = `/beheer/teams/${encodeURIComponent(idVanTeam(team))}/nieuwe-zaken`;
+    return beheeruitkomst(await this.#vraag(pad, 'POST'), `POST ${pad}`);
   }
 
   async voegLidToe(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer> {
@@ -617,7 +785,11 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
 
   async bereidToekenningVoor(melding: string, motivering: string | null): Promise<void> {
     const pad = `/meldingen/${encodeURIComponent(melding)}/beschikking/concept`;
-    const antwoord = await this.#vraag(pad, 'PUT', { ...TOEKENNING, motivering });
+    const antwoord = await this.#vraag(pad, 'PUT', {
+      ...TOEKENNING,
+      motivering,
+      conceptversie: (await this.#beschikking(melding)).concept?.versie ?? null,
+    });
     if (antwoord.status !== 200) throw new Error(`PUT ${pad}: ${antwoord.status}`);
   }
 
@@ -629,6 +801,7 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     const pad = `/meldingen/${encodeURIComponent(melding)}/beschikking/concept`;
     const antwoord = await this.#vraag(pad, 'PUT', {
       ...TOEKENNING,
+      conceptversie: (await this.#beschikking(melding)).concept?.versie ?? null,
       motivering,
       nietViaBerichtenverkeer: true,
       ...(reden === null ? {} : { redenNietViaBerichtenverkeer: reden }),
@@ -676,10 +849,11 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   }
 
   async biedConceptAan(melding: string): Promise<UitkomstBesluit> {
-    // De versie die de consulent zag, zoals het scherm haar meestuurt.
-    const { concept } = await this.#beschikking(melding);
+    // De versies van het concept en het verslag die de consulent zag, zoals het scherm ze meestuurt.
+    const { concept, vast } = await this.#beschikking(melding);
     const pad = `/meldingen/${encodeURIComponent(melding)}/beschikking/aanbieden`;
-    return uitkomstVanHetBesluit(pad, await this.#vraag(pad, 'POST', { versie: concept?.versie }));
+    const gezien = { versie: concept?.versie, verslagversie: vast.verslag?.versie ?? null };
+    return uitkomstVanHetBesluit(pad, await this.#vraag(pad, 'POST', gezien));
   }
 
   async conceptbeschikking(melding: string): Promise<Conceptstand> {
@@ -720,16 +894,24 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   }
 
   /**
-   * Een handeling op één besluit, met de versie van het concept zoals de toetser of besluitvormer haar ziet als hij het
-   * besluit opent. Wie het besluit niet mag zien, stuurt geen versie mee; de API weigert dan op de rol.
+   * De versies van het concept en het verslag zoals de toetser of besluitvormer ze ziet als hij het besluit opent. Wie
+   * het besluit niet mag zien, heeft geen versies; de API weigert dan op de rol.
    */
+  async #gezienOpHetBesluit(aanvraag: string): Promise<object> {
+    const antwoord = await this.#vraag(`/besluiten/${encodeURIComponent(aanvraag)}`);
+    if (antwoord.status !== 200) return {};
+    const { concept, verslag } = (await antwoord.json()) as {
+      concept: { versie: number };
+      verslag: { versie: number } | null;
+    };
+    return { versie: concept.versie, verslagversie: verslag?.versie ?? null };
+  }
+
+  /** Een handeling op één besluit, met de versies die op het scherm staan. */
   async #opHetBesluit(aanvraag: string, handeling: string, extra: object = {}): Promise<UitkomstBesluit> {
-    const basis = `/besluiten/${encodeURIComponent(aanvraag)}`;
-    const gezien = await this.#vraag(basis);
-    const versie =
-      gezien.status === 200 ? ((await gezien.json()) as { concept: { versie: number } }).concept.versie : undefined;
-    const pad = `${basis}/${handeling}`;
-    return uitkomstVanHetBesluit(pad, await this.#vraag(pad, 'POST', { versie, ...extra }));
+    const gezien = await this.#gezienOpHetBesluit(aanvraag);
+    const pad = `/besluiten/${encodeURIComponent(aanvraag)}/${handeling}`;
+    return uitkomstVanHetBesluit(pad, await this.#vraag(pad, 'POST', { ...gezien, ...extra }));
   }
 
   keurGoed(aanvraag: string): Promise<UitkomstBesluit> {
@@ -740,8 +922,69 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     return this.#opHetBesluit(aanvraag, 'terugsturen', { reden: reden ?? '' });
   }
 
-  stelVastEnMaakBekend(aanvraag: string): Promise<UitkomstBesluit> {
+  stelVast(aanvraag: string): Promise<UitkomstBesluit> {
     return this.#opHetBesluit(aanvraag, 'vaststellen');
+  }
+
+  async verstuurBeschikkingPerPost(melding: string, dag: string): Promise<string> {
+    const pad = `/meldingen/${encodeURIComponent(melding)}/beschikking`;
+    const brief = await this.#vraag(`${pad}/brief`, 'POST', {});
+    if (brief.status !== 200) throw new Error(`POST ${pad}/brief: ${brief.status}`);
+    const verzending = await this.#vraag(`${pad}/verzending`, 'POST', { dag });
+    if (verzending.status !== 200) throw new Error(`POST ${pad}/verzending: ${verzending.status}`);
+    return brief.text();
+  }
+
+  async trekAanvraagIn(melding: string, dag: string): Promise<void> {
+    const pad = `/meldingen/${encodeURIComponent(melding)}/aanvraag/intrekking`;
+    const antwoord = await this.#vraag(pad, 'POST', { dag, weg: 'telefoon' });
+    if (antwoord.status !== 201) throw new Error(`POST ${pad}: ${antwoord.status}`);
+  }
+
+  /** Per aanvraag wat het scherm toonde toen de besluitvormer het opende. */
+  readonly #openBesluiten = new Map<string, object>();
+
+  async openOmVastTeStellen(aanvraag: string): Promise<void> {
+    this.#openBesluiten.set(aanvraag, await this.#gezienOpHetBesluit(aanvraag));
+  }
+
+  async stelVastVanafHetOpenScherm(aanvraag: string): Promise<UitkomstBesluit> {
+    const gezien = this.#openBesluiten.get(aanvraag);
+    if (gezien === undefined) throw new Error('De beschikking is niet eerst geopend om haar vast te stellen');
+    const pad = `/besluiten/${encodeURIComponent(aanvraag)}/vaststellen`;
+    return uitkomstVanHetBesluit(pad, await this.#vraag(pad, 'POST', gezien));
+  }
+
+  // De vernietigingslijst en de controle (R-035; ADR-0041). Een zaak bij haar nummer zoals de gemeente het kent.
+
+  async vernietigingslijst(): Promise<readonly ZaakOpDeVernietigingslijst[] | 'geweigerd'> {
+    const antwoord = await this.#vraag('/vernietigingslijst');
+    // 403: zonder de rol teamleider.
+    if (antwoord.status === 403) return 'geweigerd';
+    if (antwoord.status !== 200) throw new Error(`GET /vernietigingslijst: onverwacht ${antwoord.status}`);
+    const { zaken } = (await antwoord.json()) as {
+      zaken: (BewaringVanDeApi & { zaak: string; stand: ZaakOpDeVernietigingslijst['stand'] })[];
+    };
+    return zaken.map((z) => ({ zaak: z.zaak, stand: z.stand, ...bewaringUit(z), tekst: JSON.stringify(z) }));
+  }
+
+  async geefAkkoordOpVernietigen(zaak: string): Promise<UitkomstOordeel> {
+    const antwoord = await this.#vraag(`/vernietigingslijst/${encodeURIComponent(zaak)}/akkoord`, 'POST');
+    if (antwoord.status === 200) return 'vastgelegd';
+    // 403: geen teamleider; 404: niet van een eigen team; 409: niet op de lijst of al akkoord.
+    if ([403, 404, 409].includes(antwoord.status)) return 'geweigerd';
+    throw new Error(`POST /vernietigingslijst/:zaak/akkoord: onverwacht ${antwoord.status}`);
+  }
+
+  async zonderUitVanVernietigen(zaak: string, reden: string | null, einddatum: string): Promise<UitkomstOordeel> {
+    const antwoord = await this.#vraag(`/vernietigingslijst/${encodeURIComponent(zaak)}/uitzonderen`, 'POST', {
+      ...(reden === null ? {} : { reden }),
+      einddatum,
+    });
+    if (antwoord.status === 200) return 'vastgelegd';
+    // 422: zonder reden of zonder einddatum in de toekomst; verder zoals akkoord.
+    if ([403, 404, 409, 422].includes(antwoord.status)) return 'geweigerd';
+    throw new Error(`POST /vernietigingslijst/:zaak/uitzonderen: onverwacht ${antwoord.status}`);
   }
 }
 
@@ -781,6 +1024,7 @@ const BEHEERFOUTEN: readonly Beheerweigering[] = [
   'medewerker bestaat al',
   'nog werk in dit team',
   'laatste teamleider',
+  'team zonder teamleider',
 ];
 
 /** 200 of 201 is gelukt; anders de weigering (R-023, BE-R2). */

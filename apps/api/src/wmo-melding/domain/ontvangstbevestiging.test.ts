@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kalenderdatum } from './kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bevestigOntvangst } from './ontvangstbevestiging.js';
 
 describe('R-008 ontvangstbevestiging', () => {

@@ -1,10 +1,10 @@
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { useEffect, useRef } from 'react';
-import type { Bericht, Ingediend } from './bff';
+import type { Ingediend, WmoBericht } from './bff';
 import { datum } from './opmaak';
+import { Schermkop } from './Schermkop';
 
 // P2 Ontvangstbevestiging (R-008, Wmo 2015 art. 2.3.2 lid 1–3). De teksten over het onderzoek, het
 // persoonlijk plan en de cliëntondersteuning komen uit de API; het portaal verzint ze niet. "Samen met
@@ -18,9 +18,12 @@ export function BevestigingScherm({ ingediend }: { ingediend: Ingediend }) {
   return (
     <>
       <div ref={kop} tabIndex={-1}>
-        <Heading level={1}>Uw melding is ontvangen</Heading>
+        <Schermkop titel="Uw melding is ontvangen" />
       </div>
-      <Bevestiging bevestiging={{ ...bevestiging, meldingsdatum: ingediend.meldingsdatum }} />
+      <Bevestiging
+        bevestiging={{ ...bevestiging, meldingsdatum: ingediend.meldingsdatum }}
+        zaaknummer={ingediend.zaaknummer}
+      />
       <Paragraph>
         <Link href={`/meldingen/${encodeURIComponent(ingediend.id)}`}>Bekijk uw melding</Link>
       </Paragraph>
@@ -34,12 +37,21 @@ export function BevestigingScherm({ ingediend }: { ingediend: Ingediend }) {
 /** De inhoud van een ontvangstbevestiging; hier na het melden, en als bericht (R-021). */
 export function Bevestiging({
   bevestiging,
+  zaaknummer,
 }: {
-  bevestiging: Extract<Bericht, { soort: 'ontvangstbevestiging' }>['inhoud'];
+  bevestiging: Extract<WmoBericht, { soort: 'ontvangstbevestiging' }>['inhoud'];
+  /** Alleen direct na het melden: het bericht is een vaste momentopname zonder nummer. */
+  zaaknummer?: string;
 }) {
   return (
     <>
       <dl className="uitvoeringsplatform-gegevens">
+        {zaaknummer !== undefined && (
+          <>
+            <dt>Zaaknummer</dt>
+            <dd>{zaaknummer}</dd>
+          </>
+        )}
         <dt>Meldingsdatum</dt>
         <dd>{datum(bevestiging.meldingsdatum)}</dd>
         <dt>Onderzoek uiterlijk klaar op</dt>

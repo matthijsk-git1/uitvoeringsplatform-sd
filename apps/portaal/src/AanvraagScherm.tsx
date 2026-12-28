@@ -1,10 +1,10 @@
 import { Button } from '@nl-design-system-candidate/button-react';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
+import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { useEffect, useRef, useState } from 'react';
 import {
   type Aangevraagd,
@@ -17,10 +17,14 @@ import {
   vraagAan,
 } from './bff';
 import { dagEnTijdVan, datum } from './opmaak';
+import { useFocusOpInvoer } from './useFocusOpInvoer';
+import { Schermkop } from './Schermkop';
 
 // Een aanvraag doen bij een eigen melding (R-025; besluit 1 en 9 van briefing E): de inwoner kiest de voorziening uit
 // de lijst van de gemeente, ziet zijn naam en adres uit de BRP en of hij instemde met berichten via het portaal, en
-// bevestigt. Een aanvraag is een verzoek om een besluit met naam, adres en de gevraagde beschikking (Awb art. 4:2);
+// bevestigt. Wie nog niet instemde, kan dat hier alsnog doen met een keuzevakje (besluit 9; Awb art. 2:8); zonder
+// instemming krijgt hij het besluit per post (R-030). Een aanvraag is een verzoek om een besluit met naam, adres en de
+// gevraagde beschikking (Awb art. 4:2);
 // het bevestigen na het inloggen geldt als ondertekening [A]. De API beslist of het mag (alleen de cliënt, R-016, één
 // aanvraag per melding); het portaal toont wat ze zegt. Daarna de ontvangstbevestiging (Awb art. 2:17).
 
@@ -38,7 +42,9 @@ export function AanvraagScherm({ id }: { id: string }) {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
   const [gekozen, zetGekozen] = useState<string | undefined>(undefined);
   const [melding, zetMelding] = useState<Melding>(null);
+  const [instemming, zetInstemming] = useState(false);
   const [bezig, zetBezig] = useState(false);
+  const focusOpInvoer = useFocusOpInvoer();
   const kop = useRef<HTMLDivElement>(null);
   const terug = `/meldingen/${encodeURIComponent(id)}`;
 
@@ -61,11 +67,12 @@ export function AanvraagScherm({ id }: { id: string }) {
   async function bevestigen() {
     if (gekozen === undefined) {
       zetMelding('kies');
+      focusOpInvoer('voorziening');
       return;
     }
     zetBezig(true);
     try {
-      zetStand({ soort: 'ontvangen', aangevraagd: await vraagAan(id, gekozen) });
+      zetStand({ soort: 'ontvangen', aangevraagd: await vraagAan(id, gekozen, instemming) });
       zetMelding(null);
     } catch (fout) {
       const bezet = bezetTekst(fout, 'Uw aanvraag is niet verstuurd');
@@ -90,7 +97,7 @@ export function AanvraagScherm({ id }: { id: string }) {
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
         <>
-          <Heading level={1}>Melding niet gevonden</Heading>
+          <Schermkop titel="Melding niet gevonden" />
           <Mededeling soort="fout" rol="alert">
             Deze melding is niet gevonden.
           </Mededeling>
@@ -103,17 +110,21 @@ export function AanvraagScherm({ id }: { id: string }) {
       )}
       {stand.soort === 'al aangevraagd' && (
         <>
-          <Heading level={1}>U heeft al een aanvraag gedaan</Heading>
+          <Schermkop titel="U heeft al een aanvraag gedaan" />
           <Paragraph>
             U heeft op {datum(stand.aanvraag.aanvraagdatum)} {stand.aanvraag.voorziening.naam} aangevraagd. Bij één
             melding hoort één aanvraag.
           </Paragraph>
-          <Paragraph>{stand.aanvraag.beslistermijn.uitleg}</Paragraph>
+          <Paragraph>
+            {stand.aanvraag.intrekking === null
+              ? stand.aanvraag.beslistermijn.uitleg
+              : 'Deze aanvraag is ingetrokken. Wilt u toch ondersteuning, dan kunt u een nieuwe melding doen.'}
+          </Paragraph>
         </>
       )}
       {stand.soort === 'formulier' && (
         <>
-          <Heading level={1}>Aanvraag doen</Heading>
+          <Schermkop titel="Aanvraag doen" />
           <Paragraph>
             Met een aanvraag vraagt u de gemeente om een besluit over ondersteuning. De gemeente beslist binnen twee
             weken nadat zij uw aanvraag heeft ontvangen (Wmo 2015, art. 2.3.5 lid 2).
@@ -160,10 +171,30 @@ export function AanvraagScherm({ id }: { id: string }) {
                 het besluit op uw aanvraag krijgt u daarom als bericht in Mijn Wmo.
               </Paragraph>
             ) : (
-              <Paragraph>
-                U heeft niet ingestemd met berichten van de gemeente via Mijn Wmo (Awb, art. 2:8). De gemeente kan het
-                besluit op uw aanvraag dan nog niet via Mijn Wmo aan u sturen. Per post kan in deze proef nog niet.
-              </Paragraph>
+              <>
+                <Paragraph>
+                  U heeft nog niet ingestemd met berichten van de gemeente via Mijn Wmo (Awb, art. 2:8). Zonder uw
+                  instemming krijgt u het besluit op uw aanvraag per post.
+                </Paragraph>
+                <Veld
+                  id="instemming"
+                  uitleg="Kruist u dit aan, dan krijgt u de ontvangstbevestiging en het besluit op uw aanvraag als bericht in Mijn Wmo. Dit geldt ook voor andere berichten van de gemeente over uw melding."
+                >
+                  {/* Het keuzevakje binnen zijn eigen label; geen ID nodig. */}
+                  {({ 'aria-describedby': beschrijving }) => (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={instemming}
+                        disabled={bezig}
+                        aria-describedby={beschrijving}
+                        onChange={(e) => zetInstemming(e.target.checked)}
+                      />{' '}
+                      Ik ontvang berichten van de gemeente via Mijn Wmo
+                    </label>
+                  )}
+                </Veld>
+              </>
             )}
           </Kaart>
           {melding === 'nog niet' && (
@@ -190,7 +221,7 @@ export function AanvraagScherm({ id }: { id: string }) {
       {stand.soort === 'ontvangen' && (
         <>
           <div ref={kop} tabIndex={-1}>
-            <Heading level={1}>Uw aanvraag is ontvangen</Heading>
+            <Schermkop titel="Uw aanvraag is ontvangen" />
           </div>
           <dl className="uitvoeringsplatform-gegevens">
             <dt>Aangevraagd</dt>

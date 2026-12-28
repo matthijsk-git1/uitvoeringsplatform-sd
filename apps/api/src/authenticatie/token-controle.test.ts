@@ -55,14 +55,19 @@ describe('TokenControle', () => {
     await expect(controle.controleer(bearer(token))).rejects.toBeInstanceOf(NietGeauthenticeerd);
   });
 
-  it.each([['consulent'], ['teamleider'], ['toetser'], ['besluitvormer']])(
-    'weigert een token met inwoner en %s (ADR-0025; ADR-0037, optie 3A)',
-    async (rol) => {
-      const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner', rol], bsn: TESTBSN_A });
+  it.each([
+    ['consulent'],
+    ['teamleider'],
+    ['toetser'],
+    ['besluitvormer'],
+    ['jeugdconsulent'],
+    ['jeugdteamleider'],
+    ['jeugdbesluitvormer'],
+  ])('weigert een token met inwoner en %s (ADR-0025; ADR-0037, optie 3A; ADR-0042, optie 2A)', async (rol) => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner', rol], bsn: TESTBSN_A });
 
-      await expect(controle.controleer(bearer(token))).rejects.toBeInstanceOf(NietGeauthenticeerd);
-    },
-  );
+    await expect(controle.controleer(bearer(token))).rejects.toBeInstanceOf(NietGeauthenticeerd);
+  });
 
   // De rol systeem hoort alleen bij de vaste systeemactoren, zonder token (ADR-0025, aanvulling 2026-11-12).
   // Geen realm kent hem; staat hij toch in een token, dan weigeren we het hele token.
@@ -93,6 +98,9 @@ describe('TokenControle', () => {
     [['beheerder', 'inwoner']],
     [['beheerder', 'toetser']],
     [['beheerder', 'besluitvormer']],
+    [['beheerder', 'jeugdconsulent']],
+    [['beheerder', 'jeugdteamleider']],
+    [['beheerder', 'jeugdbesluitvormer']],
   ])('weigert een token met de rol beheerder en een andere rol (%j)', async (rollen) => {
     const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen, bsn: TESTBSN_A });
 
@@ -115,6 +123,7 @@ describe('TokenControle', () => {
     [['teamleider', 'toetser', 'besluitvormer']],
     [['teamleider', 'besluitvormer']],
     [['consulent', 'toetser']],
+    [['consulent', 'jeugdconsulent']],
   ])('een medewerker met de rollen %j krijgt ze alle, zonder BSN', async (rollen) => {
     const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen, bsn: TESTBSN_A });
 

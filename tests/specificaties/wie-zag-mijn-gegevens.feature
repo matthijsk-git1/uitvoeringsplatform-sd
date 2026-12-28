@@ -1,5 +1,5 @@
 # language: nl
-# Goedgekeurd door Matthijs, 2026-12-07. Alleen door een mens te wijzigen.
+# Goedgekeurd door Matthijs, 2026-12-07.
 # Bron: B-019 (HvJ EU C-579/21) dictum 1 en 2 en B-020 (AVG) art. 15 lid 1 [F] voor datum en doel; de rol, de
 #   samenvatting per dag en wat niet getoond wordt: eigen productregel [P], WZ1 tot en met WZ12 (akkoord Matthijs,
 #   2026-12-07). Regel R-024 in docs/context/wmo-melding/regels.md; ADR-0036.

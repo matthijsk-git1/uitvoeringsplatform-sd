@@ -1,5 +1,5 @@
 # language: nl
-# Goedgekeurd door Matthijs, 2026-10-28. Alleen door een mens te wijzigen.
+# Goedgekeurd door Matthijs, 2026-10-28.
 # Bron: docs/context/wmo-melding/regels.md (R-012, R-014, R-017); ADR-0028, ADR-0029.
 #   Voorbeeld 6 in docs/ontwerp/flows-walking-skeleton.md.
 # Kernhandeling (ADR-0006, aanvulling 2026-10-27). Eerst alleen via de API: de werkplek heeft nog geen

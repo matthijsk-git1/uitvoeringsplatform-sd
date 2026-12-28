@@ -1,4 +1,4 @@
-import type { Kalenderdatum } from './kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 
 // R-003 Sortering werkvoorraad (docs/context/wmo-melding/regels.md). Eigen productregel [P].
 // Einddatum (R-001), oudste eerst; dan meldingsdatum, oudste eerst; dan melding-ID oplopend

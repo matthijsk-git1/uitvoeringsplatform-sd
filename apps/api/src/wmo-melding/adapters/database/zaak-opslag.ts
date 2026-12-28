@@ -1,24 +1,30 @@
-import type { Kysely, Transaction } from 'kysely';
+import type { Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
+import { STANDAARDTEAM } from '../../../database/migraties/0004-team.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { isDubbeleInzending } from '../../../inzending/dubbele-inzending.js';
+import { InzendingBestaatAl } from '../../../inzending/inzending.js';
+import { adresVanInzending, nieuweVoorkeurIn, voorkeurIn } from '../../../kennisgeving/adapters/database/gedeeld.js';
 import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
 import { ContactmomentTegelijkGeregistreerd, type Transacties, type Zaakopslag } from '../../application/zaakopslag.js';
 import { toetsContactmoment } from '../../domain/contactmoment.js';
-import { vertaalLockTimeout } from './lock-timeout.js';
+import { databasefoutZonderInhoud, vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 
 // Koppelen en melden in één transactie per gemeente (R-006, R-007). Alleen toevoegen; de app-rol
 // mag personen en betrokkenheden ook niet wijzigen (migratie 0005). De personen via de adapter van de
 // module personen, in dezelfde transactie (ADR-0025, aanvulling 2026-10-27).
-// Een unieke sleutel (een persoon met hetzelfde BSN, `contactmomentmelding`) of een vreemde sleutel kan op een lock
+// Een unieke sleutel (een persoon met hetzelfde BSN, `contactmomentmelding`, `inzending`) of een vreemde sleutel kan op een lock
 // van een andere transactie wachten. Duurt dat langer dan `lock_timeout`, dan wordt `55P03` `MeldingBezet`
 // (ADR-0033, aanvulling 2026-11-14; aanvulling 2026-12-05).
 
-function opslagIn(trx: Transaction<Schema> | Kysely<Schema>, gemeente: GemeenteId): Zaakopslag {
+function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Zaakopslag {
   return {
     personen: personenopslagIn(trx),
+    ...voorkeurIn(trx),
+    ...nieuweVoorkeurIn(trx),
     voegBetrokkenheidToe: async (b) => {
       await trx
         .insertInto('betrokkenheid')
@@ -38,7 +44,7 @@ function opslagIn(trx: Transaction<Schema> | Kysely<Schema>, gemeente: GemeenteI
         .execute();
     },
     voegMeldingToe: async (m) => {
-      await trx
+      const { zaaknummer } = await trx
         .insertInto('melding')
         .values({
           id: m.id,
@@ -47,8 +53,42 @@ function opslagIn(trx: Transaction<Schema> | Kysely<Schema>, gemeente: GemeenteI
           team: m.team,
           hulpvraag: m.hulpvraag,
           toegewezen_aan: null,
+          inzending: m.inzending ?? null,
         })
-        .execute();
+        .returning('zaaknummer')
+        .executeTakeFirstOrThrow();
+      return zaaknummer;
+    },
+    meldingBijInzending: async (inzending) => {
+      const rij = await trx
+        .selectFrom('melding as m')
+        .innerJoin('betrokkenheid as b', (join) => join.onRef('b.melding', '=', 'm.id').on('b.rol', '=', 'cliënt'))
+        .select((eb) => [
+          'm.id',
+          'm.zaaknummer',
+          'm.meldingsdatum',
+          'm.ontvangen_op',
+          'm.hulpvraag',
+          'b.persoon',
+          // De instemming bij het melden kreeg het tijdstip van ontvangst (`MeldingIndienen`).
+          eb
+            .exists(
+              eb
+                .selectFrom('instemming_portaal as i')
+                .select('i.id')
+                .whereRef('i.persoon', '=', 'b.persoon')
+                .whereRef('i.tijdstip', '=', 'm.ontvangen_op')
+                .where('i.herkomst', '=', 'melden in het portaal'),
+            )
+            .as('ingestemd'),
+        ])
+        .where('m.inzending', '=', inzending)
+        .executeTakeFirst();
+      if (rij === undefined) return undefined;
+      const { id, zaaknummer, meldingsdatum, hulpvraag, persoon, ingestemd } = rij;
+      const emailadres = rij.ontvangen_op ? await adresVanInzending(trx, persoon, rij.ontvangen_op) : undefined;
+      const instemmingPortaal = Boolean(ingestemd);
+      return { id, zaaknummer, cliënt: persoon, meldingsdatum, hulpvraag, instemmingPortaal, emailadres };
     },
     voegInstemmingToe: async (persoon, tijdstip) => {
       await trx
@@ -59,6 +99,12 @@ function opslagIn(trx: Transaction<Schema> | Kysely<Schema>, gemeente: GemeenteI
     heeftInstemming: async (persoon) =>
       (await trx.selectFrom('instemming_portaal').select('id').where('persoon', '=', persoon).executeTakeFirst()) !==
       undefined,
+    magNamensEenAnder: async () =>
+      (await trx.selectFrom('gemeente_instelling').select('melden_namens_ander').executeTakeFirst())
+        ?.melden_namens_ander ?? false,
+    // Zonder instelling het team van migratie 0004: een melding komt altijd ergens binnen.
+    ontvangendTeam: async () =>
+      (await trx.selectFrom('gemeente_instelling').select('wmo_team').executeTakeFirst())?.wmo_team ?? STANDAARDTEAM,
     voegBerichtToe: async (b) => {
       await trx
         .insertInto('bericht')
@@ -153,12 +199,10 @@ export class ZaakOpslag implements Transacties {
       // Geen databasefout doorgeven: het detail ervan kan de rij noemen, met het BSN (ADR-0024 P4).
       // Daarom bewust geen `cause`: die zou de oorspronkelijke fout, met detail, meenemen.
       if (isDubbelBsn(fout)) throw new BsnBestaatAl();
+      if (isDubbeleInzending(fout, 'melding')) throw new InzendingBestaatAl();
       if (isDubbeleContactmomentmelding(fout)) throw new ContactmomentTegelijkGeregistreerd();
-      if (typeof fout === 'object' && fout !== null && 'code' in fout && 'severity' in fout) {
-        const { code, constraint } = fout as { code?: unknown; constraint?: unknown };
-        // eslint-disable-next-line preserve-caught-error -- de oorzaak kan een BSN bevatten (zie hierboven)
-        throw new Error(`Databasefout in de zaakopslag: ${String(code)} ${String(constraint ?? '')}`.trim());
-      }
+      const veilig = databasefoutZonderInhoud(fout, 'zaakopslag');
+      if (veilig !== null) throw veilig;
       throw fout;
     }
   }

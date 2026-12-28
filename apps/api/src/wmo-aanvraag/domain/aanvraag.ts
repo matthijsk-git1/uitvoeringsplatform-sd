@@ -1,4 +1,4 @@
-import { type Kalenderdatum, kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type AanvragenMogelijk, aanvragenMogelijk } from '../../wmo-melding/domain/reactie.js';
 import { toetsDagVanOntvangst } from './aanvraagdatum.js';
 import { bepaalBeslistermijn } from './beslistermijn.js';
@@ -31,7 +31,8 @@ export interface Voorziening {
 export function aanvragenMogelijkOp(
   aanvraagdatum: Kalenderdatum,
   onderzoekUitgevoerdOp: Kalenderdatum | null,
-  eindeOnderzoekstermijn: Kalenderdatum,
+  /** Null als het einde niet te bepalen is (ADR-0015); dan telt alleen of het onderzoek is uitgevoerd. */
+  eindeOnderzoekstermijn: Kalenderdatum | null,
 ): AanvragenMogelijk {
   const uitgevoerd = onderzoekUitgevoerdOp !== null && onderzoekUitgevoerdOp <= aanvraagdatum;
   return aanvragenMogelijk(uitgevoerd ? onderzoekUitgevoerdOp : null, eindeOnderzoekstermijn, aanvraagdatum);
@@ -65,7 +66,7 @@ function alsKalenderdatum(tekst: string | undefined): Kalenderdatum | undefined 
 
 /**
  * Toetst de vorm van een registratie door de consulent (R-025): een voorziening, een weg uit de lijst en een dag van
- * ontvangst die een kalenderdatum is en niet na de peildatum ligt (V-E6). Of de voorziening in de lijst van de
+ * ontvangst die een kalenderdatum is en niet na de peildatum ligt (GC-134). Of de voorziening in de lijst van de
  * gemeente staat, toetst de use case.
  */
 export function toetsRegistratie(

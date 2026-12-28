@@ -1,0 +1,94 @@
+import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
+import {
+  jeugdaanvraag,
+  jeugdaanvraagBesluitPerPost,
+  jeugdaanvraagIngetrokken,
+  jeugdaanvraagIngetrokkenPerPost,
+  jeugdaanvraagMetBesluit,
+  jeugdaanvraagTeLaatVoorInstemmen,
+  jeugdaanvraagZonderInstemming,
+} from '../../../apps/portaal/src/voorbeelden/jeugdaanvraag.ts';
+import { geenJeugddocumenten, jeugddocumenten } from '../../../apps/portaal/src/voorbeelden/jeugddocumenten.ts';
+import { nietGevonden, ok, type Scherm } from '../scherm.ts';
+
+// Eén eigen aanvraag voor jeugdhulp (R-039).
+const adres = `/jeugd/aanvragen/${jeugdaanvraag.id}`;
+const AANVRAAG = `GET /api/portaal/jeugd/aanvragen/${jeugdaanvraag.id}`;
+const DOCUMENTEN = `${AANVRAAG}/documenten`;
+
+export const scherm: Scherm = {
+  titel: 'Aanvraag voor jeugdhulp',
+  wie: inwoner,
+  toestanden: [
+    {
+      naam: 'aanvraag',
+      beschrijving: 'Voor wie, wat, de hulpvraag en de uiterste beslisdatum',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraag), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByText('Er zijn nog geen documenten met u gedeeld.'),
+    },
+    {
+      naam: 'alsnog-instemmen',
+      beschrijving: 'De ouder stemde niet in: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-037)',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagZonderInstemming), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ik wil berichten in dit portaal krijgen' }),
+    },
+    {
+      naam: 'zonder-instemming',
+      beschrijving: 'De ouder stemde niet in en het besluit is vastgesteld: het komt per post',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagTeLaatVoorInstemmen), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByText(/^U krijgt het besluit per post, niet via dit portaal\./),
+    },
+    {
+      naam: 'met-document',
+      beschrijving: 'De gemeente deelde een document (R-042)',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraag), [DOCUMENTEN]: ok(jeugddocumenten) },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Informatie van school' }),
+    },
+    {
+      naam: 'met-besluit',
+      beschrijving: 'Het besluit is bekendgemaakt: de dag en een link naar het bericht (R-043)',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagMetBesluit), [DOCUMENTEN]: ok(jeugddocumenten) },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Lees het besluit' }),
+    },
+    {
+      naam: 'besluit-per-post',
+      beschrijving: 'Het besluit ging per post: de dag van versturen, en geen link naar een bericht (R-043)',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagBesluitPerPost), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByText('Per post verstuurd op'),
+    },
+    {
+      naam: 'ingetrokken',
+      beschrijving: 'De ouder trok de aanvraag in: de dag, en een link naar de bevestiging (R-049)',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagIngetrokken), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByText(/^U heeft deze aanvraag ingetrokken\./),
+    },
+    {
+      naam: 'ingetrokken-per-post',
+      beschrijving: 'Ingetrokken zonder instemming met het portaal: de bevestiging komt per post (R-049)',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagIngetrokkenPerPost), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByText(/^U heeft deze aanvraag ingetrokken\./),
+    },
+    {
+      naam: 'niet-gevonden',
+      beschrijving: 'Bestaat niet, of deze ouder mag nu niet meekijken (404)',
+      adres,
+      bff: { [AANVRAAG]: nietGevonden },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Aanvraag niet gevonden' }),
+    },
+    {
+      naam: 'fout',
+      beschrijving: 'De aanvraag kon niet worden opgehaald',
+      adres,
+      bff: { [AANVRAAG]: { status: 500 } },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/De aanvraag kon niet worden opgehaald/),
+    },
+  ],
+};

@@ -1,9 +1,11 @@
 # Concept-specificaties voor de kernhandelingen
 
 Concepten van Claude Code (2026-10-27) voor de drie kernhandelingen uit ADR-0006 (aanvulling
-2026-10-27), gemaakt van de voorbeelden in `../flows-walking-skeleton.md`. Concepten staan hier en niet in
-`tests/specificaties/`: die map is alleen-lezen voor Claude Code, zodat de agent de lat niet kan
-verlagen (ADR-0006). Cucumber leest deze map niet.
+2026-10-27), gemaakt van de voorbeelden in `../flows-walking-skeleton.md`. Cucumber leest deze map niet.
+
+**Sinds 2026-12-22** schrijft Claude Code specificaties direct in `tests/specificaties/`; de merge door Matthijs is de
+goedkeuring (ADR-0006, aanvulling 2026-12-22). Deze map is alleen nog voor een concept dat Matthijs eerst los wil
+lezen. Wat hieronder staat over verplaatsen en alleen-lezen, is hoe het tot die dag ging.
 
 **Stand 2026-10-28:** alle drie goedgekeurd door Matthijs en door hem verplaatst naar `tests/specificaties/`
 (herstelplan 3.2). De keuzes staan in het herstelplan. In `tests/scenarios.ts` zijn ze uitgesteld tot ze in 3.3
@@ -154,15 +156,39 @@ in de kop van elk bestand.
 (wat er veranderde, staat in ADR-0038, aanvulling C8) en de acceptatielaag is gebouwd; Matthijs keurt goed en
 verplaatst, met de 13 scenario's in `tests/scenarios.ts` in dezelfde commit.
 
+**Stand 2026-12-20:** één nieuw concept in deze map, van fase A van stap 10 (`../plan-stap-10.md`, stap A5). Er is
+nog niets gebouwd: de regels R-034 tot en met R-036 staan in `docs/context/archief/regels.md`, de concept-cases V-B1
+tot en met V-B8 en V-V1 tot en met V-V12 in `docs/context/archief/wacht-op-plan/`, en ADR-0040 en ADR-0041 zijn
+voorgesteld, nog niet besloten. Het bestand is gelezen met de Gherkin-parser van het project.
+
+| Bestand (in deze map) | Handeling | Regels | Scenario's | Stand |
+| --- | --- | --- | --- | --- |
+| `bewaren-en-vernietigen.feature` | De bewaartermijn bij de zaak, de vernietigingslijst met de controle, en vernietigen met de verklaring (stap 10) | R-034, R-035, R-036 | 15 | Concept ter goedkeuring |
+
 Nieuw bij deze concepten: Tara krijgt in Vlietdorp ook de rollen `toetser` en `besluitvormer`, Hanna in Heuvelstad
 `besluitvormer` (besluit 5 en 7; stap B1). Er komen geen nieuwe testgebruikers bij.
+
+**Stand 2026-12-22:** één nieuw concept in deze map, van stap J1 van Jeugd (`../plan-jeugd-als-tweede-domein.md`). Er is nog
+niets gebouwd: de regels R-037 tot en met R-046 staan in `docs/context/jeugd/regels.md`, de concept-cases V-J1 tot en met V-J24
+in `docs/context/jeugd/wacht-op-plan/`, ADR-0042 en ADR-0043 zijn besloten; ADR-0044 is voorgesteld. Het
+bestand is gelezen met de Gherkin-parser van het project. De personen in dit bestand zijn nieuw; welke testgebruikers het worden, kiest
+stap J3.
+
+| Bestand (in deze map) | Handeling | Regels | Scenario's | Stand |
+| --- | --- | --- | --- | --- |
+| `jeugdhulp-aanvragen.feature` | Jeugdhulp aanvragen voor een kind, van de aanvraag tot het gesloten dossier, met de weigeringen | R-037 tot en met R-046 | 16 | Concept ter goedkeuring |
+
+**Stand 2026-12-23:** deze map is leeg op deze README na. De laatste drie concepten zijn goedgekeurd door Matthijs en staan in
+`tests/specificaties/`: `toewijzing-naar-aanbieder.feature` (2026-12-16, 13 scenario's), `bewaren-en-vernietigen.feature`
+(2026-12-21, 15 scenario's) en `jeugdhulp-aanvragen.feature` (2026-12-22). ADR-0040, ADR-0041 en ADR-0044 zijn besloten, en wat
+hierboven "nog niets gebouwd" en "Concept ter goedkeuring" heet, is gebouwd en goedgekeurd.
 
 ## Overnemen
 
 1. Matthijs leest elk scenario na: klopt het gedrag, ontbreekt er iets, staat er iets dat niet hoort?
    Een scenario mag eruit of erbij; dit is een voorstel.
-2. Hij verplaatst het bestand naar `tests/specificaties/` en vervangt de kopregel "CONCEPT ..." door
-   "Goedgekeurd door Matthijs, <datum>".
+2. Claude Code verplaatst het bestand naar `tests/specificaties/` en haalt de kopregel "CONCEPT ..." weg. De merge
+   is de goedkeuring.
 3. Claude Code zet de scenario's in `tests/scenarios.ts` (uitgevoerd of uitgesteld, met reden) en bouwt
    de DSL, de drivers en de stappen. Wat nog niet via de browser kan, komt in `ALLEEN_VIA_DE_API`.
 

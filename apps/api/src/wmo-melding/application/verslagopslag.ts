@@ -1,9 +1,11 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Afhandeling } from '../domain/correctie.js';
 import type { Reactie } from '../domain/reactie.js';
 import type { Onderwerp } from '../domain/verslag.js';
 import type { MeldingGegevens } from './poorten.js';
+import type { Termijnfeiten } from './zaakkop.js';
 
 // Poort voor het verslag (R-011 t/m R-014; ADR-0028): alles in één transactie in de database van één
 // gemeente. Het concept mag de consulent bijwerken; verstrekte versies (bouwstap D1b), reacties en
@@ -12,6 +14,7 @@ import type { MeldingGegevens } from './poorten.js';
 export interface OpgeslagenConcept {
   readonly verslag: string;
   /** ISO-tijdstip. */
+  readonly conceptversie: number;
   readonly bijgewerkt: string;
   readonly bijgewerktDoor: string;
   /** Alleen de onderwerpen die in het concept staan; de use case vult aan tot zeven. */
@@ -45,6 +48,8 @@ export interface NieuwCorrectieverzoek {
   readonly tekst: string;
   /** ISO-tijdstip. */
   readonly ingediendOp: string;
+  /** De sleutel van de inzending uit het portaal (ADR-0046); zonder sleutel leeg. */
+  readonly inzending?: string | undefined;
 }
 
 /**
@@ -93,6 +98,10 @@ export interface Verslagopslag {
    * verse stand. Geeft de melding, of undefined als die er niet is.
    */
   vergrendelMelding(id: string): Promise<MeldingGegevens | undefined>;
+  /** Van wie de zaak is, voor haar consulent (R-052). Pas na de toets van de toegang. */
+  wieIsCliënt(melding: string): Promise<PersoonInHetKort | null>;
+  /** Wat de termijn in de kop van de zaak nodig heeft (R-052). Pas na de toets van de toegang. */
+  termijnfeiten(melding: string): Promise<Termijnfeiten>;
   /** Het ID van het verslag bij deze melding, of undefined als er nog geen is. */
   verslagVan(melding: string): Promise<string | undefined>;
   /** Maakt de kop aan als die er nog niet is; geeft het ID van het verslag bij de melding. */
@@ -118,6 +127,8 @@ export interface Verslagopslag {
   /** De correctieverzoeken bij het verslag, oplopend op het tijdstip van indienen. */
   correctieverzoeken(verslag: string): Promise<OpgeslagenCorrectieverzoek[]>;
   correctieverzoek(id: string): Promise<OpgeslagenCorrectieverzoek | undefined>;
+  /** Het verzoek dat met deze sleutel binnenkwam, ook als het bij een ander verslag hoort (ADR-0046). */
+  correctieverzoekBijInzending(inzending: string): Promise<OpgeslagenCorrectieverzoek | undefined>;
   voegCorrectieverzoekToe(verzoek: NieuwCorrectieverzoek): Promise<void>;
   /** Een taak `correctieverzoek` bij de melding, zonder eigenaar: die wordt afgeleid (ADR-0029). */
   voegCorrectietaakToe(melding: string, correctieverzoek: string): Promise<void>;

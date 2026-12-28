@@ -1,0 +1,43 @@
+/* De kop van een zaak met de tabbladen (Zaakkop.tsx), op elk scherm van een zaak gelijk (AUD-060). */
+.zaakkop {
+  margin-block-end: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.zaakkop__regel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-block: 0.75rem 0.25rem;
+}
+
+/* Een zaaknummer breekt niet af na het streepje. */
+.zaakkop__nummer {
+  white-space: nowrap;
+}
+
+.zaakkop__stand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.zaakkop :is(h1, dl, dd, p) {
+  margin: 0;
+}
+
+.zaakkop__rechts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-inline-start: auto;
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+}
+
+@media (max-width: 30rem) {
+  .zaakkop__rechts {
+    margin-inline-start: 0;
+  }
+}

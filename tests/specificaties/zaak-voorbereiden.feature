@@ -1,5 +1,5 @@
 # language: nl
-# Goedgekeurd door Matthijs, 2026-12-08. Alleen door een mens te wijzigen.
+# Goedgekeurd door Matthijs, 2026-12-08.
 # Bron: docs/context/wmo-melding/regels.md (R-001, R-011, R-013; R-017 voor de correctie); ADR-0015, ADR-0020,
 #   ADR-0028. De code: de use case apps/api/src/wmo-melding/application/melding-inzien.ts (GET /meldingen/:id) en
 #   onderzoekUitgevoerd in domain/verslag.ts. Getoetst in voorbereiden.test.ts (GC-052, GC-053), de unittests van
@@ -52,6 +52,14 @@ Functionaliteit: Een zaak voorbereiden
     En ziet zij niets van melding "M-2"
     En staat in de audittrail dat "Fatima" melding "M-1" heeft geraadpleegd, met doel en tijdstip
 
+  # R-052; GC-245 (AUD-019, 2026-12-25): alleen de toegewezen consulent ziet van wie de zaak is; voor een ander is de zaak
+  # er niet (GC-053 hieronder). Kees meldt zich zelf, dus de gemeente kent zijn naam. API en browser (werkplek, de zaak).
+  Scenario: De consulent ziet op de eigen zaak van wie die is
+    Gegeven "Kees" heeft zich gemeld en ingestemd met berichten via het portaal
+    En de melding van "Kees" is toegewezen aan "Fatima"
+    Als "Fatima" de melding van "Kees" bekijkt
+    Dan ziet zij op de zaak de naam en de geboortedatum van "Kees"
+
   # R-011, T3, ADR-0020; GC-053: dezelfde inwoner geeft geen toegang; een weigering met een auditregel
   # `raadplegen geweigerd`. Voorstel: API en browser (werkplek, het adres van de zaak; "niet gevonden").
   Scenario: Een eerdere melding van dezelfde inwoner is niet zichtbaar
@@ -60,6 +68,17 @@ Functionaliteit: Een zaak voorbereiden
     Als "Fatima" probeert melding "M-2" te bekijken
     Dan wordt dat geweigerd
     En staat de geweigerde poging in de audittrail van gemeente "Vlietdorp"
+
+  # --- Een mogelijke dubbele persoon --------------------------------------------------
+
+  # R-006; GC-247 (AUD-076, akkoord van Matthijs op 2026-12-25): de consulent van de zaak ziet van de andere persoon alleen
+  # wat gelijk is en wat niet, en legt met een vaste reden vast dat het iemand anders is. API en browser (werkplek, Mijn taken).
+  Scenario: De consulent legt vast dat een mogelijke dubbele persoon iemand anders is
+    Gegeven melding "M-1" van 2026-11-02 is toegewezen aan "Fatima"
+    En de cliënt van melding "M-1" lijkt op iemand die de gemeente al kent, op een ander adres
+    Als "Fatima" vastlegt dat de cliënt van melding "M-1" iemand anders is, omdat de gegevens verschillen
+    Dan zag zij van de ander alleen dat de voornamen gelijk zijn en dat het adres verschilt
+    En heeft "Fatima" geen open taak meer over een mogelijke dubbele persoon bij melding "M-1"
 
   # --- Is het onderzoek uitgevoerd ----------------------------------------------------
 

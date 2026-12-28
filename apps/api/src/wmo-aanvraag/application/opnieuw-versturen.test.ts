@@ -2,16 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../gemeente/gemeente.js';
 import type { BrpPersoon } from '../../personen/application/brp.js';
 import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
-import { MeldingBezet } from '../../wmo-melding/application/melding-bezet.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
-import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
-import type { Toewijzingsbericht } from '../domain/toewijzingsbericht.js';
-import { type Berichtenformaat, OngeldigBericht } from './berichtenformaat.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Toewijzingsbericht } from '../../berichtenverkeer/domain/toewijzingsbericht.js';
+import { OngeldigBericht } from '../../berichtenverkeer/application/berichtenformaat.js';
+import type { Berichtenformaat } from './berichtenformaat.js';
 import { BeschikkingGeweigerd } from './dossier.js';
 import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
 import { OPNIEUW_VERSTUURD_VELDEN, OpnieuwVersturenKanNiet, ToewijzingOpnieuwVersturen } from './opnieuw-versturen.js';
 
-// Concept-cases V-K11 en V-K12 (docs/context/wmo-aanvraag/wacht-op-plan/): opnieuw versturen (R-033). Gemeente
+// Concept-cases GC-168 en GC-169 (docs/context/wmo-aanvraag/golden-cases/): opnieuw versturen (R-033). Gemeente
 // Vlietdorp; ID's synthetisch [A]. M-1 is van Kees (P-1), toegewezen aan C-15 (Fatima) en afgerond: de beschikking is
 // op 2027-02-15 om 11:00 bekendgemaakt. Toewijzing TW-1 heeft toewijzingsnummer 7; bericht UB-1 (identificatie 41) is
 // op 2027-02-16 afgekeurd, en er is een open taak TAAK-1 `retourbericht`. Fatima verstuurt opnieuw op 2027-02-17.
@@ -44,6 +45,7 @@ function opzet() {
   opslag.meldingen = [
     {
       id: 'M-1',
+      zaaknummer: '2027-000001',
       meldingsdatum: '2027-01-11',
       toegewezenAan: 'C-15',
       status: 'afgerond',
@@ -130,7 +132,7 @@ const fout = async (belofte: Promise<unknown>): Promise<unknown> =>
   );
 
 describe('R-033 opnieuw versturen', () => {
-  it('V-K11: een nieuw bericht met een andere identificatie en hetzelfde toewijzingsnummer; de taak is afgehandeld; één auditregel', async () => {
+  it('GC-168: een nieuw bericht met een andere identificatie en hetzelfde toewijzingsnummer; de taak is afgehandeld; één auditregel', async () => {
     const o = opzet();
 
     const antwoord = await o.opnieuw.verstuurOpnieuw(FATIMA, 'M-1', 'TAAK-1');
@@ -139,6 +141,7 @@ describe('R-033 opnieuw versturen', () => {
     expect(Object.keys(antwoord).sort()).toEqual([...OPNIEUW_VERSTUURD_VELDEN].sort());
     // 1. UB-2: een andere identificatie, dezelfde toewijzing, de dagtekening van vandaag.
     expect(o.opslag.uitgaand).toHaveLength(2);
+    expect(o.opslag.uitgaand[0]).toMatchObject({ id: 'UB-1', toewijzing: 'TW-1', identificatie: '41' });
     expect(o.opslag.uitgaand[1]).toMatchObject({
       id: 'UB-2',
       toewijzing: 'TW-1',
@@ -190,7 +193,7 @@ describe('R-033 opnieuw versturen', () => {
     expect(o.opslag.uitgaand).toHaveLength(2);
   });
 
-  it('V-K12: twee keer tegelijk: één nieuw bericht, de ander 409 met een auditregel; nog steeds één toewijzingsnummer', async () => {
+  it('GC-169: twee keer tegelijk: één nieuw bericht, de ander 409 met een auditregel; nog steeds één toewijzingsnummer', async () => {
     const o = opzet();
 
     const uitkomsten = await Promise.all([
@@ -204,7 +207,19 @@ describe('R-033 opnieuw versturen', () => {
     expect((geweigerd as OpnieuwVersturenKanNiet).reden).toBe('taak al afgehandeld');
     expect(o.opslag.uitgaand).toHaveLength(2);
     expect(o.opslag.taakafhandelingen).toHaveLength(1);
-    expect(o.opslag.toewijzingen.map((t) => t.toewijzingsnummer)).toEqual([7]);
+    // 1. Precies één nieuw bericht.
+    expect(o.opslag.uitgaand.map((u) => u.id)).toEqual(['UB-1', 'UB-2']);
+    // 3. De toewijzing heeft nog steeds één toewijzingsnummer.
+    expect(o.opslag.toewijzingen).toMatchObject([{ id: 'TW-1', toewijzingsnummer: 7 }]);
+    // 2. Het andere verzoek laat een auditregel van de weigering achter.
+    expect(o.opslag.audit.map((a) => a.regel)).toContainEqual({
+      actor: 'C-15',
+      actortype: 'medewerker',
+      handeling: 'opnieuw versturen geweigerd',
+      objecttype: 'toewijzing',
+      objectId: 'TW-1',
+      doel: 'besluit voorbereiden',
+    });
     expect(o.audit().sort()).toEqual([
       'C-15: opnieuw versturen geweigerd toewijzing TW-1 (besluit voorbereiden)',
       'C-15: opnieuw versturen toewijzing TW-1 (besluit voorbereiden)',
@@ -296,14 +311,17 @@ describe('R-033 opnieuw versturen', () => {
     }
   });
 
-  it('een bericht dat niet geldig is tegen de XSD: de handeling mislukt als geheel; de taak blijft open', async () => {
+  it('een bericht dat niet geldig is tegen de XSD: 422 met een auditregel; de taak blijft open (AUD-024)', async () => {
     const o = opzet();
     o.formaat.weiger = true;
 
-    expect(await fout(o.opnieuw.verstuurOpnieuw(FATIMA, 'M-1', 'TAAK-1'))).toBeInstanceOf(OngeldigBericht);
+    const geweigerd = await fout(o.opnieuw.verstuurOpnieuw(FATIMA, 'M-1', 'TAAK-1'));
+
+    expect(geweigerd).toBeInstanceOf(BeschikkingGeweigerd);
+    expect(geweigerd).toMatchObject({ reden: 'bericht niet geldig' });
     expect(o.opslag.uitgaand).toHaveLength(1);
     expect(o.opslag.taakafhandelingen).toEqual([]);
-    expect(o.opslag.audit).toEqual([]);
+    expect(o.audit()).toEqual(['C-15: opnieuw versturen geweigerd toewijzing TW-1 (besluit voorbereiden)']);
   });
 
   it('een bezette melding: MeldingBezet met de auditregel `... bezet`, niets geschreven (ADR-0033)', async () => {
@@ -313,5 +331,158 @@ describe('R-033 opnieuw versturen', () => {
     expect(await fout(o.opnieuw.verstuurOpnieuw(FATIMA, 'M-1', 'TAAK-1'))).toBeInstanceOf(MeldingBezet);
     expect(o.opslag.uitgaand).toHaveLength(1);
     expect(o.audit()).toEqual(['C-15: opnieuw versturen bezet melding M-1 (besluit voorbereiden)']);
+  });
+});
+
+describe('R-033 een taak retourbericht afhandelen zonder opnieuw te versturen (ADR-0038, aanvulling 2026-12-20)', () => {
+  const REDEN = 'Synthetische reden: de zorg is anders geregeld.';
+
+  it('met een reden: de taak is afgehandeld met de reden erbij, geen nieuw bericht, één auditregel zonder de reden', async () => {
+    const o = opzet();
+
+    const antwoord = await o.opnieuw.handelAfZonderVersturen(FATIMA, 'M-1', 'TAAK-1', { reden: `  ${REDEN} ` });
+
+    expect(antwoord).toEqual({ taak: 'TAAK-1', status: 'afgehandeld', opnieuwVerstuurd: false });
+    expect(Object.keys(antwoord).sort()).toEqual([...OPNIEUW_VERSTUURD_VELDEN].sort());
+    expect(o.opslag.taakafhandelingen).toEqual([{ taak: 'TAAK-1', door: 'C-15', tijdstip: OPNIEUW, reden: REDEN }]);
+    expect(o.opslag.uitgaand).toHaveLength(1);
+    expect(o.formaat.gemaakt).toEqual([]);
+    expect(o.brp.bevraagd).toBe(0);
+    expect(o.opslag.audit.map((a) => a.regel)).toEqual([
+      {
+        actor: 'C-15',
+        actortype: 'medewerker',
+        handeling: 'taak afhandelen',
+        objecttype: 'taak',
+        objectId: 'TAAK-1',
+        doel: 'besluit voorbereiden',
+      },
+    ]);
+    expect(JSON.stringify(o.opslag.audit)).not.toContain('Synthetische');
+  });
+
+  it('ook na uitblijven, en ook als er al een later bericht van de toewijzing is', async () => {
+    const o = opzet();
+    o.opslag.retouren.clear();
+    o.opslag.uitgaand.push({
+      ...o.opslag.uitgaand[0]!,
+      id: 'UB-9',
+      identificatie: '90',
+      aanleiding: 'opnieuw versturen',
+    });
+
+    expect((await o.opnieuw.handelAfZonderVersturen(FATIMA, 'M-1', 'TAAK-1', { reden: REDEN })).status).toBe(
+      'afgehandeld',
+    );
+    expect(o.opslag.uitgaand).toHaveLength(2);
+  });
+
+  it.each([
+    ['zonder reden', {}, 'reden ontbreekt'],
+    ['met een lege reden', { reden: '   ' }, 'reden ontbreekt'],
+    ['met een te lange reden', { reden: 'a'.repeat(501) }, 'reden te lang'],
+  ])('%s: 422 met een auditregel, de taak blijft open', async (_naam, invoer, reden) => {
+    const o = opzet();
+
+    const geweigerd = await fout(o.opnieuw.handelAfZonderVersturen(FATIMA, 'M-1', 'TAAK-1', invoer));
+
+    expect(geweigerd).toBeInstanceOf(BeschikkingGeweigerd);
+    expect((geweigerd as BeschikkingGeweigerd).reden).toBe(reden);
+    expect(o.opslag.taakafhandelingen).toEqual([]);
+    expect(o.audit()).toEqual(['C-15: taak afhandelen geweigerd taak TAAK-1 (besluit voorbereiden)']);
+  });
+
+  it('een taak niet verzonden: opnieuw versturen 409, geen nieuw bericht; afhandelen met een reden kan wel (R-032)', async () => {
+    const o = opzet();
+    // Het bericht is nog door geen keten aangenomen: de verzender biedt het zelf opnieuw aan.
+    o.opslag.retouren.clear();
+    o.opslag.retourtaken = [{ id: 'TAAK-1', melding: 'M-1', uitgaandBericht: 'UB-1', aanleiding: 'niet verzonden' }];
+
+    const geweigerd = await fout(o.opnieuw.verstuurOpnieuw(FATIMA, 'M-1', 'TAAK-1'));
+
+    expect(geweigerd).toBeInstanceOf(OpnieuwVersturenKanNiet);
+    expect((geweigerd as OpnieuwVersturenKanNiet).reden).toBe('bericht nog niet verzonden');
+    expect(o.opslag.uitgaand.map((b) => b.id)).toEqual(['UB-1']);
+    expect(o.opslag.taakafhandelingen).toEqual([]);
+    expect(o.audit()).toEqual(['C-15: opnieuw versturen geweigerd toewijzing TW-1 (besluit voorbereiden)']);
+
+    o.opslag.audit = [];
+    await o.opnieuw.handelAfZonderVersturen(FATIMA, 'M-1', 'TAAK-1', { reden: REDEN });
+
+    expect(o.opslag.taakafhandelingen).toMatchObject([{ taak: 'TAAK-1', door: 'C-15' }]);
+    expect(o.opslag.uitgaand.map((b) => b.id)).toEqual(['UB-1']);
+  });
+
+  it('een open taak niet verzonden waarvan het bericht intussen is afgekeurd: opnieuw versturen kan (AUD-023)', async () => {
+    const o = opzet();
+    o.opslag.retourtaken = [{ id: 'TAAK-1', melding: 'M-1', uitgaandBericht: 'UB-1', aanleiding: 'niet verzonden' }];
+
+    const antwoord = await o.opnieuw.verstuurOpnieuw(FATIMA, 'M-1', 'TAAK-1');
+
+    expect(antwoord).toEqual({ taak: 'TAAK-1', status: 'afgehandeld', opnieuwVerstuurd: true });
+    expect(o.opslag.uitgaand.map((b) => [b.id, b.identificatie, b.aanleiding])).toEqual([
+      ['UB-1', '41', 'bekendmaking'],
+      ['UB-2', '42', 'opnieuw versturen'],
+    ]);
+  });
+
+  it('en is het intussen goedgekeurd, dan gaat er geen bericht uit en is de taak klaar', async () => {
+    const o = opzet();
+    o.opslag.retouren.set('UB-1', 'goedgekeurd');
+    o.opslag.retourtaken = [{ id: 'TAAK-1', melding: 'M-1', uitgaandBericht: 'UB-1', aanleiding: 'niet verzonden' }];
+
+    expect((await o.opnieuw.verstuurOpnieuw(FATIMA, 'M-1', 'TAAK-1')).opnieuwVerstuurd).toBe(false);
+    expect(o.opslag.uitgaand).toHaveLength(1);
+  });
+
+  it('de taak is al afgehandeld: 409 met een auditregel; de eerste afhandeling blijft', async () => {
+    const o = opzet();
+    await o.opnieuw.verstuurOpnieuw(FATIMA, 'M-1', 'TAAK-1');
+    o.opslag.audit = [];
+
+    const geweigerd = await fout(o.opnieuw.handelAfZonderVersturen(FATIMA, 'M-1', 'TAAK-1', { reden: REDEN }));
+
+    expect(geweigerd).toBeInstanceOf(OpnieuwVersturenKanNiet);
+    expect((geweigerd as OpnieuwVersturenKanNiet).reden).toBe('taak al afgehandeld');
+    expect(o.opslag.taakafhandelingen).toEqual([{ taak: 'TAAK-1', door: 'C-15', tijdstip: OPNIEUW }]);
+    expect(o.audit()).toEqual(['C-15: taak afhandelen geweigerd taak TAAK-1 (besluit voorbereiden)']);
+  });
+
+  it('twee keer tegelijk: één afhandeling, de ander 409', async () => {
+    const o = opzet();
+
+    const uitkomsten = await Promise.all([
+      fout(o.opnieuw.handelAfZonderVersturen(FATIMA, 'M-1', 'TAAK-1', { reden: REDEN })),
+      fout(o.opnieuw.verstuurOpnieuw(FATIMA, 'M-1', 'TAAK-1')),
+    ]);
+
+    expect(uitkomsten.filter((u) => u === undefined)).toHaveLength(1);
+    expect(uitkomsten.find((u) => u !== undefined)).toBeInstanceOf(OpnieuwVersturenKanNiet);
+    expect(o.opslag.taakafhandelingen).toHaveLength(1);
+  });
+
+  it('een andere consulent, een teamleider, een onbekende melding of taak: niet gevonden, met een auditregel; de toegang gaat voor de reden', async () => {
+    const o = opzet();
+
+    expect(await fout(o.opnieuw.handelAfZonderVersturen(DAAN, 'M-1', 'TAAK-1', {}))).toBeInstanceOf(
+      MeldingNietGevonden,
+    );
+    expect(await fout(o.opnieuw.handelAfZonderVersturen(TARA, 'M-1', 'TAAK-1', {}))).toBeInstanceOf(
+      MeldingNietGevonden,
+    );
+    expect(await fout(o.opnieuw.handelAfZonderVersturen(FATIMA, 'M-404', 'TAAK-1', {}))).toBeInstanceOf(
+      MeldingNietGevonden,
+    );
+    expect(await fout(o.opnieuw.handelAfZonderVersturen(FATIMA, 'M-1', 'TAAK-404', {}))).toBeInstanceOf(
+      MeldingNietGevonden,
+    );
+
+    expect(o.opslag.taakafhandelingen).toEqual([]);
+    expect(o.audit()).toEqual([
+      'C-16: taak afhandelen geweigerd melding M-1 (besluit voorbereiden)',
+      'T-1: taak afhandelen geweigerd melding M-1 (besluit voorbereiden)',
+      'C-15: taak afhandelen geweigerd melding M-404 (besluit voorbereiden)',
+      'C-15: taak afhandelen geweigerd melding M-1 (besluit voorbereiden)',
+    ]);
   });
 });

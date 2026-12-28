@@ -72,13 +72,14 @@ Optie B, met `jose`.
   `GEMEENTEN`.
 - Aanvulling (2026-11-12, #99): een nieuwe gemeente vraagt meer dan een realm en een regel in
   `GEMEENTEN`. De lijst blijft bewust handwerk: de eigenaar koos ervoor de plekken alleen te
-  documenteren. Nu zijn dit de plekken [F]:
+  documenteren. Dit zijn de plekken (bijgewerkt op 2026-12-25, AUD-050) [F]:
   - een realm-bestand in `infra/keycloak/realms/`, en dat bestand in de lijst van de configmap
     `keycloak-realms` in `infra/k8s/base/basis/kustomization.yaml`;
-  - `infra/compose/init/01-gemeenten.sh`: een regel `maak_gemeente` (database, `app_<naam>` en
-    `kennisgever_<naam>`);
-  - `infra/compose/docker-compose.yml`: `APP_<NAAM>_PASSWORD` en `KENNISGEVER_<NAAM>_PASSWORD`
-    bij postgres, en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD` bij de objectopslag; dezelfde wachtwoorden
+  - `infra/compose/init/01-gemeenten.sh`: een regel `maak_gemeente` (de database en de rollen
+    `app_<naam>`, `kennisgever_<naam>`, `teambeheer_<naam>`, `ketenverzender_<naam>` en `vernietiger_<naam>`). Dit
+    script draait alleen bij een leeg volume;
+  - `infra/compose/docker-compose.yml`: `APP_`, `KENNISGEVER_`, `TEAMBEHEER_`, `KETENVERZENDER_` en
+    `VERNIETIGER_<NAAM>_PASSWORD` bij postgres, en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD` bij de objectopslag; dezelfde wachtwoorden
     in `.env` (`scripts/lokaal.sh` vult `.env` aan uit `.env.example`);
   - `GEMEENTEN` in `infra/k8s/base/platform/kustomization.yaml`, in `scripts/cluster/gedeeld.sh`
     (daaruit maakt `op.sh` de wegwerpsecrets per gemeente) en de standaard in `scripts/lokaal.sh`;
@@ -86,7 +87,13 @@ Optie B, met `jose`.
     de gemeenten bij naam noemen;
   - voor de demo en het portaal: demomeldingen in `scripts/lokaal.sh` (anders "geen
     demomeldingen") en testinwoners in de gesimuleerde BRP
-    (`apps/api/src/personen/adapters/gesimuleerde-brp.ts`).
+    (`apps/api/src/personen/adapters/gesimuleerde-brp.ts`);
+  - de inrichting: een bestand zoals `infra/inrichting/polderveen.json`, en na de migraties
+    `pnpm --filter @uitvoeringsplatform/api inrichten <gemeente> <bestand.json> --voer-uit` (ADR-0051, aanvulling 2026-12-25). Daarin
+    staan de teams, de instelling van de gemeente, voorzieningen, aanbieders, producten, bewaarcategorieën, verdeelregels en het beleid van
+    Inkomen; de landelijke bedragen zet `normen infra/normen/inkomen.json --voer-uit` erin (ADR-0048). De leden van
+    een team voegt de beheerder toe in de werkplek (R-023). Zonder deze stap is de inrichting leeg: de migraties 0029, 0032, 0037, 0049,
+    0053, 0067 en 0068 vullen haar alleen voor de twee gemeenten van toen, en een nieuwe migratie noemt geen gemeente bij naam.
 - Negatief: inloggen in de werkplek (OIDC met PKCE) en lokale wachtwoorden voor ontwikkelaars
   zijn nog niet geregeld.
 - [Q] Werkt een latere IdP van Centric met een issuer per gemeente of met één issuer? Dan is de
@@ -98,6 +105,8 @@ Optie B, met `jose`.
 - Status: besloten (Matthijs, 2026-12-05: besluit 3 in `docs/ontwerp/plan-vervolg-in-sporen.md`).
 - Aanleiding [F]: de readinessProbe van de API in het cluster vroeg `GET /health`, en die raakt geen database
   (ADR-0010). Een API zonder werkende database kreeg zo toch verkeer.
+- _Sinds de aanvulling van 2026-12-23 is de API gereed zolang minstens één gemeente te bedienen is; wat hieronder over "elke
+  database" staat, geldt niet meer._
 - Besluit [F]: `GET /gereed`, met `@Publiek()`, zonder token en zonder gemeente. Ze vraagt de database van elke
   gemeente `select 1`, met de eigen verbinding en de eigen rol, en wacht per database hoogstens 2 seconden
   (`GemeenteDatabases.nietBereikbaar`). Per gemeente loopt hoogstens één vraag tegelijk: hangt een database, dan
@@ -120,3 +129,42 @@ Optie B, met `jose`.
   wel, want de BFF van de werkplek zet elk pad behalve `/api/portaal/*` door, ook `/api/gereed`. Een ingelogde
   medewerker leert daar niets meer dan hierboven staat._
 - Omkeerbaarheid: hoog. De probe terug op `/health` en de route weghalen. [F]
+
+## Aanvulling (2026-12-23): een storing bij één gemeente blijft bij die gemeente
+
+- Status: besloten (Matthijs, 2026-12-23: "Ja, met schemacontrole"; bevindingen AUD-007 en AUD-048 van de platformaudit).
+- Aanleiding [F]: viel de database van één gemeente weg, dan gaf `/gereed` 503 en haalde Kubernetes de API na drie probes uit de
+  Service. Alle gemeenten waren dan onbereikbaar, terwijl een rechtstreeks verzoek voor een andere gemeente nog 200 gaf. Elke pod
+  deelt dezelfde databases, dus uit dienst gaan lost voor de gemeente met de storing niets op. Andersom bleef de API gereed als het
+  schema van een gemeente achterliep op de code: die gemeente kreeg dan een 500 op elk scherm dat een nieuwe tabel gebruikt.
+- Besluit [F]:
+  - `GET /gereed` geeft 200 zolang minstens één gemeente te bedienen is, en 503 als er geen enkele is. Het antwoord blijft
+    `gereed` of `niet gereed`: ook een gedeeltelijke storing staat er niet in. `GET /health` blijft zoals hij is.
+  - De stand per gemeente is intern (`Beschikbaarheid`): `beschikbaar`, `onbereikbaar` of `schema loopt achter`. De log meldt
+    elke verandering één keer, met de gemeente, en apart dat geen enkele gemeente te bedienen is en dat dat voorbij is.
+  - Is er geen verbinding met de database te krijgen, dan krijgt een verzoek van die gemeente 503 met `Retry-After: 30` en een
+    neutrale tekst, geen 500. Een verzoek wacht hoogstens 7 seconden op een verbinding: langer dan `lock_timeout` (5), en met de
+    controle van het schema (2) erbij korter dan de 10 seconden die de BFF wacht.
+  - De app leest als `app_<gemeente>` de naam van de laatste migratie (migratie 0056: leesrecht op die ene kolom, geen
+    persoonsgegevens). Is die ouder dan de laatste migratie die de code kent, dan krijgt elk verzoek van die gemeente 503
+    (`BeschikbaarGuard`, na de guards voor token en rol). Is die nieuwer, dan werkt de gemeente en waarschuwt de log.
+- Bij een uitrol [F]: start nieuwe code vóór de migratie, dan is geen enkele gemeente te bedienen, wordt de nieuwe pod niet gereed
+  en blijft de oude in dienst. Zijn sommige gemeenten al gemigreerd, dan wordt hij wel gereed en krijgen de andere 503 tot hun
+  migratie klaar is. Eerst migreren en dan uitrollen blijft dus nodig.
+- Wat iemand van buiten leert [F]: niets nieuws. Zonder token is alleen te zien of er een gemeente te bedienen is. De 503 per gemeente
+  krijgt alleen wie een geldig token van die gemeente heeft, zonder reden en zonder naam. Geen persoonsgegevens, dus geen
+  auditregel; een verzoek dat de database niet haalt, raadpleegt ook niets.
+- Overwogen: pas uit dienst bij meer dan de helft van de gemeenten (een grens zonder grond, en een pod minder helpt ook dan niet),
+  en een API per gemeente (scheidt meer, maar vraagt per gemeente een uitrol; niet nodig voor dit probleem).
+- Blijft open:
+  - Niemand krijgt bericht van de logregel; dat is AUD-009.
+  - De vaste volgorde van uitrollen en een schemawijziging in twee stappen zijn niet geregeld: AUD-048 is daarvoor deels open. De
+    controle ziet alleen de naam van de laatste migratie, niet of het schema daarna met de hand is veranderd.
+  - Een schema dat tijdens het draaien ouder wordt, ziet de API bij de volgende probe (vijf seconden); tot dan kan een verzoek
+    nog 500 geven. Een verbinding die midden in een verzoek wegvalt, geeft dat ene verzoek een 500.
+  - De kennisgever en de ketenverzender doen de gemeenten na elkaar (AUD-049).
+  - De schermen zeggen bij elke 503 dat het "even bezet" is, met het aantal seconden. Een eigen tekst voor een storing is er niet.
+- Borging [F]: `beschikbaarheid.test.ts`, `gezondheid.controller.test.ts`, `guards.test.ts`; `uitval-van-een-gemeente.integratie.test.ts`
+  (de hele API met een database die wegvalt, hangt en terugkomt); `migratie-0056.integratie.test.ts`; en in de job `cluster`
+  `scripts/cluster/oefen-uitval.sh`, langs nginx, BFF en Service.
+- Omkeerbaarheid: hoog. De voorwaarde in `GereedheidController` en de guard; het leesrecht kan terug met `down`. [F]

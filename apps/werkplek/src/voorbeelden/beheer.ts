@@ -11,18 +11,53 @@ const TARA = '1a2b3c4d-0000-4000-8000-000000000001';
 const FATIMA = '1a2b3c4d-0000-4000-8000-000000000002';
 const ZONDER_NAAM = '1a2b3c4d-0000-4000-8000-000000000004';
 
-/** Twee teams: Noord met een teamleider en twee consulenten (één zonder naam), en Anker nog zonder leden. */
+/** Twee teams: Noord met een teamleider en twee consulenten (één zonder naam, die ook nog nooit inlogde), en Anker nog zonder leden. */
 export const beheerTeams: BeheerTeams = {
   teams: [
-    { id: 'anker', naam: 'Anker', leden: [] },
+    { id: 'anker', naam: 'Anker', domein: 'wmo', ontvangtNieuweZaken: false, leden: [] },
     {
       id: 'noord',
       naam: 'Team Noord',
+      domein: 'wmo',
+      ontvangtNieuweZaken: true,
       leden: [
-        { medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent' },
-        { medewerker: TARA, naam: 'Tara Synthetisch', rol: 'teamleider' },
-        { medewerker: ZONDER_NAAM, naam: null, rol: 'consulent' },
+        { medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent', ingelogd: true },
+        { medewerker: TARA, naam: 'Tara Synthetisch', rol: 'teamleider', ingelogd: true },
+        { medewerker: ZONDER_NAAM, naam: null, rol: 'consulent', ingelogd: false },
       ],
+    },
+  ],
+};
+
+/** Een team van de Wmo en een team van Jeugd (ADR-0042), elk met de rollen van het eigen domein. */
+export const teamsVanTweeDomeinen: BeheerTeams = {
+  teams: [
+    {
+      id: 'jeugd',
+      naam: 'Team Jeugd',
+      domein: 'jeugd',
+      ontvangtNieuweZaken: true,
+      leden: [
+        {
+          medewerker: '1a2b3c4d-0000-4000-8000-000000000011',
+          naam: 'Jasmijn Synthetisch',
+          rol: 'jeugdconsulent',
+          ingelogd: true,
+        },
+        {
+          medewerker: '1a2b3c4d-0000-4000-8000-000000000012',
+          naam: 'Joost Synthetisch',
+          rol: 'jeugdteamleider',
+          ingelogd: false,
+        },
+      ],
+    },
+    {
+      id: 'noord',
+      naam: 'Team Noord',
+      domein: 'wmo',
+      ontvangtNieuweZaken: true,
+      leden: [{ medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent', ingelogd: true }],
     },
   ],
 };

@@ -1,5 +1,6 @@
-import { eersteWerkdagVanaf, type GeenWerkdag, geenWerkdagVolgensAtw } from '../../wmo-melding/domain/feestdagen.js';
-import { type Kalenderdatum, formatteerLang, plusDagen } from '../../wmo-melding/domain/kalenderdatum.js';
+import type { GeenWerkdag } from '../../kalender/domain/feestdagen.js';
+import { type Kalenderdatum, formatteerLang } from '../../kalender/domain/kalenderdatum.js';
+import { zesWekenVanaf } from '../../kalender/domain/zes-weken.js';
 import type { Voorziening } from './aanvraag.js';
 import {
   type Conceptinhoud,
@@ -11,16 +12,16 @@ import {
 
 // R-030 Vaststellen en bekendmaken (docs/context/wmo-aanvraag/regels.md; ADR-0037).
 // - B-007, Awb art. 3:40 en 3:41 lid 1 [F]: een besluit werkt pas na bekendmaking, door toezending aan de aanvrager.
-//   Daarom één handeling [P] (besluit 4): wat is vastgesteld, is ook bekendgemaakt.
+//   Via het portaal is dat één handeling [P] (besluit 4): wat is vastgesteld, is ook bekendgemaakt. Stemde de cliënt
+//   daar niet mee in (art. 2:8 [F]), dan gaat de beschikking per post: vaststellen legt de tekst vast, en de dag van
+//   verzending maakt haar bekend [P] (besluit van 2026-12-23; ADR-0037, aanvulling).
 // - B-007, Awb art. 3:45, 3:46, 3:47 lid 1 en 10:10 [F]: de rechtsmiddelen, de motivering, het wettelijk voorschrift
 //   en namens wie staan in het besluit. Geen naam van een medewerker [P] (besluit 6).
 // - B-007, Awb art. 6:7 en 6:8 lid 1 [F]: de bezwaartermijn is zes weken en begint de dag na de bekendmaking.
-// - De dagtekening is de dag van bekendmaken in Nederlandse tijd [P]. De laatste dag van de bezwaartermijn voor de
-//   kennisgeving [A]: de dagtekening plus 42 dagen, verschoven volgens B-006, Atw art. 1 lid 1; [Q] voor de
+// - De dagtekening is de dag van vaststellen in Nederlandse tijd [P]. De laatste dag van de bezwaartermijn voor de
+//   kennisgeving [A]: de dag van bekendmaken plus 42 dagen, verschoven volgens B-006, Atw art. 1 lid 1; [Q] voor de
 //   juridische toets (R-030).
 // Het domein leest de klok niet: de dag van bekendmaken komt binnen als parameter.
-
-const ZES_WEKEN_IN_DAGEN = 42;
 
 export interface Bezwaartermijn {
   readonly regel: 'R-030';
@@ -34,24 +35,23 @@ export interface Bezwaartermijn {
   readonly bronnen: readonly string[];
 }
 
-/** [A] De laatste dag van de bezwaartermijn (concept-case V-E23). Buiten de feestdagentabel een fout (ADR-0015). */
+/** [A] De laatste dag van de bezwaartermijn (concept-case GC-151). Buiten de feestdagentabel een fout (ADR-0015). */
 export function bepaalBezwaartermijn(dagVanBekendmaken: Kalenderdatum): Bezwaartermijn {
-  const zesWekenNaBekendmaken = plusDagen(dagVanBekendmaken, ZES_WEKEN_IN_DAGEN);
-  const reden = geenWerkdagVolgensAtw(zesWekenNaBekendmaken);
+  const { zesWekenErna, laatsteDag, verschuiving } = zesWekenVanaf(dagVanBekendmaken);
   return {
     regel: 'R-030',
     dagVanBekendmaken,
-    zesWekenNaBekendmaken,
-    laatsteDag: eersteWerkdagVanaf(zesWekenNaBekendmaken),
-    verschuiving: reden === null ? null : { van: zesWekenNaBekendmaken, reden },
-    bronnen: reden === null ? ['B-007'] : ['B-007', 'B-006'],
+    zesWekenNaBekendmaken: zesWekenErna,
+    laatsteDag,
+    verschuiving,
+    bronnen: verschuiving === null ? ['B-007'] : ['B-007', 'B-006'],
   };
 }
 
 /** Wat er moet zijn om vast te stellen: de delen van de consulent (R-028) en de ondertekening uit de configuratie. */
 export type OntbrekendDeel = VerplichtDeel | 'functie' | 'mandaatbesluit';
 
-/** Wat ontbreekt om vast te stellen (R-030 punt 3; concept-case V-E18); leeg als alles er is. */
+/** Wat ontbreekt om vast te stellen (R-030 punt 3; concept-case GC-146); leeg als alles er is. */
 export function ontbreektVoorVaststellen(
   inhoud: Conceptinhoud,
   ondertekening: { readonly functie: string | null; readonly mandaatbesluit: string | null },
@@ -63,36 +63,43 @@ export function ontbreektVoorVaststellen(
   ];
 }
 
-export type RedenNietVaststellen = 'niet aangeboden' | 'toets ontbreekt' | 'teruggestuurd';
+export type RedenNietVaststellen = 'niet aangeboden' | 'toets ontbreekt' | 'teruggestuurd' | 'aanbieding vervallen';
 
 /**
  * R-030 punt 2: vaststellen kan alleen als de laatste versie is aangeboden en, waar de gemeente toetst, is
  * goedgekeurd en daarna niet veranderd. Dat is precies de stand `wacht op vaststellen` (R-029). Geeft de reden
- * waarom het niet kan, of null. `bekendgemaakt` is geen weigering op de inhoud maar een conflict; dat toetst de
- * use case eerder.
+ * waarom het niet kan, of null. Al vastgesteld, `bekendgemaakt`, `ingetrokken` en `aanbieding vervallen` zijn geen weigering op de
+ * inhoud maar een conflict; die toetst de use case eerder.
  */
 export function redenNietVaststellen(stand: Stand | null): RedenNietVaststellen | null {
   switch (stand) {
     case 'wacht op vaststellen':
+    case 'vastgesteld, nog te versturen':
     case 'bekendgemaakt':
+    case 'ingetrokken':
       return null;
     case 'wacht op toets':
       return 'toets ontbreekt';
     case 'teruggestuurd':
       return 'teruggestuurd';
+    case 'aanbieding vervallen':
+      return 'aanbieding vervallen';
     case 'concept':
     case null:
       return 'niet aangeboden';
   }
 }
 
+/** [F] B-007 art. 2:8 en 3:41: via het portaal alleen met instemming van de cliënt, en anders per post. */
+export type Bekendmakingskanaal = 'portaal' | 'post';
+
 /**
- * De beschikking zoals ze is vastgesteld en bekendgemaakt: de volledige tekst uit het sjabloon als momentopname. Ze
- * verandert daarna nooit (R-030). Zonder naam of ID van een medewerker (besluit 6; concept-case V-E28).
+ * De beschikking zoals ze is vastgesteld: de volledige tekst uit het sjabloon als momentopname. Ze
+ * verandert daarna nooit (R-030). Zonder naam of ID van een medewerker (besluit 6; concept-case GC-156).
  */
 export interface Beschikkingtekst {
   readonly sjabloonversie: string;
-  /** De dag van bekendmaken, in Nederlandse tijd. */
+  /** De dag van vaststellen, in Nederlandse tijd; via het portaal ook de dag van bekendmaken. */
   readonly dagtekening: Kalenderdatum;
   readonly aanvraagdatum: Kalenderdatum;
   readonly voorziening: Voorziening;

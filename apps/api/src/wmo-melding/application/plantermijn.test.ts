@@ -3,7 +3,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { GesimuleerdeBrp } from '../../personen/adapters/gesimuleerde-brp.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Status } from '../domain/status.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
 import { MeldingIndienen } from './melding-indienen.js';
@@ -11,6 +11,7 @@ import { MeldingInzien } from './melding-inzien.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
 import type { MeldingGegevens } from './poorten.js';
 import { KEES_GEGEVENS, TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 // Golden cases GC-027 t/m GC-032, GC-036 en GC-050: de plantermijn en het ontvangsttijdstip (R-001,
 // R-008; besluiten-briefing-b.md). Elke case loopt via de use case: van het tijdstip van ontvangst naar
@@ -39,7 +40,6 @@ async function keesMeldt(ontvangenOp: string) {
     new PersoonKoppelen(new GesimuleerdeBrp({}), volgende),
     volgende,
     () => ontvangenOp,
-    'standaard',
   );
   const ingediend = await melden.indienen(kees, {
     melding: { voor: 'zichzelf' },
@@ -135,6 +135,7 @@ describe('de plantermijn en het ontvangsttijdstip (golden cases GC-027 t/m GC-03
     const gelezen = (): MeldingGegevens[] =>
       opslag.meldingen.map((m) => ({
         id: m.id,
+        zaaknummer: zaaknummerBij(m.id),
         meldingsdatum: m.meldingsdatum,
         toegewezenAan: 'C-15',
         status: m.status as Status,
@@ -149,7 +150,18 @@ describe('de plantermijn en het ontvangsttijdstip (golden cases GC-027 t/m GC-03
       },
       { schrijf: async (gemeente, regel) => void audit.push({ gemeente, regel }) },
       () => kalenderdatum('2026-11-23'),
-      { inhoud: async () => ({ hulpvraag: null, eersteVerstrekking: null, taken: [] }) },
+      {
+        inhoud: async () => ({
+          cliënt: null,
+          reactietijden: [],
+          correctietijden: [],
+          documenttijden: [],
+          hulpvraag: null,
+          eersteVerstrekking: null,
+          toewijzingen: [],
+          taken: [],
+        }),
+      },
     );
     const fatima = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
 

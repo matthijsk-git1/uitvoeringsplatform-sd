@@ -1,6 +1,11 @@
+import { schrijfAanvulbrief } from '../../../api/src/inkomen/domain/aanvulbrief';
+import { kalenderdatum } from '../../../api/src/kalender/domain/kalenderdatum';
 import { VOORKEUR_OPNIEUW_INSTELLEN } from '../../../api/src/wmo-melding/domain/bericht';
-import { berichtSchema } from '../bff';
+import { berichtSchema, bijstandsbesluittekstSchema, type Bijstandsbericht, type Jeugdbericht } from '../bff';
+import { bijstandAangevraagd } from './bijstand-aangevraagd';
+import { bijstandToegekend } from './bijstandsbesluit';
 import { ingediend } from './ingediend';
+import { jeugdhulpAangevraagd } from './jeugdhulp-aangevraagd';
 import { zaak } from './zaak';
 
 // Eén bericht (`GET /api/portaal/berichten/:id`, R-021): de ontvangstbevestiging van een melding, of na een herstel
@@ -13,6 +18,7 @@ import { zaak } from './zaak';
 export const schema = berichtSchema;
 
 export const ontvangstbevestiging = {
+  domein: 'wmo',
   id: 'B-M-1',
   melding: zaak.id,
   soort: 'ontvangstbevestiging',
@@ -30,6 +36,7 @@ export const ontvangstbevestiging = {
 } as const;
 
 export const voorkeurOpnieuwInstellen = {
+  domein: 'wmo',
   id: 'B-HERSTEL-1',
   melding: null,
   soort: 'voorkeur opnieuw instellen',
@@ -39,6 +46,7 @@ export const voorkeurOpnieuwInstellen = {
 
 /** Het bericht bij versie 1 van het verslag (R-014, R-021; V-KG5): een verwijzing, zonder de onderwerpen. */
 export const verslagVersie1 = {
+  domein: 'wmo',
   id: 'B-VERSLAG-1',
   melding: zaak.id,
   soort: 'verslag',
@@ -52,6 +60,7 @@ export const verslagVersie1Vervangen = { ...verslagVersie1, nieuwereVersie: true
 
 /** Het bericht bij versie 2, na een verwerkt correctieverzoek (R-017; V-KG6). */
 export const verslagVersie2 = {
+  domein: 'wmo',
   id: 'B-VERSLAG-2',
   melding: zaak.id,
   soort: 'verslag',
@@ -62,6 +71,7 @@ export const verslagVersie2 = {
 
 /** De ontvangstbevestiging van de aanvraag (R-025): wat is aangevraagd en de uiterste beslisdatum. */
 export const ontvangstbevestigingAanvraag = {
+  domein: 'wmo',
   id: 'B-AANVRAAG-1',
   melding: zaak.id,
   soort: 'ontvangstbevestiging aanvraag',
@@ -79,6 +89,7 @@ export const ontvangstbevestigingAanvraag = {
 
 /** De beschikking (R-030): de volledige tekst zoals ze is bekendgemaakt, zonder naam van een medewerker. */
 export const beschikking = {
+  domein: 'wmo',
   id: 'B-BESCHIKKING-1',
   melding: zaak.id,
   soort: 'beschikking',
@@ -101,3 +112,118 @@ export const beschikking = {
     mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
   },
 } as const;
+
+/** De bevestiging dat de aanvraag is ingetrokken (R-048 van wmo-aanvraag). */
+export const aanvraagIngetrokken = {
+  domein: 'wmo',
+  id: 'B-INGETROKKEN-1',
+  melding: zaak.id,
+  soort: 'aanvraag ingetrokken',
+  toegankelijkOp: '2026-11-23T10:00:00.000Z',
+  inhoud: {
+    aanvraagdatum: '2026-11-17',
+    voorziening: { naam: 'hulp bij het huishouden' },
+    ingetrokkenOp: '2026-11-20',
+    weg: 'telefoon',
+    gevolg: 'De gemeente stopt met het behandelen van uw aanvraag. U krijgt er geen besluit over.',
+    daarna:
+      'Klopt dit niet? Neem dan contact op met de gemeente. Wilt u later toch ondersteuning, dan kunt u een nieuwe melding doen.',
+  },
+} as const;
+
+/** De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd). */
+export const jeugdontvangstbevestiging: Jeugdbericht = {
+  domein: 'jeugd',
+  id: 'JB-1',
+  aanvraag: jeugdhulpAangevraagd.id,
+  soort: 'ontvangstbevestiging',
+  toegankelijkOp: '2026-11-16T10:20:00.000Z',
+  inhoud: jeugdhulpAangevraagd.ontvangstbevestiging,
+};
+
+/** Het besluit op die aanvraag (R-043 van jeugd): de volledige tekst zoals ze is bekendgemaakt. */
+export const jeugdbesluit: Jeugdbericht = {
+  domein: 'jeugd',
+  id: 'JB-2',
+  aanvraag: jeugdhulpAangevraagd.id,
+  soort: 'besluit',
+  toegankelijkOp: '2026-12-14T10:00:00.000Z',
+  inhoud: {
+    dagtekening: '2026-12-14',
+    aanvraagdatum: '2026-11-16',
+    voorziening: 'ambulante jeugdhulp',
+    kind: 'Kyona Synthetisch',
+    aanbieder: 'Jeugdhulp De Linde (synthetisch)',
+    besluit:
+      'Op uw aanvraag van 16 november 2026 kennen wij ambulante jeugdhulp toe voor Kyona Synthetisch, in natura: 2 uur per week, van 4 januari 2027 tot en met 2 juli 2027, door Jeugdhulp De Linde (synthetisch).',
+    ingangsdatum: '2027-01-04',
+    einddatum: '2027-07-02',
+    omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+    motivering: 'Synthetische motivering: uit het onderzoek volgt dat ambulante hulp nodig is.',
+    wettelijkVoorschrift: 'Jeugdwet, art. 2.3',
+    rechtsmiddelen:
+      'U kunt binnen zes weken na de dag waarop dit besluit is bekendgemaakt bezwaar maken bij het college van burgemeester en wethouders van Vlietdorp (Awb, art. 6:7 en 3:45).',
+    bezwaarTot: '2027-01-25',
+    namens: 'namens het college van burgemeester en wethouders van Vlietdorp, teammanager',
+    mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
+  },
+};
+
+/** De bevestiging dat de aanvraag voor jeugdhulp is ingetrokken (R-049 van jeugd). */
+export const jeugdaanvraagIngetrokken: Jeugdbericht = {
+  domein: 'jeugd',
+  id: 'JB-3',
+  aanvraag: jeugdhulpAangevraagd.id,
+  soort: 'aanvraag ingetrokken',
+  toegankelijkOp: '2026-11-30T10:00:00.000Z',
+  inhoud: {
+    aanvraagdatum: '2026-11-16',
+    voorziening: 'ambulante jeugdhulp',
+    kind: 'Kyona Synthetisch',
+    ingetrokkenOp: '2026-11-27',
+    weg: 'telefoon',
+    gevolg: 'De gemeente stopt met het behandelen van uw aanvraag. U krijgt er geen besluit over.',
+    daarna:
+      'Klopt dit niet? Neem dan contact op met de gemeente. Wilt u later toch jeugdhulp, dan kunt u opnieuw een aanvraag doen.',
+  },
+};
+
+/** De ontvangstbevestiging van een aanvraag voor bijzondere bijstand (R-060 van inkomen). */
+export const bijstandsontvangstbevestiging: Bijstandsbericht = {
+  domein: 'inkomen',
+  id: 'IB-1',
+  aanvraag: bijstandAangevraagd.id,
+  soort: 'ontvangstbevestiging',
+  toegankelijkOp: '2027-02-08T10:20:00.000Z',
+  inhoud: bijstandAangevraagd.ontvangstbevestiging,
+};
+
+const { gevraagdOp, uiterlijk, stukken, uitleg } = schrijfAanvulbrief(
+  {
+    stukken: ['besluit van de Raad', 'bewijs van inkomen'],
+    gevraagdOp: kalenderdatum('2027-02-15'),
+    uiterlijk: kalenderdatum('2027-03-01'),
+  },
+  kalenderdatum(bijstandAangevraagd.ontvangstbevestiging.datumVanOntvangst),
+);
+
+/** De gemeente vraagt om stukken (R-063 van inkomen): welke, tot en met wanneer, en wat er gebeurt als ze niet komen. */
+export const bijstandsaanvullingGevraagd: Bijstandsbericht = {
+  domein: 'inkomen',
+  id: 'IB-2',
+  aanvraag: bijstandAangevraagd.id,
+  soort: 'aanvulling gevraagd',
+  toegankelijkOp: '2027-02-15T09:00:00.000Z',
+  inhoud: { gevraagdOp, uiterlijk, stukken: [...stukken], uitleg: [...uitleg] },
+};
+
+/** Het besluit over bijzondere bijstand, met de berekening (R-068 van inkomen). */
+export const bijstandsbesluit: Bijstandsbericht = {
+  domein: 'inkomen',
+  id: 'IB-3',
+  aanvraag: bijstandAangevraagd.id,
+  soort: 'besluit',
+  toegankelijkOp: '2027-02-22T10:00:00.000Z',
+  // Zonder het kanaal en de dag: die staan alleen bij de aanvraag.
+  inhoud: bijstandsbesluittekstSchema.parse(bijstandToegekend),
+};

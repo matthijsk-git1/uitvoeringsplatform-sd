@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../gemeente/gemeente.js';
 import { GeheugenTaakopslag } from './geheugen-taakopslag.testhulp.js';
-import { MeldingBezet } from './melding-bezet.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { AFGEHANDELD_VELDEN, OverdrachtAfhandelen, TaakAlAfgehandeld } from './overdracht-afhandelen.js';
 
@@ -14,7 +14,14 @@ const TIJDSTIP = '2026-11-20T10:00:00.000Z';
 function opzet() {
   const opslag = new GeheugenTaakopslag();
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-11-02', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-11-02',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   opslag.taken = [
     { id: 'T-1', melding: 'M-1', soort: 'overdracht', correctieverzoek: null, afgehandeld: null },
@@ -78,6 +85,7 @@ describe('een taak overdracht afhandelen (besluit 6)', () => {
     const { opslag, afhandelen } = opzet();
     opslag.meldingen.push({
       id: 'M-2',
+      zaaknummer: '2027-000002',
       meldingsdatum: '2026-11-02',
       toegewezenAan: 'C-20',
       status: 'in behandeling',
@@ -87,6 +95,16 @@ describe('een taak overdracht afhandelen (besluit 6)', () => {
 
     expect(await fout(afhandelen.handelAf(C15, 'M-1', 'T-4'))).toBeInstanceOf(MeldingNietGevonden);
     expect(opslag.taken.find((t) => t.id === 'T-4')?.afgehandeld).toBeNull();
+  });
+
+  it('een nieuwere overdracht liet de taak vervallen: 409, en ze blijft onafgehandeld (AUD-067)', async () => {
+    const { opslag, afhandelen } = opzet();
+    opslag.taken.push({ id: 'T-9', melding: 'M-1', soort: 'overdracht', correctieverzoek: null, afgehandeld: null });
+
+    expect(await fout(afhandelen.handelAf(C15, 'M-1', 'T-1'))).toBeInstanceOf(TaakAlAfgehandeld);
+    expect(opslag.audit).toEqual([regel('C-15', 'taak afhandelen geweigerd', 'taak', 'T-1')]);
+    await afhandelen.handelAf(C15, 'M-1', 'T-9');
+    expect(opslag.taken.filter((t) => t.afgehandeld !== null).map((t) => t.id)).toEqual(['T-9']);
   });
 
   it('even bezet: MeldingBezet en een auditregel "taak afhandelen bezet" op de melding (ADR-0033)', async () => {

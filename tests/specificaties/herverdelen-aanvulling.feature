@@ -1,5 +1,5 @@
 # language: nl
-# Goedgekeurd door Matthijs, 2026-12-08. Alleen door een mens te wijzigen.
+# Goedgekeurd door Matthijs, 2026-12-08.
 # Bron: docs/context/wmo-melding/regels.md (R-005, R-010, R-022); besluit van de eigenaar 2026-11-13 (T4 en W5 in
 #   docs/dreigingsmodel/verdelen.md); T3, ADR-0015, ADR-0020. De code: de use case
 #   apps/api/src/wmo-melding/application/melding-herverdelen.ts (naarHuidigeConsulent in domain/herverdelen.ts) en
@@ -64,6 +64,17 @@ Functionaliteit: Herverdelen van een melding, aanvulling
     En "Tara" heeft melding "M-1" herverdeeld naar "Daan" met reden "afwezig"
     Als "Fatima" haar werkvoorraad bekijkt
     Dan ziet zij melding "M-1" niet
+
+  # --- De taak na meer dan één overdracht -------------------------------------------
+
+  # R-010, GC-246 (AUD-067, akkoord van Matthijs op 2026-12-25): alleen de laatste overdracht is een open taak; de taak
+  # noemt de consulent van wie de melding kwam.
+  Scenario: Na twee keer herverdelen is er één open taak, met de vorige consulent
+    Gegeven "Daan" is consulent in "Team Noord"
+    En melding "M-1" bij "Team Noord" is toegewezen aan "Fatima"
+    En "Tara" heeft melding "M-1" herverdeeld naar "Daan" met reden "afwezig"
+    Als "Tara" melding "M-1" herverdeelt naar "Fatima" met reden "te hoge belasting"
+    Dan heeft "Fatima" één open taak voor de overdracht van melding "M-1", met "Daan" als vorige consulent
 
 # Niet opgenomen
 # - Herverdelen van een afgeronde melding: een [Q] in R-010 (vervolgcases in GC-044).

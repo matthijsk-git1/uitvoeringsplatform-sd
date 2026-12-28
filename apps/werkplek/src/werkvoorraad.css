@@ -1,0 +1,33 @@
+.werkvoorraad__titel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 0.75rem;
+}
+
+/* `min-width`: zonder dat houdt een flexrij het langste woord heel ("Vernietigingslijst"), en wordt de pagina op een smal
+   scherm breder dan het scherm (WCAG 1.4.10). */
+.werkvoorraad__titel h1 {
+  min-width: 0;
+  margin: 0;
+}
+
+.werkvoorraad__titel span,
+.werkvoorraad__volgorde,
+.werkvoorraad .uitvoeringsplatform-uitleg {
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+  font-size: 0.875rem;
+}
+
+.werkvoorraad__volgorde {
+  margin-block: 0 1rem;
+}
+
+@container tabel (min-width: 64rem) {
+  .werkvoorraad time,
+  .werkvoorraad__status {
+    white-space: nowrap;
+  }
+}

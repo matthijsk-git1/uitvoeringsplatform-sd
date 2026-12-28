@@ -1,6 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
-import type { Doel } from '../domain/doel.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
 import type { Taaktransacties } from './taakopslag.js';
@@ -64,7 +64,8 @@ export class OverdrachtAfhandelen {
           if (gevonden === undefined || gevonden.soort !== 'overdracht') {
             return weiger(new MeldingNietGevonden(), 'melding', melding);
           }
-          if (gevonden.afgehandeld !== null) return weiger(new TaakAlAfgehandeld(), 'taak', taak);
+          // Een nieuwere overdracht liet haar vervallen (AUD-067): ook dan valt er niets meer af te handelen.
+          if (gevonden.afgehandeld !== null || gevonden.vervallen) return weiger(new TaakAlAfgehandeld(), 'taak', taak);
           await opslag.handelAf(taak, medewerker.id, this.nu());
           await opslag.schrijfAudit(regel(HANDELING, 'taak', taak));
           return { gelukt: { taak, status: 'afgehandeld' } };

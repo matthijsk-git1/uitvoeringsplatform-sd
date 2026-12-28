@@ -5,8 +5,9 @@ import { GesimuleerdeBrp } from '../../personen/adapters/gesimuleerde-brp.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { KEES_GEGEVENS, MARIEKE_GEGEVENS, TESTBSN_A, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
-import { uiterlijk } from '../domain/kennisgeving.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { uiterlijk } from '../../kennisgeving/domain/kennisgeving.js';
+import { tekstVoor } from '../domain/kennisgeving.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { LETTERS, type Onderwerp } from '../domain/verslag.js';
 import { type Bericht, Berichten, type Berichttransacties } from './berichten.js';
@@ -17,12 +18,12 @@ import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
 import {
   Kennisgever,
-  type Kennisgevingtransacties,
+  type Kennisgevingsbron,
   type Mail,
   type NieuwePoging,
   type OpenBericht,
   type Voorkeursrij,
-} from './kennisgever.js';
+} from '../../kennisgeving/application/kennisgever.js';
 import { MeldingIndienen } from './melding-indienen.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
 import { ConceptInzien } from './verslag-opstellen.js';
@@ -80,6 +81,7 @@ function opzet(...ids: string[]) {
         bericht: async (id) => alle().find((b) => b.id === id),
         laatsteVersie: async (verslag) => laatsteVersies.get(verslag),
         voorkeur: async (p) => voorkeuren.filter((v) => v.persoon === p).at(-1),
+        vergrendelVoorkeur: async () => {},
         voegVoorkeurToe: async (p, voorkeur) =>
           void voorkeuren.push({ id: `VK-${voorkeuren.length + 1}`, persoon: p, ...voorkeur }),
         moetOpnieuwInstellen: async () => false,
@@ -94,7 +96,9 @@ function opzet(...ids: string[]) {
     meldingenAlsCliënt: async () => [],
   };
 
-  const kennisgevingtransacties: Kennisgevingtransacties = {
+  const kennisgevingsbron: Kennisgevingsbron = {
+    objecttype: 'bericht',
+    plek: 'Mijn Wmo',
     openBerichten: async (_g, tot) =>
       alle()
         .filter((b) => b.toegankelijkOp <= tot)
@@ -105,7 +109,7 @@ function opzet(...ids: string[]) {
               id: b.id,
               persoon: b.persoon,
               toegankelijkOp: b.toegankelijkOp,
-              voorDeMail: { soort: 'verslag', versie },
+              tekst: () => tekstVoor({ soort: 'verslag', versie }),
             };
           }
           const inhoud = b.inhoud as { onderzoek: { einddatum: string }; persoonlijkPlan: { totEnMet: string } };
@@ -114,11 +118,12 @@ function opzet(...ids: string[]) {
             persoon: b.persoon,
             toegankelijkOp: b.toegankelijkOp,
             // Zoals de opslag: de datums uit de momentopname (migratie 0024).
-            voorDeMail: {
-              soort: 'ontvangstbevestiging',
-              onderzoekTot: kalenderdatum(inhoud.onderzoek.einddatum),
-              planTot: kalenderdatum(inhoud.persoonlijkPlan.totEnMet),
-            },
+            tekst: () =>
+              tekstVoor({
+                soort: 'ontvangstbevestiging',
+                onderzoekTot: kalenderdatum(inhoud.onderzoek.einddatum),
+                planTot: kalenderdatum(inhoud.persoonlijkPlan.totEnMet),
+              }),
           };
         }),
     metSlot: async (gemeente, _bericht, werk) =>
@@ -141,11 +146,11 @@ function opzet(...ids: string[]) {
     audit,
     pogingen,
     mails,
-    melden: new MeldingIndienen(zaken, koppelen, volgende, klok, 'standaard'),
+    melden: new MeldingIndienen(zaken, koppelen, volgende, klok),
     vastleggen: new ContactmomentVastleggen(zaken, klok, volgende),
-    registreren: new ContactmomentRegistreren(zaken, koppelen, volgende, klok, 'standaard', async () => {}),
+    registreren: new ContactmomentRegistreren(zaken, koppelen, volgende, klok, async () => {}),
     berichten: new Berichten(portaal, berichttransacties, klok),
-    kennisgever: new Kennisgever(kennisgevingtransacties, mailer, () => 'Vlietdorp', PORTAAL_URL),
+    kennisgever: new Kennisgever([kennisgevingsbron], mailer, () => 'Vlietdorp', PORTAAL_URL),
   };
 }
 
@@ -166,7 +171,14 @@ const alsBericht = (b: NieuwVerslagbericht): Bericht => ({
 function verslagopzet() {
   const opslag = new GeheugenVerslagopslag();
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-12-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-12-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   opslag.cliënten.set('M-1', 'P-1');
   opslag.instemmingen.add('P-1');
@@ -358,6 +370,7 @@ describe('berichten en de kennisgeving (concept-cases; R-008, R-019, R-021; ADR-
       mislukt: 0,
       nietVerstuurd: 0,
       teLaat: [],
+      onverwacht: [],
     });
     expect(t.pogingen).toHaveLength(1);
 
@@ -442,6 +455,7 @@ describe('berichten en de kennisgeving (concept-cases; R-008, R-019, R-021; ADR-
       mislukt: 0,
       nietVerstuurd: 0,
       teLaat: [],
+      onverwacht: [],
     });
     expect(t.mails).toEqual([]);
   });
@@ -497,7 +511,7 @@ describe('berichten en de kennisgeving (concept-cases; R-008, R-019, R-021; ADR-
     // 1. Versie 2 verstrekt aan P-1; versie 1 vervangen en ongewijzigd; CV-1 verwerkt.
     expect(verwerkt).toMatchObject({ verslag: 'V-1', versie: 2, verstrektAan: 'P-1', status: 'verwerkt' });
     expect(meldingsdatumUit(verwerkt.verstrektOp)).toBe('2027-01-19');
-    const concept = await new ConceptInzien(opslag).inzien(C15, 'M-1');
+    const concept = await new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')).inzien(C15, 'M-1');
     expect(concept.versies.map((v) => [v.versie, v.status])).toEqual([
       [1, 'vervangen'],
       [2, 'verstrekt'],

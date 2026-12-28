@@ -1,7 +1,8 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Onderwerp } from '../domain/verslag.js';
-import { MeldingBezet } from './melding-bezet.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { MeldingGegevens } from './poorten.js';
 import type {
   NieuwVerslagbericht,
@@ -30,6 +31,8 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
   meldingen: MeldingGegevens[] = [];
   /** Melding naar persoon met de rol cliënt. */
   cliënten = new Map<string, string>();
+  /** Persoon naar naam en geboortedatum (R-052). */
+  personen = new Map<string, PersoonInHetKort>();
   instemmingen = new Set<string>();
   verslagen = new Map<string, string>();
   concepten = new Map<string, OpgeslagenConcept>();
@@ -76,6 +79,11 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
 
     const opslag: Verslagopslag = {
       haalMelding: async (id) => this.meldingen.find((m) => m.id === id),
+      wieIsCliënt: async (melding) => this.personen.get(this.cliënten.get(melding) ?? '') ?? null,
+      termijnfeiten: async (melding) => ({
+        eersteVerstrekking: this.versies.get(this.verslagen.get(melding) ?? '')?.[0]?.verstrektOp ?? null,
+        aanvraagdatum: this.meldingen.find((m) => m.id === melding)?.aanvraagdatum ?? null,
+      }),
       vergrendelMelding: async (id) => {
         // Zoals de echte opslag na lock_timeout (ADR-0033, aanvulling 2026-11-14).
         if (this.bezet.has(id)) throw new MeldingBezet();
@@ -97,7 +105,13 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
       concept: async (verslag) => this.concepten.get(verslag),
       bewaarConcept: async (verslag, bijgewerkt, bijgewerktDoor, onderwerpen) => {
         eisLock(meldingVan(verslag));
-        this.concepten.set(verslag, { verslag, bijgewerkt, bijgewerktDoor, onderwerpen });
+        this.concepten.set(verslag, {
+          verslag,
+          conceptversie: (this.concepten.get(verslag)?.conceptversie ?? 0) + 1,
+          bijgewerkt,
+          bijgewerktDoor,
+          onderwerpen,
+        });
       },
       versies: async (verslag) =>
         (this.versies.get(verslag) ?? []).map(({ versie, verstrektOp, verstrektAan }) => ({
@@ -133,6 +147,7 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
       ],
       correctieverzoeken: async (verslag) => this.correctieverzoeken.filter((v) => v.verslag === verslag),
       correctieverzoek: async (id) => this.correctieverzoeken.find((v) => v.id === id),
+      correctieverzoekBijInzending: async (inzending) => this.correctieverzoeken.find((v) => v.inzending === inzending),
       voegCorrectieverzoekToe: async (verzoek) => {
         eisLock(meldingVan(verzoek.verslag));
         this.correctieverzoeken.push({ ...verzoek, afhandeling: null });
@@ -191,6 +206,12 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
   /** Een concept met deze onderwerpen klaarzetten, zoals de consulent het opsloeg. */
   zetConcept(melding: string, verslag: string, onderwerpen: readonly Onderwerp[], door = 'C-15'): void {
     this.verslagen.set(melding, verslag);
-    this.concepten.set(verslag, { verslag, bijgewerkt: CONCEPT_BIJGEWERKT, bijgewerktDoor: door, onderwerpen });
+    this.concepten.set(verslag, {
+      verslag,
+      conceptversie: 1,
+      bijgewerkt: CONCEPT_BIJGEWERKT,
+      bijgewerktDoor: door,
+      onderwerpen,
+    });
   }
 }

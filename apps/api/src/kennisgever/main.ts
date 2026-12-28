@@ -1,11 +1,14 @@
+import { randomUUID } from 'node:crypto';
 import { leesKennisgeverConfiguratie } from '../gemeente/configuratie.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip } from '../klok.js';
+import { InkomenskennisgevingOpslag } from '../inkomen/adapters/database/inkomenskennisgeving-opslag.js';
+import { JeugdkennisgevingOpslag } from '../jeugd/adapters/database/jeugdkennisgeving-opslag.js';
+import { kiesGezagsbron } from '../personen/adapters/gezagsbron-keuze.js';
 import { KennisgevingOpslag } from '../wmo-melding/adapters/database/kennisgeving-opslag.js';
-import { SmtpMailer } from '../wmo-melding/adapters/smtp/smtp-mailer.js';
-import { Kennisgever } from '../wmo-melding/application/kennisgever.js';
+import { SmtpMailer } from '../kennisgeving/adapters/smtp/smtp-mailer.js';
+import { Kennisgever } from '../kennisgeving/application/kennisgever.js';
 import { GEEN_GEMEENTE, log } from '../log/log.js';
-import { stopregel } from './foutregel.js';
 import { leesHartslagInstellingen, schrijfHartslag } from './hartslag.js';
 import { leesKennisgeverInstellingen, weergavenaam } from './instellingen.js';
 
@@ -18,15 +21,25 @@ const configuratie = leesKennisgeverConfiguratie(process.env);
 const instellingen = leesKennisgeverInstellingen(process.env);
 const hartslag = leesHartslagInstellingen(process.env).pad;
 const databases = new GemeenteDatabases(configuratie);
+// Bij een bericht van Jeugd toetst ze eerst het gezag; zonder GEZAGSBRON start ze niet, net als de API (ADR-0043).
+const gezagsbron = kiesGezagsbron(process.env, databases);
 const mailer = new SmtpMailer(instellingen.smtp);
-const kennisgever = new Kennisgever(new KennisgevingOpslag(databases), mailer, weergavenaam, instellingen.portaalUrl);
+const kennisgever = new Kennisgever(
+  [
+    new KennisgevingOpslag(databases),
+    new JeugdkennisgevingOpslag(databases, gezagsbron, randomUUID),
+    new InkomenskennisgevingOpslag(databases),
+  ],
+  mailer,
+  weergavenaam,
+  instellingen.portaalUrl,
+);
 
 // Een fout buiten een ronde (zoals een event zonder luisteraar) stopt het proces. Dan eerst in de log wat het
 // was: de soort en de plek, niet de melding zelf, want die kan een adres bevatten.
 for (const soort of ['uncaughtException', 'unhandledRejection'] as const) {
   process.on(soort, (fout: unknown) => {
-    // eslint-disable-next-line no-console -- de stopregel komt uit logregel (via stopregel), met de gemeente '-'; hier staat het proces op omvallen (ADR-0003)
-    console.error(stopregel(soort, fout));
+    log.fout(GEEN_GEMEENTE, `kennisgever: gestopt na ${soort}`, fout);
     process.exit(1);
   });
 }
@@ -80,6 +93,9 @@ while (!stoppen) {
       }
       for (const bericht of verslag.teLaat) {
         log.waarschuwing(gemeente, `kennisgeving bij ${bericht} na de termijn van 48 uur nog niet verstuurd`);
+      }
+      for (const { bericht, fout } of verslag.onverwacht) {
+        log.fout(gemeente, `kennisgeving bij ${bericht} verwerken mislukt`, fout);
       }
     } catch (fout) {
       // De volgende ronde probeert het opnieuw; de wachtrij staat in de database. Niet de melding in de log:

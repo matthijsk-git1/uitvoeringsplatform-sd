@@ -8,6 +8,7 @@ Het platform in Kubernetes, met Kustomize (ADR-0021). Alleen synthetische data.
 - `base/platform/`: de migratie, API, BFF en werkplek, en de BFF (`bff-portaal`, `BFF_APP=portaal`)
   en het portaal van de inwoner (ADR-0026), de kennisgever (ADR-0031, met het image van de API) en de
   ketenverzender (ADR-0038, ook met het image van de API; alleen naar postgres, de keten is nagebootst).
+  Ook het betaalproces van Inkomen en het nagebootste financiële systeem, met hetzelfde image (ADR-0049).
 - `base/beleid/`: de Sigstore policy-controller in `cosign-system` (ADR-0023). Gemaakt door
   `scripts/cluster/maak-policy-controller.sh`; aanpassingen als patch in de kustomization.
 - `overlays/lokaal/beleid-regels/`: wat de controller in `uitvoeringsplatform` toelaat
@@ -50,17 +51,23 @@ Staan nooit in git. Het script maakt ze per cluster aan, met wegwerpwaarden:
 | `database-kennisgever`                                        | Secret       | `KENNISGEVER_<GEMEENTE>_PASSWORD`                | postgres (init), kennisgever          |
 | `database-teambeheer` | Secret | `TEAMBEHEER_<GEMEENTE>_PASSWORD` | postgres (init), API (alleen de beheerroutes, ADR-0035) |
 | `database-ketenverzender` | Secret | `KETENVERZENDER_<GEMEENTE>_PASSWORD` | postgres (init), ketenverzender (ADR-0038) |
+| `kindsleutel` | Secret | `KINDSLEUTEL_GEHEIM` | API (ADR-0043) |
+| `database-vernietiger` | Secret | `VERNIETIGER_<GEMEENTE>_PASSWORD` | postgres (init); de pod van `vernietig.sh`, alleen de sleutel van de ene gemeente (ADR-0041) |
+| `database-inkomen` | Secret | `INKOMEN_<GEMEENTE>_PASSWORD` | postgres (init), API (alleen de module Inkomen, ADR-0050) |
+| `database-betaler` | Secret | `BETALER_<GEMEENTE>_PASSWORD` | postgres (init), betaalproces (ADR-0050) |
+| `financieel-nagebootst` | Secret | `FINANCIEEL_NAGEBOOTST_PASSWORD` | het nagebootste financiële systeem en de Job `financieel-inrichten`, die zijn database maakt (ADR-0049) |
 | `keycloak-beheer`                                             | Secret       | `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` | Keycloak                              |
 | `werkplek-client`                                             | Secret       | `WERKPLEK_CLIENT_SECRET_<GEMEENTE>`              | BFF                                   |
 | `portaal-client`                                              | Secret       | `PORTAAL_CLIENT_SECRET_<GEMEENTE>`               | BFF van het portaal                   |
-| `objectopslag-beheer`                                         | Secret       | `OBJECTOPSLAG_BEHEER_PASSWORD`                   | objectopslag, migratie                |
-| `objectopslag-gemeenten`                                      | Secret       | `OBJECTOPSLAG_APP_<GEMEENTE>_PASSWORD`           | objectopslag, API                     |
+| `objectopslag-beheer`                                         | Secret       | `OBJECTOPSLAG_BEHEER_PASSWORD`                   | objectopslag, migratie; de pod van `vernietig.sh` bij een echte run |
+| `objectopslag-register` | Secret | `OBJECTOPSLAG_REGISTER_PASSWORD` | objectopslag; de pod van `herstel.sh`, die alleen het vernietigingsregister leest (ADR-0041) |
+| `objectopslag-gemeenten`                                      | Secret       | `OBJECTOPSLAG_APP_<GEMEENTE>_PASSWORD` en `OBJECTOPSLAG_INKOMEN_<GEMEENTE>_PASSWORD` (ADR-0050) | objectopslag, API                     |
 | `werkplek-tls`, `portaal-tls`, `keycloak-tls`, `postgres-tls` | Secret (TLS) | `tls.crt`, `tls.key`                             | werkplek, portaal, Keycloak, postgres |
 | `objectopslag-tls`, `mailpit-tls`                             | Secret (TLS) | `tls.crt`, `tls.key`                             | objectopslag, Mailpit                 |
 | `platform-ca`                                                 | ConfigMap    | `ca.crt`                                         | API, BFF, migratie, kennisgever       |
 
 De sleutels, certificaten en SBOM's staan daarnaast in de map die het script noemt (standaard
-`$TMPDIR/uitvoeringsplatform-cluster`); `pnpm cluster:af` gooit die weg. In `sigstore/` daarvan:
+`$TMPDIR/uitvoeringsplatform-cluster`); `pnpm cluster:af` gooit die weg, behalve de back-ups in `back-ups/`. In `sigstore/` daarvan:
 
 - de CA van Fulcio, met een versleutelde sleutel;
 - de sleutel en de keten van de TSA (de sleutel van de root gooit het script meteen weg);
@@ -121,18 +128,58 @@ pnpm cluster:oefen-herstel vlietdorp      # merkteken, back-up, verlies, kapotte
   had (ADR-0021, aanvulling 2026-11-14; LES-0014).
 - Het herstel zelf draait herstel-cli in een kortlevende pod (`kubectl run --rm`) met het image van de API op
   digest, als beheerrol, met de securityContext en de secrets van de Job `migratie` (zonder de beheersleutel van de
-  objectopslag).
+  objectopslag). Het leest de back-up als stroom, dus de geheugenlimiet van de pod hangt niet aan het aantal rijen. Komt er 60
+  seconden niets binnen, dan stopt het en verandert er niets (ADR-0021, aanvulling 2026-12-23).
 - De rollen en de database zelf staan niet in de back-up (init-script), de grants wel.
-- Een back-up van een andere gemeente weigert het herstel, vóór er iets verandert: op een grant aan een rol van een
+- Een back-up van een andere gemeente weigert het herstel, en er verandert niets: op een grant aan een rol van een
   andere gemeente, en zonder grants (`--no-acl`) op een auditregel van een andere gemeente (ADR-0021, aanvulling
   2026-12-04).
+- Kapt `kubectl` een overdracht af, dan proberen `back-up.sh` en `herstel.sh` het opnieuw, hoogstens drie keer. De back-up
+  heeft dezelfde SHA-256 als in de postgres-pod, anders is er geen back-up en een fout (LES-0029).
 - Een back-up is alleen voor de eigenaar: het bestand 600, de map 700. Een map die niet van jou is of
   ruimer dan 700, weigert `back-up.sh` vóór er iets geschreven is. Nog niet versleuteld (dreigingsmodel
   `verslag.md`, VS3).
+- `pnpm cluster:af` en `pnpm cluster:op` laten de back-ups staan en noemen de map; weggooien doe je zelf. De standaardmap
+  staat in de tijdelijke map van je computer, en die ruimt het besturingssysteem op: geef een eigen pad mee voor een
+  back-up die je wilt houden. Een schema, een bewaartermijn en een vaste plek zijn er nog niet (AUD-008).
 - Herstel zet de audit eerst op slot: een auditregel die de app tijdens het herstel schrijft, wacht tot
   het herstel klaar is en gaat niet verloren.
+- Een zaak ligt na het herstel bij het team en de consulent van vlak ervoor. Bestond het team nog niet in de back-up, dan komt het terug zonder
+  leden, en `herstel.sh` noemt het. Weet de database het team niet meer, dan staat de zaak bij "Na herstel: team nagaan": wijs daar in het beheer een
+  teamleider voor aan, die haar overdraagt aan het goede team (ADR-0035, aanvulling 2026-12-25). Welk team nieuwe zaken krijgt, is weer de keuze uit de
+  back-up; kijk dat na in het beheer.
+- Na elk herstel staat het betalen van bijzondere bijstand voor die gemeente stil. Het betaaljournaal blijft. De uitkeringsadministrateur gaat de betalingen na en zet het betalen weer aan
+  (`docs/api/routes.md`, `/inkomen/betaalstop`; ADR-0049). Kende de database de back-up niet, dan leest het betaalproces eerst uit het
+  financiële systeem wat er na de back-up is betaald, en zegt de uitkeringsadministrateur van elke gevonden betaling bij welke aanvraag ze hoort.
 - Back-up en herstel gaan als beheerrol buiten de API om. Beide schrijven een auditregel in de
   gemeente, met de databaserol als actor (ADR-0012, aanvulling).
+
+## Vernietigen
+
+Het beheercommando dat vernietigt (R-036, ADR-0041), door een mens gestart. Er is geen CronJob: het systeem
+vernietigt nooit uit zichzelf. Dit hoofdstuk beschrijft wat het systeem doet; de procesbeschrijving van de
+Archiefregeling 2026 (art. 4.1) stelt de gemeente zelf vast [Q].
+
+```sh
+pnpm cluster:vernietig vlietdorp                      # proef: toont wat er zou gebeuren, verandert niets
+pnpm cluster:vernietig vlietdorp --voer-uit           # vernietigt wat aan de beurt is; niet terug te draaien
+pnpm cluster:vernietig vlietdorp --voer-uit --zaak=<nummer>   # alleen die zaak, met dezelfde toetsen
+```
+
+- Wat aan de beurt is: een afgeronde zaak die op de vernietigingslijst staat, met een akkoord van de teamleider dat
+  niet vervallen is, getoetst op de echte klok op het moment zelf. Al het andere blijft staan, met een auditregel
+  `vernietigen geweigerd` en de reden in de uitvoer.
+- Eerst de database, per zaak een transactie: de lock, de verklaring van vernietiging, de auditregel `vernietigen`
+  en het verwijderen. Daarna de objectopslag: elke versie van elk document, en dan pas is de verklaring compleet.
+  Blijft er een object staan, dan eindigt het script met een fout; start het opnieuw.
+- De pod is kortlevend (`kubectl run --rm`), met het image van de API op digest. Hij krijgt alleen het wachtwoord
+  van de rol `vernietiger_<gemeente>` van die ene gemeente en, alleen met `--voer-uit`, de sleutel beheer van de
+  objectopslag; niet de beheerrol van postgres. Het netwerkbeleid laat hem alleen bij postgres en de objectopslag.
+  `controleer-afscherming.sh` toetst beide.
+- Hoogstens 500 zaken per run; de uitvoer noemt nummers van zaken, redenen en aantallen.
+- Een herstel uit een back-up van vóór de vernietiging vernietigt opnieuw wat een verklaring heeft
+  (`pnpm cluster:oefen-herstel` oefent dat met een zaak die de oefening zelf maakt). De back-up zelf bevat de zaak
+  nog.
 
 ## Bouwen
 

@@ -113,15 +113,23 @@ export const scherm: Scherm = {
       naam: 'zaak met een open taak correctieverzoek, van jou, met de link naar het verzoek',
       async zet(pagina) {
         await pagina.goto(url(`/meldingen/${uniekId(MET_CORRECTIE)}?peildatum=${PEILDATUM}`));
-        await pagina.getByRole('region', { name: 'Taken' }).getByRole('cell', { name: 'van jou' }).first().waitFor();
+        await pagina
+          .getByRole('region', { name: 'Zaakverloop' })
+          .getByText('Correctieverzoek ontvangen', { exact: true })
+          .waitFor();
+        await pagina
+          .getByRole('region', { name: 'Eerst nodig' })
+          .getByText('Aandacht: correctieverzoek.')
+          .first()
+          .waitFor();
       },
     },
     {
       naam: 'verslag gedeeld, met de versies en een open correctieverzoek (het anker uit de taak)',
       async zet(pagina) {
         await pagina
-          .getByRole('region', { name: 'Taken' })
-          .getByRole('link', { name: 'Correctieverzoek' })
+          .getByRole('region', { name: 'Eerst nodig' })
+          .getByRole('link', { name: 'Bekijk correctieverzoek' })
           .first()
           .click();
         await pagina.getByRole('button', { name: 'Verwerken in een nieuwe versie' }).waitFor();

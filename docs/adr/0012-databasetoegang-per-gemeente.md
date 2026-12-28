@@ -100,6 +100,30 @@ Optie B.
   (de taak `retourbericht`, R-032) en leest daarvan alleen `id`, `soort` en `uitgaand_bericht`, om te zien of de taak
   er al is. Ze handelt geen taak af. `migratie-0034.integratie.test.ts` en `migratie-0032.integratie.test.ts` toetsen
   de rechten. [F]
+- Aanvulling (2026-12-24, ADR-0038, migratie 0064): de rol `ketenverzender_<naam>` leest van `taak` ook `aanleiding`, en van
+  `taakafhandeling` alleen `taak`, om te zien of een taak is afgehandeld. Niet door wie, wanneer of waarom.
+  `migratie-0064.integratie.test.ts` toetst het. [F]
+- Aanvulling (2026-12-21, ADR-0041 optie 3A, migratie 0038): een vijfde rol per gemeente, `vernietiger_<naam>`, voor
+  het beheercommando dat vernietigt; niet voor de API. Ze leest `vernietigingsoordeel` en `bewaarcategorie`, voegt toe
+  aan `vernietigingsverklaring`, `te_vernietigen_object` en `audit`, zet op een verklaring alleen de kolom
+  `objecten_verwijderd_op` en schrapt de rij van een object dat weg is. Op `audit` niets dan toevoegen. Het recht om
+  de rijen van een zaak te lezen en te verwijderen volgt met het commando zelf, met een test per tabel. De app-rol
+  voegt een oordeel toe en leest de oordelen; de verklaring en de objecten ziet ze niet. `01-gemeenten.sh` maakt de
+  rol, in compose en in het cluster (Secret `database-vernietiger`, `VERNIETIGER_<NAAM>_PASSWORD`); migratie 0038
+  weigert zonder de rol, dus een lokaal volume van daarvoor eerst weggooien (`pnpm infra:down`).
+  `migratie-0038.integratie.test.ts` toetst de rechten per rol en per kolom, `test-omgeving.sh` en
+  `gemeente-scheiding.integratie.test.ts` dat de rol alleen bij de eigen gemeente komt. [F]
+- Aanvulling (2026-12-21, ADR-0041 optie 3A, migratie 0039): de rol `vernietiger_<naam>` mag de rijen van een zaak
+  en van een persoon verwijderen (alleen `DELETE`, op de tabellen die bij een zaak horen, R-034) en leest daarvan
+  alleen de kolommen die het commando nodig heeft om de zaak te vinden, opnieuw te toetsen en de verklaring te
+  maken: sleutels, verwijzingen, statussen en tijdstippen, geen inhoud. Van `audit` leest ze alles behalve de
+  actor. Ze kan niets wijzigen, en `FOR UPDATE` vraagt dat recht; de lock op de melding neemt ze daarom via de
+  functie `vergrendel_melding_voor_vernietigen` (`SECURITY DEFINER`, vast `search_path`, uitvoeren alleen voor
+  deze rol). Op teams, medewerkers en de instellingen van de gemeente verwijdert ze niets.
+  `migratie-0039.integratie.test.ts` toetst per tabel en per kolom wat ze mag en wat geweigerd wordt. [F]
+- Aanvulling (2026-12-27, ADR-0041 en ADR-0050, migratie 0114): `vernietiger_<naam>` mag ook de rijen van een dossier
+  bijzondere bijstand en van zijn betaling verwijderen, en leest daarvan alleen nummers, dagen en de soort van een besluit.
+  `migratie-0114.integratie.test.ts` toetst het. [F]
 
 ## Gevolgen
 

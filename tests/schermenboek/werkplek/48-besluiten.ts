@@ -1,11 +1,17 @@
 import type { Page } from 'playwright';
-import { bekendgemaaktBinnenTermijn } from '../../../apps/werkplek/src/voorbeelden/bekendgemaakt.ts';
 import {
+  bekendgemaaktBinnenTermijn,
+  vastgesteldVoorDePost,
+} from '../../../apps/werkplek/src/voorbeelden/bekendgemaakt.ts';
+import {
+  besluitMetCorrectieverzoek,
   besluitWachtOpToets,
   besluitWachtOpVaststellen,
+  besluitZonderInstemming,
   besluitZonderVerslag,
+  vaststellenMetCorrectieverzoek,
 } from '../../../apps/werkplek/src/voorbeelden/besluit.ts';
-import { besluiten, geenBesluiten } from '../../../apps/werkplek/src/voorbeelden/besluiten.ts';
+import { besluiten, geenBesluiten, metOnbekendeDatum } from '../../../apps/werkplek/src/voorbeelden/besluiten.ts';
 import { besluitvormer, toetser, toetserEnBesluitvormer } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { nietGevonden, ok, type Scherm } from '../scherm.ts';
 
@@ -43,6 +49,13 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('table', { name: /^Besluiten/ }),
     },
     {
+      naam: 'lijst-met-onbekende-datum',
+      beschrijving: 'Een uiterste beslisdatum die niet te bepalen is: "onbekend", onderaan (#505)',
+      adres: '/besluiten',
+      bff: { [LIJST]: ok(metOnbekendeDatum) },
+      klaar: (pagina) => pagina.getByText('onbekend'),
+    },
+    {
       naam: 'lijst-leeg',
       beschrijving: 'Er wacht niets; een besluitvormer zonder de rol toetser ziet het doel besluit nemen',
       wie: besluitvormer,
@@ -64,6 +77,14 @@ export const scherm: Scherm = {
       adres: zaak,
       bff: { [ZAAK]: ok(besluitWachtOpToets) },
       klaar: (pagina) => pagina.getByRole('button', { name: 'Goedkeuren' }),
+    },
+    {
+      naam: 'open-correctieverzoek',
+      beschrijving: 'De inwoner vroeg om een correctie van het verslag en die is nog niet afgehandeld (R-029, AUD-022)',
+      wie: toetser,
+      adres: zaak,
+      bff: { [ZAAK]: ok(besluitMetCorrectieverzoek) },
+      klaar: (pagina) => pagina.getByText(/^Er staat nog 1 correctieverzoek van de inwoner/),
     },
     {
       naam: 'goedgekeurd',
@@ -131,6 +152,15 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken' }),
     },
     {
+      naam: 'vaststellen-met-correctieverzoek',
+      beschrijving: 'De vraag vóór het vaststellen noemt ook een open correctieverzoek; vaststellen kan wel (R-030)',
+      wie: besluitvormer,
+      adres: zaak,
+      bff: { [ZAAK]: ok(vaststellenMetCorrectieverzoek) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Vaststellen en bekendmaken' }).click(),
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken' }),
+    },
+    {
       naam: 'bekendgemaakt',
       beschrijving: 'Na het vaststellen: de dagtekening en of het binnen de beslistermijn was',
       wie: besluitvormer,
@@ -140,16 +170,36 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('region', { name: 'Bekendgemaakt' }),
     },
     {
-      naam: 'zonder-instemming',
-      beschrijving: 'Vaststellen geweigerd (422): de inwoner stemde niet in met het portaal, per post kan nog niet',
+      naam: 'verslag-veranderd',
+      beschrijving: 'Vaststellen geweigerd (409): er is intussen een nieuwe versie van het verslag (R-030)',
       wie: besluitvormer,
       adres: zaak,
       bff: {
         [ZAAK]: ok(besluitWachtOpVaststellen),
-        [VASTSTELLEN]: { status: 422, lichaam: { reden: 'bekendmaken per post is nog niet mogelijk' } },
+        [VASTSTELLEN]: { status: 409, lichaam: { reden: 'verslag veranderd' } },
       },
       handeling: stelVast,
-      klaar: (pagina) => pagina.getByRole('alert').getByText(/bekendmaken per post is nog niet mogelijk/),
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^Er is een nieuwe versie van het verslag/),
+    },
+    {
+      naam: 'zonder-instemming',
+      beschrijving: 'De inwoner stemde niet in met het portaal: vaststellen, en daarna verstuurt de consulent per post',
+      wie: besluitvormer,
+      adres: zaak,
+      bff: { [ZAAK]: ok(besluitZonderInstemming) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Vaststellen', exact: true }),
+    },
+    {
+      naam: 'vastgesteld-voor-de-post',
+      beschrijving: 'Vastgesteld, en nog niet bekendgemaakt: de brief moet nog op de post (R-030)',
+      wie: besluitvormer,
+      adres: zaak,
+      bff: { [ZAAK]: ok(besluitZonderInstemming), [VASTSTELLEN]: ok(vastgesteldVoorDePost) },
+      handeling: async (pagina) => {
+        await pagina.getByRole('button', { name: 'Vaststellen', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Ja, vaststellen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('region', { name: 'Vastgesteld', exact: true }),
     },
     {
       naam: 'zonder-verslag',

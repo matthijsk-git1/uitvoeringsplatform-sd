@@ -1,0 +1,35 @@
+# Context: jeugd (jeugdhulp aanvragen, besluiten en inzetten)
+
+Stand 2026-12-23. De regels R-037 tot en met R-047 en R-049 staan in `regels.md`, als concept. De golden cases zijn GC-196, GC-198, GC-200, GC-202, GC-204 en GC-206. De module `apps/api/src/jeugd/` bestaat sinds J3: een ouder met gezag vraagt aan en ziet de aanvraag; een ouder zonder
+gezag krijgt niets. Sinds J4 verdeelt een jeugdteamleider de aanvragen en pakt een jeugdconsulent ze op; wie alleen voor de Wmo
+werkt, ziet er niets van. Sinds J5 legt de jeugdconsulent bij gezamenlijk gezag de uitkomst over de andere ouder vast, blokkeert zo
+nodig de aanvrager, beoordeelt en deelt documenten. Sinds J6 legt hij de woonplaats vast en biedt hij een besluit aan, stelt de
+jeugdbesluitvormer het vast, en leest de ouder het in het portaal. Dit is de eigen context voor Jeugd, het tweede domein (JB2 in
+`docs/ontwerp/plan-jeugd-als-tweede-domein.md`). Ze deelt geen regels met `wmo-melding` en `wmo-aanvraag`.
+
+De route: een ouder met gezag vraagt in het portaal één jeugdhulpvoorziening aan voor een kind onder de twaalf. Wordt
+het kind tijdens de behandeling twaalf, dan gaat het portaal voor die aanvraag dicht en gaat het besluit per post. De gemeente
+beoordeelt, kent toe, wijst toe aan een nagebootste aanbieder en sluit het dossier.
+Wil de ouder niet verder, dan legt de consulent dat vast en gaat het dossier dicht zonder besluit. Wat er niet in zit, staat in het plan onder "Grenzen".
+
+| Bestand | Wat erin staat |
+| --- | --- |
+| `regels.md` | De regels R-037 tot en met R-047 en R-049. De nummers lopen door na `docs/context/archief/regels.md` |
+| `woordenlijst.md` | De begrippen van deze context, ook voor de code |
+| `golden-cases/` | GC-196: een blokkade na een herstel. GC-198: een besluit per post. GC-200: een besluit na de twaalfde verjaardag. GC-202: een ouder stemt later alsnog in met het portaal. GC-204: een ouder trekt de aanvraag in. GC-206: dezelfde aanvraag nog een keer verstuurd. Het formaat staat in `docs/context/wmo-melding/golden-cases/README.md` |
+| `wacht-op-plan/` | De concept-cases V-J1 tot en met V-J25; geen golden cases |
+
+De bronnen staan in `docs/bronnen/bronregister.md` (B-024 en B-057 tot en met B-072).
+
+## Hoe verder
+
+1. Gedaan: het plan, met akkoord van Matthijs op JB1 tot en met JB7 (2026-12-22).
+2. Deze regels, de woordenlijst en de concept-cases (stap J1).
+3. ADR-0042, ADR-0043 en ADR-0044 zijn besloten (2026-12-22). Het
+   dreigingsmodel staat in `docs/dreigingsmodel/jeugd.md` (stap J1).
+4. De specificatie `tests/specificaties/jeugdhulp-aanvragen.feature`: concept in stap J1, goedgekeurd door Matthijs in J10 (2026-12-22).
+5. Bouwen: J2 tot en met J10 zijn gebouwd. Het bewijs over beide domeinen staat in
+   [`docs/reviews/2026-12-22-bewijsrapport-jeugd.md`](../../reviews/2026-12-22-bewijsrapport-jeugd.md).
+
+Sinds J2 bewaakt `apps/api/src/regel-ids.test.ts` de nummers in `regels.md`. Sinds 2026-12-23 telt
+`golden-cases/` mee in `voorbeeldcasussen-dekking.test.ts`.

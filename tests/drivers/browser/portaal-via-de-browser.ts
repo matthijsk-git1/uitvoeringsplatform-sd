@@ -3,6 +3,7 @@ import type { BrowserContext, Download, Page } from 'playwright';
 import {
   type BeschikkingVoorDeInwoner,
   type BevestigingVanDeAanvraag,
+  type BewaartermijnVoorDeInwoner,
   type EigenAanvraag,
   type UitkomstAanvragen,
   type Bestand,
@@ -54,6 +55,30 @@ const WAT: Readonly<Record<string, RaadplegingVoorDeInwoner['wat']>> = {
   Vastgelegd: 'vastgelegd',
   Verstrekt: 'verstrekt',
 };
+
+/** Eén regel: de rol, "Bekeken, 2 keer", "Waarvoor: …" en zo nodig "Bij uw melding van …". */
+function leesRaadpleging(datum: string, tekst: string): RaadplegingVoorDeInwoner {
+  const [rolTekst = '', watRegel = '', waarvoor = '', bij] = tekst
+    .split('\n')
+    .map((r) => r.trim())
+    .filter((r) => r !== '');
+  // Bij een verstrekking "Verstrekt aan <aanbieder>, 1 keer" (R-031).
+  const watTekst = /^(\p{L}+)(?: aan (.+))?, (\d+) keer$/u.exec(watRegel);
+  const rol = ROL[rolTekst];
+  const wat = WAT[watTekst?.[1] ?? ''];
+  const doel = /^Waarvoor: (.+)$/.exec(waarvoor)?.[1];
+  if (!rol || !wat || !watTekst || doel === undefined)
+    throw new Error(`Een onbekende regel in Wie zag mijn gegevens: ${rolTekst}`);
+  return {
+    datum,
+    rol,
+    wat,
+    doel,
+    aantal: Number(watTekst[3]),
+    meldingsdatum: bij === undefined ? null : kalenderdatum(bij.replace(/^Bij uw melding van /, '')),
+    ...(watTekst[2] === undefined ? {} : { aanbieder: watTekst[2] }),
+  };
+}
 
 const STATUSSEN: readonly Correctie['status'][] = ['niet overgenomen', 'verwerkt', 'open'];
 
@@ -122,6 +147,10 @@ const waardeBij = (binnen: Page | ReturnType<Page['locator']>, begrip: string) =
     .getByRole('term')
     .filter({ hasText: new RegExp(`^${begrip}$`) })
     .locator('xpath=following-sibling::dd[1]');
+
+/** De twee zinnen in de kaart Aanvraag bij "mijn zaak": er is een aanvraag, of vaststaat dat er geen is. */
+const AANVRAAG_GEDAAN = /^U heeft op .+ aangevraagd\.$/;
+const GEEN_AANVRAAG = /^U kunt (nu een aanvraag doen|een aanvraag doen zodra)/;
 
 export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
   readonly #inwoner: string;
@@ -202,7 +231,7 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     );
   }
 
-  /** Wie zag mijn gegevens (`/raadplegingen`): per kaart de dag, Wie, Wat, Waarvoor en zo nodig Bij (R-024). */
+  /** Wie zag mijn gegevens (`/raadplegingen`): per dag een kaart met wie, wat, waarvoor en zo nodig de melding (R-024). */
   async raadplegingen(): Promise<Raadplegingen> {
     const pagina = await this.#inwonerPagina();
     await pagina.goto(this.#url('/raadplegingen'));
@@ -212,37 +241,15 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     await lijst.or(leeg).or(fout).first().waitFor();
     if (await fout.isVisible()) throw new Error(`Wie zag mijn gegevens: ${await fout.innerText()}`);
     if (await leeg.isVisible()) return { regels: [], tekst: '' };
-    // Alle regels in één keer als tekst, en daarna hier ontleed: per regel een ronde naar de browser per veld liep bij
-    // een inwoner met veel raadplegingen op tot minuten (de job omgeving, 2026-12-09). Per regel: de datum als kop, dan
-    // de begrippen Wie, Wat, Waarvoor en zo nodig Bij, elk gevolgd door de waarde (RaadplegingenScherm.tsx).
-    const regels = (await lijst.getByRole('listitem').allInnerTexts()).map((tekst): RaadplegingVoorDeInwoner => {
-      const [kop, ...rest] = tekst
-        .split('\n')
-        .map((r) => r.trim())
-        .filter((r) => r !== '');
-      const waarde = (begrip: string): string | undefined => {
-        const plek = rest.indexOf(begrip);
-        return plek === -1 ? undefined : rest[plek + 1];
-      };
-      const rolTekst = waarde('Wie') ?? '';
-      // "Bekeken, 2 keer", of bij een verstrekking "Verstrekt aan <aanbieder>, 1 keer" (R-031).
-      const watTekst = /^(\p{L}+)(?: aan (.+))?, (\d+) keer$/u.exec(waarde('Wat') ?? '');
-      const rol = ROL[rolTekst];
-      const wat = WAT[watTekst?.[1] ?? ''];
-      const doel = waarde('Waarvoor');
-      if (!kop || !rol || !wat || !watTekst || doel === undefined)
-        throw new Error(`Een onbekende regel in Wie zag mijn gegevens: ${rolTekst}`);
-      const bij = waarde('Bij');
-      return {
-        datum: kalenderdatum(kop),
-        rol,
-        wat,
-        doel,
-        aantal: Number(watTekst[3]),
-        meldingsdatum: bij === undefined ? null : kalenderdatum(bij.replace(/^Uw melding van /, '')),
-        ...(watTekst[2] === undefined ? {} : { aanbieder: watTekst[2] }),
-      };
-    });
+    // Per dag alle regels in één keer als tekst, en daarna hier ontleed: per regel een ronde naar de browser per veld liep
+    // bij een inwoner met veel raadplegingen op tot minuten (de job omgeving, 2026-12-09). Per dag een kaart met de datum als
+    // kop, en daarin per raadpleging een regel (RaadplegingenScherm.tsx).
+    const dagen = lijst.getByRole('listitem').filter({ has: pagina.getByRole('heading', { level: 2 }) });
+    const regels: RaadplegingVoorDeInwoner[] = [];
+    for (const dag of await dagen.all()) {
+      const datum = kalenderdatum(await dag.getByRole('heading', { level: 2 }).innerText());
+      for (const tekst of await dag.getByRole('listitem').allInnerTexts()) regels.push(leesRaadpleging(datum, tekst));
+    }
     return { regels, tekst: await lijst.innerText() };
   }
 
@@ -347,7 +354,7 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     const naarHetVerslag = verslag.getByRole('link', { name: 'Bekijk het verslag van het onderzoek' });
     const geenVerslag = verslag.getByText('Er is nog geen verslag.', { exact: true });
     await naarHetVerslag.or(geenVerslag).first().waitFor();
-    const aanvraag = (await pagina.getByRole('region', { name: 'Aanvraag', exact: true }).innerText()).trim();
+    const aanvraag = (await (await this.#opgehaaldeAanvraag(pagina)).innerText()).trim();
     if (!aanvraag.includes('U kunt nu een aanvraag doen') && !aanvraag.includes('zodra het onderzoek klaar is'))
       throw new Error(`Het blok Aanvraag zegt iets onbekends: ${aanvraag}`);
     return {
@@ -596,18 +603,43 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     };
   }
 
+  /**
+   * De kaart Aanvraag bij "mijn zaak", nadat de aanvraag is opgehaald. Tijdens het laden staat geen van beide zinnen
+   * er (LES-0030; `AanvraagScherm.test.tsx`).
+   */
+  async #opgehaaldeAanvraag(pagina: Page): Promise<ReturnType<Page['locator']>> {
+    const kaart = pagina.getByRole('region', { name: 'Aanvraag', exact: true });
+    const fout = kaart.getByRole('alert');
+    await kaart.getByText(AANVRAAG_GEDAAN).or(kaart.getByText(GEEN_AANVRAAG)).or(fout).first().waitFor();
+    if (await fout.isVisible()) throw new Error('Het portaal kon de aanvraag niet ophalen');
+    return kaart;
+  }
+
   /** De kaart Aanvraag bij "mijn zaak": "U heeft op … … aangevraagd." */
   async eigenAanvraag(melding: string): Promise<EigenAanvraag | null> {
     const pagina = await this.#inwonerPagina();
     await pagina.goto(this.#url(`/meldingen/${encodeURIComponent(melding)}`));
-    const kaart = pagina.getByRole('region', { name: 'Aanvraag', exact: true });
-    const gedaan = kaart.getByText(/^U heeft op .+ aangevraagd\.$/);
-    const geen = kaart.getByText(/^U kunt (nu een aanvraag doen|een aanvraag doen zodra)/);
-    await gedaan.or(geen).first().waitFor();
+    const kaart = await this.#opgehaaldeAanvraag(pagina);
+    const gedaan = kaart.getByText(AANVRAAG_GEDAAN);
     if (!(await gedaan.isVisible())) return null;
     const delen = /^U heeft op (\d{1,2} \p{L}+ \d{4}) (.+) aangevraagd\.$/u.exec((await gedaan.innerText()).trim());
     if (!delen) throw new Error('De kaart Aanvraag noemt de aanvraag niet zoals verwacht');
-    return { aanvraagdatum: kalenderdatum(delen[1] ?? ''), voorziening: delen[2] ?? '' };
+    const tekst = await kaart.innerText();
+    const verstuurd = /is op (\d{1,2} \p{L}+ \d{4}) per post naar u verstuurd\./u.exec(tekst)?.[1];
+    const ingetrokken = /^U heeft deze aanvraag op (\d{1,2} \p{L}+ \d{4}) ingetrokken\./mu.exec(tekst)?.[1];
+    return {
+      aanvraagdatum: kalenderdatum(delen[1] ?? ''),
+      voorziening: delen[2] ?? '',
+      besluitVerstuurdOp: verstuurd === undefined ? null : kalenderdatum(verstuurd),
+      ingetrokkenOp: ingetrokken === undefined ? null : kalenderdatum(ingetrokken),
+    };
+  }
+
+  async stemAlsnogIn(melding: string): Promise<void> {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url(`/meldingen/${encodeURIComponent(melding)}`));
+    await pagina.getByRole('button', { name: 'Ik wil berichten in dit portaal krijgen' }).click();
+    await pagina.getByRole('status').getByText('Uw keuze is opgeslagen.').waitFor();
   }
 
   /**
@@ -618,8 +650,11 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     const pagina = await this.#inwonerPagina();
     await pagina.goto(this.#url('/berichten'));
     await pagina.getByRole('heading', { level: 1, name: 'Berichten van de gemeente' }).waitFor();
+    // Elk soort bericht: wie later instemde, heeft een beschikking en geen ontvangstbevestiging (R-025).
     await pagina
-      .getByRole('link', { name: /^Ontvangstbevestiging van / })
+      .getByRole('main')
+      .getByRole('listitem')
+      .getByRole('link')
       .first()
       .or(pagina.getByText('Er zijn nog geen berichten.'))
       .first()
@@ -647,6 +682,11 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
       voorziening: (await waardeBij(pagina, 'Aangevraagd').innerText()).trim(),
       uitersteDatum: kalenderdatum(await waardeBij(pagina, 'Beslissing uiterlijk op').innerText()),
     };
+  }
+
+  async ingetrokkenVolgensHetBericht(melding: string): Promise<string | null> {
+    const geopend = await this.#openBerichtBij(melding, /^Bevestiging: uw aanvraag is ingetrokken van /);
+    return geopend === null ? null : kalenderdatum(await waardeBij(geopend.pagina, 'Ingetrokken op').innerText());
   }
 
   /** Het bericht "Besluit op uw aanvraag": de beslissing, de motivering, de rechtsmiddelen en namens wie. */
@@ -726,6 +766,27 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     return {
       opEigenAdres: (await adres.inputValue()) === eigenAdres(this.#inwoner),
       wilKennisgeving: await vinkje.isChecked(),
+    };
+  }
+
+  /**
+   * De kaart "Hoe lang bewaart de gemeente uw gegevens?" op "mijn zaak" (R-034, ST8): de vaste zin met het aantal jaren
+   * en de grondslag. Zonder kaart (de zaak heeft nog geen categorie) null. Een datum zou er staan zoals het portaal een
+   * dag toont ("28 oktober 2041") of als JJJJ-MM-DD.
+   */
+  async bewaartermijnBij(melding: string): Promise<BewaartermijnVoorDeInwoner | null> {
+    const pagina = await this.#openZaak(melding);
+    if (!pagina) throw new Error(`${this.#inwoner} kan de eigen melding niet openen`);
+    // De zaak staat er in één keer: het antwoord van de API heeft de bewaartermijn al.
+    const kaart = pagina.getByRole('region', { name: 'Hoe lang bewaart de gemeente uw gegevens?' });
+    if ((await kaart.count()) === 0) return null;
+    const tekst = (await kaart.getByRole('paragraph').innerText()).trim();
+    const zin = /bewaart de gegevens van deze melding (\d+) jaar\..* Dat staat in de wet: (.+)\.$/s.exec(tekst);
+    if (!zin) throw new Error(`De kaart over bewaren zegt iets onbekends: ${tekst}`);
+    return {
+      jaren: Number(zin[1]),
+      grondslag: zin[2] ?? '',
+      noemtEenDatum: /\d{1,2} \p{L}+ \d{4}|\d{4}-\d{2}-\d{2}/u.test(tekst),
     };
   }
 }

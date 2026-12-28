@@ -3,10 +3,22 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import { maakJeugdLeeg } from '../testhulp/jeugd.testhulp.js';
+import { geefPogingenEenUitkomst } from '../testhulp/verzendpoging.testhulp.js';
 import * as m0029 from './migraties/0029-aanvraag-en-beschikking.js';
 import * as m0032 from './migraties/0032-toewijzing-en-uitgaande-wachtrij.js';
 import * as m0033 from './migraties/0033-nagebootste-keten.js';
 import * as m0034 from './migraties/0034-taak-retourbericht.js';
+import * as m0049 from './migraties/0049-jeugdbesluit.js';
+import * as m0050 from './migraties/0050-jeugdkennisgeving.js';
+import * as m0052 from './migraties/0052-jeugdtoewijzing-aan-aanbieder.js';
+import * as m0055 from './migraties/0055-ketenverzender-leest-tot-aangenomen.js';
+import * as m0058 from './migraties/0058-jeugdbesluit-per-post.js';
+import * as m0059 from './migraties/0059-beschikking-per-post.js';
+import * as m0061 from './migraties/0061-aanvraag-intrekken.js';
+import * as m0071 from './migraties/0071-jeugdtoewijzing-zelf-afronden.js';
+import * as m0072 from './migraties/0072-verzendpoging-zonder-uitkomst.js';
+import * as m0073 from './migraties/0073-jeugdbesluit-terugsturen.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0029 (R-025, R-028, R-029, R-030; ADR-0037, optie 2A en 4A): de tabellen van aanvraag en beschikking en de
@@ -84,7 +96,7 @@ async function melding(trx: Transaction<Schema>, naam: string): Promise<string> 
   return meldingId;
 }
 
-/** Een aanvraag via het portaal op 2027-02-08 om 10:15 Nederlandse tijd (V-E16); geeft haar ID. */
+/** Een aanvraag via het portaal op 2027-02-08 om 10:15 Nederlandse tijd (GC-144); geeft haar ID. */
 async function aanvraag(trx: Transaction<Schema>, naam: string): Promise<string> {
   const aanvraagId = id(naam);
   await trx
@@ -125,7 +137,7 @@ const bied = (trx: Transaction<Schema>, aanvraagId: string, volgnummer: number) 
     .execute();
 
 describe('migratie 0029: aanvraag en beschikking', () => {
-  it('de app-rol voegt alleen toe aan de vijf tabellen en leest de instelling; de andere rollen niets', async () => {
+  it('de app-rol voegt alleen toe aan de vijf tabellen en leest de instelling; de kennisgever niets, het beheer alleen de inrichting', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       const alle = [...GROEIT, ...INSTELLING];
       expect(await rechten(trx, 'app_vlietdorp', alle)).toEqual({
@@ -139,11 +151,16 @@ describe('migratie 0029: aanvraag en beschikking', () => {
       });
       const niets = Object.fromEntries(alle.map((t) => [t, '']));
       expect(await rechten(trx, 'kennisgever_vlietdorp', alle)).toEqual(niets);
-      expect(await rechten(trx, 'teambeheer_vlietdorp', alle)).toEqual(niets);
+      // Sinds migratie 0078 (AUD-014).
+      expect(await rechten(trx, 'teambeheer_vlietdorp', alle)).toEqual({
+        ...niets,
+        gemeente_instelling: 'S',
+        voorziening: 'S',
+      });
     });
   });
 
-  it('Vlietdorp toetst altijd, met een synthetische functie en mandaatbesluit, en twee voorzieningen (V-E28)', async () => {
+  it('Vlietdorp toetst altijd, met een synthetische functie en mandaatbesluit, en twee voorzieningen (GC-156)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       expect(
         await trx.selectFrom('gemeente_instelling').select(['enig', 'toets', 'functie', 'mandaatbesluit']).execute(),
@@ -162,7 +179,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
     });
   });
 
-  it('de instelling is één rij, met de toets altijd of nooit; functie en mandaatbesluit mogen ontbreken (V-E18)', async () => {
+  it('de instelling is één rij, met de toets altijd of nooit; functie en mandaatbesluit mogen ontbreken (GC-146)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       const fout = async (stap: () => Promise<unknown>) => String(await probeer(trx, stap));
       expect(await fout(() => sql`insert into gemeente_instelling (toets) values ('nooit')`.execute(trx))).toMatch(
@@ -234,7 +251,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
       expect(
         String(await voeg(nieuw, hh, '2027-02-08', 'portaal', '2027-02-08T09:15:00Z', '2027-02-08T09:15:00Z', 'C-15')),
       ).toMatch(/aanvraag_compleet_per_weg/);
-      // Registreren (V-E5): de dag van ontvangst, met wie en wanneer; nooit een dag na het registreren.
+      // Registreren (GC-133): de dag van ontvangst, met wie en wanneer; nooit een dag na het registreren.
       expect(await voeg(nieuw, hh, '2027-02-08', 'post', null, '2027-02-10T09:00:00Z', 'C-15')).toBeUndefined();
       expect(await voeg(nieuw, hh, '2027-02-10', 'balie', null, '2027-02-10T09:00:00Z', 'C-15')).toBeUndefined();
       expect(String(await voeg(nieuw, hh, '2027-02-11', 'e-mail', null, '2027-02-10T09:00:00Z', 'C-15'))).toMatch(
@@ -267,7 +284,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
             .execute(),
         );
 
-      // Onvolledig: alleen wie en wanneer (V-E18).
+      // Onvolledig: alleen wie en wanneer (GC-146).
       expect(await voeg(2, {})).toBeUndefined();
       expect(String(await voeg(1, {}))).toMatch(/conceptbeschikking_pk/);
       expect(String(await voeg(0, {}))).toMatch(/conceptbeschikking_volgnummer_geldig/);
@@ -334,7 +351,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
 
       // Een versie die niet is aangeboden, kan niet getoetst worden.
       expect(String(await toets(2, 'goedgekeurd', null))).toMatch(/toets_aanbieding_fk/);
-      // Terugsturen alleen met een reden (V-E21); goedkeuren zonder.
+      // Terugsturen alleen met een reden (GC-149); goedkeuren zonder.
       expect(String(await toets(1, 'teruggestuurd', null))).toMatch(/toets_compleet/);
       expect(String(await toets(1, 'teruggestuurd', '   '))).toMatch(/toets_compleet/);
       expect(String(await toets(1, 'goedgekeurd', 'Synthetische reden.'))).toMatch(/toets_compleet/);
@@ -381,9 +398,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
       // Een versie die niet is aangeboden.
       expect(String(await stelVast(2, '2027-02-15', '2027-02-15T10:00:00Z'))).toMatch(/beschikking_aanbieding_fk/);
       // De dagtekening in Nederlandse tijd: 23:30 UTC op 14 februari is 15 februari in Nederland.
-      expect(String(await stelVast(1, '2027-02-14', '2027-02-14T23:30:00Z'))).toMatch(
-        /beschikking_dagtekening_is_dag_van_bekendmaken/,
-      );
+      expect(String(await stelVast(1, '2027-02-14', '2027-02-14T23:30:00Z'))).toMatch(/beschikking_kanaal_klopt/);
       expect(await stelVast(1, '2027-02-15', '2027-02-14T23:30:00Z')).toBeUndefined();
       await trx
         .insertInto('beschikking')
@@ -416,6 +431,23 @@ describe('migratie 0029: aanvraag en beschikking', () => {
 
       // De toewijzing aan de aanbieder (migratie 0032) verwijst naar de beschikking en de voorziening: die gaat eerst weg.
       // De taak `retourbericht` (migratie 0034) verwijst naar het uitgaande bericht van migratie 0032.
+      // Een product van Jeugd verwijst naar een aanbieder.
+      await maakJeugdLeeg(trx);
+      // Een beschikking per post houdt migratie 0059 tegen.
+      await sql`truncate beschikking cascade`.execute(trx);
+      // Een ingetrokken aanvraag houdt migratie 0061 tegen.
+      await sql`truncate aanvraagintrekking`.execute(trx);
+      await geefPogingenEenUitkomst(trx);
+      await m0073.down(trx);
+      await m0072.down(trx);
+      await m0071.down(trx);
+      await m0061.down(trx);
+      await m0059.down(trx);
+      await m0058.down(trx);
+      await m0055.down(trx);
+      await m0052.down(trx);
+      await m0050.down(trx);
+      await m0049.down(trx);
       await m0034.down(trx);
       // De aanwijzing voor de nagebootste keten (migratie 0033) verwijst naar de aanvraag.
       await m0033.down(trx);

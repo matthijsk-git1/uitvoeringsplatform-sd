@@ -1,9 +1,23 @@
 import type { Page } from 'playwright';
-import { aanvraagGedaan, aanvraagMetBesluit, nogGeenAanvraag } from '../../../apps/portaal/src/voorbeelden/aanvraag.ts';
+import {
+  aanvraagGedaan,
+  aanvraagIngetrokken,
+  aanvraagMetBesluit,
+  aanvraagMetBesluitPerPost,
+  aanvraagZonderInstemming,
+  nogGeenAanvraag,
+  oudeAanvraag,
+} from '../../../apps/portaal/src/voorbeelden/aanvraag.ts';
 import { documenten, geenDocumenten } from '../../../apps/portaal/src/voorbeelden/documenten.ts';
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import { planOntvangen } from '../../../apps/portaal/src/voorbeelden/plan.ts';
-import { zaak, zaakMetPlan, zaakZonderVerslag } from '../../../apps/portaal/src/voorbeelden/zaak.ts';
+import {
+  afgerondeZaak,
+  oudeZaak,
+  zaak,
+  zaakMetPlan,
+  zaakZonderVerslag,
+} from '../../../apps/portaal/src/voorbeelden/zaak.ts';
 import { type Antwoord, nietGevonden, ok, type Scherm } from '../scherm.ts';
 
 // Eén eigen melding: termijn, hulpvraag, de aanvraag (R-016, R-025) en het besluit (R-030), het verslag, het persoonlijk plan (R-020) en wat de
@@ -42,6 +56,25 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('link', { name: 'Offerte: traplift' }),
     },
     {
+      naam: 'afgerond-met-bewaartermijn',
+      beschrijving:
+        'Afgehandeld met een besluit: hoe lang de gemeente de gegevens bewaart en op grond waarvan, zonder datum (R-034)',
+      adres,
+      bff: { [AANVRAAG]: ok(aanvraagMetBesluit), [ZAAK]: ok(afgerondeZaak), [DOCUMENTEN]: ok(documenten) },
+      klaar: (pagina) => pagina.getByRole('region', { name: 'Hoe lang bewaart de gemeente uw gegevens?' }),
+    },
+    {
+      naam: 'termijn-onbekend',
+      beschrijving: 'Een oude zaak waarvan de termijnen niet te bepalen zijn: "onbekend" met uitleg (#505)',
+      adres: `/meldingen/${oudeZaak.id}`,
+      bff: {
+        [`GET /api/portaal/meldingen/${oudeZaak.id}`]: ok(oudeZaak),
+        [`GET /api/portaal/meldingen/${oudeZaak.id}/aanvraag`]: ok(oudeAanvraag),
+        [`GET /api/portaal/meldingen/${oudeZaak.id}/documenten`]: ok(geenDocumenten),
+      },
+      klaar: (pagina) => pagina.getByText(/^De uiterste datum voor het besluit is voor deze aanvraag niet/),
+    },
+    {
       naam: 'zonder-verslag-en-documenten',
       beschrijving: 'Nog geen verslag en nog geen gedeelde documenten; een aanvraag kan pas later',
       adres,
@@ -56,6 +89,14 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByText(/^U heeft op 17 november 2026 hulp bij het huishouden aangevraagd/),
     },
     {
+      naam: 'alsnog-instemmen',
+      beschrijving:
+        'Aangevraagd zonder instemming: alsnog kiezen voor het portaal, tot het besluit is vastgesteld (R-025)',
+      adres,
+      bff: { [ZAAK]: ok(zaak), [AANVRAAG]: ok(aanvraagZonderInstemming), [DOCUMENTEN]: ok(documenten) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ik wil berichten in dit portaal krijgen' }),
+    },
+    {
       naam: 'besluit-bekendgemaakt',
       beschrijving: 'Het besluit is bekendgemaakt en de melding is afgerond: de link naar de berichten (R-030)',
       adres,
@@ -65,6 +106,28 @@ export const scherm: Scherm = {
         [DOCUMENTEN]: ok(documenten),
       },
       klaar: (pagina) => pagina.getByRole('link', { name: 'Lees het besluit bij uw berichten' }),
+    },
+    {
+      naam: 'besluit-per-post',
+      beschrijving: 'Zonder instemming met het portaal: wanneer het besluit per post is verstuurd (R-030)',
+      adres,
+      bff: {
+        [ZAAK]: ok({ ...zaak, status: 'afgerond' }),
+        [AANVRAAG]: ok(aanvraagMetBesluitPerPost),
+        [DOCUMENTEN]: ok(documenten),
+      },
+      klaar: (pagina) => pagina.getByText(/op 25 november 2026 per post naar u verstuurd/),
+    },
+    {
+      naam: 'aanvraag-ingetrokken',
+      beschrijving: 'De inwoner trok de aanvraag in: er komt geen besluit, met de link naar de bevestiging (R-048)',
+      adres,
+      bff: {
+        [ZAAK]: ok({ ...zaak, status: 'afgerond' }),
+        [AANVRAAG]: ok(aanvraagIngetrokken),
+        [DOCUMENTEN]: ok(documenten),
+      },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Lees de bevestiging bij uw berichten' }),
     },
     {
       naam: 'plan-al-ontvangen',
@@ -106,6 +169,15 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('alert').getByText(/Uw melding is even bezet\. Uw plan is niet verstuurd/),
     },
     {
+      naam: 'plan-vorige-al-ontvangen',
+      beschrijving:
+        'Na een verloren antwoord een ander bestand (409): het vorige plan is ontvangen, dit nog niet (ADR-0046)',
+      adres,
+      bff: metPlan({ status: 409, lichaam: { reden: 'al ontvangen' } }),
+      handeling: stuurPlan,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^Uw vorige plan was al ontvangen/),
+    },
+    {
       naam: 'plan-fout',
       beschrijving: 'Het plan kon niet worden verstuurd',
       adres,
@@ -119,6 +191,13 @@ export const scherm: Scherm = {
       adres,
       bff: { [AANVRAAG]: ok(nogGeenAanvraag), [ZAAK]: ok(zaak), [DOCUMENTEN]: { status: 500 } },
       klaar: (pagina) => pagina.getByRole('alert').getByText(/De documenten konden niet worden opgehaald/),
+    },
+    {
+      naam: 'aanvraag-fout',
+      beschrijving: 'De melding wel, de aanvraag niet opgehaald: niets over of aanvragen kan',
+      adres,
+      bff: { [AANVRAAG]: { status: 500 }, [ZAAK]: ok(zaak), [DOCUMENTEN]: ok(documenten) },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/Of u al een aanvraag heeft gedaan/),
     },
     {
       naam: 'niet-gevonden',

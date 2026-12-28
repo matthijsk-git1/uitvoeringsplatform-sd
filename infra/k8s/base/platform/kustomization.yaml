@@ -1,5 +1,6 @@
 # De apps van het platform in Kubernetes (ADR-0021): migratie, API, BFF en werkplek, de BFF en
-# het portaal van de inwoner (ADR-0026), de kennisgever (ADR-0031) en de ketenverzender (ADR-0038). Flux rolt dit pas uit nadat scripts/cluster/op.sh de
+# het portaal van de inwoner (ADR-0026), de kennisgever (ADR-0031), de ketenverzender (ADR-0038), en het betaalproces met het
+# nagebootste financiële systeem (ADR-0049). Flux rolt dit pas uit nadat scripts/cluster/op.sh de
 # images heeft ondertekend en gecontroleerd (ADR-0023); het fundament (namespace, NetworkPolicies, postgres, Keycloak) staat in ../basis.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -18,6 +19,8 @@ resources:
   - portaal.yaml
   - kennisgever.yaml
   - ketenverzender.yaml
+  - betaler.yaml
+  - financieel-nagebootst.yaml
 
 configMapGenerator:
   # Instellingen zonder geheimen, gedeeld door de migratie, de API, beide BFF's en de kennisgever. KEYCLOAK_URL,
@@ -33,5 +36,7 @@ configMapGenerator:
       # de ConfigMap platform-ca, die het script aanmaakt.
       - PGSSLMODE=verify-full
       - NODE_EXTRA_CA_CERTS=/etc/platform-ca/ca.crt
+      # Het nagebootste financiële systeem voor het betaalproces (ADR-0049). Of het proces mag starten, zegt de overlay.
+      - FINANCIEEL_SYSTEEM_URL=http://financieel-nagebootst:3004
       # De objectopslag (ADR-0030), over https met dezelfde CA.
       - OBJECTOPSLAG_URL=https://objectopslag:8443

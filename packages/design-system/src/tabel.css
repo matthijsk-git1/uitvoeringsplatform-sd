@@ -30,3 +30,131 @@
   padding-inline: 1rem;
   border-inline-start: 4px solid var(--uitvoeringsplatform-color-primair);
 }
+
+/* De beschikbare ruimte van dit overzicht bepaalt de indeling, ook in een smalle kaart op een breed scherm. */
+.uitvoeringsplatform-tabelruimte {
+  container: tabel / inline-size;
+  position: relative;
+}
+
+.uitvoeringsplatform-tabel--overzicht {
+  overflow-wrap: anywhere;
+}
+
+.uitvoeringsplatform-tabel--overzicht > :is(thead, tbody) > tr > :is(th, td) {
+  vertical-align: middle;
+}
+
+/* Een kolomkop breekt niet midden in een woord, ook niet boven een kolom met korte waarden. */
+.uitvoeringsplatform-tabel--overzicht > thead > tr > th {
+  overflow-wrap: normal;
+}
+
+.uitvoeringsplatform-variant-a .uitvoeringsplatform-tabel--overzicht > thead > tr > th {
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+  background-color: var(--uitvoeringsplatform-color-vlak);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.uitvoeringsplatform-variant-a .uitvoeringsplatform-tabel--overzicht > tbody > tr:last-child > td {
+  border-block-end: 0;
+}
+
+.uitvoeringsplatform-tabel__label {
+  display: none;
+}
+
+.uitvoeringsplatform-tabel__heel {
+  white-space: nowrap;
+}
+
+/* Een lang nummer mag de andere kolommen niet verdringen. */
+.uitvoeringsplatform-tabel__vrij {
+  max-inline-size: 16rem;
+}
+
+.uitvoeringsplatform-tabel__knoppen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Iedere rij krijgt een raster, ook de extra rij met bijvoorbeeld een formulier. Zo verdeelt
+   de browser de breedte van de andere rijen niet over de kolommen van de colSpan-cel.
+   De echte kolomkoppen blijven de namen voor hulpsoftware. */
+@container tabel (max-width: 56rem) {
+  .uitvoeringsplatform-tabel--overzicht {
+    table-layout: fixed;
+  }
+
+  .uitvoeringsplatform-tabel--overzicht > thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .uitvoeringsplatform-tabel--overzicht > tbody > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .uitvoeringsplatform-tabel--overzicht > tbody > tr:not(.uitvoeringsplatform-tabel__onder) {
+    grid-template-columns: minmax(0, 1fr) fit-content(72%);
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    border-block-start: 1px solid var(--uitvoeringsplatform-color-rand);
+    padding-block: 0.75rem;
+  }
+
+  .uitvoeringsplatform-tabel--overzicht > tbody > tr:not(.uitvoeringsplatform-tabel__onder) > td {
+    border: 0;
+    padding: 0;
+  }
+
+  .uitvoeringsplatform-tabel__regel {
+    grid-column: 1 / -1;
+    font-size: 0.875rem;
+  }
+
+  .uitvoeringsplatform-tabel__label {
+    display: inline-block;
+    min-inline-size: 6rem;
+    /* Een lang label raakt de waarde niet. */
+    margin-inline-end: 0.5rem;
+    color: var(--uitvoeringsplatform-color-ondersteunend, currentColor);
+  }
+
+  .uitvoeringsplatform-tabel__accent {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+
+  .uitvoeringsplatform-tabel__vrij {
+    max-inline-size: none;
+  }
+
+  .uitvoeringsplatform-tabel__vrij:has(+ .uitvoeringsplatform-tabel__acties > :empty) {
+    grid-column: 1 / -1;
+  }
+
+  /* Staat er niets naast, dan krijgt de inhoud de hele regel; anders perst een brede knop verderop haar samen. */
+  .uitvoeringsplatform-tabel--overzicht
+    > tbody
+    > tr:not(:has(> .uitvoeringsplatform-tabel__accent))
+    > .uitvoeringsplatform-tabel__vrij:not(:has(+ .uitvoeringsplatform-tabel__acties)) {
+    grid-column: 1 / -1;
+  }
+
+  .uitvoeringsplatform-tabel__acties {
+    grid-column: 2;
+    justify-self: end;
+  }
+
+  .uitvoeringsplatform-tabel__acties:has(.uitvoeringsplatform-tabel__knoppen > * + *) {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}

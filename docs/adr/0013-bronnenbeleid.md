@@ -49,6 +49,14 @@ Optie C. De regel "alleen openbare bronnen" vervalt en wordt:
 - Claude Code leest geen interne documenten. Matthijs vertaalt ze buiten de repository;
   Claude Code werkt alleen met het resultaat.
 
+Aanvulling (2026-12-24, akkoord van Matthijs op die dag):
+
+- Matthijs kan een intern document uitdrukkelijk aan Claude Code geven, voor één genoemd doel. Claude Code legt het document en
+  verwijzingen ernaar nergens vast. Lessen gaan in eigen woorden naar Matthijs, en pas na zijn akkoord per les in de repository. Of dit
+  past bij het informatiebeveiligingsbeleid van Centric, blijft een open vraag voor Matthijs. [Q]
+- De regel hierboven dat Claude Code geen interne documenten leest, geldt voor al het andere.
+- Zo'n bron staat in het bronregister met een algemene omschrijving, zonder titel en vindplaats (de eerste is I-024).
+
 ## Gevolgen
 
 - Positief: regels en golden cases krijgen de randgevallen uit de praktijk, en per regel is

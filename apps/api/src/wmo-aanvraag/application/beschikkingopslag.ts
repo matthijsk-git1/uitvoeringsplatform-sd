@@ -1,11 +1,14 @@
+import type { Rol } from '../../autorisatie/domain/rol-doel.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import type { Kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Voorziening } from '../domain/aanvraag.js';
-import type { Beschikkingtekst } from '../domain/beschikking.js';
-import type { Conceptinhoud, Toetsinstelling, Toetsuitkomst } from '../domain/conceptbeschikking.js';
+import type { Bekendmakingskanaal, Beschikkingtekst } from '../domain/beschikking.js';
+import type { Besluitinrichting, Conceptinhoud, Toetsinstelling, Toetsuitkomst } from '../domain/conceptbeschikking.js';
 import type { BerichtVanToewijzing } from '../domain/opnieuw-versturen.js';
+import type { Intrekking } from '../../intrekking/domain/intrekking.js';
 import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
-import type { Berichtstand } from '../domain/verzending.js';
+import type { Berichtstand } from '../../berichtenverkeer/domain/verzending.js';
 import type { Aanvraagopslag, OpgeslagenAanvraag } from './aanvraagopslag.js';
 
 // Poort voor de conceptbeschikking, de toets en de beschikking (R-028, R-029, R-030; ADR-0037, optie 2A): vijf tabellen waar alleen aan
@@ -19,6 +22,8 @@ export interface Instelling {
   readonly mandaatbesluit: string | null;
   /** De afzender in een bericht aan de aanbieder, vier cijfers (R-031); synthetisch. */
   readonly gemeentecode: string | null;
+  /** Mag wie het verslag of het concept schreef, de beschikking vaststellen (R-030)? Alleen als de gemeente dat uitdrukkelijk toestaat. */
+  readonly voorbereiderMagVaststellen: boolean;
 }
 
 /**
@@ -49,6 +54,13 @@ export interface Conceptversie extends Conceptinhoud {
 
 export interface Aanbieding {
   readonly volgnummer: number;
+  /**
+   * De versie van het verslag waarop is aangeboden (R-028); `ZONDER_VERSLAG` als er geen verstrekt verslag was. Null
+   * alleen bij een aanbieding van vóór migratie 0054.
+   */
+  readonly verslagversie: number | null;
+  /** De toets en de ondertekening die toen golden; null alleen bij een aanbieding van vóór migratie 0066. */
+  readonly inrichting: Besluitinrichting | null;
   readonly door: string;
   readonly op: string;
 }
@@ -62,7 +74,7 @@ export interface Toets {
   readonly op: string;
 }
 
-/** De beschikking zoals ze is vastgesteld en bekendgemaakt (R-030); ze verandert daarna nooit. */
+/** De beschikking zoals ze is vastgesteld (R-030); ze verandert daarna nooit. */
 export interface VastgesteldeBeschikking {
   /** De versie van het concept die is vastgesteld. */
   readonly volgnummer: number;
@@ -70,15 +82,46 @@ export interface VastgesteldeBeschikking {
   readonly sjabloonversie: string;
   /** De instelling van de toets die gold (dreigingsmodel `besluit.md` BS-T6). */
   readonly toets: Toetsinstelling;
-  /** De dag van bekendmaken in Nederlandse tijd. */
+  readonly kanaal: Bekendmakingskanaal;
+  /** De dag van `vastgesteldOp` in Nederlandse tijd. */
   readonly dagtekening: Kalenderdatum;
   /** ISO-tijdstip. */
-  readonly bekendgemaaktOp: string;
+  readonly vastgesteldOp: string;
+  /** Via het portaal gelijk aan `vastgesteldOp`; per post null: dan maakt een verzending haar bekend. */
+  readonly bekendgemaaktOp: string | null;
   /** Intern ID van de besluitvormer; staat niet in de beschikking zelf (besluit 6). */
   readonly vastgesteldDoor: string;
+  /** Welke versie van het programma de beschikking maakte, en de rol waarin hij besloot (AUD-073); geen van beide staat in de tekst. */
+  readonly programmaversie: string;
+  readonly rol: Rol;
 }
 
-/** Een aanvraag waarvan de laatste versie van het concept is aangeboden en die nog niet is bekendgemaakt. */
+/** Wat er over een vastgestelde beschikking te zeggen is zonder haar tekst. */
+export interface Vaststelling {
+  readonly dagtekening: Kalenderdatum;
+  readonly kanaal: Bekendmakingskanaal;
+  /** De dag van bekendmaken: via het portaal de dagtekening, per post de dag van verzending; null tot die er is. */
+  readonly bekendgemaaktOp: Kalenderdatum | null;
+}
+
+/** De dag waarop de brief op de post ging, en wie dat wanneer vastlegde. */
+export interface Verzending {
+  readonly verzondenOp: Kalenderdatum;
+  /** Intern ID van de consulent. */
+  readonly door: string;
+  /** ISO-tijdstip. */
+  readonly op: string;
+}
+
+/** Dat de cliënt de aanvraag introk (R-048), en wie dat wanneer vastlegde. */
+export interface VastgelegdeIntrekking extends Intrekking {
+  /** Intern ID van de consulent. */
+  readonly door: string;
+  /** ISO-tijdstip. */
+  readonly op: string;
+}
+
+/** Een aanvraag waarvan de laatste versie van het concept is aangeboden en die nog niet is vastgesteld of ingetrokken. */
 export interface AangebodenAanvraag {
   readonly aanvraag: string;
   readonly melding: string;
@@ -86,7 +129,20 @@ export interface AangebodenAanvraag {
   readonly aanvraagdatum: Kalenderdatum;
   /** De uitkomst van de toets op die aanbieding, of null. */
   readonly uitkomst: Toetsuitkomst | null;
+  /** De versie van het verslag waarop is aangeboden, zoals in `Aanbieding`. */
+  readonly verslagversie: number | null;
+  /** Zoals in `Aanbieding`. */
+  readonly inrichting: Besluitinrichting | null;
+  readonly ingangsdatum: Kalenderdatum | null;
+  /** De laatste dag waarop deze voorziening nog kan ingaan, of null. */
+  readonly laatsteDag: Kalenderdatum | null;
 }
+
+/** Een nieuwe aanbieding weet altijd op welke versie van het verslag en welke inrichting zij rust. */
+export type NieuweAanbieding = Aanbieding & {
+  readonly verslagversie: number;
+  readonly inrichting: Besluitinrichting;
+};
 
 /** Eén bericht van een toewijzing zoals de consulent het ziet (R-032, R-033): geen inhoud, geen kenmerk. */
 export interface BerichtInOverzicht {
@@ -96,9 +152,24 @@ export interface BerichtInOverzicht {
   readonly stand: Berichtstand;
   /** Bij `afgekeurd`: de retourcodes van de keten. */
   readonly retourcodes: readonly string[];
+  /** ISO-tijdstip van de laatste poging waarvan niet vaststaat of het bericht aankwam (R-033, AUD-044), of null. */
+  readonly uitkomstOnbekendOp: string | null;
+}
+
+export interface Besluitverloop {
+  readonly aanvraag: string;
+  readonly aanvraagdatum: Kalenderdatum;
+  readonly aanbiedingen: readonly {
+    readonly op: string;
+    readonly toets: { readonly op: string; readonly uitkomst: Toetsuitkomst } | null;
+  }[];
+  readonly vaststelling: Vaststelling | null;
+  readonly intrekking: Intrekking | null;
 }
 
 export interface Beschikkingopslag extends Aanvraagopslag {
+  /** Alleen de sleutel voor de audit, procesdatums en toetsuitkomsten. */
+  besluitverloop(melding: string): Promise<Besluitverloop | undefined>;
   aanvraag(id: string): Promise<OpgeslagenAanvraag | undefined>;
   /** De lijst met voorzieningen van de gemeente (PL3), op naam. */
   voorzieningen(): Promise<Voorziening[]>;
@@ -108,18 +179,25 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   conceptversies(aanvraag: string): Promise<Conceptversie[]>;
   aanbiedingen(aanvraag: string): Promise<Aanbieding[]>;
   toetsen(aanvraag: string): Promise<Toets[]>;
-  isBekendgemaakt(aanvraag: string): Promise<boolean>;
-  /** Wanneer de beschikking is bekendgemaakt, of undefined; zonder de tekst. */
-  bekendmaking(
-    aanvraag: string,
-  ): Promise<{ readonly dagtekening: Kalenderdatum; readonly bekendgemaaktOp: string } | undefined>;
+  /** Undefined zolang er niet is vastgesteld; zonder de tekst. */
+  vaststelling(aanvraag: string): Promise<Vaststelling | undefined>;
+  /** Undefined zolang de aanvraag niet is ingetrokken (R-048). */
+  intrekking(aanvraag: string): Promise<VastgelegdeIntrekking | undefined>;
+  /** De vastgestelde tekst, met persoonsgegevens: nooit loggen. */
+  vastgesteldeTekst(aanvraag: string): Promise<Beschikkingtekst | undefined>;
+  /** Naam en geboortedatum: voor op de brief, en voor de consulent van de zaak (R-052 van wmo-melding). */
+  wieIs(persoon: string): Promise<PersoonInHetKort | null>;
   /** Voor de lijst Besluiten (PL6): in één query, zonder inhoud. */
   aangebodenAanvragen(): Promise<AangebodenAanvraag[]>;
   voegConceptversieToe(melding: string, aanvraag: string, versie: Conceptversie): Promise<void>;
-  voegAanbiedingToe(melding: string, aanvraag: string, aanbieding: Aanbieding): Promise<void>;
+  voegAanbiedingToe(melding: string, aanvraag: string, aanbieding: NieuweAanbieding): Promise<void>;
   voegToetsToe(melding: string, aanvraag: string, toets: Toets): Promise<void>;
   /** Eén beschikking per aanvraag (primaire sleutel). */
   voegBeschikkingToe(melding: string, aanvraag: string, beschikking: VastgesteldeBeschikking): Promise<void>;
+  /** Eén verzending per beschikking (primaire sleutel). */
+  voegVerzendingToe(melding: string, aanvraag: string, verzending: Verzending): Promise<void>;
+  /** Eén intrekking per aanvraag (primaire sleutel). */
+  voegIntrekkingToe(melding: string, aanvraag: string, intrekking: VastgelegdeIntrekking): Promise<void>;
   /** Het product en de aanbieder bij een voorziening uit de lijst van de gemeente (K8), of undefined. */
   productBij(voorziening: string): Promise<ProductVanGemeente | undefined>;
   /** Het BSN van de persoon, of undefined als hij er geen heeft. Alleen voor de bevraging van de BRP: nooit loggen. */

@@ -182,7 +182,7 @@ describe('het scherm', () => {
 
   it('twee teams met dezelfde naam: de keuzelijst zegt dat er twee zijn, zonder ID', async () => {
     bff.routes['GET /api/mijn-teams'] = ok({
-      teams: [...mijnTeams.teams, { id: 'noord-2', naam: 'Team Noord', consulenten: [] }],
+      teams: [...mijnTeams.teams, { id: 'noord-2', naam: 'Team Noord', consulenten: [], andereTeams: [] }],
     });
     render(<App />);
 
@@ -195,7 +195,9 @@ describe('het scherm', () => {
   });
 
   it('een team zonder consulenten: dat staat erbij, en overdragen kan nog steeds (de API beslist)', async () => {
-    bff.routes['GET /api/mijn-teams'] = ok({ teams: [{ id: 'noord', naam: 'Team Noord', consulenten: [] }] });
+    bff.routes['GET /api/mijn-teams'] = ok({
+      teams: [{ id: 'noord', naam: 'Team Noord', consulenten: [], andereTeams: [] }],
+    });
     render(<App />);
     const f = await formulier();
 
@@ -242,7 +244,7 @@ describe('bevestigen', () => {
     bevestig(f);
 
     const bevestiging = await screen.findByText(
-      '3 meldingen van Fatima Synthetisch in Team Noord zijn overgedragen aan Daan Synthetisch: M-2, M-5 en M-8.',
+      '3 meldingen van Fatima Synthetisch in Team Noord zijn overgedragen aan Daan Synthetisch: 2026-000002, 2026-000005 en 2026-000008.',
     );
     expect(bevestiging.closest('[role="status"]')).not.toBeNull();
     expect(vast.lichamen).toEqual([
@@ -266,7 +268,7 @@ describe('bevestigen', () => {
 
     expect(
       await screen.findByText(
-        '1 melding van Fatima Synthetisch in Team Noord is overgedragen aan Daan Synthetisch: M-2.',
+        '1 melding van Fatima Synthetisch in Team Noord is overgedragen aan Daan Synthetisch: 2026-000002.',
       ),
     ).toBeDefined();
   });
@@ -290,7 +292,7 @@ describe('bevestigen', () => {
 
     expect(
       await screen.findByText(
-        '1 melding van Fatima Synthetisch in Team Noord is overgedragen aan een consulent zonder bekende naam: M-2.',
+        '1 melding van Fatima Synthetisch in Team Noord is overgedragen aan een consulent zonder bekende naam: 2026-000002.',
       ),
     ).toBeDefined();
     expect(screen.queryByText(/C-\d/)).toBeNull();
@@ -494,5 +496,25 @@ describe('andere antwoorden: in de uitkomst, met de focus op de vaste plek', () 
 
     expect((await screen.findByRole('alert')).textContent).toMatch(/^Het is niet zeker of het werk is overgedragen/);
     globalThis.fetch = echteFetch;
+  });
+});
+
+describe('onopgeslagen invoer (AUD-021)', () => {
+  it('waarschuwt bij vertrek zolang er een toelichting staat; na een fout nog steeds, na het overdragen niet meer', async () => {
+    const vraagt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    const f = await vulIn();
+    expect(vraagt()).toBe(false);
+    kies(within(f).getByRole('textbox', { name: 'Toelichting' }), 'Synthetisch: verlof tot het voorjaar.');
+    expect(vraagt()).toBe(true);
+
+    bff.routes[POST_NOORD] = () => ({ status: 500 });
+    bevestig(f);
+    await screen.findByRole('alert');
+    expect(vraagt()).toBe(true);
+
+    bff.routes[POST_NOORD] = ok(eenOvergedragen);
+    bevestig(f);
+    await screen.findByRole('link', { name: 'Naar de teamwerkvoorraad' });
+    await waitFor(() => expect(vraagt()).toBe(false));
   });
 });

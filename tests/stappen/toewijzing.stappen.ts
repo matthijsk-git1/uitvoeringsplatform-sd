@@ -168,7 +168,7 @@ Then('bevat het bericht geen motivering, geen tekst uit het verslag en geen comm
   );
 });
 
-// --- Niet via het berichtenverkeer (R-031, V-K3) ---
+// --- Niet via het berichtenverkeer (R-031, GC-160) ---
 
 Given('{string} heeft een toekenning voorbereid met "niet via het berichtenverkeer" en een reden', (wie: string) =>
   actorCalled(wie).attemptsTo(BereidEenToekenningVoorBuitenHetBerichtenverkeer(cliënt())),
@@ -193,7 +193,7 @@ Then('wordt dat geweigerd omdat de reden voor "niet via het berichtenverkeer" on
   ),
 );
 
-// --- Wie zag mijn gegevens (R-024, V-K13) ---
+// --- Wie zag mijn gegevens (R-024, GC-170) ---
 
 Then(
   'ziet hij/zij bij zijn/haar melding van vandaag dat zijn/haar gegevens automatisch zijn verstrekt aan de aanbieder, met de naam van de aanbieder',
@@ -328,7 +328,7 @@ Given(
   },
 );
 
-// --- De taak volgt de consulent (R-010, V-K9) ---
+// --- De taak volgt de consulent (R-010, GC-166) ---
 
 // De teamleider en de nieuwe consulent horen bij het team van de portaalmeldingen (testgegeven; ruimOp haalt het weg).
 When(

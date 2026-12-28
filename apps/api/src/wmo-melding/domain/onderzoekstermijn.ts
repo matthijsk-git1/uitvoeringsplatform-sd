@@ -1,5 +1,6 @@
-import { eersteWerkdagVanaf, type GeenWerkdag, geenWerkdagVolgensAtw } from './feestdagen.js';
-import { type Kalenderdatum, formatteerLang, plusDagen } from './kalenderdatum.js';
+import type { GeenWerkdag } from '../../kalender/domain/feestdagen.js';
+import { type Kalenderdatum, formatteerLang } from '../../kalender/domain/kalenderdatum.js';
+import { zesWekenVanaf } from '../../kalender/domain/zes-weken.js';
 
 // R-001 Onderzoekstermijn (docs/context/wmo-melding/regels.md).
 // - B-001, Wmo 2015 art. 2.3.2 lid 1: uiterlijk binnen zes weken na de melding.
@@ -7,8 +8,6 @@ import { type Kalenderdatum, formatteerLang, plusDagen } from './kalenderdatum.j
 // - Besluit B2, B-006 Atw art. 1 lid 1: valt het einde op een zaterdag, zondag of feestdag,
 //   dan eindigt de termijn op de eerstvolgende dag die dat niet is.
 // - Geen opschorting (besluit B3 open; voorlopig niet in het systeem).
-
-const ZES_WEKEN_IN_DAGEN = 42;
 
 export interface Onderzoekstermijn {
   readonly regel: 'R-001';
@@ -23,20 +22,18 @@ export interface Onderzoekstermijn {
 }
 
 export function bepaalOnderzoekstermijn(meldingsdatum: Kalenderdatum): Onderzoekstermijn {
-  const zesWekenNaMelding = plusDagen(meldingsdatum, ZES_WEKEN_IN_DAGEN);
-  const reden = geenWerkdagVolgensAtw(zesWekenNaMelding);
-  const einddatum = eersteWerkdagVanaf(zesWekenNaMelding);
+  const { zesWekenErna: zesWekenNaMelding, laatsteDag: einddatum, verschuiving } = zesWekenVanaf(meldingsdatum);
 
   const melding = formatteerLang(meldingsdatum);
   const einde = formatteerLang(einddatum);
 
-  if (reden === null) {
+  if (verschuiving === null) {
     return {
       regel: 'R-001',
       meldingsdatum,
       zesWekenNaMelding,
       einddatum,
-      verschuiving: null,
+      verschuiving,
       uitleg: `Het onderzoek moet uiterlijk op ${einde} klaar zijn: zes weken na de melding van ${melding} (Wmo 2015, art. 2.3.2).`,
       bronnen: ['B-001'],
     };
@@ -47,10 +44,10 @@ export function bepaalOnderzoekstermijn(meldingsdatum: Kalenderdatum): Onderzoek
     meldingsdatum,
     zesWekenNaMelding,
     einddatum,
-    verschuiving: { van: zesWekenNaMelding, reden },
+    verschuiving,
     uitleg:
       `Het onderzoek moet uiterlijk op ${einde} klaar zijn: zes weken na de melding van ${melding} ` +
-      `valt op een ${reden.soort}, daarom schuift het einde naar de eerstvolgende werkdag ` +
+      `valt op een ${verschuiving.reden.soort}, daarom schuift het einde naar de eerstvolgende werkdag ` +
       '(Wmo 2015, art. 2.3.2; Algemene termijnenwet, art. 1).',
     bronnen: ['B-001', 'B-006'],
   };

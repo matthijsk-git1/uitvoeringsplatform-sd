@@ -1,18 +1,19 @@
 import type { Selectable, Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
 import type { DocumentTabel, Schema } from '../../../database/schema.js';
+import { MEDIATYPEN } from '../../../documentinhoud/domain/inhoud.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { Documentopslag, Documenttransacties, OpgeslagenDocument } from '../../application/documentopslag.js';
 import type { Betrokkenheidsrol } from '../../application/zaakopslag.js';
-import { DOCUMENTSOORTEN, HERKOMSTEN, type Mediatype } from '../../domain/document.js';
+import { DOCUMENTSOORTEN, HERKOMSTEN } from '../../domain/document.js';
 import { parseStatus } from '../../domain/status.js';
-import { vertaalLockTimeout } from './lock-timeout.js';
+import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
+import { wieIsCliënt } from './client-lezen.js';
+import { termijnfeitenVan } from './termijnfeiten-lezen.js';
 
 // Documenten in één transactie per gemeente (R-018; ADR-0030). De app-rol voegt alleen toe; de inhoud
 // staat in de objectopslag.
-
-const MEDIATYPES: readonly Mediatype[] = ['application/pdf', 'image/jpeg', 'image/png'];
 
 function kies<T extends string>(lijst: readonly T[], waarde: string, wat: string): T {
   const gevonden = lijst.find((w) => w === waarde);
@@ -28,7 +29,7 @@ const documentUit = (r: Rij): OpgeslagenDocument => ({
   soort: kies(DOCUMENTSOORTEN, r.soort, 'documentsoort'),
   herkomst: kies(HERKOMSTEN, r.herkomst, 'herkomst'),
   onderwerp: r.onderwerp,
-  mediatype: kies(MEDIATYPES, r.mediatype, 'mediatype'),
+  mediatype: kies(MEDIATYPEN, r.mediatype, 'mediatype'),
   grootte: r.grootte,
   sha256: r.sha256,
   objectsleutel: r.objectsleutel,
@@ -57,12 +58,13 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Documentopsla
     haalMelding: async (id) => {
       const rij = await trx
         .selectFrom('melding')
-        .select(['id', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'])
+        .select(['id', 'zaaknummer', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'])
         .where('id', '=', id)
         .executeTakeFirst();
       return (
         rij && {
           id: rij.id,
+          zaaknummer: rij.zaaknummer,
           meldingsdatum: rij.meldingsdatum,
           toegewezenAan: rij.toegewezen_aan,
           status: parseStatus(rij.status),
@@ -70,6 +72,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Documentopsla
         }
       );
     },
+    wieIsCliënt: (melding) => wieIsCliënt(trx, melding),
+    termijnfeiten: (melding) => termijnfeitenVan(trx, melding),
     rollenBij: async (melding, persoon) =>
       (
         await trx
@@ -93,6 +97,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Documentopsla
       const rij = await metVrijgave().where('document.id', '=', id).executeTakeFirst();
       return rij && documentUit(rij);
     },
+    documentBijInzending: async (inzending) => {
+      const rij = await metVrijgave().where('document.inzending', '=', inzending).executeTakeFirst();
+      return rij && documentUit(rij);
+    },
     voegDocumentToe: async (d) => {
       await trx
         .insertInto('document')
@@ -109,6 +117,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Documentopsla
           objectversie: d.objectversie,
           toegevoegd_door: d.toegevoegdDoor,
           toegevoegd_op: d.toegevoegdOp,
+          inzending: d.inzending ?? null,
         })
         .execute();
     },

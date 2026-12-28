@@ -1,18 +1,18 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Brp } from '../../personen/application/brp.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from '../../wmo-melding/application/melding-bezet.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { magBehandelen, type Medewerker } from '../../wmo-melding/application/poorten.js';
-import type { Doel } from '../../wmo-melding/domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import { meldingsdatumUit } from '../../wmo-melding/domain/meldingsdatum.js';
-import { oordeelOpnieuwVersturen } from '../domain/opnieuw-versturen.js';
+import { oordeelOpnieuwVersturen, toetsRedenNietOpnieuwVersturen } from '../domain/opnieuw-versturen.js';
 import { stelToewijzingsberichtOp } from '../domain/toewijzing.js';
-import type { Berichtenformaat } from './berichtenformaat.js';
+import { type Berichtenformaat, geldigeXml } from './berichtenformaat.js';
 import type { Beschikkingtransacties } from './beschikkingopslag.js';
 import { BeschikkingGeweigerd } from './dossier.js';
 
-// R-033 Opnieuw versturen (docs/context/wmo-aanvraag/regels.md; ADR-0038, optie 7A; concept-cases V-K11 en V-K12).
+// R-033 Opnieuw versturen (docs/context/wmo-aanvraag/regels.md; ADR-0038, optie 7A; concept-cases GC-168 en GC-169).
 // De consulent aan wie de melding is toegewezen, vanuit een open taak `retourbericht` (R-032), met het doel `besluit
 // voorbereiden` [A: de consulent handelt de eigen zaak af; `levering door aanbieder` blijft van de systeemactor].
 // Eerst de lock op de melding (ADR-0033), dan toetsen, dan in één transactie:
@@ -25,18 +25,25 @@ import { BeschikkingGeweigerd } from './dossier.js';
 //   - precies één auditregel `opnieuw versturen` op de toewijzing. Die dekt ook de bevraging van de BRP.
 // De verstrekking zelf doet de ketenverzender, met een eigen auditregel (R-031).
 // Weigeren, eerst de toegang (ADR-0020): geen toegang, een onbekende taak of een taak van een andere soort 404, op de
-// melding; de taak is al afgehandeld of er is al een later bericht van de toewijzing 409 (V-K12); de cliënt zonder
-// BSN of niet in de BRP, of de gemeente niet ingesteld 422. Elke weigering schrijft `opnieuw versturen geweigerd`;
+// melding; de taak is al afgehandeld of er is al een later bericht van de toewijzing 409 (GC-169); de cliënt zonder
+// BSN of niet in de BRP, een bericht dat niet in het formaat past, of de gemeente niet ingesteld 422. Elke weigering schrijft `opnieuw versturen geweigerd`;
 // even bezet `opnieuw versturen bezet` (503).
 // [P] Kwam er intussen toch een goedkeurend retourbericht (na een taak `uitgebleven`), dan is er niets te versturen:
-// de taak wordt afgehandeld met de auditregel `taak afhandelen`, zonder nieuw bericht. [Q] in R-033.
+// de taak wordt afgehandeld met de auditregel `taak afhandelen`, zonder nieuw bericht (besloten 2026-12-20).
+//
+// Afhandelen zonder opnieuw te versturen (ADR-0038, aanvulling 2026-12-20): dezelfde consulent, dezelfde taak en
+// hetzelfde doel, met een verplichte reden. Er komt geen bericht bij; de taak is afgehandeld met de reden erbij, en er
+// is precies één auditregel `taak afhandelen` op de taak. De reden staat niet in de audit. Weigeren: toegang, onbekende
+// taak of andere soort 404; al afgehandeld 409; zonder reden of een te lange reden 422. Elke weigering schrijft
+// `taak afhandelen geweigerd`; even bezet `taak afhandelen bezet` (503).
 
 const DOEL: Doel = 'besluit voorbereiden';
 const HANDELING = 'opnieuw versturen';
+const AFHANDELEN = 'taak afhandelen';
 
 /** De stand laat opnieuw versturen niet (meer) toe: 409. */
 export class OpnieuwVersturenKanNiet extends Error {
-  constructor(readonly reden: 'taak al afgehandeld' | 'al een bericht onderweg') {
+  constructor(readonly reden: 'taak al afgehandeld' | 'al een bericht onderweg' | 'bericht nog niet verzonden') {
     super(reden);
     this.name = 'OpnieuwVersturenKanNiet';
   }
@@ -99,13 +106,16 @@ export class ToewijzingOpnieuwVersturen {
           if (gevonden.afgehandeld) {
             return weiger(new OpnieuwVersturenKanNiet('taak al afgehandeld'), 'toewijzing', toewijzing.id);
           }
-          const oordeel = oordeelOpnieuwVersturen(await opslag.berichtenVan(toewijzing.id), gevonden.uitgaandBericht);
-          if (oordeel === 'al een bericht onderweg') {
+          const oordeel = oordeelOpnieuwVersturen(await opslag.berichtenVan(toewijzing.id), {
+            bericht: gevonden.uitgaandBericht,
+            aanleiding: gevonden.aanleiding,
+          });
+          if (oordeel === 'al een bericht onderweg' || oordeel === 'bericht nog niet verzonden') {
             return weiger(new OpnieuwVersturenKanNiet(oordeel), 'toewijzing', toewijzing.id);
           }
           if (oordeel === 'intussen goedgekeurd') {
             await opslag.handelTaakAf(melding, taak, medewerker.id, tijdstip);
-            await opslag.schrijfAudit(regel('taak afhandelen', 'taak', taak));
+            await opslag.schrijfAudit(regel(AFHANDELEN, 'taak', taak));
             return { gelukt: { taak, status: 'afgehandeld', opnieuwVerstuurd: false } };
           }
 
@@ -150,6 +160,10 @@ export class ToewijzingOpnieuwVersturen {
           });
           // Een toewijzing "niet via het berichtenverkeer" heeft geen bericht en dus nooit een taak `retourbericht`.
           if (bericht === undefined) throw new Error('Een taak retourbericht bij een toewijzing zonder bericht');
+          const inhoud = geldigeXml(this.formaat, bericht);
+          if (inhoud === undefined) {
+            return weiger(new BeschikkingGeweigerd('bericht niet geldig'), 'toewijzing', toewijzing.id);
+          }
           await opslag.voegUitgaandBerichtToe(melding, {
             id: this.nieuwId(),
             toewijzing: toewijzing.id,
@@ -157,8 +171,7 @@ export class ToewijzingOpnieuwVersturen {
             identificatie,
             dagtekening,
             aanleiding: 'opnieuw versturen',
-            // Gooit `OngeldigBericht` als de XML niet geldig is tegen de XSD: dan mislukt de hele transactie.
-            inhoud: this.formaat.maakToewijzingsbericht(bericht),
+            inhoud,
             gemaaktOp: tijdstip,
           });
           await opslag.handelTaakAf(melding, taak, medewerker.id, tijdstip);
@@ -166,6 +179,48 @@ export class ToewijzingOpnieuwVersturen {
           return { gelukt: { taak, status: 'afgehandeld', opnieuwVerstuurd: true } };
         }),
       auditInNieuweTransactie(this.transacties, gemeente, regel(`${HANDELING} bezet`, 'melding', melding)),
+    );
+    if ('gelukt' in uitkomst) return uitkomst.gelukt;
+    throw uitkomst.weigering;
+  }
+
+  /** De taak `retourbericht` afhandelen zonder nieuw bericht, met een reden die niet leeg mag zijn. */
+  async handelAfZonderVersturen(
+    medewerker: Medewerker,
+    melding: string,
+    taak: string,
+    invoer: { readonly reden?: string | null | undefined },
+  ): Promise<OpnieuwVerstuurd> {
+    const tijdstip = this.nu();
+    const { gemeente } = medewerker;
+    const regel = (handeling: string, objecttype: string, objectId: string): AuditRegel => ({
+      actor: medewerker.id,
+      actortype: 'medewerker',
+      handeling,
+      objecttype,
+      objectId,
+      doel: DOEL,
+    });
+    const uitkomst = await metAuditBijBezet(
+      () =>
+        this.transacties.binnen(gemeente, async (opslag): Promise<Uitkomst> => {
+          const weiger = async (weigering: Error, objecttype: string, objectId: string): Promise<Uitkomst> => {
+            await opslag.schrijfAudit(regel(`${AFHANDELEN} geweigerd`, objecttype, objectId));
+            return { weigering };
+          };
+          if (!magBehandelen(medewerker, await opslag.vergrendelMelding(melding), DOEL)) {
+            return weiger(new MeldingNietGevonden(), 'melding', melding);
+          }
+          const gevonden = await opslag.retourtaak(melding, taak);
+          if (gevonden === undefined) return weiger(new MeldingNietGevonden(), 'melding', melding);
+          if (gevonden.afgehandeld) return weiger(new OpnieuwVersturenKanNiet('taak al afgehandeld'), 'taak', taak);
+          const getoetst = toetsRedenNietOpnieuwVersturen(invoer.reden);
+          if ('fout' in getoetst) return weiger(new BeschikkingGeweigerd(getoetst.fout), 'taak', taak);
+          await opslag.handelTaakAf(melding, taak, medewerker.id, tijdstip, getoetst.reden);
+          await opslag.schrijfAudit(regel(AFHANDELEN, 'taak', taak));
+          return { gelukt: { taak, status: 'afgehandeld', opnieuwVerstuurd: false } };
+        }),
+      auditInNieuweTransactie(this.transacties, gemeente, regel(`${AFHANDELEN} bezet`, 'melding', melding)),
     );
     if ('gelukt' in uitkomst) return uitkomst.gelukt;
     throw uitkomst.weigering;

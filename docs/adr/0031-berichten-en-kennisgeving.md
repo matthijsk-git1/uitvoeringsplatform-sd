@@ -558,3 +558,206 @@ de bouw bijkwam, staat onder "Bij de bouw".
 - [F] Het portaal toont het bericht in de lijst en als bericht: het besluit, de motivering, de rechtsmiddelen met de
   laatste dag, en namens wie.
 
+
+## Aanvulling (2026-12-22): berichten en mail bij Jeugd (R-039 en R-043 van jeugd)
+
+- Status: besloten (Matthijs, 2026-12-22: akkoord op het voorstel, opties 1A, 2A, 3A en 4A).
+
+### Aanleiding
+
+- [F] ADR-0042 geeft Jeugd eigen tabellen, dus ook eigen berichten. R-039 van jeugd (JB4) eist dat het gezag vlak voor elke poging om te
+  mailen opnieuw wordt getoetst. De kennisgever kent nu één domein en toetst alleen de voorkeur van de inwoner.
+- [F] De gezagsbron vraagt om het BSN van de ouder en het kind. De kennisgever mag nu geen BSN lezen, omdat hij als enige proces een
+  verbinding naar buiten heeft (dreigingsmodel `kennisgeving.md` KG2). Die twee botsen.
+- [F] Vanaf 2027-01-01 ontsluit de kennisgeving het bericht, of ze noemt de aard, de rechtsgevolgen en zo nodig de termijn (B-007 art.
+  2:10 lid 2). De mail kan in een gedeelde mailbox komen (dreigingsmodel `jeugd.md` JG-I4).
+
+### Opties
+
+**1. Wie de mail van Jeugd verstuurt**
+
+- **1A. Dezelfde kennisgever, met per domein een bron** [P]. Een bron levert de open berichten, de tekst en het antwoord op de vraag "mag
+  dit nog?". Voor: de 48 uur, de pogingen, de voorkeur en het herstel bestaan één keer. Tegen: de code verhuist uit `wmo-melding`.
+- **1B. Een eigen kennisgever voor Jeugd.** Voor: de Wmo verandert niet. Tegen: een tweede proces, met dezelfde regels nog een keer.
+
+**2. Hoe de kennisgever het gezag toetst**
+
+- **2A. Zelf vragen, met een view die alleen de open berichten toont** [P]. De view geeft per Jeugdbericht zonder afgeronde poging het BSN
+  van de ouder en het kind, de geboortedatum en of er een blokkade is. Is de mail weg, dan is de rij uit de view. Voor: de toets is vers en
+  de rechten zijn klein. Tegen: de kennisgever ziet kort een BSN, en een echte gezagsbron vraagt later een tweede verbinding.
+- **2B. De API toetst en zet een vlag.** Voor: de kennisgever ziet geen BSN. Tegen: tussen de vlag en de mail kan het gezag eindigen; dat
+  past niet bij JB4.
+- **2C. Niet toetsen bij het mailen.** De mail zegt niets over het kind en openen toetst wel. Voor: het eenvoudigst. Tegen: past niet bij JB4,
+  en iemand zonder gezag krijgt een mail over een besluit.
+
+**3. De voorkeur voor e-mail**
+
+- **3A. Eén adres en één keuze per persoon, voor beide domeinen** [P]. Voor: de inwoner stelt het één keer in. Tegen: wie voor de Wmo een
+  gedeeld adres opgaf, krijgt daar ook de mail van Jeugd; daarom optie 4A.
+- **3B. Per domein.** Voor: een apart adres kan. Tegen: twee keer instellen, en een vergeten keuze is geen mail.
+
+**4. Wat de mail zegt**
+
+- **4A. Zonder het kind, het nummer en het woord Jeugd** [P]. Tekst hieronder.
+- **4B. Zoals bij de Wmo, met de wet en het soort hulp.** Voor: concreter. Tegen: een huisgenoot of ex leest dat er jeugdhulp speelt.
+
+### Besluit
+
+1A, 2A, 3A en 4A.
+
+- Zegt de bron dat de ouder niet meer bevoegd is, of geldt er een blokkade, dan gaat er geen mail. De uitkomst is `niet verstuurd` met de
+  reden `niet meer bevoegd`, en dat is definitief. De consulent krijgt één taak `bevoegdheid veranderd` (V-J15).
+- Zwijgt de bron, dan gaat er geen mail en telt dat als `mislukt`, met de reden `gezagsbron`. De kennisgever probeert het later opnieuw,
+  zoals bij een mailserver die weg is.
+- De link is dezelfde als bij de Wmo: `/berichten/<ID>`, met een willekeurig ID. Een pad met `jeugd` erin zou het domein verraden. Het
+  portaal toont de berichten van beide domeinen in één lijst; elk domein beslist zelf of de inwoner het bericht nu mag openen.
+- De tekst [P], vast te stellen door Matthijs. Het onderwerp blijft "Er staat een bericht voor u klaar bij gemeente <naam>". In plaats van
+  "in Mijn Wmo" staat er "in het portaal". Vanaf 2027-01-01 staat er ook:
+
+| Bericht | Wat het is | Wat het betekent | Termijn |
+| --- | --- | --- | --- |
+| Ontvangstbevestiging | Bevestiging dat wij een aanvraag van u hebben ontvangen. | De gemeente beslist uiterlijk op <datum>. | geen |
+| Beschikking | Een besluit van de gemeente op een aanvraag van u. | In het bericht leest u wat de gemeente heeft besloten. Bent u het er niet mee eens, dan kunt u bezwaar maken; in het bericht staat hoe. | Bezwaar maken kan tot en met <datum> (Awb, art. 6:7 en 6:8). |
+
+### Gevolgen
+
+- Positief: een derde domein met berichten levert een bron en een tekst.
+- Negatief: de kennisgever leest voor het eerst een BSN, al is het alleen van open Jeugdberichten. KG2 verandert daarmee. Een BSN komt nooit
+  in de log, de mail of de audit.
+- Voor de Wmo verandert er niets: geen andere mail, geen andere rechten op de Wmo-tabellen.
+- Omkeerbaarheid: hoog. Zonder de bron van Jeugd mailt de kennisgever weer alleen voor de Wmo; de berichten blijven in het portaal staan.
+
+### Open punten
+
+- [Q] Noemt "een besluit op een aanvraag van u" genoeg over de aard en de rechtsgevolgen (B-007 art. 2:10 lid 2)? Jurist en privacy officer
+  (vraag 6 in het plan). De link gaat naar het bericht zelf; dat is de andere lezing van hetzelfde lid.
+- [Q] Een echte gezagsbron vraagt een verbinding vanuit het proces dat ook mail verstuurt. Voor echt gebruik opnieuw bekijken.
+
+## Aanvulling (2026-12-23): een besluit van Jeugd per post (AUD-004, migratie 0058)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-23 op het plan "besluit per post", in twee handelingen. De Wmo volgt in een eigen
+  wijziging (ADR-0037).
+
+### Aanleiding
+
+- [F] Zonder instemming mag een besluit niet via het portaal (B-007 art. 2:8). Het systeem kende geen andere weg: vaststellen weigerde, en de
+  zaak kon niet verder. Dat er geen instemming is, zegt niets over de hulp.
+- [F] Een besluit werkt pas na bekendmaking, door toezending of uitreiking (art. 3:40 en 3:41 lid 1). De termijn voor bezwaar begint de dag
+  daarna (art. 6:8 lid 1).
+
+### Opties
+
+- **Eén handeling:** vaststellen telt meteen als bekendgemaakt. Eenvoudig, maar dan begint de termijn voordat er een brief weg is.
+- **Twee handelingen** [P]: de besluitvormer stelt vast, de consulent verstuurt en legt de dag vast. Een taak erbij, maar de termijn klopt met
+  wat er gebeurde.
+- **Het systeem verstuurt zelf** via een postdienst. Vraagt een nieuwe koppeling en het adres van de ouder; niet nodig voor de PoC.
+
+### Besluit
+
+- Twee handelingen. `jeugdbesluit` krijgt een `kanaal` (`portaal` of `post`). Bij `portaal` staat `bekendgemaakt_op` er altijd, bij `post` nooit:
+  de bekendmaking is dan de rij in `jeugdbesluit_verzending`, hoogstens één per aanvraag. De stand is afgeleid (ADR-0029), en geen van beide
+  rijen verandert nog.
+- De tekst staat vast bij het vaststellen, zonder laatste dag voor bezwaar. Die volgt uit de verzenddag.
+- De toewijzing aan de aanbieder ontstaat bij het vastleggen van de verzending, in dezelfde transactie.
+- De verzenddag kan niet vóór de dag liggen waarop de brief voor het eerst met gezag is geopend. Zo staat vast dat het gezag is getoetst
+  voordat er iets wegging.
+- Vaststellen, de brief openen en de verzending vastleggen schrijven elk een auditregel, ook bij een weigering.
+- Het systeem drukt niets af en verstuurt niets. De brief heeft geen adres.
+
+### Gevolgen
+
+- Positief: een ouder zonder instemming krijgt een besluit, en de termijn voor bezwaar begint op de echte dag.
+- Negatief: de verzenddag rust op wat de consulent vastlegt. Een vergissing is niet te herstellen in het systeem.
+- Negatief: een brief die is afgedrukt, is buiten het systeem. Verandert het gezag daarna, dan haalt niemand hem terug.
+- Omkeerbaarheid: hoog zolang er geen besluit per post is. Daarna weigert het terugdraaien van de migratie.
+
+### Open punten
+
+- [Q] Aangetekend versturen of ander bewijs van verzending: jurist.
+- [Q] Het adres op de brief, ook bij een geheim adres: privacy officer.
+
+## Aanvulling (2026-12-23): later alsnog instemmen bij Jeugd (AUD-004, migratie 0060)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-23 op het plan "alsnog instemmen en intrekken", deel 1. De aanleiding, de opties en de open
+  vraag over intrekken staan in ADR-0037, aanvulling "Later alsnog instemmen"; hier staat wat bij Jeugd anders is.
+- [P] Alleen de ouder die aanvroeg, na dezelfde toets als bij elke handeling (ADR-0043). Vanaf de twaalfde verjaardag kan het dus niet: de ouder
+  zou het besluit in het portaal niet kunnen openen.
+- De instemming geldt voor één aanvraag, zoals die bij het aanvragen (optie 3A hierboven). Ze staat in de nieuwe tabel `jeugdinstemming`,
+  hoogstens één rij per aanvraag, alleen toevoegen. `jeugdaanvraag.instemming_portaal_op` blijft wat de ouder bij het aanvragen koos: die
+  tabel verandert niet achteraf.
+- Wie de instemming leest, neemt het tijdstip uit een van beide. Instemmen en vaststellen nemen dezelfde lock op de aanvraag.
+- Een herstel van de gemeentedatabase neemt de tabel mee zoals de andere van Jeugd (ADR-0041); vernietigen haalt de rij weg met de aanvraag.
+- Omkeerbaarheid: hoog zolang er geen rij is. Daarna weigert het terugdraaien van de migratie.
+
+## Aanvulling (2026-12-25): het e-mailadres bij de eerste melding of aanvraag (AUD-046)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "inwoner en consulent".
+
+### Aanleiding
+
+- [F] De gemeente stuurt binnen 48 uur een kennisgeving, tenzij de inwoner die niet wil (B-007 art. 2:10 lid 1).
+- [F] Een voorkeur hoort bij een persoon, en een persoon ontstaat pas bij de eerste melding of aanvraag. Wie nog geen zaak had, kreeg onder
+  Berichten "Probeer het later opnieuw" en kon geen adres opgeven. De mail over de ontvangstbevestiging kwam dan nooit.
+
+### Opties
+
+- **Het adres vragen bij de eerste melding of aanvraag** [P]: het wordt samen met de zaak opgeslagen. Eén vraag erbij in het formulier.
+- **Een adres opslaan zonder zaak**: de pagina Berichten werkt dan altijd. Maar een persoon zonder zaak heeft geen bewaartermijn en gaat dus
+  nooit weg.
+- **Alleen de tekst onder Berichten verbeteren**: eerlijker, maar de eerste mail komt er nog steeds niet.
+
+### Besluit
+
+- Het adres vragen bij de eerste melding of aanvraag, bij de Wmo en bij Jeugd. Niet verplicht. Het veld staat bij het vakje voor berichten via het
+  portaal en verschijnt pas als dat is aangekruist: zonder berichten komt er geen mail.
+- De tekst: "E-mailadres (niet verplicht). Wij mailen u als er een bericht voor u klaarstaat. Dat geldt voor al uw berichten van de gemeente in
+  dit portaal."
+- Het portaal vraagt het alleen als de inwoner nog niets koos. De API bewaakt dat zelf: is er al een voorkeur, ook een afmelding, dan blijft die
+  gelden. Twee inzendingen tegelijk wachten daarvoor op elkaar, met een lock per persoon; kiezen onder Berichten neemt dezelfde lock en
+  telt dus altijd als laatste. Duurt het wachten te lang, dan 503 met een auditregel `... bezet` (ADR-0033).
+- De voorkeur komt er in dezelfde transactie bij als de melding of de aanvraag, met het tijdstip van ontvangst en een eigen auditregel
+  `kennisgeving instellen` zonder het adres. Geen nieuwe tabel of kolom.
+- Een ongeldig adres geeft 422 en er ontstaat niets. De inwoner staat nog in het formulier en kan het meteen verbeteren.
+- Het adres hoort bij de inhoud van een inzending (ADR-0046). Een nieuwe poging met een ander adres krijgt 409, zodat een verbeterd adres niet
+  ongemerkt verdwijnt. Het adres van de eerste poging is te herkennen aan het tijdstip van ontvangst. Bleef er een eerdere keuze gelden, dan is
+  er geen adres vastgelegd en telt het bij een herhaling niet mee: de inwoner krijgt het eerste antwoord.
+- De pagina Berichten zegt bij iemand zonder zaak dat het adres bij de eerste melding of aanvraag wordt gevraagd.
+
+### Gevolgen
+
+- Positief: de ontvangstbevestiging van de eerste zaak geeft al een mail.
+- Negatief: de eerste mail gaat meteen naar een adres dat niemand heeft bevestigd (dreigingsmodel KG6, open).
+- Negatief: gaf iemand in een ander tabblad net een ander adres op, dan vervalt het tweede adres zonder melding. De geldende keuze staat onder
+  Berichten.
+- Omkeerbaarheid: hoog. Het veld kan weg; de voorkeuren die er zijn, blijven gewone voorkeuren.
+
+## Aanvulling (2026-12-25): een signaal voor de teamleider na 48 uur (AUD-045, migratie 0074)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "inwoner en consulent".
+
+### Aanleiding
+
+- [F] De kennisgeving hoort binnen 48 uur weg te zijn (B-007 art. 2:10 lid 1). Lukt dat niet, dan blijft de kennisgever het proberen, maar dat stond
+  alleen in de log. Niemand in de gemeente zag dat inwoners niet wisten dat er een bericht of besluit klaarstond.
+
+### Opties
+
+- **Bij de teamleider** [P]: een storing raakt vaak veel zaken tegelijk, en de teamleider bewaakt de termijnen van het team.
+- **Bij de consulent op de zaak**: dichter bij de inwoner, maar elke consulent ziet dan een stukje van dezelfde storing.
+- **Als taak**: een taak moet iemand afhandelen, terwijl dit vanzelf overgaat.
+
+### Besluit
+
+- Boven de teamwerkvoorraad van de Wmo en van Jeugd staat één signaal met de nummers van de zaken waarbij de e-mail na 48 uur nog niet weg is.
+- De API rekent het bij elk ophalen uit: een bericht dat langer dan 48 uur toegankelijk is, zonder poging met de uitkomst `verstuurd` of `niet
+  verstuurd`. Er is geen tabel, geen taak en niets om weg te klikken.
+- Ook een zaak die niet meer in de lijst staat, telt mee: juist bij het besluit is de Wmo-melding afgerond.
+- Alleen nummers. Het adres, de inwoner, de soort bericht en de reden staan er niet bij. Elke getoonde zaak geeft een auditregel.
+- De app-rol krijgt voor de Wmo het leesrecht op twee kolommen van `kennisgevingverzending`: `bericht` en `uitkomst` (migratie 0074). Bij Jeugd had
+  ze dat al (migratie 0053). [F] Het voorstel noemde geen wijziging van het datamodel; er komt geen tabel of kolom bij, alleen dit recht.
+
+### Gevolgen
+
+- Positief: een storing bij het versturen valt op bij wie er iets mee kan.
+- Negatief: de teamleider kan de storing zelf niet oplossen; het scherm verwijst naar het beheer van het platform.
+- Omkeerbaarheid: hoog. Het signaal en het recht kunnen weg zonder gegevens te verliezen.

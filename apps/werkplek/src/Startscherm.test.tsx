@@ -9,7 +9,7 @@ describe('startscherm (niet ingelogd)', () => {
   it('toont de gemeenten als links naar het inloggen bij die gemeente', async () => {
     render(<App />);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Werkplek Wmo' })).toBeDefined();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Werkplek' })).toBeDefined();
     expect((await screen.findByRole('link', { name: 'Inloggen bij Vlietdorp' })).getAttribute('href')).toBe(
       '/auth/inloggen/vlietdorp',
     );

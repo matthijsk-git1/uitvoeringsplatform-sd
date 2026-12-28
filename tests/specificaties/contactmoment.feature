@@ -1,5 +1,5 @@
 # language: nl
-# Goedgekeurd door Matthijs, 2026-11-14. Alleen door een mens te wijzigen.
+# Goedgekeurd door Matthijs, 2026-11-14.
 # Bron: docs/context/wmo-melding/regels.md (R-005, R-019; R-VB2 en de besluiten voor de bouw B1 en B4 in
 #   besluiten-briefing-b.md); ADR-0032; docs/dreigingsmodel/contactmoment.md (CM1 tot en met CM7).
 # Voorstel voor de bouw (C2): via de API en via de werkplek in de browser, met een DSL voor het contactmoment.

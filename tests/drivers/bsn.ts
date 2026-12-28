@@ -23,6 +23,17 @@ export function bsnVan(inwoner: string): string {
   return gevonden.bsn;
 }
 
+/**
+ * Wat de gesimuleerde BRP over dit BSN geeft, voor een testgegeven dat een persoon met herkomst `brp` neerzet. Zonder naam en geboortedatum zou hij
+ * verschillen van wat de API schrijft (R-006), en past zijn aanvraag voor bijzondere bijstand niet in de route (R-062 van inkomen).
+ */
+export function brpGegevensBij(bsn: string) {
+  const gevonden = Object.values<Testinwoner>(TESTINWONERS).find((inwoner) => inwoner.bsn === bsn);
+  if (!gevonden) throw new Error('Dit BSN is niet van een testinwoner');
+  const { voornamen, achternaam, geboortedatum, postcode, huisnummer } = gevonden;
+  return { voornamen, achternaam, geboortedatum, postcode, huisnummer };
+}
+
 /** Het BSN bij een contactmoment, of undefined bij een anoniem contactmoment. */
 export function bsnBij(bij: ContactmomentBij): string | undefined {
   if (bij === 'niemand') return undefined;

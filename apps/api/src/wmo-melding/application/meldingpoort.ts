@@ -1,3 +1,4 @@
+import type { AanleidingRetourtaak } from '../domain/taak.js';
 import type { Onderwerp } from '../domain/verslag.js';
 import type { MeldingGegevens } from './poorten.js';
 
@@ -39,6 +40,17 @@ export interface NieuwBeschikkingbericht {
   readonly bezwaarTot: string;
 }
 
+/** De bevestiging dat de cliënt de aanvraag introk (R-048 van wmo-aanvraag), als momentopname (migratie 0061). */
+export interface NieuwIntrekkingsbericht {
+  readonly id: string;
+  readonly persoon: string;
+  readonly melding: string;
+  readonly soort: 'aanvraag ingetrokken';
+  readonly inhoud: unknown;
+  /** ISO-tijdstip. */
+  readonly toegankelijkOp: string;
+}
+
 /** Een verstrekte versie van het verslag zoals de cliënt haar kreeg (R-014). */
 export interface VerstrektVerslag {
   readonly verslag: string;
@@ -52,6 +64,8 @@ export interface VerstrektVerslag {
 export interface Retourtaakverwijzing {
   readonly id: string;
   readonly uitgaandBericht: string;
+  /** Waarom de taak ontstond; null als de database een aanleiding geeft die de code niet kent. */
+  readonly aanleiding: AanleidingRetourtaak | null;
   readonly afgehandeld: boolean;
 }
 
@@ -64,13 +78,26 @@ export interface Meldingpoort {
   vergrendelMelding(
     id: string,
   ): Promise<(MeldingGegevens & { readonly eersteVerstrekking: string | null }) | undefined>;
+  /** Het zaaknummer per melding (R-051), in één query; een melding die er niet is, ontbreekt. */
+  zaaknummers(meldingen: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /** De persoon met de rol cliënt bij de melding. */
   cliëntVan(melding: string): Promise<string | undefined>;
   /** Heeft de persoon ingestemd met berichten via het portaal (B-007 art. 2:8)? */
   heeftInstemming(persoon: string): Promise<boolean>;
-  voegAanvraagberichtToe(bericht: NieuwAanvraagbericht | NieuwBeschikkingbericht): Promise<void>;
   /**
-   * De melding naar `afgerond` (R-004): bij het bekendmaken van de beschikking (R-030). De aanroeper houdt de lock op
+   * Legt vast dat de persoon bij het aanvragen instemde met berichten via het portaal (R-025; B-007 art. 2:8). Er
+   * wordt alleen toegevoegd. Hoort bij de handeling aanvragen: de aanroeper schrijft die auditregel.
+   */
+  voegInstemmingBijAanvragenToe(persoon: string, tijdstip: string): Promise<void>;
+  /** Legt vast dat de persoon na het aanvragen alsnog instemde, voor alle berichten van de Wmo (R-025). */
+  voegLatereInstemmingToe(persoon: string, tijdstip: string): Promise<void>;
+  voegAanvraagberichtToe(
+    bericht: NieuwAanvraagbericht | NieuwBeschikkingbericht | NieuwIntrekkingsbericht,
+  ): Promise<void>;
+  /** Staat de bevestiging van een intrekking bij de berichten van de cliënt? Anders gaat ze per post. */
+  heeftIntrekkingsbericht(melding: string): Promise<boolean>;
+  /**
+   * De melding naar `afgerond` (R-004): bij het bekendmaken van de beschikking (R-030) of een intrekking (R-048). De aanroeper houdt de lock op
    * de melding vast en schrijft de auditregel van de handeling in dezelfde transactie. Een melding die al `afgerond`
    * is, blijft dat.
    */
@@ -81,10 +108,28 @@ export interface Meldingpoort {
    */
   laatsteVerstrekteVersie(melding: string): Promise<VerstrektVerslag | undefined>;
   /**
+   * Het nummer van de laatst verstrekte versie van het verslag per melding, zonder inhoud, voor de lijst Besluiten
+   * (R-029). Een melding zonder verstrekt verslag staat er niet in.
+   */
+  laatsteVerslagversies(meldingen: readonly string[]): Promise<ReadonlyMap<string, number>>;
+  /**
+   * Hoeveel correctieverzoeken van de cliënt bij het verslag van deze melding nog niet zijn afgehandeld (R-017), over
+   * alle versies. Alleen het aantal, zonder de tekst: voor de toetser en de besluitvormer (R-029, R-030).
+   */
+  aantalOpenCorrectieverzoeken(melding: string): Promise<number>;
+  /**
+   * Wie aan het verslag van deze melding schreef: interne ID's van wie een versie verstrekte of het concept het laatst opsloeg. Alleen om te
+   * toetsen wie mag vaststellen (R-030). Wie eerder in het concept schreef, en daarna niet meer, bewaart het verslag niet.
+   */
+  verslagauteurs(melding: string): Promise<readonly string[]>;
+  /**
    * De taak `retourbericht` met dit ID bij deze melding (R-032 van wmo-aanvraag), of undefined als ze er niet is of
    * van een andere soort is.
    */
   retourtaak(melding: string, taak: string): Promise<Retourtaakverwijzing | undefined>;
-  /** Voegt de afhandeling van een taak toe (ADR-0029: alleen toevoegen). De aanroeper houdt de lock op de melding. */
-  handelTaakAf(melding: string, taak: string, door: string, tijdstip: string): Promise<void>;
+  /**
+   * Voegt de afhandeling van een taak toe (ADR-0029: alleen toevoegen). De aanroeper houdt de lock op de melding.
+   * `reden` alleen bij een taak `retourbericht` die wordt afgehandeld zonder opnieuw te versturen (R-033).
+   */
+  handelTaakAf(melding: string, taak: string, door: string, tijdstip: string, reden?: string): Promise<void>;
 }

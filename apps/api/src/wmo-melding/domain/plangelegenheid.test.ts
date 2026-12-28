@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BuitenFeestdagentabel, GEDEKTE_JAREN, geenWerkdagVolgensAtw } from './feestdagen.js';
-import { dagenTussen, kalenderdatum, plusDagen } from './kalenderdatum.js';
+import { BuitenFeestdagentabel, GEDEKTE_JAREN, geenWerkdagVolgensAtw } from '../../kalender/domain/feestdagen.js';
+import { dagenTussen, kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalPlangelegenheid } from './plangelegenheid.js';
 
 const plangelegenheid = (meldingsdatum: string) => bepaalPlangelegenheid(kalenderdatum(meldingsdatum));

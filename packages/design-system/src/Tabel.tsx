@@ -10,6 +10,13 @@ export interface Kolom {
   kop: string;
   /** De kop alleen voor schermlezers, zoals bij een kolom met knoppen. */
   verborgen?: boolean;
+  /** In een smal overzicht krijgt een cel standaard een eigen regel met label. 'vrij' laat
+   * de inhoud los staan, 'accent' staat rechtsboven en 'acties' sluit de regel rechts af. */
+  smal?: 'vrij' | 'accent' | 'acties';
+  /** Kort label bij een eigen regel, standaard de kolomkop. */
+  labelSmal?: string;
+  /** De inhoud breekt niet af, zoals een zaaknummer: over twee regels leest dat slecht. */
+  heel?: boolean;
 }
 
 export interface Rij {
@@ -25,13 +32,25 @@ export interface TabelProps {
   bijschrift: string;
   /** Het bijschrift alleen voor schermlezers, als een kop erboven al zegt wat de tabel is. */
   bijschriftVerborgen?: boolean;
+  /** Laat een overzicht bij weinig ruimte per rij doorlopen, met dezelfde cellen in dezelfde volgorde. */
+  variant?: 'standaard' | 'overzicht';
   kolommen: readonly Kolom[];
   rijen: readonly Rij[];
 }
 
-export function Tabel({ bijschrift, bijschriftVerborgen = false, kolommen, rijen }: TabelProps) {
-  return (
-    <table className="uitvoeringsplatform-tabel">
+function klassen(kolom: Kolom, overzicht: boolean): string | undefined {
+  const namen = [overzicht && (kolom.smal ?? 'regel'), kolom.heel && 'heel'].filter((naam) => typeof naam === 'string');
+  return namen.length === 0 ? undefined : namen.map((naam) => `uitvoeringsplatform-tabel__${naam}`).join(' ');
+}
+
+export function Tabel({ bijschrift, bijschriftVerborgen = false, variant, kolommen, rijen }: TabelProps) {
+  const overzicht = variant === 'overzicht';
+  const tabel = (
+    <table
+      className={
+        overzicht ? 'uitvoeringsplatform-tabel uitvoeringsplatform-tabel--overzicht' : 'uitvoeringsplatform-tabel'
+      }
+    >
       {bijschriftVerborgen ? (
         <caption className="uitvoeringsplatform-tabel__bijschrift--verborgen">
           <span className="uitvoeringsplatform-verborgen">{bijschrift}</span>
@@ -53,7 +72,18 @@ export function Tabel({ bijschrift, bijschriftVerborgen = false, kolommen, rijen
           <Fragment key={rij.sleutel}>
             <tr>
               {kolommen.map((kolom, i) => (
-                <td key={kolom.kop}>{rij.cellen[i]}</td>
+                <td key={kolom.kop} className={klassen(kolom, overzicht)}>
+                  {overzicht && !kolom.smal && !kolom.verborgen && (
+                    <span className="uitvoeringsplatform-tabel__label" aria-hidden="true">
+                      {kolom.labelSmal ?? kolom.kop}{' '}
+                    </span>
+                  )}
+                  {overzicht && kolom.smal === 'acties' ? (
+                    <div className="uitvoeringsplatform-tabel__knoppen">{rij.cellen[i]}</div>
+                  ) : (
+                    rij.cellen[i]
+                  )}
+                </td>
               ))}
             </tr>
             {rij.onder !== undefined && rij.onder !== null && rij.onder !== false && (
@@ -66,4 +96,5 @@ export function Tabel({ bijschrift, bijschriftVerborgen = false, kolommen, rijen
       </tbody>
     </table>
   );
+  return overzicht ? <div className="uitvoeringsplatform-tabelruimte">{tabel}</div> : tabel;
 }

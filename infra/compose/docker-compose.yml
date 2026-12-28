@@ -7,6 +7,8 @@ services:
     # Tag plus digest; Dependabot houdt beide bij.
     image: postgres:19.0@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553
     restart: unless-stopped
+    # Zoals in het cluster (ADR-0050, aanvulling 2026-12-26; verbindingen.test.ts).
+    command: [postgres, -c, max_connections=200]
     environment:
       POSTGRES_USER: ${POSTGRES_ADMIN_USER:?zet POSTGRES_ADMIN_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?zet POSTGRES_ADMIN_PASSWORD in .env}
@@ -23,6 +25,15 @@ services:
       # De eigen rol van de ketenverzender per gemeente (ADR-0038).
       KETENVERZENDER_VLIETDORP_PASSWORD: ${KETENVERZENDER_VLIETDORP_PASSWORD:?zet KETENVERZENDER_VLIETDORP_PASSWORD in .env}
       KETENVERZENDER_HEUVELSTAD_PASSWORD: ${KETENVERZENDER_HEUVELSTAD_PASSWORD:?zet KETENVERZENDER_HEUVELSTAD_PASSWORD in .env}
+      # De eigen rol van het beheercommando dat vernietigt, per gemeente (ADR-0041).
+      VERNIETIGER_VLIETDORP_PASSWORD: ${VERNIETIGER_VLIETDORP_PASSWORD:?zet VERNIETIGER_VLIETDORP_PASSWORD in .env}
+      VERNIETIGER_HEUVELSTAD_PASSWORD: ${VERNIETIGER_HEUVELSTAD_PASSWORD:?zet VERNIETIGER_HEUVELSTAD_PASSWORD in .env}
+      # De eigen rol van Inkomen per gemeente (ADR-0050).
+      INKOMEN_VLIETDORP_PASSWORD: ${INKOMEN_VLIETDORP_PASSWORD:?zet INKOMEN_VLIETDORP_PASSWORD in .env}
+      INKOMEN_HEUVELSTAD_PASSWORD: ${INKOMEN_HEUVELSTAD_PASSWORD:?zet INKOMEN_HEUVELSTAD_PASSWORD in .env}
+      # De eigen rol van het betaalproces per gemeente (ADR-0049).
+      BETALER_VLIETDORP_PASSWORD: ${BETALER_VLIETDORP_PASSWORD:?zet BETALER_VLIETDORP_PASSWORD in .env}
+      BETALER_HEUVELSTAD_PASSWORD: ${BETALER_HEUVELSTAD_PASSWORD:?zet BETALER_HEUVELSTAD_PASSWORD in .env}
     ports:
       - '127.0.0.1:5432:5432'
     volumes:
@@ -38,7 +49,7 @@ services:
 
   keycloak:
     # Versie vastgelegd in ADR-0004. Tag plus digest; Dependabot houdt beide bij.
-    image: quay.io/keycloak/keycloak:26.8.3-0@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
+    image: quay.io/keycloak/keycloak:26.8.4-2@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
     # Realm per gemeente, als code (ADR-0014), gedeeld met infra/k8s (ADR-0021). Een bestaande
     # realm wordt niet overschreven.
     command: ['start-dev', '--import-realm']
@@ -76,8 +87,12 @@ services:
     entrypoint: ['/bin/sh', '/start/start.sh']
     environment:
       OBJECTOPSLAG_BEHEER_PASSWORD: ${OBJECTOPSLAG_BEHEER_PASSWORD:?zet OBJECTOPSLAG_BEHEER_PASSWORD in .env}
+      OBJECTOPSLAG_REGISTER_PASSWORD: ${OBJECTOPSLAG_REGISTER_PASSWORD:?zet OBJECTOPSLAG_REGISTER_PASSWORD in .env}
       OBJECTOPSLAG_APP_VLIETDORP_PASSWORD: ${OBJECTOPSLAG_APP_VLIETDORP_PASSWORD:?zet OBJECTOPSLAG_APP_VLIETDORP_PASSWORD in .env}
       OBJECTOPSLAG_APP_HEUVELSTAD_PASSWORD: ${OBJECTOPSLAG_APP_HEUVELSTAD_PASSWORD:?zet OBJECTOPSLAG_APP_HEUVELSTAD_PASSWORD in .env}
+      # De documenten van Inkomen: een eigen bucket en sleutel (ADR-0050).
+      OBJECTOPSLAG_INKOMEN_VLIETDORP_PASSWORD: ${OBJECTOPSLAG_INKOMEN_VLIETDORP_PASSWORD:?zet OBJECTOPSLAG_INKOMEN_VLIETDORP_PASSWORD in .env}
+      OBJECTOPSLAG_INKOMEN_HEUVELSTAD_PASSWORD: ${OBJECTOPSLAG_INKOMEN_HEUVELSTAD_PASSWORD:?zet OBJECTOPSLAG_INKOMEN_HEUVELSTAD_PASSWORD in .env}
     # Alleen S3, zonder TLS, zoals postgres lokaal; in het cluster met TLS (infra/k8s).
     ports:
       - '127.0.0.1:8333:8333'

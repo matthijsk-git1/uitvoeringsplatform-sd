@@ -1,0 +1,77 @@
+# Het betaalproces van Inkomen (ADR-0049, optie 1B): hetzelfde image als de API, een eigen ingang. Verbindt als de eigen rol
+# betaler_<gemeente> (Secret database-betaler), die alleen twee views leest (ADR-0050). Geen Service: niemand verbindt met het
+# betaalproces. Alleen naar postgres, met TLS en controle van het certificaat, en naar het nagebootste financiële systeem
+# (netwerkbeleid.yaml). Start alleen met FINANCIEEL_SYSTEEM=nagebootst; dat staat in de overlay, niet hier.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: betaler
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: betaler
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: betaler
+    spec:
+      automountServiceAccountToken: false
+      # Geen *_PORT en *_SERVICE_HOST per Service in de omgeving: BFF_PORT zou dan tcp://... zijn.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        # nonroot uit het distroless-image.
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: betaler
+          image: uitvoeringsplatform/api:lokaal
+          args: ['dist/betaler/main.js']
+          envFrom:
+            - configMapRef:
+                name: platform
+            - secretRef:
+                name: database-betaler
+          env:
+            # De hartslag voor de probe, zoals bij de ketenverzender (ADR-0031, aanvulling 2026-12-05).
+            - name: BETALER_HARTSLAG
+              value: /var/run/betaler/hartslag
+          # Geen poort en geen Service: een exec-probe kijkt of de hartslag recent is. Zo niet, dan hangt de lus en
+          # start Kubernetes de betaler opnieuw. Een database die weg is, laat hem niet herstarten: ook een
+          # mislukte ronde geeft een hartslag.
+          livenessProbe:
+            exec:
+              command: ['/nodejs/bin/node', '/app/dist/betaler/probe.js']
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: ca
+              mountPath: /etc/platform-ca
+              readOnly: true
+            # Het root-filesystem is alleen-lezen; de hartslag krijgt een eigen map in het geheugen.
+            - name: hartslag
+              mountPath: /var/run/betaler
+      volumes:
+        - name: ca
+          configMap:
+            name: platform-ca
+        - name: hartslag
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi

@@ -9,6 +9,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { z } from 'zod';
 import { HuidigeGebruiker, ToegangInUseCase } from '../../../authenticatie/decorators.js';
@@ -22,7 +23,8 @@ import {
 import { ConceptVeranderd } from '../../application/concept-veranderd.js';
 import { ConceptBijwerken, ConceptInzien, type ConceptVoorDeConsulent } from '../../application/verslag-opstellen.js';
 import { VerslagVerstrekken, type Verstrekt } from '../../application/verslag-verstrekken.js';
-import { alsHttpFout, leesMeldingId } from './werkvoorraad.controller.js';
+import type { MetZaakkop } from '../../application/zaakkop.js';
+import { alsHttpFout, leesMeldingId, leesPeildatum } from './werkvoorraad.controller.js';
 
 // Het concept van het verslag voor de consulent (R-012; ADR-0028). Zod controleert alleen de vorm; of de
 // onderwerpen kloppen, toetst de use case, zodat een invoerfout 422 met een auditregel geeft en geen 400
@@ -39,6 +41,7 @@ const onderwerpSchema = z
   })
   .strict();
 const conceptSchema = z.object({ onderwerpen: z.array(onderwerpSchema).max(20) }).strict();
+const opslaanSchema = conceptSchema.extend({ conceptversie: z.number().int().positive().nullable() });
 // Besluit B5 (#257; ADR-0028, aanvulling 2026-12-04): het `bijgewerkt` van het concept zoals de consulent het zag,
 // of null als er toen nog niets was opgeslagen. Verplicht; of het klopt, toetst de use case (409 met een auditregel).
 const bijgewerktSchema = z.string().max(40).nullable();
@@ -74,10 +77,15 @@ export class VerslagController {
 
   @Get('meldingen/:id/verslag')
   @ToegangInUseCase()
-  async concept(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<ConceptVoorDeConsulent> {
+  async concept(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Query('peildatum') peildatum: unknown,
+  ): Promise<ConceptVoorDeConsulent & MetZaakkop> {
     const meldingId = leesMeldingId(id);
+    const dag = leesPeildatum(peildatum);
     try {
-      return await this.conceptInzien.inzien(gebruiker, meldingId);
+      return await this.conceptInzien.inzien(gebruiker, meldingId, dag);
     } catch (fout) {
       throw alsHttpFout(fout);
     }
@@ -91,12 +99,17 @@ export class VerslagController {
     @Body() body: unknown,
   ): Promise<ConceptVoorDeConsulent> {
     const meldingId = leesMeldingId(id);
-    const invoer = conceptSchema.safeParse(body ?? {});
+    const invoer = opslaanSchema.safeParse(body ?? {});
     if (!invoer.success) throw new BadRequestException('Ongeldig verzoek');
     try {
-      return await this.conceptBijwerken.bijwerken(gebruiker, meldingId, invoer.data.onderwerpen);
+      return await this.conceptBijwerken.bijwerken(
+        gebruiker,
+        meldingId,
+        invoer.data.onderwerpen,
+        invoer.data.conceptversie,
+      );
     } catch (fout) {
-      throw alsHttpFout(fout);
+      throw alsVerslagFout(fout);
     }
   }
 

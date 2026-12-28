@@ -1,14 +1,15 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Bsn } from '../../personen/domain/koppelen.js';
-import type { Doel } from '../domain/doel.js';
-import { type Kalenderdatum, kalenderdatum } from '../domain/kalenderdatum.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { binnenDeTabel } from '../../kalender/domain/feestdagen.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
-import { bevestigOntvangst } from '../domain/ontvangstbevestiging.js';
+import { bepaalPlangelegenheid } from '../domain/plangelegenheid.js';
 import { type AanvragenMogelijk, aanvragenMogelijk } from '../domain/reactie.js';
-import { toetsDoel } from '../domain/rol-doel.js';
-import { actorVanInwoner } from './actor-van-inwoner.js';
-import { GeenInwoner, type Inwoner } from './melding-indienen.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
+import { actorVanInwoner } from '../../personen/application/actor-van-inwoner.js';
+import { GeenInwoner, type Inwoner } from '../../personen/application/inwoner.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import type { AuditSchrijver } from './poorten.js';
 import type { Betrokkenheidsrol } from './zaakopslag.js';
@@ -17,16 +18,18 @@ import type { Betrokkenheidsrol } from './zaakopslag.js';
 // `eigen zaak volgen` (B-001, art. 5.3.2). De melder namens krijgt 404 en een auditregel. Het verslag
 // staat hier niet in: dat krijgt een eigen route, alleen met verstrekte versies (ADR-0028).
 
-/** De onderzoekstermijn zoals de inwoner hem ziet (R-001). */
+/** De onderzoekstermijn zoals de inwoner hem ziet (R-001); onbekend als de feestdagentabel het jaar niet dekt. */
 export interface TermijnVoorDeInwoner {
-  /** JJJJ-MM-DD */
-  readonly einddatum: Kalenderdatum;
+  /** JJJJ-MM-DD, of null als het einde niet te bepalen is (ADR-0015, aanvulling 2026-12-22). */
+  readonly einddatum: Kalenderdatum | null;
   readonly uitleg: string;
 }
 
 /** Wat de cliënt van de eigen melding ziet. */
 export interface EigenZaak {
   readonly id: string;
+  /** Hetzelfde nummer als de medewerker ziet (R-051). */
+  readonly zaaknummer: string;
   /** JJJJ-MM-DD */
   readonly meldingsdatum: string;
   readonly status: string;
@@ -38,14 +41,15 @@ export interface EigenZaak {
   readonly aanvragenMogelijk: AanvragenMogelijk;
   /**
    * Het persoonlijk plan (R-020): het einde van de wettelijke plangelegenheid (R-001; een later plan wordt
-   * toch aangenomen, R-VB3) en wanneer de eigen plannen binnenkwamen (ISO).
+   * toch aangenomen, R-VB3), of null als dat niet te bepalen is, en wanneer de eigen plannen binnenkwamen (ISO).
    */
-  readonly persoonlijkPlan: { readonly totEnMet: Kalenderdatum; readonly ontvangen: readonly string[] };
+  readonly persoonlijkPlan: { readonly totEnMet: Kalenderdatum | null; readonly ontvangen: readonly string[] };
 }
 
 /** Vaste velden; een test bewaakt dat er geen bij komt (P6). */
 export const EIGEN_ZAAK_VELDEN = [
   'id',
+  'zaaknummer',
   'meldingsdatum',
   'status',
   'onderzoekstermijn',
@@ -58,6 +62,8 @@ export const EIGEN_ZAAK_VELDEN = [
 /** Een regel in de lijst van eigen meldingen (P3 Mijn zaak), zonder hulpvraag of verslag. */
 export interface EigenMelding {
   readonly id: string;
+  /** Het zaaknummer (R-051). */
+  readonly zaaknummer: string;
   /** JJJJ-MM-DD */
   readonly meldingsdatum: string;
   readonly status: string;
@@ -66,6 +72,7 @@ export interface EigenMelding {
 
 export const EIGEN_MELDING_VELDEN = [
   'id',
+  'zaaknummer',
   'meldingsdatum',
   'status',
   'onderzoekstermijn',
@@ -74,6 +81,7 @@ export const EIGEN_MELDING_VELDEN = [
 /** Zoals de opslag een melding geeft; de termijn rekent de use case uit. */
 export interface OpgeslagenZaak {
   readonly id: string;
+  readonly zaaknummer: string;
   /** JJJJ-MM-DD */
   readonly meldingsdatum: string;
   readonly status: string;
@@ -96,10 +104,25 @@ export interface PortaalLezer {
 
 const DOEL: Doel = 'eigen zaak volgen';
 
+/** [P] De tekst voor de inwoner, zonder de reden in het systeem. */
+const ONBEKENDE_TERMIJN = 'De uiterste datum van het onderzoek is voor deze melding niet te berekenen.';
+
 function termijn(meldingsdatum: string): TermijnVoorDeInwoner {
-  const { einddatum, uitleg } = bepaalOnderzoekstermijn(kalenderdatum(meldingsdatum));
-  return { einddatum, uitleg };
+  return binnenDeTabel(
+    () => {
+      const { einddatum, uitleg } = bepaalOnderzoekstermijn(kalenderdatum(meldingsdatum));
+      return { einddatum, uitleg };
+    },
+    () => ({ einddatum: null, uitleg: ONBEKENDE_TERMIJN }),
+  );
 }
+
+/** Het einde van de wettelijke plangelegenheid, of null als het niet te bepalen is. */
+const eindePlangelegenheid = (meldingsdatum: string): Kalenderdatum | null =>
+  binnenDeTabel(
+    () => bepaalPlangelegenheid(kalenderdatum(meldingsdatum)).totEnMet,
+    () => null,
+  );
 
 export class EigenZaakInzien {
   constructor(
@@ -128,6 +151,7 @@ export class EigenZaakInzien {
     if (!zaak) throw new MeldingNietGevonden();
     return {
       id: zaak.id,
+      zaaknummer: zaak.zaaknummer,
       meldingsdatum: zaak.meldingsdatum,
       status: zaak.status,
       onderzoekstermijn: termijn(zaak.meldingsdatum),
@@ -139,7 +163,7 @@ export class EigenZaakInzien {
         this.vandaag(),
       ),
       persoonlijkPlan: {
-        totEnMet: bevestigOntvangst(kalenderdatum(zaak.meldingsdatum)).persoonlijkPlan.totEnMet,
+        totEnMet: eindePlangelegenheid(zaak.meldingsdatum),
         ontvangen: zaak.persoonlijkePlannen,
       },
     };
@@ -175,6 +199,7 @@ export class EigenMeldingenBekijken {
     }
     return meldingen.map((m) => ({
       id: m.id,
+      zaaknummer: m.zaaknummer,
       meldingsdatum: m.meldingsdatum,
       status: m.status,
       onderzoekstermijn: termijn(m.meldingsdatum),

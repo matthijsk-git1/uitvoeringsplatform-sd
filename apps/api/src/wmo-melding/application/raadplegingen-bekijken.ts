@@ -1,10 +1,10 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import type { Doel } from '../domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import { type Auditspoor, type Raadpleging, samenvatten } from '../domain/raadpleging.js';
-import { toetsDoel } from '../domain/rol-doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
-import { GeenInwoner, type Inwoner } from './melding-indienen.js';
+import { GeenInwoner, type Inwoner } from '../../personen/application/inwoner.js';
 
 // R-024 Wie zag mijn gegevens (docs/context/wmo-melding/regels.md; ADR-0036). De inwoner ziet de auditregels over de
 // eigen persoon en de eigen meldingen als cliënt, per dag samengevat (domain/raadpleging.ts). Doel `eigen zaak volgen`

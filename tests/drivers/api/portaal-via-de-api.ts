@@ -2,6 +2,7 @@ import {
   type Bestand,
   type BeschikkingVoorDeInwoner,
   type BevestigingVanDeAanvraag,
+  type BewaartermijnVoorDeInwoner,
   type EigenAanvraag,
   type UitkomstAanvragen,
   type Correctie,
@@ -72,6 +73,11 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     const antwoord = await this.#vraag('/portaal/meldingen', { hulpvraag: HULPVRAAG, instemmingPortaal, melding });
     // 403: geen inwoner (ADR-0026).
     if (antwoord.status === 403) return 'geweigerd';
+    // 422 met deze reden: de gemeente zette melden namens een ander niet aan (R-007). Elke andere 422 is een fout.
+    if (antwoord.status === 422) {
+      const { reden } = (await antwoord.json()) as { reden?: string };
+      if (reden === 'melden namens een ander kan niet in deze gemeente') return 'geweigerd';
+    }
     if (antwoord.status !== 201) throw new Error(`POST /portaal/meldingen: onverwacht ${antwoord.status}`);
     const ingediend = (await antwoord.json()) as Ingediend;
     legIdVast(ingediend.id);
@@ -282,9 +288,24 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     const antwoord = await this.#vraag(pad);
     if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
     const { aanvraag } = (await antwoord.json()) as {
-      aanvraag: { aanvraagdatum: string; voorziening: { naam: string } } | null;
+      aanvraag: {
+        aanvraagdatum: string;
+        voorziening: { naam: string };
+        besluit: { bekendgemaaktOp: string; kanaal: 'portaal' | 'post' } | null;
+        intrekking: { ingetrokkenOp: string } | null;
+      } | null;
     };
-    return aanvraag === null ? null : { aanvraagdatum: aanvraag.aanvraagdatum, voorziening: aanvraag.voorziening.naam };
+    if (aanvraag === null) return null;
+    const { aanvraagdatum, voorziening, besluit, intrekking } = aanvraag;
+    const besluitVerstuurdOp = besluit?.kanaal === 'post' ? besluit.bekendgemaaktOp : null;
+    const ingetrokkenOp = intrekking?.ingetrokkenOp ?? null;
+    return { aanvraagdatum, voorziening: voorziening.naam, besluitVerstuurdOp, ingetrokkenOp };
+  }
+
+  async stemAlsnogIn(melding: string): Promise<void> {
+    const pad = `/portaal/meldingen/${encodeURIComponent(melding)}/aanvraag/instemming`;
+    const antwoord = await this.#vraag(pad, {});
+    if (antwoord.status !== 204) throw new Error(`POST ${pad}: ${antwoord.status}`);
   }
 
   /** Het bericht van deze soort bij de melding: het ID en het antwoord als tekst, of null als het er niet is. */
@@ -325,10 +346,33 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     };
   }
 
+  async ingetrokkenVolgensHetBericht(melding: string): Promise<string | null> {
+    const bericht = await this.#bericht(melding, 'aanvraag ingetrokken');
+    if (bericht === null) return null;
+    return (JSON.parse(bericht.tekst) as { inhoud: { ingetrokkenOp: string } }).inhoud.ingetrokkenOp;
+  }
+
   async staatBevestigingBijDeBerichten(melding: string): Promise<boolean> {
     const antwoord = await this.#vraag('/portaal/berichten');
     if (antwoord.status !== 200) throw new Error(`GET /portaal/berichten: ${antwoord.status}`);
     const berichten = (await antwoord.json()) as { melding: string; soort: string }[];
     return berichten.some((b) => b.soort === 'ontvangstbevestiging' && b.melding === melding);
+  }
+
+  // R-034, ST8: "mijn zaak" zegt hoe lang de gemeente bewaart en op grond waarvan, zonder datum.
+  async bewaartermijnBij(melding: string): Promise<BewaartermijnVoorDeInwoner | null> {
+    const pad = `/portaal/meldingen/${encodeURIComponent(melding)}`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    const { bewaartermijn } = (await antwoord.json()) as {
+      bewaartermijn: { jaren: number; grondslag: string } | null;
+    };
+    if (bewaartermijn === null) return null;
+    return {
+      jaren: bewaartermijn.jaren,
+      grondslag: bewaartermijn.grondslag,
+      // De API geeft alleen de termijn en de grondslag; een datum zou een eigen veld of een waarde JJJJ-MM-DD zijn.
+      noemtEenDatum: /\d{4}-\d{2}-\d{2}/.test(JSON.stringify(bewaartermijn)),
+    };
   }
 }

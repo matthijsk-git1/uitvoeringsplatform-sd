@@ -12,6 +12,7 @@ voorstel [P] tot ADR-0037 en ADR-0038 besloten zijn.
 | Aanvraag | `Aanvraag` | Het verzoek van de cliënt aan het college om een beschikking over één voorziening, na het onderzoek. Hoort bij één melding en verandert niet meer. Een melding is geen aanvraag. | B-007 art. 1:3 lid 3, 4:2; B-001 art. 2.3.5 lid 1 [F]; R-025 |
 | Aanvragen | `aanvragen` | De handeling waarmee de cliënt in het portaal een aanvraag doet. De reactie "wil aanvragen" op het verslag is dat niet. | R-025 [P] |
 | Aanvraag registreren | `registreerAanvraag` | De consulent legt een aanvraag vast die per post, per mail of aan de balie binnenkwam, met de dag van ontvangst. | R-025 [P] |
+| Aanvraag intrekken | `trekIn` | De cliënt laat weten dat hij niet verder wil; de consulent legt de dag en de manier vast. Er komt dan geen besluit. | B-007 art. 1:3 lid 3 [F]; R-048 [P] |
 | Aanvraagdatum | `aanvraagdatum` | De dag waarop de aanvraag de gemeente bereikt, in Nederlandse tijd; niet de dag van registratie. Start van de beslistermijn. | B-001 art. 2.3.5 lid 2; B-007 art. 2:20 [F]; R-025 |
 | Voorziening | `Voorziening` | Een maatwerkvoorziening uit de korte synthetische lijst van de gemeente, zoals hulp bij het huishouden. De inwoner vraagt er één aan; de lijst levert ook het product voor de toewijzing. | B-001 art. 2.3.5 [F]; R-025, R-028 [P] |
 | Beslistermijn | `Beslistermijn` | Twee weken na ontvangst van de aanvraag: de aanvraagdatum is dag 0, het einde dag 14, verschoven volgens de Algemene termijnenwet. | B-001 art. 2.3.5 lid 2; B-006 art. 1 [F]; R-026 |
@@ -27,7 +28,8 @@ voorstel [P] tot ADR-0037 en ADR-0038 besloten zijn.
 | Besluitvormer | `besluitvormer` | Medewerker met de rol `besluitvormer` die namens het college een beschikking vaststelt en bekendmaakt. | B-007 art. 10:3, 10:10 [F]; R-030 [P] |
 | Mandaat | `mandaat` | De bevoegdheid om namens het college te besluiten. In het systeem: de rol `besluitvormer` en de verwijzing naar het mandaatbesluit van de gemeente. | B-007 art. 10:1, 10:5 [F]; R-030 |
 | Vaststellen en bekendmaken | `stelVastEnMaakBekend` | Eén handeling van de besluitvormer: de beschikking ligt vast en is voor de cliënt toegankelijk in het portaal. Daarna is de melding `afgerond`. | B-007 art. 3:40, 3:41, 2:19 onder b [F]; R-030 |
-| Dagtekening | `dagtekening` | De datum op de beschikking: de dag van bekendmaken, in Nederlandse tijd. | R-030 [P] |
+| Dagtekening | `dagtekening` | De datum op de beschikking: de dag van vaststellen, in Nederlandse tijd. Via het portaal is dat ook de dag van bekendmaken. | R-030 [P] |
+| Verzending | `verzending` | De dag waarop de brief met de beschikking op de post ging, vastgelegd door de consulent. Per post is dat de dag van bekendmaken. | B-007 art. 3:41 lid 1 [F]; R-030 [P] |
 | Toewijzing (aan een aanbieder) | `Toewijzing` in `wmo-aanvraag` | De opdracht aan een aanbieder om een toegekende voorziening in natura te leveren. Niet de toewijzing van een melding aan een consulent. | B-002 (WMO301); B-045 [F]; R-031 |
 | Toewijzingsnummer | `toewijzingsnummer` | Het nummer van één toewijzing, uniek binnen de gemeente; blijft gelijk bij opnieuw versturen. | B-002 TR332, IV066 [F]; R-031 |
 | Toewijzingsbericht | `Toewijzingsbericht` | Het bericht WMO301 waarmee de gemeente een toewijzing aan de aanbieder stuurt. | B-002 [F]; R-031 |
@@ -37,7 +39,7 @@ voorstel [P] tot ADR-0037 en ADR-0038 besloten zijn.
 | Berichtidentificatie | `berichtidentificatie` | De naam of het nummer waarmee een bericht zich identificeert, uniek per berichtsoort voor de verzender. | B-002 TR056 [F]; R-033 |
 | Uitgaande wachtrij | `UitgaandBericht` | De berichten van een gemeente die nog verstuurd moeten worden of op een retourbericht wachten. | R-033 [P]; ADR-0038 |
 | Ketenverzender | `Ketenverzender` | De systeemactor en het proces dat berichten uit de uitgaande wachtrij aan de keten aanbiedt en retourberichten verwerkt. Maakt zelf geen bericht. | R-033 [P]; ADR-0038, optie 4A |
-| Verzendpoging | `Verzendpoging` | Eén poging om een bericht aan de keten aan te bieden, met de uitkomst `aangenomen` of `transportfout`. Alleen `aangenomen` telt als verstrekking. | R-033 [P]; ADR-0038 |
+| Verzendpoging | `Verzendpoging` | Eén poging om een bericht aan de keten aan te bieden, met de uitkomst `aangenomen` of `transportfout`. Ze staat vast voordat het bericht weggaat; tot de uitkomst er is, en als ze nooit meer kwam, is die `onbekend`. Alleen `aangenomen` telt als verstrekking. | R-033 [P]; ADR-0038 |
 | Opnieuw versturen | `ToewijzingOpnieuwVersturen` | De handeling waarmee de consulent van de melding, vanuit een taak `retourbericht`, een nieuw bericht voor dezelfde toewijzing in de wachtrij zet: een nieuwe identificatie, hetzelfde toewijzingsnummer. | R-033 [P]; B-002 TR056, IV066 [F]; ADR-0038, optie 7A |
 | Transportfout | `transportfout` | Het bericht kwam niet bij de keten aan, of de keten gaf een technische fout. De verzender biedt hetzelfde bericht later opnieuw aan. | R-033 [P] |
 | Nagebootste keten | `NagebootsteKeten` | De nabootsing van het berichtenverkeer in de PoC, in het proces van de ketenverzender. Er gaat niets naar buiten. | ADR-0038, optie 5A [P] |

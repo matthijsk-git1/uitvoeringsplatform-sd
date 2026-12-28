@@ -1,22 +1,60 @@
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Foutgrens } from '@uitvoeringsplatform/design-system/foutgrens';
+// Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { type ReactNode, useEffect, useState } from 'react';
-import { leesPad, leesPeildatum, type Padparameters } from './adres';
+import { Schermkop } from './Schermkop';
+import { leesPad, leesPeildatum, metPeildatum, type Padparameters } from './adres';
 import { haalIk, type Ik, logUit } from './bff/ik';
+import { AfgerondScherm } from './AfgerondScherm';
+import { AfwezigheidScherm } from './AfwezigheidScherm';
+import { BeheerInrichtingScherm } from './BeheerInrichtingScherm';
 import { BeheerScherm } from './BeheerScherm';
+import { BeheerTeamScherm } from './BeheerTeamScherm';
 import { BesluitenScherm, BesluitScherm } from './BesluitenScherm';
 import { BesluitVoorbereidenScherm } from './BesluitVoorbereidenScherm';
+import { BijstandbeoordelingScherm } from './BijstandbeoordelingScherm';
+import { BijstandaansluitingScherm } from './BijstandaansluitingScherm';
+import { BijstandbetaalstopScherm } from './BijstandbetaalstopScherm';
+import { BijstandbetalingScherm } from './BijstandbetalingScherm';
+import { BijstanddossierScherm } from './BijstanddossierScherm';
+import { BijstandvervolgScherm } from './BijstandvervolgScherm';
+import { BijstandvervolgbesluitScherm } from './BijstandvervolgbesluitScherm';
+import { BijstandbetalingenScherm } from './BijstandbetalingenScherm';
+import { BijstandbesluitScherm } from './BijstandbesluitScherm';
+import { BijstandbesluitenScherm } from './BijstandbesluitenScherm';
+import { BijstandVaststellenScherm } from './BijstandVaststellenScherm';
+import { BijstandberekeningScherm } from './BijstandberekeningScherm';
+import { BijstandswerkvoorraadScherm } from './BijstandswerkvoorraadScherm';
+import { BijstandszaakScherm } from './BijstandszaakScherm';
+import { BijstandteamScherm } from './BijstandteamScherm';
+import { BijstandvernietigingslijstScherm } from './BijstandvernietigingslijstScherm';
 import { ContactmomentScherm } from './ContactmomentScherm';
 import { type Doel, Doelbalk, DOELEN } from './Doelbalk';
 import { DocumentenScherm } from './DocumentenScherm';
+import { JeugdbeoordelingScherm } from './JeugdbeoordelingScherm';
+import { JeugdbesluitenScherm } from './JeugdbesluitenScherm';
+import { JeugdbesluitScherm } from './JeugdbesluitScherm';
+import { JeugddocumentenScherm } from './JeugddocumentenScherm';
+import { JeugdteamScherm } from './JeugdteamScherm';
+import { JeugdVaststellenScherm } from './JeugdVaststellenScherm';
+import { JeugdwerkvoorraadScherm } from './JeugdwerkvoorraadScherm';
+import { JeugdzaakScherm } from './JeugdzaakScherm';
 import { Kop } from './Kop';
 import { OverdragenScherm } from './OverdragenScherm';
 import { type Inlogmelding, Startscherm } from './Startscherm';
 import { TakenScherm } from './TakenScherm';
 import { TeamwerkvoorraadScherm } from './TeamwerkvoorraadScherm';
+import { VernietigingslijstScherm } from './VernietigingslijstScherm';
 import { VerslagScherm } from './VerslagScherm';
 import { WerkvoorraadScherm } from './WerkvoorraadScherm';
+import { AFGEROND_ANKER, leesTermijnkeuze } from './werkvoorraadselectie';
+import { useSessieVerlopen } from './sessie';
+import { useStoringsnummer } from './storing';
+import { leesZaakdoel } from './zaakdoel';
 import { ZaakScherm } from './ZaakScherm';
+import './werkplek.css';
 
 function leesInlogmelding(zoek: string): Inlogmelding {
   const waarde = new URLSearchParams(zoek).get('inloggen');
@@ -58,9 +96,18 @@ function scherm<P extends string>(
   };
 }
 
-/** Wat op het startscherm (`/`) staat, in woorden: met alleen de rol teamleider de teamwerkvoorraad (keuze 5). */
-const startschermVan = (ik: Ik): string =>
-  ik.rollen.includes('teamleider') && !ik.rollen.includes('consulent') ? 'de teamwerkvoorraad' : 'de werkvoorraad';
+/** De teruglink op de zaak gaat altijd naar het eigen startscherm. Alleen een consulent heeft een termijnkeuze. */
+function startschermVan(ik: Ik, peildatum: string | undefined) {
+  const href = metPeildatum('/', peildatum);
+  if (ik.rollen.includes('consulent')) {
+    if (window.location.hash === AFGEROND_ANKER)
+      return { href: metPeildatum('/afgerond', peildatum), naam: 'Afgerond' };
+    const keuze = leesTermijnkeuze(window.location.hash);
+    if (keuze.anker) return { href: href + keuze.anker, naam: keuze.label };
+    return { href, naam: 'de werkvoorraad' };
+  }
+  return { href, naam: ik.rollen.includes('teamleider') ? 'de teamwerkvoorraad' : 'de werkvoorraad' };
+}
 
 const teamwerkvoorraad = ({ peildatum }: { peildatum: string | undefined }) => (
   <TeamwerkvoorraadScherm peildatum={peildatum} />
@@ -70,15 +117,25 @@ const teamwerkvoorraad = ({ peildatum }: { peildatum: string | undefined }) => (
 // en op je rollen, wint.
 const SCHERMEN: readonly Scherm[] = [
   scherm('/', 'consulent', DOELEN.werkvoorraad, ({ peildatum }) => <WerkvoorraadScherm peildatum={peildatum} />),
+  // De eigen afgeronde meldingen, nog zes weken (R-004): een tabblad van de werkvoorraad met een eigen raadpleging.
+  scherm('/afgerond', 'consulent', DOELEN.afgerond, ({ peildatum }) => <AfgerondScherm peildatum={peildatum} />, '/'),
   scherm('/taken', 'consulent', DOELEN.taken, ({ peildatum }) => <TakenScherm peildatum={peildatum} />),
   // Met alleen de rol teamleider is de teamwerkvoorraad het startscherm (plan van aanpak, keuze 5).
   scherm('/', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad, '/team'),
   scherm('/team', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad),
   scherm('/team/overdragen', 'teamleider', DOELEN.overdragen, ({ peildatum }) => (
-    <OverdragenScherm peildatum={peildatum} />
+    <OverdragenScherm domein="Wmo" peildatum={peildatum} />
+  )),
+  // Afwezigheid (R-009, AUD-069): alleen bij de Wmo, want alleen daar wijst het systeem zelf toe.
+  scherm('/team/afwezigheid', 'teamleider', DOELEN.afwezigheid, ({ peildatum }) => (
+    <AfwezigheidScherm peildatum={peildatum} />
+  )),
+  // De vernietigingslijst (R-035, ADR-0041): alleen de vaste velden, met het doel `bewaartermijn bewaken`.
+  scherm('/vernietigingslijst', 'teamleider', DOELEN.vernietigingslijst, ({ peildatum }) => (
+    <VernietigingslijstScherm peildatum={peildatum} />
   )),
   scherm('/meldingen/:id', null, DOELEN.zaak, ({ parameters, peildatum, ik }) => (
-    <ZaakScherm id={parameters.id} peildatum={peildatum} terugNaar={startschermVan(ik)} />
+    <ZaakScherm id={parameters.id} peildatum={peildatum} terugNaar={startschermVan(ik, peildatum)} />
   )),
   scherm('/meldingen/:id/verslag', null, DOELEN.verslag, ({ parameters, peildatum }) => (
     <VerslagScherm id={parameters.id} peildatum={peildatum} />
@@ -108,10 +165,166 @@ const SCHERMEN: readonly Scherm[] = [
     '/besluiten',
   ),
   scherm('/contactmoment', 'consulent', DOELEN.contactmoment, () => <ContactmomentScherm />),
+  // Jeugd (R-041 van jeugd, ADR-0042): een eigen pad per scherm, en nooit een lijst met beide domeinen. Wie alleen een
+  // rol van Jeugd heeft, begint hier; wie in beide werkt, begint bij de Wmo en wisselt in de kop. De zaak heeft geen rol:
+  // de API beslist, met een auditregel.
+  scherm('/', 'jeugdconsulent', DOELEN.jeugdwerkvoorraad, () => <JeugdwerkvoorraadScherm />, '/jeugd'),
+  scherm('/jeugd', 'jeugdconsulent', DOELEN.jeugdwerkvoorraad, () => <JeugdwerkvoorraadScherm />),
+  scherm('/', 'jeugdteamleider', DOELEN.jeugdteam, () => <JeugdteamScherm />, '/jeugd/team'),
+  scherm('/jeugd/team', 'jeugdteamleider', DOELEN.jeugdteam, () => <JeugdteamScherm />),
+  scherm('/jeugd/team/overdragen', 'jeugdteamleider', DOELEN.jeugdOverdragen, ({ peildatum }) => (
+    <OverdragenScherm domein="Jeugd" peildatum={peildatum} />
+  )),
+  scherm('/jeugd/aanvragen/:id', null, DOELEN.jeugdzaak, ({ parameters }) => <JeugdzaakScherm id={parameters.id} />),
+  scherm('/jeugd/aanvragen/:id/beoordeling', null, DOELEN.jeugdbeoordeling, ({ parameters }) => (
+    <JeugdbeoordelingScherm id={parameters.id} />
+  )),
+  scherm('/jeugd/aanvragen/:id/documenten', null, DOELEN.jeugddocumenten, ({ parameters }) => (
+    <JeugddocumentenScherm id={parameters.id} />
+  )),
+  scherm('/jeugd/aanvragen/:id/besluit', null, DOELEN.jeugdbesluitVoorbereiden, ({ parameters }) => (
+    <JeugdbesluitScherm id={parameters.id} />
+  )),
+  scherm('/', 'jeugdbesluitvormer', DOELEN.jeugdbesluitNemen, () => <JeugdbesluitenScherm />, '/jeugd/besluiten'),
+  scherm('/jeugd/besluiten', 'jeugdbesluitvormer', DOELEN.jeugdbesluitNemen, () => <JeugdbesluitenScherm />),
+  scherm(
+    '/jeugd/besluiten/:id',
+    'jeugdbesluitvormer',
+    DOELEN.jeugdbesluitNemen,
+    ({ parameters }) => <JeugdVaststellenScherm id={parameters.id} />,
+    '/jeugd/besluiten',
+  ),
+  // Bijzondere bijstand (R-072 van inkomen, ADR-0050): zoals bij Jeugd een eigen pad per scherm, en nooit een lijst met een ander domein.
+  scherm('/', 'inkomensconsulent', DOELEN.bijstandswerkvoorraad, () => <BijstandswerkvoorraadScherm />, '/bijstand'),
+  scherm('/bijstand', 'inkomensconsulent', DOELEN.bijstandswerkvoorraad, () => <BijstandswerkvoorraadScherm />),
+  scherm('/', 'inkomensteamleider', DOELEN.bijstandteam, () => <BijstandteamScherm />, '/bijstand/team'),
+  scherm('/bijstand/team', 'inkomensteamleider', DOELEN.bijstandteam, () => <BijstandteamScherm />),
+  scherm('/bijstand/vernietigingslijst', 'inkomensteamleider', DOELEN.bijstandsvernietigingslijst, () => (
+    <BijstandvernietigingslijstScherm />
+  )),
+  scherm('/bijstand/aanvragen/:id', null, DOELEN.bijstandszaak, ({ parameters }) => (
+    <BijstandszaakScherm id={parameters.id} />
+  )),
+  scherm('/bijstand/aanvragen/:id/beoordeling', null, DOELEN.bijstandsbeoordeling, ({ parameters }) => (
+    <BijstandbeoordelingScherm id={parameters.id} />
+  )),
+  scherm('/bijstand/aanvragen/:id/berekening', null, DOELEN.bijstandsberekening, ({ parameters }) => (
+    <BijstandberekeningScherm id={parameters.id} />
+  )),
+  scherm('/bijstand/aanvragen/:id/besluit', null, DOELEN.bijstandsbesluitVoorbereiden, ({ parameters }) => (
+    <BijstandbesluitScherm id={parameters.id} />
+  )),
+  scherm('/bijstand/aanvragen/:id/betaling', null, DOELEN.bijstandsrekening, ({ parameters }) => (
+    <BijstandbetalingScherm id={parameters.id} />
+  )),
+  scherm('/bijstand/aanvragen/:id/vervolg', null, DOELEN.bijstandsvervolg, ({ parameters }) => (
+    <BijstandvervolgScherm id={parameters.id} />
+  )),
+  scherm('/bijstand/aanvragen/:id/vervolgbesluit', null, DOELEN.bijstandsvervolgbesluit, ({ parameters }) => (
+    <BijstandvervolgbesluitScherm id={parameters.id} />
+  )),
+  scherm('/bijstand/aanvragen/:id/dossier', null, DOELEN.bijstandsdossier, ({ parameters }) => (
+    <BijstanddossierScherm id={parameters.id} />
+  )),
+  scherm(
+    '/',
+    'inkomensbesluitvormer',
+    DOELEN.bijstandsbesluitNemen,
+    () => <BijstandbesluitenScherm />,
+    '/bijstand/besluiten',
+  ),
+  scherm('/bijstand/besluiten', 'inkomensbesluitvormer', DOELEN.bijstandsbesluitNemen, () => (
+    <BijstandbesluitenScherm />
+  )),
+  scherm(
+    '/bijstand/besluiten/:id',
+    'inkomensbesluitvormer',
+    DOELEN.bijstandsbesluitNemen,
+    ({ parameters }) => <BijstandVaststellenScherm id={parameters.id} />,
+    '/bijstand/besluiten',
+  ),
+  scherm(
+    '/',
+    'uitkeringsadministrateur',
+    DOELEN.bijstandBetalen,
+    () => <BijstandbetalingenScherm />,
+    '/bijstand/betalingen',
+  ),
+  scherm('/bijstand/betalingen', 'uitkeringsadministrateur', DOELEN.bijstandBetalen, () => (
+    <BijstandbetalingenScherm />
+  )),
+  scherm('/bijstand/aansluiting', 'uitkeringsadministrateur', DOELEN.bijstandBetalen, () => (
+    <BijstandaansluitingScherm />
+  )),
+  scherm(
+    '/bijstand/betaalstop',
+    'uitkeringsadministrateur',
+    DOELEN.bijstandBetalen,
+    () => <BijstandbetaalstopScherm />,
+    '/bijstand/betalingen',
+  ),
   // Met de rol beheerder (en nooit een andere, BH2) is Beheer het startscherm (R-023, ADR-0035).
   scherm('/', 'beheerder', DOELEN.beheer, () => <BeheerScherm />, '/beheer'),
   scherm('/beheer', 'beheerder', DOELEN.beheer, () => <BeheerScherm />),
+  scherm('/beheer/inrichting', 'beheerder', DOELEN.beheerInrichting, () => <BeheerInrichtingScherm />),
+  scherm(
+    '/beheer/teams/:team',
+    'beheerder',
+    DOELEN.beheerTeam,
+    ({ parameters }) => <BeheerTeamScherm id={parameters.team} />,
+    '/beheer',
+  ),
 ];
+
+const NAAR_HET_BEGIN = (
+  <Paragraph>
+    <Link href="/">Naar het begin van de werkplek</Link>
+  </Paragraph>
+);
+
+const VASTGELOPEN = (
+  <>
+    <Mededeling soort="fout" rol="alert">
+      Dit scherm kan nu niet worden getoond. Vernieuw de pagina om het opnieuw te proberen.
+    </Mededeling>
+    {NAAR_HET_BEGIN}
+  </>
+);
+
+/**
+ * Boven elk scherm en blijft in beeld: een verlopen sessie, en het nummer van een storing. Live-gebieden die er al staan, zodat een
+ * schermlezer de tekst voorleest. Het nummer wacht tot de schermlezer klaar is met wat het scherm zelf over de fout zegt.
+ */
+function Meldingen() {
+  const verlopen = useSessieVerlopen();
+  const verzoeknummer = useStoringsnummer();
+  return (
+    <div className="uitvoeringsplatform-blijft-in-beeld">
+      <div aria-live="assertive">
+        {verlopen && (
+          <Mededeling soort="fout">
+            <p>
+              Je sessie is verlopen. Laat deze pagina open,{' '}
+              <Link href="/" target="_blank" rel="noopener">
+                log opnieuw in in een nieuw tabblad
+              </Link>{' '}
+              en probeer het daarna hier opnieuw.
+            </p>
+          </Mededeling>
+        )}
+      </div>
+      <div aria-live="polite">
+        {verzoeknummer !== undefined && (
+          <Mededeling>
+            <p>
+              Er ging iets mis. Gaat het steeds mis? Geef dan dit verzoeknummer door aan je beheerder: {verzoeknummer}
+            </p>
+          </Mededeling>
+        )}
+      </div>
+    </div>
+  );
+}
 
 type Stand = { soort: 'laden' } | { soort: 'uitgelogd' } | { soort: 'ingelogd'; ik: Ik } | { soort: 'fout' };
 
@@ -144,13 +357,24 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
           onUitloggen={() => void uitloggen()}
         />
       )}
+      <Meldingen />
       <main>
         {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
         {stand.soort === 'fout' && (
           <Paragraph role="alert">De werkplek is nu niet bereikbaar. Probeer het later opnieuw.</Paragraph>
         )}
-        {stand.soort === 'uitgelogd' && <Startscherm inlogmelding={leesInlogmelding(window.location.search)} />}
-        {keuze && <Ingelogd keuze={keuze} pad={pad} />}
+        {stand.soort === 'uitgelogd' && (
+          <Startscherm
+            inlogmelding={leesInlogmelding(window.location.search)}
+            opEenAdres={pad !== '/'}
+            zaakdoel={leesZaakdoel(pad)}
+          />
+        )}
+        {keuze && (
+          <Foutgrens bijFout={VASTGELOPEN}>
+            <Ingelogd keuze={keuze} pad={pad} />
+          </Foutgrens>
+        )}
       </main>
     </>
   );
@@ -175,19 +399,24 @@ function Ingelogd({ keuze, pad }: { keuze: Keuze; pad: string }) {
   if (keuze.soort === 'geen rol') {
     // Zonder rol voor het scherm vraagt de werkplek de API niets; de API zou weigeren (403). Zonder rol consulent of
     // teamleider is er geen startscherm.
+    const start = leesPad('/', pad) !== undefined;
     return (
-      <Paragraph>
-        {leesPad('/', pad)
-          ? 'Voor jouw account is er nog geen werkvoorraad in deze werkplek.'
-          : 'Dit scherm is er niet voor jouw rol.'}
-      </Paragraph>
+      <>
+        <Schermkop titel={start ? 'Nog geen werkvoorraad' : 'Geen toegang tot dit scherm'} />
+        <Paragraph>
+          {start
+            ? 'Voor jouw account is er nog geen werkvoorraad in deze werkplek.'
+            : 'Dit scherm is er niet voor jouw rol.'}
+        </Paragraph>
+      </>
     );
   }
   if (keuze.soort === 'onbekend') {
     return (
       <>
-        <Heading level={1}>Pagina niet gevonden</Heading>
+        <Schermkop titel="Pagina niet gevonden" />
         <Paragraph>Dit adres bestaat niet in de werkplek.</Paragraph>
+        {NAAR_HET_BEGIN}
       </>
     );
   }

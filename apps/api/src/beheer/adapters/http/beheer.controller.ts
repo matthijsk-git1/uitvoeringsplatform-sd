@@ -15,12 +15,15 @@ import {
 import { z } from 'zod';
 import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
-import { TEAMROLLEN } from '../../../wmo-melding/domain/team.js';
+import { DOMEINEN } from '../../../autorisatie/domain/doelomschrijving.js';
+import { ROLLEN_IN_EEN_TEAM } from '../../../autorisatie/domain/teamrollen.js';
+import { type Inrichting, InrichtingBekijken } from '../../application/inrichting-bekijken.js';
 import {
   type BeheerMedewerker,
   type BeheerMedewerkers,
   BeheerGeweigerd,
   type BeheerTeam,
+  type BeheerTeamMetWijzigingen,
   type BeheerTeams,
   GeenBeheerder,
   NietGevonden,
@@ -38,7 +41,9 @@ const teamIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
 const medewerkerIdSchema = z.string().regex(MEDEWERKER_ID);
 // Alleen de lengte aan de grens; leeg of alleen spaties is een fout in de inhoud (422 met een auditregel).
 const naamSchema = z.object({ naam: z.string().max(1000) }).strict();
-const lidSchema = z.object({ medewerker: medewerkerIdSchema, rol: z.enum(TEAMROLLEN) }).strict();
+// Zonder domein een team van de Wmo (ADR-0042). Of een rol bij het domein van het team past, toetst de use case (422).
+const teamSchema = z.object({ naam: z.string().max(1000), domein: z.enum(DOMEINEN).optional() }).strict();
+const lidSchema = z.object({ medewerker: medewerkerIdSchema, rol: z.enum(ROLLEN_IN_EEN_TEAM) }).strict();
 const medewerkerSchema = z.object({ id: medewerkerIdSchema, naam: z.string().max(1000) }).strict();
 
 function lees<T>(schema: z.ZodType<T>, waarde: unknown, melding = 'Ongeldig verzoek'): T {
@@ -71,11 +76,27 @@ async function metHttpFout<T>(werk: () => Promise<T>): Promise<T> {
 @Controller('beheer')
 @Rollen('beheerder')
 export class BeheerController {
-  constructor(@Inject(TeamsBeheren) private readonly beheer: TeamsBeheren) {}
+  constructor(
+    @Inject(TeamsBeheren) private readonly beheer: TeamsBeheren,
+    @Inject(InrichtingBekijken) private readonly bekijken: InrichtingBekijken,
+  ) {}
+
+  /** Hoe de gemeente is ingericht, alleen om te lezen (R-050, AUD-014). */
+  @Get('inrichting')
+  inrichting(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Inrichting> {
+    return metHttpFout(() => this.bekijken.inrichting(gebruiker));
+  }
 
   @Get('teams')
   teams(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<BeheerTeams> {
     return metHttpFout(() => this.beheer.teams(gebruiker));
+  }
+
+  /** Eén team met zijn leden en de laatste wijzigingen (AUD-075). */
+  @Get('teams/:team')
+  team(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('team') team: unknown): Promise<BeheerTeamMetWijzigingen> {
+    const id = lees(teamIdSchema, team, 'Ongeldig team-ID');
+    return metHttpFout(() => this.beheer.team(gebruiker, id));
   }
 
   @Get('medewerkers')
@@ -86,7 +107,7 @@ export class BeheerController {
   @Post('teams')
   @HttpCode(201)
   maakTeam(@HuidigeGebruiker() gebruiker: Gebruiker, @Body() body: unknown): Promise<BeheerTeam> {
-    const invoer = lees(naamSchema, body);
+    const invoer = lees(teamSchema, body);
     return metHttpFout(() => this.beheer.maakTeam(gebruiker, invoer));
   }
 
@@ -99,6 +120,14 @@ export class BeheerController {
     const id = lees(teamIdSchema, team, 'Ongeldig team-ID');
     const invoer = lees(naamSchema, body);
     return metHttpFout(() => this.beheer.hernoemTeam(gebruiker, id, invoer));
+  }
+
+  /** Dit team krijgt voortaan de nieuwe zaken van zijn domein (AUD-017). */
+  @Post('teams/:team/nieuwe-zaken')
+  @HttpCode(200)
+  laatOntvangen(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('team') team: unknown): Promise<BeheerTeam> {
+    const id = lees(teamIdSchema, team, 'Ongeldig team-ID');
+    return metHttpFout(() => this.beheer.laatOntvangen(gebruiker, id));
   }
 
   @Post('teams/:team/leden')

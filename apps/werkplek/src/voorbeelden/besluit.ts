@@ -1,5 +1,5 @@
 import { type Besluit, besluitSchema } from '../bff/besluit';
-import { conceptVolledig } from './beschikking';
+import { conceptVolledig, zonderEinddatum } from './beschikking';
 
 // Voorbeelden van één zaak voor de toetser of de besluitvormer, zoals de BFF ze geeft (`GET /api/besluiten/:aanvraag`,
 // R-029): de aanvraag, het laatst verstrekte verslag en het concept, zonder namen van medewerkers. Alleen synthetisch.
@@ -10,10 +10,13 @@ export const schema = besluitSchema;
 if (conceptVolledig.concept === null) throw new Error('Het voorbeeld conceptVolledig heeft geen concept');
 
 export const besluitWachtOpToets: Besluit = {
+  zaaknummer: '2026-000006',
   aanvraag: conceptVolledig.aanvraag,
   stand: 'wacht op toets',
   vast: conceptVolledig.vast,
   concept: conceptVolledig.concept,
+  openCorrectieverzoeken: 0,
+  kanaal: null,
   verslag: {
     versie: 1,
     verstrektOp: '2026-11-12T10:15:00.000Z',
@@ -30,7 +33,25 @@ export const besluitWachtOpToets: Besluit = {
   },
 };
 
-export const besluitWachtOpVaststellen: Besluit = { ...besluitWachtOpToets, stand: 'wacht op vaststellen' };
+export const besluitWachtOpVaststellen: Besluit = {
+  ...besluitWachtOpToets,
+  stand: 'wacht op vaststellen',
+  kanaal: 'portaal',
+};
+
+/** De inwoner stemde niet in met berichten via het portaal: na het vaststellen gaat de beschikking per post. */
+export const besluitZonderInstemming: Besluit = { ...besluitWachtOpVaststellen, kanaal: 'post' };
+
+/** De inwoner vroeg om een correctie van het verslag, en de consulent handelde dat nog niet af (R-017). */
+export const besluitMetCorrectieverzoek: Besluit = { ...besluitWachtOpToets, openCorrectieverzoeken: 1 };
+export const vaststellenMetCorrectieverzoek: Besluit = { ...besluitWachtOpVaststellen, openCorrectieverzoeken: 1 };
 
 /** Zonder verstrekt verslag bij de melding. */
 export const besluitZonderVerslag: Besluit = { ...besluitWachtOpVaststellen, verslag: null };
+
+/** Een aanvraag buiten de feestdagentabel (#505): de uiterste beslisdatum is onbekend. */
+export const besluitZonderEinddatum: Besluit = {
+  ...besluitWachtOpVaststellen,
+  aanvraag: zonderEinddatum.aanvraag,
+  vast: zonderEinddatum.vast,
+};

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { OnderwerpInvoer } from './bff/verslag';
+import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import { conceptVeranderd } from './voorbeelden/concept-veranderd';
 import { nietOvergenomen } from './voorbeelden/niet-overgenomen';
@@ -182,11 +183,7 @@ describe('met de inwoner: de versies en de reactie (R-014, R-015)', () => {
       tabel
         .getAllByRole('row')
         .slice(1)
-        .map((r) =>
-          within(r)
-            .getAllByRole('cell')
-            .map((c) => c.textContent),
-        ),
+        .map((r) => within(r).getAllByRole('cell').map(celtekst)),
     ).toEqual([
       [
         '2',
@@ -209,7 +206,11 @@ describe('met de inwoner: de versies en de reactie (R-014, R-015)', () => {
     await open();
 
     const rij = within(screen.getByRole('table', { name: 'Versies van het verslag' })).getAllByRole('row')[1];
-    expect(within(rij as HTMLElement).getAllByRole('cell')[3]?.textContent).toBe('Nog geen reactie.');
+    expect(
+      within(rij as HTMLElement)
+        .getAllByRole('cell')
+        .map(celtekst)[3],
+    ).toBe('Nog geen reactie.');
   });
 
   it('een concept heeft nog geen blok met de inwoner en geen correcties', async () => {
@@ -460,34 +461,109 @@ describe('verwerken in een nieuwe versie', () => {
       expect(LETTERS.filter((l) => inhoud(l).getAttribute('aria-invalid') === 'true')).toEqual([]);
     });
 
-    it('het concept is intussen elders opgeslagen (409, B5): de invoer blijft, en wat opnieuw verwerken doet', async () => {
-      const elders = { ...metOpenCorrectie, bijgewerkt: '2026-11-14T08:30:00.000Z' };
-      eerstDanDaarna(metOpenCorrectie, elders);
-      verwerkt_(() => ({ status: 409, lichaam: conceptVeranderd }));
-      await open();
-      fireEvent.change(inhoud('a'), { target: { value: 'Synthetisch: woont samen.' } });
+    describe('het concept is intussen elders opgeslagen (409, B5; AUD-021)', () => {
+      const elders = {
+        ...metOpenCorrectie,
+        conceptversie: (metOpenCorrectie.conceptversie ?? 0) + 1,
+        bijgewerkt: '2026-11-14T10:30:00.000Z',
+        onderwerpen: metOpenCorrectie.onderwerpen.map((o) =>
+          o.letter === 'b' ? { ...o, inhoud: 'Synthetisch: van de collega.' } : o,
+        ),
+      };
+      const HERVAT = { name: 'Verder met mijn invoer' };
 
-      verwerken();
-      ja();
+      async function botst(daarna: unknown = elders) {
+        eerstDanDaarna(metOpenCorrectie, daarna);
+        verwerkt_(() => ({ status: 409, lichaam: conceptVeranderd }));
+        await open();
+        fireEvent.change(inhoud('a'), { target: { value: 'Synthetisch: woont samen.' } });
+        verwerken();
+        ja();
+      }
 
-      expect((await screen.findByRole('alert')).textContent).toBe(
-        'Het correctieverzoek is niet verwerkt: het verslag is intussen opgeslagen, in een ander tabblad of door een collega. Je invoer staat nog op het scherm. Verwerk je opnieuw, dan wordt wat nu op het scherm staat de nieuwe versie, en vervangt het wat er intussen is opgeslagen.',
-      );
-      expect(inhoud('a').value).toBe('Synthetisch: woont samen.');
-      expect(gets()).toHaveLength(2);
-      await waitFor(() =>
-        expect(document.activeElement).toBe(verzoek().getByRole('button', { name: 'Verwerken in een nieuwe versie' })),
-      );
+      it('eerst vergelijken: de tekst van de collega staat in beeld, en opslaan en verwerken kunnen nog niet', async () => {
+        await botst();
 
-      // Opnieuw verwerken stuurt het concept zoals het nu is opgehaald.
-      verwerkt_(ok(verwerkt));
-      verwerken();
-      ja();
-      await screen.findByText(/^Het correctieverzoek is verwerkt/);
-      expect(posts().map((v) => (v.body as { bijgewerkt: unknown }).bijgewerkt)).toEqual([
-        metOpenCorrectie.bijgewerkt,
-        '2026-11-14T08:30:00.000Z',
-      ]);
+        const vergelijking = await screen.findByRole('region', { name: 'Het concept is intussen gewijzigd' });
+        expect(within(vergelijking).getByText('Synthetisch: van de collega.')).toBeDefined();
+        expect(within(vergelijking).getByText('Synthetisch: woont samen.')).toBeDefined();
+        expect(screen.getByRole('alert').textContent).toBe(
+          'Het correctieverzoek is niet verwerkt: het verslag is intussen opgeslagen, in een ander tabblad of door een collega. Vergelijk eerst je invoer met wat er is opgeslagen. Ga je verder met je invoer en verwerk je opnieuw, dan wordt wat op het scherm staat de nieuwe versie.',
+        );
+        await waitFor(() =>
+          expect(document.activeElement).toBe(
+            screen.getByRole('heading', { name: 'Het concept is intussen gewijzigd' }),
+          ),
+        );
+        expect(inhoud('a').value).toBe('Synthetisch: woont samen.');
+        expect(gets()).toHaveLength(2);
+
+        for (const knop of [
+          screen.getByRole('button', { name: 'Opslaan' }),
+          verzoek().getByRole('button', { name: 'Verwerken in een nieuwe versie' }),
+        ]) {
+          expect(knop.getAttribute('aria-disabled')).toBe('true');
+          fireEvent.click(knop);
+        }
+        expect(verzoek().queryByRole('button', { name: 'Ja, verwerken' })).toBeNull();
+        expect(posts()).toHaveLength(1);
+        expect(bff.verzoeken.filter((v) => v.methode === 'PUT')).toEqual([]);
+      });
+
+      it('verder met de eigen invoer: opnieuw verwerken stuurt het concept zoals het nu is opgehaald', async () => {
+        await botst();
+        fireEvent.click(await screen.findByRole('button', HERVAT));
+        expect(inhoud('a').value).toBe('Synthetisch: woont samen.');
+        expect(screen.queryByRole('alert')).toBeNull();
+
+        verwerkt_(ok(verwerkt));
+        verwerken();
+        ja();
+        await screen.findByText(/^Het correctieverzoek is verwerkt/);
+        expect(posts().map((v) => (v.body as { bijgewerkt: unknown }).bijgewerkt)).toEqual([
+          metOpenCorrectie.bijgewerkt,
+          elders.bijgewerkt,
+        ]);
+      });
+
+      it('de eigen invoer verwerpen: de tekst van de collega in het formulier', async () => {
+        await botst();
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Mijn invoer verwerpen en opgeslagen versie openen' }),
+        );
+        expect(inhoud('b').value).toBe('Synthetisch: van de collega.');
+        expect(inhoud('a').value).toBe(metOpenCorrectie.onderwerpen[0]?.inhoud);
+      });
+
+      it('de collega handelde het verzoek ook af: vergelijken kan nog, bewerken niet', async () => {
+        await botst({
+          ...elders,
+          versies: elders.versies.map((v) => ({
+            ...v,
+            correctieverzoeken: v.correctieverzoeken.map((c) => ({
+              ...c,
+              status: 'niet overgenomen',
+              uitleg: 'Synthetisch: elders afgehandeld.',
+            })),
+          })),
+        });
+        expect(await screen.findByText('Je kunt dit concept niet meer bewerken.')).toBeDefined();
+        expect(screen.queryByRole('button', HERVAT)).toBeNull();
+        expect(screen.getByText('Synthetisch: woont samen.', { selector: 'dd' })).toBeDefined();
+      });
+
+      it('geen duidelijk antwoord, en intussen sloeg een collega op: ook dan eerst vergelijken', async () => {
+        eerstDanDaarna(metOpenCorrectie, elders);
+        verwerkt_(() => ({ status: 504 }));
+        await open();
+        fireEvent.change(inhoud('a'), { target: { value: 'Synthetisch: woont samen.' } });
+        verwerken();
+        ja();
+
+        expect(await screen.findByRole('button', HERVAT)).toBeDefined();
+        expect(screen.getByText('Synthetisch: van de collega.', { selector: 'dd' })).toBeDefined();
+        expect(screen.getByRole('button', { name: 'Opslaan' }).getAttribute('aria-disabled')).toBe('true');
+      });
     });
 
     it('geen instemming met berichten via het portaal: een vaste zin', async () => {
@@ -709,6 +785,19 @@ describe('niet overnemen, met een uitleg', () => {
 
   beforeEach(() => {
     verstuurd = [];
+  });
+
+  it('waarschuwt bij vertrek met een uitleg tot de consulent die annuleert', async () => {
+    await open();
+    nietOvernemen();
+    const vraagt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    expect(vraagt()).toBe(false);
+    fireEvent.change(uitleg(), { target: { value: 'Synthetische uitleg' } });
+    expect(vraagt()).toBe(true);
+    expect(document.activeElement).toBe(uitleg());
+    expect(uitleg().value).toBe('Synthetische uitleg');
+    fireEvent.click(verzoek().getByRole('button', { name: 'Annuleren' }));
+    expect(vraagt()).toBe(false);
   });
 
   it('een veld voor de uitleg, met de focus erop; annuleren stuurt niets', async () => {

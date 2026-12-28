@@ -1,19 +1,14 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import {
-  alsVerslagbericht,
-  type Berichtsoort,
-  GEEN_VOORKEUR,
-  type Kennisgevingvoorkeur,
-  nieuwereVersie,
-  toetsVoorkeur,
-} from '../domain/bericht.js';
-import type { Doel } from '../domain/doel.js';
-import { toetsDoel } from '../domain/rol-doel.js';
-import { type ActorVanInwoner, actorVanInwoner } from './actor-van-inwoner.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
+import { GEEN_VOORKEUR, type Kennisgevingvoorkeur, toetsVoorkeur } from '../../kennisgeving/domain/voorkeur.js';
+import { alsVerslagbericht, type Berichtsoort, nieuwereVersie } from '../domain/bericht.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
+import { type ActorVanInwoner, actorVanInwoner } from '../../personen/application/actor-van-inwoner.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
-import type { Inwoner } from './melding-indienen.js';
+import type { Inwoner } from '../../personen/application/inwoner.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 
 // R-021 Berichten en de kennisgeving voor de inwoner (docs/context/wmo-melding/regels.md; ADR-0031). Alleen
@@ -49,6 +44,8 @@ export interface Berichtenopslag {
   laatsteVersie(verslag: string): Promise<number | undefined>;
   /** De laatste voorkeur, of undefined als de persoon er nooit een opgaf. */
   voorkeur(persoon: string): Promise<Kennisgevingvoorkeur | undefined>;
+  /** Tot het einde van de transactie legt niemand anders voor deze persoon een voorkeur vast. */
+  vergrendelVoorkeur(persoon: string): Promise<void>;
   voegVoorkeurToe(persoon: string, voorkeur: Kennisgevingvoorkeur, tijdstip: string): Promise<void>;
   /**
    * Na een herstel: moet de persoon de voorkeur opnieuw instellen? Zolang er een markering is bij de laatste
@@ -91,6 +88,8 @@ function uit<T>(uitkomst: Uitkomst<T>): T {
 }
 
 export class Berichten {
+  readonly domein = 'wmo';
+
   constructor(
     private readonly portaal: PortaalLezer,
     private readonly transacties: Berichttransacties,
@@ -102,6 +101,11 @@ export class Berichten {
   async #persoon(inwoner: Inwoner): Promise<string | undefined> {
     if (!inwoner.rollen.includes('inwoner') || !toetsDoel(inwoner.rollen, DOEL).toegestaan) return undefined;
     return this.portaal.persoonMetBsn(inwoner.gemeente, inwoner.bsn);
+  }
+
+  /** Bestaat dit bericht hier? Alleen om te weten welk domein antwoordt; geen raadpleging. */
+  kent(gemeente: GemeenteId, id: string): Promise<boolean> {
+    return this.transacties.binnen(gemeente, async (opslag) => (await opslag.bericht(id)) !== undefined);
   }
 
   async lijst(inwoner: Inwoner): Promise<BerichtInDeLijst[]> {
@@ -149,22 +153,31 @@ export class Berichten {
     inwoner: Inwoner,
     invoer: { readonly adres?: string | null | undefined; readonly wilKennisgeving?: boolean | undefined },
   ): Promise<VoorkeurVoorDeInwoner> {
-    const tijdstip = this.nu();
     const persoon = await this.#persoon(inwoner);
     if (persoon === undefined) throw new MeldingNietGevonden();
     const wie = actorVanInwoner(inwoner, persoon);
     return uit(
-      await this.transacties.binnen(inwoner.gemeente, async (opslag): Promise<Uitkomst<VoorkeurVoorDeInwoner>> => {
-        const toets = toetsVoorkeur(invoer);
-        if (!toets.geldig) {
-          await opslag.schrijfAudit(regel(wie, 'kennisgeving instellen geweigerd', 'kennisgeving', persoon));
-          return { weigering: new OngeldigeInvoer(toets.fout) };
-        }
-        await opslag.voegVoorkeurToe(persoon, toets.voorkeur, tijdstip);
-        await opslag.schrijfAudit(regel(wie, 'kennisgeving instellen', 'kennisgeving', persoon));
-        // De nieuwe voorkeur is nu de laatste; een markering van een herstel geldt dan niet meer (KG9).
-        return { gelukt: { ...toets.voorkeur, opnieuwInstellen: await opslag.moetOpnieuwInstellen(persoon) } };
-      }),
+      await metAuditBijBezet(
+        () =>
+          this.transacties.binnen(inwoner.gemeente, async (opslag): Promise<Uitkomst<VoorkeurVoorDeInwoner>> => {
+            const toets = toetsVoorkeur(invoer);
+            if (!toets.geldig) {
+              await opslag.schrijfAudit(regel(wie, 'kennisgeving instellen geweigerd', 'kennisgeving', persoon));
+              return { weigering: new OngeldigeInvoer(toets.fout) };
+            }
+            // Het tijdstip pas na de lock: een eerste voorkeur die net nog werd vastgelegd, is dan altijd ouder.
+            await opslag.vergrendelVoorkeur(persoon);
+            await opslag.voegVoorkeurToe(persoon, toets.voorkeur, this.nu());
+            await opslag.schrijfAudit(regel(wie, 'kennisgeving instellen', 'kennisgeving', persoon));
+            // De nieuwe voorkeur is nu de laatste; een markering van een herstel geldt dan niet meer (KG9).
+            return { gelukt: { ...toets.voorkeur, opnieuwInstellen: await opslag.moetOpnieuwInstellen(persoon) } };
+          }),
+        auditInNieuweTransactie(
+          this.transacties,
+          inwoner.gemeente,
+          regel(wie, 'kennisgeving instellen bezet', 'kennisgeving', persoon),
+        ),
+      ),
     );
   }
 }

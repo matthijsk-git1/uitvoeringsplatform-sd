@@ -111,7 +111,7 @@ bijgewerkt: `0025` ging naar het bericht bij het verslag (#391), dus dit besluit
   (ADR-0025; BH2). `controleer-realms.mjs` bewaakt dat geen testgebruiker zo'n combinatie heeft.
 - **Wat te wijzigen is** (BH3): teams aanmaken en hernoemen; medewerkers toevoegen met ID en weergavenaam, en hun
   naam wijzigen (BH4: het ID van het account, getoetst op de vorm); lidmaatschappen toevoegen en beëindigen. Niet:
-  een team opheffen, afwezigheid, verdeelregels, accounts en rollen in Keycloak.
+  een team opheffen, afwezigheid, verdeelregels, accounts en rollen in Keycloak. Sinds 2026-12-25 legt de teamleider afwezigheid vast (ADR-0027).
 - **De stand en de geschiedenis** (optie B; BH5): `team`, `teamlid` en `medewerker` blijven de stand van nu.
   Migratie 0026 maakt per tabel een geschiedenis waaraan alleen wordt toegevoegd, met tijdstip, actor, actortype,
   soort wijziging en de waarden erna, en één rij `beginstand` per bestaande rij. Toegang volgt altijd uit de stand
@@ -224,3 +224,78 @@ en krijgen hetzelfde doel.
 - Auditregels van vóór deze stap houden het oude doel; de audit groeit alleen. `tekstVoorDoel` (R-024) kent de oude
   teksten nog.
 - Getest in `scripts/ci/test-herstel-schema.sh`, `scripts/ci/test-herstel-audit.sh` en `scripts/cluster/oefen-herstel.sh`.
+
+## Aanvulling (2026-12-23, toegang na een herstel)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-23 (AUD-005; ADR-0021, aanvulling van dezelfde dag).
+- Het terugzetten zelf slaat de trigger nog steeds over: de geschiedenis staat zoals in de back-up. Daarna beëindigt het herstel elk
+  lidmaatschap dat er vlak vóór het herstel niet meer was. Dat gaat gewoon via de trigger: een rij `verwijderen` in de geschiedenis en
+  een auditregel, met actortype `beheer` en het doel `toegang inrichten`. Wie het lidmaatschap de eerste keer beëindigde en wanneer,
+  staat in de auditregel van toen, die blijft.
+- Een lidmaatschap van na de back-up komt niet vanzelf terug. De uitvoer noemt team, medewerker en rol, zodat de beheerder het
+  opnieuw toevoegt, en elk team dat door het herstel geen teamleider meer heeft. Per getoond team een auditregel `raadplegen`.
+- [F] De regel "een team houdt een teamleider" (R-023) geldt voor de beheerroutes, niet voor het herstel: dat laat liever een team
+  zonder teamleider achter dan een teamleider met toegang die was ingetrokken.
+
+## Aanvulling (2026-12-24, ooit ingelogd)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24, "Ja, alle zes" (AUD-018).
+- `GET /beheer/teams` en `GET /beheer/medewerkers` geven bij elk lid en elke medewerker één veld meer: `ingelogd`, of er ooit met het
+  account is ingelogd. Zonder tijdstip: dat is voor het inrichten niet nodig. De rol `teambeheer_<gemeente>` mag de tabel
+  `ooit_ingelogd` alleen lezen (migratie 0070; ADR-0027, aanvulling van dezelfde dag).
+- Een typefout in een ID (BH4) valt zo op. Het blijft mogelijk om zo iemand lid te maken: een nieuwe collega heeft ook nog niet
+  ingelogd.
+
+## Aanvulling (2026-12-25): welk team nieuwe zaken krijgt (AUD-017)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "zelf beheren".
+- De beheerder kiest per domein één team dat nieuwe zaken krijgt: `POST /beheer/teams/:team/nieuwe-zaken`. Hij wijst het nieuwe team aan; er is
+  dus altijd precies één. Zaken die er al zijn, blijven waar ze zijn. De lijst van teams zegt per team of het nieuwe zaken krijgt.
+- **Waar het staat**: `gemeente_instelling.wmo_team` (nieuw, migratie 0075, begint bij het standaardteam) en `jeugdteam` (migratie 0045).
+- **Alleen een team met een teamleider** [P]. Zonder teamleider ziet niemand wat er binnenkomt. De laatste teamleider kan niet weg (BH8), dus
+  daarna blijft het kloppen.
+- **Jeugd aanzetten kan niet via deze keuze** [P]. Een leeg `jeugdteam` betekent dat Jeugd uit staat; er hoort meer bij, zoals producten en een
+  mandaat.
+- **Het doel** is `inrichting beheren` en niet `toegang inrichten`: de keuze zegt waar zaken binnenkomen, niet wie bij welke zaak mag. De rol
+  `beheerder` krijgt dat doel erbij, alleen voor deze handeling.
+- **De rechten**: `teambeheer_<gemeente>` leest en wijzigt precies die twee kolommen van de instelling. De triggers van ADR-0051 leggen de
+  wijziging vast; daarvoor mag de rol hun schrijffunctie uitvoeren, die alleen binnen een trigger werkt. De geschiedenis zelf blijft dicht.
+- **Na een herstel uit een back-up**:
+  - Een zaak ligt bij het team dat haar vlak ervoor had, net als bij de consulent (aanvulling 2026-12-23).
+  - Bestond dat team nog niet in de back-up, dan komt het terug zonder leden. De beheerder krijgt het op de lijst.
+  - Weet de database niet meer naar welk team een zaak ging, dan komt ze bij een nieuw team zonder leden: "Na herstel: team nagaan". Zo houdt het
+    oude team geen toegang. De beheerder wijst een teamleider aan, en die draagt de zaak over. Heeft het team van een eerder herstel al leden, dan
+    komt er een nieuw team met een volgnummer: wie de vorige zaken mag verdelen, krijgt er niet vanzelf andere bij.
+  - Welk team nieuwe zaken krijgt, gaat terug naar de keuze in de back-up, zoals de rest van de inrichting.
+- **Omkeerbaarheid**: hoog zolang niemand een ander team koos. Daarna weigert migratie 0075 terug te gaan, want de keuze zou verdwijnen. [F]
+
+## Aanvulling (2026-12-25): een pagina per team, met de laatste wijzigingen (AUD-075)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "zelf beheren".
+- `/beheer` toont de teams als lijst met een zoekveld. Elk team heeft een eigen pagina, `/beheer/teams/:team`, met de leden, de formulieren en de
+  laatste wijzigingen.
+- **De route**: `GET /beheer/teams/:team` geeft het team en hoogstens twintig wijzigingen: wie, wanneer en wat. Het doel is `toegang inrichten`.
+- **De audit**: twee regels op het team, `raadplegen` en `geschiedenis raadplegen`. De tweede zegt dat iemand zag wat collega's deden.
+- **De rechten**: `teambeheer_<gemeente>` leest de view `teamwijziging` (migratie 0077) en niet de geschiedenis zelf. De view geeft uit de geschiedenis
+  van de inrichting (ADR-0051) alleen de keuze welk team nieuwe zaken krijgt. De app-rol krijgt niets.
+- **De volgorde**: de laatste wijziging eerst. Wat in één transactie veranderde, heeft hetzelfde tijdstip. Dan staat het team vóór zijn leden en vóór de
+  keuze voor nieuwe zaken, en telt daarbinnen het nummer in de geschiedenis. [P]
+- **Wat er niet in staat** [P]: wijzigingen van vóór de geschiedenis, en andere namen van een medewerker. Van een lid staat de naam van nu er, en
+  zonder bekende naam het ID.
+- De namen van collega's staan nu ook bij wat ze wijzigden. Dat is een gegeven over medewerkers (ADR-0034); de grondslag hoort bij BE-A2 in het
+  dreigingsmodel en de bewaartermijn bij BE-A5. [Q]
+- **Omkeerbaarheid**: hoog. Migratie 0077 terugdraaien haalt alleen de view weg. [F]
+
+## Aanvulling (2026-12-25): de inrichting bekijken (AUD-014)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "zelf beheren".
+- De beheerder ziet op `/beheer/inrichting` hoe de eigen gemeente is ingericht: de toets, wie ondertekent, de voorzieningen, de producten, de
+  aanbieders, de bewaartermijnen en de verdeelregels, met per onderdeel de datum van de laatste wijziging. Alleen om te lezen.
+- **De route**: `GET /beheer/inrichting`, met het doel `inrichting beheren`. De rol `beheerder` had dat doel al voor de keuze van het team (AUD-017).
+- **De audit**: één regel `raadplegen` op de inrichting, en één op elk team met een verdeelregel op wijk. Daar staat welke collega welke wijk heeft.
+- **De rechten**: `teambeheer_<gemeente>` leest de acht tabellen met inrichting, en de view uit ADR-0051 (aanvulling van dezelfde dag). Wijzigen mag
+  ze er nog steeds maar twee kolommen van (AUD-017). Het voorstel zei "Datamodel: Nee"; er komt geen tabel of kolom bij, maar wel migratie 0078
+  voor de rechten en de view. [F]
+- **Wat er niet op staat** [P]: welk team nieuwe zaken krijgt (dat staat bij de teams), en of Jeugd aan staat.
+- **Zelf wijzigen** komt later. Dat vraagt eerst een besluit over wie een wijziging goedkeurt.
+- **Omkeerbaarheid**: hoog. Migratie 0078 terugdraaien haalt de view en de leesrechten weg. [F]

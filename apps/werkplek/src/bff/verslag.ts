@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { CSRF, json, opnieuwNa } from './basis';
+import { metPeildatum } from '../adres';
+import { cliëntSchema } from './client';
+import { zaakkopSchema } from './werkvoorraad';
+import { haal } from '../sessie';
 
 // Het verslag van het onderzoek (W4; R-012, R-014, ADR-0028): het concept lezen en opslaan, en delen met de inwoner
 // (plan-werkplek-zaak-en-verslag.md, stap 2 en 3), en een correctieverzoek afhandelen: verwerken in een nieuwe versie
@@ -53,16 +57,23 @@ const versieSchema = z.object({
  */
 export const verslagSchema = z.object({
   melding: z.string(),
+  zaaknummer: z.string(),
+  cliënt: cliëntSchema,
   /** null als er nog geen verslag is. */
   verslag: z.string().nullable(),
   status: z.enum(['concept', 'verstrekt']),
   /** ISO-tijdstip van de laatste keer opslaan, of null. */
+  conceptversie: z.number().int().positive().nullable(),
   bijgewerkt: z.string().nullable(),
   onderwerpen: z.array(onderwerpSchema),
   versies: z.array(versieSchema),
 });
 
+/** Alleen bij het ophalen: ook de stand en de termijn van de zaak, voor de kop (R-052). */
+export const verslagMetKopSchema = verslagSchema.extend({ zaakkop: zaakkopSchema });
+
 export type Verslag = z.infer<typeof verslagSchema>;
+export type VerslagMetKop = z.infer<typeof verslagMetKopSchema>;
 export type Onderwerp = Verslag['onderwerpen'][number];
 export type Letter = Onderwerp['letter'];
 
@@ -75,10 +86,10 @@ export interface OnderwerpInvoer {
 }
 
 /** Het verslag; undefined als de melding niet bestaat of niet aan jou is toegewezen (404, ADR-0020). */
-export async function haalVerslag(id: string): Promise<Verslag | undefined> {
-  const antwoord = await fetch(`/api/meldingen/${encodeURIComponent(id)}/verslag`);
+export async function haalVerslag(id: string, peildatum?: string): Promise<VerslagMetKop | undefined> {
+  const antwoord = await haal(metPeildatum(`/api/meldingen/${encodeURIComponent(id)}/verslag`, peildatum));
   if (antwoord.status === 404) return undefined;
-  return json(antwoord, verslagSchema);
+  return json(antwoord, verslagMetKopSchema);
 }
 
 // Wat er veranderde tussen een versie en de versie ervoor (R-017; #273, B10). De API vergelijkt; het scherm toont.
@@ -123,7 +134,7 @@ export type VerschillenOphalen =
  */
 export async function haalVerschillen(id: string, versie: number): Promise<VerschillenOphalen> {
   try {
-    const antwoord = await fetch(`/api/meldingen/${encodeURIComponent(id)}/verslag/versies/${versie}/verschillen`);
+    const antwoord = await haal(`/api/meldingen/${encodeURIComponent(id)}/verslag/versies/${versie}/verschillen`);
     if (antwoord.status === 404) return { uitkomst: 'niet gevonden' };
     if (antwoord.status === 401) return { uitkomst: 'sessie verlopen' };
     return { uitkomst: 'gevonden', verschillen: await json(antwoord, verschillenSchema) };
@@ -133,6 +144,7 @@ export async function haalVerschillen(id: string, versie: number): Promise<Versc
 }
 
 export type Opslaan =
+  | { uitkomst: 'concept veranderd' }
   | { uitkomst: 'opgeslagen'; verslag: Verslag }
   | { uitkomst: 'niet gevonden' }
   /** 422: de API noemt in `message` wat er niet klopt, zoals `onderwerp a: reden ontbreekt`. */
@@ -153,18 +165,23 @@ const weigeringSchema = z.object({ message: z.string() });
  * Slaat het hele concept op: wat niet meegaat, wordt leeg (`PUT` vervangt). Eén auditregel per keer (R-012).
  * Geeft de uitkomst, nooit een uitzondering: de invoer blijft op het scherm staan.
  */
-export async function slaConceptOp(id: string, onderwerpen: readonly OnderwerpInvoer[]): Promise<Opslaan> {
+export async function slaConceptOp(
+  id: string,
+  onderwerpen: readonly OnderwerpInvoer[],
+  conceptversie: number | null,
+): Promise<Opslaan> {
   let antwoord: Response;
   try {
-    antwoord = await fetch(`/api/meldingen/${encodeURIComponent(id)}/verslag`, {
+    antwoord = await haal(`/api/meldingen/${encodeURIComponent(id)}/verslag`, {
       method: 'PUT',
       headers: { ...CSRF, 'content-type': 'application/json' },
-      body: JSON.stringify({ onderwerpen }),
+      body: JSON.stringify({ onderwerpen, conceptversie }),
     });
   } catch {
     return { uitkomst: 'fout' };
   }
-  if (antwoord.status === 404) return { uitkomst: 'niet gevonden' };
+  if (antwoord.status === 409 && (await isConceptVeranderd(antwoord))) return { uitkomst: 'concept veranderd' };
+  if (antwoord.status === 404 || antwoord.status === 403) return { uitkomst: 'niet gevonden' };
   if (antwoord.status === 503) return { uitkomst: 'bezet' };
   if (antwoord.status === 401) return { uitkomst: 'sessie verlopen' };
   if (antwoord.status === 400) return { uitkomst: 'niet aangenomen' };
@@ -260,7 +277,7 @@ async function isConceptVeranderd(antwoord: Response): Promise<boolean> {
 export async function deelVerslag(id: string, bijgewerkt: string | null): Promise<Delen> {
   let antwoord: Response;
   try {
-    antwoord = await fetch(`/api/meldingen/${encodeURIComponent(id)}/verslag/verstrekken`, {
+    antwoord = await haal(`/api/meldingen/${encodeURIComponent(id)}/verslag/verstrekken`, {
       method: 'POST',
       headers: { ...CSRF, 'content-type': 'application/json' },
       body: JSON.stringify({ bijgewerkt }),
@@ -362,7 +379,7 @@ const correctiePad = (id: string, correctie: string, handeling: 'verwerken' | 'n
 /** Een POST met JSON; een verbinding die wegvalt, is undefined. */
 async function stuur(pad: string, lichaam: unknown): Promise<Response | undefined> {
   try {
-    return await fetch(pad, {
+    return await haal(pad, {
       method: 'POST',
       headers: { ...CSRF, 'content-type': 'application/json' },
       body: JSON.stringify(lichaam),

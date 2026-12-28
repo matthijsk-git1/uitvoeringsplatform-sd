@@ -1,0 +1,194 @@
+import { Ability } from '@serenity-js/core';
+
+// Wat de medewerkers, de ouders en het testbeheer in de specificaties van Jeugd kunnen (jeugdhulp-aanvragen.feature;
+// ADR-0042 tot en met ADR-0044). Eigen poorten naast die van de Wmo (`poorten.ts`), zoals Jeugd ook in de API een eigen
+// context is. De drivers voeren ze uit.
+
+/** Synthetische teksten met een eigen woord, zodat een scenario kan toetsen waar ze niet terechtkomen (testen.md). */
+export const TEKSTEN = {
+  hulpvraag: 'Synthetisch: HULPVRAAGTEKST van een ouder.',
+  beoordeling: 'Synthetisch: BEOORDELINGSTEKST van de consulent.',
+  motivering: 'Synthetisch: MOTIVERINGSTEKST van de consulent.',
+  toelichting: 'Synthetisch: TOELICHTINGSTEKST van de consulent.',
+} as const;
+
+/** Geweigerd, met de reden zoals het platform hem noemt. */
+export interface Geweigerd {
+  readonly geweigerd: string;
+}
+
+export type AndereOuderUitkomst = 'geen bezwaar gebleken' | 'bezwaar' | 'niet bereikt';
+
+/** Hoe het met de toegekende hulp verder gaat als de toewijzing niet als bericht slaagde (R-044, R-045). */
+export interface JeugdhulpAfronding {
+  readonly uitkomst: string;
+  readonly toelichting: string;
+}
+
+/** Een aanvraag zoals de jeugdconsulent haar ziet; alleen wat de scenario's toetsen. */
+export interface JeugdzaakVoorDeConsulent {
+  readonly taken: readonly string[];
+  /** De stand van de toewijzing aan de aanbieder, of null zonder toewijzing. */
+  readonly toewijzing: string | null;
+  /** Hoe het met de hulp verder ging, zoals de consulent het vastlegde; de nieuwste eerst. */
+  readonly afrondingen: readonly JeugdhulpAfronding[];
+}
+
+export interface JeugddossierVoorDeConsulent {
+  readonly gesloten: boolean;
+  readonly bewaartermijnJaren: number | null;
+  /** JJJJ-MM-DD */
+  readonly bezwaarTot: string | null;
+}
+
+/** Wat een medewerker met Jeugd doet, en wat hij van het andere domein te zien krijgt. */
+export abstract class WerkMetJeugd extends Ability {
+  abstract pakOp(aanvraag: string): Promise<void>;
+  /** Alles wat er op dit nummer terugkomt, als tekst: zo is het antwoord te vergelijken met dat op een ander nummer. */
+  abstract antwoordOpAanvraag(aanvraag: string): Promise<string>;
+  /** Hetzelfde voor een melding van de Wmo. */
+  abstract antwoordOpMelding(melding: string): Promise<string>;
+  /** De eigen werkvoorraad en taken van een domein, als tekst. */
+  abstract eigenWerk(domein: 'Wmo' | 'Jeugd'): Promise<string>;
+  abstract zaak(aanvraag: string): Promise<JeugdzaakVoorDeConsulent>;
+  abstract dossier(aanvraag: string): Promise<JeugddossierVoorDeConsulent>;
+  abstract legUitkomstAndereOuderVast(aanvraag: string, uitkomst: AndereOuderUitkomst, dag: string): Promise<void>;
+  /** Slaat de beoordeling op; de tweede keer als nieuwe versie. */
+  abstract beoordeel(aanvraag: string): Promise<'opgeslagen' | 'geweigerd'>;
+  /** Voegt een document toe en geeft het vrij; geeft het ID. */
+  abstract deelDocument(aanvraag: string): Promise<string>;
+  /** De woonplaats, een volledige beoordeling en een volledig concept, en dan aanbieden. */
+  abstract bereidToekenningVoorEnBiedAan(aanvraag: string): Promise<void>;
+  /** Geeft de laatste dag voor bezwaar (JJJJ-MM-DD; null als het besluit nog op de post moet), of waarom het niet mag. */
+  abstract stelVast(aanvraag: string): Promise<{ readonly bezwaarTot: string | null } | Geweigerd>;
+  /** Stuurt het aangeboden besluit terug naar de consulent (R-043). */
+  abstract stuurBesluitTerug(aanvraag: string, reden: string): Promise<void>;
+  /** De reden waarom het besluit is teruggestuurd, zoals de consulent haar leest; null als er opnieuw is aangeboden. */
+  abstract redenVanHetTerugsturen(aanvraag: string): Promise<string | null>;
+  /** Opent de brief met het vastgestelde besluit, en legt vast dat hij op `dag` (JJJJ-MM-DD) is verstuurd. */
+  abstract verstuurBesluitPerPost(aanvraag: string, dag: string): Promise<{ readonly brief: string }>;
+  /** De ouder trok de aanvraag op `dag` (JJJJ-MM-DD) per telefoon in; of waarom het niet mag (R-049). */
+  abstract legIntrekkenVast(aanvraag: string, dag: string): Promise<'ingetrokken' | Geweigerd>;
+  abstract verstuurToewijzingOpnieuw(aanvraag: string): Promise<void>;
+  /** Trekt het wachtende bericht aan de aanbieder in, en zegt hoe het met de hulp verder gaat (R-044). */
+  abstract rondToewijzingZelfAf(aanvraag: string, afronding: JeugdhulpAfronding): Promise<void>;
+  /** Sluit de open taak over de toewijzing af; of waarom het niet mag (R-045). */
+  abstract sluitToewijzingstaakAf(aanvraag: string, afronding: JeugdhulpAfronding): Promise<'afgesloten' | Geweigerd>;
+  abstract sluitDossier(
+    aanvraag: string,
+  ): Promise<'gesloten' | (Geweigerd & { readonly openstaand: readonly string[] })>;
+  /** De teamleider geeft de aanvraag van de ene consulent aan de andere. */
+  abstract herverdeel(aanvraag: string, van: string, naar: string): Promise<void>;
+}
+
+/** De bevestiging na het aanvragen (R-037, R-038). Datums JJJJ-MM-DD. */
+export interface JeugdaanvraagBevestigd {
+  readonly aanvraag: string;
+  readonly ontvangenOp: string;
+  readonly beslissingUiterlijk: string;
+  readonly vertrouwenspersoon: string;
+}
+
+/** Het besluit zoals de ouder het in het bericht leest (R-043). */
+export interface JeugdbesluitVoorDeOuder {
+  readonly bericht: string;
+  readonly kind: string;
+  /** JJJJ-MM-DD */
+  readonly bezwaarTot: string;
+}
+
+/** De bevestiging dat de aanvraag is ingetrokken, zoals de ouder die in het bericht leest (R-049). */
+export interface JeugdintrekkingVoorDeOuder {
+  readonly kind: string;
+  /** JJJJ-MM-DD */
+  readonly ingetrokkenOp: string;
+}
+
+/** Wat een ouder in het portaal met Jeugd doet. */
+export abstract class VraagJeugdhulpInHetPortaal extends Ability {
+  /** Voor welke kinderen het portaal nu een aanvraag aanbiedt, op voornaam. */
+  abstract kinderen(): Promise<readonly string[]>;
+  /** Vraagt aan, met of zonder instemming met berichten via het portaal. */
+  abstract vraagAan(kind: string, instemming: boolean): Promise<JeugdaanvraagBevestigd>;
+  /** Een poging voor een kind dat het portaal deze ouder misschien niet aanbiedt. */
+  abstract probeerAanTeVragen(kind: string): Promise<'aangevraagd' | 'geweigerd'>;
+  /** Bij de eigen aanvraag later alsnog kiezen voor berichten in het portaal (R-037). */
+  abstract stemAlsnogIn(aanvraag: string): Promise<void>;
+  abstract staatBijDeZaken(aanvraag: string): Promise<boolean>;
+  /** Alles wat er op dit nummer terugkomt, als tekst. */
+  abstract antwoordOpAanvraag(aanvraag: string): Promise<string>;
+  /** De soorten berichten over deze aanvraag, de nieuwste eerst. */
+  abstract berichtenOver(aanvraag: string): Promise<readonly string[]>;
+  abstract besluitBij(aanvraag: string): Promise<JeugdbesluitVoorDeOuder | null>;
+  /** De dag waarop het besluit volgens de eigen aanvraag op de post ging (JJJJ-MM-DD), of null. */
+  abstract besluitVerstuurdOp(aanvraag: string): Promise<string | null>;
+  /** De bevestiging van het intrekken bij de berichten, of null. */
+  abstract intrekkingBij(aanvraag: string): Promise<JeugdintrekkingVoorDeOuder | null>;
+  /** De dag waarop de aanvraag volgens de eigen aanvraag is ingetrokken (JJJJ-MM-DD), of null. */
+  abstract ingetrokkenOp(aanvraag: string): Promise<string | null>;
+  /** De ID's van de gedeelde documenten bij de aanvraag. */
+  abstract gedeeldeDocumenten(aanvraag: string): Promise<readonly string[]>;
+  abstract haalDocumentOp(aanvraag: string, document: string): Promise<'opgehaald' | 'geweigerd'>;
+}
+
+/** Wat de nagebootste gezagsbron over een kind zegt; de gezagsdragers op naam. */
+export interface Gezag {
+  readonly soort: 'eenhoofdig ouderlijk gezag' | 'gezamenlijk ouderlijk gezag' | 'niet te bepalen';
+  readonly gezagsdragers: readonly string[];
+}
+
+export type Jeugdketengedrag = 'goedkeuren' | 'afkeuren' | 'transportfout';
+
+export interface BerichtVoorDeJeugdhulpaanbieder {
+  /** Een kort nummer; niet geheim. */
+  readonly kenmerk: string;
+  readonly inhoud: string;
+  /** Nam de keten het aan? Zo niet, dan heeft de aanbieder het niet. */
+  readonly aangenomen: boolean;
+  readonly retour: 'goedgekeurd' | 'afgekeurd' | null;
+}
+
+export interface JeugdtoewijzingInDeWachtrij {
+  readonly toewijzingsnummer: number;
+  /** In de volgorde waarin ze zijn gemaakt. */
+  readonly berichten: readonly BerichtVoorDeJeugdhulpaanbieder[];
+}
+
+/** De naam en het BSN zoals ze in een bericht aan de aanbieder horen te staan; alleen om te vergelijken. */
+export interface PersoonInHetBericht {
+  readonly bsn: string;
+  readonly geslachtsnaam: string;
+}
+
+/** Testgegevens klaarzetten en vastleggingen lezen waar geen scherm voor is; het testbeheer, geen gebruiker. */
+export abstract class BeheerJeugdtestgegevens extends Ability {
+  /** Het Jeugdteam waar aanvragen terechtkomen, met deze leden. */
+  abstract zetJeugdteam(gemeente: string, teamleider: string, consulenten: readonly string[]): Promise<void>;
+  abstract laatDeGezagsbronZeggen(kind: string, gezag: Gezag): Promise<void>;
+  /** Zet in de administratie van de gemeente een andere geboortedatum (JJJJ-MM-DD); `ruimOp` zet de oude terug. */
+  abstract geefGeboortedatum(kind: string, geboortedatum: string): Promise<void>;
+  /** De laatste dag waarop hulp van deze aanbieders nog kan ingaan (JJJJ-MM-DD); `ruimOp` zet de oude terug. */
+  abstract laatAanbiedersStoppen(gemeente: string, laatsteDag: string): Promise<void>;
+  abstract wijsToe(gemeente: string, aanvraag: string, consulent: string): Promise<void>;
+  abstract aantalAanvragenVoor(kind: string): Promise<number>;
+  abstract stuurDeNagebootsteKeten(gemeente: string, aanvraag: string, gedrag: Jeugdketengedrag): Promise<void>;
+  abstract toewijzingBij(gemeente: string, aanvraag: string): Promise<JeugdtoewijzingInDeWachtrij | null>;
+  /** Wacht tot er zoveel berichten zijn en het laatste een retourbericht heeft; onwaar als dat niet op tijd is. */
+  abstract wachtOpHetRetourbericht(
+    gemeente: string,
+    aanvraag: string,
+    berichten: number,
+    wachtMs: number,
+  ): Promise<boolean>;
+  /** Er gaat geen e-mail meer over deze aanvraag: wat nog open stond, telt als niet verstuurd zonder adres. */
+  abstract rondDeEmailsAf(gemeente: string, aanvraag: string): Promise<void>;
+  /** De handelingen in de audittrail van deze gebruiker op deze aanvraag, met het doel. */
+  abstract auditOver(
+    gemeente: string,
+    aanvraag: string,
+    wie: string,
+  ): Promise<readonly { readonly handeling: string; readonly doel: string }[]>;
+  abstract persoon(naam: string): PersoonInHetBericht;
+  /** Haalt weg wat een scenario veranderde: wat de bron zegt, een geboortedatum en de toegevoegde teamleden. */
+  abstract ruimOp(): Promise<void>;
+}

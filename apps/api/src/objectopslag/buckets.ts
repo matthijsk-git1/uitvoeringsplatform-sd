@@ -6,15 +6,17 @@ import {
   PutObjectLockConfigurationCommand,
 } from '@aws-sdk/client-s3';
 import type { GemeenteId } from '../gemeente/gemeente.js';
-import { bucketVan, type ObjectopslagBeheer } from './configuratie.js';
+import { bucketVan, inkomensbucketVan, type ObjectopslagBeheer, registerbucketVan } from './configuratie.js';
 import { maakS3Client } from './s3-client.js';
 
 // Per gemeente een bucket met versiebeheer en Object Lock (ADR-0030), aangemaakt door de migratie met de
 // sleutel beheer, zoals de databases door de beheerrol (ADR-0012). Elke versie krijgt standaard een
 // GOVERNANCE-lock: de app kan hem niet verwijderen; alleen beheer kan dat, met omzeilrecht, voor
-// vernietigen volgens de bewaartermijn (nu niet gebruikt).
+// vernietigen volgens de bewaartermijn (`objectvernietiger.ts`, R-036).
 // [P] Vijftien jaar, naar de bewaartermijn van het dossier (B-001 art. 5.3.4: vijftien jaar na de laatste
 // wijziging; de lock telt vanaf het opslaan, dus nooit langer dan de wet vraagt). [Q] in ADR-0030.
+// Daarnaast per gemeente een bucket voor het vernietigingsregister (ADR-0041, aanvulling 2026-12-24), met hetzelfde
+// versiebeheer en dezelfde lock, en een bucket voor de documenten van Inkomen (ADR-0050, optie 3A).
 
 export const BEWAARJAREN = 15;
 
@@ -24,7 +26,7 @@ export interface BucketUitkomst {
   readonly aangemaakt: boolean;
 }
 
-/** Maakt ontbrekende buckets aan en controleert bij elke bucket versiebeheer en de standaardtermijn. */
+/** Per gemeente drie buckets: de documenten, het vernietigingsregister en de documenten van Inkomen. Maakt ze aan als ze ontbreken en controleert bij elke bucket versiebeheer en de standaardtermijn. */
 export async function richtBucketsIn(
   beheer: ObjectopslagBeheer,
   gemeenten: readonly GemeenteId[],
@@ -32,8 +34,12 @@ export async function richtBucketsIn(
   const client = maakS3Client(beheer.url, beheer.sleutel, beheer.geheim);
   try {
     const uitkomsten: BucketUitkomst[] = [];
-    for (const gemeente of gemeenten) {
-      const bucket = bucketVan(gemeente);
+    const buckets = gemeenten.flatMap((gemeente) => [
+      { gemeente, bucket: bucketVan(gemeente) },
+      { gemeente, bucket: registerbucketVan(gemeente) },
+      { gemeente, bucket: inkomensbucketVan(gemeente) },
+    ]);
+    for (const { gemeente, bucket } of buckets) {
       const bestaat = await client.send(new HeadBucketCommand({ Bucket: bucket })).then(
         () => true,
         (fout: unknown) => {

@@ -1,5 +1,6 @@
-import type { Doel } from '../domain/doel.js';
-import { toetsDoel } from '../domain/rol-doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
+import type { VorigeConsulent } from '../domain/herverdelen.js';
 import type { Retourtaak, Taaksoort } from '../domain/taak.js';
 import type { AuditSchrijver, Medewerker, OpenTakenLezer } from './poorten.js';
 import { GeenConsulent } from './werkvoorraad-bekijken.js';
@@ -8,7 +9,7 @@ const DOEL: Doel = 'onderzoek';
 
 /**
  * Een open taak in "Mijn taken" (W7; ADR-0029, aanvulling 2026-12-05): de soort, de melding en sinds wanneer. De
- * soort is de aanleiding (R-006, R-010, R-017, en R-032 voor het retourbericht); de werkplek zegt die in woorden. Geen eigenaar: een open taak is van
+ * soort is de aanleiding (R-006, R-010, R-017, R-029 voor het teruggestuurde besluit en R-032 voor het retourbericht); de werkplek zegt die in woorden. Geen eigenaar: een open taak is van
  * de consulent aan wie de melding nu is toegewezen, en dat ben jij. Van een mogelijke dubbele persoon niets van de
  * persoon of de kandidaat (besluit 4 in docs/ontwerp/plan-vervolg-in-sporen.md).
  */
@@ -16,10 +17,14 @@ export interface MijnTaak {
   readonly id: string;
   readonly soort: Taaksoort;
   readonly melding: string;
+  /** Het zaaknummer van de melding (R-051). */
+  readonly zaaknummer: string;
   /** Bij een taak `correctieverzoek` het verzoek, anders null. */
   readonly correctieverzoek: string | null;
   /** Bij een taak `retourbericht` de aanleiding en de retourcodes (R-032), anders null. Niets van de cliënt. */
   readonly retourbericht: Retourtaak | null;
+  /** Bij een taak `overdracht` van wie de melding kwam (R-010, AUD-067), of null als er nog niemand was. */
+  readonly vorigeConsulent: VorigeConsulent | null;
   /** Wanneer de taak ontstond (ISO). */
   readonly sinds: string;
 }
@@ -29,8 +34,10 @@ export const MIJN_TAAK_VELDEN = [
   'id',
   'soort',
   'melding',
+  'zaaknummer',
   'correctieverzoek',
   'retourbericht',
+  'vorigeConsulent',
   'sinds',
 ] as const satisfies readonly (keyof MijnTaak)[];
 
@@ -72,8 +79,10 @@ export class TakenBekijken {
         id: t.id,
         soort: t.soort,
         melding: t.melding,
+        zaaknummer: t.zaaknummer,
         correctieverzoek: t.correctieverzoek,
         retourbericht: t.retourbericht ?? null,
+        vorigeConsulent: t.vorigeConsulent ?? null,
         sinds: t.sinds,
       })),
     };

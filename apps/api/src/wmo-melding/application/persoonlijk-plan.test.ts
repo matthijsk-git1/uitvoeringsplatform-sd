@@ -5,8 +5,9 @@ import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js
 import { EigenZaakInzien, type PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeheugenDocumentopslag } from './geheugen-documentopslag.testhulp.js';
 import { PersoonlijkPlanIndienen } from './persoonlijk-plan.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 // Golden case GC-037 en randgevallen bij het persoonlijk plan (R-020; R-VB3; besluiten-briefing-b.md,
 // besluiten voor de bouw punt 6 t/m 10). Gemeente Vlietdorp; ID's synthetisch [A]. Kees de Hoop is P-1
@@ -31,6 +32,7 @@ function opzet(nu = '2026-12-01T09:00:00.000Z') {
       id === 'M-1'
         ? {
             id,
+            zaaknummer: zaaknummerBij(id),
             meldingsdatum: '2026-11-20',
             status: 'in behandeling',
             hulpvraag: null,
@@ -43,13 +45,17 @@ function opzet(nu = '2026-12-01T09:00:00.000Z') {
     meldingenAlsCliënt: async () => [],
   };
   let nr = 0;
+  let tijdstip = nu;
   return {
     opslag,
+    zetNu: (later: string) => {
+      tijdstip = later;
+    },
     indienen: new PersoonlijkPlanIndienen(
       portaal,
       opslag,
       opslag,
-      () => nu,
+      () => tijdstip,
       () => `DOC-${++nr}`,
     ),
     zaak: new EigenZaakInzien(portaal, { schrijf: async () => undefined }, () => kalenderdatum('2026-12-01')),
@@ -81,6 +87,92 @@ describe('het persoonlijk plan (golden case GC-037)', () => {
     expect(opslag.audit.map((a) => [a.regel.actor, a.regel.handeling, a.regel.objecttype, a.regel.doel])).toEqual([
       ['P-1', 'toevoegen', 'document', 'persoonlijk plan indienen'],
     ]);
+  });
+});
+
+describe('hetzelfde persoonlijk plan nog een keer (GC-217; RG13, ADR-0046)', () => {
+  const SLEUTEL = '5b0c6a52-9a0e-4d0e-8a51-2f6f0a7c1d33';
+  const anderBestand = new TextEncoder().encode('%PDF-1.7 een ander plan');
+  const regels = (opslag: GeheugenDocumentopslag) =>
+    opslag.audit.map((a) => [a.regel.actor, a.regel.handeling, a.regel.objectId, a.regel.doel]);
+
+  it('GC-217: hetzelfde antwoord, niets opnieuw in de objectopslag, en een eigen auditregel; een ander bestand geweigerd', async () => {
+    const { opslag, indienen, zetNu } = opzet('2026-12-01T09:00:00.000Z');
+    const eerste = await indienen.indienen(KEES, 'M-1', plan, SLEUTEL);
+    opslag.audit = [];
+    zetNu('2026-12-02T09:00:00.000Z');
+
+    const tweede = await indienen.indienen(KEES, 'M-1', plan, SLEUTEL);
+
+    expect(tweede).toEqual(eerste);
+    expect(tweede).toEqual({ melding: 'M-1', document: 'DOC-1', ontvangenOp: '2026-12-01T09:00:00.000Z' });
+    expect(opslag.documenten).toHaveLength(1);
+    expect(opslag.objecten.size).toBe(1);
+    expect(regels(opslag)).toEqual([['P-1', 'toevoegen herhaald', 'DOC-1', 'persoonlijk plan indienen']]);
+
+    opslag.audit = [];
+    const geweigerd = await fout(indienen.indienen(KEES, 'M-1', anderBestand, SLEUTEL));
+    expect(geweigerd).toMatchObject({ reden: 'al ontvangen' });
+    expect(statusVoorWeigering(geweigerd)).toBe(409);
+    expect(regels(opslag)).toEqual([['P-1', 'toevoegen geweigerd', 'DOC-1', 'persoonlijk plan indienen']]);
+    expect(opslag.objecten.size).toBe(1);
+
+    await indienen.indienen(KEES, 'M-1', plan, '0d7f3a1e-52b4-4b52-9f0b-6f6f5f0f9a10');
+    expect(opslag.documenten.map((d) => d.id)).toEqual(['DOC-1', 'DOC-2']);
+  });
+
+  it('zonder sleutel verandert er niets: twee keer hetzelfde bestand geeft twee plannen', async () => {
+    const { opslag, indienen } = opzet();
+    await indienen.indienen(KEES, 'M-1', plan);
+    await indienen.indienen(KEES, 'M-1', plan);
+    expect(opslag.documenten).toHaveLength(2);
+  });
+
+  it('de eerste poging loopt nog bij de objectopslag: de tweede vindt onder de lock het plan van de eerste', async () => {
+    const { opslag, indienen } = opzet();
+    const [een, twee] = await Promise.all([
+      indienen.indienen(KEES, 'M-1', plan, SLEUTEL),
+      indienen.indienen(KEES, 'M-1', plan, SLEUTEL),
+    ]);
+    expect(twee).toEqual(een);
+    expect(opslag.documenten).toHaveLength(1);
+    expect(
+      regels(opslag)
+        .map(([, handeling]) => handeling)
+        .sort(),
+    ).toEqual(['toevoegen', 'toevoegen herhaald']);
+  });
+
+  it('niet de cliënt, met de sleutel van de cliënt: 404, en de audit noemt het document niet', async () => {
+    const { opslag, indienen } = opzet();
+    await indienen.indienen(KEES, 'M-1', plan, SLEUTEL);
+    opslag.audit = [];
+
+    expect(statusVoorWeigering(await fout(indienen.indienen(MARIEKE, 'M-1', plan, SLEUTEL)))).toBe(404);
+    expect(regels(opslag)).toEqual([['P-2', 'toevoegen geweigerd', 'M-1', 'persoonlijk plan indienen']]);
+  });
+
+  it.each([
+    ['bij een andere melding', { melding: 'M-2' }],
+    ['van iemand anders bij dezelfde melding', { toegevoegdDoor: 'C-15' }],
+  ])('de sleutel van een document %s: dezelfde 409, en de audit noemt dat document niet', async (_naam, anders) => {
+    const { opslag, indienen } = opzet();
+    await indienen.indienen(KEES, 'M-1', plan, SLEUTEL);
+    const eigen = await fout(indienen.indienen(KEES, 'M-1', anderBestand, SLEUTEL));
+    opslag.documenten = opslag.documenten.map((d) => ({ ...d, ...anders }));
+    opslag.audit = [];
+
+    expect(await fout(indienen.indienen(KEES, 'M-1', plan, SLEUTEL))).toEqual(eigen);
+    expect(regels(opslag)).toEqual([['P-1', 'toevoegen geweigerd', 'M-1', 'persoonlijk plan indienen']]);
+  });
+
+  it('de eigen sleutel van een document van een andere soort: 409, geen plan', async () => {
+    const { opslag, indienen } = opzet();
+    await indienen.indienen(KEES, 'M-1', plan, SLEUTEL);
+    opslag.documenten = opslag.documenten.map((d) => ({ ...d, soort: 'overig' as const }));
+
+    expect(statusVoorWeigering(await fout(indienen.indienen(KEES, 'M-1', plan, SLEUTEL)))).toBe(409);
+    expect(opslag.documenten).toHaveLength(1);
   });
 });
 

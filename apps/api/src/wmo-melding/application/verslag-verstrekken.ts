@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { AuditRegel } from '../../audit/audittrail.js';
-import type { Doel } from '../domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import { toetsVerstrekken } from '../domain/verslag.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { ConceptVeranderd, zelfdeBijgewerkt } from './concept-veranderd.js';
 import { geenInstemming, NietVerstrekt } from './niet-verstrekt.js';

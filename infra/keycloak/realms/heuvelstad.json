@@ -2,6 +2,9 @@
   "realm": "heuvelstad",
   "enabled": true,
   "displayName": "Gemeente Heuvelstad (fictief, alleen synthetische gegevens)",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["nl"],
+  "defaultLocale": "nl",
   "sslRequired": "external",
   "registrationAllowed": false,
   "accessTokenLifespan": 300,
@@ -13,6 +16,8 @@
   "maxDeltaTimeSeconds": 43200,
   "quickLoginCheckMilliSeconds": 1000,
   "minimumQuickLoginWaitSeconds": 60,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
   "roles": {
     "realm": [
       {
@@ -30,6 +35,34 @@
       {
         "name": "besluitvormer",
         "description": "Medewerker die namens het college een beschikking vaststelt en bekendmaakt (ADR-0037)"
+      },
+      {
+        "name": "jeugdconsulent",
+        "description": "Medewerker die aanvragen jeugdhulp behandelt; geeft geen toegang tot de Wmo (ADR-0042)"
+      },
+      {
+        "name": "jeugdteamleider",
+        "description": "Medewerker die het werk van een Jeugdteam verdeelt, zonder de inhoud te zien (ADR-0042)"
+      },
+      {
+        "name": "jeugdbesluitvormer",
+        "description": "Medewerker die namens het college een besluit over jeugdhulp vaststelt (ADR-0042)"
+      },
+      {
+        "name": "inkomensconsulent",
+        "description": "Medewerker die aanvragen bijzondere bijstand behandelt; geeft geen toegang tot de Wmo of Jeugd (R-072 van inkomen)"
+      },
+      {
+        "name": "inkomensteamleider",
+        "description": "Medewerker die het werk van een team van Inkomen verdeelt, zonder de inhoud te zien (R-072 van inkomen)"
+      },
+      {
+        "name": "inkomensbesluitvormer",
+        "description": "Medewerker die namens het college een besluit over bijzondere bijstand vaststelt (R-072 van inkomen)"
+      },
+      {
+        "name": "uitkeringsadministrateur",
+        "description": "Medewerker die een betaling van bijzondere bijstand vrijgeeft; ziet de aanvraag en het besluit niet (R-069 van inkomen)"
       },
       {
         "name": "beheerder",
@@ -145,6 +178,26 @@
       "lastName": "Synthetisch",
       "email": "hanna@heuvelstad.example",
       "realmRoles": ["teamleider", "besluitvormer"],
+      "requiredActions": []
+    },
+    {
+      "username": "jorien",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Jorien",
+      "lastName": "Synthetisch",
+      "email": "jorien@heuvelstad.example",
+      "realmRoles": ["jeugdconsulent"],
+      "requiredActions": []
+    },
+    {
+      "username": "inge",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Inge",
+      "lastName": "Synthetisch",
+      "email": "inge@heuvelstad.example",
+      "realmRoles": ["inkomensconsulent"],
       "requiredActions": []
     },
     {

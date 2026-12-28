@@ -35,7 +35,8 @@ Akkoord van Matthijs op het voorstel, 2026-12-12. Vervangt de aanvulling van 202
 - [F] Tegen het cluster draait op een pull request en op `main` niet meer dezelfde browserrun, maar de selectie
   `IN_HET_CLUSTER` uit `tests/scenarios.ts`. Alle scenario's draaien er wekelijks, handmatig, met het label
   `cluster` en als de pull request de uitrol zelf raakt (ADR-0021, aanvulling 2026-12-12). Axe draait er nog
-  steeds op elk scherm.
+  steeds op elk scherm. Sinds 2026-12-25 op de werkplek alleen op laptopformaat; de omgevingstest doet ook 320 pixels
+  (ADR-0021, aanvulling van die datum).
 - [P] De keuze: per specificatie het scenario dat door de meeste lagen schrijft die alleen het cluster echt heeft
   (nginx met zijn grens op de body, de BFF achter de proxy, TLS naar postgres, https naar de objectopslag), liefst
   door werkplek en portaal allebei. Een tweede alleen voor een duidelijk ander pad.
@@ -44,6 +45,44 @@ Akkoord van Matthijs op het voorstel, 2026-12-12. Vervangt de aanvulling van 202
   via de browser heeft er minstens één en hoogstens twee. Een nieuwe specificatie blijft zo niet stil buiten het
   cluster, en de selectie groeit niet ongemerkt terug naar alles. Elke regel heeft een geval in
   `scripts/ci/test-controles.sh`.
+
+## Aanvulling (2026-12-22, Matthijs): de agent schrijft ook specificaties en golden cases
+
+Keuze van Matthijs op 2026-12-22: "Loslaten, met één grens". Vervangt de laatste zin van het besluit hierboven
+("Specificaties en golden cases zijn alleen-lezen voor de agent") en de werkwijze in de aanvulling van 2026-10-27.
+
+- [F] Claude Code schrijft en wijzigt specificaties en golden cases zelf, in `tests/specificaties/` en
+  `docs/context/*/golden-cases/`. De merge door Matthijs is de goedkeuring; een apart script om goed te keuren is
+  niet meer nodig.
+- [F] De grens: wijzigt of vervalt een bestaand scenario of een bestaande golden case, dan staat dat met de reden
+  bovenaan de pull request. Het gebeurt nooit alleen om een test groen te krijgen.
+- [F] `.claude/settings.json` en `.claude/hooks/` blijven alleen-lezen voor de agent.
+- [P] Waarom een grens: de specificaties zijn de maatstaf voor code die dezelfde agent schrijft. Past hij een
+  scenario stil aan, dan wordt een rode test groen terwijl de fout er nog zit.
+- [F] Niets dwingt de grens af: geen hook en geen controle in de pipeline. Ze rust op `CLAUDE.md` en op wie de pull
+  request leest. De wijziging zelf staat altijd in de diff.
+- Omkeerbaarheid: hoog; de regel en de hook kunnen terug.
+
+## Aanvulling (2026-12-25, een proef met veel gegevens en een storing)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 ("Akkoord op alle voorstellen"; AUD-051).
+- [F] De tests draaien met weinig gegevens en een gezonde omgeving. Drie zware bevindingen uit de platformaudit bleven daardoor onopgemerkt
+  terwijl alles groen was: AUD-006, AUD-007 en AUD-048.
+- Besluit: elke week een proef (`scripts/ci/test-volume.sh`) met twee gemeenten. De ene heeft zestien jaar aan afgeronde zaken en veel open
+  werk in één team, de andere bijna niets. De proef toetst wat een gebruiker merkt:
+  1. de lijsten komen terug binnen de helft van de tijd waarna de BFF een verzoek afbreekt, met elke zaak die erop hoort en een
+     auditregel per zaak;
+  2. de vernietigingslijst kiest precies de zaken die voorbij hun bewaartermijn zijn;
+  3. valt de database van de ene gemeente weg, dan blijft de API in dienst en werkt de andere door;
+  4. een herstel past in het geheugen van de herstelpod en brengt elke tabel terug, en de andere gemeente werkt intussen door.
+- [A] De aantallen (16.000 afgeronde zaken per domein, 600 open zaken in één team) zijn een eigen keuze en geen gemeten gemeente. Met een
+  ander aantal als argument zoekt het script verder.
+- [F] De zaken ontstaan uit de proefzaken van `test-herstel-zaken.sh`, vermenigvuldigd in elke tabel waar ze een rij hebben. Een tabel
+  die er met een migratie bij komt, doet dus vanzelf mee, want die test eist er een rij in.
+- [F] De eerste keer vond de proef twee lijsten die met de jaren trager worden (AUD-089, LES-0035). Allebei hersteld.
+- Niet getoetst: het scherm met zoveel regels (AUD-063), veel gebruikers tegelijk, en een netwerk tussen de API en de database.
+- Wanneer hij draait en wat dat kost, staat in ADR-0021.
+- Omkeerbaarheid: hoog.
 
 ## Aanvulling (2026-10-27, Matthijs): de geselecteerde kernhandelingen
 
@@ -60,6 +99,6 @@ Aanleiding: de drift-check van 2026-10-27 (#134, punt 3) en beslispunt 1 uit `do
 
 ## Gevolgen
 
-- Positief: tests overleven UI-wijzigingen; frontendlogica wordt zichtbaar; de agent kan de lat niet verlagen.
+- Positief: tests overleven UI-wijzigingen; frontendlogica wordt zichtbaar; de agent kan de lat niet verlagen (sinds 2026-12-22 niet meer afgedwongen, zie de aanvulling).
 - Negatief: meer opzetwerk aan het begin.
 - Omkeerbaarheid: hoog.

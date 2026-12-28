@@ -1,5 +1,12 @@
 import {
+  aanvraagIngetrokken,
   beschikking,
+  bijstandsaanvullingGevraagd,
+  bijstandsbesluit,
+  bijstandsontvangstbevestiging,
+  jeugdaanvraagIngetrokken,
+  jeugdbesluit,
+  jeugdontvangstbevestiging,
   ontvangstbevestiging,
   ontvangstbevestigingAanvraag,
   verslagVersie1,
@@ -61,11 +68,63 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Besluit op uw aanvraag' }),
     },
     {
+      naam: 'aanvraag-ingetrokken',
+      beschrijving: 'De bevestiging dat de aanvraag is ingetrokken (R-048)',
+      adres: `/berichten/${aanvraagIngetrokken.id}`,
+      bff: { [api(aanvraagIngetrokken.id)]: ok(aanvraagIngetrokken) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag is ingetrokken' }),
+    },
+    {
+      naam: 'jeugd-ontvangstbevestiging',
+      beschrijving: 'De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd)',
+      adres: `/berichten/${jeugdontvangstbevestiging.id}`,
+      bff: { [api(jeugdontvangstbevestiging.id)]: ok(jeugdontvangstbevestiging) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag voor jeugdhulp is ontvangen' }),
+    },
+    {
+      naam: 'jeugd-besluit',
+      beschrijving:
+        'Het besluit op een aanvraag voor jeugdhulp, met voor wie, de aanbieder en bezwaar (R-043 van jeugd)',
+      adres: `/berichten/${jeugdbesluit.id}`,
+      bff: { [api(jeugdbesluit.id)]: ok(jeugdbesluit) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Besluit op uw aanvraag voor jeugdhulp' }),
+    },
+    {
+      naam: 'jeugd-aanvraag-ingetrokken',
+      beschrijving: 'De bevestiging dat de aanvraag voor jeugdhulp is ingetrokken (R-049 van jeugd)',
+      adres: `/berichten/${jeugdaanvraagIngetrokken.id}`,
+      bff: { [api(jeugdaanvraagIngetrokken.id)]: ok(jeugdaanvraagIngetrokken) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag voor jeugdhulp is ingetrokken' }),
+    },
+    {
       naam: 'voorkeur-opnieuw-instellen',
       beschrijving: 'Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in',
       adres: `/berichten/${voorkeurOpnieuwInstellen.id}`,
       bff: { [api(voorkeurOpnieuwInstellen.id)]: ok(voorkeurOpnieuwInstellen) },
       klaar: (pagina) => pagina.getByRole('link', { name: 'Naar uw keuze voor e-mail' }),
+    },
+    {
+      naam: 'bijstand-ontvangstbevestiging',
+      beschrijving: 'De ontvangstbevestiging van een aanvraag voor bijzondere bijstand (R-060 van inkomen)',
+      adres: `/berichten/${bijstandsontvangstbevestiging.id}`,
+      bff: { [api(bijstandsontvangstbevestiging.id)]: ok(bijstandsontvangstbevestiging) },
+      klaar: (pagina) =>
+        pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag voor bijzondere bijstand is ontvangen' }),
+    },
+    {
+      naam: 'bijstand-aanvulling-gevraagd',
+      beschrijving: 'De gemeente vraagt om stukken voor een aanvraag voor bijzondere bijstand (R-063 van inkomen)',
+      adres: `/berichten/${bijstandsaanvullingGevraagd.id}`,
+      bff: { [api(bijstandsaanvullingGevraagd.id)]: ok(bijstandsaanvullingGevraagd) },
+      klaar: (pagina) =>
+        pagina.getByRole('heading', { level: 1, name: 'De gemeente vraagt om stukken voor uw aanvraag' }),
+    },
+    {
+      naam: 'bijstand-besluit',
+      beschrijving: 'Het besluit over bijzondere bijstand, met de berekening (R-068 van inkomen)',
+      adres: `/berichten/${bijstandsbesluit.id}`,
+      bff: { [api(bijstandsbesluit.id)]: ok(bijstandsbesluit) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Besluit over uw bijzondere bijstand' }),
     },
     {
       naam: 'niet-gevonden',

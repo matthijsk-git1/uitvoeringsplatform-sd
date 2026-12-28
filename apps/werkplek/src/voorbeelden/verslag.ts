@@ -2,6 +2,7 @@
 // voorbeelden van het portaal in het schermenboek: geen kopie die uit de pas kan lopen.
 import { ONDERWERPEN } from '../../../api/src/wmo-melding/domain/verslag';
 import { type Onderwerp, type Verslag, verslagSchema } from '../bff/verslag';
+import { kees } from './client';
 
 // Voorbeelden van het verslag van het onderzoek (W4), zoals de BFF ze geeft (`GET /api/meldingen/:id/verslag`).
 // Alleen synthetisch, met vaste datums. De componenttests en het schermenboek lezen dezelfde voorbeelden;
@@ -27,11 +28,14 @@ function zeven(invulling: Partial<Record<Onderwerp['letter'], Invulling>> = {}):
   });
 }
 
-/** Nog geen verslag: de zeven lege onderwerpen met de wettekst (de API schrijft dan geen auditregel). */
+/** Nog geen verslag: de zeven lege onderwerpen met de wettekst, en van wie de zaak is. */
 export const geenVerslag: Verslag = {
   melding: 'M-1',
+  zaaknummer: '2026-000001',
+  cliënt: kees,
   verslag: null,
   status: 'concept',
+  conceptversie: null,
   bijgewerkt: null,
   onderwerpen: zeven(),
   versies: [],
@@ -43,8 +47,11 @@ export const geenVerslag: Verslag = {
  */
 export const concept: Verslag = {
   melding: 'M-1',
+  zaaknummer: '2026-000001',
+  cliënt: kees,
   verslag: 'V-1',
   status: 'concept',
+  conceptversie: 1,
   bijgewerkt: '2026-11-12T09:15:00.000Z',
   onderwerpen: zeven({
     a: {
@@ -63,6 +70,7 @@ export const concept: Verslag = {
 /** Een volledig concept, nog niet gedeeld: alle zeven onderwerpen ingevuld of niet van toepassing met een reden. */
 export const volledig: Verslag = {
   ...concept,
+  conceptversie: 2,
   bijgewerkt: '2026-11-16T12:40:00.000Z',
   onderwerpen: zeven({
     a: { inhoud: 'Synthetisch: de inwoner wil weer zelf boodschappen doen.', herkomst: 'gesprek' },
@@ -138,6 +146,7 @@ export const metOpenCorrectie: Verslag = {
  */
 export const naCorrecties: Verslag = {
   ...verstrekt,
+  conceptversie: 3,
   bijgewerkt: '2026-11-14T09:00:00.000Z',
   versies: [
     {

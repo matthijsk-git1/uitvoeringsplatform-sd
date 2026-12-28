@@ -9,15 +9,24 @@ import { termijn } from './opmaak';
 export function Termijn({ melding: m }: { melding: Werkvoorraadregel }) {
   return (
     <>
-      {/* Geen badge als de termijn onbekend is; de kleur is extra, de tekst zegt het ook (WCAG 1.4.1). */}
-      {m.termijnstatus && (
-        <DataBadge
-          className={`uitvoeringsplatform-termijn uitvoeringsplatform-termijn--${m.termijnstatus.replace(' ', '-')}`}
-        >
-          {m.termijn === 'beslistermijn' ? `beslistermijn: ${termijn(m)}` : termijn(m)}
-        </DataBadge>
-      )}
+      <TermijnBadge melding={m} />
       <p className="uitvoeringsplatform-uitleg">{m.uitleg}</p>
     </>
+  );
+}
+
+/** De badge, in elke lijst en op de zaak gelijk. Bij Jeugd loopt er maar één termijn; die krijgt geen naam ervoor. */
+export function TermijnBadge({
+  melding: m,
+}: {
+  melding: Pick<Werkvoorraadregel, 'termijnstatus' | 'resterendeDagen'> & Partial<Pick<Werkvoorraadregel, 'termijn'>>;
+}) {
+  if (!m.termijnstatus) return null;
+  return (
+    <DataBadge
+      className={`uitvoeringsplatform-termijn uitvoeringsplatform-termijn--${m.termijnstatus.replace(' ', '-')}`}
+    >
+      {m.termijn === 'beslistermijn' ? `beslistermijn: ${termijn(m)}` : termijn(m)}
+    </DataBadge>
   );
 }

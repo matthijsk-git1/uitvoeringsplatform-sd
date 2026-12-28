@@ -36,7 +36,7 @@ trap overzicht EXIT
 stap "Opmaak (ADR-0019)" "Code en configuratie zijn opgemaakt met Prettier"
 pnpm format:controle
 
-stap "Bescherming van specificaties" "De hook blokkeert schrijven in de alleen-lezen paden"
+stap "Bescherming van instellingen en hooks" "De hook blokkeert schrijven in de alleen-lezen paden"
 bash scripts/ci/test-hook.sh
 
 if [ -f pnpm-lock.yaml ]; then
@@ -74,8 +74,14 @@ bash scripts/ci/test-contextcontrole.sh
 stap "Map voor een back-up (dreigingsmodel verslag, VS3)" "back-up.sh weigert een map die niet van jou is of ruimer dan 700"
 bash scripts/ci/test-back-upmap.sh
 
+stap "Cluster weggooien wist geen back-ups (AUD-008)" "cluster:af en cluster:op wissen de sleutels, en laten de back-ups staan"
+bash scripts/ci/test-cluster-af.sh
+
 stap "NetworkPolicy-controles van het cluster (LES-0007)" "Open waar dicht moet, of een mislukte exec, laat de controle falen; tegelijk per pod, in vaste volgorde"
 bash scripts/ci/test-netwerkcontroles.sh
+
+stap "Overdracht van back-up en herstel (LES-0029)" "Kapt kubectl een overdracht af, dan volgt een nieuwe poging of een fout; nooit een halve back-up"
+bash scripts/ci/test-overdracht.sh
 
 stap "Sonde van de herstelpod (ADR-0021)" "De sonde wacht begrensd op het netwerkbeleid van een verse pod, en meldt een doel dat open blijft"
 node scripts/ci/test-herstel-sonde.mjs
@@ -95,6 +101,9 @@ bash scripts/ci/test-zware-jobs-nodig.sh
 stap "De job wijzigingen (ADR-0021)" "Bij twijfel draait elke job; ci.yml en wijzigingen.sh noemen dezelfde jobs, dezelfde if en dezelfde cron"
 bash scripts/ci/test-wijzigingen.sh
 
+stap "Formaten van axe op de werkplek (ADR-0021)" "Altijd 320 pixels en laptop; alleen het cluster mag de smalle breedte overslaan"
+node scripts/ci/test-axe-formaten.mjs
+
 stap "Wat main mag overslaan (ADR-0021)" "Alleen een job die op de pull request al groen was op precies dezelfde inhoud, hoogstens 24 uur geleden"
 bash scripts/ci/test-al-groen.sh
 
@@ -109,6 +118,10 @@ node scripts/ci/controleer-adr-status.mjs
 
 stap "XSD's van iWmo op checksum (ADR-0039)" "Een andere zip, een pagina zonder download of een zip zonder de XSD laat het script falen, en laat niets achter"
 bash scripts/ci/test-iwmo-xsd.sh
+bash scripts/ci/test-ijw-xsd.sh
+
+stap "Feestdagentabel op tijd aangevuld (#505)" "De tabel dekt nog minstens acht weken, en er is geen jaar uit gehaald"
+node scripts/ci/controleer-feestdagentabel.mjs
 
 stap "Dekking van de scenario's" "Elk scenario uit de specificaties is uitgevoerd of uitgesteld met reden"
 node tests/controleer-scenarios.ts
@@ -124,6 +137,7 @@ pnpm typecheck
 
 stap "XSD's van iWmo ophalen (ADR-0039)" "De XSD's van iWmo 3.2 staan niet in de repository; de zip komt van istandaarden.nl en past op de checksum van B-056"
 bash scripts/ci/iwmo-xsd.sh
+bash scripts/ci/ijw-xsd.sh
 
 # Per pakket, zodat elke tabel van Vitest in de samenvatting een kop heeft.
 pakketten=$(pnpm m ls --json --depth -1 | node -e '
@@ -141,6 +155,24 @@ pnpm build
 # Na de build: de toets gebruikt herstel-cli uit apps/api/dist.
 stap "Herstel vergrendelt de audit (ADR-0021)" "Een auditregel die de app tijdens een herstel schrijft, wacht en gaat niet verloren; herstel-cli op een wegwerp-postgres"
 bash scripts/ci/test-herstel-audit.sh
+
+stap "Herstel brengt een hele zaak terug (ADR-0021, LES-0010)" "Een zaak van de Wmo, van Jeugd en van Inkomen met een rij in elke tabel; een tabel die de proef niet raakt en niet met reden is uitgezonderd, laat de controle falen"
+bash scripts/ci/test-herstel-zaken.sh
+
+stap "Herstel geeft niemand meer toegang dan vlak ervoor (AUD-005, ADR-0021)" "Een blokkade, een beëindigd lidmaatschap en een overgedragen zaak van na de back-up blijven gelden; gevraagd aan de use cases van de API"
+bash scripts/ci/test-herstel-toegang.sh
+
+stap "Vernietigd blijft vernietigd, ook na het verlies van de database (AUD-038, ADR-0041)" "Een weggegooide database, een oudere back-up en het vernietigingsregister; zonder volledig register weigert het herstel"
+bash scripts/ci/test-herstel-register.sh
+
+stap "Een nieuwe gemeente inrichten uit een bestand (AUD-050, ADR-0051)" "Een verzonnen derde gemeente krijgt haar hele inrichting; een tabel of kolom die het bestand niet kent, laat de controle falen"
+bash scripts/ci/test-inrichten.sh
+
+stap "Een databaserol toevoegen aan een gevulde gemeente (AUD-105, ADR-0050)" "Maakt wat ontbreekt en laat de rest staan, ook wachtwoorden en gegevens; een tweede keer verandert niets"
+bash scripts/ci/test-rollen.sh
+
+stap "Herstel past in het geheugen van de herstelpod (AUD-006, ADR-0021)" "Een half miljoen auditregels binnen de limiet van de pod; afgebroken, mislukt of gestopt halverwege verandert niets"
+bash scripts/ci/test-herstel-geheugen.sh
 
 if [ -f pnpm-lock.yaml ]; then
   stap "Kwetsbaarheden in dependencies (hoog en kritiek)" "\`pnpm audit\` op HIGH en CRITICAL"

@@ -27,9 +27,30 @@ const zeven = (a: string, d: Partial<Onderwerp> = {}): Onderwerp[] =>
 function opzet() {
   const opslag = new GeheugenVerslagopslag();
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
-    { id: 'M-2', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
-    { id: 'M-3', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
+    {
+      id: 'M-2',
+      zaaknummer: '2027-000002',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
+    {
+      id: 'M-3',
+      zaaknummer: '2027-000003',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   opslag.zetConcept('M-1', 'V-1', zeven('Synthetisch: woont samen.'));
   opslag.zetConcept('M-2', 'V-2', zeven('Synthetisch: woont alleen.'));

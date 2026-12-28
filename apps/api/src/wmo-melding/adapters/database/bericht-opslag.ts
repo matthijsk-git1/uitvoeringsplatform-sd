@@ -5,7 +5,8 @@ import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { Bericht, Berichtenopslag, Berichttransacties } from '../../application/berichten.js';
 import { BERICHTSOORTEN } from '../../domain/bericht.js';
-import { moetOpnieuwInstellen } from './opnieuw-instellen.js';
+import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
+import { nieuweVoorkeurIn, voorkeurIn } from '../../../kennisgeving/adapters/database/gedeeld.js';
 
 // Berichten en de voorkeur voor een kennisgeving in één transactie per gemeente (R-021; ADR-0031). De
 // app-rol voegt alleen toe; de laatste voorkeur telt.
@@ -54,23 +55,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Berichtenopsl
           .where('verslag', '=', verslag)
           .executeTakeFirst()
       )?.versie ?? undefined,
-    voorkeur: async (persoon) => {
-      const rij = await trx
-        .selectFrom('kennisgevingvoorkeur')
-        .select(['adres', 'wil_kennisgeving'])
-        .where('persoon', '=', persoon)
-        .orderBy('tijdstip', 'desc')
-        .orderBy('id', 'desc')
-        .executeTakeFirst();
-      return rij && { adres: rij.adres, wilKennisgeving: rij.wil_kennisgeving };
-    },
-    voegVoorkeurToe: async (persoon, voorkeur, tijdstip) => {
-      await trx
-        .insertInto('kennisgevingvoorkeur')
-        .values({ persoon, adres: voorkeur.adres, wil_kennisgeving: voorkeur.wilKennisgeving, tijdstip })
-        .execute();
-    },
-    moetOpnieuwInstellen: async (persoon) => moetOpnieuwInstellen(trx, persoon),
+    ...voorkeurIn(trx),
+    ...nieuweVoorkeurIn(trx),
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
     },
@@ -85,9 +71,11 @@ export class BerichtOpslag implements Berichttransacties {
   }
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Berichtenopslag) => Promise<T>): Promise<T> {
-    return this.#databases
-      .voor(gemeente)
-      .transaction()
-      .execute((trx) => werk(opslagIn(trx, gemeente)));
+    return vertaalLockTimeout(() =>
+      this.#databases
+        .voor(gemeente)
+        .transaction()
+        .execute((trx) => werk(opslagIn(trx, gemeente))),
+    );
   }
 }

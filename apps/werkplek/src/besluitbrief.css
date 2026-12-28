@@ -1,0 +1,22 @@
+/* De brief met een besluit (R-043 van jeugd). Op papier staat alleen de brief: wat hem niet bevat en er niet in zit, valt weg.
+   Een brief die er alleen ter naslag bij staat, heeft een eigen klasse, en komt dus niet op papier. */
+.besluitbrief,
+.besluitbrief-ter-naslag {
+  max-inline-size: 45rem;
+  margin-block-start: 1rem;
+  padding: 1.5rem;
+  border: 1px solid var(--uitvoeringsplatform-color-rand);
+}
+
+@media print {
+  body:has(.besluitbrief) *:not(:has(.besluitbrief), .besluitbrief, .besluitbrief *) {
+    display: none;
+  }
+
+  .besluitbrief {
+    max-inline-size: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}

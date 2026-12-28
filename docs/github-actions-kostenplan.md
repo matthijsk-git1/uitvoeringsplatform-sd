@@ -33,13 +33,15 @@ Labels: [F] feit met bron of meting, [P] voorstel, [A] aanname, [Q] open vraag.
 
 ### Wat er draait
 
-[F] Twee workflows en de updates van Dependabot. Geen herbruikbare workflows, geen composite actions, geen
+[F] Vier workflows en de updates van Dependabot. Geen herbruikbare workflows, geen composite actions, geen
 matrix, geen macOS of Windows, geen cache en geen larger runner.
 
 | Workflow | Triggers | Jobs | Runner | Time-out | Artifacts |
 | --- | --- | --- | --- | --- | --- |
 | `ci.yml` | `pull_request` (opened, synchronize, reopened, labeled), `push` op main, maandag 06:00 UTC, handmatig | `controles`, `geheimen`, `kwetsbaarheden`, `sast`, `images`, `wijzigingen`, `cluster`, `omgeving` | ubuntu-24.04 | 5 tot 30 min per job | `sbom` (elke run), `browser-sporen-*` (bij een fout), `gitleaks-results.sarif` (door de action) |
 | `images-van-anderen.yml` | `pull_request`, dagelijks 04:23 UTC, handmatig | `nodig`, `scan`, `issue` | ubuntu-24.04 | 5 tot 15 min | `sbom-images-van-anderen` |
+| `feestdagentabel.yml` (sinds 2026-12-22) | maandag 06:11 UTC, handmatig | `issue` | ubuntu-24.04 | 5 min | geen |
+| `volume.yml` (sinds 2026-12-25) | maandag 05:41 UTC, handmatig | `volume` | ubuntu-24.04 | 20 min | geen |
 | Dependabot Updates | door GitHub | 1 per ecosystem | ubuntu-latest | n.v.t. | geen |
 
 - [F] Concurrency: per pull request breekt een nieuwe push de vorige run af; op main heeft elke commit een eigen
@@ -536,7 +538,11 @@ Akkoord van Matthijs, 2026-12-08: drie pull requests, in deze volgorde.
      teruggedraaid, met akkoord van Matthijs (ADR-0009, aanvulling 2026-12-15). Geen oplossing aan de
      workflowkant: sinds PR 2 wacht elke job op `wijzigingen`, dus een afgebroken run kost hoogstens één minuut
      op `ubuntu-slim` ($0,002) en niet meer een minuut per job. De 178 minuten van Q2 zijn daarmee toch weg,
-     langs een andere weg. [A] Of elk label nu weer één keer komt, blijkt bij de run van vrijdag 2026-12-18.
+     langs een andere weg.
+   - [F] 2026-12-19: na de merge van #471 komt elk label weer één keer. De merge liet Dependabot meteen
+     draaien; de nieuwe pull request #479 kreeg twee events `labeled` en drie runs van `ci`, waarvan twee
+     afgebroken zonder runner. Op #476 van een dag eerder, nog met `labels: []` op main, waren het vier events
+     en vijf runs. Gemeten op één pull request (ADR-0009, aanvulling 2026-12-15).
 2. Q3 (main slaat over wat op dezelfde inhoud al groen was), met het meetscript. Akkoord van Matthijs op
    2026-12-09 op de regel, de grens van 24 uur en de dagelijkse scan.
    - De regel staat in `scripts/ci/al-groen.mjs`, de aanvulling in ADR-0021 (2026-12-09). Elke job van `ci.yml`

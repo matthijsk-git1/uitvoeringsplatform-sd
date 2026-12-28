@@ -11,7 +11,8 @@
 #   3. pushen begint pas als het bouwen klaar is, ook als de clusterstappen eerder klaar zijn;
 #   4. faalt een clusterstap terwijl het bouwen loopt, dan stopt het bouwen ook (geen weesproces);
 #   5. standaard controleert op.sh de handtekening van SeaweedFS niet (geen cosign verify, geen
-#      verbinding naar buiten); met CONTROLEER_SEAWEEDFS=ja wel, en een weigering stopt de uitrol
+#      verbinding naar buiten); met CONTROLEER_SEAWEEDFS=ja wel, en een weigering stopt de uitrol;
+#   6. een image van de API zonder de juiste programmaversie gaat niet naar het cluster
 #      (ADR-0023, aanvulling 2026-11-13).
 # Vereist bash, git, jq, node, openssl en python3 (voor de proefzip met de XSD's van iWmo).
 set -euo pipefail
@@ -53,6 +54,7 @@ if [ "$1" = build ]; then
   doel=
   while [ $# -gt 0 ]; do
     if [ "$1" = --target ]; then doel=$2; fi
+    if [[ "$1" == PROGRAMMAVERSIE=* ]]; then echo "${1#*=}" >"$NEP_MAP/programmaversie"; fi
     shift
   done
   echo "$$" >>"$NEP_MAP/pids"
@@ -80,6 +82,8 @@ elif [[ "$alles" == *" scripts/ci/trivy/compose.yml "* ]]; then
 elif [ "$1" = run ] && [ "${@: -1}" = --version ]; then
   # De Node-versie in een distroless-image (images.sh, controleer-node-versie.mjs).
   echo "v24.0.0"
+elif [ "$1" = run ] && [ "${@: -1}" = process.env.PROGRAMMAVERSIE ]; then
+  echo "${NEP_VERSIE_IN_IMAGE:-$(cat "$NEP_MAP/programmaversie")}"
 elif [ "$1" = push ]; then
   gebeurtenis "push ${@: -1}"
 elif [ "$1" = buildx ]; then
@@ -171,6 +175,12 @@ chmod +x "$map/bin/docker" "$map/bin/kind" "$map/bin/kubectl" "$map/bin/flux" "$
 mkdir -p "$map/iwmo-bron" "$map/iwmo-xsd"
 for b in Basisschema.xsd WMO301.xsd WMO302.xsd; do echo "<proef/>" >"$map/iwmo-bron/$b"; done
 (cd "$map/iwmo-bron" && python3 -m zipfile -c "$map/iwmo-xsd/iwmo-3.2-xsd.zip" Basisschema.xsd WMO301.xsd WMO302.xsd)
+# Voor iJw (ADR-0044) hetzelfde: drie bestanden die er al liggen.
+mkdir -p "$map/ijw-xsd"
+for b in basisschema.xsd JW301.xsd JW302.xsd; do echo "<proef/>" >"$map/ijw-xsd/$b"; done
+ijw_sha=$(for b in basisschema.xsd JW301.xsd JW302.xsd; do
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$map/ijw-xsd/$b"; else shasum -a 256 "$map/ijw-xsd/$b"; fi | cut -d' ' -f1
+done)
 iwmo_sha=$(if command -v sha256sum >/dev/null 2>&1; then sha256sum "$map/iwmo-xsd/iwmo-3.2-xsd.zip"; else shasum -a 256 "$map/iwmo-xsd/iwmo-3.2-xsd.zip"; fi | cut -d' ' -f1)
 
 duur=0
@@ -183,6 +193,7 @@ draai() { # omgeving voor de nep (NAAM=waarde ...); de uitvoer in $map/uit, de e
   echo '[]' >"$map/node-releases.json"
   env "$@" PATH="$map/bin:$PATH" NEP_MAP="$map" STAAT="$map/staat" TMPDIR="$map/tmp" CI=ja \
     NODE_RELEASES="$map/node-releases.json" IWMO_XSD_MAP="$map/iwmo-xsd" IWMO_XSD_SHA256="$iwmo_sha" \
+    IJW_XSD_MAP="$map/ijw-xsd" IJW_XSD_SHA256="$ijw_sha" \
     bash scripts/cluster/op.sh </dev/null >"$map/uit" 2>&1 || code=$?
   echo "$code" >"$map/code"
   duur=$((SECONDS - begin))
@@ -285,6 +296,16 @@ elif grep -q 'Flux rolt de policy-controller' "$map/uit"; then
   nok "CONTROLEER_SEAWEEDFS=ja: op.sh rolt toch uit na een geweigerde handtekening"
 else
   echo "ok: met CONTROLEER_SEAWEEDFS=ja stopt een geweigerde handtekening de uitrol"
+fi
+
+# 6. Een image van de API dat de commit niet draagt: elk besluit zou dan `onbekend` vastleggen (AUD-073).
+draai NEP_VERSIE_IN_IMAGE=onbekend
+if [ "$(cat "$map/code")" = 0 ] || ! grep -q '^FOUT: het image van de API zegt versie onbekend, verwacht ' "$map/uit"; then
+  nok "een image zonder programmaversie laat op.sh niet falen (exitcode $(cat "$map/code"))"
+elif grep -q '^push ' "$map/gebeurtenissen"; then
+  nok "een image zonder programmaversie: op.sh pusht toch"
+else
+  echo "ok: een image zonder programmaversie gaat niet naar het cluster"
 fi
 
 if [ "$fouten" -gt 0 ]; then echo "$fouten geval(len) mislukt."; exit 1; fi

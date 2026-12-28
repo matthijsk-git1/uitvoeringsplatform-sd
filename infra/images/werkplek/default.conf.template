@@ -47,7 +47,7 @@ server {
     # Alleen een document toevoegen (werkplek) en een persoonlijk plan indienen (portaal) mogen een grote
     # body hebben (ADR-0030, R-020: 5 MB als base64 in JSON); elders de standaard van nginx, 1 MB. Een
     # reguliere expressie gaat voor de prefix /api/.
-    location ~ ^/api/(meldingen/[^/]+/documenten|portaal/meldingen/[^/]+/persoonlijk-plan)$ {
+    location ~ ^/api/((meldingen|jeugd/aanvragen|portaal/inkomen/aanvragen)/[^/]+/documenten|portaal/meldingen/[^/]+/persoonlijk-plan)$ {
         client_max_body_size 7m;
         proxy_pass ${BFF_URL};
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

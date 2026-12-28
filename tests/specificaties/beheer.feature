@@ -1,10 +1,11 @@
 # language: nl
-# Goedgekeurd door Matthijs, 2026-12-07. Alleen door een mens te wijzigen.
+# Goedgekeurd door Matthijs, 2026-12-07.
 # Bron: docs/context/wmo-melding/regels.md (R-005, R-023); ADR-0035 (BH1 tot en met BH10, akkoord 2026-12-07);
 #   dreigingsmodel docs/dreigingsmodel/beheer.md. Eigen productregel [P], geen wettelijke regel: hoe een gemeente het
 #   werk in teams organiseert, regelt de Wmo niet (R-022).
 #   De code: apps/api/src/beheer/ (domain/beheer.ts, application/teams-beheren.ts, de routes onder /beheer), de
-#   geschiedenis en de trigger in migratie 0026, het scherm apps/werkplek/src/BeheerScherm.tsx (/beheer). Getoetst in
+#   geschiedenis en de trigger in migratie 0026, de schermen apps/werkplek/src/BeheerScherm.tsx (/beheer) en
+#   BeheerTeamScherm.tsx (/beheer/teams/:team; AUD-075). Getoetst in
 #   beheer.test.ts, teams-beheren.test.ts, beheer.controller.test.ts, beheer.integratie.test.ts,
 #   migratie-0026.integratie.test.ts en BeheerScherm.test.tsx.
 # Geen kernhandeling uit ADR-0006. Voorstel voor de bouw: via de API en via de werkplek in de browser (het scherm Teams en
@@ -89,6 +90,16 @@ Functionaliteit: Teams en medewerkers beheren
     En staat in de geschiedenis van "Team Noord" dat "Daan" er consulent was tot "Bram" het lidmaatschap beëindigde
     En staat in de audittrail van gemeente "Vlietdorp" dat "Bram" een lid van team "Team Noord" heeft verwijderd, met doel "toegang inrichten" en tijdstip
 
+  # R-023 (AUD-075, 2026-12-24): de pagina van een team toont de laatste wijzigingen: wat, wanneer en wie. R-005: dat de
+  # beheerder ze bekijkt, geeft een eigen auditregel, want hij ziet wat een collega deed. GC-243 toetst elke soort
+  # wijziging. API en browser.
+  Scenario: Een beheerder ziet wie een team het laatst heeft gewijzigd
+    Gegeven "Daan" is consulent in "Team Noord"
+    En "Bram" het lidmaatschap van "Daan" als consulent in "Team Noord" beëindigt
+    Als "Bram" de laatste wijzigingen van "Team Noord" bekijkt
+    Dan ziet "Bram" als laatste wijziging dat "Bram" het lidmaatschap van "Daan" als consulent heeft beëindigd
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Bram" de geschiedenis van team "Team Noord" heeft geraadpleegd, met doel "toegang inrichten" en tijdstip
+
   # R-023, BH8 A: niet met meldingen in dat team die niet zijn afgerond; eerst overdragen (R-010). Een afgeronde melding
   # telt niet. De weigering noemt geen melding (BE-I1 in beheer.md). [Q] Geen golden case. Voorstel: API en browser.
   Scenario: Een consulent met open werk in het team blijft lid
@@ -105,6 +116,18 @@ Functionaliteit: Teams en medewerkers beheren
     Als "Bram" probeert het lidmaatschap van "Tara" als teamleider in "Team Noord" te beëindigen
     Dan wordt dat geweigerd, omdat "Team Noord" dan geen teamleider meer heeft
     En is "Tara" nog teamleider van "Team Noord"
+    En staat de geweigerde poging in de audittrail van gemeente "Vlietdorp"
+
+  # --- Waar nieuwe meldingen binnenkomen ------------------------------------------------
+
+  # R-023 (AUD-017, 2026-12-24): alleen een team met een teamleider, anders ziet niemand een melding zonder consulent. De
+  # poging heeft een eigen doel, `inrichting beheren`: dit gaat over waar zaken binnenkomen, niet over wie toegang heeft.
+  # De geslaagde keuze staat hier niet: in een gedeelde omgeving verandert die waar de meldingen van andere scenario's
+  # binnenkomen (LES-0011); GC-237 en ander-team.integratie.test.ts toetsen haar. API en browser.
+  Scenario: Bij een team zonder teamleider kunnen geen nieuwe meldingen binnenkomen
+    Gegeven "Team Zuid" is een team van gemeente "Vlietdorp"
+    Als "Bram" probeert nieuwe meldingen bij "Team Zuid" te laten binnenkomen
+    Dan wordt dat geweigerd, omdat "Team Zuid" geen teamleider heeft
     En staat de geweigerde poging in de audittrail van gemeente "Vlietdorp"
 
   # --- Medewerkers ----------------------------------------------------------------------

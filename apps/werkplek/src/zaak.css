@@ -1,0 +1,187 @@
+.zaak {
+  overflow-wrap: anywhere;
+}
+
+.zaak__overzicht {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  column-gap: 1.25rem;
+  align-items: start;
+}
+@media (width > 62rem) {
+  .zaak__overzicht {
+    /* 1fr: een lang zaakverloop links rekt de rij van de termijnen rechts niet op. */
+    grid-template-rows: min-content 1fr;
+  }
+  .zaak__werk {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  .zaak #termijnen {
+    grid-area: 1 / 2;
+  }
+}
+
+.zaak__kolom {
+  min-inline-size: 0;
+}
+
+.zaak__termijnen,
+.zaak .uitvoeringsplatform-gegevens {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 0.5rem 1rem;
+  margin: 0 0 1rem;
+}
+
+.zaak__termijnen dt,
+.zaak .uitvoeringsplatform-gegevens dt {
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+  font-weight: 400;
+}
+
+.zaak__termijnen dd {
+  margin: 0;
+}
+
+.zaak__termijnen dd:first-of-type {
+  font-weight: 600;
+}
+
+.zaak .uitvoeringsplatform-uitleg {
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+}
+
+.zaak .uitvoeringsplatform-uitleg + .nl-button {
+  margin-block-start: 0.75rem;
+}
+
+.zaak summary {
+  cursor: pointer;
+  padding-block: 0.625rem;
+  color: var(--uitvoeringsplatform-color-primair);
+  font-weight: 600;
+}
+
+.zaak__taken details {
+  border-block-start: 1px solid var(--uitvoeringsplatform-color-rand);
+}
+
+.zaak__taken .uitvoeringsplatform-tabel__accent {
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+  font-size: 0.875rem;
+}
+
+.zaak__taken .uitvoeringsplatform-tabel__vrij:has(+ .uitvoeringsplatform-tabel__acties) {
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+  font-size: 0.875rem;
+}
+
+.zaak__links,
+.zaak__verloop {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.zaak__links li + li {
+  border-block-start: 1px solid var(--uitvoeringsplatform-color-rand);
+}
+
+.zaak__toelichting,
+.zaak__links span,
+.zaak__verloop span,
+.zaak__verloop time {
+  display: block;
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+  font-size: 0.875rem;
+  margin: 0;
+}
+.zaak__links li {
+  padding-block: 0.65rem;
+}
+.zaak__links li:last-child {
+  padding-bottom: 0;
+}
+.zaak__links a {
+  padding-block: 0.25rem;
+}
+.zaak__taken .uitvoeringsplatform-tabel__acties {
+  grid-column: 1/-1;
+  justify-self: stretch;
+}
+.zaak__actie {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+  inline-size: 100%;
+}
+.zaak__actie span {
+  flex: 1 1 15rem;
+}
+.zaak__actie a {
+  border: 2px solid currentColor;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  text-decoration: none;
+}
+.zaak__actie a:hover {
+  text-decoration: underline;
+}
+.zaak__besluitmomenten {
+  margin-block-start: 0.75rem;
+}
+.zaak__besluitmomenten .zaak__toelichting {
+  margin-block-start: 0.375rem;
+}
+.zaak__verloop {
+  margin-block-start: 1rem;
+}
+.zaak__verloop li {
+  position: relative;
+  margin-inline-start: 0.5rem;
+  padding: 0 0 1.25rem 1.5rem;
+}
+.zaak__verloop li:last-child {
+  padding-bottom: 0.5rem;
+}
+.zaak__verloop strong {
+  display: block;
+  margin-block: 0.1rem;
+}
+.zaak__verloop li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -0.4375rem;
+  inset-block-start: 0.25rem;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border: 0.125rem solid var(--uitvoeringsplatform-color-primair);
+  border-radius: 50%;
+}
+.zaak__verloop li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: -0.0625rem;
+  inset-block: 1.125rem -0.25rem;
+  border-inline-start: 0.125rem solid var(--uitvoeringsplatform-color-rand);
+}
+/* Op een smal scherm staat de termijn direct na de titel, voor de open taken. */
+@media (max-width: 62rem) {
+  .zaak__overzicht {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+@media (max-width: 30rem) {
+  .zaak__termijnen,
+  .zaak .uitvoeringsplatform-gegevens {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .zaak__termijnen dt:not(:first-child),
+  .zaak .uitvoeringsplatform-gegevens dt:not(:first-child) {
+    margin-block-start: 0.5rem;
+  }
+}

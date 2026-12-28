@@ -1,0 +1,40 @@
+# Raakt de feestdagentabel op (ADR-0015, aanvulling 2026-12-22; #505)? Wekelijks, met één issue vanaf 26 weken voor het
+# einde van de tabel. De logica staat in scripts/ci/ (ADR-0008).
+name: feestdagentabel
+
+on:
+  schedule:
+    - cron: '11 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: feestdagentabel
+  cancel-in-progress: true
+
+jobs:
+  issue:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Feestdagentabel controleren
+        id: tabel
+        run: node scripts/ci/controleer-feestdagentabel.mjs --rapport
+      - name: Issue maken
+        if: ${{ steps.tabel.outputs.opraken == 'ja' }}
+        run: bash scripts/ci/issue-feestdagentabel.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          JAAR: ${{ steps.tabel.outputs.jaar }}

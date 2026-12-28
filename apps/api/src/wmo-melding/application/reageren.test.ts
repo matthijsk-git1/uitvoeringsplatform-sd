@@ -3,13 +3,15 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { LETTERS, type Onderwerp } from '../domain/verslag.js';
 import { EigenZaakInzien, type PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
+import { CorrectieVragen } from './correctie-vragen.js';
 import { ConceptInzien } from './verslag-opstellen.js';
 import { VerslagReageren } from './verslag-reageren.js';
 import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 // Golden cases GC-057 en GC-062: de inwoner reageert op het verslag (R-015, R-016; besluiten-briefing-d.md
 // punt 4, 8, 12 en 20; ADR-0029). Gemeente Vlietdorp; ID's synthetisch [A]. M-1 is van P-1 (Kees de Hoop),
@@ -31,7 +33,14 @@ const onderwerp = (letter: string): Onderwerp => ({
 function opzet() {
   const opslag = new GeheugenVerslagopslag();
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   opslag.cliënten.set('M-1', 'P-1');
   opslag.zetConcept('M-1', 'V-1', LETTERS.map(onderwerp));
@@ -46,6 +55,7 @@ function opzet() {
       id === 'M-1'
         ? {
             id,
+            zaaknummer: zaaknummerBij(id),
             meldingsdatum: '2026-09-28',
             status: 'in behandeling',
             hulpvraag: null,
@@ -59,7 +69,24 @@ function opzet() {
   return {
     opslag,
     reageren: new VerslagReageren(portaal, opslag, () => '2026-10-28T10:00:00.000Z'),
-    concept: new ConceptInzien(opslag),
+    corrigeren: new CorrectieVragen(
+      portaal,
+      opslag,
+      () => '2026-10-28T10:00:00.000Z',
+      () => 'CV-1',
+    ),
+    /** De consulent verstrekt versie 2 (R-017). */
+    verstrekVersie2: () =>
+      void opslag.versies.set('V-1', [
+        ...(opslag.versies.get('V-1') ?? []),
+        {
+          versie: 2,
+          verstrektOp: '2026-10-28T09:00:00.000Z',
+          verstrektAan: 'P-1',
+          onderwerpen: LETTERS.map(onderwerp),
+        },
+      ]),
+    concept: new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')),
     mijnZaak: new EigenZaakInzien(
       portaal,
       { schrijf: async (gemeente, regel) => void zaakAudit.push({ gemeente, regel }) },
@@ -193,5 +220,44 @@ describe('reageren: randgevallen (R-015, ADR-0029)', () => {
     opslag.versies.clear();
     expect(statusVoorWeigering(await fout(r.reageren(KEES, 'M-1', { verslag: 'klopt' })))).toBe(404);
     expect(opslag.reacties).toEqual([]);
+  });
+});
+
+describe('een versie die intussen is vervangen (golden case GC-209; AUD-025)', () => {
+  it('GC-209: klopt en een correctieverzoek op versie 1 terwijl versie 2 er is: geweigerd, met een auditregel', async () => {
+    const { opslag, reageren: r, corrigeren, verstrekVersie2 } = opzet();
+    verstrekVersie2();
+
+    const reactie = await fout(r.reageren(KEES, 'M-1', { verslag: 'klopt', versie: 1 }));
+    const correctie = await fout(corrigeren.vragen(KEES, 'M-1', { tekst: 'Geheim', versie: 1 }));
+
+    for (const weigering of [reactie, correctie]) {
+      expect(statusVoorWeigering(weigering)).toBe(409);
+      expect(weigering).toMatchObject({ reden: 'verslag veranderd' });
+    }
+    expect(opslag.reacties).toEqual([]);
+    expect(opslag.correctieverzoeken).toEqual([]);
+    expect(opslag.taken).toEqual([]);
+    expect(regels(opslag).map((g) => [g.actor, g.handeling, g.objecttype, g.objectId])).toEqual([
+      ['P-1', 'reageren geweigerd', 'verslag', 'V-1'],
+      ['P-1', 'correctie vragen geweigerd', 'verslag', 'V-1'],
+    ]);
+    expect(JSON.stringify(opslag.audit)).not.toContain('Geheim');
+
+    expect(await r.reageren(KEES, 'M-1', { verslag: 'klopt', versie: 2 })).toMatchObject({ versie: 2 });
+    expect(await corrigeren.vragen(KEES, 'M-1', { tekst: 'x', versie: 2 })).toMatchObject({ versie: 2 });
+  });
+
+  it('zonder versie telt de laatste, zoals een scherm van vóór de uitrol het stuurt', async () => {
+    const { reageren: r, corrigeren, verstrekVersie2 } = opzet();
+    verstrekVersie2();
+    expect(await r.reageren(KEES, 'M-1', { verslag: 'klopt' })).toMatchObject({ versie: 2 });
+    expect(await corrigeren.vragen(KEES, 'M-1', { tekst: 'x' })).toMatchObject({ versie: 2 });
+  });
+
+  it('niet de cliënt: 404, ook met een oude versie; zo is niet te zien dat er een nieuwe is', async () => {
+    const { reageren: r, corrigeren } = opzet();
+    expect(statusVoorWeigering(await fout(r.reageren(MARIEKE, 'M-1', { verslag: 'klopt', versie: 7 })))).toBe(404);
+    expect(statusVoorWeigering(await fout(corrigeren.vragen(MARIEKE, 'M-1', { tekst: 'x', versie: 7 })))).toBe(404);
   });
 });

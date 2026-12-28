@@ -1,5 +1,5 @@
-import { DOELEN, type Doel } from './doel.js';
-import { DOELEN_PER_ROL } from './rol-doel.js';
+import { DOELEN, type Doel } from '../../autorisatie/domain/doel.js';
+import { DOELEN_PER_ROL } from '../../autorisatie/domain/rol-doel.js';
 
 // R-024 Wie zag mijn gegevens (docs/context/wmo-melding/regels.md). Datum en doel van elke raadpleging:
 // B-019 dictum 1 en 2, B-020 art. 15 lid 1. De rol zonder naam, de samenvatting per dag en wat niet getoond
@@ -73,6 +73,8 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   'aanvraag doen': 'een aanvraag doen',
   'termijnen bewaken': 'bewaken dat uw melding op tijd wordt behandeld, zonder de inhoud',
   'werk verdelen': 'uw melding aan een consulent toewijzen',
+  // Het doel van stap 10 (ADR-0041, optie 2A). [P] Voorstel; Matthijs stelt de tekst vast (WZ9).
+  'bewaartermijn bewaken': 'nagaan of de bewaartermijn van uw gegevens voorbij is, zonder de inhoud',
   'persoon koppelen': 'vaststellen wie u bent, met uw BSN',
   'levering door aanbieder': 'uw gegevens aan de zorgaanbieder geven die de voorziening levert',
   'eigen zaak volgen': 'uw eigen zaak volgen',
@@ -84,9 +86,31 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   'melding ontvangen': 'uw melding vastleggen',
   'kennisgeving sturen': 'u per e-mail laten weten dat er een bericht voor u klaarstaat',
   'afstemmen met ander domein': 'afstemmen met een andere afdeling, met uw toestemming',
+  // De doelen van Jeugd (R-037, R-039 in docs/context/jeugd/regels.md). [P] Voorstel; Matthijs stelt de teksten vast (WZ9).
+  'jeugdhulp aanvragen': 'jeugdhulp aanvragen voor een kind',
+  'jeugd zaak volgen': 'een aanvraag voor een kind volgen',
+  // De doelen van de medewerkers van Jeugd (R-041 van jeugd). [P] Idem. Deze lijst toont nog geen Jeugdzaken (vraag 7 in
+  // docs/ontwerp/plan-jeugd-als-tweede-domein.md).
+  'jeugdhulp beoordelen': 'een aanvraag voor jeugdhulp beoordelen',
+  'jeugd werk verdelen': 'een aanvraag voor jeugdhulp aan een consulent toewijzen, zonder de inhoud',
+  'jeugdbesluit nemen': 'een besluit over jeugdhulp nemen',
+  'jeugdhulp laten leveren': 'de aanbieder laten weten welke jeugdhulp is toegekend',
+  // De doelen van de medewerkers van Inkomen (R-072 van inkomen). [P] Idem. De Wmo ziet deze regels niet: de database houdt ze apart
+  // (ADR-0050, migratie 0086).
+  'bijstand aanvragen': 'bijzondere bijstand aanvragen',
+  'bijstand zaak volgen': 'uw eigen aanvragen bijzondere bijstand volgen',
+  'bijstand beoordelen': 'een aanvraag voor bijzondere bijstand beoordelen',
+  'inkomen werk verdelen': 'een aanvraag voor bijzondere bijstand aan een consulent toewijzen, zonder de inhoud',
+  'inkomensbesluit nemen': 'een besluit over bijzondere bijstand nemen',
+  'bijstand betalen': 'bijzondere bijstand betalen',
+  'bewaartermijn inkomen bewaken':
+    'nagaan of de bewaartermijn van een dossier bijzondere bijstand voorbij is, zonder de inhoud',
+  'berekeningen narekenen': 'nagaan of een berekening van bijzondere bijstand nog klopt',
   // De doelen van beheer (R-023, ADR-0035, BH7). Voorstel van spoor 9; Matthijs stelt de teksten vast (WZ9). De
   // regels van `toegang inrichten` gaan over teams en medewerkers en zijn niet naar een inwoner te herleiden.
   'toegang inrichten': 'vastleggen welke medewerkers in welk team werken',
+  // R-050, ADR-0051: gaat over de inrichting en is niet naar een inwoner te herleiden. [P] Voorstel, zoals hierboven.
+  'inrichting beheren': 'de instellingen van de gemeente beheren',
   'gegevens veiligstellen': 'een reservekopie maken van de gegevens, of ze daaruit terugzetten',
 };
 
@@ -127,9 +151,12 @@ export function rolInLijst(spoor: Auditspoor): RolInLijst {
   }
 }
 
+/** Een brief openen toont wat er al vastligt (R-030 van wmo-aanvraag). */
+const BEKIJKEN: readonly string[] = ['raadplegen', 'brief openen'];
+
 /** "bekeken" bij raadplegen, "verstrekt" bij een bericht aan de aanbieder (R-031), anders "vastgelegd" (WZ3 B). */
 export function watGebeurde(handeling: string): Wat {
-  if (handeling === 'raadplegen') return 'bekeken';
+  if (BEKIJKEN.includes(handeling)) return 'bekeken';
   return handeling === VERSTREKKEN_AAN_AANBIEDER ? 'verstrekt' : 'vastgelegd';
 }
 
@@ -144,6 +171,9 @@ export function isGetoond(spoor: Auditspoor, zelf: Zelf): boolean {
   if (spoor.handeling.endsWith(' geweigerd') || spoor.handeling.endsWith(' bezet')) return false;
   // Een poging die mislukte (een transportfout, R-033): er is niets verstrekt.
   if (spoor.handeling.endsWith(' mislukt')) return false;
+  // Het begin van een poging (AUD-044): dezelfde verstrekking staat er al als ze lukte. [P] Bleef de uitkomst onbekend, dan staat de
+  // verstrekking er zodra de verzender hetzelfde bericht weer aanbood en de aanbieder het aannam.
+  if (spoor.handeling === `${VERSTREKKEN_AAN_AANBIEDER} begonnen`) return false;
   if (isEigen(spoor, zelf)) return false;
   if (spoor.objecttype === 'database') return false;
   if (spoor.rolInZaak === 'melder namens') return false;
@@ -177,7 +207,7 @@ export function samenvatten(sporen: readonly Auditspoor[], zelf: Zelf): Raadpleg
     const wat = watGebeurde(spoor.handeling);
     const doel = tekstVoorDoel(spoor.doel);
     const moment = new Date(spoor.tijdstip).getTime();
-    // De naam van de aanbieder alleen bij de verstrekking zelf (V-K13).
+    // De naam van de aanbieder alleen bij de verstrekking zelf (GC-170).
     const aanbieder = wat === 'verstrekt' ? (spoor.aanbieder ?? undefined) : undefined;
     const sleutel = JSON.stringify([datum, rol, wat, doel, spoor.melding?.id ?? null, aanbieder ?? null]);
     const groep = groepen.get(sleutel);

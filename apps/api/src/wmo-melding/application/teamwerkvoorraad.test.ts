@@ -1,24 +1,57 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { afgerond, type Poging } from '../../kennisgeving/domain/kennisgeving.js';
 import type { Lidmaatschap } from '../domain/team.js';
 import type { MeldingGegevens } from './poorten.js';
 import { GeenTeamleider, TEAMWERKVOORRAAD_VELDEN, TeamwerkvoorraadBekijken } from './teamwerkvoorraad-bekijken.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 // Synthetische gegevens zoals in teamwerkvoorraad.feature; vaste peildatum.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const tara = { id: 'u-tara', gemeente: vlietdorp, rollen: ['teamleider'] };
 const peildatum = kalenderdatum('2026-11-16');
 
+const NU = '2026-11-16T09:00:00.000Z';
+
 const meldingen: MeldingGegevens[] = [
-  { id: 'M-1', meldingsdatum: '2026-11-02', toegewezenAan: 'u-fatima', status: 'nieuw', team: 'noord' },
-  { id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: null, status: 'nieuw', team: 'noord' },
-  { id: 'M-4', meldingsdatum: '2026-10-05', toegewezenAan: 'u-daan', status: 'afgerond', team: 'noord' },
-  { id: 'M-5', meldingsdatum: '2026-10-12', toegewezenAan: null, status: 'nieuw', team: 'zuid' },
+  {
+    id: 'M-1',
+    zaaknummer: '2027-000001',
+    meldingsdatum: '2026-11-02',
+    toegewezenAan: 'u-fatima',
+    status: 'nieuw',
+    team: 'noord',
+  },
+  {
+    id: 'M-3',
+    zaaknummer: '2027-000003',
+    meldingsdatum: '2026-10-12',
+    toegewezenAan: null,
+    status: 'nieuw',
+    team: 'noord',
+  },
+  {
+    id: 'M-4',
+    zaaknummer: '2027-000004',
+    meldingsdatum: '2026-10-05',
+    toegewezenAan: 'u-daan',
+    status: 'afgerond',
+    team: 'noord',
+  },
+  {
+    id: 'M-5',
+    zaaknummer: '2027-000005',
+    meldingsdatum: '2026-10-12',
+    toegewezenAan: null,
+    status: 'nieuw',
+    team: 'zuid',
+  },
   // Zoals GC-063: verslag verstrekt op 2026-11-09 (besluit 9, concepten V-TS1 en V-TS2).
   {
     id: 'M-7',
+    zaaknummer: '2027-000007',
     meldingsdatum: '2026-09-28',
     toegewezenAan: 'u-daan',
     status: 'in behandeling',
@@ -27,7 +60,15 @@ const meldingen: MeldingGegevens[] = [
   },
 ];
 
-function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>) {
+/** Een bericht bij een melding, met de pogingen van de kennisgever. */
+interface BerichtMetPogingen {
+  readonly zaak: string;
+  readonly team: string;
+  readonly toegankelijkOp: string;
+  pogingen: readonly Poging[];
+}
+
+function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>, berichten: BerichtMetPogingen[] = []) {
   const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   const gevraagdeTeams: (readonly string[])[] = [];
   const teams = {
@@ -47,7 +88,19 @@ function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>) {
   return {
     audit,
     gevraagdeTeams,
-    teamwerkvoorraad: new TeamwerkvoorraadBekijken(teams, lezer, schrijver, () => peildatum),
+    teamwerkvoorraad: new TeamwerkvoorraadBekijken(
+      teams,
+      lezer,
+      schrijver,
+      () => peildatum,
+      {
+        openKennisgevingen: async (_gemeente, gevraagd) =>
+          berichten
+            .filter((b) => gevraagd.includes(b.team) && !afgerond(b.pogingen))
+            .map((b) => ({ ...b, zaaknummer: zaaknummerBij(b.zaak) })),
+      },
+      () => NU,
+    ),
   };
 }
 
@@ -71,6 +124,7 @@ describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)',
     // Afgerond na het bekendmaken van het besluit, met een open taak (zoals `retourbericht`).
     meldingen.push({
       id: 'M-8',
+      zaaknummer: '2027-000008',
       meldingsdatum: '2026-09-21',
       toegewezenAan: 'u-fatima',
       status: 'afgerond',
@@ -183,7 +237,11 @@ describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)',
   it('teamleider van geen enkel team: een lege lijst, geen auditregel en geen vraag naar meldingen (T6)', async () => {
     const { teamwerkvoorraad, audit, gevraagdeTeams } = opzet({});
 
-    expect(await teamwerkvoorraad.voor(tara, peildatum)).toEqual({ peildatum, meldingen: [] });
+    expect(await teamwerkvoorraad.voor(tara, peildatum)).toEqual({
+      peildatum,
+      meldingen: [],
+      emailNietVerstuurd: [],
+    });
     expect(audit).toEqual([]);
     expect(gevraagdeTeams).toEqual([]);
   });
@@ -201,5 +259,70 @@ describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)',
     const { teamwerkvoorraad } = opzet(taraLeidtNoord);
 
     expect((await teamwerkvoorraad.voor(tara)).peildatum).toBe('2026-11-16');
+  });
+
+  describe('het signaal over e-mail die na 48 uur nog niet weg is (R-021; ADR-0031, aanvulling 2026-12-25)', () => {
+    const mislukt = (tijdstip: string): Poging => ({ uitkomst: 'mislukt', tijdstip });
+    const bericht = (zaak: string, toegankelijkOp: string, pogingen: readonly Poging[], team = 'noord') => ({
+      zaak,
+      team,
+      toegankelijkOp,
+      pogingen,
+    });
+
+    it('GC-234: het oudste bericht eerst, ook van een afgeronde melding, met één auditregel per melding, zolang het speelt', async () => {
+      const m1 = bericht('M-1', '2026-11-14T08:59:00.000Z', [mislukt('2026-11-16T08:58:00.000Z')]);
+      const { teamwerkvoorraad, audit } = opzet(taraLeidtNoord, [
+        m1,
+        bericht('M-2', '2026-11-14T09:00:00.000Z', [mislukt('2026-11-16T08:58:00.000Z')]),
+        // De kennisgever staat stil: nog geen enkele poging.
+        bericht('M-3', '2026-11-12T10:00:00.000Z', []),
+        bericht('M-4', '2026-11-12T10:00:00.000Z', [
+          mislukt('2026-11-12T10:01:00.000Z'),
+          mislukt('2026-11-12T10:06:00.000Z'),
+          { uitkomst: 'verstuurd', tijdstip: '2026-11-12T10:11:00.000Z' },
+        ]),
+        bericht('M-5', '2026-11-12T10:00:00.000Z', [
+          { uitkomst: 'niet verstuurd', tijdstip: '2026-11-12T10:01:00.000Z' },
+        ]),
+      ]);
+
+      const eerste = await teamwerkvoorraad.voor(tara, peildatum);
+
+      expect(eerste.emailNietVerstuurd).toEqual([
+        { id: 'M-3', zaaknummer: '2027-000003' },
+        { id: 'M-1', zaaknummer: '2027-000001' },
+      ]);
+      const nummers = eerste.emailNietVerstuurd.map((z) => z.id);
+      for (const id of ['M-2', 'M-4', 'M-5']) expect(nummers).not.toContain(id);
+      expect(audit.map((a) => [a.regel.handeling, a.regel.doel])).toEqual(
+        audit.map(() => ['raadplegen', 'termijnen bewaken']),
+      );
+      for (const id of ['M-3', 'M-1']) expect(audit.filter((a) => a.regel.objectId === id)).toHaveLength(1);
+
+      m1.pogingen = [...m1.pogingen, { uitkomst: 'verstuurd', tijdstip: '2026-11-16T09:03:00.000Z' }];
+      expect((await teamwerkvoorraad.voor(tara, peildatum)).emailNietVerstuurd.map((z) => z.id)).toEqual(['M-3']);
+    });
+
+    it('een melding die niet in de lijst staat, krijgt door het signaal ook een auditregel', async () => {
+      // M-4 is afgerond zonder open taak en staat dus niet in de lijst.
+      const { teamwerkvoorraad, audit } = opzet(taraLeidtNoord, [bericht('M-4', '2026-11-12T10:00:00.000Z', [])]);
+
+      const { meldingen: regels, emailNietVerstuurd } = await teamwerkvoorraad.voor(tara, peildatum);
+
+      expect(regels.map((r) => r.id)).not.toContain('M-4');
+      expect(emailNietVerstuurd.map((z) => z.id)).toEqual(['M-4']);
+      expect(audit.map((a) => a.regel.objectId)).toEqual(['M-3', 'M-1', 'M-7', 'M-4']);
+    });
+
+    it('twee late berichten bij één melding geven één nummer; een ander team telt niet mee', async () => {
+      const { teamwerkvoorraad } = opzet(taraLeidtNoord, [
+        bericht('M-1', '2026-11-13T10:00:00.000Z', []),
+        bericht('M-1', '2026-11-12T10:00:00.000Z', []),
+        bericht('M-5', '2026-11-12T10:00:00.000Z', [], 'zuid'),
+      ]);
+
+      expect((await teamwerkvoorraad.voor(tara, peildatum)).emailNietVerstuurd.map((z) => z.id)).toEqual(['M-1']);
+    });
   });
 });

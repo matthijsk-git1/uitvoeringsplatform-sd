@@ -1,29 +1,33 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from '../../wmo-melding/application/melding-bezet.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import type { Medewerker } from '../../wmo-melding/application/poorten.js';
-import type { Doel } from '../../wmo-melding/domain/doel.js';
-import { toetsDoel } from '../../wmo-melding/domain/rol-doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { Onderwerp } from '../../wmo-melding/domain/verslag.js';
-import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
+import type { Bekendmakingskanaal } from '../domain/beschikking.js';
 import {
   isEigenZaak,
   type Stand,
-  standVan,
   type Toetsuitkomst,
   type VasteBlokken,
+  zagLaatsteVerslag,
 } from '../domain/conceptbeschikking.js';
+import { standVanAangeboden } from './aangeboden.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
 import type { Beschikkingopslag, Beschikkingtransacties } from './beschikkingopslag.js';
 import {
   type AanvraagInBeschikking,
   aanvraagInBeschikking,
   BeschikkingGeweigerd,
+  beslistermijnOmTeTonen,
   blokkenVoor,
   type ConceptInBeschikking,
   conceptInBeschikking,
   type Dossier,
   GeenRol,
+  type GezieneVersies,
+  kanaalVan,
   leesDossier,
   StandVeranderd,
 } from './dossier.js';
@@ -54,24 +58,28 @@ function doelBij(medewerker: Medewerker, stand: Stand | null): Doel | undefined 
 export interface BesluitInDeLijst {
   /** Het ID van de aanvraag; daarmee opent de toetser of besluitvormer de beschikking. */
   readonly aanvraag: string;
-  /** Het zaaknummer. */
   readonly melding: string;
+  /** Het zaaknummer (R-051). */
+  readonly zaaknummer: string;
   readonly voorziening: string;
-  /** Het einde van de beslistermijn (R-026). */
-  readonly uitersteDatum: string;
+  /** Het einde van de beslistermijn (R-026), of null als het niet te bepalen is (ADR-0015, aanvulling 2026-12-22). */
+  readonly uitersteDatum: string | null;
   readonly stand: 'wacht op toets' | 'wacht op vaststellen';
 }
 
 export const BESLUIT_IN_DE_LIJST_VELDEN = [
   'aanvraag',
   'melding',
+  'zaaknummer',
   'voorziening',
   'uitersteDatum',
   'stand',
 ] as const satisfies readonly (keyof BesluitInDeLijst)[];
 
-/** Wat de toetser en de besluitvormer zien (R-029, V-E22). Zonder namen of ID's van medewerkers. */
+/** Wat de toetser en de besluitvormer zien (R-029, GC-150). Zonder namen of ID's van medewerkers. */
 export interface Besluit {
+  /** Het zaaknummer (R-051). */
+  readonly zaaknummer: string;
   readonly aanvraag: AanvraagInBeschikking;
   readonly stand: Stand;
   readonly vast: VasteBlokken;
@@ -82,10 +90,17 @@ export interface Besluit {
     readonly verstrektOp: string;
     readonly onderwerpen: readonly Onderwerp[];
   } | null;
+  /**
+   * Hoeveel correctieverzoeken van de cliënt bij het verslag nog openstaan (R-017), zonder de tekst. Ze houden het
+   * toetsen en vaststellen niet tegen: de toetser en de besluitvormer wegen het zelf (R-029, R-030).
+   */
+  readonly openCorrectieverzoeken: number;
+  /** Voor de besluitvormer: hoe de beschikking de cliënt bereikt als hij nu vaststelt (R-030). Null voor de toetser. */
+  readonly kanaal: Bekendmakingskanaal | null;
 }
 
 export const BESLUIT_VELDEN = {
-  besluit: ['aanvraag', 'stand', 'vast', 'concept', 'verslag'],
+  besluit: ['zaaknummer', 'aanvraag', 'stand', 'vast', 'concept', 'verslag', 'openCorrectieverzoeken', 'kanaal'],
   verslag: ['versie', 'verstrektOp', 'onderwerpen'],
   onderwerp: ['letter', 'inhoud', 'nietVanToepassingReden', 'herkomst'],
 } as const;
@@ -110,32 +125,36 @@ export class Besluiten {
       const instelling = await opslag.instelling();
       if (instelling === undefined) return { besluiten: [] };
       const regels: (BesluitInDeLijst & { readonly doel: Doel })[] = [];
-      for (const a of await opslag.aangebodenAanvragen()) {
-        const stand = standVan({
-          toets: instelling.toets,
-          bekendgemaakt: false,
-          aangeboden: true,
-          uitkomst: a.uitkomst,
-        });
+      const aangeboden = await opslag.aangebodenAanvragen();
+      const verslagversies = await opslag.laatsteVerslagversies(aangeboden.map((a) => a.melding));
+      const zaaknummers = await opslag.zaaknummers(aangeboden.map((a) => a.melding));
+      for (const a of aangeboden) {
+        const stand = standVanAangeboden(a, instelling, verslagversies.get(a.melding));
         const doel = doelBij(medewerker, stand);
         if (doel === undefined || (stand !== 'wacht op toets' && stand !== 'wacht op vaststellen')) continue;
         regels.push({
           aanvraag: a.aanvraag,
           melding: a.melding,
+          zaaknummer: zaaknummers.get(a.melding) ?? '',
           voorziening: a.voorziening,
-          uitersteDatum: bepaalBeslistermijn(a.aanvraagdatum).einddatum,
+          uitersteDatum: beslistermijnOmTeTonen(a.aanvraagdatum).einddatum,
           stand,
           doel,
         });
       }
+      // Zonder uiterste datum onderaan, zoals in de werkvoorraad (ADR-0015).
+      const ONDERAAN = '9999-12-31';
       regels.sort(
-        (a, b) => a.uitersteDatum.localeCompare(b.uitersteDatum, 'en') || a.aanvraag.localeCompare(b.aanvraag, 'en'),
+        (a, b) =>
+          (a.uitersteDatum ?? ONDERAAN).localeCompare(b.uitersteDatum ?? ONDERAAN, 'en') ||
+          a.aanvraag.localeCompare(b.aanvraag, 'en'),
       );
       for (const r of regels) await opslag.schrijfAudit(this.#regel(medewerker, r.doel)('raadplegen', r.aanvraag));
       return {
-        besluiten: regels.map(({ aanvraag, melding, voorziening, uitersteDatum, stand }) => ({
+        besluiten: regels.map(({ aanvraag, melding, zaaknummer, voorziening, uitersteDatum, stand }) => ({
           aanvraag,
           melding,
+          zaaknummer,
           voorziening,
           uitersteDatum,
           stand,
@@ -170,33 +189,30 @@ export class Besluiten {
   }
 
   /** Goedkeuren (handeling `toetsen`): daarna wacht de conceptbeschikking op vaststellen. */
-  async keurGoed(
-    medewerker: Medewerker,
-    aanvraagId: string,
-    invoer: { readonly versie?: number | undefined },
-  ): Promise<Besluit> {
-    return this.#toets(medewerker, aanvraagId, 'toetsen', invoer.versie, 'goedgekeurd', null);
+  async keurGoed(medewerker: Medewerker, aanvraagId: string, invoer: GezieneVersies): Promise<Besluit> {
+    return this.#toets(medewerker, aanvraagId, 'toetsen', invoer, 'goedgekeurd', null);
   }
 
-  /** Terugsturen, met een reden die niet leeg mag zijn (V-E21). De beslistermijn loopt door (V-E20). */
+  /** Terugsturen, met een reden die niet leeg mag zijn (GC-149). De beslistermijn loopt door (GC-148). */
   async stuurTerug(
     medewerker: Medewerker,
     aanvraagId: string,
-    invoer: { readonly versie?: number | undefined; readonly reden?: string | undefined },
+    invoer: GezieneVersies & { readonly reden?: string | undefined },
   ): Promise<Besluit> {
-    return this.#toets(medewerker, aanvraagId, 'terugsturen', invoer.versie, 'teruggestuurd', invoer.reden ?? '');
+    return this.#toets(medewerker, aanvraagId, 'terugsturen', invoer, 'teruggestuurd', invoer.reden ?? '');
   }
 
   /**
    * De volgorde (R-029): de rol (403); de aanvraag bestaat (404); de gemeente toetst (422 `geen toets in deze
-   * gemeente`); de stand is `wacht op toets` en de versie is die de toetser zag (409); niet de eigen zaak (422 `eigen
-   * zaak`); bij terugsturen een reden (422). Elke weigering met `<handeling> geweigerd`.
+   * gemeente`); de stand is `wacht op toets`, en de versies van het concept en het verslag zijn die de toetser zag
+   * (409); niet de eigen zaak (422 `eigen zaak`); bij terugsturen een reden (422). Elke weigering met `<handeling>
+   * geweigerd`.
    */
   async #toets(
     medewerker: Medewerker,
     aanvraagId: string,
     handeling: 'toetsen' | 'terugsturen',
-    versie: number | undefined,
+    gezien: GezieneVersies,
     uitkomst: Toetsuitkomst,
     reden: string | null,
   ): Promise<Besluit> {
@@ -230,10 +246,18 @@ export class Besluiten {
             if (dossier.instelling.toets === 'nooit') {
               return { weigering: new BeschikkingGeweigerd('geen toets in deze gemeente') };
             }
+            if (dossier.stand === 'ingetrokken') return { weigering: new StandVeranderd('ingetrokken') };
+            // Vóór de andere standen: de toetser hoort wat er veranderde, en niet alleen "niet in deze stand".
+            if (dossier.vervallenDoor !== null) return { weigering: new StandVeranderd(dossier.vervallenDoor) };
             if (dossier.stand !== 'wacht op toets' || dossier.laatste === undefined) {
               return { weigering: new StandVeranderd('niet in deze stand') };
             }
-            if (versie !== dossier.laatste.volgnummer) return { weigering: new StandVeranderd('concept veranderd') };
+            if (gezien.versie !== dossier.laatste.volgnummer) {
+              return { weigering: new StandVeranderd('concept veranderd') };
+            }
+            if (!zagLaatsteVerslag(gezien.verslagversie, dossier.verslag?.versie)) {
+              return { weigering: new StandVeranderd('verslag veranderd') };
+            }
             if (isEigenZaak(medewerker.id, dossier.voorbereiders)) {
               return { weigering: new BeschikkingGeweigerd('eigen zaak') };
             }
@@ -264,11 +288,12 @@ export class Besluiten {
 
   async #beeld(medewerker: Medewerker, opslag: Beschikkingopslag, dossier: Dossier): Promise<Besluit> {
     if (dossier.laatste === undefined || dossier.stand === null) throw new Error('Een besluit zonder concept');
-    const verslag = await opslag.laatsteVerstrekteVersie(dossier.aanvraag.melding);
+    const { verslag } = dossier;
     return {
+      zaaknummer: dossier.zaaknummer,
       aanvraag: aanvraagInBeschikking(dossier.aanvraag),
       stand: dossier.stand,
-      vast: blokkenVoor(medewerker.gemeente, dossier, verslag),
+      vast: blokkenVoor(medewerker.gemeente, dossier),
       concept: conceptInBeschikking(dossier.laatste),
       verslag:
         verslag === undefined
@@ -283,6 +308,8 @@ export class Besluiten {
                 herkomst,
               })),
             },
+      openCorrectieverzoeken: await opslag.aantalOpenCorrectieverzoeken(dossier.aanvraag.melding),
+      kanaal: doelBij(medewerker, dossier.stand) === NEMEN ? await kanaalVan(opslag, dossier) : null,
     };
   }
 

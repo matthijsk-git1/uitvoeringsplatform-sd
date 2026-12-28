@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Status } from '../domain/status.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { MeldingOppakken, OPGEPAKT_VELDEN, OppakkenNietMogelijk } from './melding-oppakken.js';
 import type { MeldingGegevens, StatusWijziging } from './poorten.js';
 import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const fatima = { id: 'u-fatima', gemeente: vlietdorp, rollen: ['consulent'] };
@@ -52,6 +53,7 @@ function opzet(meldingen: MeldingGegevens[], opties: { gelijktijdigGewijzigd?: b
 
 const melding = (id: string, status: Status, toegewezenAan: string | null = 'u-fatima'): MeldingGegevens => ({
   id,
+  zaaknummer: zaaknummerBij(id),
   meldingsdatum: '2026-11-02',
   toegewezenAan,
   status,
@@ -108,7 +110,14 @@ describe('melding oppakken (R-004)', () => {
 
   it('GC-015: oppakken verandert de termijn niet: einddatum 2026-11-23 en let op, voor en na', async () => {
     const { oppakken, werkvoorraad } = opzet([
-      { id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: 'u-fatima', status: 'nieuw', team: 'standaard' },
+      {
+        id: 'M-3',
+        zaaknummer: '2027-000003',
+        meldingsdatum: '2026-10-12',
+        toegewezenAan: 'u-fatima',
+        status: 'nieuw',
+        team: 'standaard',
+      },
     ]);
     const m3 = async () =>
       (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen.find((m) => m.id === 'M-3');

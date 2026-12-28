@@ -8,7 +8,11 @@
 #     en alleen het portaal bij de BFF van het portaal, waarop VERTROUWDE_PROXY_HOPS rust, ADR-0026;
 #     alleen de kennisgever bij Mailpit, en de kennisgever alleen naar postgres en Mailpit, ADR-0031;
 #     de ketenverzender alleen naar postgres, ADR-0038;
+#     het betaalproces alleen naar postgres en het nagebootste financiële systeem, en niemand anders bij dat systeem, ADR-0049;
 #     de herstelpod van herstel.sh alleen naar postgres, ADR-0021, aanvulling 2026-11-14);
+#   - de pod van vernietig.sh komt alleen bij postgres en de objectopslag en krijgt alleen het wachtwoord van de rol
+#     vernietiger_<gemeente> van de ene gemeente en, bij een echte run, de sleutel beheer van de objectopslag
+#     (ADR-0041, opties 3A, 4A en 6A);
 #   - Mailpit spreekt SMTP alleen met TLS (ADR-0031);
 #   - Pod Security restricted weigert een pod met meer rechten;
 #   - de images zijn ondertekend door de bouwidentiteit, en cosign verify weigert een andere
@@ -40,7 +44,7 @@ echo "== NetworkPolicies (open of dicht, gezien vanuit de pod)"
 # volgorde (getest in scripts/ci/test-netwerkcontroles.sh).
 netwerkcontroles
 
-echo "== De herstelpod: alleen naar postgres (ADR-0021, aanvulling 2026-11-14)"
+echo "== De herstelpod: alleen naar postgres en de objectopslag (ADR-0021, aanvulling 2026-11-14; ADR-0041)"
 # Een pod zoals herstel.sh hem start (gedeeld.sh), met een sonde in plaats van herstel-cli. Hij leeft alleen zo
 # lang als de sonde. Per doel open of dicht, op één regel. Het beleid voor uitgaand verkeer van een verse pod is niet
 # meteen actief [A]: de sonde (herstel-sonde.mjs) herhaalt de ronde tot de uitkomst klopt en meldt daarna wat er is.
@@ -48,7 +52,7 @@ echo "== De herstelpod: alleen naar postgres (ADR-0021, aanvulling 2026-11-14)"
 # doel open, dan faalt de controle (ADR-0021, aanvulling 2026-12-02; getest in scripts/ci/test-herstel-sonde.mjs).
 # herstelpod_uitkomst (netwerkcontroles.sh) leest de uitvoer; zonder uitkomst toont ze wat kubectl en de pod zeiden.
 herstel_sonde=$(cat scripts/cluster/herstel-sonde.mjs)
-herstel_verwacht="open dicht dicht dicht"
+herstel_verwacht="open dicht open dicht"
 herstel_pod="herstel-sonde-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
 herstel_log=$(k -n "$NS" run "$herstel_pod" -i --rm --quiet --restart=Never --image="$(api_image)" \
   --override-type=strategic --overrides="$(herstelpod_overrides "$herstel_pod" "$(api_image)" \
@@ -57,6 +61,38 @@ herstel_log=$(k -n "$NS" run "$herstel_pod" -i --rm --quiet --restart=Never --im
   </dev/null 2>&1 || true)
 herstelpod_uitkomst "herstelpod -> postgres:5432, keycloak:8443, objectopslag:8443, api:3000" "$herstel_verwacht" \
   "$herstel_log"
+
+echo "== De pod die vernietigt: alleen naar postgres en de objectopslag, met alleen de eigen geheimen (ADR-0041)"
+# Een pod zoals vernietig.sh hem start (gedeeld.sh), met dezelfde sonde als de herstelpod in plaats van het commando.
+vernietig_verwacht="open dicht open dicht"
+vernietig_pod="vernietig-sonde-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
+vernietig_log=$(k -n "$NS" run "$vernietig_pod" -i --rm --quiet --restart=Never --image="$(api_image)" \
+  --override-type=strategic --overrides="$(vernietigpod_overrides "$vernietig_pod" "$(api_image)" \
+  "$(jq -cn --arg c "$herstel_sonde" --arg v "$vernietig_verwacht" \
+    '["-e", $c, $v, "postgres:5432", "keycloak:8443", "objectopslag:8443", "api:3000"]')" vlietdorp ja)" \
+  </dev/null 2>&1 || true)
+herstelpod_uitkomst "pod die vernietigt -> postgres:5432, keycloak:8443, objectopslag:8443, api:3000" \
+  "$vernietig_verwacht" "$vernietig_log"
+# Welke geheimen de pod krijgt, alleen op naam: bij een echte run het wachtwoord van de rol van deze ene gemeente en
+# de sleutel beheer van de objectopslag; bij een proef alleen het wachtwoord. Nooit de beheerrol van postgres, de
+# wachtwoorden van de app of die van een andere gemeente.
+toon_geheimen='["-e","console.log(\"geheimen \" + Object.keys(process.env).filter((n) => /PASSWORD|SECRET|GEHEIM/.test(n)).sort().join(\",\"))"]'
+vernietig_geheimen() { # ja of nee: met de sleutel van de objectopslag
+  local pod
+  pod="vernietig-omgeving-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
+  pod_uitvoer "$pod" "$(vernietigpod_overrides "$pod" "$(api_image)" "$toon_geheimen" vlietdorp "$1")" | sed -n 's/^geheimen //p'
+}
+herstel_geheimen() {
+  local pod
+  pod="herstel-omgeving-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
+  pod_uitvoer "$pod" "$(herstelpod_overrides "$pod" "$(api_image)" "$toon_geheimen")" | sed -n 's/^geheimen //p'
+}
+verwacht "de pod die vernietigt krijgt bij een echte run alleen de eigen rol en de sleutel beheer van de objectopslag" \
+  "OBJECTOPSLAG_BEHEER_PASSWORD,VERNIETIGER_VLIETDORP_PASSWORD" "$(vernietig_geheimen ja)"
+verwacht "de pod die vernietigt krijgt bij een proef alleen de eigen rol" \
+  "VERNIETIGER_VLIETDORP_PASSWORD" "$(vernietig_geheimen nee)"
+verwacht "de herstelpod krijgt van de objectopslag alleen de sleutel die het vernietigingsregister leest (ADR-0041)" \
+  "OBJECTOPSLAG_REGISTER_PASSWORD" "$(herstel_geheimen | tr ',' '\n' | grep '^OBJECTOPSLAG_' | tr '\n' ',' | sed 's/,$//')"
 
 echo "== Mailpit: SMTP alleen met TLS (ADR-0031)"
 # Vanuit de kennisgever: met TLS en de CA van het cluster (NODE_EXTRA_CA_CERTS) groet Mailpit met 220;
@@ -147,7 +183,6 @@ verwacht "eigen image (API), attestatie van $BOUW_IDENTITEIT" toegelaten "$(toeg
 verwacht "eigen image zonder attestatie" geweigerd "$(toegang proef-zonder "$(proefimage zonder)")"
 
 # Een tweede identiteit in dezelfde realm: Fulcio geeft haar een certificaat, het cluster niet.
-geheim_uit() { k -n "$NS" get secret "$1" -o jsonpath="{.data.$2}" | base64 -d; }
 beheertoken=$(keycloak_beheertoken "$(geheim_uit keycloak-beheer KEYCLOAK_ADMIN_USER)" "$(geheim_uit keycloak-beheer KEYCLOAK_ADMIN_PASSWORD)")
 if [ -z "$(kc "$KEYCLOAK/admin/realms/bouw/clients?clientId=ander" | jq -r '.[0].id // empty')" ]; then
   kc -X POST "$KEYCLOAK/admin/realms/bouw/clients" -d '{"clientId":"ander","enabled":true,"publicClient":false,

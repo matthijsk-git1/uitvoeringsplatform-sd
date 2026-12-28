@@ -14,6 +14,7 @@
 // - R-030: de beschikking wordt bekendgemaakt door toezending aan de aanvrager (art. 3:41 lid 1) [F]; met instemming
 //   is het bericht `beschikking` die toezending (art. 2:8, 2:19 onder b) [A] (besluit 9 van briefing E; ADR-0037). De
 //   inhoud maakt de context wmo-aanvraag.
+// - R-048: trok de cliënt de aanvraag in, dan bevestigt het bericht `aanvraag ingetrokken` dat [P] (ADR-0045).
 
 export const BERICHTSOORTEN = [
   'ontvangstbevestiging',
@@ -21,6 +22,7 @@ export const BERICHTSOORTEN = [
   'verslag',
   'ontvangstbevestiging aanvraag',
   'beschikking',
+  'aanvraag ingetrokken',
 ] as const;
 export type Berichtsoort = (typeof BERICHTSOORTEN)[number];
 
@@ -63,38 +65,3 @@ export const VOORKEUR_OPNIEUW_INSTELLEN = {
     'Stel die opnieuw in onder Berichten, bij "E-mail als er een bericht klaarstaat". ' +
     'Tot u dat doet, sturen we u geen e-mail als er een nieuw bericht voor u klaarstaat.',
 } as const;
-
-/** [P] Een e-mailadres: niet leeg, hoogstens 254 tekens (RFC 5321), één @ met tekst ervoor en erna, geen spaties. */
-const ADRES = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-export const MAX_ADRES = 254;
-
-export interface Kennisgevingvoorkeur {
-  /** Null als de inwoner geen adres opgaf. */
-  readonly adres: string | null;
-  readonly wilKennisgeving: boolean;
-}
-
-/**
- * Toetst een voorkeur: een kennisgeving willen kan alleen met een adres; afmelden mag zonder. De fout noemt
- * het adres zelf nooit.
- */
-export function toetsVoorkeur(invoer: {
-  readonly adres?: string | null | undefined;
-  readonly wilKennisgeving?: boolean | undefined;
-}):
-  | { readonly geldig: true; readonly voorkeur: Kennisgevingvoorkeur }
-  | { readonly geldig: false; readonly fout: string } {
-  if (invoer.wilKennisgeving === undefined) return { geldig: false, fout: 'kies of u een kennisgeving wilt' };
-  const adres = invoer.adres?.trim() ?? '';
-  if (adres !== '' && (adres.length > MAX_ADRES || !ADRES.test(adres))) {
-    return { geldig: false, fout: 'geen geldig e-mailadres' };
-  }
-  if (invoer.wilKennisgeving && adres === '') return { geldig: false, fout: 'een kennisgeving vraagt een e-mailadres' };
-  return { geldig: true, voorkeur: { adres: adres === '' ? null : adres, wilKennisgeving: invoer.wilKennisgeving } };
-}
-
-/**
- * Zonder opgegeven voorkeur: geen adres, en de wettelijke standaard dat de inwoner een kennisgeving krijgt
- * (art. 2:10 lid 1), die zonder adres niet te versturen is.
- */
-export const GEEN_VOORKEUR: Kennisgevingvoorkeur = { adres: null, wilKennisgeving: true };

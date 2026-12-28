@@ -3,11 +3,13 @@ import {
   berichten,
   berichtenMetVerslag,
   berichtenNaHerstel,
+  berichtenVanDrieDomeinen,
+  berichtenVanTweeDomeinen,
   geenBerichten,
 } from '../../../apps/portaal/src/voorbeelden/berichten.ts';
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import { kennisgeving, kennisgevingNaHerstel } from '../../../apps/portaal/src/voorbeelden/kennisgeving.ts';
-import { type Antwoord, ok, type Scherm } from '../scherm.ts';
+import { type Antwoord, nietGevonden, ok, type Scherm } from '../scherm.ts';
 
 // De berichten van de gemeente (R-021) en de e-mail als er een bericht klaarstaat (Awb 2:10, ADR-0031). Na een herstel
 // uit een back-up vraagt het portaal de keuze voor e-mail opnieuw in te stellen (KG9).
@@ -37,11 +39,33 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('link', { name: /^Verslag van het onderzoek van / }).first(),
     },
     {
+      naam: 'twee-domeinen',
+      beschrijving: 'Berichten van de Wmo en van Jeugd in één lijst, zonder naam van het kind',
+      adres: '/berichten',
+      bff: { [BERICHTEN]: ok(berichtenVanTweeDomeinen), [VOORKEUR]: ok(kennisgeving) },
+      klaar: (pagina) => pagina.getByRole('link', { name: /^Besluit op uw aanvraag voor jeugdhulp van / }),
+    },
+    {
+      naam: 'drie-domeinen',
+      beschrijving: 'Ook berichten over bijzondere bijstand (R-060, R-063 en R-068 van inkomen)',
+      adres: '/berichten',
+      bff: { [BERICHTEN]: ok(berichtenVanDrieDomeinen), [VOORKEUR]: ok(kennisgeving) },
+      klaar: (pagina) =>
+        pagina.getByRole('link', { name: /^Ontvangstbevestiging van uw aanvraag voor bijzondere bijstand van / }),
+    },
+    {
       naam: 'geen-berichten',
       beschrijving: 'Nog geen berichten',
       adres: '/berichten',
       bff: { [BERICHTEN]: ok(geenBerichten), [VOORKEUR]: ok(kennisgeving) },
       klaar: (pagina) => pagina.getByText('Er zijn nog geen berichten.'),
+    },
+    {
+      naam: 'nog-geen-zaak',
+      beschrijving: 'Nog geen melding of aanvraag: waar en wanneer het e-mailadres gevraagd wordt',
+      adres: '/berichten',
+      bff: { [BERICHTEN]: ok(geenBerichten), [VOORKEUR]: nietGevonden },
+      klaar: (pagina) => pagina.getByText(/Bij uw eerste melding of aanvraag vragen wij uw e-mailadres/),
     },
     {
       naam: 'na-herstel',

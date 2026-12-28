@@ -6,16 +6,20 @@
 // afhandelde. Eigenaar en status worden niet opgeslagen (migratie 0018).
 //
 // De taak `retourbericht` (R-032 van wmo-aanvraag; ADR-0038, optie 6A; migratie 0034) ontstaat als de aanbieder een
-// toewijzingsbericht afkeurt of het retourbericht uitblijft. Ze noemt de aanleiding en bij een afkeur de retourcodes,
+// toewijzingsbericht afkeurt, het retourbericht uitblijft, of het bericht na de retourtermijn nog door geen keten is
+// aangenomen (`niet verzonden`; migratie 0042). Ze noemt de aanleiding en bij een afkeur de retourcodes,
 // niets van de cliënt. [P] Ook bij een afgeronde melding telt een open taak: ze blijft bij de consulent van de melding.
 //
-// Van de taak `mogelijke dubbele persoon` ziet de consulent alleen dat ze er is: niets van de persoon of de kandidaat,
-// tot V7 in R-006 besloten is (plan-vervolg-in-sporen.md, besluit 4). Een `Taak` heeft daarom geen veld voor die twee.
+// Van de taak `mogelijke dubbele persoon` staat in een lijst alleen dat ze er is: niets van de persoon of de kandidaat (R-006). Een `Taak`
+// heeft daarom geen veld voor die twee. Vergelijken is een eigen vraag met een eigen auditregel (`dubbele-persoon-beoordelen.ts`).
 
 export const TAAKSOORTEN = ['mogelijke dubbele persoon', 'overdracht', 'correctieverzoek', 'retourbericht'] as const;
 
-/** Waarom een taak `retourbericht` ontstond (R-032): het retourbericht keurde af, of het bleef uit. */
-export const AANLEIDINGEN_RETOURTAAK = ['afgekeurd', 'uitgebleven'] as const;
+/**
+ * Waarom een taak `retourbericht` ontstond (R-032): het retourbericht keurde af, het bleef uit, of het bericht zelf
+ * is na de retourtermijn nog niet verzonden (alleen transportfouten).
+ */
+export const AANLEIDINGEN_RETOURTAAK = ['afgekeurd', 'uitgebleven', 'niet verzonden'] as const;
 export type AanleidingRetourtaak = (typeof AANLEIDINGEN_RETOURTAAK)[number];
 
 /** Wat een taak `retourbericht` noemt: de aanleiding en, bij een afkeur, de retourcodes van de keten. */
@@ -29,7 +33,11 @@ export function alsRetourtaak(aanleiding: string | null, retourcodes: readonly s
   return bekend === undefined ? null : { aanleiding: bekend, retourcodes: [...(retourcodes ?? [])] };
 }
 
-export type Taaksoort = (typeof TAAKSOORTEN)[number];
+// Afgeleid, nooit opgeslagen in `taak`: een teruggestuurd besluit, een aangeboden besluit waarna de gemeente de toets of de
+// ondertekening wijzigde of het product stopte (R-028 van wmo-aanvraag; de consulent merkt dat anders niet), en een vastgesteld besluit dat op de post moet (R-030 van
+// wmo-aanvraag).
+export type Taaksoort =
+  (typeof TAAKSOORTEN)[number] | 'besluit teruggestuurd' | 'besluit opnieuw aanbieden' | 'besluit versturen';
 
 export interface OpgeslagenTaak {
   readonly id: string;
@@ -62,6 +70,18 @@ export function taakVan(taak: OpgeslagenTaak, toegewezenAan: string | null): Taa
     status: taak.afgehandeld === null ? 'open' : 'afgehandeld',
     eigenaar: taak.afgehandeld === null ? toegewezenAan : taak.afgehandeld.door,
   };
+}
+
+/**
+ * R-010 (AUD-067): alleen de laatste overdracht is een open taak. Een nieuwe laat een oudere die niemand afhandelde vervallen; dat volgt uit de
+ * volgorde en staat nergens (ADR-0029, aanvulling 2026-12-25). `taken` staan op volgorde van ontstaan. In SQL: `nietVervallen` in
+ * `adapters/database/open-taak.ts`.
+ */
+export function zonderVervallenOverdracht<T extends Pick<OpgeslagenTaak, 'soort' | 'afgehandeld'>>(
+  taken: readonly T[],
+): T[] {
+  const laatste = taken.findLast((t) => t.soort === 'overdracht');
+  return taken.filter((t) => t.soort !== 'overdracht' || t.afgehandeld !== null || t === laatste);
 }
 
 export function alsTaaksoort(waarde: string): Taaksoort {

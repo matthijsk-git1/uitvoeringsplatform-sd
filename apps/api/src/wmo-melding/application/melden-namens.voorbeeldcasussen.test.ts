@@ -12,11 +12,13 @@ import { EigenMeldingenBekijken, type PortaalLezer } from './eigen-zaak-inzien.j
 import { EigenVerslagInzien } from './eigen-verslag-inzien.js';
 import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
-import { type Inwoner, MeldingIndienen } from './melding-indienen.js';
+import { MeldingIndienen } from './melding-indienen.js';
+import { type Inwoner } from '../../personen/application/inwoner.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { NietVerstrekt } from './niet-verstrekt.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
 import { VerslagVerstrekken } from './verslag-verstrekken.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 // Golden cases GC-109 t/m GC-111: melden namens een ander, en wat daarna wel en niet bij de cliënt hoort (R-007,
 // R-014; ADR-0024 P3). Gemeente Vlietdorp; ID's synthetisch [A]. Peildatum 2026-11-16 (maandag). Personen uit de
@@ -50,7 +52,6 @@ function melden(p1: NieuwePersoon, p2: NieuwePersoon) {
     new PersoonKoppelen(new GesimuleerdeBrp({}), volgende),
     volgende,
     () => tijdstip,
-    'standaard',
   );
   // Het portaal leest uit dezelfde opslag: wie wie is, en wie welke rol heeft bij welke melding.
   const rollenBij = (melding: string, persoon: string) =>
@@ -62,7 +63,7 @@ function melden(p1: NieuwePersoon, p2: NieuwePersoon) {
     meldingenAlsCliënt: async (_g, persoon) =>
       opslag.meldingen
         .filter((m) => rollenBij(m.id, persoon).includes('cliënt'))
-        .map(({ id, meldingsdatum, status }) => ({ id, meldingsdatum, status })),
+        .map(({ id, meldingsdatum, status }) => ({ id, zaaknummer: zaaknummerBij(id), meldingsdatum, status })),
   };
   return { opslag, indienen, lezer };
 }
@@ -133,7 +134,14 @@ describe('melden namens een ander (golden cases GC-109 t/m GC-111)', () => {
   it('GC-110: de cliënt leest het verslag bij een melding die een ander namens hem deed; de melder namens krijgt 404', async () => {
     const opslag = new GeheugenVerslagopslag();
     opslag.meldingen = [
-      { id: 'M-1', meldingsdatum: '2026-11-02', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+      {
+        id: 'M-1',
+        zaaknummer: '2027-000001',
+        meldingsdatum: '2026-11-02',
+        toegewezenAan: 'C-15',
+        status: 'in behandeling',
+        team: 'T-V1',
+      },
     ];
     opslag.cliënten.set('M-1', 'P-1');
     opslag.instemmingen.add('P-1');
@@ -207,7 +215,14 @@ describe('melden namens een ander (golden cases GC-109 t/m GC-111)', () => {
     // Het verslag bij M-1, met de cliënt en de instemmingen zoals het melden ze vastlegde.
     const opslag = new GeheugenVerslagopslag();
     opslag.meldingen = [
-      { id: 'M-1', meldingsdatum: '2026-11-16', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+      {
+        id: 'M-1',
+        zaaknummer: '2027-000001',
+        meldingsdatum: '2026-11-16',
+        toegewezenAan: 'C-15',
+        status: 'in behandeling',
+        team: 'T-V1',
+      },
     ];
     for (const b of zaken.opslag.betrokkenheden) if (b.rol === 'cliënt') opslag.cliënten.set(b.melding, b.persoon);
     for (const i of zaken.opslag.instemmingen) opslag.instemmingen.add(i.persoon);

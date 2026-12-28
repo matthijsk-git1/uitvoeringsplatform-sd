@@ -1,10 +1,11 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
 import {
   raadplegingen,
   raadplegingenBijEenMeldingNamens,
+  raadplegingenBijTweeMeldingen,
   raadplegingenMetBesluit,
   raadplegingenMetVerstrekking,
 } from './voorbeelden/raadplegingen';
@@ -20,6 +21,12 @@ function opRaadplegingen() {
   render(<App />);
 }
 
+/** De kaarten: elk met een datum als kop en daarin de regels van die dag. */
+const dagen = (lijst: HTMLElement) =>
+  within(lijst)
+    .getAllByRole('listitem')
+    .filter((regel) => within(regel).queryByRole('heading', { level: 2 }) !== null);
+
 describe('wie zag mijn gegevens (P5, R-024)', () => {
   beforeEach(() => bff.ingelogd());
 
@@ -28,7 +35,7 @@ describe('wie zag mijn gegevens (P5, R-024)', () => {
     opRaadplegingen();
 
     const lijst = await screen.findByRole('list', { name: 'Wie uw gegevens zag' });
-    const regels = within(lijst).getAllByRole('listitem');
+    const regels = dagen(lijst);
     expect(regels).toHaveLength(raadplegingen.length);
 
     const eerste = regels[0] as HTMLElement;
@@ -36,13 +43,13 @@ describe('wie zag mijn gegevens (P5, R-024)', () => {
     expect(eerste.textContent).toContain('Consulent Wmo');
     expect(eerste.textContent).toContain('Bekeken, 2 keer');
     expect(eerste.textContent).toContain('het onderzoek naar uw situatie');
-    expect(eerste.textContent).toContain('Uw melding van 20 oktober 2026');
+    expect(eerste.textContent).toContain('Bij uw melding van 20 oktober 2026');
 
     // Een regel zonder melding (koppelen) heeft geen "Bij".
     const laatste = regels.at(-1) as HTMLElement;
     expect(laatste.textContent).toContain('Automatisch');
     expect(laatste.textContent).toContain('Vastgelegd, 1 keer');
-    expect(within(laatste).queryByText('Bij')).toBeNull();
+    expect(laatste.textContent).not.toContain('uw melding van');
     expect(bff.verzoeken.filter((v) => v.pad === '/api/portaal/raadplegingen')).toHaveLength(1);
   });
 
@@ -51,7 +58,7 @@ describe('wie zag mijn gegevens (P5, R-024)', () => {
     opRaadplegingen();
 
     expect(await screen.findByText('De persoon die namens u meldde')).toBeTruthy();
-    expect(screen.getByText('een melding namens u doen')).toBeTruthy();
+    expect(screen.getByText('Waarvoor: een melding namens u doen')).toBeTruthy();
   });
 
   it('na een besluit: wie het controleerde en wie het nam, in gewone taal en zonder naam (R-029, R-030)', async () => {
@@ -65,20 +72,55 @@ describe('wie zag mijn gegevens (P5, R-024)', () => {
     expect(within(lijst).getByText(/het besluit op uw aanvraag controleren/)).toBeTruthy();
   });
 
-  it('V-K13: de verstrekking aan de aanbieder: automatisch, met de naam van de aanbieder en het doel (R-031)', async () => {
+  it('GC-170: de verstrekking aan de aanbieder: automatisch, met de naam van de aanbieder en het doel (R-031)', async () => {
     bff.routes[LIJST] = () => ({ status: 200, lichaam: raadplegingenMetVerstrekking });
     opRaadplegingen();
 
     const lijst = await screen.findByRole('list', { name: 'Wie uw gegevens zag' });
-    const eerste = within(lijst).getAllByRole('listitem')[0];
-    if (eerste === undefined) throw new Error('Geen regel in de lijst');
+    const [eersteDag] = dagen(lijst);
+    if (eersteDag === undefined) throw new Error('Geen dag in de lijst');
+    // Drie raadplegingen op één dag: de datum staat er één keer boven (AUD-063).
+    expect(within(lijst).getAllByRole('heading', { level: 2, name: '24 november 2026' })).toHaveLength(1);
+    const [eerste, tweede, derde, ...rest] = within(eersteDag).getAllByRole('listitem');
+    if (eerste === undefined || tweede === undefined) throw new Error('Geen twee regels op de eerste dag');
+    expect(derde).toBeDefined();
+    expect(rest).toEqual([]);
     expect(within(eerste).getByText('Automatisch')).toBeTruthy();
     expect(within(eerste).getByText('Verstrekt aan Aanbieder Vlietdorp (synthetisch), 1 keer')).toBeTruthy();
     expect(within(eerste).getByText(/aan de zorgaanbieder geven die de voorziening levert/)).toBeTruthy();
     // De toewijzing vastleggen noemt de aanbieder niet.
-    const tweede = within(lijst).getAllByRole('listitem')[1];
-    if (tweede === undefined) throw new Error('Geen tweede regel in de lijst');
     expect(within(tweede).getByText('Vastgelegd, 1 keer')).toBeTruthy();
+  });
+
+  it('meer dan één melding: kiezen voor welke, zonder de lijst opnieuw op te halen (AUD-063)', async () => {
+    bff.routes[LIJST] = () => ({ status: 200, lichaam: raadplegingenBijTweeMeldingen });
+    opRaadplegingen();
+
+    const lijst = await screen.findByRole('list', { name: 'Wie uw gegevens zag' });
+    expect(dagen(lijst)).toHaveLength(4);
+    const keuze = screen.getByRole('combobox', { name: 'Toon' });
+    expect(
+      within(keuze)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Alles', 'Alleen uw melding van 7 november 2026', 'Alleen uw melding van 20 oktober 2026']);
+
+    fireEvent.change(keuze, { target: { value: '2026-11-07' } });
+    const over = dagen(screen.getByRole('list', { name: 'Wie uw gegevens zag' }));
+    expect(over).toHaveLength(1);
+    expect(over[0]?.textContent).toContain('Bij uw melding van 7 november 2026');
+    expect(over[0]?.textContent).not.toContain('20 oktober');
+    expect(bff.verzoeken.filter((v) => v.pad === '/api/portaal/raadplegingen')).toHaveLength(1);
+
+    fireEvent.change(keuze, { target: { value: '' } });
+    expect(dagen(screen.getByRole('list', { name: 'Wie uw gegevens zag' }))).toHaveLength(4);
+  });
+
+  it('één melding: dan is er niets te kiezen', async () => {
+    bff.routes[LIJST] = () => ({ status: 200, lichaam: raadplegingen });
+    opRaadplegingen();
+    await screen.findByRole('list', { name: 'Wie uw gegevens zag' });
+    expect(screen.queryByRole('combobox')).toBeNull();
   });
 
   it('wat er niet staat: namen, de eigen handelingen en de reservekopieën (WZ1, WZ5, WZ7)', async () => {
@@ -92,6 +134,17 @@ describe('wie zag mijn gegevens (P5, R-024)', () => {
       screen.getByText('De gemeente maakt reservekopieën van alle gegevens; die staan ook niet in deze lijst.'),
     ).toBeTruthy();
     expect(screen.getByText('Klopt er iets niet? Neem contact op met de gemeente.')).toBeTruthy();
+  });
+
+  it('zegt ronduit dat jeugdhulp er niet in staat, ook bij een lege lijst (AUD-035)', async () => {
+    bff.routes[LIJST] = () => ({ status: 200, lichaam: [] });
+    opRaadplegingen();
+
+    await screen.findByText('Er staat nog niets in de lijst.');
+    expect(
+      screen.getByText('Wie een aanvraag voor jeugdhulp bekeek of behandelde, staat niet in deze lijst.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/nog niet volledig/)).toBeNull();
   });
 
   it('een lege lijst', async () => {

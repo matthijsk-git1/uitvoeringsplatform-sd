@@ -7,7 +7,7 @@ import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 import { VerslagController } from '../adapters/http/verslag.controller.js';
 import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js';
 import { correctiestatus } from '../domain/correctie.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { taakVan } from '../domain/taak.js';
 import { LETTERS, type Onderwerp } from '../domain/verslag.js';
 import { ConceptVeranderd } from './concept-veranderd.js';
@@ -40,7 +40,14 @@ const invoer = (a: string) =>
 function opzet() {
   const opslag = new GeheugenVerslagopslag();
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   opslag.cliënten.set('M-1', 'P-1');
   opslag.instemmingen.add('P-1');
@@ -56,13 +63,13 @@ const sla = (opslag: GeheugenVerslagopslag, tijdstip: string, a: string) =>
     opslag,
     () => tijdstip,
     () => 'V-1',
-  ).bijwerken(C15, 'M-1', invoer(a));
+  ).bijwerken(C15, 'M-1', invoer(a), opslag.concepten.get('V-1')?.conceptversie ?? null);
 
 /** De route van het verslag, zoals in concept-veranderd.test.ts. */
 function routes(opslag: GeheugenVerslagopslag, nu: string) {
   const klok = () => nu;
   return new VerslagController(
-    new ConceptInzien(opslag),
+    new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')),
     new ConceptBijwerken(opslag, klok, () => 'V-1'),
     new VerslagVerstrekken(opslag, klok),
     new CorrectieVerwerken(opslag, klok),
@@ -84,7 +91,16 @@ function meldingInzien(opslag: GeheugenVerslagopslag, peildatum: string) {
       inhoud: async (_g, id) => {
         const verslag = opslag.verslagen.get(id);
         const eerste = verslag ? opslag.versies.get(verslag)?.[0] : undefined;
-        return { hulpvraag: null, eersteVerstrekking: eerste?.verstrektOp ?? null, taken: [] };
+        return {
+          cliënt: null,
+          reactietijden: [],
+          correctietijden: [],
+          documenttijden: [],
+          hulpvraag: null,
+          eersteVerstrekking: eerste?.verstrektOp ?? null,
+          toewijzingen: [],
+          taken: [],
+        };
       },
     },
   );
@@ -234,7 +250,7 @@ describe('de versies van het verslag en concept veranderd (golden cases GC-089 t
     expect(opslag.versies.get('V-1')?.[0]?.onderwerpen).toEqual(
       zeven('Synthetisch: woont alleen, zoon komt dagelijks.'),
     );
-    const concept = await new ConceptInzien(opslag).inzien(C15, 'M-1');
+    const concept = await new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')).inzien(C15, 'M-1');
     expect(concept.versies.map((v) => [v.versie, v.status, v.verstrektAan])).toEqual([[1, 'verstrekt', 'P-1']]);
     const melding = await meldingInzien(opslag, '2026-10-26').inzien(C15, 'M-1');
     expect(melding.onderzoek.dag).toBe('2026-10-26');
@@ -289,7 +305,7 @@ describe('de versies van het verslag en concept veranderd (golden cases GC-089 t
     expect(String((weigering as ConflictException).getStatus())).toBe('409');
     expect((weigering as ConflictException).getResponse()).toMatchObject({ reden: 'concept veranderd' });
     expect(opslag.versies.get('V-1')).toEqual([{ ...versie1, onderwerpen: zeven('Synthetisch: woont alleen.') }]);
-    const concept = await new ConceptInzien(opslag).inzien(C15, 'M-1');
+    const concept = await new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')).inzien(C15, 'M-1');
     expect(concept.versies.map((v) => [v.versie, v.status])).toEqual([[1, 'verstrekt']]);
     const cv1 = opslag.correctieverzoeken.find((v) => v.id === 'CV-1');
     expect(cv1?.afhandeling).toBeNull();

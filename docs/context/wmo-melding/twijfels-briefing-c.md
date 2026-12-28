@@ -23,16 +23,16 @@
 - [Q] **Eindstatussen.** De caseload telt "niet `afgerond`". Kent het statusmodel meer
   eindstatussen (bijvoorbeeld ingetrokken of niet in behandeling genomen), dan moet de
   regel "niet in een eindstatus" worden.
-- [Q] **Afwezigheid.** Wie legt het vast, telt een halve dag, en wat als de vaste
-  wijkconsulent afwezig is? In GC-041 en GC-042 staat afwezigheid vast in de testdata.
-  Vervolgcase: wijk bekend, consulent afwezig → `niemand beschikbaar`.
+- [F] **Afwezigheid.** Beantwoord op 2026-12-24 (Matthijs, AUD-069): de teamleider legt haar vast, in hele dagen (R-009, GC-240
+  en GC-241). Is de vaste wijkconsulent afwezig, dan is de reden `niemand beschikbaar` (R-009).
 - [Q] **Wijkcode uit het adres.** Bepaalt het systeem de wijk uit het woonadres, dan is
   dat een raadpleging van een persoonsgegeven met doel `werk verdelen`. Eigen case.
 - [Q] **Gelijktijdig verdelen.** Twee meldingen die tegelijk binnenkomen kunnen allebei
   bij dezelfde "laagste" consulent landen. De telling moet per beslissing consistent
   zijn. Nog geen case.
-- [Q] **Signaal.** Wat als een team meer teamleiders heeft of geen? En wat als de regel
-  opnieuw draait: een tweede signaal of niet?
+- [Q] **Signaal.** Wat als een team meer teamleiders heeft of geen? ~~En wat als de regel
+  opnieuw draait: een tweede signaal of niet?~~ Nee: wat de regel al besloot, verdeelt het systeem niet opnieuw
+  (R-009, "Alsnog verdelen", 2026-12-25).
 - [Q] **Historische toegang.** In GC-047 blijft afgeronde melding `M-3` bij de afwezige
   `C-15`, en dus heeft `C-15` er nog toegang toe (T3). Is dat gewenst, of vervalt
   toegang na afronding? Dat is een besluit over T3, niet over verdelen.

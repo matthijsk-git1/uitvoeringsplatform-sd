@@ -1,6 +1,8 @@
+import type { Zaakkop } from './bff/werkvoorraad';
+import { type WmozaakInDeKop, WmoZaakkop } from './Zaakkop';
+import { ConceptVergelijken, sessieVerlopen, toegangVerloren } from './ConceptVergelijken';
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
@@ -9,7 +11,7 @@ import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { metPeildatum } from './adres';
+import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import { correctieverzoekAnker } from './anker';
 import { BffFout } from './bff/basis';
 import {
@@ -27,7 +29,8 @@ import {
   type Verwerken,
   verwerkCorrectie,
 } from './bff/verslag';
-import { tijdstip } from './opmaak';
+import { dagInNederland, tijdstip } from './opmaak';
+import { Opslagbalk, Schrijfindeling } from './Schrijfscherm';
 import {
   type Afhandeling,
   Correcties,
@@ -70,6 +73,7 @@ interface Invoer {
 type Stand =
   | { soort: 'laden' }
   | { soort: 'gevonden'; verslag: Verslag; invoer: Record<Letter, Invoer> }
+  | { soort: 'gesloten' }
   | { soort: 'niet gevonden' }
   | { soort: 'fout' };
 
@@ -146,6 +150,15 @@ function naDelen(verslag: Verslag, verstrekt: Verstrekt): Verslag {
 }
 
 /**
+ * Met het delen is het onderzoek uitgevoerd (R-013); loopt de beslistermijn al, dan blijft die staan. Op een peildatum
+ * van vóór die dag is het dat nog niet, net als in de API (R-002).
+ */
+const kopNaDelen = (kop: Zaakkop, verstrektOp: string, peildatum: string | undefined): Zaakkop =>
+  kop.termijn === 'onderzoekstermijn' && (peildatum === undefined || dagInNederland(verstrektOp) <= peildatum)
+    ? { ...kop, termijnstatus: 'onderzoek uitgevoerd' }
+    : kop;
+
+/**
  * Zet na de volgende render de focus op het eerste element dat er is, van de ID's in deze volgorde: een knop die dan
  * weer aan staat, of een veld met een fout. Is er geen van alle, dan op de kop van het scherm. Een knop die weggaat
  * terwijl hij de focus heeft, laat de focus anders op de pagina vallen (WCAG 2.4.3).
@@ -162,6 +175,7 @@ function useFocusNa(): (...elementIds: string[]) => void {
 
 /** De API beslist of je het verslag mag zien; niet toegewezen is hetzelfde als niet gevonden (ADR-0020). */
 export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string | undefined }) {
+  const [nieuw, zetNieuw] = useState<Verslag>();
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
   const [bericht, zetBericht] = useState<Bericht>(null);
   const [bezig, zetBezig] = useState(false);
@@ -175,10 +189,18 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
   const [correctiebericht, zetCorrectiebericht] = useState<Correctiebericht>(null);
   const focusNa = useFocusNa();
 
+  /** De kop van de zaak zoals ze bij het laatste ophalen was; opslaan en verwerken veranderen hem niet. */
+  const [zaak, zetZaak] = useState<WmozaakInDeKop>();
+  const haal = useCallback(async () => {
+    const verslag = await haalVerslag(id, peildatum);
+    if (verslag) zetZaak(verslag);
+    return verslag;
+  }, [id, peildatum]);
+
   /** Haalt het verslag (opnieuw) op en zet het formulier; geeft wat de API gaf, of undefined als dat niet lukte. */
   const laad = useCallback(async (): Promise<Verslag | undefined> => {
     try {
-      const verslag = await haalVerslag(id);
+      const verslag = await haal();
       zetStand(
         verslag ? { soort: 'gevonden', verslag, invoer: invoerVan(verslag.onderwerpen) } : { soort: 'niet gevonden' },
       );
@@ -187,7 +209,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       zetStand(fout instanceof BffFout && fout.status === 404 ? { soort: 'niet gevonden' } : { soort: 'fout' });
       return undefined;
     }
-  }, [id]);
+  }, [haal]);
 
   useEffect(() => {
     void laad();
@@ -212,20 +234,8 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
   const opSlot = stand.soort === 'gevonden' && naHetDelen(stand.verslag) && !heeftOpenVerzoek(stand.verslag);
   const alleenLezen = bezig || opSlot;
 
-  // #272: wie wegklikt met wijzigingen die nog niet zijn opgeslagen, krijgt de vraag van de browser of hij de pagina
-  // wil verlaten. Elke link en Uitloggen laden een nieuwe pagina (App.tsx heeft geen router), dus dit vangt ze allemaal,
-  // ook herladen en het tabblad sluiten. De tekst van die vraag kiest de browser. Dezelfde toets als "eerst opslaan".
   const wijzigingen = stand.soort === 'gevonden' && !opSlot && nietOpgeslagen(stand.verslag, stand.invoer);
-  useEffect(() => {
-    if (!wijzigingen) return;
-    const waarschuw = (gebeurtenis: BeforeUnloadEvent) => {
-      gebeurtenis.preventDefault();
-      // Oudere browsers vragen het pas met een `returnValue` die geen undefined is.
-      gebeurtenis.returnValue = true;
-    };
-    window.addEventListener('beforeunload', waarschuw);
-    return () => window.removeEventListener('beforeunload', waarschuw);
-  }, [wijzigingen]);
+  useWaarschuwBijVertrek(wijzigingen || nieuw !== undefined || Boolean(afhandeling?.uitleg));
 
   function wijzig(letter: Letter, wijziging: Partial<Invoer>) {
     if (alleenLezen) return;
@@ -236,15 +246,22 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
     );
   }
 
+  function sluitFormulier() {
+    zetAfhandeling(null);
+    zetStand({ soort: 'gesloten' });
+  }
+
   async function opslaan(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
-    if (stand.soort !== 'gevonden' || alleenLezen) return;
+    if (stand.soort !== 'gevonden' || alleenLezen || nieuw) return;
     zetBezig(true);
     zetBericht(null);
     zetDeelbericht(null);
+    zetCorrectiebericht(null);
     const uitkomst = await slaConceptOp(
       id,
       stand.verslag.onderwerpen.map(({ letter }) => verzoekVan(letter, stand.invoer[letter])),
+      stand.verslag.conceptversie,
     );
     if (uitkomst.uitkomst === 'opgeslagen') {
       // Wat de API bewaarde, zonder spaties aan begin en eind.
@@ -254,10 +271,38 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       // Wat bij delen leeg was, zegt het volgende delen opnieuw; na opslaan klopt het misschien niet meer.
       zetLeeg([]);
       zetOngeldig(null);
+    } else if (uitkomst.uitkomst === 'concept veranderd') {
+      try {
+        const actueel = await haal();
+        if (actueel) zetNieuw(actueel);
+        else sluitFormulier();
+      } catch (fout) {
+        if (sessieVerlopen(fout)) zetBericht({ soort: 'fout', tekst: foutbij({ uitkomst: 'sessie verlopen' }) });
+        else if (toegangVerloren(fout)) sluitFormulier();
+        else
+          zetBericht({
+            soort: 'fout',
+            tekst:
+              'Het concept is gewijzigd. Vergelijken lukt nu niet. Je invoer is niet opgeslagen. Probeer het opnieuw.',
+          });
+      }
+    } else if (uitkomst.uitkomst === 'niet gevonden') {
+      sluitFormulier();
     } else {
       zetBericht({ soort: 'fout', tekst: foutbij(uitkomst) });
     }
     zetBezig(false);
+  }
+
+  function gaVerder(actueel: Verslag, behoud: boolean) {
+    if (stand.soort !== 'gevonden') return;
+    zetStand({ soort: 'gevonden', verslag: actueel, invoer: behoud ? stand.invoer : invoerVan(actueel.onderwerpen) });
+    zetNieuw(undefined);
+    zetCorrectiebericht(null);
+    zetDelenstap('knop');
+    zetLeeg([]);
+    zetOngeldig(null);
+    focusNa('inhoud-a');
   }
 
   /** De knop Delen: eerst de vraag, of eerst opslaan als er iets op het scherm staat dat nog niet is opgeslagen. */
@@ -298,6 +343,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       zetStand((huidig) =>
         huidig.soort === 'gevonden' ? { ...huidig, verslag: naDelen(huidig.verslag, uitkomst.verstrekt) } : huidig,
       );
+      zetZaak((huidig) => huidig && { ...huidig, zaakkop: kopNaDelen(huidig.zaakkop, verstrektOp, peildatum) });
       zetDeelbericht({
         soort: 'gelukt',
         tekst: `Het verslag is gedeeld met de inwoner: versie ${versie}, op ${tijdstip(verstrektOp)}.`,
@@ -342,7 +388,8 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
 
   /** Verwerken of niet overnemen beginnen: de vraag, of het veld voor de uitleg. */
   function beginAfhandeling(verzoek: string, stap: Afhandeling['stap']) {
-    if (bezig) return;
+    // Een knop die uit staat, blijft klikbaar (aria-disabled): tijdens het vergelijken begint er niets nieuws.
+    if (bezig || nieuw) return;
     zetCorrectiebericht(null);
     zetAfhandeling({ verzoek, stap, uitleg: '', uitlegFout: false });
   }
@@ -359,22 +406,34 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
    * de consulent typte op het scherm staan; anders is het formulier op slot en staat er wat de API gaf. Lukt ophalen
    * niet (een fout, of 404), dan blijft het scherm zoals het was, met de invoer: anders ging die verloren, terwijl
    * verwerken juist stuurt wat op het scherm staat (review #251, M1). Geeft undefined als ophalen niet lukte.
+   *
+   * Is het concept intussen elders opgeslagen en wijkt de invoer daarvan af, dan vergelijkt de consulent eerst, zoals
+   * bij opslaan (AUD-021). Nam het scherm de nieuwe versie stil over, dan overschreef een gewone klik op Opslaan de
+   * tekst van de collega zonder dat die in beeld was geweest.
    */
-  async function herlaad(): Promise<Verslag | undefined> {
-    const invoer = stand.soort === 'gevonden' ? stand.invoer : undefined;
-    const opnieuw = await haalVerslag(id).catch(() => undefined);
+  async function herlaad(): Promise<{ verslag: Verslag; vergelijken: boolean } | undefined> {
+    if (stand.soort !== 'gevonden') return undefined;
+    const { verslag: vorige, invoer } = stand;
+    const opnieuw = await haal().catch(() => undefined);
     if (opnieuw === undefined) return undefined;
+    if (opnieuw.conceptversie !== vorige.conceptversie && nietOpgeslagen(opnieuw, invoer)) {
+      // De versies en de verzoeken zoals ze nu zijn; het concept zelf pas na de keuze van de consulent (`gaVerder`).
+      const { conceptversie, bijgewerkt, onderwerpen } = vorige;
+      zetStand({ soort: 'gevonden', verslag: { ...opnieuw, conceptversie, bijgewerkt, onderwerpen }, invoer });
+      zetNieuw(opnieuw);
+      return { verslag: opnieuw, vergelijken: true };
+    }
     zetStand({
       soort: 'gevonden',
       verslag: opnieuw,
-      invoer: invoer && heeftOpenVerzoek(opnieuw) ? invoer : invoerVan(opnieuw.onderwerpen),
+      invoer: heeftOpenVerzoek(opnieuw) ? invoer : invoerVan(opnieuw.onderwerpen),
     });
-    return opnieuw;
+    return { verslag: opnieuw, vergelijken: false };
   }
 
   /** Ja, verwerken: één aanroep met de zeven onderwerpen zoals ze op het scherm staan (R-017). */
   async function verwerk(verzoek: string) {
-    if (stand.soort !== 'gevonden' || bezig) return;
+    if (stand.soort !== 'gevonden' || bezig || nieuw) return;
     zetBezig(true);
     zetBericht(null);
     zetCorrectiebericht(null);
@@ -416,7 +475,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
 
   /** Niet overnemen, met deze uitleg: één aanroep. De API toetst de uitleg. */
   async function neemNietOver(verzoek: string) {
-    if (stand.soort !== 'gevonden' || bezig || afhandeling?.verzoek !== verzoek) return;
+    if (stand.soort !== 'gevonden' || bezig || nieuw || afhandeling?.verzoek !== verzoek) return;
     zetBezig(true);
     zetBericht(null);
     zetCorrectiebericht(null);
@@ -455,14 +514,18 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
     ...focus: string[]
   ) {
     if (uitkomst.uitkomst === 'concept veranderd') {
-      // Besluit B5 (#257): het concept is intussen elders opgeslagen. Opnieuw ophalen; staat het verzoek nog open, dan
-      // blijft de invoer op het scherm (`herlaad`), en zegt het scherm wat opnieuw verwerken dan doet.
+      // Besluit B5 (#257): het concept is intussen elders opgeslagen. Opnieuw ophalen en vergelijken (`herlaad`); de
+      // vergelijking neemt zelf de focus.
       const opnieuw = await herlaad();
       zetCorrectiebericht({
         soort: 'fout',
-        tekst: opnieuw ? CONCEPT_VERANDERD_VERWERKEN : nietAfgehandeldTekst(uitkomst),
+        tekst: opnieuw
+          ? opnieuw.vergelijken
+            ? CONCEPT_VERANDERD_VERGELIJKEN
+            : CONCEPT_VERANDERD_VERWERKEN
+          : nietAfgehandeldTekst(uitkomst),
       });
-      focusNa(...focus);
+      if (!opnieuw?.vergelijken) focusNa(...focus);
       return;
     }
     if (uitkomst.uitkomst === 'al afgehandeld' || uitkomst.uitkomst === 'onzeker') {
@@ -471,7 +534,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       const opnieuw = await herlaad();
       const nogOpen =
         opnieuw !== undefined &&
-        verzoekenVan(opnieuw).some(({ verzoek: v }) => v.id === verzoek && v.status === 'open');
+        verzoekenVan(opnieuw.verslag).some(({ verzoek: v }) => v.id === verzoek && v.status === 'open');
       if (opnieuw !== undefined && (uitkomst.uitkomst === 'al afgehandeld' || !nogOpen)) {
         if (!nogOpen) zetAfhandeling(null);
         zetCorrectiebericht({
@@ -481,7 +544,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
               ? 'Dit correctieverzoek was al afgehandeld; het verslag is opnieuw opgehaald.'
               : 'Er kwam geen duidelijk antwoord, maar het correctieverzoek is afgehandeld; het verslag is opnieuw opgehaald.',
         });
-        focusNa(AFGEHANDELD);
+        if (!opnieuw.vergelijken) focusNa(AFGEHANDELD);
         return;
       }
       // Lukte opnieuw ophalen niet, dan staat het scherm er nog zoals het was, met de invoer (`herlaad`). Opnieuw
@@ -494,22 +557,44 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
             ? 'Dit correctieverzoek was al afgehandeld, maar het verslag kon niet opnieuw worden opgehaald. Vernieuw de pagina om te zien hoe het is afgehandeld.'
             : 'Het is niet zeker of het correctieverzoek is afgehandeld: er kwam geen duidelijk antwoord, en het verslag kon niet opnieuw worden opgehaald. Je invoer staat nog op het scherm. Probeer het zo opnieuw: was het al afgehandeld, dan zegt het scherm dat.',
       });
-      focusNa(...focus);
+      if (!opnieuw?.vergelijken) focusNa(...focus);
       return;
     }
     zetCorrectiebericht({ soort: 'fout', tekst: nietAfgehandeldTekst(uitkomst) });
     focusNa(...focus);
   }
 
+  const opslaguitkomst = (
+    <>
+      {bericht?.soort === 'fout' && (
+        <Mededeling soort="fout" rol="alert">
+          {bericht.tekst}
+        </Mededeling>
+      )}
+      <div role="status">
+        {bericht?.soort === 'opgeslagen' && <Mededeling soort="info">Het concept is opgeslagen.</Mededeling>}
+      </div>
+    </>
+  );
+  const deeluitkomst = <Uitkomst bericht={deelbericht} id={GELUKT} />;
+  const correctieuitkomst = <Uitkomst bericht={correctiebericht} id={AFGEHANDELD} />;
+
   return (
     <>
-      <Paragraph>
-        <Link href={metPeildatum(`/meldingen/${encodeURIComponent(id)}`, peildatum)}>Terug naar de zaak</Link>
-      </Paragraph>
-      <Heading level={1} id={KOP} tabIndex={-1}>
-        Verslag van melding {id}
-      </Heading>
+      <WmoZaakkop
+        id={id}
+        peildatum={peildatum}
+        deel="Verslag"
+        geenToegang={stand.soort === 'niet gevonden' || stand.soort === 'gesloten'}
+        kopId={KOP}
+        zaak={stand.soort === 'gevonden' ? zaak : undefined}
+      />
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
+      {stand.soort === 'gesloten' && (
+        <Mededeling soort="fout" rol="alert">
+          Je hebt geen toegang meer tot deze melding. Het concept is niet opgeslagen.
+        </Mededeling>
+      )}
       {stand.soort === 'niet gevonden' && (
         <Mededeling soort="fout" rol="alert">
           Deze melding is niet gevonden of niet aan jou toegewezen.
@@ -521,104 +606,132 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
         </Mededeling>
       )}
       {stand.soort === 'gevonden' && (
-        <form onSubmit={(e) => void opslaan(e)} noValidate>
-          <Kopgegevens verslag={stand.verslag} opSlot={opSlot} />
-          {stand.verslag.onderwerpen.map((o) => (
-            <OnderwerpVelden
-              key={o.letter}
-              onderwerp={o}
-              invoer={stand.invoer[o.letter]}
-              alleenLezen={alleenLezen}
-              opSlot={opSlot}
-              leeg={leeg.includes(o.letter)}
-              ongeldig={ongeldig === o.letter}
-              onWijzig={(wijziging) => wijzig(o.letter, wijziging)}
+        <Schrijfindeling
+          ernaast={
+            <>
+              <Verslagstand verslag={stand.verslag} />
+              {/* Delen alleen zolang het een concept is; daarna komt een nieuwe versie alleen met een correctie (R-014). */}
+              {!nieuw && stand.verslag.status === 'concept' && (
+                <Kaart titel="Delen met de inwoner">
+                  <Paragraph>
+                    Delen verstrekt het opgeslagen verslag aan de inwoner: die leest het daarna in het portaal. Delen
+                    kan niet worden teruggedraaid; een nieuwe versie komt er alleen met een correctieverzoek van de
+                    inwoner.
+                  </Paragraph>
+                  {delenstap === 'bevestigen' ? (
+                    <Bevestiging
+                      kop="Het opgeslagen verslag delen?"
+                      niveau={3}
+                      ja="Ja, delen"
+                      bezig={bezig}
+                      onJa={() => void deel()}
+                      onAnnuleren={annuleer}
+                    >
+                      De inwoner leest het daarna in het portaal. Delen kan niet worden teruggedraaid; wat nog niet is
+                      opgeslagen, gaat niet mee.
+                    </Bevestiging>
+                  ) : (
+                    <Paragraph>
+                      <Button id={DELEN_KNOP} purpose="secondary" disabled={bezig} onClick={vraagOmTeDelen}>
+                        Delen met de inwoner
+                      </Button>
+                    </Paragraph>
+                  )}
+                </Kaart>
+              )}
+              {deeluitkomst}
+            </>
+          }
+        >
+          <form onSubmit={(e) => void opslaan(e)} noValidate>
+            <Inleiding verslag={stand.verslag} opSlot={opSlot} />
+            {stand.verslag.onderwerpen.map((o) => (
+              <OnderwerpVelden
+                key={o.letter}
+                onderwerp={o}
+                invoer={stand.invoer[o.letter]}
+                alleenLezen={alleenLezen}
+                opSlot={opSlot}
+                leeg={leeg.includes(o.letter)}
+                ongeldig={ongeldig === o.letter}
+                onWijzig={(wijziging) => wijzig(o.letter, wijziging)}
+              />
+            ))}
+            {nieuw && (
+              <ConceptVergelijken
+                velden={nieuw.onderwerpen.flatMap((o) => {
+                  const eigen = stand.invoer[o.letter];
+                  const naam = 'Onderwerp ' + o.letter;
+                  return [
+                    { naam: naam + ' – inhoud', eigen: eigen.inhoud, actueel: o.inhoud ?? '' },
+                    {
+                      naam: naam + ' – niet van toepassing',
+                      eigen: eigen.nietVanToepassing ? 'Ja' : 'Nee',
+                      actueel: o.nietVanToepassingReden === null ? 'Nee' : 'Ja',
+                    },
+                    {
+                      naam: naam + ' – reden',
+                      eigen: eigen.nietVanToepassing ? eigen.reden : '',
+                      actueel: o.nietVanToepassingReden ?? '',
+                    },
+                    { naam: naam + ' – herkomst', eigen: eigen.herkomst, actueel: o.herkomst ?? '' },
+                  ];
+                })}
+                hervat={naHetDelen(nieuw) && !heeftOpenVerzoek(nieuw) ? undefined : () => gaVerder(nieuw, true)}
+                overnemen={() => gaVerder(nieuw, false)}
+              />
+            )}
+            {opSlot ? (
+              opslaguitkomst
+            ) : (
+              <Opslagbalk opgeslagenOp={stand.verslag.bijgewerkt} gewijzigd={wijzigingen} uitkomst={opslaguitkomst}>
+                <Button purpose="primary" type="submit" disabled={bezig || !!nieuw}>
+                  Opslaan
+                </Button>
+              </Opslagbalk>
+            )}
+          </form>
+        </Schrijfindeling>
+      )}
+      {/* Over de volle breedte: een tabel met versies past niet naast de stand. */}
+      {stand.soort === 'gevonden' && (
+        <>
+          {stand.verslag.versies.length > 0 && <MetDeInwoner melding={id} verslag={stand.verslag} />}
+          {verzoekenVan(stand.verslag).length > 0 && (
+            <Correcties
+              verslag={stand.verslag}
+              afhandeling={afhandeling}
+              bezig={bezig || !!nieuw}
+              onBegin={beginAfhandeling}
+              onAnnuleren={annuleerAfhandeling}
+              onVerwerken={(verzoek) => void verwerk(verzoek)}
+              onUitleg={(uitleg) => zetAfhandeling((huidig) => huidig && { ...huidig, uitleg })}
+              onNietOvernemen={(verzoek) => void neemNietOver(verzoek)}
             />
-          ))}
-          {bericht?.soort === 'fout' && (
-            <Mededeling soort="fout" rol="alert">
+          )}
+        </>
+      )}
+      {/* Lukt het opnieuw ophalen niet, dan staat het verslag er niet meer, maar wat er gebeurde wel. */}
+      {stand.soort !== 'gevonden' && deeluitkomst}
+      {correctieuitkomst}
+    </>
+  );
+}
+
+/** Wat het delen of afhandelen opleverde; bij gelukt gaat de focus naar `id`. */
+function Uitkomst({ bericht, id }: { bericht: Deelbericht | Correctiebericht; id: string }) {
+  return (
+    <>
+      {bericht?.soort === 'fout' && (
+        <Mededeling soort="fout" rol="alert">
+          {bericht.tekst}
+        </Mededeling>
+      )}
+      <div role="status">
+        {bericht?.soort === 'gelukt' && (
+          <Mededeling soort="info">
+            <p id={id} tabIndex={-1}>
               {bericht.tekst}
-            </Mededeling>
-          )}
-          <div role="status">
-            {bericht?.soort === 'opgeslagen' && <Mededeling soort="info">Het concept is opgeslagen.</Mededeling>}
-          </div>
-          {!opSlot && (
-            <Paragraph>
-              <Button purpose="primary" type="submit" disabled={bezig}>
-                Opslaan
-              </Button>
-            </Paragraph>
-          )}
-        </form>
-      )}
-      {stand.soort === 'gevonden' && stand.verslag.versies.length > 0 && (
-        <MetDeInwoner melding={id} verslag={stand.verslag} />
-      )}
-      {stand.soort === 'gevonden' && verzoekenVan(stand.verslag).length > 0 && (
-        <Correcties
-          verslag={stand.verslag}
-          afhandeling={afhandeling}
-          bezig={bezig}
-          onBegin={beginAfhandeling}
-          onAnnuleren={annuleerAfhandeling}
-          onVerwerken={(verzoek) => void verwerk(verzoek)}
-          onUitleg={(uitleg) => zetAfhandeling((huidig) => huidig && { ...huidig, uitleg })}
-          onNietOvernemen={(verzoek) => void neemNietOver(verzoek)}
-        />
-      )}
-      {correctiebericht?.soort === 'fout' && (
-        <Mededeling soort="fout" rol="alert">
-          {correctiebericht.tekst}
-        </Mededeling>
-      )}
-      <div role="status">
-        {correctiebericht?.soort === 'gelukt' && (
-          <Mededeling soort="info">
-            <p id={AFGEHANDELD} tabIndex={-1}>
-              {correctiebericht.tekst}
-            </p>
-          </Mededeling>
-        )}
-      </div>
-      {/* Delen alleen zolang het een concept is; daarna komt een nieuwe versie alleen met een correctie (R-014). */}
-      {stand.soort === 'gevonden' && stand.verslag.status === 'concept' && (
-        <Kaart titel="Delen met de inwoner">
-          <Paragraph>
-            Delen verstrekt het opgeslagen verslag aan de inwoner: die leest het daarna in het portaal. Delen kan niet
-            worden teruggedraaid; een nieuwe versie komt er alleen met een correctieverzoek van de inwoner.
-          </Paragraph>
-          {delenstap === 'bevestigen' ? (
-            <Bevestiging
-              kop="Het opgeslagen verslag delen?"
-              niveau={3}
-              ja="Ja, delen"
-              bezig={bezig}
-              onJa={() => void deel()}
-              onAnnuleren={annuleer}
-            >
-              De inwoner leest het daarna in het portaal. Delen kan niet worden teruggedraaid; wat nog niet is
-              opgeslagen, gaat niet mee.
-            </Bevestiging>
-          ) : (
-            <Paragraph>
-              <Button id={DELEN_KNOP} purpose="secondary" disabled={bezig} onClick={vraagOmTeDelen}>
-                Delen met de inwoner
-              </Button>
-            </Paragraph>
-          )}
-        </Kaart>
-      )}
-      {deelbericht?.soort === 'fout' && (
-        <Mededeling soort="fout" rol="alert">
-          {deelbericht.tekst}
-        </Mededeling>
-      )}
-      <div role="status">
-        {deelbericht?.soort === 'gelukt' && (
-          <Mededeling soort="info">
-            <p id={GELUKT} tabIndex={-1}>
-              {deelbericht.tekst}
             </p>
           </Mededeling>
         )}
@@ -639,9 +752,13 @@ const ONDERWERP_KLOPT_NIET =
 const CONCEPT_VERANDERD_DELEN =
   'Het verslag is niet gedeeld: het is intussen opgeslagen, in een ander tabblad of door een collega. Hierboven staat nu wat er is opgeslagen. Lees het na en deel het opnieuw als het klopt.';
 
-/** Verwerken geweigerd met 409 `concept veranderd`, en het verslag is opnieuw opgehaald (besluit B5). */
+/** Verwerken geweigerd met 409 `concept veranderd`; wat er nu is opgeslagen, wijkt af van de invoer (B5, AUD-021). */
+const CONCEPT_VERANDERD_VERGELIJKEN =
+  'Het correctieverzoek is niet verwerkt: het verslag is intussen opgeslagen, in een ander tabblad of door een collega. Vergelijk eerst je invoer met wat er is opgeslagen. Ga je verder met je invoer en verwerk je opnieuw, dan wordt wat op het scherm staat de nieuwe versie.';
+
+/** Hetzelfde, maar wat er is opgeslagen is gelijk aan de invoer: er valt niets te vergelijken. */
 const CONCEPT_VERANDERD_VERWERKEN =
-  'Het correctieverzoek is niet verwerkt: het verslag is intussen opgeslagen, in een ander tabblad of door een collega. Je invoer staat nog op het scherm. Verwerk je opnieuw, dan wordt wat nu op het scherm staat de nieuwe versie, en vervangt het wat er intussen is opgeslagen.';
+  'Het correctieverzoek is niet verwerkt: het verslag is intussen opgeslagen, in een ander tabblad of door een collega. Wat er is opgeslagen, is gelijk aan wat op het scherm staat. Verwerk het opnieuw als het klopt.';
 
 const EERST_OPSLAAN =
   'Sla het verslag eerst op. Delen deelt wat is opgeslagen, en op het scherm staan wijzigingen die nog niet zijn opgeslagen.';
@@ -677,7 +794,7 @@ function nietAfgehandeldTekst(
     case 'niet verwerkt':
       return 'Het correctieverzoek is niet verwerkt. Controleer of elk onderwerp klopt en probeer het opnieuw.';
     case 'concept veranderd':
-      // Alleen als ook opnieuw ophalen niet lukte; anders zegt `nietAfgehandeld` het (CONCEPT_VERANDERD_VERWERKEN).
+      // Alleen als ook opnieuw ophalen niet lukte; anders zegt `nietAfgehandeld` het (CONCEPT_VERANDERD_VERGELIJKEN).
       return 'Het correctieverzoek is niet verwerkt: het verslag is intussen opgeslagen, in een ander tabblad of door een collega, en kon niet opnieuw worden opgehaald. Vernieuw de pagina om te zien wat er is opgeslagen.';
     case 'ongeldige uitleg':
       return 'Het correctieverzoek is niet afgehandeld: schrijf een uitleg voor de inwoner, van hoogstens 2.000 tekens.';
@@ -763,27 +880,29 @@ function naHetDelen(verslag: Verslag): boolean {
   return verslag.status === 'verstrekt';
 }
 
-function foutbij(uitkomst: Exclude<Awaited<ReturnType<typeof slaConceptOp>>, { uitkomst: 'opgeslagen' }>): ReactNode {
+function foutbij(
+  uitkomst: Exclude<
+    Awaited<ReturnType<typeof slaConceptOp>>,
+    { uitkomst: 'opgeslagen' | 'concept veranderd' | 'niet gevonden' }
+  >,
+): ReactNode {
   switch (uitkomst.uitkomst) {
-    case 'niet gevonden':
-      return 'Het concept is niet opgeslagen: deze melding is niet gevonden of niet (meer) aan jou toegewezen.';
+    case 'sessie verlopen':
+      return (
+        <>
+          Je sessie is verlopen; het concept is niet opgeslagen. Wat je invulde, staat nog op dit scherm. Laat deze
+          pagina open,{' '}
+          <Link href="/" target="_blank" rel="noopener">
+            log opnieuw in in een nieuw tabblad
+          </Link>{' '}
+          en sla het daarna hier op.
+        </>
+      );
     case 'ongeldig':
       return `Het concept is niet opgeslagen: ${uitkomst.reden ?? 'de invoer klopt niet'}.`;
     case 'bezet':
       // ADR-0033, aanvulling 2026-11-14: een lock_timeout is 503 met Retry-After; niets is opgeslagen.
       return 'Even bezet, probeer het zo opnieuw. Het concept is nog niet opgeslagen.';
-    case 'sessie verlopen':
-      // Herladen of weggaan gooit de invoer weg; inloggen in een ander tabblad zet een nieuwe sessie voor beide.
-      return (
-        <>
-          Je sessie is verlopen; het concept is niet opgeslagen. Je invoer staat nog op dit scherm. Laat deze pagina
-          open,{' '}
-          <Link href="/" target="_blank" rel="noopener">
-            log opnieuw in in een nieuw tabblad
-          </Link>{' '}
-          en klik daarna hier opnieuw op Opslaan.
-        </>
-      );
     case 'niet aangenomen':
       return 'Het concept is niet opgeslagen: de invoer is niet aangenomen, bijvoorbeeld omdat een tekst veel te lang is. Je invoer staat nog op het scherm; maak lange teksten korter en sla opnieuw op.';
     case 'te groot':
@@ -793,13 +912,14 @@ function foutbij(uitkomst: Exclude<Awaited<ReturnType<typeof slaConceptOp>>, { u
   }
 }
 
-function Kopgegevens({ verslag, opSlot }: { verslag: Verslag; opSlot: boolean }) {
+/** Of het verslag is gedeeld, en wanneer het voor het laatst is opgeslagen. */
+function Verslagstand({ verslag }: { verslag: Verslag }) {
   // De laatste versie die de inwoner kreeg; alle versies staan in het blok "Met de inwoner".
   const laatste = verslag.versies.find((v) => v.status === 'verstrekt');
   return (
-    <>
+    <Kaart titel="Stand">
       <dl className="uitvoeringsplatform-gegevens">
-        <dt>Status</dt>
+        <dt>Status van het verslag</dt>
         <dd>{verslag.status === 'concept' ? 'concept, nog niet gedeeld met de inwoner' : 'gedeeld met de inwoner'}</dd>
         {laatste && (
           <>
@@ -812,6 +932,13 @@ function Kopgegevens({ verslag, opSlot }: { verslag: Verslag; opSlot: boolean })
         <dt>Laatst opgeslagen</dt>
         <dd>{verslag.bijgewerkt === null ? 'nog niet' : tijdstip(verslag.bijgewerkt)}</dd>
       </dl>
+    </Kaart>
+  );
+}
+
+function Inleiding({ verslag, opSlot }: { verslag: Verslag; opSlot: boolean }) {
+  return (
+    <>
       <Paragraph>
         Per onderwerp dat de wet noemt (Wmo 2015, art. 2.3.2 lid 4): wat het onderzoek opleverde, of dat het niet van
         toepassing is en waarom, en waar het vandaan komt. De inwoner ziet het concept niet.

@@ -1,0 +1,55 @@
+.teamwerkvoorraad form {
+  max-inline-size: 39rem;
+  padding: 1rem;
+  background-color: var(--uitvoeringsplatform-color-vlak);
+}
+.teamwerkvoorraad form h2 {
+  margin-block-start: 0;
+  font-size: 1.2rem;
+}
+@media (max-width: 26rem) {
+  .teamwerkvoorraad h1.nl-heading {
+    font-size: clamp(1.25rem, 7.6vw, 2rem);
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+  }
+}
+@container tabel (max-width:56rem) {
+  .teamwerkvoorraad .teamconsulent {
+    display: inline;
+  }
+  .teamwerkvoorraad .uitvoeringsplatform-tabel__acties {
+    grid-column: 1/-1;
+    justify-self: start;
+  }
+  .teamwerkvoorraad .uitvoeringsplatform-tabel__onder td {
+    border: none;
+    padding-inline: 0;
+  }
+  .teamwerkvoorraad .uitvoeringsplatform-tabel__accent {
+    max-inline-size: 58cqi;
+  }
+}
+
+@container tabel (min-width:64rem) {
+  /* Een naam breekt tussen de woorden af, niet erin. */
+  .teamwerkvoorraad .teamconsulent {
+    max-inline-size: 12rem;
+    overflow-wrap: break-word;
+  }
+}
+.emailsignaal {
+  margin-block: 1.25rem;
+}
+.emailsignaal p {
+  margin-block: 0 0.5rem;
+  max-inline-size: 45rem;
+}
+.emailsignaal ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.emailsignaal details {
+  max-inline-size: none;
+}

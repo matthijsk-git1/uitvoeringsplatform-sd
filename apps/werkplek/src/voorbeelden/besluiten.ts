@@ -11,6 +11,7 @@ export const besluiten: Besluiten = {
     {
       aanvraag: 'A-4',
       melding: 'M-4',
+      zaaknummer: '2026-000004',
       voorziening: 'begeleiding',
       uitersteDatum: '2026-11-27',
       stand: 'wacht op vaststellen',
@@ -18,9 +19,25 @@ export const besluiten: Besluiten = {
     {
       aanvraag: 'A-6',
       melding: 'M-6',
+      zaaknummer: '2026-000006',
       voorziening: 'hulp bij het huishouden',
       uitersteDatum: '2026-12-01',
       stand: 'wacht op toets',
+    },
+  ],
+};
+
+/** Met een aanvraag waarvan de uiterste beslisdatum niet te bepalen is (#505); de API zet haar onderaan. */
+export const metOnbekendeDatum: Besluiten = {
+  besluiten: [
+    ...besluiten.besluiten,
+    {
+      aanvraag: 'A-0',
+      melding: 'M-0',
+      zaaknummer: '2026-000000',
+      voorziening: 'begeleiding',
+      uitersteDatum: null,
+      stand: 'wacht op vaststellen',
     },
   ],
 };

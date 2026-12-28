@@ -16,6 +16,8 @@ import { TokenControle } from '../../../authenticatie/token-controle.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
 import { GeheugenBeheeropslag } from '../../application/geheugen-beheeropslag.testhulp.js';
+import type { Beheertransacties } from '../../application/poorten.js';
+import { InrichtingBekijken } from '../../application/inrichting-bekijken.js';
 import { TeamsBeheren } from '../../application/teams-beheren.js';
 import { BeheerController } from './beheer.controller.js';
 
@@ -30,14 +32,17 @@ const FATIMA = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const DAAN = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 
 let opslag: GeheugenBeheeropslag;
-const beheer = new TeamsBeheren(
-  {
-    binnen: (gemeente, actor, werk) => opslag.binnen(gemeente, actor, werk),
-  },
-  () => 'nieuw-team',
-);
+const transacties: Beheertransacties = {
+  binnen: (gemeente, actor, werk) => opslag.binnen(gemeente, actor, werk),
+};
 
-@Module({ controllers: [BeheerController], providers: [{ provide: TeamsBeheren, useValue: beheer }] })
+@Module({
+  controllers: [BeheerController],
+  providers: [
+    { provide: TeamsBeheren, useValue: new TeamsBeheren(transacties, () => 'nieuw-team') },
+    { provide: InrichtingBekijken, useValue: new InrichtingBekijken(transacties, () => '2027-02-15T10:00:00.000Z') },
+  ],
+})
 class TestModule {}
 
 let sleutels: TestSleutels;
@@ -67,10 +72,10 @@ afterAll(async () => {
 beforeEach(() => {
   opslag = new GeheugenBeheeropslag();
   const s = opslag.stand(vlietdorp);
-  s.teams.push({ id: 'noord', naam: 'Team Noord' });
+  s.teams.push({ id: 'noord', naam: 'Team Noord', domein: 'wmo' });
   s.medewerkers.push({ id: FATIMA, naam: 'Fatima Synthetisch' });
   s.leden.push({ team: 'noord', medewerker: FATIMA, rol: 'consulent' });
-  opslag.stand(heuvelstad).teams.push({ id: 'west', naam: 'Team West' });
+  opslag.stand(heuvelstad).teams.push({ id: 'west', naam: 'Team West', domein: 'wmo' });
 });
 
 const tokenVan = (rollen: string[], realm = 'vlietdorp', extra: { verlooptOver?: string } = {}) =>
@@ -94,9 +99,12 @@ const vraag = async (methode: string, pad: string, token?: string, body?: unknow
 
 const ROUTES: [string, string, unknown?][] = [
   ['GET', '/beheer/teams'],
+  ['GET', '/beheer/teams/noord'],
   ['GET', '/beheer/medewerkers'],
+  ['GET', '/beheer/inrichting'],
   ['POST', '/beheer/teams', { naam: 'Team Oost' }],
   ['PUT', '/beheer/teams/noord/naam', { naam: 'Team N' }],
+  ['POST', '/beheer/teams/noord/nieuwe-zaken', {}],
   ['POST', '/beheer/teams/noord/leden', { medewerker: FATIMA, rol: 'teamleider' }],
   ['POST', '/beheer/teams/noord/leden/beeindigen', { medewerker: FATIMA, rol: 'consulent' }],
   ['POST', '/beheer/medewerkers', { id: DAAN, naam: 'Daan Synthetisch' }],
@@ -135,6 +143,36 @@ describe('wie mag (BE-S1, BE-S3)', () => {
 });
 
 describe('de beheerder', () => {
+  it('GET /beheer/teams/:team: het team en de laatste wijzigingen; onbekend 404, een ID van de verkeerde vorm 400', async () => {
+    const token = await tokenVan(['beheerder']);
+    await vraag('PUT', '/beheer/teams/noord/naam', token, { naam: 'Team N' });
+    const antwoord = await vraag('GET', '/beheer/teams/noord', token);
+
+    expect(antwoord.status).toBe(200);
+    expect(antwoord.headers.get('cache-control')).toBe('no-store');
+    const { team, wijzigingen, meer } = (await antwoord.json()) as {
+      team: { id: string; naam: string };
+      wijzigingen: unknown;
+      meer: boolean;
+    };
+    expect([team.id, team.naam, meer]).toEqual(['noord', 'Team N', false]);
+    expect(wijzigingen).toEqual([
+      {
+        tijdstip: '2026-11-16T09:00:00.000Z',
+        soort: 'naam gewijzigd',
+        door: { id: 'u-bram', naam: null },
+        naam: 'Team N',
+        naamOud: 'Team Noord',
+        lid: null,
+        rol: null,
+      },
+    ]);
+    expect((await vraag('GET', '/beheer/teams/west', token)).status).toBe(404);
+    const audit = opslag.audit.length;
+    expect((await vraag('GET', '/beheer/teams/a%20b', token)).status).toBe(400);
+    expect(opslag.audit).toHaveLength(audit);
+  });
+
   it('GET /beheer/teams: de teams van de eigen gemeente, no-store, een auditregel per team', async () => {
     const antwoord = await vraag('GET', '/beheer/teams', await tokenVan(['beheerder']));
 
@@ -145,7 +183,9 @@ describe('de beheerder', () => {
         {
           id: 'noord',
           naam: 'Team Noord',
-          leden: [{ medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent' }],
+          domein: 'wmo',
+          ontvangtNieuweZaken: false,
+          leden: [{ medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent', ingelogd: false }],
         },
       ],
     });
@@ -154,20 +194,62 @@ describe('de beheerder', () => {
     ]);
   });
 
+  it('GET /beheer/inrichting: de eigen gemeente, no-store, met een auditregel op de inrichting (R-050, AUD-014)', async () => {
+    const tijdstip = new Date('2026-11-02T10:00:00Z');
+    opslag
+      .stand(vlietdorp)
+      .inrichting.aanbieders.push({ naam: 'Aanbieder Vlietdorp', agbCode: '00000001', laatsteDag: null });
+    opslag.stand(vlietdorp).inrichting.wijzigingen.push({ tabel: 'aanbieder', veld: null, tijdstip });
+    const antwoord = await vraag('GET', '/beheer/inrichting', await tokenVan(['beheerder']));
+    expect(antwoord.status).toBe(200);
+    expect(antwoord.headers.get('cache-control')).toBe('no-store');
+    expect(await antwoord.json()).toMatchObject({
+      instelling: null,
+      aanbieders: [{ naam: 'Aanbieder Vlietdorp', agbCode: '00000001', laatsteDag: null }],
+      laatstGewijzigd: { aanbieders: '2026-11-02T10:00:00.000Z', toets: null },
+    });
+    expect(opslag.audit.map((a) => [a.gemeente, a.regel.objecttype, a.regel.objectId, a.regel.doel])).toEqual([
+      ['vlietdorp', 'inrichting', 'vlietdorp', 'inrichting beheren'],
+    ]);
+    const buren = await vraag('GET', '/beheer/inrichting', await tokenVan(['beheerder'], 'heuvelstad'));
+    expect(await buren.json()).toMatchObject({ aanbieders: [] });
+  });
+
   it('de beheerder van Heuvelstad ziet alleen Heuvelstad (BE-S2)', async () => {
     const antwoord = await vraag('GET', '/beheer/teams', await tokenVan(['beheerder'], 'heuvelstad'));
-    expect(await antwoord.json()).toEqual({ teams: [{ id: 'west', naam: 'Team West', leden: [] }] });
+    expect(await antwoord.json()).toEqual({
+      teams: [{ id: 'west', naam: 'Team West', domein: 'wmo', ontvangtNieuweZaken: false, leden: [] }],
+    });
     const wijzig = await vraag('PUT', '/beheer/teams/noord/naam', await tokenVan(['beheerder'], 'heuvelstad'), {
       naam: 'Overgenomen',
     });
     expect(wijzig.status).toBe(404);
-    expect(opslag.stand(vlietdorp).teams).toEqual([{ id: 'noord', naam: 'Team Noord' }]);
+    expect(opslag.stand(vlietdorp).teams).toEqual([{ id: 'noord', naam: 'Team Noord', domein: 'wmo' }]);
+  });
+
+  it('POST /beheer/teams/:team/nieuwe-zaken: 422 zonder teamleider, 404 zonder team, 200 met het team (AUD-017)', async () => {
+    const kies = async (team: string) =>
+      vraag('POST', `/beheer/teams/${team}/nieuwe-zaken`, await tokenVan(['beheerder']));
+    const geweigerd = await kies('noord');
+    expect(geweigerd.status).toBe(422);
+    expect(await geweigerd.json()).toMatchObject({ reden: 'team zonder teamleider' });
+    expect((await kies('west')).status).toBe(404);
+    opslag.stand(vlietdorp).leden.push({ team: 'noord', medewerker: FATIMA, rol: 'teamleider' });
+    const gelukt = await kies('noord');
+    expect(gelukt.status).toBe(200);
+    expect(await gelukt.json()).toMatchObject({ id: 'noord', ontvangtNieuweZaken: true });
   });
 
   it('POST /beheer/teams: 201 met het nieuwe team', async () => {
     const antwoord = await vraag('POST', '/beheer/teams', await tokenVan(['beheerder']), { naam: 'Team Oost' });
     expect(antwoord.status).toBe(201);
-    expect(await antwoord.json()).toEqual({ id: 'nieuw-team', naam: 'Team Oost', leden: [] });
+    expect(await antwoord.json()).toEqual({
+      id: 'nieuw-team',
+      naam: 'Team Oost',
+      domein: 'wmo',
+      ontvangtNieuweZaken: false,
+      leden: [],
+    });
   });
 
   it('een fout in de inhoud: 422 met de reden als vaste waarde, en een auditregel', async () => {

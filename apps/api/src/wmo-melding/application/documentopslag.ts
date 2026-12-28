@@ -1,11 +1,14 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
+import type { Mediatype } from '../../documentinhoud/domain/inhoud.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import type { Documentsoort, Herkomst, Mediatype } from '../domain/document.js';
+import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
+import type { Documentsoort, Herkomst } from '../domain/document.js';
 import type { MeldingGegevens } from './poorten.js';
 import type { Betrokkenheidsrol } from './zaakopslag.js';
+import type { Termijnfeiten } from './zaakkop.js';
 
 // Poorten voor documenten (R-018; ADR-0030). De gegevens in de gemeentedatabase, in één transactie met de
-// audit; de inhoud in de objectopslag, per gemeente met de eigen sleutel.
+// audit; de inhoud in de objectopslag (`documentinhoud/application/inhoudsopslag.ts`).
 
 export interface NieuwDocument {
   readonly id: string;
@@ -22,6 +25,8 @@ export interface NieuwDocument {
   readonly toegevoegdDoor: string;
   /** ISO-tijdstip. */
   readonly toegevoegdOp: string;
+  /** De sleutel van de inzending uit de werkplek (ADR-0046); zonder sleutel leeg. */
+  readonly inzending?: string | undefined;
 }
 
 export interface OpgeslagenDocument extends NieuwDocument {
@@ -36,11 +41,17 @@ export interface Documentopslag {
    */
   vergrendelMelding(id: string): Promise<void>;
   haalMelding(id: string): Promise<MeldingGegevens | undefined>;
+  /** Van wie de zaak is, voor haar consulent (R-052). Pas na de toets van de toegang. */
+  wieIsCliënt(melding: string): Promise<PersoonInHetKort | null>;
+  /** Wat de termijn in de kop van de zaak nodig heeft (R-052). Pas na de toets van de toegang. */
+  termijnfeiten(melding: string): Promise<Termijnfeiten>;
   /** De rollen van de persoon bij de melding, gelezen in deze transactie (na de lock: vers). */
   rollenBij(melding: string, persoon: string): Promise<Betrokkenheidsrol[]>;
   /** De documenten bij de melding, in volgorde van toevoegen. */
   documenten(melding: string): Promise<OpgeslagenDocument[]>;
   document(id: string): Promise<OpgeslagenDocument | undefined>;
+  /** Het document dat met deze sleutel binnenkwam, ook als het bij een andere melding hoort (ADR-0046). */
+  documentBijInzending(inzending: string): Promise<OpgeslagenDocument | undefined>;
   voegDocumentToe(document: NieuwDocument): Promise<void>;
   geefVrij(document: string, door: string, tijdstip: string): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
@@ -48,17 +59,4 @@ export interface Documentopslag {
 
 export interface Documenttransacties {
   binnen<T>(gemeente: GemeenteId, werk: (opslag: Documentopslag) => Promise<T>): Promise<T>;
-}
-
-/** De inhoud in de objectopslag (ADR-0030); de adapter is `Objectopslag`. */
-export interface Inhoudsopslag {
-  bewaar(
-    gemeente: GemeenteId,
-    inhoud: Uint8Array,
-    mediatype: string,
-  ): Promise<{ readonly sleutel: string; readonly versie: string; readonly sha256: string; readonly grootte: number }>;
-  haal(
-    gemeente: GemeenteId,
-    opgeslagen: { readonly sleutel: string; readonly versie: string; readonly sha256: string },
-  ): Promise<Uint8Array>;
 }

@@ -1,6 +1,11 @@
-import { type Kalenderdatum, kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Voorziening } from './aanvraag.js';
-import { EENHEDEN, type Eenheid, FREQUENTIES, type Frequentie } from './toewijzingsbericht.js';
+import {
+  EENHEDEN,
+  type Eenheid,
+  FREQUENTIES,
+  type Frequentie,
+} from '../../berichtenverkeer/domain/toewijzingsbericht.js';
 
 // R-028 Besluit voorbereiden en R-029 Toetsen (docs/context/wmo-aanvraag/regels.md; ADR-0037).
 // De conceptbeschikking komt uit één vast sjabloon [P] (besluit 7). Het systeem vult de vaste blokken: de aanvraag,
@@ -12,13 +17,28 @@ import { EENHEDEN, type Eenheid, FREQUENTIES, type Frequentie } from './toewijzi
 // verplichte reden (R-031; B-002 OP003).
 // De stand wordt afgeleid uit wat er is gebeurd (ADR-0037, optie 2A), niet apart bijgehouden.
 
+/**
+ * Vanaf deze dag beslist het college op grond van de Wmo 2015 (B-088 [F]). Een ingangsdatum of einddatum daarvoor kan dus niet, en is
+ * bijna altijd een typefout in het jaartal (R-028; AUD-047).
+ */
+const EERSTE_DAG_WMO_2015 = kalenderdatum('2015-01-01');
+
 /** De versie van het sjabloon; ze gaat mee in de beschikking (R-030). */
 export const SJABLOONVERSIE = '2026-12';
 
 export const TOETSINSTELLINGEN = ['altijd', 'nooit'] as const;
 export type Toetsinstelling = (typeof TOETSINSTELLINGEN)[number];
 
-export const STANDEN = ['concept', 'wacht op toets', 'teruggestuurd', 'wacht op vaststellen', 'bekendgemaakt'] as const;
+export const STANDEN = [
+  'concept',
+  'wacht op toets',
+  'teruggestuurd',
+  'aanbieding vervallen',
+  'wacht op vaststellen',
+  'vastgesteld, nog te versturen',
+  'bekendgemaakt',
+  'ingetrokken',
+] as const;
 export type Stand = (typeof STANDEN)[number];
 
 export type Toetsuitkomst = 'goedgekeurd' | 'teruggestuurd';
@@ -72,6 +92,8 @@ export type Conceptfout =
   | 'motivering te lang'
   | 'ingangsdatum is geen datum'
   | 'einddatum is geen datum'
+  | 'ingangsdatum voor 2015'
+  | 'einddatum voor 2015'
   | 'einddatum voor de ingangsdatum'
   | 'volume is geen positief geheel getal'
   | 'eenheid staat niet in de lijst'
@@ -111,8 +133,12 @@ export function toetsConceptinvoer(
   if (motivering !== null && motivering.length > MOTIVERING_MAX) return { geldig: false, fout: 'motivering te lang' };
   const ingangsdatum = datum(invoer.ingangsdatum);
   if (ingangsdatum === 'ongeldig') return { geldig: false, fout: 'ingangsdatum is geen datum' };
+  if (ingangsdatum !== null && ingangsdatum < EERSTE_DAG_WMO_2015) {
+    return { geldig: false, fout: 'ingangsdatum voor 2015' };
+  }
   const einddatum = datum(invoer.einddatum);
   if (einddatum === 'ongeldig') return { geldig: false, fout: 'einddatum is geen datum' };
+  if (einddatum !== null && einddatum < EERSTE_DAG_WMO_2015) return { geldig: false, fout: 'einddatum voor 2015' };
   if (ingangsdatum !== null && einddatum !== null && einddatum < ingangsdatum) {
     return { geldig: false, fout: 'einddatum voor de ingangsdatum' };
   }
@@ -126,7 +152,7 @@ export function toetsConceptinvoer(
   if (frequentie !== null && !isFrequentie(frequentie)) {
     return { geldig: false, fout: 'frequentie staat niet in de lijst' };
   }
-  // R-031: zonder reden kan "niet via het berichtenverkeer" niet (V-K3); zonder het vinkje telt de reden niet.
+  // R-031: zonder reden kan "niet via het berichtenverkeer" niet (GC-160); zonder het vinkje telt de reden niet.
   const reden = invoer.nietViaBerichtenverkeer === true ? tekst(invoer.redenNietViaBerichtenverkeer) : null;
   if (invoer.nietViaBerichtenverkeer === true && reden === null) {
     return { geldig: false, fout: 'reden niet via het berichtenverkeer ontbreekt' };
@@ -172,32 +198,102 @@ export function zelfdeInhoud(a: Conceptinhoud, b: Conceptinhoud): boolean {
 /** Wat er met de laatste versie van het concept is gebeurd. */
 export interface Verloop {
   readonly toets: Toetsinstelling;
-  /** Is de beschikking vastgesteld en bekendgemaakt (R-030)? */
+  /** Trok de cliënt de aanvraag in (R-048)? Dan komt er geen besluit. */
+  readonly ingetrokken: boolean;
+  /** Is de beschikking vastgesteld (R-030)? Zonder bekendmaking moet ze nog op de post. */
+  readonly vastgesteld: boolean;
   readonly bekendgemaakt: boolean;
   /** Is de laatste versie aangeboden? Een nieuwe versie is dat nog niet, ook niet na een goedkeuring (R-029). */
   readonly aangeboden: boolean;
   /** De uitkomst van de toets op die aanbieding, of null. */
   readonly uitkomst: Toetsuitkomst | null;
+  /** Is er op de laatst verstrekte versie van het verslag aangeboden (`isOpLaatsteVerslag`)? */
+  readonly opLaatsteVerslag: boolean;
+  /** Is er sinds het aanbieden niets veranderd aan de toets en de ondertekening (`isOpHuidigeInrichting`)? */
+  readonly opHuidigeInrichting: boolean;
+  /** Gaat de hulp pas in als de gemeente het product niet meer toekent (`isGestopt`)? */
+  readonly productBeeindigd: boolean;
+}
+
+/** Waar een aangeboden besluit op steunt, uit de instelling van de gemeente (R-029, R-030). */
+export interface Besluitinrichting {
+  readonly toets: Toetsinstelling;
+  readonly functie: string | null;
+  readonly mandaatbesluit: string | null;
+}
+
+/**
+ * Wat is getoetst, wordt vastgesteld (ADR-0037, aanvulling 2026-12-24): een aanbieding geldt voor de toets en de ondertekening van toen. Null
+ * is een aanbieding van vóór migratie 0066. Daarvan is niet bekend wat er gold, en dan verandert er niets aan.
+ */
+export function isOpHuidigeInrichting(aangebodenOp: Besluitinrichting | null, nu: Besluitinrichting): boolean {
+  return (
+    aangebodenOp === null ||
+    (aangebodenOp.toets === nu.toets &&
+      aangebodenOp.functie === nu.functie &&
+      aangebodenOp.mandaatbesluit === nu.mandaatbesluit)
+  );
+}
+
+/** Waarom een aanbieding is vervallen. */
+export type Vervalreden = 'verslag veranderd' | 'product beëindigd' | 'inrichting veranderd';
+
+type Geldigheid = Pick<Verloop, 'opLaatsteVerslag' | 'opHuidigeInrichting' | 'productBeeindigd'>;
+
+/**
+ * Waarom een aanbieding niet meer geldt, of null. Is er meer veranderd, dan gaat het verslag voor, want dat moet de consulent lezen. Een
+ * gestopt product gaat voor de inrichting: daar moet hij iets voor aanpassen, voor een andere ondertekening niet.
+ */
+export function redenVervallen(aanbieding: Geldigheid): Vervalreden | null {
+  if (!aanbieding.opLaatsteVerslag) return 'verslag veranderd';
+  if (aanbieding.productBeeindigd) return 'product beëindigd';
+  return aanbieding.opHuidigeInrichting ? null : 'inrichting veranderd';
+}
+
+/** In een aanbieding: er was geen verstrekt verslag (R-028, GC-194). Een versie van het verslag begint bij 1. */
+export const ZONDER_VERSLAG = 0;
+
+/**
+ * Een aanbieding geldt voor één versie van het verslag (R-028; ADR-0037, aanvulling 2026-12-23). Null is een
+ * aanbieding van vóór migratie 0054: op welke versie zij rust, is niet bekend, en dan geldt zij niet.
+ */
+export function isOpLaatsteVerslag(aangebodenOp: number | null, laatsteVersie: number | undefined): boolean {
+  return aangebodenOp === (laatsteVersie ?? ZONDER_VERSLAG);
+}
+
+/**
+ * Zag wie de handeling doet de laatst verstrekte versie van het verslag? Null is "er stond geen verslag"; undefined is
+ * niet meegestuurd, en dat is nooit goed.
+ */
+export function zagLaatsteVerslag(gezien: number | null | undefined, laatsteVersie: number | undefined): boolean {
+  return gezien !== undefined && gezien === (laatsteVersie ?? null);
 }
 
 /**
  * De stand van de conceptbeschikking (R-029), afgeleid. Bij de instelling `nooit` wacht een aangeboden versie meteen
- * op vaststellen. De toets gaat over de versie zoals ze is aangeboden: een nieuwe versie is weer `concept`.
+ * op vaststellen. De toets gaat over de versie zoals ze is aangeboden: een nieuwe versie is weer `concept`. Komt er
+ * na het aanbieden een nieuwe versie van het verslag, verandert de toets of de ondertekening van de gemeente, of stopt het product
+ * vóór de ingangsdatum, dan vervalt de aanbieding met haar goedkeuring (R-028); wat de
+ * toetser terugstuurde, blijft teruggestuurd. Wat vaststaat of is ingetrokken
+ * (R-048), verandert niet meer.
  */
 export function standVan(verloop: Verloop): Stand {
+  if (verloop.ingetrokken) return 'ingetrokken';
   if (verloop.bekendgemaakt) return 'bekendgemaakt';
+  if (verloop.vastgesteld) return 'vastgesteld, nog te versturen';
   if (!verloop.aangeboden) return 'concept';
   if (verloop.uitkomst === 'teruggestuurd') return 'teruggestuurd';
+  if (redenVervallen(verloop) !== null) return 'aanbieding vervallen';
   if (verloop.toets === 'nooit' || verloop.uitkomst === 'goedgekeurd') return 'wacht op vaststellen';
   return 'wacht op toets';
 }
 
 /**
- * De toetser is nooit wie het besluit voorbereidde [P]: wie een versie van deze conceptbeschikking opsloeg of aanbood
- * (R-029; dreigingsmodel `besluit.md` BS-E1).
+ * Wie toetst of vaststelt, is niet wie voorbereidde [P] (R-029, R-030; dreigingsmodel `besluit.md` BS-E1 en BS-E2). Bij de toets is dat wie
+ * een versie van de conceptbeschikking opsloeg of aanbood; bij het vaststellen ook wie aan het verslag schreef.
  */
-export function isEigenZaak(toetser: string, voorbereiders: readonly string[]): boolean {
-  return voorbereiders.includes(toetser);
+export function isEigenZaak(medewerker: string, voorbereiders: readonly string[]): boolean {
+  return voorbereiders.includes(medewerker);
 }
 
 /** De vaste blokken van het sjabloon (R-028): door het systeem gevuld, niet te wijzigen. */
@@ -208,7 +304,7 @@ export interface VasteBlokken {
   readonly uitkomst: 'toekenning in natura';
   readonly wettelijkVoorschrift: string;
   readonly rechtsmiddelen: string;
-  /** Null als de functie niet is ingesteld; dan weigert vaststellen (R-030, V-E18). */
+  /** Null als de functie niet is ingesteld; dan weigert vaststellen (R-030, GC-146). */
   readonly namens: string | null;
   readonly mandaatbesluit: string | null;
   /** De verwijzing naar het verstrekte verslag; null als er geen is (R-028, open vraag). */

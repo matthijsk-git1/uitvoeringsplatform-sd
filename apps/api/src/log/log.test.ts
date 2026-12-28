@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseGemeente } from '../gemeente/gemeente.js';
 import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
-import { GEEN_GEMEENTE, gemeenteVanDatabase, Log, logregel, soortVan } from './log.js';
+import { alsTekst, GEEN_GEMEENTE, gemeenteVanDatabase, Log, type LogGemeente, soortVan } from './log.js';
+import { buitenVerzoek, metVerzoeknummer } from './verzoeknummer.js';
 
 // Synthetisch adres en nummer; ze mogen nooit in de log komen (security.md, ADR-0003).
 const ADRES = 'test-inwoner@voorbeeld.example';
@@ -18,15 +19,81 @@ class SmtpFout extends Error {
 }
 
 /** Een Log die de regels per niveau bewaart in plaats van ze te schrijven. */
-function opgevangen() {
+function opgevangen(vorm?: typeof alsTekst) {
   const regels: { niveau: string; regel: string }[] = [];
-  const logboek = new Log({
-    info: (regel) => regels.push({ niveau: 'info', regel }),
-    waarschuwing: (regel) => regels.push({ niveau: 'waarschuwing', regel }),
-    fout: (regel) => regels.push({ niveau: 'fout', regel }),
-  });
+  const logboek = new Log(
+    {
+      info: (regel) => regels.push({ niveau: 'info', regel }),
+      waarschuwing: (regel) => regels.push({ niveau: 'waarschuwing', regel }),
+      fout: (regel) => regels.push({ niveau: 'fout', regel }),
+    },
+    vorm,
+  );
   return { regels, logboek };
 }
+
+/** De regel van een fout, zoals een commando hem toont. */
+function logregel(gemeente: LogGemeente, tekst: string, ...fout: [] | [unknown]): string {
+  const { regels, logboek } = opgevangen(alsTekst);
+  logboek.fout(gemeente, tekst, ...fout);
+  return regels[0]!.regel;
+}
+
+/** De regel van een fout, zoals een proces hem in de log zet. */
+function json(gemeente: LogGemeente, tekst: string, ...fout: [] | [unknown]) {
+  const { regels, logboek } = opgevangen();
+  logboek.fout(gemeente, tekst, ...fout);
+  return { regel: regels[0]!.regel, velden: JSON.parse(regels[0]!.regel) as Record<string, unknown> };
+}
+
+describe('een logregel is JSON, met tijd, niveau, gemeente en verzoeknummer (AUD-009; ADR-0003, aanvulling 2026-12-25)', () => {
+  it('de vaste velden, met de gemeente en de tekst naast elkaar', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-25T09:30:00Z') });
+    const { regels, logboek } = opgevangen();
+    logboek.info(vlietdorp, 'eerste ronde klaar');
+    logboek.waarschuwing(GEEN_GEMEENTE, 'let op');
+    vi.useRealTimers();
+    // Scripts en het draaiboek zoeken op `"gemeente":"…","tekst":"…`.
+    expect(regels.map((r) => r.regel)).toEqual([
+      '{"tijd":"2026-12-25T09:30:00.000Z","niveau":"info","gemeente":"vlietdorp","tekst":"eerste ronde klaar"}',
+      '{"tijd":"2026-12-25T09:30:00.000Z","niveau":"waarschuwing","gemeente":"-","tekst":"let op"}',
+    ]);
+  });
+
+  it('binnen een verzoek ook het verzoeknummer, ook na een await', async () => {
+    const { regels, logboek } = opgevangen();
+    await metVerzoeknummer('7K2M-Q9XD-4TWH', async () => {
+      await new Promise((klaar) => setTimeout(klaar, 1));
+      logboek.info(vlietdorp, 'binnen');
+      buitenVerzoek(() => logboek.info(vlietdorp, 'buiten'));
+    });
+    logboek.info(vlietdorp, 'erna');
+    expect(regels.map((r) => (JSON.parse(r.regel) as { verzoek?: string }).verzoek)).toEqual([
+      '7K2M-Q9XD-4TWH',
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('van een fout de soort en de plek in de code, nooit de melding', () => {
+    const { regel, velden } = json(vlietdorp, 'ronde mislukt', new SmtpFout());
+    expect(velden).toMatchObject({ niveau: 'fout', tekst: 'ronde mislukt', soort: 'SmtpFout (EENVELOPE)' });
+    expect((velden['plek'] as string[])[0]).toMatch(/^log\/log\.test\.ts:\d+$/);
+    expect(regel).not.toContain(ADRES);
+    expect(regel).not.toContain('recipients');
+  });
+
+  it('een regel blijft één regel, ook met een nieuwe regel in de tekst', () => {
+    expect(json(vlietdorp, 'een\n{"gemeente":"heuvelstad"}').regel).not.toContain('\n');
+  });
+
+  it('een commando dat een mens of een script leest, schrijft tekst', () => {
+    const { regels, logboek } = opgevangen();
+    logboek.schrijfTekst();
+    logboek.fout(vlietdorp, 'ronde mislukt', new SmtpFout());
+    expect(regels[0]?.regel).toBe('vlietdorp: ronde mislukt: SmtpFout (EENVELOPE)');
+  });
+});
 
 describe('een logregel draagt altijd de gemeente (ADR-0003)', () => {
   it('begint met de gemeente', () => {
@@ -44,13 +111,11 @@ describe('een logregel draagt altijd de gemeente (ADR-0003)', () => {
     logboek.info('vlietdorp', 'tekst');
     // @ts-expect-error de gemeente is verplicht: zonder gemeente geen regel.
     logboek.fout('verdelen mislukt', new Error('x'));
-    // @ts-expect-error ook de losse functie eist de gemeente.
-    logregel('tekst');
     expect(regels).toHaveLength(2);
   });
 
   it('per niveau naar de eigen uitgang', () => {
-    const { regels, logboek } = opgevangen();
+    const { regels, logboek } = opgevangen(alsTekst);
 
     logboek.info(vlietdorp, 'eerste ronde klaar');
     logboek.waarschuwing(vlietdorp, 'kennisgeving bij B-1 te laat');
@@ -71,6 +136,12 @@ describe('van een fout alleen de naam en de code, nooit de melding (security.md)
     expect(regel).toBe('vlietdorp: ronde mislukt: SmtpFout (EENVELOPE)');
     expect(regel).not.toContain('@');
     expect(regel).not.toContain('recipients');
+  });
+
+  it('een fout zonder eigen code: de code van de oorzaak, en ook daarvan niet de melding', () => {
+    const oorzaak = Object.assign(new Error(`connect ${ADRES}`), { code: 'ECONNREFUSED' });
+    expect(soortVan(new Error('x', { cause: oorzaak }))).toBe('Error (ECONNREFUSED)');
+    expect(soortVan(new Error('x', { cause: new Error(ADRES) }))).toBe('Error');
   });
 
   it('een databasefout met een waarde in de melding: alleen de naam en de SQLSTATE', () => {

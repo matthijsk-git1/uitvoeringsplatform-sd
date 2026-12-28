@@ -15,6 +15,7 @@ describe('Kaart', () => {
     );
 
     const gebied = screen.getByRole('region', { name: 'Hulpvraag' });
+    expect(gebied.className).toBe('uitvoeringsplatform-kaart');
     expect(within(gebied).getByRole('heading', { level: 2, name: 'Hulpvraag' })).toBeDefined();
   });
 
@@ -36,5 +37,17 @@ describe('Kaart', () => {
     );
 
     expect(screen.getByRole('region', { name: 'E-mail' }).id).toBe('kennisgeving');
+  });
+
+  it('houdt ook in een overzicht anker, kopniveau en toegankelijke naam bij elkaar', () => {
+    render(
+      <Kaart variant="overzicht" titel="Toegewezen meldingen" id="meldingen" kopniveau={3}>
+        <p>Geen meldingen.</p>
+      </Kaart>,
+    );
+    const gebied = screen.getByRole('region', { name: 'Toegewezen meldingen' });
+    expect(gebied.classList.contains('uitvoeringsplatform-kaart--overzicht')).toBe(true);
+    expect(gebied.id).toBe('meldingen');
+    expect(within(gebied).getByRole('heading', { level: 3, name: 'Toegewezen meldingen' })).toBeDefined();
   });
 });

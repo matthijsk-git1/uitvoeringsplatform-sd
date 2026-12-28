@@ -276,7 +276,8 @@ aanvraag_met_concept() { # melding en aanvraag met dit ID
     insert into aanbieding (aanvraag, volgnummer, verslagversie, aangeboden_door, aangeboden_op)
     values ('$1', 1, 2, 'proef', '2027-02-09T10:00:00Z')"
 }
-sql_proef "insert into gemeente_instelling (toets, functie) values ('altijd', 'proeffunctie');
+sql_proef "insert into gemeente_instelling (toets) values ('altijd');
+  insert into ondertekening (domein, functie) values ('wmo', 'proeffunctie');
   insert into voorziening (id, naam) values ('proefvoorziening', 'Proefvoorziening')"
 aanvraag_met_concept "$merkteken-A"
 # De reeksen van de toewijzing (ADR-0038, aanvulling C7; voor Jeugd ADR-0044): één nummer vóór de back-up, drie erna.
@@ -289,7 +290,8 @@ proef_back_up "$bestand"
 sql_proef "select $nummers from generate_series(1, 3)" >/dev/null
 sql_proef "update team set naam = 'Proefteam na de back-up' where id = '$merkteken';
   insert into team (id, naam) values ('$merkteken-NA', 'Proefteam van na de back-up');
-  update gemeente_instelling set toets = 'nooit'"
+  update gemeente_instelling set toets = 'nooit';
+  insert into ondertekening (domein, functie) values ('wmo', 'van na de back-up')"
 aanvraag_met_concept "$merkteken-A-NA"
 # Het zaaknummer kent de inwoner (R-051): ook dat komt na het herstel niet bij een andere zaak terecht.
 volgnummer_van() { sql_proef "select substring(zaaknummer from 6)::int from melding where id = '$1'"; }
@@ -329,8 +331,9 @@ geval "de aanvraag en haar conceptbeschikking uit de back-up staan er, die van n
     join conceptbeschikking c on c.aanvraag = a.id")" "$merkteken-A 1"
 geval "de aanbieding uit de back-up houdt haar versie van het verslag (ADR-0037, migratie 0054)" \
   "$(sql_proef "select string_agg(aanvraag || ' ' || verslagversie, ',') from aanbieding")" "$merkteken-A 2"
-geval "de instelling van de gemeente staat zoals in de back-up, als één rij" \
-  "$(sql_proef "select string_agg(toets || ' ' || functie, ',') from gemeente_instelling")" "altijd proeffunctie"
+geval "de instelling van de gemeente staat zoals in de back-up, als één rij, en de ondertekening ook (R-074)" \
+  "$(sql_proef "select (select string_agg(toets, ',') from gemeente_instelling) || ' ' || (select string_agg(functie, ',') from ondertekening)")" \
+  "altijd proeffunctie"
 geval "de app-rol voegt na het herstel toe aan aanvraag en leest de instelling, en schrijft die niet" \
   "$(pg psql -X -q -t -A -U "app_$proef_gemeente" -d "gemeente_$proef_gemeente" -c "select
     has_table_privilege('aanvraag', 'INSERT') and has_table_privilege('gemeente_instelling', 'SELECT')
@@ -343,9 +346,9 @@ geval "het zaaknummer van een zaak van na de back-up komt niet bij een andere za
 sql_proef "update team set naam = 'Proefteam na het herstel' where id = '$merkteken'"
 geval "de trigger werkt na het herstel" \
   "$(sql_proef "select count(*) from team_geschiedenis where team = '$merkteken' and naam = 'Proefteam na het herstel'")" 1
-sql_proef "update gemeente_instelling set functie = 'na het herstel'"
+sql_proef "insert into ondertekening (domein, functie) values ('wmo', 'na het herstel')"
 geval "de trigger op de inrichting werkt na het herstel" \
-  "$(sql_proef "select count(*) from inrichting_geschiedenis where soort = 'wijzigen' and nieuw->>'functie' = 'na het herstel'")" 1
+  "$(sql_proef "select count(*) from inrichting_geschiedenis where soort = 'toevoegen' and nieuw->>'functie' = 'na het herstel'")" 1
 proef_ruim_gemeente_op
 
 echo "== Geval 7: vernietigd blijft vernietigd (R-036, ST7; ADR-0041, optie 5A; GC-189)"

@@ -25,7 +25,9 @@ export interface Inrichtingswijziging {
 /** Waar elk onderdeel in de geschiedenis staat: een tabel, of een veld van de instelling van de gemeente. */
 const PLEK: Readonly<Record<Onderdeel, readonly string[]>> = {
   toets: ['gemeente_instelling.toets', 'gemeente_instelling.voorbereider_mag_vaststellen'],
+  // Sinds migratie 0117 een eigen tabel; de velden ervoor tellen mee voor wat er toen veranderde.
   ondertekening: [
+    'ondertekening',
     'gemeente_instelling.functie',
     'gemeente_instelling.mandaatbesluit',
     'gemeente_instelling.jeugd_functie',

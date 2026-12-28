@@ -25,6 +25,7 @@ import * as m0110 from './migraties/0110-bewaartermijn-inkomen.js';
 import * as m0112 from './migraties/0112-betaling-buiten-het-systeem.js';
 import * as m0115 from './migraties/0115-verzenddag-verbeteren.js';
 import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
+import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0065 (R-050; ADR-0051, AUD-015): elke wijziging in de inrichting geeft een rij in de geschiedenis, met de waarden ervoor en erna,
@@ -106,7 +107,7 @@ const TABELLEN = [
   {
     tabel: 'gemeente_instelling',
     zetNeer: [],
-    wijzig: `update gemeente_instelling set functie = 'Andere functie ${run}'`,
+    wijzig: `update gemeente_instelling set gemeentecode = '0065'`,
     object: 'gemeente_instelling',
   },
   {
@@ -175,8 +176,9 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
       from pg_trigger t join pg_class c on c.oid = t.tgrelid
       where t.tgname like 'inrichting_%' and c.relname <> 'inrichting_geschiedenis' group by 1 order by 1`.execute(db);
     expect(rows).toEqual(
-      // `parameter` laat geen wijziging toe, alleen een nieuwe rij: `migratie-0088.integratie.test.ts`.
-      [...TABELLEN.map(({ tabel }) => tabel as string), 'parameter']
+      // `parameter` en `ondertekening` laten geen wijziging toe, alleen een nieuwe rij: `migratie-0088.integratie.test.ts` en
+      // `migratie-0117.integratie.test.ts`.
+      [...TABELLEN.map(({ tabel }) => tabel as string), 'ondertekening', 'parameter']
         .map((tabel) => ({
           tabel,
           triggers: 'inrichting_niet_legen inrichting_vastleggen inrichting_vastleggen_wijzigen',
@@ -237,7 +239,7 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
   it('met actor en doel uit de transactie: de medewerker als actor; een ander doel weigert', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       await stelIn(trx, `bram-${run}`, 'inrichting beheren');
-      await trx.updateTable('gemeente_instelling').set({ functie: 'Anders' }).execute();
+      await trx.updateTable('gemeente_instelling').set({ gemeentecode: '0001' }).execute();
       expect(await geschiedenis(trx, 'gemeente_instelling')).toMatchObject([
         { actor: `bram-${run}`, actortype: 'medewerker' },
       ]);
@@ -246,7 +248,9 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
       ]);
       await stelIn(trx, `bram-${run}`, 'toegang inrichten');
       expect(
-        String(await probeer(trx, () => trx.updateTable('gemeente_instelling').set({ functie: 'Nog' }).execute())),
+        String(
+          await probeer(trx, () => trx.updateTable('gemeente_instelling').set({ gemeentecode: '0002' }).execute()),
+        ),
       ).toMatch(/ander doel dan inrichting beheren/);
     });
   });
@@ -314,6 +318,7 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
       // De view van migratie 0077 leest deze geschiedenis; terug gaat altijd in omgekeerde volgorde.
       // Terug van achteren naar voren: een berekening wijst naar haar parameters (migratie 0094).
       await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
+      await m0117.down(trx);
       await m0116.down(trx);
       await m0115.down(trx);
       await m0112.down(trx);

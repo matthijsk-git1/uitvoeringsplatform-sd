@@ -19,6 +19,8 @@ import * as m0061 from './migraties/0061-aanvraag-intrekken.js';
 import * as m0071 from './migraties/0071-jeugdtoewijzing-zelf-afronden.js';
 import * as m0072 from './migraties/0072-verzendpoging-zonder-uitkomst.js';
 import * as m0073 from './migraties/0073-jeugdbesluit-terugsturen.js';
+import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
+import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0029 (R-025, R-028, R-029, R-030; ADR-0037, optie 2A en 4A): de tabellen van aanvraag en beschikking en de
@@ -162,16 +164,14 @@ describe('migratie 0029: aanvraag en beschikking', () => {
 
   it('Vlietdorp toetst altijd, met een synthetische functie en mandaatbesluit, en twee voorzieningen (GC-156)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      expect(
-        await trx.selectFrom('gemeente_instelling').select(['enig', 'toets', 'functie', 'mandaatbesluit']).execute(),
-      ).toEqual([
-        {
-          enig: true,
-          toets: 'altijd',
-          functie: 'teammanager Wmo',
-          mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
-        },
+      expect(await trx.selectFrom('gemeente_instelling').select(['enig', 'toets']).execute()).toEqual([
+        { enig: true, toets: 'altijd' },
       ]);
+      // Sinds migratie 0117 staan de functie en het mandaatbesluit in `ondertekening`.
+      expect(await leesOndertekening(trx, 'wmo')).toEqual({
+        functie: 'teammanager Wmo',
+        mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
+      });
       expect(await trx.selectFrom('voorziening').selectAll().orderBy('id').execute()).toEqual([
         { id: 'begeleiding', naam: 'begeleiding' },
         { id: 'hulp-bij-het-huishouden', naam: 'hulp bij het huishouden' },
@@ -181,6 +181,8 @@ describe('migratie 0029: aanvraag en beschikking', () => {
 
   it('de instelling is één rij, met de toets altijd of nooit; functie en mandaatbesluit mogen ontbreken (GC-146)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      // Sinds migratie 0117 staan de functie en het mandaatbesluit in `ondertekening`.
+      await m0117.down(trx);
       const fout = async (stap: () => Promise<unknown>) => String(await probeer(trx, stap));
       expect(await fout(() => sql`insert into gemeente_instelling (toets) values ('nooit')`.execute(trx))).toMatch(
         /gemeente_instelling_pkey/,
@@ -419,13 +421,15 @@ describe('migratie 0029: aanvraag en beschikking', () => {
 
   it('up mag twee keer en laat de instelling staan; down mag twee keer; daarna weer up (LES-0014)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      await sql`update gemeente_instelling set functie = 'andere functie (synthetisch)'`.execute(trx);
+      // Migratie 0117 verving de functie en het mandaatbesluit die deze migratie neerzet.
+      await m0117.down(trx);
+      await sql`update gemeente_instelling set gemeentecode = '0029'`.execute(trx);
       const a = await aanvraag(trx, 'A-1');
       await m0029.up(trx);
       await m0029.up(trx);
       // De inhoud blijft: geen tweede rij, geen overschreven instelling, de aanvraag staat er nog.
-      expect(await trx.selectFrom('gemeente_instelling').select(['toets', 'functie']).execute()).toEqual([
-        { toets: 'altijd', functie: 'andere functie (synthetisch)' },
+      expect(await trx.selectFrom('gemeente_instelling').select(['toets', 'gemeentecode']).execute()).toEqual([
+        { toets: 'altijd', gemeentecode: '0029' },
       ]);
       expect(await trx.selectFrom('aanvraag').select('id').where('id', '=', a).execute()).toHaveLength(1);
 

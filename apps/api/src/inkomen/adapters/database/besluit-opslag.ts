@@ -14,7 +14,6 @@ import {
   AFWIJZINGSGRONDEN,
   type Besluitkern,
   isVervolgkern,
-  type Ondertekening,
   type VastgesteldBesluit,
 } from '../../domain/inkomensbesluit.js';
 import { vervolgkern } from '../../domain/vervolgbesluit.js';
@@ -23,14 +22,6 @@ import { uitLijst } from './uit-lijst.js';
 
 // Het voorbereiden van een besluit over bijzondere bijstand (migraties 0096 en 0101), en het vaststellen of terugsturen (migratie 0097; R-068,
 // ADR-0047), ook van een later besluit (migratie 0108; R-070). Alleen lezen en toevoegen.
-
-export async function leesOndertekening(trx: Transaction<Schema>): Promise<Ondertekening> {
-  const rij = await trx
-    .selectFrom('gemeente_instelling')
-    .select(['inkomen_functie as functie', 'inkomen_mandaatbesluit as mandaatbesluit'])
-    .executeTakeFirst();
-  return rij ?? { functie: null, mandaatbesluit: null };
-}
 
 function kernUit(rij: {
   bedrag: number | null;

@@ -3,7 +3,8 @@ import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { GeheugenBeheeropslag } from './geheugen-beheeropslag.testhulp.js';
 import type { Beheerder } from './poorten.js';
-import { BEHEER_VELDEN, BeheerGeweigerd, GeenBeheerder, NietGevonden, TeamsBeheren } from './teams-beheren.js';
+import { BeheerGeweigerd, GeenBeheerder, NietGevonden } from './beheerhandeling.js';
+import { BEHEER_VELDEN, TeamsBeheren } from './teams-beheren.js';
 
 // R-023 (ADR-0035): de use cases van het beheer met een opslag in het geheugen. Synthetische ID's en namen; een
 // medewerker-ID heeft de vorm van een UUID (BH4), maar dat toetst de grens.

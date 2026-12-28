@@ -28,6 +28,7 @@ import * as m0110 from './migraties/0110-bewaartermijn-inkomen.js';
 import * as m0112 from './migraties/0112-betaling-buiten-het-systeem.js';
 import * as m0115 from './migraties/0115-verzenddag-verbeteren.js';
 import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
+import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import type { InkomensaanvraagTabel, InkomensfeitTabel, InkomensrekeningTabel, Schema } from './schema.js';
 
 // Migratie 0089 (R-060 en R-062 van inkomen; ADR-0047, ADR-0050): de aanvraag, de feiten en het rekeningnummer. Als beheerrol in een transactie
@@ -238,8 +239,6 @@ describe('migratie 0089: de aanvraag bijzondere bijstand', () => {
         and has_column_privilege(r, c.oid, a.attnum, 'SELECT')
       order by 1`.execute(db);
     expect(kolommen.rows.map((r) => r.kolom)).toEqual([
-      'gemeente_instelling.inkomen_functie inkomen_vlietdorp',
-      'gemeente_instelling.inkomen_mandaatbesluit inkomen_vlietdorp',
       'gemeente_instelling.inkomensteam inkomen_vlietdorp',
       'inkomensaanvraag.id vernietiger_vlietdorp',
       'inkomensaanvraag.koppelherkomst vernietiger_vlietdorp',
@@ -257,6 +256,7 @@ describe('migratie 0089: de aanvraag bijzondere bijstand', () => {
       await m0089.up(trx);
       expect(await fout(trx, () => m0089.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
+      await m0117.down(trx);
       await m0116.down(trx);
       await m0115.down(trx);
       await m0112.down(trx);

@@ -16,6 +16,12 @@ export function nieuwScenario(): void {
   systeemId.clear();
 }
 
+/**
+ * De ondertekeningen die dit scenario voor een latere dag vastlegde (R-074), per gemeente. `ruimOp` trekt in wat er dan nog gepland staat, ook na
+ * een fout: anders ondertekent er over een maand een ander in een omgeving die blijft staan (LES-0011).
+ */
+export const geplandeOndertekeningen: { gemeente: string; dag: string }[] = [];
+
 export function legIdVast(id: string): void {
   gemeld.add(id);
 }

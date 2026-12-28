@@ -1,18 +1,16 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
-import { metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
-import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import { behandelt, type RolInTeam } from '../../autorisatie/domain/teamrollen.js';
 import { opNaamDanId } from '../../volgorde.js';
 import {
-  type Beheerfout,
   LAATSTE_WIJZIGINGEN,
   magLidmaatschapEindigen,
   magLidWorden,
   magNieuweZakenKrijgen,
   toetsNaam,
 } from '../domain/beheer.js';
+import { auditregel, eisBeheerder, NietGevonden, type Uitkomst, wijzigAlsBeheerder } from './beheerhandeling.js';
 import type {
   Beheerder,
   Beheeropslag,
@@ -35,30 +33,6 @@ import type {
 const DOEL: Doel = 'toegang inrichten';
 /** Welk team nieuwe zaken krijgt, geeft niemand toegang tot wat er al is: het is inrichting (R-005, ADR-0051). */
 const DOEL_INRICHTING: Doel = 'inrichting beheren';
-
-/** Zonder de rol beheerder of het doel: 403, zonder auditregel (T6). */
-export class GeenBeheerder extends Error {
-  constructor() {
-    super('Geen beheerder');
-    this.name = 'GeenBeheerder';
-  }
-}
-
-/** Een onbekend team of een onbekende medewerker: 404, met een auditregel. */
-export class NietGevonden extends Error {
-  constructor() {
-    super('Niet gevonden');
-    this.name = 'NietGevonden';
-  }
-}
-
-/** Een fout in de inhoud: 422 met de reden als vaste waarde, met een auditregel (ADR-0028, aanvulling 2026-12-04). */
-export class BeheerGeweigerd extends Error {
-  constructor(readonly reden: Beheerfout) {
-    super(`Ongeldige invoer: ${reden}`);
-    this.name = 'BeheerGeweigerd';
-  }
-}
 
 export interface BeheerLid {
   readonly medewerker: string;
@@ -124,9 +98,6 @@ export const BEHEER_VELDEN = {
   readonly medewerkers: readonly (keyof BeheerMedewerkers)[];
   readonly medewerker: readonly (keyof BeheerMedewerker)[];
 };
-
-type Weigering = 'niet gevonden' | Beheerfout;
-type Uitkomst<T> = { readonly klaar: T } | { readonly weigering: Weigering };
 
 /** Op naam (zonder naam achteraan), dan op ID, dan op rol. */
 function opLid(a: BeheerLid, b: BeheerLid): number {
@@ -324,27 +295,15 @@ export class TeamsBeheren {
     });
   }
 
-  private eisBeheerder(beheerder: Beheerder, doel: Doel = DOEL): void {
-    if (!beheerder.rollen.includes('beheerder') || !toetsDoel(beheerder.rollen, doel).toegestaan) {
-      throw new GeenBeheerder();
-    }
+  private eisBeheerder(beheerder: Beheerder): void {
+    eisBeheerder(beheerder, DOEL);
   }
 
-  private regel(
-    beheerder: Beheerder,
-    handeling: string,
-    objecttype: string,
-    objectId: string,
-    doel: Doel = DOEL,
-  ): AuditRegel {
-    return { actor: beheerder.id, actortype: 'medewerker', handeling, objecttype, objectId, doel };
+  private regel(beheerder: Beheerder, handeling: string, objecttype: string, objectId: string): AuditRegel {
+    return auditregel(beheerder, handeling, { objecttype, objectId, doel: DOEL });
   }
 
-  /**
-   * Eén wijziging: de rol toetsen, dan in één transactie het werk. Een weigering schrijft `<handeling> geweigerd` in
-   * dezelfde transactie; een lock die te lang wacht `<handeling> bezet` in een nieuwe (ADR-0033).
-   */
-  private async wijzig<T>(
+  private wijzig<T>(
     beheerder: Beheerder,
     handeling: string,
     objecttype: string,
@@ -352,23 +311,6 @@ export class TeamsBeheren {
     werk: (opslag: Beheeropslag) => Promise<Uitkomst<T>>,
     doel: Doel = DOEL,
   ): Promise<T> {
-    this.eisBeheerder(beheerder, doel);
-    const uitkomst = await metAuditBijBezet(
-      () =>
-        this.transacties.binnen(beheerder.gemeente, beheerder.id, async (opslag) => {
-          const u = await werk(opslag);
-          if ('weigering' in u) {
-            await opslag.schrijfAudit(this.regel(beheerder, `${handeling} geweigerd`, objecttype, objectId, doel));
-          }
-          return u;
-        }),
-      () =>
-        this.transacties.binnen(beheerder.gemeente, beheerder.id, (opslag) =>
-          opslag.schrijfAudit(this.regel(beheerder, `${handeling} bezet`, objecttype, objectId, doel)),
-        ),
-    );
-    if ('klaar' in uitkomst) return uitkomst.klaar;
-    if (uitkomst.weigering === 'niet gevonden') throw new NietGevonden();
-    throw new BeheerGeweigerd(uitkomst.weigering);
+    return wijzigAlsBeheerder(this.transacties, beheerder, handeling, { objecttype, objectId, doel }, werk);
   }
 }

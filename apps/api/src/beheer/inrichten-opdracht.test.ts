@@ -10,8 +10,13 @@ describe('de opdracht', () => {
       gemeente: 'polderveen',
       bestand: 'p.json',
       voerUit: false,
+      ookVanDeGemeente: false,
     });
     expect(leesOpdracht(['polderveen', 'p.json', '--voer-uit'])).toMatchObject({ voerUit: true });
+    expect(leesOpdracht(['--ook-wat-de-gemeente-beheert', 'polderveen', 'p.json', '--voer-uit'])).toMatchObject({
+      voerUit: true,
+      ookVanDeGemeente: true,
+    });
   });
 
   it.each([
@@ -48,6 +53,14 @@ describe('het verslag', () => {
     ],
     ongewijzigd: 3,
     blijft: [{ tabel: 'aanbieder', object: 'aanbieder-oud' }],
+    vanDeGemeente: [
+      {
+        tabel: 'ondertekening',
+        object: 'wmo',
+        nu: { functie: 'manager Wmo' },
+        bestand: { functie: 'teammanager Wmo' },
+      },
+    ],
     fouten: [],
   };
 
@@ -57,14 +70,17 @@ describe('het verslag', () => {
       'zou toevoegen bewaarcategorie 8.1.1: nummer "8.1.1", bewaartermijn_jaren 15',
       'zou wijzigen gemeente_instelling gemeente_instelling: toets van "altijd" naar "nooit", melden_namens_ander van nee naar ja, jeugdteam van "jeugd" naar leeg',
       'staat niet in het bestand en blijft staan: aanbieder aanbieder-oud',
-      'klaar: zou toevoegen 1, zou wijzigen 1, ongewijzigd 3, niet in het bestand 1',
+      'beheert de gemeente zelf en blijft staan: ondertekening wmo: functie "manager Wmo", in het bestand "teammanager Wmo"',
+      'klaar: zou toevoegen 1, zou wijzigen 1, ongewijzigd 3, niet in het bestand 1, van de gemeente zelf 1',
     ]);
   });
 
   it('na --voer-uit wat er veranderd is', () => {
     const regels = verslagregels({ ...VERSLAG, uitgevoerd: true });
     expect(regels[0]).toBe('toegevoegd bewaarcategorie 8.1.1: nummer "8.1.1", bewaartermijn_jaren 15');
-    expect(regels.at(-1)).toBe('klaar: toegevoegd 1, gewijzigd 1, ongewijzigd 3, niet in het bestand 1');
+    expect(regels.at(-1)).toBe(
+      'klaar: toegevoegd 1, gewijzigd 1, ongewijzigd 3, niet in het bestand 1, van de gemeente zelf 1',
+    );
   });
 
   it('bij een fout alleen de fouten', () => {

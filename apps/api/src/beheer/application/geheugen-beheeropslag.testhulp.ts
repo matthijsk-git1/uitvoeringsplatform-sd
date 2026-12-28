@@ -3,6 +3,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { RolInTeam } from '../../autorisatie/domain/teamrollen.js';
+import type { Ondertekening, Ondertekeningsrij } from '../../ondertekening/domain/ondertekening.js';
 import type {
   Beheeropslag,
   Beheertransacties,
@@ -41,6 +42,10 @@ export interface Stand {
   open: Record<string, number>;
   /** Wat de trigger van migratie 0026 en 0065 over een team vastlegt, de oudste eerst; een medewerker alleen met het ID. */
   geschiedenis: Vastgelegd[];
+  /** Wat er per domein over de ondertekening is vastgelegd (R-074); zonder actor stond het er al. */
+  ondertekeningen: (Ondertekeningsrij & { domein: Domein; actor?: string; tijdstip?: Date })[];
+  /** De aangeboden besluiten die op een antwoord wachten, per domein en ondertekening. */
+  aangeboden: (Ondertekening & { domein: Domein; aantal: number })[];
   /** Hoe de gemeente is ingericht (AUD-014). */
   inrichting: Inrichtingstand;
 }
@@ -64,6 +69,8 @@ export const legeStand = (): Stand => ({
   ingelogd: [],
   open: {},
   geschiedenis: [],
+  ondertekeningen: [],
+  aangeboden: [],
   inrichting: legeInrichting(),
 });
 
@@ -112,6 +119,11 @@ export class GeheugenBeheeropslag implements Beheertransacties {
     const legVast = (team: string, soort: Vastgelegd['soort'], rest: Partial<Vastgelegd> = {}) =>
       void s.geschiedenis.push({ team, soort, tijdstip: this.nu(), actor, ...rest });
     const wie = (id: string) => ({ id, naam: s.medewerkers.find((m) => m.id === id)?.naam ?? null });
+    const tekenOp = (domein: Domein, rij: Omit<Ondertekeningsrij, 'volgnummer'>) => {
+      eis(`ondertekening:${domein}`);
+      const volgnummer = s.ondertekeningen.length + 1;
+      s.ondertekeningen.push({ ...rij, domein, volgnummer, actor, tijdstip: this.nu() });
+    };
     const opslag: Beheeropslag = {
       vergrendelTeam: (team) => vergrendel(`team:${team}`),
       vergrendelMedewerker: (m) => vergrendel(`medewerker:${m}`),
@@ -182,6 +194,25 @@ export class GeheugenBeheeropslag implements Beheertransacties {
         eis(`medewerker:${m.id}`);
         s.medewerkers = s.medewerkers.map((x) => (x.id === m.id ? { ...m } : x));
       },
+      vergrendelOndertekening: (domein) => vergrendel(`ondertekening:${domein}`),
+      ondertekeningen: async (domein) => s.ondertekeningen.filter((o) => o.domein === domein),
+      ondertekeningswijzigingen: async (domein, hoogstens) =>
+        s.ondertekeningen
+          .filter((o) => o.domein === domein)
+          .reverse()
+          .slice(0, hoogstens)
+          .map(({ actor, tijdstip, geldtVan, functie, mandaatbesluit, ingetrokken }) => ({
+            tijdstip: tijdstip ?? null,
+            door: actor === undefined ? null : wie(actor),
+            soort: tijdstip === undefined ? 'beginstand' : ingetrokken ? 'ingetrokken' : 'vastgelegd',
+            ingangsdag: geldtVan,
+            functie,
+            mandaatbesluit,
+          })),
+      aangebodenOndertekeningen: async (domein) => s.aangeboden.filter((a) => a.domein === domein),
+      voegOndertekeningToe: async (domein, rij) => tekenOp(domein, { ...rij, ingetrokken: false }),
+      trekOndertekeningIn: async (domein, geldtVan) =>
+        tekenOp(domein, { geldtVan, functie: null, mandaatbesluit: null, ingetrokken: true }),
       inrichting: async () => s.inrichting,
       schrijfAudit: async (regel) => void audit.push(regel),
     };

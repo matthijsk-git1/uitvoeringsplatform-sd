@@ -9,17 +9,26 @@ export interface Opdracht {
   readonly bestand: string;
   /** Zonder `--voer-uit` verandert er niets: het commando toont wat het zou doen. */
   readonly voerUit: boolean;
+  /** Voor een noodgeval: zet ook goed wat de gemeente zelf beheert (R-074; ADR-0052). */
+  readonly ookVanDeGemeente: boolean;
 }
 
-export const GEBRUIK = 'gebruik: inrichten-cli.js <gemeente> <bestand.json> [--voer-uit]';
+export const GEBRUIK =
+  'gebruik: inrichten-cli.js <gemeente> <bestand.json> [--voer-uit] [--ook-wat-de-gemeente-beheert]';
+const VLAGGEN = ['--voer-uit', '--ook-wat-de-gemeente-beheert'];
 
-/** Een gemeente, een bestand en hoogstens één keer `--voer-uit`; al het andere is een fout, zodat een tikfout niets verandert. */
+/** Een gemeente, een bestand en elke vlag hoogstens één keer; al het andere is een fout, zodat een tikfout niets verandert. */
 export function leesOpdracht(argumenten: readonly string[]): Opdracht | undefined {
   const vlaggen = argumenten.filter((a) => a.startsWith('-'));
   const [gemeente, bestand, ...rest] = argumenten.filter((a) => !a.startsWith('-'));
   if (gemeente === undefined || bestand === undefined || rest.length > 0) return undefined;
-  if (vlaggen.length > 1 || vlaggen.some((v) => v !== '--voer-uit')) return undefined;
-  return { gemeente, bestand, voerUit: vlaggen.length === 1 };
+  if (new Set(vlaggen).size !== vlaggen.length || vlaggen.some((v) => !VLAGGEN.includes(v))) return undefined;
+  return {
+    gemeente,
+    bestand,
+    voerUit: vlaggen.includes('--voer-uit'),
+    ookVanDeGemeente: vlaggen.includes('--ook-wat-de-gemeente-beheert'),
+  };
 }
 
 const toon = (waarde: Waarde | undefined): string =>
@@ -49,6 +58,12 @@ function regelVan(w: Wijziging, uitgevoerd: boolean): string {
   return `${doen} ${w.tabel} ${w.object}: ${wat.join(', ')}`;
 }
 
+const regelVanDeGemeente = ({ tabel, object, nu, bestand }: Inrichtverslag['vanDeGemeente'][number]): string =>
+  `beheert de gemeente zelf en blijft staan: ${tabel} ${object}: ` +
+  Object.keys(nu)
+    .map((k) => `${k} ${toon(nu[k])}, in het bestand ${toon(bestand[k])}`)
+    .join(', ');
+
 /** De regels van het verslag, in een vaste volgorde. `scripts/ci/test-inrichten.sh` leest de regel `klaar:`. */
 export function verslagregels(verslag: Inrichtverslag): string[] {
   if (verslag.fouten.length > 0) {
@@ -60,8 +75,9 @@ export function verslagregels(verslag: Inrichtverslag): string[] {
     ...(uitgevoerd ? [] : ['proef: er verandert niets; met --voer-uit wel']),
     ...wijzigingen.map((w) => regelVan(w, uitgevoerd)),
     ...verslag.blijft.map((b) => `staat niet in het bestand en blijft staan: ${b.tabel} ${b.object}`),
+    ...verslag.vanDeGemeente.map(regelVanDeGemeente),
     `klaar: ${uitgevoerd ? 'toegevoegd' : 'zou toevoegen'} ${aantal('toevoegen')}, ` +
       `${uitgevoerd ? 'gewijzigd' : 'zou wijzigen'} ${aantal('wijzigen')}, ongewijzigd ${verslag.ongewijzigd}, ` +
-      `niet in het bestand ${verslag.blijft.length}`,
+      `niet in het bestand ${verslag.blijft.length}, van de gemeente zelf ${verslag.vanDeGemeente.length}`,
   ];
 }

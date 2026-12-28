@@ -1,4 +1,4 @@
-import { sql, type Transaction } from 'kysely';
+import { type InsertObject, sql, type Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
@@ -10,10 +10,13 @@ import { jeugdOpenWerk } from '../../../jeugd/adapters/database/open-werk.js';
 import type { Doel } from '../../../autorisatie/domain/doel.js';
 import { DOMEINEN, type Domein } from '../../../autorisatie/domain/doelomschrijving.js';
 import { parseRolInTeam } from '../../../autorisatie/domain/teamrollen.js';
+import { ondertekeningsrijen } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import type {
   Beheeropslag,
   Beheertransacties,
   MedewerkerRij,
+  Ondertekeningswijziging,
   Teamwijziging,
   TeamRij,
 } from '../../application/poorten.js';
@@ -83,12 +86,22 @@ function soortUit(waarde: string): Teamwijziging['soort'] {
   return soort;
 }
 
+function soortVastlegging(rij: { tijdstip: Date | null; ingetrokken: boolean }): Ondertekeningswijziging['soort'] {
+  if (rij.tijdstip === null) return 'beginstand';
+  return rij.ingetrokken ? 'ingetrokken' : 'vastgelegd';
+}
+
 /** Het doel waarmee de triggers vastleggen: teams en leden (migratie 0026) een ander dan de inrichting (migratie 0065). */
 async function zetDoel(trx: Transaction<Schema>, doel: Doel): Promise<void> {
   await sql`select set_config('uitvoeringsplatform.doel', ${doel}, true)`.execute(trx);
 }
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag {
+  const voegToe = async (rij: InsertObject<Schema, 'ondertekening'>) => {
+    await zetDoel(trx, 'inrichting beheren');
+    await trx.insertInto('ondertekening').values(rij).execute();
+    await zetDoel(trx, 'toegang inrichten');
+  };
   return {
     // Dezelfde sleutel als verdelen, herverdelen en overdragen (`verdeel-opslag.ts`): ze wachten op elkaar (BE-T3).
     vergrendelTeam: async (team) => {
@@ -201,6 +214,39 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
         .where('id', '=', medewerker.id)
         .execute();
     },
+    vergrendelOndertekening: async (domein) => {
+      await sql`select pg_advisory_xact_lock(hashtextextended(${`ondertekening:${domein}`}, 0))`.execute(trx);
+    },
+    ondertekeningen: (domein) => ondertekeningsrijen(trx, domein),
+    // Alleen de view van migratie 0117, zoals bij een team.
+    ondertekeningswijzigingen: async (domein, hoogstens) => {
+      const rijen = await trx
+        .selectFrom('ondertekening_wijziging as w')
+        .leftJoin('medewerker as m', 'm.id', 'w.actor')
+        .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.ingetrokken', 'w.geldt_van', 'w.functie'])
+        .select(['w.mandaatbesluit', 'm.weergavenaam'])
+        .where('w.domein', '=', domein)
+        .orderBy('w.id', 'desc')
+        .limit(hoogstens)
+        .execute();
+      return rijen.map((r) => ({
+        tijdstip: r.tijdstip,
+        door: r.actor !== null && r.actortype === 'medewerker' ? { id: r.actor, naam: r.weergavenaam } : null,
+        soort: soortVastlegging(r),
+        ingangsdag: kalenderdatum(r.geldt_van),
+        functie: r.functie,
+        mandaatbesluit: r.mandaatbesluit,
+      }));
+    },
+    aangebodenOndertekeningen: (domein) =>
+      trx
+        .selectFrom('aangeboden_ondertekening')
+        .select(['functie', 'mandaatbesluit', 'aantal'])
+        .where('domein', '=', domein)
+        .execute(),
+    voegOndertekeningToe: (domein, { geldtVan, functie, mandaatbesluit }) =>
+      voegToe({ domein, geldt_van: geldtVan, functie, mandaatbesluit }),
+    trekOndertekeningIn: (domein, geldtVan) => voegToe({ domein, geldt_van: geldtVan, ingetrokken: true }),
     inrichting: () => leesInrichting(trx),
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();

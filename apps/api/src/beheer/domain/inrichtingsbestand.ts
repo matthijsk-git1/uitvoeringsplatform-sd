@@ -1,4 +1,4 @@
-import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
+import { DOMEINEN, type Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import {
   blijftGelden,
   invoerfouten,
@@ -8,10 +8,13 @@ import {
 } from '../../inkomen/domain/parameterinvoer.js';
 import { INKOMENSRESULTATEN, type Inkomensresultaat } from '../../inkomen/domain/bewaring.js';
 import { PARAMETERS, type Parameterrij } from '../../inkomen/domain/parameters.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { geldendOp, isZelfdeOndertekening, type Ondertekeningsrij } from '../../ondertekening/domain/ondertekening.js';
 
 // R-050 Een gemeente inrichten uit een bestand (docs/context/wmo-melding/regels.md; ADR-0051, aanvulling 2026-12-25, AUD-050; akkoord van
 // Matthijs op 2026-12-25). Eigen productregel [P]. Hier staat wat er aan het bestand niet klopt (`fouten`) en wat er zou veranderen
-// (`vergelijk`). Er gaat nooit iets weg: wat niet in het bestand staat, blijft staan en komt in het verslag.
+// (`vergelijk`). Er gaat nooit iets weg: wat niet in het bestand staat, blijft staan en komt in het verslag. Wat de gemeente zelf beheert, nu de
+// ondertekening (R-074; ADR-0052), vult het bestand alleen als er nog niets staat.
 
 /** Wie voor een domein nieuwe zaken krijgt en wie er ondertekent. */
 export interface Domeininstelling {
@@ -102,14 +105,8 @@ export const KOLOMMEN: Readonly<Record<Tabel, readonly string[]>> = {
     'voorbereider_mag_vaststellen',
     'melden_namens_ander',
     'wmo_team',
-    'functie',
-    'mandaatbesluit',
     'jeugdteam',
-    'jeugd_functie',
-    'jeugd_mandaatbesluit',
     'inkomensteam',
-    'inkomen_functie',
-    'inkomen_mandaatbesluit',
   ],
   bewaarcategorie: [
     'nummer',
@@ -136,11 +133,13 @@ export interface Stand {
   readonly verdeelregels: readonly GeldendeVerdeelregel[];
   /** De bedragen en percentages van Inkomen, ook de landelijke (ADR-0048). */
   readonly parameters: readonly Parameterrij[];
+  /** Alles wat er over de ondertekening is vastgelegd, ook wat nog moet ingaan (R-074). */
+  readonly ondertekeningen: readonly (Ondertekeningsrij & { readonly domein: Domein })[];
 }
 
 export interface Wijziging {
   readonly soort: 'toevoegen' | 'wijzigen';
-  readonly tabel: Tabel | 'verdeelregel' | 'verdeelregel_wijk' | 'parameter';
+  readonly tabel: Tabel | 'verdeelregel' | 'verdeelregel_wijk' | 'parameter' | 'ondertekening';
   /** De sleutel zoals in de geschiedenis (migratie 0065): de kolommen met een `/` ertussen. */
   readonly object: string;
   /** Bij toevoegen de hele rij, bij wijzigen alleen de kolommen die anders worden. */
@@ -150,12 +149,30 @@ export interface Wijziging {
   readonly sleutel: Rij;
 }
 
+/** Iets wat de gemeente zelf anders instelde dan het bestand. */
+export interface Afwijking {
+  readonly tabel: string;
+  readonly object: string;
+  /** Wat er nu geldt, en wat er in het bestand staat; alleen wat verschilt. */
+  readonly nu: Rij;
+  readonly bestand: Rij;
+}
+
+/** Waar de vergelijking van uitgaat. */
+export interface Uitgangspunt {
+  readonly vandaag: Kalenderdatum;
+  /** Voor een noodgeval: zet ook goed wat de gemeente zelf beheert, vanaf vandaag. */
+  readonly ookVanDeGemeente: boolean;
+}
+
 export interface Verschil {
   readonly wijzigingen: readonly Wijziging[];
   /** Zoveel onderdelen uit het bestand staan er al precies zo. */
   readonly ongewijzigd: number;
   /** Staat in de database en niet in het bestand. */
   readonly blijft: readonly { readonly tabel: string; readonly object: string }[];
+  /** Beheert de gemeente zelf en is anders dan in het bestand; dat blijft zo, tenzij de opdracht anders zegt. */
+  readonly vanDeGemeente: readonly Afwijking[];
   /** Wat de database nooit toestaat; dan verandert er niets. */
   readonly fouten: readonly string[];
 }
@@ -187,14 +204,8 @@ export function rijenUit(bestand: Inrichtingsbestand): Readonly<Record<Tabel, re
         voorbereider_mag_vaststellen: instelling.voorbereiderMagVaststellen,
         melden_namens_ander: instelling.meldenNamensAnder,
         wmo_team: instelling.wmo.team,
-        functie: instelling.wmo.functie,
-        mandaatbesluit: instelling.wmo.mandaatbesluit,
         jeugdteam: instelling.jeugd?.team ?? null,
-        jeugd_functie: instelling.jeugd?.functie ?? null,
-        jeugd_mandaatbesluit: instelling.jeugd?.mandaatbesluit ?? null,
         inkomensteam: instelling.inkomen?.team ?? null,
-        inkomen_functie: instelling.inkomen?.functie ?? null,
-        inkomen_mandaatbesluit: instelling.inkomen?.mandaatbesluit ?? null,
       },
     ],
     bewaarcategorie: bestand.bewaarcategorieen.map((c) => ({
@@ -379,8 +390,39 @@ function botsingen(stand: Stand, bestand: Inrichtingsbestand): string[] {
   return uit;
 }
 
+/** R-074: per domein de ondertekening uit het bestand, naast wat de gemeente vastlegde. */
+function ondertekeningsverschil(
+  stand: Stand,
+  bestand: Inrichtingsbestand,
+  { vandaag, ookVanDeGemeente }: Uitgangspunt,
+): Pick<Verschil, 'wijzigingen' | 'ongewijzigd' | 'blijft' | 'vanDeGemeente'> {
+  const wijzigingen: Wijziging[] = [];
+  const blijft: { tabel: string; object: string }[] = [];
+  const vanDeGemeente: Afwijking[] = [];
+  let ongewijzigd = 0;
+  for (const domein of DOMEINEN) {
+    const rijen = stand.ondertekeningen.filter((o) => o.domein === domein);
+    const instelling = bestand.instelling[domein];
+    if (instelling === null) {
+      if (rijen.length > 0) blijft.push({ tabel: 'ondertekening', object: domein });
+      continue;
+    }
+    const gewenst = { functie: instelling.functie, mandaatbesluit: instelling.mandaatbesluit };
+    const nu = geldendOp(rijen, vandaag);
+    if (isZelfdeOndertekening(nu, gewenst)) ongewijzigd += 1;
+    else if (rijen.length === 0 || ookVanDeGemeente) {
+      wijzigingen.push(toevoegen('ondertekening', domein, { domein, geldt_van: vandaag, ...gewenst }));
+    } else {
+      const anders = (['functie', 'mandaatbesluit'] as const).filter((k) => nu[k] !== gewenst[k]);
+      const alleen = (bron: Rij): Rij => Object.fromEntries(anders.map((k) => [k, bron[k] ?? null]));
+      vanDeGemeente.push({ tabel: 'ondertekening', object: domein, nu: alleen({ ...nu }), bestand: alleen(gewenst) });
+    }
+  }
+  return { wijzigingen, ongewijzigd, blijft, vanDeGemeente };
+}
+
 /** Wat er zou veranderen als dit bestand wordt uitgevoerd. */
-export function vergelijk(stand: Stand, bestand: Inrichtingsbestand): Verschil {
+export function vergelijk(stand: Stand, bestand: Inrichtingsbestand, uitgangspunt: Uitgangspunt): Verschil {
   const wijzigingen: Wijziging[] = [];
   const blijft: { tabel: string; object: string }[] = [];
   let ongewijzigd = 0;
@@ -434,5 +476,12 @@ export function vergelijk(stand: Stand, bestand: Inrichtingsbestand): Verschil {
   ongewijzigd += beleid.length - nieuwBeleid.length;
   const eigen = stand.parameters.filter((p) => PARAMETERS[p.naam].niveau === 'gemeente');
   for (const p of blijftGelden(eigen, beleid)) blijft.push({ tabel: 'parameter', object: `${p.naam}/${p.geldtVan}` });
-  return { wijzigingen, ongewijzigd, blijft, fouten: botsingen(stand, bestand) };
+  const ondertekening = ondertekeningsverschil(stand, bestand, uitgangspunt);
+  return {
+    wijzigingen: [...wijzigingen, ...ondertekening.wijzigingen],
+    ongewijzigd: ongewijzigd + ondertekening.ongewijzigd,
+    blijft: [...blijft, ...ondertekening.blijft],
+    vanDeGemeente: ondertekening.vanDeGemeente,
+    fouten: botsingen(stand, bestand),
+  };
 }

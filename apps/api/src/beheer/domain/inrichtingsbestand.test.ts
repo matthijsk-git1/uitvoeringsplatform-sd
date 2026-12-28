@@ -10,6 +10,8 @@ import {
   TABELLEN,
   vergelijk,
 } from './inrichtingsbestand.js';
+import { DOMEINEN, type Domein } from '../../autorisatie/domain/doelomschrijving.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { PARAMETERS } from '../../inkomen/domain/parameters.js';
 import { VLIETDORP } from '../../inkomen/domain/parameters.testhulp.js';
 
@@ -75,16 +77,31 @@ const BESTAND: Inrichtingsbestand = {
   verdeelregels: [{ team: 'standaard', soort: 'caseload' }],
 };
 
+const VANDAAG = { vandaag: kalenderdatum('2027-02-15'), ookVanDeGemeente: false };
+const ondertekening = (domein: Domein, wie: { functie: string; mandaatbesluit: string }) => ({
+  domein,
+  volgnummer: 1,
+  geldtVan: kalenderdatum('2026-12-28'),
+  functie: wie.functie,
+  mandaatbesluit: wie.mandaatbesluit,
+  ingetrokken: false,
+});
+
 const LEEG: Stand = {
   rijen: Object.fromEntries(TABELLEN.map((t) => [t, []])) as unknown as Stand['rijen'],
   verdeelregels: [],
   parameters: [],
+  ondertekeningen: [],
 };
 /** De stand nadat dit bestand is uitgevoerd. */
 const stand = (bestand = BESTAND, verdeelregels?: readonly GeldendeVerdeelregel[]): Stand => ({
   rijen: rijenUit(bestand),
   verdeelregels: verdeelregels ?? [{ team: 'standaard', versie: 1, soort: 'caseload', wijken: [] }],
   parameters: VLIETDORP,
+  ondertekeningen: DOMEINEN.flatMap((domein) => {
+    const instelling = bestand.instelling[domein];
+    return instelling === null ? [] : [ondertekening(domein, instelling)];
+  }),
 });
 const met = (wijziging: Partial<Inrichtingsbestand>): Inrichtingsbestand => ({ ...BESTAND, ...wijziging });
 const eerste = <T>(rijen: readonly T[]): T => {
@@ -259,7 +276,7 @@ describe('het bestand vooraf controleren (R-050, AUD-050)', () => {
 
 describe('wat er zou veranderen (R-050, AUD-050)', () => {
   it('een lege gemeente krijgt alles, in een volgorde waarin elke verwijzing er al is', () => {
-    const verschil = vergelijk(LEEG, BESTAND);
+    const verschil = vergelijk(LEEG, BESTAND, VANDAAG);
     expect(verschil.wijzigingen.map(kort)).toEqual([
       'toevoegen team standaard',
       'toevoegen team jeugd',
@@ -279,6 +296,9 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
       'toevoegen parameter draagkrachtpercentage/2027-01-01',
       'toevoegen parameter draagkrachtperiode/2027-01-01',
       'toevoegen parameter drempelbedrag toepassen/2027-01-01',
+      'toevoegen ondertekening wmo',
+      'toevoegen ondertekening jeugd',
+      'toevoegen ondertekening inkomen',
     ]);
     expect(verschil).toMatchObject({ ongewijzigd: 0, blijft: [], fouten: [] });
   });
@@ -289,7 +309,13 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
   });
 
   it('hetzelfde bestand nog een keer verandert niets', () => {
-    expect(vergelijk(stand(), BESTAND)).toEqual({ wijzigingen: [], ongewijzigd: 18, blijft: [], fouten: [] });
+    expect(vergelijk(stand(), BESTAND, VANDAAG)).toEqual({
+      wijzigingen: [],
+      ongewijzigd: 21,
+      blijft: [],
+      vanDeGemeente: [],
+      fouten: [],
+    });
   });
 
   // Peildatum 2026-12-28. De naam van aanbieder een wijzigt, aanbieder twee komt erbij, en aanbieder drie staat alleen in de database.
@@ -307,7 +333,7 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
         aanbieder('aanbieder-twee', 'Aanbieder Twee', '00000012'),
       ],
     });
-    const verschil = vergelijk(stand(eerst), daarna);
+    const verschil = vergelijk(stand(eerst), daarna, VANDAAG);
     expect(verschil.wijzigingen).toEqual([
       {
         soort: 'wijzigen',
@@ -337,7 +363,7 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
     it('een ander percentage is een nieuwe rij, nooit een wijziging', () => {
       const [vrijgesteld, ...rest] = BELEID;
       if (vrijgesteld === undefined) throw new Error('geen beleid');
-      const verschil = vergelijk(stand(), metBeleid([{ ...vrijgesteld, waarde: 11_000 }, ...rest]));
+      const verschil = vergelijk(stand(), metBeleid([{ ...vrijgesteld, waarde: 11_000 }, ...rest]), VANDAAG);
       expect(verschil.wijzigingen).toEqual([
         {
           soort: 'toevoegen',
@@ -361,7 +387,7 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
 
     it('beleid dat niet in het bestand staat, blijft; de landelijke bedragen horen hier niet bij', () => {
       const zonder = met({ instelling: { ...BESTAND.instelling, inkomen: null } });
-      const { blijft } = vergelijk(stand(), zonder);
+      const { blijft } = vergelijk(stand(), zonder, VANDAAG);
       expect(blijft.filter((b) => b.tabel === 'parameter')).toEqual(
         BELEID.map((b) => ({ tabel: 'parameter', object: `${b.naam}/2027-01-01` })),
       );
@@ -370,8 +396,8 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
     it('een eigen drempelbedrag boven het landelijke is een fout, en dan verandert er niets (J7)', () => {
       const eigen = (waarde: number) =>
         metBeleid([...BELEID, { ...eerste(BELEID), naam: 'eigen drempelbedrag', waarde }]);
-      expect(vergelijk(stand(), eigen(18_100)).fouten).toEqual([]);
-      expect(vergelijk(stand(), eigen(18_101)).fouten).toEqual([
+      expect(vergelijk(stand(), eigen(18_100), VANDAAG).fouten).toEqual([]);
+      expect(vergelijk(stand(), eigen(18_101), VANDAAG).fouten).toEqual([
         'eigen drempelbedrag vanaf 2027-01-01: hoger dan het landelijke bedrag van die periode',
       ]);
     });
@@ -379,7 +405,7 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
 
   it('de instelling: alleen wat anders is, met wat er stond', () => {
     const anders = met({ instelling: { ...BESTAND.instelling, toets: 'nooit', gemeentecode: '9997' } });
-    expect(vergelijk(stand(), anders).wijzigingen).toEqual([
+    expect(vergelijk(stand(), anders, VANDAAG).wijzigingen).toEqual([
       {
         soort: 'wijzigen',
         tabel: 'gemeente_instelling',
@@ -400,9 +426,11 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
     const nu = (over: Partial<GeldendeVerdeelregel>) => [
       { team: 'standaard', versie: 3, soort: 'wijk', wijken: [...wijken].reverse(), ...over },
     ];
-    expect(vergelijk(stand(bestand, nu({})), bestand).wijzigingen).toEqual([]);
+    expect(vergelijk(stand(bestand, nu({})), bestand, VANDAAG).wijzigingen).toEqual([]);
     for (const over of [{ soort: 'caseload', wijken: [] }, { wijken: wijken.slice(1) }]) {
-      expect(vergelijk(stand(bestand, nu(over)), bestand).wijzigingen.map((w) => [kort(w), w.waarden])).toEqual([
+      expect(
+        vergelijk(stand(bestand, nu(over)), bestand, VANDAAG).wijzigingen.map((w) => [kort(w), w.waarden]),
+      ).toEqual([
         [
           'toevoegen verdeelregel verdeelregel-standaard/4',
           { id: 'verdeelregel-standaard', versie: 4, team: 'standaard', soort: 'wijk' },
@@ -421,17 +449,17 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
 
   it('stoppen met een verdeelregel: een versie geen, en niets als er al geen regel is', () => {
     const bestand = met({ verdeelregels: [{ team: 'standaard', soort: 'geen' }] });
-    expect(vergelijk(stand(), bestand).wijzigingen.map(kort)).toEqual([
+    expect(vergelijk(stand(), bestand, VANDAAG).wijzigingen.map(kort)).toEqual([
       'toevoegen verdeelregel verdeelregel-standaard/2',
     ]);
-    expect(vergelijk(stand(BESTAND, []), bestand).wijzigingen).toEqual([]);
+    expect(vergelijk(stand(BESTAND, []), bestand, VANDAAG).wijzigingen).toEqual([]);
   });
 
   it('een geldende verdeelregel die niet in het bestand staat, blijft; een gestopte telt niet', () => {
     const zonder = met({ verdeelregels: [] });
-    expect(vergelijk(stand(), zonder).blijft).toEqual([{ tabel: 'verdeelregel', object: 'team standaard' }]);
+    expect(vergelijk(stand(), zonder, VANDAAG).blijft).toEqual([{ tabel: 'verdeelregel', object: 'team standaard' }]);
     const gestopt = [{ team: 'standaard', versie: 2, soort: 'geen', wijken: [] }];
-    expect(vergelijk(stand(BESTAND, gestopt), zonder).blijft).toEqual([]);
+    expect(vergelijk(stand(BESTAND, gestopt), zonder, VANDAAG).blijft).toEqual([]);
   });
 
   it('wat nooit verandert of niet weggaat, is een fout: het domein van een team, een AGB-code en een categorie van een ander', () => {
@@ -440,14 +468,65 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
       ...oud,
       rijen: { ...oud.rijen, [tabel]: oud.rijen[tabel].map((rij, i) => (i === 0 ? { ...rij, ...wijziging } : rij)) },
     });
-    expect(vergelijk(rijen('team', { domein: 'jeugd' }), BESTAND).fouten).toEqual([
+    expect(vergelijk(rijen('team', { domein: 'jeugd' }), BESTAND, VANDAAG).fouten).toEqual([
       'team standaard is van jeugd; het domein van een team verandert nooit',
     ]);
-    expect(vergelijk(rijen('aanbieder', { id: 'aanbieder-oud' }), BESTAND).fouten).toEqual([
+    expect(vergelijk(rijen('aanbieder', { id: 'aanbieder-oud' }), BESTAND, VANDAAG).fouten).toEqual([
       'aanbieder aanbieder-een: AGB-code 00000011 hoort al bij aanbieder aanbieder-oud',
     ]);
-    expect(vergelijk(rijen('bewaarcategorie', { nummer: '8.9' }), BESTAND).fouten).toEqual([
+    expect(vergelijk(rijen('bewaarcategorie', { nummer: '8.9' }), BESTAND, VANDAAG).fouten).toEqual([
       'bewaarcategorie 8.1.1: wmo heeft al categorie 8.9, en die gaat niet weg',
     ]);
+  });
+});
+
+describe('wat de gemeente zelf beheert (R-074, ADR-0052)', () => {
+  it('GC-259: het bestand laat de ondertekening staan, vult wat er nog niet is, en meldt het verschil', () => {
+    const eigen = ondertekening('wmo', { functie: 'afdelingsmanager Zorg', mandaatbesluit: 'Mandaatbesluit 2027' });
+    const nu: Stand = {
+      ...stand(),
+      ondertekeningen: [eigen, ondertekening('jeugd', BESTAND.instelling.jeugd ?? INKOMEN)],
+    };
+    const { wijzigingen, vanDeGemeente } = vergelijk(nu, BESTAND, VANDAAG);
+    expect(vanDeGemeente).toEqual([
+      {
+        tabel: 'ondertekening',
+        object: 'wmo',
+        nu: { functie: 'afdelingsmanager Zorg' },
+        bestand: { functie: 'teammanager Wmo' },
+      },
+    ]);
+    expect(wijzigingen.map((w) => [kort(w), w.waarden['functie'], w.waarden['geldt_van']])).toEqual([
+      ['toevoegen ondertekening inkomen', 'teammanager Inkomen', '2027-02-15'],
+    ]);
+
+    // De vlag `--ook-wat-de-gemeente-beheert`, voor een noodgeval.
+    const nood = vergelijk(nu, BESTAND, { ...VANDAAG, ookVanDeGemeente: true });
+    expect(nood.vanDeGemeente).toEqual([]);
+    expect(nood.wijzigingen.map((w) => [kort(w), w.waarden['functie']])).toEqual([
+      ['toevoegen ondertekening wmo', 'teammanager Wmo'],
+      ['toevoegen ondertekening inkomen', 'teammanager Inkomen'],
+    ]);
+  });
+
+  it('wat er vandaag geldt telt, niet wat nog moet ingaan', () => {
+    const gepland = {
+      ...ondertekening('wmo', { functie: 'afdelingsmanager Zorg', mandaatbesluit: 'Mandaatbesluit 2027' }),
+      volgnummer: 2,
+      geldtVan: kalenderdatum('2027-03-01'),
+    };
+    const nu = { ...stand(), ondertekeningen: [...stand().ondertekeningen, gepland] };
+    expect(vergelijk(nu, BESTAND, VANDAAG)).toMatchObject({ wijzigingen: [], vanDeGemeente: [], ongewijzigd: 21 });
+  });
+
+  it('een domein dat de gemeente niet gebruikt, blijft staan en komt in het verslag', () => {
+    const zonderInkomen = met({
+      instelling: { ...BESTAND.instelling, inkomen: null },
+      bewaarcategorieen: zonder('inkomen'),
+    });
+    expect(vergelijk(stand(), zonderInkomen, VANDAAG).blijft).toContainEqual({
+      tabel: 'ondertekening',
+      object: 'inkomen',
+    });
   });
 });

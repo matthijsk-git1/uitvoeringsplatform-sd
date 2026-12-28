@@ -2,6 +2,7 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beheerdatabase, maakJeugdLeeg, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
 import * as m0073 from './migraties/0073-jeugdbesluit-terugsturen.js';
+import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0073 (R-043 van jeugd; ADR-0042, aanvulling 2026-12-25; AUD-066): wie een terugsturing ziet en schrijft, wat er in mag, en dat
@@ -92,6 +93,7 @@ describe('migratie 0073: een jeugdbesluit terugsturen', () => {
       await m0073.up(trx);
       expect(await foutVan(trx, () => m0073.down(trx))).toContain('er is een jeugdbesluit teruggestuurd');
       await trx.deleteFrom('jeugdterugsturing').execute();
+      await m0117.down(trx);
       await m0073.down(trx);
       await m0073.down(trx);
       await m0073.up(trx);

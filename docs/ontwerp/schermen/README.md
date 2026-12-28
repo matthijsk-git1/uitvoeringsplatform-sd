@@ -1762,9 +1762,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ### Vernietigingslijst bijzondere bijstand
 
-#### Drie dossiers voorbij de bewaartermijn, de vroegste eerst: één heeft akkoord, twee wachten op controle
+#### Drie dossiers voorbij de bewaartermijn, de vroegste eerst: één heeft akkoord, twee wachten op controle. Eronder de dossiers die zijn uitgezonderd, met tot wanneer, waarom en wie
 
-![Vernietigingslijst bijzondere bijstand, Drie dossiers voorbij de bewaartermijn, de vroegste eerst: één heeft akkoord, twee wachten op controle](werkplek/bijstand-vernietigingslijst--vol.png)
+![Vernietigingslijst bijzondere bijstand, Drie dossiers voorbij de bewaartermijn, de vroegste eerst: één heeft akkoord, twee wachten op controle. Eronder de dossiers die zijn uitgezonderd, met tot wanneer, waarom en wie](werkplek/bijstand-vernietigingslijst--vol.png)
 
 #### Het formulier onder het dossier, met de verklaring dat er geen bezwaar of beroep loopt
 
@@ -1786,13 +1786,17 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Vernietigingslijst bijzondere bijstand, Na het uitzonderen: tot wanneer het dossier blijft, en het staat niet meer op de lijst](werkplek/bijstand-vernietigingslijst--uitgezonderd.png)
 
-#### Geen dossier voorbij de bewaartermijn
+#### Een andere laatste dag voor een uitgezonderd dossier, zonder reden: de fout bij het veld (V-I35)
 
-![Vernietigingslijst bijzondere bijstand, Geen dossier voorbij de bewaartermijn](werkplek/bijstand-vernietigingslijst--leeg.png)
+![Vernietigingslijst bijzondere bijstand, Een andere laatste dag voor een uitgezonderd dossier, zonder reden: de fout bij het veld (V-I35)](werkplek/bijstand-vernietigingslijst--andere-laatste-dag.png)
 
-#### De lijst kon niet worden opgehaald
+#### Geen dossier voorbij de bewaartermijn, en geen uitgezonderd
 
-![Vernietigingslijst bijzondere bijstand, De lijst kon niet worden opgehaald](werkplek/bijstand-vernietigingslijst--fout.png)
+![Vernietigingslijst bijzondere bijstand, Geen dossier voorbij de bewaartermijn, en geen uitgezonderd](werkplek/bijstand-vernietigingslijst--leeg.png)
+
+#### De lijst en het overzicht konden niet worden opgehaald
+
+![Vernietigingslijst bijzondere bijstand, De lijst en het overzicht konden niet worden opgehaald](werkplek/bijstand-vernietigingslijst--fout.png)
 
 ### Bijzondere bijstand na het besluit
 

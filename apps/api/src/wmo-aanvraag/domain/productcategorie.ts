@@ -1,4 +1,4 @@
-// De productcategorieën van de Wmo uit de standaard iWmo 3.2 (B-056 [F]). Een test houdt ze gelijk aan de XSD.
+// De productcategorieën van de Wmo uit de standaard iWmo 3.2 (B-056 [F]), voor het beheer van het aanbod (R-075). Een test houdt ze gelijk aan de XSD.
 
 export const WMO_PRODUCTCATEGORIEEN = [
   { code: '01', naam: 'Hulp bij het huishouden' },

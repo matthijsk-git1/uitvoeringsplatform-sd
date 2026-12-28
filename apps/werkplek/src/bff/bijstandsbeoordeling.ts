@@ -7,7 +7,7 @@ import {
   bijstandsaanvraagPad,
   bijstandszaakkopSchema,
   centenSchema,
-  type Documentsoort,
+  type Aanvulstuk,
   LEEFVORMEN,
   REDENEN_BUITEN_DE_ROUTE,
 } from './inkomen';
@@ -346,11 +346,11 @@ export const legBerekeningVast = (
 /** Eén keer per aanvraag (R-063); de beslistermijn staat stil vanaf morgen. */
 export const vraagOmStukken = (
   aanvraag: string,
-  invoer: { stukken: readonly Documentsoort[]; uiterlijk: string },
+  invoer: { stukken: readonly Aanvulstuk[]; uiterlijk: string },
 ): Promise<Handeling<Aanvulling>> => stuurHandeling('POST', pad(aanvraag, 'aanvulling'), invoer, aanvullingSchema);
 
 /** Een gevraagd stuk dat per post of aan de balie kwam. */
 export const legOntvangstVast = (
   aanvraag: string,
-  invoer: { soort: Documentsoort; ontvangenOp: string },
+  invoer: { soort: Aanvulstuk; ontvangenOp: string },
 ): Promise<Handeling<Aanvulling>> => stuurHandeling('POST', pad(aanvraag, 'ontvangst'), invoer, aanvullingSchema);

@@ -2,8 +2,15 @@ import { z } from 'zod';
 import { haal } from '../sessie';
 import { json } from './basis';
 import { type Raadsbesluit, TOEVOEGINGSOORTEN } from './bijstandsbeoordeling';
+import { alsBase64 } from './documentinhoud';
 import { type Handeling, stuurHandeling } from './handeling';
-import { bijstandsaanvraagPad, bijstandszaakkopSchema, centenSchema } from './inkomen';
+import {
+  bijstandsaanvraagPad,
+  bijstandszaakkopSchema,
+  centenSchema,
+  DOCUMENTSOORTEN,
+  type StukNaBesluit,
+} from './inkomen';
 
 // Wat er na een toekenning bekend werd, en hoeveel er hoogstens terug te vorderen is (R-070 van inkomen, ADR-0047). De schema's volgen `Vervolg` en
 // `Vervolgfeit` van de API. Alle bedragen zijn hele centen; de werkplek rekent niets.
@@ -42,12 +49,14 @@ export const vervolgSchema = z
   })
   .strict();
 
+const herkomstSchema = z.enum(['inwoner', 'medewerker']);
+
 const vastgelegd = {
   volgnummer: z.number().int(),
   geldtVanaf: z.string(),
   bekendOp: z.string(),
   vervangt: z.number().int().nullable(),
-  herkomst: z.enum(['inwoner', 'medewerker']),
+  herkomst: herkomstSchema,
   vastgelegdOp: z.string(),
   /** Een later feit corrigeerde dit. */
   gecorrigeerd: z.boolean(),
@@ -94,6 +103,25 @@ export const vervolgfeitSchema = z.discriminatedUnion('soort', [
 export type Vervolg = z.infer<typeof vervolgSchema>;
 export type Vervolgfeit = z.infer<typeof vervolgfeitSchema>;
 
+/** Een stuk dat na de toekenning kwam (V-I34). Afgehandeld is het met het gegeven dat erin stond, of met waarom er niets verandert. */
+const nakomendStukSchema = z
+  .object({
+    id: z.string(),
+    soort: z.enum(DOCUMENTSOORTEN),
+    herkomst: herkomstSchema,
+    toegevoegdOp: z.string(),
+    afgehandeld: z
+      .object({ toelichting: z.string().nullable(), feit: z.number().int().nullable(), tijdstip: z.string() })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+
+const taakSchema = z.discriminatedUnion('soort', [
+  z.object({ soort: z.enum(VERVOLGTAAKSOORTEN), feit: z.number().int() }).strict(),
+  z.object({ soort: z.literal('stuk beoordelen'), stuk: z.string() }).strict(),
+]);
+
 /** Wat de consulent van de aanvraag ziet (`VERVOLG_VELDEN` in bijstand-vervolgen.ts). */
 export const bijstandsvervolgSchema = z
   .object({
@@ -105,11 +133,13 @@ export const bijstandsvervolgSchema = z
     /** Null zonder toekenning. */
     vervolg: vervolgSchema.nullable(),
     feiten: z.array(vervolgfeitSchema),
-    taken: z.array(z.object({ soort: z.enum(VERVOLGTAAKSOORTEN), feit: z.number().int() }).strict()),
+    stukken: z.array(nakomendStukSchema),
+    taken: z.array(taakSchema),
   })
   .strict();
 
 export type Bijstandsvervolg = z.infer<typeof bijstandsvervolgSchema>;
+export type NakomendStuk = Bijstandsvervolg['stukken'][number];
 export type Vervolgtaak = Bijstandsvervolg['taken'][number];
 
 /** Wat de gemeente na het besluit hoorde. Bij een teruggave is `geldtVanaf` de dag waarop de inwoner het geld kreeg. */
@@ -136,10 +166,10 @@ export async function haalBijstandsvervolg(aanvraag: string): Promise<Bijstandsv
   return antwoord.status === 404 ? undefined : json(antwoord, bijstandsvervolgSchema);
 }
 
-/** `vervangt` wijst bij een verbetering het gegeven aan dat niet klopte. */
+/** `vervangt` wijst bij een verbetering het gegeven aan dat niet klopte; `uitStuk` het nieuwe stuk waar het in staat, en dat is dan beoordeeld. */
 export const legVervolgfeitVast = (
   { aanvraag, gezien }: Bijstandsvervolg,
-  feit: { bekendOp: string; vervangt: number | null; nieuw: NieuwVervolg },
+  feit: { bekendOp: string; vervangt: number | null; nieuw: NieuwVervolg; uitStuk?: string },
 ): Promise<Handeling<Bijstandsvervolg>> =>
   stuurHandeling('POST', `${pad(aanvraag)}/feiten`, { gezien, ...feit }, bijstandsvervolgSchema);
 
@@ -150,3 +180,29 @@ export const handelVervolgAf = (
   toelichting: string,
 ): Promise<Handeling<Bijstandsvervolg>> =>
   stuurHandeling('POST', `${pad(aanvraag)}/afhandeling`, { feit, toelichting }, bijstandsvervolgSchema);
+
+/** Een stuk zonder nieuw gegeven: de consulent zegt waarom er niets verandert. */
+export const handelStukAf = (
+  aanvraag: string,
+  stuk: string,
+  toelichting: string,
+): Promise<Handeling<Bijstandsvervolg>> =>
+  stuurHandeling(
+    'POST',
+    `${pad(aanvraag)}/stukken/${encodeURIComponent(stuk)}/afhandeling`,
+    { toelichting },
+    bijstandsvervolgSchema,
+  );
+
+/** Een stuk dat na de toekenning per post of aan de balie kwam. */
+export const voegStukNaBesluitToe = (
+  aanvraag: string,
+  soort: StukNaBesluit,
+  bytes: Uint8Array,
+): Promise<Handeling<Bijstandsvervolg>> =>
+  stuurHandeling(
+    'POST',
+    `${bijstandsaanvraagPad(aanvraag)}/documenten`,
+    { soort, inhoud: alsBase64(bytes) },
+    bijstandsvervolgSchema,
+  );

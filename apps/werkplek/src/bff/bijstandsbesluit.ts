@@ -9,7 +9,7 @@ import {
   bijstandszaakkopSchema,
   bijstandszaakSchema,
   centenSchema,
-  documentsoortSchema,
+  aanvulstukSchema,
 } from './inkomen';
 import { haal } from '../sessie';
 
@@ -37,7 +37,7 @@ export const MAX_TERUGSTUURREDEN = 2_000;
 const toekenning = { soort: z.literal('toekenning'), bedrag: centenSchema };
 const afwijzing = { soort: z.literal('afwijzing'), grond: z.enum(AFWIJZINGSGRONDEN) };
 /** Gevraagde stukken kwamen niet: de gemeente beslist niet op de aanvraag zelf (R-063; Awb 4:5). */
-const nietBehandelen = { soort: z.literal('niet behandelen'), stukken: z.array(documentsoortSchema) };
+const nietBehandelen = { soort: z.literal('niet behandelen'), stukken: z.array(aanvulstukSchema) };
 /** Na de toekenning: terugvorderen, of daarvan afzien (R-070). `hoogstens` is het meeste dat terug te vorderen was. */
 export const terugvordering = { soort: z.literal('terugvordering'), bedrag: centenSchema, hoogstens: centenSchema };
 export const afzien = { soort: z.literal('afzien van terugvordering'), hoogstens: centenSchema };
@@ -112,7 +112,7 @@ export const bijstandsbesluitSchema = z
     /** Niet behandelen kan, want deze stukken kwamen niet; null als dat niet kan. */
     kanNietBehandelen: z
       .object({
-        stukken: z.array(documentsoortSchema),
+        stukken: z.array(aanvulstukSchema),
         gevraagdOp: z.string(),
         uiterlijk: z.string(),
         /** De laatste dag om zo'n besluit bekend te maken. */

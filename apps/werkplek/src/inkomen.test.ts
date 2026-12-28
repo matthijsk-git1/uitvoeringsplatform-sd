@@ -27,12 +27,14 @@ import { VERVOLGBELETTEN } from './bff/bijstandsvervolgbesluit';
 import { INTREKKINGSREDENEN, MAX_STUK, TERUGBETALERS, VERVOLGTAAKSOORTEN } from './bff/bijstandsvervolg';
 import {
   AANVULSTANDEN,
+  AANVULSTUKKEN,
   BESLUITSTANDEN,
   BIJSTAND_WACHT_OP,
   BIJSTANDSSTANDEN,
   DOCUMENTSOORTEN,
   LEEFVORMEN,
   REDENEN_BUITEN_DE_ROUTE,
+  STUKKEN_NA_BESLUIT,
 } from './bff/inkomen';
 
 // De vaste waarden van de werkplek zijn die van de API (ADR-0028). Als tekst gelezen, niet geïmporteerd: de werkplek hangt niet aan de code van de API.
@@ -54,6 +56,8 @@ describe('de vaste waarden van bijzondere bijstand', () => {
     ['route', 'REDENEN_BUITEN_DE_ROUTE', REDENEN_BUITEN_DE_ROUTE],
     ['route', 'LEEFVORMEN', LEEFVORMEN],
     ['document', 'INKOMENSDOCUMENTSOORTEN', DOCUMENTSOORTEN],
+    ['document', 'AANVULSTUKKEN', AANVULSTUKKEN],
+    ['document', 'STUKKEN_NA_BESLUIT', STUKKEN_NA_BESLUIT],
     ['aanvulling', 'Aanvulstand', AANVULSTANDEN],
     ['beoordeling', 'VRAGEN', VRAGEN],
     ['beoordeling', 'ANTWOORDEN', ANTWOORDEN],

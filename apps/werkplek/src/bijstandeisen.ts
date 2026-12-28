@@ -118,6 +118,10 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
   },
   'afwijken zonder reden': { veld: 'afwijkreden', tekst: 'Schrijf waarom de gemeente hier meer toekent.' },
   'reden voor afwijken te lang': { veld: 'afwijkreden', tekst: 'Deze tekst is te lang.' },
+  // Een stuk na het besluit (R-070).
+  'het document is leeg': { veld: 'bestand', tekst: 'Het bestand is leeg.' },
+  'het document is groter dan 5 MB': { veld: 'bestand', tekst: 'Het bestand is groter dan 5 MB.' },
+  'alleen PDF, JPEG of PNG': { veld: 'bestand', tekst: 'De inhoud van dit bestand is geen PDF, JPEG of PNG.' },
   // Een ander rekeningnummer (R-069).
   'rekeningnummer klopt niet': {
     veld: 'rekeningnummer',
@@ -171,6 +175,9 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
     'De inwoner heeft het geld van de toekenning nog niet. Er is dan niets terug te vorderen.',
   'niets terug te vorderen': 'Er is niets (meer) terug te vorderen. Vernieuw de pagina.',
   'niets af te handelen': 'Dit is al afgehandeld. Vernieuw de pagina.',
+  'stuk al beoordeeld': 'Dit stuk is al beoordeeld. Vernieuw de pagina.',
+  'stuk nog niet beoordeeld':
+    'Er kwam na de toekenning een stuk binnen dat nog niet is beoordeeld. Kijk eerst bij "Na het besluit" wat erin staat.',
   'eerst een besluit':
     'De inwoner kreeg geld terug. Bereid eerst een besluit voor: terugvorderen of daarvan afzien. Daarna kun je dit afhandelen.',
   'rekeningnummer veranderd': 'Er is intussen een ander rekeningnummer. Bekijk de betaling opnieuw.',

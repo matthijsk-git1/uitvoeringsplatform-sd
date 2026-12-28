@@ -19,3 +19,10 @@ export const bewijsVanInkomen: Bijstandsdocument = {
   soort: 'bewijs van inkomen',
   toegevoegdOp: '2027-02-22T10:00:00.000Z',
 };
+
+/** Na de toekenning: de inwoner kreeg geld terug (V-I34). */
+export const bewijsVanTeruggave: Bijstandsdocument = {
+  id: 'ID-3',
+  soort: 'bewijs van teruggave',
+  toegevoegdOp: '2027-05-10T10:00:00.000Z',
+};

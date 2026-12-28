@@ -8,6 +8,7 @@ import {
   bijstandsaanvraagDieWacht,
   bijstandsaanvraagMetBesluit,
   bijstandsaanvraagMetBesluitVanDeRaad,
+  bijstandsaanvraagMetNakomendStuk,
   bijstandsaanvraagZonderPortaal,
 } from '../../../apps/portaal/src/voorbeelden/bijstandsaanvraag.ts';
 import { besluitVanDeRaad } from '../../../apps/portaal/src/voorbeelden/bijstandsdocument.ts';
@@ -111,6 +112,14 @@ export const scherm: Scherm = {
       adres,
       bff: { [AANVRAAG]: ok(bijstandsaanvraagMetBesluit) },
       klaar: (pagina) => pagina.getByRole('heading', { name: 'Zo heeft de gemeente gerekend' }),
+    },
+    {
+      naam: 'stuk-na-het-besluit',
+      beschrijving:
+        'Na de toekenning kwam er een bewijs dat de inwoner geld terugkreeg; een volgend stuk kan ook (V-I34)',
+      adres,
+      bff: { [AANVRAAG]: ok(bijstandsaanvraagMetNakomendStuk) },
+      klaar: (pagina) => pagina.getByText(/^Bewijs dat u geld terugkreeg, ontvangen op/),
     },
     {
       naam: 'afgewezen-per-post',

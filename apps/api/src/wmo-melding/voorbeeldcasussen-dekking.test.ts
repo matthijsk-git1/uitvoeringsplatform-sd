@@ -25,9 +25,11 @@ const MAPPEN = [
   'jeugd/golden-cases/',
 ];
 const hier = new URL('../', import.meta.url);
-const SHELLTESTS = ['scripts/ci/test-herstel-schema.sh', 'scripts/ci/test-herstel-toegang.sh'].map(
-  (pad) => new URL(`../../../../${pad}`, import.meta.url),
-);
+const SHELLTESTS = [
+  'scripts/ci/test-herstel-schema.sh',
+  'scripts/ci/test-herstel-toegang.sh',
+  'scripts/ci/test-herstel-register.sh',
+].map((pad) => new URL(`../../../../${pad}`, import.meta.url));
 
 const casussen = MAPPEN.map((pad) => new URL(pad, contexten))
   .filter((map) => existsSync(map))

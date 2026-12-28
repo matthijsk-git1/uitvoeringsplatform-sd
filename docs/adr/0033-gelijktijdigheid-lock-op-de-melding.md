@@ -247,7 +247,7 @@ wachtende verzoeken wacht de hele gemeente, ook wie alleen wil lezen.
     bezet. Uw melding is niet verstuurd; probeer het over 2 seconden opnieuw." De hulpvraag en de keuze voor berichten
     blijven staan (`MeldenScherm.test.tsx`; in het schermenboek `melden--versturen-bezet`). [F]
 - **Bewust niet.** `statement_timeout`: dat breekt ook een trage, maar geldige query af; voor de PoC niet
-  nodig. Een `lock_timeout` per transactie (`set local`): dat moet elke use case zelf doen en wordt vergeten.
+  nodig. Bijgewerkt 2026-12-25: voor de API nu wel, zie de aanvulling van die datum hieronder. Een `lock_timeout` per transactie (`set local`): dat moet elke use case zelf doen en wordt vergeten.
 - **Toetsen (eerst rood).**
   - Unit: de geheugenopslag kan een lock als bezet melden; de use case geeft `MeldingBezet` en schrijft een
     auditregel `... bezet`; de controller geeft 503 met `Retry-After`.
@@ -323,3 +323,44 @@ wachtende verzoeken wacht de hele gemeente, ook wie alleen wil lezen.
   `aanvraag registreren bezet`. Getest met twee echte transacties en `pg_blocking_pids` in
   `apps/api/src/wmo-aanvraag/aanvraag.integratie.test.ts`; de geheugenopslag weigert schrijven zonder lock.
 
+## Aanvulling (2026-12-25): een query van de API stopt na dertig seconden (AUD-049)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "storingen zien, sterker inloggen en zwaarder testen", punt 3.
+
+### Aanleiding
+
+- [F] `lock_timeout` begrenst alleen het wachten op een lock. Een query die zelf lang rekent, houdt haar verbinding vast tot ze klaar is. De BFF
+  geeft na 10 seconden een 504, maar de query loopt dan door (ADR-0030, aanvulling 2026-12-04).
+- [F] Een pool heeft vijf verbindingen per gemeente. Vijf trage queries houden een gemeente dus tegen, ook voor wie alleen wil lezen.
+- [F] `statement_timeout` stopt een statement dat langer duurt dan de ingestelde tijd, en geeft SQLSTATE `57014` (`query_canceled`)
+  (PostgreSQL-documentatie, "Client Connection Defaults" en "PostgreSQL Error Codes").
+
+### Besluit
+
+- **Waar.** `databasesVanDeApi` geeft elke verbinding van de API ook `statement_timeout` als startoptie, voor de app-rol en voor de rol van het
+  beheer. Een test leest de modules van de API en faalt als er een zonder deze grens verbindingen maakt. [F]
+- **Dertig seconden.** [A] Een keuze, geen gemeten waarde. `DB_STATEMENT_TIMEOUT_MS` overschrijft haar; 0 (geen grens) wordt geweigerd.
+- **Waar niet.** Migraties, een herstel en het vernietigen: die mogen lang duren. Ook niet bij de kennisgever en de ketenverzender: die draaien
+  buiten de API, elk met eigen verbindingen, en vielen buiten het voorstel. [P]
+- **Wat de gebruiker krijgt.** 503 met "Even bezet, probeer het zo opnieuw", zoals bij een lock, maar met `Retry-After: 30`: dezelfde trage query
+  meteen nog eens houdt de volgende verbinding bezet. [P]
+- **Wat de gebruiker meestal ziet.** [F] De BFF wacht op bijna elke route maar 10 seconden, dus daar staat dan al dat er geen antwoord kwam (504).
+  Alleen bij een document toevoegen en een persoonlijk plan indienen wacht hij 45 seconden, en ziet de gebruiker de 503. De winst zit in de
+  verbinding die vrijkomt, niet in de melding.
+- **Geen auditregel**, zoals bij elke andere databasefout: de transactie is teruggedraaid, en er is niets gewijzigd of geweigerd. Wel een regel in
+  de log met de gemeente en de route, als fout. [P]
+- **Stopt een beheerder een query met de hand**, dan geeft postgres dezelfde code en krijgt de gebruiker hetzelfde antwoord. [F]
+
+### Toetsen
+
+- Unit: de startoptie en de variabele (`gemeente-databases.test.ts`), en het antwoord met de logregel (`onverwachte-fout.filter.test.ts`).
+- Integratie (`trage-query.integratie.test.ts`): met een grens van 200 ms stopt postgres zes trage queries tegelijk, en daarna werkt de pool weer.
+  De verbindingen buiten de API hebben geen grens.
+
+### Gevolgen
+
+- Positief: één trage query houdt een verbinding hoogstens dertig seconden vast. [F]
+- Negatief: een geldige query die langer duurt, kan niet meer via de API. De wekelijkse test met veel gegevens (AUD-051) moet laten zien of er zo een
+  is. [A]
+- De grens geldt per query. Een transactie met veel korte queries kan langer duren. [F]
+- Omkeerbaarheid: hoog. De optie uit `databasesVanDeApi` halen. [F]

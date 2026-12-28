@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { json } from './basis';
 import { alsBase64, geefVrij, MEDIATYPES, type Toevoeging, voegToe, type Vrijgave } from './documentinhoud';
-import { jeugdaanvraagPad } from './jeugd';
+import { jeugdaanvraagPad, jeugdzaakkopSchema } from './jeugd';
+import { haal } from '../sessie';
 
 // De documenten bij een aanvraag voor jeugdhulp (R-042 van jeugd, ADR-0030): de lijst, toevoegen, ophalen als bijlage en
 // vrijgeven aan de ouder. Versturen en vrijgeven gaan zoals bij de Wmo (`./documentinhoud.ts`). Een document heeft alleen een
@@ -28,9 +29,12 @@ export const jeugddocumentSchema = z
     vrijgegevenOp: z.string().nullable(),
   })
   .strict();
-export const jeugddocumentenSchema = z.array(jeugddocumentSchema);
+export const jeugddocumentenSchema = z
+  .object({ zaaknummer: z.string(), zaakkop: jeugdzaakkopSchema, documenten: z.array(jeugddocumentSchema) })
+  .strict();
 
 export type Jeugddocument = z.infer<typeof jeugddocumentSchema>;
+export type Jeugddocumenten = z.infer<typeof jeugddocumentenSchema>;
 
 const pad = (aanvraag: string) => `${jeugdaanvraagPad(aanvraag)}/documenten`;
 
@@ -39,8 +43,8 @@ export const jeugddocumentAdres = (aanvraag: string, document: string): string =
   `${pad(aanvraag)}/${encodeURIComponent(document)}`;
 
 /** De documenten; undefined als de aanvraag niet bestaat of niet aan jou is toegewezen (404). */
-export async function haalJeugddocumenten(aanvraag: string): Promise<Jeugddocument[] | undefined> {
-  const antwoord = await fetch(pad(aanvraag));
+export async function haalJeugddocumenten(aanvraag: string): Promise<Jeugddocumenten | undefined> {
+  const antwoord = await haal(pad(aanvraag));
   if (antwoord.status === 404) return undefined;
   return json(antwoord, jeugddocumentenSchema);
 }

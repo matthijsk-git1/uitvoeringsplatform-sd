@@ -1,7 +1,8 @@
 # Standaard mag niets, in of uit; daarna alleen de verbindingen die het platform nodig heeft
 # (ADR-0021, dreigingsmodel M5 deels). Van buiten het cluster: alleen de werkplek, het portaal
 # (ADR-0026) en Keycloak (de browser logt daar in). Elke app praat alleen met de eigen BFF. Alleen de
-# kennisgever mag naar Mailpit (ADR-0031). De ketenverzender mag alleen naar postgres (ADR-0038).
+# kennisgever mag naar Mailpit (ADR-0031). De ketenverzender mag alleen naar postgres (ADR-0038). Het
+# betaalproces mag naar postgres en het nagebootste financiële systeem, en alleen het betaalproces komt daar (ADR-0049).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -222,6 +223,16 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: ketenverzender
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: betaler
+        # Het nagebootste financiële systeem en de Job die zijn database maakt: een eigen database, met een eigen rol (ADR-0049).
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: financieel-nagebootst
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: financieel-inrichten
         # De kortlevende pod van scripts/cluster/herstel.sh (ADR-0021, aanvulling 2026-11-14).
         - podSelector:
             matchLabels:
@@ -233,8 +244,9 @@ spec:
       ports:
         - port: 5432
 ---
-# De herstelpod van scripts/cluster/herstel.sh (ADR-0021, aanvulling 2026-11-14): alleen naar postgres. Hij draait
-# herstel-cli als beheerrol; de objectopslag raakt een herstel niet (ADR-0030).
+# De herstelpod van scripts/cluster/herstel.sh (ADR-0021, aanvulling 2026-11-14): naar postgres, en naar de objectopslag om
+# het vernietigingsregister te lezen (ADR-0041, aanvulling 2026-12-24). Hij draait herstel-cli als beheerrol van postgres, en
+# met een sleutel die alleen dat register leest: de documenten raakt een herstel niet (ADR-0030).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -251,6 +263,12 @@ spec:
               app.kubernetes.io/name: postgres
       ports:
         - port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: objectopslag
+      ports:
+        - port: 8443
 ---
 # De pod van scripts/cluster/vernietig.sh (R-036; ADR-0041, opties 3A, 4A en 6A): het beheercommando dat vernietigt,
 # als de rol vernietiger_<gemeente>. Alleen naar postgres en, voor de inhoud van de documenten, naar de objectopslag.
@@ -293,7 +311,7 @@ spec:
     - ports:
         - port: 8443
 ---
-# De objectopslag (ADR-0030): alleen de API, de migratie en de pod die vernietigt, alleen S3 over https. Niet 8333 (S3 zonder
+# De objectopslag (ADR-0030): alleen de API, de migratie, de pod die vernietigt en de herstelpod, alleen S3 over https. Niet 8333 (S3 zonder
 # TLS) of 18333 (gRPC van S3), die ook op de pod luisteren. Niets naar buiten: alles intern loopt via
 # 127.0.0.1 in de pod.
 apiVersion: networking.k8s.io/v1
@@ -317,6 +335,10 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: vernietig
+        # De kortlevende pod van scripts/cluster/herstel.sh, voor het vernietigingsregister (ADR-0041).
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: herstel
       ports:
         - port: 8443
 ---
@@ -354,6 +376,74 @@ spec:
   podSelector:
     matchLabels:
       app.kubernetes.io/name: ketenverzender
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres
+      ports:
+        - port: 5432
+---
+# Het betaalproces (ADR-0049): naar postgres (de eigen rol) en het nagebootste financiële systeem; niemand verbindt met hem. Geen weg
+# naar buiten: een echte koppeling vraagt hier een eigen regel, en een eigen besluit.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: betaler
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: betaler
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres
+      ports:
+        - port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: financieel-nagebootst
+      ports:
+        - port: 3004
+---
+# Het nagebootste financiële systeem (ADR-0049, optie 5A): alleen het betaalproces komt erbij, en het gaat alleen naar postgres.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: financieel-nagebootst
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: financieel-nagebootst
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: betaler
+      ports:
+        - port: 3004
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres
+      ports:
+        - port: 5432
+---
+# De Job die de database van het nagebootste financiële systeem maakt: alleen naar postgres.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: financieel-inrichten
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: financieel-inrichten
   policyTypes: [Ingress, Egress]
   egress:
     - to:

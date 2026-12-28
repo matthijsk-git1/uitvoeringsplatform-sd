@@ -2,6 +2,13 @@ import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
+import { bijstandsformulier, geenBijstandsformulier } from './voorbeelden/bijstandsformulier';
+import {
+  eigenBijstandsaanvragen,
+  eigenBijstandsaanvragenDieWachten,
+  eigenBijstandsaanvragenMetBesluit,
+  geenBijstandsaanvragen,
+} from './voorbeelden/eigen-bijstandsaanvragen';
 import { eigenMeldingen, geenMeldingen, metOudeMelding } from './voorbeelden/eigen-meldingen';
 import {
   eigenJeugdaanvragen,
@@ -27,6 +34,7 @@ describe('mijn zaken (P3)', () => {
       ['Melding van 7 november 2026', '/meldingen/M-2'],
       ['Melding van 20 oktober 2026', '/meldingen/M-1'],
     ]);
+    for (const { zaaknummer } of eigenMeldingen) expect(within(lijst).getByText(zaaknummer)).toBeTruthy();
     expect(within(lijst).getByText('in behandeling')).toBeTruthy();
     expect(within(lijst).getByText('1 december 2026')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Een nieuwe melding doen' }).getAttribute('href')).toBe('/melden');
@@ -65,6 +73,7 @@ describe('jeugdhulp voor uw kind, op Mijn zaken (R-039)', () => {
     expect(
       within(lijst).getByRole('link', { name: 'Aanvraag voor Kyona van 16 november 2026' }).getAttribute('href'),
     ).toBe('/jeugd/aanvragen/JA-1');
+    for (const { zaaknummer } of eigenJeugdaanvragen) expect(within(lijst).getByText(zaaknummer)).toBeTruthy();
     expect(within(lijst).getByText('11 januari 2027')).toBeTruthy();
     expect(within(deel).getByRole('link', { name: 'Jeugdhulp aanvragen' }).getAttribute('href')).toBe(
       '/jeugd/aanvragen',
@@ -101,7 +110,81 @@ describe('jeugdhulp voor uw kind, op Mijn zaken (R-039)', () => {
     bff.routes['GET /api/portaal/jeugd/aanvragen'] = () => ({ status: 500 });
     render(<App />);
 
-    expect((await screen.findByRole('alert')).textContent).toMatch(/aanvragen voor jeugdhulp konden niet/);
+    const deel = await screen.findByRole('region', { name: 'Jeugdhulp voor uw kind' });
+    expect((await within(deel).findByRole('alert')).textContent).toMatch(/aanvragen voor jeugdhulp konden niet/);
+    expect(await screen.findByRole('list', { name: 'Uw meldingen' })).toBeTruthy();
+  });
+});
+
+describe('bijzondere bijstand, op Mijn zaken (R-060 van inkomen)', () => {
+  const FORMULIER = 'GET /api/portaal/inkomen/formulier';
+  const AANVRAGEN = 'GET /api/portaal/inkomen/aanvragen';
+  beforeEach(() => {
+    bff.ingelogd();
+    bff.routes['GET /api/portaal/meldingen'] = () => ({ status: 200, lichaam: eigenMeldingen });
+    bff.routes['GET /api/portaal/jeugd/aanvragen'] = () => ({ status: 200, lichaam: geenJeugdaanvragen });
+    bff.routes[FORMULIER] = () => ({ status: 200, lichaam: bijstandsformulier });
+    bff.routes[AANVRAGEN] = () => ({ status: 200, lichaam: eigenBijstandsaanvragen });
+  });
+
+  it('de aanvragen met de uiterste datum, en een link naar aanvragen', async () => {
+    render(<App />);
+
+    const deel = await screen.findByRole('region', { name: 'Bijzondere bijstand' });
+    expect(within(deel).getByRole('link', { name: 'Bijzondere bijstand aanvragen' }).getAttribute('href')).toBe(
+      '/bijstand/aanvragen',
+    );
+    const lijst = within(deel).getByRole('list', { name: 'Uw aanvragen voor bijzondere bijstand' });
+    expect(within(lijst).getByRole('link', { name: 'Aanvraag van 8 februari 2027' }).getAttribute('href')).toBe(
+      '/bijstand/aanvragen/IA-1',
+    );
+    expect(within(lijst).getByText('2027-000007')).toBeTruthy();
+    expect(within(lijst).getByText('5 april 2027')).toBeTruthy();
+  });
+
+  it('wacht de gemeente op stukken, dan is de laatste dag nog niet bekend (R-061)', async () => {
+    bff.routes[AANVRAGEN] = () => ({ status: 200, lichaam: eigenBijstandsaanvragenDieWachten });
+    render(<App />);
+
+    expect(await screen.findByText('nog niet bekend, de gemeente wacht op uw stukken')).toBeTruthy();
+    expect(screen.queryByText('5 april 2027')).toBeNull();
+  });
+
+  it('na het besluit staat de dag van bekendmaken er, en geen uiterste dag meer (R-068)', async () => {
+    bff.routes[AANVRAGEN] = () => ({ status: 200, lichaam: eigenBijstandsaanvragenMetBesluit });
+    window.history.replaceState({}, '', '/');
+    render(<App />);
+
+    expect((await screen.findByText('Besluit bekendgemaakt op')).nextElementSibling?.textContent).toBe(
+      '24 februari 2027',
+    );
+    expect(screen.queryByText('Beslissing uiterlijk op')).toBeNull();
+  });
+
+  it('kan aanvragen in deze gemeente niet (meer), dan staan de eerdere aanvragen er nog wel', async () => {
+    bff.routes[FORMULIER] = () => ({ status: 200, lichaam: geenBijstandsformulier });
+    render(<App />);
+
+    expect(await screen.findByRole('list', { name: 'Uw aanvragen voor bijzondere bijstand' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Bijzondere bijstand aanvragen' })).toBeNull();
+  });
+
+  it('kan aanvragen niet en is er niets aangevraagd, dan staat het deel er niet', async () => {
+    bff.routes[FORMULIER] = () => ({ status: 200, lichaam: geenBijstandsformulier });
+    bff.routes[AANVRAGEN] = () => ({ status: 200, lichaam: geenBijstandsaanvragen });
+    render(<App />);
+
+    await screen.findByRole('list', { name: 'Uw meldingen' });
+    await screen.findByText('Er zijn geen aanvragen voor jeugdhulp om te tonen.');
+    expect(screen.queryByRole('region', { name: 'Bijzondere bijstand' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('Inkomen niet bereikbaar: de andere zaken blijven staan', async () => {
+    bff.routes[AANVRAGEN] = () => ({ status: 500 });
+    render(<App />);
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/aanvragen voor bijzondere bijstand konden niet/);
     expect(await screen.findByRole('list', { name: 'Uw meldingen' })).toBeTruthy();
   });
 });

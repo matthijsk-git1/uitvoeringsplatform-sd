@@ -31,20 +31,36 @@ paths:
   (`scripts/cluster/herstel-sonde.mjs`) tegen poorten op 127.0.0.1: ze herhaalt de ronde tot het netwerkbeleid van de
   verse pod actief is (na tien seconden geen nieuwe ronde meer; klaar na hoogstens ongeveer veertien), en meldt een
   doel dat open blijft, zodat de controle dan faalt (ADR-0021, aanvulling 2026-12-02; in `pnpm controle`, vereist node)
-- `bash scripts/ci/test-herstel-zaken.sh`: zet in een wegwerpgemeente een hele zaak van de Wmo en van Jeugd neer, met een
+- `bash scripts/ci/test-herstel-zaken.sh`: zet in een wegwerpgemeente een hele zaak van de Wmo, van Jeugd en van Inkomen neer, met een
   rij in elke tabel, en toetst dat back-up en herstel ze met dezelfde inhoud terugbrengen. Een tabel die de proef niet raakt
   en niet met een reden is uitgezonderd, laat hem falen: een migratie met een nieuwe tabel vult dus ook de proefzaak aan,
-  voor Jeugd in `scripts/cluster/herstelzaken.sh` (gedeeld met `cluster:oefen-herstel`), anders in het script zelf
+  voor Jeugd en Inkomen in `scripts/cluster/herstelzaken.sh` (gedeeld met `cluster:oefen-herstel`), anders in `scripts/ci/proefzaken.sh`
   (LES-0010; in `pnpm controle`, vereist de binaries van postgres)
 - `bash scripts/ci/test-herstel-toegang.sh`: toetst dat niemand na een herstel bij een zaak kan waar hij er vlak ervoor niet
   bij kon (AUD-005). Vraagt het aan de use cases van de API (`herstel-toegang-proef.mjs`), met een ouder die na de back-up is
   geblokkeerd, een beëindigd lidmaatschap en een overgedragen zaak. Komt er een nieuwe manier om toegang in te trekken, dan hoort
   ze ook hier en in `apps/api/src/database/herstel-toegang.ts` (LES-0025; in `pnpm controle`, vereist de binaries van postgres)
+- `bash scripts/ci/test-herstel-register.sh`: vernietigt met het gebouwde commando, gooit de database weg en herstelt een oudere
+  back-up, met een volledig, een onvolledig en zonder vernietigingsregister (AUD-038; GC-215, GC-216), ook met een dossier bijzondere bijstand en zijn betaling. De objectopslag is nagebootst
+  (`nep-objectopslag.mjs`); in `pnpm controle`, vereist de binaries van postgres
+- `bash scripts/ci/test-inrichten.sh`: richt met het gebouwde commando een derde, verzonnen gemeente in uit
+  `infra/inrichting/polderveen.json` (AUD-050). Blijft een tabel met de geschiedenis van ADR-0051 of een kolom daarvan leeg, dan faalt hij: een
+  migratie met een nieuwe tabel of kolom vult dus ook `inrichtingsbestand.ts` en het voorbeeld aan. Toetst daarna het commando `normen` met
+  `infra/normen/inkomen.json`, en `narekenen` met de rol van Inkomen (ADR-0048) (in `pnpm controle`, vereist de binaries
+  van postgres)
+- `bash scripts/ci/test-rollen.sh`: voegt met het gebouwde commando `rollen` een databaserol toe aan een gevulde gemeente (ADR-0050, AUD-105) en
+  toetst dat gegevens en wachtwoorden blijven, dat een tweede keer niets verandert en dat de rol alleen bij de eigen gemeente komt (in
+  `pnpm controle`, vereist de binaries van postgres). De rollen staan in `infra/compose/init/rollen-per-gemeente.txt`; het init-script,
+  `herstel-proef.sh`, `test-omgeving.sh` en `scripts/cluster/op.sh` lezen die lijst, en `databaserollen.test.ts` toetst de rest
 - `bash scripts/ci/test-herstel-geheugen.sh [aantal]`: zet 500.000 auditregels terug binnen de geheugenlimiet van de herstelpod (uit
   `infra/k8s/base/platform/migratie.yaml`) en toetst dat een back-up die is afgebroken, een opdracht die faalt en een proces dat
   halverwege stopt niets veranderen (AUD-006). Op Linux een echte limiet (cgroup v1 als root, anders `systemd-run` via sudo), in CI
   verplicht; op macOS alleen gemeten. Met `5000000` duurt het ongeveer een kwartier (LES-0027; in `pnpm controle`, vereist de binaries
   van postgres)
+- `bash scripts/ci/test-volume.sh [aantal]`: vult een wegwerpgemeente met 16.000 afgeronde zaken per domein en veel open werk, en toetst
+  met de gebouwde API de lijsten, de vernietigingslijst, een back-up en herstel, en of de andere gemeente doorwerkt als deze uitvalt
+  (AUD-051; ADR-0006). Niet in `pnpm controle` en niet op een PR, maar elke maandag in de workflow `volume`. Duurt ruim een minuut; met
+  `160` enkele seconden. Draai hem zelf na een wijziging aan een lijst. Vereist `pnpm build`, de XSD's, curl, jq en de binaries van postgres
 - `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
   `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel`, `cluster:oefen-uitval` en `cluster:af`; in CI met
   `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum).
@@ -98,7 +114,7 @@ paths:
   scant die met Trivy; faalt op HIGH of CRITICAL (ADR-0022, CI-job `images`), behalve een uitzondering met reden
   en einddatum in `scripts/ci/trivy/uitzonderingen-images.yaml` (aanvulling 2026-11-23). Daarna de Node-versie in
   `api` en `bff` tegen de beveiligingsreleases van Node, die Trivy in distroless niet ziet: na zeven dagen een fout
-  (`scripts/ci/controleer-node-versie.mjs`, aanvulling 2026-12-05). Optioneel
+  (`scripts/ci/controleer-node-versie.mjs`, aanvulling 2026-12-05). Het image van de API krijgt de commit mee als `PROGRAMMAVERSIE` (ADR-0037, AUD-073). Optioneel
   `IMAGE_PREFIX`, `IMAGE_TAG` en `SBOM_MAP`; vereist Docker en node. De werkplek en het portaal draaien nginx met https op
   poort 8443 met de securityheaders (M3) en zetten `/auth` en `/api` door naar `BFF_URL` (in het
   portaal de BFF van het portaal)

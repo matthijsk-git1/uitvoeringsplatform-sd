@@ -1,7 +1,9 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { type Taak, taakVan } from '../domain/taak.js';
+import { type VorigeConsulent, vorigeConsulent } from '../domain/herverdelen.js';
+import { type Taak, taakVan, zonderVervallenOverdracht } from '../domain/taak.js';
+import { CLIËNT_VELDEN, type CliëntVanDeZaak, cliëntOmTeTonen } from './client-van-de-zaak.js';
 import { type OnderzoekUitgevoerd, onderzoekUitgevoerd } from '../domain/verslag.js';
 import {
   type AuditSchrijver,
@@ -84,6 +86,8 @@ function documentmomenten(tijden: MeldingInhoud['documenttijden'], peildatum: Ka
  * eigenaar (ADR-0029). Niets van andere meldingen.
  */
 export interface MeldingDetail extends WerkvoorraadRegel {
+  /** Van wie de zaak is (R-052): alleen hier, niet in de werkvoorraad. */
+  readonly cliënt: CliëntVanDeZaak;
   readonly hulpvraag: string | null;
   /** Het einde van de onderzoekstermijn (R-001), ook als de beslistermijn loopt (R-027); null zonder feestdagentabel. */
   readonly eindeOnderzoekstermijn: Kalenderdatum | null;
@@ -92,33 +96,41 @@ export interface MeldingDetail extends WerkvoorraadRegel {
   readonly documentmomenten: readonly Documentmoment[];
   readonly verslagmomenten: readonly Verslagmoment[];
   readonly onderzoek: OnderzoekUitgevoerd;
+  /** Van wie de melding kwam (R-010, AUD-067), of null als er nog niemand was. */
+  readonly vorigeConsulent: VorigeConsulent | null;
   readonly taken: readonly Taak[];
 }
 
 /**
- * Vaste velden van het detail, ook genest (ADR-0024 P6, aanvulling 2026-12-03): de regel uit de werkvoorraad plus de
+ * Vaste velden van het detail, ook genest (ADR-0024 P6, aanvulling 2026-12-03): de regel uit de werkvoorraad plus de cliënt, de
  * hulpvraag, de aanvraagdatum, de document- en verslagmomenten, het onderzoek en de taken. Een test bewaakt dat er geen veld bij komt.
  */
 export const MELDING_DETAIL_VELDEN = {
   melding: [
     ...WERKVOORRAAD_VELDEN,
+    'cliënt',
     'hulpvraag',
     'eindeOnderzoekstermijn',
     'aanvraagdatum',
     'documentmomenten',
     'verslagmomenten',
     'onderzoek',
+    'vorigeConsulent',
     'taken',
   ],
+  cliënt: CLIËNT_VELDEN,
   documentmoment: ['dag', 'soort'],
   verslagmoment: ['dag', 'soort'],
   onderzoek: ['uitgevoerdOp', 'dag', 'binnenTermijn'],
+  vorigeConsulent: ['naam'],
   taak: ['id', 'soort', 'correctieverzoek', 'retourbericht', 'status', 'eigenaar'],
 } as const satisfies {
   readonly melding: readonly (keyof MeldingDetail)[];
+  readonly cliënt: readonly (keyof CliëntVanDeZaak)[];
   readonly documentmoment: readonly (keyof Documentmoment)[];
   readonly verslagmoment: readonly (keyof Verslagmoment)[];
   readonly onderzoek: readonly (keyof OnderzoekUitgevoerd)[];
+  readonly vorigeConsulent: readonly (keyof VorigeConsulent)[];
   readonly taak: readonly (keyof Taak)[];
 };
 
@@ -152,6 +164,7 @@ export class MeldingInzien {
     const { hulpvraag, eersteVerstrekking, taken, documenttijden } = inhoud;
     return {
       id: regel.id,
+      zaaknummer: regel.zaaknummer,
       meldingsdatum: regel.meldingsdatum,
       status: regel.status,
       termijn: regel.termijn,
@@ -159,6 +172,7 @@ export class MeldingInzien {
       termijnstatus: regel.termijnstatus,
       resterendeDagen: regel.resterendeDagen,
       uitleg: regel.uitleg,
+      cliënt: cliëntOmTeTonen(inhoud.cliënt),
       hulpvraag,
       // Het onderzoek toetst op de onderzoekstermijn, ook als intussen de beslistermijn loopt (R-027): een
       // overschreden onderzoekstermijn blijft zo zichtbaar in de zaak.
@@ -171,7 +185,8 @@ export class MeldingInzien {
       documentmomenten: documentmomenten(documenttijden, peildatum),
       verslagmomenten: verslagmomenten(inhoud, peildatum),
       onderzoek: onderzoekUitgevoerd(eersteVerstrekking, eindeOnderzoek),
-      taken: taken.map((t) => taakVan(t, melding.toegewezenAan)),
+      vorigeConsulent: vorigeConsulent(inhoud.toewijzingen, melding.toegewezenAan),
+      taken: zonderVervallenOverdracht(taken).map((t) => taakVan(t, melding.toegewezenAan)),
     };
   }
 }

@@ -2,6 +2,9 @@
   "realm": "vlietdorp",
   "enabled": true,
   "displayName": "Gemeente Vlietdorp (fictief, alleen synthetische gegevens)",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["nl"],
+  "defaultLocale": "nl",
   "sslRequired": "external",
   "registrationAllowed": false,
   "accessTokenLifespan": 300,
@@ -13,6 +16,8 @@
   "maxDeltaTimeSeconds": 43200,
   "quickLoginCheckMilliSeconds": 1000,
   "minimumQuickLoginWaitSeconds": 60,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
   "roles": {
     "realm": [
       {
@@ -42,6 +47,22 @@
       {
         "name": "jeugdbesluitvormer",
         "description": "Medewerker die namens het college een besluit over jeugdhulp vaststelt (ADR-0042)"
+      },
+      {
+        "name": "inkomensconsulent",
+        "description": "Medewerker die aanvragen bijzondere bijstand behandelt; geeft geen toegang tot de Wmo of Jeugd (R-072 van inkomen)"
+      },
+      {
+        "name": "inkomensteamleider",
+        "description": "Medewerker die het werk van een team van Inkomen verdeelt, zonder de inhoud te zien (R-072 van inkomen)"
+      },
+      {
+        "name": "inkomensbesluitvormer",
+        "description": "Medewerker die namens het college een besluit over bijzondere bijstand vaststelt (R-072 van inkomen)"
+      },
+      {
+        "name": "uitkeringsadministrateur",
+        "description": "Medewerker die een betaling van bijzondere bijstand vrijgeeft; ziet de aanvraag en het besluit niet (R-069 van inkomen)"
       },
       {
         "name": "beheerder",
@@ -207,6 +228,56 @@
       "lastName": "Synthetisch",
       "email": "jamila@vlietdorp.example",
       "realmRoles": ["jeugdbesluitvormer"],
+      "requiredActions": []
+    },
+    {
+      "username": "ivo",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ivo",
+      "lastName": "Synthetisch",
+      "email": "ivo@vlietdorp.example",
+      "realmRoles": ["inkomensconsulent"],
+      "requiredActions": []
+    },
+    {
+      "username": "ilona",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ilona",
+      "lastName": "Synthetisch",
+      "email": "ilona@vlietdorp.example",
+      "realmRoles": ["inkomensconsulent"],
+      "requiredActions": []
+    },
+    {
+      "username": "imke",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Imke",
+      "lastName": "Synthetisch",
+      "email": "imke@vlietdorp.example",
+      "realmRoles": ["inkomensteamleider"],
+      "requiredActions": []
+    },
+    {
+      "username": "ines",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ines",
+      "lastName": "Synthetisch",
+      "email": "ines@vlietdorp.example",
+      "realmRoles": ["inkomensbesluitvormer"],
+      "requiredActions": []
+    },
+    {
+      "username": "udo",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Udo",
+      "lastName": "Synthetisch",
+      "email": "udo@vlietdorp.example",
+      "realmRoles": ["uitkeringsadministrateur"],
       "requiredActions": []
     },
     {

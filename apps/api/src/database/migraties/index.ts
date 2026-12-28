@@ -65,6 +65,54 @@ import * as m0063 from './0063-inzending.js';
 import * as m0064 from './0064-taak-per-aanleiding.js';
 import * as m0065 from './0065-geschiedenis-inrichting.js';
 import * as m0066 from './0066-aanbieding-op-inrichting.js';
+import * as m0067 from './0067-instellingen-besluit-en-melden.js';
+import * as m0068 from './0068-ondertekening-per-domein.js';
+import * as m0069 from './0069-vernietiger-leest-einddatum.js';
+import * as m0070 from './0070-ooit-ingelogd.js';
+import * as m0071 from './0071-jeugdtoewijzing-zelf-afronden.js';
+import * as m0072 from './0072-verzendpoging-zonder-uitkomst.js';
+import * as m0073 from './0073-jeugdbesluit-terugsturen.js';
+import * as m0074 from './0074-app-leest-uitkomst-kennisgeving.js';
+import * as m0075 from './0075-ander-team.js';
+import * as m0076 from './0076-afwezigheid-vastleggen.js';
+import * as m0077 from './0077-geschiedenis-van-een-team.js';
+import * as m0078 from './0078-inrichting-bekijken.js';
+import * as m0079 from './0079-rol-hoort-bij-een-domein.js';
+import * as m0080 from './0080-zaaknummer.js';
+import * as m0081 from './0081-eerste-toewijzing-zonder-reden.js';
+import * as m0082 from './0082-geen-dubbele-persoon.js';
+import * as m0083 from './0083-laatste-dag-product.js';
+import * as m0084 from './0084-versie-en-rol-bij-besluit.js';
+import * as m0085 from './0085-gebruikte-verdeelregel-ligt-vast.js';
+import * as m0086 from './0086-audit-per-domein.js';
+import * as m0087 from './0087-inkomen-rollen-in-een-team.js';
+import * as m0088 from './0088-parameter.js';
+import * as m0089 from './0089-inkomensaanvraag.js';
+import * as m0090 from './0090-inkomensdocument.js';
+import * as m0091 from './0091-inkomensbericht.js';
+import * as m0092 from './0092-inkomen-behandelen.js';
+import * as m0093 from './0093-inkomen-beoordelen.js';
+import * as m0094 from './0094-inkomen-berekenen.js';
+import * as m0095 from './0095-inkomen-aanvullen.js';
+import * as m0096 from './0096-inkomensbesluit-voorbereiden.js';
+import * as m0097 from './0097-inkomensbesluit-vaststellen.js';
+import * as m0098 from './0098-inkomen-draagkracht.js';
+import * as m0099 from './0099-inkomensbesluit-bekendmaken.js';
+import * as m0100 from './0100-betaalopdracht.js';
+import * as m0101 from './0101-inkomensbesluit-niet-behandelen.js';
+import * as m0102 from './0102-betaalpoging.js';
+import * as m0103 from './0103-betaler.js';
+import * as m0104 from './0104-vervangende-betaalopdracht.js';
+import * as m0105 from './0105-betaalstop.js';
+import * as m0106 from './0106-gevonden-betaling.js';
+import * as m0107 from './0107-inkomen-na-het-besluit.js';
+import * as m0108 from './0108-tweede-besluit-inkomen.js';
+import * as m0109 from './0109-inkomensdossier-sluiten.js';
+import * as m0110 from './0110-bewaartermijn-inkomen.js';
+import * as m0111 from './0111-inkomensbedragen-bekijken.js';
+import * as m0112 from './0112-betaling-buiten-het-systeem.js';
+import * as m0113 from './0113-vernietigingslijst-inkomen.js';
+import * as m0114 from './0114-dossier-inkomen-vernietigen.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -134,6 +182,54 @@ const alle: Record<string, Migration> = {
   '0064-taak-per-aanleiding': m0064,
   '0065-geschiedenis-inrichting': m0065,
   '0066-aanbieding-op-inrichting': m0066,
+  '0067-instellingen-besluit-en-melden': m0067,
+  '0068-ondertekening-per-domein': m0068,
+  '0069-vernietiger-leest-einddatum': m0069,
+  '0070-ooit-ingelogd': m0070,
+  '0071-jeugdtoewijzing-zelf-afronden': m0071,
+  '0072-verzendpoging-zonder-uitkomst': m0072,
+  '0073-jeugdbesluit-terugsturen': m0073,
+  '0074-app-leest-uitkomst-kennisgeving': m0074,
+  '0075-ander-team': m0075,
+  '0076-afwezigheid-vastleggen': m0076,
+  '0077-geschiedenis-van-een-team': m0077,
+  '0078-inrichting-bekijken': m0078,
+  '0079-rol-hoort-bij-een-domein': m0079,
+  '0080-zaaknummer': m0080,
+  '0081-eerste-toewijzing-zonder-reden': m0081,
+  '0082-geen-dubbele-persoon': m0082,
+  '0083-laatste-dag-product': m0083,
+  '0084-versie-en-rol-bij-besluit': m0084,
+  '0085-gebruikte-verdeelregel-ligt-vast': m0085,
+  '0086-audit-per-domein': m0086,
+  '0087-inkomen-rollen-in-een-team': m0087,
+  '0088-parameter': m0088,
+  '0089-inkomensaanvraag': m0089,
+  '0090-inkomensdocument': m0090,
+  '0091-inkomensbericht': m0091,
+  '0092-inkomen-behandelen': m0092,
+  '0093-inkomen-beoordelen': m0093,
+  '0094-inkomen-berekenen': m0094,
+  '0095-inkomen-aanvullen': m0095,
+  '0096-inkomensbesluit-voorbereiden': m0096,
+  '0097-inkomensbesluit-vaststellen': m0097,
+  '0098-inkomen-draagkracht': m0098,
+  '0099-inkomensbesluit-bekendmaken': m0099,
+  '0100-betaalopdracht': m0100,
+  '0101-inkomensbesluit-niet-behandelen': m0101,
+  '0102-betaalpoging': m0102,
+  '0103-betaler': m0103,
+  '0104-vervangende-betaalopdracht': m0104,
+  '0105-betaalstop': m0105,
+  '0106-gevonden-betaling': m0106,
+  '0107-inkomen-na-het-besluit': m0107,
+  '0108-tweede-besluit-inkomen': m0108,
+  '0109-inkomensdossier-sluiten': m0109,
+  '0110-bewaartermijn-inkomen': m0110,
+  '0111-inkomensbedragen-bekijken': m0111,
+  '0112-betaling-buiten-het-systeem': m0112,
+  '0113-vernietigingslijst-inkomen': m0113,
+  '0114-dossier-inkomen-vernietigen': m0114,
 };
 
 export const migraties: MigrationProvider = {

@@ -26,6 +26,7 @@ import { documentGeweigerdInHetPortaal } from './documenten.stappen.ts';
 import { aanvraagpogingGeweigerdInDeAudit } from './aanvraag.stappen.ts';
 import { achtergrond, bekend, laatste, raadpleegdoel } from './gedeeld.ts';
 import { geweigerdInHetPortaal, nietsInHetPortaal } from './melden.stappen.ts';
+import { afwezigheidGeweigerdInDeAudit } from './afwezigheid.stappen.ts';
 import { overdragenGeweigerdInDeAudit } from './overdragen.stappen.ts';
 import { reagerenGeweigerdInDeAudit } from './reactie.stappen.ts';
 import { geweigerdOpHetVerslag } from './versies.stappen.ts';
@@ -43,6 +44,7 @@ const GEWEIGERD = {
   corrigeren: { handeling: 'corrigeren geweigerd', doel: 'onderzoek' },
   // R-010: herverdelen zonder geldige reden, buiten het team of zonder teamleiderschap.
   herverdelen: { handeling: 'herverdelen geweigerd', doel: 'werk verdelen' },
+  'aan ander team overdragen': { handeling: 'aan ander team overdragen geweigerd', doel: 'werk verdelen' },
   // R-018: een document dat de API niet aanneemt (op de melding), of een tweede vrijgave (op het document).
   toevoegen: { handeling: 'toevoegen geweigerd', doel: 'onderzoek' },
   vrijgeven: { handeling: 'vrijgeven geweigerd', doel: 'onderzoek' },
@@ -138,6 +140,7 @@ Then('staat de geweigerde poging in de audittrail van gemeente {string}', (gemee
   if (laatste.poging === 'kennisgeving') return kennisgevingGeweigerdInDeAudit();
   if (laatste.poging === 'beheer') return beheerGeweigerdInDeAudit(gemeente);
   if (laatste.poging === 'overdragen') return overdragenGeweigerdInDeAudit(gemeente);
+  if (laatste.poging === 'afwezigheid vastleggen') return afwezigheidGeweigerdInDeAudit(gemeente);
   if (laatste.poging === 'reageren') return reagerenGeweigerdInDeAudit(gemeente);
   if (
     laatste.poging === 'verschillen' ||

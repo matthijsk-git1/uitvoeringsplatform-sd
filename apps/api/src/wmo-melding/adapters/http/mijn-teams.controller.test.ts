@@ -56,6 +56,8 @@ const transacties: MijnTeamstransacties = {
       lidmaatschappenVan: async (medewerker) =>
         leden.filter((l) => l.medewerker === medewerker).map(({ team, rol }) => ({ team, rol })),
       teams: async (ids) => (TEAMS[gemeente] ?? []).filter((t) => ids.includes(t.id)),
+      teamsMetTeamleider: async () =>
+        (TEAMS[gemeente] ?? []).filter((t) => leden.some((l) => l.team === t.id && l.rol === 'teamleider')),
       ledenVan: async (teams) => leden.filter((l) => teams.includes(l.team)),
       schrijfAudit: async (regel) => void audit.push({ gemeente, regel }),
     });
@@ -109,7 +111,14 @@ describe('GET /mijn-teams (ADR-0034)', () => {
     expect(antwoord.status).toBe(200);
     expect(antwoord.headers.get('cache-control')).toBe('no-store');
     expect(await antwoord.json()).toEqual({
-      teams: [{ id: 'noord', naam: 'Team Noord', consulenten: [{ id: 'u-fatima', naam: 'Fatima Synthetisch' }] }],
+      teams: [
+        {
+          id: 'noord',
+          naam: 'Team Noord',
+          consulenten: [{ id: 'u-fatima', naam: 'Fatima Synthetisch' }],
+          andereTeams: [],
+        },
+      ],
     });
     expect(audit).toEqual([
       {
@@ -132,7 +141,9 @@ describe('GET /mijn-teams (ADR-0034)', () => {
     const antwoord = await vraag(token);
 
     expect(await antwoord.json()).toEqual({
-      teams: [{ id: 'west', naam: 'Team West', consulenten: [{ id: 'u-iris', naam: 'Iris Synthetisch' }] }],
+      teams: [
+        { id: 'west', naam: 'Team West', consulenten: [{ id: 'u-iris', naam: 'Iris Synthetisch' }], andereTeams: [] },
+      ],
     });
     expect(gelezen).toEqual(['heuvelstad']);
     expect(audit.map((a) => a.gemeente)).toEqual(['heuvelstad']);

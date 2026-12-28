@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { InzendingBestaatAl } from '../../inzending/inzending.js';
+import type { Voorkeuropslag } from '../../kennisgeving/application/eerste-voorkeur.js';
 import { BsnBestaatAl, type Personenopslag } from '../../personen/application/personenopslag.js';
 import type { Koppelgrond } from '../../personen/domain/koppelen.js';
 import type { Contactonderwerp, Kanaal } from '../domain/contactmoment.js';
@@ -45,11 +46,14 @@ export interface NieuweMelding {
 /** Wat er al binnen is met dezelfde sleutel: genoeg om te zien of het hetzelfde verzoek van dezelfde persoon is (ADR-0046). */
 export interface EerdereInzending {
   readonly id: string;
+  readonly zaaknummer: string;
   readonly cliënt: string;
   readonly meldingsdatum: string;
   readonly hulpvraag: string | null;
   /** Stemde de cliënt bij deze melding in met berichten via het portaal? */
   readonly instemmingPortaal: boolean;
+  /** Het e-mailadres dat bij deze melding is vastgelegd (R-021), of undefined. */
+  readonly emailadres: string | undefined;
 }
 
 /**
@@ -78,18 +82,23 @@ export interface Contactmoment {
   readonly vastgelegdDoor: string;
 }
 
-export interface Zaakopslag {
+export interface Zaakopslag extends Voorkeuropslag {
   /** De personen, binnen dezelfde transactie. */
   readonly personen: Personenopslag;
   voegBetrokkenheidToe(betrokkenheid: NieuweBetrokkenheid): Promise<void>;
   voegTaakToe(taak: NieuweTaak): Promise<void>;
-  voegMeldingToe(melding: NieuweMelding): Promise<void>;
+  /** Geeft het zaaknummer dat de database de melding gaf (R-051). */
+  voegMeldingToe(melding: NieuweMelding): Promise<string>;
   /** De melding die met deze sleutel binnenkwam, of undefined (ADR-0046). */
   meldingBijInzending(inzending: string): Promise<EerdereInzending | undefined>;
   /** De persoon stemt in met berichten via het portaal (B-007 art. 2:8; ADR-0028). */
   voegInstemmingToe(persoon: string, tijdstip: string): Promise<void>;
   /** Heeft de persoon ooit ingestemd met berichten via het portaal (B-007 art. 2:8)? */
   heeftInstemming(persoon: string): Promise<boolean>;
+  /** Zette de gemeente melden namens een ander aan (R-007)? Zonder instelling niet. */
+  magNamensEenAnder(): Promise<boolean>;
+  /** Het team van de Wmo dat nieuwe meldingen krijgt; de beheerder kiest het (R-023, AUD-017). */
+  ontvangendTeam(): Promise<string>;
   /** Een bericht in het portaal, zoals het toegankelijk werd (R-021; ADR-0031). */
   voegBerichtToe(bericht: NieuwBericht): Promise<void>;
   voegContactmomentToe(contactmoment: Contactmoment): Promise<void>;

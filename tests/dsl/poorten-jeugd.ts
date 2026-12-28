@@ -9,6 +9,7 @@ export const TEKSTEN = {
   hulpvraag: 'Synthetisch: HULPVRAAGTEKST van een ouder.',
   beoordeling: 'Synthetisch: BEOORDELINGSTEKST van de consulent.',
   motivering: 'Synthetisch: MOTIVERINGSTEKST van de consulent.',
+  toelichting: 'Synthetisch: TOELICHTINGSTEKST van de consulent.',
 } as const;
 
 /** Geweigerd, met de reden zoals het platform hem noemt. */
@@ -18,11 +19,19 @@ export interface Geweigerd {
 
 export type AndereOuderUitkomst = 'geen bezwaar gebleken' | 'bezwaar' | 'niet bereikt';
 
+/** Hoe het met de toegekende hulp verder gaat als de toewijzing niet als bericht slaagde (R-044, R-045). */
+export interface JeugdhulpAfronding {
+  readonly uitkomst: string;
+  readonly toelichting: string;
+}
+
 /** Een aanvraag zoals de jeugdconsulent haar ziet; alleen wat de scenario's toetsen. */
 export interface JeugdzaakVoorDeConsulent {
   readonly taken: readonly string[];
   /** De stand van de toewijzing aan de aanbieder, of null zonder toewijzing. */
   readonly toewijzing: string | null;
+  /** Hoe het met de hulp verder ging, zoals de consulent het vastlegde; de nieuwste eerst. */
+  readonly afrondingen: readonly JeugdhulpAfronding[];
 }
 
 export interface JeugddossierVoorDeConsulent {
@@ -52,11 +61,19 @@ export abstract class WerkMetJeugd extends Ability {
   abstract bereidToekenningVoorEnBiedAan(aanvraag: string): Promise<void>;
   /** Geeft de laatste dag voor bezwaar (JJJJ-MM-DD; null als het besluit nog op de post moet), of waarom het niet mag. */
   abstract stelVast(aanvraag: string): Promise<{ readonly bezwaarTot: string | null } | Geweigerd>;
+  /** Stuurt het aangeboden besluit terug naar de consulent (R-043). */
+  abstract stuurBesluitTerug(aanvraag: string, reden: string): Promise<void>;
+  /** De reden waarom het besluit is teruggestuurd, zoals de consulent haar leest; null als er opnieuw is aangeboden. */
+  abstract redenVanHetTerugsturen(aanvraag: string): Promise<string | null>;
   /** Opent de brief met het vastgestelde besluit, en legt vast dat hij op `dag` (JJJJ-MM-DD) is verstuurd. */
   abstract verstuurBesluitPerPost(aanvraag: string, dag: string): Promise<{ readonly brief: string }>;
   /** De ouder trok de aanvraag op `dag` (JJJJ-MM-DD) per telefoon in; of waarom het niet mag (R-049). */
   abstract legIntrekkenVast(aanvraag: string, dag: string): Promise<'ingetrokken' | Geweigerd>;
   abstract verstuurToewijzingOpnieuw(aanvraag: string): Promise<void>;
+  /** Trekt het wachtende bericht aan de aanbieder in, en zegt hoe het met de hulp verder gaat (R-044). */
+  abstract rondToewijzingZelfAf(aanvraag: string, afronding: JeugdhulpAfronding): Promise<void>;
+  /** Sluit de open taak over de toewijzing af; of waarom het niet mag (R-045). */
+  abstract sluitToewijzingstaakAf(aanvraag: string, afronding: JeugdhulpAfronding): Promise<'afgesloten' | Geweigerd>;
   abstract sluitDossier(
     aanvraag: string,
   ): Promise<'gesloten' | (Geweigerd & { readonly openstaand: readonly string[] })>;
@@ -120,12 +137,14 @@ export interface Gezag {
   readonly gezagsdragers: readonly string[];
 }
 
-export type Jeugdketengedrag = 'goedkeuren' | 'afkeuren';
+export type Jeugdketengedrag = 'goedkeuren' | 'afkeuren' | 'transportfout';
 
 export interface BerichtVoorDeJeugdhulpaanbieder {
   /** Een kort nummer; niet geheim. */
   readonly kenmerk: string;
   readonly inhoud: string;
+  /** Nam de keten het aan? Zo niet, dan heeft de aanbieder het niet. */
+  readonly aangenomen: boolean;
   readonly retour: 'goedgekeurd' | 'afgekeurd' | null;
 }
 
@@ -148,6 +167,8 @@ export abstract class BeheerJeugdtestgegevens extends Ability {
   abstract laatDeGezagsbronZeggen(kind: string, gezag: Gezag): Promise<void>;
   /** Zet in de administratie van de gemeente een andere geboortedatum (JJJJ-MM-DD); `ruimOp` zet de oude terug. */
   abstract geefGeboortedatum(kind: string, geboortedatum: string): Promise<void>;
+  /** De laatste dag waarop hulp van deze aanbieders nog kan ingaan (JJJJ-MM-DD); `ruimOp` zet de oude terug. */
+  abstract laatAanbiedersStoppen(gemeente: string, laatsteDag: string): Promise<void>;
   abstract wijsToe(gemeente: string, aanvraag: string, consulent: string): Promise<void>;
   abstract aantalAanvragenVoor(kind: string): Promise<number>;
   abstract stuurDeNagebootsteKeten(gemeente: string, aanvraag: string, gedrag: Jeugdketengedrag): Promise<void>;

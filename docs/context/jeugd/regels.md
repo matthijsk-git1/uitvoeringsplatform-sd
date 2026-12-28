@@ -41,6 +41,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De ouder krijgt een ontvangstbevestiging met de datum van ontvangst, de uiterste beslisdatum (R-038), de
     vertrouwenspersoon en wat te doen bij acute nood. Stemt de ouder in met berichten via het portaal, dan staat ze ook als bericht klaar. De
     instemming geldt voor deze aanvraag.
+  - Koos de ouder nog niets voor de mail, dan kan hij bij het instemmen ook een e-mailadres opgeven [P] (AUD-046; R-021 van wmo-melding,
+    ADR-0031, aanvulling 2026-12-25). Het geldt voor de ouder, voor al zijn berichten in dit portaal, en komt er alleen samen met de aanvraag bij.
   - **Later alsnog instemmen** [P] (akkoord 2026-12-23; AUD-004): stemde de ouder niet in, dan kan dat bij de eigen aanvraag alsnog, tot
     het besluit is vastgesteld (B-007 art. 2:8 [F]: de geadresseerde maakt zelf kenbaar dat hij zo bereikbaar is).
     - Alleen de ouder die aanvroeg, na dezelfde toets als bij elke handeling (R-039). Is hij niet bevoegd of is het kind twaalf, dan is het
@@ -62,7 +64,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Keuzes bij het bouwen (J3) [P]:
   - Is er geen kind om te tonen, om welke reden ook, dan zegt het portaal: "U kunt nu niet via dit portaal jeugdhulp aanvragen",
     met de verwijzing naar de gemeente en 112. Een weigering bij het versturen geeft hetzelfde scherm.
-  - Zonder ingesteld Jeugdteam kan niemand aanvragen: 422 met een reden, en er ontstaat niets.
+  - Zonder ingesteld Jeugdteam kan niemand aanvragen: 422 met een reden, en er ontstaat niets. Welk Jeugdteam nieuwe aanvragen krijgt, kiest de
+    beheerder (R-023 van wmo-melding; AUD-017); Jeugd aanzetten kan zo niet.
   - De instemming met berichten wordt vastgelegd bij de aanvraag. Zonder instemming staat de ontvangstbevestiging alleen op het scherm.
   - "Wie zag mijn gegevens" (R-024) zegt dat jeugdhulp er nog niet volledig in staat.
 - Golden cases: GC-202 en GC-206. Concept-cases: V-J1, V-J5, V-J23.
@@ -89,11 +92,16 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     (ADR-0015, aanvulling 2026-12-22).
   - Wachten op de andere ouder (R-040) of op een document schort de termijn niet vanzelf op. De termijn blijft
     zichtbaar.
+  - De werkvoorraad, de teamlijst en de aanvraag tonen een **termijnstatus**, uit de resterende kalenderdagen tot de uiterste beslisdatum: `ruim`
+    (meer dan 14), `let op` (1 tot en met 14), `vandaag` (0) of `verstreken` (minder dan 0). Dat zijn de grenzen van R-002 van wmo-melding. [P]
+    (AUD-068, akkoord 2026-12-26) Ze zijn een voorstel en worden later per gemeente instelbaar.
+  - Zonder lopende termijn is er geen termijnstatus: na het bekendmaken (R-043), na het intrekken (R-049), bij een gesloten dossier (R-046), en
+    als de uiterste beslisdatum onbekend is. [P]
 - Open vragen:
   - [Q] Een verordening kan een kortere termijn stellen. De fictieve gemeenten hebben geen verordening jeugdhulp.
   - [Q] Uitstel melden (B-007 art. 4:14 lid 3) en opschorten (4:15) zijn niet gebouwd.
-- Concept-cases: V-J1, V-J2.
-- Code: `apps/api/src/jeugd/domain/beslistermijn.ts`, op de gedeelde kalender in `apps/api/src/kalender/` (J3).
+- Golden cases: GC-253. Concept-cases: V-J1, V-J2.
+- Code: `apps/api/src/jeugd/domain/beslistermijn.ts` en `termijnstatus.ts`, op de gedeelde kalender in `apps/api/src/kalender/` (J3).
 
 ## R-039 De bevoegdheid om voor een kind te handelen
 
@@ -232,22 +240,39 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     toegang tot Jeugd, en een Jeugdrol niet tot de Wmo. Een medewerker mag rollen van beide hebben.
   - Een team hoort bij één domein. Een aanvraag jeugdhulp komt alleen bij een Jeugdteam.
   - De jeugdteamleider ziet van de aanvragen van het eigen team vaste velden zonder inhoud: nummer, datum van ontvangst, uiterste
-    beslisdatum, stand en consulent. Hij wijst toe, en herverdeelt met een reden. [P] De eerste keer toewijzen vraagt geen reden:
+    beslisdatum met de termijnstatus (R-038), stand, consulent en op wie de aanvraag wacht. Hij wijst toe, en herverdeelt met een reden. [P] De eerste keer toewijzen vraagt geen reden:
     er is dan niemand om de aanvraag van over te nemen. De redenen zijn die van R-010.
+  - Hij draagt een aanvraag ook over aan een ander Jeugdteam met een teamleider, altijd met een reden [P] (AUD-017, akkoord 2026-12-24;
+    ADR-0027, aanvulling 2026-12-25). De regels zijn die van R-010 van wmo-melding: daarna is ze `nog niet toegewezen`, en het oude team kan er
+    niet meer bij. De eerste toewijzing in het nieuwe team vraagt geen reden (GC-238). De beslistermijn verandert niet (R-038).
+  - Hij draagt het werk van een jeugdconsulent ook in één keer over aan een andere in hetzelfde team, met een reden [P] (AUD-069, akkoord 2026-12-24;
+    ADR-0027, aanvulling 2026-12-25). De regels zijn die van R-010 van wmo-melding: elke aanvraag waarvan het dossier nog open is, alles of niets, met
+    per aanvraag een toewijzing en een auditregel `overdragen` (GC-242). Een taak komt er niet: de nieuwe consulent pakt elke aanvraag zelf op.
+  - Afwezigheid (R-009 van wmo-melding) kent Jeugd niet. Die houdt bij de Wmo alleen het systeem tegen, en bij Jeugd wijst altijd een mens toe.
+  - Boven die lijst ziet hij bij welke aanvragen de e-mail over een bericht na 48 uur nog niet weg is [P] (AUD-045, akkoord 2026-12-24; ADR-0031,
+    aanvulling 2026-12-25): alleen nummers, zolang het speelt, met dezelfde regels als bij de Wmo (R-021 van wmo-melding).
   - De jeugdconsulent ziet en behandelt alleen de zaken die nu aan hem zijn toegewezen. **Oppakken** is een eigen handeling;
     openen is dat niet.
+  - Op de beoordeling, de documenten en het besluit staat dezelfde kop als op het overzicht van de zaak [P] (AUD-060, akkoord 2026-12-26): de naam
+    en de leeftijd van het kind, de naam van de aanvrager, de stand en de beslistermijn (R-038). Geen BSN en geen geboortedatum. De auditregel
+    van dat onderdeel dekt de kop; bij een aanvraag zonder documenten is dat er één op de aanvraag.
   - De stand volgt uit de toewijzingen [P]: `nog niet toegewezen`, `toegewezen`, of `in behandeling` als de consulent van nu haar
     heeft opgepakt. Oppakken hoort bij één toewijzing: na herverdelen pakt de nieuwe consulent haar zelf op.
+  - **Wacht op** [P] (AUD-065, akkoord 2026-12-26). Het systeem leidt af wie nu aan zet is, zoals bij R-004 van wmo-melding. De eerste regel die
+    past, geldt: zonder consulent de `teamleider`; met een open taak of nog niet opgepakt de `consulent`; als het besluit wacht op vaststellen
+    (R-043) de `besluitvormer`; als het besluit is bekendgemaakt en het antwoord op de toewijzing nog niet binnen is (R-044, R-045) de `aanbieder`;
+    en anders de `consulent`. De ouder staat er niet bij: na de aanvraag wacht een besluit bij Jeugd niet op de ouder.
   - Na herverdelen heeft de vorige consulent direct geen toegang meer; opslaan wat nog openstond, wordt geweigerd. Open
     taken horen bij de nieuwe consulent (afgeleid, ADR-0029).
   - Na een herstel uit een back-up blijft een herverdeelde zaak bij wie haar vlak ervoor had, en heeft een oud-lid geen toegang tot het
-    team (ADR-0021 en ADR-0035, aanvullingen 2026-12-23). [P] (akkoord 2026-12-23)
+    team (ADR-0021 en ADR-0035, aanvullingen 2026-12-23). [P] (akkoord 2026-12-23) Ook het team blijft dat van vlak ervoor (GC-239).
   - De jeugdbesluitvormer ziet alleen wat ter vaststelling is aangeboden, van de hele gemeente en zonder toewijzing (ADR-0042, J6).
 - Open vragen: geen.
+- Golden cases: GC-238 (naar een ander Jeugdteam); GC-242 (in één keer overdragen); GC-256 (wacht op).
 - Concept-cases: V-J11, V-J21, V-J23.
 - Code: het domein van een team in migratie `0044-domein-bij-team`; welke rol bij welk domein past, het Jeugdteam bij een aanvraag, de
-  toewijzingen en het oppakken in `0046-jeugd-toewijzen`; `apps/api/src/autorisatie/domain/teamrollen.ts`;
-  `apps/api/src/jeugd/domain/toewijzen.ts`, `application/jeugdzaken-behandelen.ts` en `jeugdwerk-verdelen.ts`; de schermen
+  toewijzingen en het oppakken in `0046-jeugd-toewijzen`, naar een ander team in `0075-ander-team`; `apps/api/src/autorisatie/domain/teamrollen.ts`;
+  `apps/api/src/jeugd/domain/toewijzen.ts` (de redenen uit `herverdeling/domain/reden.ts`), `domain/wacht-op.ts`, `application/jeugdzaken-behandelen.ts`, `zaakkop.ts` en `jeugdwerk-verdelen.ts`; de schermen
   `Jeugd*Scherm.tsx` in `apps/werkplek/src/`. De jeugdbesluitvormer: `application/jeugdbesluiten.ts` (J6).
 
 ## R-042 De beoordeling
@@ -295,21 +320,38 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     vanaf de dag na de bekendmaking. Art. 10:3 [F]: mandaat.
   - B-007 art. 2:8 en 2:10 [F]: elektronisch alleen met instemming, en binnen 48 uur een kennisgeving; vanaf 2027-01-01
     noemt die ook wat voor bericht het is, de gevolgen en de termijn (B-035).
+  - B-089 [F]: de voorziening voor jeugdhulp van de Jeugdwet geldt vanaf 2015-01-01.
   - Twee mensen voor voorbereiden en vaststellen, en alleen toekennen: eigen productregel [P].
 - Geldig: zie boven.
 - Regel:
   - De jeugdconsulent bereidt een toekenning voor: de voorziening in natura, de aanbieder, de periode, de omvang en de
     motivering. De eenheid en de frequentie komen uit de lijsten van iJw (B-062).
+  - [P] Een ingangsdatum of einddatum vóór 2015-01-01 is `422` (`ingangsdatum voor 2015`, `einddatum voor 2015`; GC-219): toen gold de
+    Jeugdwet nog niet (B-089 [F]), dus het is een typefout in het jaartal (AUD-047). [P] Het scherm noemt een ingangsdatum die vóór de
+    aanvraag of meer dan een jaar erna ligt, en een einddatum meer dan tien jaar na de ingangsdatum; opslaan kan dan gewoon.
   - De jeugdbesluitvormer stelt vast. Stemde de ouder in met berichten via het portaal en is het kind jonger dan twaalf, dan
     maakt diezelfde handeling het besluit ook bekend; anders gaat het per post (hieronder). Wie een versie van dit concept opsloeg of aanbood, stelt
-    het niet vast.
+    het niet vast. Dat geldt ook voor wie een versie van de beoordeling schreef [P] (AUD-032, akkoord 2026-12-24; GC-224). Een
+    uitzondering per gemeente, zoals bij de Wmo (R-030), is er bij Jeugd niet.
+  - Jeugd ondertekent met een eigen functie en een eigen mandaatbesluit, los van de Wmo [P] (AUD-030, akkoord 2026-12-24; GC-225). Zolang de
+    gemeente ze niet allebei instelde, geven aanbieden en vaststellen `422` met `gemeente niet ingesteld`. Het scherm zegt dat al voordat de
+    consulent aanbiedt.
   - Het systeem weigert vaststellen, met een auditregel, bij: geen aangeboden concept; een ontbrekend deel; een concept
     of een beoordeling die veranderde sinds de besluitvormer haar las [P]; geen bevoegde aanvrager (R-039); geen uitkomst
     `geen bezwaar gebleken` waar die nodig is (R-040).
+  - De jeugdbesluitvormer kan een aangeboden besluit **terugsturen** naar de consulent, met een verplichte reden van hoogstens 2000 tekens
+    (`reden ontbreekt`, `reden te lang`), ook als vaststellen op dat moment niet kan (AUD-066, akkoord 2026-12-24; GC-232). [P]
+    - Net als bij vaststellen noemt hij de versies die hij las, en doet hij het niet als hij zelf voorbereidde. Het gezag wordt niet opnieuw
+      opgevraagd: er gaat niets naar de ouder.
+    - Het besluit gaat van zijn lijst. De consulent krijgt de taak `besluit teruggestuurd` en leest de reden bij het besluit. Beide blijven
+      staan tot hij opnieuw aanbiedt; dezelfde inhoud opnieuw aanbieden mag, en maakt een nieuwe versie van het concept.
+    - De beslistermijn loopt door. De auditregel noemt de reden niet. De ouder ziet er niets van.
   - Of de ouder instemde met het portaal, ziet de consulent vanaf het toewijzen, met wat dat voor het besluit betekent. Het portaal
     zegt het de ouder vóór de keuze en bij de aanvraag. [P] (AUD-004)
   - Slaagt het, dan ontstaan in één transactie het besluit met de dagtekening, een bericht voor de aanvrager en de toewijzing
     (R-044). De beschikking noemt de laatste dag voor bezwaar.
+  - Bij het besluit staan de versie van het programma en de rol waarin de medewerker besloot, zoals bij de Wmo (R-030 van wmo-aanvraag) [P]
+    (akkoord 2026-12-25; AUD-073). Ook per post. Geen van beide staat in de tekst.
   - **Per post** [P] (akkoord 2026-12-23; AUD-004, AUD-002), voor een ouder die niet instemde met berichten via het portaal, en voor
     elke ouder van een kind dat op de dag van vaststellen twaalf of ouder is of van wie de geboortedatum niet bekend is:
     - Vaststellen legt de tekst en de dagtekening vast. Het besluit is dan `vastgesteld, nog te versturen`: nog niet bekendgemaakt (B-007
@@ -332,14 +374,23 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     bericht zelf.
   - [Q] Welk bewijs van verzending is genoeg als de ouder zegt dat er niets kwam (aangetekend, een verzendlijst)? Jurist.
   - [Q] Moet het adres op de brief, en wie mag het dan zien? Een geheim adres mag niet uitlekken (JG-I5). Privacy officer.
-  - [Q] De functie en het mandaatbesluit waarmee de gemeente ondertekent, zijn nu dezelfde als bij de Wmo. Een gemeente kan voor Jeugd
-    een ander mandaat hebben.
+  - [Q] Vóór migratie 0068 stond onder een jeugdbesluit de functie van de Wmo. Wat dat voor zo'n besluit betekent, als het mandaat daar niet
+    gold, is een vraag voor de jurist. In de PoC gaat het alleen om synthetische besluiten.
 - Keuzes bij het bouwen (J6) [P]:
-  - Een nieuwe versie van het concept of van de beoordeling trekt de aanbieding in: de consulent biedt opnieuw aan. De
-    jeugdbesluitvormer heeft geen knop om terug te sturen.
+  - Een nieuwe versie van het concept of van de beoordeling trekt de aanbieding in: de consulent biedt opnieuw aan. Een
+    knop om terug te sturen was er eerst niet; sinds 2026-12-24 wel (AUD-066).
   - Wijzigt de gemeente na het aanbieden wie er ondertekent of het mandaatbesluit, dan vervalt de aanbieding ook (besloten door Matthijs op
     2026-12-24; ADR-0037, aanvulling 2026-12-24; AUD-016). Vaststellen geeft `409`, `inrichting veranderd`. De consulent krijgt de taak
     `besluit opnieuw aanbieden`, die vanzelf verdwijnt. Dezelfde inhoud opnieuw aanbieden maakt een nieuwe versie van het concept.
+  - Een product of aanbieder stopt op een dag (besloten door Matthijs op 2026-12-25; ADR-0051, aanvulling 2026-12-25; AUD-071). De vroegste laatste
+    dag van het product en de aanbieder telt; op die dag zelf kan jeugdhulp nog ingaan.
+    - Na die dag staat de aanbieder niet meer in de lijst waaruit de consulent kiest. Staat hij al in het concept, dan blijft hij daar staan: de
+      ingangsdatum kan vóór de laatste dag liggen. De lijst noemt de laatste dag.
+    - Ligt de ingangsdatum na de laatste dag, dan geeft aanbieden `422` met `product beëindigd`. Wacht het besluit al op vaststellen, dan geeft
+      vaststellen `409` met dezelfde reden, gaat het van de lijst van de jeugdbesluitvormer en krijgt de consulent de taak `besluit opnieuw
+      aanbieden`.
+    - Een vastgesteld besluit verandert niet, ook niet als het nog op de post moet. Jeugdhulp die al is toegekend, loopt door.
+    - Een product dat een concept of een toewijzing gebruikt, gaat niet weg. De database weigert dat, ook voor de beheerrol.
   - Is er na het bekendmaken gezamenlijk gezag, dan krijgt de consulent de taak `bekendmaking aan de andere ouder` (R-040). Hij sluit haar
     zelf af; wat hij besloot, legt het systeem niet vast.
   - Eén e-mailadres en één keuze per persoon, voor beide domeinen; de instemming per aanvraag (ADR-0031, aanvulling 2026-12-22, optie 3A).
@@ -348,9 +399,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     liggen, met een taak. Wat dan moet, is nog niet gebouwd (AUD-003).
   - Stond het besluit al in het portaal voordat het kind twaalf werd, en is de mail nog niet weg, dan gaat er geen mail meer: die wijst
     naar een bericht dat de ouder niet meer kan openen.
-- Golden cases: GC-198, GC-200 en GC-214. Concept-cases: V-J10, V-J13, V-J14, V-J15.
+- Golden cases: GC-198, GC-200, GC-214, GC-219, GC-224, GC-225, GC-232 en GC-249. Concept-cases: V-J10, V-J13, V-J14, V-J15.
 - Code: `apps/api/src/jeugd/domain/besluit.ts`, `application/besluit-voorbereiden.ts`, `jeugdbesluiten.ts`, `besluit-per-post.ts` en `jeugdkennisgeving.ts`,
-  migraties `0049-jeugdbesluit`, `0050-jeugdkennisgeving` en `0058-jeugdbesluit-per-post`; de kennisgever voor alle domeinen in `apps/api/src/kennisgeving/`; in de
+  migraties `0049-jeugdbesluit`, `0050-jeugdkennisgeving`, `0058-jeugdbesluit-per-post`, `0068-ondertekening-per-domein`,
+  `0073-jeugdbesluit-terugsturen` en `0084-versie-en-rol-bij-besluit`; de kennisgever voor alle domeinen in `apps/api/src/kennisgeving/`; in de
   werkplek `JeugdbesluitScherm.tsx`, `JeugdBesluitVersturen.tsx`, `JeugdbesluitenScherm.tsx` en `JeugdVaststellenScherm.tsx`. De toewijzing: R-044.
 
 ## R-044 De toewijzing aan de aanbieder
@@ -381,6 +433,12 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     mist: bijvoorbeeld een leeg verplicht veld of een ouder zonder BSN. Alleen een telefoonnummer als contactgegeven is genoeg. [P]
     (akkoord 2026-12-22)
   - Vlak voor elke poging geldt R-039. Is de gezagsdrager veranderd, dan gaat het bericht niet weg en ontstaat een taak.
+  - Wacht het bericht nog, dan kan de jeugdconsulent met de zaak de toewijzing **zelf afronden**. Het systeem trekt het bericht in en biedt het
+    nooit meer aan, ook niet als het gezag weer klopt, en vraagt er het gezag niet meer voor op. De stand wordt `ingetrokken` en de taak
+    verdwijnt. De consulent legt vast hoe het met de hulp verder gaat (R-045). Het is niet terug te draaien, en het scherm zegt dat vooraf.
+    [P] (AUD-027, akkoord 2026-12-24)
+  - Is de verzender net met het bericht bezig, dan wint wie het eerst was. Een aangenomen bericht is niet meer in te trekken: `409`, `bericht al
+    verzonden`.
   - Kan of mag een toewijzing niet weg, dan noemt de taak de **reden**, uit een vaste lijst: `gezagsdrager veranderd`, `bron niet
     bereikbaar`, `contactgegeven beoordelen`, `niet via het berichtenverkeer` of `bericht niet geldig`. [P] (akkoord 2026-12-22) Zo weet de
     consulent wat hij moet doen, zonder de zaak door te zoeken.
@@ -389,8 +447,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] De standaard vraagt een nummer voor elke relatie en zegt niet welk. Wij geven `1`, geen BSN van de ouder. Servicedesk
     iStandaarden.
   - [A] Alleen Nederlandse telefoonnummers, met landnummer 0031.
-  - [Q] Blijft het gezag weg, dan is er geen handeling om een klaargezet bericht in te trekken en de toewijzing met een andere gezagsdrager
-    of buiten het systeem af te ronden. De taak en het dossier blijven dan open. Dat vraagt een eigen besluit (AUD-027).
+  - [Q] Hoe gaat een toewijzing als bericht naar de aanbieder als een ander dan de aanvrager het gezag kreeg, bijvoorbeeld een voogd? Nu rondt
+    de consulent haar zelf af. Servicedesk iStandaarden.
 - Keuzes bij het bouwen (J8) [P]:
   - De consulent vult het telefoonnummer in bij het voorbereiden, als de ouder geen adres met het kind deelt. Het systeem haalt het nooit
     zelf ergens vandaan. De jeugdbesluitvormer en de ouder zien het niet.
@@ -404,15 +462,16 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Dezelfde reden geeft geen tweede taak, ook niet als de consulent de eerste al afsloot.
   - Zolang het bericht nog wacht, sluit de consulent de taak erover niet af: `niet verzonden`, `gezagsdrager veranderd` en `bron niet
     bereikbaar`. Het systeem probeert het bericht zelf en de taak verdwijnt als het weg is. Tot 2026-12-24 kon dat wel, en dan wachtte
-    toegekende hulp zonder dat iemand het nog zag (AUD-027); het dossier kon toch al niet dicht (R-046).
+    toegekende hulp zonder dat iemand het nog zag (AUD-027); het dossier kon toch al niet dicht (R-046). Wil hij niet langer wachten, dan rondt
+    hij de toewijzing zelf af.
   - Elke toets die het bericht tegenhoudt, geeft wel een eigen auditregel `verstrekken aan aanbieder tegengehouden` (ADR-0043,
     akkoord 2026-12-23).
-- Concept-cases: V-J14, V-J16, V-J17.
+- Concept-cases: V-J14, V-J16, V-J17. Golden case: GC-229.
 - Code: `apps/api/src/jeugd/domain/aanbiedertoewijzing.ts` (het bericht, de redenen en de standen), `application/toewijzingsberichten.ts`
   (de proef bij het aanbieden, de toewijzing bij het bekendmaken), `application/jeugdverzender.ts` (de toets vlak voor het verzenden),
   `adapters/ijw/` (de JW301, getoetst tegen de XSD) en de migraties `0052-jeugdtoewijzing-aan-aanbieder` en
-  `0055-ketenverzender-leest-tot-aangenomen` (de verzender leest de JW301 tot de aanname); in de werkplek
-  `JeugdbesluitScherm.tsx` en `JeugdToewijzing.tsx` (J8).
+  `0055-ketenverzender-leest-tot-aangenomen` (de verzender leest de JW301 tot de aanname) en `0071-jeugdtoewijzing-zelf-afronden`; in de
+  werkplek `JeugdbesluitScherm.tsx`, `JeugdToewijzing.tsx` en `JeugdAfronden.tsx` (J8).
 
 ## R-045 Het retourbericht en opnieuw versturen
 
@@ -425,11 +484,19 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Geldig: zie boven.
 - Regel:
   - De toewijzing heeft één van deze standen: `klaargezet`, `verzonden` (de keten nam het bericht aan), `geaccepteerd` (retour zonder
-    codes), `afgekeurd` of `uitgebleven`. Kwam er geen bericht, dan is de stand `geen bericht`. Geen van de standen zegt dat de hulp is
-    begonnen.
+    codes), `afgekeurd` of `uitgebleven`. Kwam er geen bericht, dan is de stand `geen bericht`; trok de consulent het in, dan `ingetrokken`
+    (R-044). Geen van de standen zegt dat de hulp is begonnen.
   - Na een transportfout biedt het systeem **hetzelfde** bericht opnieuw aan. Na `afgekeurd` of `uitgebleven` ontstaat
     een taak, en maakt de consulent een **nieuw** bericht: een nieuwe identificatie, hetzelfde toewijzingsnummer.
+  - Elke poging staat vast voordat het bericht weggaat, met de auditregel `verstrekken aan aanbieder begonnen`. Valt de database daarna weg, dan
+    is de uitkomst `onbekend`. De consulent ziet dat bij het bericht, ook als een latere poging wel lukte. Het systeem biedt hetzelfde bericht
+    na de gewone wachttijd opnieuw aan. Dezelfde regel als R-033. [P] (AUD-044, akkoord 2026-12-24)
+  - Rondt de consulent de toewijzing zelf af (R-044) terwijl van een poging de uitkomst niet bekend is, dan zegt het scherm vooraf dat de
+    aanbieder het bericht al kan hebben. De stand wordt `ingetrokken`, en het scherm zegt dan niet dat het bericht niet is verstuurd. [P]
   - Per taak hoogstens één nieuw bericht, ook als twee verzoeken tegelijk komen.
+  - Sluit de consulent een taak over de toewijzing af, of rondt hij haar zelf af (R-044), dan kiest hij een **uitkomst**: `hulp op een andere
+    manier toegewezen`, `hulp gaat niet door` of `anders`. Daarbij schrijft hij een toelichting van hoogstens 500 tekens. Ontbreekt een van de
+    twee, dan weigert het systeem (`422`) en blijft de taak open. [P] (AUD-028, akkoord 2026-12-24)
   - Een retourbericht hoort bij het heenbericht met dezelfde identificatie. Hoogstens één per heenbericht: is er al een antwoord, dan
     verandert een tweede niets.
   - Een laat retourbericht op een ouder bericht verandert de stand van het nieuwste bericht niet. Komt het na het sluiten van
@@ -447,9 +514,15 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     het bericht.
   - De consulent ziet elk bericht met de stand en de retourcodes, nooit de inhoud.
   - Komt het antwoord pas na het sluiten, dan is dat de taak `retourbericht na sluiten` bij de consulent (R-046, J9).
-- Concept-cases: V-J18, V-J19.
-- Code: `apps/api/src/jeugd/domain/aanbiedertoewijzing.ts`, `application/toewijzing-volgen.ts` en `application/jeugdverzender.ts`; het
-  proces zelf staat in `apps/api/src/berichtenverkeer/` (ADR-0044); in de werkplek `JeugdToewijzing.tsx` en `JeugdTaken.tsx` (J8).
+  - De taak `retourbericht na sluiten` vraagt geen uitkomst. Het dossier is dan al dicht, en de consulent bevestigt alleen dat hij het antwoord
+    las. Een uitkomst bij een taak die niet over de toewijzing gaat, weigert het systeem, zodat ze niet ongemerkt verdwijnt.
+  - Het systeem doet niets met de keuze `hulp gaat niet door`. Het dossier houdt de bewaarcategorie van een verstrekte voorziening (R-046),
+    want het besluit was genomen.
+- Concept-cases: V-J18, V-J19. Golden case: GC-230.
+- Code: `apps/api/src/jeugd/domain/aanbiedertoewijzing.ts`, `domain/afronding.ts` (de uitkomst en de toelichting),
+  `application/toewijzing-volgen.ts` en `application/jeugdverzender.ts`; het proces zelf staat in `apps/api/src/berichtenverkeer/` (ADR-0044),
+  met de poging vooraf in migratie `0072-verzendpoging-zonder-uitkomst`;
+  in de werkplek `JeugdToewijzing.tsx`, `JeugdTaken.tsx` en `JeugdAfronden.tsx` (J8).
 
 ## R-046 Het dossier sluiten en bewaren
 
@@ -486,7 +559,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Klopt het dat een los iJw-bericht de termijn van de zaak volgt, of telt daarvoor een eigen resultaat? Archivaris.
 - Keuzes bij het bouwen (J9) [P]:
   - `afgekeurd`, `uitgebleven` en `geen bericht` houden het sluiten tegen zolang de taak erover openstaat. Sloot de consulent die taak af, dan
-    is het buiten het systeem geregeld en mag het dossier dicht.
+    is het buiten het systeem geregeld en mag het dossier dicht. Hetzelfde geldt voor `ingetrokken`: dan is er geen taak meer.
+  - De uitkomst en de toelichting (R-045) horen bij het dossier. De consulent leest ze ook na het sluiten, en ze volgen dezelfde bewaartermijn. In
+    de audittrail staat alleen de handeling, want de toelichting is vrije tekst en kan persoonsgegevens bevatten. [P] (akkoord 2026-12-24)
+  - Een taak die is gesloten voordat de uitkomst verplicht was, heeft er geen. Het systeem vult niets achteraf in.
   - De taak `kind twaalf geworden` houdt niets tegen: die gaat nooit dicht, want het kind blijft twaalf of ouder.
   - Een lopende bezwaartermijn houdt niets tegen. Het scherm noemt de dag.
   - Heropenen kan niet. Aan een gesloten dossier verandert niets meer (409 `dossier gesloten`), op twee dingen na: de ouder blokkeren of een

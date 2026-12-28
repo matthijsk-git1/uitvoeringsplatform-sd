@@ -18,6 +18,8 @@ import {
 /** Wat de afleiding van één zaak nodig heeft, in één keer gelezen. */
 export interface ZaakVoorBewaring {
   readonly afhandeling: AfhandelingVanZaak;
+  /** Tot en met wanneer de voorziening is toegekend, of null als dat niet vastligt. Voor R-035; de termijn van R-034 volgt er niet uit. */
+  readonly toegekendTot: Kalenderdatum | null;
   /** Elke auditregel die bij de zaak hoort (ADR-0040, optie 2A: per objecttype afgeleid), in willekeurige volgorde. */
   readonly sporen: readonly Vastleggingsspoor[];
 }

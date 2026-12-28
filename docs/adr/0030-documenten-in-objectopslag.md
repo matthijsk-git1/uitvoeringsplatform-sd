@@ -187,6 +187,9 @@ Wat de configuratie daarom moet regelen [F]:
   herstel breekt dus de verwijzingen in de database.
 - **Daarom zet herstel alleen de database terug** (besloten in plan D4-2b, 2026-10-23). Objecten worden
   nooit verwijderd (Object Lock), dus elke verwijzing uit een oudere back-up blijft kloppen.
+  Achterhaald sinds 2026-12-21: vernietigen verwijdert objecten wel (ADR-0041, optie 4A; de aanvulling van die dag
+  hieronder). De verwijzing van een vernietigde zaak klopt dan niet meer; het herstel vernietigt zo'n zaak opnieuw,
+  zolang de database zelf er nog is (AUD-038).
   `oefen-herstel.sh` toetst dat met een echt object: na het herstel is het document terug, de inhoud is op
   te halen met dezelfde versie en hetzelfde SHA-256, en de opslag verloor niets. [F]
 - [Q] **Het volume van de objectopslag kwijt** (dreigingsmodel documenten, DOC8): geen herstel. Een
@@ -246,7 +249,7 @@ Wat de configuratie daarom moet regelen [F]:
   trage verbinding naar de objectopslag, is niet gemeten. [A]
 - **Wat niet verandert:** een 504 blijft "niet zeker" in werkplek en portaal; het scherm haalt de lijst opnieuw.
 - **Een sleutel bij toevoegen**, zodat een tweede poging na een 504 geen tweede document maakt: bij besluit B3 nog open, beantwoord
-  op 2026-12-24 met ADR-0046. Een document toevoegen in de werkplek heeft de sleutel. [F] Het persoonlijk plan nog niet.
+  op 2026-12-24 met ADR-0046. Een document toevoegen in de werkplek heeft de sleutel. [F] Het persoonlijk plan ook (GC-217).
 - Getest in `apps/bff/src/api-proxy/api-proxy.controller.test.ts`. [F]
 
 ## Bronnen
@@ -281,3 +284,11 @@ Wat de configuratie daarom moet regelen [F]:
 - De standaardtermijn van de lock (vijftien jaar vanaf het opslaan) is nooit langer dan de bewaartermijn van de
   zaak, die telt vanaf de laatste wijziging. Bij het vernietigen kan een versie van een later toegevoegd document
   dus nog onder de lock staan; daarom het omzeilrecht. [F]
+
+## Aanvulling (2026-12-24): een bucket voor het vernietigingsregister (ADR-0041)
+
+- Per gemeente een tweede bucket, `register-<gemeente>`, met hetzelfde versiebeheer en dezelfde lock. De migratie maakt hem aan. De
+  app-sleutels komen er niet bij; de sleutel `register` leest alleen deze buckets. `register.integratie.test.ts` toetst dat tegen de
+  echte SeaweedFS. [F]
+- `-volume.max` gaat van 20 naar 40: SeaweedFS geeft elke bucket eigen volumes. [A] Zeven per bucket, de standaard; bij twee
+  gemeenten met twee buckets is dat meer dan 20.

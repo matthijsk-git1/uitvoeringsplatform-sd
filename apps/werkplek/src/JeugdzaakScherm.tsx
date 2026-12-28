@@ -1,7 +1,5 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { DataBadge } from '@nl-design-system-candidate/data-badge-react/css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
@@ -11,12 +9,14 @@ import { haalJeugdzaak, isVastgesteld, type Jeugdzaak, pakJeugdaanvraagOp } from
 import { useFocusNa } from './focus-na';
 import { JeugdDossier } from './JeugdDossier';
 import { JeugdGezag, JeugdToegang } from './JeugdGezag';
-import { JeugdIntrekken } from './JeugdIntrekken';
-import { JeugdTaken } from './JeugdTaken';
+import type { Handelprops } from './Jeugdhandeling';
+import { Ingetrokken } from './JeugdIntrekken';
+import { inHetBlok, JeugdEerstNodig } from './JeugdEerstNodig';
+import { JeugdMinderVaak } from './JeugdMinderVaak';
 import { JeugdToewijzing } from './JeugdToewijzing';
 import { JeugdWoonplaats } from './JeugdWoonplaats';
 import { datum, datumOfOnbekend } from './opmaak';
-import './overzicht.css';
+import { JeugdZaakkop } from './Zaakkop';
 import './zaak.css';
 
 // Eén aanvraag voor jeugdhulp, voor de jeugdconsulent bij wie ze ligt (R-041 van jeugd). `GET /api/jeugd/aanvragen/:id`:
@@ -49,11 +49,11 @@ export function JeugdzaakScherm({ id }: { id: string }) {
     void laad();
   }, [laad]);
 
-  async function oppakken() {
+  async function oppakken(aanvraag: Jeugdzaak) {
     if (bezig) return;
     zetBezig(true);
     zetBericht(undefined);
-    await naHandeling({ soort: 'info', tekst: await pakJeugdaanvraagOp(id) });
+    await naHandeling({ soort: 'info', tekst: await pakJeugdaanvraagOp(aanvraag) });
     zetBezig(false);
   }
 
@@ -64,30 +64,27 @@ export function JeugdzaakScherm({ id }: { id: string }) {
   }
 
   const zaak = stand.soort === 'gevonden' ? stand.zaak : undefined;
+  const afloop: Handelprops['onAfloop'] = (nieuw) => void naHandeling(nieuw);
   return (
-    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht zaak">
+    <div className="zaak">
       <Link href="/jeugd">Terug naar de werkvoorraad</Link>
-      <div className="zaak__kop">
-        <Heading level={1}>Aanvraag {id}</Heading>
-        {zaak && (
-          <dl>
-            <dt className="uitvoeringsplatform-verborgen">Stand</dt>
-            <dd>
-              <DataBadge>{zaak.stand}</DataBadge>
-            </dd>
-          </dl>
-        )}
+      <JeugdZaakkop
+        id={id}
+        deel="Overzicht"
+        geenToegang={stand.soort === 'niet gevonden'}
+        zaak={zaak && { zaaknummer: zaak.zaaknummer, zaakkop: zaak }}
+      >
         {zaak?.stand === 'toegewezen' && (
           <Button
             purpose="primary"
-            aria-label={`Oppakken aanvraag ${id}`}
+            aria-label={`Oppakken aanvraag ${zaak.zaaknummer}`}
             disabled={bezig}
-            onClick={() => void oppakken()}
+            onClick={() => void oppakken(zaak)}
           >
             Oppakken
           </Button>
         )}
-      </div>
+      </JeugdZaakkop>
       <div role="status" id={STATUS_ID} tabIndex={-1}>
         {bericht && <Mededeling soort={bericht.soort}>{bericht.tekst}</Mededeling>}
       </div>
@@ -103,93 +100,63 @@ export function JeugdzaakScherm({ id }: { id: string }) {
         </Mededeling>
       )}
       {zaak && (
-        <div className="zaak__overzicht">
-          <div className="zaak__kolom">
-            <JeugdTaken zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
-            <JeugdToewijzing zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
-            <Kaart variant="overzicht" titel="Hulpvraag">
-              <Paragraph className="uitvoeringsplatform-vrije-tekst">{zaak.hulpvraag}</Paragraph>
-            </Kaart>
-            <Kaart variant="overzicht" titel="Kind en aanvrager">
-              <dl className="uitvoeringsplatform-gegevens">
-                <dt>Kind</dt>
-                <dd>{zaak.kind.naam}</dd>
-                <dt>Leeftijd</dt>
-                <dd>{zaak.kind.leeftijd === null ? 'onbekend' : `${zaak.kind.leeftijd} jaar`}</dd>
-                {zaak.kind.wordtTwaalfOp !== null && (
-                  <>
-                    <dt>Wordt twaalf op</dt>
-                    <dd>{datum(zaak.kind.wordtTwaalfOp)}</dd>
-                  </>
-                )}
-                <dt>Aangevraagd door</dt>
-                <dd>{zaak.aanvrager.naam}</dd>
-                <dt>Berichten via het portaal</dt>
-                <dd>{zaak.instemmingPortaal ? 'ja' : 'nee'}</dd>
-              </dl>
-              <HoeHetBesluitAankomt zaak={zaak} />
-            </Kaart>
-            <JeugdGezag zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
-            <JeugdWoonplaats zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
+        <>
+          <JeugdEerstNodig zaak={zaak} onAfloop={afloop} />
+          <div className="zaak__overzicht">
+            <div className="zaak__kolom">
+              <Kaart variant="overzicht" titel="Hulpvraag">
+                <Paragraph className="uitvoeringsplatform-vrije-tekst">{zaak.hulpvraag}</Paragraph>
+              </Kaart>
+              <JeugdToewijzing zaak={zaak} onAfloop={afloop} />
+              <JeugdGezag zaak={zaak} onAfloop={afloop} knopStaatBoven={inHetBlok(zaak).andereOuder} />
+              <JeugdWoonplaats zaak={zaak} onAfloop={afloop} knopStaatBoven={inHetBlok(zaak).woonplaats} />
+            </div>
+            <div className="zaak__kolom">
+              <Kaart variant="overzicht" titel="Aanvraag">
+                <dl className="uitvoeringsplatform-gegevens">
+                  <dt>Voorziening</dt>
+                  <dd>{zaak.voorziening}</dd>
+                  <dt>Ontvangen op</dt>
+                  <dd>{datum(zaak.datumVanOntvangst)}</dd>
+                  {zaak.intrekking === null && (
+                    <>
+                      <dt>Besluit uiterlijk</dt>
+                      <dd>{datumOfOnbekend(zaak.beslissing.einddatum)}</dd>
+                    </>
+                  )}
+                  <dt>Stand van het besluit</dt>
+                  <dd>{zaak.besluit}</dd>
+                  {zaak.dossier.geslotenOp === null && zaak.dossier.bezwaarTot !== null && (
+                    <>
+                      <dt>Bezwaar kan tot en met</dt>
+                      <dd>{datum(zaak.dossier.bezwaarTot)}</dd>
+                    </>
+                  )}
+                  <dt>Berichten via het portaal</dt>
+                  <dd>{zaak.instemmingPortaal ? 'ja' : 'nee'}</dd>
+                </dl>
+                {zaak.intrekking === null && <p className="uitvoeringsplatform-uitleg">{zaak.beslissing.uitleg}</p>}
+                <BesluitPerPost zaak={zaak} />
+              </Kaart>
+              {zaak.intrekking !== null && <Ingetrokken aanvraag={zaak.id} intrekking={zaak.intrekking} />}
+              <JeugdToegang zaak={zaak} onAfloop={afloop} />
+              <JeugdDossier zaak={zaak} />
+              <JeugdMinderVaak zaak={zaak} onAfloop={afloop} />
+            </div>
           </div>
-          <div className="zaak__kolom">
-            <Kaart variant="overzicht" titel="Aanvraag">
-              <dl className="uitvoeringsplatform-gegevens">
-                <dt>Voorziening</dt>
-                <dd>{zaak.voorziening}</dd>
-                <dt>Ontvangen op</dt>
-                <dd>{datum(zaak.datumVanOntvangst)}</dd>
-                {zaak.intrekking === null && (
-                  <>
-                    <dt>Besluit uiterlijk</dt>
-                    <dd>{datumOfOnbekend(zaak.beslissing.einddatum)}</dd>
-                  </>
-                )}
-                <dt>Stand van het besluit</dt>
-                <dd>{zaak.besluit}</dd>
-              </dl>
-              {zaak.intrekking === null && <p className="uitvoeringsplatform-uitleg">{zaak.beslissing.uitleg}</p>}
-            </Kaart>
-            <Kaart variant="overzicht" titel="Beoordelen en besluiten">
-              <ul className="zaak__links">
-                <li>
-                  <Link href={`/jeugd/aanvragen/${encodeURIComponent(id)}/beoordeling`}>Beoordeling</Link>
-                </li>
-                <li>
-                  <Link href={`/jeugd/aanvragen/${encodeURIComponent(id)}/documenten`}>Documenten</Link>
-                </li>
-                <li>
-                  <Link href={`/jeugd/aanvragen/${encodeURIComponent(id)}/besluit`}>Besluit</Link>
-                </li>
-              </ul>
-            </Kaart>
-            <JeugdIntrekken zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
-            <JeugdToegang zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
-            <JeugdDossier zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
-          </div>
-        </div>
+        </>
       )}
     </div>
   );
 }
 
-/** Hoe het besluit de ouder straks bereikt, zodat de consulent het niet pas op het eind hoort (R-039 en R-043 van jeugd). */
-function HoeHetBesluitAankomt({ zaak }: { zaak: Jeugdzaak }) {
-  if (isVastgesteld(zaak.besluit) || zaak.intrekking !== null) return null;
+/** Dat het besluit straks per post gaat, zodat de consulent het niet pas op het eind hoort (R-043 van jeugd). */
+function BesluitPerPost({ zaak }: { zaak: Jeugdzaak }) {
+  if (zaak.instemmingPortaal || isVastgesteld(zaak.besluit) || zaak.intrekking !== null) return null;
   return (
-    <>
-      {!zaak.instemmingPortaal && (
-        <p className="uitvoeringsplatform-uitleg">
-          De ouder stemde niet in met berichten via het portaal. Het besluit gaat daarom per post: na het vaststellen
-          druk je de brief af en leg je vast wanneer hij is verstuurd.
-        </p>
-      )}
-      {zaak.kind.wordtTwaalfOp !== null && (
-        <p className="uitvoeringsplatform-uitleg">
-          Het kind wordt twaalf op {datum(zaak.kind.wordtTwaalfOp)}. Vanaf die dag ziet de ouder de aanvraag niet meer
-          in het portaal{zaak.instemmingPortaal && ', en gaat het besluit per post'}.
-        </p>
-      )}
-    </>
+    <p className="uitvoeringsplatform-uitleg">
+      De ouder stemde niet in met berichten via het portaal. Het besluit gaat daarom per post: na het vaststellen druk
+      je de brief af en leg je vast wanneer hij is verstuurd.
+    </p>
   );
 }

@@ -30,6 +30,8 @@ function opzet(data: Partial<Record<string, Gemeentedata>>) {
       lidmaatschappenVan: async (medewerker) =>
         d.leden.filter((l) => l.medewerker === medewerker).map(({ team, rol }) => ({ team, rol })),
       teams: async (ids) => d.teams.filter((t) => ids.includes(t.id)),
+      teamsMetTeamleider: async () =>
+        d.teams.filter((t) => d.leden.some((l) => l.team === t.id && l.rol === 'teamleider')),
       ledenVan: async (teams) =>
         d.leden.filter((l) => teams.includes(l.team)).map((l) => ({ ...l, naam: d.namen[l.medewerker] ?? null })),
       schrijfAudit: async (regel) => void audit.push({ gemeente, regel }),
@@ -75,6 +77,7 @@ describe('mijn teams: golden cases (R-022, ADR-0034)', () => {
             { id: 'C-20', naam: 'Daan' },
             { id: 'C-15', naam: 'Fatima' },
           ],
+          andereTeams: [],
         },
       ],
     });
@@ -150,7 +153,7 @@ describe('mijn teams: golden cases (R-022, ADR-0034)', () => {
     const antwoord = await mijnTeams.voor({ id: 'TL-2', gemeente: heuvelstad, rollen: ['teamleider'] });
 
     expect(antwoord).toEqual({
-      teams: [{ id: 'T-H1', naam: 'Team West', consulenten: [{ id: 'C-30', naam: 'Iris' }] }],
+      teams: [{ id: 'T-H1', naam: 'Team West', consulenten: [{ id: 'C-30', naam: 'Iris' }], andereTeams: [] }],
     });
     expect(antwoord.teams.map((t) => t.id)).not.toContain('T-V1');
     expect(transacties).toEqual(['heuvelstad']);

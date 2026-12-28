@@ -3,6 +3,7 @@ import { auditrij } from '../../../audit/audittrail.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { teamsMetTeamleider } from '../../../herverdeling/adapters/database/teams-van-domein.js';
 import type { MijnTeamsopslag, MijnTeamstransacties, TeamsLezer } from '../../application/poorten.js';
 import { isTeamrol, type Lidmaatschap, parseTeamrol } from '../../domain/team.js';
 
@@ -39,6 +40,7 @@ function mijnTeamsIn(trx: Transaction<Schema>, gemeente: GemeenteId): MijnTeamso
       if (ids.length === 0) return [];
       return trx.selectFrom('team').select(['id', 'naam']).where('id', 'in', ids).execute();
     },
+    teamsMetTeamleider: () => teamsMetTeamleider(trx, 'wmo'),
     ledenVan: async (teams) => {
       if (teams.length === 0) return [];
       // Een lid zonder rij in `medewerker` heeft geen naam (ADR-0034; geen foreign key, migratie 0020).

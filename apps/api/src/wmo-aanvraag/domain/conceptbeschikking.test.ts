@@ -9,6 +9,7 @@ import {
   REDEN_NIET_VIA_BERICHTENVERKEER_MAX,
   isOpHuidigeInrichting,
   isOpLaatsteVerslag,
+  redenVervallen,
   standVan,
   toetsConceptinvoer,
   vasteBlokken,
@@ -63,6 +64,9 @@ describe('R-028 de vorm van het concept', () => {
   it.each([
     [{ ingangsdatum: '2027-02-30' }, 'ingangsdatum is geen datum'],
     [{ einddatum: 'morgen' }, 'einddatum is geen datum'],
+    [{ ingangsdatum: '0000-01-01' }, 'ingangsdatum is geen datum'],
+    [{ ingangsdatum: '2014-12-31' }, 'ingangsdatum voor 2015'],
+    [{ einddatum: '0027-08-31' }, 'einddatum voor 2015'],
     [{ ingangsdatum: '2027-03-01', einddatum: '2027-02-28' }, 'einddatum voor de ingangsdatum'],
     [{ omvang: { volume: 0 } }, 'volume is geen positief geheel getal'],
     [{ omvang: { volume: 1.5 } }, 'volume is geen positief geheel getal'],
@@ -83,6 +87,14 @@ describe('R-028 de vorm van het concept', () => {
     [{ motivering: 'x'.repeat(MOTIVERING_MAX + 1) }, 'motivering te lang'],
   ])('%j: %s', (invoer, fout) => {
     expect(toetsConceptinvoer(invoer)).toEqual({ geldig: false, fout });
+  });
+
+  it('GC-218: een ingangsdatum met het jaartal 0027 of 2014 kan niet; de eerste dag van de Wmo 2015 wel', () => {
+    const datums = (ingangsdatum: string) => toetsConceptinvoer({ ...VOLLEDIG, ingangsdatum });
+
+    expect(datums('0027-01-04')).toEqual({ geldig: false, fout: 'ingangsdatum voor 2015' });
+    expect(datums('2014-12-31')).toEqual({ geldig: false, fout: 'ingangsdatum voor 2015' });
+    expect(datums('2015-01-01')).toMatchObject({ geldig: true, inhoud: { ingangsdatum: '2015-01-01' } });
   });
 
   it('R-031: de eenheid en de frequentie komen uit de lijsten van de standaard (B-056)', () => {
@@ -141,8 +153,10 @@ describe('R-029 de stand, afgeleid', () => {
     uitkomst: null,
     opLaatsteVerslag: true,
     opHuidigeInrichting: true,
+    productBeeindigd: false,
   } as const;
   const nieuwVerslag = { ...basis, aangeboden: true, opLaatsteVerslag: false } as const;
+  const gestopt = { ...basis, aangeboden: true, productBeeindigd: true } as const;
   const andereInrichting = { ...basis, aangeboden: true, opHuidigeInrichting: false } as const;
 
   it.each([
@@ -184,6 +198,12 @@ describe('R-029 de stand, afgeleid', () => {
       { ...andereInrichting, vastgesteld: true },
       'vastgesteld, nog te versturen',
     ],
+    ['GC-248: goedgekeurd, daarna stopt het product', { ...gestopt, uitkomst: 'goedgekeurd' }, 'aanbieding vervallen'],
+    ['zonder toets, daarna stopt het product', { ...gestopt, toets: 'nooit' }, 'aanbieding vervallen'],
+    ['teruggestuurd, daarna stopt het product', { ...gestopt, uitkomst: 'teruggestuurd' }, 'teruggestuurd'],
+    ['een gestopt product in een concept', { ...gestopt, aangeboden: false }, 'concept'],
+    ['een product stopt na het vaststellen', { ...gestopt, vastgesteld: true }, 'vastgesteld, nog te versturen'],
+    ['een product stopt na het bekendmaken', { ...gestopt, bekendgemaakt: true }, 'bekendgemaakt'],
     [
       'GC-203: ingetrokken, wat er ook al lag',
       { ...nieuwVerslag, ingetrokken: true, uitkomst: 'teruggestuurd' },
@@ -191,6 +211,19 @@ describe('R-029 de stand, afgeleid', () => {
     ],
   ] as const)('%s: %j is %s', (_naam, verloop, stand) => {
     expect(standVan(verloop)).toBe(stand);
+  });
+
+  it.each([
+    ['niets veranderde', {}, null],
+    [
+      'alles veranderde',
+      { opLaatsteVerslag: false, productBeeindigd: true, opHuidigeInrichting: false },
+      'verslag veranderd',
+    ],
+    ['het product en de inrichting', { productBeeindigd: true, opHuidigeInrichting: false }, 'product beëindigd'],
+    ['alleen de inrichting', { opHuidigeInrichting: false }, 'inrichting veranderd'],
+  ] as const)('waarom een aanbieding vervalt: %s', (_naam, anders, reden) => {
+    expect(redenVervallen({ ...basis, ...anders })).toBe(reden);
   });
 
   it.each([

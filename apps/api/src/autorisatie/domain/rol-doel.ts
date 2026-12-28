@@ -1,3 +1,4 @@
+import { INKOMEN_DOELEN_PER_ROL } from '../../inkomen/domain/inkomen-doelen.js';
 import { JEUGD_DOELEN_PER_ROL } from '../../jeugd/domain/jeugd-doelen.js';
 import { WMO_DOELEN_PER_ROL } from '../../wmo-melding/domain/wmo-doelen.js';
 import type { Doel } from './doel.js';
@@ -21,6 +22,10 @@ export const ROLLEN = [
   'jeugdconsulent',
   'jeugdteamleider',
   'jeugdbesluitvormer',
+  'inkomensconsulent',
+  'inkomensteamleider',
+  'inkomensbesluitvormer',
+  'uitkeringsadministrateur',
   'inwoner',
   'beheerder',
   'systeem',
@@ -40,14 +45,36 @@ export const DOELEN_PER_ROL = {
   jeugdconsulent: JEUGD_DOELEN_PER_ROL.jeugdconsulent,
   jeugdteamleider: JEUGD_DOELEN_PER_ROL.jeugdteamleider,
   jeugdbesluitvormer: JEUGD_DOELEN_PER_ROL.jeugdbesluitvormer,
-  inwoner: ['eigen zaak volgen', ...WMO_DOELEN_PER_ROL.inwoner, ...JEUGD_DOELEN_PER_ROL.inwoner],
+  // Ook Inkomen heeft eigen rollen met alleen eigen doelen (R-072 van inkomen; AUD-104).
+  inkomensconsulent: INKOMEN_DOELEN_PER_ROL.inkomensconsulent,
+  inkomensteamleider: INKOMEN_DOELEN_PER_ROL.inkomensteamleider,
+  inkomensbesluitvormer: INKOMEN_DOELEN_PER_ROL.inkomensbesluitvormer,
+  uitkeringsadministrateur: INKOMEN_DOELEN_PER_ROL.uitkeringsadministrateur,
+  inwoner: [
+    'eigen zaak volgen',
+    ...WMO_DOELEN_PER_ROL.inwoner,
+    ...JEUGD_DOELEN_PER_ROL.inwoner,
+    ...INKOMEN_DOELEN_PER_ROL.inwoner,
+  ],
   // Het automatische koppelen (K1), en de kennisgeving per e-mail (ADR-0031).
-  systeem: ['persoon koppelen', 'kennisgeving sturen', ...WMO_DOELEN_PER_ROL.systeem, ...JEUGD_DOELEN_PER_ROL.systeem],
-  // Teams, medewerkers en lidmaatschappen inrichten (R-023, ADR-0035).
-  beheerder: ['toegang inrichten'],
+  systeem: [
+    'persoon koppelen',
+    'kennisgeving sturen',
+    ...WMO_DOELEN_PER_ROL.systeem,
+    ...JEUGD_DOELEN_PER_ROL.systeem,
+    ...INKOMEN_DOELEN_PER_ROL.systeem,
+  ],
+  // Teams, medewerkers en lidmaatschappen inrichten, en kiezen welk team nieuwe zaken krijgt (R-023, ADR-0035).
+  beheerder: ['toegang inrichten', 'inrichting beheren'],
   // De beheerrol: teams als testgegevens (lokaal.sh, de testdrivers), en back-up en herstel (ADR-0035, BH7), en het
   // vernietigen als beheercommando (ADR-0041, optie 6A; R-036 in docs/context/archief/regels.md).
-  beheer: ['toegang inrichten', 'inrichting beheren', 'gegevens veiligstellen', 'bewaartermijn bewaken'],
+  beheer: [
+    'toegang inrichten',
+    'inrichting beheren',
+    'gegevens veiligstellen',
+    'bewaartermijn bewaken',
+    ...INKOMEN_DOELEN_PER_ROL.beheer,
+  ],
 } as const satisfies Readonly<Record<Rol, readonly Doel[]>>;
 
 export interface DoeltoetsUitkomst {

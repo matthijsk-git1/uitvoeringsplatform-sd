@@ -7,6 +7,7 @@ import { Briefkaart } from './Briefkaart';
 import { useFocusNa } from './focus-na';
 import { datum, tijdstip } from './opmaak';
 import { VERZENDDAG, Verzendingformulier } from './Verzendingformulier';
+import { TOEWIJZINGFOUTEN } from './toewijzingfouten';
 
 // Een vastgestelde beschikking per post versturen (R-030; ADR-0037), voor een inwoner die niet instemde met berichten via
 // Mijn Wmo. De consulent opent de brief, drukt hem af en legt vast wanneer hij op de post ging; het systeem verstuurt zelf
@@ -19,14 +20,6 @@ const DAGFOUTEN: Record<string, string> = {
   'verzenddag is geen datum': 'Vul de dag in waarop de brief op de post ging.',
   'verzenddag in de toekomst': 'De dag ligt in de toekomst. Leg de verzending pas vast als de brief op de post is.',
   'verzenddag voor het vaststellen': 'Op die dag was de beschikking nog niet vastgesteld.',
-};
-
-/** De aanbieder kan zijn toewijzing niet krijgen; dan is er ook niets vastgelegd. */
-const TOEWIJZINGFOUTEN: Record<string, string> = {
-  'cliënt zonder BSN': 'Van de inwoner is geen BSN bekend. Zonder BSN kan er geen toewijzing naar de aanbieder.',
-  'cliënt niet in de BRP':
-    'De inwoner is niet gevonden in de BRP. Zonder die gegevens kan er geen toewijzing naar de aanbieder.',
-  'gemeente niet ingesteld': 'Voor deze gemeente is het berichtenverkeer nog niet ingesteld.',
 };
 
 function waarom(u: Geweigerd): string {
@@ -86,7 +79,7 @@ function Brieftekst({ brief, kopId }: { brief: Beschikkingbrief; kopId: string }
       <Paragraph>
         Dagtekening: {datum(brief.dagtekening)}
         <br />
-        Zaaknummer: {brief.melding}
+        Zaaknummer: {brief.zaaknummer}
       </Paragraph>
       <Heading level={3} id={kopId}>
         Besluit op uw aanvraag

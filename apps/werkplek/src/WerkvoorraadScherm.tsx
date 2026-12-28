@@ -1,39 +1,49 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
-import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
-import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
-import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
-import { Veld } from '@uitvoeringsplatform/design-system/veld';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import { metPeildatum } from './adres';
-import { haalWerkvoorraad, type Werkvoorraad } from './bff/werkvoorraad';
-import { datum } from './opmaak';
+import { haalWerkvoorraad, type Werkvoorraad, type Werkvoorraadregel } from './bff/werkvoorraad';
+import { paginaMet, paginaVan, pastBijZoekterm, telPer, zoeksleutel } from './lijst';
+import {
+  Bladeren,
+  Filterlijst,
+  LIJST_ID,
+  Lijstfilters,
+  Lijstkaart,
+  telling,
+  Termijnfilter,
+  WachtOp,
+  Zoekveld,
+} from './Lijstdelen';
+import { useFocusNa } from './focus-na';
+import { datum, taaksoort } from './opmaak';
 import { pakOpMetMelding } from './oppakken';
-import { Termijn } from './Termijn';
+import { TermijnBadge } from './Termijn';
+import { Werkvoorraadtabs } from './Werkvoorraadtabs';
 import {
   combineer,
   SOORTEN,
   STATUSSEN,
   leesTermijnkeuze,
   onthoudTermijnkeuze,
-  TERMIJNKEUZES,
+  type Filters,
   type Termijnkeuze,
-  zoeksleutel,
+  WACHT_OP_KEUZES,
 } from './werkvoorraadselectie';
-import './overzicht.css';
 import './werkvoorraad.css';
 
 const KOLOMMEN = [
-  { kop: 'Melding', smal: 'vrij' },
-  { kop: 'Meldingsdatum', labelSmal: 'Gemeld op' },
+  { kop: 'Melding', smal: 'vrij', heel: true },
+  { kop: 'Termijn', smal: 'accent' },
   { kop: 'Einde termijn', labelSmal: 'Uiterlijk' },
-  { kop: 'Termijn' },
-  { kop: 'Status', smal: 'vrij' },
+  { kop: 'Wacht op' },
+  { kop: 'Open taken' },
+  { kop: 'Status' },
   { kop: 'Actie', verborgen: true, smal: 'acties' },
 ] as const;
 
@@ -50,6 +60,10 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
   const [keuze, kies] = useState(() => leesTermijnkeuze(window.location.hash));
   const [zoektekst, zetZoektekst] = useState('');
   const [verbreed, zetVerbreed] = useState(false);
+  const [meerFilters, zetMeerFilters] = useState(Boolean(keuze.status || keuze.soort));
+  const [gevraagd, blader] = useState(0);
+  const [metUitleg, zetMetUitleg] = useState(false);
+  const focusNa = useFocusNa();
   const zoekveld = useRef<HTMLInputElement>(null);
   const hervatten = useRef(Boolean(keuze.anker));
   const [bericht, zetBericht] = useState('');
@@ -82,6 +96,7 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
     kies(volgende);
     onthoudTermijnkeuze(volgende);
     zetVerbreed(false);
+    blader(0);
     zetBericht('');
   }
 
@@ -91,15 +106,23 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
     zoekveld.current?.focus();
   }
 
-  async function oppakken(id: string, knop: HTMLButtonElement) {
+  async function oppakken(melding: Werkvoorraadregel, knop: HTMLButtonElement) {
     // De NL-knop blijft bij aria-disabled focusbaar. Blokkeer ook een tweede klik.
     if (bezig) return;
     zetBezig(true);
     zetBericht('');
-    const resultaat = await pakOpMetMelding(id);
+    const resultaat = await pakOpMetMelding(melding);
     const lijst = await laad(peildatum);
-    if (document.activeElement === knop) focusNaOppakken.current = { id, knop };
+    if (document.activeElement === knop) focusNaOppakken.current = { id: melding.id, knop };
     zetStand(lijst);
+    // Schuift de regel naar een andere pagina, dan gaat de lijst mee.
+    if (lijst !== 'fout')
+      blader(
+        paginaMet(
+          lijst.meldingen.filter((m) => past(m)),
+          melding.id,
+        ) ?? pagina.nummer,
+      );
     zetBericht(resultaat);
     zetBezig(false);
   }
@@ -109,23 +132,42 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
   // Bij verbreden blijft de oorspronkelijke keuze het terugkeerpunt, ook op de zaak.
   const actief = verbreed ? ALLE : keuze;
   const zoekterm = zoeksleutel(zoektekst);
-  const zichtbaar = meldingen.filter(
-    (m) =>
-      (actief.waarde === 'alle' || m.termijnstatus === actief.waarde) &&
-      (!actief.status || m.status === actief.status) &&
-      (!actief.soort || m.termijn === actief.soort) &&
-      zoeksleutel(m.id).includes(zoekterm),
+  const past = (m: Werkvoorraadregel, k: Filters = actief) =>
+    (k.waarde === 'alle' || m.termijnstatus === k.waarde) &&
+    (!k.status || m.status === k.status) &&
+    (!k.soort || m.termijn === k.soort) &&
+    (!k.wachtOp || m.wachtOp === k.wachtOp) &&
+    pastBijZoekterm(m.zaaknummer, zoekterm);
+  const zichtbaar = meldingen.filter((m) => past(m));
+  const pagina = paginaVan(zichtbaar, gevraagd);
+  // Het aantal bij een keuze: wat je overhoudt als je haar kiest en de andere filters zo laat.
+  const perTermijn = meldingen.filter((m) => past(m, { ...actief, waarde: 'alle' }));
+  const aantalMetTermijn = telPer(perTermijn, (m) => m.termijnstatus ?? '');
+  const aantalMetStatus = telPer(
+    meldingen.filter((m) => past(m, { ...actief, status: '' })),
+    (m) => m.status,
   );
+  const aantalMetSoort = telPer(
+    meldingen.filter((m) => past(m, { ...actief, soort: '' })),
+    (m) => m.termijn,
+  );
+  const aantalWachtOp = telPer(
+    meldingen.filter((m) => past(m, { ...actief, wachtOp: '' })),
+    (m) => m.wachtOp,
+  );
+  const meer = [actief.status, actief.soort].filter(Boolean).length;
   const geenResultaat = zoekterm
     ? 'Geen meldingen gevonden.'
-    : actief.status || actief.soort
+    : actief.status || actief.soort || actief.wachtOp
       ? 'Geen meldingen met deze filters.'
       : 'Geen meldingen met deze termijnstatus.';
 
+  const tabs = <Werkvoorraadtabs huidig="Open" peildatum={peildatum} />;
+
   return (
-    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht werkvoorraad">
+    <div className="werkvoorraad">
       <div className="werkvoorraad__titel">
-        <Heading level={1}>Werkvoorraad</Heading>
+        <Schermkop titel="Werkvoorraad" />
         {werkvoorraad && <span>Peildatum {datum(werkvoorraad.peildatum)}.</span>}
       </div>
       <div role="status" ref={status} tabIndex={-1}>
@@ -135,7 +177,7 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
         {!bericht && !bezig && meldingen.length > 0 && (
           <span className="uitvoeringsplatform-verborgen">
             {actief.label}.{' '}
-            {zichtbaar.length === 0 ? geenResultaat : zoekterm ? 'Meldingen gevonden.' : 'Selectie getoond.'}
+            {zichtbaar.length === 0 ? geenResultaat : `${telling(zichtbaar.length, meldingen.length, 'melding')}.`}
           </span>
         )}
       </div>
@@ -145,85 +187,95 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
         </Mededeling>
       )}
       {werkvoorraad && meldingen.length === 0 && (
-        <Kaart variant="overzicht" titel="Toegewezen meldingen">
+        <Lijstkaart titel="Toegewezen meldingen" tabbladen={tabs} kop={undefined}>
           <Paragraph>Er zijn geen open meldingen aan jou toegewezen.</Paragraph>
           <Paragraph>Ook bij een afgeronde melding kan nog een taak openstaan.</Paragraph>
           <Link href={metPeildatum('/taken', peildatum)}>Bekijk mijn taken</Link>
-        </Kaart>
+        </Lijstkaart>
       )}
       {meldingen.length > 0 && (
         <>
-          <Keuzegroep
-            id="termijn"
-            legenda="Filter op termijn"
-            indeling="horizontaal"
-            opties={TERMIJNKEUZES}
-            gekozen={actief.waarde}
-            uitgeschakeld={bezig}
-            onKies={(waarde) => selecteer(combineer(waarde, actief.status, actief.soort))}
-          />
-          <div className="werkvoorraad__zoeken">
-            <Veld id="meldingnummer" label="Zoek op meldingnummer">
-              {(koppeling) => (
-                <input
-                  {...koppeling}
-                  type="search"
-                  ref={zoekveld}
-                  placeholder="Bijvoorbeeld M-4"
-                  autoComplete="off"
-                  spellCheck={false}
-                  disabled={bezig}
-                  value={zoektekst}
-                  onChange={(event) => {
-                    zetZoektekst(event.target.value);
-                    zetBericht('');
-                  }}
-                />
-              )}
-            </Veld>
-            <fieldset disabled={bezig} className="werkvoorraad__filters">
-              <legend className="uitvoeringsplatform-verborgen">Verder filteren</legend>
-              <Veld id="filter-status" label="Status">
-                {(koppeling) => (
-                  <Keuzelijst
-                    koppeling={koppeling}
-                    leeg="Alle statussen"
-                    opties={STATUSSEN}
-                    gekozen={actief.status}
-                    onKies={(status) => selecteer(combineer(actief.waarde, status, actief.soort))}
-                  />
-                )}
-              </Veld>
-              <Veld id="filter-soort" label="Termijnsoort">
-                {(koppeling) => (
-                  <Keuzelijst
-                    koppeling={koppeling}
-                    leeg="Alle termijnsoorten"
-                    opties={SOORTEN}
-                    gekozen={actief.soort}
-                    onKies={(soort) => selecteer(combineer(actief.waarde, actief.status, soort))}
-                  />
-                )}
-              </Veld>
-            </fieldset>
-            {verbreed && (
-              <Button purpose="secondary" htmlDisabled={bezig} onClick={() => herstel(keuze)}>
-                Terug naar {keuze.label}
-              </Button>
-            )}
+          <Lijstfilters geblokkeerd={bezig}>
+            <Zoekveld
+              veld={zoekveld}
+              tekst={zoektekst}
+              onZoek={(tekst) => {
+                zetZoektekst(tekst);
+                blader(0);
+                zetBericht('');
+              }}
+            />
+            <Termijnfilter
+              aantal={(waarde) => (waarde === 'alle' ? perTermijn.length : aantalMetTermijn(waarde))}
+              gekozen={actief.waarde}
+              geblokkeerd={bezig}
+              onKies={(waarde) => selecteer(combineer({ ...actief, waarde }))}
+            />
+            <Filterlijst
+              id="filter-wacht-op"
+              label="Wacht op"
+              leeg="Iedereen"
+              opties={WACHT_OP_KEUZES}
+              aantal={aantalWachtOp}
+              gekozen={actief.wachtOp}
+              onKies={(wachtOp) => selecteer(combineer({ ...actief, wachtOp }))}
+            />
+            <Button
+              purpose="secondary"
+              aria-expanded={meerFilters}
+              aria-controls="meer-filters"
+              onClick={() => zetMeerFilters(!meerFilters)}
+            >
+              {meer > 0 ? `Meer filters (${meer})` : 'Meer filters'}
+            </Button>
             {(keuze.anker || zoektekst) && (
-              <Button purpose="secondary" htmlDisabled={bezig} onClick={() => herstel(ALLE)}>
+              <Button purpose="secondary" onClick={() => herstel(ALLE)}>
                 Alles wissen
               </Button>
             )}
-          </div>
-          <Kaart variant="overzicht" titel="Toegewezen meldingen">
+            {verbreed && (
+              <Button purpose="secondary" onClick={() => herstel(keuze)}>
+                Terug naar {keuze.label}
+              </Button>
+            )}
+            <div id="meer-filters" className="lijstfilters__meer" hidden={!meerFilters}>
+              <Filterlijst
+                id="filter-status"
+                label="Status"
+                leeg="Alle statussen"
+                opties={STATUSSEN}
+                aantal={aantalMetStatus}
+                gekozen={actief.status}
+                onKies={(status) => selecteer(combineer({ ...actief, status }))}
+              />
+              <Filterlijst
+                id="filter-soort"
+                label="Termijnsoort"
+                leeg="Alle termijnsoorten"
+                opties={SOORTEN}
+                aantal={aantalMetSoort}
+                gekozen={actief.soort}
+                onKies={(soort) => selecteer(combineer({ ...actief, soort }))}
+              />
+            </div>
+          </Lijstfilters>
+          <Lijstkaart
+            titel="Toegewezen meldingen"
+            tabbladen={tabs}
+            kop={
+              zichtbaar.length > 0
+                ? `${telling(zichtbaar.length, meldingen.length, 'melding')}, eerst wat het eerst af moet`
+                : undefined
+            }
+            metUitleg={metUitleg}
+            onUitleg={zetMetUitleg}
+          >
             {zichtbaar.length === 0 ? (
               <>
                 <Paragraph>{geenResultaat}</Paragraph>
                 {zoekterm &&
                   (!actief.anker ? (
-                    <Paragraph>Controleer het meldingnummer of wis je zoekopdracht.</Paragraph>
+                    <Paragraph>Controleer het zaaknummer of wis je zoekopdracht.</Paragraph>
                   ) : (
                     <>
                       <Paragraph>Dit nummer staat niet in de huidige selectie.</Paragraph>
@@ -241,15 +293,27 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
                   ))}
               </>
             ) : (
-              <Werkvoorraadtabel
-                meldingen={zichtbaar}
-                peildatum={peildatum}
-                terug={keuze}
-                bezig={bezig}
-                onOppakken={oppakken}
-              />
+              <>
+                <Werkvoorraadtabel
+                  meldingen={pagina.regels}
+                  peildatum={peildatum}
+                  terug={keuze}
+                  metUitleg={metUitleg}
+                  bezig={bezig}
+                  onOppakken={oppakken}
+                />
+                <Bladeren
+                  pagina={pagina}
+                  geblokkeerd={bezig}
+                  onBlader={(nummer) => {
+                    blader(nummer);
+                    zetBericht('');
+                    focusNa(LIJST_ID);
+                  }}
+                />
+              </>
             )}
-          </Kaart>
+          </Lijstkaart>
         </>
       )}
     </div>
@@ -260,77 +324,77 @@ function Werkvoorraadtabel({
   meldingen,
   peildatum,
   terug,
+  metUitleg,
   bezig,
   onOppakken,
 }: {
-  meldingen: Werkvoorraad['meldingen'];
+  meldingen: readonly Werkvoorraadregel[];
   peildatum: string | undefined;
   terug: Termijnkeuze;
+  metUitleg: boolean;
   bezig: boolean;
-  onOppakken: (id: string, knop: HTMLButtonElement) => void;
+  onOppakken: (melding: Werkvoorraadregel, knop: HTMLButtonElement) => void;
 }) {
   return (
-    <>
-      <p className="werkvoorraad__volgorde">Op volgorde van het einde van de lopende termijn.</p>
-      <Tabel
-        variant="overzicht"
-        bijschrift="Werkvoorraad: meldingen op volgorde van het einde van de lopende termijn"
-        bijschriftVerborgen
-        kolommen={KOLOMMEN}
-        rijen={meldingen.map((m) => ({
-          sleutel: m.id,
-          cellen: [
+    <Tabel
+      variant="overzicht"
+      bijschrift="Werkvoorraad: meldingen op volgorde van het einde van de lopende termijn"
+      bijschriftVerborgen
+      kolommen={KOLOMMEN}
+      rijen={meldingen.map((m) => ({
+        sleutel: m.id,
+        cellen: [
+          <Link
+            key="id"
+            id={`melding-${m.id}`}
+            href={metPeildatum(`/meldingen/${encodeURIComponent(m.id)}`, peildatum) + terug.anker}
+          >
+            {m.zaaknummer}
+          </Link>,
+          <Fragment key="termijn">
+            <TermijnBadge melding={m} />
+            {/* Zonder badge zegt alleen de uitleg waarom er geen termijn staat. */}
+            {(metUitleg || !m.termijnstatus) && (
+              <p className="uitvoeringsplatform-uitleg">
+                Gemeld op <time dateTime={m.meldingsdatum}>{datum(m.meldingsdatum)}</time>. {m.uitleg}
+              </p>
+            )}
+          </Fragment>,
+          m.einddatum ? (
+            <time key="einde" dateTime={m.einddatum}>
+              {datum(m.einddatum)}
+            </time>
+          ) : (
+            'onbekend'
+          ),
+          <WachtOp key="wacht-op" wie={m.wachtOp} eigen />,
+          m.taken.length === 0 ? 'geen' : m.taken.map((soort) => taaksoort[soort]).join(', '),
+          <span key="status" className="werkvoorraad__status">
+            {m.status}
+          </span>,
+          m.taken.includes('besluit teruggestuurd') ? (
             <Link
-              key="id"
-              id={`melding-${m.id}`}
-              href={metPeildatum(`/meldingen/${encodeURIComponent(m.id)}`, peildatum) + terug.anker}
+              key="besluit"
+              href={metPeildatum(`/meldingen/${encodeURIComponent(m.id)}/besluit`, peildatum)}
+              aria-label={`Bekijk besluit bij melding ${m.zaaknummer}`}
             >
-              {m.id}
-            </Link>,
-            <time key="gemeld" dateTime={m.meldingsdatum}>
-              {datum(m.meldingsdatum)}
-            </time>,
-            m.einddatum ? (
-              <time key="einde" dateTime={m.einddatum}>
-                {datum(m.einddatum)}
-              </time>
-            ) : (
-              'onbekend'
-            ),
-            <Termijn key="termijn" melding={m} />,
-            <span key="status" className="werkvoorraad__status">
-              {m.status}
-              {m.besluitTeruggestuurd && (
-                <>
-                  <br />
-                  <strong>Besluit teruggestuurd</strong>
-                </>
-              )}
-            </span>,
-            m.besluitTeruggestuurd ? (
-              <Link
-                key="besluit"
-                href={metPeildatum(`/meldingen/${encodeURIComponent(m.id)}/besluit`, peildatum)}
-                aria-label={`Bekijk besluit bij melding ${m.id}`}
+              Bekijk besluit
+            </Link>
+          ) : (
+            m.status === 'nieuw' && (
+              <Button
+                key="oppakken"
+                purpose="secondary"
+                aria-label={`Oppakken melding ${m.zaaknummer}`}
+                disabled={bezig}
+                onClick={(event) => onOppakken(m, event.currentTarget)}
               >
-                Bekijk besluit
-              </Link>
-            ) : (
-              m.status === 'nieuw' && (
-                <Button
-                  key="oppakken"
-                  purpose="secondary"
-                  aria-label={`Oppakken melding ${m.id}`}
-                  disabled={bezig}
-                  onClick={(event) => onOppakken(m.id, event.currentTarget)}
-                >
-                  Oppakken
-                </Button>
-              )
-            ),
-          ],
-        }))}
-      />
-    </>
+                Oppakken
+              </Button>
+            )
+          ),
+        ],
+      }))}
+    />
   );
 }

@@ -3,6 +3,9 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { useEffect, useRef } from 'react';
 import { BffFout } from './bff/basis';
 
+/** De sessie is verlopen, maar de toegang is niet ingetrokken: na opnieuw inloggen kan het verder (ADR-0028, AUD-064). */
+export const sessieVerlopen = (fout: unknown) => fout instanceof BffFout && fout.status === 401;
+
 export const toegangVerloren = (fout: unknown) => fout instanceof BffFout && [401, 403, 404].includes(fout.status);
 
 export function ConceptVergelijken({

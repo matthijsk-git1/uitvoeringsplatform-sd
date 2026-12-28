@@ -1,5 +1,4 @@
 import { Button } from '@nl-design-system-candidate/button-react';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
@@ -19,6 +18,7 @@ import {
 } from './bff';
 import { dagEnTijdVan, datum } from './opmaak';
 import { useFocusOpInvoer } from './useFocusOpInvoer';
+import { Schermkop } from './Schermkop';
 
 // Een aanvraag doen bij een eigen melding (R-025; besluit 1 en 9 van briefing E): de inwoner kiest de voorziening uit
 // de lijst van de gemeente, ziet zijn naam en adres uit de BRP en of hij instemde met berichten via het portaal, en
@@ -97,7 +97,7 @@ export function AanvraagScherm({ id }: { id: string }) {
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
         <>
-          <Heading level={1}>Melding niet gevonden</Heading>
+          <Schermkop titel="Melding niet gevonden" />
           <Mededeling soort="fout" rol="alert">
             Deze melding is niet gevonden.
           </Mededeling>
@@ -110,7 +110,7 @@ export function AanvraagScherm({ id }: { id: string }) {
       )}
       {stand.soort === 'al aangevraagd' && (
         <>
-          <Heading level={1}>U heeft al een aanvraag gedaan</Heading>
+          <Schermkop titel="U heeft al een aanvraag gedaan" />
           <Paragraph>
             U heeft op {datum(stand.aanvraag.aanvraagdatum)} {stand.aanvraag.voorziening.naam} aangevraagd. Bij één
             melding hoort één aanvraag.
@@ -124,7 +124,7 @@ export function AanvraagScherm({ id }: { id: string }) {
       )}
       {stand.soort === 'formulier' && (
         <>
-          <Heading level={1}>Aanvraag doen</Heading>
+          <Schermkop titel="Aanvraag doen" />
           <Paragraph>
             Met een aanvraag vraagt u de gemeente om een besluit over ondersteuning. De gemeente beslist binnen twee
             weken nadat zij uw aanvraag heeft ontvangen (Wmo 2015, art. 2.3.5 lid 2).
@@ -221,7 +221,7 @@ export function AanvraagScherm({ id }: { id: string }) {
       {stand.soort === 'ontvangen' && (
         <>
           <div ref={kop} tabIndex={-1}>
-            <Heading level={1}>Uw aanvraag is ontvangen</Heading>
+            <Schermkop titel="Uw aanvraag is ontvangen" />
           </div>
           <dl className="uitvoeringsplatform-gegevens">
             <dt>Aangevraagd</dt>

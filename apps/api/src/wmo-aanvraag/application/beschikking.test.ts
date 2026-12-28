@@ -7,6 +7,8 @@ import { BESCHIKKING_CONSULENT_VELDEN, BeschikkingVoorbereiden } from './beschik
 import { BESLUIT_IN_DE_LIJST_VELDEN, BESLUIT_VELDEN, Besluiten } from './besluiten.js';
 import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from './dossier.js';
 import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
+import { BERICHT_PAST } from './vaststellen.testhulp.js';
+import { ZAAKKOP_VELDEN } from '../../wmo-melding/application/zaakkop.js';
 
 // Concept-cases GC-144 tot en met GC-150 (docs/context/wmo-aanvraag/golden-cases/): de conceptbeschikking voorbereiden
 // en aanbieden (R-028), toetsen en terugsturen (R-029), en de lijst Besluiten (PL6). Vaststellen en bekendmaken
@@ -35,10 +37,12 @@ function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
     functie: 'teammanager Wmo',
     mandaatbesluit: 'Mandaatbesluit 2026 (synthetisch)',
     gemeentecode: '0518',
+    voorbereiderMagVaststellen: false,
   };
   opslag.meldingen = [
     {
       id: 'M-1',
+      zaaknummer: '2027-000001',
       meldingsdatum: '2027-01-11',
       toegewezenAan: 'C-15',
       status: 'in behandeling',
@@ -50,6 +54,7 @@ function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
     },
     {
       id: 'M-2',
+      zaaknummer: '2027-000002',
       meldingsdatum: '2027-01-18',
       toegewezenAan: 'C-15',
       status: 'in behandeling',
@@ -58,6 +63,7 @@ function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
     },
   ];
   opslag.cliënten.set('M-1', 'P-1');
+  opslag.personen.set('P-1', { voornamen: 'Kees', achternaam: 'de Hoop', geboortedatum: '1967-04-19' });
   opslag.aanvragen = [
     {
       id: 'A-1',
@@ -83,7 +89,7 @@ function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
   return {
     opslag,
     klok,
-    voorbereiden: new BeschikkingVoorbereiden(opslag, () => klok.nu),
+    voorbereiden: new BeschikkingVoorbereiden(opslag, () => klok.nu, BERICHT_PAST),
     besluiten: new Besluiten(opslag, () => klok.nu),
     audit: () =>
       opslag.audit.map(
@@ -113,11 +119,19 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
     const beeld = await o.voorbereiden.inzien(FATIMA, 'M-2');
 
     expect(beeld).toEqual({
+      zaaknummer: '2027-000002',
+      cliënt: { naam: null, geboortedatum: null },
       aanvraag: null,
       voorzieningen: [
         { id: 'begeleiding', naam: 'begeleiding' },
         { id: 'hulp-bij-het-huishouden', naam: 'hulp bij het huishouden' },
       ],
+      zaakkop: {
+        status: 'in behandeling',
+        termijn: 'onderzoekstermijn',
+        termijnstatus: 'ruim',
+        resterendeDagen: 20,
+      },
     });
     expect(o.audit()).toEqual(['C-15: raadplegen melding M-2 (besluit voorbereiden)']);
   });
@@ -128,6 +142,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
     const beeld = await o.voorbereiden.inzien(FATIMA, 'M-1');
 
     expect(beeld).toMatchObject({
+      cliënt: { naam: 'Kees de Hoop', geboortedatum: '1967-04-19' },
       aanvraag: {
         id: 'A-1',
         melding: 'M-1',
@@ -145,6 +160,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
       },
       concept: null,
       teruggestuurd: null,
+      zaakkop: { status: 'in behandeling', termijn: 'beslistermijn' },
     });
     expect(o.audit()).toEqual(['C-15: raadplegen beschikking A-1 (besluit voorbereiden)']);
   });
@@ -162,7 +178,8 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
 
     if (beeld.aanvraag === null || beeld.concept === null || beeld.teruggestuurd === null) throw new Error('leeg');
     const sleutels = (o: object) => Object.keys(o).sort();
-    expect(sleutels(beeld)).toEqual([...BESCHIKKING_CONSULENT_VELDEN.beschikking].sort());
+    expect(sleutels(beeld)).toEqual([...BESCHIKKING_CONSULENT_VELDEN.beschikking, 'zaakkop'].sort());
+    expect(sleutels(beeld.zaakkop)).toEqual([...ZAAKKOP_VELDEN].sort());
     expect(sleutels(beeld.aanvraag)).toEqual([...BESCHIKKING_CONSULENT_VELDEN.aanvraag].sort());
     expect(sleutels(beeld.concept)).toEqual([...BESCHIKKING_CONSULENT_VELDEN.concept].sort());
     expect(sleutels(beeld.teruggestuurd)).toEqual([...BESCHIKKING_CONSULENT_VELDEN.teruggestuurd].sort());
@@ -573,10 +590,13 @@ describe('R-029 wat de toetser en de besluitvormer zien (PL6, GC-150)', () => {
       stand: 'wacht op toets',
       concept: { versie: 1, motivering: MOTIVERING, ontbreekt: [] },
       verslag: { versie: 1, verstrektOp: '2027-02-01T09:00:00.000Z' },
+      openCorrectieverzoeken: 0,
     });
     expect(besluit.verslag?.onderwerpen.map((x) => x.letter)).toEqual(['a', 'b']);
     const sleutels = (x: object) => Object.keys(x).sort();
     expect(sleutels(besluit)).toEqual([...BESLUIT_VELDEN.besluit].sort());
+    // R-052 van wmo-melding: wie toetst of vaststelt, krijgt niet te zien van wie de zaak is.
+    expect(JSON.stringify(besluit)).not.toMatch(/Kees|1967/);
     expect(sleutels(besluit.verslag ?? {})).toEqual([...BESLUIT_VELDEN.verslag].sort());
     for (const x of besluit.verslag?.onderwerpen ?? [])
       expect(sleutels(x)).toEqual([...BESLUIT_VELDEN.onderwerp].sort());
@@ -588,6 +608,22 @@ describe('R-029 wat de toetser en de besluitvormer zien (PL6, GC-150)', () => {
     expect(o.regels()).toMatchObject([
       { actor: 'T-1', handeling: 'raadplegen', objecttype: 'beschikking', objectId: 'A-1', doel: 'besluit toetsen' },
     ]);
+  });
+
+  it('GC-221: staat er een correctieverzoek open, dan zien de toetser en de besluitvormer hoeveel, zonder de tekst; het besluit kan door', async () => {
+    const o = opzet();
+    await aangeboden(o);
+    o.opslag.openCorrectieverzoeken.set('M-1', 1);
+    o.opslag.audit = [];
+
+    // 1. De toetser ziet het aantal, met dezelfde ene auditregel als anders.
+    const bijDeToets = await o.besluiten.inzien(TARA, 'A-1');
+    expect(bijDeToets).toMatchObject({ stand: 'wacht op toets', openCorrectieverzoeken: 1 });
+    expect(o.regels()).toMatchObject([{ handeling: 'raadplegen', objecttype: 'beschikking', objectId: 'A-1' }]);
+
+    // 2. Goedkeuren kan, en de besluitvormer ziet het aantal ook.
+    const goedgekeurd = await o.besluiten.keurGoed(TARA, 'A-1', { versie: 1, verslagversie: 1 });
+    expect(goedgekeurd).toMatchObject({ stand: 'wacht op vaststellen', openCorrectieverzoeken: 1 });
   });
 
   it('na de goedkeuring opent de besluitvormer haar met het doel besluit nemen', async () => {
@@ -639,6 +675,7 @@ describe('R-029 wat de toetser en de besluitvormer zien (PL6, GC-150)', () => {
       {
         aanvraag: 'A-1',
         melding: 'M-1',
+        zaaknummer: '2027-000001',
         voorziening: 'hulp bij het huishouden',
         uitersteDatum: '2027-02-22',
         stand: 'wacht op toets',

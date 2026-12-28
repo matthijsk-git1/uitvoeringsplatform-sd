@@ -6,6 +6,7 @@ import type { Lidmaatschap } from '../domain/team.js';
 import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import type { MeldingGegevens } from './poorten.js';
 import { GeenTeamleider, TEAMWERKVOORRAAD_VELDEN, TeamwerkvoorraadBekijken } from './teamwerkvoorraad-bekijken.js';
+import { geenOpenKennisgevingen } from './open-kennisgevingen.testhulp.js';
 
 // Golden cases GC-016 t/m GC-018: doelbinding voor teamleider en consulent (R-005, ADR-0024 P6).
 // Synthetische gegevens uit de cases; vaste peildatum.
@@ -26,6 +27,7 @@ const P1 = {
 };
 const m1 = {
   id: 'M-1',
+  zaaknummer: '2027-000001',
   meldingsdatum: '2026-10-19',
   toegewezenAan: 'MEDEWERKER-1',
   status: 'nieuw',
@@ -48,14 +50,23 @@ function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>) {
   };
   return {
     audit,
-    teamwerkvoorraad: new TeamwerkvoorraadBekijken(teams, lezer, schrijver, () => peildatum),
+    teamwerkvoorraad: new TeamwerkvoorraadBekijken(
+      teams,
+      lezer,
+      schrijver,
+      () => peildatum,
+      geenOpenKennisgevingen,
+      () => '2026-11-16T09:00:00.000Z',
+    ),
     inzien: new MeldingInzien(lezer, schrijver, () => peildatum, {
       inhoud: async () => ({
+        cliënt: null,
         reactietijden: [],
         correctietijden: [],
         documenttijden: [],
         hulpvraag: null,
         eersteVerstrekking: null,
+        toewijzingen: [],
         taken: [],
       }),
     }),
@@ -66,7 +77,8 @@ const rubenLeidtTeam1 = { 'MEDEWERKER-2': [{ team: 'TEAM-1', rol: 'teamleider' a
 
 describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)', () => {
   // Sinds R-027 (besluit 8 van briefing E) staat de naam van de lopende termijn erbij, als tiende veld `termijn`;
-  // zonder aanvraag is dat `onderzoekstermijn`. GC-016 noemt de tien velden sinds 2026-12-20.
+  // zonder aanvraag is dat `onderzoekstermijn`. GC-016 noemt de tien velden sinds 2026-12-20,
+  // als elfde het `zaaknummer` sinds 2026-12-25 (R-051) en als twaalfde `wachtOp` sinds 2026-12-26 (R-004).
   it('GC-016: de teamwerkvoorraad toont alleen de vaste velden, met één auditregel per melding', async () => {
     const { teamwerkvoorraad, audit } = opzet(rubenLeidtTeam1);
 
@@ -77,6 +89,7 @@ describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)'
     expect(Object.keys(regel ?? {}).sort()).toEqual(
       [
         'id',
+        'zaaknummer',
         'meldingsdatum',
         'status',
         'termijn',
@@ -86,11 +99,13 @@ describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)'
         'uitleg',
         'team',
         'toegewezenAan',
+        'wachtOp',
       ].sort(),
     );
     expect([...TEAMWERKVOORRAAD_VELDEN].sort()).toEqual(Object.keys(regel ?? {}).sort());
     expect(regel).toMatchObject({
       id: 'M-1',
+      zaaknummer: '2027-000001',
       meldingsdatum: '2026-10-19',
       status: 'nieuw',
       termijn: 'onderzoekstermijn',
@@ -100,6 +115,7 @@ describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)'
       resterendeDagen: 40,
       team: 'TEAM-1',
       toegewezenAan: 'MEDEWERKER-1',
+      wachtOp: 'consulent',
     });
     expect(regel?.uitleg).toContain('zes weken na de melding');
 

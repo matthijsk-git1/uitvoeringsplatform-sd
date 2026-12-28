@@ -1,4 +1,5 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { isGestopt } from '../../berichtenverkeer/domain/aanbod.js';
 import { LEGE_BEOORDELING, type NaamVanDeel, ontbreektInBeoordeling } from '../domain/beoordeling.js';
 import {
   type Besluitdeel,
@@ -10,7 +11,13 @@ import {
 } from '../domain/besluit.js';
 import type { Berichtgebrek } from '../domain/aanbiedertoewijzing.js';
 import { JeugdinvoerGeweigerd } from './eigen-aanvraag.js';
-import type { Beoordelingsrij, Besluitstukken, Jeugdwerkopslag } from './jeugdwerkopslag.js';
+import type {
+  AanbiedingMetUitkomst,
+  Beoordelingsrij,
+  Besluitstukken,
+  Jeugdwerkopslag,
+  Terugsturing,
+} from './jeugdwerkopslag.js';
 
 // R-043 Wat er over een besluit is vastgelegd, voor de consulent en de jeugdbesluitvormer (docs/context/jeugd/regels.md).
 
@@ -36,11 +43,23 @@ export interface Besluitoverzicht {
    * niet weten dat het nodig is, dus is het ook een taak.
    */
   readonly inrichtingVeranderd: boolean;
+  /**
+   * De laatste aanbieding geldt niet meer, omdat de hulp ingaat als de aanbieder of het product al is gestopt (AUD-071). De consulent
+   * kiest een andere aanbieder of een eerdere ingangsdatum.
+   */
+  readonly productBeeindigd: boolean;
+  /**
+   * Waarom de jeugdbesluitvormer de laatste aanbieding terugstuurde, of null. Dat geldt tot er opnieuw is aangeboden, dus ook als de
+   * consulent intussen een nieuwe versie opsloeg.
+   */
+  readonly teruggestuurd: Terugsturing | null;
   /** De laatste versie van de beoordeling. */
   readonly beoordeling: Beoordelingsrij | undefined;
   /** Wat er nog in de beoordeling moet (V-J12). */
   readonly beoordelingOntbreekt: readonly NaamVanDeel[];
 }
+
+const stopt = (a: AanbiedingMetUitkomst): boolean => isGestopt(a.laatsteDag, a.ingangsdatum);
 
 /** Alles wat over het besluit is vastgelegd, en de stand die daaruit volgt. */
 export async function leesBesluit(
@@ -53,9 +72,11 @@ export async function leesBesluit(
   const ondertekening = await opslag.ondertekening();
   const vanNu = stukken.aanbiedingen.filter((a) => a.concept === versie && a.beoordeling === beoordeling?.versie);
   const laatsteAanbieding = stukken.aanbiedingen.at(-1);
+  const terug = laatsteAanbieding?.teruggestuurd ?? null;
   const stand = standVanBesluit({
     versie,
-    aangeboden: vanNu.some((a) => isOpHuidigeOndertekening(a.ondertekening, ondertekening)),
+    aangeboden: vanNu.some((a) => !stopt(a) && isOpHuidigeOndertekening(a.ondertekening, ondertekening)),
+    teruggestuurd: vanNu.some((a) => a.teruggestuurd !== null),
     vastgesteld: stukken.vastgesteld !== undefined,
     bekendgemaakt: stukken.bekendmaking !== undefined,
     ingetrokken: stukken.intrekking !== undefined,
@@ -66,8 +87,12 @@ export async function leesBesluit(
     beoordelingOntbreekt: ontbreektInBeoordeling(beoordeling?.beoordeling ?? LEGE_BEOORDELING),
     stand,
     eerderAangeboden: vanNu.length > 0,
+    teruggestuurd: stand === 'concept' || stand === 'teruggestuurd' ? terug : null,
+    productBeeindigd:
+      stand === 'concept' && terug === null && laatsteAanbieding !== undefined && stopt(laatsteAanbieding),
     inrichtingVeranderd:
       stand === 'concept' &&
+      terug === null &&
       laatsteAanbieding !== undefined &&
       !isOpHuidigeOndertekening(laatsteAanbieding.ondertekening, ondertekening),
   };

@@ -1,4 +1,4 @@
-import type { Kysely } from 'kysely';
+import { type Kysely, sql } from 'kysely';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { persoonInGebruik } from './archief/adapters/database/persoon-in-gebruik.js';
@@ -7,6 +7,7 @@ import type { Schema } from './database/schema.js';
 import { leesConfiguratie } from './gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from './gemeente/gemeente.js';
 import { GemeenteDatabases } from './gemeente/gemeente-databases.js';
+import { InzendingAlOntvangen } from './inzending/inzending.js';
 import { JeugdOpslag } from './jeugd/adapters/database/jeugd-opslag.js';
 import { JeugdwerkOpslag } from './jeugd/adapters/database/jeugdwerk-opslag.js';
 import { HmacKindsleutels } from './jeugd/adapters/kindsleutel.js';
@@ -18,18 +19,23 @@ import { JeugdzakenBehandelen } from './jeugd/application/jeugdzaken-behandelen.
 import { metNieuwePogingBijBotsing } from './jeugd/application/jeugdopslag.js';
 import { KinderenToetsen, NietBeschikbaar } from './jeugd/application/kinderen-toetsen.js';
 import { KinderenTonen } from './jeugd/application/kinderen-tonen.js';
+import { legEersteVoorkeurVast } from './kennisgeving/application/eerste-voorkeur.js';
 import { nuAlsTijdstip, vandaagInNederland } from './klok.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from './personen/adapters/gesimuleerde-brp.js';
 import { kiesGezagsbron } from './personen/adapters/gezagsbron-keuze.js';
 import { TESTINWONERS, TESTKINDEREN } from './personen/adapters/testinwoners.js';
+import type { Gezagsbron } from './personen/application/gezagsbron.js';
 import type { Inwoner } from './personen/application/inwoner.js';
 import { koppelOpBsn, type Koppelopslag } from './personen/application/koppel-op-bsn.js';
 import { type Bsn, parseBsn } from './personen/domain/koppelen.js';
 import { vrijeTestnummers } from './testhulp/bsn.testhulp.js';
 import { beheerdatabase, laatGezagsbronZeggen, TESTTEAM_JEUGD, zetJeugdteam } from './testhulp/jeugd.testhulp.js';
+import { BerichtOpslag } from './wmo-melding/adapters/database/bericht-opslag.js';
 import { MeldingOpslag } from './wmo-melding/adapters/database/melding-opslag.js';
+import { PortaalOpslag } from './wmo-melding/adapters/database/portaal-opslag.js';
 import { TeamOpslag } from './wmo-melding/adapters/database/team-opslag.js';
 import { ZaakOpslag } from './wmo-melding/adapters/database/zaak-opslag.js';
+import { Berichten } from './wmo-melding/application/berichten.js';
 import { MeldingInzien, MeldingNietGevonden } from './wmo-melding/application/melding-inzien.js';
 import { TeamwerkvoorraadBekijken } from './wmo-melding/application/teamwerkvoorraad-bekijken.js';
 import { PersoonKoppelen } from './wmo-melding/application/persoon-koppelen.js';
@@ -72,12 +78,8 @@ beforeAll(async () => {
   kinderen = new KinderenTonen(toets, opslag, sleutels, () => nuAlsTijdstip());
   aanvragen = new JeugdhulpAanvragen(toets, opslag, sleutels, brp, () => nuAlsTijdstip(), randomUUID);
   eigen = new EigenJeugdaanvragen(toets, opslag, () => nuAlsTijdstip());
-  melden = new MeldingIndienen(
-    new ZaakOpslag(databases),
-    new PersoonKoppelen(brp, randomUUID),
-    randomUUID,
-    () => nuAlsTijdstip(),
-    'standaard',
+  melden = new MeldingIndienen(new ZaakOpslag(databases), new PersoonKoppelen(brp, randomUUID), randomUUID, () =>
+    nuAlsTijdstip(),
   );
 });
 
@@ -206,7 +208,14 @@ describe('Wmo en Jeugd naast elkaar', () => {
       const wmoTeams = new TeamOpslag(databases);
       const audit = new Audittrail(databases);
       const meldingInzien = new MeldingInzien(wmoOpslag, audit, () => vandaagInNederland(), wmoOpslag);
-      const teamwerkvoorraad = new TeamwerkvoorraadBekijken(wmoTeams, wmoOpslag, audit, () => vandaagInNederland());
+      const teamwerkvoorraad = new TeamwerkvoorraadBekijken(
+        wmoTeams,
+        wmoOpslag,
+        audit,
+        () => vandaagInNederland(),
+        wmoOpslag,
+        () => nuAlsTijdstip(),
+      );
       const jeugd = new JeugdwerkOpslag(databases);
       const jeugdzaken = new JeugdzakenBehandelen(jeugd, () => nuAlsTijdstip());
       const jeugdwerk = new JeugdwerkVerdelen(jeugd, () => nuAlsTijdstip());
@@ -339,6 +348,152 @@ describe('Wmo en Jeugd naast elkaar', () => {
     expect(jeugd.persoon).toBe(wmo.persoon);
     expect([wmo.nieuw, jeugd.nieuw].sort()).toEqual([false, true]);
     expect(await personenMet(bsn)).toEqual([{ id: wmo.persoon }]);
+  });
+
+  const voorkeurenVan = async (bsn: Bsn) =>
+    databases
+      .voor(VLIETDORP)
+      .selectFrom('kennisgevingvoorkeur')
+      .select(['adres', 'wil_kennisgeving'])
+      .where('persoon', '=', (await personenMet(bsn))[0]?.id ?? '')
+      .orderBy('tijdstip')
+      .execute();
+  /** Een ouder die Vlietdorp nog niet kent, met het gezag over Kyona. */
+  const nieuweOuder = async (run: string) => {
+    const opslag = new JeugdOpslag(databases);
+    const bsn = await nieuwBsn();
+    const wie: Inwoner = { ...KAROLIEN, id: `sub-nieuw-${run}`, bsn };
+    const vlietdorp = SYNTHETISCHE_BRP['vlietdorp'];
+    const karolien = vlietdorp?.[KAROLIEN.bsn];
+    if (vlietdorp === undefined || karolien === undefined) throw new Error('Karolien staat niet in de testset');
+    const brp = new GesimuleerdeBrp({ vlietdorp: { ...vlietdorp, [bsn]: karolien } });
+    const vanKyona = {
+      kind: parseBsn(TESTKINDEREN.kyona.bsn),
+      antwoord: 'eenhoofdig ouderlijk gezag',
+      gezagsdragers: [bsn],
+      inOnderzoek: false,
+    } as const;
+    const bron: Gezagsbron = {
+      naam: 'nagebootste gezagsbron',
+      gezagOver: async () => vanKyona,
+      kinderenVan: async () => [vanKyona],
+    };
+    const sleutels = new HmacKindsleutels('een synthetisch geheim van genoeg tekens');
+    const toets = new KinderenToetsen(bron, brp, opslag, randomUUID);
+    const [kind] = await new KinderenTonen(toets, opslag, sleutels, () => nuAlsTijdstip()).toon(wie);
+    const bijJeugd = new JeugdhulpAanvragen(toets, opslag, sleutels, brp, () => nuAlsTijdstip(), randomUUID);
+    const bijDeWmo = new MeldingIndienen(
+      new ZaakOpslag(databases),
+      new PersoonKoppelen(brp, randomUUID),
+      randomUUID,
+      () => nuAlsTijdstip(),
+    );
+    const inzendingen = { jeugd: randomUUID(), wmo: randomUUID() };
+    return {
+      wie,
+      vraagAan: (emailadres: string) =>
+        bijJeugd.vraagAan(wie, {
+          kind: kind?.sleutel ?? '',
+          voorziening: 'jeugdhulp-ambulant',
+          hulpvraag: 'Synthetische hulpvraag',
+          instemmingPortaal: true,
+          inzending: inzendingen.jeugd,
+          emailadres,
+        }),
+      meld: (emailadres?: string, inzending = inzendingen.wmo) =>
+        bijDeWmo.indienen(wie, {
+          hulpvraag: 'Synthetische hulpvraag',
+          melding: { voor: 'zichzelf', inzending, emailadres },
+          instemmingPortaal: true,
+        }),
+    };
+  };
+
+  /** Tot een verbinding in deze gemeentedatabase op een advisory lock wacht. */
+  const totIemandOpEenSlotWacht = async (): Promise<void> => {
+    for (const tot = Date.now() + 4_000; Date.now() < tot;) {
+      const { rows } = await sql<{ wacht: boolean }>`
+        select exists (select from pg_locks l join pg_database d on d.oid = l.database
+          where d.datname = current_database() and l.locktype = 'advisory' and not l.granted) as wacht`.execute(beheer);
+      if (rows[0]?.wacht === true) return;
+      await new Promise((klaar) => setTimeout(klaar, 20));
+    }
+    throw new Error('Niemand wacht op een slot');
+  };
+
+  it('het e-mailadres bij de eerste melding of aanvraag geldt daarna voor beide domeinen (R-021; ADR-0031, ADR-0046)', async () => {
+    const run = randomUUID().slice(0, 8);
+    for (const [eerst, daarna] of [
+      ['vraagAan', 'meld'],
+      ['meld', 'vraagAan'],
+    ] as const) {
+      const ouder = await nieuweOuder(run);
+      const adres = `${eerst}.${run}@example.org`;
+      const eerste = await ouder[eerst](adres);
+      expect(await voorkeurenVan(ouder.wie.bsn)).toEqual([{ adres, wil_kennisgeving: true }]);
+      const [persoon] = await personenMet(ouder.wie.bsn);
+      expect(await auditOver(persoon?.id ?? '')).toContainEqual(
+        expect.objectContaining({
+          actor: persoon?.id,
+          handeling: 'kennisgeving instellen',
+          objecttype: 'kennisgeving',
+        }),
+      );
+
+      // Dezelfde inzending met hetzelfde adres is een herhaling; met een ander adres is het iets anders.
+      expect(await ouder[eerst](adres)).toEqual(eerste);
+      await expect(ouder[eerst](`tikfout.${adres}`)).rejects.toBeInstanceOf(InzendingAlOntvangen);
+      // In het andere domein blijft de keuze van de eerste keer gelden, en is een herhaling gewoon een herhaling.
+      const tweede = await ouder[daarna](`later.${adres}`);
+      expect(await ouder[daarna](`later.${adres}`)).toEqual(tweede);
+      expect(await voorkeurenVan(ouder.wie.bsn)).toEqual([{ adres, wil_kennisgeving: true }]);
+    }
+  });
+
+  it('de eerste keuze voor de mail blijft gelden, ook als een tweede tegelijk binnenkomt (R-021; ADR-0031)', async () => {
+    const run = randomUUID().slice(0, 8);
+    const eerste = { adres: `eerste.${run}@example.org`, wil_kennisgeving: true };
+    const afgemeld = { adres: null, wil_kennisgeving: false };
+    const adres = `tweede.${run}@example.org`;
+    const zaken = new ZaakOpslag(databases);
+    const berichtopslag = new BerichtOpslag(databases);
+    const berichten = new Berichten(new PortaalOpslag(databases), berichtopslag, () => nuAlsTijdstip());
+    type Ouder = Awaited<ReturnType<typeof nieuweOuder>>;
+    const metAdres = (ouder: Ouder, persoon: string, tijdens: () => Promise<void>) =>
+      zaken.binnen(VLIETDORP, async (opslag) => {
+        await legEersteVoorkeurVast(opslag, ouder.wie, persoon, eerste.adres, nuAlsTijdstip());
+        await tijdens();
+      });
+    const metAfmelding = (_: Ouder, persoon: string, tijdens: () => Promise<void>) =>
+      berichtopslag.binnen(VLIETDORP, async (opslag) => {
+        await opslag.vergrendelVoorkeur(persoon);
+        await opslag.voegVoorkeurToe(persoon, { adres: null, wilKennisgeving: false }, nuAlsTijdstip());
+        await tijdens();
+      });
+
+    for (const [eerst, daarna, verwacht] of [
+      [metAdres, (o: Ouder) => o.vraagAan(adres), [eerste]],
+      [metAdres, (o: Ouder) => o.meld(adres), [eerste]],
+      [metAfmelding, (o: Ouder) => o.meld(adres), [afgemeld]],
+      // Wie onder Berichten zelf kiest, kiest altijd als laatste.
+      [metAdres, (o: Ouder) => berichten.stelIn(o.wie, { wilKennisgeving: false }), [eerste, afgemeld]],
+    ] as const) {
+      const ouder = await nieuweOuder(run);
+      // De gemeente kent deze ouder al, zonder keuze voor de mail.
+      await ouder.meld(undefined, randomUUID());
+      const persoon = (await personenMet(ouder.wie.bsn))[0]?.id ?? '';
+      expect(await voorkeurenVan(ouder.wie.bsn)).toEqual([]);
+
+      let tweede: Promise<unknown> = Promise.resolve();
+      await eerst(ouder, persoon, async () => {
+        tweede = daarna(ouder);
+        tweede.catch(() => {});
+        await Promise.race([tweede, totIemandOpEenSlotWacht()]);
+      });
+      await tweede;
+
+      expect(await voorkeurenVan(ouder.wie.bsn)).toEqual(verwacht);
+    }
   });
 
   it('een fout uit de database noemt geen BSN en geen hulpvraag (JG-I9)', async () => {

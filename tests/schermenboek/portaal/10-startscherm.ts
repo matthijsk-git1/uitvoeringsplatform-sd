@@ -15,6 +15,12 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('link', { name: 'Inloggen bij Heuvelstad' }),
     },
     {
+      naam: 'op-een-adres',
+      beschrijving: 'Zonder sessie een andere pagina dan een bericht geopend: eerst inloggen',
+      adres: '/meldingen/M-1',
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Inloggen bij Heuvelstad' }),
+    },
+    {
       naam: 'inloggen-mislukt',
       beschrijving: 'Terug na een inlog die niet lukte',
       adres: '/?inloggen=mislukt',

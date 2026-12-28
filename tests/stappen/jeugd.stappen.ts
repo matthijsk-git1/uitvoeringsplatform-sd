@@ -30,9 +30,11 @@ import {
   HetGedeeldeDocumentOphalen,
   HetIntrekkenInHetBericht,
   HetJeugddossier,
+  HoeHetMetDeJeugdhulpVerderGing,
   laatsteDagVoorBezwaar,
   LaatDeGezagsbronZeggen,
   LaatDeJeugdhulpaanbieder,
+  LaatDeJeugdhulpaanbiederStoppen,
   KiesAlsnogVoorBerichtenInHetPortaal,
   LaatVandaagJarigZijn,
   LegIntrekkenVanJeugdhulpVast,
@@ -44,14 +46,18 @@ import {
   PakDeAanvraagJeugdhulpOp,
   PersoonInHetBerichtVan,
   ProbeerDeToekenningVanJeugdhulpVastTeStellen,
+  ProbeerDeToewijzingstaakAfTeSluitenZonderUitkomst,
   ProbeerHetJeugddossierTeSluiten,
   ProbeerIntrekkenVanJeugdhulpVastTeLeggen,
   RedenVanDeWeigering,
+  RedenVanHetTerugsturenVanJeugdhulp,
   RondDeEmailsAf,
+  RondDeJeugdtoewijzingZelfAf,
   SluitHetJeugddossier,
   StaatBijDeEigenZaken,
   StandVanDeJeugdtoewijzing,
   StelDeToekenningVanJeugdhulpVast,
+  StuurDeToekenningVanJeugdhulpTerug,
   TakenBijDeAanvraagJeugdhulp,
   TelDeAanvragenVoor,
   UitersteBeslisdatumHoortBijDeOntvangst,
@@ -60,6 +66,7 @@ import {
   VerstuurHetBesluitPerPost,
   VerwijzingNaarHetBesluit,
   VraagJeugdhulpAan,
+  WachtOpDeTaakBijDeAanvraagJeugdhulp,
   WachtOpHetRetourbericht,
   WatErOpenstaat,
   WijsDeAanvraagJeugdhulpToe,
@@ -90,6 +97,7 @@ const VOORGESCHIEDENIS = { timeout: 4 * TIMEOUT_PER_INLOG_MS };
 // Uit de achtergrond: wie aanvragen behandelt en wie vaststelt, en van welke gemeente.
 let jeugdteam: { readonly gemeente: string; readonly consulent: string } | undefined;
 let besluitvormer: string | undefined;
+let redenVanHetTerugsturen: string | undefined;
 const hetJeugdteam = () => {
   if (!jeugdteam) throw new Error('De achtergrond noemt geen Jeugdteam');
   return jeugdteam;
@@ -142,13 +150,18 @@ async function aangeboden(ouder: string, kind: string, consulent: string): Promi
   await actorCalled(consulent).attemptsTo(BiedEenToekenningVanJeugdhulpAan());
 }
 
-/** Tot en met het retourbericht van de aanbieder; wat hij doet, staat er vóór het vaststellen (ADR-0044). */
-async function beantwoord(ouder: string, kind: string, gedrag: Jeugdketengedrag): Promise<void> {
+/** Vastgesteld en bekendgemaakt; wat de aanbieder met het bericht doet, staat er vóór het vaststellen (ADR-0044). */
+async function vastgesteldMet(ouder: string, kind: string, gedrag: Jeugdketengedrag): Promise<void> {
   await aangeboden(ouder, kind, hetJeugdteam().consulent);
   await testbeheer().attemptsTo(LaatDeJeugdhulpaanbieder(gemeente(), gedrag));
   await actorCalled(bekend(besluitvormer, 'jeugdbesluitvormer uit de achtergrond')).attemptsTo(
     StelDeToekenningVanJeugdhulpVast(),
   );
+}
+
+/** Tot en met het retourbericht van de aanbieder. */
+async function beantwoord(ouder: string, kind: string, gedrag: 'goedkeuren' | 'afkeuren'): Promise<void> {
+  await vastgesteldMet(ouder, kind, gedrag);
   await testbeheer().attemptsTo(WachtOpHetRetourbericht(gemeente(), 1), OnthoudDeJeugdtoewijzing(gemeente()));
 }
 
@@ -181,6 +194,23 @@ Given(
   'de jeugdhulpaanbieder heeft de toewijzing voor {string} op de aanvraag van {string} afgekeurd',
   VOORGESCHIEDENIS,
   (kind: string, ouder: string) => beantwoord(ouder, kind, 'afkeuren'),
+);
+
+/** Eerst een transportfout: zo is het bericht nog niet weg als het gezag overgaat. */
+Given(
+  'de toewijzing voor {string} op de aanvraag van {string} wacht omdat het gezag naar {string} ging',
+  VOORGESCHIEDENIS,
+  async (kind: string, ouder: string, nieuweGezagsdrager: string) => {
+    await vastgesteldMet(ouder, kind, 'transportfout');
+    // Eerst de e-mail over het besluit: draait de kennisgever ernaast, dan toetst ook die het gezag, en dan komt er een tweede taak bij.
+    await testbeheer().attemptsTo(
+      RondDeEmailsAf(gemeente()),
+      LaatDeGezagsbronZeggen(kind, { soort: 'eenhoofdig ouderlijk gezag', gezagsdragers: [nieuweGezagsdrager] }),
+    );
+    await actorCalled(behandelaar()).attemptsTo(
+      WachtOpDeTaakBijDeAanvraagJeugdhulp('toewijzing: gezagsdrager veranderd'),
+    );
+  },
 );
 
 Given('{string} heeft bij die aanvraag jeugdhulp een document gedeeld', VOORGESCHIEDENIS, async (consulent: string) => {
@@ -352,6 +382,7 @@ Then('staat in het werk van {string} de aanvraag jeugdhulp wel en de melding nie
 // --- Het besluit en de andere ouder (R-040, R-043) ---
 
 let wieProbeerde: string | undefined;
+let gekozenUitkomst: string | undefined;
 
 When('{string} de toekenning van jeugdhulp vaststelt', (wie: string) =>
   actorCalled(wie).attemptsTo(StelDeToekenningVanJeugdhulpVast()),
@@ -425,6 +456,24 @@ Then(
 
 Given('{string} heeft die toekenning van jeugdhulp vastgesteld', (wie: string) =>
   actorCalled(wie).attemptsTo(StelDeToekenningVanJeugdhulpVast()),
+);
+
+When('{string} de toekenning van jeugdhulp terugstuurt met de reden {string}', (wie: string, reden: string) => {
+  redenVanHetTerugsturen = reden;
+  return actorCalled(wie).attemptsTo(StuurDeToekenningVanJeugdhulpTerug(reden));
+});
+
+When('gemeente {string} vastlegt dat de jeugdhulpaanbieder stopt voordat de hulp ingaat', (gemeente: string) =>
+  testbeheer().attemptsTo(LaatDeJeugdhulpaanbiederStoppen(gemeente)),
+);
+
+Then('leest {string} die reden bij het besluit over jeugdhulp', (wie: string) =>
+  actorCalled(wie).attemptsTo(
+    Ensure.that(
+      RedenVanHetTerugsturenVanJeugdhulp(),
+      equals(bekend(redenVanHetTerugsturen, 'reden van het terugsturen')),
+    ),
+  ),
 );
 
 When('{string} de brief met het besluit opent en vastlegt dat hij vandaag is verstuurd', (wie: string) =>
@@ -549,6 +598,40 @@ Then('heeft de jeugdhulpaanbieder een tweede bericht met hetzelfde toewijzingsnu
 Then('ziet {string} dat de toewijzing van jeugdhulp is geaccepteerd', (wie: string) =>
   actorCalled(wie).attemptsTo(Ensure.that(StandVanDeJeugdtoewijzing(), equals('geaccepteerd'))),
 );
+
+When(
+  '{string} de toewijzing van jeugdhulp zelf afrondt met de uitkomst {string}',
+  async (wie: string, uitkomst: string) => {
+    gekozenUitkomst = uitkomst;
+    await actorCalled(wie).attemptsTo(RondDeJeugdtoewijzingZelfAf(uitkomst));
+  },
+);
+
+Then('ziet {string} dat het bericht is ingetrokken en hoe het met de hulp verder ging', (wie: string) =>
+  actorCalled(wie).attemptsTo(
+    Ensure.that(StandVanDeJeugdtoewijzing(), equals('ingetrokken')),
+    Ensure.that(
+      HoeHetMetDeJeugdhulpVerderGing(),
+      equals([{ uitkomst: bekend(gekozenUitkomst, 'uitkomst'), toelichting: TEKSTEN.toelichting }]),
+    ),
+  ),
+);
+
+Then('is er geen bericht bij de jeugdhulpaanbieder aangekomen', () =>
+  testbeheer().attemptsTo(
+    Ensure.that(
+      DeJeugdtoewijzing(gemeente()).as((t) => t.berichten.map((b) => b.aangenomen)),
+      equals([false]),
+    ),
+  ),
+);
+
+When('{string} die taak probeert af te sluiten zonder uitkomst', (wie: string) => {
+  wieProbeerde = wie;
+  return actorCalled(wie).attemptsTo(ProbeerDeToewijzingstaakAfTeSluitenZonderUitkomst());
+});
+
+Then('wordt dat geweigerd omdat de uitkomst ontbreekt', () => geweigerdOmdat('uitkomst ontbreekt'));
 
 // --- Intrekken (R-049; ADR-0045, aanvulling Jeugd) ---
 

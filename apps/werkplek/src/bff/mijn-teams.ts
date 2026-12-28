@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { json } from './basis';
+import { haal } from '../sessie';
 
 // De eigen teams met hun consulenten (ADR-0034; `GET /api/mijn-teams`): de teams waarvan je teamleider bent, met per
 // team de consulenten met hun interne ID en weergavenaam. Voor de keuzelijst bij herverdelen (R-010) en de naam in
@@ -10,8 +11,16 @@ import { json } from './basis';
 /** Een consulent in een eigen team: het interne ID (voor `naar`) en de weergavenaam, of null als die er niet is. */
 export const collegaSchema = z.object({ id: z.string(), naam: z.string().nullable() }).strict();
 
+/** Een team waar een zaak van dit team heen kan: alleen ID en naam (R-010, AUD-017). */
+export const anderTeamSchema = z.object({ id: z.string(), naam: z.string() }).strict();
+
 export const mijnTeamSchema = z
-  .object({ id: z.string(), naam: z.string(), consulenten: z.array(collegaSchema) })
+  .object({
+    id: z.string(),
+    naam: z.string(),
+    consulenten: z.array(collegaSchema),
+    andereTeams: z.array(anderTeamSchema),
+  })
   .strict();
 
 export const mijnTeamsSchema = z.object({ teams: z.array(mijnTeamSchema) }).strict();
@@ -22,5 +31,5 @@ export type MijnTeams = z.infer<typeof mijnTeamsSchema>;
 
 /** De eigen teams; een auditregel per team met het doel `werk verdelen` (ADR-0034). */
 export async function haalMijnTeams(): Promise<MijnTeams> {
-  return json(await fetch('/api/mijn-teams'), mijnTeamsSchema);
+  return json(await haal('/api/mijn-teams'), mijnTeamsSchema);
 }

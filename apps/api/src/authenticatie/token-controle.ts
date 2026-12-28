@@ -19,7 +19,7 @@ export interface Gebruiker {
  * Rollen van een medewerker; een token met een van deze rollen én `inwoner` of `beheerder` is ongeldig (ADR-0025,
  * ADR-0035). `toetser` en `besluitvormer` zijn rollen per gemeente, los van het team; samen met `consulent` of
  * `teamleider` mag (ADR-0037, optie 3A; besluit 5 en 7 in docs/context/wmo-aanvraag/besluiten-briefing-e.md). Jeugd heeft
- * eigen rollen; een medewerker mag rollen van beide domeinen hebben (ADR-0042, optie 2A).
+ * eigen rollen, en Inkomen ook (R-072 van inkomen); een medewerker mag rollen van meer domeinen hebben (ADR-0042, optie 2A).
  */
 export const MEDEWERKERSROLLEN = [
   'consulent',
@@ -29,6 +29,10 @@ export const MEDEWERKERSROLLEN = [
   'jeugdconsulent',
   'jeugdteamleider',
   'jeugdbesluitvormer',
+  'inkomensconsulent',
+  'inkomensteamleider',
+  'inkomensbesluitvormer',
+  'uitkeringsadministrateur',
 ] as const;
 
 /**

@@ -1,0 +1,35 @@
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { MeldingGegevens } from './poorten.js';
+import { regelVoor, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
+
+// De kop van de zaak (R-052; AUD-060 en AUD-068): op het verslag, de documenten en het besluit staan dezelfde status en termijn als
+// op het overzicht. Alleen voor de consulent aan wie de melding is toegewezen: de use case toetst eerst de toegang. Het zaaknummer en
+// de cliënt staan er al naast. De raadpleging van dat onderdeel dekt de kop, met één auditregel; er komt geen tweede verzoek.
+
+/** Hoe de zaak ervoor staat, berekend zoals in de werkvoorraad (R-002, R-004, R-027). */
+export type Zaakkop = Pick<WerkvoorraadRegel, 'status' | 'termijn' | 'termijnstatus' | 'resterendeDagen'>;
+
+/** Vaste velden (ADR-0024 P6); een test bewaakt dat er niets bij komt. */
+export const ZAAKKOP_VELDEN = [
+  'status',
+  'termijn',
+  'termijnstatus',
+  'resterendeDagen',
+] as const satisfies readonly (keyof Zaakkop)[];
+
+export interface MetZaakkop {
+  readonly zaakkop: Zaakkop;
+}
+
+/** Wat de termijn nodig heeft naast de melding zelf: de eerste verstrekking (R-013) en de aanvraagdatum (R-025). */
+export interface Termijnfeiten {
+  /** ISO-tijdstip, of null. */
+  readonly eersteVerstrekking: string | null;
+  /** JJJJ-MM-DD, of null. */
+  readonly aanvraagdatum: string | null;
+}
+
+export function zaakkopVan(melding: MeldingGegevens, feiten: Termijnfeiten, peildatum: Kalenderdatum): Zaakkop {
+  const { status, termijn, termijnstatus, resterendeDagen } = regelVoor({ ...melding, ...feiten }, peildatum);
+  return { status, termijn, termijnstatus, resterendeDagen };
+}

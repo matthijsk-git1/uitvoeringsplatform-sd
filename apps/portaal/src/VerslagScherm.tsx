@@ -1,5 +1,4 @@
 import { Button } from '@nl-design-system-candidate/button-react';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
@@ -21,6 +20,7 @@ import { CORRECTIESTATUS } from './CorrectieScherm';
 import { dagVan } from './opmaak';
 import { useInzending } from './useInzending';
 import { useVerzending } from './useVerzending';
+import { Schermkop } from './Schermkop';
 
 // Het verslag van het onderzoek (R-014, ADR-0028; GC-065): alleen voor de cliënt en alleen een verstrekte
 // versie. De zeven onderwerpen van de wet staan er met hun letter en de wettekst als uitleg. Geen verslag,
@@ -63,7 +63,7 @@ export function VerslagScherm({ id }: { id: string }) {
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
         <div ref={kop} tabIndex={-1}>
-          <Heading level={1}>Verslag niet gevonden</Heading>
+          <Schermkop titel="Verslag niet gevonden" />
           <Mededeling soort="fout" rol="alert">
             Er is nog geen verslag dat u kunt bekijken.
           </Mededeling>
@@ -77,7 +77,7 @@ export function VerslagScherm({ id }: { id: string }) {
       {stand.soort === 'gevonden' && (
         <>
           <div ref={kop} tabIndex={-1}>
-            <Heading level={1}>Verslag van het onderzoek</Heading>
+            <Schermkop titel="Verslag van het onderzoek" />
           </div>
           {veranderd && (
             <Mededeling soort="fout" rol="alert">

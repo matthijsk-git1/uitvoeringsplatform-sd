@@ -1,5 +1,3 @@
-import { Button } from '@nl-design-system-candidate/button-react';
-import '@nl-design-system-candidate/button-css/button.css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
@@ -8,8 +6,7 @@ import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useState } from 'react';
 import { ANDERE_OUDER_UITKOMSTEN, BLOKKADEREDENEN, CONTACTMANIEREN, type Jeugdzaak } from './bff/jeugd';
 import { blokkeer, hefBlokkadeOp, legAndereOuderVast } from './bff/jeugdhandeling';
-import { useFocusNa } from './focus-na';
-import { type Handelprops, hoofdletter, Knoppen, useHandeling } from './Jeugdhandeling';
+import { type Handelprops, hoofdletter, Knoppen, Openklapper, useHandeling } from './Jeugdhandeling';
 import { datum, tijdstip } from './opmaak';
 
 // Het gezag bij een aanvraag voor jeugdhulp, voor de jeugdconsulent (R-039 en R-040 van jeugd): wat de gezagsbron zei, wat
@@ -33,8 +30,21 @@ const HOUDT_TEGEN: Record<NonNullable<Jeugdzaak['andereOuder']['houdtTegen']>, s
   'bezwaar van de andere ouder': 'De andere ouder heeft bezwaar.',
 };
 
-/** Wat de gezagsbron zei en wat er over de andere ouder is vastgelegd; alleen lezen, ook voor de jeugdbesluitvormer. */
-export function Gezagsgegevens({ zaak }: { zaak: Pick<Jeugdzaak, 'gezag' | 'andereOuder'> }) {
+/** Waarom het besluit nog niet kan worden vastgesteld, in het blok "Eerst nodig" en bij de jeugdbesluitvormer. */
+export const andereOuderHoudtTegen = (reden: keyof typeof HOUDT_TEGEN): string =>
+  `${HOUDT_TEGEN[reden]} Het besluit kan pas worden vastgesteld als is vastgelegd dat er geen bezwaar is gebleken.`;
+
+/**
+ * Wat de gezagsbron zei en wat er over de andere ouder is vastgelegd; alleen lezen, ook voor de jeugdbesluitvormer. Bij de consulent
+ * staat wat er tegenhoudt al in het blok "Eerst nodig".
+ */
+export function Gezagsgegevens({
+  zaak,
+  metGevolg = true,
+}: {
+  zaak: Pick<Jeugdzaak, 'gezag' | 'andereOuder'>;
+  metGevolg?: boolean;
+}) {
   const { nodig, houdtTegen, uitkomsten } = zaak.andereOuder;
   return (
     <>
@@ -46,18 +56,13 @@ export function Gezagsgegevens({ zaak }: { zaak: Pick<Jeugdzaak, 'gezag' | 'ande
         <dt>Andere ouder nodig voor het besluit</dt>
         <dd>{nodig ? 'ja' : 'nee'}</dd>
       </dl>
-      {zaak.gezag?.inOnderzoek && (
+      {metGevolg && zaak.gezag?.inOnderzoek && (
         <Paragraph>
           Dit gezag is volgens de bron in onderzoek. Zolang dat zo is, kan de ouder in het portaal niets voor dit kind,
           en kan het besluit niet worden vastgesteld.
         </Paragraph>
       )}
-      {houdtTegen !== null && (
-        <Paragraph>
-          {HOUDT_TEGEN[houdtTegen]} Het besluit kan pas worden vastgesteld als is vastgelegd dat er geen bezwaar is
-          gebleken.
-        </Paragraph>
-      )}
+      {metGevolg && houdtTegen !== null && <Paragraph>{andereOuderHoudtTegen(houdtTegen)}</Paragraph>}
       {uitkomsten.length > 0 && (
         <ol className="zaak__verloop" aria-label="Vastgelegd over de andere ouder, de nieuwste eerst">
           {uitkomsten.map((u) => (
@@ -78,40 +83,29 @@ export function Gezagsgegevens({ zaak }: { zaak: Pick<Jeugdzaak, 'gezag' | 'ande
 const ANDERE_OUDER_FORMULIER = 'andere-ouder-formulier';
 const BLOKKADEFORMULIER = 'blokkade-formulier';
 
-export function JeugdGezag({ zaak, onAfloop }: Handelprops) {
+/** Het gezag bij de aanvraag. Houdt de andere ouder het besluit tegen, dan staat de knop in het blok "Eerst nodig". */
+export function JeugdGezag({ zaak, onAfloop, knopStaatBoven }: Handelprops & { knopStaatBoven: boolean }) {
   const { nodig, uitkomsten } = zaak.andereOuder;
-  const [open, zetOpen] = useState(false);
-  const focusNa = useFocusNa();
-  const KNOP = 'andere-ouder-vastleggen';
   return (
     <Kaart variant="overzicht" titel="Gezag">
-      <Gezagsgegevens zaak={zaak} />
-      {zaak.stand === 'in behandeling' && (nodig || uitkomsten.length > 0) && !open && (
-        <Button
-          id={KNOP}
-          purpose="secondary"
-          onClick={() => {
-            zetOpen(true);
-            focusNa(ANDERE_OUDER_FORMULIER);
-          }}
-        >
-          Uitkomst over de andere ouder vastleggen
-        </Button>
-      )}
-      {open && (
-        <AndereOuderFormulier
-          zaak={zaak}
-          onAfloop={(bericht) => {
-            zetOpen(false);
-            onAfloop(bericht);
-          }}
-          onAnnuleren={() => {
-            zetOpen(false);
-            focusNa(KNOP);
-          }}
-        />
-      )}
+      <Gezagsgegevens zaak={zaak} metGevolg={false} />
+      {!knopStaatBoven && (nodig || uitkomsten.length > 0) && <AndereOuderVastleggen zaak={zaak} onAfloop={onAfloop} />}
     </Kaart>
+  );
+}
+
+/** De knop en het formulier voor een uitkomst over de andere ouder; alleen als de aanvraag in behandeling is. */
+export function AndereOuderVastleggen({ zaak, onAfloop }: Handelprops) {
+  return (
+    <Openklapper
+      id="andere-ouder-vastleggen"
+      knop="Uitkomst over de andere ouder vastleggen"
+      formulier={ANDERE_OUDER_FORMULIER}
+      mag={zaak.stand === 'in behandeling'}
+      onAfloop={onAfloop}
+    >
+      {(sluiten) => <AndereOuderFormulier zaak={zaak} {...sluiten} />}
+    </Openklapper>
   );
 }
 
@@ -185,60 +179,36 @@ function AndereOuderFormulier({ zaak, onAfloop, onAnnuleren }: Handelprops & { o
   );
 }
 
-/** Een blokkade: de aanvrager mag in het portaal niets meer voor dit kind, wat de gezagsbron ook zegt (R-039). */
+/** Een blokkade geldt voor het kind, ook bij een andere aanvraag; ze mag dus ook als dit dossier dicht is (R-046). */
+const magBlokkeren = (zaak: Jeugdzaak): boolean => zaak.stand === 'in behandeling' || zaak.stand === 'gesloten';
+
+/**
+ * Een blokkade: de aanvrager mag in het portaal niets meer voor dit kind, wat de gezagsbron ook zegt (R-039). Is er een, dan staat ze
+ * met de knop om haar op te heffen in het blok "Eerst nodig", en deze kaart niet.
+ */
 export function JeugdToegang({ zaak, onAfloop }: Handelprops) {
-  const [open, zetOpen] = useState(false);
-  const focusNa = useFocusNa();
-  const KNOP = 'toegang-aanvrager';
-  const { blokkade } = zaak;
-
-  const klaar: Handelprops['onAfloop'] = (bericht) => {
-    zetOpen(false);
-    onAfloop(bericht);
-  };
-  function annuleer() {
-    zetOpen(false);
-    focusNa(KNOP);
-  }
-
+  if (zaak.blokkade !== null) return null;
   return (
     <Kaart variant="overzicht" titel="Toegang van de ouder">
-      {blokkade === null ? (
-        <Paragraph>Bij elke handeling van de ouder in het portaal beslist de gezagsbron.</Paragraph>
-      ) : (
-        <>
-          <Paragraph>
-            De ouder die aanvroeg is geblokkeerd en kan in het portaal niets meer voor dit kind, ook niet bij een andere
-            aanvraag.
-          </Paragraph>
-          <dl className="uitvoeringsplatform-gegevens">
-            <dt>Reden</dt>
-            <dd>{hoofdletter(blokkade.reden)}</dd>
-            <dt>Sinds</dt>
-            <dd>{tijdstip(blokkade.sinds)}</dd>
-          </dl>
-        </>
-      )}
-      {/* Een blokkade geldt voor het kind, ook bij een andere aanvraag; ze mag dus ook als dit dossier dicht is (R-046). */}
-      {(zaak.stand === 'in behandeling' || zaak.stand === 'gesloten') && !open && (
-        <Button
-          id={KNOP}
-          purpose="secondary"
-          onClick={() => {
-            zetOpen(true);
-            focusNa(BLOKKADEFORMULIER);
-          }}
-        >
-          {blokkade === null ? 'Ouder blokkeren' : 'Blokkade opheffen'}
-        </Button>
-      )}
-      {open &&
-        (blokkade === null ? (
-          <BlokkadeFormulier zaak={zaak} onAfloop={klaar} onAnnuleren={annuleer} />
-        ) : (
-          <Opheffen zaak={zaak} onAfloop={klaar} onAnnuleren={annuleer} />
-        ))}
+      <Paragraph>Bij elke handeling van de ouder in het portaal beslist de gezagsbron.</Paragraph>
+      <Openklapper
+        id="toegang-aanvrager"
+        knop="Ouder blokkeren"
+        formulier={BLOKKADEFORMULIER}
+        mag={magBlokkeren(zaak)}
+        onAfloop={onAfloop}
+      >
+        {(sluiten) => <BlokkadeFormulier zaak={zaak} {...sluiten} />}
+      </Openklapper>
     </Kaart>
+  );
+}
+
+export function BlokkadeOpheffen({ zaak, onAfloop }: Handelprops) {
+  return (
+    <Openklapper id="toegang-aanvrager" knop="Blokkade opheffen" mag={magBlokkeren(zaak)} onAfloop={onAfloop}>
+      {(sluiten) => <Opheffen zaak={zaak} {...sluiten} />}
+    </Openklapper>
   );
 }
 

@@ -1,13 +1,10 @@
-import { Button } from '@nl-design-system-candidate/button-react';
-import '@nl-design-system-candidate/button-css/button.css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { type FormEvent, useState } from 'react';
 import { isVastgesteld, type Jeugdzaak, WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from './bff/jeugd';
 import { legWoonplaatsVast } from './bff/jeugdhandeling';
-import { useFocusNa } from './focus-na';
-import { type Handelprops, hoofdletter, Knoppen, useHandeling } from './Jeugdhandeling';
+import { type Handelprops, hoofdletter, Knoppen, Openklapper, useHandeling } from './Jeugdhandeling';
 import { waaromNietVaststellen } from './jeugdeisen';
 import { tijdstip } from './opmaak';
 
@@ -22,6 +19,10 @@ const GRONDEN: Record<Grond, string> = {
   'inschrijving van de moeder bij de geboorte': 'De inschrijving van de moeder bij de geboorte',
   'werkelijk verblijf': 'Waar het kind werkelijk verblijft',
 };
+
+/** Waarom het besluit nog niet kan, in het blok "Eerst nodig" en bij de jeugdbesluitvormer. */
+export const woonplaatsHoudtTegen = (reden: NonNullable<Jeugdzaak['woonplaats']['houdtTegen']>): string =>
+  `${waaromNietVaststellen(reden)} Zo kan het besluit niet worden aangeboden.`;
 
 /** Alleen lezen, voor de consulent en de jeugdbesluitvormer. */
 export function Woonplaatsgegevens({ woonplaats }: Pick<Jeugdzaak, 'woonplaats'>) {
@@ -38,51 +39,38 @@ export function Woonplaatsgegevens({ woonplaats }: Pick<Jeugdzaak, 'woonplaats'>
           <dd>{tijdstip(vastgelegd.vastgelegdOp)}</dd>
         </dl>
       )}
-      {houdtTegen !== null && (
-        <Paragraph>{waaromNietVaststellen(houdtTegen)} Zo kan het besluit niet worden aangeboden.</Paragraph>
-      )}
+      {houdtTegen !== null && <Paragraph>{woonplaatsHoudtTegen(houdtTegen)}</Paragraph>}
     </>
   );
 }
 
 const FORMULIER = 'woonplaats-formulier';
 
-export function JeugdWoonplaats({ zaak, onAfloop }: Handelprops) {
-  const [open, zetOpen] = useState(false);
-  const focusNa = useFocusNa();
-  const KNOP = 'woonplaats-vastleggen';
-  function openFormulier() {
-    zetOpen(true);
-    focusNa(FORMULIER);
-  }
+/** De vastgelegde woonplaats. Houdt ze het besluit tegen, of ontbreekt ze, dan staat dat met de knop in het blok "Eerst nodig". */
+export function JeugdWoonplaats({ zaak, onAfloop, knopStaatBoven }: Handelprops & { knopStaatBoven: boolean }) {
+  if (zaak.woonplaats.vastgelegd === null) return null;
   return (
     <Kaart variant="overzicht" titel="Woonplaats van het kind">
-      {zaak.intrekking === null ? (
-        <Woonplaatsgegevens woonplaats={zaak.woonplaats} />
-      ) : (
-        // Er komt geen besluit meer dat de woonplaats kan tegenhouden (R-049).
-        <Woonplaatsgegevens woonplaats={{ ...zaak.woonplaats, houdtTegen: null }} />
-      )}
-      {zaak.intrekking !== null && zaak.woonplaats.vastgelegd === null && <Paragraph>Niet vastgelegd.</Paragraph>}
-      {zaak.stand === 'in behandeling' && !isVastgesteld(zaak.besluit) && !open && (
-        <Button id={KNOP} purpose="secondary" onClick={openFormulier}>
-          {zaak.woonplaats.vastgelegd === null ? 'Woonplaats vastleggen' : 'Woonplaats opnieuw vastleggen'}
-        </Button>
-      )}
-      {open && (
-        <WoonplaatsFormulier
-          zaak={zaak}
-          onAfloop={(bericht) => {
-            zetOpen(false);
-            onAfloop(bericht);
-          }}
-          onAnnuleren={() => {
-            zetOpen(false);
-            focusNa(KNOP);
-          }}
-        />
+      <Woonplaatsgegevens woonplaats={{ ...zaak.woonplaats, houdtTegen: null }} />
+      {!knopStaatBoven && zaak.intrekking === null && !isVastgesteld(zaak.besluit) && (
+        <WoonplaatsVastleggen zaak={zaak} onAfloop={onAfloop} />
       )}
     </Kaart>
+  );
+}
+
+/** De knop en het formulier voor de woonplaats; alleen als de aanvraag in behandeling is. */
+export function WoonplaatsVastleggen({ zaak, onAfloop }: Handelprops) {
+  return (
+    <Openklapper
+      id="woonplaats-vastleggen"
+      knop={zaak.woonplaats.vastgelegd === null ? 'Woonplaats vastleggen' : 'Woonplaats opnieuw vastleggen'}
+      formulier={FORMULIER}
+      mag={zaak.stand === 'in behandeling'}
+      onAfloop={onAfloop}
+    >
+      {(sluiten) => <WoonplaatsFormulier zaak={zaak} {...sluiten} />}
+    </Openklapper>
   );
 }
 

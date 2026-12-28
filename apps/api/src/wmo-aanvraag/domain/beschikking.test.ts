@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
@@ -103,6 +104,18 @@ describe('R-030 de beschikking als momentopname', () => {
       mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
       verslag: { versie: 1, verstrektOp: '2027-02-01T09:00:00.000Z' },
     });
+  });
+
+  // Uit een oude beschikking is met de sjabloonversie terug te vinden welke vaste tekst toen gold (AUD-073). Faalt deze test, dan is de
+  // tekst veranderd: geef SJABLOONVERSIE een nieuwe waarde en zet die er hier bij. Een bestaande regel verandert nooit.
+  it('de vaste tekst verandert niet zonder een nieuwe sjabloonversie', () => {
+    const vastgelegd: Record<string, string> = { '2026-12': '954cf25a952db94e' };
+    const { sjabloonversie = '', ...tekst } = stelBeschikkingOp(vast(), INHOUD, kalenderdatum('2027-02-15')) ?? {};
+    const controlegetal = createHash('sha256')
+      .update(JSON.stringify(Object.entries(tekst).sort()))
+      .digest('hex')
+      .slice(0, 16);
+    expect(controlegetal).toBe(vastgelegd[sjabloonversie]);
   });
 
   it('de ondertekening noemt de functie en het college; er is geen veld voor een medewerker (GC-156)', () => {

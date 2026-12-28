@@ -14,6 +14,21 @@ PORTAAL=https://localhost:5174
 KEYCLOAK=https://keycloak.localhost:8443
 
 fout() { echo "FOUT: $1" >&2; exit 1; }
+
+# Maakt $STAAT leeg voor af.sh en op.sh: sleutels, certificaten, geheimen en SBOM's weg. Een back-up wist hij nooit (AUD-008):
+# die staat standaard in $STAAT/back-ups, en met het cluster weg is hij het enige wat er van de gegevens over is.
+# rmdir haalt alleen een lege map weg; blijft er iets staan, ook een symlink, dan blijft het staan. Getest in
+# scripts/ci/test-cluster-af.sh.
+wis_staat() {
+  rmdir "$STAAT/back-ups" 2>/dev/null || true
+  if [ -e "$STAAT/back-ups" ]; then
+    find "$STAAT/" -mindepth 1 -maxdepth 1 ! -name back-ups -exec rm -rf {} +
+    echo "LET OP: de back-ups in $STAAT/back-ups blijven staan. Ze bevatten alle gegevens van een gemeente en zijn niet"
+    echo "        versleuteld. Niet meer nodig? Gooi ze zelf weg: rm -r '$STAAT/back-ups'"
+  else
+    rm -rf "$STAAT"
+  fi
+}
 k() { kubectl --context "$CONTEXT" "$@"; }
 
 # Keycloak-beheer via de Admin REST API, met de CA van het cluster. kc gebruikt $beheertoken.
@@ -167,9 +182,10 @@ controleer_back_upmap() { # map
 }
 
 # De kortlevende herstelpod (ADR-0021, aanvulling 2026-11-14). Het image van deploy/api, op digest; de pod krijgt de
-# secrets, de volumes en de securityContext van de Job migratie (beheerrol, ADR-0012), maar niet de sleutel van de
-# objectopslag: een herstel zet alleen de database terug (ADR-0030). Met enableServiceLinks: false (LES-0004) en
-# het label app.kubernetes.io/name: herstel voor de NetworkPolicy: alleen naar postgres.
+# secrets, de volumes en de securityContext van de Job migratie (beheerrol, ADR-0012), maar niet de sleutel beheer
+# van de objectopslag: een herstel zet alleen de database terug (ADR-0030). Wel de sleutel die alleen het
+# vernietigingsregister leest (ADR-0041, aanvulling 2026-12-24). Met enableServiceLinks: false (LES-0004) en het label
+# app.kubernetes.io/name: herstel voor de NetworkPolicy: alleen naar postgres en de objectopslag.
 api_image() { # het image van deploy/api, alleen op digest
   local image
   image=$(k -n "$NS" get deploy/api -o jsonpath='{.spec.template.spec.containers[?(@.name=="api")].image}') ||
@@ -186,6 +202,8 @@ herstelpod_overrides() { # podnaam, image, argumenten als JSON-lijst; geeft de p
         | .automountServiceAccountToken = false
         | .containers = [ $c | .name = $naam | .image = $image | .args = $args
           | .envFrom = [ .envFrom[] | select(.secretRef.name != "objectopslag-beheer") ]
+          | .env = [ { name: "OBJECTOPSLAG_REGISTER_PASSWORD",
+              valueFrom: { secretKeyRef: { name: "objectopslag-register", key: "OBJECTOPSLAG_REGISTER_PASSWORD" } } } ]
           | .stdin = true | .stdinOnce = true | .tty = false ])
     }' || fout "geen Job migratie om de herstelpod op te baseren"
 }
@@ -215,4 +233,21 @@ vernietigpod_overrides() { # podnaam, image, argumenten als JSON-lijst, gemeente
                 else [] end))
           | .stdin = true | .stdinOnce = true | .tty = false ])
     }' || fout "geen Job migratie om de pod van vernietig.sh op te baseren"
+}
+
+# Draait een kortlevende pod tot hij klaar is en geeft zijn log. Zonder `run -i`: een opdracht van node is in een oogwenk
+# klaar, en dan kan kubectl de uitvoer missen voordat het zich aan de pod hangt (PR 511: de tweede pod gaf niets). Dus
+# starten, wachten tot hij klaar is en de log lezen.
+pod_uitvoer() { # naam van de pod, zijn overrides als JSON (herstelpod_overrides of vernietigpod_overrides)
+  local pod="$1" uitvoer fase
+  k -n "$NS" run "$pod" --restart=Never --image="$(api_image)" --override-type=strategic \
+    --overrides="$(jq -c '.spec.containers[0] |= (.stdin = false | .stdinOnce = false)' <<<"$2")" >/dev/null 2>&1 || true
+  k -n "$NS" wait --for=jsonpath='{.status.phase}'=Succeeded "pod/$pod" --timeout=60s >/dev/null 2>&1 || true
+  uitvoer=$(k -n "$NS" logs "pod/$pod" 2>&1 || true)
+  fase=$(k -n "$NS" get pod "$pod" -o jsonpath='{.status.phase}' 2>&1 || true)
+  k -n "$NS" delete pod "$pod" --wait=false >/dev/null 2>&1 || true
+  if [ "$fase" != Succeeded ] || [ -z "$uitvoer" ]; then
+    echo "  (pod $pod; fase: $fase; log: $(printf '%s' "$uitvoer" | tail -n 3 | tr '\n' ' '))" >&2
+  fi
+  printf '%s\n' "$uitvoer"
 }

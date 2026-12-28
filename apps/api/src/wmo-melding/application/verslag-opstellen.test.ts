@@ -5,6 +5,7 @@ import type { Onderwerp } from '../domain/verslag.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
 import { ConceptBijwerken, ConceptInzien } from './verslag-opstellen.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 
 // R-012: het concept van het verslag (ADR-0028). Synthetische gegevens [A].
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
@@ -15,11 +16,18 @@ const NU = '2026-10-19T12:00:00.000Z';
 function opzet() {
   const opslag = new GeheugenVerslagopslag();
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   return {
     opslag,
-    inzien: new ConceptInzien(opslag),
+    inzien: new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')),
     bijwerken: new ConceptBijwerken(
       opslag,
       () => NU,
@@ -41,7 +49,7 @@ const handelingen = (opslag: GeheugenVerslagopslag) =>
   opslag.audit.map((a) => [a.regel.handeling, a.regel.objecttype, a.regel.objectId, a.regel.doel]);
 
 describe('R-012 het concept van het verslag', () => {
-  it('nog geen verslag: de zeven onderwerpen met wettekst, leeg, zonder auditregel', async () => {
+  it('nog geen verslag: de zeven onderwerpen met wettekst, leeg, en een auditregel op de melding (R-052)', async () => {
     const { opslag, inzien } = opzet();
 
     const concept = await inzien.inzien(C15, 'M-1');
@@ -50,7 +58,7 @@ describe('R-012 het concept van het verslag', () => {
     expect(concept.onderwerpen.map((o) => o.letter)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
     expect(concept.onderwerpen[0]?.wettekst).toBe('de behoeften, persoonskenmerken en de voorkeuren van de cliënt;');
     expect(concept.onderwerpen.every((o) => o.inhoud === null && o.nietVanToepassingReden === null)).toBe(true);
-    expect(opslag.audit).toEqual([]);
+    expect(handelingen(opslag)).toEqual([['raadplegen', 'melding', 'M-1', 'onderzoek']]);
   });
 
   it('bijwerken maakt het verslag aan, vervangt het hele concept en schrijft één auditregel', async () => {

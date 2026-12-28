@@ -6,11 +6,12 @@ import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js'
 import type { Verzendopslag, Verzendtransacties } from '../../application/ketenverzender.js';
 import { AANLEIDINGEN_RETOURTAAK } from '../../../wmo-melding/domain/taak.js';
 import { opnieuwAlsTransportfoutVoor, UITKOMSTEN_POGING } from '../../../berichtenverkeer/domain/verzending.js';
+import { neemSlot } from '../../../berichtenverkeer/adapters/database/slot.js';
 
 // De uitgaande wachtrij voor de verzender (R-033, R-032; ADR-0038, optie 2A en 4A; migratie 0032). Draait als de rol
 // ketenverzender_<gemeente>: de wachtrij en de toewijzing lezen, een poging, een retourbericht en een auditregel
-// toevoegen, en een taak `retourbericht` (migratie 0034 en 0064). Twee verzenders tegelijk: elk bericht pas na pg_try_advisory_xact_lock; wie het slot niet krijgt, slaat
-// het bericht over. De unieke index op de poging `aangenomen` en de sleutel van het retourbericht vangen de rest.
+// toevoegen, en een taak `retourbericht` (migratie 0034 en 0064). Wijzigen kan alleen een poging die nog geen uitkomst heeft, één keer
+// (migratie 0072). Twee verzenders tegelijk: elk bericht pas na een eigen slot; wie het slot niet krijgt, slaat het bericht over. De unieke index op de poging `aangenomen` en de sleutel van het retourbericht vangen de rest.
 
 /** [P] Hoogstens zoveel berichten per gemeente per ronde, per soort werk; de rest volgt in de volgende ronde. */
 export const PER_RONDE = 100;
@@ -87,6 +88,16 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verzendopslag
     voegPogingToe: async (poging) => {
       await trx.insertInto('verzendpoging').values(poging).execute();
     },
+    legUitkomstVast: async (bericht, volgnummer, uitkomst) => {
+      const { numUpdatedRows } = await trx
+        .updateTable('verzendpoging')
+        .set({ uitkomst })
+        .where('bericht', '=', bericht)
+        .where('volgnummer', '=', volgnummer)
+        .where('uitkomst', '=', 'onbekend')
+        .executeTakeFirstOrThrow();
+      if (numUpdatedRows !== 1n) throw new Error('Geen verzendpoging zonder uitkomst om vast te leggen');
+    },
     voegRetourberichtToe: async (retour) => {
       await trx
         .insertInto('retourbericht')
@@ -105,6 +116,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verzendopslag
     },
   };
 }
+
+/** De naam van het slot op één bericht (KB-T1). */
+export const slotOpBericht = (bericht: string): string => `uitgaand bericht:${bericht}`;
 
 export class VerzendOpslag implements Verzendtransacties {
   readonly #databases: GemeenteDatabases;
@@ -171,14 +185,13 @@ export class VerzendOpslag implements Verzendtransacties {
     gemeente: GemeenteId,
     bericht: string,
     werk: (opslag: Verzendopslag) => Promise<T>,
+    wacht = false,
   ): Promise<T | undefined> {
     return this.#databases
       .voor(gemeente)
       .transaction()
       .execute(async (trx) => {
-        const { rows } = await sql<{ slot: boolean }>`
-          select pg_try_advisory_xact_lock(hashtextextended(${`uitgaand bericht:${bericht}`}, 0)) as slot`.execute(trx);
-        return rows[0]?.slot ? werk(opslagIn(trx, gemeente)) : undefined;
+        return (await neemSlot(trx, slotOpBericht(bericht), wacht)) ? werk(opslagIn(trx, gemeente)) : undefined;
       });
   }
 }

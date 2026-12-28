@@ -1,0 +1,44 @@
+# Elke week een proef met veel gegevens en een storing (AUD-051; ADR-0006 en ADR-0021, aanvulling 2026-12-25). Niet op een pull
+# request: de proef zoekt wat met de jaren trager wordt, en dat hoeft niet bij elke wijziging. De harde grens is 20 minuten. De
+# logica staat in scripts/ci/ (ADR-0008).
+name: volume
+
+on:
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: volume
+  cancel-in-progress: true
+
+jobs:
+  volume:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Dependencies installeren
+        run: pnpm install --frozen-lockfile
+      # De API leest de XSD's van iWmo en iJw bij de start. De cache is dezelfde als in ci.yml.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            apps/api/iwmo-xsd/iwmo-3.2-xsd.zip
+            apps/api/ijw-xsd
+          key: ketenxsd-${{ hashFiles('scripts/ci/iwmo-xsd.sh', 'scripts/ci/ijw-xsd.sh') }}
+      - name: XSD's van iWmo en iJw
+        run: bash scripts/ci/iwmo-xsd.sh && bash scripts/ci/ijw-xsd.sh
+      - name: API bouwen
+        run: pnpm --filter @uitvoeringsplatform/api... build
+      - name: Veel gegevens en een storing
+        run: bash scripts/ci/test-volume.sh

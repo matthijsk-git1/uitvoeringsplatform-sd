@@ -139,3 +139,16 @@ beschikking en de audit via wat `wmo-melding`, `wmo-aanvraag` en `audit` aanbied
 Jeugd bewaart een dossier twintig jaar (B-052, 8.1.2; R-046 van jeugd). `bewaarcategorie` heeft daarom een kolom `domein` (migratie 0053), met één
 categorie per domein en resultaat. Een domein neemt nooit de termijn van een ander over: zonder eigen rij is er geen categorie. Voor de Wmo
 verandert er niets. De afleiding uit de audit (optie 2A) is dezelfde.
+
+## Aanvulling 2026-12-27: drie resultaten en een termijn in weken voor Inkomen
+
+- Status: besloten door Matthijs op 2026-12-27 (kaart: "Ja, in dezelfde tabel").
+- [F] De selectielijst geeft voor een uitkering of inkomensvoorziening per resultaat een eigen termijn: verstrekt tien jaar (8.1), geweigerd vijf jaar (8.2), en afgebroken in het sociaal domein zes weken (8.4.1; B-052).
+- [P] **`bewaarcategorie` krijgt een kolom `bewaartermijn_weken`**, en bij Inkomen zijn ook de resultaten `afgewezen` en `afgebroken` mogelijk (migratie 0110). Een rij heeft een termijn in jaren of in weken, nooit allebei.
+- [P] Voor de Wmo en Jeugd verandert er niets: de database laat daar alleen `verstrekt` toe, en alleen jaren.
+- [P] Bij Inkomen begint de termijn bij het sluiten van het dossier (R-071 van inkomen), en niet bij de laatste wijziging in de audit (optie 2A). Na het sluiten kan er niets veranderen zonder dat het dossier weer opengaat.
+- [P] Een inrichtingsbestand noemt voor Inkomen precies drie categorieën, of geen als de gemeente dit domein niet gebruikt.
+- Alternatief: een eigen tabel voor Inkomen. Niet gekozen: de gemeente zou termijnen dan op twee plekken bijhouden, terwijl een nieuw selectiebesluit voor alles tegelijk geldt.
+- Alternatief: de weken omrekenen naar dagen of een deel van een jaar. Niet gekozen: dan staat er iets anders dan in de selectielijst.
+- Negatief: het nummer is de sleutel van de tabel. Krijgt de Wmo later ook een categorie 8.2, dan moet de sleutel het domein erbij krijgen.
+- Negatief: een termijn die pas later ingaat, is niet vooraf klaar te zetten. Een nieuw selectiebesluit voert de gemeente in op de dag dat het geldt.

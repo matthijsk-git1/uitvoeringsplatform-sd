@@ -28,7 +28,7 @@ back-up van de objectopslag, de back-up versleutelen, Haven).
 
 | ID | Onderdeel | Hoe bereikbaar | Waar het staat |
 | --- | --- | --- | --- |
-| G1 | De host: `$STAAT` (standaard `$TMPDIR/uitvoeringsplatform-cluster`, map 700) met sleutels, certificaten en SBOM's | Alleen de eigenaar van de map | `scripts/cluster/op.sh`; weg met `pnpm cluster:af` (`af.sh`) |
+| G1 | De host: `$STAAT` (standaard `$TMPDIR/uitvoeringsplatform-cluster`, map 700) met sleutels, certificaten en SBOM's | Alleen de eigenaar van de map | `scripts/cluster/op.sh`; weg met `pnpm cluster:af` (`af.sh`), behalve de back-ups in `back-ups/` (I7 in `verslag.md`) |
 | G2 | Registry `registry:3.1.2` op digest | `127.0.0.1:5001`, http, zonder authenticatie; in het Docker-netwerk `kind` als `uitvoeringsplatform-registry:5000` | `infra/kind/registry/compose.yml`; containerd via `hosts.toml` in `op.sh` |
 | G3 | Fulcio en de TSA | `127.0.0.1:5555` en `127.0.0.1:3004`, http; ook op het netwerk `kind` | `infra/kind/sigstore/compose.yml`; ADR-0023, aanvulling 2026-10-20 |
 | G4 | Flux (source- en kustomize-controller) | Haalt een OCI-artefact van `infra/` uit de registry (`insecure: true`, interval 1 minuut, op een tag) | `infra/flux/lokaal-basis.yaml`, `lokaal-platform.yaml` |
@@ -108,7 +108,7 @@ Bij elke [A] die over de uitrol gaat: klopt ze in het cluster?
 | `werkvoorraad.md` D1 | Wie 1000 pogingen openzet, blokkeert het inloggen | [F] Achter nginx telt het adres dat nginx doorgeeft (`VERTROUWDE_PROXY_HOPS=1`), getest in `controleer-inloglimiet.sh`. De [Q] over een loadbalancer vóór nginx blijft |
 | `werkvoorraad.md` E5 | `kube-system`, `flux-system`, `cosign-system` vallen erbuiten; kubectl-beheer kan alles | [F] Klopt; zie CL23. Ook Flux kan de regels vervangen, via het artefact (CL4) |
 | `werkvoorraad.md`, "Buiten dit model" | Een beheerder van Keycloak of de database kan alles | [F] Klopt, en in het cluster is de beheerder van Keycloak ook de beheerder van de bouwidentiteit (CL1) |
-| `documenten.md` DOC2 | De beheersleutel kan de lock omzeilen | [F] In het cluster heeft alleen de migratie de beheersleutel (Secret `objectopslag-beheer`); de herstelpod niet |
+| `documenten.md` DOC2 | De beheersleutel kan de lock omzeilen | [F] In het cluster hebben alleen de migratie en, bij een echte run, de pod van `vernietig.sh` de beheersleutel (Secret `objectopslag-beheer`); de herstelpod niet: die heeft een sleutel die alleen het vernietigingsregister leest |
 | `documenten.md` DOC3 | Lokaal (compose) S3 zonder TLS | [F] In het cluster https op 8443; de poort zonder TLS (8333) luistert in de pod, maar de NetworkPolicy laat alleen 8443 door |
 | `documenten.md` DOC4 | In het cluster begrenst nginx de body al | [F] Klopt (`client_max_body_size`), getest met `vol-verslag` in `cluster:specificaties` |
 | `kennisgeving.md` KG4, KG7 | Lokaal (compose) zonder TLS en zonder wachtwoord | [F] In het cluster SMTP alleen met TLS; de webinterface alleen via `port-forward` (CL14) |

@@ -26,12 +26,15 @@ import type { Aanbieding, AangenomenBericht, Keten } from './keten.js';
 // - Elke poging is een rij en een auditregel van de systeemactor `ketenverzender`, met het doel van het domein. De
 //   verstrekking telt pas als het bericht is aangenomen (GC-167): die regel heet `verstrekken aan aanbieder`; een
 //   transportfout `verstrekken aan aanbieder mislukt`.
+// - De poging staat vast vóór het aanbieden, in een eigen transactie: een rij met de uitkomst `onbekend` en de auditregel
+//   `verstrekken aan aanbieder begonnen` (AUD-044, GC-231). Pas daarna gaat het bericht weg, en dan volgt de uitkomst. Mislukt dat
+//   laatste, dan blijft `onbekend` staan en ziet de consulent dat bij de zaak.
 // - Een retourbericht wordt eerst getoetst op het formaat en moet bij het bericht horen (KB-S2, KB-T3). Bewaard
 //   worden alleen de uitkomst, de retourcodes en het kenmerk van het retourbericht, nooit de cliënt erin (KB-I7).
 //   Het verwerken schrijft een auditregel `retourbericht verwerken` (K6).
 // - De reden van een transportfout of van een geweigerd retourbericht komt niet in de database, de audit of de
 //   log: ze kan gegevens uit het bericht bevatten (KB-I3).
-// [A] Mislukt de transactie nadat de keten het bericht aannam, dan gaat het bij de volgende ronde nog eens, met
+// [A] Mislukt de transactie nadat de keten het bericht aannam, dan gaat het na de wachttijd nog eens, met
 // dezelfde identificatie; de keten keurt een dubbele af (TR056).
 // - Een afkeurend retourbericht wordt meteen een taak, in dezelfde transactie. Is een bericht na de retourtermijn, gerekend
 //   vanaf zijn dagtekening, nog door geen keten aangenomen (alleen transportfouten), dan een taak `niet verzonden` met de
@@ -87,6 +90,8 @@ export interface Verzendopslag {
   pogingen(bericht: string): Promise<Verzendpoging[]>;
   heeftRetourbericht(bericht: string): Promise<boolean>;
   voegPogingToe(poging: NieuwePoging): Promise<void>;
+  /** De uitkomst van een poging die nog `onbekend` is; één keer, daarna staat ze vast. */
+  legUitkomstVast(bericht: string, volgnummer: number, uitkomst: Aanbieding): Promise<void>;
   voegRetourberichtToe(retour: NieuwRetourbericht): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
@@ -96,8 +101,16 @@ export interface Verzendtransacties<O extends Verzendopslag> {
   teVersturen(gemeente: GemeenteId, nu: string, opnieuwNaSeconden: number): Promise<string[]>;
   /** De berichten die zijn aangenomen en nog geen retourbericht hebben, oudste eerst, hoogstens een vast aantal. */
   wachtendOpRetour(gemeente: GemeenteId): Promise<string[]>;
-  /** Werk in een transactie met een slot op het bericht; undefined als een andere verzender het slot heeft. */
-  metSlot<T>(gemeente: GemeenteId, bericht: string, werk: (opslag: O) => Promise<T>): Promise<T | undefined>;
+  /**
+   * Werk in een transactie met een slot op het bericht; undefined als een andere verzender het slot heeft. Met `wacht` wacht het op het
+   * slot in plaats van het bericht over te slaan.
+   */
+  metSlot<T>(
+    gemeente: GemeenteId,
+    bericht: string,
+    werk: (opslag: O) => Promise<T>,
+    wacht?: boolean,
+  ): Promise<T | undefined>;
 }
 
 /** Wat een domein aan het verzendproces levert (ADR-0044, optie 1A). */
@@ -141,7 +154,13 @@ export interface Verzendinstellingen {
   readonly timeoutMs?: number;
 }
 
-type Verzenduitkomst = { readonly poging: UitkomstPoging; readonly taak: boolean } | 'tegengehouden';
+type Verzenduitkomst = { readonly poging: Aanbieding; readonly taak: boolean } | 'tegengehouden';
+/** Een poging die vastligt en nog moet gebeuren. */
+interface BegonnenPoging {
+  readonly volgnummer: number;
+  readonly bericht: BerichtInWachtrij;
+  readonly inhoud: string;
+}
 type Retouruitkomst = UitkomstRetour | 'geweigerd' | 'uitgebleven' | 'geweigerd en uitgebleven';
 
 export class Verzendproces<O extends Verzendopslag> {
@@ -180,7 +199,7 @@ export class Verzendproces<O extends Verzendopslag> {
     const bijVersturen = await perBericht(
       await transacties.teVersturen(gemeente, nu, this.#opnieuwNaSeconden),
       async (id) => {
-        const uitkomst = await metSlot(id, (opslag) => this.#verstuur(gemeente, id, nu, opslag));
+        const uitkomst = await this.#verstuur(gemeente, id, nu);
         if (uitkomst === undefined) return;
         if (uitkomst === 'tegengehouden') {
           tegengehouden += 1;
@@ -236,7 +255,21 @@ export class Verzendproces<O extends Verzendopslag> {
     };
   }
 
-  async #verstuur(gemeente: GemeenteId, id: string, nu: string, opslag: O): Promise<Verzenduitkomst | undefined> {
+  /** Eerst vastleggen dat de poging begint, en pas als dat vaststaat het bericht aanbieden (AUD-044). */
+  async #verstuur(gemeente: GemeenteId, id: string, nu: string): Promise<Verzenduitkomst | undefined> {
+    const { transacties } = this.#domein;
+    const begonnen = await transacties.metSlot(gemeente, id, (opslag) => this.#begin(gemeente, id, nu, opslag));
+    if (begonnen === undefined || begonnen === 'tegengehouden') return begonnen;
+    // Hier wachten op het slot: wie het nu heeft, is snel klaar, en overslaan zou een poging zonder uitkomst achterlaten.
+    return transacties.metSlot(gemeente, id, (opslag) => this.#biedAan(gemeente, begonnen, nu, opslag), true);
+  }
+
+  async #begin(
+    gemeente: GemeenteId,
+    id: string,
+    nu: string,
+    opslag: O,
+  ): Promise<BegonnenPoging | 'tegengehouden' | undefined> {
     const bericht = await opslag.bericht(id);
     if (bericht === undefined) return undefined;
     const pogingen = await opslag.pogingen(id);
@@ -245,17 +278,34 @@ export class Verzendproces<O extends Verzendopslag> {
     const inhoud = await opslag.inhoud(id);
     if (inhoud === undefined) throw new Error('Een te versturen bericht zonder inhoud in de database');
 
-    let uitkomst: Aanbieding;
-    try {
-      uitkomst = await this.#binnenDeTijd(
-        this.#domein.keten.biedAan(gemeente, { id, identificatie: bericht.identificatie, inhoud }),
-      );
-    } catch {
-      // Bewust zonder de fout: die kan gegevens uit het bericht bevatten (KB-I3).
-      uitkomst = 'transportfout';
+    const volgnummer = volgendVolgnummer(pogingen);
+    await opslag.voegPogingToe({ bericht: id, volgnummer, tijdstip: nu, uitkomst: 'onbekend' });
+    await opslag.schrijfAudit(this.#auditregel('verstrekken aan aanbieder begonnen', id));
+    return { volgnummer, bericht, inhoud };
+  }
+
+  async #biedAan(
+    gemeente: GemeenteId,
+    { volgnummer, bericht: { id, identificatie, dagtekening }, inhoud }: BegonnenPoging,
+    nu: string,
+    opslag: O,
+  ): Promise<Verzenduitkomst | undefined> {
+    // Tussen de twee transacties kan een andere verzender het bericht na de wachttijd hebben overgenomen; dan is het van hem.
+    const pogingen = await opslag.pogingen(id);
+    if (pogingen.length !== volgnummer || pogingen.at(-1)?.uitkomst !== 'onbekend') return undefined;
+
+    // Trok de consulent het bericht intussen in, dan gaat het niet weg (R-044 van jeugd).
+    const ingetrokken = (await opslag.bericht(id)) === undefined;
+    let uitkomst: Aanbieding = 'transportfout';
+    if (!ingetrokken) {
+      try {
+        uitkomst = await this.#binnenDeTijd(this.#domein.keten.biedAan(gemeente, { id, identificatie, inhoud }));
+      } catch {
+        // Een transportfout. Bewust zonder de fout: die kan gegevens uit het bericht bevatten (KB-I3).
+      }
     }
 
-    await opslag.voegPogingToe({ bericht: id, volgnummer: volgendVolgnummer(pogingen), tijdstip: nu, uitkomst });
+    await opslag.legUitkomstVast(id, volgnummer, uitkomst);
     await opslag.schrijfAudit(
       this.#auditregel(
         uitkomst === 'aangenomen' ? 'verstrekken aan aanbieder' : 'verstrekken aan aanbieder mislukt',
@@ -265,7 +315,7 @@ export class Verzendproces<O extends Verzendopslag> {
     // R-032: nog door geen keten aangenomen na de retourtermijn, gerekend vanaf de dagtekening van het bericht: een
     // taak, zodat iemand het merkt. De verzender blijft het bericht aanbieden.
     const taak =
-      uitkomst === 'aangenomen' ? false : await this.#taakBijNietVerzonden(id, bericht.dagtekening, nu, opslag);
+      uitkomst === 'aangenomen' || ingetrokken ? false : await this.#taakBijNietVerzonden(id, dagtekening, nu, opslag);
     return { poging: uitkomst, taak };
   }
 

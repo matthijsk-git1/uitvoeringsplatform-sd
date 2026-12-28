@@ -8,6 +8,7 @@ export const schema = jeugdzaakSchema;
 /** Toegewezen en nog niet opgepakt. */
 export const jeugdzaak: Jeugdzaak = {
   id: 'JA-1',
+  zaaknummer: '2026-000041',
   datumVanOntvangst: '2027-02-08',
   voorziening: 'ambulante jeugdhulp',
   beslissing: {
@@ -15,9 +16,11 @@ export const jeugdzaak: Jeugdzaak = {
     uitleg:
       'De gemeente beslist uiterlijk op 5 april 2027: acht weken na de aanvraag van 8 februari 2027 (Algemene wet bestuursrecht, art. 4:13).',
   },
+  termijn: { status: 'ruim', resterendeDagen: 20 },
   stand: 'toegewezen',
   besluit: 'geen concept',
   taken: [],
+  wachtOp: 'consulent',
   hulpvraag: 'Mijn kind slaapt slecht en wil niet naar school. (synthetisch)',
   kind: { naam: 'Kai Synthetisch', leeftijd: 7, wordtTwaalfOp: null },
   aanvrager: { naam: 'Olga Synthetisch' },
@@ -124,6 +127,7 @@ const openDossier = (...openstaand: Jeugddossier['openstaand']): Jeugddossier =>
 /** Na het besluit, bij gezamenlijk gezag: twee taken die de consulent zelf afsluit. */
 export const jeugdzaakNaHetBesluit: Jeugdzaak = {
   ...jeugdzaakZonderBezwaar,
+  termijn: null,
   besluit: 'bekendgemaakt',
   taken: ['bevoegdheid veranderd', 'bekendmaking aan de andere ouder'],
   woonplaats: jeugdzaakMetWoonplaats.woonplaats,
@@ -134,8 +138,16 @@ export const jeugdzaakNaHetBesluit: Jeugdzaak = {
     stand: 'geaccepteerd',
     redenNietViaBerichtenverkeer: null,
     magOpnieuwVersturen: false,
+    magZelfAfronden: false,
+    afrondingen: [],
     berichten: [
-      { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'geaccepteerd', retourcodes: [] },
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2027-02-22T10:00:00.000Z',
+        stand: 'geaccepteerd',
+        retourcodes: [],
+        uitkomstOnbekendOp: null,
+      },
     ],
   },
 };
@@ -146,6 +158,7 @@ const metToewijzing = (
   dossier: Jeugddossier = openDossier('open taak'),
 ): Jeugdzaak => ({
   ...jeugdzaakMetWoonplaats,
+  termijn: null,
   besluit: 'bekendgemaakt',
   taken,
   toewijzing: {
@@ -154,6 +167,8 @@ const metToewijzing = (
     stand: 'geen bericht',
     redenNietViaBerichtenverkeer: null,
     magOpnieuwVersturen: false,
+    magZelfAfronden: false,
+    afrondingen: [],
     berichten: [],
     ...anders,
   },
@@ -165,7 +180,13 @@ export const jeugdzaakToewijzingAfgekeurd = metToewijzing(['toewijzing: afgekeur
   stand: 'afgekeurd',
   magOpnieuwVersturen: true,
   berichten: [
-    { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'afgekeurd', retourcodes: ['0001'] },
+    {
+      aanleiding: 'bekendmaking',
+      gemaaktOp: '2027-02-22T10:00:00.000Z',
+      stand: 'afgekeurd',
+      retourcodes: ['0001'],
+      uitkomstOnbekendOp: null,
+    },
   ],
 });
 
@@ -180,8 +201,15 @@ export const jeugdzaakToewijzingOpnieuw = metToewijzing(
         gemaaktOp: '2027-02-23T09:30:00.000Z',
         stand: 'klaargezet',
         retourcodes: [],
+        uitkomstOnbekendOp: null,
       },
-      { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'afgekeurd', retourcodes: ['0001'] },
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2027-02-22T10:00:00.000Z',
+        stand: 'afgekeurd',
+        retourcodes: ['0001'],
+        uitkomstOnbekendOp: null,
+      },
     ],
   },
   openDossier('toewijzing onderweg'),
@@ -192,11 +220,63 @@ export const jeugdzaakToewijzingWacht = metToewijzing(
   ['toewijzing: gezagsdrager veranderd'],
   {
     stand: 'klaargezet',
+    magZelfAfronden: true,
     berichten: [
-      { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'klaargezet', retourcodes: [] },
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2027-02-22T10:00:00.000Z',
+        stand: 'klaargezet',
+        retourcodes: [],
+        uitkomstOnbekendOp: null,
+      },
     ],
   },
   openDossier('toewijzing onderweg', 'open taak'),
+);
+
+/** Zoals hierboven, maar van een eerdere poging is niet bekend of het bericht aankwam (AUD-044): de aanbieder kan het al hebben. */
+export const jeugdzaakToewijzingUitkomstOnbekend = metToewijzing(
+  ['toewijzing: gezagsdrager veranderd'],
+  {
+    stand: 'klaargezet',
+    magZelfAfronden: true,
+    berichten: [
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2027-02-22T10:00:00.000Z',
+        stand: 'klaargezet',
+        retourcodes: [],
+        uitkomstOnbekendOp: '2027-02-22T10:01:00.000Z',
+      },
+    ],
+  },
+  openDossier('toewijzing onderweg', 'open taak'),
+);
+
+/** De consulent trok het wachtende bericht in en zei hoe het verder gaat (R-044): geen taak meer, en het dossier kan dicht. */
+export const jeugdzaakToewijzingAfgerond = metToewijzing(
+  [],
+  {
+    stand: 'ingetrokken',
+    afrondingen: [
+      {
+        reden: 'gezagsdrager veranderd',
+        uitkomst: 'hulp op een andere manier toegewezen',
+        toelichting: 'De voogd en de aanbieder spraken telefonisch af wanneer de hulp begint. (synthetisch)',
+        vastgelegdOp: '2027-03-01T13:05:00.000Z',
+      },
+    ],
+    berichten: [
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2027-02-22T10:00:00.000Z',
+        stand: 'ingetrokken',
+        retourcodes: [],
+        uitkomstOnbekendOp: null,
+      },
+    ],
+  },
+  openDossier(),
 );
 
 /** De consulent koos bij het besluit voor geen bericht: de aanbieder hoort het van hem. */
@@ -207,7 +287,13 @@ export const jeugdzaakZonderBericht = metToewijzing(['toewijzing: niet via het b
 const geaccepteerd: Partial<Jeugdtoewijzing> = {
   stand: 'geaccepteerd',
   berichten: [
-    { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'geaccepteerd', retourcodes: [] },
+    {
+      aanleiding: 'bekendmaking',
+      gemaaktOp: '2027-02-22T10:00:00.000Z',
+      stand: 'geaccepteerd',
+      retourcodes: [],
+      uitkomstOnbekendOp: null,
+    },
   ],
 };
 
@@ -231,6 +317,7 @@ const geslotenDossier: Jeugddossier = {
 };
 const gesloten = (zaak: Jeugdzaak, dossier: Jeugddossier = geslotenDossier): Jeugdzaak => ({
   ...zaak,
+  termijn: null,
   stand: 'gesloten',
   dossier,
 });
@@ -249,7 +336,13 @@ export const jeugdzaakLaatAntwoord = gesloten(
   metToewijzing(['retourbericht na sluiten'], {
     stand: 'afgekeurd',
     berichten: [
-      { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'afgekeurd', retourcodes: ['0001'] },
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2027-02-22T10:00:00.000Z',
+        stand: 'afgekeurd',
+        retourcodes: ['0001'],
+        uitkomstOnbekendOp: null,
+      },
     ],
   }),
 );
@@ -260,6 +353,13 @@ export const jeugdzaakBesluitTeVersturen: Jeugdzaak = {
   besluit: 'vastgesteld, nog te versturen',
   taken: ['besluit versturen'],
   instemmingPortaal: false,
+};
+
+/** De jeugdbesluitvormer stuurde het aangeboden besluit terug (R-043, AUD-066): de consulent is aan zet. */
+export const jeugdzaakBesluitTeruggestuurd: Jeugdzaak = {
+  ...jeugdzaakMetWoonplaats,
+  besluit: 'teruggestuurd',
+  taken: ['besluit teruggestuurd'],
 };
 
 /** De ouder trok de aanvraag in (R-049): geen besluit, het dossier dicht zonder categorie, en een bericht in het portaal. */

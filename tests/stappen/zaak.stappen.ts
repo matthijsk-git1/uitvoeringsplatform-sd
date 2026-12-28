@@ -5,14 +5,20 @@ import { meldingVan } from '../dsl/portaal.ts';
 import { dagVanVerstrekken } from '../dsl/verslag.ts';
 import {
   BekijkDeZaak,
+  CliëntInDeZaak,
+  CliëntVolgensDeGemeente,
   HulpvraagInDeZaak,
   HulpvraagVolgensDeGemeente,
   KenmerkenVan,
+  LaatDeCliëntOpEenBekendeLijken,
   LegMeldingVanInwonerVast,
+  LegVastDatHetIemandAndersIs,
+  MogelijkeDubbelen,
   NoemtDeZaak,
   OnderzoekInDeZaak,
   UitersteDatumInDeZaak,
   VerstrekHetVerslagOp,
+  WatVergelekenIs,
 } from '../dsl/zaak.ts';
 import { bekend, laatste, raadpleegdoel } from './gedeeld.ts';
 import { TESTBEHEER } from './serenity.ts';
@@ -66,6 +72,15 @@ Then('ziet zij/hij de hulpvraag bij melding {string}', async (melding: string) =
   );
 });
 
+// R-052: wat de gemeente van de cliënt weet, moet er zijn; anders zou "onbekend" hier ook slagen.
+Then('ziet zij/hij op de zaak de naam en de geboortedatum van {string}', async (inwoner: string) => {
+  const melding = meldingVan(inwoner);
+  const cliënt = await actorCalled(TESTBEHEER).answer(CliëntVolgensDeGemeente(melding));
+  if (cliënt.naam === null || cliënt.geboortedatum === null)
+    throw new Error(`De gemeente kent de naam of de geboortedatum van ${inwoner} niet`);
+  return actorCalled(consulent()).attemptsTo(Ensure.that(CliëntInDeZaak(melding), equals(cliënt)));
+});
+
 Then('ziet zij/hij niets van melding {string}', async (melding: string) => {
   const kenmerken = await actorCalled(TESTBEHEER).answer(KenmerkenVan(melding));
   return actorCalled(consulent()).attemptsTo(Ensure.that(NoemtDeZaak(kenmerken), isFalse()));
@@ -99,3 +114,29 @@ Then('ziet zij/hij dat het onderzoek is uitgevoerd op de dag van het eerste vers
     Ensure.that(OnderzoekInDeZaak(), equals({ dag, binnenTermijn: 'ja' as const })),
   );
 });
+
+// --- Een mogelijke dubbele persoon (R-006, AUD-076) ---
+
+Given('de cliënt van melding {string} lijkt op iemand die de gemeente al kent, op een ander adres', (melding: string) =>
+  actorCalled(TESTBEHEER).attemptsTo(LaatDeCliëntOpEenBekendeLijken(melding)),
+);
+
+When(
+  '{string} vastlegt dat de cliënt van melding {string} iemand anders is, omdat de gegevens verschillen',
+  (naam: string, melding: string) => {
+    laatste.consulent = naam;
+    laatste.melding = melding;
+    return actorCalled(naam).attemptsTo(LegVastDatHetIemandAndersIs(melding, 'gegevens verschillen'));
+  },
+);
+
+Then('zag zij/hij van de ander alleen dat de voornamen gelijk zijn en dat het adres verschilt', () =>
+  actorCalled(consulent()).attemptsTo(
+    Ensure.that(WatVergelekenIs(), equals({ voornamen: 'gelijk', postcode: 'verschilt', huisnummer: 'verschilt' })),
+  ),
+);
+
+Then(
+  'heeft {string} geen open taak meer over een mogelijke dubbele persoon bij melding {string}',
+  (naam: string, melding: string) => actorCalled(naam).attemptsTo(Ensure.that(MogelijkeDubbelen(melding), equals(0))),
+);

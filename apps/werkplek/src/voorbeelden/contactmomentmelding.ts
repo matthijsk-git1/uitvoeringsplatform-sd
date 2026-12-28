@@ -12,6 +12,7 @@ export const schema = geregistreerdSchema;
 export const geregistreerdeMelding: Geregistreerd = {
   contactmoment: contactmomentAanInwoner.id,
   melding: 'e7f6a5b4-c3d2-4e1f-8a0b-c1d2e3f4a5b6',
+  zaaknummer: '2026-000123',
   meldingsdatum: '2026-11-12',
   bevestiging: {
     regel: 'R-008',

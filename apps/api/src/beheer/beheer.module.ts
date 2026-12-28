@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Module } from '@nestjs/common';
 import { leesTeambeheerConfiguratie } from '../gemeente/configuratie.js';
-import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { databasesVanDeApi, type GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { BeheerOpslag } from './adapters/database/beheer-opslag.js';
 import { BeheerController } from './adapters/http/beheer.controller.js';
+import { InrichtingBekijken } from './application/inrichting-bekijken.js';
 import { TeamsBeheren } from './application/teams-beheren.js';
 
 /** De verbindingen als teambeheer_<gemeente> (migratie 0027); alleen voor de beheerroutes (ADR-0035). */
@@ -16,12 +17,18 @@ export const TEAMBEHEER_DATABASES = Symbol('TEAMBEHEER_DATABASES');
   providers: [
     {
       provide: TEAMBEHEER_DATABASES,
-      useFactory: () => new GemeenteDatabases(leesTeambeheerConfiguratie(process.env)),
+      useFactory: () => databasesVanDeApi(leesTeambeheerConfiguratie(process.env)),
     },
     {
       provide: TeamsBeheren,
       inject: [TEAMBEHEER_DATABASES],
       useFactory: (databases: GemeenteDatabases) => new TeamsBeheren(new BeheerOpslag(databases), () => randomUUID()),
+    },
+    {
+      provide: InrichtingBekijken,
+      inject: [TEAMBEHEER_DATABASES],
+      useFactory: (databases: GemeenteDatabases) =>
+        new InrichtingBekijken(new BeheerOpslag(databases), () => new Date().toISOString()),
     },
   ],
 })

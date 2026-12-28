@@ -1,5 +1,5 @@
 import type { Objectenverslag } from '../archief/application/objecten-opruimen.js';
-import type { Rondeverslag } from '../archief/application/vernietigen.js';
+import type { Rondeverslag } from '../archief/application/vernietigronde.js';
 
 // Wat het beheercommando op de opdrachtregel leest en wat het op het scherm zet (R-036; ADR-0041, optie 6A). Alleen
 // nummers van zaken, redenen en aantallen: nooit iets uit een zaak (ADR-0003).
@@ -70,5 +70,13 @@ export function objectenregel(verslag: Objectenverslag): string {
   return (
     `objecten: verwijderd ${aantal(verslag.objecten, 'object', 'objecten')} (${aantal(verslag.versies, 'versie', 'versies')}), ` +
     `verklaring compleet voor ${aantal(verslag.zaken.length, 'zaak', 'zaken')}${mislukt}`
+  );
+}
+
+/** De regel over het vernietigingsregister, na een echte run (AUD-038). `scripts/cluster/vernietig.sh` leest hem. */
+export function registerregel(geschreven: { readonly verklaringen: number; readonly objecten: number }): string {
+  return (
+    `register: bijgewerkt, ${aantal(geschreven.verklaringen, 'verklaring', 'verklaringen')}, ` +
+    `${aantal(geschreven.objecten, 'object wacht', 'objecten wachten')} nog`
   );
 }

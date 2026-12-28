@@ -21,6 +21,7 @@
 #   kennisgever.
 # - Dat het portaal naar de gemeente verwijst en dat de start van de hulp niet bekend is, staat alleen op het scherm; de
 #   componenttests toetsen het. Bij het sluiten staat hier wel tot wanneer bezwaar kan.
+# Aangevuld op 2026-12-24 met twee scenario's over de toewijzing (AUD-027 en AUD-028; GC-229 en GC-230).
 
 Functionaliteit: Jeugdhulp aanvragen voor een kind
   Een ouder met gezag vraagt jeugdhulp aan voor een kind. De gemeente beoordeelt en besluit, en de aanbieder krijgt de
@@ -105,6 +106,21 @@ Functionaliteit: Jeugdhulp aanvragen voor een kind
     Als "Jamila" de toekenning van jeugdhulp vaststelt
     Dan heeft "Karolien" een bericht met het besluit voor "Kyona" en de laatste dag voor bezwaar
     En is het jeugddossier nog open
+
+  # R-043 [P] (AUD-066). GC-232.
+  Scenario: Een besluit over jeugdhulp terugsturen naar de consulent
+    Gegeven "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    Als "Jamila" de toekenning van jeugdhulp terugstuurt met de reden "Leg uit waarom twee uur per week genoeg is"
+    Dan heeft "Jasmijn" bij de aanvraag jeugdhulp een taak "besluit teruggestuurd"
+    En leest "Jasmijn" die reden bij het besluit over jeugdhulp
+    En heeft "Karolien" geen besluit bij de berichten
+
+  # R-043 [P] (AUD-071; ADR-0051, aanvulling 2026-12-25). De weigering bij het vaststellen, en opnieuw aanbieden bij een andere aanbieder: GC-249.
+  Scenario: Een aanbieder van jeugdhulp stopt terwijl het besluit wacht
+    Gegeven "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    Als gemeente "Vlietdorp" vastlegt dat de jeugdhulpaanbieder stopt voordat de hulp ingaat
+    Dan heeft "Jasmijn" bij de aanvraag jeugdhulp een taak "besluit opnieuw aanbieden"
+    En heeft "Karolien" geen besluit bij de berichten
 
   # R-043; B-007 art. 2:10 [F]; ADR-0031, aanvulling 2026-12-22 [P]. V-J14.
   Scenario: De e-mail over het besluit noemt het kind en Jeugd niet
@@ -194,6 +210,21 @@ Functionaliteit: Jeugdhulp aanvragen voor een kind
     Dan heeft de jeugdhulpaanbieder een tweede bericht met hetzelfde toewijzingsnummer
     En ziet "Jasmijn" dat de toewijzing van jeugdhulp is geaccepteerd
     En heeft "Jasmijn" bij de aanvraag jeugdhulp geen taken
+
+  # R-044, R-046 [P]. GC-229.
+  Scenario: Een toewijzing van jeugdhulp zelf afronden als de ouder geen gezag meer heeft
+    Gegeven de toewijzing voor "Kyona" op de aanvraag van "Karolien" wacht omdat het gezag naar "Karel" ging
+    Als "Jasmijn" de toewijzing van jeugdhulp zelf afrondt met de uitkomst "hulp op een andere manier toegewezen"
+    Dan ziet "Jasmijn" dat het bericht is ingetrokken en hoe het met de hulp verder ging
+    En is er geen bericht bij de jeugdhulpaanbieder aangekomen
+    En heeft "Jasmijn" bij de aanvraag jeugdhulp geen taken
+
+  # R-045, R-046 [P]. GC-230.
+  Scenario: Een taak over de toewijzing van jeugdhulp sluit niet zonder uitkomst
+    Gegeven de jeugdhulpaanbieder heeft de toewijzing voor "Kyona" op de aanvraag van "Karolien" afgekeurd
+    Als "Jasmijn" die taak probeert af te sluiten zonder uitkomst
+    Dan wordt dat geweigerd omdat de uitkomst ontbreekt
+    En heeft "Jasmijn" bij de aanvraag jeugdhulp een taak "toewijzing: afgekeurd"
 
   # --- Het dossier (R-046) ----------------------------------------------------------------
 

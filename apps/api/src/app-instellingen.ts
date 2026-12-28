@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { groteJsonOp, VERSLAG_JSON_LIMIET } from './grote-json.js';
+import { metVerzoeknummer, VERZOEKKOP, verzoeknummerUit } from './log/verzoeknummer.js';
 
 interface Antwoord {
   setHeader(naam: string, waarde: string): unknown;
@@ -10,17 +11,23 @@ export function pasInstellingenToe(app: INestApplication): void {
   // Geen X-Powered-By: verraadt het framework zonder dat iemand het nodig heeft.
   const express = app.getHttpAdapter().getInstance() as { disable(instelling: string): void };
   express.disable('x-powered-by');
+  // Als eerste, zodat elke logregel bij dit verzoek het nummer van de BFF draagt (AUD-009; ADR-0003, aanvulling 2026-12-25).
+  app.use(({ headers }: { headers: Record<string, unknown> }, _antwoord: unknown, verder: () => void) => {
+    metVerzoeknummer(verzoeknummerUit(headers[VERZOEKKOP]), verder);
+  });
   // Geen antwoord in een cache: de browser of een proxy bewaart anders het verslag of de hulpvraag, ook op een
-  // gedeelde computer (dreigingsmodel verslag I5, VS1). Als eerste, dus ook op elke fout (400, 401, 403, 404,
+  // gedeelde computer (dreigingsmodel verslag I5, VS1). Vóór alles wat kan weigeren, dus ook op elke fout (400, 401, 403, 404,
   // 413, 422, 500). Een route mag het zelf overschrijven; een document zet ook no-store (ADR-0030).
   app.use((_verzoek: unknown, antwoord: Antwoord, verder: () => void) => {
     antwoord.setHeader('Cache-Control', 'no-store');
     verder();
   });
-  // Alleen een document toevoegen en een persoonlijk plan indienen mogen een grote body hebben (ADR-0030,
+  // Alleen een document toevoegen (bij een melding, een aanvraag jeugdhulp of de eigen aanvraag bijstand) en een persoonlijk plan indienen mogen een grote body hebben (ADR-0030,
   // R-020); het verslag tot 1 MB (hieronder); elders blijft 100 kB. Vóór de parser van NestJS, die bij app.listen wordt geregistreerd.
   app.use(
-    groteJsonOp(/^\/((meldingen|jeugd\/aanvragen)\/[^/]+\/documenten|portaal\/meldingen\/[^/]+\/persoonlijk-plan)\/?$/),
+    groteJsonOp(
+      /^\/((meldingen|jeugd\/aanvragen|portaal\/inkomen\/aanvragen)\/[^/]+\/documenten|portaal\/meldingen\/[^/]+\/persoonlijk-plan)\/?$/,
+    ),
   );
   // Een vol concept van het verslag past niet altijd in 100 kB: zeven onderwerpen in tekens van meer bytes
   // (dreigingsmodel verslag D2, VS4). Het concept bijwerken en een correctie verwerken mogen tot 1 MB.

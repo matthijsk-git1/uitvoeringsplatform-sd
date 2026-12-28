@@ -1,6 +1,7 @@
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { toetsVerzenddag } from '../../kalender/domain/verzenddag.js';
 import type { Brp } from '../../personen/application/brp.js';
+import { naamVan } from '../../personen/domain/naam.js';
 import type { Medewerker } from '../../wmo-melding/application/poorten.js';
 import { BESCHIKKINGTEKST_VELDEN, type Beschikkingtekst, bepaalBezwaartermijn } from '../domain/beschikking.js';
 import type { Berichtenformaat } from './berichtenformaat.js';
@@ -21,14 +22,15 @@ const VERZENDEN = 'verzending vastleggen';
 /** De vastgestelde tekst om af te drukken. Zonder laatste dag voor bezwaar: die volgt pas uit de dag van verzending. */
 export interface Beschikkingbrief extends Beschikkingtekst {
   readonly aanvraag: string;
-  readonly melding: string;
+  /** Het zaaknummer (R-051). */
+  readonly zaaknummer: string;
   /** De naam van de cliënt. */
   readonly aan: string;
 }
 
 export const BRIEF_VELDEN = [
   'aanvraag',
-  'melding',
+  'zaaknummer',
   'aan',
   ...BESCHIKKINGTEKST_VELDEN,
 ] as const satisfies readonly (keyof Beschikkingbrief)[];
@@ -81,7 +83,8 @@ export class BeschikkingPerPost {
       const tekst = await opslag.vastgesteldeTekst(id);
       const cliënt = await opslag.cliëntVan(melding);
       if (tekst === undefined || cliënt === undefined) throw new Error('Een vastgestelde beschikking zonder cliënt');
-      return { klaar: { ...tekst, aanvraag: id, melding, aan: await opslag.naamVan(cliënt) } };
+      const { zaaknummer } = dossier;
+      return { klaar: { ...tekst, aanvraag: id, zaaknummer, aan: naamVan(await opslag.wieIs(cliënt)) } };
     });
   }
 
@@ -98,7 +101,7 @@ export class BeschikkingPerPost {
       const { dagtekening } = dossier.vaststelling;
       const verzenddag = toetsVerzenddag(dag, { dagtekening, vandaag: dagInNederland(tijdstip) });
       if (!verzenddag.geldig) return { weigering: new BeschikkingGeweigerd(verzenddag.fout) };
-      const toewijzing = await this.#toewijzing.toets(opslag, medewerker.gemeente, dossier, cliënt);
+      const toewijzing = await this.#toewijzing.toets(opslag, medewerker.gemeente, dossier, cliënt, tijdstip);
       if ('weigering' in toewijzing) return toewijzing;
 
       const { id: aanvraag, aanvraagdatum } = dossier.aanvraag;

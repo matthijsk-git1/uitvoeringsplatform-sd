@@ -8,6 +8,7 @@ import {
   type JeugdaanvraagBevestigd,
   type Jeugdketengedrag,
   type JeugdtoewijzingInDeWachtrij,
+  TEKSTEN,
   VraagJeugdhulpInHetPortaal,
   WerkMetJeugd,
 } from './poorten-jeugd.ts';
@@ -220,6 +221,19 @@ export const ProbeerDeToekenningVanJeugdhulpVastTeStellen = () =>
     weigering = 'geweigerd' in uitkomst ? uitkomst : { geweigerd: '(niet geweigerd)' };
   });
 
+/** De dag vóór elke ingangsdatum die de drivers gebruiken: het aangeboden besluit gaat over hulp van daarna. */
+const LAATSTE_DAG = '2027-01-31';
+
+export const LaatDeJeugdhulpaanbiederStoppen = (gemeente: string) =>
+  Interaction.where(`#actor legt de laatste dag van de jeugdhulpaanbieders van ${gemeente} vast`, (actor) =>
+    BeheerJeugdtestgegevens.as(actor).laatAanbiedersStoppen(gemeente, LAATSTE_DAG),
+  );
+
+export const StuurDeToekenningVanJeugdhulpTerug = (reden: string) =>
+  Interaction.where(`#actor stuurt de toekenning van jeugdhulp terug met de reden ${reden}`, (actor) =>
+    WerkMetJeugd.as(actor).stuurBesluitTerug(nummerVanDeAanvraag(), reden),
+  );
+
 export const VerstuurHetBesluitPerPost = () =>
   Interaction.where(`#actor opent de brief met het besluit en legt vast dat hij is verstuurd`, async (actor) => {
     const dag = vandaag();
@@ -245,6 +259,29 @@ export const VerstuurDeJeugdtoewijzingOpnieuw = () =>
   Interaction.where(`#actor verstuurt de toewijzing van jeugdhulp opnieuw`, (actor) =>
     WerkMetJeugd.as(actor).verstuurToewijzingOpnieuw(nummerVanDeAanvraag()),
   );
+
+/** Wacht tot de consulent deze taak heeft; de verzender maakt haar als hij het bericht niet mag versturen. */
+export const WachtOpDeTaakBijDeAanvraagJeugdhulp = (taak: string) =>
+  Interaction.where(`#actor wacht op de taak ${taak}`, async (actor) => {
+    const { taken } = await wachtTot(
+      () => WerkMetJeugd.as(actor).zaak(nummerVanDeAanvraag()),
+      (zaak) => zaak.taken.includes(taak),
+      WACHT_OP_DE_VERZENDER_MS,
+    );
+    if (!taken.includes(taak)) throw new Error(`Geen taak ${taak}; wel: ${taken.join(', ') || 'geen'}`);
+  });
+
+export const RondDeJeugdtoewijzingZelfAf = (uitkomst: string) =>
+  Interaction.where(`#actor rondt de toewijzing van jeugdhulp zelf af: ${uitkomst}`, (actor) =>
+    WerkMetJeugd.as(actor).rondToewijzingZelfAf(nummerVanDeAanvraag(), { uitkomst, toelichting: TEKSTEN.toelichting }),
+  );
+
+export const ProbeerDeToewijzingstaakAfTeSluitenZonderUitkomst = () =>
+  Interaction.where(`#actor probeert de taak over de toewijzing af te sluiten zonder uitkomst`, async (actor) => {
+    const invoer = { uitkomst: '', toelichting: TEKSTEN.toelichting };
+    const uitkomst = await WerkMetJeugd.as(actor).sluitToewijzingstaakAf(nummerVanDeAanvraag(), invoer);
+    weigering = uitkomst === 'afgesloten' ? { geweigerd: '(niet geweigerd)' } : uitkomst;
+  });
 
 export const SluitHetJeugddossier = () =>
   Interaction.where(`#actor sluit het jeugddossier`, async (actor) => {
@@ -427,8 +464,20 @@ export const StandVanDeJeugdtoewijzing = () =>
     return (await WerkMetJeugd.as(actor).zaak(nummerVanDeAanvraag())).toewijzing;
   });
 
+/** De uitkomst en de toelichting die de consulent vastlegde, de nieuwste eerst. */
+export const HoeHetMetDeJeugdhulpVerderGing = () =>
+  Question.about('hoe het met de toegekende jeugdhulp verder ging', async (actor) => {
+    const { afrondingen } = await WerkMetJeugd.as(actor).zaak(nummerVanDeAanvraag());
+    return afrondingen.map(({ uitkomst, toelichting }) => ({ uitkomst, toelichting }));
+  });
+
 export const HetJeugddossier = () =>
   Question.about('het jeugddossier', (actor) => WerkMetJeugd.as(actor).dossier(nummerVanDeAanvraag()));
+
+export const RedenVanHetTerugsturenVanJeugdhulp = () =>
+  Question.about('de reden waarom het besluit over jeugdhulp is teruggestuurd', (actor) =>
+    WerkMetJeugd.as(actor).redenVanHetTerugsturen(nummerVanDeAanvraag()),
+  );
 
 export const OpslaanVanDeBeoordeling = () =>
   Question.about('wat er gebeurt bij het opslaan van de beoordeling', (actor) =>

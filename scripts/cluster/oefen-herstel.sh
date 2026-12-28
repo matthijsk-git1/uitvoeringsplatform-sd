@@ -8,7 +8,8 @@
 #   - de audittrail alleen gegroeid is: de regels van na de back-up blijven, ook een met actortype
 #     `inlog` (ADR-0025, aanvulling 2026-11-12), met een regel voor de back-up en een voor het herstel
 #     (security.md: append-only), en een auditregel die sinds de back-up is veranderd, gemeld wordt;
-#   - een hele Jeugdzaak terug is, met dezelfde rijen in elke tabel die aan jeugdaanvraag hangt. Komt er zo'n tabel bij en
+#   - een hele Jeugdzaak en een hele zaak van Inkomen terug zijn, met dezelfde rijen in elke tabel die aan jeugdaanvraag of
+#     inkomensaanvraag hangt. Komt er zo'n tabel bij en
 #     raakt de oefening haar niet, dan faalt de oefening nog vóór de back-up (AUD-040, LES-0010; herstelzaken.sh);
 #   - een voorkeur voor de kennisgeving per e-mail die na de back-up veranderde, gemeld wordt met het
 #     persoons-ID en zonder adres; het herstel zet de voorkeur uit de back-up terug, maar de persoon krijgt een
@@ -28,6 +29,8 @@
 #     cluster, op een zaak die de oefening zelf maakt. Het object is dan weg uit de objectopslag en de verklaring
 #     compleet; na het herstel is de zaak er niet, staat de verklaring er nog en heeft de audit een regel van het
 #     opnieuw vernietigen;
+#   - hetzelfde geldt voor een dossier bijzondere bijstand (R-073 van inkomen; ADR-0041, aanvulling 2026-12-27), met zijn betaling, zijn
+#     persoon en een document met een echt object in de bucket van Inkomen;
 #   - de back-up alleen voor de eigenaar is: het bestand 600, de map 700 (dreigingsmodel verslag, VS3);
 #   - de andere gemeenten niets gemerkt hebben.
 # Meldt hoe lang het herstel duurde. Gebruik: bash scripts/cluster/oefen-herstel.sh [gemeente]
@@ -88,6 +91,23 @@ voorkeur() { # aan|uit, [adres]: de persoon van het merkteken stelt de kennisgev
   # oefening de voorkeur van de gedeelde testinwoners ongemoeid (LES-0011).
   in_api "$voorkeur_js" "$merkteken-P" "$1" "${2:-}" >/dev/null || fout "voorkeur ($1) niet in te stellen via de API"
 }
+hervat_js="const { leesInkomenConfiguratie } = await import('/app/dist/gemeente/configuratie.js');
+  const { GemeenteDatabases } = await import('/app/dist/gemeente/gemeente-databases.js');
+  const { InkomenswerkOpslag } = await import('/app/dist/inkomen/adapters/database/inkomenswerk-opslag.js');
+  const { BetalenHervatten } = await import('/app/dist/inkomen/application/betalen-hervatten.js');
+  const [gemeente] = process.argv.slice(1);
+  const databases = new GemeenteDatabases(leesInkomenConfiguratie(process.env));
+  const hervatten = new BetalenHervatten(new InkomenswerkOpslag(databases), () => new Date().toISOString());
+  const wie = { id: 'oefen-herstel', gemeente, rollen: ['uitkeringsadministrateur'] };
+  try {
+    const stil = await hervatten.inzien(wie);
+    if (stil === null) console.log('het betalen loopt');
+    else {
+      for (const b of stil.betalingen) if (b.zonderBesluit && !b.nagegaan) await hervatten.gaNa(wie, stil.stop, b.kenmerk);
+      if (stil.wachtOp === 'nog niet vergeleken') console.log(stil.wachtOp);
+      else { await hervatten.hervat(wie, stil.stop); console.log('hervat'); }
+    }
+  } finally { await databases.onModuleDestroy(); }"
 laatste_voorkeur() { # aan of uit voor de persoon van het merkteken; nooit het adres
   sql "gemeente_$gemeente" "select case when wil_kennisgeving then 'aan' else 'uit' end from kennisgevingvoorkeur
     where persoon = '$merkteken-P' order by tijdstip desc, id desc limit 1"
@@ -98,6 +118,10 @@ moet_opnieuw() { # t of f: moet de persoon van het merkteken de voorkeur opnieuw
     where o.persoon = '$merkteken-P' and o.voorkeur is not distinct from (select v.id from kennisgevingvoorkeur v
       where v.persoon = '$merkteken-P' order by v.tijdstip desc, v.id desc limit 1))"
 }
+inkomensopslag_js="const { Objectopslag } = await import('/app/dist/objectopslag/objectopslag.js');
+  const { leesInkomensopslagConfiguratie } = await import('/app/dist/objectopslag/configuratie.js');
+  const opslag = new Objectopslag(leesInkomensopslagConfiguratie(process.env, process.env.GEMEENTEN.split(',')));
+  const gemeente = process.argv[1];"
 versies() { # het aantal versies en delete-markers in de bucket van de gemeente
   in_api "$opslag_js
     const { ListObjectVersionsCommand } = await import('@aws-sdk/client-s3');
@@ -144,6 +168,14 @@ ongedekt=$(ongedekte_tabellen "$jeugd_voor")
 $ongedekt"
 jeugdtabellen=$(wc -l <<<"$jeugd_voor" | tr -d ' ')
 echo "   ok: de Jeugdzaak van het merkteken staat in alle $jeugdtabellen tabellen onder jeugdaanvraag"
+# Idem een zaak van Inkomen, met een rij in elke tabel onder inkomensaanvraag.
+sql "gemeente_$gemeente" "$(inkomenszaak_sql "$merkteken")" >/dev/null
+inkomen_voor=$(sql "gemeente_$gemeente" "$(rijen_per_tabel_sql "$merkteken" inkomensaanvraag)")
+ongedekt=$(ongedekte_tabellen "$inkomen_voor")
+[ -z "$ongedekt" ] || fout "de oefening mist een tabel van Inkomen; vul inkomenszaak_sql in scripts/cluster/herstelzaken.sh aan:
+$ongedekt"
+inkomenstabellen=$(wc -l <<<"$inkomen_voor" | tr -d ' ')
+echo "   ok: de zaak van Inkomen van het merkteken staat in alle $inkomenstabellen tabellen onder inkomensaanvraag"
 # De kennisgeving per e-mail aan, met een synthetisch adres (example.org). Er is geen bericht voor deze
 # persoon, dus de kennisgever stuurt niets.
 voorkeur aan oefen-herstel@example.org
@@ -151,6 +183,7 @@ voorkeur aan oefen-herstel@example.org
 meldingen_voor=$(telling melding)
 betrokkenheden_voor=$(telling betrokkenheid)
 jeugdaanvragen_voor=$(telling jeugdaanvraag)
+inkomensaanvragen_voor=$(telling inkomensaanvraag)
 anderen_voor=$(tellingen | grep -v "^$gemeente " || true)
 
 echo "== Een zaak om te vernietigen: $merkteken-V, bekendgemaakt in 2011, met een akkoord"
@@ -189,6 +222,25 @@ sql "gemeente_$gemeente" "insert into herkomst (id, soort) values ('$merkteken-V
       '$merkteken-VA', 'besluit nemen');
   insert into vernietigingsoordeel (zaak, oordeel, door, tijdstip, laatste_wijziging)
     values ('$merkteken-V', 'akkoord', 'oefen-herstel', now(), '2011-02-15')" >/dev/null
+
+echo "== Een dossier bijzondere bijstand om te vernietigen: $merkteken-W-IA, gesloten in 2011, met een akkoord"
+# Ook na de tellingen, en met een rij in elke tabel van Inkomen behalve de terugvordering (die houdt het vernietigen tegen). De bewaartermijn alleen als de
+# gemeente haar nog niet heeft; dan gaat ze aan het eind weer weg.
+eigen_bewaartermijn=$(sql "gemeente_$gemeente" "$(bewaartermijn_inkomen_sql)")
+sql "gemeente_$gemeente" "$(oud_inkomensdossier_sql "$merkteken-W")" >/dev/null
+set -- $(in_api "$inkomensopslag_js
+  const b = await opslag.bewaar(gemeente, new TextEncoder().encode('%PDF-1.7 oefen-vernietigen inkomen ' + Date.now()), 'application/pdf');
+  console.log([b.sleutel, b.versie, b.sha256, b.grootte].join(' ')); opslag.sluit();")
+[ "$#" = 4 ] || fout "geen object in de bucket van Inkomen gezet"
+w_sleutel=$1 w_versie=$2 w_sha=$3
+sql "gemeente_$gemeente" "update inkomensdocument set objectsleutel = '$1', objectversie = '$2', sha256 = '$3', grootte = $4
+  where id = '$merkteken-W-ID'" >/dev/null
+dossier_w() { # de tabellen met nog een rij van het dossier
+  sql "gemeente_$gemeente" "$(rijen_per_tabel_sql "$merkteken-W")" | grep -v ' 0 ' | cut -d' ' -f1 | tr '\n' ' '
+}
+for tabel in inkomensaanvraag betaalopdracht persoon inkomensdocument; do
+  [[ " $(dossier_w)" == *" $tabel "* ]] || fout "het dossier om te vernietigen heeft geen rij in $tabel"
+done
 
 audit_oefening() { # aantal en vingerafdruk van de auditregels van OEFEN_AUDITREGELS, op volgorde van id
   sql "gemeente_$gemeente" "select count(*) || ' ' || coalesce(md5(string_agg(md5(a::text), '' order by id)), '-')
@@ -257,6 +309,48 @@ echo "$vernietigd" | grep -qxF "$gemeente: vernietigd $merkteken-V" || fout "ver
   fout "de auditregels van de proef, het vernietigen en de objecten staan er niet zo"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where object_id = '$merkteken-V' and handeling = 'melding indienen'")" = 1 ] ||
   fout "de auditregels van de vernietigde zaak zelf zijn weg"
+# Het dossier bijzondere bijstand, met hetzelfde commando.
+vernietigd=$(bash scripts/cluster/vernietig.sh "$gemeente" --voer-uit "--zaak=$merkteken-W-IA") ||
+  { echo "$vernietigd"; fout "vernietig.sh faalde bij het dossier bijzondere bijstand"; }
+echo "$vernietigd" | sed 's/^/   /'
+echo "$vernietigd" | grep -qxF "$gemeente: vernietigd $merkteken-W-IA" || fout "vernietig.sh noemt het dossier bijzondere bijstand niet als vernietigd"
+# Wat blijft: de audit, het akkoord, de verklaring en het team (dat is van de gemeente, niet van het dossier).
+w_over=$(dossier_w)
+[ "$w_over" = "audit inkomensvernietigingsoordeel team team_geschiedenis vernietigingsverklaring " ] ||
+  fout "van het vernietigde dossier staat er iets anders dan de audit, het akkoord, de verklaring en het team: $w_over"
+[ "$(sql "gemeente_$gemeente" "select domein || ' ' || aantal_documenten || ' ' || (objecten_verwijderd_op is not null) from vernietigingsverklaring
+  where zaak = '$merkteken-W-IA'")" = "inkomen 1 true" ] || fout "de verklaring van het dossier bijzondere bijstand ontbreekt of is niet compleet"
+if in_api "$inkomensopslag_js
+  await opslag.haal(gemeente, { sleutel: process.argv[2], versie: process.argv[3], sha256: process.argv[4] });
+  opslag.sluit();" "$w_sleutel" "$w_versie" "$w_sha" >/dev/null 2>&1; then
+  fout "de inhoud van het document van het vernietigde dossier is nog op te halen"
+fi
+echo "   ok: het dossier bijzondere bijstand is weg, met zijn betaling, zijn persoon en de inhoud van zijn document"
+# Het vernietigingsregister (AUD-038; ADR-0041, aanvulling 2026-12-24), gelezen zoals herstel.sh dat na het verlies van een
+# database doet: in de herstelpod, met de sleutel die alleen het register leest. Het beleid van de verse pod kan even op zich
+# laten wachten, dus hoogstens vijf pogingen. Het herstel zelf in een lege database toetst scripts/ci/test-herstel-register.sh.
+register_pod="herstel-register-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
+register_js='const dist = "file:///app/dist/";
+  const { ObjectRegisteropslag } = await import(dist + "archief/adapters/objectopslag/registeropslag.js");
+  const { leesObjectopslagRegister } = await import(dist + "objectopslag/configuratie.js");
+  const [gemeente, ...zaken] = process.argv.slice(1);
+  const opslag = new ObjectRegisteropslag(leesObjectopslagRegister(process.env), gemeente);
+  for (let poging = 1; ; poging += 1) {
+    try {
+      const r = await opslag.lees(gemeente);
+      console.log("register " + r?.volledig + " " + zaken.every((zaak) => r?.verklaringen.some((v) => v.zaak === zaak)));
+      break;
+    } catch (fout) {
+      if (poging === 5) throw fout;
+      await new Promise((klaar) => setTimeout(klaar, 1000));
+    }
+  }'
+register_uitvoer=$(pod_uitvoer "$register_pod" "$(herstelpod_overrides "$register_pod" "$(api_image)" \
+  "$(jq -cn --arg js "$register_js" --arg g "$gemeente" --arg z "$merkteken-V" --arg w "$merkteken-W-IA" \
+    '["--input-type=module", "-e", $js, $g, $z, $w]')")")
+grep -qx "register true true" <<<"$register_uitvoer" ||
+  { echo "$register_uitvoer"; fout "het vernietigingsregister kent een vernietigde zaak niet, of de herstelpod kan het niet lezen"; }
+echo "   ok: de herstelpod leest het vernietigingsregister, met beide vernietigde zaken erin"
 [ "$(versies)" = "$((versies_voor_vernietigen - 1))" ] ||
   fout "de objectopslag heeft na het vernietigen $(versies) versies, verwacht $((versies_voor_vernietigen - 1))"
 if in_api "$opslag_js
@@ -266,15 +360,17 @@ if in_api "$opslag_js
 fi
 echo "   ok: de zaak, haar persoon en de inhoud van haar document zijn weg; de verklaring is compleet en de audit staat er"
 
-echo "== Gegevensverlies nabootsen: alle meldingen en aanvragen jeugdhulp van $gemeente weg, met alles wat ernaar verwijst"
-# cascade volgt elke foreign key naar melding en jeugdaanvraag, ook van tabellen die er later bij komen (LES-0010).
-sql "gemeente_$gemeente" "truncate melding, jeugdaanvraag cascade" >/dev/null
+echo "== Gegevensverlies nabootsen: alle meldingen, aanvragen jeugdhulp en aanvragen bijstand van $gemeente weg, met alles wat ernaar verwijst"
+# cascade volgt elke foreign key naar melding, jeugdaanvraag en inkomensaanvraag, ook van tabellen die er later bij komen (LES-0010).
+sql "gemeente_$gemeente" "truncate melding, jeugdaanvraag, inkomensaanvraag cascade" >/dev/null
 # De medewerker van het merkteken ook: die tabel hangt niet aan melding (ADR-0034).
 sql "gemeente_$gemeente" "delete from medewerker where id = '$merkteken-M'" >/dev/null
 [ "$(telling melding)" = 0 ] || fout "meldingen niet weg"
 [ "$(telling betrokkenheid)" = 0 ] || fout "betrokkenheden niet weg"
 [ "$(sql "gemeente_$gemeente" "$(rijen_per_tabel_sql "$merkteken" jeugdaanvraag)" | grep -c ' 0 ')" = "$jeugdtabellen" ] ||
   fout "de Jeugdzaak van het merkteken is niet overal weg"
+[ "$(sql "gemeente_$gemeente" "$(rijen_per_tabel_sql "$merkteken" inkomensaanvraag)" | grep -c ' 0 ')" = "$inkomenstabellen" ] ||
+  fout "de zaak van Inkomen van het merkteken is niet overal weg"
 voor_herstel=$(stand)
 [ "$(telling document)" = 0 ] || fout "documenten niet weg"
 versies_voor=$(versies)
@@ -312,6 +408,12 @@ $(diff <(echo "$jeugd_voor") <(echo "$jeugd_na") || true)"
 [ "$(telling jeugdaanvraag)" = "$jeugdaanvragen_voor" ] ||
   fout "aanvragen jeugdhulp na herstel: $(telling jeugdaanvraag), verwacht $jeugdaanvragen_voor"
 echo "   ok: alle $jeugdaanvragen_voor aanvragen jeugdhulp terug, en de Jeugdzaak van het merkteken met dezelfde rijen in alle $jeugdtabellen tabellen"
+inkomen_na=$(sql "gemeente_$gemeente" "$(rijen_per_tabel_sql "$merkteken" inkomensaanvraag)")
+[ "$inkomen_na" = "$inkomen_voor" ] || fout "de zaak van Inkomen van het merkteken is niet terug zoals ze was (tabel, aantal, vingerafdruk):
+$(diff <(echo "$inkomen_voor") <(echo "$inkomen_na") || true)"
+[ "$(telling inkomensaanvraag)" = "$inkomensaanvragen_voor" ] ||
+  fout "aanvragen bijstand na herstel: $(telling inkomensaanvraag), verwacht $inkomensaanvragen_voor"
+echo "   ok: alle $inkomensaanvragen_voor aanvragen bijstand terug, en de zaak van Inkomen van het merkteken met dezelfde rijen in alle $inkomenstabellen tabellen"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where object_id = '$merkteken' and doel = 'oefening na de back-up'")" = 1 ] ||
   fout "de auditregel van na de back-up is weg"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where object_id = '$merkteken' and actortype = 'inlog'
@@ -319,8 +421,8 @@ echo "   ok: alle $jeugdaanvragen_voor aanvragen jeugdhulp terug, en de Jeugdzaa
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = 'herstel uit $naam, stand $stand_db' and objecttype = 'database'
   and doel = 'gegevens veiligstellen'")" = 1 ] ||
   fout "geen auditregel voor het herstel"
-# Het herstel schrijft ook een auditregel per bericht aan wie de voorkeur opnieuw moet instellen (KG9). De kennisgever
-# en de ketenverzender draaien intussen door en schrijven hun eigen regels; die tellen hier niet mee.
+# Het herstel schrijft ook een auditregel per bericht aan wie de voorkeur opnieuw moet instellen (KG9). De kennisgever,
+# de ketenverzender en het betaalproces draaien intussen door en schrijven hun eigen regels; die tellen hier niet mee.
 gevraagd=$(sql "gemeente_$gemeente" "select count(*) from audit where id > $max_voor
   and handeling = 'voorkeur opnieuw instellen gevraagd' and actortype = 'beheer'")
 [ "$gevraagd" -ge 1 ] || fout "geen auditregel voor een bericht aan wie de voorkeur opnieuw moet instellen"
@@ -335,9 +437,9 @@ getoond=$(sql "gemeente_$gemeente" "select count(*) from audit where id > $max_v
 opnieuw_vernietigd=$(sql "gemeente_$gemeente" "select count(*) from audit where id > $max_voor
   and handeling = 'opnieuw vernietigen na herstel' and actortype = 'beheer'")
 audit_verwacht=$(($(echo "$voor_herstel" | cut -d' ' -f2) + 1 + gevraagd + getoond + opnieuw_vernietigd))
-audit_na=$(sql "gemeente_$gemeente" "select count(*) from audit where not (id > $max_voor and actor in ('kennisgever', 'ketenverzender'))")
+audit_na=$(sql "gemeente_$gemeente" "select count(*) from audit where not (id > $max_voor and actor in ('kennisgever', 'ketenverzender', 'betaler'))")
 [ "$audit_na" = "$audit_verwacht" ] || fout "auditregels na herstel: $audit_na, verwacht $audit_verwacht"
-echo "   ok: audittrail alleen gegroeid ($audit_verwacht regels zonder de kennisgever en de ketenverzender): de regel van na de back-up staat er nog, plus het herstel, $gevraagd regel(s) per bericht en $getoond per getoonde persoon"
+echo "   ok: audittrail alleen gegroeid ($audit_verwacht regels zonder de kennisgever, de ketenverzender en het betaalproces): de regel van na de back-up staat er nog, plus het herstel, $gevraagd regel(s) per bericht en $getoond per getoonde persoon"
 [ "$(audit_oefening)" = "$audit_oefening_voor" ] || fout "de auditregels van de oefening zijn veranderd door het herstel"
 if [ "$auditregels" != 0 ]; then
   limiet=$(k -n "$NS" get job migratie -o jsonpath='{.spec.template.spec.containers[0].resources.limits.memory}')
@@ -383,6 +485,18 @@ echo "   ok: een bericht in het portaal en een auditregel; de kennisgever mailt 
 voorkeur uit
 [ "$(moet_opnieuw)" = f ] || fout "na het opnieuw instellen is de persoon nog steeds gemarkeerd"
 echo "   ok: na het opnieuw instellen geldt de markering niet meer"
+# Het betalen van bijzondere bijstand staat stil tot de uitkeringsadministrateur het weer aanzet (ADR-0049), hier via de use case achter
+# POST /inkomen/betaalstop/:stop/hervatten. Het betaalproces vergelijkt eerst wat nog openstaat; wacht hoogstens 90 seconden op zijn ronde.
+stil="select count(*) from betaalstop s where not exists (select 1 from betaalhervatting h where h.stop = s.id)"
+[ "$(sql "gemeente_$gemeente" "$stil")" -ge 1 ] || fout "het betalen van bijzondere bijstand staat na het herstel niet stil"
+echo "$uitvoer" | grep -q "het betalen van bijzondere bijstand staat voor $gemeente stil" || fout "herstel meldt niet dat het betalen stilstaat"
+for _ in $(seq 1 45); do
+  hervat=$(in_api "$hervat_js" || true)
+  [ "$hervat" = "nog niet vergeleken" ] || break
+  sleep 2
+done
+if [ "$hervat" != hervat ] || [ "$(sql "gemeente_$gemeente" "$stil")" != 0 ]; then fout "het betalen is na het nagaan niet weer aan: ${hervat:-geen antwoord}"; fi
+echo "   ok: het betalen van bijzondere bijstand stond stil, en is na het nagaan weer aangezet"
 als_app "select count(*) from melding" >/dev/null || fout "app_$gemeente kan na herstel niet bij melding"
 als_app "insert into audit (gemeente, actor, handeling, objecttype, object_id, doel)
   values ('$gemeente', 'oefen-herstel', 'raadplegen', 'melding', '$merkteken', 'oefening na het herstel')" >/dev/null ||
@@ -433,6 +547,11 @@ echo "   ok: het document is terug, de inhoud is op te halen met dezelfde versie
   fout "de auditregel van de vernietiging zelf is na het herstel weg"
 echo "$uitvoer" | grep -q "zaak/zaken die daarna zijn vernietigd" || fout "herstel meldt de opnieuw vernietigde zaak niet"
 echo "   ok: de vernietigde zaak is niet terug; de verklaring, het akkoord en de auditregels staan er, met een regel van het opnieuw vernietigen"
+[ "$(dossier_w)" = "$w_over" ] || fout "het herstel bracht iets terug van het vernietigde dossier bijzondere bijstand: $(dossier_w)"
+[ "$(sql "gemeente_$gemeente" "select count(*) from audit where id > $max_voor and object_id = '$merkteken-W-IA'
+  and handeling = 'opnieuw vernietigen na herstel' and actortype = 'beheer' and objecttype = 'inkomensaanvraag'
+  and doel = 'bewaartermijn inkomen bewaken'")" = 1 ] || fout "geen auditregel voor het opnieuw vernietigen van het dossier bijzondere bijstand"
+echo "   ok: ook het vernietigde dossier bijzondere bijstand is niet terug, en zijn betaling evenmin"
 anderen_na=$(tellingen | grep -v "^$gemeente " || true)
 [ "$anderen_voor" = "$anderen_na" ] || fout "andere gemeenten veranderd:
 voor:
@@ -456,5 +575,10 @@ sql "gemeente_$gemeente" "delete from document where melding = '$merkteken';
   delete from persoon where id = '$merkteken-P';
   delete from herkomst where id = '$merkteken-H'" >/dev/null
 sql "gemeente_$gemeente" "$(jeugdzaak_weg_sql "$merkteken")" >/dev/null
+sql "gemeente_$gemeente" "$(inkomenszaak_weg_sql "$merkteken")" >/dev/null
+sql "gemeente_$gemeente" "$(inkomenszaak_weg_sql "$merkteken-W")" >/dev/null
+if grep -qx 8.1 <<<"$eigen_bewaartermijn"; then
+  sql "gemeente_$gemeente" "delete from bewaarcategorie where domein = 'inkomen' and nummer = '8.1'" >/dev/null
+fi
 echo
 echo "Herstel van gemeente_$gemeente geoefend; herstel duurde ${duur}s. Back-up: $bestand"

@@ -7,11 +7,23 @@ import { type Overgedragen, overgedragenSchema } from '../bff/overdragen';
 
 export const schema = overgedragenSchema;
 
-/** Het werk van Fatima (C-15) in Team Noord naar Daan (C-20): drie meldingen, op volgorde van ID. */
-export const drieOvergedragen: Overgedragen = { team: 'noord', consulent: 'C-20', meldingen: ['M-2', 'M-5', 'M-8'] };
+/** Het werk van Fatima (C-15) in Team Noord naar Daan (C-20): drie meldingen, op volgorde van zaaknummer. */
+export const drieOvergedragen: Overgedragen = {
+  team: 'noord',
+  consulent: 'C-20',
+  meldingen: [
+    { id: 'M-2', zaaknummer: '2026-000002' },
+    { id: 'M-5', zaaknummer: '2026-000005' },
+    { id: 'M-8', zaaknummer: '2026-000008' },
+  ],
+};
 
 /** Eén melding. */
-export const eenOvergedragen: Overgedragen = { team: 'noord', consulent: 'C-20', meldingen: ['M-2'] };
+export const eenOvergedragen: Overgedragen = {
+  team: 'noord',
+  consulent: 'C-20',
+  meldingen: [{ id: 'M-2', zaaknummer: '2026-000002' }],
+};
 
 /** Niets: de vorige consulent had in het team niets wat niet is afgerond (C-R06). */
 export const nietsOvergedragen: Overgedragen = { team: 'noord', consulent: 'C-20', meldingen: [] };

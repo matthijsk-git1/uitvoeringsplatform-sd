@@ -2,15 +2,13 @@ import { sql, type Transaction } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
-import { personenverwijderaarIn } from '../../../personen/adapters/database/personen-verwijderen.js';
-import type { Personenverwijderaar } from '../../../personen/application/personenopslag.js';
-import { isLockTimeout } from '../../../bezet/lock-timeout.js';
-import { MeldingBezet } from '../../../bezet/melding-bezet.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { datumInNederland } from '../../../wmo-melding/domain/raadpleging.js';
 import type { Vernietigopslag, Vernietigtransacties } from '../../application/vernietigen.js';
 import { BEKENDGEMAAKT_OP, leesCategorieen, leesZaak } from './bewaring-opslag.js';
 import { type PersoonInGebruik, persoonInGebruik } from './persoon-in-gebruik.js';
+import { ruimPersonenOp } from './persoon-opruimen.js';
+import { inVernietigtransactie, leesStand, schrijfBeheeraudit, schrijfVerklaring } from './verklaring-opslag.js';
 
 // Vernietigen in de database van één gemeente (R-036; ADR-0041, opties 3A en 4A; migraties 0038 en 0039), als de rol
 // vernietiger_<gemeente>. Die rol leest alleen sleutels, de status en de audit zonder actor, en verwijdert alleen uit
@@ -77,34 +75,6 @@ async function verwijderRijenVanZaak(trx: Trx, zaak: string): Promise<{ personen
 }
 
 /**
- * R-036 (P9): de persoon gaat mee als geen enkel domein hem daarna nog kent (`persoon-in-gebruik.ts`; ADR-0042, optie
- * 4A). Geeft de herkomsten van de persoon terug, of undefined als hij blijft. De persoon zelf verwijdert de module
- * personen (ADR-0025).
- */
-async function verwijderPersoonZonderZaak(
-  trx: Trx,
-  personen: Personenverwijderaar,
-  persoon: string,
-  inGebruik: PersoonInGebruik,
-): Promise<string[] | undefined> {
-  if (await inGebruik(trx, persoon)) return undefined;
-
-  await sql`delete from kennisgeving_opnieuw_instellen where persoon = ${persoon}`.execute(trx);
-  await sql`delete from kennisgevingverzending
-    where voorkeur in (select k.id from kennisgevingvoorkeur k where k.persoon = ${persoon})`.execute(trx);
-  await sql`delete from kennisgevingvoorkeur where persoon = ${persoon}`.execute(trx);
-  await sql`delete from instemming_portaal where persoon = ${persoon}`.execute(trx);
-  return personen.verwijder(persoon);
-}
-
-/** Een herkomst waar geen betrokkenheid en geen persoon meer naar verwijst, gaat mee. */
-async function verwijderLozeHerkomst(trx: Trx, personen: Personenverwijderaar, herkomst: string): Promise<void> {
-  const { rows } = await sql<{ koppelt: boolean }>`
-    select exists (select 1 from betrokkenheid b where b.koppelherkomst = ${herkomst}) as koppelt`.execute(trx);
-  if (rows[0]?.koppelt === false) await personen.verwijderHerkomstZonderPersoon(herkomst);
-}
-
-/**
  * Alles wat bij de zaak hoort weg, en elke persoon van de zaak waar daarna niets meer naar wijst. Geeft het aantal
  * verwijderde personen. Ook het herstel gebruikt dit, als de beheerrol, om een zaak met een verklaring opnieuw te
  * vernietigen (ADR-0041, optie 5A). `inGebruik` is alleen voor de test anders dan alle domeinen samen.
@@ -114,19 +84,8 @@ export async function verwijderZaakMetPersonen(
   melding: string,
   inGebruik: PersoonInGebruik = persoonInGebruik,
 ): Promise<{ readonly personen: number }> {
-  const personenopslag = personenverwijderaarIn(trx);
   const { personen, herkomsten } = await verwijderRijenVanZaak(trx, melding);
-  let weg = 0;
-  for (const persoon of personen) {
-    const vanPersoon = await verwijderPersoonZonderZaak(trx, personenopslag, persoon, inGebruik);
-    if (vanPersoon === undefined) continue;
-    weg += 1;
-    herkomsten.push(...vanPersoon);
-  }
-  for (const herkomst of [...new Set(herkomsten)].sort()) {
-    await verwijderLozeHerkomst(trx, personenopslag, herkomst);
-  }
-  return { personen: weg };
+  return ruimPersonenOp(trx, personen, herkomsten, inGebruik);
 }
 
 function opslagIn(trx: Trx, gemeente: GemeenteId): Vernietigopslag {
@@ -202,55 +161,11 @@ function opslagIn(trx: Trx, gemeente: GemeenteId): Vernietigopslag {
           .orderBy('objectsleutel')
           .execute()
       ).map((r) => r.objectsleutel),
-    stand: async () => {
-      const { rows } = await sql<{ name: string }>`
-        select name from kysely_migration order by name desc limit 1`.execute(trx);
-      const stand = rows[0]?.name;
-      if (stand === undefined) throw new Error('De database heeft geen stand: er is geen migratie uitgevoerd');
-      return stand;
-    },
-    legVerklaringVast: async (v, objectsleutels) => {
-      await trx
-        .insertInto('vernietigingsverklaring')
-        .values({
-          zaak: v.zaak,
-          categorie: v.categorie,
-          omschrijving: v.omschrijving,
-          bewaartermijn_jaren: v.bewaartermijnJaren,
-          grondslag: v.grondslag,
-          laatste_wijziging: v.laatsteWijziging,
-          vroegste_dag: v.vroegsteDag,
-          aanleiding: v.aanleiding,
-          akkoord_door: v.akkoordDoor,
-          akkoord_op: v.akkoordOp,
-          vernietigd_op: v.vernietigdOp,
-          systeem: v.systeem,
-          versie: v.versie,
-          wijze: v.wijze,
-          aantal_documenten: v.aantalDocumenten,
-        })
-        .execute();
-      if (objectsleutels.length > 0) {
-        await trx
-          .insertInto('te_vernietigen_object')
-          .values(objectsleutels.map((objectsleutel) => ({ zaak: v.zaak, objectsleutel })))
-          .execute();
-      }
-    },
+    stand: () => leesStand(trx),
+    legVerklaringVast: (verklaring, objectsleutels) => schrijfVerklaring(trx, verklaring, objectsleutels),
     verwijderZaak: (melding) => verwijderZaakMetPersonen(trx, melding),
-    // Als actor de databaserol, zoals het herstel (herstel.ts); nooit een naam.
-    schrijfAudit: async (regel) => {
-      await sql`
-        insert into audit (gemeente, actor, actortype, handeling, objecttype, object_id, doel)
-        values (${gemeente}, current_user, ${regel.actortype}, ${regel.handeling}, ${regel.objecttype}, ${regel.zaak},
-          ${regel.doel})`.execute(trx);
-    },
+    schrijfAudit: ({ zaak, ...regel }) => schrijfBeheeraudit(trx, gemeente, { ...regel, objectId: zaak }),
   };
-}
-
-/** Een vreemde sleutel die het verwijderen tegenhoudt: iemand legde intussen iets vast bij de zaak of de persoon. */
-function isNogInGebruik(fout: unknown): boolean {
-  return typeof fout === 'object' && fout !== null && (fout as { code?: unknown }).code === '23503';
 }
 
 export class VernietigOpslag implements Vernietigtransacties {
@@ -261,20 +176,7 @@ export class VernietigOpslag implements Vernietigtransacties {
     this.#databases = databases;
   }
 
-  /**
-   * Een `55P03` (lock_timeout) wordt `MeldingBezet` (ADR-0033, aanvulling 2026-11-14), en een `23503` ook: een andere
-   * transactie koppelde intussen iets aan de zaak of aan de persoon. De transactie is teruggedraaid, er is niets weg;
-   * een volgende run toetst opnieuw. Bewust zonder `cause`: de fout van pg kan een waarde uit een rij noemen.
-   */
-  async binnen<T>(gemeente: GemeenteId, werk: (opslag: Vernietigopslag) => Promise<T>): Promise<T> {
-    try {
-      return await this.#databases
-        .voor(gemeente)
-        .transaction()
-        .execute((trx) => werk(opslagIn(trx, gemeente)));
-    } catch (fout) {
-      if (isLockTimeout(fout) || isNogInGebruik(fout)) throw new MeldingBezet();
-      throw fout;
-    }
+  binnen<T>(gemeente: GemeenteId, werk: (opslag: Vernietigopslag) => Promise<T>): Promise<T> {
+    return inVernietigtransactie(this.#databases.voor(gemeente), (trx) => werk(opslagIn(trx, gemeente)));
   }
 }

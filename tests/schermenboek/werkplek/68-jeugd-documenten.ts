@@ -42,7 +42,7 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: {
         [LIJST]: ok(jeugddocumenten),
-        [VRIJGEVEN]: ok({ ...jeugddocumenten[1], vrijgegevenOp: '2027-02-17T10:00:00.000Z' }),
+        [VRIJGEVEN]: ok({ ...jeugddocumenten.documenten[1], vrijgegevenOp: '2027-02-17T10:00:00.000Z' }),
       },
       async handeling(pagina) {
         await pagina.getByRole('button', { name: KNOP }).click();

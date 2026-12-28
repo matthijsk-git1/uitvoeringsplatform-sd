@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { domeinVanPad, LINKS } from './Kop';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import { consulentEnTeamleider, teamleider } from './voorbeelden/ik';
 import { nieuweMelding } from './voorbeelden/melding';
@@ -75,13 +76,42 @@ describe('de doelbalk', () => {
     bff.routes['GET /api/meldingen/M-3'] = ok(nieuweMelding);
   });
 
-  it('op de werkvoorraad: het doel onderzoek en dat de raadpleging in de audittrail komt', async () => {
+  const meer = () => screen.findByRole('button', { name: 'Meer over dit doel' });
+
+  it('op de werkvoorraad: één regel met het doel onderzoek en dat elke raadpleging in de audittrail komt', async () => {
     render(<App />);
 
-    const balk = await screen.findByText(/^Doel: onderzoek\./);
+    const balk = await screen.findByText('Doel: onderzoek.');
     expect(balk.closest('p')?.textContent).toBe(
-      'Doel: onderzoek. Je ziet de meldingen die aan jou zijn toegewezen, voor het onderzoek na de melding ' +
+      'Doel: onderzoek. Elke raadpleging komt in de audittrail. Meer over dit doel',
+    );
+    expect((await meer()).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByText(/art\. 5\.1\.1 lid 1/).hidden).toBe(true);
+  });
+
+  it('meer over dit doel: de uitleg met de grondslag en wat er in de audittrail komt, met één klik open en dicht', async () => {
+    render(<App />);
+
+    const knop = await meer();
+    fireEvent.click(knop);
+    const uitleg = document.getElementById(knop.getAttribute('aria-controls') ?? '');
+    expect(knop.getAttribute('aria-expanded')).toBe('true');
+    expect(uitleg?.hidden).toBe(false);
+    expect(uitleg?.textContent).toBe(
+      'Je ziet de meldingen die aan jou zijn toegewezen, voor het onderzoek na de melding ' +
         '(Wmo 2015, art. 5.1.1 lid 1). Deze raadpleging komt met dit doel in de audittrail.',
+    );
+    fireEvent.click(knop);
+    expect(uitleg?.hidden).toBe(true);
+  });
+
+  it('bij een contactmoment belooft de regel niet meer dan er gebeurt: anoniem komt er geen auditregel (R-019)', async () => {
+    window.history.replaceState({}, '', '/contactmoment');
+    render(<App />);
+
+    const balk = await screen.findByText('Doel: contact vastleggen.');
+    expect(balk.closest('p')?.textContent).toBe(
+      'Doel: contact vastleggen. Vastleggen met een BSN komt in de audittrail. Meer over dit doel',
     );
   });
 
@@ -90,9 +120,8 @@ describe('de doelbalk', () => {
     render(<App />);
 
     await screen.findByRole('alert');
-    expect(screen.getByText(/^Doel: onderzoek\./).closest('p')?.textContent).toContain(
-      'Je ziet wat je nodig hebt voor het onderzoek na deze melding',
-    );
+    expect(screen.getByText('Doel: onderzoek.')).toBeDefined();
+    expect(screen.getByText(/^Je ziet wat je nodig hebt voor het onderzoek na deze melding/)).toBeDefined();
   });
 
   it('is geen live-gebied: geen status en geen alert naast die van het scherm', async () => {
@@ -126,14 +155,16 @@ describe('de kop van de teamleider', () => {
 
   const links = async () => within((await kop()).getByRole('navigation', { name: 'Werkplek' })).getAllByRole('link');
 
-  it('alleen teamleider, op het startscherm: de teamwerkvoorraad als huidig scherm, werk overdragen en de vernietigingslijst', async () => {
+  it('alleen teamleider, op het startscherm: de teamwerkvoorraad als huidig scherm, werk overdragen, afwezigheid en de vernietigingslijst', async () => {
     bff.ingelogd(teamleider);
     render(<App />);
 
-    const [link, overdragen, vernietigingslijst, ...rest] = await links();
+    const [link, overdragen, afwezigheid, vernietigingslijst, ...rest] = await links();
     expect(rest).toHaveLength(0);
     expect(vernietigingslijst?.textContent).toBe('Vernietigingslijst');
     expect(vernietigingslijst?.getAttribute('href')).toBe('/vernietigingslijst');
+    expect(afwezigheid?.textContent).toBe('Afwezigheid');
+    expect(afwezigheid?.getAttribute('href')).toBe('/team/afwezigheid');
     expect(overdragen?.textContent).toBe('Werk overdragen');
     expect(overdragen?.getAttribute('href')).toBe('/team/overdragen');
     expect(overdragen?.hasAttribute('aria-current')).toBe(false);
@@ -153,10 +184,11 @@ describe('de kop van de teamleider', () => {
       'Mijn taken',
       'Teamwerkvoorraad',
       'Werk overdragen',
+      'Afwezigheid',
       'Vernietigingslijst',
       'Contactmoment vastleggen',
     ]);
-    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual(['page', null, null, null, null, null]);
+    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual(['page', null, null, null, null, null, null]);
     expect((await kop()).getByText('Heuvelstad · Werkplek Wmo')).toBeDefined();
   });
 
@@ -172,10 +204,11 @@ describe('de kop van de teamleider', () => {
       '/taken?peildatum=2026-11-16',
       '/team?peildatum=2026-11-16',
       '/team/overdragen?peildatum=2026-11-16',
+      '/team/afwezigheid?peildatum=2026-11-16',
       '/vernietigingslijst?peildatum=2026-11-16',
       '/contactmoment?peildatum=2026-11-16',
     ]);
-    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual([null, null, 'page', null, null, null]);
+    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual([null, null, 'page', null, null, null, null]);
   });
 
   it('op het adres van een zaak: de teamwerkvoorraad is een link terug, niet het huidige scherm', async () => {
@@ -194,7 +227,43 @@ describe('zonder sessie', () => {
   it('geen kop', async () => {
     render(<App />);
 
-    await screen.findByRole('heading', { level: 1, name: 'Werkplek Wmo' });
+    await screen.findByRole('heading', { level: 1, name: 'Werkplek' });
     expect(screen.queryByRole('banner')).toBeNull();
+  });
+});
+
+describe('elk scherm hoort uitdrukkelijk bij een domein (AUD-054)', () => {
+  const app =
+    import.meta.glob<string>('./App.tsx', { query: '?raw', import: 'default', eager: true })['./App.tsx'] ?? '';
+  const paden = [...new Set([...app.matchAll(/scherm\(\s*'([^']+)'/g)].map((m) => m[1] ?? ''))];
+
+  it('de schermen van de werkplek, elk met een domein', () => {
+    expect(paden.length).toBeGreaterThan(20);
+    expect(paden.filter((pad) => domeinVanPad(pad.replaceAll(/:\w+/g, 'X-1')) === undefined)).toEqual([]);
+  });
+
+  it('een link in de kop staat bij het domein van zijn scherm', () => {
+    for (const link of LINKS) expect(domeinVanPad(link.pad), link.pad).toBe(link.domein);
+  });
+
+  it.each(['/inkomen', '/inkomen/aanvragen/X-1', '/bijstandig', '/jeugdig', '/teams', '/bestaat-niet'])(
+    '%s hoort bij geen domein, ook niet vanzelf bij de Wmo',
+    (pad) => {
+      expect(domeinVanPad(pad)).toBeUndefined();
+    },
+  );
+
+  it('op een adres dat niet bestaat, blijven de links van het eigen domein staan', async () => {
+    bff.ingelogd({ gemeente: 'vlietdorp', rollen: ['jeugdconsulent', 'jeugdteamleider'] });
+    window.history.replaceState({}, '', '/bestaat-niet');
+    render(<App />);
+    expect((await kop()).getByText('Vlietdorp · Werkplek Jeugd')).toBeDefined();
+  });
+
+  it('zonder rol en op een adres dat niet bestaat, noemt de kop geen domein', async () => {
+    bff.ingelogd({ gemeente: 'vlietdorp', rollen: [] });
+    window.history.replaceState({}, '', '/bestaat-niet');
+    render(<App />);
+    expect((await kop()).getByText('Vlietdorp · Werkplek')).toBeDefined();
   });
 });

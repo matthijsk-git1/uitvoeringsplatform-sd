@@ -1,0 +1,23 @@
+/* De schermen van de uitkeringsadministrateur (Bijstandbetalingen-, Bijstandaansluiting- en BijstandbetaalstopScherm.tsx). */
+.betalingen__uitleg {
+  display: block;
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+  font-size: 0.875rem;
+}
+
+/* 32 tekens zonder spatie: laat het afbreken in plaats van de kolom te verbreden. */
+.betalingen__kenmerk {
+  overflow-wrap: anywhere;
+}
+
+.betalingen form > * + *,
+.betalingen .uitvoeringsplatform-tabel__onder .uitvoeringsplatform-mededeling + * {
+  margin-block-start: 1rem;
+}
+
+.betalingen__maanden {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+}

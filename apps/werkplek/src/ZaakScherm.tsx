@@ -1,23 +1,21 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { DataBadge } from '@nl-design-system-candidate/data-badge-react/css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { metPeildatum } from './adres';
+import { INTREKKEN } from './anker';
 import { type Besluitmomenten, haalBesluitmomenten } from './bff/besluit';
 import { BffFout } from './bff/basis';
 import { haalMedewerker } from './bff/medewerker';
 import { type Bewaring, haalMelding, type Melding } from './bff/melding';
 import { datum, onderzoek } from './opmaak';
 import { pakOpMetMelding } from './oppakken';
-import { Termijn, TermijnBadge } from './Termijn';
-import { type Ik, ZaakTaken } from './ZaakTaken';
-import './overzicht.css';
+import { WmoZaakkop } from './Zaakkop';
+import { AfgehandeldeTaken, type Ik, OpenTaken } from './ZaakTaken';
 import './zaak.css';
 
 // De zaak (W2): één melding met de hulpvraag, de termijnen, of het onderzoek is uitgevoerd en de taken. Eén
@@ -82,78 +80,41 @@ export function ZaakScherm({
     focusNaOppakken.current = false;
   }, [stand]);
 
-  async function oppakken() {
+  async function oppakken(opTePakken: Melding) {
     if (bezig) return;
     zetBezig(true);
     zetBericht('');
-    zetBericht(await pakOpMetMelding(id));
+    zetBericht(await pakOpMetMelding(opTePakken));
     await laad();
     zetBezig(false);
   }
 
   const melding = stand.soort === 'gevonden' ? stand.melding : undefined;
-  // Alleen de hulpvraag en de links wisselen van kolom. Taken en zaakverloop blijven
-  // gemonteerd, ook als iemand inzoomt met geopende besluitmomenten.
-  const [media] = useState(() => window.matchMedia?.('(max-width: 62rem)'));
-  const [smal, zetSmal] = useState(media?.matches ?? true);
-  const links = useRef<HTMLDivElement>(null);
-  const focusHref = useRef<string | null>(null);
-  useEffect(() => {
-    function wissel(event: MediaQueryListEvent) {
-      focusHref.current = links.current?.querySelector<HTMLAnchorElement>('a:focus')?.href ?? null;
-      zetSmal(event.matches);
-    }
-    media?.addEventListener('change', wissel);
-    return () => media?.removeEventListener('change', wissel);
-  }, [media]);
-  useLayoutEffect(() => {
-    if (!focusHref.current) return;
-    links.current?.querySelectorAll('a').forEach((link) => {
-      if (link.href === focusHref.current) link.focus();
-    });
-    focusHref.current = null;
-  }, [smal]);
-
-  const context = melding && (
-    <div ref={links}>
-      <Kaart id="hulpvraag" variant="overzicht" titel="Hulpvraag">
-        {melding.hulpvraag === null ? (
-          <Paragraph>Geen hulpvraag vastgelegd.</Paragraph>
-        ) : (
-          <Paragraph className="uitvoeringsplatform-vrije-tekst">{melding.hulpvraag}</Paragraph>
-        )}
-      </Kaart>
-      <Zaakonderdelen id={id} peildatum={peildatum} />
-    </div>
-  );
   return (
-    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht zaak">
-      <div className="zaak__terug">
-        <Link href={terugNaar.href}>{`Terug naar ${terugNaar.naam}`}</Link>
-        {melding && peildatum && <span>Peildatum {datum(peildatum)}</span>}
-      </div>
-      <div className="zaak__kop">
-        <Heading level={1}>Melding {id}</Heading>
-        {melding && (
-          <dl>
-            <dt className="uitvoeringsplatform-verborgen">Status</dt>
-            <dd>
-              <DataBadge>{melding.status}</DataBadge>
-            </dd>
-          </dl>
-        )}
+    <div className="zaak">
+      <Link href={terugNaar.href}>{`Terug naar ${terugNaar.naam}`}</Link>
+      <WmoZaakkop
+        id={id}
+        peildatum={peildatum}
+        deel="Overzicht"
+        geenToegang={stand.soort === 'niet gevonden'}
+        zaak={melding && { zaaknummer: melding.zaaknummer, cliënt: melding.cliënt, zaakkop: melding }}
+      >
         {melding?.status === 'nieuw' && (
           <Button
             ref={oppakknop}
             purpose="primary"
-            aria-label={`Oppakken melding ${id}`}
+            aria-label={`Oppakken melding ${melding.zaaknummer}`}
             disabled={bezig}
-            onClick={() => void oppakken()}
+            onClick={() => void oppakken(melding)}
           >
             Oppakken
           </Button>
         )}
-      </div>
+      </WmoZaakkop>
+      {melding?.vorigeConsulent && (
+        <Paragraph>{`Vorige consulent: ${melding.vorigeConsulent.naam ?? 'naam onbekend'}`}</Paragraph>
+      )}
       <div role="status" tabIndex={-1} ref={statusregio}>
         {bericht && <Mededeling soort="info">{bericht}</Mededeling>}
       </div>
@@ -169,18 +130,27 @@ export function ZaakScherm({
         </Mededeling>
       )}
       {melding && (
-        <div className="zaak__overzicht">
-          <Termijnen melding={melding} />
-          <div className="zaak__kolom zaak__werk">
-            <ZaakTaken melding={melding} ik={ik} peildatum={peildatum} />
-            {smal && context}
-            <Zaakverloop key={metPeildatum(melding.id, peildatum)} melding={melding} peildatum={peildatum} />
+        <>
+          <OpenTaken melding={melding} ik={ik} peildatum={peildatum} />
+          <div className="zaak__overzicht">
+            <Termijnen melding={melding} />
+            <div className="zaak__kolom zaak__werk">
+              <Kaart id="hulpvraag" variant="overzicht" titel="Hulpvraag">
+                {melding.hulpvraag === null ? (
+                  <Paragraph>Geen hulpvraag vastgelegd.</Paragraph>
+                ) : (
+                  <Paragraph className="uitvoeringsplatform-vrije-tekst">{melding.hulpvraag}</Paragraph>
+                )}
+              </Kaart>
+              <Zaakverloop key={metPeildatum(melding.id, peildatum)} melding={melding} peildatum={peildatum} />
+            </div>
+            <div className="zaak__kolom">
+              <AfgehandeldeTaken melding={melding} ik={ik} peildatum={peildatum} />
+              <Bewaren bewaring={melding.bewaring} />
+              <MinderVaak melding={melding} peildatum={peildatum} />
+            </div>
           </div>
-          <div className="zaak__kolom">
-            {!smal && context}
-            <Bewaren bewaring={melding.bewaring} />
-          </div>
-        </div>
+        </>
       )}
     </div>
   );
@@ -302,61 +272,45 @@ function Zaakverloop({ melding: m, peildatum }: { melding: Melding; peildatum: s
 }
 
 function Termijnen({ melding: m }: { melding: Melding }) {
-  // Alleen bij een actieve of onbekende termijn is de uitleg direct nodig.
-  const afgerond = m.status === 'afgerond';
-  const datums = (
-    <dl className="zaak__termijnen">
-      {m.termijn === 'beslistermijn' && (
-        <>
-          <dt>Einde beslistermijn</dt>
-          <dd>{m.einddatum ? datum(m.einddatum) : 'onbekend'}</dd>
-        </>
-      )}
-      <dt>Einde onderzoek</dt>
-      <dd>{m.eindeOnderzoekstermijn ? datum(m.eindeOnderzoekstermijn) : 'onbekend'}</dd>
-      <dt>Onderzoek uitgevoerd</dt>
-      <dd>{onderzoek(m.onderzoek)}</dd>
-    </dl>
-  );
+  // Hoe dringend het is, staat in de kop. Hier de datums, en waar ze vandaan komen.
   return (
     <Kaart id="termijnen" variant="overzicht" titel="Termijnen">
-      {!afgerond && datums}
-      {afgerond || (m.termijnstatus === 'onderzoek uitgevoerd' && m.einddatum) ? (
-        <>
-          {afgerond ? <DataBadge>Geen lopende termijn</DataBadge> : <TermijnBadge melding={m} />}
-          <details>
-            <summary>Uitleg over de termijn</summary>
-            {afgerond && datums}
-            <p className="uitvoeringsplatform-uitleg">{m.uitleg}</p>
-          </details>
-        </>
+      <dl className="zaak__termijnen">
+        {m.termijn === 'beslistermijn' && (
+          <>
+            <dt>Einde beslistermijn</dt>
+            <dd>{m.einddatum ? datum(m.einddatum) : 'onbekend'}</dd>
+          </>
+        )}
+        <dt>Einde onderzoek</dt>
+        <dd>{m.eindeOnderzoekstermijn ? datum(m.eindeOnderzoekstermijn) : 'onbekend'}</dd>
+        <dt>Onderzoek uitgevoerd</dt>
+        <dd>{onderzoek(m.onderzoek)}</dd>
+      </dl>
+      {m.status === 'afgerond' && <Paragraph>Er loopt geen termijn meer.</Paragraph>}
+      {m.einddatum === null && m.status !== 'afgerond' ? (
+        // Is de einddatum niet te bepalen, dan is de uitleg direct nodig.
+        <p className="uitvoeringsplatform-uitleg">{m.uitleg}</p>
       ) : (
-        <Termijn melding={m} />
+        <details>
+          <summary>Uitleg over de termijn</summary>
+          <p className="uitvoeringsplatform-uitleg">{m.uitleg}</p>
+        </details>
       )}
     </Kaart>
   );
 }
 
-// Elke link opent een eigen scherm met een eigen raadpleging. De zaak haalt de inhoud niet alvast op.
-function Zaakonderdelen({ id, peildatum }: { id: string; peildatum: string | undefined }) {
-  const basis = `/meldingen/${encodeURIComponent(id)}`;
+// Intrekken doe je bij het besluit, met een eigen raadpleging (R-048 van wmo-aanvraag). Is de beschikking al vastgesteld en moet ze nog
+// op de post, dan kan het niet meer.
+function MinderVaak({ melding: m, peildatum }: { melding: Melding; peildatum: string | undefined }) {
+  const vastgesteld = m.taken.some((t) => t.soort === 'besluit versturen');
+  if (m.aanvraagdatum === null || m.status === 'afgerond' || vastgesteld) return null;
   return (
-    <Kaart variant="overzicht" titel="Zaakonderdelen">
-      <p className="zaak__toelichting">Je raadpleegt de gegevens pas als je een onderdeel opent.</p>
-      <ul className="zaak__links">
-        <li>
-          <Link href={metPeildatum(`${basis}/verslag`, peildatum)}>Verslag van het onderzoek</Link>
-          <span>Onderzoek en reacties van de inwoner</span>
-        </li>
-        <li>
-          <Link href={metPeildatum(`${basis}/documenten`, peildatum)}>Documenten</Link>
-          <span>Herkomst en zichtbaarheid voor de inwoner</span>
-        </li>
-        <li>
-          <Link href={metPeildatum(`${basis}/besluit`, peildatum)}>Aanvraag en besluit</Link>
-          <span>Aanvraagdatum en stand van het besluit</span>
-        </li>
-      </ul>
+    <Kaart variant="overzicht" titel="Minder vaak nodig">
+      <Link href={`${metPeildatum(`/meldingen/${encodeURIComponent(m.id)}/besluit`, peildatum)}#${INTREKKEN}`}>
+        Aanvraag intrekken
+      </Link>
     </Kaart>
   );
 }

@@ -14,8 +14,22 @@ const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
 
 const meldingen: MeldingGegevens[] = [
-  { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
-  { id: 'M-2', meldingsdatum: '2025-03-03', toegewezenAan: 'C-20', status: 'afgerond', team: 'T-V1' },
+  {
+    id: 'M-1',
+    zaaknummer: '2027-000001',
+    meldingsdatum: '2026-09-28',
+    toegewezenAan: 'C-15',
+    status: 'in behandeling',
+    team: 'T-V1',
+  },
+  {
+    id: 'M-2',
+    zaaknummer: '2027-000002',
+    meldingsdatum: '2025-03-03',
+    toegewezenAan: 'C-20',
+    status: 'afgerond',
+    team: 'T-V1',
+  },
 ];
 const hulpvragen: Record<string, string> = { 'M-1': 'HV-1', 'M-2': 'HV-2' };
 
@@ -34,11 +48,13 @@ function opzet() {
       inhoud: async (_g, id) => {
         gelezenInhoud.push(id);
         return {
+          cliënt: null,
           reactietijden: [{ versie: 1, tijdstip: '2026-10-19T13:00:00Z' }],
           correctietijden: [{ ingediendOp: '2026-10-19T14:00:00Z', afgehandeldOp: null }],
           documenttijden: [{ toegevoegdOp: '2026-10-19T12:00:00Z', vrijgegevenOp: null }],
           hulpvraag: hulpvragen[id] ?? null,
           eersteVerstrekking: null,
+          toewijzingen: [],
           taken: [],
         };
       },

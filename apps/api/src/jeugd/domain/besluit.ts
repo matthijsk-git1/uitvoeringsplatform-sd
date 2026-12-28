@@ -1,6 +1,12 @@
-import { eersteWerkdagVanaf } from '../../kalender/domain/feestdagen.js';
-import { formatteerLang, type Kalenderdatum, kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
+import {
+  EENHEDEN,
+  type Eenheid,
+  FREQUENTIES,
+  type Frequentie,
+} from '../../berichtenverkeer/domain/toewijzingsbericht.js';
+import { formatteerLang, type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { toetsVerzenddag as toetsVerzenddagVanBrief, type Verzenddagfout } from '../../kalender/domain/verzenddag.js';
+import { zesWekenVanaf } from '../../kalender/domain/zes-weken.js';
 import type { RedenAndereOuder } from './andere-ouder.js';
 import { type Gezagsuitkomst, LEEFTIJDSGRENS } from './bevoegdheid.js';
 import type { RedenWoonplaats } from './woonplaats.js';
@@ -20,17 +26,14 @@ import type { RedenWoonplaats } from './woonplaats.js';
 /** De versie van de vaste tekst; ze gaat mee in het besluit. */
 export const SJABLOONVERSIE = '2026-12';
 
-/** [F] B-062, `LDT_Eenheid`. */
-export const EENHEDEN = ['minuut', 'uur', 'etmaal', 'dagdeel', 'stuks (output)', 'euro', 'stuks (inspanning)'] as const;
-export type Eenheid = (typeof EENHEDEN)[number];
-
-/** [F] B-062, `LDT_Frequentie`; `totaal` is binnen de geldigheidsduur van de toewijzing. */
-export const FREQUENTIES = ['per dag', 'per week', 'per maand', 'totaal'] as const;
-export type Frequentie = (typeof FREQUENTIES)[number];
+/** [F] B-062, `LDT_Eenheid` en `LDT_Frequentie`: dezelfde lijsten als bij de Wmo. */
+export { EENHEDEN, FREQUENTIES };
+export type { Eenheid, Frequentie };
 
 /** [P] Grenzen tegen misbruik. */
 export const MOTIVERING_MAX = 10_000;
 export const REDEN_MAX = 500;
+const TERUGSTUURREDEN_MAX = 2000;
 const VOLUME_MAX = 9999;
 
 /** Wat de jeugdconsulent invult; een concept mag onvolledig zijn. */
@@ -77,12 +80,20 @@ export interface Besluitinvoer {
   readonly telefoonOuder?: string | undefined;
 }
 
+/**
+ * Vanaf deze dag beslist het college op grond van de Jeugdwet (B-089 [F]). Een ingangsdatum of einddatum daarvoor kan dus niet, en is
+ * bijna altijd een typefout in het jaartal (R-043; AUD-047).
+ */
+const EERSTE_DAG_JEUGDWET = kalenderdatum('2015-01-01');
+
 /** De invoerfouten, als vaste waarden (422 met `reden`). */
 export type Besluitfout =
   | 'onbekende aanbieder'
   | 'motivering te lang'
   | 'ingangsdatum is geen datum'
   | 'einddatum is geen datum'
+  | 'ingangsdatum voor 2015'
+  | 'einddatum voor 2015'
   | 'einddatum voor de ingangsdatum'
   | 'volume is geen positief geheel getal'
   | 'eenheid staat niet in de lijst'
@@ -134,8 +145,10 @@ export function toetsBesluitinvoer(
   if (motivering !== null && motivering.length > MOTIVERING_MAX) return fout('motivering te lang');
   const ingangsdatum = leesDag(invoer.ingangsdatum);
   if (ingangsdatum === undefined) return fout('ingangsdatum is geen datum');
+  if (ingangsdatum !== null && ingangsdatum < EERSTE_DAG_JEUGDWET) return fout('ingangsdatum voor 2015');
   const einddatum = leesDag(invoer.einddatum);
   if (einddatum === undefined) return fout('einddatum is geen datum');
+  if (einddatum !== null && einddatum < EERSTE_DAG_JEUGDWET) return fout('einddatum voor 2015');
   if (ingangsdatum !== null && einddatum !== null && einddatum < ingangsdatum) {
     return fout('einddatum voor de ingangsdatum');
   }
@@ -179,17 +192,22 @@ export const BESLUITSTANDEN = [
   'geen concept',
   'concept',
   'wacht op vaststellen',
+  'teruggestuurd',
   'vastgesteld, nog te versturen',
   'bekendgemaakt',
   'ingetrokken',
 ] as const;
 export type Besluitstand = (typeof BESLUITSTANDEN)[number];
 
-/** Namens wie de gemeente besluit (B-007 art. 10:3 en 10:10); null wat niet is ingesteld. */
+/** Namens wie de gemeente over jeugdhulp besluit (B-007 art. 10:3 en 10:10); null wat niet is ingesteld. */
 export interface Ondertekening {
   readonly functie: string | null;
   readonly mandaatbesluit: string | null;
 }
+
+/** Zonder allebei biedt niemand iets aan en stelt niemand iets vast (R-043). */
+export const isIngesteld = ({ functie, mandaatbesluit }: Ondertekening): boolean =>
+  functie !== null && mandaatbesluit !== null;
 
 /**
  * Wat is aangeboden, wordt vastgesteld (R-043): een aanbieding geldt voor de ondertekening van toen. Null is een aanbieding van vóór
@@ -202,8 +220,10 @@ export const isOpHuidigeOndertekening = (aangebodenOp: Ondertekening | null, nu:
 export function standVanBesluit(verloop: {
   /** De laatste versie van het concept; 0 als er nog geen is. */
   readonly versie: number;
-  /** Is precies die versie aangeboden, met de laatste versie van de beoordeling en de ondertekening van nu? */
+  /** Is precies die versie aangeboden, met de laatste versie van de beoordeling, de ondertekening van nu en een product dat niet is gestopt? */
   readonly aangeboden: boolean;
+  /** Stuurde de jeugdbesluitvormer precies die versie, met die beoordeling, terug? */
+  readonly teruggestuurd: boolean;
   readonly vastgesteld: boolean;
   readonly bekendgemaakt: boolean;
   /** Trok de ouder de aanvraag in (R-049)? Dan komt er geen besluit. */
@@ -213,7 +233,21 @@ export function standVanBesluit(verloop: {
   if (verloop.bekendgemaakt) return 'bekendgemaakt';
   if (verloop.vastgesteld) return 'vastgesteld, nog te versturen';
   if (verloop.versie === 0) return 'geen concept';
+  // Zoals bij de Wmo: wijzigt de gemeente daarna de ondertekening of stopt het product, dan blijft teruggestuurd teruggestuurd.
+  if (verloop.teruggestuurd) return 'teruggestuurd';
   return verloop.aangeboden ? 'wacht op vaststellen' : 'concept';
+}
+
+/** Waarom het besluit nog niet goed is, in vrije tekst over een kind: nooit loggen, nooit in de audit (R-043; AUD-066). */
+export function toetsTerugstuurreden(
+  invoer: string,
+):
+  | { readonly geldig: true; readonly reden: string }
+  | { readonly geldig: false; readonly fout: 'reden ontbreekt' | 'reden te lang' } {
+  const reden = invoer.trim();
+  if (reden === '') return { geldig: false, fout: 'reden ontbreekt' };
+  if (reden.length > TERUGSTUURREDEN_MAX) return { geldig: false, fout: 'reden te lang' };
+  return { geldig: true, reden };
 }
 
 /** Waarom de gemeente deze ouder nu niets over het besluit laat weten (R-039). */
@@ -234,7 +268,7 @@ export const redenVoorBevoegdheid = (uitkomst: Gezagsuitkomst): RedenBevoegdheid
 export function redenNietVaststellen(feiten: {
   /** Sloeg deze medewerker een versie van het concept op, of bood hij er een aan (V-J13)? */
   readonly eigenZaak: boolean;
-  /** Heeft de gemeente een functie en een mandaatbesluit ingesteld (B-007 art. 10:3 en 10:10)? */
+  /** Heeft de gemeente voor Jeugd een functie en een mandaatbesluit ingesteld (B-007 art. 10:3 en 10:10)? */
   readonly ondertekend: boolean;
   /** De bevoegdheid van de aanvrager, op dit moment (R-039). */
   readonly bevoegdheid: Gezagsuitkomst;
@@ -248,11 +282,9 @@ export function redenNietVaststellen(feiten: {
   return redenVoorBevoegdheid(feiten.bevoegdheid) ?? feiten.andereOuder ?? feiten.woonplaats;
 }
 
-const ZES_WEKEN_IN_DAGEN = 42;
-
 /** Buiten de feestdagentabel een fout, geen gok (ADR-0015). */
 export const laatsteDagVoorBezwaar = (bekendgemaakt: Kalenderdatum): Kalenderdatum =>
-  eersteWerkdagVanaf(plusDagen(bekendgemaakt, ZES_WEKEN_IN_DAGEN));
+  zesWekenVanaf(bekendgemaakt).laatsteDag;
 
 /** Wat het systeem invult; de consulent verandert het niet. */
 export interface VasteTekst {

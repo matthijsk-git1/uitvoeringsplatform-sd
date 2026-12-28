@@ -30,18 +30,18 @@ export interface Vernietigingsoordeel {
 export type StandVanDeControle = 'wacht op controle' | 'akkoord';
 
 /** Waarom een zaak niet op de lijst staat. */
-export type NietOpDeLijst = 'geen categorie' | 'termijn loopt nog' | 'uitgezonderd';
+export type NietOpDeLijst = 'geen categorie' | 'termijn loopt nog' | 'toekenning loopt nog' | 'uitgezonderd';
 
 export type PlaatsOpDeLijst =
   | { readonly opDeLijst: true; readonly stand: StandVanDeControle; readonly akkoord: Vernietigingsoordeel | null }
   | { readonly opDeLijst: false; readonly reden: NietOpDeLijst };
 
 /** Het laatste oordeel dat op de peildatum al bestond (ADR-0015), of null. */
-export function laatsteOordeel(
-  oordelen: readonly Vernietigingsoordeel[],
+export function laatsteOordeel<T extends Pick<Vernietigingsoordeel, 'volgnummer' | 'dag'>>(
+  oordelen: readonly T[],
   peildatum: Kalenderdatum,
-): Vernietigingsoordeel | null {
-  let laatste: Vernietigingsoordeel | null = null;
+): T | null {
+  let laatste: T | null = null;
   for (const oordeel of oordelen) {
     if (oordeel.dag > peildatum) continue;
     if (laatste === null || oordeel.volgnummer > laatste.volgnummer) laatste = oordeel;
@@ -51,22 +51,31 @@ export function laatsteOordeel(
 
 /**
  * R-035: een zaak staat op de vernietigingslijst als ze een categorie heeft, de vroegste dag van vernietigen vóór de
- * peildatum ligt, en ze niet is uitgezonderd. Op de vroegste dag zelf nog niet; de dag erna wel. Een uitzondering
- * geldt tot en met haar einddatum; daarna staat de zaak er weer, zonder akkoord. Een akkoord geldt voor de zaak
- * zoals ze toen was: is de laatste wijziging sindsdien een andere, dan is het vervallen.
+ * peildatum ligt, de toekenning voorbij is, en ze niet is uitgezonderd. Op de vroegste dag zelf nog niet; de dag erna
+ * wel. Een uitzondering geldt tot en met haar einddatum; daarna staat de zaak er weer, zonder akkoord. Een akkoord
+ * geldt voor de zaak zoals ze toen was: is de laatste wijziging sindsdien een andere, dan is het vervallen. Een akkoord
+ * van tijdens de toekenning telt nooit, ook niet als ze voorbij is: het einde is geen wijziging (GC-252).
  */
 export function plaatsOpDeLijst(
   bewaring: BewaringVanZaak | typeof GEEN_CATEGORIE,
+  /** Tot en met wanneer de voorziening is toegekend (AUD-085), of null als dat niet vastligt: dan oordeelt de teamleider [P]. */
+  toegekendTot: Kalenderdatum | null,
   oordelen: readonly Vernietigingsoordeel[],
   peildatum: Kalenderdatum,
 ): PlaatsOpDeLijst {
   if (bewaring === GEEN_CATEGORIE) return { opDeLijst: false, reden: 'geen categorie' };
   if (bewaring.vroegsteDagVanVernietigen >= peildatum) return { opDeLijst: false, reden: 'termijn loopt nog' };
+  if (toegekendTot !== null && toegekendTot >= peildatum) return { opDeLijst: false, reden: 'toekenning loopt nog' };
   const oordeel = laatsteOordeel(oordelen, peildatum);
   if (oordeel?.oordeel === 'uitzondering' && oordeel.einddatum !== null && peildatum <= oordeel.einddatum) {
     return { opDeLijst: false, reden: 'uitgezonderd' };
   }
-  if (oordeel?.oordeel === 'akkoord' && oordeel.laatsteWijziging === bewaring.laatsteWijziging) {
+  const tijdensDeToekenning = oordeel !== null && toegekendTot !== null && oordeel.dag <= toegekendTot;
+  if (
+    oordeel?.oordeel === 'akkoord' &&
+    !tijdensDeToekenning &&
+    oordeel.laatsteWijziging === bewaring.laatsteWijziging
+  ) {
     return { opDeLijst: true, stand: 'akkoord', akkoord: oordeel };
   }
   return { opDeLijst: true, stand: 'wacht op controle', akkoord: null };

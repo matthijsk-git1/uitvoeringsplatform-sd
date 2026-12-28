@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alsRetourtaak, alsTaaksoort, taakVan } from './taak.js';
+import { alsRetourtaak, alsTaaksoort, taakVan, zonderVervallenOverdracht } from './taak.js';
 
 describe('taken bij een melding (ADR-0029; besluiten-briefing-d.md punt 16)', () => {
   const open = { id: 't-1', soort: 'correctieverzoek', correctieverzoek: 'CV-1', afgehandeld: null } as const;
@@ -20,6 +20,22 @@ describe('taken bij een melding (ADR-0029; besluiten-briefing-d.md punt 16)', ()
   it('een afgehandelde taak hoort bij wie haar afhandelde, ook na herverdelen', () => {
     const af = { ...open, afgehandeld: { door: 'C-15', tijdstip: '2026-10-30T10:00:00.000Z' } };
     expect(taakVan(af, 'C-16')).toMatchObject({ status: 'afgehandeld', eigenaar: 'C-15' });
+  });
+
+  it('alleen de laatste overdracht is open; een oudere vervalt, een afgehandelde blijft staan (R-010, AUD-067)', () => {
+    const af = { door: 'C-15', tijdstip: '2026-10-30T10:00:00.000Z' };
+    const taak = (id: string, soort: 'overdracht' | 'correctieverzoek', afgehandeld: typeof af | null = null) => ({
+      id,
+      soort,
+      afgehandeld,
+    });
+    const over = (...taken: ReturnType<typeof taak>[]) => zonderVervallenOverdracht(taken).map((t) => t.id);
+
+    expect(over(taak('1', 'overdracht'), taak('2', 'correctieverzoek'), taak('3', 'overdracht'))).toEqual(['2', '3']);
+    expect(over(taak('1', 'overdracht', af), taak('2', 'overdracht'), taak('3', 'overdracht'))).toEqual(['1', '3']);
+    // Is de laatste afgehandeld, dan komt een oudere niet terug.
+    expect(over(taak('1', 'overdracht'), taak('2', 'overdracht', af))).toEqual(['2']);
+    expect(over()).toEqual([]);
   });
 
   it('een onbekende soort uit de database is een fout', () => {

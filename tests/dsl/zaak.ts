@@ -1,5 +1,11 @@
 import { Interaction, Question } from '@serenity-js/core';
-import { BeheerTestgegevens, WerkMetHetPlatform, type ZaakVoorDeConsulent } from './poorten.ts';
+import {
+  BeheerTestgegevens,
+  type RedenGeenDubbele,
+  type VergelekenPersonen,
+  WerkMetHetPlatform,
+  type ZaakVoorDeConsulent,
+} from './poorten.ts';
 import { scenario } from './werkvoorraad.ts';
 
 // Taken en vragen voor het voorbereiden van een zaak (R-011, R-013), in domeintaal (screenplay): de consulent bekijkt
@@ -9,8 +15,10 @@ import { scenario } from './werkvoorraad.ts';
 
 // Per scenario: de zaak die elke consulent het laatst bekeek, met de melding erbij.
 const bekeken = new Map<string, { readonly melding: string; readonly zaak: ZaakVoorDeConsulent }>();
+const vergeleken = new Map<string, VergelekenPersonen>();
 export function nieuwScenario(): void {
   bekeken.clear();
+  vergeleken.clear();
 }
 
 // Taken (testgegevens)
@@ -30,7 +38,18 @@ export const VerstrekHetVerslagOp = (melding: string, dag: string) =>
     BeheerTestgegevens.as(actor).verslagVerstrektOp(melding, dag),
   );
 
+export const LaatDeCliëntOpEenBekendeLijken = (melding: string) =>
+  Interaction.where(`#actor legt vast dat de cliënt van ${melding} lijkt op iemand die de gemeente kent`, (actor) =>
+    BeheerTestgegevens.as(actor).cliëntLijktOpEenBekende(melding),
+  );
+
 // Taken
+
+/** Vergelijkt en legt vast dat het iemand anders is (R-006, AUD-076). */
+export const LegVastDatHetIemandAndersIs = (melding: string, reden: RedenGeenDubbele) =>
+  Interaction.where(`#actor legt vast dat de cliënt van ${melding} iemand anders is`, async (actor) => {
+    vergeleken.set(actor.name, await WerkMetHetPlatform.as(actor).legGeenDubbeleVast(melding, reden));
+  });
 
 export const BekijkDeZaak = (melding: string) =>
   Interaction.where(`#actor bekijkt ${melding}`, async (actor) => {
@@ -49,8 +68,31 @@ const zaakVan = (actor: { readonly name: string }, melding?: string): ZaakVoorDe
   return gevonden.zaak;
 };
 
+/** Wat de consulent van de andere persoon zag bij het beoordelen (R-006). */
+export const WatVergelekenIs = () =>
+  Question.about('de vergelijking met de andere persoon', (actor) => {
+    const gezien = vergeleken.get(actor.name);
+    if (gezien === undefined) throw new Error(`${actor.name} heeft niets vergeleken`);
+    return gezien;
+  });
+
+export const MogelijkeDubbelen = (melding: string) =>
+  Question.about(`de open taken over een mogelijke dubbele persoon bij ${melding}`, (actor) =>
+    WerkMetHetPlatform.as(actor).mogelijkeDubbelen(melding),
+  );
+
 export const HulpvraagInDeZaak = (melding: string) =>
   Question.about(`de hulpvraag bij ${melding}`, (actor) => zaakVan(actor, melding).hulpvraag);
+
+/** Van wie de bekeken zaak is (R-052). */
+export const CliëntInDeZaak = (melding: string) =>
+  Question.about(`de cliënt bij ${melding}`, (actor) => zaakVan(actor, melding).cliënt);
+
+/** De cliënt van de melding, zoals de gemeente die kent (buiten de gebruiker om). */
+export const CliëntVolgensDeGemeente = (melding: string) =>
+  Question.about(`de cliënt van ${melding} volgens de gemeente`, (actor) =>
+    BeheerTestgegevens.as(actor).cliëntVan(melding),
+  );
 
 /** Of de bekeken zaak iets noemt waaraan een andere melding te herkennen is (GC-052). */
 export const NoemtDeZaak = (kenmerken: readonly string[]) =>

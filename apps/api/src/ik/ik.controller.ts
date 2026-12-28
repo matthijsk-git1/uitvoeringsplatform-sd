@@ -1,6 +1,7 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Inject } from '@nestjs/common';
 import { HuidigeGebruiker, Rollen } from '../authenticatie/decorators.js';
 import { type Gebruiker, MEDEWERKERSROLLEN } from '../authenticatie/token-controle.js';
+import { InlogVastleggen } from './application/inlog-vastleggen.js';
 
 /**
  * Wie ben ik: intern ID, gemeente en rollen uit het token. Geen namen of BSN, dus geen
@@ -9,12 +10,18 @@ import { type Gebruiker, MEDEWERKERSROLLEN } from '../authenticatie/token-contro
  * dit antwoord weigert de BFF van de werkplek het inloggen (R-023, ADR-0035).
  * Ook met alleen de rol toetser of besluitvormer (ADR-0037) of een rol van Jeugd (ADR-0042): elke rol uit de realms komt
  * hier door.
+ *
+ * De eerste keer dat een medewerker hier komt, staat voortaan vast dat er met dit account is ingelogd (AUD-018). Dat verandert
+ * niets aan het antwoord, ook niet als het vastleggen mislukt.
  */
 @Controller('ik')
 export class IkController {
+  constructor(@Inject(InlogVastleggen) private readonly inlog: InlogVastleggen) {}
+
   @Get()
   @Rollen(...MEDEWERKERSROLLEN, 'inwoner', 'beheerder')
-  ik(@HuidigeGebruiker() gebruiker: Gebruiker): Gebruiker {
+  async ik(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Gebruiker> {
+    await this.inlog.legVast(gebruiker);
     return { id: gebruiker.id, gemeente: gebruiker.gemeente, rollen: gebruiker.rollen };
   }
 }

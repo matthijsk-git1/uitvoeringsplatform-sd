@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { bewaarcategorieSchema } from './melding';
 import { json } from './basis';
+import { metPeildatum } from '../adres';
+import { cliëntSchema } from './client';
+import { zaakkopSchema } from './werkvoorraad';
 import {
   alsBase64,
   geefVrij,
@@ -9,6 +12,7 @@ import {
   voegToe,
   type Vrijgave as VrijgaveVan,
 } from './documentinhoud';
+import { haal } from '../sessie';
 
 // De documenten bij een melding (W5; R-018, ADR-0030): de lijst, toevoegen, ophalen als bijlage en vrijgeven aan
 // de inwoner. De schema's volgen precies wat de API geeft (`DocumentVoorDeConsulent` in
@@ -45,9 +49,15 @@ export const documentSchema = z.object({
     .nullish(),
 });
 
-export const documentenSchema = z.array(documentSchema);
+export const documentenSchema = z.object({
+  zaaknummer: z.string(),
+  cliënt: cliëntSchema,
+  zaakkop: zaakkopSchema,
+  documenten: z.array(documentSchema),
+});
 
 export type Document = z.infer<typeof documentSchema>;
+export type Documenten = z.infer<typeof documentenSchema>;
 export type Documentsoort = Document['soort'];
 export type Herkomst = Document['herkomst'];
 
@@ -58,8 +68,8 @@ export const documentAdres = (melding: string, document: string): string =>
   `${pad(melding)}/${encodeURIComponent(document)}`;
 
 /** De documenten bij een melding; undefined als de melding niet bestaat of niet aan jou is toegewezen (404). */
-export async function haalDocumenten(melding: string): Promise<Document[] | undefined> {
-  const antwoord = await fetch(pad(melding));
+export async function haalDocumenten(melding: string, peildatum?: string): Promise<Documenten | undefined> {
+  const antwoord = await haal(metPeildatum(pad(melding), peildatum));
   if (antwoord.status === 404) return undefined;
   return json(antwoord, documentenSchema);
 }

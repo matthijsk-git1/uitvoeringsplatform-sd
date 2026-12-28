@@ -11,6 +11,11 @@ export function datum(kalenderdatum: string): string {
   return datumOpmaak.format(new Date(`${kalenderdatum}T00:00:00Z`));
 }
 
+const maandOpmaak = new Intl.DateTimeFormat('nl-NL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** De maand van een kalenderdatum: "januari 2027". */
+export const maand = (kalenderdatum: string): string => maandOpmaak.format(new Date(`${kalenderdatum}T00:00:00Z`));
+
 /** Een datum die de API niet kon bepalen (null) is "onbekend" (ADR-0015, aanvulling 2026-12-22). */
 export const datumOfOnbekend = (kalenderdatum: string | null): string =>
   kalenderdatum === null ? 'onbekend' : datum(kalenderdatum);
@@ -50,15 +55,32 @@ export type Pagina =
   | { soort: 'raadplegingen' }
   | { soort: 'jeugdhulp aanvragen' }
   | { soort: 'jeugdaanvraag'; id: string }
-  | { soort: 'bericht'; id: string };
+  | { soort: 'bijstand aanvragen' }
+  | { soort: 'bijstandsaanvraag'; id: string }
+  | { soort: 'bericht'; id: string }
+  | { soort: 'niet gevonden' };
 
+/** Een onbekend adres, of een ID met een codering die niet klopt (zoals `%E0`), is `niet gevonden` (AUD-094). */
 export function paginaUitPad(pad: string): Pagina {
+  try {
+    return paginaBij(pad);
+  } catch (fout) {
+    if (fout instanceof URIError) return { soort: 'niet gevonden' };
+    throw fout;
+  }
+}
+
+function paginaBij(pad: string): Pagina {
+  if (pad === '/' || pad === '') return { soort: 'mijn zaken' };
   if (/^\/melden\/?$/.test(pad)) return { soort: 'melden' };
   if (/^\/berichten\/?$/.test(pad)) return { soort: 'berichten' };
   if (/^\/raadplegingen\/?$/.test(pad)) return { soort: 'raadplegingen' };
   if (/^\/jeugd\/aanvragen\/?$/.test(pad)) return { soort: 'jeugdhulp aanvragen' };
   const jeugdaanvraag = /^\/jeugd\/aanvragen\/([^/]+)\/?$/.exec(pad)?.[1];
   if (jeugdaanvraag) return { soort: 'jeugdaanvraag', id: decodeURIComponent(jeugdaanvraag) };
+  if (/^\/bijstand\/aanvragen\/?$/.test(pad)) return { soort: 'bijstand aanvragen' };
+  const bijstandsaanvraag = /^\/bijstand\/aanvragen\/([^/]+)\/?$/.exec(pad)?.[1];
+  if (bijstandsaanvraag) return { soort: 'bijstandsaanvraag', id: decodeURIComponent(bijstandsaanvraag) };
   const bericht = /^\/berichten\/([^/]+)\/?$/.exec(pad)?.[1];
   if (bericht) return { soort: 'bericht', id: decodeURIComponent(bericht) };
   const correctie = /^\/meldingen\/([^/]+)\/correcties\/([^/]+)\/?$/.exec(pad);
@@ -70,5 +92,5 @@ export function paginaUitPad(pad: string): Pagina {
   const aanvragen = /^\/meldingen\/([^/]+)\/aanvragen\/?$/.exec(pad)?.[1];
   if (aanvragen) return { soort: 'aanvragen', id: decodeURIComponent(aanvragen) };
   const id = /^\/meldingen\/([^/]+)\/?$/.exec(pad)?.[1];
-  return id ? { soort: 'zaak', id: decodeURIComponent(id) } : { soort: 'mijn zaken' };
+  return id ? { soort: 'zaak', id: decodeURIComponent(id) } : { soort: 'niet gevonden' };
 }

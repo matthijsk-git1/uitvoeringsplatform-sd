@@ -56,7 +56,7 @@ function Brief({ aanvraag }: { aanvraag: string }) {
     if (uitkomst.soort === 'ongeldig') {
       return zetFout(`${nietGedaan}. ${waaromNietVaststellen(uitkomst.reden)} Verstuur het besluit nu niet.`);
     }
-    zetFout(weigering(aanvraag, uitkomst, nietGedaan));
+    zetFout(weigering(uitkomst, nietGedaan));
   }
 
   return (
@@ -94,7 +94,7 @@ function Besluitbriefpapier({ brief }: { brief: Besluitbrief }) {
       <Paragraph>
         Dagtekening: {datum(brief.dagtekening)}
         <br />
-        Aanvraag: {brief.aanvraag}
+        Zaaknummer: {brief.zaaknummer}
       </Paragraph>
       <Heading level={3} id={KOP}>
         Besluit op uw aanvraag voor jeugdhulp

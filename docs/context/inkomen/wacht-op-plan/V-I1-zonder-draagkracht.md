@@ -13,6 +13,7 @@
   4. Er ontstaat één betaalopdracht van € 196,00. Udo geeft haar vrij. De rekening van Nora moet uiterlijk 2027-04-12 (maandag) zijn
      bijgeschreven.
   5. Nora ziet het bedrag en de stappen van de berekening.
+  6. Het formulier vroeg alleen of haar vermogen boven € 8.265,00 ligt. Het antwoord is nee; de € 900,00 is niet gevraagd en niet bewaard.
 - Toelichting:
   - Concept, opgesteld door Claude Code voor de eigenaar. Alle personen en nummers zijn verzonnen.
-- Opgesteld door / datum: voorstel van Claude Code / 2026-12-24 (nog niet beoordeeld)
+- Opgesteld door / datum: voorstel van Claude Code / 2026-12-24, punt 6 erbij op 2026-12-26 (nog niet beoordeeld)

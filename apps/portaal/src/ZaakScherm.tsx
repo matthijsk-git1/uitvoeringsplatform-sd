@@ -1,15 +1,11 @@
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
-import { useEffect, useRef, useState } from 'react';
-import { Button } from '@nl-design-system-candidate/button-react';
+import { useEffect, useState } from 'react';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
-import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { AlsnogInstemmen, Ingestemd } from './AlsnogInstemmen';
+import { BestandVersturen } from './BestandVersturen';
 import {
-  BffFout,
-  bezetTekst,
   dienPlanIn,
   documentUrl,
   type EigenAanvraag,
@@ -22,6 +18,7 @@ import {
 } from './bff';
 import { GedeeldeDocumenten } from './GedeeldeDocumenten';
 import { datum, datumOfOnbekend, dagVan } from './opmaak';
+import { Schermkop } from './Schermkop';
 
 // Eén eigen melding (P3): alleen voor de cliënt; anders zegt de API 404 en schrijft een auditregel
 // (R-007). Het portaal maakt geen onderscheid tussen "bestaat niet" en "niet van u".
@@ -47,7 +44,7 @@ export function ZaakScherm({ id }: { id: string }) {
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
         <>
-          <Heading level={1}>Melding niet gevonden</Heading>
+          <Schermkop titel="Melding niet gevonden" />
           <Mededeling soort="fout" rol="alert">
             Deze melding is niet gevonden.
           </Mededeling>
@@ -60,8 +57,10 @@ export function ZaakScherm({ id }: { id: string }) {
       )}
       {stand.soort === 'gevonden' && (
         <>
-          <Heading level={1}>Melding van {datum(stand.zaak.meldingsdatum)}</Heading>
+          <Schermkop titel={`Melding van ${datum(stand.zaak.meldingsdatum)}`} zaaknummer={stand.zaak.zaaknummer} />
           <dl className="uitvoeringsplatform-gegevens">
+            <dt>Zaaknummer</dt>
+            <dd>{stand.zaak.zaaknummer}</dd>
             <dt>Status</dt>
             <dd>{stand.zaak.status}</dd>
             <dt>Onderzoek uiterlijk klaar op</dt>
@@ -210,45 +209,9 @@ const SOORT: Record<EigenDocument['soort'], string> = {
 };
 const naamVanDocument = (d: EigenDocument) => `${SOORT[d.soort]}: ${d.onderwerp}`;
 
-// R-020: de inwoner dient een persoonlijk plan in, ook na de wettelijke plangelegenheid (R-VB3). Alleen PDF,
-// JPEG of PNG tot 5 MB; het portaal toetst de grootte vooraf, de API toetst het type aan de inhoud.
-const MAX_PLAN_BYTES = 5 * 1024 * 1024;
-
+// R-020: de inwoner dient een persoonlijk plan in, ook na de wettelijke plangelegenheid (R-VB3).
 function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlijkPlan'] }) {
   const [ontvangen, zetOntvangen] = useState<readonly string[]>(plan.ontvangen);
-  const [melding, zetMelding] = useState<'verstuurd' | 'kies' | 'bestand' | 'fout' | { bezet: string } | null>(null);
-  const veld = useRef<HTMLInputElement>(null);
-
-  async function versturen() {
-    const bestand = veld.current?.files?.[0];
-    if (bestand === undefined) {
-      zetMelding('kies');
-      veld.current?.focus();
-      return;
-    }
-    if (bestand.size > MAX_PLAN_BYTES) {
-      zetMelding('bestand');
-      veld.current?.focus();
-      return;
-    }
-    try {
-      const op = await dienPlanIn(id, bestand);
-      zetOntvangen([...ontvangen, op]);
-      zetMelding('verstuurd');
-      if (veld.current) veld.current.value = '';
-    } catch (fout) {
-      const bezet = bezetTekst(fout, 'Uw plan is niet verstuurd');
-      if (bezet !== null) zetMelding({ bezet });
-      else zetMelding(fout instanceof BffFout && (fout.status === 422 || fout.status === 413) ? 'bestand' : 'fout');
-    }
-  }
-
-  const veldfout =
-    melding === 'kies'
-      ? 'Kies eerst een bestand.'
-      : melding === 'bestand'
-        ? 'Alleen PDF, JPEG of PNG, hoogstens 5 MB.'
-        : null;
 
   return (
     <Kaart titel="Persoonlijk plan">
@@ -270,32 +233,18 @@ function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlij
           ))}
         </ul>
       )}
-      <Veld
+      <BestandVersturen
         id="plan"
         label="Kies uw plan"
-        uitleg="PDF, JPEG of PNG, hoogstens 5 MB. Proof of concept: gebruik alleen verzonnen gegevens."
-        fout={veldfout}
-      >
-        {(koppeling) => <input ref={veld} type="file" accept="application/pdf,image/jpeg,image/png" {...koppeling} />}
-      </Veld>
-      {melding === 'fout' && (
-        <Mededeling soort="fout" rol="alert">
-          Uw plan kon niet worden verstuurd. Probeer het opnieuw.
-        </Mededeling>
-      )}
-      {typeof melding === 'object' && melding !== null && (
-        <Mededeling soort="fout" rol="alert">
-          {melding.bezet}
-        </Mededeling>
-      )}
-      {melding === 'verstuurd' && (
-        <Mededeling soort="info" rol="status">
-          Uw persoonlijk plan is verstuurd.
-        </Mededeling>
-      )}
-      <Button purpose="secondary" onClick={() => void versturen()}>
-        Plan versturen
-      </Button>
+        knop="Plan versturen"
+        wat="plan"
+        waar="Uw melding"
+        gelukt="Uw persoonlijk plan is verstuurd."
+        verstuur={async (bestand, inzending) => {
+          const op = await dienPlanIn(id, bestand, inzending);
+          zetOntvangen((eerder) => [...eerder, op]);
+        }}
+      />
     </Kaart>
   );
 }

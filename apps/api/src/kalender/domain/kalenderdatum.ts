@@ -32,7 +32,8 @@ function uitUtc(moment: Date): Kalenderdatum {
 }
 
 export function kalenderdatum(tekst: string): Kalenderdatum {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(tekst)) {
+  // Het jaar 0 bestaat niet in de kalender die de database gebruikt; zonder deze regel mislukt pas het opslaan.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tekst) || tekst.startsWith('0000')) {
     throw new Error(`Ongeldige kalenderdatum: ${JSON.stringify(tekst)}`);
   }
   const moment = new Date(`${tekst}T00:00:00Z`);
@@ -45,6 +46,15 @@ export function kalenderdatum(tekst: string): Kalenderdatum {
 
 export function plusDagen(datum: Kalenderdatum, dagen: number): Kalenderdatum {
   return uitUtc(new Date(alsUtc(datum).getTime() + dagen * DAG_IN_MS));
+}
+
+/** Dezelfde dag, zoveel maanden later; bestaat die dag niet, dan de eerste dag van de maand erna. */
+export function plusMaanden(datum: Kalenderdatum, maanden: number): Kalenderdatum {
+  const [jaartal = 0, maand = 0, dag = 0] = datum.split('-').map(Number);
+  const eersteVan = (verschil: number) => uitUtc(new Date(Date.UTC(jaartal, maand - 1 + verschil, 1)));
+  const zelfdeDag = plusDagen(eersteVan(maanden), dag - 1);
+  const maandErna = eersteVan(maanden + 1);
+  return zelfdeDag < maandErna ? zelfdeDag : maandErna;
 }
 
 /** Aantal dagen van `van` tot `tot`; negatief als `tot` eerder is. */

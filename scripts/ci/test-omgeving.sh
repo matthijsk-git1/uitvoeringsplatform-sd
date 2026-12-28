@@ -74,11 +74,20 @@ KETENVERZENDER_VLIETDORP_PASSWORD=$(wachtwoord)
 KETENVERZENDER_HEUVELSTAD_PASSWORD=$(wachtwoord)
 VERNIETIGER_VLIETDORP_PASSWORD=$(wachtwoord)
 VERNIETIGER_HEUVELSTAD_PASSWORD=$(wachtwoord)
+INKOMEN_VLIETDORP_PASSWORD=$(wachtwoord)
+INKOMEN_HEUVELSTAD_PASSWORD=$(wachtwoord)
+BETALER_VLIETDORP_PASSWORD=$(wachtwoord)
+BETALER_HEUVELSTAD_PASSWORD=$(wachtwoord)
+FINANCIEEL_SYSTEEM=nagebootst
+FINANCIEEL_NAGEBOOTST_PASSWORD=$(wachtwoord)
 KEYCLOAK_ADMIN_USER=admin
 KEYCLOAK_ADMIN_PASSWORD=$(wachtwoord)
 OBJECTOPSLAG_BEHEER_PASSWORD=$(wachtwoord)
+OBJECTOPSLAG_REGISTER_PASSWORD=$(wachtwoord)
 OBJECTOPSLAG_APP_VLIETDORP_PASSWORD=$(wachtwoord)
 OBJECTOPSLAG_APP_HEUVELSTAD_PASSWORD=$(wachtwoord)
+OBJECTOPSLAG_INKOMEN_VLIETDORP_PASSWORD=$(wachtwoord)
+OBJECTOPSLAG_INKOMEN_HEUVELSTAD_PASSWORD=$(wachtwoord)
 GEZAGSBRON=nagebootst
 KINDSLEUTEL_GEHEIM=$(wachtwoord)
 EOT
@@ -94,6 +103,8 @@ portaal_bff_pid=""
 portaal_pid=""
 kennisgever_pid=""
 verzender_pid=""
+financieel_pid=""
+betaler_pid=""
 # De ketenverzender naast de specificaties (ADR-0038; zoals de kennisgever): de scenario's van
 # toewijzing-naar-aanbieder.feature wachten op wat hij schrijft. Elke seconde een ronde en na een transportfout na een
 # seconde opnieuw, zodat een stap binnen zijn time-out klaar is (LES-0016). Ook naast de browserrun: twee scenario's
@@ -126,6 +137,8 @@ opruimen() {
   [ -n "$api_pid" ] && kill "$api_pid" >/dev/null 2>&1
   [ -n "$verzender_pid" ] && kill "$verzender_pid" >/dev/null 2>&1
   [ -n "$kennisgever_pid" ] && kill "$kennisgever_pid" >/dev/null 2>&1
+  [ -n "$betaler_pid" ] && kill "$betaler_pid" >/dev/null 2>&1
+  [ -n "$financieel_pid" ] && kill "$financieel_pid" >/dev/null 2>&1
   [ -n "$bff_pid" ] && kill "$bff_pid" >/dev/null 2>&1
   [ -n "$werkplek_pid" ] && kill "$werkplek_pid" >/dev/null 2>&1
   [ -n "$portaal_bff_pid" ] && kill "$portaal_bff_pid" >/dev/null 2>&1
@@ -195,34 +208,17 @@ for paar in "vlietdorp heuvelstad" "heuvelstad vlietdorp"; do
   else
     nok "app_$1 wordt geweigerd bij de beheerdatabase ($uitkomst)"
   fi
-  # De kennisgever (ADR-0031) heeft een eigen rol, ook alleen voor de eigen gemeente.
-  uitkomst=$(psql_als "kennisgever_$1" "KENNISGEVER_$(echo "$1" | tr '[:lower:]' '[:upper:]')_PASSWORD" "gemeente_$2")
-  if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
-    ok "kennisgever_$1 wordt geweigerd bij gemeente_$2"
-  else
-    nok "kennisgever_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
-  fi
-  # De beheerroutes (ADR-0035) hebben een eigen rol, ook alleen voor de eigen gemeente (BE-S2).
-  uitkomst=$(psql_als "teambeheer_$1" "TEAMBEHEER_$(echo "$1" | tr '[:lower:]' '[:upper:]')_PASSWORD" "gemeente_$2")
-  if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
-    ok "teambeheer_$1 wordt geweigerd bij gemeente_$2"
-  else
-    nok "teambeheer_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
-  fi
-  # De ketenverzender (ADR-0038) heeft een eigen rol, ook alleen voor de eigen gemeente.
-  uitkomst=$(psql_als "ketenverzender_$1" "KETENVERZENDER_$(echo "$1" | tr '[:lower:]' '[:upper:]')_PASSWORD" "gemeente_$2")
-  if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
-    ok "ketenverzender_$1 wordt geweigerd bij gemeente_$2"
-  else
-    nok "ketenverzender_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
-  fi
-  # Het beheercommando dat vernietigt (ADR-0041) heeft een eigen rol, ook alleen voor de eigen gemeente.
-  uitkomst=$(psql_als "vernietiger_$1" "VERNIETIGER_$(echo "$1" | tr '[:lower:]' '[:upper:]')_PASSWORD" "gemeente_$2")
-  if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
-    ok "vernietiger_$1 wordt geweigerd bij gemeente_$2"
-  else
-    nok "vernietiger_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
-  fi
+  # Elke andere rol uit de lijst (ADR-0012, ADR-0050) komt ook alleen bij de eigen gemeente.
+  while read -r rol; do
+    [ "$rol" = app ] && continue
+    variabele=$(echo "${rol}_$1_PASSWORD" | tr '[:lower:]' '[:upper:]')
+    uitkomst=$(psql_als "${rol}_$1" "$variabele" "gemeente_$2" </dev/null)
+    if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
+      ok "${rol}_$1 wordt geweigerd bij gemeente_$2"
+    else
+      nok "${rol}_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
+    fi
+  done <infra/compose/init/rollen-per-gemeente.txt
 done
 
 # Migraties en integratietests van de API, via de willekeurige host-poort uit de override.
@@ -411,7 +407,8 @@ werkplek_in_de_browser() {
     # Toegankelijkheid van de werkplek met axe (WCAG A en AA), op dezelfde draaiende werkplek. Met de ketenverzender
     # ernaast: de check wacht op de taak retourbericht die hij maakt (ADR-0038, aanvulling 2026-12-20).
     verzender_naast_starten axe
-    if WERKPLEK_URL=http://localhost:5173 pnpm --silent --filter @uitvoeringsplatform/acceptatietests toegankelijkheid; then
+    if WERKPLEK_URL=http://localhost:5173 PORTAAL_URL=http://localhost:5174 \
+      pnpm --silent --filter @uitvoeringsplatform/acceptatietests toegankelijkheid; then
       ok "toegankelijkheid werkplek (axe, WCAG A en AA)"
     else
       nok "toegankelijkheid werkplek (axe, WCAG A en AA)"
@@ -480,6 +477,11 @@ portaal_toegankelijkheid() {
   fi
 }
 
+# Een regel in de log van een proces: JSON, met de gemeente en de tekst naast elkaar (ADR-0003, aanvulling 2026-12-25).
+meldt() { grep -qF "\"gemeente\":\"$1\",\"tekst\":\"$2" "$3"; } # gemeente of -, begin van de tekst, logbestand
+
+vrije_poort() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"; }
+
 # De gebouwde kennisgever (ADR-0031): start als de eigen rol, rondt per gemeente een ronde af, schrijft
 # geen adres in de log en stopt netjes bij SIGTERM. Wat hij verstuurt, toetsen de integratietests.
 kennisgever_controleren() {
@@ -491,10 +493,10 @@ kennisgever_controleren() {
   pid=$!
   for gemeente in vlietdorp heuvelstad; do
     for _ in $(seq 1 30); do
-      grep -q "^$gemeente: eerste ronde klaar" "$log" && break
+      meldt "$gemeente" "eerste ronde klaar" "$log" && break
       sleep 1
     done
-    if grep -q "^$gemeente: eerste ronde klaar" "$log"; then
+    if meldt "$gemeente" "eerste ronde klaar" "$log"; then
       ok "kennisgever rondt een ronde af in $gemeente"
     else
       nok "kennisgever rondt een ronde af in $gemeente"
@@ -517,7 +519,7 @@ kennisgever_controleren() {
     ok "probe van de kennisgever: niet levend met een hartslag van tien minuten oud"
   fi
   rm -f "$hartslag"
-  if [ "$status" -eq 0 ] && grep -q "^-: kennisgever: gestopt" "$log"; then
+  if [ "$status" -eq 0 ] && meldt - "kennisgever: gestopt" "$log"; then
     ok "kennisgever stopt netjes bij SIGTERM"
   else
     nok "kennisgever stopt netjes bij SIGTERM (status $status)"
@@ -540,10 +542,10 @@ ketenverzender_controleren() {
   pid=$!
   for gemeente in vlietdorp heuvelstad; do
     for _ in $(seq 1 30); do
-      grep -q "^$gemeente: eerste ronde klaar" "$log" && break
+      meldt "$gemeente" "eerste ronde klaar" "$log" && break
       sleep 1
     done
-    if grep -q "^$gemeente: eerste ronde klaar" "$log"; then
+    if meldt "$gemeente" "eerste ronde klaar" "$log"; then
       ok "ketenverzender rondt een ronde af in $gemeente"
     else
       nok "ketenverzender rondt een ronde af in $gemeente"
@@ -565,7 +567,7 @@ ketenverzender_controleren() {
     ok "probe van de ketenverzender: niet levend met een hartslag van tien minuten oud"
   fi
   rm -f "$hartslag"
-  if [ "$status" -eq 0 ] && grep -q "^-: ketenverzender: gestopt" "$log"; then
+  if [ "$status" -eq 0 ] && meldt - "ketenverzender: gestopt" "$log"; then
     ok "ketenverzender stopt netjes bij SIGTERM"
   else
     nok "ketenverzender stopt netjes bij SIGTERM (status $status)"
@@ -576,6 +578,98 @@ ketenverzender_controleren() {
   rm -f "$log"
 }
 in_basis && [ -f apps/api/dist/ketenverzender/main.js ] && ketenverzender_controleren
+
+# Het gebouwde betaalproces en het nagebootste financiële systeem (ADR-0049): het systeem krijgt een eigen database op dezelfde postgres, en geen rol van
+# een gemeente komt erin, of andersom. Het betaalproces start als de eigen rol, rondt per gemeente een ronde af en stopt netjes bij SIGTERM. In de log staat
+# geen rekeningnummer of BSN. Hoe het een opdracht aanbiedt en wat het bij een time-out doet, toetsen de integratietests.
+betaler_controleren() {
+  deel="Betaler"
+  local log="$envbestand.betaler.log" systeemlog="$envbestand.financieel.log" hartslag="$envbestand.hartslag-betaler" gemeente status uitkomst poort_systeem
+  poort_systeem=$(vrije_poort)
+  if node apps/api/dist/financieel-nagebootst/inrichten-cli.js >/dev/null && node apps/api/dist/financieel-nagebootst/inrichten-cli.js >/dev/null; then
+    ok "database van het nagebootste financiële systeem ingericht, ook een tweede keer"
+  else
+    nok "database van het nagebootste financiële systeem ingericht, ook een tweede keer"
+    return
+  fi
+  for gemeente in vlietdorp heuvelstad; do
+    uitkomst=$(dc exec -T -e PGPASSWORD="$FINANCIEEL_NAGEBOOTST_PASSWORD" postgres \
+      psql -h 127.0.0.1 -U financieel_nagebootst -d "gemeente_$gemeente" -Atc 'select 1' </dev/null 2>&1)
+    if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
+      ok "het nagebootste financiële systeem wordt geweigerd bij gemeente_$gemeente"
+    else
+      nok "het nagebootste financiële systeem wordt geweigerd bij gemeente_$gemeente ($uitkomst)"
+    fi
+    uitkomst=$(psql_als "betaler_$gemeente" "BETALER_$(echo "$gemeente" | tr '[:lower:]' '[:upper:]')_PASSWORD" financieel_nagebootst </dev/null)
+    if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
+      ok "betaler_$gemeente wordt geweigerd bij de database van het financiële systeem"
+    else
+      nok "betaler_$gemeente wordt geweigerd bij de database van het financiële systeem ($uitkomst)"
+    fi
+  done
+  FINANCIEEL_NAGEBOOTST_PORT="$poort_systeem" node apps/api/dist/financieel-nagebootst/main.js >"$systeemlog" 2>&1 &
+  financieel_pid=$!
+  if curl -s -f -o /dev/null --max-time 5 --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$poort_systeem/health"; then
+    ok "het nagebootste financiële systeem antwoordt"
+  else
+    nok "het nagebootste financiële systeem antwoordt"
+    tail -20 "$systeemlog"
+  fi
+  FINANCIEEL_SYSTEEM_URL="http://127.0.0.1:$poort_systeem" BETALER_INTERVAL_SECONDEN=1 BETALER_HARTSLAG="$hartslag" \
+    node apps/api/dist/betaler/main.js >"$log" 2>&1 &
+  betaler_pid=$!
+  for gemeente in vlietdorp heuvelstad; do
+    for _ in $(seq 1 30); do
+      meldt "$gemeente" "eerste ronde klaar" "$log" && break
+      sleep 1
+    done
+    if meldt "$gemeente" "eerste ronde klaar" "$log"; then
+      ok "betaalproces rondt een ronde af in $gemeente"
+    else
+      nok "betaalproces rondt een ronde af in $gemeente"
+      tail -20 "$log"
+    fi
+  done
+  if FINANCIEEL_SYSTEEM_URL="http://127.0.0.1:$poort_systeem" BETALER_INTERVAL_SECONDEN=1 BETALER_HARTSLAG="$hartslag" \
+    node apps/api/dist/betaler/probe.js; then
+    ok "probe van het betaalproces: levend zolang de lus loopt"
+  else
+    nok "probe van het betaalproces: levend zolang de lus loopt"
+  fi
+  kill -TERM "$betaler_pid" >/dev/null 2>&1
+  wait "$betaler_pid"
+  status=$?
+  betaler_pid=
+  if [ "$status" -eq 0 ] && meldt - "betaler: gestopt" "$log"; then
+    ok "betaalproces stopt netjes bij SIGTERM"
+  else
+    nok "betaalproces stopt netjes bij SIGTERM (status $status)"
+    tail -20 "$log"
+  fi
+  kill -TERM "$financieel_pid" >/dev/null 2>&1
+  wait "$financieel_pid"
+  status=$?
+  financieel_pid=
+  if [ "$status" -eq 0 ]; then
+    ok "het nagebootste financiële systeem stopt netjes bij SIGTERM"
+  else
+    nok "het nagebootste financiële systeem stopt netjes bij SIGTERM (status $status)"
+    tail -20 "$systeemlog"
+  fi
+  # Zonder de uitdrukkelijke keuze voor het nagebootste systeem start het betaalproces niet.
+  if env -u FINANCIEEL_SYSTEEM FINANCIEEL_SYSTEEM_URL="http://127.0.0.1:$poort_systeem" node apps/api/dist/betaler/main.js >/dev/null 2>&1; then
+    nok "betaalproces start niet zonder FINANCIEEL_SYSTEEM"
+  else
+    ok "betaalproces start niet zonder FINANCIEEL_SYSTEEM"
+  fi
+  if grep -Eq "(^|[^0-9a-f-])[0-9]{9}([^0-9a-f-]|$)|[A-Z]{2}[0-9]{2}[A-Z]{4}[0-9]" "$log" "$systeemlog"; then
+    nok "geen BSN of rekeningnummer in de log van het betaalproces en het financiële systeem"
+  else
+    ok "geen BSN of rekeningnummer in de log van het betaalproces en het financiële systeem"
+  fi
+  rm -f "$log" "$systeemlog" "$hartslag"
+}
+in_basis && [ -f apps/api/dist/betaler/main.js ] && betaler_controleren
 
 # Het gebouwde beheercommando dat vernietigt (ADR-0041, optie 6A), alleen als proef: het start als de eigen rol van
 # één gemeente, zonder het wachtwoord van de andere, toont wat het zou doen en verandert niets. Een tikfout in de
@@ -621,10 +715,11 @@ vernietiger_controleren() {
   status=$?
   na=$(dc exec -T postgres sh -c "psql -U \"\$POSTGRES_USER\" -d gemeente_vlietdorp -Atc \"select count(*) from melding\"")
   if [ "$status" -eq 0 ] && grep -q "^vlietdorp: klaar: vernietigd 0 zaken " "$log" &&
-    grep -q "^vlietdorp: objecten: verwijderd 0 objecten " "$log" && [ "$voor" = "$na" ]; then
-    ok "vernietiger met --voer-uit op een zaak die niet bestaat: niets vernietigd"
+    grep -q "^vlietdorp: objecten: verwijderd 0 objecten " "$log" &&
+    grep -q "^vlietdorp: register: bijgewerkt, " "$log" && [ "$voor" = "$na" ]; then
+    ok "vernietiger met --voer-uit op een zaak die niet bestaat: niets vernietigd, en het register bijgewerkt"
   else
-    nok "vernietiger met --voer-uit op een zaak die niet bestaat: niets vernietigd (status $status, meldingen $voor en $na)"
+    nok "vernietiger met --voer-uit op een zaak die niet bestaat: niets vernietigd, en het register bijgewerkt (status $status, meldingen $voor en $na)"
     tail -5 "$log"
   fi
   rm -f "$log"
@@ -632,7 +727,6 @@ vernietiger_controleren() {
 in_basis && [ -f apps/api/dist/vernietiger/main.js ] && vernietiger_controleren
 
 # De gebouwde BFF start met de wegwerpsecrets en noemt de gemeenten (ADR-0018).
-vrije_poort() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"; }
 bff_poort=$(vrije_poort)
 deel="BFF"
 if pnpm --silent --filter @uitvoeringsplatform/bff build; then

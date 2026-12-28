@@ -1,9 +1,11 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { Teamoverdrachtreden } from '../../herverdeling/domain/reden.js';
+import type { Afwezigheid } from '../domain/afwezigheid.js';
 import type { Herverdeelreden } from '../domain/herverdelen.js';
 import type { Status } from '../domain/status.js';
 import type { Teamrol } from '../domain/team.js';
-import type { Afwezigheid, GeenConsulentReden, Verdeelregel } from '../domain/verdelen.js';
+import type { GeenConsulentReden, Verdeelregel } from '../domain/verdelen.js';
 
 // Poort voor verdelen, herverdelen en overdragen (R-009, R-010; ADR-0027): alles in één transactie in de
 // database van één gemeente, met een lock op het team, zodat twee wijzigingen in één team niet dezelfde
@@ -33,7 +35,21 @@ export type NieuweToewijzing =
       /** Door de teamleider (R-010). */
       readonly soort: 'herverdelen' | 'overdragen';
       readonly consulent: string;
-      readonly reden: Herverdeelreden;
+      /** Null als de melding nog geen consulent had (AUD-067); de database toetst dat ook (migratie 0081). */
+      readonly reden: Herverdeelreden | null;
+      readonly toelichting: string | null;
+      /** ISO-tijdstip. */
+      readonly tijdstip: string;
+      readonly actor: string;
+    }
+  | {
+      readonly melding: string;
+      /** Naar een ander team van de Wmo (R-010, AUD-017): de teamleider daar wijst haar toe. */
+      readonly soort: 'ander team';
+      readonly consulent: null;
+      readonly vanTeam: string;
+      readonly naarTeam: string;
+      readonly reden: Teamoverdrachtreden;
       readonly toelichting: string | null;
       /** ISO-tijdstip. */
       readonly tijdstip: string;
@@ -61,11 +77,15 @@ export interface Verdeelopslag {
   /** Houdt andere verdelingen in dit team tegen tot het einde van de transactie. */
   vergrendelTeam(team: string): Promise<void>;
   haalMelding(id: string): Promise<TeVerdelenMelding | undefined>;
+  /** Staat er al een regel in de geschiedenis van toewijzingen, ook een zonder consulent? */
+  isVerdeeld(melding: string): Promise<boolean>;
   /** De hoogste versie van de verdeelregel van het team, of undefined als het team er geen heeft. */
   verdeelregelVan(team: string): Promise<Verdeelregel | undefined>;
   /** De medewerkers met de rol consulent in het team. */
   consulentenIn(team: string): Promise<string[]>;
   afwezighedenVan(medewerkers: readonly string[]): Promise<Afwezigheid[]>;
+  /** Wie van deze medewerkers nog nooit inlogde (AUD-018). */
+  nooitIngelogdVan(medewerkers: readonly string[]): Promise<string[]>;
   /** De meldingen in het team, behalve deze. */
   andereMeldingenIn(
     team: string,
@@ -76,13 +96,23 @@ export interface Verdeelopslag {
   wijsToe(melding: string, consulent: string): Promise<void>;
   /** Alleen als de melding nog aan `van` is toegewezen; false als iemand anders hem net wijzigde. */
   herverdeel(melding: string, van: string | null, naar: string): Promise<boolean>;
+  /** Een team van de Wmo, en of het een teamleider heeft; undefined als het er niet is of van een ander domein is. */
+  wmoTeam(id: string): Promise<{ readonly id: string; readonly heeftTeamleider: boolean } | undefined>;
+  /** Naar een ander team, zonder consulent. Alleen als het team en de consulent nog zijn zoals `van`; anders false. */
+  naarTeam(
+    melding: string,
+    van: { readonly team: string; readonly consulent: string | null },
+    naar: string,
+  ): Promise<boolean>;
   /** De rollen van een medewerker in een team (ADR-0020). */
   teamrollenVan(team: string, medewerker: string): Promise<Teamrol[]>;
   /** De meldingen in het team die aan deze consulent zijn toegewezen. */
   meldingenVan(
     team: string,
     consulent: string,
-  ): Promise<{ readonly id: string; readonly status: Status; readonly openTaak?: boolean }[]>;
+  ): Promise<
+    { readonly id: string; readonly zaaknummer: string; readonly status: Status; readonly openTaak?: boolean }[]
+  >;
   voegToewijzingToe(toewijzing: NieuweToewijzing): Promise<void>;
   voegSignaalToe(signaal: NieuwSignaal): Promise<void>;
   voegTaakToe(taak: NieuweOverdrachttaak): Promise<void>;

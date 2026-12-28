@@ -1,5 +1,5 @@
 # De objectopslag (SeaweedFS, ADR-0030): per gemeente een bucket met Object Lock. Het startscript is
-# hetzelfde als in compose; het schrijft de identiteiten uit de Secrets objectopslag-beheer en
+# hetzelfde als in compose; het schrijft de identiteiten uit de Secrets objectopslag-beheer, objectopslag-register en
 # objectopslag-gemeenten. Alleen S3 over https op 8443, met het certificaat uit het Secret
 # objectopslag-tls; de rest luistert in de pod op 127.0.0.1. Ook 8333 (S3 zonder TLS) en 18333 (gRPC
 # van S3) luisteren op de pod, maar de NetworkPolicy laat alleen de API en de migratie toe, en alleen op
@@ -51,6 +51,8 @@ spec:
           envFrom:
             - secretRef:
                 name: objectopslag-beheer
+            - secretRef:
+                name: objectopslag-register
             - secretRef:
                 name: objectopslag-gemeenten
           ports:

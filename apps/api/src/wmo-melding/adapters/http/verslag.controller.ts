@@ -9,6 +9,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { z } from 'zod';
 import { HuidigeGebruiker, ToegangInUseCase } from '../../../authenticatie/decorators.js';
@@ -22,7 +23,8 @@ import {
 import { ConceptVeranderd } from '../../application/concept-veranderd.js';
 import { ConceptBijwerken, ConceptInzien, type ConceptVoorDeConsulent } from '../../application/verslag-opstellen.js';
 import { VerslagVerstrekken, type Verstrekt } from '../../application/verslag-verstrekken.js';
-import { alsHttpFout, leesMeldingId } from './werkvoorraad.controller.js';
+import type { MetZaakkop } from '../../application/zaakkop.js';
+import { alsHttpFout, leesMeldingId, leesPeildatum } from './werkvoorraad.controller.js';
 
 // Het concept van het verslag voor de consulent (R-012; ADR-0028). Zod controleert alleen de vorm; of de
 // onderwerpen kloppen, toetst de use case, zodat een invoerfout 422 met een auditregel geeft en geen 400
@@ -75,10 +77,15 @@ export class VerslagController {
 
   @Get('meldingen/:id/verslag')
   @ToegangInUseCase()
-  async concept(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<ConceptVoorDeConsulent> {
+  async concept(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Query('peildatum') peildatum: unknown,
+  ): Promise<ConceptVoorDeConsulent & MetZaakkop> {
     const meldingId = leesMeldingId(id);
+    const dag = leesPeildatum(peildatum);
     try {
-      return await this.conceptInzien.inzien(gebruiker, meldingId);
+      return await this.conceptInzien.inzien(gebruiker, meldingId, dag);
     } catch (fout) {
       throw alsHttpFout(fout);
     }

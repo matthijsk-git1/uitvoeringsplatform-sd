@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { json } from './basis';
+import { haal } from '../sessie';
 
 // Wie je bent volgens de API (`GET /api/ik`): het interne ID uit het token, met de gemeente en de rollen. Geen naam en
 // geen persoonsgegevens, dus geen auditregel (`ik.controller.ts` in de API). `GET /auth/ik` van de BFF geeft geen ID.
@@ -12,5 +13,5 @@ export type Medewerker = z.infer<typeof medewerkerSchema>;
 
 /** Wie je bent volgens de API; gooit `BffFout` als dat niet lukt. */
 export async function haalMedewerker(): Promise<Medewerker> {
-  return json(await fetch('/api/ik'), medewerkerSchema);
+  return json(await haal('/api/ik'), medewerkerSchema);
 }

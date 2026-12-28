@@ -134,6 +134,43 @@ opslag, het formaat, de toets vlak voor het verzenden, en wat er gebeurt bij afk
   van de aanbieder, de identificatie en de dagtekening. Een echte keten heeft dat niet nodig.
 - [F] Voor de Wmo verandert er niets: ADR-0038 (optie 4A) geeft de verzender daar de hele wachtrij.
 
+## Aanvulling 2026-12-24: een wachtend bericht intrekken
+
+- Besloten door Matthijs op 2026-12-24 (AUD-027 en AUD-028).
+- [F] Bleef het gezag weg, dan wachtte het bericht voor altijd. De taak en het dossier bleven open, en er was geen handeling om verder te gaan.
+  Sloot de consulent een andere taak over de toewijzing af, dan stond nergens of het kind hulp kreeg.
+- [P] De consulent trekt een wachtend bericht in door de toewijzing zelf af te ronden, met een uitkomst en een toelichting. Bij elke andere taak
+  over de toewijzing legt hij dezelfde twee vast.
+- [P] Dit staat bij de afsluiting van de taak (`jeugdtaakafsluiting`, migratie 0071), niet in een eigen tabel. Het is één handeling van de
+  consulent, en back-up, herstel en bewaren lopen zo vanzelf mee. Een ingetrokken bericht blijft staan met zijn inhoud: het hoort bij het dossier.
+- [F] De twee views van de verzender laten een ingetrokken bericht weg. De verzender leest dus ook de inhoud en de BSN's niet meer, en vraagt de
+  gezagsbron er niets meer over.
+- [F] Samenloop: intrekken neemt hetzelfde slot op het bericht als de verzender, en kijkt pas daarna of het bericht is aangenomen. Getoetst met een
+  verzender die midden in een poging zit. Hij wacht dan tot de verzender klaar is.
+- [P] Niet gekozen: het bericht opnieuw maken met een andere gezagsdrager. Hoe dat volgens de standaard moet, is een vraag voor de servicedesk
+  iStandaarden.
+- [A] Herstelt de beheerder een back-up van vóór het intrekken, dan is het bericht weer klaargezet, net als elke andere handeling van na de
+  back-up. De verzender biedt het dan alsnog aan als het gezag klopt.
+
+## Aanvulling 2026-12-24: een poging staat vast voordat het bericht weggaat
+
+- Besloten door Matthijs op 2026-12-24 (AUD-044), voor de Wmo en Jeugd. Het verandert ook stap C4 van ADR-0038.
+- [F] De verzender bood het bericht aan en schreef daarna de poging en de auditregel, in dezelfde transactie. Viel de database daartussen weg,
+  dan had de aanbieder het bericht en stond er bij de gemeente niets: geen poging en geen auditregel. De volgende ronde stuurde het nog eens.
+- [P] Nu zijn het twee transacties. De eerste toetst of het bericht weg mag en legt de poging vast met de uitkomst `onbekend` en de auditregel
+  `verstrekken aan aanbieder begonnen`. De tweede biedt het bericht aan en legt de uitkomst vast.
+- [P] De tweede transactie wacht op het slot in plaats van het bericht over te slaan. Is de poging intussen niet meer de laatste, dan doet ze
+  niets. Trok de consulent van Jeugd het bericht intussen in, dan gaat het niet weg en krijgt de poging de uitkomst `transportfout`.
+- [P] Een poging zonder uitkomst telt voor de wachttijd als elke andere. Daarna gaat hetzelfde bericht opnieuw, met dezelfde identificatie.
+- [F] Migratie 0072 geeft de verzender één extra recht: van een poging de uitkomst wijzigen. Een trigger laat dat één keer toe, en alleen van
+  `onbekend` naar `aangenomen` of `transportfout`, voor elke rol. De migratie gaat niet terug zolang er een poging zonder uitkomst staat.
+- [F] Getoetst met een verbinding die postgres echt afbreekt, vlak nadat de nagebootste keten het bericht aannam, voor beide domeinen.
+- [P] Niet gekozen: een eigen tabel voor het begin van een poging. Dan staat één poging op twee plekken, en back-up, herstel en vernietigen
+  krijgen er een tabel bij.
+- [P] Niet gekozen: na een onbekende uitkomst niet opnieuw versturen en de consulent laten bellen. Kwam het bericht niet aan, dan wacht de hulp.
+- [Q] Wat een echte keten antwoordt op een bericht dat zij al aannam, en hoe je bij haar nagaat of een bericht aankwam. Servicedesk
+  iStandaarden.
+
 ## Open punten
 
 - [Q] Bij gezamenlijk gezag: één gezagsdrager als relatie of beide? Servicedesk iStandaarden.

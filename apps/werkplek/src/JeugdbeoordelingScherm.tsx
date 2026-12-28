@@ -1,12 +1,11 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
-import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useEffect, useState } from 'react';
+import { type JeugdzaakInDeKop, JeugdZaakkop } from './Zaakkop';
 import {
   BEOORDELINGSDELEN,
   type Beoordelingsdeel,
@@ -18,6 +17,7 @@ import {
   slaBeoordelingOp,
 } from './bff/jeugdbeoordeling';
 import { useFocusNa } from './focus-na';
+import { Opslagbalk, Schrijfindeling } from './Schrijfscherm';
 import { weigering } from './jeugdeisen';
 import { tijdstip } from './opmaak';
 
@@ -28,7 +28,7 @@ import { tijdstip } from './opmaak';
 
 type Stand =
   | { soort: 'laden' }
-  | { soort: 'gevonden'; beoordeling: Jeugdbeoordeling }
+  | { soort: 'gevonden'; zaak: JeugdzaakInDeKop; beoordeling: Jeugdbeoordeling }
   | { soort: 'niet gevonden' }
   | { soort: 'fout' };
 
@@ -60,7 +60,7 @@ export function JeugdbeoordelingScherm({ id }: { id: string }) {
   useEffect(() => {
     let actief = true;
     haalBeoordeling(id).then(
-      (b) => actief && zetStand(b ? { soort: 'gevonden', beoordeling: b } : { soort: 'niet gevonden' }),
+      (b) => actief && zetStand(b ? { soort: 'gevonden', zaak: b, beoordeling: b } : { soort: 'niet gevonden' }),
       () => actief && zetStand({ soort: 'fout' }),
     );
     return () => {
@@ -70,10 +70,12 @@ export function JeugdbeoordelingScherm({ id }: { id: string }) {
 
   return (
     <>
-      <Paragraph>
-        <Link href={`/jeugd/aanvragen/${encodeURIComponent(id)}`}>Terug naar de aanvraag</Link>
-      </Paragraph>
-      <Heading level={1}>Beoordeling bij aanvraag {id}</Heading>
+      <JeugdZaakkop
+        id={id}
+        deel="Beoordeling"
+        geenToegang={stand.soort === 'niet gevonden'}
+        zaak={stand.soort === 'gevonden' ? stand.zaak : undefined}
+      />
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
         <Mededeling soort="fout" rol="alert">
@@ -88,7 +90,7 @@ export function JeugdbeoordelingScherm({ id }: { id: string }) {
       {stand.soort === 'gevonden' && (
         <Formulier
           beoordeling={stand.beoordeling}
-          onOpgeslagen={(beoordeling) => zetStand({ soort: 'gevonden', beoordeling })}
+          onOpgeslagen={(beoordeling) => zetStand({ ...stand, beoordeling })}
         />
       )}
     </>
@@ -163,53 +165,69 @@ function Formulier({
     }
     zetBericht({
       soort: 'fout',
-      tekst: uitkomst ? weigering(aanvraag, uitkomst, nietGedaan) : `${nietGedaan}. Probeer het opnieuw.`,
+      tekst: uitkomst ? weigering(uitkomst, nietGedaan) : `${nietGedaan}. Probeer het opnieuw.`,
     });
     focusNa(BERICHT);
   }
 
   return (
     <>
-      <div role="status" id={BERICHT} tabIndex={-1}>
-        {bericht && <Mededeling soort={bericht.soort}>{bericht.tekst}</Mededeling>}
-      </div>
-      <Kaart titel="Beoordeling">
-        <Paragraph>
-          {opgeslagenOp === null
-            ? 'Er is nog niets opgeslagen.'
-            : `Versie ${versie}, opgeslagen op ${tijdstip(opgeslagenOp)}.`}{' '}
-          Je kunt opslaan als nog niet alles is ingevuld. De ouder ziet de beoordeling niet in het portaal.
-        </Paragraph>
-        {ontbreekt.length > 0 && <Paragraph>Nog niet ingevuld: {ontbreekt.join(', ')}.</Paragraph>}
-        <form noValidate onSubmit={(e) => void opslaan(e)} aria-label="Beoordeling">
-          {BEOORDELINGSDELEN.map((deel) => (
-            <Veld
-              key={deel}
-              id={`beoordeling-${deel}`}
-              label={BEOORDELINGSVELDEN[deel].label}
-              uitleg={BEOORDELINGSVELDEN[deel].uitleg}
-              fout={fouten[deel]}
+      <Schrijfindeling
+        ernaast={
+          <Kaart titel="Stand">
+            <Paragraph>
+              {opgeslagenOp === null
+                ? 'Er is nog niets opgeslagen.'
+                : `Versie ${versie}, opgeslagen op ${tijdstip(opgeslagenOp)}.`}
+            </Paragraph>
+            {ontbreekt.length > 0 && <Paragraph>Nog niet ingevuld: {ontbreekt.join(', ')}.</Paragraph>}
+            <Paragraph>
+              Je kunt opslaan als nog niet alles is ingevuld. De ouder ziet de beoordeling niet in het portaal.
+            </Paragraph>
+          </Kaart>
+        }
+      >
+        <Kaart titel="Beoordeling">
+          <form noValidate onSubmit={(e) => void opslaan(e)} aria-label="Beoordeling">
+            {BEOORDELINGSDELEN.map((deel) => (
+              <Veld
+                key={deel}
+                id={`beoordeling-${deel}`}
+                label={BEOORDELINGSVELDEN[deel].label}
+                uitleg={BEOORDELINGSVELDEN[deel].uitleg}
+                fout={fouten[deel]}
+              >
+                {(koppeling) => {
+                  const invoer = {
+                    ...koppeling,
+                    value: delen[deel],
+                    readOnly: bezig,
+                    onChange: (e: { target: { value: string } }) => zetDelen({ ...delen, [deel]: e.target.value }),
+                  };
+                  return deel === 'verantwoordelijke' ? (
+                    <input type="text" autoComplete="off" {...invoer} />
+                  ) : (
+                    <textarea rows={5} {...invoer} />
+                  );
+                }}
+              </Veld>
+            ))}
+            <Opslagbalk
+              opgeslagenOp={opgeslagenOp}
+              gewijzigd={gewijzigd}
+              uitkomst={
+                <div role="status" id={BERICHT} tabIndex={-1}>
+                  {bericht && <Mededeling soort={bericht.soort}>{bericht.tekst}</Mededeling>}
+                </div>
+              }
             >
-              {(koppeling) => {
-                const invoer = {
-                  ...koppeling,
-                  value: delen[deel],
-                  readOnly: bezig,
-                  onChange: (e: { target: { value: string } }) => zetDelen({ ...delen, [deel]: e.target.value }),
-                };
-                return deel === 'verantwoordelijke' ? (
-                  <input type="text" autoComplete="off" {...invoer} />
-                ) : (
-                  <textarea rows={5} {...invoer} />
-                );
-              }}
-            </Veld>
-          ))}
-          <Button type="submit" purpose="primary" disabled={bezig}>
-            {bezig ? 'Bezig met opslaan…' : 'Beoordeling opslaan'}
-          </Button>
-        </form>
-      </Kaart>
+              <Button type="submit" purpose="primary" disabled={bezig}>
+                {bezig ? 'Bezig met opslaan…' : 'Beoordeling opslaan'}
+              </Button>
+            </Opslagbalk>
+          </form>
+        </Kaart>
+      </Schrijfindeling>
     </>
   );
 }

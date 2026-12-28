@@ -71,7 +71,7 @@ beforeEach(async () => {
   zaken = new JeugdzakenBehandelen(opslag, klok);
   gezag = new GezagBehandelen(opslag, klok);
   voorbereiden = new BesluitVoorbereiden(opslag, berichten, klok);
-  besluiten = new Jeugdbesluiten(opslag, toets, berichten, klok, () => 'bericht-2');
+  besluiten = new Jeugdbesluiten(opslag, toets, berichten, klok, () => 'bericht-2', 'proefversie');
   opslag.personen = {
     'p-kind': { voornamen: 'Kai', achternaam: 'Synthetisch', geboortedatum: '2016-05-01' },
     'p-ouder': { voornamen: 'Olga', achternaam: 'Synthetisch', geboortedatum: '1990-01-01' },
@@ -157,6 +157,7 @@ describe('R-049 een aanvraag jeugdhulp intrekken', () => {
     expect(await zaken.inzien(JASMIJN, 'JA-1')).toMatchObject({
       besluit: 'ingetrokken',
       stand: 'gesloten',
+      termijn: null,
       taken: [],
       intrekking: { ingetrokkenOp: '2027-03-12', weg: 'telefoon', vastgelegdOp: nu, kanaal: 'portaal' },
       toewijzing: null,
@@ -192,7 +193,7 @@ describe('R-049 een aanvraag jeugdhulp intrekken', () => {
     const brief = await open();
     expect(Object.keys(brief).sort()).toEqual([...JEUGDINTREKKINGSBRIEF_VELDEN].sort());
     expect(brief).toMatchObject({
-      aanvraag: 'JA-2',
+      zaaknummer: '2027-000002',
       aan: 'Olga Synthetisch',
       kind: 'Kai Synthetisch',
       dagtekening: '2027-03-15',

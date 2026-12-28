@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { metPeildatum } from '../adres';
 import { CSRF, json } from './basis';
-import { werkvoorraadregelSchema } from './werkvoorraad';
+import { cliëntSchema } from './client';
+import { taaksoortSchema, werkvoorraadregelSchema } from './werkvoorraad';
+import { haal } from '../sessie';
 
 // Eén melding, de zaak (W2): ophalen en oppakken.
 
@@ -12,18 +14,14 @@ const onderzoekSchema = z.object({
   binnenTermijn: z.enum(['ja', 'nee']).nullable(),
 });
 
+/** De vorige consulent (R-010, AUD-067): alleen de naam, of null als de gemeente die niet kent. */
+export const vorigeConsulentSchema = z.object({ naam: z.string().nullable() });
+export type VorigeConsulent = z.infer<typeof vorigeConsulentSchema>;
+
 /** Een taak bij de melding (ADR-0029): de eigenaar is afgeleid in de API, het scherm toont hem (nog) niet. */
 const taakSchema = z.object({
   id: z.string(),
-  soort: z.enum([
-    'mogelijke dubbele persoon',
-    'overdracht',
-    'correctieverzoek',
-    'retourbericht',
-    'besluit teruggestuurd',
-    'besluit opnieuw aanbieden',
-    'besluit versturen',
-  ]),
+  soort: taaksoortSchema,
   correctieverzoek: z.string().nullable(),
   /** Bij een taak `retourbericht` (R-032): waarom ze ontstond, en bij een afkeur de retourcodes van de keten. */
   retourbericht: z
@@ -53,6 +51,7 @@ export const bewaringSchema = z.object({
 export type Bewaring = z.infer<typeof bewaringSchema>;
 
 export const meldingSchema = werkvoorraadregelSchema.extend({
+  cliënt: cliëntSchema,
   hulpvraag: z.string().nullable(),
   /** Het einde van de onderzoekstermijn (R-001), ook als de beslistermijn loopt (R-027); null als het niet te bepalen is. */
   verslagmomenten: z.array(
@@ -62,6 +61,8 @@ export const meldingSchema = werkvoorraadregelSchema.extend({
   aanvraagdatum: z.string().nullable(),
   eindeOnderzoekstermijn: z.string().nullable(),
   onderzoek: onderzoekSchema,
+  /** Van wie de melding kwam (R-010, AUD-067); null als er nog niemand was. */
+  vorigeConsulent: vorigeConsulentSchema.nullable(),
   taken: z.array(taakSchema),
   bewaring: bewaringSchema.nullable(),
 });
@@ -72,13 +73,13 @@ export type Taak = Melding['taken'][number];
 
 /** Eén melding; undefined als die niet bestaat of niet aan jou is toegewezen (404, ADR-0015). */
 export async function haalMelding(id: string, peildatum?: string): Promise<Melding | undefined> {
-  const antwoord = await fetch(metPeildatum(`/api/meldingen/${encodeURIComponent(id)}`, peildatum));
+  const antwoord = await haal(metPeildatum(`/api/meldingen/${encodeURIComponent(id)}`, peildatum));
   if (antwoord.status === 404) return undefined;
   return json(antwoord, meldingSchema);
 }
 
 /** Geeft de HTTP-status terug; de aanroeper beslist wat 404 of 409 betekent. */
 export async function pakOp(id: string): Promise<number> {
-  const antwoord = await fetch(`/api/meldingen/${encodeURIComponent(id)}/oppakken`, { method: 'POST', headers: CSRF });
+  const antwoord = await haal(`/api/meldingen/${encodeURIComponent(id)}/oppakken`, { method: 'POST', headers: CSRF });
   return antwoord.status;
 }

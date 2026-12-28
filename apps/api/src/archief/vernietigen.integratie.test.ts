@@ -12,7 +12,7 @@ import { Objectopslag } from '../objectopslag/objectopslag.js';
 import { Objectvernietiger } from '../objectopslag/objectvernietiger.js';
 import type { Medewerker } from '../wmo-melding/application/poorten.js';
 import { ObjectWachtrij } from './adapters/database/object-wachtrij.js';
-import { DOMEINEN_MET_PERSONEN, GAAT_MEE_MET_PERSOON } from './adapters/database/persoon-in-gebruik.js';
+import { GAAT_MEE_MET_PERSOON, PERSONEN_PER_DOMEIN } from './adapters/database/persoon-in-gebruik.js';
 import { VernietigOpslag, verwijderZaakMetPersonen } from './adapters/database/vernietig-opslag.js';
 import { VernietigingslijstOpslag } from './adapters/database/vernietigingslijst-opslag.js';
 import { ObjectenOpruimen, type Objectverwijderaar } from './application/objecten-opruimen.js';
@@ -364,7 +364,8 @@ describe('de tabellen van een zaak (migratie 0039)', () => {
   it('elke tabel die naar een melding of een persoon verwijst, mag de vernietiger verwijderen', async () => {
     // De vreemde sleutels zijn `no action`: een tabel zonder het recht laat het vernietigen mislukken. Een contactmoment
     // is geen deel van een zaak (R-034): een persoon met een contactmoment blijft, dus die tabel hoort er niet bij. Ook de
-    // tabellen van Jeugd niet: kent Jeugd de persoon, dan blijft hij (ADR-0042, optie 4A; R-046 van jeugd).
+    // tabellen van Jeugd en Inkomen niet: kent een van die twee de persoon, dan blijft hij (ADR-0042, optie 4A; R-046 van jeugd; R-071 van
+    // inkomen).
     const { rows } = await sql<{ tabel: string }>`
       with recursive afhankelijk as (
         select c.conrelid as tabel from pg_constraint c
@@ -376,6 +377,8 @@ describe('de tabellen van een zaak (migratie 0039)', () => {
       select distinct a.tabel::regclass::text as tabel from afhankelijk a
       where a.tabel <> 'contactmoment'::regclass
         and a.tabel::regclass::text not like 'jeugd%'
+        and a.tabel::regclass::text not like 'inkomen%'
+        and a.tabel::regclass::text not like 'draagkracht%'
         and not has_table_privilege('vernietiger_vlietdorp', a.tabel, 'DELETE')
       order by 1`.execute(vd);
 
@@ -391,7 +394,7 @@ describe('de tabellen van een zaak (migratie 0039)', () => {
       where c.contype = 'f' and c.confrelid = 'persoon'::regclass
       order by 1`.execute(vd);
 
-    const bekend = [...DOMEINEN_MET_PERSONEN.flatMap((d) => d.verwijzingen), ...GAAT_MEE_MET_PERSOON];
+    const bekend = [...Object.values(PERSONEN_PER_DOMEIN).flatMap((d) => d.verwijzingen), ...GAAT_MEE_MET_PERSOON];
     expect(rows.map((r) => r.kolom)).toEqual([...bekend].sort());
   });
 });
@@ -496,6 +499,24 @@ describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
     );
   });
 
+  it('AUD-085: een akkoord terwijl de toekenning nog loopt: `toekenning loopt nog`, en de zaak blijft (GC-227)', async () => {
+    const { persoon } = await maakPersoon();
+    const zaak = await maakVolleZaak(persoon);
+    await geefAkkoord(zaak.melding);
+    await sql`update toewijzing_aanbieder set einddatum = '2099-12-31' where id = ${zaak.toewijzing}`.execute(vd);
+
+    const verslag = await vernietigen().ronde(vlietdorp, { voerUit: true, zaken: [zaak.melding] });
+
+    expect(verslag.geweigerd).toEqual([{ zaak: zaak.melding, reden: 'toekenning loopt nog', zonderTeamleider: false }]);
+    expect(await bestaat(vd, zaak.melding)).toBe(true);
+
+    // Is de toekenning voorbij, dan gaat de zaak met hetzelfde akkoord wel weg. Zo blijft de volle zaak ook niet achter
+    // voor de tests van de migraties, die berichtsoorten weghalen.
+    await sql`update toewijzing_aanbieder set einddatum = '2012-02-29' where id = ${zaak.toewijzing}`.execute(vd);
+    const daarna = await vernietigen().ronde(vlietdorp, { voerUit: true, zaken: [zaak.melding] });
+    expect(daarna.vernietigd).toEqual([zaak.melding]);
+  });
+
   it('een lopende zaak met een akkoord van eerder: `niet aan de beurt`, en de zaak blijft', async () => {
     const zaak = await maakKaleZaak();
     await geefAkkoord(zaak.melding);
@@ -565,8 +586,27 @@ describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
     expect(herkomsten.map((h) => h.id).sort()).toEqual([metMelding.herkomst, metContact.herkomst].sort());
   });
 
+  it('een bericht zonder zaak houdt de persoon niet vast: na een herstel gaat hij gewoon mee (R-036, AUD-039)', async () => {
+    const { persoon } = await maakPersoon();
+    const zaak = await maakVolleZaak(persoon);
+    // Wat stap 10 van het herstel schrijft voor wie zijn voorkeur na de back-up wijzigde, met een mislukte kennisgeving.
+    const bericht = id(`B-HERSTEL-${zaak.melding}`);
+    await sql`insert into bericht (id, persoon, melding, soort, inhoud, toegankelijk_op)
+      values (${bericht}, ${persoon}, null, 'voorkeur opnieuw instellen', '{}', ${OP})`.execute(vd);
+    await sql`update kennisgeving_opnieuw_instellen set bericht = ${bericht} where persoon = ${persoon}`.execute(vd);
+    await sql`insert into kennisgevingverzending (bericht, tijdstip, uitkomst, reden)
+      values (${bericht}, ${OP}, 'niet verstuurd', 'geen adres')`.execute(vd);
+    await geefAkkoord(zaak.melding);
+
+    const verslag = await vernietigen().ronde(vlietdorp, { voerUit: true, zaken: [zaak.melding] });
+
+    expect(verslag).toMatchObject({ vernietigd: [zaak.melding], personen: 1 });
+    expect(Object.entries(await rijenVan(zaak, persoon)).filter(([, n]) => n !== 0)).toEqual([]);
+  });
+
   it('de persoon blijft als alleen een ander domein hem kent, en gaat mee als geen domein hem kent (ADR-0042, V-J22)', async () => {
-    // Een nagebootst domein: Jeugd heeft nog geen tabellen (J3). De transactie gaat terug.
+    // Een nagebootst domein, om beide antwoorden te zien; met de tabellen van Jeugd zelf: `wmo-en-jeugd.integratie.test.ts`
+    // (V-J22). De transactie gaat terug.
     const { persoon, herkomst } = await maakPersoon();
     const zaak = await maakKaleZaak();
     await sql`insert into betrokkenheid (melding, persoon, rol, koppelgrond, koppelherkomst)
@@ -722,7 +762,7 @@ describe('de objecten van een vernietigde zaak (R-036; ADR-0041, optie 4A)', () 
       return 2;
     }
   }
-  const opruimen = () => new ObjectenOpruimen(new ObjectWachtrij(vernietigerDatabases), () => nuAlsTijdstip());
+  const opruimen = () => new ObjectenOpruimen(new ObjectWachtrij(vernietigerDatabases, 'wmo'), () => nuAlsTijdstip());
   const verklaring = (zaak: string) =>
     vd
       .selectFrom('vernietigingsverklaring')

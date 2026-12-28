@@ -73,6 +73,11 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     const antwoord = await this.#vraag('/portaal/meldingen', { hulpvraag: HULPVRAAG, instemmingPortaal, melding });
     // 403: geen inwoner (ADR-0026).
     if (antwoord.status === 403) return 'geweigerd';
+    // 422 met deze reden: de gemeente zette melden namens een ander niet aan (R-007). Elke andere 422 is een fout.
+    if (antwoord.status === 422) {
+      const { reden } = (await antwoord.json()) as { reden?: string };
+      if (reden === 'melden namens een ander kan niet in deze gemeente') return 'geweigerd';
+    }
     if (antwoord.status !== 201) throw new Error(`POST /portaal/meldingen: onverwacht ${antwoord.status}`);
     const ingediend = (await antwoord.json()) as Ingediend;
     legIdVast(ingediend.id);

@@ -67,7 +67,7 @@ Code verwijst naar het regel-ID.
 - Golden cases: GC-001, GC-002, GC-003 en GC-011; plangelegenheid GC-027 t/m GC-032 en GC-036;
   ontvangsttijdstip GC-050; GC-127 en GC-128 (2028)
 - Code: `apps/api/src/wmo-melding/domain/onderzoekstermijn.ts`, `plangelegenheid.ts`,
-  `meldingsdatum.ts` (B4) en `feestdagen.ts`; het ontvangsttijdstip in `melding-indienen.ts` en
+  `meldingsdatum.ts` (B4) en, in `kalender/domain/`, `feestdagen.ts` en `zes-weken.ts` (gedeeld met R-030 en R-043); het ontvangsttijdstip in `melding-indienen.ts` en
   migratie `0007-ontvangsttijdstip.ts`
 
 ## R-002 Termijnrisico in de werkvoorraad
@@ -125,13 +125,27 @@ Code verwijst naar het regel-ID.
     andere overgang naar `afgerond` is er niet; [Q] afronden zonder aanvraag
     ("ziet af") blijft open (R-030).
   - De werkvoorraad bevat alleen meldingen die niet `afgerond` zijn.
+  - Een `afgerond`e melding ziet de toegewezen consulent nog zes weken in een aparte lijst, **Afgerond** [P] (AUD-065, akkoord 2026-12-26).
+    Zo lang duurt de bezwaartermijn (B-007, Awb art. 6:7 en 6:8 lid 1 [F]), geteld zoals in R-030, dus met de Algemene termijnenwet.
+    Die begint bij het bekendmaken (per post: de verzending), of op de dag waarop de consulent de intrekking vastlegde. De lijst noemt nummer,
+    meldingsdatum, wanneer en hoe er is afgerond, en niets over de cliënt of het besluit. Ze wordt pas opgehaald als de consulent haar
+    opent, met een auditregel `raadplegen` per getoonde melding en doel `onderzoek`.
+  - **Wacht op** [P] (AUD-065, akkoord 2026-12-26). Het systeem leidt af wie nu aan zet is, uit wat er al is vastgelegd; niemand houdt het bij en
+    het staat niet in de database. Het zegt niets over de inhoud van de zaak. De eerste regel die past, geldt:
+    1. zonder consulent: de `teamleider`;
+    2. met een open taak (R-011, ook een afgeleide): de `consulent`;
+    3. het aangeboden besluit ligt bij de toets of wacht op vaststellen (R-029): de `toetser` of de `besluitvormer`;
+    4. het verslag is verstrekt en er is geen aanvraag (R-025): de `inwoner`;
+    5. anders de `consulent`.
+    Oppakken telt niet mee: het is bij de Wmo nergens een voorwaarde voor.
   - De status verandert niets aan de onderzoekstermijn, de termijnstatus of de sortering
     (R-001 t/m R-003) (S6).
   - Een geslaagd oppakken en een geweigerde poging schrijven een auditregel (`oppakken`,
     `oppakken geweigerd`) met doel `onderzoek` (R-005; tot ADR-0024 `melding behandelen`); een
     statuswijziging en haar auditregel gaan samen in één transactie (S5).
-- Golden cases: GC-012, GC-013, GC-014 en GC-015
-- Code: `apps/api/src/wmo-melding/domain/status.ts`, use case
+- Golden cases: GC-012, GC-013, GC-014 en GC-015; GC-254 (wacht op); GC-255 (de lijst Afgerond)
+- Code: `apps/api/src/wmo-melding/domain/wacht-op.ts` en `afgerond.ts`, met `application/afgerond-bekijken.ts`;
+  `apps/api/src/wmo-melding/domain/status.ts`, use case
   `apps/api/src/wmo-melding/application/melding-oppakken.ts`; de overgang naar `afgerond` via
   `rondAf` in `apps/api/src/wmo-melding/application/meldingpoort.ts`, aangeroepen door
   `apps/api/src/wmo-aanvraag/application/vaststellen.ts` en `aanvraag-intrekken.ts`
@@ -150,7 +164,7 @@ Code verwijst naar het regel-ID.
     uitdrukkelijk een eigen productregel.
   - Werkvoorraad bekijken, een melding inzien en oppakken: `onderzoek`. De teamwerkvoorraad:
     `termijnen bewaken`. Teams, medewerkers en lidmaatschappen inrichten: `toegang inrichten` (R-023). Een back-up
-    maken of terugzetten: `gegevens veiligstellen` (ADR-0035, BH7). De inrichting van de gemeente wijzigen: `inrichting beheren` (R-050).
+    maken of terugzetten: `gegevens veiligstellen` (ADR-0035, BH7). De inrichting van de gemeente bekijken of wijzigen: `inrichting beheren` (R-050).
   - De vernietigingslijst controleren en een zaak vernietigen: `bewaartermijn bewaken` (ADR-0041, optie 2A, besloten
     2026-12-20). [A] De grondslag is een eigen lezing: B-022 art. 5.3 en B-001 art. 5.3.4.
   - [Q] De grondslag van `toegang inrichten` en `gegevens veiligstellen` is een voorstel, geen feit: B-020 (AVG)
@@ -170,12 +184,16 @@ Code verwijst naar het regel-ID.
     - jeugdconsulent: `jeugdhulp beoordelen` (R-041 van jeugd; ADR-0042, optie 2A)
     - jeugdteamleider: `jeugd werk verdelen` (R-041 van jeugd)
     - jeugdbesluitvormer: `jeugdbesluit nemen` (R-043 van jeugd)
+    - inkomensconsulent: `bijstand beoordelen` (R-072 van inkomen; AUD-104)
+    - inkomensteamleider: `inkomen werk verdelen` (R-072 van inkomen) en `bewaartermijn inkomen bewaken` (R-073 van inkomen; ADR-0041, aanvulling 2026-12-27)
+    - inkomensbesluitvormer: `inkomensbesluit nemen` (R-072 van inkomen)
+    - uitkeringsadministrateur: `bijstand betalen` (R-072 van inkomen)
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
-      (R-015), `persoonlijk plan indienen` (R-020), `aanvraag doen` (R-025), en van Jeugd `jeugdhulp aanvragen` en
-      `jeugd zaak volgen` (R-037 en R-039 van jeugd; ADR-0042, optie 3A)
-    - beheerder: `toegang inrichten` (R-023)
-    - systeemactor: `persoon koppelen`, `werk verdelen` (R-009), `kennisgeving sturen` (R-021) en `levering door aanbieder` (R-031 van wmo-aanvraag; ADR-0038, optie 1A), en van Jeugd `jeugdhulp laten leveren` (R-044 van jeugd; ADR-0044)
-    - beheerrol: `toegang inrichten`, `inrichting beheren` (R-050), `gegevens veiligstellen` en `bewaartermijn bewaken` (vernietigen als beheercommando, R-036 van archief; ADR-0041, optie 6A)
+      (R-015), `persoonlijk plan indienen` (R-020), `aanvraag doen` (R-025), van Jeugd `jeugdhulp aanvragen` en
+      `jeugd zaak volgen` (R-037 en R-039 van jeugd; ADR-0042, optie 3A), en van Inkomen `bijstand aanvragen` en `bijstand zaak volgen` (R-060 en R-072 van inkomen)
+    - beheerder: `toegang inrichten` (R-023) en `inrichting beheren` (kiezen welk team nieuwe zaken krijgt, R-023; AUD-017; en de inrichting bekijken, R-050; AUD-014)
+    - systeemactor: `persoon koppelen`, `werk verdelen` (R-009), `kennisgeving sturen` (R-021) en `levering door aanbieder` (R-031 van wmo-aanvraag; ADR-0038, optie 1A), van Jeugd `jeugdhulp laten leveren` (R-044 van jeugd; ADR-0044), en van Inkomen `berekeningen narekenen` (R-067 van inkomen; ADR-0048) en `bijstand betalen` (R-069 van inkomen; ADR-0049)
+    - beheerrol: `toegang inrichten`, `inrichting beheren` (R-050), `gegevens veiligstellen`, `bewaartermijn bewaken` (vernietigen als beheercommando, R-036 van archief; ADR-0041, optie 6A) en `bewaartermijn inkomen bewaken` (hetzelfde commando, R-073 van inkomen)
 
     De teamleider koppelt niet. De toetser en de besluitvormer zijn rollen per gemeente, los van het team; ze hebben
     elk één doel en geen doel van een ander, ook niet `besluit voorbereiden`. Een medewerker kan ze naast `consulent`
@@ -228,15 +246,25 @@ Code verwijst naar het regel-ID.
     K4). Het BSN komt niet in een URL, log of auditregel (P4).
   - Twee bestaande personen met hetzelfde BSN: niet kiezen en niet samenvoegen (RG3); de database
     voorkomt het met een unieke index.
+  - **De taak beoordelen** [P] (V7; AUD-076, akkoord van Matthijs op 2026-12-25; ADR-0029, aanvulling 2026-12-25). De consulent aan wie de melding is
+    toegewezen, met het doel `onderzoek` (GC-247):
+    - Hij ziet van de andere persoon alleen of de voornamen, de postcode en het huisnummer gelijk zijn, verschillen of niet te vergelijken zijn. Geen
+      gegeven, naam of nummer. Dat staat pas op het scherm als hij erom vraagt, en geeft twee auditregels `raadplegen`: op de taak en op de andere
+      persoon. Zo ziet ook die in "wie zag mijn gegevens" dat er gekeken is (R-024).
+    - Is het iemand anders, dan legt hij dat vast met een reden uit een vaste lijst: de identiteit is vastgesteld, of de gegevens verschillen. Dat
+      laatste kan alleen als er iets verschilt. Er is geen toelichting: die zou over de andere persoon gaan. Eén auditregel `taak afhandelen` op de
+      taak, en ze is dicht. De reden staat bij de afhandeling, en de database bewaakt de lijst (migratie 0082). Met de reden dat de gegevens
+      verschillen, vergelijkt de API opnieuw. Dan is er ook een auditregel `raadplegen` op de andere persoon, ook als de reden wordt geweigerd: de
+      weigering zegt namelijk dat er niets verschilt.
+    - Is het wel dezelfde persoon, dan blijft de taak open. Het scherm zegt dat samenvoegen nog niet kan.
+    - Weigeren zoals bij een overdracht (R-010): 404 zonder toegang, 409 als ze al is afgehandeld, 422 bij een ongeldige reden, elk met een auditregel.
   - [F] Bij het onderzoek stelt het college de identiteit van de cliënt vast met een
     identiteitsdocument (B-001, art. 2.3.4 lid 1). Een persoon uit invoer is dus nog niet
     geïdentificeerd; dat hoort bij het onderzoek (V6), niet bij het koppelen.
 - Open vragen:
   - [Q] Normalisatie van namen bij het vergelijken (V8); nu exact gelijk.
-  - [Q] Wie de taak afhandelt, wat die van de kandidaat ziet, en of het aanmaken van een taak een
-    auditregel krijgt (V7). [F] Tot dat besloten is, staat de taak bij de taken van de zaak, met alleen de
-    soort, de status en van wie ze is: niets van de persoon of de kandidaat (besluit 4 in
-    `docs/ontwerp/plan-vervolg-in-sporen.md`, akkoord van Matthijs op 2026-12-05). Afhandelen kan nog niet.
+  - [Q] Of het aanmaken van een taak een auditregel krijgt (de rest van V7 is besloten, zie hierboven).
+  - [Q] Twee personen samenvoegen als het wel dezelfde is. Dat vraagt een eigen ADR; tot dan blijft de taak open.
   - [Q] Hoe de auditregel van het koppelen naar de melding verwijst (V9).
   - [F] De officiële test-BSN's als bron (V11): besloten door Matthijs op 2026-12-02. De test-BSN's en
     testgegevens komen uit de testset van de proefomgeving BRP-V van RvIG (B-030), alleen nummers die ook in de
@@ -244,9 +272,9 @@ Code verwijst naar het regel-ID.
     `docs/ontwerp/plan-testgegevens-brp-v.md`. Sinds stap B2 van dat plan zijn de testinwoners personen uit die
     testset. Sinds stap B3 toetst de code de elfproef, en hebben de verzonnen personen van de golden cases
     (`BSN-A`, `BSN-B`) in de tests een gereserveerd testnummer zonder persoon (B-031).
-- Golden cases: GC-019, GC-020, GC-021 en GC-022
-- Code: `apps/api/src/personen/domain/koppelen.ts`; de use case
-  `apps/api/src/wmo-melding/application/persoon-koppelen.ts`; de personen zelf via de poort
+- Golden cases: GC-019, GC-020, GC-021, GC-022 en GC-247 (de taak beoordelen, ook in `tests/specificaties/zaak-voorbereiden.feature`)
+- Code: `apps/api/src/personen/domain/koppelen.ts` en `vergelijken.ts`; `apps/api/src/wmo-melding/domain/dubbele-persoon.ts`; de use cases
+  `apps/api/src/wmo-melding/application/persoon-koppelen.ts` en `dubbele-persoon-beoordelen.ts`; de personen zelf via de poort
   `apps/api/src/personen/application/personenopslag.ts` (ADR-0025, aanvulling 2026-10-27)
 
 ## R-007 Melden door een inwoner (voorlopig)
@@ -259,6 +287,10 @@ Code verwijst naar het regel-ID.
   - Wie inlogt en meldt, is de melder. Meldt die voor zichzelf, dan heeft die bij de melding de rol
     `cliënt`. Meldt die namens een ander, dan zijn het twee personen: de melder met de rol `melder
 namens` en de ander met de rol `cliënt` (P3). Precies één cliënt per melding.
+  - **Melden namens een ander staat uit, tenzij de gemeente het aanzet** [P] (AUD-031, akkoord van Matthijs op 2026-12-24; ADR-0024). Het
+    systeem toetst nog niet of iemand namens een ander mag melden, ook niet of een ouder gezag heeft. Staat het uit, dan volgt `422` met de
+    reden `melden namens een ander kan niet in deze gemeente` en een auditregel `melding indienen geweigerd`, voordat het BSN wordt
+    opgezocht: een bekend en een onbekend BSN geven hetzelfde antwoord (GC-222). Vlietdorp heeft het aan, Heuvelstad niet.
   - De melding krijgt status `nieuw` en als meldingsdatum de dag van ontvangst (R-001, B4). De
     hulpvraag hoort bij de melding, niet bij de persoon (P2).
   - De auditregel heeft handeling `melding indienen`, objecttype `melding`, de melder als actor en
@@ -287,9 +319,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     status, staat niet in de repository. `besluiten-golden-cases-personen.md` zegt dat ze naar `wacht-op-toets/`
     ging, maar die map bestaat niet, en in de geschiedenis van de repository komt geen bestand GC-025 voor
     (nagegaan 2026-12-05). Bestaat het bestand nog ergens?
-  - [Q] Hoe een melder aantoont namens een ander te mogen melden (P3).
+  - [Q] Hoe een melder aantoont namens een ander te mogen melden (P3), en of een ouder gezag heeft over het kind. Tot dat er is, staat het uit tenzij
+    de gemeente het aanzet.
   - [Q] Een opgegeven BSN dat de BRP niet bevestigt (RG10).
-- Golden cases: GC-023, GC-024 en GC-026; GC-109 tot en met GC-111; GC-205 (dezelfde melding nog een keer). Melden namens een ander, wat de melder daarna niet ziet en dat de
+- Golden cases: GC-023, GC-024 en GC-026; GC-109 tot en met GC-111; GC-205 (dezelfde melding nog een keer); GC-222 (de gemeente zette melden namens niet aan). Melden namens een ander, wat de melder daarna niet ziet en dat de
   instemming van de melder niet voor de cliënt geldt, in `tests/specificaties/melden-namens-een-ander.feature` (goedgekeurd door
   Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09, alleen via de API: het portaal biedt melden namens niet aan)
 - Code: `apps/api/src/wmo-melding/application/melding-indienen.ts`, `eigen-zaak-inzien.ts` en
@@ -334,8 +367,13 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   wijk of caseload willen verdelen is praktijkwens (I-021, I-022), geen bron voor de rekenregel.
 - Geldig: vanaf 2026-10-22; productregel, geen wettelijke ingangsdatum.
 - Regel:
+  - Een nieuwe melding komt binnen bij het team dat de beheerder daarvoor koos (R-023), altijd één team tegelijk (AUD-017).
   - Elk team kan één verdeelregel hebben, met oplopende versies; de hoogste versie geldt. Bij elke
     automatische toewijzing staan regel en versie vastgelegd (C-R04).
+  - **Een versie die is gebruikt, ligt vast** [P] (AUD-097, akkoord van Matthijs op 2026-12-25; ADR-0027, aanvulling 2026-12-25). Gebruikt is: er staat een
+    toewijzing met die regel en die versie. De database weigert dan elke wijziging en het weghalen, ook van de wijken van die versie en ook voor
+    de beheerrol. Een wijziging is altijd een nieuwe versie. Een versie die nog niet is gebruikt, is wel te verbeteren.
+  - **Een team stopt met verdelen** door een nieuwe versie met de soort `geen` [P]. Vanaf dan geldt voor dat team hetzelfde als zonder verdeelregel.
   - Op wijk (C-R01): de wijkcode van de melding wijst naar precies één consulent. Kent de regel de
     wijk niet, of heeft de melding geen wijkcode: geen consulent, reden `wijk onbekend`. Is die
     consulent geen consulent in het team of afwezig: reden `niemand beschikbaar`.
@@ -345,11 +383,32 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     tekst (punt 2; ADR-0027). Toewijzingen van vóór migratie 0008 hebben geen geschiedenis en tellen
     als nooit [A].
   - Alleen consulenten in het team die op de peildatum niet afwezig zijn, doen mee (T3).
+  - **Afwezigheid** [P] (AUD-069, akkoord van Matthijs op 2026-12-24; ADR-0027, aanvulling 2026-12-25): de teamleider legt van een consulent in een
+    eigen team de eerste en de laatste dag vast. De laatste dag mag leeg blijven; dan duurt het tot iemand haar invult (GC-240).
+    - Het systeem vraagt en bewaart geen reden. Ziekte is een gegeven over gezondheid, en voor het verdelen is de reden niet nodig. Niet meer
+      gegevens dan nodig: B-020, AVG art. 5 lid 1 onder c [F].
+    - Wat al op naam staat, blijft daar staan tot de teamleider het overdraagt (R-010).
+    - Hele dagen. De periode hoort bij de medewerker en geldt in elk team; elke teamleider met de consulent in een eigen team ziet en wijzigt haar.
+    - Een nieuwe periode mag in het verleden beginnen, maar niet al voorbij zijn, en valt niet samen met een andere van dezelfde consulent (GC-241).
+      Een nieuwe laatste dag mag wel voorbij zijn: dan is de consulent er weer. Wat voorbij is, is niet meer te zien of te wijzigen.
+    - Weigeren: geen teamleider van het team, of geen consulent in dat team: 404. Een fout in de invoer: 422. Beide met een auditregel op het team.
+    - De lijst geeft één auditregel op het team; vastleggen, wijzigen en verwijderen elk één op de medewerker. Het doel is `werk verdelen`.
+    - Jeugd kent geen afwezigheid: daar wijst het systeem niets zelf toe (R-041 van jeugd).
+  - Alleen wie ooit inlogde, doet mee (AUD-018, akkoord van Matthijs op 2026-12-24) [P]. De beheerder typt het ID van een account
+    over (BH4); met een typefout hoort er geen account bij, en bleef een melding liggen terwijl de onderzoekstermijn loopt. Is
+    daardoor niemand over, dan is de reden `niemand beschikbaar`, met het signaal voor de teamleider. De teamleider kan zelf wel
+    aan zo iemand toewijzen (R-010).
   - Vindt de regel niemand (C-R03, optie A), dan blijft de melding bij het team zonder consulent en
     krijgen de teamleiders van het team een signaal met de reden, zonder inhoud van de melding.
   - De systeemactor verdeelt direct na `melding indienen`, in een eigen transactie; mislukt dat, dan
     blijft de melding staan. Een team zonder verdeelregel: er gebeurt niets, ook geen auditregel. Een
     melding die al is toegewezen, wordt niet opnieuw verdeeld.
+  - **Alsnog verdelen** [P] (AUD-045, akkoord van Matthijs op 2026-12-24; ADR-0027, aanvulling 2026-12-25): elke vijf minuten verdeelt het systeem
+    de meldingen die minstens vijf minuten geleden binnenkwamen en nog niet verdeeld zijn: status `nieuw`, geen consulent en geen regel in de
+    geschiedenis van toewijzingen. Mislukt het weer, dan probeert een volgende ronde het opnieuw, zonder einde (GC-235).
+    - Vond de regel eerder niemand, dan is de melding wel verdeeld: ze krijgt geen tweede ronde en geen tweede signaal (GC-041).
+    - Krijgt een team later een verdeelregel, dan verdeelt de eerstvolgende ronde ook wat er bij dat team nog lag zonder consulent.
+    - Een melding die uit een ander team kwam (R-010), verdeelt het systeem niet: dat doet de teamleider.
   - Eén auditregel per verdeling: `toewijzen` of `toewijzen zonder consulent`, objecttype `melding`,
     actor de systeemactor, doel `werk verdelen`. Het signaal hoort bij die handeling (punt 11).
   - Toewijzen verandert de meldingsdatum en de onderzoekstermijn niet (R-001).
@@ -358,14 +417,17 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     privacy officer loopt (punt 8).
   - [Q] Hoe de wijkcode op de melding komt. Uit het adres is een raadpleging met doel `werk
     verdelen` en een eigen case (punt 1).
-  - [Q] Wie het signaal opent en met welke audit; teams met meer of geen teamleiders; een tweede
-    signaal als de regel opnieuw draait (`twijfels-briefing-c.md`).
-  - [Q] Wie afwezigheid vastlegt en hoe (`twijfels-briefing-c.md`); nu alleen testgegevens.
-- Golden cases: GC-038 t/m GC-043; GC-102; GC-040 en GC-042 en een afwezige consulent ook in
+  - [Q] Wie het signaal opent en met welke audit; teams met meer of geen teamleiders (`twijfels-briefing-c.md`).
+  - [Q] Hoe lang een afwezigheid die voorbij is, bewaard blijft (privacy officer). Nu gooit niets haar weg; ze is alleen niet meer te zien.
+  - [Q] Een team kiezen op wijk of postcode van de inwoner. Daar is geen bron voor, en de wijkcode ontbreekt nog (zie hierboven).
+- Golden cases: GC-038 t/m GC-043; GC-102; GC-228 (nog nooit ingelogd); GC-235 (alsnog verdelen); GC-240 en GC-241 (afwezigheid vastleggen, ook in
+  `tests/specificaties/afwezigheid.feature`); GC-040 en GC-042 en een afwezige consulent ook in
   `tests/specificaties/toewijzen-en-verdelen.feature` (goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
   2026-12-09, via de API en de browser; caseload, afwezigheid en de laatste toewijzing als testgegevens)
 - Code: `apps/api/src/wmo-melding/domain/verdelen.ts`; de use case
-  `apps/api/src/wmo-melding/application/melding-verdelen.ts`; migratie `0008-verdelen.ts`
+  `apps/api/src/wmo-melding/application/melding-verdelen.ts`; alsnog verdelen in `onverdeeld-verdelen.ts` en `verdeelronde.ts`; migratie
+  `0008-verdelen.ts`; afwezigheid in `domain/afwezigheid.ts`, `application/afwezigheid-bijhouden.ts`, `afwezigheid.controller.ts` en migratie
+  `0076-afwezigheid-vastleggen.ts`; een gebruikte versie ligt vast in migratie `0085-gebruikte-verdeelregel-ligt-vast.ts`
 
 ## R-010 Herverdelen en overdragen (voorlopig)
 
@@ -378,10 +440,15 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Alleen de teamleider van het team waar de melding ligt (R-022), herverdeelt of draagt over, en alleen
     naar een consulent in dat team. Een afwezige consulent mag; de taak wacht tot die terug is (ADR-0027).
   - Een reden uit de vaste lijst `afwezig`, `uit dienst`, `te hoge belasting`, `anders`; bij `anders`
-    een toelichting, hoogstens 500 tekens [P] (C-R05).
+    een toelichting, hoogstens 500 tekens [P] (C-R05). Heeft de melding nog geen consulent, dan hoort er geen reden bij: de redenen gaan over
+    de consulent die de melding kwijtraakt. Een reden die toch meekomt, is een invoerfout [P] (AUD-067, akkoord van Matthijs op 2026-12-25;
+    ADR-0027, aanvulling 2026-12-25), zoals bij Jeugd (R-041). GC-246.
   - Herverdelen: de nieuwe toewijzing werkt meteen. In één transactie: de toewijzing, de geschiedenis
     met reden, een taak `overdracht` voor de nieuwe consulent, en één auditregel
     `herverdelen` met doel `werk verdelen`.
+  - Alleen de laatste overdracht is een taak [P] (AUD-067, akkoord 2026-12-25; ADR-0029, aanvulling 2026-12-25). Komt er een nieuwere, dan vervalt
+    de oude: ze is niet meer open, en niemand heeft haar afgehandeld. De taak en de zaak noemen de vorige consulent bij naam. Was er geen, dan staat
+    dat er; is de naam niet bekend, dan ook. Een ID staat er nooit. GC-246.
   - Overdragen (C-R06): alles van de consulent in het team wat niet `afgerond` is, gaat over, in één
     opdracht en alles of niets; per melding een toewijzing, een taak en een auditregel `overdragen`.
     Terugzetten na terugkomst gebeurt nooit vanzelf; dat is een nieuwe herverdeling (4a).
@@ -404,6 +471,16 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     productregel [P], besluit 11 (Matthijs, 2026-12-05) en het verplichte veld (Matthijs, 2026-12-06), zoals `bijgewerkt`
     bij het verslag (B5); ADR-0027, aanvulling 2026-12-06; T6 en W7 in `docs/dreigingsmodel/verdelen.md`. Eerst de
     toets op teamleider en melding (`404`), dan deze, dan de invoer (`422`). GC-126.
+  - **Naar een ander team** [P] (AUD-017, akkoord van Matthijs op 2026-12-24; ADR-0027, aanvulling 2026-12-25): de teamleider van het team
+    waar de melding ligt, draagt haar over aan een ander team van de Wmo, met een reden (GC-236).
+    - Het andere team heeft een teamleider. Anders ziet niemand de melding: ze heeft na de overdracht geen consulent.
+    - Een eigen lijst met redenen: `hoort bij een ander team`, `te hoge belasting` en `anders`; bij `anders` een toelichting. Dat een
+      consulent afwezig is, is een reden om hem te vervangen, niet om de melding weg te brengen.
+    - In één transactie: het andere team, geen consulent, een rij `ander team` in de geschiedenis met beide teams en de reden, en één
+      auditregel `aan ander team overdragen`. Het oude team kan er daarna niet meer bij. Een taak komt er pas als de teamleider daar toewijst.
+    - Weigeren zoals bij herverdelen: 404, 409 `toewijzing veranderd` of 422, elk met een auditregel `aan ander team overdragen geweigerd`.
+      Een team van een ander domein is een 404.
+    - Terug kan ook: dan draagt de teamleider van het andere team haar over.
   - Een teamleider die in hetzelfde team ook consulent is, mag een melding naar zichzelf herverdelen,
     en het werk van een andere consulent aan zichzelf overdragen.
     Het blijft zichtbaar in de audit en in de geschiedenis, met een reden. Eigen productregel [P], geen
@@ -411,6 +488,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     `docs/dreigingsmodel/verdelen.md`.
   - Status, meldingsdatum en onderzoekstermijn blijven gelijk (R-001).
 - Open vragen:
+  - [Q] Kan de teamleider van het andere team een melding weigeren? Nu niet: hij kan haar alleen terugbrengen.
   - [Q] Herverdelen van een `afgerond`e melding: nu niet apart behandeld (vervolgcases in GC-044).
   - [Q] Houdt de afwezige consulent toegang tot een afgeronde melding (GC-047,
     `twijfels-briefing-c.md`)? Een besluit over T3.
@@ -424,18 +502,23 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     409, elk met een auditregel `taak afhandelen geweigerd` (ADR-0029, aanvulling 2026-12-05). [P] De namen van de
     handeling in het scherm en de audit liggen ter beoordeling voor. [Q] Wanneer de consulent haar afhandelt, zegt de
     regel niet: er is geen termijn.
-- Golden cases: GC-044 t/m GC-049; GC-075 tot en met GC-083 (overdragen), GC-100, GC-101 en GC-126 (herverdelen). Toewijzen door de teamleider (een melding
-  zonder consulent herverdelen, met reden "anders") in `tests/specificaties/toewijzen-en-verdelen.feature`, uitgevoerd
+- Golden cases: GC-044 t/m GC-049; GC-075 tot en met GC-083 (overdragen), GC-100, GC-101 en GC-126 (herverdelen); GC-236 (naar een ander team, ook in
+  `tests/specificaties/ander-team.feature`), GC-239 (na een herstel) en GC-246 (één open taak met de vorige consulent, en toewijzen zonder
+  reden). Toewijzen door de teamleider (een melding
+  zonder consulent herverdelen, zonder reden) in `tests/specificaties/toewijzen-en-verdelen.feature`, uitgevoerd
   sinds 2026-12-09. Herverdelen naar de huidige consulent en wat
   de vorige consulent daarna ziet in `tests/specificaties/herverdelen-aanvulling.feature` (goedgekeurd door Matthijs op
   2026-12-08, uitgevoerd sinds 2026-12-09, via de API en de werkplek). Werk overdragen in
   `tests/specificaties/overdragen.feature` (goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09: alle
   negen via de API, zes ook via de werkplek); met GC-075 tot en met GC-083
-- Code: `apps/api/src/wmo-melding/domain/herverdelen.ts` (`toetsReden`, `teOverdragen`, de invoerfouten van
+- Code: `apps/api/src/herverdeling/domain/reden.ts` (de redenen, `toetsReden` en `toetsRedenBijToewijzing`, gedeeld met R-041) en `ander-team.ts` (AUD-017), met de use case
+  `melding-aan-ander-team.ts`, de route `POST /meldingen/:id/ander-team` en migratie `0075-ander-team.ts`;
+  `apps/api/src/wmo-melding/domain/herverdelen.ts` (`teOverdragen`, `vorigeConsulent`, de invoerfouten van
   2026-11-13 in `naarHuidigeConsulent` en `overdrachtAanZelfde`, en `zelfdeToewijzing` van besluit 11); de use cases `melding-herverdelen.ts` en
   `werk-overdragen.ts`; de routes `POST /meldingen/:id/herverdelen` en `POST /teams/:team/overdragen`
   in `werkvoorraad.controller.ts`; migratie `0009-taak-overdracht.ts`, en `0018-taak-zonder-eigenaar.ts`
-  (eigenaar en status van de taak weg, ADR-0029); de taak afhandelen in `overdracht-afhandelen.ts` en
+  (eigenaar en status van de taak weg, ADR-0029), en `0081-eerste-toewijzing-zonder-reden.ts`; welke overdracht nog telt in
+  `zonderVervallenOverdracht` (`domain/taak.ts`) en `adapters/database/open-taak.ts`; de taak afhandelen in `overdracht-afhandelen.ts` en
   `taken.controller.ts`. Sinds stap C5 (ADR-0038, optie 6A, besloten 2026-12-10) gaat ook een afgeronde melding met
   een open taak mee bij herverdelen en overdragen, en staat ze in de teamwerkvoorraad, onderaan en zonder termijn
   (`inTeamwerkvoorraad` in `domain/status.ts`, `teOverdragen`, `teamwerkvoorraad-bekijken.ts`)
@@ -471,8 +554,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [P] Bij opslaan vereist `conceptversie` de gelezen `conceptversie` of null bij de eerste opslag.
     Een andere versie geeft 409 met reden `concept veranderd` en een auditregel voor de weigering.
   - Bijwerken vervangt het hele concept. Eén auditregel `verslag bijwerken` per keer opslaan; lezen is
-    `raadplegen`; beide met objecttype `verslag`. Zonder verslag ziet de consulent alleen de lege
-    onderwerpen, zonder auditregel.
+    `raadplegen`; beide met objecttype `verslag`. Zonder verslag ziet de consulent de lege onderwerpen en van
+    wie de zaak is (R-052): dan staat `raadplegen` op de melding.
   - Weigeren: geen toegang `404`, een invoerfout `422`, beide met een auditregel op de melding
     (`raadplegen geweigerd` of `verslag bijwerken geweigerd`).
   - "Mijn zaak" in het portaal toont geen verslagtekst; het verslag krijgt een eigen route met alleen
@@ -692,10 +775,11 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Hetzelfde document nog een keer toevoegen, bijvoorbeeld na een 504, geeft geen tweede document (projectbesluit RG13; ADR-0046 [P],
     akkoord 2026-12-24). De werkplek stuurt bij elke poging dezelfde sleutel mee. Zijn bestand, soort, herkomst en onderwerp gelijk,
     dan is het antwoord het bestaande document, met een auditregel `toevoegen herhaald`. Anders `409` met `al ontvangen` en
-    `toevoegen geweigerd`. Het persoonlijk plan (R-020) heeft deze sleutel nog niet.
+    `toevoegen geweigerd`. Het persoonlijk plan (R-020) werkt net zo.
   - Een nieuw document is niet zichtbaar voor de inwoner. De consulent geeft het één keer vrij, met een
     auditregel `vrijgeven`; daarna `409`. Intrekken bestaat nog niet.
-  - Auditregels: `toevoegen` op het document; de lijst een regel `raadplegen` per document; ophalen
+  - Auditregels: `toevoegen` op het document; de lijst een regel `raadplegen` per document, en zonder documenten één op de
+    melding, want het scherm zegt van wie de zaak is (R-052); ophalen
     `raadplegen` op het document, pas nadat de inhoud er is. Weigeren: geen toegang of een document bij een
     andere melding `404`; een invoerfout `422`; elke weigering met een auditregel. Onderwerp en inhoud
     komen nooit in een log of foutmelding.
@@ -768,6 +852,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     na het verslag (GC-037). De meldingsdatum, de plangelegenheid en de onderzoekstermijn veranderen niet.
   - "Mijn zaak" toont het einde van de wettelijke plangelegenheid en wanneer de eigen plannen binnenkwamen;
     het plan valt buiten het vrijgeven van R-018. De consulent ziet het in de lijst van documenten.
+  - Hetzelfde plan nog een keer versturen, bijvoorbeeld na een 504, geeft geen tweede plan (projectbesluit RG13; ADR-0046 [P], akkoord
+    2026-12-24). Het portaal stuurt bij elke poging dezelfde sleutel mee. Is het bestand gelijk, dan is het antwoord dat van de eerste
+    keer, met een auditregel `toevoegen herhaald`. Een ander bestand met die sleutel: `409` met `al ontvangen` en `toevoegen
+    geweigerd`; het portaal zegt dat het vorige plan is ontvangen en verstuurt dit bij een volgende klik (GC-217).
   - Weigeren: niet de cliënt `404`; een ander type of te groot `422`; met een auditregel `toevoegen
     geweigerd`.
 - Open vragen:
@@ -776,7 +864,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Wanneer start het onderzoek (`twijfels-briefing-b.md` punt 4); met R-VB3 is dat voor het product
     minder dringend.
   - [Q] De herkomst bij een onderwerp in het verslag laten verwijzen naar het plan (punt 9 van briefing D).
-- Golden cases: GC-037; GC-119
+- Golden cases: GC-037; GC-119; GC-217
 - Code: `apps/api/src/wmo-melding/application/persoonlijk-plan.ts`; de route
   `POST /portaal/meldingen/:id/persoonlijk-plan` in `portaal.controller.ts`; het scherm in
   `apps/portaal/src/ZaakScherm.tsx`
@@ -821,6 +909,16 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     de laatste telt. Een kennisgeving willen zonder geldig adres: `422`. Zonder keuze geldt de wettelijke
     standaard (wel een kennisgeving), die zonder adres niet te versturen is. Het adres komt nooit in de
     audit, een log of een foutmelding.
+  - **Het e-mailadres bij de eerste melding of aanvraag** [P] (AUD-046, akkoord van Matthijs op 2026-12-24; ADR-0031, aanvulling 2026-12-25).
+    Koos de inwoner nog niets, dan vraagt het formulier om een adres zodra hij instemt met berichten via het portaal; niet verplicht. Ook
+    bij een aanvraag jeugdhulp (R-037 van jeugd). Het adres komt er in dezelfde transactie bij, met een eigen auditregel `kennisgeving
+    instellen`, dus de ontvangstbevestiging geeft al een mail (GC-233).
+    - Een eerdere keuze, ook een afmelding, blijft gelden, ook als een melding en een aanvraag tegelijk binnenkomen.
+    - Geen geldige vorm: `422` met reden `geen geldig e-mailadres` en een auditregel van de weigering; er ontstaat geen melding of aanvraag.
+    - Een adres zonder instemming geeft `400`: zonder berichten komt er geen mail.
+    - Het adres hoort bij de inhoud van een inzending (RG13): dezelfde sleutel met een ander adres is een andere inzending. Bleef er een eerdere
+      keuze gelden, dan telt het adres niet mee, en krijgt een herhaling het eerste antwoord.
+    - Zonder zaak bewaart de gemeente geen adres. De pagina Berichten zegt dat het bij de eerste melding of aanvraag wordt gevraagd.
   - De kennisgeving: binnen 48 uur nadat een bericht toegankelijk werd een e-mail op het opgegeven adres, dat
     er een bericht klaarstaat (art. 2:10 lid 1). De 48 uur lopen door het weekend (B-006 art. 4 onder a) [F];
     [A] als verstreken tijd, ook bij de overgang naar wintertijd. De mail noemt de gemeente en de link naar het
@@ -852,6 +950,12 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Geeft één bericht een onverwachte fout, dan krijgen de andere in dezelfde ronde toch hun mail [P] (AUD-043). Het bericht staat
     elke ronde in de log, na de 48 uur ook als te laat. Is de mail al weg en mislukt alleen het vastleggen, dan legt de volgende
     ronde de poging vast zonder tweede mail.
+  - **Signaal voor de teamleider** [P] (AUD-045, akkoord van Matthijs op 2026-12-24; ADR-0031, aanvulling 2026-12-25): boven de teamwerkvoorraad
+    staat bij welke meldingen van zijn teams de e-mail na 48 uur nog niet weg is, ook van een afgeronde melding (GC-234). Alleen de nummers,
+    het oudste bericht eerst; niet het adres, de inwoner of om welk bericht het gaat.
+    - Elke keer opnieuw uitgerekend en nergens bewaard: het staat er zolang het speelt en verdwijnt als de mail alsnog lukt.
+    - Ook zonder één poging, want dan staat de kennisgever stil. Een bewust niet verstuurde mail (`niet verstuurd`) telt niet.
+    - Elke getoonde melding geeft een auditregel `raadplegen` met doel `termijnen bewaken`, zoals in de lijst; staat ze in beide, dan één.
   - Na een herstel uit een back-up [P] (ADR-0031, aanvulling 2026-11-14; besluit van de eigenaar 2026-11-13; KG9):
     wie na de back-up de voorkeur veranderde, krijgt een bericht `voorkeur opnieuw instellen` (bij geen melding,
     met een vaste tekst zonder wettelijke claim) en een markering bij de laatste voorkeur. Zolang die markering
@@ -871,16 +975,17 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     plangelegenheid een termijn voor een handeling is als een later plan nooit wordt geweigerd (R-VB3), welk recht
     geldt voor een kennisgeving in 2027 over een bericht uit 2026 (V-KG2), en of een verstrekt verslag een bericht is in
     de zin van art. 2:10 lid 1 (vraag 5, aanvulling 2026-12-06). Wie toetst, is open (besluit 15).
-  - [Q] Wie in de werkplek ziet dat een kennisgeving na 48 uur nog niet verstuurd is; nu alleen de log.
   - [Q] Het adres laten bevestigen voordat de eerste kennisgeving gaat (dreigingsmodel KG6). Met optie b staat de soort
     bericht met twee datums in de mailbox; daarom dringender. Niet gebouwd.
   - [Q] Na een herstel niet mailen tot de inwoner kiest: past dat bij art. 2:10 lid 1? Juridisch niet getoetst.
-- Golden cases: GC-051; concepten V-KG1 (een kennisgeving in 2027), V-KG2 (een bericht van 31 december, de
+- Golden cases: GC-051; GC-233 (het adres bij de eerste melding); GC-234 (het signaal voor de teamleider); concepten V-KG1 (een kennisgeving in 2027), V-KG2 (een bericht van 31 december, de
   kennisgeving op 1 januari), V-KG5 (het bericht bij het verslag) in `wacht-op-plan/`, tot de juridische toets; GC-104
   tot en met GC-108, GC-120 tot en met GC-123. De specificatie: `tests/specificaties/berichten-en-kennisgeving.feature`,
   goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09: alle zes via de API, met de kennisgever naast
   de API-run van de omgevingstest en de mail in Mailpit; vier ook via het portaal (besluit van Matthijs, 2026-12-09)
-- Code: `apps/api/src/wmo-melding/domain/bericht.ts` en `kennisgeving.ts` (`linkNaarBericht`, `KENNISGEVINGSTEKST`, `kennisgevingsmail`); de use cases `berichten.ts` en
+- Code: `apps/api/src/kennisgeving/application/eerste-voorkeur.ts` (het adres bij de eerste melding of aanvraag) en in het portaal
+  `EersteEmailadres.tsx`; het signaal in `teamwerkvoorraad-bekijken.ts` (`zakenZonderEmail` in `apps/api/src/kennisgeving/domain/kennisgeving.ts`; migratie
+  `0074-app-leest-uitkomst-kennisgeving`) en in de werkplek `Emailsignaal.tsx`; `apps/api/src/wmo-melding/domain/bericht.ts` en `kennisgeving.ts` (`linkNaarBericht`, `KENNISGEVINGSTEKST`, `kennisgevingsmail`); de use cases `berichten.ts` en
   `kennisgever.ts`; het bericht ontstaat in `melding-indienen.ts`, `contactmoment.ts`, `verslag-verstrekken.ts` en
   `correctie-afhandelen.ts`; de routes in `portaal.controller.ts`; de
   kennisgever in `apps/api/src/kennisgever/main.ts`; migraties `0016-bericht.ts`,
@@ -901,9 +1006,12 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Teamleiderschap geeft geen toegang tot de inhoud van een melding (T4, R-005).
   - Na een herstel uit een back-up geldt geen lidmaatschap dat er vlak vóór het herstel niet meer was (ADR-0035, aanvulling
     2026-12-23; besluit van Matthijs). [P]
+  - Een zaak ligt na een herstel bij het team dat haar vlak ervoor had (ADR-0035, aanvulling 2026-12-25). [P]
+  - Bij de eigen teams ziet de teamleider ook de andere teams van de Wmo met een teamleider, alleen met ID en naam: daar kan een melding heen
+    (R-010, AUD-017). [P]
 - Gebruikt door: de teamwerkvoorraad (T4), herverdelen en overdragen (R-010), en de eigen teams met hun consulenten
   (`GET /mijn-teams`, ADR-0034).
-- Golden cases: GC-016 en GC-017; GC-197 (na een herstel); GC-096 tot en met GC-099 (mijn teams); GC-044 t/m GC-046 via R-010; de scenario's in
+- Golden cases: GC-016 en GC-017; GC-197 en GC-239 (na een herstel); GC-096 tot en met GC-099 (mijn teams); GC-044 t/m GC-046 via R-010; de scenario's in
   `tests/specificaties/teamwerkvoorraad.feature`, en voor de eigen teams `tests/specificaties/mijn-teams.feature`
   (goedgekeurd door Matthijs op 2026-12-08, zonder golden case; uitgevoerd sinds 2026-12-08, via de API, en op één
   scenario na ook via de werkplek)
@@ -927,16 +1035,30 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Een team hoort bij één domein, zonder opgave de Wmo, en dat verandert nooit (ADR-0042, migratie 0044). "Nog werk in
     dit team" telt elk domein mee en noemt er geen. De beheerder kiest het domein bij het aanmaken, en een lid krijgt een rol van
     dat domein; een andere rol wordt geweigerd (R-041 van jeugd, migratie 0046).
-  - Een nieuw team krijgt nog geen zaken: elke melding komt bij het standaardteam (migratie 0004) en elke aanvraag voor Jeugd bij
-    het team in de instelling van de gemeente, en een zaak kan niet naar een ander team. Het scherm zegt dat bij het aanmaken
-    [P] (AUD-017). [Q] Een ontvangend team per domein kiezen, en een zaak aan een ander team overdragen.
+  - **Welk team nieuwe zaken krijgt** [P] (AUD-017, akkoord van Matthijs op 2026-12-24; ADR-0035, aanvulling 2026-12-25): de beheerder kiest per
+    domein één team (GC-237). Nieuwe meldingen komen bij het gekozen team van de Wmo binnen, en nieuwe aanvragen jeugdhulp bij het
+    gekozen Jeugdteam. Zaken die er al zijn, blijven waar ze zijn.
+    - Alleen een team met een teamleider, anders 422 `team zonder teamleider`. De laatste teamleider gaat niet weg, dus dat blijft zo.
+    - Elke gemeente begint bij het standaardteam (migratie 0004). Een nieuw team krijgt dus niets tot de beheerder het kiest, of tot een
+      teamleider er een zaak naartoe brengt (R-010). Het scherm zegt dat bij het aanmaken.
+    - Staat Jeugd uit bij de gemeente, dan zet deze keuze het niet aan: 422 `domein staat uit`.
+    - Het doel is `inrichting beheren` (R-005). De wijziging staat in de geschiedenis van de inrichting (R-050), met de beheerder erbij.
+  - De beheerder ziet bij elk lid en elke medewerker of er ooit met het account is ingelogd, zonder wanneer (AUD-018, akkoord van
+    Matthijs op 2026-12-24) [P]. "Ooit" begint bij de eerste inlog in de werkplek; wie al als medewerker in de audittrail stond, telt
+    ook als ingelogd. Een rol die in Keycloak ontbreekt of later vervalt, is zo niet te zien.
+  - **De laatste wijzigingen van een team** [P] (AUD-075, akkoord van Matthijs op 2026-12-24; ADR-0035, aanvulling 2026-12-25): de beheerder ziet per
+    team de laatste twintig wijzigingen, met wie, wanneer en wat (GC-243).
+    - Het gaat om: aangemaakt, een andere naam, een lid erbij, een lidmaatschap beëindigd, en of nieuwe zaken hier of elders binnenkomen.
+    - Wie buiten de werkplek om met de beheerrol wijzigt, heet "Technisch beheer, buiten de werkplek om".
+    - Elke keer dat iemand kijkt, geeft een auditregel `geschiedenis raadplegen` op het team, naast `raadplegen`, met doel `toegang inrichten`.
   - Elke wijziging komt in de geschiedenis en in de audit; de stand van nu bepaalt de toegang (BH5, BH6).
-- Golden cases: nog geen. De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
+- Golden cases: GC-237 (welk team nieuwe meldingen krijgt) en GC-243 (de laatste wijzigingen van een team). De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
   heeft, regelt ADR-0035 (BH2), niet deze regel.
 - Code: het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`; de rol in
   `apps/api/src/authenticatie/token-controle.ts`; de regels in `apps/api/src/beheer/domain/beheer.ts` en de routes in
   `apps/api/src/beheer/`; de geschiedenis en de trigger in migratie `0026-geschiedenis-teams.ts`, de rol
-  `teambeheer_<gemeente>` in `0027-rol-teambeheer.ts`; het scherm in `apps/werkplek/src/BeheerScherm.tsx` (`/beheer`).
+  `teambeheer_<gemeente>` in `0027-rol-teambeheer.ts`, en wat die rol van de geschiedenis leest in `0077-geschiedenis-van-een-team.ts`; de
+  schermen in `apps/werkplek/src/BeheerScherm.tsx` (`/beheer`) en `BeheerTeamScherm.tsx` (`/beheer/teams/:team`).
 
 ## R-024 Wie zag mijn gegevens (voorlopig)
 
@@ -950,7 +1072,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Een inwoner (rol `inwoner`) ziet de auditregels over de eigen persoon, de eigen meldingen als cliënt en wat
     daarbij hoort (verslag, document, correctieverzoek, taak, bericht, contactmoment), per dag samengevat met de
     datum in Nederlandse tijd, de rol, "bekeken" of "vastgelegd", het doel in gewone taal en het aantal keer (WZ1 B,
-    WZ2 C, WZ3 B). De nieuwste dag eerst; bij een regel met een melding de meldingsdatum.
+    WZ2 C, WZ3 B). De nieuwste dag eerst; bij een regel met een melding de meldingsdatum. Het scherm
+    zet elke dag één keer als kop boven de regels van die dag, en wie meer dan één melding heeft, kan er een kiezen; dat
+    gaat over wat al is opgehaald (AUD-063) [P].
   - De rol volgt uit het doel: `consulent`, `teamleider`, `toetser` of `besluitvormer` voor een medewerker (elk doel
     hoort bij precies één rol, R-005; de laatste twee sinds stap B8, bij `besluit toetsen` en `besluit vaststellen`,
     R-029 en R-030 in `docs/context/wmo-aanvraag/regels.md`; de tekst in het portaal is een voorstel [P]), "automatisch" voor de systeemactor (WZ6 A), "beheer" voor de beheerrol, en "de persoon die namens u
@@ -963,7 +1087,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     lid 1 onder c: de ontvangers [F]): een bericht dat de keten aannam, staat er als "verstrekt", met de rol
     "automatisch", het doel `levering door aanbieder` en de naam van de aanbieder. Dat is een organisatie, geen
     medewerker. Het toewijzen zelf en het verwerken van een retourbericht staan er als "vastgelegd"; een poging die
-    mislukte niet (er is niets verstrekt). De tekst "Verstrekt aan <aanbieder>" is een voorstel [P].
+    mislukte niet (er is niets verstrekt), en het begin van een poging ook niet: de regel `verstrekken aan aanbieder` volgt als ze lukt. De tekst "Verstrekt aan <aanbieder>" is een voorstel [P].
   - Bewaren en vernietigen (sinds stap 10; R-035 en R-036 in `docs/context/archief/regels.md`): de teamleider die de
     vernietigingslijst bekijkt, staat er als "bekeken" met de rol `teamleider` en het doel `bewaartermijn bewaken`;
     een akkoord of een uitzondering als "vastgelegd". De proef van het beheercommando staat er als "bekeken" met de
@@ -999,15 +1123,84 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Geldig: vanaf 2026-12-24; productregel, geen wettelijke ingangsdatum.
 - Regel:
   - De inrichting is: de instelling van de gemeente (toets, functie en mandaatbesluit van wie ondertekent, gemeentecode, Jeugdteam), de
-    voorzieningen, de aanbieders, de producten van de Wmo en van Jeugd, de bewaarcategorieën en de verdeelregels met hun wijken. Teams en
+    voorzieningen, de aanbieders, de producten van de Wmo en van Jeugd, de bewaarcategorieën, de bedragen en percentages voor bijzondere bijstand en de verdeelregels met hun wijken. Teams en
     medewerkers vallen onder R-023.
   - Elke toevoeging, wijziging of verwijdering geeft één regel in de geschiedenis: wie, wanneer, welke tabel, en de waarden ervoor en erna. En
     één auditregel, met alleen de tabel en de sleutel. Dat geldt langs elk pad, ook buiten de toepassing om. Een wijziging zonder verschil telt
     niet.
   - De geschiedenis groeit alleen. Wat er al stond toen de geschiedenis begon, heet `beginstand`, zonder tijdstip en zonder naam.
-  - Nu wijzigt alleen de beheerrol van de database de inrichting; geen rol in de werkplek heeft dit doel (AUD-014).
+  - De beheerder kiest zelf welk team nieuwe zaken krijgt (R-023, AUD-017). Al het andere wijzigt alleen de beheerrol van de database.
+  - **De beheerder ziet de inrichting van de eigen gemeente op één pagina, alleen om te lezen** [P] (AUD-014, akkoord van Matthijs op 2026-12-24;
+    ADR-0035 en ADR-0051, aanvulling 2026-12-25; GC-244).
+    - Er staat: de toets en of de voorbereider mag vaststellen, wie ondertekent, melden voor een ander, de gemeentecode, de voorzieningen, de
+      producten, de aanbieders, de bewaartermijnen en de verdeelregels die nu gelden.
+    - Ook de bedragen en percentages voor bijzondere bijstand (R-065 en R-066 van inkomen; ADR-0048): wat nu geldt en wat nog komt, van wanneer tot wanneer, wie het vaststelt en de bron. Wat voorbij is of door
+      een latere registratie is vervangen, staat er niet.
+    - Bij elk onderdeel staat wanneer het voor het laatst veranderde. Niet wie dat deed, en niet wat er eerst stond.
+    - Niet op deze pagina: welk team nieuwe zaken krijgt (dat staat bij de teams, R-023), en dat Jeugd aan of uit staat.
+    - Elke keer dat iemand kijkt, geeft een auditregel `raadplegen` op de inrichting. Een team met een verdeelregel op wijk krijgt er ook een, want
+      daar staan namen van collega's.
+    - Wijzigen in een scherm komt later: eerst is een besluit nodig over wie een wijziging goedkeurt.
+  - **Een product of een aanbieder kan een laatste dag krijgen** [P] (AUD-071, akkoord van Matthijs op 2026-12-25; ADR-0051, aanvulling
+    2026-12-25). De beheerrol van de database legt die vast. De beheerder ziet de dag bij het product en bij de aanbieder. Wat er dan met een
+    besluit gebeurt, staat in R-028 van wmo-aanvraag en R-043 van jeugd.
+  - **Een gemeente wordt ingericht uit een bestand** [P] (AUD-050, akkoord van Matthijs op 2026-12-25; ADR-0051, aanvulling 2026-12-25; GC-251).
+    - In het bestand staat de hele inrichting, met de teams. Klopt er iets niet of ontbreekt er iets, dan komen alle fouten in beeld en verandert
+      er niets.
+    - Het commando toont eerst wat er zou veranderen, en voert dat pas uit als het gevraagd wordt.
+    - Het voegt toe en wijzigt, en haalt nooit iets weg. Wat niet in het bestand staat, blijft staan en wordt genoemd.
+    - Wat nooit verandert, houdt alles tegen: het domein van een team, de AGB-code van een andere aanbieder, en een andere bewaarcategorie voor een
+      domein en resultaat waar er al een voor is.
+    - Nog een keer hetzelfde bestand verandert niets.
+    - Het beleid van Inkomen (R-065 van inkomen) staat ook in het bestand. Een ander percentage is een nieuwe rij naast de oude, nooit een wijziging.
   - Na een herstel staat de geschiedenis zoals in de back-up. De auditregels van na de back-up blijven.
 - Open vragen:
   - [Q] Hoelang de geschiedenis bewaard blijft (archivaris) en de grondslag van het doel (privacy officer).
-- Golden cases: GC-211
-- Code: migratie `0065-geschiedenis-inrichting.ts`; het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`.
+- Golden cases: GC-211, GC-244 (de inrichting bekijken) en GC-251 (inrichten uit een bestand). De specificatie: `tests/specificaties/inrichting.feature`.
+- Code: migraties `0065-geschiedenis-inrichting.ts`, `0078-inrichting-bekijken.ts`, `0083-laatste-dag-product.ts` en `0111-inkomensbedragen-bekijken.ts`; het bekijken in `apps/api/src/beheer/` (`domain/inrichting.ts`,
+  `application/inrichting-bekijken.ts`) en `apps/werkplek/src/BeheerInrichtingScherm.tsx` (`/beheer/inrichting`); inrichten uit een bestand in `domain/inrichtingsbestand.ts`, `application/inrichten.ts` en `inrichten-cli.ts` van dezelfde map, met `infra/inrichting/polderveen.json` als voorbeeld; het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`.
+
+## R-051 Elke zaak heeft een zaaknummer (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0024, aanvulling 2026-12-25; akkoord van Matthijs op 2026-12-25; AUD-019). Geen wettelijke eis. Geldt voor de
+  Wmo en voor Jeugd (R-041).
+- Geldig: vanaf 2026-12-25; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Elke melding en elke Jeugdaanvraag krijgt bij het registreren een nummer zoals `2026-000123`: het jaar van registreren in Nederlandse tijd,
+    een streepje, en minstens zes cijfers.
+  - Er is één reeks per gemeente, voor de Wmo en Jeugd samen. Het nummer zegt dus niet om welk domein het gaat. De reeks begint niet elk jaar
+    opnieuw en kan gaten hebben: een nummer dat is uitgegeven, komt niet terug.
+  - Het nummer verandert nooit. Zaken van vóór deze regel kregen er een op volgorde van ontvangst.
+  - De inwoner ziet hetzelfde nummer als de gemeente: in het portaal, in de werkplek en op de brief.
+  - **Het nummer is te raden en geeft daarom nooit toegang.** Het adres van een scherm, de routes van de API, de audittrail en de verklaring van
+    vernietiging houden het interne ID. Wie een nummer noemt, bewijst daarmee niets.
+  - Het nummer staat alleen waar iemand de zaak al mag zien; het geeft dus niemand een nieuwe zaak te zien.
+  - Het tabblad noemt het scherm en, op een scherm van één zaak, het zaaknummer. Nooit een naam: een tabblad en de geschiedenis van de browser zijn
+    ook te lezen voor wie langsloopt.
+- Open vragen:
+  - [Q] Hoort het zaaknummer op de verklaring van vernietiging, naast het interne ID? Archivaris.
+- Golden cases: GC-016 (de vaste velden van de teamwerkvoorraad). De specificaties die een zaak op het scherm aanwijzen, doen dat met dit nummer.
+- Code: migratie `0080-zaaknummer.ts`; het veld `zaaknummer` in de antwoorden van `apps/api/src/wmo-melding`, `wmo-aanvraag`, `jeugd` en
+  `archief`; `apps/werkplek/src/Schermkop.tsx` en `apps/portaal/src/Schermkop.tsx` voor het tabblad.
+
+## R-052 De consulent ziet van wie haar zaak is (voorlopig)
+
+- Bron: het college onderzoekt samen met degene door of namens wie is gemeld (B-001 art. 2.3.2 lid 1) en stelt de identiteit van de cliënt
+  vast (B-001 art. 2.3.4 lid 1) [F]. Wie de naam ziet, op welke schermen en welke velden: eigen productregel [P] (ADR-0024, aanvulling
+  2026-12-25; akkoord van Matthijs op 2026-12-25; AUD-019).
+- Geldig: vanaf 2026-12-25; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - De consulent aan wie een melding is toegewezen, ziet op de zaak, het verslag, de documenten en het besluit de naam en de geboortedatum
+    van de cliënt. Geen BSN en geen adres. Kent de gemeente een van beide niet, dan staat er dat het onbekend is.
+  - Op het verslag, de documenten en het besluit staan ook de status en de termijn, gelijk aan die op de zaak en in de werkvoorraad (R-002,
+    R-004, R-027). Eigen productregel [P] (AUD-060; akkoord van Matthijs op 2026-12-26).
+  - Niemand anders krijgt dit erbij: niet de teamleider, de toetser, de besluitvormer of een andere consulent. Na het herverdelen ziet de
+    vorige consulent het niet meer.
+  - Het staat niet in een lijst (de werkvoorraad, de taken), niet in het tabblad (R-051) en niet in een log.
+  - De auditregel `raadplegen` van het scherm dekt de naam. Zonder verslag en zonder documenten was er geen auditregel, omdat er geen
+    persoonsgegevens stonden; nu komt er dan één op de melding.
+- Open vragen:
+  - [Q] De naam in de werkvoorraad en zoeken op naam: elke regel in de lijst is dan een raadpleging van een naam. Privacy officer.
+- Golden cases: GC-245.
+- Code: `apps/api/src/wmo-melding/application/client-van-de-zaak.ts` en `zaakkop.ts` (status en termijn), het veld `cliënt` in `melding-inzien.ts`, `verslag-opstellen.ts`,
+  `documenten-consulent.ts` en `wmo-aanvraag/application/beschikking-voorbereiden.ts`; `apps/werkplek/src/Clientregel.tsx`.

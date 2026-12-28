@@ -83,15 +83,22 @@ async function antwoord(app: INestApplication, pad: string, metSessie = false) {
 }
 
 /** Vangt wat naar stdout en stderr gaat, via console. */
-function vangLog() {
+function vangRuweLog(vorm: (regel: string) => string = String) {
   const regels: string[] = [];
   for (const methode of ['log', 'warn', 'error'] as const) {
     vi.spyOn(console, methode).mockImplementation((...args: unknown[]) => {
-      regels.push(args.map(String).join(' '));
+      regels.push(vorm(args.map(String).join(' ')));
     });
   }
   return regels;
 }
+
+/** Hetzelfde, met per regel alleen de gemeente, de tekst en de soort van de fout. */
+const vangLog = () =>
+  vangRuweLog((regel) => {
+    const { gemeente, tekst, soort } = JSON.parse(regel) as Record<string, string>;
+    return `${gemeente}: ${tekst}: ${soort}`;
+  });
 
 describe('het filter verandert het antwoord aan de browser niet', () => {
   for (const pad of ['/test/kapot', '/test/niet-gevonden', '/test/api-weg', '/test/http-fout', '/test/bestaat-niet']) {
@@ -123,8 +130,17 @@ describe('het filter logt een onverwachte fout met de gemeente en de foutnaam (A
     ]);
   });
 
+  it('het verzoeknummer in de regel is het nummer dat de browser krijgt (AUD-009)', async () => {
+    const regels = vangRuweLog();
+    const r = await fetch(`${await met.getUrl()}/test/kapot`, { headers: { 'x-verzoeknummer': 'AAAA-AAAA-AAAA' } });
+    const nummer = r.headers.get('x-verzoeknummer');
+    expect(nummer).toMatch(/^(\w{4}-?){3}$/);
+    expect(nummer).not.toBe('AAAA-AAAA-AAAA');
+    expect(regels.map((regel) => (JSON.parse(regel) as { verzoek?: string }).verzoek)).toEqual([nummer]);
+  });
+
   it('nooit de melding of de stack van de fout', async () => {
-    const regels = vangLog();
+    const regels = vangRuweLog();
     await antwoord(met, '/test/kapot', true);
     expect(regels.join('\n')).not.toContain(ADRES);
     expect(regels.join('\n')).not.toContain('    at ');

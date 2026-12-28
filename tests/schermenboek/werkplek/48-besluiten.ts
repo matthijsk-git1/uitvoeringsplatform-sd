@@ -4,10 +4,12 @@ import {
   vastgesteldVoorDePost,
 } from '../../../apps/werkplek/src/voorbeelden/bekendgemaakt.ts';
 import {
+  besluitMetCorrectieverzoek,
   besluitWachtOpToets,
   besluitWachtOpVaststellen,
   besluitZonderInstemming,
   besluitZonderVerslag,
+  vaststellenMetCorrectieverzoek,
 } from '../../../apps/werkplek/src/voorbeelden/besluit.ts';
 import { besluiten, geenBesluiten, metOnbekendeDatum } from '../../../apps/werkplek/src/voorbeelden/besluiten.ts';
 import { besluitvormer, toetser, toetserEnBesluitvormer } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
@@ -77,6 +79,14 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('button', { name: 'Goedkeuren' }),
     },
     {
+      naam: 'open-correctieverzoek',
+      beschrijving: 'De inwoner vroeg om een correctie van het verslag en die is nog niet afgehandeld (R-029, AUD-022)',
+      wie: toetser,
+      adres: zaak,
+      bff: { [ZAAK]: ok(besluitMetCorrectieverzoek) },
+      klaar: (pagina) => pagina.getByText(/^Er staat nog 1 correctieverzoek van de inwoner/),
+    },
+    {
       naam: 'goedgekeurd',
       beschrijving: 'Na het goedkeuren: de zaak wacht op vaststellen',
       wie: toetser,
@@ -138,6 +148,15 @@ export const scherm: Scherm = {
       wie: besluitvormer,
       adres: zaak,
       bff: { [ZAAK]: ok(besluitWachtOpVaststellen) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Vaststellen en bekendmaken' }).click(),
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken' }),
+    },
+    {
+      naam: 'vaststellen-met-correctieverzoek',
+      beschrijving: 'De vraag vóór het vaststellen noemt ook een open correctieverzoek; vaststellen kan wel (R-030)',
+      wie: besluitvormer,
+      adres: zaak,
+      bff: { [ZAAK]: ok(vaststellenMetCorrectieverzoek) },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Vaststellen en bekendmaken' }).click(),
       klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken' }),
     },

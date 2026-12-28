@@ -22,12 +22,15 @@
   - `TL-1` staat niet bij de consulenten van `T-V1`;
   - `C-25` staat nergens in het antwoord;
   - `T-V2` staat niet in het antwoord;
-  - per team en per consulent alleen de vaste velden: bij een team ID, naam en consulenten, bij
-    een consulent ID en naam.
+  - per team en per consulent alleen de vaste velden: bij een team ID, naam, consulenten en de
+    andere teams waar een melding heen kan, bij een consulent en bij een ander team ID en naam.
 - Toelichting:
   - `T-V2` hoort niet bij de teams van `TL-1`: daar is `TL-1` alleen consulent (T5).
   - Een teamleider is geen consulent van het eigen team, tenzij hij daar ook het lidmaatschap
     `consulent` heeft (R-022, T1); dan staat hij er wel bij.
+  - De andere teams kwamen erbij met AUD-017 (akkoord van Matthijs op 2026-12-24; ADR-0034 en
+    ADR-0027, aanvullingen 2026-12-25): de teams van de Wmo met een teamleider, zonder hun leden.
+    In dit geval zijn dat er geen, want `T-V2` heeft geen teamleider.
   - De route is voor de keuzelijsten bij herverdelen en overdragen en voor de naam in de
     teamwerkvoorraad (ADR-0034). Geen afwezigheid, geen aantallen.
   - Gebouwd [F]: `MijnTeamsBekijken` (`mijn-teams-bekijken.ts`), `teamsAlsTeamleider` en

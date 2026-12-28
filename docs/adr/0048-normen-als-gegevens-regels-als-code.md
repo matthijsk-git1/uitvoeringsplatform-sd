@@ -133,3 +133,71 @@ besluit van drie jaar oud nog steeds uit te leggen moet zijn.
 - [Q] J6, jurist: telt de norm van de maand van aanvraag voor de hele draagkrachtperiode?
 - [Q] U3, uitkeringsadministrateur: welk inkomen telt, met of zonder vakantietoeslag?
 - [Q] U4, uitkeringsadministrateur: hoe telt draagkracht die al voor andere kosten is gebruikt? De tabellen staan het toe; er is nog geen regel voor.
+
+## Aanvulling 2026-12-26: een eigen drempelbedrag, en verbruikte draagkracht
+
+Besloten door Matthijs op 2026-12-26 (vragen J7 en U4). Geen besluit om te bouwen.
+
+### Een eigen, lager drempelbedrag
+
+- [F] Het landelijke bedrag is een grens tot waar de gemeente **kan** weigeren (B-073 art. 35 lid 2). In B-081 paste een gemeente een lager bedrag toe.
+- [P] Er komt een parameter `eigen drempelbedrag` op het niveau `gemeente`. Ontbreekt die, dan telt het landelijke bedrag. Het `drempelbedrag` zelf blijft landelijk, dus elke naam hoort
+  nog steeds bij precies één niveau.
+- [P] Een eigen bedrag boven het landelijke van dezelfde periode wordt geweigerd: bij het invoeren en, omdat het landelijke bedrag later kan dalen, nog eens bij het rekenen.
+- [Q] J7, jurist: of een gemeente het bedrag ook als eigen risico van de kosten mag aftrekken. Dit ADR voegt daar niets voor toe.
+
+### Eén draagkracht per inwoner per periode
+
+- [F] Een gemeente kan de draagkracht voor een periode vaststellen en haar in één keer van de kosten aftrekken; een aanvraag binnen die periode opent dan geen nieuwe periode
+  (voorbeeld: B-098 art. 8). Wie de draagkracht bij elke aanvraag opnieuw aftrekt, laat de inwoner hetzelfde geld twee keer uitgeven.
+- [P] `draagkrachtperiode`: inwoner, begin en einde. Twee perioden van dezelfde inwoner overlappen niet; de database dwingt dat af.
+- [P] `draagkrachtvaststelling`: periode, volgnummer, bedrag, de berekening waar het uit komt, en vastgelegd door en op. Een lager bedrag op verzoek is een nieuwe vaststelling bij dezelfde
+  periode, met een reden. Hoger wordt het nooit (R-065). Wat over is, is de laatste vaststelling min het verbruik, en nooit minder dan nul.
+- [P] `draagkrachtverbruik`: periode, aanvraag, volgnummer van het besluit, bedrag en herkomst. Een rij ontstaat in dezelfde transactie als het vaststellen van het besluit, ook bij een
+  afwijzing wegens draagkracht. Een concept verbruikt niets.
+- [P] Het systeem kent alleen deze ene kostensoort. Verbruik voor andere bijzondere kosten legt de consulent daarom zelf vast, met de herkomst erbij.
+- [P] Deze tabellen: alleen toevoegen, alleen voor de rol van dit domein (ADR-0050), en met een auditregel zonder bedrag (R-072).
+
+### Twee aanvragen tegelijk
+
+- [F] De lock van ADR-0033 en ADR-0047 geldt per aanvraag. Twee aanvragen van dezelfde inwoner houden elkaar daarmee niet tegen.
+- [P] Vaststellen, en alles wat de draagkracht of het verbruik wijzigt, neemt eerst een lock op de inwoner en dan op de aanvraag, altijd in die volgorde. Pas daarna worden de rest en de
+  toegang gelezen.
+- [P] Is de rest anders dan in de aangeboden berekening, dan weigert het vaststellen en gaat het voorstel terug naar de consulent, net als bij een gewijzigde parameter. De inwoner krijgt dus nooit
+  een bedrag dat niemand heeft bekeken.
+- [P] Verlaagt de Raad later een eigen bijdrage, dan was er bij de eerste aanvraag minder verbruik nodig. Het vastgelegde verbruik verandert dan **niet**, en een latere toekenning ook niet. De
+  consulent krijgt een melding. [Q] J15, jurist: of dat mag of moet.
+- [P] Een melding of scherm over draagkracht toont alleen dat de rest is veranderd en hoeveel er over is. Door welke andere aanvraag dat komt, staat er alleen bij als de medewerker die zaak zelf
+  mag zien (R-072). De server bepaalt dat, en dat geldt ook voor de herkomst van een verbruik.
+
+### Kleinste proef
+
+Concept-case V-I22, tegen een echte database: twee aanvragen in één periode, en daarna dezelfde twee gelijktijdig vastgesteld. Er is samen nooit meer draagkracht verbruikt dan er is.
+
+### Gevolg
+
+- Negatief: het vaststellen raakt nu ook andere aanvragen van dezelfde inwoner. Een medewerker kan daardoor stuiten op verbruik uit een zaak die niet aan hem is toegewezen.
+
+## Aanvulling 2026-12-26 (tweede): het beleid van een gemeente staat in haar inrichtingsbestand (stap I3, migratie 0088)
+
+- [F] Dit ADR liet het beleid van een gemeente uit een migratie komen, "net als nu de instellingen". Sinds de aanvulling van 2026-12-25 op ADR-0051 (AUD-050) komen de instellingen uit een bestand per
+  gemeente, met het commando `inrichten`, en noemt een nieuwe migratie geen gemeente meer bij naam.
+- Het beleid volgt daarom de instellingen: `instelling.inkomen.beleid` in het inrichtingsbestand. Een gemeente met Inkomen vult elke verplichte naam in, anders is het bestand niet compleet.
+- De landelijke bedragen staan in `infra/normen/inkomen.json`. Het commando `normen <bestand> [--voer-uit]` zet ze in elke gemeente, en toont dertig dagen vooruit wat er afloopt.
+- Beide commando's voegen aan `parameter` alleen toe. Staat er voor een periode al precies dit bedrag, met dezelfde bron, dan gebeurt er niets; anders komt er een correctie bij. De proef toont bij een landelijk
+  bedrag ook wat er tot dan toe gold.
+- Elke rij geeft een regel in de geschiedenis van de inrichting en in de audit (ADR-0051), met de naam en de begindatum en zonder het bedrag.
+- [P] De drie landelijke bedragen gelden in het bestand tot en met 2027-06-30. B-076 noemt geen einddatum. Ook wat dan niet verandert, krijgt een nieuwe rij (optie 3A).
+- De bedragen en het beleid staan sinds stap I10 (deel 10a, migratie 0111) op het scherm Inrichting van de beheerder, alleen om te lezen. `teambeheer_<gemeente>` mag daarvoor `parameter` lezen, en geen andere tabel van
+  Inkomen. Er staat niets van een inwoner in.
+
+## Aanvulling 2026-12-26 (derde): wie de berekeningen narekent (stap I6)
+
+- Besloten door Matthijs op 2026-12-26 (kaart: "Ja, allebei").
+- Het controlecommando uit "De berekening" heet `narekenen`. Het draait als systeemactor `narekenaar`, met een eigen doel `berekeningen narekenen`. Geen medewerker en geen beheerder heeft dat doel, en de
+  systeemactor heeft geen ander doel van Inkomen.
+- [P] Het gebruikt de databaserol `inkomen_<gemeente>` en niet de beheerrol: die rol kan een berekening lezen en een auditregel toevoegen, en een berekening niet wijzigen (ADR-0050).
+- [P] Elke ronde schrijft één auditregel met de naam van de gemeente, omdat het commando alles leest. Elke berekening die op het scherm komt, krijgt er een eigen regel bij. Er staat nergens een bedrag.
+- [P] Een berekening waarvan de regelversie niet meer in de code staat, telt als verschil.
+- [P] Het commando meldt alleen. Wat er met een verschil moet gebeuren, beslist een mens.
+- In de pipeline toetsen `nareken-opdracht.test.ts` en `inkomenswerk.integratie.test.ts` het op testgegevens, ook met een oude versie die met opzet is veranderd.

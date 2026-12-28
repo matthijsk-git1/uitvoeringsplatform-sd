@@ -2,23 +2,12 @@ import type { Status } from './status.js';
 
 // R-010 Herverdelen en overdragen (docs/context/wmo-melding/regels.md; besluiten-briefing-c.md punt 4
 // en 5; ADR-0027). Eigen productregel [P].
-// - C-R05: een vaste lijst redenen; bij `anders` is een toelichting verplicht. Een lijst is te tellen
-//   en houdt inhoud over de inwoner uit een veld dat daar niet voor is.
+// - C-R05: een vaste lijst redenen; bij `anders` is een toelichting verplicht (`herverdeling/domain/reden.ts`).
 // - C-R06: bij overdragen gaat alles over wat niet `afgerond` is. [P] ADR-0038, optie 6A (besloten 2026-12-10): ook
 //   een afgeronde melding met een open taak gaat mee, zodat de taak een eigenaar houdt.
-// - [P] Een toelichting is hoogstens 500 tekens: genoeg voor een reden, te kort voor een verslag.
 // - [P] Herverdelen naar de consulent die de melding al heeft, en overdragen met `van` gelijk aan `naar`
 //   (na het weghalen van spaties), verandert niets: een invoerfout. Besluit van de eigenaar (Matthijs,
 //   2026-11-13); T4 en W5 in docs/dreigingsmodel/verdelen.md.
-
-export const HERVERDEELREDENEN = ['afwezig', 'uit dienst', 'te hoge belasting', 'anders'] as const;
-
-export type Herverdeelreden = (typeof HERVERDEELREDENEN)[number];
-
-const MAX_TOELICHTING = 500;
-
-/** De fouten van `toetsReden`; de API geeft ze bij een 422 als `reden` (ADR-0028, aanvulling 2026-12-04). */
-export type Redenfout = 'reden ontbreekt' | 'onbekende reden' | 'toelichting ontbreekt' | 'toelichting te lang';
 
 /**
  * R-010 [P]: de invoerfouten over de consulent bij herverdelen en overdragen, als vaste waarden. De use case noemt
@@ -30,28 +19,42 @@ export type Consulentfout =
   | 'nieuwe consulent is dezelfde als de huidige'
   | 'nieuwe consulent is dezelfde als de vorige';
 
-export type Redentoets =
-  | { readonly geldig: true; readonly reden: Herverdeelreden; readonly toelichting: string | null }
-  | { readonly geldig: false; readonly fout: Redenfout };
+/** De reden zelf is voor elk domein dezelfde. */
+export { HERVERDEELREDENEN, toetsReden, toetsRedenBijToewijzing } from '../../herverdeling/domain/reden.js';
+export type { Herverdeelreden, Redenfout, Redentoets, Toewijsredenfout } from '../../herverdeling/domain/reden.js';
 
-export function toetsReden(reden: string | undefined, toelichting: string | undefined): Redentoets {
-  if (reden === undefined || reden.trim() === '') return { geldig: false, fout: 'reden ontbreekt' };
-  const bekend = HERVERDEELREDENEN.find((r) => r === reden);
-  if (bekend === undefined) return { geldig: false, fout: 'onbekende reden' };
-  const tekst = toelichting?.trim() ?? '';
-  if (tekst.length > MAX_TOELICHTING) return { geldig: false, fout: 'toelichting te lang' };
-  if (bekend === 'anders' && tekst === '') return { geldig: false, fout: 'toelichting ontbreekt' };
-  return { geldig: true, reden: bekend, toelichting: tekst === '' ? null : tekst };
+/** Een consulent uit de geschiedenis van toewijzingen, met de weergavenaam (of null als die er niet is). */
+export interface EerderToegewezen {
+  readonly consulent: string;
+  readonly naam: string | null;
+}
+
+export interface VorigeConsulent {
+  /** Null als de gemeente de naam niet (meer) kent. */
+  readonly naam: string | null;
+}
+
+/**
+ * R-010 [P] (AUD-067): van wie de melding komt, dus de laatste in de geschiedenis die haar nu niet heeft. Een overdracht aan een ander team
+ * telt niet als consulent, dus daarna is het nog steeds de consulent van het oude team. Null: er was nog niemand. `geschiedenis` staat op
+ * volgorde van toewijzen.
+ */
+export function vorigeConsulent(
+  geschiedenis: readonly EerderToegewezen[],
+  huidig: string | null,
+): VorigeConsulent | null {
+  const vorige = geschiedenis.findLast((t) => t.consulent !== huidig);
+  return vorige === undefined ? null : { naam: vorige.naam };
 }
 
 /**
  * De meldingen die bij overdragen meegaan: alles wat niet afgerond is (C-R06, 4b), en een afgeronde melding met een
  * open taak (ADR-0038, optie 6A).
  */
-export function teOverdragen(
-  meldingen: readonly { readonly id: string; readonly status: Status; readonly openTaak?: boolean }[],
-): string[] {
-  return meldingen.filter((m) => m.status !== 'afgerond' || m.openTaak === true).map((m) => m.id);
+export function teOverdragen<M extends { readonly status: Status; readonly openTaak?: boolean }>(
+  meldingen: readonly M[],
+): M[] {
+  return meldingen.filter((m) => m.status !== 'afgerond' || m.openTaak === true);
 }
 
 /**

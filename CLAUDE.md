@@ -69,10 +69,19 @@ Lokaal draaien (`.claude/rules/lokaal.md`, `.claude/rules/api-processen.md`):
 - `pnpm infra:up` / `pnpm infra:down`: postgres, Keycloak, objectopslag en Mailpit starten en weggooien. `infra:down`
   gooit ook de gegevens weg. Eerst `pnpm infra:down` na een realmwijziging, of als een migratie een oud volume weigert
 - `pnpm --filter @uitvoeringsplatform/api migreer`: migraties per gemeente, als beheerrol
+- `pnpm --filter @uitvoeringsplatform/api rollen [--voer-uit]`: voegt ontbrekende databaserollen toe aan een gevulde database, vóór de
+  migraties. Zonder `--voer-uit` een proef; haalt nooit iets weg
 - `pnpm --filter @uitvoeringsplatform/api start`: de API na `pnpm build`. Alle routes staan in `docs/api/routes.md`:
   een nieuwe of gewijzigde route komt daar, niet hier
 - `pnpm --filter @uitvoeringsplatform/api kennisgever` en `... ketenverzender`: mail en berichten aan aanbieders; de
   keten is nagebootst, er gaat niets naar buiten
+- `pnpm --filter @uitvoeringsplatform/api betaler`: betalingen van Inkomen aanbieden aan een nagebootst financieel systeem (`... financieel-nagebootst`);
+  er gaat geen geld ergens heen
+- `pnpm --filter @uitvoeringsplatform/api inrichten <gemeente> <bestand.json> [--voer-uit]`: richt een gemeente in uit een bestand
+  (voorbeeld: `infra/inrichting/polderveen.json`). Zonder `--voer-uit` een proef; haalt nooit iets weg
+- `pnpm --filter @uitvoeringsplatform/api normen <bestand.json> [--voer-uit]`: zet de landelijke bedragen van Inkomen
+  (`infra/normen/inkomen.json`) in elke gemeente. Zonder `--voer-uit` een proef; voegt alleen toe
+- `pnpm --filter @uitvoeringsplatform/api narekenen`: rekent elke bewaarde berekening van bijzondere bijstand na en meldt verschillen; wijzigt niets
 - `pnpm --filter @uitvoeringsplatform/api vernietig <gemeente> [--voer-uit]`: vernietigt zaken. Zonder `--voer-uit` een
   proef, met `--voer-uit` niet terug te draaien. Nooit tegen iets buiten de lokale omgeving
 - `pnpm --filter @uitvoeringsplatform/bff start` (`.claude/rules/bff.md`), `... werkplek dev` op `localhost:5173`

@@ -17,9 +17,11 @@ voorstel [P] tot ADR-0040 en ADR-0041 besloten zijn.
 | Vastlegging | `vastlegging` | Een handeling die iets bij de zaak toevoegt of verandert. Een raadpleging, een weigering, een back-up en een herstel zijn dat niet. | R-034 [P] |
 | Laatste wijziging | `laatsteWijziging` | De dag van de laatste vastlegging bij de zaak, in Nederlandse tijd. Afgeleid. | B-001 art. 5.3.4 lid 1 [F]; R-034 |
 | Vroegste dag van vernietigen | `vroegsteDagVanVernietigen` | De laatste wijziging plus de bewaartermijn. Vanaf de dag erna staat de zaak op de vernietigingslijst. Afgeleid. | R-034 [P] |
+| Toegekend tot en met | `toegekendTot` | De einddatum van de toekenning, uit de toewijzing aan de aanbieder. Zolang die dag niet voorbij is, staat de zaak niet op de vernietigingslijst. | R-035 [P] |
 | Vernietigingslijst | `Vernietigingslijst` | De zaken van een gemeente waarvan de vroegste dag van vernietigen voorbij is en die niet zijn uitgezonderd. Afgeleid. | R-035 [P]; I-017 |
 | Controle | `controle` | Het oordeel van de teamleider over een zaak op de lijst: akkoord of uitzonderen. | R-035 [P]; I-017 |
 | Akkoord | `geefAkkoord` | De teamleider stemt in met het vernietigen van een zaak zoals ze nu is. Vervalt bij een nieuwe vastlegging. | R-035 [P] |
 | Uitzonderen | `zonderUit` | De teamleider houdt een zaak van de lijst, met een reden en een einddatum. | B-001 art. 5.3.4 lid 1 [F]; R-035 [P] |
 | Vernietigen | `vernietig` | Het verwijderen van een zaak met alles wat erbij hoort, in de database en de objectopslag. Een beheercommando. | B-022 art. 5.3 [F]; R-036 |
 | Verklaring van vernietiging | `Vernietigingsverklaring` | Wat er na het vernietigen van een zaak blijft: welke zaak, welke categorie, wanneer, uit welk systeem en hoe. Zonder persoonsgegevens van de inwoner. | B-038 art. 4.2 [F]; R-036 |
+| Vernietigingsregister | `Vernietigingsregister` | Een kopie van alle verklaringen van vernietiging van een gemeente, met de objecten die nog weg moeten, buiten haar database. Voor een herstel als de database zelf weg is. | R-036 [P]; ADR-0041 |

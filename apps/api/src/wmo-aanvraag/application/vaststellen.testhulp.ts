@@ -9,6 +9,7 @@ import { BeschikkingPerPost } from './beschikking-per-post.js';
 import { BeschikkingVoorbereiden } from './beschikking-voorbereiden.js';
 import { Besluiten } from './besluiten.js';
 import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
+import { ToewijzingBijBekendmaken } from './toewijzing-bij-bekendmaken.js';
 import { BeschikkingVaststellen } from './vaststellen.js';
 
 // De zaak waarmee de tests van het vaststellen en van een besluit per post beginnen.
@@ -18,6 +19,8 @@ export const TARA = { id: 'T-1', gemeente: vlietdorp, rollen: ['teamleider', 'to
 export const ALLEEN_TOETSER = { id: 'T-2', gemeente: vlietdorp, rollen: ['toetser'] };
 export const ALLEEN_TEAMLEIDER = { id: 'T-3', gemeente: vlietdorp, rollen: ['teamleider'] };
 /** 2027-02-15 om 11:00 Nederlandse tijd (GC-151). */
+/** De versie van het programma in GC-250. */
+export const PROGRAMMAVERSIE = '2027.02-proef';
 export const BEKENDMAKEN = '2027-02-15T10:00:00.000Z';
 export const MOTIVERING =
   'Synthetische motivering: uit het onderzoek volgt dat ondersteuning bij het huishouden nodig is.';
@@ -43,6 +46,16 @@ const KEES_IN_DE_BRP: BrpPersoon = {
   woonplaats: "'s-Gravenhage",
 };
 export const KEES = { ...KEES_IN_DE_BRP, bsn: TESTBSN_A };
+/** Voor een test die niet over de toewijzing gaat: het bericht aan de aanbieder past altijd. */
+export const BERICHT_PAST: Pick<ToewijzingBijBekendmaken, 'toets'> = {
+  toets: async () => ({
+    kan: {
+      product: { aanbieder: 'AB-1', agbCode: '01000001', categorie: '01', code: '01A01', laatsteDag: null },
+      gemeentecode: '0518',
+      cliënt: undefined,
+    },
+  }),
+};
 export const TOEWIJZEN = 'ketenverzender: toewijzen toewijzing TW-1 (levering door aanbieder)';
 
 export function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
@@ -69,10 +82,12 @@ export function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
     functie: 'teammanager Wmo',
     mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
     gemeentecode: '0518',
+    voorbereiderMagVaststellen: false,
   };
   opslag.meldingen = [
     {
       id: 'M-1',
+      zaaknummer: '2027-000001',
       meldingsdatum: '2027-01-11',
       toegewezenAan: 'C-15',
       status: 'in behandeling',
@@ -82,7 +97,7 @@ export function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
   ];
   opslag.cliënten.set('M-1', 'P-1');
   opslag.instemmingen.add('P-1');
-  opslag.namen.set('P-1', 'Kees de Hoop');
+  opslag.personen.set('P-1', { voornamen: 'Kees', achternaam: 'de Hoop', geboortedatum: '1967-04-19' });
   opslag.aanvragen = [
     {
       id: 'A-1',
@@ -105,9 +120,13 @@ export function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
     klok,
     formaat,
     brp,
-    voorbereiden: new BeschikkingVoorbereiden(opslag, () => klok.nu),
+    voorbereiden: new BeschikkingVoorbereiden(
+      opslag,
+      () => klok.nu,
+      new ToewijzingBijBekendmaken(nieuwId, bron, formaat),
+    ),
     besluiten: new Besluiten(opslag, () => klok.nu),
-    vaststellen: new BeschikkingVaststellen(opslag, () => klok.nu, nieuwId, bron, formaat),
+    vaststellen: new BeschikkingVaststellen(opslag, () => klok.nu, nieuwId, PROGRAMMAVERSIE, bron, formaat),
     perPost: new BeschikkingPerPost(opslag, () => klok.nu, nieuwId, bron, formaat),
     audit: () =>
       opslag.audit.map(

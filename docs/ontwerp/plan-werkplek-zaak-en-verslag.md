@@ -140,7 +140,7 @@ Elk punt staat wel op de lo-fi, maar heeft geen API of geen besluit. Leg de afwi
 
 | Op de lo-fi | Waarom nu niet |
 | --- | --- |
-| De naam van de cliënt in de kop (W2, W4) | `GET /meldingen/:id` geeft geen naam; [Q] in de lo-fi of een naam nodig is voor het doel |
+| De naam van de cliënt in de kop (W2, W4) | Alsnog gebouwd op 2026-12-25, met de geboortedatum en alleen voor de toegewezen consulent (R-052, AUD-019) |
 | Persoonlijk plan, documenten | Hoort bij W5, een eigen scherm; de documentenroute schrijft een auditregel per document |
 | Eerdere en lopende Wmo-zaken | R-011: niets van andere meldingen, ook niet van dezelfde inwoner |
 | Betrokkenen, andere domeinen, ketenbericht | Niet gebouwd; "andere domeinen" is alleen ontwerp (P7) |

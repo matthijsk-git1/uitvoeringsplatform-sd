@@ -1,0 +1,35 @@
+/* Een rij tabbladen (Tabbladen.tsx). */
+.tabbladen ul {
+  --nl-link-text-decoration-line: none;
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.75rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-block-end: 1px solid var(--uitvoeringsplatform-color-rand);
+}
+
+/* Elke link ruim 24 pixels hoog (WCAG 2.2, 2.5.8). */
+.tabbladen a {
+  padding-block: 0.375rem;
+  border-block-end: 3px solid transparent;
+}
+
+.tabbladen a:hover {
+  border-block-end-color: var(--uitvoeringsplatform-color-rand-sterk);
+}
+
+/* Het onderdeel dat open is: vet en met een streep eronder, niet alleen een andere kleur (WCAG 1.4.1). */
+.tabbladen a[aria-current] {
+  font-weight: 700;
+  color: var(--uitvoeringsplatform-color-text);
+  border-block-end-color: var(--uitvoeringsplatform-color-primair);
+}
+
+@media (max-width: 30rem) {
+  .tabbladen ul {
+    column-gap: 1.25rem;
+  }
+}

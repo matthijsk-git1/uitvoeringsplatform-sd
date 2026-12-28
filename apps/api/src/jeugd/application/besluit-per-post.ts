@@ -1,5 +1,6 @@
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { naamVan } from '../../personen/domain/naam.js';
 import {
   type Besluitstand,
   redenVoorBevoegdheid,
@@ -17,7 +18,6 @@ import {
 } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, type Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Jeugdwerkopslag, Jeugdwerktransacties } from './jeugdwerkopslag.js';
-import { naamVan } from './jeugdzaken-behandelen.js';
 import type { KinderenToetsen } from './kinderen-toetsen.js';
 import type { Toewijzingsberichten } from './toewijzingsberichten.js';
 
@@ -33,13 +33,14 @@ const VERZENDEN = 'verzending vastleggen';
 
 /** De vastgestelde tekst om af te drukken. Zonder laatste dag voor bezwaar: die volgt pas uit de dag van verzending. */
 export interface Besluitbrief extends VastgesteldJeugdbesluit {
-  readonly aanvraag: string;
+  /** Het zaaknummer (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
   /** De naam van de aanvrager. */
   readonly aan: string;
 }
 
 export const BRIEF_VELDEN = [
-  'aanvraag',
+  'zaaknummer',
   'aan',
   ...VASTGESTELD_BESLUIT_VELDEN,
 ] as const satisfies readonly (keyof Besluitbrief)[];
@@ -110,7 +111,9 @@ export class BesluitPerPost {
         await aanvrager.legVast(opslag, uitkomst);
         const reden = redenVoorBevoegdheid(uitkomst);
         if (reden !== null) return { weigering: new JeugdinvoerGeweigerd(reden) };
-        return { klaar: { aanvraag: id, aan: naamVan(await opslag.wieIs(paar.ouder)), ...ligt.besluit } };
+        return {
+          klaar: { zaaknummer: aanvraag.zaaknummer, aan: naamVan(await opslag.wieIs(paar.ouder)), ...ligt.besluit },
+        };
       },
       JEUGDBESLUIT,
     );

@@ -15,10 +15,38 @@ const tara = { id: 'u-tara', gemeente: vlietdorp, rollen: ['teamleider'] };
 
 // Synthetische meldingen zoals in de specificatie.
 const meldingen: MeldingGegevens[] = [
-  { id: 'M-1', meldingsdatum: '2026-11-02', toegewezenAan: 'u-fatima', status: 'nieuw', team: 'standaard' },
-  { id: 'M-2', meldingsdatum: '2026-11-02', toegewezenAan: 'u-daan', status: 'nieuw', team: 'standaard' },
-  { id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: 'u-fatima', status: 'in behandeling', team: 'standaard' },
-  { id: 'M-6', meldingsdatum: '2026-11-02', toegewezenAan: 'u-tara', status: 'nieuw', team: 'standaard' },
+  {
+    id: 'M-1',
+    zaaknummer: '2027-000001',
+    meldingsdatum: '2026-11-02',
+    toegewezenAan: 'u-fatima',
+    status: 'nieuw',
+    team: 'standaard',
+  },
+  {
+    id: 'M-2',
+    zaaknummer: '2027-000002',
+    meldingsdatum: '2026-11-02',
+    toegewezenAan: 'u-daan',
+    status: 'nieuw',
+    team: 'standaard',
+  },
+  {
+    id: 'M-3',
+    zaaknummer: '2027-000003',
+    meldingsdatum: '2026-10-12',
+    toegewezenAan: 'u-fatima',
+    status: 'in behandeling',
+    team: 'standaard',
+  },
+  {
+    id: 'M-6',
+    zaaknummer: '2027-000006',
+    meldingsdatum: '2026-11-02',
+    toegewezenAan: 'u-tara',
+    status: 'nieuw',
+    team: 'standaard',
+  },
 ];
 
 function opzet(extra: MeldingGegevens[] = []) {
@@ -39,11 +67,13 @@ function opzet(extra: MeldingGegevens[] = []) {
     werkvoorraad: new WerkvoorraadBekijken(lezer, schrijver, vandaag),
     inzien: new MeldingInzien(lezer, schrijver, vandaag, {
       inhoud: async () => ({
+        cliënt: null,
         reactietijden: [],
         correctietijden: [],
         documenttijden: [],
         hulpvraag: null,
         eersteVerstrekking: null,
+        toewijzingen: [],
         taken: [],
       }),
     }),
@@ -67,6 +97,7 @@ describe('werkvoorraad bekijken', () => {
 
     expect(m3).toMatchObject({
       id: 'M-3',
+      zaaknummer: '2027-000003',
       meldingsdatum: '2026-10-12',
       einddatum: '2026-11-23',
       termijnstatus: 'let op',
@@ -79,6 +110,7 @@ describe('werkvoorraad bekijken', () => {
     // Zoals GC-063: M-7 van 2026-09-28 (einde 2026-11-09), verslag verstrekt op 2026-11-09 om 10:00 Nederlandse tijd.
     const uitgevoerd: MeldingGegevens = {
       id: 'M-7',
+      zaaknummer: '2027-000007',
       meldingsdatum: '2026-09-28',
       toegewezenAan: 'u-fatima',
       status: 'in behandeling',
@@ -150,7 +182,14 @@ describe('werkvoorraad bekijken', () => {
 
   it('een afgeronde melding staat niet in de werkvoorraad en krijgt geen auditregel (R-004, S2)', async () => {
     const { werkvoorraad, audit } = opzet([
-      { id: 'M-5', meldingsdatum: '2026-10-05', toegewezenAan: 'u-fatima', status: 'afgerond', team: 'standaard' },
+      {
+        id: 'M-5',
+        zaaknummer: '2027-000005',
+        meldingsdatum: '2026-10-05',
+        toegewezenAan: 'u-fatima',
+        status: 'afgerond',
+        team: 'standaard',
+      },
     ]);
     const lijst = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;
     expect(lijst.map((m) => m.id)).toEqual(['M-3', 'M-1']);
@@ -159,7 +198,14 @@ describe('werkvoorraad bekijken', () => {
 
   it('de status verandert de termijn niet: in behandeling en nieuw met dezelfde datum, dezelfde einddatum (S6)', async () => {
     const { werkvoorraad } = opzet([
-      { id: 'M-6', meldingsdatum: '2026-10-12', toegewezenAan: 'u-fatima', status: 'nieuw', team: 'standaard' },
+      {
+        id: 'M-6',
+        zaaknummer: '2027-000006',
+        meldingsdatum: '2026-10-12',
+        toegewezenAan: 'u-fatima',
+        status: 'nieuw',
+        team: 'standaard',
+      },
     ]);
     const lijst = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;
     const m3 = lijst.find((m) => m.id === 'M-3');
@@ -187,7 +233,14 @@ describe('werkvoorraad bekijken', () => {
 
   it('een einde buiten de feestdagentabel: zonder einddatum en status, met uitleg, onderaan', async () => {
     const { werkvoorraad } = opzet([
-      { id: 'M-9', meldingsdatum: '2028-11-25', toegewezenAan: 'u-fatima', status: 'nieuw', team: 'standaard' },
+      {
+        id: 'M-9',
+        zaaknummer: '2027-000009',
+        meldingsdatum: '2028-11-25',
+        toegewezenAan: 'u-fatima',
+        status: 'nieuw',
+        team: 'standaard',
+      },
     ]);
 
     const lijst = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;

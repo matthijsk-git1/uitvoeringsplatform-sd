@@ -71,9 +71,9 @@ describe('zolang het dossier open is', () => {
     bff.routes[ZAAK] = ok({ ...jeugdzaakTeSluiten, stand: jeugdzaak.stand });
     open();
 
-    await screen.findByText(/^Het dossier is open\./);
+    await screen.findByText('Sluiten kan pas als je de aanvraag hebt opgepakt.');
     expect(knop(KNOP)).toBeNull();
-    expect(knop('Oppakken aanvraag JA-1')).toBeTruthy();
+    expect(knop('Oppakken aanvraag 2026-000041')).toBeTruthy();
   });
 
   it('eerst bevestigen, dan pas sluiten; daarna staat er hoe lang het blijft', async () => {

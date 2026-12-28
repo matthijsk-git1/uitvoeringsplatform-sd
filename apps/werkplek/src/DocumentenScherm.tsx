@@ -1,7 +1,5 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
-import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
@@ -9,12 +7,13 @@ import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { metPeildatum } from './adres';
+import { WmoZaakkop } from './Zaakkop';
 import { datum } from './opmaak';
 import {
   type Document,
   DOCUMENTSOORTEN,
   documentAdres,
+  type Documenten,
   type Documentsoort,
   geefDocumentVrij,
   haalDocumenten,
@@ -26,6 +25,7 @@ import {
 import { eisBijReden, type Fouten, type Veldnaam } from './documenteisen';
 import { bestandInWoorden, bezet, dagVan, foutInBestand, onzeker } from './documentweergave';
 import { useFocusNa } from './focus-na';
+import { Veldenrij } from './Schrijfscherm';
 import { documentlinkId, type Vrijgeefafloop, Vrijgeeflijst } from './Vrijgeeflijst';
 import { useInzending } from './useInzending';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
@@ -39,8 +39,7 @@ import './documenten.css';
 // browseropslag of in een log. Geen werkaantekeningen, geen bewaartermijn, geen koppeling met een onderwerp van het
 // verslag: daar is geen route voor (plan, "Wat erbuiten blijft").
 
-type Stand =
-  { soort: 'laden' } | { soort: 'gevonden'; documenten: Document[] } | { soort: 'niet gevonden' } | { soort: 'fout' };
+type Stand = { soort: 'laden' } | ({ soort: 'gevonden' } & Documenten) | { soort: 'niet gevonden' } | { soort: 'fout' };
 
 const SOORT: Record<Documentsoort, string> = {
   'medisch advies': 'Medisch advies',
@@ -66,12 +65,12 @@ export function DocumentenScherm({ id, peildatum }: { id: string; peildatum: str
 
   const laad = useCallback(async () => {
     try {
-      const documenten = await haalDocumenten(id);
-      zetStand(documenten ? { soort: 'gevonden', documenten } : { soort: 'niet gevonden' });
+      const gevonden = await haalDocumenten(id, peildatum);
+      zetStand(gevonden ? { soort: 'gevonden', ...gevonden } : { soort: 'niet gevonden' });
     } catch {
       zetStand({ soort: 'fout' });
     }
-  }, [id]);
+  }, [id, peildatum]);
 
   useEffect(() => {
     void laad();
@@ -87,7 +86,7 @@ export function DocumentenScherm({ id, peildatum }: { id: string; peildatum: str
       if (huidig.soort !== 'gevonden') return huidig;
       const bestaat = huidig.documenten.some((d) => d.id === document.id);
       return {
-        soort: 'gevonden',
+        ...huidig,
         documenten: bestaat
           ? huidig.documenten.map((d) =>
               d.id === document.id ? { ...document, bewaring: document.bewaring ?? d.bewaring } : d,
@@ -104,10 +103,13 @@ export function DocumentenScherm({ id, peildatum }: { id: string; peildatum: str
 
   return (
     <>
-      <Paragraph>
-        <Link href={metPeildatum(`/meldingen/${encodeURIComponent(id)}`, peildatum)}>Terug naar de zaak</Link>
-      </Paragraph>
-      <Heading level={1}>Documenten bij melding {id}</Heading>
+      <WmoZaakkop
+        id={id}
+        peildatum={peildatum}
+        deel="Documenten"
+        geenToegang={stand.soort === 'niet gevonden'}
+        zaak={stand.soort === 'gevonden' ? stand : undefined}
+      />
       <div role="status">{bevestiging && <Mededeling soort="info">{bevestiging}</Mededeling>}</div>
       {fout && (
         <Mededeling soort="fout" rol="alert">
@@ -129,6 +131,7 @@ export function DocumentenScherm({ id, peildatum }: { id: string; peildatum: str
         <>
           <Lijst
             id={id}
+            zaaknummer={stand.zaaknummer}
             documenten={stand.documenten}
             onVrijgegeven={(document) => {
               zetInDeLijst(document);
@@ -182,6 +185,7 @@ export function DocumentenScherm({ id, peildatum }: { id: string; peildatum: str
 
 interface LijstProps extends Vrijgeefafloop<Document> {
   id: string;
+  zaaknummer: string;
   documenten: readonly Document[];
 }
 
@@ -214,14 +218,14 @@ function BewarenVanDeDocumenten({ documenten }: { documenten: readonly Document[
   );
 }
 
-function Lijst({ id, documenten, ...afloop }: LijstProps) {
+function Lijst({ id, zaaknummer, documenten, ...afloop }: LijstProps) {
   return (
     <Kaart titel="Documenten">
       <Vrijgeeflijst
         documenten={documenten}
         leeg="Er zijn nog geen documenten bij deze melding."
         uitleg="Een document opent niet in de werkplek: de browser slaat het op. Een nieuw document ziet de inwoner pas als je het vrijgeeft."
-        bijschrift={`Documenten bij melding ${id}`}
+        bijschrift={`Documenten bij melding ${zaaknummer}`}
         kolommen={[
           { kop: 'Omschrijving', smal: 'vrij' },
           { kop: 'Soort' },
@@ -382,27 +386,29 @@ function Toevoegen({ id, onToegevoegd, onOnzeker, onAlOntvangen, onNietGevonden,
             )}
           </Veld>
         </div>
-        <div data-veld="soort">
-          <Keuzegroep<string>
-            id="document-soort"
-            legenda="Soort"
-            opties={DOCUMENTSOORTEN.map((s) => ({ waarde: s, label: SOORT[s] }))}
-            gekozen={soort || undefined}
-            fout={fouten.soort}
-            onKies={zetSoort}
-          />
-        </div>
-        <div data-veld="herkomst">
-          <Keuzegroep<string>
-            id="document-herkomst"
-            legenda="Herkomst"
-            uitleg="Van wie het document komt."
-            opties={HERKOMSTEN.map((h) => ({ waarde: h, label: HERKOMST[h] }))}
-            gekozen={herkomst || undefined}
-            fout={fouten.herkomst}
-            onKies={zetHerkomst}
-          />
-        </div>
+        <Veldenrij keuzes>
+          <div data-veld="soort">
+            <Keuzegroep<string>
+              id="document-soort"
+              legenda="Soort"
+              opties={DOCUMENTSOORTEN.map((s) => ({ waarde: s, label: SOORT[s] }))}
+              gekozen={soort || undefined}
+              fout={fouten.soort}
+              onKies={zetSoort}
+            />
+          </div>
+          <div data-veld="herkomst">
+            <Keuzegroep<string>
+              id="document-herkomst"
+              legenda="Herkomst"
+              uitleg="Van wie het document komt."
+              opties={HERKOMSTEN.map((h) => ({ waarde: h, label: HERKOMST[h] }))}
+              gekozen={herkomst || undefined}
+              fout={fouten.herkomst}
+              onKies={zetHerkomst}
+            />
+          </div>
+        </Veldenrij>
         <div data-veld="omschrijving">
           <Veld
             id="document-omschrijving"

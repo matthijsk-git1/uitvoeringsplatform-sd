@@ -10,7 +10,7 @@ import { laatsteOordeel, plaatsOpDeLijst, type Vernietigingsoordeel } from './ve
 //   docs/ontwerp/plan-stap-10.md; ADR-0041).
 
 /** Waarom het commando een zaak weigert te vernietigen. */
-export type Weigerreden = 'geen akkoord' | 'niet aan de beurt';
+export type Weigerreden = 'geen akkoord' | 'niet aan de beurt' | 'toekenning loopt nog';
 
 /**
  * De handeling in de audit bij een weigering, zoals elke weigering met ` geweigerd` aan het eind. De audit heeft geen
@@ -28,18 +28,20 @@ export type Vernietigbesluit =
  * R-036: een zaak wordt alleen vernietigd als ze vandaag op de vernietigingslijst staat, het laatste oordeel een
  * akkoord is en dat akkoord niet is vervallen (R-035). Staat ze op de lijst zonder zo'n akkoord, dan weigert het
  * commando met `geen akkoord`. Staat ze er niet op terwijl het laatste oordeel een akkoord is (de zaak veranderde
- * daarna, of ze heeft geen categorie meer), dan met `niet aan de beurt`.
+ * daarna, of ze heeft geen categorie meer), dan met `niet aan de beurt`. Loopt de toekenning nog, dan met
+ * `toekenning loopt nog`: een akkoord van vóór die regel telt niet, ook niet als de toekenning daarna afloopt (AUD-085).
  */
 export function besluitOverVernietigen(
   bewaring: BewaringVanZaak | typeof GEEN_CATEGORIE,
+  toegekendTot: Kalenderdatum | null,
   oordelen: readonly Vernietigingsoordeel[],
   vandaag: Kalenderdatum,
 ): Vernietigbesluit {
-  const plaats = plaatsOpDeLijst(bewaring, oordelen, vandaag);
+  const plaats = plaatsOpDeLijst(bewaring, toegekendTot, oordelen, vandaag);
   if (!plaats.opDeLijst) {
-    return laatsteOordeel(oordelen, vandaag)?.oordeel === 'akkoord'
-      ? { besluit: 'weigeren', reden: 'niet aan de beurt' }
-      : { besluit: 'overslaan' };
+    if (laatsteOordeel(oordelen, vandaag)?.oordeel !== 'akkoord') return { besluit: 'overslaan' };
+    const reden = plaats.reden === 'toekenning loopt nog' ? plaats.reden : 'niet aan de beurt';
+    return { besluit: 'weigeren', reden };
   }
   // Op de lijst staat een zaak alleen met een categorie.
   if (plaats.akkoord === null || bewaring === GEEN_CATEGORIE) return { besluit: 'weigeren', reden: 'geen akkoord' };
@@ -52,14 +54,32 @@ export const AANLEIDING = 'termijn verstreken';
 /** Hoe er vernietigd is [P]: verwijderd, niet onleesbaar gemaakt (R-036). */
 export const WIJZE = 'verwijderd uit de database en de objectopslag, met alle versies';
 
+/** De domeinen die vernietigen (ADR-0041, aanvulling 2026-12-27). Jeugd nog niet. */
+export type VernietigendDomein = 'wmo' | 'inkomen';
+
+/** Wat de verklaring van de bewaartermijn noemt, in elk domein gelijk. */
+export interface TermijnVanZaak {
+  readonly categorie: { readonly nummer: string; readonly omschrijving: string };
+  /** In jaren of in weken, nooit allebei; alleen Inkomen kent een termijn in weken (B-052, 8.4.1). */
+  readonly bewaartermijnJaren: number | null;
+  readonly bewaartermijnWeken?: number | null;
+  readonly grondslag: string;
+  readonly laatsteWijziging: Kalenderdatum;
+  readonly vroegsteDagVanVernietigen: Kalenderdatum;
+}
+
 /** De verklaring van vernietiging van één zaak (B-038 art. 4.2; ADR-0041). */
 export interface Vernietigingsverklaring {
-  /** Het nummer van de zaak: het ID van de melding. */
+  /** Het nummer van de zaak: het ID van de melding, of bij Inkomen dat van de aanvraag. */
   readonly zaak: string;
+  readonly domein: VernietigendDomein;
   readonly categorie: string;
   readonly omschrijving: string;
-  readonly bewaartermijnJaren: number;
+  /** In jaren of in weken, nooit allebei. */
+  readonly bewaartermijnJaren: number | null;
+  readonly bewaartermijnWeken: number | null;
   readonly grondslag: string;
+  /** Vanaf wanneer de termijn liep; bij Inkomen de dag waarop het dossier sloot. */
   readonly laatsteWijziging: Kalenderdatum;
   readonly vroegsteDag: Kalenderdatum;
   readonly aanleiding: typeof AANLEIDING;
@@ -81,9 +101,11 @@ export interface Vernietigingsverklaring {
  */
 export const VERKLARING_VELDEN = [
   'zaak',
+  'domein',
   'categorie',
   'omschrijving',
   'bewaartermijnJaren',
+  'bewaartermijnWeken',
   'grondslag',
   'laatsteWijziging',
   'vroegsteDag',
@@ -99,7 +121,8 @@ export const VERKLARING_VELDEN = [
 
 export function verklaringVoor(gegevens: {
   readonly zaak: string;
-  readonly bewaring: BewaringVanZaak;
+  readonly domein: VernietigendDomein;
+  readonly bewaring: TermijnVanZaak;
   readonly akkoordDoor: string;
   readonly akkoordOp: string;
   readonly vernietigdOp: string;
@@ -110,9 +133,11 @@ export function verklaringVoor(gegevens: {
   const { bewaring } = gegevens;
   return {
     zaak: gegevens.zaak,
+    domein: gegevens.domein,
     categorie: bewaring.categorie.nummer,
     omschrijving: bewaring.categorie.omschrijving,
     bewaartermijnJaren: bewaring.bewaartermijnJaren,
+    bewaartermijnWeken: bewaring.bewaartermijnWeken ?? null,
     grondslag: bewaring.grondslag,
     laatsteWijziging: bewaring.laatsteWijziging,
     vroegsteDag: bewaring.vroegsteDagVanVernietigen,

@@ -1,7 +1,7 @@
 import type { Kysely } from 'kysely';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Schema } from '../database/schema.js';
-import { Log } from '../log/log.js';
+import { alsTekst, Log } from '../log/log.js';
 import { Beschikbaarheid } from './beschikbaarheid.js';
 import { leesConfiguratie } from './configuratie.js';
 import { parseGemeente } from './gemeente.js';
@@ -48,11 +48,14 @@ beforeEach(() => {
       gevraagd.push(`${verbinding.gebruiker}@${verbinding.database}`);
       return antwoord[verbinding.database]!();
     },
-    logboek: new Log({
-      info: (r) => regels.push(`info ${r}`),
-      waarschuwing: (r) => regels.push(`waarschuwing ${r}`),
-      fout: (r) => regels.push(`fout ${r}`),
-    }),
+    logboek: new Log(
+      {
+        info: (r) => regels.push(`info ${r}`),
+        waarschuwing: (r) => regels.push(`waarschuwing ${r}`),
+        fout: (r) => regels.push(`fout ${r}`),
+      },
+      alsTekst,
+    ),
   });
 });
 

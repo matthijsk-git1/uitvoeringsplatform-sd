@@ -10,6 +10,7 @@ export const schema = ingediendSchema;
 /** Gemeld op 7 november 2026: zes weken later valt op een zaterdag, dus het einde schuift naar maandag. */
 export const ingediend: Ingediend = {
   id: 'M-2',
+  zaaknummer: '2026-000002',
   meldingsdatum: '2026-11-07',
   bevestiging: {
     onderzoek: {

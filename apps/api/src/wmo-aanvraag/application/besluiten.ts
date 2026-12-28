@@ -8,14 +8,12 @@ import type { Onderwerp } from '../../wmo-melding/domain/verslag.js';
 import type { Bekendmakingskanaal } from '../domain/beschikking.js';
 import {
   isEigenZaak,
-  isOpHuidigeInrichting,
-  isOpLaatsteVerslag,
   type Stand,
-  standVan,
   type Toetsuitkomst,
   type VasteBlokken,
   zagLaatsteVerslag,
 } from '../domain/conceptbeschikking.js';
+import { standVanAangeboden } from './aangeboden.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
 import type { Beschikkingopslag, Beschikkingtransacties } from './beschikkingopslag.js';
 import {
@@ -60,8 +58,9 @@ function doelBij(medewerker: Medewerker, stand: Stand | null): Doel | undefined 
 export interface BesluitInDeLijst {
   /** Het ID van de aanvraag; daarmee opent de toetser of besluitvormer de beschikking. */
   readonly aanvraag: string;
-  /** Het zaaknummer. */
   readonly melding: string;
+  /** Het zaaknummer (R-051). */
+  readonly zaaknummer: string;
   readonly voorziening: string;
   /** Het einde van de beslistermijn (R-026), of null als het niet te bepalen is (ADR-0015, aanvulling 2026-12-22). */
   readonly uitersteDatum: string | null;
@@ -71,6 +70,7 @@ export interface BesluitInDeLijst {
 export const BESLUIT_IN_DE_LIJST_VELDEN = [
   'aanvraag',
   'melding',
+  'zaaknummer',
   'voorziening',
   'uitersteDatum',
   'stand',
@@ -78,6 +78,8 @@ export const BESLUIT_IN_DE_LIJST_VELDEN = [
 
 /** Wat de toetser en de besluitvormer zien (R-029, GC-150). Zonder namen of ID's van medewerkers. */
 export interface Besluit {
+  /** Het zaaknummer (R-051). */
+  readonly zaaknummer: string;
   readonly aanvraag: AanvraagInBeschikking;
   readonly stand: Stand;
   readonly vast: VasteBlokken;
@@ -88,12 +90,17 @@ export interface Besluit {
     readonly verstrektOp: string;
     readonly onderwerpen: readonly Onderwerp[];
   } | null;
+  /**
+   * Hoeveel correctieverzoeken van de cliënt bij het verslag nog openstaan (R-017), zonder de tekst. Ze houden het
+   * toetsen en vaststellen niet tegen: de toetser en de besluitvormer wegen het zelf (R-029, R-030).
+   */
+  readonly openCorrectieverzoeken: number;
   /** Voor de besluitvormer: hoe de beschikking de cliënt bereikt als hij nu vaststelt (R-030). Null voor de toetser. */
   readonly kanaal: Bekendmakingskanaal | null;
 }
 
 export const BESLUIT_VELDEN = {
-  besluit: ['aanvraag', 'stand', 'vast', 'concept', 'verslag', 'kanaal'],
+  besluit: ['zaaknummer', 'aanvraag', 'stand', 'vast', 'concept', 'verslag', 'openCorrectieverzoeken', 'kanaal'],
   verslag: ['versie', 'verstrektOp', 'onderwerpen'],
   onderwerp: ['letter', 'inhoud', 'nietVanToepassingReden', 'herkomst'],
 } as const;
@@ -120,23 +127,15 @@ export class Besluiten {
       const regels: (BesluitInDeLijst & { readonly doel: Doel })[] = [];
       const aangeboden = await opslag.aangebodenAanvragen();
       const verslagversies = await opslag.laatsteVerslagversies(aangeboden.map((a) => a.melding));
+      const zaaknummers = await opslag.zaaknummers(aangeboden.map((a) => a.melding));
       for (const a of aangeboden) {
-        const stand = standVan({
-          toets: instelling.toets,
-          // De lijst kent alleen wat nog niet is vastgesteld of ingetrokken.
-          ingetrokken: false,
-          vastgesteld: false,
-          bekendgemaakt: false,
-          aangeboden: true,
-          uitkomst: a.uitkomst,
-          opHuidigeInrichting: isOpHuidigeInrichting(a.inrichting, instelling),
-          opLaatsteVerslag: isOpLaatsteVerslag(a.verslagversie, verslagversies.get(a.melding)),
-        });
+        const stand = standVanAangeboden(a, instelling, verslagversies.get(a.melding));
         const doel = doelBij(medewerker, stand);
         if (doel === undefined || (stand !== 'wacht op toets' && stand !== 'wacht op vaststellen')) continue;
         regels.push({
           aanvraag: a.aanvraag,
           melding: a.melding,
+          zaaknummer: zaaknummers.get(a.melding) ?? '',
           voorziening: a.voorziening,
           uitersteDatum: beslistermijnOmTeTonen(a.aanvraagdatum).einddatum,
           stand,
@@ -152,9 +151,10 @@ export class Besluiten {
       );
       for (const r of regels) await opslag.schrijfAudit(this.#regel(medewerker, r.doel)('raadplegen', r.aanvraag));
       return {
-        besluiten: regels.map(({ aanvraag, melding, voorziening, uitersteDatum, stand }) => ({
+        besluiten: regels.map(({ aanvraag, melding, zaaknummer, voorziening, uitersteDatum, stand }) => ({
           aanvraag,
           melding,
+          zaaknummer,
           voorziening,
           uitersteDatum,
           stand,
@@ -290,6 +290,7 @@ export class Besluiten {
     if (dossier.laatste === undefined || dossier.stand === null) throw new Error('Een besluit zonder concept');
     const { verslag } = dossier;
     return {
+      zaaknummer: dossier.zaaknummer,
       aanvraag: aanvraagInBeschikking(dossier.aanvraag),
       stand: dossier.stand,
       vast: blokkenVoor(medewerker.gemeente, dossier),
@@ -307,6 +308,7 @@ export class Besluiten {
                 herkomst,
               })),
             },
+      openCorrectieverzoeken: await opslag.aantalOpenCorrectieverzoeken(dossier.aanvraag.melding),
       kanaal: doelBij(medewerker, dossier.stand) === NEMEN ? await kanaalVan(opslag, dossier) : null,
     };
   }

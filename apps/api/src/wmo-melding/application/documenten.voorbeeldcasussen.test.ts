@@ -14,6 +14,7 @@ import { GeheugenDocumentopslag } from './geheugen-documentopslag.testhulp.js';
 import { InvoerMetReden } from './melding-herverdelen.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { PersoonlijkPlanIndienen } from './persoonlijk-plan.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 // Golden cases GC-112 t/m GC-119: documenten bij een melding voor de consulent en in het portaal (R-018), en het
 // persoonlijk plan bij de documenten (R-020). Gemeente Vlietdorp; ID's synthetisch [A]. Peildatum 2026-11-16
@@ -30,7 +31,14 @@ const nu = '2026-11-16T09:00:00.000Z';
 function opzet(ids: string[] = ['DOC-1']) {
   const opslag = new GeheugenDocumentopslag();
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-11-02', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-11-02',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   opslag.betrokkenheden = [{ melding: 'M-1', persoon: 'P-1', rol: 'cliënt' }];
   const personen: Record<string, string> = { [TESTBSN_A]: 'P-1', [TESTBSN_B]: 'P-2' };
@@ -42,6 +50,7 @@ function opzet(ids: string[] = ['DOC-1']) {
       id === 'M-1'
         ? {
             id,
+            zaaknummer: zaaknummerBij(id),
             meldingsdatum: '2026-11-02',
             status: 'in behandeling',
             hulpvraag: null,
@@ -59,7 +68,7 @@ function opzet(ids: string[] = ['DOC-1']) {
     opslag,
     portaal,
     toevoegen: new DocumentToevoegen(opslag, opslag, () => nu, nieuwId),
-    bekijken: new DocumentenBekijken(opslag, opslag),
+    bekijken: new DocumentenBekijken(opslag, opslag, () => kalenderdatum('2027-01-20')),
     vrijgeven: new DocumentVrijgeven(opslag, () => nu),
     inwoner: new DocumentenVoorDeInwoner(portaal, opslag, opslag),
     plan: new PersoonlijkPlanIndienen(portaal, opslag, opslag, () => nu, nieuwId),
@@ -280,7 +289,7 @@ describe('documenten bij een melding (golden cases GC-112 t/m GC-119)', () => {
       await bestaand(opslag, 'DOC-2', 'medisch advies', 'externe partij', null),
     ];
 
-    const lijst = await bekijken.lijst(C15, 'M-1');
+    const { documenten: lijst } = await bekijken.lijst(C15, 'M-1');
 
     expect(lijst.map((d) => [d.id, d.soort, d.herkomst, d.onderwerp, d.zichtbaarVoorDeInwoner])).toEqual([
       ['DOC-1', 'offerte', 'externe partij', 'onderwerp van DOC-1', 'nee'],
@@ -302,7 +311,7 @@ describe('documenten bij een melding (golden cases GC-112 t/m GC-119)', () => {
     const { opslag, portaal, plan, bekijken } = opzet(['DOC-4']);
 
     const ontvangen = await plan.indienen(P1, 'M-1', new TextEncoder().encode('%PDF-1.7 synthetisch persoonlijk plan'));
-    const lijst = await bekijken.lijst(C15, 'M-1');
+    const { documenten: lijst } = await bekijken.lijst(C15, 'M-1');
     const zaakaudit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
     const mijnZaak = await new EigenZaakInzien(
       portaal,

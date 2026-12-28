@@ -1,4 +1,5 @@
 import { type Beschikking, type BeschikkingMetAanvraag, beschikkingSchema } from '../bff/besluit';
+import { kees } from './client';
 
 // Voorbeelden van de beschikking bij een melding, zoals de BFF ze geeft (`GET /api/meldingen/:id/beschikking`, R-028).
 // Alleen synthetisch, met vaste datums: de melding M-6 van 20 oktober 2026, de aanvraag van 17 november 2026. De
@@ -11,12 +12,19 @@ const voorziening = { id: 'hulp-bij-het-huishouden', naam: 'hulp bij het huishou
 
 /** Nog geen aanvraag: alleen de lijst met voorzieningen van de gemeente. */
 export const zonderAanvraag: Beschikking = {
+  zaaknummer: '2026-000006',
+  cliënt: kees,
   aanvraag: null,
   voorzieningen: [{ id: 'begeleiding', naam: 'begeleiding' }, voorziening],
 };
 
 /** De gemeente heeft geen voorzieningen ingesteld. */
-export const zonderVoorzieningen: Beschikking = { aanvraag: null, voorzieningen: [] };
+export const zonderVoorzieningen: Beschikking = {
+  zaaknummer: '2026-000006',
+  cliënt: kees,
+  aanvraag: null,
+  voorzieningen: [],
+};
 
 const aanvraag: BeschikkingMetAanvraag['aanvraag'] = {
   id: 'A-6',
@@ -55,10 +63,13 @@ const volledig = {
 
 /** Een aanvraag via het portaal, nog geen concept. */
 export const zonderConcept: BeschikkingMetAanvraag = {
+  zaaknummer: '2026-000006',
+  cliënt: kees,
   aanvraag,
   toets: 'altijd',
   stand: null,
   vervallenDoor: null,
+  laatsteDag: null,
   vast,
   concept: null,
   kanaal: 'portaal',
@@ -122,6 +133,14 @@ export const vervallenDoorInrichting: BeschikkingMetAanvraag = {
   vervallenDoor: 'inrichting veranderd',
 };
 
+/** Na het aanbieden legde de gemeente een laatste dag vast voor het product, vóór de ingangsdatum (R-028, AUD-071). */
+export const vervallenDoorProduct: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  stand: 'aanbieding vervallen',
+  vervallenDoor: 'product beëindigd',
+  laatsteDag: '2026-11-30',
+};
+
 /** Een gemeente zonder toets vooraf: na het aanbieden wacht de beschikking meteen op vaststellen. */
 export const zonderToets: BeschikkingMetAanvraag = { ...conceptVolledig, toets: 'nooit' };
 
@@ -143,7 +162,32 @@ export const bekendgemaakt: BeschikkingMetAanvraag = {
     aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
     redenNietViaBerichtenverkeer: null,
     berichten: [
-      { aanleiding: 'bekendmaking', gemaaktOp: '2026-11-24T10:00:00.000Z', stand: 'wacht op retour', retourcodes: [] },
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2026-11-24T10:00:00.000Z',
+        stand: 'wacht op retour',
+        retourcodes: [],
+        uitkomstOnbekendOp: null,
+      },
+    ],
+  },
+};
+
+/** De database viel weg tijdens het versturen (AUD-044): het bericht staat nog klaar, en of het aankwam is niet bekend. */
+export const bekendgemaaktUitkomstOnbekend: BeschikkingMetAanvraag = {
+  ...bekendgemaakt,
+  toewijzing: {
+    toewijzingsnummer: 7,
+    aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+    redenNietViaBerichtenverkeer: null,
+    berichten: [
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2026-11-24T10:00:00.000Z',
+        stand: 'te versturen',
+        retourcodes: [],
+        uitkomstOnbekendOp: '2026-11-24T10:01:00.000Z',
+      },
     ],
   },
 };
@@ -156,12 +200,19 @@ export const bekendgemaaktNaAfkeur: BeschikkingMetAanvraag = {
     aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
     redenNietViaBerichtenverkeer: null,
     berichten: [
-      { aanleiding: 'bekendmaking', gemaaktOp: '2026-11-24T10:00:00.000Z', stand: 'afgekeurd', retourcodes: ['0001'] },
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2026-11-24T10:00:00.000Z',
+        stand: 'afgekeurd',
+        retourcodes: ['0001'],
+        uitkomstOnbekendOp: null,
+      },
       {
         aanleiding: 'opnieuw versturen',
         gemaaktOp: '2026-11-26T09:30:00.000Z',
         stand: 'goedgekeurd',
         retourcodes: [],
+        uitkomstOnbekendOp: null,
       },
     ],
   },
@@ -209,7 +260,13 @@ export const perPostVerstuurd: BeschikkingMetAanvraag = {
     aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
     redenNietViaBerichtenverkeer: null,
     berichten: [
-      { aanleiding: 'bekendmaking', gemaaktOp: '2026-11-25T10:00:00.000Z', stand: 'wacht op retour', retourcodes: [] },
+      {
+        aanleiding: 'bekendmaking',
+        gemaaktOp: '2026-11-25T10:00:00.000Z',
+        stand: 'wacht op retour',
+        retourcodes: [],
+        uitkomstOnbekendOp: null,
+      },
     ],
   },
 };

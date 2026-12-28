@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Module, type OnModuleDestroy } from '@nestjs/common';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip } from '../klok.js';
+import { leesProgrammaversie } from '../programmaversie.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
 import { PortaalOpslag } from '../wmo-melding/adapters/database/portaal-opslag.js';
 import { AanvraagOpslag } from './adapters/database/aanvraag-opslag.js';
@@ -22,6 +23,7 @@ import { BeschikkingVoorbereiden } from './application/beschikking-voorbereiden.
 import { Besluiten } from './application/besluiten.js';
 import { EigenAanvraagInzien } from './application/eigen-aanvraag.js';
 import { ToewijzingOpnieuwVersturen } from './application/opnieuw-versturen.js';
+import { ToewijzingBijBekendmaken } from './application/toewijzing-bij-bekendmaken.js';
 import { BeschikkingVaststellen } from './application/vaststellen.js';
 
 // De context wmo-aanvraag (ADR-0037, optie 1A): koppelt de applicatielaag aan de adapters, met expliciete tokens.
@@ -69,9 +71,13 @@ import { BeschikkingVaststellen } from './application/vaststellen.js';
     },
     {
       provide: BeschikkingVoorbereiden,
-      useFactory: (databases: GemeenteDatabases) =>
-        new BeschikkingVoorbereiden(new AanvraagOpslag(databases), () => nuAlsTijdstip()),
-      inject: [GemeenteDatabases],
+      useFactory: (databases: GemeenteDatabases, xsd: IwmoXsd) =>
+        new BeschikkingVoorbereiden(
+          new AanvraagOpslag(databases),
+          () => nuAlsTijdstip(),
+          new ToewijzingBijBekendmaken(randomUUID, new GesimuleerdeBrp(SYNTHETISCHE_BRP), new IwmoBerichten(xsd)),
+        ),
+      inject: [GemeenteDatabases, IwmoXsd],
     },
     {
       provide: Besluiten,
@@ -86,6 +92,7 @@ import { BeschikkingVaststellen } from './application/vaststellen.js';
           new AanvraagOpslag(databases),
           () => nuAlsTijdstip(),
           randomUUID,
+          leesProgrammaversie(process.env),
           new GesimuleerdeBrp(SYNTHETISCHE_BRP),
           new IwmoBerichten(xsd),
         ),

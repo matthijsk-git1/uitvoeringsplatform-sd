@@ -11,7 +11,8 @@
 #   3. pushen begint pas als het bouwen klaar is, ook als de clusterstappen eerder klaar zijn;
 #   4. faalt een clusterstap terwijl het bouwen loopt, dan stopt het bouwen ook (geen weesproces);
 #   5. standaard controleert op.sh de handtekening van SeaweedFS niet (geen cosign verify, geen
-#      verbinding naar buiten); met CONTROLEER_SEAWEEDFS=ja wel, en een weigering stopt de uitrol
+#      verbinding naar buiten); met CONTROLEER_SEAWEEDFS=ja wel, en een weigering stopt de uitrol;
+#   6. een image van de API zonder de juiste programmaversie gaat niet naar het cluster
 #      (ADR-0023, aanvulling 2026-11-13).
 # Vereist bash, git, jq, node, openssl en python3 (voor de proefzip met de XSD's van iWmo).
 set -euo pipefail
@@ -53,6 +54,7 @@ if [ "$1" = build ]; then
   doel=
   while [ $# -gt 0 ]; do
     if [ "$1" = --target ]; then doel=$2; fi
+    if [[ "$1" == PROGRAMMAVERSIE=* ]]; then echo "${1#*=}" >"$NEP_MAP/programmaversie"; fi
     shift
   done
   echo "$$" >>"$NEP_MAP/pids"
@@ -80,6 +82,8 @@ elif [[ "$alles" == *" scripts/ci/trivy/compose.yml "* ]]; then
 elif [ "$1" = run ] && [ "${@: -1}" = --version ]; then
   # De Node-versie in een distroless-image (images.sh, controleer-node-versie.mjs).
   echo "v24.0.0"
+elif [ "$1" = run ] && [ "${@: -1}" = process.env.PROGRAMMAVERSIE ]; then
+  echo "${NEP_VERSIE_IN_IMAGE:-$(cat "$NEP_MAP/programmaversie")}"
 elif [ "$1" = push ]; then
   gebeurtenis "push ${@: -1}"
 elif [ "$1" = buildx ]; then
@@ -292,6 +296,16 @@ elif grep -q 'Flux rolt de policy-controller' "$map/uit"; then
   nok "CONTROLEER_SEAWEEDFS=ja: op.sh rolt toch uit na een geweigerde handtekening"
 else
   echo "ok: met CONTROLEER_SEAWEEDFS=ja stopt een geweigerde handtekening de uitrol"
+fi
+
+# 6. Een image van de API dat de commit niet draagt: elk besluit zou dan `onbekend` vastleggen (AUD-073).
+draai NEP_VERSIE_IN_IMAGE=onbekend
+if [ "$(cat "$map/code")" = 0 ] || ! grep -q '^FOUT: het image van de API zegt versie onbekend, verwacht ' "$map/uit"; then
+  nok "een image zonder programmaversie laat op.sh niet falen (exitcode $(cat "$map/code"))"
+elif grep -q '^push ' "$map/gebeurtenissen"; then
+  nok "een image zonder programmaversie: op.sh pusht toch"
+else
+  echo "ok: een image zonder programmaversie gaat niet naar het cluster"
 fi
 
 if [ "$fouten" -gt 0 ]; then echo "$fouten geval(len) mislukt."; exit 1; fi

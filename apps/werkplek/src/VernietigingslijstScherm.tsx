@@ -7,6 +7,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Schermkop } from './Schermkop';
 import {
   geefAkkoord,
   haalVernietigingslijst,
@@ -22,19 +23,20 @@ import './verslag.css';
 // De vernietigingslijst (R-035, ADR-0041): de afgeronde zaken van jouw teams die voorbij de vroegste dag van
 // vernietigen zijn en niet zijn uitgezonderd, uit één verzoek (`GET /api/vernietigingslijst`), in de volgorde van de
 // API (de vroegste dag eerst). Per zaak alleen de vaste velden: het nummer, de categorie uit het selectiebesluit, de
-// grondslag, de laatste wijziging, de vroegste dag en de stand van de controle; geen inhoud en geen link naar de
-// zaak, want het doel `bewaartermijn bewaken` geeft de teamleider geen toegang tot de zaak zelf. Per zaak geef je
+// grondslag, de laatste wijziging, de vroegste dag, het einde van de toekenning en de stand van de controle; geen inhoud
+// en geen link naar de zaak, want het doel `bewaartermijn bewaken` geeft de teamleider geen toegang tot de zaak zelf. Per zaak geef je
 // akkoord, met één klik [P], of zonder je haar uit: dan vraagt een formulier onder de tabel om de reden en de
 // einddatum (beide verplicht). De werkplek vernietigt niets (R-036): dat doet beheer, alleen voor zaken met akkoord.
 // Een oordeel geldt altijd op de dag van vandaag; met een peildatum in het adres (ADR-0015) is de lijst daarom
 // alleen-lezen.
 
 const KOLOMMEN = [
-  { kop: 'Zaak', smal: 'vrij' },
+  { kop: 'Zaak', smal: 'vrij', heel: true },
   { kop: 'Categorie' },
   { kop: 'Grondslag' },
   { kop: 'Laatste wijziging' },
   { kop: 'Vernietigen vanaf' },
+  { kop: 'Toegekend tot en met' },
   { kop: 'Controle' },
   { kop: 'Actie', verborgen: true, smal: 'acties' },
 ] as const;
@@ -93,7 +95,7 @@ export function VernietigingslijstScherm({ peildatum }: { peildatum: string | un
     if (bezig !== undefined) return;
     zetBezig(regel.zaak);
     const uitkomst = await geefAkkoord(regel.zaak).catch(() => MISLUKT);
-    zetBericht(berichtNaAkkoord(regel.zaak, uitkomst));
+    zetBericht(berichtNaAkkoord(regel.zaaknummer, uitkomst));
     await laad();
     zetBezig(undefined);
   }
@@ -116,7 +118,7 @@ export function VernietigingslijstScherm({ peildatum }: { peildatum: string | un
       zetBezig(undefined);
       return;
     }
-    zetBericht(berichtNaUitzonderen(regel.zaak, einddatum, uitkomst));
+    zetBericht(berichtNaUitzonderen(regel.zaaknummer, einddatum, uitkomst));
     // Even bezet: het formulier blijft open met de invoer, zodat opnieuw proberen één klik is.
     if (uitkomst.status !== 503) zetUitzonderen(undefined);
     await laad();
@@ -131,7 +133,7 @@ export function VernietigingslijstScherm({ peildatum }: { peildatum: string | un
         {regel.stand === 'wacht op controle' && (
           <Button
             purpose="secondary"
-            aria-label={`Akkoord op het vernietigen van zaak ${regel.zaak}`}
+            aria-label={`Akkoord op het vernietigen van zaak ${regel.zaaknummer}`}
             disabled={bezig !== undefined}
             onClick={() => void akkoord(regel)}
           >
@@ -140,7 +142,7 @@ export function VernietigingslijstScherm({ peildatum }: { peildatum: string | un
         )}
         <Button
           purpose="secondary"
-          aria-label={`Uitzonderen: zaak ${regel.zaak} nog niet vernietigen`}
+          aria-label={`Uitzonderen: zaak ${regel.zaaknummer} nog niet vernietigen`}
           disabled={bezig !== undefined}
           onClick={() => openUitzonderen(regel)}
         >
@@ -152,11 +154,11 @@ export function VernietigingslijstScherm({ peildatum }: { peildatum: string | un
 
   return (
     <>
-      <Heading level={1}>Vernietigingslijst</Heading>
+      <Schermkop titel="Vernietigingslijst" />
       <Paragraph>
-        Dit zijn de afgeronde zaken van jouw teams waarvan de bewaartermijn voorbij is. Geef akkoord als een zaak
-        vernietigd mag worden, of zonder haar uit als ze langer bewaard moet blijven. Hier wordt niets vernietigd: dat
-        doet beheer, en alleen voor zaken met akkoord.
+        Dit zijn de afgeronde zaken van jouw teams waarvan de bewaartermijn en de toekenning voorbij zijn. Geef akkoord
+        als een zaak vernietigd mag worden, of zonder haar uit als ze langer bewaard moet blijven. Hier wordt niets
+        vernietigd: dat doet beheer, en alleen voor zaken met akkoord.
       </Paragraph>
       {peildatum !== undefined && (
         <Paragraph>
@@ -181,11 +183,12 @@ export function VernietigingslijstScherm({ peildatum }: { peildatum: string | un
           rijen={stand.lijst.zaken.map((z) => ({
             sleutel: z.zaak,
             cellen: [
-              z.zaak,
+              z.zaaknummer,
               `${z.categorie.nummer} ${z.categorie.omschrijving}`,
               z.grondslag,
               datum(z.laatsteWijziging),
               datum(z.vroegsteDagVanVernietigen),
+              z.toegekendTot === null ? 'Niet bekend' : datum(z.toegekendTot),
               STAND[z.stand],
               actieBij(z),
             ],
@@ -194,7 +197,7 @@ export function VernietigingslijstScherm({ peildatum }: { peildatum: string | un
       )}
       {uitzonderen !== undefined && (
         <form noValidate onSubmit={(e) => void zonderZaakUit(e)}>
-          <Heading level={2}>Zaak {uitzonderen.zaak} uitzonderen van vernietigen</Heading>
+          <Heading level={2}>Zaak {uitzonderen.zaaknummer} uitzonderen van vernietigen</Heading>
           <Paragraph>
             Tot en met de einddatum staat de zaak niet op de lijst. Daarna komt ze terug en beoordeel je haar opnieuw.
           </Paragraph>

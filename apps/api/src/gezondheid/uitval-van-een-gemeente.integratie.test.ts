@@ -11,6 +11,7 @@ import { Beschikbaarheid } from '../gemeente/beschikbaarheid.js';
 import { leesConfiguratie } from '../gemeente/configuratie.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
+import { logtekst } from '../testhulp/log.testhulp.js';
 
 // AUD-007 (ADR-0014, aanvulling 2026-12-23): de hele API tegen de echte databases, met tussen de API en postgres per gemeente een
 // doorgeefluik van deze test. Zo valt één gemeente uit zonder dat de gedeelde omgeving iets merkt (LES-0011).
@@ -113,7 +114,9 @@ const health = async () => (await fetch(`${basis}/health`)).status;
 function vangLog(): string[] {
   const regels: string[] = [];
   for (const methode of ['log', 'warn', 'error'] as const) {
-    vi.spyOn(console, methode).mockImplementation((...a: unknown[]) => void regels.push(a.map(String).join(' ')));
+    vi.spyOn(console, methode).mockImplementation(
+      (...a: unknown[]) => void regels.push(logtekst(a.map(String).join(' '))),
+    );
   }
   return regels;
 }

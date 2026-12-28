@@ -39,3 +39,21 @@ export const toetser: Ik = { gemeente: 'vlietdorp', rollen: ['toetser'] };
 
 /** Een teamleider die besluit in een gemeente zonder toets vooraf, zoals Hanna in Heuvelstad. */
 export const besluitvormer: Ik = { gemeente: 'heuvelstad', rollen: ['teamleider', 'besluitvormer'] };
+
+/** Een inkomensconsulent, zoals Ivo in Vlietdorp (R-072 van inkomen, ADR-0050). */
+export const inkomensconsulent: Ik = { gemeente: 'vlietdorp', rollen: ['inkomensconsulent'] };
+
+/** Een teamleider van een team van Inkomen, zoals Imke in Vlietdorp. */
+export const inkomensteamleider: Ik = { gemeente: 'vlietdorp', rollen: ['inkomensteamleider'] };
+
+/** Wie over bijzondere bijstand besluit, zoals Ines in Vlietdorp (R-068 van inkomen). */
+export const inkomensbesluitvormer: Ik = { gemeente: 'vlietdorp', rollen: ['inkomensbesluitvormer'] };
+
+/** Wie bijzondere bijstand uitbetaalt, zoals Udo in Vlietdorp (R-069 van inkomen). */
+export const uitkeringsadministrateur: Ik = { gemeente: 'vlietdorp', rollen: ['uitkeringsadministrateur'] };
+
+/** Een consulent die in alle drie de domeinen werkt: de kop noemt elk ander domein. */
+export const consulentInDrieDomeinen: Ik = {
+  gemeente: 'vlietdorp',
+  rollen: ['consulent', 'jeugdconsulent', 'inkomensconsulent'],
+};

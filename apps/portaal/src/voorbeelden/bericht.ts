@@ -1,5 +1,9 @@
+import { schrijfAanvulbrief } from '../../../api/src/inkomen/domain/aanvulbrief';
+import { kalenderdatum } from '../../../api/src/kalender/domain/kalenderdatum';
 import { VOORKEUR_OPNIEUW_INSTELLEN } from '../../../api/src/wmo-melding/domain/bericht';
-import { berichtSchema, type Jeugdbericht } from '../bff';
+import { berichtSchema, bijstandsbesluittekstSchema, type Bijstandsbericht, type Jeugdbericht } from '../bff';
+import { bijstandAangevraagd } from './bijstand-aangevraagd';
+import { bijstandToegekend } from './bijstandsbesluit';
 import { ingediend } from './ingediend';
 import { jeugdhulpAangevraagd } from './jeugdhulp-aangevraagd';
 import { zaak } from './zaak';
@@ -182,4 +186,44 @@ export const jeugdaanvraagIngetrokken: Jeugdbericht = {
     daarna:
       'Klopt dit niet? Neem dan contact op met de gemeente. Wilt u later toch jeugdhulp, dan kunt u opnieuw een aanvraag doen.',
   },
+};
+
+/** De ontvangstbevestiging van een aanvraag voor bijzondere bijstand (R-060 van inkomen). */
+export const bijstandsontvangstbevestiging: Bijstandsbericht = {
+  domein: 'inkomen',
+  id: 'IB-1',
+  aanvraag: bijstandAangevraagd.id,
+  soort: 'ontvangstbevestiging',
+  toegankelijkOp: '2027-02-08T10:20:00.000Z',
+  inhoud: bijstandAangevraagd.ontvangstbevestiging,
+};
+
+const { gevraagdOp, uiterlijk, stukken, uitleg } = schrijfAanvulbrief(
+  {
+    stukken: ['besluit van de Raad', 'bewijs van inkomen'],
+    gevraagdOp: kalenderdatum('2027-02-15'),
+    uiterlijk: kalenderdatum('2027-03-01'),
+  },
+  kalenderdatum(bijstandAangevraagd.ontvangstbevestiging.datumVanOntvangst),
+);
+
+/** De gemeente vraagt om stukken (R-063 van inkomen): welke, tot en met wanneer, en wat er gebeurt als ze niet komen. */
+export const bijstandsaanvullingGevraagd: Bijstandsbericht = {
+  domein: 'inkomen',
+  id: 'IB-2',
+  aanvraag: bijstandAangevraagd.id,
+  soort: 'aanvulling gevraagd',
+  toegankelijkOp: '2027-02-15T09:00:00.000Z',
+  inhoud: { gevraagdOp, uiterlijk, stukken: [...stukken], uitleg: [...uitleg] },
+};
+
+/** Het besluit over bijzondere bijstand, met de berekening (R-068 van inkomen). */
+export const bijstandsbesluit: Bijstandsbericht = {
+  domein: 'inkomen',
+  id: 'IB-3',
+  aanvraag: bijstandAangevraagd.id,
+  soort: 'besluit',
+  toegankelijkOp: '2027-02-22T10:00:00.000Z',
+  // Zonder het kanaal en de dag: die staan alleen bij de aanvraag.
+  inhoud: bijstandsbesluittekstSchema.parse(bijstandToegekend),
 };

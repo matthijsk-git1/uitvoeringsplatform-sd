@@ -1,0 +1,198 @@
+#!/bin/bash
+# Richt een derde, verzonnen gemeente in uit haar bestand (AUD-050; R-050; ADR-0051, aanvulling 2026-12-25) en toetst dat er niets ontbreekt. Met
+# het gebouwde commando, het voorbeeld `infra/inrichting/polderveen.json` en de echte migraties:
+#   1. na de migraties heeft een nieuwe gemeente nog geen inrichting: geen migratie vult haar;
+#   2. een bestand met fouten: alle fouten in beeld, uitgang 2, en niets veranderd;
+#   3. een proef: niets veranderd, ook geen auditregel;
+#   4. met --voer-uit: elke tabel met een geschiedenis (ADR-0051) heeft een rij en elke kolom een waarde. Zo laat een migratie met een nieuwe
+#      tabel of kolom deze controle falen, tot ook het bestand haar kent. Elke wijziging staat in de geschiedenis en in de audit;
+#   5. nog een keer: niets te doen;
+#   6. een gewijzigd bestand: wijzigt en voegt toe, en wat er niet meer in staat blijft staan;
+#   7. iets wat nooit verandert, of een fout van de database halverwege: uitgang 1, en niets veranderd;
+#   8. een schema dat achterloopt, een onbekende gemeente en een bestand dat er niet is: uitgang 1 of 2, en niets veranderd;
+#   9. de landelijke bedragen van Inkomen met het commando `normen` (ADR-0048): een proef, uitvoeren, nog een keer, en een correctie;
+#  10. het commando `narekenen` (ADR-0048) met de rol van Inkomen: het leest en schrijft wat het nodig heeft; een argument weigert het.
+# Altijd een eigen wegwerp-postgres. Vereist de gebouwde API (pnpm build) en de programma's van postgres
+# (scripts/ci/herstel-proef.sh).
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+. scripts/ci/herstel-proef.sh
+
+[ -f apps/api/dist/beheer/inrichten-cli.js ] || proef_fout "geen apps/api/dist/beheer/inrichten-cli.js; eerst pnpm build"
+unset DB_HOST PG_COMMANDO INIT_CWD
+proef_wegwerp_postgres
+map=$(mktemp -d "${TMPDIR:-/tmp}/inrichten.XXXXXX")
+opruimen() {
+  proef_wegwerp_stop
+  rm -rf "$map"
+}
+trap opruimen EXIT
+voorbeeld=infra/inrichting/polderveen.json
+landelijk=infra/normen/inkomen.json
+
+fouten=0
+geval() { # omschrijving, uitkomst, verwacht
+  if [ "$2" = "$3" ]; then echo "ok: $1"; else echo "FOUT: $1: ${2:-niets}, verwacht ${3:-niets}"; fouten=$((fouten + 1)); fi
+}
+bevat() { # omschrijving, tekst die in de uitvoer hoort
+  if grep -qF -- "$2" <<<"$uitvoer"; then echo "ok: $1"; else
+    echo "FOUT: $1: '$2' staat niet in de uitvoer:"
+    echo "$uitvoer"
+    fouten=$((fouten + 1))
+  fi
+}
+richt_in() { # verwachte uitgang, argumenten; zet $uitvoer
+  local verwacht="$1" uitgang=0
+  shift
+  uitvoer=$(node apps/api/dist/beheer/inrichten-cli.js "$@" 2>&1) || uitgang=$?
+  geval "inrichten ${*#"$map/"}: uitgang" "$uitgang" "$verwacht"
+  if [ "$uitgang" != "$verwacht" ]; then echo "$uitvoer"; fi
+}
+normen() { # verwachte uitgang, argumenten; zet $uitvoer
+  local verwacht="$1" uitgang=0
+  shift
+  uitvoer=$(node apps/api/dist/inkomen/normen-cli.js "$@" 2>&1) || uitgang=$?
+  geval "normen ${*#"$map/"}: uitgang" "$uitgang" "$verwacht"
+  if [ "$uitgang" != "$verwacht" ]; then echo "$uitvoer"; fi
+}
+# Het voorbeeld met één wijziging: een regel javascript op `b`. Geeft het pad.
+bestand_met() { # naam, javascript
+  node -e "const b = JSON.parse(require('node:fs').readFileSync('$voorbeeld', 'utf8')); $2; process.stdout.write(JSON.stringify(b))" >"$map/$1.json"
+  echo "$map/$1.json"
+}
+
+# De tabellen met een geschiedenis van de inrichting, uit de database zelf, en de tabel met teams (ADR-0035).
+tabellen() {
+  sql_proef "select tgrelid::regclass from pg_trigger where tgname = 'inrichting_vastleggen' order by 1"
+  echo team
+}
+# Alles wat het commando kan raken, met de geschiedenis en de audit, als één getal.
+alles() {
+  {
+    for tabel in $(tabellen) inrichting_geschiedenis team_geschiedenis; do
+      sql_proef "select '$tabel', to_jsonb(t) from $tabel t order by 2"
+    done
+    sql_proef "select 'audit', to_jsonb(a) from audit a order by 2"
+  } | sha256sum
+}
+
+proef_maak_gemeente polderveen
+laatste=$(proef_migraties | tail -1)
+een_na_laatste=$(proef_migraties | tail -2 | head -1)
+proef_migreer_tot "$een_na_laatste"
+richt_in 1 polderveen "$voorbeeld" --voer-uit
+bevat "een schema dat achterloopt" "draai eerst de migraties"
+normen 1 "$landelijk" --voer-uit
+bevat "normen op een schema dat achterloopt" "draai eerst de migraties"
+proef_migreer_tot "$laatste"
+
+leeg=""
+for tabel in $(tabellen); do
+  # Het standaardteam komt uit migratie 0004; dat bestaat in elke gemeente.
+  if [ "$(sql_proef "select count(*) from $tabel")" != "$([ "$tabel" = team ] && echo 1 || echo 0)" ]; then leeg="$leeg $tabel"; fi
+done
+geval "na de migraties is er nog geen inrichting" "$leeg" ""
+eerst=$(alles)
+
+echo "Een bestand met fouten:"
+richt_in 2 polderveen "$(bestand_met fout "b.instelling.gemeentecode = '99'; b.voorzieningen[0].product.code = 'TE-LANG'; delete b.instelling.toets")" --voer-uit
+for veld in instelling.gemeentecode instelling.toets voorzieningen.0.product.code; do bevat "meldt $veld" "$veld: "; done
+richt_in 2 polderveen "$(bestand_met verwijzing "b.aanbieders[0].id = 'iemand-anders'")" --voer-uit
+bevat "meldt een aanbieder die ontbreekt" "aanbieder aanbieder-polderveen staat niet bij aanbieders"
+richt_in 2 polderveen "$(bestand_met andere "b.gemeente = 'vlietdorp'")" --voer-uit
+bevat "meldt het bestand van een andere gemeente" "het bestand is van vlietdorp"
+richt_in 2 vlietdorp "$voorbeeld" --voer-uit
+bevat "een gemeente die hier niet draait" "onbekende gemeente"
+richt_in 2 polderveen "$map/bestaat-niet.json" --voer-uit
+richt_in 2 polderveen "$voorbeeld" --voeruit
+geval "na zes geweigerde opdrachten is niets veranderd" "$(alles)" "$eerst"
+
+echo "Een proef:"
+richt_in 0 polderveen "$voorbeeld"
+bevat "de proef zegt dat er niets verandert" "proef: er verandert niets"
+bevat "de proef noemt de wijzigingen" 'zou toevoegen bewaarcategorie 8.1.1: '
+geval "na de proef is niets veranderd" "$(alles)" "$eerst"
+
+echo "Uitvoeren:"
+regels_eerst=$(sql_proef "select count(*) from audit")
+richt_in 0 polderveen "$voorbeeld" --voer-uit
+bevat "alles is toegevoegd; het standaardteam bestond al" "klaar: toegevoegd 21, gewijzigd 1, ongewijzigd 0, niet in het bestand 0"
+ontbreekt=""
+for tabel in $(tabellen); do
+  for kolom in $(sql_proef "select attname from pg_attribute where attrelid = '$tabel'::regclass and attnum > 0 and not attisdropped"); do
+    if [ "$(sql_proef "select count(\"$kolom\") > 0 from $tabel")" != t ]; then ontbreekt="$ontbreekt $tabel.$kolom"; fi
+  done
+done
+geval "elke tabel en elke kolom van de inrichting is gevuld" "$ontbreekt" ""
+geval "elke wijziging geeft één auditregel, op naam van de beheerrol" \
+  "$(sql_proef "select count(*) || ' ' || string_agg(distinct actortype || ' ' || doel, ', ' order by actortype || ' ' || doel) from audit where id > $regels_eerst")" \
+  "22 beheer inrichting beheren, beheer toegang inrichten"
+geval "elke wijziging staat in de geschiedenis" \
+  "$(sql_proef "select (select count(*) from inrichting_geschiedenis where soort <> 'beginstand') || ' ' || (select count(*) from team_geschiedenis where soort <> 'beginstand')")" "19 3"
+
+daarna=$(alles)
+richt_in 0 polderveen "$voorbeeld" --voer-uit
+bevat "nog een keer: niets te doen" "klaar: toegevoegd 0, gewijzigd 0, ongewijzigd 21, niet in het bestand 0"
+geval "nog een keer: niets veranderd" "$(alles)" "$daarna"
+
+echo "Een gewijzigd bestand:"
+richt_in 0 polderveen "$(bestand_met later "b.instelling.toets = 'nooit'; b.voorzieningen.pop(); b.verdeelregels = [{ team: 'standaard', soort: 'caseload' }];
+  b.aanbieders.push({ id: 'aanbieder-twee', naam: 'Aanbieder Twee (synthetisch)', agbCode: '00000004' })")" --voer-uit
+bevat "wijzigt de toets" 'gewijzigd gemeente_instelling gemeente_instelling: toets van "altijd" naar "nooit"'
+bevat "een andere verdeelregel is een nieuwe versie" 'toegevoegd verdeelregel verdeelregel-standaard/2: '
+bevat "een voorziening die er niet meer in staat, blijft" "staat niet in het bestand en blijft staan: voorziening begeleiding"
+geval "de voorziening staat er nog, met haar product" \
+  "$(sql_proef "select count(*) from voorziening join voorziening_product on voorziening = id where id = 'begeleiding'")" 1
+geval "de eerste versie van de verdeelregel staat er nog" "$(sql_proef "select count(*) from verdeelregel where team = 'standaard'")" 2
+
+echo "Wat niet kan:"
+daarna=$(alles)
+richt_in 1 polderveen "$(bestand_met domein "b.teams.push({ id: 'derde', naam: 'Derde team', domein: 'jeugd' }); b.instelling.jeugd.team = 'derde';
+  b.teams[1].domein = 'wmo'")" --voer-uit
+bevat "het domein van een team verandert nooit" "team jeugd is van jeugd; het domein van een team verandert nooit"
+geval "niets veranderd" "$(alles)" "$daarna"
+# Een fout van de database bij de voorlaatste wijziging: ook de eerste wijziging gaat terug.
+sql_proef "create function proef_weigert() returns trigger language plpgsql as 'begin raise exception ''proef''; end'"
+sql_proef "create trigger proef before insert on verdeelregel for each row execute function proef_weigert()"
+richt_in 1 polderveen "$voorbeeld" --voer-uit
+bevat "een fout van de database halverwege" "inrichten afgebroken; er is niets veranderd"
+geval "alles of niets" "$(alles)" "$daarna"
+
+echo "De landelijke bedragen van Inkomen:"
+daarna=$(alles)
+normen 0 "$landelijk"
+bevat "de proef noemt het bedrag en de bron" "zou toevoegen norm alleenstaande van 2027-01-01 tot en met 2027-06-30: € 1.448,05, bron B-076"
+normen 2 "$voorbeeld" --voer-uit
+normen 2 "$landelijk" --voeruit
+node -e "const b = JSON.parse(require('node:fs').readFileSync('$landelijk', 'utf8')); b.normen[0].waarde = 1448.05; process.stdout.write(JSON.stringify(b))" >"$map/komma.json"
+normen 2 "$map/komma.json" --voer-uit
+geval "na de proef en drie geweigerde opdrachten is niets veranderd" "$(alles)" "$daarna"
+normen 0 "$landelijk" --voer-uit
+bevat "elk landelijk bedrag is toegevoegd" "klaar: toegevoegd 3, ongewijzigd 0"
+normen 0 "$landelijk" --voer-uit
+bevat "nog een keer: niets te doen" "klaar: toegevoegd 0, ongewijzigd 3"
+sed 's/144805/144905/' "$landelijk" >"$map/correctie.json"
+normen 0 "$map/correctie.json" --voer-uit
+bevat "een correctie noemt wat er tot nu toe gold" "€ 1.449,05, bron B-076; vervangt 2027-01-01 tot en met 2027-06-30: € 1.448,05"
+geval "het oude bedrag staat er nog, en elke rij heeft een auditregel" \
+  "$(sql_proef "select string_agg(waarde::text, ' ' order by id) || ' ' || (select count(*) from audit where objecttype = 'parameter') from parameter where naam = 'norm alleenstaande'")" \
+  "144805 144905 9"
+richt_in 2 polderveen "$(bestand_met drempel "b.instelling.inkomen.beleid.push({ ...b.instelling.inkomen.beleid[0], naam: 'drempelbedrag' })")" --voer-uit
+bevat "een gemeente vult geen landelijk bedrag in" "drempelbedrag is van niveau landelijk, niet gemeente"
+
+echo "De bewaarde berekeningen narekenen:"
+uitgang=0
+uitvoer=$(node apps/api/dist/inkomen/narekenen-cli.js 2>&1) || uitgang=$?
+geval "narekenen: uitgang" "$uitgang" 0
+bevat "er is nog niets berekend" "polderveen: klaar: gelijk 0, anders 0"
+geval "de ronde heeft een auditregel" "$(sql_proef "select actor || ' ' || doel from audit where objecttype = 'inkomensberekening'")" \
+  "narekenaar berekeningen narekenen"
+uitgang=0
+node apps/api/dist/inkomen/narekenen-cli.js polderveen >"$map/narekenen.txt" 2>&1 || uitgang=$?
+geval "narekenen met een argument: uitgang" "$uitgang" 2
+
+if [ "$fouten" -gt 0 ]; then
+  echo "FOUT: $fouten van de gevallen klopt niet" >&2
+  exit 1
+fi
+echo "Een nieuwe gemeente krijgt haar hele inrichting uit het bestand, en het bestand haalt nooit iets weg."

@@ -13,8 +13,8 @@ import { gebruikersnaam, gemeentecode, gemeenteVan, legVast } from '../context.t
 import { alsBeheerder, medewerkerId, stelJeugdteamInAlsTestgegeven } from './testgegevens-via-de-database.ts';
 
 // Testgegevens van Jeugd (ADR-0016; jeugdhulp-aanvragen.feature), als beheerrol, zoals de testgegevens van de Wmo. Wat een
-// scenario verandert aan iets dat alle scenario's delen (wat de gezagsbron zegt, een geboortedatum, de leden van het Jeugdteam), haalt
-// `ruimOp` weer weg (LES-0011). Aanvragen en besluiten blijven staan, zoals bij de Wmo.
+// scenario verandert aan iets dat alle scenario's delen (wat de gezagsbron zegt, een geboortedatum, de laatste dag van een product, de
+// leden van het Jeugdteam), haalt `ruimOp` weer weg (LES-0011). Aanvragen en besluiten blijven staan, zoals bij de Wmo.
 
 /** Het team dat `stelJeugdteamInAlsTestgegeven` instelt voor nieuwe aanvragen. */
 const JEUGDTEAM = 'jeugd';
@@ -30,6 +30,7 @@ function testpersoon(naam: string): Testinwoner {
 // Wat er na het scenario weer weg moet; elke stap legt het vast vóór hij iets verandert.
 const aangewezen: Testinwoner[] = [];
 const andereGeboortedatums: { gemeente: string; persoon: string; was: string | null }[] = [];
+const gestopteProducten: { gemeente: string; voorziening: string; aanbieder: string; was: string | null }[] = [];
 const toegevoegdeLeden: { gemeente: string; medewerker: string; rol: string }[] = [];
 
 async function lidVanHetJeugdteam(gemeente: string, naam: string, rol: 'jeugdteamleider' | 'jeugdconsulent') {
@@ -43,6 +44,26 @@ async function lidVanHetJeugdteam(gemeente: string, naam: string, rol: 'jeugdtea
     .returning('medewerker')
     .executeTakeFirst();
   if (nieuw) toegevoegdeLeden.push({ gemeente, medewerker, rol });
+}
+
+/** Wat deze medewerker of inwoner volgens de audittrail met deze aanvraag deed; ook voor Inkomen. */
+export async function auditregelsVan(gemeente: string, aanvraag: string, wie: string) {
+  // Een inwoner die de gemeente kent, staat in de audittrail met zijn persoon; anders met zijn login. Een ander scenario kan
+  // hem intussen bekend hebben gemaakt (LES-0011).
+  const db = alsBeheerder(gemeentecode(gemeente));
+  const bsn = PERSONEN[gebruikersnaam(wie)]?.bsn;
+  const personen =
+    bsn === undefined ? [] : await db.selectFrom('persoon').select('id').where('bsn', '=', bsn).execute();
+  return db
+    .selectFrom('audit')
+    .select(['handeling', 'doel'])
+    .where('object_id', '=', aanvraag)
+    .where('actor', 'in', [
+      await gebruikerId(gemeenteVan(wie), gebruikersnaam(wie)),
+      ...personen.map((persoon) => persoon.id),
+    ])
+    .orderBy('id')
+    .execute();
 }
 
 export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegevens {
@@ -77,6 +98,15 @@ export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegeven
     await db.updateTable('persoon').set({ geboortedatum }).where('id', '=', id).execute();
   }
 
+  async laatAanbiedersStoppen(bij: string, laatsteDag: string): Promise<void> {
+    const gemeente = gemeentecode(bij);
+    const db = alsBeheerder(gemeente);
+    const { rows } = await sql<{ voorziening: string; aanbieder: string; was: string | null }>`
+      select voorziening, aanbieder, to_char(laatste_dag, 'YYYY-MM-DD') as was from jeugdproduct`.execute(db);
+    gestopteProducten.push(...rows.map((product) => ({ gemeente, ...product })));
+    await sql`update jeugdproduct set laatste_dag = ${laatsteDag}`.execute(db);
+  }
+
   async wijsToe(gemeente: string, aanvraag: string, consulent: string): Promise<void> {
     await sql`
       insert into jeugdtoewijzing (aanvraag, nummer, consulent, actor, tijdstip)
@@ -107,6 +137,7 @@ export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegeven
     if (!toewijzing) return null;
     const { rows: berichten } = await sql<BerichtVoorDeJeugdhulpaanbieder>`
       select b.identificatie as kenmerk, b.inhoud,
+        exists (select from jeugdverzendpoging p where p.bericht = b.id and p.uitkomst = 'aangenomen') as aangenomen,
         (select r.uitkomst from jeugdretourbericht r where r.bericht = b.id) as retour
       from jeugduitgaandbericht b where b.toewijzing = ${toewijzing.id}
       order by b.gemaakt_op, b.identificatie`.execute(db);
@@ -131,23 +162,8 @@ export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegeven
       on conflict (bericht) where uitkomst <> 'mislukt' do nothing`.execute(alsBeheerder(gemeentecode(gemeente)));
   }
 
-  async auditOver(gemeente: string, aanvraag: string, wie: string) {
-    // Een inwoner die de gemeente kent, staat in de audittrail met zijn persoon; anders met zijn login. Een ander scenario kan
-    // hem intussen bekend hebben gemaakt (LES-0011).
-    const db = alsBeheerder(gemeentecode(gemeente));
-    const bsn = PERSONEN[gebruikersnaam(wie)]?.bsn;
-    const personen =
-      bsn === undefined ? [] : await db.selectFrom('persoon').select('id').where('bsn', '=', bsn).execute();
-    return db
-      .selectFrom('audit')
-      .select(['handeling', 'doel'])
-      .where('object_id', '=', aanvraag)
-      .where('actor', 'in', [
-        await gebruikerId(gemeenteVan(wie), gebruikersnaam(wie)),
-        ...personen.map((persoon) => persoon.id),
-      ])
-      .orderBy('id')
-      .execute();
+  auditOver(gemeente: string, aanvraag: string, wie: string) {
+    return auditregelsVan(gemeente, aanvraag, wie);
   }
 
   persoon(naam: string): PersoonInHetBericht {
@@ -162,6 +178,11 @@ export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegeven
         .set({ geboortedatum: was })
         .where('id', '=', persoon)
         .execute();
+    }
+    for (const { gemeente, voorziening, aanbieder, was } of gestopteProducten.splice(0).reverse()) {
+      await sql`
+        update jeugdproduct set laatste_dag = ${was}
+        where voorziening = ${voorziening} and aanbieder = ${aanbieder}`.execute(alsBeheerder(gemeente));
     }
     for (const kind of aangewezen.splice(0)) {
       await sql`delete from nagebootste_gezagsbron_aanwijzing where kind = ${kind.persoonslijst}`.execute(

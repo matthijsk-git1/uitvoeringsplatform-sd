@@ -107,8 +107,11 @@ describe('de andere ouder met gezag (R-040)', () => {
     bff.routes[ZAAK] = ok(jeugdzaakMetBezwaar);
     open();
 
-    expect(await screen.findByText(/^De andere ouder heeft bezwaar\. Het besluit kan pas/)).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Taken' }).textContent).toMatch(/Andere ouder/);
+    expect(await screen.findByText('Houdt het besluit tegen: andere ouder.')).toBeTruthy();
+    // De taak en wat er tegenhoudt zijn hetzelfde punt: het staat er één keer.
+    const blok = screen.getByRole('region', { name: 'Eerst nodig' }).textContent;
+    expect(blok).toMatch(/De andere ouder heeft bezwaar\. Het besluit kan pas/);
+    expect(blok?.match(/andere ouder\./g)).toHaveLength(1);
     const lijst = screen.getByRole('list', { name: /de nieuwste eerst/ });
     expect(
       within(lijst)
@@ -171,7 +174,7 @@ describe('de andere ouder met gezag (R-040)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Vastleggen' }));
 
     expect(
-      await screen.findByText('Aanvraag JA-1 is niet (meer) aan jou toegewezen. De uitkomst is niet vastgelegd.'),
+      await screen.findByText('Deze aanvraag is niet (meer) aan jou toegewezen. De uitkomst is niet vastgelegd.'),
     ).toBeTruthy();
     expect((await screen.findByRole('alert')).textContent).toMatch(/niet gevonden of niet aan jou toegewezen/);
     expect(screen.queryByText(jeugdzaak.hulpvraag)).toBeNull();
@@ -179,7 +182,10 @@ describe('de andere ouder met gezag (R-040)', () => {
 });
 
 describe('hoe het besluit de ouder straks bereikt (AUD-002, AUD-004)', () => {
-  const kaart = async () => (await screen.findByRole('region', { name: 'Kind en aanvrager' })).textContent;
+  const kaart = async () => {
+    const aanvraag = (await screen.findByRole('region', { name: 'Aanvraag' })).textContent;
+    return `${screen.queryByRole('region', { name: 'Eerst nodig' })?.textContent ?? ''} ${aanvraag ?? ''}`;
+  };
   const PER_POST = /Het besluit gaat daarom per post/;
   const TWAALF = /Vanaf die dag ziet de ouder de aanvraag niet meer in het portaal/;
 
@@ -188,7 +194,7 @@ describe('hoe het besluit de ouder straks bereikt (AUD-002, AUD-004)', () => {
     open();
 
     const tekst = await kaart();
-    expect(tekst).toMatch(/Wordt twaalf op15 maart 2027/);
+    expect(tekst).toMatch(/Informatie: kind wordt twaalf\. Het kind wordt twaalf op 15 maart 2027\./);
     expect(tekst).toMatch(/Berichten via het portaalnee/);
     expect(tekst).toMatch(PER_POST);
     expect(tekst).toMatch(TWAALF);
@@ -208,7 +214,7 @@ describe('hoe het besluit de ouder straks bereikt (AUD-002, AUD-004)', () => {
     open();
 
     const tekst = await kaart();
-    expect(tekst).not.toMatch(/Wordt twaalf op/);
+    expect(tekst).not.toMatch(/wordt twaalf/);
     expect(tekst).toMatch(/Berichten via het portaalja/);
     expect(tekst).not.toMatch(PER_POST);
     expect(tekst).not.toMatch(TWAALF);
@@ -227,6 +233,48 @@ describe('hoe het besluit de ouder straks bereikt (AUD-002, AUD-004)', () => {
   );
 });
 
+// Wat het besluit tegenhoudt, stond verspreid over drie kaarten (AUD-060).
+describe('het blok Eerst nodig', () => {
+  const punten = async () =>
+    [...(await screen.findByRole('region', { name: 'Eerst nodig' })).querySelectorAll('strong')].map(
+      (punt) => punt.textContent,
+    );
+
+  it('de woonplaats, de andere ouder en het gezag houden het besluit tegen, elk één keer en met de knop erbij', async () => {
+    bff.routes[ZAAK] = ok({
+      ...jeugdzaakMetAndereOuder,
+      gezag: { ...jeugdzaakMetAndereOuder.gezag, inOnderzoek: true },
+    });
+    open();
+    expect(await punten()).toEqual([
+      'Houdt het besluit tegen: woonplaats van het kind.',
+      'Houdt het besluit tegen: gezag in onderzoek.',
+      'Houdt het besluit tegen: andere ouder.',
+    ]);
+    expect(screen.getAllByRole('button', { name: 'Woonplaats vastleggen' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Uitkomst over de andere ouder vastleggen' })).toHaveLength(1);
+  });
+
+  it('na het besluit houdt het gezag niets meer tegen, maar de ouder kan nog steeds niets', async () => {
+    bff.routes[ZAAK] = ok({
+      ...jeugdzaakInBehandeling,
+      besluit: 'bekendgemaakt',
+      gezag: { ...jeugdzaakInBehandeling.gezag, inOnderzoek: true },
+    });
+    open();
+    expect(await punten()).toEqual(['Aandacht: gezag in onderzoek.']);
+    expect(screen.queryByText(/kan het besluit niet worden vastgesteld/)).toBeNull();
+  });
+
+  it('niet voor jou, of het nummer bestaat niet: geen blok en geen tabbladen', async () => {
+    bff.routes[ZAAK] = () => ({ status: 404 });
+    open();
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Onderdelen van de zaak' })).toBeNull();
+  });
+});
+
 describe('een blokkade voor de ouder (R-039)', () => {
   it('blokkeren met een reden uit de lijst; daarna staat erbij sinds wanneer', async () => {
     bff.routes[ZAAK] = ok(jeugdzaakInBehandeling);
@@ -240,12 +288,12 @@ describe('een blokkade voor de ouder (R-039)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Blokkeren' }));
 
     expect(await screen.findByText(/^De ouder is geblokkeerd\./)).toBeTruthy();
-    expect(await screen.findByText(/^12 februari 2027/)).toBeTruthy();
+    expect(await screen.findByText('Aandacht: ouder geblokkeerd.')).toBeTruthy();
     expect(verstuurd(BLOKKADE)[0]?.body).toEqual({ reden: 'uitspraak nog niet in de bron' });
     // Het kind is twaalf: de taak zegt wat dat voor de ouder betekent.
-    expect(screen.getByRole('region', { name: 'Taken' }).textContent).toMatch(
-      /Kind twaalf geworden.*Is er nog geen besluit, dan gaat het straks per post/,
-    );
+    const blok = screen.getByRole('region', { name: 'Eerst nodig' }).textContent;
+    expect(blok).toMatch(/geblokkeerd sinds 12 februari 2027.*Reden: uitspraak nog niet in de bron\./);
+    expect(blok).toMatch(/Aandacht: kind twaalf geworden.*Is er nog geen besluit, dan gaat het straks per post/);
   });
 
   it('zonder reden: de API weigert (422) en dat staat bij het veld', async () => {
@@ -380,7 +428,7 @@ describe('de documenten (R-042)', () => {
     bff.routes[DOCUMENTEN] = ok(jeugddocumenten);
     await openen();
 
-    const tabel = screen.getByRole('table', { name: 'Documenten bij aanvraag JA-1' });
+    const tabel = screen.getByRole('table', { name: 'Documenten bij aanvraag 2026-000041' });
     expect(
       within(tabel)
         .getAllByRole('row')
@@ -397,7 +445,7 @@ describe('de documenten (R-042)', () => {
 
   it('toevoegen: alleen de soort en de inhoud, geen bestandsnaam', async () => {
     bff.routes[DOCUMENTEN] = ok(geenJeugddocumenten);
-    const nieuw: Jeugddocument = { ...(jeugddocumenten[0] as Jeugddocument), vrijgegevenOp: null };
+    const nieuw: Jeugddocument = { ...(jeugddocumenten.documenten[0] as Jeugddocument), vrijgegevenOp: null };
     bff.routes[TOEVOEGEN] = () => ({ status: 201, lichaam: nieuw });
     await openen();
     expect(screen.getByText('Er zijn nog geen documenten bij deze aanvraag.')).toBeTruthy();
@@ -424,7 +472,7 @@ describe('de documenten (R-042)', () => {
     await screen.findByRole('alert');
     expect(vraagt()).toBe(true);
 
-    bff.routes[TOEVOEGEN] = () => ({ status: 201, lichaam: { ...jeugddocumenten[0], vrijgegevenOp: null } });
+    bff.routes[TOEVOEGEN] = () => ({ status: 201, lichaam: { ...jeugddocumenten.documenten[0], vrijgegevenOp: null } });
     await klik('Document toevoegen');
     await screen.findByText(/^Het document is toegevoegd/);
     expect(vraagt()).toBe(false);
@@ -442,7 +490,7 @@ describe('de documenten (R-042)', () => {
 
   it('vrijgeven: na bevestigen, en daarna ziet de ouder het', async () => {
     bff.routes[DOCUMENTEN] = ok(jeugddocumenten);
-    bff.routes[VRIJGEVEN] = ok({ ...jeugddocumenten[1], vrijgegevenOp: '2027-02-17T10:00:00.000Z' });
+    bff.routes[VRIJGEVEN] = ok({ ...jeugddocumenten.documenten[1], vrijgegevenOp: '2027-02-17T10:00:00.000Z' });
     await openen();
     await klik('Vrijgeven: 2. Verslag van een hulpverlener');
     expect(verstuurd(VRIJGEVEN)).toEqual([]);

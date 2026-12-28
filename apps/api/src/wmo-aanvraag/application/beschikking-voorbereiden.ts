@@ -1,8 +1,15 @@
+import { isGestopt } from '../../berichtenverkeer/domain/aanbod.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
+import {
+  CLIËNT_VELDEN,
+  type CliëntVanDeZaak,
+  cliëntOmTeTonen,
+} from '../../wmo-melding/application/client-van-de-zaak.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { magBehandelen, type Medewerker } from '../../wmo-melding/application/poorten.js';
+import { type MetZaakkop, zaakkopVan } from '../../wmo-melding/application/zaakkop.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import type { Bekendmakingskanaal } from '../domain/beschikking.js';
 import {
@@ -37,6 +44,7 @@ import {
   vastgesteldOmTeTonen,
   type VastgesteldInBeschikking,
 } from './dossier.js';
+import type { ToewijzingBijBekendmaken } from './toewijzing-bij-bekendmaken.js';
 import { regelVanConsulent, VOORBEREIDEN, werkAanBeschikking } from './werk-aan-beschikking.js';
 
 // R-028 Besluit voorbereiden (docs/context/wmo-aanvraag/regels.md; besluiten-briefing-e.md punt 7; ADR-0037).
@@ -50,14 +58,25 @@ const HANDELING = 'beschikking voorbereiden';
 
 /** De beschikking zoals de consulent haar voorbereidt. Zonder aanvraag alleen de lijst met voorzieningen (R-025). */
 export type BeschikkingVoorDeConsulent =
-  | { readonly aanvraag: null; readonly voorzieningen: readonly Voorziening[] }
   | {
+      readonly zaaknummer: string;
+      readonly cliënt: CliëntVanDeZaak;
+      readonly aanvraag: null;
+      readonly voorzieningen: readonly Voorziening[];
+    }
+  | {
+      /** Het nummer waaronder de zaak bekend is (R-051). */
+      readonly zaaknummer: string;
+      /** Van wie de zaak is (R-052 van wmo-melding). De toetser en de besluitvormer krijgen dit niet. */
+      readonly cliënt: CliëntVanDeZaak;
       readonly aanvraag: AanvraagInBeschikking;
       readonly toets: Toetsinstelling;
       /** Null zolang er geen concept is opgeslagen en de aanvraag niet is ingetrokken. */
       readonly stand: Stand | null;
       /** In de stand `aanbieding vervallen`: waarom, en anders null. */
       readonly vervallenDoor: Vervalreden | null;
+      /** De laatste dag waarop de voorziening nog kan ingaan, omdat het product of de aanbieder stopt; null zonder einde. */
+      readonly laatsteDag: Kalenderdatum | null;
       readonly vast: VasteBlokken;
       readonly concept: ConceptInBeschikking | null;
       /**
@@ -91,10 +110,13 @@ export interface ToewijzingInBeschikking {
 /** Vaste velden, ook genest; een test bewaakt dat er niets bij komt (zoals ADR-0024 P6). */
 export const BESCHIKKING_CONSULENT_VELDEN = {
   beschikking: [
+    'zaaknummer',
+    'cliënt',
     'aanvraag',
     'toets',
     'stand',
     'vervallenDoor',
+    'laatsteDag',
     'vast',
     'concept',
     'kanaal',
@@ -103,6 +125,7 @@ export const BESCHIKKING_CONSULENT_VELDEN = {
     'teruggestuurd',
     'toewijzing',
   ],
+  cliënt: CLIËNT_VELDEN,
   vastgesteld: ['dagtekening', 'bekendgemaaktOp', 'bezwaarTot'],
   intrekking: ['ingetrokkenOp', 'weg'],
   toewijzing: ['toewijzingsnummer', 'aanbieder', 'redenNietViaBerichtenverkeer', 'berichten'],
@@ -121,7 +144,12 @@ export const BESCHIKKING_CONSULENT_VELDEN = {
   teruggestuurd: ['reden', 'op'],
 } as const;
 
-type Uitkomst = { readonly gelukt: BeschikkingVoorDeConsulent } | { readonly weigering: Error };
+async function cliëntVanDeZaak(opslag: Beschikkingopslag, melding: string): Promise<CliëntVanDeZaak> {
+  const persoon = await opslag.cliëntVan(melding);
+  return cliëntOmTeTonen(persoon === undefined ? null : await opslag.wieIs(persoon));
+}
+
+type Uitkomst = { readonly gelukt: BeschikkingVoorDeConsulent & MetZaakkop } | { readonly weigering: Error };
 
 export interface Besluitmoment {
   readonly dag: Kalenderdatum;
@@ -134,6 +162,7 @@ export class BeschikkingVoorbereiden {
     private readonly transacties: Beschikkingtransacties,
     /** Het tijdstip van nu, ISO met tijdzone. */
     private readonly nu: () => string,
+    private readonly toewijzing: Pick<ToewijzingBijBekendmaken, 'toets'>,
   ) {}
 
   /** Afzonderlijke raadpleging op verzoek, met dezelfde lock, toewijzing en doelbinding als de beschikking. */
@@ -179,19 +208,23 @@ export class BeschikkingVoorbereiden {
     return antwoord;
   }
 
-  /** De aanvraag, de vaste blokken en het concept; elke raadpleging in de audit. */
-  async inzien(medewerker: Medewerker, melding: string): Promise<BeschikkingVoorDeConsulent> {
+  /** De aanvraag, de vaste blokken en het concept, met de kop van de zaak op de peildatum; elke raadpleging in de audit. */
+  async inzien(
+    medewerker: Medewerker,
+    melding: string,
+    peildatum: Kalenderdatum = dagInNederland(this.nu()),
+  ): Promise<BeschikkingVoorDeConsulent & MetZaakkop> {
     const regel = regelVanConsulent(medewerker);
     // De poort leest de melding met de lock (ADR-0033); houdt een ander haar vast, dan 503 met een auditregel.
     return this.#uit(
       await metAuditBijBezet(
-        () => this.#lees(medewerker, melding),
+        () => this.#lees(medewerker, melding, peildatum),
         auditInNieuweTransactie(this.transacties, medewerker.gemeente, regel('raadplegen bezet', 'melding', melding)),
       ),
     );
   }
 
-  #lees(medewerker: Medewerker, melding: string): Promise<Uitkomst> {
+  #lees(medewerker: Medewerker, melding: string, peildatum: Kalenderdatum): Promise<Uitkomst> {
     const regel = regelVanConsulent(medewerker);
     return this.transacties.binnen(medewerker.gemeente, async (opslag): Promise<Uitkomst> => {
       const gegevens = await opslag.vergrendelMelding(melding);
@@ -200,9 +233,22 @@ export class BeschikkingVoorbereiden {
         return { weigering: new MeldingNietGevonden() };
       }
       const aanvraag = await opslag.aanvraagBij(melding);
+      const zaakkop = zaakkopVan(
+        gegevens,
+        { eersteVerstrekking: gegevens.eersteVerstrekking ?? null, aanvraagdatum: aanvraag?.aanvraagdatum ?? null },
+        peildatum,
+      );
       if (aanvraag === undefined) {
         await opslag.schrijfAudit(regel('raadplegen', 'melding', melding));
-        return { gelukt: { aanvraag: null, voorzieningen: await opslag.voorzieningen() } };
+        return {
+          gelukt: {
+            zaaknummer: gegevens.zaaknummer,
+            cliënt: await cliëntVanDeZaak(opslag, melding),
+            zaakkop,
+            aanvraag: null,
+            voorzieningen: await opslag.voorzieningen(),
+          },
+        };
       }
       const dossier = await leesDossier(opslag, aanvraag);
       if (dossier === undefined) {
@@ -210,7 +256,7 @@ export class BeschikkingVoorbereiden {
         return { weigering: new BeschikkingGeweigerd('gemeente niet ingesteld') };
       }
       await opslag.schrijfAudit(regel('raadplegen', 'beschikking', aanvraag.id));
-      return { gelukt: await this.#beeld(medewerker, opslag, dossier) };
+      return { gelukt: { ...(await this.#beeld(medewerker, opslag, dossier)), zaakkop } };
     });
   }
 
@@ -249,7 +295,7 @@ export class BeschikkingVoorbereiden {
 
   /**
    * Biedt de versie aan die de consulent zag: aan de toets, of zonder toets aan de besluitvormer (R-029). 422 met wat
-   * ontbreekt als een verplicht deel leeg is; 409 als het concept of het verslag intussen is veranderd, of als het al
+   * ontbreekt als een verplicht deel leeg is, of met de reden als het product op de ingangsdatum is gestopt (AUD-071) of er geen geldig bericht naar de aanbieder kan (AUD-024); 409 als het concept of het verslag intussen is veranderd, of als het al
    * is aangeboden. Is een eerdere aanbieding vervallen door een nieuwe versie van het verslag of een
    * andere inrichting, dan wordt dezelfde
    * inhoud als nieuwe versie van het concept aangeboden: een versie wordt hoogstens één keer aangeboden (ADR-0037,
@@ -271,6 +317,14 @@ export class BeschikkingVoorbereiden {
       }
       const ontbreekt = ontbrekendeDelen(inhoudVan(dossier.laatste));
       if (ontbreekt.length > 0) return { weigering: new BeschikkingGeweigerd('onvolledig', ontbreekt) };
+      // R-028: na de laatste dag van het product gaat er geen nieuwe hulp meer in; een andere ingangsdatum kan de consulent zelf kiezen.
+      if (isGestopt(dossier.laatsteDag, dossier.laatste.ingangsdatum)) {
+        return { weigering: new BeschikkingGeweigerd('product beëindigd') };
+      }
+      const cliënt = await opslag.cliëntVan(melding);
+      if (cliënt === undefined) return { weigering: new BeschikkingGeweigerd('geen cliënt bij de melding') };
+      const toewijzing = await this.toewijzing.toets(opslag, medewerker.gemeente, dossier, cliënt, tijdstip);
+      if ('weigering' in toewijzing) return toewijzing;
       let { volgnummer } = dossier.laatste;
       if (vervallen) {
         volgnummer += 1;
@@ -315,10 +369,13 @@ export class BeschikkingVoorbereiden {
     dossier: Dossier,
   ): Promise<BeschikkingVoorDeConsulent> {
     return {
+      zaaknummer: dossier.zaaknummer,
+      cliënt: await cliëntVanDeZaak(opslag, dossier.aanvraag.melding),
       aanvraag: aanvraagInBeschikking(dossier.aanvraag),
       toets: dossier.instelling.toets,
       stand: dossier.stand,
       vervallenDoor: dossier.vervallenDoor,
+      laatsteDag: dossier.laatsteDag,
       vast: await blokkenOmTeTonen(opslag, medewerker.gemeente, dossier),
       concept: dossier.laatste === undefined ? null : conceptInBeschikking(dossier.laatste),
       kanaal: await kanaalVan(opslag, dossier),
@@ -344,16 +401,17 @@ export class BeschikkingVoorbereiden {
       toewijzingsnummer: toewijzing.toewijzingsnummer,
       aanbieder: (await opslag.naamVanAanbieder(toewijzing.aanbieder)) ?? '',
       redenNietViaBerichtenverkeer: toewijzing.redenNietViaBerichtenverkeer,
-      berichten: berichten.map(({ aanleiding, gemaaktOp, stand, retourcodes }) => ({
+      berichten: berichten.map(({ aanleiding, gemaaktOp, stand, retourcodes, uitkomstOnbekendOp }) => ({
         aanleiding,
         gemaaktOp,
         stand,
         retourcodes: [...retourcodes],
+        uitkomstOnbekendOp,
       })),
     };
   }
 
-  #uit(uitkomst: Uitkomst): BeschikkingVoorDeConsulent {
+  #uit(uitkomst: Uitkomst): BeschikkingVoorDeConsulent & MetZaakkop {
     if ('gelukt' in uitkomst) return uitkomst.gelukt;
     throw uitkomst.weigering;
   }

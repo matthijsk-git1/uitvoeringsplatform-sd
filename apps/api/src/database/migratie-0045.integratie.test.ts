@@ -4,6 +4,7 @@ import { GEZAGSANTWOORDEN } from '../personen/domain/gezag.js';
 import { BEVOEGDHEIDSUITKOMSTEN } from '../jeugd/domain/bevoegdheid.js';
 import { JEUGDVOORZIENINGEN } from '../jeugd/domain/voorziening.js';
 import { beheerdatabase, maakJeugdLeeg } from '../testhulp/jeugd.testhulp.js';
+import { geefPogingenEenUitkomst } from '../testhulp/verzendpoging.testhulp.js';
 import * as m0045 from './migraties/0045-jeugdaanvraag.js';
 import * as m0046 from './migraties/0046-jeugd-toewijzen.js';
 import * as m0047 from './migraties/0047-jeugd-andere-ouder.js';
@@ -16,6 +17,9 @@ import * as m0055 from './migraties/0055-ketenverzender-leest-tot-aangenomen.js'
 import * as m0058 from './migraties/0058-jeugdbesluit-per-post.js';
 import * as m0060 from './migraties/0060-alsnog-instemmen.js';
 import * as m0062 from './migraties/0062-jeugdaanvraag-intrekken.js';
+import * as m0071 from './migraties/0071-jeugdtoewijzing-zelf-afronden.js';
+import * as m0072 from './migraties/0072-verzendpoging-zonder-uitkomst.js';
+import * as m0073 from './migraties/0073-jeugdbesluit-terugsturen.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0045 (R-037 en R-039 in docs/context/jeugd/regels.md; ADR-0042, ADR-0043): de rechten per rol, de grenzen van de
@@ -206,6 +210,10 @@ describe('migratie 0045: de tabellen van Jeugd', () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       // De tabellen van 0046 tot en met 0052 verwijzen naar die van 0045: die migraties gaan eerst terug.
       await maakJeugdLeeg(trx);
+      await geefPogingenEenUitkomst(trx);
+      await m0073.down(trx);
+      await m0072.down(trx);
+      await m0071.down(trx);
       await m0062.down(trx);
       await m0060.down(trx);
       await m0058.down(trx);

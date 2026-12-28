@@ -156,9 +156,14 @@ describe('R-048 een aanvraag intrekken', () => {
     expect(zonder.opslag.berichten).toEqual([]);
     zonder.opslag.audit = [];
     const brief = await zonder.intrekken.openBrief(FATIMA, 'M-1');
-    expect(brief).toMatchObject({ aan: 'Kees de Hoop', melding: 'M-1', dagtekening: '2027-02-10', weg: 'telefoon' });
+    expect(brief).toMatchObject({
+      aan: 'Kees de Hoop',
+      zaaknummer: '2027-000001',
+      dagtekening: '2027-02-10',
+      weg: 'telefoon',
+    });
     expect(Object.keys(brief).sort()).toEqual([...INTREKKINGSBRIEF_VELDEN].sort());
-    expect([...INTREKKINGSBRIEF_VELDEN].sort()).toEqual(['aan', 'melding', ...INTREKKINGSBEVESTIGING_VELDEN].sort());
+    expect([...INTREKKINGSBRIEF_VELDEN].sort()).toEqual(['aan', 'zaaknummer', ...INTREKKINGSBEVESTIGING_VELDEN].sort());
     // Een dag later is de dagtekening dezelfde.
     zonder.klok.nu = '2027-02-12T09:00:00.000Z';
     expect(await zonder.intrekken.openBrief(FATIMA, 'M-1')).toEqual(brief);

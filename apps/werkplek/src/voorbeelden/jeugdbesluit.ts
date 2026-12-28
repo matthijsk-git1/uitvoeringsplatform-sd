@@ -8,13 +8,17 @@ export const schema = jeugdbesluitVoorbereidenSchema;
 /** Nog niets opgeslagen; de beoordeling en de woonplaats ontbreken ook. */
 export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
   aanvraag: 'JA-1',
+  zaaknummer: '2026-000041',
+  datumVanOntvangst: '2027-02-08',
   stand: 'geen concept',
   inrichtingVeranderd: false,
+  productBeeindigd: false,
+  teruggestuurd: null,
   versie: 0,
   opgeslagenOp: null,
   aanbieders: [
-    { id: 'jeugdhulp-de-vlinder', naam: 'Jeugdhulp De Vlinder (synthetisch)' },
-    { id: 'jeugdhulp-het-kompas', naam: 'Jeugdhulp Het Kompas (synthetisch)' },
+    { id: 'jeugdhulp-de-vlinder', naam: 'Jeugdhulp De Vlinder (synthetisch)', laatsteDag: null },
+    { id: 'jeugdhulp-het-kompas', naam: 'Jeugdhulp Het Kompas (synthetisch)', laatsteDag: null },
   ],
   aanbieder: null,
   motivering: null,
@@ -57,6 +61,40 @@ export const conceptJeugdbesluit: JeugdbesluitVoorbereiden = {
 export const opnieuwAanTeBiedenJeugdbesluit: JeugdbesluitVoorbereiden = {
   ...conceptJeugdbesluit,
   inrichtingVeranderd: true,
+};
+
+/** Aangeboden, en daarna legde de gemeente vast dat de gekozen aanbieder stopt vóór de ingangsdatum (R-043, AUD-071). */
+export const gestopteAanbiederJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...conceptJeugdbesluit,
+  productBeeindigd: true,
+  aanbieders: [
+    { id: 'jeugdhulp-de-vlinder', naam: 'Jeugdhulp De Vlinder (synthetisch)', laatsteDag: '2027-02-28' },
+    { id: 'jeugdhulp-het-kompas', naam: 'Jeugdhulp Het Kompas (synthetisch)', laatsteDag: null },
+  ],
+};
+
+/** De jeugdbesluitvormer stuurde het terug, met waarom (R-043, AUD-066). */
+export const teruggestuurdJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...conceptJeugdbesluit,
+  stand: 'teruggestuurd',
+  teruggestuurd: {
+    reden: 'Leg uit waarom twee uur per week genoeg is.\nEn waarom oma niet vaker kan helpen. (synthetisch)',
+    tijdstip: '2027-02-19T08:15:00.000Z',
+  },
+};
+
+/** Daarna een nieuwe versie opgeslagen, en nog niet opnieuw aangeboden: de reden staat er nog. */
+export const aangepastNaTerugsturenJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...teruggestuurdJeugdbesluit,
+  stand: 'concept',
+  versie: 3,
+  opgeslagenOp: '2027-02-19T09:00:00.000Z',
+};
+
+/** De gemeente stelde voor Jeugd nog geen functie en mandaatbesluit in: aanbieden kan dan niet (R-043). */
+export const jeugdbesluitZonderOndertekening: JeugdbesluitVoorbereiden = {
+  ...conceptJeugdbesluit,
+  vast: { ...conceptJeugdbesluit.vast, namens: null, mandaatbesluit: null },
 };
 
 export const aangebodenJeugdbesluit: JeugdbesluitVoorbereiden = {

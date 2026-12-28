@@ -41,17 +41,10 @@ function opzet() {
     opslag,
     zet: (tijdstip: string) => void (nu = tijdstip),
     vastleggen: new ContactmomentVastleggen(opslag, klok, volgende),
-    registreren: new ContactmomentRegistreren(
-      opslag,
-      koppelen,
-      volgende,
-      klok,
-      'standaard',
-      async (gemeente, melding) => {
-        verdeeld.push({ gemeente, melding });
-      },
-    ),
-    melden: new MeldingIndienen(opslag, koppelen, volgende, klok, 'standaard'),
+    registreren: new ContactmomentRegistreren(opslag, koppelen, volgende, klok, async (gemeente, melding) => {
+      verdeeld.push({ gemeente, melding });
+    }),
+    melden: new MeldingIndienen(opslag, koppelen, volgende, klok),
     verdeeld,
   };
 }

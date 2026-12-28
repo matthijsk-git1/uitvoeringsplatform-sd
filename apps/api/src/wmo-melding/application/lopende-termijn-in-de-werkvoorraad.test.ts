@@ -6,6 +6,7 @@ import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import type { MeldingGegevens } from './poorten.js';
 import { TEAMWERKVOORRAAD_VELDEN, TeamwerkvoorraadBekijken } from './teamwerkvoorraad-bekijken.js';
 import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
+import { geenOpenKennisgevingen } from './open-kennisgevingen.testhulp.js';
 
 // R-027 De beslistermijn in werkvoorraad en teamwerkvoorraad (docs/context/wmo-aanvraag/regels.md; besluit 8 van
 // briefing E). Concept-cases GC-141, GC-142, GC-143 en GC-157 (docs/context/wmo-aanvraag/golden-cases/). Gemeente
@@ -18,6 +19,7 @@ const d = kalenderdatum;
 
 const M1: MeldingGegevens = {
   id: 'M-1',
+  zaaknummer: '2027-000001',
   meldingsdatum: '2027-01-11',
   toegewezenAan: 'C-15',
   status: 'in behandeling',
@@ -27,6 +29,7 @@ const M1: MeldingGegevens = {
 };
 const M2: MeldingGegevens = {
   id: 'M-2',
+  zaaknummer: '2027-000002',
   meldingsdatum: '2027-01-18',
   toegewezenAan: 'C-15',
   status: 'in behandeling',
@@ -36,6 +39,7 @@ const M2: MeldingGegevens = {
 };
 const M3: MeldingGegevens = {
   id: 'M-3',
+  zaaknummer: '2027-000003',
   meldingsdatum: '2027-01-11',
   toegewezenAan: 'C-15',
   status: 'in behandeling',
@@ -62,15 +66,24 @@ function opzet(meldingen: MeldingGegevens[], eersteVerstrekking: string | null =
   return {
     audit,
     werkvoorraad: new WerkvoorraadBekijken(lezer, schrijver, vandaag),
-    teamwerkvoorraad: new TeamwerkvoorraadBekijken(teams, lezer, schrijver, vandaag),
+    teamwerkvoorraad: new TeamwerkvoorraadBekijken(
+      teams,
+      lezer,
+      schrijver,
+      vandaag,
+      geenOpenKennisgevingen,
+      () => '2027-02-09T09:00:00.000Z',
+    ),
     inzien: new MeldingInzien(lezer, schrijver, vandaag, {
       // Synthetische hulpvraag; in de lijsten mag ze niet voorkomen.
       inhoud: async () => ({
+        cliënt: null,
         reactietijden: [],
         correctietijden: [],
         documenttijden: [],
         hulpvraag: 'Synthetische hulpvraag',
         eersteVerstrekking,
+        toewijzingen: [],
         taken: [],
       }),
     }),
@@ -79,7 +92,13 @@ function opzet(meldingen: MeldingGegevens[], eersteVerstrekking: string | null =
 
 describe('R-027 de lopende termijn in de werkvoorraad', () => {
   it('alleen het detail geeft de aanvraagdatum vanaf de ontvangstdag, ook zonder berekenbare einddatum', async () => {
-    const ver = { ...M1, id: 'M-9', meldingsdatum: '2028-10-02', aanvraagdatum: '2028-12-20' };
+    const ver = {
+      ...M1,
+      id: 'M-9',
+      zaaknummer: '2027-000009',
+      meldingsdatum: '2028-10-02',
+      aanvraagdatum: '2028-12-20',
+    };
     const { inzien, werkvoorraad } = opzet([M1, M2, ver]);
     expect(await inzien.inzien(FATIMA, 'M-1', d('2027-02-07'))).toMatchObject({ aanvraagdatum: null });
     expect(await inzien.inzien(FATIMA, 'M-1', d('2027-02-08'))).toMatchObject({ aanvraagdatum: '2027-02-08' });
@@ -205,7 +224,13 @@ describe('R-027 de lopende termijn in de werkvoorraad', () => {
   });
 
   it('een beslistermijn die eindigt buiten de feestdagentabel: de naam wel, geen einddatum of status, onderaan', async () => {
-    const ver: MeldingGegevens = { ...M1, id: 'M-9', meldingsdatum: '2028-10-02', aanvraagdatum: '2028-12-20' };
+    const ver: MeldingGegevens = {
+      ...M1,
+      id: 'M-9',
+      zaaknummer: '2027-000009',
+      meldingsdatum: '2028-10-02',
+      aanvraagdatum: '2028-12-20',
+    };
     const { werkvoorraad } = opzet([ver, M2]);
 
     const lijst = (await werkvoorraad.voor(FATIMA, d('2028-12-21'))).meldingen;

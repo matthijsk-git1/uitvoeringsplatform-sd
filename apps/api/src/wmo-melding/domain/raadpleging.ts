@@ -95,6 +95,17 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   'jeugd werk verdelen': 'een aanvraag voor jeugdhulp aan een consulent toewijzen, zonder de inhoud',
   'jeugdbesluit nemen': 'een besluit over jeugdhulp nemen',
   'jeugdhulp laten leveren': 'de aanbieder laten weten welke jeugdhulp is toegekend',
+  // De doelen van de medewerkers van Inkomen (R-072 van inkomen). [P] Idem. De Wmo ziet deze regels niet: de database houdt ze apart
+  // (ADR-0050, migratie 0086).
+  'bijstand aanvragen': 'bijzondere bijstand aanvragen',
+  'bijstand zaak volgen': 'uw eigen aanvragen bijzondere bijstand volgen',
+  'bijstand beoordelen': 'een aanvraag voor bijzondere bijstand beoordelen',
+  'inkomen werk verdelen': 'een aanvraag voor bijzondere bijstand aan een consulent toewijzen, zonder de inhoud',
+  'inkomensbesluit nemen': 'een besluit over bijzondere bijstand nemen',
+  'bijstand betalen': 'bijzondere bijstand betalen',
+  'bewaartermijn inkomen bewaken':
+    'nagaan of de bewaartermijn van een dossier bijzondere bijstand voorbij is, zonder de inhoud',
+  'berekeningen narekenen': 'nagaan of een berekening van bijzondere bijstand nog klopt',
   // De doelen van beheer (R-023, ADR-0035, BH7). Voorstel van spoor 9; Matthijs stelt de teksten vast (WZ9). De
   // regels van `toegang inrichten` gaan over teams en medewerkers en zijn niet naar een inwoner te herleiden.
   'toegang inrichten': 'vastleggen welke medewerkers in welk team werken',
@@ -160,6 +171,9 @@ export function isGetoond(spoor: Auditspoor, zelf: Zelf): boolean {
   if (spoor.handeling.endsWith(' geweigerd') || spoor.handeling.endsWith(' bezet')) return false;
   // Een poging die mislukte (een transportfout, R-033): er is niets verstrekt.
   if (spoor.handeling.endsWith(' mislukt')) return false;
+  // Het begin van een poging (AUD-044): dezelfde verstrekking staat er al als ze lukte. [P] Bleef de uitkomst onbekend, dan staat de
+  // verstrekking er zodra de verzender hetzelfde bericht weer aanbood en de aanbieder het aannam.
+  if (spoor.handeling === `${VERSTREKKEN_AAN_AANBIEDER} begonnen`) return false;
   if (isEigen(spoor, zelf)) return false;
   if (spoor.objecttype === 'database') return false;
   if (spoor.rolInZaak === 'melder namens') return false;

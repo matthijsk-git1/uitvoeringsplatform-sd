@@ -22,6 +22,7 @@ describe('mijn zaken (P3)', () => {
       status: 200,
       lichaam: {
         id: 'M-1',
+        zaaknummer: '2026-000001',
         meldingsdatum: '2026-10-20',
         status: 'in behandeling',
         onderzoekstermijn: {
@@ -38,6 +39,7 @@ describe('mijn zaken (P3)', () => {
     render(<App />);
 
     expect(await screen.findByRole('heading', { name: 'Melding van 20 oktober 2026' })).toBeTruthy();
+    expect(screen.getByText('2026-000001')).toBeTruthy();
     expect(screen.getByText('Het onderzoek moet uiterlijk op 1 december 2026 klaar zijn.')).toBeTruthy();
     expect(screen.getByText('Synthetische hulpvraag')).toBeTruthy();
     expect(screen.getByText('Er is nog geen verslag.')).toBeTruthy();
@@ -50,6 +52,7 @@ describe('mijn zaken (P3)', () => {
       status: 200,
       lichaam: {
         id: 'M-1',
+        zaaknummer: '2026-000001',
         meldingsdatum: '2026-10-20',
         status: 'in behandeling',
         onderzoekstermijn: { einddatum: '2026-12-01', uitleg: 'x' },
@@ -74,6 +77,7 @@ describe('mijn zaken (P3)', () => {
       status: 200,
       lichaam: {
         id: 'M-1',
+        zaaknummer: '2026-000001',
         meldingsdatum: '2026-11-20',
         status: 'in behandeling',
         onderzoekstermijn: { einddatum: '2027-01-04', uitleg: 'x' },
@@ -105,7 +109,10 @@ describe('mijn zaken (P3)', () => {
     expect(screen.getByText('Uw persoonlijk plan is ontvangen op 1 december 2026.')).toBeTruthy();
     const post = bff.verzoeken.find((v) => v.methode === 'POST');
     expect(post?.headers.get('X-Werkplek')).toBe('1');
-    expect(JSON.parse(post?.lichaam ?? '')).toEqual({ inhoud: btoa('%PDF-1.7 synthetisch') });
+    expect(JSON.parse(post?.lichaam ?? '')).toEqual({
+      inhoud: btoa('%PDF-1.7 synthetisch'),
+      inzending: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,
+    });
   });
 
   it('persoonlijk plan: een bestand van het verkeerde type geeft een foutmelding bij het veld', async () => {
@@ -114,6 +121,7 @@ describe('mijn zaken (P3)', () => {
       status: 200,
       lichaam: {
         id: 'M-1',
+        zaaknummer: '2026-000001',
         meldingsdatum: '2026-11-20',
         status: 'nieuw',
         onderzoekstermijn: { einddatum: '2027-01-04', uitleg: 'x' },
@@ -143,6 +151,7 @@ describe('mijn zaken (P3)', () => {
       status: 200,
       lichaam: {
         id: 'M-1',
+        zaaknummer: '2026-000001',
         meldingsdatum: '2026-10-20',
         status: 'nieuw',
         onderzoekstermijn: { einddatum: '2026-12-01', uitleg: 'x' },
@@ -165,6 +174,7 @@ describe('mijn zaken (P3)', () => {
       status: 200,
       lichaam: {
         id: 'M-1',
+        zaaknummer: '2026-000001',
         meldingsdatum: '2026-09-28',
         status: 'in behandeling',
         onderzoekstermijn: { einddatum: '2026-11-09', uitleg: 'Synthetische uitleg.' },
@@ -209,6 +219,7 @@ describe('even bezet (503)', () => {
       status: 200,
       lichaam: {
         id: 'M-1',
+        zaaknummer: '2026-000001',
         meldingsdatum: '2026-11-20',
         status: 'in behandeling',
         onderzoekstermijn: { einddatum: '2027-01-04', uitleg: 'x' },

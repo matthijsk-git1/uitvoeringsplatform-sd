@@ -215,7 +215,8 @@ describe('de andere schermen na het intrekken (R-049)', () => {
     bff.routes[ZAAK] = ok({ ...jeugdzaakIngetrokken, woonplaats: jeugdzaak.woonplaats });
     open();
 
-    expect(await screen.findByText('Niet vastgelegd.')).toBeTruthy();
+    await screen.findByRole('region', { name: 'Aanvraag' });
+    expect(screen.queryByRole('region', { name: 'Eerst nodig' })).toBeNull();
     expect(screen.queryByText(/kan het besluit niet worden aangeboden/)).toBeNull();
   });
 });

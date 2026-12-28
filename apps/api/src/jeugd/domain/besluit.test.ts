@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
@@ -11,6 +12,7 @@ import {
   ontbreektInBesluit,
   redenNietVaststellen,
   standVanBesluit,
+  toetsTerugstuurreden,
   stelBesluitOp,
   toetsBesluitinvoer,
   toetsVerzenddag,
@@ -61,6 +63,8 @@ describe('de invoer van het concept', () => {
     [{ motivering: 'x'.repeat(MOTIVERING_MAX + 1) }, 'motivering te lang'],
     [{ ingangsdatum: '2027-02-30' }, 'ingangsdatum is geen datum'],
     [{ einddatum: 'morgen' }, 'einddatum is geen datum'],
+    [{ ingangsdatum: '0000-01-01' }, 'ingangsdatum is geen datum'],
+    [{ ingangsdatum: '', einddatum: '0027-09-30' }, 'einddatum voor 2015'],
     [{ einddatum: '2027-03-31' }, 'einddatum voor de ingangsdatum'],
     [{ omvang: { volume: 0 } }, 'volume is geen positief geheel getal'],
     [{ omvang: { volume: 1.5 } }, 'volume is geen positief geheel getal'],
@@ -72,20 +76,46 @@ describe('de invoer van het concept', () => {
   });
 });
 
+it('GC-219: een ingangsdatum met het jaartal 0027 of 2014 kan niet; de eerste dag van de Jeugdwet wel', () => {
+  expect(fout({ ingangsdatum: '0027-01-04' })).toBe('ingangsdatum voor 2015');
+  expect(fout({ ingangsdatum: '2014-12-31' })).toBe('ingangsdatum voor 2015');
+  expect(fout({ ingangsdatum: '2015-01-01' })).toBeNull();
+});
+
 describe('de stand', () => {
-  const NIETS = { versie: 0, aangeboden: false, vastgesteld: false, bekendgemaakt: false, ingetrokken: false };
+  const NIETS = {
+    versie: 0,
+    aangeboden: false,
+    teruggestuurd: false,
+    vastgesteld: false,
+    bekendgemaakt: false,
+    ingetrokken: false,
+  };
 
   it.each([
     [{}, 'geen concept'],
     [{ versie: 2 }, 'concept'],
     [{ versie: 2, aangeboden: true }, 'wacht op vaststellen'],
+    [{ versie: 2, aangeboden: true, teruggestuurd: true }, 'teruggestuurd'],
+    // De gemeente wijzigde daarna ook nog wie er ondertekent: teruggestuurd blijft teruggestuurd.
+    [{ versie: 2, teruggestuurd: true }, 'teruggestuurd'],
     [{ versie: 2, aangeboden: true, vastgesteld: true }, 'vastgesteld, nog te versturen'],
     [{ versie: 2, aangeboden: true, vastgesteld: true, bekendgemaakt: true }, 'bekendgemaakt'],
     // R-049: ingetrokken gaat voor elk concept, ook als het al was aangeboden.
     [{ ingetrokken: true }, 'ingetrokken'],
     [{ versie: 2, aangeboden: true, ingetrokken: true }, 'ingetrokken'],
+    [{ versie: 2, aangeboden: true, teruggestuurd: true, ingetrokken: true }, 'ingetrokken'],
   ] as const)('%j is "%s"', (verloop, stand) => {
     expect(standVanBesluit({ ...NIETS, ...verloop })).toBe(stand);
+  });
+});
+
+describe('de reden van terugsturen', () => {
+  it('is verplicht en hoogstens 2000 tekens, zonder witruimte eromheen', () => {
+    expect(toetsTerugstuurreden('  Leg uit waarom.\n')).toEqual({ geldig: true, reden: 'Leg uit waarom.' });
+    expect(toetsTerugstuurreden(' \n ')).toEqual({ geldig: false, fout: 'reden ontbreekt' });
+    expect(toetsTerugstuurreden('x'.repeat(2000))).toMatchObject({ geldig: true });
+    expect(toetsTerugstuurreden('x'.repeat(2001))).toEqual({ geldig: false, fout: 'reden te lang' });
   });
 });
 
@@ -190,6 +220,18 @@ describe('de tekst van het besluit', () => {
       mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)',
     });
     expect(Object.keys(besluit ?? {}).sort()).toEqual([...JEUGDBESLUIT_VELDEN].sort());
+  });
+
+  // Uit een oud besluit is met de sjabloonversie terug te vinden welke vaste tekst toen gold (AUD-073). Faalt deze test, dan is de tekst
+  // veranderd: geef SJABLOONVERSIE een nieuwe waarde en zet die er hier bij. Een bestaande regel verandert nooit.
+  it('verandert niet zonder een nieuwe sjabloonversie', () => {
+    const vastgelegd: Record<string, string> = { '2026-12': '521f56215896dba8' };
+    const { sjabloonversie = '', ...tekst } = stelBesluitOp(vast(), aanvraag, vol(), kalenderdatum('2027-03-15')) ?? {};
+    const controlegetal = createHash('sha256')
+      .update(JSON.stringify(Object.entries(tekst).sort()))
+      .digest('hex')
+      .slice(0, 16);
+    expect(controlegetal).toBe(vastgelegd[sjabloonversie]);
   });
 
   it('per post later bekendgemaakt: dezelfde tekst en dagtekening, met de termijn vanaf die latere dag', () => {

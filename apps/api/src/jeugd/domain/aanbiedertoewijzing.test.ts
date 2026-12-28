@@ -8,12 +8,14 @@ import {
   isNieuweReden,
   maakAanbiedertoewijzing,
   magOpnieuwVersturen,
+  magZelfAfronden,
   openToewijzingstaak,
   REDENEN_DIE_VANZELF_VERDWIJNEN,
   type PersoonVoorBericht,
   redenZonderBericht,
   standVanToewijzing,
   stelToewijzingsberichtOp,
+  TOEWIJZINGSREDENEN,
   type Toewijzingsreden,
   type Toewijzingstaak,
 } from './aanbiedertoewijzing.js';
@@ -180,6 +182,8 @@ const bericht = (id: string, anders: Partial<BerichtMetVerloop> = {}): BerichtMe
   id,
   aangenomen: false,
   laatstePogingOp: null,
+  uitkomstOnbekendOp: null,
+  ingetrokken: false,
   retour: null,
   ...anders,
 });
@@ -200,6 +204,7 @@ describe('de stand (R-045)', () => {
     ['geen bericht', [], []],
     ['klaargezet', [bericht('JU-1')], []],
     ['klaargezet', [bericht('JU-1', { laatstePogingOp: OP })], [taak('1', 'JU-1', 'niet verzonden')]],
+    ['ingetrokken', [bericht('JU-1', { ingetrokken: true })], [taak('1', 'JU-1', 'gezagsdrager veranderd')]],
     ['verzonden', [bericht('JU-1', weg)], []],
     ['uitgebleven', [bericht('JU-1', weg)], [taak('1', 'JU-1', 'uitgebleven')]],
     ['geaccepteerd', [bericht('JU-1', { ...weg, retour: GOED })], [taak('1', 'JU-1', 'uitgebleven')]],
@@ -234,6 +239,10 @@ describe('de open taak', () => {
     expect(open([bericht('JU-1', { ...weg, laatstePogingOp: LATER })], taken, ['1'])).toBeNull();
   });
 
+  it.each(REDENEN_DIE_VANZELF_VERDWIJNEN)('is weg zodra de consulent het bericht introk (AUD-027): %s', (reden) => {
+    expect(open([bericht('JU-1', { ingetrokken: true })], [taak('1', 'JU-1', reden)], ['1'])).toBeNull();
+  });
+
   it('vervalt vanzelf bij een nieuwer bericht, of als het alsnog goed kwam', () => {
     expect(open([bericht('JU-1')], [taak('1', null, 'contactgegeven beoordelen')])).toBeNull();
     expect(open([bericht('JU-1', weg), bericht('JU-2')], [taak('1', 'JU-1', 'afgekeurd')])).toBeNull();
@@ -249,6 +258,16 @@ describe('de open taak', () => {
     );
     expect(open([bericht('JU-1', { laatstePogingOp: LATER })], taken)).toBeNull();
   });
+
+  it.each(REDENEN_DIE_VANZELF_VERDWIJNEN)(
+    'vervalt als het bericht is aangenomen, ook in een ronde van eerder: %s',
+    (reden) => {
+      // Twee verzenders: de ronde die het bericht verstuurde, begon vóór de ronde die de taak maakte (AUD-027).
+      expect(
+        open([bericht('JU-1', { ...weg, laatstePogingOp: '2027-03-15T09:00:00.000Z' })], [taak('1', 'JU-1', reden)]),
+      ).toBe(null);
+    },
+  );
 
   it('dezelfde reden nog een keer is geen nieuwe taak, een andere of een nieuwe aanleiding wel', () => {
     const taken = [taak('1', 'JU-1', 'bron niet bereikbaar')];
@@ -270,7 +289,12 @@ describe('de open taak', () => {
     expect(magOpnieuwVersturen(taak('1', null, reden))).toBe(mag);
   });
 
-  it('zonder open taak is er niets te versturen', () => {
+  it.each(TOEWIJZINGSREDENEN)('zelf afronden bij "%s": alleen zolang het bericht nog wacht', (reden) => {
+    expect(magZelfAfronden(taak('1', 'JU-1', reden))).toBe(REDENEN_DIE_VANZELF_VERDWIJNEN.some((r) => r === reden));
+  });
+
+  it('zonder open taak is er niets te versturen en niets af te ronden', () => {
     expect(magOpnieuwVersturen(null)).toBe(false);
+    expect(magZelfAfronden(null)).toBe(false);
   });
 });

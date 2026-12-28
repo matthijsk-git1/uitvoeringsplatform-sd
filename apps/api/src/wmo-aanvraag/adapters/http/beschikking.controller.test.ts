@@ -24,6 +24,7 @@ import { BeschikkingVoorbereiden } from '../../application/beschikking-voorberei
 import type { Beschikkingtransacties } from '../../application/beschikkingopslag.js';
 import { Besluiten } from '../../application/besluiten.js';
 import { GeheugenAanvraagopslag } from '../../application/geheugen-aanvraagopslag.testhulp.js';
+import { ToewijzingBijBekendmaken } from '../../application/toewijzing-bij-bekendmaken.js';
 import { BeschikkingVaststellen } from '../../application/vaststellen.js';
 import { ToewijzingOpnieuwVersturen } from '../../application/opnieuw-versturen.js';
 import { BeschikkingController, BesluitenController, ToewijzingController } from './beschikking.controller.js';
@@ -60,7 +61,14 @@ const FORMAAT = {
 @Module({
   controllers: [BeschikkingController, BesluitenController, ToewijzingController],
   providers: [
-    { provide: BeschikkingVoorbereiden, useValue: new BeschikkingVoorbereiden(perGemeente, () => NU) },
+    {
+      provide: BeschikkingVoorbereiden,
+      useValue: new BeschikkingVoorbereiden(
+        perGemeente,
+        () => NU,
+        new ToewijzingBijBekendmaken(() => 'TW-1', BRP, FORMAAT),
+      ),
+    },
     { provide: Besluiten, useValue: new Besluiten(perGemeente, () => NU) },
     {
       provide: BeschikkingVaststellen,
@@ -68,6 +76,7 @@ const FORMAAT = {
         perGemeente,
         () => NU,
         () => 'BER-1',
+        'proefversie',
         BRP,
         FORMAAT,
       ),
@@ -142,10 +151,12 @@ beforeEach(() => {
     functie: 'teammanager Wmo',
     mandaatbesluit: 'Mandaatbesluit (synthetisch)',
     gemeentecode: '0518',
+    voorbereiderMagVaststellen: false,
   };
   opslag.meldingen = [
     {
       id: 'M-1',
+      zaaknummer: '2027-000001',
       meldingsdatum: '2027-01-11',
       toegewezenAan: 'u-fatima',
       status: 'in behandeling',
@@ -448,6 +459,7 @@ describe('de lijst Besluiten en de toets over HTTP (R-029, PL6)', () => {
         {
           aanvraag: 'A-1',
           melding: 'M-1',
+          zaaknummer: '2027-000001',
           voorziening: 'begeleiding',
           uitersteDatum: '2027-02-22',
           stand: 'wacht op toets',
@@ -632,6 +644,7 @@ describe('vaststellen en bekendmaken over HTTP (R-030)', () => {
     expect(await antwoord.json()).toEqual({
       aanvraag: 'A-1',
       melding: 'M-1',
+      zaaknummer: '2027-000001',
       stand: 'bekendgemaakt',
       dagtekening: '2027-02-09',
       bekendgemaaktOp: NU,

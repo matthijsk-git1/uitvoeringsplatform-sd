@@ -1,0 +1,25 @@
+{
+  "normen": [
+    {
+      "naam": "norm alleenstaande",
+      "waarde": 144805,
+      "geldtVan": "2027-01-01",
+      "geldtTotEnMet": "2027-06-30",
+      "bron": "B-076"
+    },
+    {
+      "naam": "vermogensgrens alleenstaande",
+      "waarde": 826500,
+      "geldtVan": "2027-01-01",
+      "geldtTotEnMet": "2027-06-30",
+      "bron": "B-076"
+    },
+    {
+      "naam": "drempelbedrag",
+      "waarde": 18100,
+      "geldtVan": "2027-01-01",
+      "geldtTotEnMet": "2027-06-30",
+      "bron": "B-076"
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import {
   takenNietVerzonden,
   takenVanElkeSoort,
 } from '../../../apps/werkplek/src/voorbeelden/taken.ts';
+import { verhuisd } from '../../../apps/werkplek/src/voorbeelden/vergelijking.ts';
 import { ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
 // Mijn taken (W7): de open taken van de meldingen die aan jou zijn toegewezen, met soort, melding, aanleiding en sinds
@@ -22,6 +23,19 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('table', { name: /^Mijn taken/ }),
     },
     {
+      naam: 'dubbele-persoon-beoordelen',
+      beschrijving:
+        'Een mogelijke dubbele persoon beoordelen: alleen wat gelijk is en wat verschilt, geen gegevens (R-006)',
+      adres: `/taken?peildatum=${PEILDATUM}`,
+      bff: {
+        'GET /api/taken': ok(takenVanElkeSoort),
+        'GET /api/meldingen/M-3/taken/T-2/vergelijking': ok(verhuisd),
+      },
+      handeling: (pagina) =>
+        pagina.getByRole('button', { name: 'Mogelijke dubbele persoon bij melding 2026-000003 beoordelen' }).click(),
+      klaar: (pagina) => pagina.getByRole('group', { name: 'Waarom is het iemand anders?' }),
+    },
+    {
       naam: 'overdracht-afgehandeld',
       beschrijving: 'Na het afhandelen van de overdracht: de bevestiging en de lijst zonder die taak',
       adres: `/taken?peildatum=${PEILDATUM}`,
@@ -35,9 +49,9 @@ export const scherm: Scherm = {
         'POST /api/meldingen/M-1/taken/T-1/afhandelen': ok({ taak: 'T-1', status: 'afgehandeld' }),
       },
       handeling: async (pagina) => {
-        await pagina.getByRole('button', { name: /^Overdracht van melding M-1 .* afhandelen$/ }).click();
+        await pagina.getByRole('button', { name: /^Overdracht van melding 2026-000001 .* afhandelen$/ }).click();
       },
-      klaar: (pagina) => pagina.getByRole('status').getByText('De overdracht van melding M-1 is afgehandeld.'),
+      klaar: (pagina) => pagina.getByRole('status').getByText('De overdracht van melding 2026-000001 is afgehandeld.'),
     },
     {
       naam: 'retourbericht',
@@ -52,7 +66,7 @@ export const scherm: Scherm = {
         'Een taak retourbericht omdat het versturen steeds mislukt: geen Opnieuw versturen, wel afhandelen (R-032)',
       adres: `/taken?peildatum=${PEILDATUM}`,
       bff: { 'GET /api/taken': ok(takenNietVerzonden) },
-      klaar: (pagina) => pagina.getByRole('button', { name: /^Taak afhandelen bij melding M-4/ }),
+      klaar: (pagina) => pagina.getByRole('button', { name: /^Taak afhandelen bij melding 2026-000004/ }),
     },
     {
       naam: 'niet-verzonden-afhandelen',
@@ -60,7 +74,7 @@ export const scherm: Scherm = {
       adres: `/taken?peildatum=${PEILDATUM}`,
       bff: { 'GET /api/taken': ok(takenNietVerzonden) },
       handeling: async (pagina) => {
-        await pagina.getByRole('button', { name: /^Taak afhandelen bij melding M-4/ }).click();
+        await pagina.getByRole('button', { name: /^Taak afhandelen bij melding 2026-000004/ }).click();
       },
       klaar: (pagina) => pagina.getByRole('textbox', { name: 'Reden' }),
     },
@@ -82,7 +96,7 @@ export const scherm: Scherm = {
         }),
       },
       handeling: async (pagina) => {
-        await pagina.getByRole('button', { name: /^Toewijzing van melding M-1 opnieuw versturen/ }).click();
+        await pagina.getByRole('button', { name: /^Toewijzing van melding 2026-000001 opnieuw versturen/ }).click();
       },
       klaar: (pagina) => pagina.getByRole('status').getByText(/wordt opnieuw naar de aanbieder verstuurd/),
     },
@@ -94,7 +108,9 @@ export const scherm: Scherm = {
       bff: { 'GET /api/taken': ok(takenMetRetourbericht) },
       handeling: async (pagina) => {
         await pagina
-          .getByRole('button', { name: /^Niet opnieuw versturen: taak bij melding M-1 afhandelen met een reden$/ })
+          .getByRole('button', {
+            name: /^Niet opnieuw versturen: taak bij melding 2026-000001 afhandelen met een reden$/,
+          })
           .click();
       },
       klaar: (pagina) => pagina.getByRole('textbox', { name: 'Reden' }),
@@ -106,7 +122,9 @@ export const scherm: Scherm = {
       bff: { 'GET /api/taken': ok(takenMetRetourbericht) },
       handeling: async (pagina) => {
         await pagina
-          .getByRole('button', { name: /^Niet opnieuw versturen: taak bij melding M-1 afhandelen met een reden$/ })
+          .getByRole('button', {
+            name: /^Niet opnieuw versturen: taak bij melding 2026-000001 afhandelen met een reden$/,
+          })
           .click();
         await pagina.getByRole('button', { name: 'Taak afhandelen' }).click();
       },
@@ -131,7 +149,9 @@ export const scherm: Scherm = {
       },
       handeling: async (pagina) => {
         await pagina
-          .getByRole('button', { name: /^Niet opnieuw versturen: taak bij melding M-1 afhandelen met een reden$/ })
+          .getByRole('button', {
+            name: /^Niet opnieuw versturen: taak bij melding 2026-000001 afhandelen met een reden$/,
+          })
           .click();
         await pagina.getByRole('textbox', { name: 'Reden' }).fill('Synthetische reden: de zorg is anders geregeld.');
         await pagina.getByRole('button', { name: 'Taak afhandelen' }).click();

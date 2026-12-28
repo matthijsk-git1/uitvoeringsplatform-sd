@@ -13,6 +13,13 @@ export const PEILDATUM = '2026-11-16';
 
 export const url = (pad: string): string => new URL(pad, omgeving('WERKPLEK_URL')).href;
 
+/**
+ * Zoekt in een werkvoorraad op zaaknummer. Na eerdere runs en scenario's kan de lijst langer zijn dan één pagina
+ * (vijftien regels), en staat een zaak van deze run niet vanzelf in beeld (LES-0011).
+ */
+export const zoekZaak = (pagina: Page, nummer: string): Promise<void> =>
+  pagina.getByRole('searchbox', { name: 'Zoek op zaaknummer' }).fill(nummer);
+
 /** Met welke rollen een scherm wordt bekeken; `anoniem` is zonder sessie. */
 export type Gebruiker =
   | 'anoniem'
@@ -22,7 +29,11 @@ export type Gebruiker =
   | 'beheerder'
   | 'jeugdconsulent'
   | 'jeugdteamleider'
-  | 'jeugdbesluitvormer';
+  | 'jeugdbesluitvormer'
+  | 'inkomensconsulent'
+  | 'inkomensteamleider'
+  | 'inkomensbesluitvormer'
+  | 'uitkeringsadministrateur';
 
 interface Testgebruiker {
   naam: string;
@@ -45,6 +56,11 @@ export const TESTGEBRUIKERS = {
   jeugdconsulent: { naam: 'Jasmijn', gemeente: 'Vlietdorp' },
   jeugdteamleider: { naam: 'Joost', gemeente: 'Vlietdorp' },
   jeugdbesluitvormer: { naam: 'Jamila', gemeente: 'Vlietdorp' },
+  // De medewerkers van Inkomen in Vlietdorp, elk met alleen de eigen rol (R-072 van inkomen, ADR-0050).
+  inkomensconsulent: { naam: 'Ivo', gemeente: 'Vlietdorp' },
+  inkomensteamleider: { naam: 'Imke', gemeente: 'Vlietdorp' },
+  inkomensbesluitvormer: { naam: 'Ines', gemeente: 'Vlietdorp' },
+  uitkeringsadministrateur: { naam: 'Udo', gemeente: 'Vlietdorp' },
 } as const satisfies Record<Exclude<Gebruiker, 'anoniem'>, Testgebruiker>;
 
 /**

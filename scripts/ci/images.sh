@@ -36,11 +36,15 @@ trap opruimen EXIT
 bash scripts/ci/iwmo-xsd.sh
 bash scripts/ci/ijw-xsd.sh
 
+# De commit van dit image, met `-gewijzigd` als er in de werkmap iets anders staat: de API legt hem vast bij elk besluit (ADR-0037, aanvulling
+# 2026-12-25).
+versie="$(git describe --always --dirty=-gewijzigd --abbrev=40 --exclude '*')"
+
 mkdir -p "$werk/images"
 for app in api bff werkplek portaal; do
   image="$prefix/$app:$tag"
   echo "== $image bouwen"
-  docker build --quiet -f infra/images/Dockerfile --target "$app" -t "$image" .
+  docker build --quiet -f infra/images/Dockerfile --target "$app" --build-arg "PROGRAMMAVERSIE=$versie" -t "$image" .
   # Via een tar-bestand, zodat Trivy de Docker-socket niet nodig heeft.
   docker save -o "$werk/images/$app.tar" "$image"
 
@@ -60,6 +64,13 @@ for app in api bff; do
   versies+=("$app=$(docker run --rm --entrypoint /nodejs/bin/node "$prefix/$app:$tag" --version)")
 done
 node scripts/ci/controleer-node-versie.mjs "${versies[@]}"
+
+echo "== De programmaversie in het image van de API"
+gevonden="$(docker run --rm --entrypoint /nodejs/bin/node "$prefix/api:$tag" --print process.env.PROGRAMMAVERSIE)"
+if [ "$gevonden" != "$versie" ]; then
+  echo "FOUT: het image van de API zegt versie ${gevonden:-niets}, verwacht $versie" >&2
+  exit 1
+fi
 
 echo; echo "Images gebouwd en gescand."
 if [ -n "${SBOM_MAP:-}" ]; then echo "SBOM's in $SBOM_MAP."; fi

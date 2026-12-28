@@ -91,6 +91,9 @@ const VAN_0038: Record<string, string> = {
   vernietigingsverklaring: 'SI',
 };
 
+/** Het recht van migratie 0069: tot en met wanneer een voorziening is toegekend (AUD-085). */
+const KOLOMMEN_VAN_0069: Record<string, string> = { toewijzing_aanbieder: 'einddatum' };
+
 /** De rechten van migratie 0059: de dag waarop een beschikking per post is bekendgemaakt. */
 const VAN_0059: Record<string, string> = { beschikking_verzending: 'D' };
 const KOLOMMEN_VAN_0059: Record<string, string> = {
@@ -101,6 +104,14 @@ const KOLOMMEN_VAN_0059: Record<string, string> = {
 /** De rechten van migratie 0061: de intrekking van een aanvraag, die de vernietiger met de zaak verwijdert. */
 const VAN_0061: Record<string, string> = { aanvraagintrekking: 'D' };
 const KOLOMMEN_VAN_0061: Record<string, string> = { aanvraagintrekking: 'aanvraag' };
+
+/** De tabellen van Inkomen en van een betaling: de rechten van migratie 0114, met een eigen test. Hier telt alleen de rest. */
+const zonderInkomen = (rechten: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(rechten).filter(
+      ([tabel]) => !/^(inkomen|betaal|betaling_|gevonden_betaling|gesloten_inkomen)/.test(tabel),
+    ),
+  );
 
 /** Per tabel de kolommen die de vernietiger mag lezen zonder de hele tabel te mogen lezen. */
 const LEESBARE_KOLOMMEN: Record<string, string> = {
@@ -137,7 +148,7 @@ const LEESBARE_KOLOMMEN: Record<string, string> = {
   teamlid: 'rol,team',
   toets: 'aanvraag',
   toewijzing: 'melding',
-  toewijzing_aanbieder: 'id,melding',
+  toewijzing_aanbieder: 'einddatum,id,melding',
   uitgaand_bericht: 'id,toewijzing',
   versieonderwerp: 'verslag',
   verslag: 'id,melding',
@@ -159,7 +170,7 @@ async function tabelrechten(trx: Transaction<Schema>, rol: string): Promise<Reco
 
 /**
  * Per tabel de kolommen met dit recht voor de rol, waar ze het recht niet op de hele tabel heeft. Zonder de tabellen van
- * Jeugd: die rechten zijn van migratie 0045, en haar test toetst ze.
+ * Jeugd en Inkomen: die rechten zijn van migratie 0045, 0089 en 0098, en hun tests toetsen ze.
  */
 async function kolomrechten(trx: Transaction<Schema>, rol: string, recht: string): Promise<Record<string, string>> {
   const { rows } = await sql<{ tabel: string; kolommen: string }>`
@@ -167,7 +178,8 @@ async function kolomrechten(trx: Transaction<Schema>, rol: string, recht: string
     from pg_class c
     join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
     where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
-      and c.relname not like 'jeugd%'
+      and c.relname not like 'jeugd%' and c.relname not like 'inkomen%'
+      and c.relname not like 'draagkracht%'
       and not has_table_privilege(${rol}, c.oid, ${recht})
       and has_column_privilege(${rol}, c.oid, a.attnum, ${recht})
     group by c.relname`.execute(trx);
@@ -201,13 +213,13 @@ describe('migratie 0039: wat de vernietiger mag', () => {
         ...VAN_0061,
       };
 
-      expect(await tabelrechten(trx, ROL)).toEqual(verwacht);
+      expect(zonderInkomen(await tabelrechten(trx, ROL))).toEqual(verwacht);
     });
   });
 
   it('lezen alleen de kolommen waarop ze zoekt: geen hulpvraag, geen naam, geen BSN, geen adres, geen actor', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      expect(await kolomrechten(trx, ROL, 'SELECT')).toEqual(LEESBARE_KOLOMMEN);
+      expect(zonderInkomen(await kolomrechten(trx, ROL, 'SELECT'))).toEqual(LEESBARE_KOLOMMEN);
     });
   });
 
@@ -337,8 +349,12 @@ describe('migratie 0039: herhaalbaar (LES-0014)', () => {
 
       await m0039.down(trx);
       await m0039.down(trx);
-      expect(await tabelrechten(trx, ROL)).toEqual({ ...VAN_0038, ...VAN_0059, ...VAN_0061 });
-      expect(await kolomrechten(trx, ROL, 'SELECT')).toEqual({ ...KOLOMMEN_VAN_0059, ...KOLOMMEN_VAN_0061 });
+      expect(zonderInkomen(await tabelrechten(trx, ROL))).toEqual({ ...VAN_0038, ...VAN_0059, ...VAN_0061 });
+      expect(zonderInkomen(await kolomrechten(trx, ROL, 'SELECT'))).toEqual({
+        ...KOLOMMEN_VAN_0059,
+        ...KOLOMMEN_VAN_0061,
+        ...KOLOMMEN_VAN_0069,
+      });
       const { rows } = await sql<{ aantal: string }>`
         select count(*) as aantal from pg_proc where proname = 'vergrendel_melding_voor_vernietigen'`.execute(trx);
       expect(Number(rows[0]?.aantal)).toBe(0);

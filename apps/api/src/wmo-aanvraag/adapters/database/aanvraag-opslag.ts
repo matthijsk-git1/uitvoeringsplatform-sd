@@ -16,16 +16,17 @@ import type {
 } from '../../application/beschikkingopslag.js';
 import { WEGEN_BIJ_REGISTREREN, type Weg } from '../../domain/aanvraag.js';
 import type { Bekendmakingskanaal, Beschikkingtekst } from '../../domain/beschikking.js';
-import {
-  eenheidUitOpslag,
-  frequentieUitOpslag,
-  TOETSINSTELLINGEN,
-  type Besluitinrichting,
-  type Toetsinstelling,
-  type Toetsuitkomst,
-} from '../../domain/conceptbeschikking.js';
+import { eenheidUitOpslag, frequentieUitOpslag } from '../../domain/conceptbeschikking.js';
 import { INTREKWEGEN, type Intrekweg } from '../../../intrekking/domain/intrekking.js';
+import { vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
 import { standVan } from '../../../berichtenverkeer/domain/verzending.js';
+import {
+  aangebodenAanvragen,
+  alsUitkomst,
+  datumOfNull,
+  gemeenteinstelling,
+  inrichtingUit,
+} from './aangeboden-lezen.js';
 
 // De aanvraag, de conceptbeschikking en de toets in één transactie per gemeente (R-025, R-028, R-029; ADR-0037). De
 // app-rol voegt alleen toe (migraties 0029, 0054, 0059 en 0061); de stand wordt afgeleid in de applicatielaag. De
@@ -40,29 +41,6 @@ function alsWeg(waarde: string): Weg {
 }
 
 const tijdstip = (waarde: Date | null): string | null => (waarde === null ? null : new Date(waarde).toISOString());
-
-/** Zonder toets is het een aanbieding van vóór migratie 0066. */
-function inrichtingUit(r: {
-  toets: string | null;
-  functie: string | null;
-  mandaatbesluit: string | null;
-}): Besluitinrichting | null {
-  if (r.toets === null) return null;
-  return { toets: alsToetsinstelling(r.toets), functie: r.functie, mandaatbesluit: r.mandaatbesluit };
-}
-
-function alsToetsinstelling(waarde: string): Toetsinstelling {
-  const toets = TOETSINSTELLINGEN.find((t) => t === waarde);
-  if (toets === undefined) throw new Error('Onbekende instelling van de toets in de database');
-  return toets;
-}
-
-function alsUitkomst(waarde: string): Toetsuitkomst {
-  if (waarde !== 'goedgekeurd' && waarde !== 'teruggestuurd') throw new Error('Onbekende uitkomst van een toets');
-  return waarde;
-}
-
-const datumOfNull = (waarde: string | null) => (waarde === null ? null : kalenderdatum(waarde));
 
 interface AanvraagRij {
   id: string;
@@ -160,20 +138,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
       return rij && aanvraagUit(rij);
     },
     voorzieningen: () => trx.selectFrom('voorziening').select(['id', 'naam']).orderBy('naam').orderBy('id').execute(),
-    instelling: async () => {
-      const rij = await trx
-        .selectFrom('gemeente_instelling')
-        .select(['toets', 'functie', 'mandaatbesluit', 'gemeentecode'])
-        .executeTakeFirst();
-      return (
-        rij && {
-          toets: alsToetsinstelling(rij.toets),
-          functie: rij.functie,
-          mandaatbesluit: rij.mandaatbesluit,
-          gemeentecode: rij.gemeentecode,
-        }
-      );
-    },
+    instelling: () => gemeenteinstelling(trx),
     conceptversies: async (aanvraag) => {
       const rijen = await trx
         .selectFrom('conceptbeschikking')
@@ -287,50 +252,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
       // Een momentopname die deze code zelf schreef en die niemand verandert.
       (await trx.selectFrom('beschikking').select('inhoud').where('aanvraag', '=', aanvraag).executeTakeFirst())
         ?.inhoud as Beschikkingtekst | undefined,
-    naamVan: async (persoon) => {
-      const wie = await personenopslagIn(trx).wieIs(persoon);
-      return [wie?.voornamen, wie?.achternaam].filter(Boolean).join(' ');
-    },
-    // De lijst Besluiten (PL6): de aanvragen waarvan de laatste versie van het concept is aangeboden en die nog niet
-    // zijn vastgesteld of ingetrokken, met de uitkomst van de toets op die aanbieding. Eén query, zonder inhoud.
-    aangebodenAanvragen: async () => {
-      const rijen = await trx
-        .selectFrom('aanvraag as a')
-        .innerJoin('voorziening as v', 'v.id', 'a.voorziening')
-        .innerJoin('aanbieding as ab', 'ab.aanvraag', 'a.id')
-        .leftJoin('toets as t', (join) =>
-          join.onRef('t.aanvraag', '=', 'ab.aanvraag').onRef('t.volgnummer', '=', 'ab.volgnummer'),
-        )
-        .select(['a.id', 'a.melding', 'a.aanvraagdatum', 'v.naam', 't.uitkomst', 'ab.verslagversie'])
-        .select(['ab.toets', 'ab.functie', 'ab.mandaatbesluit'])
-        .where('ab.volgnummer', '=', (eb) =>
-          eb
-            .selectFrom('conceptbeschikking as c')
-            .select((e) => e.fn.max('c.volgnummer').as('laatste'))
-            .whereRef('c.aanvraag', '=', 'a.id'),
-        )
-        .where((eb) =>
-          eb.not(eb.exists(eb.selectFrom('beschikking as b').select('b.aanvraag').whereRef('b.aanvraag', '=', 'a.id'))),
-        )
-        .where((eb) =>
-          eb.not(
-            eb.exists(
-              eb.selectFrom('aanvraagintrekking as i').select('i.aanvraag').whereRef('i.aanvraag', '=', 'a.id'),
-            ),
-          ),
-        )
-        .orderBy('a.id')
-        .execute();
-      return rijen.map((r) => ({
-        aanvraag: r.id,
-        melding: r.melding,
-        voorziening: r.naam,
-        aanvraagdatum: kalenderdatum(r.aanvraagdatum),
-        uitkomst: r.uitkomst === null ? null : alsUitkomst(r.uitkomst),
-        verslagversie: r.verslagversie,
-        inrichting: inrichtingUit(r),
-      }));
-    },
+    wieIs: (persoon) => personenopslagIn(trx).wieIs(persoon),
+    aangebodenAanvragen: () => aangebodenAanvragen(trx),
     voegConceptversieToe: async (_melding, aanvraag, v) => {
       await trx
         .insertInto('conceptbeschikking')
@@ -392,6 +315,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           vastgesteld_op: b.vastgesteldOp,
           bekendgemaakt_op: b.bekendgemaaktOp,
           vastgesteld_door: b.vastgesteldDoor,
+          programmaversie: b.programmaversie,
+          rol: b.rol,
         })
         .execute();
     },
@@ -412,9 +337,18 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
         .selectFrom('voorziening_product as p')
         .innerJoin('aanbieder as a', 'a.id', 'p.aanbieder')
         .select(['p.aanbieder', 'a.agb_code', 'p.categorie', 'p.code'])
+        .select(['p.laatste_dag as product_stopt', 'a.laatste_dag as aanbieder_stopt'])
         .where('p.voorziening', '=', voorziening)
         .executeTakeFirst();
-      return rij && { aanbieder: rij.aanbieder, agbCode: rij.agb_code, categorie: rij.categorie, code: rij.code };
+      return (
+        rij && {
+          aanbieder: rij.aanbieder,
+          agbCode: rij.agb_code,
+          categorie: rij.categorie,
+          code: rij.code,
+          laatsteDag: vroegsteLaatsteDag(datumOfNull(rij.product_stopt), datumOfNull(rij.aanbieder_stopt)),
+        }
+      );
     },
     // De tabel `persoon` is van de module personen: via haar poort (ADR-0025, aanvulling 2026-10-27).
     bsnVan: async (persoon) => (await personenopslagIn(trx).bsnVan(persoon)) ?? undefined,
@@ -532,6 +466,12 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
                 .where('p.uitkomst', '=', 'aangenomen'),
             )
             .as('aangenomen'),
+          eb
+            .selectFrom('verzendpoging as p')
+            .select(({ fn }) => fn.max('p.tijdstip').as('op'))
+            .whereRef('p.bericht', '=', 'b.id')
+            .where('p.uitkomst', '=', 'onbekend')
+            .as('onbekend_op'),
         ])
         .where('b.toewijzing', '=', toewijzing)
         .orderBy('b.gemaakt_op')
@@ -545,6 +485,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           r.uitkomst === 'goedgekeurd' || r.uitkomst === 'afgekeurd' ? { uitkomst: r.uitkomst } : undefined,
         ),
         retourcodes: r.retourcodes ?? [],
+        uitkomstOnbekendOp: r.onbekend_op === null ? null : new Date(r.onbekend_op).toISOString(),
       }));
     },
     voegAanvraagToe: async (a) => {

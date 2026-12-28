@@ -8,6 +8,7 @@ import { CorrectieNietOvernemen, CorrectieVerwerken } from './correctie-afhandel
 import { CONCEPT_BIJGEWERKT, GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
 import { ConceptBijwerken, ConceptInzien } from './verslag-opstellen.js';
 import { VerslagVerstrekken } from './verslag-verstrekken.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 
 // Besluit B5 (docs/ontwerp/plan-achterstand-in-sporen.md, #257; ADR-0028, aanvulling 2026-12-04): verstrekken en
 // verwerken met het `bijgewerkt` van het concept zoals de consulent het zag. Is het concept daarna opgeslagen, in een
@@ -31,7 +32,14 @@ const invoer = (a: string) => zeven(a).map((o) => ({ letter: o.letter, inhoud: o
 function opzet() {
   const opslag = new GeheugenVerslagopslag();
   opslag.meldingen = [
-    { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    {
+      id: 'M-1',
+      zaaknummer: '2027-000001',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+    },
   ];
   opslag.cliënten.set('M-1', 'P-1');
   opslag.instemmingen.add('P-1');
@@ -173,7 +181,7 @@ describe('de route: 409 met de reden als veld, en zonder bijgewerkt 400 (ADR-002
   function controller(opslag: GeheugenVerslagopslag) {
     const nu = () => NU;
     return new VerslagController(
-      new ConceptInzien(opslag),
+      new ConceptInzien(opslag, () => kalenderdatum('2027-01-20')),
       new ConceptBijwerken(opslag, nu, () => 'V-1'),
       new VerslagVerstrekken(opslag, nu),
       new CorrectieVerwerken(opslag, nu),

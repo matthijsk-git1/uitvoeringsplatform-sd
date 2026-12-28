@@ -1,8 +1,16 @@
 import { z } from 'zod';
 import { CSRF, json } from './basis';
-import { type Herverdeelinvoer, type Herverdeling, stuurToewijzing } from './herverdelen';
+import {
+  type Herverdeelinvoer,
+  type Herverdeling,
+  stuurNaarTeam,
+  stuurToewijzing,
+  type Teamoverdracht,
+} from './herverdelen';
 import { intrekwegSchema } from './intrekking';
-import { collegaSchema } from './mijn-teams';
+import { anderTeamSchema, collegaSchema, type MijnTeams } from './mijn-teams';
+import { zaakverwijzingSchema } from './zaakverwijzing';
+import { haal } from '../sessie';
 
 // Jeugd in de werkplek (R-041 van jeugd, ADR-0042; de routes onder `/api/jeugd/`). De schema's volgen precies de vaste
 // velden van de API (`JEUGDWERK_VELDEN` en `JEUGDZAAK_VELDEN` in apps/api/src/jeugd/application/jeugdzaken-behandelen.ts,
@@ -19,13 +27,14 @@ export const BESLUITSTANDEN = [
   'geen concept',
   'concept',
   'wacht op vaststellen',
+  'teruggestuurd',
   'vastgesteld, nog te versturen',
   'bekendgemaakt',
   'ingetrokken',
 ] as const;
 export const besluitstandSchema = z.enum(BESLUITSTANDEN);
 /** Een taak over de toewijzing noemt meteen waarom (R-044 en R-045 van jeugd; `TOEWIJZINGSREDENEN` in de API). */
-const TOEWIJZINGSTAKEN = [
+export const TOEWIJZINGSTAKEN = [
   'toewijzing: afgekeurd',
   'toewijzing: uitgebleven',
   'toewijzing: contactgegeven beoordelen',
@@ -49,6 +58,7 @@ export const AF_TE_SLUITEN_TAKEN = [
 export const JEUGDTAKEN = [
   'andere ouder',
   'kind twaalf geworden',
+  'besluit teruggestuurd',
   'besluit opnieuw aanbieden',
   'besluit versturen',
   ...TAKEN_DIE_VANZELF_VERDWIJNEN,
@@ -69,15 +79,29 @@ export const WOONPLAATS_GRONDEN = [
   'werkelijk verblijf',
 ] as const;
 
+/** Hoe de beslistermijn ervoor staat (R-038 van jeugd); null als er geen loopt of de einddatum niet te berekenen is. */
+const lopendeTermijnSchema = z
+  .object({ status: z.enum(['ruim', 'let op', 'vandaag', 'verstreken']), resterendeDagen: z.number().int() })
+  .strict()
+  .nullable();
+
+/** Op wie een aanvraag wacht (R-041 van jeugd, AUD-065); de API leidt het af. */
+export const JEUGD_WACHT_OP = ['consulent', 'besluitvormer', 'aanbieder', 'teamleider'] as const;
+const wachtOpSchema = z.enum(JEUGD_WACHT_OP);
+
 const jeugdwerkregelSchema = z
   .object({
     id: z.string(),
+    /** Het nummer waaronder ouder en gemeente de zaak kennen (R-051 van wmo-melding); alleen om te tonen. */
+    zaaknummer: z.string(),
     datumVanOntvangst: z.string(),
     voorziening: z.string(),
     beslissing: beslissingSchema,
+    termijn: lopendeTermijnSchema,
     stand: standSchema,
     besluit: besluitstandSchema,
     taken: z.array(taakSchema),
+    wachtOp: wachtOpSchema,
   })
   .strict();
 export const jeugdwerkvoorraadSchema = z.array(jeugdwerkregelSchema);
@@ -148,7 +172,11 @@ export const TOEWIJZINGSSTANDEN = [
   'geaccepteerd',
   'afgekeurd',
   'uitgebleven',
+  'ingetrokken',
 ] as const;
+/** Hoe het met de hulp verder gaat als de toewijzing niet als bericht slaagde (`AFRONDINGSUITKOMSTEN` in de API). */
+export const AFRONDINGSUITKOMSTEN = ['hulp op een andere manier toegewezen', 'hulp gaat niet door', 'anders'] as const;
+export const TOELICHTING_MAX = 500;
 /** Waarom er een bericht aan de aanbieder is (R-044 en R-045 van jeugd). */
 export const BERICHTAANLEIDINGEN = ['bekendmaking', 'opnieuw versturen'] as const;
 const toewijzingsstandSchema = z.enum(TOEWIJZINGSSTANDEN);
@@ -160,6 +188,18 @@ const toewijzingSchema = z
     stand: toewijzingsstandSchema,
     redenNietViaBerichtenverkeer: z.string().nullable(),
     magOpnieuwVersturen: z.boolean(),
+    magZelfAfronden: z.boolean(),
+    /** Bij elke taak over de toewijzing die de consulent afsloot; de nieuwste eerst. */
+    afrondingen: z.array(
+      z
+        .object({
+          reden: z.string(),
+          uitkomst: z.enum(AFRONDINGSUITKOMSTEN),
+          toelichting: z.string(),
+          vastgelegdOp: z.string(),
+        })
+        .strict(),
+    ),
     /** De nieuwste eerst. */
     berichten: z.array(
       z
@@ -168,6 +208,8 @@ const toewijzingSchema = z
           gemaaktOp: z.string(),
           stand: toewijzingsstandSchema,
           retourcodes: z.array(z.string()),
+          /** Wanneer de laatste poging begon waarvan niet vaststaat of het bericht aankwam (AUD-044), of null. */
+          uitkomstOnbekendOp: z.string().nullable(),
         })
         .strict(),
     ),
@@ -236,13 +278,22 @@ export const jeugdzaakSchema = jeugdwerkregelSchema
   })
   .strict();
 
+/** De kop bij de beoordeling, de documenten en het besluit (`JEUGDZAAKKOP_VELDEN` in de API; R-041 van jeugd). */
+export const jeugdzaakkopSchema = z
+  .object({ kind: kindSchema.strict(), aanvrager: aanvragerSchema, stand: standSchema, termijn: lopendeTermijnSchema })
+  .strict();
+export type Jeugdzaakkop = z.infer<typeof jeugdzaakkopSchema>;
+
 const jeugdteamregelSchema = z
   .object({
     id: z.string(),
+    zaaknummer: z.string(),
     datumVanOntvangst: z.string(),
     beslissing: beslissingSchema,
+    termijn: lopendeTermijnSchema,
     stand: standSchema,
     bekendgemaakt: z.boolean(),
+    wachtOp: wachtOpSchema,
     consulent: z.string().nullable(),
   })
   .strict();
@@ -254,12 +305,23 @@ export const jeugdteamsSchema = z.array(
       id: z.string(),
       naam: z.string(),
       consulenten: z.array(collegaSchema),
+      /** De andere Jeugdteams met een teamleider: daar kan een aanvraag heen (R-041, AUD-017). */
+      andereTeams: z.array(anderTeamSchema),
       aanvragen: z.array(jeugdteamregelSchema),
+      /** De aanvragen waarbij de e-mail over een bericht na 48 uur nog niet weg is; alleen het ID en het zaaknummer. */
+      emailNietVerstuurd: z.array(zaakverwijzingSchema),
     })
     .strict(),
 );
 
+/** De eigen Jeugdteams met de consulenten, zonder de aanvragen (`GET /api/jeugd/mijn-teams`): voor werk overdragen (AUD-069). */
+export const mijnJeugdteamsSchema = z.array(
+  z.object({ id: z.string(), naam: z.string(), consulenten: z.array(collegaSchema) }).strict(),
+);
+export type MijnJeugdteams = z.infer<typeof mijnJeugdteamsSchema>;
+
 export const jeugdToegewezenSchema = z.object({ id: z.string(), consulent: z.string() }).strict();
+export const jeugdNaarTeamSchema = z.object({ id: z.string(), team: z.string() }).strict();
 
 export type Jeugdwerkvoorraad = z.infer<typeof jeugdwerkvoorraadSchema>;
 export type Jeugdzaak = z.infer<typeof jeugdzaakSchema>;
@@ -276,36 +338,49 @@ export type Besluitstand = Jeugdzaak['besluit'];
 export const isVastgesteld = (besluit: Besluitstand): boolean =>
   besluit === 'vastgesteld, nog te versturen' || besluit === 'bekendgemaakt';
 
+/** Het adres van het scherm met het overzicht; een onderdeel komt erachter. */
+export const jeugdaanvraagscherm = (id: string): string => `/jeugd/aanvragen/${encodeURIComponent(id)}`;
+
 export const jeugdaanvraagPad = (id: string): string => `/api/jeugd/aanvragen/${encodeURIComponent(id)}`;
 
 /** De eigen aanvragen; een auditregel per aanvraag met het doel `jeugdhulp beoordelen`. */
 export async function haalJeugdwerkvoorraad(): Promise<Jeugdwerkvoorraad> {
-  return json(await fetch('/api/jeugd/werkvoorraad'), jeugdwerkvoorraadSchema);
+  return json(await haal('/api/jeugd/werkvoorraad'), jeugdwerkvoorraadSchema);
 }
 
 /** Eén aanvraag; undefined als ze niet bestaat of niet aan jou is toegewezen (404). */
 export async function haalJeugdzaak(id: string): Promise<Jeugdzaak | undefined> {
-  const antwoord = await fetch(jeugdaanvraagPad(id));
+  const antwoord = await haal(jeugdaanvraagPad(id));
   if (antwoord.status === 404) return undefined;
   return json(antwoord, jeugdzaakSchema);
 }
 
 /** Pakt een aanvraag op en geeft de tekst voor de gebruiker. */
-export async function pakJeugdaanvraagOp(id: string): Promise<string> {
-  const status = await fetch(`${jeugdaanvraagPad(id)}/oppakken`, { method: 'POST', headers: CSRF }).then(
+export async function pakJeugdaanvraagOp({ id, zaaknummer }: Pick<Jeugdzaak, 'id' | 'zaaknummer'>): Promise<string> {
+  const status = await haal(`${jeugdaanvraagPad(id)}/oppakken`, { method: 'POST', headers: CSRF }).then(
     (antwoord) => antwoord.status,
     () => 0,
   );
-  if (status === 200) return `Aanvraag ${id} is opgepakt en staat nu in behandeling.`;
-  if (status === 404) return `Aanvraag ${id} is niet (meer) aan jou toegewezen.`;
-  return `Oppakken van aanvraag ${id} is niet gelukt. Probeer het opnieuw.`;
+  if (status === 200) return `Aanvraag ${zaaknummer} is opgepakt en staat nu in behandeling.`;
+  if (status === 404) return `Aanvraag ${zaaknummer} is niet (meer) aan jou toegewezen.`;
+  return `Oppakken van aanvraag ${zaaknummer} is niet gelukt. Probeer het opnieuw.`;
 }
 
 /** De eigen Jeugdteams; een auditregel per team en per aanvraag met het doel `jeugd werk verdelen`. */
 export async function haalJeugdteams(): Promise<Jeugdteams> {
-  return json(await fetch('/api/jeugd/teams'), jeugdteamsSchema);
+  return json(await haal('/api/jeugd/teams'), jeugdteamsSchema);
+}
+
+/** De eigen Jeugdteams in de vorm van `GET /api/mijn-teams`; een auditregel per team met het doel `jeugd werk verdelen`. */
+export async function haalMijnJeugdteams(): Promise<MijnTeams> {
+  const teams = await json(await haal('/api/jeugd/mijn-teams'), mijnJeugdteamsSchema);
+  return { teams: teams.map((team) => ({ ...team, andereTeams: [] })) };
 }
 
 /** Wijst een aanvraag toe, of herverdeelt haar met een reden. */
 export const wijsJeugdaanvraagToe = (id: string, invoer: Herverdeelinvoer): Promise<Herverdeling> =>
   stuurToewijzing(`${jeugdaanvraagPad(id)}/toewijzen`, invoer, jeugdToegewezenSchema);
+
+/** Brengt een aanvraag naar een ander Jeugdteam. */
+export const jeugdaanvraagNaarTeam = (id: string, invoer: Herverdeelinvoer): Promise<Teamoverdracht> =>
+  stuurNaarTeam(`${jeugdaanvraagPad(id)}/ander-team`, invoer, jeugdNaarTeamSchema);

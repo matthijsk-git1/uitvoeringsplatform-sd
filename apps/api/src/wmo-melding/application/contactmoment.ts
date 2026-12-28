@@ -71,6 +71,8 @@ export interface Vastgelegd {
 export interface Geregistreerd {
   readonly contactmoment: string;
   readonly melding: string;
+  /** Het zaaknummer (R-051). */
+  readonly zaaknummer: string;
   readonly meldingsdatum: Kalenderdatum;
   readonly bevestiging: Ontvangstbevestiging;
 }
@@ -188,8 +190,6 @@ export class ContactmomentRegistreren {
     private readonly nieuwId: () => string,
     /** Het tijdstip van nu, ISO met tijdzone. */
     private readonly nu: () => string,
-    /** [P] Zoals een melding uit het portaal: bij het standaardteam (ADR-0020). */
-    private readonly team: string,
     /** Na de transactie: verdelen (R-009, ADR-0027), zoals bij melding indienen. */
     private readonly naOntvangst: (gemeente: GemeenteId, melding: string) => Promise<void> = async () => {},
   ) {}
@@ -227,11 +227,12 @@ export class ContactmomentRegistreren {
 
             const id = this.nieuwId();
             const meldingsdatum = meldingsdatumUit(k.tijdstip);
-            await opslag.voegMeldingToe({
+            const zaaknummer = await opslag.voegMeldingToe({
               id,
               meldingsdatum,
               ontvangenOp: k.tijdstip,
-              team: this.team,
+              // Zoals een melding uit het portaal.
+              team: await opslag.ontvangendTeam(),
               hulpvraag: null,
             });
             const cliënt = await this.koppelen.koppel(gemeente, opslag, id, 'cliënt', {
@@ -252,7 +253,7 @@ export class ContactmomentRegistreren {
               });
             }
             await opslag.schrijfAudit(regel('registreren als melding', 'melding', id));
-            return { gelukt: { contactmoment: k.id, melding: id, meldingsdatum, bevestiging } };
+            return { gelukt: { contactmoment: k.id, melding: id, zaaknummer, meldingsdatum, bevestiging } };
           }),
         bezet,
       ),

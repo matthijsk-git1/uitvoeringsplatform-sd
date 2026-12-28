@@ -1,8 +1,12 @@
+import type { Rol } from '../../autorisatie/domain/rol-doel.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { Teamoverdrachtreden } from '../../herverdeling/domain/reden.js';
 import type { Intrekking, Intrekweg } from '../../intrekking/domain/intrekking.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { OpenKennisgeving } from '../../kennisgeving/domain/kennisgeving.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
+import type { Afronding } from '../domain/afronding.js';
 import type { UitkomstOverDeAndereOuder } from '../domain/andere-ouder.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type {
@@ -43,12 +47,32 @@ export interface JeugdaanvraagMetToewijzing extends Jeugdaanvraag {
   readonly retourenBijSluiten: number | null;
 }
 
+export interface Retouren {
+  /** Hoeveel antwoorden van de aanbieder er zijn. */
+  readonly aantal: number;
+  /** Hoeveel er waren toen de consulent er na het sluiten voor het laatst naar keek; 0 als dat nog niet gebeurde. */
+  readonly gezien: number;
+}
+
 export interface NieuweToewijzing {
   readonly aanvraag: string;
   readonly nummer: number;
   readonly consulent: string;
-  /** Null bij de eerste toewijzing. */
+  /** Null als er niemand was van wie de zaak wegging. */
   readonly reden: Herverdeelreden | null;
+  readonly toelichting: string | null;
+  readonly actor: string;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+/** De aanvraag gaat naar een ander Jeugdteam en heeft daarna geen consulent (AUD-017). */
+export interface Teamoverdracht {
+  readonly aanvraag: string;
+  readonly nummer: number;
+  readonly vanTeam: string;
+  readonly naarTeam: string;
+  readonly reden: Teamoverdrachtreden;
   readonly toelichting: string | null;
   readonly actor: string;
   /** ISO-tijdstip. */
@@ -110,6 +134,14 @@ export interface Besluitconcept {
   readonly tijdstip: string;
 }
 
+/** De jeugdbesluitvormer stuurde een aanbieding terug (R-043). */
+export interface Terugsturing {
+  /** Vrije tekst over een kind: alleen voor de consulent van de zaak, nooit in de audit of een log. */
+  readonly reden: string;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
 /** Aangeboden ter vaststelling: precies deze versie van het concept, met deze versie van de beoordeling. */
 export interface Aanbieding {
   readonly concept: number;
@@ -118,6 +150,21 @@ export interface Aanbieding {
   readonly ondertekening: Ondertekening | null;
   /** ISO-tijdstip. */
   readonly tijdstip: string;
+}
+
+export interface AanbiedingMetUitkomst extends Aanbieding {
+  /** Uit de aangeboden versie van het concept. */
+  readonly ingangsdatum: Kalenderdatum | null;
+  /** De laatste dag waarop hulp van die aanbieder nog kan ingaan, zoals de gemeente het nu heeft vastgelegd; null zonder einde. */
+  readonly laatsteDag: Kalenderdatum | null;
+  readonly teruggestuurd: Terugsturing | null;
+}
+
+export interface NieuweTerugsturing extends Terugsturing {
+  readonly aanvraag: string;
+  readonly concept: number;
+  readonly beoordeling: number;
+  readonly actor: string;
 }
 
 export interface NieuwBesluit {
@@ -129,6 +176,9 @@ export interface NieuwBesluit {
   readonly kanaal: Bekendmakingskanaal;
   /** ISO-tijdstip; null als het besluit per post gaat. */
   readonly bekendgemaaktOp: string | null;
+  /** Welke versie van het programma het besluit maakte, en de rol waarin de medewerker besloot (AUD-073); geen van beide staat in de tekst. */
+  readonly programmaversie: string;
+  readonly rol: Rol;
 }
 
 /** De consulent legde vast dat de brief met het besluit op de post ging (R-043). */
@@ -157,11 +207,19 @@ export interface VastgelegdeIntrekking {
   readonly kanaal: Bekendmakingskanaal;
 }
 
+/** Een aanbieder met een product bij een voorziening (R-043), ook als hij is gestopt. */
+export interface AanbiederMetProduct {
+  readonly id: string;
+  readonly naam: string;
+  /** De laatste dag waarop hulp van deze aanbieder nog kan ingaan, of null. */
+  readonly laatsteDag: Kalenderdatum | null;
+}
+
 export interface Besluitstukken {
   readonly laatste: Besluitconcept | undefined;
-  /** Wie een versie opsloeg of aanbood: interne ID's, alleen om te toetsen. */
+  /** Wie een versie van de beoordeling of het concept opsloeg, of het concept aanbood: interne ID's, alleen om te toetsen (R-043). */
   readonly voorbereiders: readonly string[];
-  readonly aanbiedingen: readonly Aanbieding[];
+  readonly aanbiedingen: readonly AanbiedingMetUitkomst[];
   /** De vastgestelde tekst, ook als ze nog niet is bekendgemaakt. */
   readonly vastgesteld: VastgesteldJeugdbesluit | undefined;
   /** Het besluit met de laatste dag voor bezwaar; per post pas na de verzending. */
@@ -178,6 +236,10 @@ export interface Taakafsluiting {
   readonly toewijzingstaak: string | null;
   /** Bij `retourbericht na sluiten`: hoeveel antwoorden van de aanbieder er toen waren; null bij een andere soort taak. */
   readonly retourenGezien: number | null;
+  /** Hoe het met de hulp verder ging (AUD-028); null bij een andere soort taak, en bij wat er al stond. */
+  readonly afronding: Afronding | null;
+  /** Het bericht dat de consulent hiermee introk (R-044), of null. */
+  readonly ingetrokkenBericht: string | null;
   /** ISO-tijdstip. */
   readonly tijdstip: string;
 }
@@ -206,12 +268,31 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   /** De aanvragen die nu aan deze consulent zijn toegewezen. */
   aanvragenBij(consulent: string): Promise<readonly JeugdaanvraagMetToewijzing[]>;
   aanvragenInTeams(teams: readonly string[]): Promise<readonly JeugdaanvraagMetToewijzing[]>;
+  /** Van welke van deze aanvragen het besluit is bekendgemaakt; in één keer voor een hele lijst. */
+  bekendgemaakt(aanvragen: readonly string[]): Promise<ReadonlySet<string>>;
+  /**
+   * Welke van deze aanvragen misschien op de besluitvormer of de aanbieder wachten: er is iets aangeboden en nog geen besluit, of er is een
+   * bericht voor de aanbieder zonder antwoord. In één keer voor een hele lijst; of het zo is, zegt de regel (R-041).
+   */
+  misschienBijEenAnder(aanvragen: readonly string[]): Promise<ReadonlySet<string>>;
+  /** De antwoorden van de aanbieder bij deze aanvragen; in één keer voor een hele lijst. Zonder antwoorden staat een aanvraag er niet in. */
+  retouren(aanvragen: readonly string[]): Promise<ReadonlyMap<string, Retouren>>;
+  /** De berichten bij aanvragen van deze teams waarvan de kennisgeving nog niet is afgerond. */
+  openKennisgevingen(teams: readonly string[]): Promise<readonly OpenKennisgeving[]>;
   /** De Jeugdteams waarvan deze medewerker jeugdteamleider is. */
   teamsGeleidDoor(medewerker: string): Promise<readonly TeamVanJeugd[]>;
   /** De jeugdconsulenten van deze teams. */
   consulentenVan(teams: readonly string[]): Promise<readonly ConsulentVanEenTeam[]>;
   wieIs(persoon: string): Promise<PersoonInHetKort | null>;
+  /** De Jeugdteams met een jeugdteamleider: daar kan een aanvraag heen (AUD-017). */
+  teamsMetTeamleider(): Promise<readonly TeamVanJeugd[]>;
+  /** Een Jeugdteam, en of het een jeugdteamleider heeft; undefined als het er niet is of van een ander domein is. */
+  jeugdteam(id: string): Promise<{ readonly id: string; readonly heeftTeamleider: boolean } | undefined>;
+  /** Het nummer na de laatste rij in de geschiedenis van wie de aanvraag had; 1 als er nog geen rij is. */
+  volgendNummer(aanvraag: string): Promise<number>;
   voegToewijzingToe(toewijzing: NieuweToewijzing): Promise<void>;
+  /** Zet het team van de aanvraag en voegt de rij toe. */
+  naarTeam(overdracht: Teamoverdracht): Promise<void>;
   voegOppakkingToe(aanvraag: string, nummer: number, tijdstip: string): Promise<void>;
   /** Het laatste antwoord van de bron over dit gezag; een keer dat ze zweeg, telt niet. */
   laatsteAntwoordOverGezag(wie: OuderEnKind): Promise<LaatsteGezag | undefined>;
@@ -239,8 +320,8 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   laatsteWoonplaats(aanvraag: string): Promise<Woonplaatsrij | undefined>;
   voegWoonplaatsToe(rij: Woonplaatsrij & { readonly aanvraag: string; readonly actor: string }): Promise<void>;
   /** De aanbieders met een product bij deze voorziening. */
-  aanbiedersVoor(voorziening: string): Promise<readonly { readonly id: string; readonly naam: string }[]>;
-  /** Namens wie de gemeente besluit (B-007 art. 10:3 en 10:10); null wat niet is ingesteld. */
+  aanbiedersVoor(voorziening: string): Promise<readonly AanbiederMetProduct[]>;
+  /** Namens wie de gemeente over jeugdhulp besluit, los van de Wmo (B-007 art. 10:3 en 10:10; AUD-030); null wat niet is ingesteld. */
   ondertekening(): Promise<Ondertekening>;
   besluitstukken(aanvraag: string): Promise<Besluitstukken>;
   /** Hoogstens één per aanvraag, en alleen zolang er geen besluit is vastgesteld. */
@@ -256,6 +337,8 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
       readonly actor: string;
     },
   ): Promise<void>;
+  /** Hoogstens één per aanbieding. */
+  voegTerugsturingToe(terugsturing: NieuweTerugsturing): Promise<void>;
   voegBesluitToe(besluit: NieuwBesluit): Promise<void>;
   /** Hoogstens één per besluit. */
   voegVerzendingToe(verzending: NieuweVerzending): Promise<void>;

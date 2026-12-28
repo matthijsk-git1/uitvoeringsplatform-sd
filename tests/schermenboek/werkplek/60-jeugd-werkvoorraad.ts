@@ -1,5 +1,6 @@
 import { consulentInTweeDomeinen, jeugdconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import {
+  groteJeugdwerkvoorraad,
   jeugdwerkvoorraad,
   jeugdwerkvoorraadMetBesluit,
   legeJeugdwerkvoorraad,
@@ -26,7 +27,7 @@ export const scherm: Scherm = {
     },
     {
       naam: 'opgepakt',
-      beschrijving: 'JA-1 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop',
+      beschrijving: '2026-000041 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop',
       adres: '/',
       bff: {
         [LIJST]: (eerder) =>
@@ -37,8 +38,8 @@ export const scherm: Scherm = {
           ),
         [OPPAKKEN]: ok({ id: 'JA-1', stand: 'in behandeling' }),
       },
-      handeling: (pagina) => pagina.getByRole('button', { name: 'Oppakken aanvraag JA-1' }).click(),
-      klaar: (pagina) => pagina.getByRole('status').getByText(/JA-1/),
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Oppakken aanvraag 2026-000041' }).click(),
+      klaar: (pagina) => pagina.getByRole('status').getByText(/2026-000041/),
     },
     {
       naam: 'besloten',
@@ -46,6 +47,29 @@ export const scherm: Scherm = {
       adres: '/',
       bff: { [LIJST]: ok([...jeugdwerkvoorraad.slice(1), ...jeugdwerkvoorraadMetBesluit]) },
       klaar: (pagina) => pagina.getByText('besluit bekendgemaakt', { exact: true }),
+    },
+    {
+      naam: 'lange-lijst',
+      beschrijving: 'Twintig aanvragen met elke termijnstatus: de aantallen bij de filters, en vijftien per pagina',
+      adres: '/',
+      bff: { [LIJST]: ok(groteJeugdwerkvoorraad) },
+      klaar: (pagina) => pagina.getByText('1 tot en met 15 van 20'),
+    },
+    {
+      naam: 'met-uitleg',
+      beschrijving: 'De datum van ontvangst en de uitleg bij alle termijnen, met één knop aangezet',
+      adres: '/',
+      bff: { [LIJST]: ok(jeugdwerkvoorraad) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Toon uitleg bij de termijnen' }).click(),
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Verberg uitleg bij de termijnen' }),
+    },
+    {
+      naam: 'let-op',
+      beschrijving: 'Alleen de aanvragen waar binnen veertien dagen een besluit nodig is',
+      adres: '/',
+      bff: { [LIJST]: ok(groteJeugdwerkvoorraad) },
+      handeling: (pagina) => pagina.getByRole('radio', { name: 'Let op' }).check(),
+      klaar: (pagina) => pagina.getByText(/^1 van 20 aanvragen/),
     },
     {
       naam: 'leeg',
@@ -68,7 +92,7 @@ export const scherm: Scherm = {
       wie: consulentInTweeDomeinen,
       adres: '/jeugd',
       bff: { [LIJST]: ok(jeugdwerkvoorraad) },
-      klaar: (pagina) => pagina.getByRole('link', { name: 'Naar Wmo' }),
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Wmo', exact: true }),
     },
   ],
 };

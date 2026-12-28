@@ -10,18 +10,29 @@ paths:
   `127.0.0.1:3001` (`BFF_PORT`). Lokaal draaien: `pnpm infra:up`, migreren, API en BFF starten
   (secrets van de client `werkplek` in `.env`), dan de devserver.
   Schermen (een tabel in `App.tsx`, zonder router; de plannen in `docs/ontwerp/plan-van-aanpak-werkplek-acht-schermen.md`):
-  start met de keuze van de gemeente; de eigen werkvoorraad (`/`, rol `consulent`); mijn taken met een overdracht afhandelen, een toewijzing opnieuw versturen en een taak retourbericht afhandelen zonder opnieuw te versturen (`/taken`, rol `consulent`, W7, R-033); de zaak met de taken en van wie
+  start met de keuze van de gemeente; de eigen werkvoorraad (`/`, rol `consulent`), met de afgeronde zaken van de laatste zes weken op een eigen tabblad (`/afgerond`, R-004); mijn taken met een overdracht afhandelen, een toewijzing opnieuw versturen en een taak retourbericht afhandelen zonder opnieuw te versturen (`/taken`, rol `consulent`, W7, R-033); de zaak met de taken en van wie
   ze zijn (`/meldingen/:id`), het verslag met delen, versies en correcties (`/meldingen/:id/verslag`) en de documenten
   (`/meldingen/:id/documenten`), waar de API beslist wie ze ziet (404 is "niet gevonden"); de teamwerkvoorraad met
   toewijzen en herverdelen (`/team`, rol `teamleider`; met alleen die rol ook op `/`), werk overdragen
-  (`/team/overdragen`), de vernietigingslijst met akkoord geven en uitzonderen (`/vernietigingslijst`, rol `teamleider`, R-035; vernietigt niets), het contactmoment (`/contactmoment`, rol `consulent`), teams en medewerkers beheren (`/beheer`,
-  rol `beheerder`; met die rol ook op `/`; R-023, ADR-0035), Jeugd met de eigen werkvoorraad (`/jeugd`, rol `jeugdconsulent`), één aanvraag
-  (`/jeugd/aanvragen/:id`, met de andere ouder, de blokkade, de woonplaats, de toewijzing en het dossier sluiten, R-046 van jeugd; `.../beoordeling`, `.../documenten` en `.../besluit`), het team (`/jeugd/team`, rol `jeugdteamleider`; R-041 van jeugd; wie ook voor de Wmo werkt, wisselt in de kop) en de besluiten die op vaststellen wachten
-  (`/jeugd/besluiten` en `/jeugd/besluiten/:id`, rol `jeugdbesluitvormer`, R-043 van jeugd), besluit voorbereiden met een aanvraag registreren, het
+  (`/team/overdragen`, en voor Jeugd `/jeugd/team/overdragen`), afwezigheid vastleggen (`/team/afwezigheid`, rol `teamleider`, R-009; zonder reden), de vernietigingslijst met akkoord geven en uitzonderen (`/vernietigingslijst`, rol `teamleider`, R-035; vernietigt niets), het contactmoment (`/contactmoment`, rol `consulent`), teams en medewerkers beheren (`/beheer`, en per team met de laatste wijzigingen `/beheer/teams/:team`,
+  rol `beheerder`; de inrichting van de gemeente, alleen om te lezen, `/beheer/inrichting`, R-050; met die rol ook op `/`; R-023, ADR-0035), Jeugd met de eigen werkvoorraad (`/jeugd`, rol `jeugdconsulent`), één aanvraag
+  (`/jeugd/aanvragen/:id`, met de andere ouder, de blokkade, de woonplaats, de toewijzing en het dossier sluiten, R-046 van jeugd; `.../beoordeling`, `.../documenten` en `.../besluit`), het team (`/jeugd/team`, rol `jeugdteamleider`; R-041 van jeugd; wie ook voor de Wmo werkt, kiest het domein in de kop) en de besluiten die op vaststellen wachten
+  (`/jeugd/besluiten` en `/jeugd/besluiten/:id`, rol `jeugdbesluitvormer`, R-043 van jeugd), bijzondere bijstand met de eigen werkvoorraad (`/bijstand`, rol `inkomensconsulent`), één aanvraag met de documenten en de vraag om stukken (`/bijstand/aanvragen/:id`), het beoordelen (`/bijstand/aanvragen/:id/beoordeling`, R-063 tot en met R-065 van inkomen), de berekening (`/bijstand/aanvragen/:id/berekening`, R-065 tot en met R-067) en het team (`/bijstand/team`, rol `inkomensteamleider`; R-062 en R-072 van inkomen; de werkvoorraad en het teamscherm zijn met Jeugd gedeeld, `AanvraagwerkvoorraadScherm.tsx` en `AanvraagteamScherm.tsx`), de vernietigingslijst van bijzondere bijstand (`/bijstand/vernietigingslijst`, rol `inkomensteamleider`, R-073 van inkomen; akkoord vraagt de verklaring dat er geen bezwaar of beroep loopt, en het scherm vernietigt niets), besluit voorbereiden met een aanvraag registreren, het
   concept opslaan en aanbieden, en na het bekendmaken de toewijzing aan de aanbieder (`/meldingen/:id/besluit`, W6, R-025, R-028 en R-031) en Besluiten met toetsen en vaststellen
   (`/besluiten` en `/besluiten/:aanvraag`, rol `toetser` of `besluitvormer`, R-029 en R-030, ADR-0037). De kop toont per
-  rol de links (Mijn werkvoorraad, Mijn taken en Contactmoment vastleggen; Teamwerkvoorraad, Werk overdragen en Vernietigingslijst;
-  Besluiten; Teams en medewerkers); de
+  rol de links (Mijn werkvoorraad, Mijn taken en Contactmoment vastleggen; Teamwerkvoorraad, Werk overdragen, Afwezigheid en Vernietigingslijst; bij Inkomen ook Vernietigingslijst;
+  Besluiten; Teams en medewerkers en Inrichting); de
   API beslist per route. Onder de
-  kop de doelbalk: het doel dat de route in de audit schrijft, als vaste tekst per scherm (`Doelbalk.tsx`). Elk
+  kop de doelbalk: het doel dat de route in de audit schrijft, als vaste tekst per scherm (`Doelbalk.tsx`), in één regel met
+  de uitleg één klik verder. De nieuwe stijl staat op `body` (`index.html`): een scherm zet zelf geen thema aan (ADR-0007). Elke werkvoorraad heeft hetzelfde
+  lijstpatroon: zoeken, filters met aantallen, de uitleg bij de termijnen achter één knop en vijftien regels per pagina
+  (`Lijstdelen.tsx` en `lijst.ts`; voor een teamleider ook `teamlijst.ts` en `Teamfilters.tsx`). Zoeken en filteren gaan
+  over de lijst die er al is, dus zonder nieuwe raadpleging. Elke werkvoorraad zegt ook op wie een zaak wacht (`WachtOp` in
+  `Lijstdelen.tsx`); de API leidt dat af (R-004, en R-041 van jeugd). Tabbladen zijn links (`Tabbladen.tsx`). Elk scherm van een zaak begint met de zaakkop
+  (`Zaakkop.tsx`: nummer, van wie, stand, termijn en de onderdelen als tabbladen; het antwoord van elke `GET` onder een zaak
+  geeft daarvoor `zaakkop`). Wat een volgende stap tegenhoudt of aandacht vraagt, staat op het overzicht in het blok
+  "Eerst nodig" (`EerstNodig.tsx`), met de knop erbij; wat zelden nodig is en niet terug kan, staat dicht onder "Minder
+  vaak nodig". Op een scherm waar je iets invult of beoordeelt (`Schrijfscherm.tsx`) staat het werk eerst en ernaast wat vastligt
+  (`Schrijfindeling`); de knoppen, de uitkomst en wanneer je het laatst opsloeg staan in de balk onder het formulier
+  (`Opslagbalk`). Wat het besluit tegenhoudt, staat daar ook in "Eerst nodig". Elk
   scherm in elke toestand: `docs/ontwerp/schermen/` (`pnpm schermenboek`)

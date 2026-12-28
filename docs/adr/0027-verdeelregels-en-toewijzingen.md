@@ -82,7 +82,8 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
   versie of reden en toelichting, en de actor. `melding.toegewezen_aan` blijft de huidige stand en de
   grondslag voor toegang. Beide wijzigen in één transactie met de auditregel.
 - **Afwezigheid** staat in een tabel (medewerker, van, tot en met), alleen te lezen door de app-rol.
-  Wie afwezig is op de peildatum, doet niet mee (GC-042). Invoeren valt buiten deze stap.
+  Wie afwezig is op de peildatum, doet niet mee (GC-042). Invoeren valt buiten deze stap. Sinds 2026-12-25 legt de teamleider haar vast: zie
+  de aanvulling.
 - **Een signaal** voor de teamleider staat in een tabel (melding, team, reden, tijdstip), zonder
   inhoud van de melding (GC-041). Elke teamleider van het team ziet het. Lezen valt buiten deze stap.
 - **De taak `overdracht`** komt in de bestaande tabel `taak` (optie A), met `eigenaar` (medewerker)
@@ -145,6 +146,118 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
   in de werkplek `TeamwerkvoorraadHerverdelen.test.tsx`. GC-126 (was concept V-HV1).
 - **Omkeerbaarheid**: hoog. Het veld optioneel maken of de toets weghalen raakt één functie; er is geen migratie. [F]
 
+## Aanvulling (2026-12-24): wie nog nooit inlogde, krijgt niet automatisch meldingen
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24, "Ja, alle zes" (AUD-018 uit de platformaudit).
+- Aanleiding [F]: een consulent met een verkeerd overgetypt account-ID kreeg automatisch meldingen. Niemand zag dat, en de
+  onderzoekstermijn liep door.
+- Verdelen slaat een consulent over met wiens account nog nooit is ingelogd. Blijft er niemand over, dan geldt wat er al gold: geen
+  consulent, reden `niemand beschikbaar` en een signaal. Er komt geen eigen reden bij; het beheer toont bij wie het speelt.
+- De tabel `ooit_ingelogd` (migratie 0070) bevat alleen het interne ID, zonder tijdstip. `GET /ik`, dat de BFF van de werkplek bij
+  elke inlog aanroept, zet de medewerker er de eerste keer in, met één auditregel van de systeemactor `inloggen` en het doel `werk
+  verdelen`. Mislukt dat, dan gaat het inloggen door.
+- De beginstand komt uit de audittrail: wie daar als medewerker in staat, heeft ooit ingelogd.
+- Gevolg: een nieuwe consulent krijgt pas automatisch meldingen na de eerste inlog. Na het terugzetten van een back-up van vóór die
+  eerste inlog geldt dat opnieuw, tot de volgende inlog.
+- Niet gekozen: een controle bij Keycloak zelf, met een leesaccount. Die ziet ook een ontbrekende of ingetrokken rol, maar vraagt een
+  nieuwe koppeling met rechten op alle accounts van de gemeente.
+- **Omkeerbaarheid**: hoog. De toets is één regel in het domein; de tabel hangt nergens aan vast. [F]
+
+## Aanvulling (2026-12-25): een melding alsnog verdelen (AUD-045)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "inwoner en consulent".
+- Aanleiding [F]: mislukte het verdelen na de ontvangst, dan bleef de melding zonder consulent en zonder signaal liggen, terwijl de
+  onderzoekstermijn loopt.
+- Elke vijf minuten verdeelt het systeem de meldingen die minstens vijf minuten geleden binnenkwamen, status `nieuw` hebben, geen consulent hebben
+  en geen regel in `toewijzing`. Zo'n regel komt er bij elke beslissing van de verdeelregel, ook bij "niemand gevonden", en bij elke toewijzing door
+  de teamleider. Er is dus geen kolom nodig om bij te houden wat nog moet.
+- `verdeel` toetst dat na de lock op het team nog een keer. Twee processen tegelijk geven dus één beslissing, één signaal en één auditregel.
+- Een fout bij één melding houdt de andere niet tegen (LES-0033). Er is geen maximum aan het aantal pogingen; elke mislukte poging staat in de log.
+- Een ronde neemt per gemeente hoogstens honderd meldingen, de oudste eerst. Zat ze vol, dan gaat de volgende ronde verder na de laatste, en daarna
+  weer vooraan. Zo houden honderd meldingen die blijven mislukken (een team dat op slot blijft) nieuwere niet tegen. Waar de ronde bleef, staat alleen
+  in het geheugen van het proces: na een herstart begint ze weer bij de oudste.
+- De ronde loopt in het proces van de API. Niet gekozen: een eigen proces zoals de kennisgever. Dat vraagt een eigen databaserol met dezelfde
+  rechten als de app-rol, voor werk dat de API al doet.
+- Gevolg [P]: krijgt een team later een verdeelregel, dan verdeelt de eerstvolgende ronde ook wat daar nog zonder consulent lag. Meldingen van vóór
+  migratie 0007 (zonder tijdstip van ontvangst) doen niet mee.
+- **Omkeerbaarheid**: hoog. De ronde kan uit de module; er hangt geen gegeven aan. [F]
+
+## Aanvulling (2026-12-25): een zaak naar een ander team (AUD-017)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "zelf beheren".
+- Aanleiding [F]: een zaak bleef altijd bij het team waar ze binnenkwam. Een tweede team aanmaken kon, maar er kwam nooit werk.
+- De teamleider van het team waar de zaak ligt, kiest een ander team van hetzelfde domein en geeft een reden. Dat geldt voor een melding en voor een
+  aanvraag jeugdhulp. De teamleider van het andere team wijst haar daarna toe.
+- **De toegang** volgt uit wat er al was: een teamleider ziet de zaken van zijn teams, een consulent wat aan hem is toegewezen (ADR-0020). De
+  zaak krijgt het andere team en geen consulent, dus het oude team kan er in dezelfde transactie niet meer bij.
+- **De geschiedenis** staat in de tabellen die er al waren, `toewijzing` en `jeugdtoewijzing`: een rij zonder consulent, met `van_team`,
+  `naar_team` en de reden (migratie 0075). Niet gekozen: een eigen tabel. Dan staat wie de zaak wanneer had op twee plekken.
+- **Een eigen lijst met redenen** [P]: `hoort bij een ander team`, `te hoge belasting` en `anders`.
+- **Alleen naar een team met een teamleider** [P]. Anders ziet niemand de zaak.
+- **Het systeem verdeelt haar niet opnieuw** [P], ook niet als het andere team een verdeelregel heeft: er staat al een beslissing in de
+  geschiedenis, en die nam een mens. Het andere team krijgt geen seintje; de zaak staat bij de teamleider in de lijst, zonder consulent.
+- **De app-rol** mag daarvoor de kolom `team` van `melding` en `jeugdaanvraag` bijwerken. Een trigger weigert een team van een ander domein.
+- **Weigeringen en gelijktijdigheid** zijn die van herverdelen: de lock op het eigen team, `van` in het verzoek, en 404, 409 of 422 met een
+  auditregel.
+- De lijst van andere teams (ID en naam) komt mee in `GET /mijn-teams` en `GET /jeugd/teams`: teams van hetzelfde domein met een teamleider,
+  zonder hun leden. Zo is er geen route die zegt welke teams er bestaan aan wie geen teamleider is.
+- Niet gekozen: het team van een zaak kiezen op wijk of postcode. Daar is geen bron voor (R-009).
+- **Omkeerbaarheid**: gemiddeld. De route kan weg; de rijen in de geschiedenis blijven, en migratie 0075 weigert terug te gaan zolang ze er zijn. [F]
+
+## Aanvulling (2026-12-25): afwezigheid vastleggen, en bij Jeugd in één keer overdragen (AUD-069)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 op het voorstel "zelf beheren".
+- Aanleiding [F]: de verdeelregel sloeg een afwezige consulent over, maar niemand kon vastleggen dat iemand afwezig was. Dat kon alleen als testgegeven.
+- **Wie en wat**: de teamleider van een team, voor een consulent in dat team: de eerste en de laatste dag. De laatste dag mag leeg blijven. Hij kan
+  haar later invullen of wijzigen, en een afwezigheid die niet doorgaat verwijderen. Er is geen veld voor een reden (R-009).
+- **Alleen consulenten** [P]: het systeem wijst alleen aan hen iets toe.
+- **De datums** [P]: een periode die nog loopt of nog komt, is te zien en te wijzigen. Wat voorbij is niet: dat zou een overzicht van iemands verzuim
+  worden. Perioden van één medewerker vallen niet samen.
+- **De tabel** was er al. De app-rol mag er nu in schrijven: toevoegen, alleen de laatste dag wijzigen, en verwijderen. De kolom met de laatste dag mag
+  leeg zijn (migratie 0076). Terug kan niet zolang er een afwezigheid zonder laatste dag staat.
+- **Twee locks**, altijd in deze volgorde. Eerst die op het team, dezelfde als van het beheer en het verdelen: wie er net als teamleider uit is
+  gehaald, legt niets meer vast. Daarna die op de medewerker, want een consulent kan in twee teams zitten, met twee teamleiders.
+- **De audit** staat bij vastleggen, wijzigen en verwijderen op de medewerker, en bij de lijst of een weigering op het team. Ze noemt de datums niet.
+- **Bij Jeugd** is er geen afwezigheid, want daar wijst het systeem niets zelf toe. Wel draagt de jeugdteamleider het werk van een consulent in één
+  keer over, met de regels van C-R06 (R-041 van jeugd). `GET /jeugd/mijn-teams` geeft daarvoor de namen, zonder de aanvragen.
+- Niet gekozen: het werk vanzelf overdragen of teruggeven. Wie het krijgt, is een keuze van een mens.
+- Niet gekozen: halve dagen of een rooster. Daar is geen vraag naar, en het verdelen rekent per dag.
+- [Q] Hoe lang een afwezigheid die voorbij is, bewaard blijft: voor de privacy officer.
+- **Omkeerbaarheid**: hoog. Zonder de routes en het schrijfrecht is de tabel weer wat ze was. [F]
+
+## Aanvulling (2026-12-25): een eerste toewijzing vraagt geen reden (AUD-067)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-25 op het vierde voorstel.
+- Aanleiding [F]: bij een melding zonder consulent vroeg het scherm een reden uit een lijst die over de vorige consulent gaat: afwezig, uit dienst,
+  te hoge belasting. Er is dan geen vorige consulent. Het scenario voor toewijzen koos daarom "anders" met een toelichting.
+- **Regel** [P]: heeft de melding nog geen consulent, dan vraagt het scherm geen reden, en de API weigert er een (422,
+  `reden hoort niet bij een eerste toewijzing`). Van de ene consulent naar de andere blijft de reden verplicht. Jeugd had deze regel al (R-041); de
+  toets staat nu op één plek (`toetsRedenBijToewijzing`).
+- **De tabel** (migratie 0081): een rij met de soort `herverdelen` mag zonder reden, maar alleen als de zaak op dat moment bij niemand lag. Een
+  trigger bewaakt dat, want een check ziet de melding niet. De rij komt daarom vóór de wijziging van de melding. De trigger kijkt niet naar de vorige
+  rij: na een herstel uit een back-up kan een zaak bij niemand liggen terwijl de geschiedenis nog een consulent noemt.
+- Weigeren in plaats van negeren: een reden die stil verdwijnt, denkt de teamleider vastgelegd te hebben.
+- **Omkeerbaarheid**: gemiddeld. Migratie 0081 weigert terug te gaan zolang er een toewijzing zonder reden is. [F]
+
+## Aanvulling (2026-12-25): een gebruikte versie van een verdeelregel ligt vast (AUD-097, migratie 0085)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-25 op het vierde voorstel van het verbeterprogramma.
+- Aanleiding [F]: bij elke automatische toewijzing staan de regel en de versie, zodat later is uit te leggen waarom een consulent de melding kreeg. De
+  beheerrol kon die versie daarna nog wijzigen of weghalen. De uitleg klopte dan niet meer, en dat was alleen in de geschiedenis van de
+  inrichting (ADR-0051) te zien.
+- Opties: (1) alleen de geschiedenis raadplegen; dat kan, maar niemand ziet aan de toewijzing dat het nodig is; (2) een verwijzende sleutel van
+  `toewijzing` naar de regel; die houdt weghalen tegen, maar wijzigen niet, en kan niet op toewijzingen van een regel die al weg is; (3) een trigger.
+- **Besluit** [P]: optie 3. Een trigger op `verdeelregel` en `verdeelregel_wijk` weigert wijzigen en weghalen zodra er een toewijzing met die versie is,
+  ook voor de beheerrol. Een versie die nog niet is gebruikt, is wel te verbeteren.
+- De trigger neemt dezelfde lock op het team als het verdelen. Een wijziging tijdens een lopende toewijzing wacht dus, en wordt daarna geweigerd.
+- **Stoppen met een regel** was: haar weghalen. Dat kan na het eerste gebruik niet meer. Daarom is er een soort `geen`: een nieuwe versie waarmee het
+  team geen verdeelregel meer heeft. Voor de code is dat hetzelfde als een team zonder regel.
+- Gevolg: `scripts/lokaal.sh` en de tests halen hun regel niet meer weg. De demo zet alleen een nieuwe versie neer als er iets anders geldt; de tests zetten
+  na afloop terug wat gold, als nieuwe versie.
+- [A] De beheerrol is eigenaar van de tabellen en kan een trigger uitzetten (M6 in `docs/dreigingsmodel/werkvoorraad.md`).
+- **Omkeerbaarheid**: hoog zolang geen team is gestopt. Migratie 0085 weigert terug te gaan als er een versie `geen` is: anders zou de vorige regel weer
+  gaan verdelen. [F]
+
 ## Gevolgen
 
 - Positief: elke toewijzing is uit te leggen (welke regel, welke versie, of welke reden en wie); de
@@ -152,12 +265,11 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
 - Positief: geen nieuwe dependency; migraties, use cases en routes.
 - Negatief: zolang de wijkcode niet uit het adres komt, krijgt in Vlietdorp elke melding uit het
   portaal een signaal `wijk onbekend`. [F]
-- Negatief: verdeelregels, afwezigheid en wijkcodes zijn alleen via testgegevens of de beheerrol te
+- Negatief: verdeelregels en wijkcodes zijn alleen via testgegevens of de beheerrol te
   wijzigen; een beheerfunctie komt later. [P]
 - Negatief: nieuwe tabellen met een foreign key naar `melding` (`toewijzing`, `signaal`) moet de
   hersteloefening `oefen-herstel.sh` kennen, anders faalt die zodra er gegevens in staan
   (LES-0010). [F]
-- [Q] Wie het signaal opent en met welke audit; meer of geen teamleiders in een team; een tweede
-  signaal als de regel opnieuw draait (`twijfels-briefing-c.md`).
+- [Q] Wie het signaal opent en met welke audit; meer of geen teamleiders in een team (`twijfels-briefing-c.md`).
 - Omkeerbaarheid: gemiddeld. De regels uit de database halen raakt schema, testgegevens en de
   beheerscripts; de geschiedenis weggooien kan niet zonder verlies, want de tabel groeit alleen.

@@ -1,5 +1,10 @@
 import type { Transaction } from 'kysely';
+import type { Domein } from '../../../autorisatie/domain/doelomschrijving.js';
 import type { Schema } from '../../../database/schema.js';
+import {
+  INKOMEN_VERWIJZINGEN_NAAR_PERSOON,
+  inkomenKentPersoon,
+} from '../../../inkomen/adapters/database/persoon-in-gebruik.js';
 import {
   JEUGD_VERWIJZINGEN_NAAR_PERSOON,
   jeugdKentPersoon,
@@ -17,14 +22,14 @@ import {
 /** Kent een domein deze persoon nog? Elk domein levert er één, over de eigen tabellen. */
 export type PersoonInGebruik = (trx: Transaction<Schema>, persoon: string) => Promise<boolean>;
 
-/** De domeinen, elk met de kolommen die ze nakijken. Een nieuw domein met een tabel over personen voegt zich hier toe. */
-export const DOMEINEN_MET_PERSONEN: readonly {
-  readonly kentPersoon: PersoonInGebruik;
-  readonly verwijzingen: readonly string[];
-}[] = [
-  { kentPersoon: wmoKentPersoon, verwijzingen: WMO_VERWIJZINGEN_NAAR_PERSOON },
-  { kentPersoon: jeugdKentPersoon, verwijzingen: JEUGD_VERWIJZINGEN_NAAR_PERSOON },
-];
+/** Elk domein, met de kolommen die het nakijkt. Een domein dat hier ontbreekt, compileert niet (AUD-054). */
+export const PERSONEN_PER_DOMEIN: Readonly<
+  Record<Domein, { readonly kentPersoon: PersoonInGebruik; readonly verwijzingen: readonly string[] }>
+> = {
+  wmo: { kentPersoon: wmoKentPersoon, verwijzingen: WMO_VERWIJZINGEN_NAAR_PERSOON },
+  jeugd: { kentPersoon: jeugdKentPersoon, verwijzingen: JEUGD_VERWIJZINGEN_NAAR_PERSOON },
+  inkomen: { kentPersoon: inkomenKentPersoon, verwijzingen: INKOMEN_VERWIJZINGEN_NAAR_PERSOON },
+};
 
 /**
  * Wat bij de persoon zelf hoort en met hem meegaat (`verwijderPersoonZonderZaak`): deze kolommen houden hem niet vast.
@@ -36,7 +41,7 @@ export const GAAT_MEE_MET_PERSOON = [
 ] as const;
 
 export const persoonInGebruik: PersoonInGebruik = async (trx, persoon) => {
-  for (const { kentPersoon } of DOMEINEN_MET_PERSONEN) {
+  for (const { kentPersoon } of Object.values(PERSONEN_PER_DOMEIN)) {
     if (await kentPersoon(trx, persoon)) return true;
   }
   return false;

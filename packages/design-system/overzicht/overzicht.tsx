@@ -37,6 +37,10 @@ function Overzicht() {
       <Kop
         titel="Vlietdorp · Werkplek Wmo"
         toelichting="Ingelogd als consulent"
+        domeinen={[
+          { tekst: 'Wmo', href: '#wmo', huidig: true },
+          { tekst: 'Jeugd', href: '#jeugd' },
+        ]}
         navigatie={[
           { tekst: 'Mijn werkvoorraad', href: '#kop', huidig: true },
           { tekst: 'Mijn taken', href: '#taken' },
@@ -51,7 +55,10 @@ function Overzicht() {
           Hierboven de kop.
         </p>
 
-        <Bouwsteen naam="Kop" waarvoor="Boven elk scherm: titel, navigatie en de handelingen die overal gelden.">
+        <Bouwsteen
+          naam="Kop"
+          waarvoor="Boven elk scherm: titel, de domeinen waarin je werkt, de handelingen die overal gelden en de navigatie."
+        >
           <p>Zie de bovenkant van deze pagina.</p>
         </Bouwsteen>
 
@@ -90,7 +97,25 @@ function Overzicht() {
             {(koppeling) => <textarea {...koppeling} rows={2} defaultValue="Synthetisch" />}
           </Veld>
           <Veld id="voorbeeld-fout" label="Uw e-mailadres" fout="Vul een geldig e-mailadres in.">
-            {(koppeling) => <input {...koppeling} type="text" defaultValue="kees" />}
+            {(koppeling) => <input {...koppeling} type="email" defaultValue="kees" />}
+          </Veld>
+          <Veld id="voorbeeld-tekst" label="Naam van het team">
+            {(koppeling) => <input {...koppeling} type="text" defaultValue="Team Noord" />}
+          </Veld>
+          <Veld id="voorbeeld-email" label="E-mailadres van het team">
+            {(koppeling) => <input {...koppeling} type="email" defaultValue="team@example.org" />}
+          </Veld>
+          <Veld id="voorbeeld-datum" label="Ingangsdatum">
+            {(koppeling) => <input {...koppeling} type="date" defaultValue="2026-12-01" />}
+          </Veld>
+          <Veld id="voorbeeld-datum-fout" label="Einddatum" fout="Kies een dag na de ingangsdatum.">
+            {(koppeling) => <input {...koppeling} type="date" defaultValue="2026-11-01" />}
+          </Veld>
+          <Veld id="voorbeeld-bestand" label="Bijlage">
+            {(koppeling) => <input {...koppeling} type="file" />}
+          </Veld>
+          <Veld id="voorbeeld-bestand-fout" label="Bestand" fout="Kies een bestand.">
+            {(koppeling) => <input {...koppeling} type="file" />}
           </Veld>
         </Bouwsteen>
 

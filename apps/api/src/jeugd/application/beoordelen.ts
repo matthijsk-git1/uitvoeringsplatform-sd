@@ -7,6 +7,7 @@ import {
 } from '../domain/beoordeling.js';
 import {
   BEOORDELEN,
+  type EigenAanvraag,
   eigenAanvraag,
   JeugdinvoerGeweigerd,
   JeugdstandPastNiet,
@@ -15,6 +16,9 @@ import {
 import { leesBesluit, redenNietMeerTeWijzigen } from './besluitstukken.js';
 import { auditregelVanMedewerker, JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Beoordelingsrij, Jeugdwerktransacties } from './jeugdwerkopslag.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { jeugdzaakkopVan, type MetJeugdzaakkop } from './zaakkop.js';
 
 // R-042 De beoordeling door de jeugdconsulent (docs/context/jeugd/regels.md). Elke keer opslaan is een nieuwe versie, en een
 // eerdere verdwijnt niet. Het verzoek noemt de versie die de consulent zag: heeft een ander scherm intussen opgeslagen, dan
@@ -25,6 +29,8 @@ export const BEOORDELING = 'jeugdbeoordeling';
 /** De laatste versie; versie 0 en lege delen als er nog niets is opgeslagen. */
 export interface BeoordelingVoorDeConsulent extends Beoordeling {
   readonly aanvraag: string;
+  /** Het zaaknummer (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
   readonly versie: number;
   /** ISO-tijdstip, of null. */
   readonly opgeslagenOp: string | null;
@@ -33,6 +39,7 @@ export interface BeoordelingVoorDeConsulent extends Beoordeling {
 
 export const BEOORDELING_VELDEN = [
   'aanvraag',
+  'zaaknummer',
   'versie',
   'opgeslagenOp',
   'hulpvraag',
@@ -45,8 +52,12 @@ export const BEOORDELING_VELDEN = [
   'ontbreekt',
 ] as const satisfies readonly (keyof BeoordelingVoorDeConsulent)[];
 
-const voorDeConsulent = (aanvraag: string, rij: Beoordelingsrij | undefined): BeoordelingVoorDeConsulent => ({
-  aanvraag,
+const voorDeConsulent = (
+  aanvraag: Pick<EigenAanvraag, 'id' | 'zaaknummer'>,
+  rij: Beoordelingsrij | undefined,
+): BeoordelingVoorDeConsulent => ({
+  aanvraag: aanvraag.id,
+  zaaknummer: aanvraag.zaaknummer,
   versie: rij?.versie ?? 0,
   opgeslagenOp: rij?.tijdstip ?? null,
   ...(rij?.beoordeling ?? LEGE_BEOORDELING),
@@ -60,12 +71,18 @@ export class Beoordelen {
     private readonly nu: () => string,
   ) {}
 
-  async inzien(consulent: Jeugdmedewerker, id: string): Promise<BeoordelingVoorDeConsulent> {
+  /** Met de kop van de zaak; opslaan geeft die niet. */
+  async inzien(consulent: Jeugdmedewerker, id: string): Promise<BeoordelingVoorDeConsulent & MetJeugdzaakkop> {
     const gevonden = await this.transacties.binnen(consulent.gemeente, async (opslag) => {
-      const mag = (await eigenAanvraag(opslag, consulent, id)) !== undefined;
-      const handeling = mag ? 'raadplegen' : 'raadplegen geweigerd';
+      const aanvraag = await eigenAanvraag(opslag, consulent, id);
+      const handeling = aanvraag ? 'raadplegen' : 'raadplegen geweigerd';
       await opslag.schrijfAudit(auditregelVanMedewerker(consulent, handeling, id, BEOORDELEN, BEOORDELING));
-      return mag ? voorDeConsulent(id, await opslag.laatsteBeoordeling(id)) : undefined;
+      return (
+        aanvraag && {
+          ...voorDeConsulent(aanvraag, await opslag.laatsteBeoordeling(id)),
+          zaakkop: await jeugdzaakkopVan(opslag, aanvraag, kalenderdatum(dagInNederland(this.nu()))),
+        }
+      );
     });
     if (gevonden === undefined) throw new JeugdaanvraagNietGevonden();
     return gevonden;
@@ -84,7 +101,7 @@ export class Beoordelen {
       consulent,
       id,
       'opslaan',
-      async (opslag) => {
+      async (opslag, aanvraag) => {
         // Wat aan het besluit ten grondslag lag, blijft zoals het was (R-043).
         const vast = redenNietMeerTeWijzigen((await leesBesluit(opslag, id)).stand);
         if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
@@ -94,7 +111,7 @@ export class Beoordelen {
         if (laatste !== gezien) return { weigering: new JeugdstandPastNiet('beoordeling veranderd') };
         const rij = { versie: laatste + 1, beoordeling: toets.beoordeling, tijdstip: this.nu() };
         await opslag.voegBeoordelingToe({ aanvraag: id, ...rij, actor: consulent.id });
-        return { klaar: voorDeConsulent(id, rij) };
+        return { klaar: voorDeConsulent(aanvraag, rij) };
       },
       BEOORDELING,
     );

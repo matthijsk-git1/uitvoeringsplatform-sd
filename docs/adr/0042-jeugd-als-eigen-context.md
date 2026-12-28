@@ -92,7 +92,8 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
 ## Gevolgen
 
 - Positief: de scheiding rust op tabellen, rollen en modules en niet op een filter per query.
-- Positief: `audit`, `archief` en `beheer` worden los van de Wmo.
+- Positief: `audit` en `beheer` worden los van de Wmo. Voor `archief` geldt dat alleen voor de termijn en voor de vraag of een persoon nog in gebruik is. De
+  vernietigingslijst en het vernietigen kennen nog alleen Wmo-zaken (J9 hieronder). Tot 2026-12-24 stond hier dat ook `archief` los van de Wmo werd (AUD-037).
 - Negatief: dubbele code voor taken, oppakken en versies. Het bewijsrapport telt hoeveel.
 - Negatief: J2 raakt veel Wmo-bestanden (imports). De Wmo-tests veranderen niet in verwachting; dat is de toets.
 - Negatief: de uitvoer van het vernietigen telt verwijderde personen. Bij een run van één zaak is dus te zien dat iemand bleef,
@@ -108,6 +109,8 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
 - `team.domein` in migratie 0044. [P] Een trigger weigert elke wijziging van het domein, voor elke rol. De geschiedenis van teams
   legt het domein daarom niet apart vast.
 - De grens tussen de domeinen: `apps/api/src/domeingrenzen.test.ts`, op imports en op namen van tabellen.
+  Sinds 2026-12-24 (AUD-052) moet elke map onder `src` en elke tabel zijn ingedeeld, telt elke tabelnaam in een `sql`-template,
+  en gelden de lagen voor elke module. Een nieuw domein dat niet is ingedeeld, laat de test falen.
 - [P] De kalender, de feestdagen en het wachten op een lock verhuizen pas in J3, als Jeugd ze gebruikt.
 - [P] Dat een lid van een Jeugdteam alleen een Jeugdrol heeft, komt in J4 met de rollen zelf. Tot dan kan alleen de beheerrol
   een Jeugdteam maken.
@@ -135,7 +138,8 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
 - [P] Geen gezamenlijke lijst. Wie in beide domeinen werkt, wisselt in de kop van de werkplek; het doel erboven wisselt mee.
 - Gedeeld met de Wmo: het formulier om te herverdelen, de berichten na afloop, de redenen (R-010), het wachten op een lock en de toets
   "de lijst was verouderd" (409). Niet gedeeld: de tabellen, de routes, de use cases en de stand.
-- [P] Een heel team overdragen (R-010) en afwezigheid zijn voor Jeugd niet gebouwd; R-041 vraagt er niet om.
+- [P] Een heel team overdragen (R-010) en afwezigheid zijn voor Jeugd niet gebouwd; R-041 vraagt er niet om. Sinds 2026-12-25 kan het werk van
+  één consulent wel in één keer over (AUD-069; ADR-0027).
 
 ## Uitgewerkt in J6 (2026-12-22)
 
@@ -148,7 +152,8 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
   (`berichten/`) en de weergave van een besluittekst in het portaal. Elk domein levert de bron.
 - Use cases naast elkaar gelegd (O6 in het plan): de opzet is gelijk, letterlijk gelijk zijn 9 van 139, 12 van 203 en 30 van 204 regels. [P] Er komt
   dus geen gedeelde besluitvorming en geen tabel `zaak`.
-- [Q] De functie en het mandaatbesluit voor de ondertekening zijn gedeeld met de Wmo (`gemeente_instelling`).
+- De functie en het mandaatbesluit voor de ondertekening waren hier nog gedeeld met de Wmo. Sinds 2026-12-24 heeft Jeugd eigen velden (aanvulling
+  onderaan).
 
 ## Uitgewerkt in J9 (2026-12-22)
 
@@ -156,10 +161,78 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
   alleen de eigen. De rekenregel van R-034 is gedeeld en niet veranderd.
 - Jeugd voegt één ding toe: de termijn begint nooit eerder dan de einddatum van de toekenning (R-046). Dat staat in Jeugd, niet in archief.
 - [P] De Wmo sluit een zaak door bekend te maken, Jeugd met een eigen handeling. Er komt geen gedeeld "sluiten".
-- De vernietigingslijst en het commando dat vernietigt lezen alleen Wmo-zaken (R-035, R-036). Dat blijft zo.
+- De vernietigingslijst en het commando dat vernietigt lezen alleen Wmo-zaken (R-035, R-036). Dat blijft zo. Een dossier van Jeugd is dus niet te
+  vernietigen. [Q] Vóór er echte gegevens van Jeugd in komen, is daar een ontwerp voor nodig: elk domein levert dan zelf wat er weg moet (AUD-037, met AUD-036).
 
 ## Open punten
 
 - [Q] Het portaal heet nu "Mijn Wmo". De nieuwe naam stelt Matthijs vast; J3 heeft hem niet veranderd.
-- [Q] "Wie zag mijn gegevens" (R-024) kent alleen Wmo-objecten. [P] Het scherm zegt sinds J3 dat jeugdhulp er nog niet volledig in staat; Jeugd
-  erbij is een eigen besluit (vraag 7 in het plan).
+- [Q] "Wie zag mijn gegevens" (R-024) kent alleen Wmo-objecten. [P] Het scherm zei sinds J3 dat jeugdhulp er nog niet volledig in staat; sinds
+  2026-12-24 zegt het dat wie een aanvraag voor jeugdhulp bekeek of behandelde, er niet in staat (AUD-035). Jeugd erbij is een eigen besluit (vraag 7 in
+  het plan): ook een ouder leest dan mee, en wat die ziet over het kind is een vraag aan de privacy officer.
+
+## Aanvulling 2026-12-24 • Jeugd ondertekent met een eigen functie en mandaatbesluit (AUD-030, migratie 0068)
+
+- Aanleiding: onder een besluit over jeugdhulp stond de functie van de Wmo, omdat beide domeinen dezelfde twee velden lazen. [F] Wie namens het college
+  besluit, doet dat op grond van een mandaat (B-007 art. 10:3), en het besluit noemt namens wie het is genomen (art. 10:10). Of één mandaat voor beide
+  wetten geldt, verschilt per gemeente [A].
+- Besloten door Matthijs op 2026-12-24: elk domein heeft een eigen functie en een eigen mandaatbesluit. `gemeente_instelling` krijgt `jeugd_functie` en
+  `jeugd_mandaatbesluit`; `functie` en `mandaatbesluit` blijven die van de Wmo.
+- Zonder allebei kan Jeugd niet aanbieden en niet vaststellen (`422`, `gemeente niet ingesteld`). De migratie neemt niets over van de Wmo: of dat
+  mandaat ook voor Jeugd geldt, weet alleen de gemeente.
+- Een jeugdbesluit dat al was aangeboden toen de ondertekening nog die van de Wmo was, moet één keer opnieuw worden aangeboden. Dat volgt uit de regel
+  dat een aanbieding geldt voor de ondertekening van toen (R-043; ADR-0037, aanvulling 2026-12-24; AUD-016).
+- [P] Kolommen met `jeugd_` ervoor, en geen aparte tabel per domein. Komt er een derde domein bij, dan is een tabel per domein de volgende stap; die
+  keuze hoort bij dat domein.
+
+## Aanvulling 2026-12-25 • Een jeugdbesluit terugsturen (AUD-066, migratie 0073)
+
+- Aanleiding: de jeugdbesluitvormer kon een besluit alleen vaststellen of laten liggen. Klopte er iets niet, dan moest hij de consulent buiten
+  het systeem om vinden, en bleef het besluit op zijn lijst staan.
+- Akkoord van Matthijs op 2026-12-24: terugsturen zoals de toetser bij de Wmo doet, met een verplichte reden, een taak voor de consulent en opnieuw
+  aanbieden met een nieuwe versie. De regel staat in R-043.
+- Eén nieuwe tabel, `jeugdterugsturing`: alleen toevoegen, met de versies van het concept en de beoordeling die zijn gelezen. Ze telt zolang er
+  daarna niet opnieuw is aangeboden. Er is geen kolom die een stand bijhoudt: de stand volgt uit de rijen, zoals bij het aanbieden.
+- [P] De tabel is van Jeugd, los van die van de Wmo (optie 2A). Geen gedeelde code: de Wmo kent ook een toets vooraf, Jeugd niet.
+- [P] Terugsturen kan ook als vaststellen nu niet kan, bijvoorbeeld door een bezwaar. Wie zelf voorbereidde, stuurt niet terug.
+
+## Aanvulling 2026-12-25 • Elke rol en elke tabel hoort uitdrukkelijk bij een domein (AUD-054, migratie 0079)
+
+- Aanleiding: [F] op een paar plekken betekende "niet Jeugd" vanzelf "de Wmo". De trigger op `teamlid` telde elke rol die niet met `jeugd` begint als een
+  rol van de Wmo. Voor de rollen van nu klopte de uitkomst. Een rol van een derde domein zou in een Wmo-team kunnen, en juist niet in een team van
+  het eigen domein.
+- Akkoord van Matthijs op 2026-12-24: elke rol en elke tabel hoort uitdrukkelijk bij een domein, en wat onbekend is, wordt geweigerd, ook door de
+  database. Er komt geen rol bij, en voor de Wmo en Jeugd verandert er niets.
+- **Database.** De trigger noemt elke rol met haar domein. Een rol die er niet staat, kan in geen enkel team; een bekende rol ook niet in een
+  team van een ander of onbekend domein. Een integratietest houdt de trigger gelijk aan `TEAMROLLEN_PER_DOMEIN` in de code.
+- **Code.** Wat per domein verschilt, staat in een tabel met elk domein als sleutel: de rollen in een team, het ontvangende team, het open werk en de
+  kolommen die naar een persoon wijzen. Een domein dat ontbreekt, compileert niet. `domeingrenzen.test.ts` deelt elke map, elke tabel en nu ook
+  elke rol in, en faalt als er een ontbreekt.
+- **Werkplek.** Elke link in de kop noemt haar domein, en elk pad hoort bij een domein. Een nieuw scherm dat nergens bij hoort, laat een test falen.
+  Alleen op een adres dat niet bestaat is er verschil: wie geen rol heeft, ziet daar nu "Werkplek" en niet "Werkplek Wmo".
+- Wat blijft: een team zonder opgegeven domein is een team van de Wmo, zoals hierboven besloten (de standaard van `team.domein`). De API vraagt
+  het domein altijd; alleen een script dat zelf in de database schrijft, kan het weglaten.
+- [Q] Meer dan één behandelrol per domein (AUD-104) komt bij de start van Werk en Inkomen.
+
+## Aanvulling 2026-12-25 • De versie van het programma en de rol staan bij het jeugdbesluit (AUD-073, migratie 0084)
+
+- Akkoord van Matthijs op 2026-12-25. De opties, het besluit en de gevolgen staan in ADR-0037, aanvulling van dezelfde dag. De regel staat in R-043.
+- `jeugdbesluit` krijgt dezelfde twee velden als `beschikking`. De rol is hier altijd `jeugdbesluitvormer`; de database weigert een rol van de Wmo.
+
+## Aanvulling 2026-12-26 • Inkomen als derde domein: vier rollen, twee daarvan in een team (AUD-104, migratie 0087)
+
+- Aanleiding: een domein had één rol die behandelt en één die leidt. Inkomen heeft ook iemand die betalingen vrijgeeft: de uitkeringsadministrateur (R-069 van inkomen).
+- Akkoord van Matthijs op 2026-12-26 op deze vier rollen. Ze geven geen toegang tot de Wmo of Jeugd, en andersom ook niet.
+
+| Rol | In een team | Doel | Ziet en doet |
+| --- | --- | --- | --- |
+| `inkomensconsulent` | ja, behandelt | `bijstand beoordelen` | alleen de eigen, toegewezen aanvragen |
+| `inkomensteamleider` | ja, leidt | `inkomen werk verdelen` | de aanvragen van het eigen team, zonder de inhoud |
+| `inkomensbesluitvormer` | nee | `inkomensbesluit nemen` | alleen aangeboden besluiten |
+| `uitkeringsadministrateur` | nee | `bijstand betalen` | alleen betaalopdrachten, en niet waarvoor ze zijn |
+
+- **Een team houdt één behandelrol en één leidrol.** De twee andere rollen gelden voor de hele gemeente, zoals de besluitvormers van de Wmo en Jeugd. Zo verandert er niets aan de regels van het beheer.
+- Afgewezen: de uitkeringsadministrateur in een team. Iemand geeft dan alleen betalingen van het eigen team vrij, maar elk team moet meer behandelrollen aankunnen, ook in het beheer.
+- Een team van Inkomen kan nieuwe aanvragen krijgen (`gemeente_instelling.inkomensteam`). Leeg betekent: de gemeente gebruikt het domein niet.
+- Daarmee is de [Q] over AUD-104 in de aanvulling van 2026-12-25 beantwoord.
+- [Q] Ziet de besluitvormer of de uitkeringsadministrateur straks te veel, omdat die rol voor de hele gemeente geldt? De audit laat zien wie wat opende. Bij een grote gemeente kan een verdeling nodig zijn.

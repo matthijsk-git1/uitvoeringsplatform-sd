@@ -28,6 +28,8 @@ export interface ProductVanGemeente {
   readonly agbCode: string;
   readonly categorie: string;
   readonly code: string;
+  /** De laatste dag waarop de hulp nog kan ingaan, van het product of de aanbieder; null zonder einde (AUD-071). */
+  readonly laatsteDag: Kalenderdatum | null;
 }
 
 /** De toewijzing zoals ze bij het bekendmaken ontstaat; ze verandert daarna nooit (K9). */

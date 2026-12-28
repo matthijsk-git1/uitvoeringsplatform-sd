@@ -3,7 +3,6 @@ import { NagebootsteKeten } from '../berichtenverkeer/adapters/keten/nagebootste
 import { rondeLangsDomeinen } from '../berichtenverkeer/application/langs-domeinen.js';
 import { leesKetenverzenderConfiguratie } from '../gemeente/configuratie.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
-import { stopregel } from '../kennisgever/foutregel.js';
 import { JeugdverzendOpslag } from '../jeugd/adapters/database/jeugdverzend-opslag.js';
 import { IjwBerichten } from '../jeugd/adapters/ijw/ijw-berichten.js';
 import { IjwXsd } from '../jeugd/adapters/ijw/xsd.js';
@@ -61,8 +60,7 @@ const verzenders = [
 // was: de soort en de plek, niet de melding zelf, want die kan iets uit een bericht bevatten.
 for (const soort of ['uncaughtException', 'unhandledRejection'] as const) {
   process.on(soort, (fout: unknown) => {
-    // eslint-disable-next-line no-console -- de stopregel komt uit logregel (via stopregel), met de gemeente '-'; hier staat het proces op omvallen (ADR-0003)
-    console.error(stopregel(soort, fout, 'ketenverzender'));
+    log.fout(GEEN_GEMEENTE, `ketenverzender: gestopt na ${soort}`, fout);
     process.exit(1);
   });
 }

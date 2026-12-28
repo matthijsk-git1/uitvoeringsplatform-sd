@@ -140,6 +140,15 @@ async function maakZaak(team = TEAM): Promise<string> {
   return melding;
 }
 
+/** De toewijzing aan de aanbieder bij de beschikking van deze zaak, tot en met `einddatum`. */
+async function kenToe(melding: string, einddatum: string): Promise<void> {
+  await sql`insert into toewijzing_aanbieder (id, aanvraag, melding, toewijzingsnummer, aanbieder, categorie, code,
+      toegewezen_op, ingangsdatum, einddatum, omvang_volume, omvang_eenheid, omvang_frequentie)
+    values (${id(`TW-${teller}`)}, (select a.id from aanvraag a where a.melding = ${melding}), ${melding},
+      nextval('toewijzingsnummer_reeks'), (select a.id from aanbieder a order by a.id limit 1), '02', '02A01',
+      '2011-02-15T10:00:00Z', '2011-03-01', ${einddatum}, 2, 'uur', 'per week')`.execute(vd);
+}
+
 const auditVan = async (melding: string) =>
   (
     await vd
@@ -161,10 +170,12 @@ describe('de vernietigingslijst tegen de database (R-035, ADR-0041)', () => {
     expect(eigen(zaken, melding)).toEqual([
       {
         zaak: melding,
+        zaaknummer: expect.stringMatching(/^\d{4}-\d{6}$/),
         categorie: { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' },
         grondslag: 'Wmo 2015 art. 5.3.4',
         laatsteWijziging: '2011-02-15',
         vroegsteDagVanVernietigen: '2026-02-15',
+        toegekendTot: null,
         stand: 'wacht op controle',
       },
     ]);
@@ -176,6 +187,16 @@ describe('de vernietigingslijst tegen de database (R-035, ADR-0041)', () => {
 
     expect(eigen((await lijst().voor(tara, kalenderdatum('2026-02-15'))).zaken, melding)).toEqual([]);
     expect(eigen((await lijst().voor(tara, kalenderdatum('2026-02-16'))).zaken, melding)).toHaveLength(1);
+  });
+
+  it('AUD-085: de einddatum van de toekenning staat erbij, en zolang ze loopt staat de zaak er niet op (GC-226)', async () => {
+    const melding = await maakZaak();
+    await kenToe(melding, '2026-06-30');
+
+    expect(eigen((await lijst().voor(tara, kalenderdatum('2026-06-30'))).zaken, melding)).toEqual([]);
+    expect(eigen((await lijst().voor(tara, kalenderdatum('2026-07-01'))).zaken, melding)).toMatchObject([
+      { toegekendTot: '2026-06-30', stand: 'wacht op controle' },
+    ]);
   });
 
   it('een andere teamleider, ook als lid van het team, en dezelfde ID in een andere gemeente zien haar niet (GC-181)', async () => {

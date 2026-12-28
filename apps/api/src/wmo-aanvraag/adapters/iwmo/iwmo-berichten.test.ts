@@ -108,7 +108,13 @@ describe('het toewijzingsbericht als WMO301 (R-031, GC-161)', () => {
       aanvraag: 'A-1',
       melding: 'M-1',
       toewijzingsnummer: 1,
-      product: { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '01', code: 'VH01' },
+      product: {
+        aanbieder: 'aanbieder-vlietdorp',
+        agbCode: '00000001',
+        categorie: '01',
+        code: 'VH01',
+        laatsteDag: null,
+      },
       bekendgemaaktOp: '2027-02-15T10:00:00.000Z',
       inhoud: {
         motivering: 'Synthetische motivering.',

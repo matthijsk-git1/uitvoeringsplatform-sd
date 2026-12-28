@@ -121,9 +121,10 @@ describe('het lege formulier', () => {
   it('de doelbalk: contact vastleggen, en wanneer er een regel in de audittrail komt', async () => {
     await open();
 
-    const balk = screen.getByText(/^Doel: contact vastleggen\./).closest('p');
-    expect(balk?.textContent).toContain('Met een BSN komt het vastleggen met dit doel in de audittrail');
-    expect(balk?.textContent).toContain('een anoniem contactmoment niet');
+    expect(screen.getByText('Doel: contact vastleggen.')).toBeDefined();
+    const uitleg = screen.getByText(/^Je legt een vraag vast die geen melding is/);
+    expect(uitleg.textContent).toContain('Met een BSN komt het vastleggen met dit doel in de audittrail');
+    expect(uitleg.textContent).toContain('een anoniem contactmoment niet');
   });
 
   it('in de kop: "Contactmoment vastleggen" als huidig scherm', async () => {
@@ -275,7 +276,7 @@ describe('registreren als melding', () => {
     const post = bff.verzoeken.find((v) => `${v.methode} ${v.pad}` === REGISTREREN);
     expect(post?.body).toBeUndefined();
     expect(post?.headers.get('x-werkplek')).toBe('1');
-    expect(waarde('Melding')).toBe(geregistreerdeMelding.melding);
+    expect(waarde('Zaaknummer')).toBe(geregistreerdeMelding.zaaknummer);
     expect(waarde('Meldingsdatum')).toBe('12 november 2026');
     expect(within(melding).getByText(/de dag van het contactmoment/)).toBeDefined();
     expect(within(melding).getByText(/wordt verdeeld volgens de verdeelregel van het team/)).toBeDefined();
@@ -328,7 +329,7 @@ describe('registreren als melding', () => {
     fireEvent.click(await totDeKnop());
 
     await screen.findByRole('region', { name: 'Geregistreerd als melding' });
-    expect(waarde('Melding')).toBe(geregistreerdeMelding.melding);
+    expect(waarde('Zaaknummer')).toBe(geregistreerdeMelding.zaaknummer);
   });
 
   it('503 met Retry-After: even bezet, opnieuw na zoveel seconden; de knop blijft', async () => {

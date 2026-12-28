@@ -2,6 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { InzendingBestaatAl } from '../../inzending/inzending.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Voorkeuropslag } from '../../kennisgeving/application/eerste-voorkeur.js';
 import { BsnBestaatAl, type Personenopslag } from '../../personen/application/personenopslag.js';
 import type { Koppelgrond } from '../../personen/domain/koppelen.js';
 import type { Bevoegdheidsuitkomst, Bronantwoord } from '../domain/bevoegdheid.js';
@@ -30,6 +31,7 @@ export interface NieuweJeugdaanvraag {
 /** Wat er al binnen is met dezelfde sleutel: genoeg om te zien of het hetzelfde verzoek van dezelfde ouder is (ADR-0046). */
 export interface EerdereJeugdinzending {
   readonly id: string;
+  readonly zaaknummer: string;
   readonly aanvrager: string;
   readonly jeugdige: string;
   readonly datumVanOntvangst: Kalenderdatum;
@@ -37,9 +39,13 @@ export interface EerdereJeugdinzending {
   readonly hulpvraag: string;
   /** Stemde de ouder bij het aanvragen in? Later alsnog instemmen telt hier niet. */
   readonly instemmingPortaal: boolean;
+  /** Het e-mailadres dat bij deze aanvraag is vastgelegd (R-021 van wmo-melding), of undefined. */
+  readonly emailadres: string | undefined;
 }
 
 export interface Jeugdaanvraag extends Omit<NieuweJeugdaanvraag, 'inzending'> {
+  /** Van de database, uit dezelfde reeks als de Wmo (R-051 van wmo-melding). */
+  readonly zaaknummer: string;
   /** De interne ID's van het kind en van de ouder die aanvroeg. */
   readonly jeugdige: string;
   readonly aanvrager: string;
@@ -96,11 +102,12 @@ export interface IngetrokkenAanvraag {
   readonly ingetrokkenOp: string;
 }
 
-export interface Jeugdopslag {
+export interface Jeugdopslag extends Voorkeuropslag {
   readonly personen: Personenopslag;
   /** Het Jeugdteam waar een aanvraag terechtkomt, of undefined als de gemeente er geen heeft ingesteld. */
   jeugdteam(): Promise<string | undefined>;
-  voegAanvraagToe(aanvraag: NieuweJeugdaanvraag): Promise<void>;
+  /** Geeft het zaaknummer dat de database de aanvraag gaf (R-051 van wmo-melding). */
+  voegAanvraagToe(aanvraag: NieuweJeugdaanvraag): Promise<string>;
   /** De aanvraag die met deze sleutel binnenkwam, of undefined (ADR-0046). */
   aanvraagBijInzending(inzending: string): Promise<EerdereJeugdinzending | undefined>;
   voegBetrokkenheidToe(betrokkenheid: NieuweJeugdbetrokkenheid): Promise<void>;

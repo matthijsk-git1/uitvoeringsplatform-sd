@@ -1,9 +1,12 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
+import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { Afwezigheid } from '../domain/afwezigheid.js';
 import type { Status } from '../domain/status.js';
 import type { Teamrol } from '../domain/team.js';
-import type { Afwezigheid, Verdeelregel } from '../domain/verdelen.js';
+import type { Verdeelregel } from '../domain/verdelen.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
+import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 import type {
   NieuweOverdrachttaak,
   NieuweToewijzing,
@@ -16,7 +19,7 @@ import type {
 export interface Geheugenmelding {
   readonly id: string;
   readonly meldingsdatum: string;
-  readonly team: string;
+  team: string;
   readonly wijkcode: string | null;
   toegewezenAan: string | null;
   readonly status: Status;
@@ -32,15 +35,21 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
   meldingen: Geheugenmelding[] = [];
   regels: (Verdeelregel & { readonly team: string })[] = [];
   teamleden: { readonly team: string; readonly medewerker: string; readonly rol: Teamrol }[] = [];
+  /** Alleen nodig bij overdragen aan een ander team. */
+  teams: { readonly id: string; readonly naam: string; readonly domein: Domein }[] = [];
   afwezigheden: Afwezigheid[] = [];
   toewijzingen: NieuweToewijzing[] = [];
   signalen: NieuwSignaal[] = [];
   /** Automatisch verdelen maakt geen taken (GC-038); herverdelen en overdragen wel (GC-044, GC-047). */
   taken: NieuweOverdrachttaak[] = [];
+  /** Wie nog nooit inlogde (AUD-018); standaard logde iedereen in. */
+  nooitIngelogd: string[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   vergrendeld: string[] = [];
   /** Teams waarvan de lock bezet blijft: `vergrendelTeam` geeft dan `MeldingBezet`. */
   bezet = new Set<string>();
+  /** Wat een ander deed terwijl deze transactie op de lock wachtte. */
+  bijVergrendelen: () => void = () => {};
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Verdeelopslag) => Promise<T>): Promise<T> {
     const kopie = {
@@ -55,16 +64,19 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
         // Zoals de echte opslag na lock_timeout (ADR-0033, aanvulling 2026-11-14).
         if (this.bezet.has(team)) throw new MeldingBezet();
         this.vergrendeld.push(team);
+        this.bijVergrendelen();
       },
       haalMelding: async (id) => {
         const m = this.meldingen.find((x) => x.id === id);
         return m && { id: m.id, team: m.team, wijkcode: m.wijkcode, toegewezenAan: m.toegewezenAan, status: m.status };
       },
+      isVerdeeld: async (melding) => this.toewijzingen.some((t) => t.melding === melding),
       verdeelregelVan: async (team) =>
         this.regels.filter((r) => r.team === team).sort((a, b) => b.versie - a.versie)[0],
       consulentenIn: async (team) =>
         this.teamleden.filter((l) => l.team === team && l.rol === 'consulent').map((l) => l.medewerker),
       afwezighedenVan: async (medewerkers) => this.afwezigheden.filter((a) => medewerkers.includes(a.medewerker)),
+      nooitIngelogdVan: async (medewerkers) => this.nooitIngelogd.filter((m) => medewerkers.includes(m)),
       andereMeldingenIn: async (team, behalve) =>
         this.meldingen
           .filter((m) => m.team === team && m.id !== behalve)
@@ -88,12 +100,27 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
         m.toegewezenAan = naar;
         return true;
       },
+      wmoTeam: async (id) => {
+        const team = this.teams.find((t) => t.id === id && t.domein === 'wmo');
+        return team && { id, heeftTeamleider: this.teamleidersVan(id).length > 0 };
+      },
+      naarTeam: async (melding, van, naar) => {
+        const m = this.meldingen.find((x) => x.id === melding);
+        if (!m || m.team !== van.team || m.toegewezenAan !== van.consulent) return false;
+        Object.assign(m, { team: naar, toegewezenAan: null });
+        return true;
+      },
       teamrollenVan: async (team, medewerker) =>
         this.teamleden.filter((l) => l.team === team && l.medewerker === medewerker).map((l) => l.rol),
       meldingenVan: async (team, consulent) =>
         this.meldingen
           .filter((m) => m.team === team && m.toegewezenAan === consulent)
-          .map((m) => ({ id: m.id, status: m.status, openTaak: m.openTaak ?? false })),
+          .map((m) => ({
+            id: m.id,
+            zaaknummer: zaaknummerBij(m.id),
+            status: m.status,
+            openTaak: m.openTaak ?? false,
+          })),
       voegTaakToe: async (taak) => void this.taken.push(taak),
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };

@@ -46,6 +46,11 @@ export interface Aanbiedertoewijzingsopslag {
   volgendToewijzingsnummer(): Promise<number>;
   volgendeBerichtidentificatie(): Promise<string>;
   aanbiedertoewijzing(aanvraag: string): Promise<VastgelegdeToewijzing | undefined>;
+  /**
+   * Hetzelfde slot als de verzender bij elke poging neemt, altijd na de lock op de aanvraag. Is hij met dit bericht bezig, dan wacht de
+   * consulent; lees daarna opnieuw wat er met het bericht is gebeurd.
+   */
+  vergrendelUitgaandBericht(bericht: string): Promise<void>;
   voegAanbiedertoewijzingToe(toewijzing: Aanbiedertoewijzing): Promise<void>;
   voegUitgaandBerichtToe(bericht: NieuwUitgaandBericht): Promise<void>;
   voegToewijzingstaakToe(taak: Omit<Toewijzingstaak, 'id'> & { readonly toewijzing: string }): Promise<void>;

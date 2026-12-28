@@ -10,10 +10,12 @@ export const schema = besluitSchema;
 if (conceptVolledig.concept === null) throw new Error('Het voorbeeld conceptVolledig heeft geen concept');
 
 export const besluitWachtOpToets: Besluit = {
+  zaaknummer: '2026-000006',
   aanvraag: conceptVolledig.aanvraag,
   stand: 'wacht op toets',
   vast: conceptVolledig.vast,
   concept: conceptVolledig.concept,
+  openCorrectieverzoeken: 0,
   kanaal: null,
   verslag: {
     versie: 1,
@@ -39,6 +41,10 @@ export const besluitWachtOpVaststellen: Besluit = {
 
 /** De inwoner stemde niet in met berichten via het portaal: na het vaststellen gaat de beschikking per post. */
 export const besluitZonderInstemming: Besluit = { ...besluitWachtOpVaststellen, kanaal: 'post' };
+
+/** De inwoner vroeg om een correctie van het verslag, en de consulent handelde dat nog niet af (R-017). */
+export const besluitMetCorrectieverzoek: Besluit = { ...besluitWachtOpToets, openCorrectieverzoeken: 1 };
+export const vaststellenMetCorrectieverzoek: Besluit = { ...besluitWachtOpVaststellen, openCorrectieverzoeken: 1 };
 
 /** Zonder verstrekt verslag bij de melding. */
 export const besluitZonderVerslag: Besluit = { ...besluitWachtOpVaststellen, verslag: null };

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 import { GEZAGSANTWOORDEN } from '../../personen/domain/gezag.js';
 import { type Bevoegdheidsvraag, toetsBevoegdheid, toetsGezag } from './bevoegdheid.js';
-import { leeftijdOp, verjaardag } from './leeftijd.js';
+import { leeftijdOp, verjaardag } from '../../kalender/domain/leeftijd.js';
 
 // R-039 (docs/context/jeugd/regels.md), concept-cases V-J3, V-J4, V-J7 en V-J8. Kai is geboren op 2016-05-01.
 const KAI = kalenderdatum('2016-05-01');

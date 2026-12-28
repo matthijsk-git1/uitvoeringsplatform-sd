@@ -200,7 +200,10 @@ export const verdwijntVanzelf = (reden: string): boolean => REDENEN_DIE_VANZELF_
 export const redenZonderBericht = (ontbreekt: readonly Berichtgebrek[]): Toewijzingsreden =>
   ontbreekt.every((o) => o === 'contactgegeven van de ouder') ? 'contactgegeven beoordelen' : 'bericht niet geldig';
 
-/** `geen bericht` staat naast de vijf standen van R-045: er is een toewijzing, maar er is niets klaargezet. */
+/**
+ * Naast de vijf standen van R-045: `geen bericht`, er is een toewijzing maar er is niets klaargezet, en `ingetrokken`, de consulent rondde
+ * de toewijzing zelf af terwijl het bericht nog klaarstond (R-044).
+ */
 export const TOEWIJZINGSSTANDEN = [
   'geen bericht',
   'klaargezet',
@@ -208,6 +211,7 @@ export const TOEWIJZINGSSTANDEN = [
   'geaccepteerd',
   'afgekeurd',
   'uitgebleven',
+  'ingetrokken',
 ] as const;
 export type Toewijzingsstand = (typeof TOEWIJZINGSSTANDEN)[number];
 
@@ -217,6 +221,10 @@ export interface BerichtMetVerloop {
   readonly aangenomen: boolean;
   /** ISO-tijdstip, of null als er nog geen poging was. */
   readonly laatstePogingOp: string | null;
+  /** Wanneer de laatste poging begon waarvan niet vaststaat of het bericht aankwam (R-045, AUD-044), of null. */
+  readonly uitkomstOnbekendOp: string | null;
+  /** Trok de consulent het in voordat het werd aangenomen? Dan gaat het nooit meer weg (R-044). */
+  readonly ingetrokken: boolean;
   readonly retour: {
     readonly uitkomst: 'goedgekeurd' | 'afgekeurd';
     readonly codes: readonly string[];
@@ -245,6 +253,7 @@ export function standVanToewijzing({ berichten, taken }: Toewijzingsverloop): To
   const laatste = berichten.at(-1);
   if (laatste === undefined) return 'geen bericht';
   if (laatste.retour !== null) return laatste.retour.uitkomst === 'goedgekeurd' ? 'geaccepteerd' : 'afgekeurd';
+  if (laatste.ingetrokken) return 'ingetrokken';
   if (!laatste.aangenomen) return 'klaargezet';
   // De verzender stelde vast dat de retourtermijn voorbij is; hier wordt niet nog eens gerekend.
   return taken.some((t) => t.bericht === laatste.id && t.reden === 'uitgebleven') ? 'uitgebleven' : 'verzonden';
@@ -259,6 +268,9 @@ function achterhaald({ reden, tijdstip }: Toewijzingstaak, bericht: BerichtMetVe
       return bericht?.aangenomen ?? false;
     case 'gezagsdrager veranderd':
     case 'bron niet bereikbaar':
+      // Is het bericht aangenomen, dan is er niets meer in te trekken. De tijd van de poging zegt dat niet altijd: twee verzenders kunnen
+      // tegelijk lopen, en een poging heeft de tijd waarop haar ronde begon.
+      if (bericht?.aangenomen) return true;
       // Bij een poging was de toets goed.
       return bericht?.laatstePogingOp != null && Date.parse(bericht.laatstePogingOp) > Date.parse(tijdstip);
     default:
@@ -273,15 +285,17 @@ const geldendeTaak = (taken: readonly Toewijzingstaak[], bericht: BerichtMetVerl
 };
 
 /**
- * De taak die nu openstaat. Ze vervalt vanzelf als er een nieuwer bericht is of als het alsnog goed kwam. Een afsluiting telt niet zolang
- * het bericht nog wacht; van vóór AUD-027 kunnen die er staan.
+ * De taak die nu openstaat. Ze vervalt vanzelf als er een nieuwer bericht is, als het alsnog goed kwam of als de consulent het bericht
+ * introk. Een andere afsluiting telt niet zolang het bericht nog wacht; van vóór AUD-027 kunnen die er staan.
  */
 export function openToewijzingstaak(
   { berichten, taken }: Toewijzingsverloop,
   /** De ID's van de taken die de consulent afsloot. */
   afgesloten: readonly string[],
 ): Toewijzingstaak | null {
-  const taak = geldendeTaak(taken, berichten.at(-1));
+  const laatste = berichten.at(-1);
+  if (laatste?.ingetrokken) return null;
+  const taak = geldendeTaak(taken, laatste);
   if (taak === undefined) return null;
   return afgesloten.includes(taak.id) && !verdwijntVanzelf(taak.reden) ? null : taak;
 }
@@ -306,3 +320,10 @@ const NIEUW_BERICHT_HELPT: readonly Toewijzingsreden[] = [
  */
 export const magOpnieuwVersturen = (taak: Toewijzingstaak | null): boolean =>
   taak !== null && NIEUW_BERICHT_HELPT.includes(taak.reden);
+
+/**
+ * R-044 Kan de consulent bij deze taak het wachtende bericht intrekken en de toewijzing zelf afronden? Alleen zolang het bericht nog
+ * klaarstaat; is het weg, dan heeft de aanbieder het. [P]
+ */
+export const magZelfAfronden = (taak: Toewijzingstaak | null): taak is Toewijzingstaak & { readonly bericht: string } =>
+  taak !== null && taak.bericht !== null && verdwijntVanzelf(taak.reden);

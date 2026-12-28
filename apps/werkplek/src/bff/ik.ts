@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { volgStoring } from '../storing';
 import { CSRF, json } from './basis';
 
 // De sessie: wie is ingelogd (daarop kiest App.tsx het scherm) en uitloggen.
@@ -10,6 +11,7 @@ export type Ik = z.infer<typeof ikSchema>;
 /** Wie is ingelogd; undefined als er geen sessie is. */
 export async function haalIk(): Promise<Ik | undefined> {
   const antwoord = await fetch('/auth/ik');
+  volgStoring('GET', '/auth/ik', antwoord);
   if (antwoord.status === 401) return undefined;
   return json(antwoord, ikSchema);
 }

@@ -4,6 +4,25 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import * as m0065 from './migraties/0065-geschiedenis-inrichting.js';
+import * as m0077 from './migraties/0077-geschiedenis-van-een-team.js';
+import * as m0078 from './migraties/0078-inrichting-bekijken.js';
+import * as m0088 from './migraties/0088-parameter.js';
+import * as m0094 from './migraties/0094-inkomen-berekenen.js';
+import * as m0096 from './migraties/0096-inkomensbesluit-voorbereiden.js';
+import * as m0097 from './migraties/0097-inkomensbesluit-vaststellen.js';
+import * as m0098 from './migraties/0098-inkomen-draagkracht.js';
+import * as m0099 from './migraties/0099-inkomensbesluit-bekendmaken.js';
+import * as m0100 from './migraties/0100-betaalopdracht.js';
+import * as m0101 from './migraties/0101-inkomensbesluit-niet-behandelen.js';
+import * as m0102 from './migraties/0102-betaalpoging.js';
+import * as m0103 from './migraties/0103-betaler.js';
+import * as m0105 from './migraties/0105-betaalstop.js';
+import * as m0106 from './migraties/0106-gevonden-betaling.js';
+import * as m0107 from './migraties/0107-inkomen-na-het-besluit.js';
+import * as m0108 from './migraties/0108-tweede-besluit-inkomen.js';
+import * as m0109 from './migraties/0109-inkomensdossier-sluiten.js';
+import * as m0110 from './migraties/0110-bewaartermijn-inkomen.js';
+import * as m0112 from './migraties/0112-betaling-buiten-het-systeem.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0065 (R-050; ADR-0051, AUD-015): elke wijziging in de inrichting geeft een rij in de geschiedenis, met de waarden ervoor en erna,
@@ -154,10 +173,13 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
       from pg_trigger t join pg_class c on c.oid = t.tgrelid
       where t.tgname like 'inrichting_%' and c.relname <> 'inrichting_geschiedenis' group by 1 order by 1`.execute(db);
     expect(rows).toEqual(
-      TABELLEN.map(({ tabel }) => ({
-        tabel,
-        triggers: 'inrichting_niet_legen inrichting_vastleggen inrichting_vastleggen_wijzigen',
-      })).toSorted((a, b) => (a.tabel < b.tabel ? -1 : 1)),
+      // `parameter` laat geen wijziging toe, alleen een nieuwe rij: `migratie-0088.integratie.test.ts`.
+      [...TABELLEN.map(({ tabel }) => tabel as string), 'parameter']
+        .map((tabel) => ({
+          tabel,
+          triggers: 'inrichting_niet_legen inrichting_vastleggen inrichting_vastleggen_wijzigen',
+        }))
+        .toSorted((a, b) => (a.tabel < b.tabel ? -1 : 1)),
     );
   });
 
@@ -203,8 +225,8 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
       await trx.updateTable('aanbieder').set({ naam: 'Proefaanbieder' }).where('id', '=', id).execute();
       await trx.deleteFrom('aanbieder').where('id', '=', id).execute();
       expect((await geschiedenis(trx, 'aanbieder')).map(({ soort, oud, nieuw }) => ({ soort, oud, nieuw }))).toEqual([
-        { soort: 'toevoegen', oud: null, nieuw: rij },
-        { soort: 'verwijderen', oud: rij, nieuw: null },
+        { soort: 'toevoegen', oud: null, nieuw: { ...rij, laatste_dag: null } },
+        { soort: 'verwijderen', oud: { ...rij, laatste_dag: null }, nieuw: null },
       ]);
       expect((await audit(trx, 'aanbieder')).map((a) => a.handeling)).toEqual(['toevoegen', 'verwijderen']);
     });
@@ -244,15 +266,23 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
     });
   });
 
-  it('geen enkele rol van de toepassing heeft rechten op de geschiedenis of de schrijffunctie', async () => {
-    const { rows } = await sql<{ rol: string }>`
-      select r.rolname as rol from pg_roles r
-      where r.rolname like '%\\_vlietdorp' and not r.rolsuper and (
-        has_function_privilege(r.oid, 'inrichting_schrijven(text, text, text, text, text, text, jsonb, jsonb)', 'EXECUTE')
-        or has_table_privilege(r.oid, 'inrichting_geschiedenis', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE'))`.execute(
-      db,
-    );
-    expect(rows).toEqual([]);
+  it('geen enkele rol van de toepassing leest of schrijft de geschiedenis; alleen het beheer kan bij de schrijffunctie', async () => {
+    const rollen = async (recht: ReturnType<typeof sql<boolean>>) =>
+      (
+        await sql<{ rol: string }>`select r.rolname as rol from pg_roles r
+          where r.rolname like '%\\_vlietdorp' and not r.rolsuper and ${recht}`.execute(db)
+      ).rows.map((r) => r.rol);
+    expect(
+      await rollen(
+        sql<boolean>`has_table_privilege(r.oid, 'inrichting_geschiedenis', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')`,
+      ),
+    ).toEqual([]);
+    // Sinds migratie 0075 kiest de beheerder welk team nieuwe zaken krijgt; de functie werkt alleen binnen een trigger (hieronder).
+    expect(
+      await rollen(
+        sql<boolean>`has_function_privilege(r.oid, 'inrichting_schrijven(text, text, text, text, text, text, jsonb, jsonb)', 'EXECUTE')`,
+      ),
+    ).toEqual(['teambeheer_vlietdorp']);
   });
 
   it('de schrijffunctie werkt alleen vanuit de trigger, ook voor de beheerrol', async () => {
@@ -279,6 +309,28 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
 
   it('down haalt alles weg; up geeft elke rij een beginstand, zonder auditregel, en nog eens up voegt niets toe', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      // De view van migratie 0077 leest deze geschiedenis; terug gaat altijd in omgekeerde volgorde.
+      // Terug van achteren naar voren: een berekening wijst naar haar parameters (migratie 0094).
+      await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
+      await m0112.down(trx);
+      await m0110.down(trx);
+      await m0109.down(trx);
+      await m0108.down(trx);
+      await m0107.down(trx);
+      await m0106.down(trx);
+      await m0105.down(trx);
+      await m0103.down(trx);
+      await m0102.down(trx);
+      await m0101.down(trx);
+      await m0100.down(trx);
+      await m0099.down(trx);
+      await m0098.down(trx);
+      await m0097.down(trx);
+      await m0096.down(trx);
+      await m0094.down(trx);
+      await m0088.down(trx);
+      await m0078.down(trx);
+      await m0077.down(trx);
       await m0065.down(trx);
       const rij = { id, naam: 'Van vóór de migratie', agb_code: '00000099' };
       await trx.insertInto('aanbieder').values(rij).execute();
@@ -296,7 +348,7 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
           tabel: 'aanbieder',
           object: id,
           oud: null,
-          nieuw: rij,
+          nieuw: { ...rij, laatste_dag: null },
         },
       ]);
       const instelling = await over.where('tabel', '=', 'gemeente_instelling').execute();

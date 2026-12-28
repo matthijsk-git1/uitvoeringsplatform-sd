@@ -5,12 +5,16 @@ import { AF_TE_SLUITEN_TAKEN } from '../jeugd/domain/taken.js';
 import { WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from '../jeugd/domain/woonplaats.js';
 import { UITKOMSTEN } from '../kennisgeving/domain/kennisgeving.js';
 import { beheerdatabase, maakJeugdLeeg, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
+import { geefPogingenEenUitkomst } from '../testhulp/verzendpoging.testhulp.js';
 import * as m0049 from './migraties/0049-jeugdbesluit.js';
 import * as m0050 from './migraties/0050-jeugdkennisgeving.js';
 import * as m0052 from './migraties/0052-jeugdtoewijzing-aan-aanbieder.js';
 import * as m0055 from './migraties/0055-ketenverzender-leest-tot-aangenomen.js';
 import * as m0058 from './migraties/0058-jeugdbesluit-per-post.js';
 import * as m0060 from './migraties/0060-alsnog-instemmen.js';
+import * as m0071 from './migraties/0071-jeugdtoewijzing-zelf-afronden.js';
+import * as m0072 from './migraties/0072-verzendpoging-zonder-uitkomst.js';
+import * as m0073 from './migraties/0073-jeugdbesluit-terugsturen.js';
 import type { Schema } from './schema.js';
 
 // Migraties 0049 en 0050 (R-037, R-043 en R-047 in docs/context/jeugd/regels.md; ADR-0031, aanvulling 2026-12-22): de rechten
@@ -150,7 +154,9 @@ describe('migraties 0049 en 0050: het besluit, het bericht en de kennisgeving', 
         'jeugdkennisgeving:insert',
         'jeugdkennisgeving:select',
       ]);
-      for (const rol of ['teambeheer', 'ketenverzender', 'vernietiger']) expect(await rechten(rol), rol).toEqual([]);
+      // De producten zijn inrichting; het beheer leest ze sinds migratie 0078 (AUD-014).
+      expect(await rechten('teambeheer')).toEqual(['jeugdproduct:select']);
+      for (const rol of ['ketenverzender', 'vernietiger']) expect(await rechten(rol), rol).toEqual([]);
     });
   });
 
@@ -282,6 +288,10 @@ describe('migraties 0049 en 0050: het besluit, het bericht en de kennisgeving', 
     await inTerugdraaiendeTransactie(async (trx) => {
       // Alles van na 0049 eerst weg: 0052 verwijst naar deze tabellen.
       await maakJeugdLeeg(trx);
+      await geefPogingenEenUitkomst(trx);
+      await m0073.down(trx);
+      await m0072.down(trx);
+      await m0071.down(trx);
       await m0060.down(trx);
       await m0058.down(trx);
       await m0055.down(trx);

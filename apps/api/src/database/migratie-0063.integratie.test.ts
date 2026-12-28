@@ -6,6 +6,7 @@ import type { Schema } from './schema.js';
 
 // Migratie 0063 (ADR-0046): de sleutel van een inzending is uniek en mag leeg zijn, de app-rol wijzigt haar niet, en up en down
 // zijn herhaalbaar (LES-0014). Als beheerrol in een transactie die altijd teruggaat (LES-0011).
+// Zonder die van Inkomen: haar tabel kreeg de sleutel in migratie 0089, en haar test toetst die.
 const TABELLEN = ['melding', 'jeugdaanvraag', 'correctieverzoek', 'document'];
 const SLEUTEL = '3f2c1a90-7c55-4c1e-9a53-0d8f1f6f2b11';
 let db: Kysely<Schema>;
@@ -32,6 +33,7 @@ async function kolommen(trx: Transaction<Schema>): Promise<string[]> {
   const { rows } = await sql<{ tabel: string }>`
     select table_name as tabel from information_schema.columns
     where table_schema = 'public' and column_name = 'inzending' and is_nullable = 'YES'
+      and table_name not like 'inkomen%'
     order by table_name`.execute(trx);
   return rows.map((r) => r.tabel);
 }
@@ -65,7 +67,8 @@ describe('migratie 0063: de sleutel van een inzending', () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       const { rows } = await sql<{ index: string }>`
         select c.relname as index from pg_index i join pg_class c on c.oid = i.indexrelid
-        where i.indisunique and c.relname like '%\\_inzending' order by 1`.execute(trx);
+        where i.indisunique and c.relname like '%\\_inzending'
+          and c.relname not like 'inkomen%' order by 1`.execute(trx);
       expect(rows.map((r) => r.index)).toEqual(TABELLEN.map((t) => `${t}_inzending`).sort());
     });
   });

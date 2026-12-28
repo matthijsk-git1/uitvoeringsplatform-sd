@@ -11,6 +11,18 @@ export const scherm: Scherm = {
   wie: 'anoniem',
   toestanden: [
     { naam: 'uitgelogd', beschrijving: 'Uitgelogd: kies je gemeente', adres: '/', klaar: gemeenten },
+    {
+      naam: 'op-een-adres',
+      beschrijving: 'Zonder sessie een lijst geopend: eerst inloggen',
+      adres: '/taken',
+      klaar: gemeenten,
+    },
+    {
+      naam: 'op-een-zaak',
+      beschrijving: 'Zonder sessie het adres van een zaak geopend: na het inloggen kom je daar terug',
+      adres: '/meldingen/M-1',
+      klaar: gemeenten,
+    },
     { naam: 'inloggen-mislukt', beschrijving: 'Na een mislukte inlog', adres: '/?inloggen=mislukt', klaar: gemeenten },
     {
       naam: 'inloggen-geweigerd',

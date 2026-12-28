@@ -22,6 +22,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Startscherm, Uitgelogd: kies je gemeente](werkplek/startscherm--uitgelogd.png)
 
+#### Zonder sessie een lijst geopend: eerst inloggen
+
+![Startscherm, Zonder sessie een lijst geopend: eerst inloggen](werkplek/startscherm--op-een-adres.png)
+
+#### Zonder sessie het adres van een zaak geopend: na het inloggen kom je daar terug
+
+![Startscherm, Zonder sessie het adres van een zaak geopend: na het inloggen kom je daar terug](werkplek/startscherm--op-een-zaak.png)
+
 #### Na een mislukte inlog
 
 ![Startscherm, Na een mislukte inlog](werkplek/startscherm--inloggen-mislukt.png)
@@ -36,21 +44,37 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad, Vijf meldingen, elk met een andere termijnstatus](werkplek/werkvoorraad--vol.png)
 
+#### Op wie elke melding wacht en welke taken er openstaan, met een teruggestuurd besluit (R-004)
+
+![Werkvoorraad, Op wie elke melding wacht en welke taken er openstaan, met een teruggestuurd besluit (R-004)](werkplek/werkvoorraad--wacht-op.png)
+
+#### Alleen de meldingen die op de toetser wachten
+
+![Werkvoorraad, Alleen de meldingen die op de toetser wachten](werkplek/werkvoorraad--wacht-op-toetser.png)
+
+#### De uitleg bij alle termijnen, met één knop aangezet
+
+![Werkvoorraad, De uitleg bij alle termijnen, met één knop aangezet](werkplek/werkvoorraad--met-uitleg.png)
+
+#### Vierenzestig meldingen: vijftien per pagina, hier de tweede
+
+![Werkvoorraad, Vierenzestig meldingen: vijftien per pagina, hier de tweede](werkplek/werkvoorraad--lange-lijst.png)
+
 #### Alleen meldingen in behandeling met een beslistermijn
 
 ![Werkvoorraad, Alleen meldingen in behandeling met een beslistermijn](werkplek/werkvoorraad--in-behandeling-beslistermijn.png)
 
-#### Vandaag geselecteerd, alleen M-4 met de volledige termijnuitleg
+#### Vandaag geselecteerd, alleen 2026-000004
 
-![Werkvoorraad, Vandaag geselecteerd, alleen M-4 met de volledige termijnuitleg](werkplek/werkvoorraad--vandaag.png)
+![Werkvoorraad, Vandaag geselecteerd, alleen 2026-000004](werkplek/werkvoorraad--vandaag.png)
 
-#### M-550 valt buiten Vandaag. De consulent kan de zoekopdracht uitbreiden
+#### 2026-000550 valt buiten Vandaag. De consulent kan de zoekopdracht uitbreiden
 
-![Werkvoorraad, M-550 valt buiten Vandaag. De consulent kan de zoekopdracht uitbreiden](werkplek/werkvoorraad--zoeken-in-selectie.png)
+![Werkvoorraad, 2026-000550 valt buiten Vandaag. De consulent kan de zoekopdracht uitbreiden](werkplek/werkvoorraad--zoeken-in-selectie.png)
 
-#### M-550 gevonden in de eigen werkvoorraad, met de mogelijkheid om Vandaag te hervatten
+#### 2026-000550 gevonden in de eigen werkvoorraad, met de mogelijkheid om Vandaag te hervatten
 
-![Werkvoorraad, M-550 gevonden in de eigen werkvoorraad, met de mogelijkheid om Vandaag te hervatten](werkplek/werkvoorraad--zoeken-in-alle.png)
+![Werkvoorraad, 2026-000550 gevonden in de eigen werkvoorraad, met de mogelijkheid om Vandaag te hervatten](werkplek/werkvoorraad--zoeken-in-alle.png)
 
 #### Wel meldingen toegewezen, geen met de gekozen termijnstatus
 
@@ -68,9 +92,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad, Niets aan jou toegewezen](werkplek/werkvoorraad--leeg.png)
 
-#### De werkvoorraad kon niet worden opgehaald
+#### De werkvoorraad kon niet worden opgehaald, met het verzoeknummer om door te geven
 
-![Werkvoorraad, De werkvoorraad kon niet worden opgehaald](werkplek/werkvoorraad--fout.png)
+![Werkvoorraad, De werkvoorraad kon niet worden opgehaald, met het verzoeknummer om door te geven](werkplek/werkvoorraad--fout.png)
 
 #### Oppakken terwijl de melding even bezet is (503): niet gelukt, opnieuw proberen
 
@@ -80,11 +104,33 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad, Oppakken gelukt, opnieuw ophalen mislukt. De oude lijst is weg](werkplek/werkvoorraad--herladen-mislukt.png)
 
+### Werkvoorraad, afgerond
+
+#### Eén melding met een bekendgemaakt besluit en één met een ingetrokken aanvraag
+
+![Werkvoorraad, afgerond, Eén melding met een bekendgemaakt besluit en één met een ingetrokken aanvraag](werkplek/afgerond--vol.png)
+
+#### Achttien afgeronde meldingen, vijftien per pagina
+
+![Werkvoorraad, afgerond, Achttien afgeronde meldingen, vijftien per pagina](werkplek/afgerond--lange-lijst.png)
+
+#### De afgelopen zes weken is er niets afgerond
+
+![Werkvoorraad, afgerond, De afgelopen zes weken is er niets afgerond](werkplek/afgerond--leeg.png)
+
+#### De lijst kon niet worden opgehaald; de tabbladen blijven staan
+
+![Werkvoorraad, afgerond, De lijst kon niet worden opgehaald; de tabbladen blijven staan](werkplek/afgerond--fout.png)
+
 ### Mijn taken
 
 #### Overdracht en correctieverzoek bij dezelfde melding, en een mogelijke dubbele persoon
 
 ![Mijn taken, Overdracht en correctieverzoek bij dezelfde melding, en een mogelijke dubbele persoon](werkplek/taken--vol.png)
+
+#### Een mogelijke dubbele persoon beoordelen: alleen wat gelijk is en wat verschilt, geen gegevens (R-006)
+
+![Mijn taken, Een mogelijke dubbele persoon beoordelen: alleen wat gelijk is en wat verschilt, geen gegevens (R-006)](werkplek/taken--dubbele-persoon-beoordelen.png)
 
 #### Na het afhandelen van de overdracht: de bevestiging en de lijst zonder die taak
 
@@ -128,9 +174,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ### Zaak
 
-#### Vanuit de gevonden zaak M-550 terug naar de eerdere termijnkeuze Vandaag
+#### Vanuit de gevonden zaak 2026-000550 terug naar de eerdere termijnkeuze Vandaag
 
-![Zaak, Vanuit de gevonden zaak M-550 terug naar de eerdere termijnkeuze Vandaag](werkplek/zaak--terug-naar-vandaag.png)
+![Zaak, Vanuit de gevonden zaak 2026-000550 terug naar de eerdere termijnkeuze Vandaag](werkplek/zaak--terug-naar-vandaag.png)
 
 #### In behandeling met documentmomenten, reacties op het verslag en een afgehandeld en een open correctieverzoek
 
@@ -268,9 +314,13 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Verslag, Even bezet (503, ADR-0033): opnieuw proberen](werkplek/verslag--even-bezet.png)
 
-#### Na een verlopen sessie bij opslaan sluit het formulier en verdwijnt de dossierinhoud
+#### De sessie verliep tijdens het schrijven (401): de tekst blijft staan, met hoe je verder kunt
 
-![Verslag, Na een verlopen sessie bij opslaan sluit het formulier en verdwijnt de dossierinhoud](werkplek/verslag--sessie-verlopen.png)
+![Verslag, De sessie verliep tijdens het schrijven (401): de tekst blijft staan, met hoe je verder kunt](werkplek/verslag--sessie-verlopen.png)
+
+#### Zonder toegang bij opslaan (404) sluit het formulier en verdwijnt de dossierinhoud
+
+![Verslag, Zonder toegang bij opslaan (404) sluit het formulier en verdwijnt de dossierinhoud](werkplek/verslag--toegang-vervallen.png)
 
 #### Een volledig verslag delen: eerst de vraag, want het kan niet terug
 
@@ -394,9 +444,17 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, Na het opslaan: een bevestiging en de nieuwe versie](werkplek/besluit-voorbereiden--opgeslagen.png)
 
+#### De sessie verliep tijdens het schrijven (401): de tekst blijft staan, met bovenaan hoe je verder kunt
+
+![Besluit voorbereiden, De sessie verliep tijdens het schrijven (401): de tekst blijft staan, met bovenaan hoe je verder kunt](werkplek/besluit-voorbereiden--sessie-verlopen.png)
+
 #### De API weigert het opslaan (422): de einddatum ligt vóór de ingangsdatum
 
 ![Besluit voorbereiden, De API weigert het opslaan (422): de einddatum ligt vóór de ingangsdatum](werkplek/besluit-voorbereiden--opslaan-geweigerd.png)
+
+#### Een typefout in het jaartal (422): de uitleg staat bij het veld
+
+![Besluit voorbereiden, Een typefout in het jaartal (422): de uitleg staat bij het veld](werkplek/besluit-voorbereiden--ingangsdatum-voor-2015.png)
 
 #### Aanbieden terwijl een verplicht deel ontbreekt (422): wat ontbreekt
 
@@ -422,9 +480,17 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, Na het aanbieden wijzigde de gemeente de toets of de ondertekening: opnieuw aanbieden (R-028)](werkplek/besluit-voorbereiden--aanbieding-vervallen-inrichting.png)
 
+#### Na het aanbieden legde de gemeente een laatste dag vast, vóór de ingangsdatum: opnieuw aanbieden (R-028)
+
+![Besluit voorbereiden, Na het aanbieden legde de gemeente een laatste dag vast, vóór de ingangsdatum: opnieuw aanbieden (R-028)](werkplek/besluit-voorbereiden--aanbieding-vervallen-product.png)
+
 #### Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)
 
 ![Besluit voorbereiden, Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)](werkplek/besluit-voorbereiden--aanbieden-verslag-veranderd.png)
+
+#### Aanbieden geweigerd (422): met de gegevens uit de BRP is geen geldig bericht aan de aanbieder te maken
+
+![Besluit voorbereiden, Aanbieden geweigerd (422): met de gegevens uit de BRP is geen geldig bericht aan de aanbieder te maken](werkplek/besluit-voorbereiden--aanbieden-bericht-past-niet.png)
 
 #### Goedgekeurd bij de toets: wacht op vaststellen
 
@@ -465,6 +531,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)
 
 ![Besluit voorbereiden, De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)](werkplek/besluit-voorbereiden--bekendgemaakt-na-afkeur.png)
+
+#### Van een poging is niet bekend of het bericht bij de aanbieder aankwam (R-033)
+
+![Besluit voorbereiden, Van een poging is niet bekend of het bericht bij de aanbieder aankwam (R-033)](werkplek/besluit-voorbereiden--bekendgemaakt-uitkomst-onbekend.png)
 
 #### Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)
 
@@ -510,6 +580,22 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teamwerkvoorraad, Startscherm van een teamleider: vier meldingen van twee teams, twee toegewezen en twee niet, met de namen uit de eigen teams en per regel toewijzen of herverdelen](werkplek/teamwerkvoorraad--vol.png)
 
+#### Een nummer en een teamnaam van echte lengte, en bladeren: Vorige kan nog niet en oogt lichter dan Volgende
+
+![Teamwerkvoorraad, Een nummer en een teamnaam van echte lengte, en bladeren: Vorige kan nog niet en oogt lichter dan Volgende](werkplek/teamwerkvoorraad--echte-lengte.png)
+
+#### De datum van de melding en de uitleg bij alle termijnen, met één knop aangezet
+
+![Teamwerkvoorraad, De datum van de melding en de uitleg bij alle termijnen, met één knop aangezet](werkplek/teamwerkvoorraad--met-uitleg.png)
+
+#### Bij twee meldingen is de e-mail na 48 uur nog niet weg: het signaal boven de lijst, met alleen de nummers
+
+![Teamwerkvoorraad, Bij twee meldingen is de e-mail na 48 uur nog niet weg: het signaal boven de lijst, met alleen de nummers](werkplek/teamwerkvoorraad--email-niet-verstuurd.png)
+
+#### Een storing bij het versturen: twaalf meldingen, de nummers uitgeklapt
+
+![Teamwerkvoorraad, Een storing bij het versturen: twaalf meldingen, de nummers uitgeklapt](werkplek/teamwerkvoorraad--veel-email-niet-verstuurd.png)
+
 #### De nog niet toegewezen melding van Team Zuid waarvan de termijn vandaag afloopt
 
 ![Teamwerkvoorraad, De nog niet toegewezen melding van Team Zuid waarvan de termijn vandaag afloopt](werkplek/teamwerkvoorraad--vandaag-te-verdelen.png)
@@ -521,6 +607,18 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Herverdelen: onder de regel de consulenten van het team van die melding op naam, de reden en de toelichting
 
 ![Teamwerkvoorraad, Herverdelen: onder de regel de consulenten van het team van die melding op naam, de reden en de toelichting](werkplek/teamwerkvoorraad--herverdelen-formulier.png)
+
+#### Toewijzen: de melding heeft nog geen consulent, dus er is geen reden te kiezen
+
+![Teamwerkvoorraad, Toewijzen: de melding heeft nog geen consulent, dus er is geen reden te kiezen](werkplek/teamwerkvoorraad--toewijzen-formulier.png)
+
+#### De melding naar een ander team: de teams met een teamleider, en de redenen die daarbij horen
+
+![Teamwerkvoorraad, De melding naar een ander team: de teams met een teamleider, en de redenen die daarbij horen](werkplek/teamwerkvoorraad--ander-team-formulier.png)
+
+#### De melding ligt bij Team Oost: de bevestiging, en de melding staat niet meer in de lijst
+
+![Teamwerkvoorraad, De melding ligt bij Team Oost: de bevestiging, en de melding staat niet meer in de lijst](werkplek/teamwerkvoorraad--naar-ander-team.png)
 
 #### Bevestigd zonder reden: het scherm toetst niets zelf, de API weigert (422) en dat staat bij het veld
 
@@ -565,6 +663,32 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Consulent en teamleider op het startscherm: de eigen werkvoorraad
 
 ![Teamwerkvoorraad, Consulent en teamleider op het startscherm: de eigen werkvoorraad](werkplek/teamwerkvoorraad--beide-rollen-startscherm.png)
+
+### Afwezigheid
+
+#### Wie in het team afwezig is of dat nog wordt, met daaronder het formulier; de laatste dag mag nog onbekend zijn
+
+![Afwezigheid, Wie in het team afwezig is of dat nog wordt, met daaronder het formulier; de laatste dag mag nog onbekend zijn](werkplek/afwezigheid--lijst.png)
+
+#### Teamleider van twee teams, Team Noord gekozen: er is niemand afwezig
+
+![Afwezigheid, Teamleider van twee teams, Team Noord gekozen: er is niemand afwezig](werkplek/afwezigheid--niemand.png)
+
+#### Vastgelegd: wie er afwezig is en wanneer; het formulier leeg
+
+![Afwezigheid, Vastgelegd: wie er afwezig is en wanneer; het formulier leeg](werkplek/afwezigheid--vastgelegd.png)
+
+#### Er staat al een afwezigheid in deze periode: de API weigert (422) en dat staat bij het veld
+
+![Afwezigheid, Er staat al een afwezigheid in deze periode: de API weigert (422) en dat staat bij het veld](werkplek/afwezigheid--valt-samen.png)
+
+#### De laatste dag van Fatima wijzigen, onder de rij
+
+![Afwezigheid, De laatste dag van Fatima wijzigen, onder de rij](werkplek/afwezigheid--laatste-dag-wijzigen.png)
+
+#### De vraag voordat een afwezigheid wordt verwijderd
+
+![Afwezigheid, De vraag voordat een afwezigheid wordt verwijderd](werkplek/afwezigheid--verwijderen.png)
 
 ### Werk overdragen
 
@@ -642,6 +766,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluiten, Eén zaak die op de toets wacht: de aanvraag, het verslag, de vaste delen en het concept](werkplek/besluiten--toetsen.png)
 
+#### De inwoner vroeg om een correctie van het verslag en die is nog niet afgehandeld (R-029, AUD-022)
+
+![Besluiten, De inwoner vroeg om een correctie van het verslag en die is nog niet afgehandeld (R-029, AUD-022)](werkplek/besluiten--open-correctieverzoek.png)
+
 #### Na het goedkeuren: de zaak wacht op vaststellen
 
 ![Besluiten, Na het goedkeuren: de zaak wacht op vaststellen](werkplek/besluiten--goedgekeurd.png)
@@ -669,6 +797,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De vraag of je het zeker weet: vaststellen en bekendmaken kan niet terug
 
 ![Besluiten, De vraag of je het zeker weet: vaststellen en bekendmaken kan niet terug](werkplek/besluiten--vaststellen-bevestigen.png)
+
+#### De vraag vóór het vaststellen noemt ook een open correctieverzoek; vaststellen kan wel (R-030)
+
+![Besluiten, De vraag vóór het vaststellen noemt ook een open correctieverzoek; vaststellen kan wel (R-030)](werkplek/besluiten--vaststellen-met-correctieverzoek.png)
 
 #### Na het vaststellen: de dagtekening en of het binnen de beslistermijn was
 
@@ -740,13 +872,25 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad Jeugd, Drie aanvragen: in behandeling, nog op te pakken, en één zonder te berekenen beslisdatum](werkplek/jeugd-werkvoorraad--vol.png)
 
-#### JA-1 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop
+#### 2026-000041 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop
 
-![Werkvoorraad Jeugd, JA-1 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop](werkplek/jeugd-werkvoorraad--opgepakt.png)
+![Werkvoorraad Jeugd, 2026-000041 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop](werkplek/jeugd-werkvoorraad--opgepakt.png)
 
 #### Een aanvraag waarover al is besloten staat onderaan, met de taken die nog open zijn
 
 ![Werkvoorraad Jeugd, Een aanvraag waarover al is besloten staat onderaan, met de taken die nog open zijn](werkplek/jeugd-werkvoorraad--besloten.png)
+
+#### Twintig aanvragen met elke termijnstatus: de aantallen bij de filters, en vijftien per pagina
+
+![Werkvoorraad Jeugd, Twintig aanvragen met elke termijnstatus: de aantallen bij de filters, en vijftien per pagina](werkplek/jeugd-werkvoorraad--lange-lijst.png)
+
+#### De datum van ontvangst en de uitleg bij alle termijnen, met één knop aangezet
+
+![Werkvoorraad Jeugd, De datum van ontvangst en de uitleg bij alle termijnen, met één knop aangezet](werkplek/jeugd-werkvoorraad--met-uitleg.png)
+
+#### Alleen de aanvragen waar binnen veertien dagen een besluit nodig is
+
+![Werkvoorraad Jeugd, Alleen de aanvragen waar binnen veertien dagen een besluit nodig is](werkplek/jeugd-werkvoorraad--let-op.png)
 
 #### Er is geen aanvraag aan jou toegewezen
 
@@ -814,6 +958,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Aanvraag jeugdhulp, Het kind heeft zijn woonplaats in een andere gemeente: deze gemeente kan niet besluiten](werkplek/jeugd-aanvraag--andere-gemeente.png)
 
+#### De jeugdbesluitvormer stuurde het besluit terug: een taak met een link naar het besluit
+
+![Aanvraag jeugdhulp, De jeugdbesluitvormer stuurde het besluit terug: een taak met een link naar het besluit](werkplek/jeugd-aanvraag--besluit-teruggestuurd.png)
+
 #### Vastgesteld voor een ouder zonder berichten via het portaal: de taak om het besluit te versturen
 
 ![Aanvraag jeugdhulp, Vastgesteld voor een ouder zonder berichten via het portaal: de taak om het besluit te versturen](werkplek/jeugd-aanvraag--besluit-versturen.png)
@@ -841,6 +989,22 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Vlak voor het versturen klopte het gezag niet meer: het bericht blijft liggen, met een taak
 
 ![Aanvraag jeugdhulp, Vlak voor het versturen klopte het gezag niet meer: het bericht blijft liggen, met een taak](werkplek/jeugd-aanvraag--toewijzing-wacht-op-gezag.png)
+
+#### Het bericht wacht en de consulent rondt de toewijzing zelf af: wat er niet meer kan, de uitkomst en de toelichting
+
+![Aanvraag jeugdhulp, Het bericht wacht en de consulent rondt de toewijzing zelf af: wat er niet meer kan, de uitkomst en de toelichting](werkplek/jeugd-aanvraag--toewijzing-zelf-afronden.png)
+
+#### Van een eerdere poging is niet bekend of het bericht aankwam: dat staat bij het bericht en in het formulier
+
+![Aanvraag jeugdhulp, Van een eerdere poging is niet bekend of het bericht aankwam: dat staat bij het bericht en in het formulier](werkplek/jeugd-aanvraag--toewijzing-zelf-afronden-uitkomst-onbekend.png)
+
+#### Zonder uitkomst (422): de melding bovenaan en de fout bij het veld
+
+![Aanvraag jeugdhulp, Zonder uitkomst (422): de melding bovenaan en de fout bij het veld](werkplek/jeugd-aanvraag--toewijzing-zelf-afronden-fout.png)
+
+#### Zelf afgerond: het bericht is ingetrokken, met hoe het verder ging; het dossier kan dicht
+
+![Aanvraag jeugdhulp, Zelf afgerond: het bericht is ingetrokken, met hoe het verder ging; het dossier kan dicht](werkplek/jeugd-aanvraag--toewijzing-ingetrokken.png)
 
 #### Geen bericht naar de aanbieder, met de reden: de consulent laat het zelf weten
 
@@ -888,21 +1052,37 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ### Teamwerkvoorraad Jeugd
 
-#### Eén team: JA-2 in behandeling bij Jasmijn, JA-1 nog niet toegewezen
+#### Eén team: 2026-000042 in behandeling bij Jasmijn, 2026-000041 nog niet toegewezen
 
-![Teamwerkvoorraad Jeugd, Eén team: JA-2 in behandeling bij Jasmijn, JA-1 nog niet toegewezen](werkplek/jeugd-team--vol.png)
+![Teamwerkvoorraad Jeugd, Eén team: 2026-000042 in behandeling bij Jasmijn, 2026-000041 nog niet toegewezen](werkplek/jeugd-team--vol.png)
 
-#### Het formulier onder JA-1: alleen de consulent, geen reden
+#### Twee teams in één lijst, met zoeken, filters en vijftien regels per pagina
 
-![Teamwerkvoorraad Jeugd, Het formulier onder JA-1: alleen de consulent, geen reden](werkplek/jeugd-team--toewijzen.png)
+![Teamwerkvoorraad Jeugd, Twee teams in één lijst, met zoeken, filters en vijftien regels per pagina](werkplek/jeugd-team--lange-lijst.png)
 
-#### JA-1 toegewezen aan Jelle: de bevestiging, en de lijst opnieuw opgehaald
+#### Toegewezen vanuit het filter Niet toegewezen: de aanvraag valt buiten de selectie, met de weg erheen
 
-![Teamwerkvoorraad Jeugd, JA-1 toegewezen aan Jelle: de bevestiging, en de lijst opnieuw opgehaald](werkplek/jeugd-team--toegewezen.png)
+![Teamwerkvoorraad Jeugd, Toegewezen vanuit het filter Niet toegewezen: de aanvraag valt buiten de selectie, met de weg erheen](werkplek/jeugd-team--niet-toegewezen-buiten-selectie.png)
 
-#### Het formulier onder JA-2: met een reden, uit dezelfde lijst als bij de Wmo
+#### Bij één aanvraag is de e-mail na 48 uur nog niet weg: het signaal boven de teams
 
-![Teamwerkvoorraad Jeugd, Het formulier onder JA-2: met een reden, uit dezelfde lijst als bij de Wmo](werkplek/jeugd-team--herverdelen.png)
+![Teamwerkvoorraad Jeugd, Bij één aanvraag is de e-mail na 48 uur nog niet weg: het signaal boven de teams](werkplek/jeugd-team--email-niet-verstuurd.png)
+
+#### Het formulier onder 2026-000041: alleen de consulent, geen reden
+
+![Teamwerkvoorraad Jeugd, Het formulier onder 2026-000041: alleen de consulent, geen reden](werkplek/jeugd-team--toewijzen.png)
+
+#### 2026-000041 toegewezen aan Jelle: de bevestiging, en de lijst opnieuw opgehaald
+
+![Teamwerkvoorraad Jeugd, 2026-000041 toegewezen aan Jelle: de bevestiging, en de lijst opnieuw opgehaald](werkplek/jeugd-team--toegewezen.png)
+
+#### Het formulier onder 2026-000042: met een reden, uit dezelfde lijst als bij de Wmo
+
+![Teamwerkvoorraad Jeugd, Het formulier onder 2026-000042: met een reden, uit dezelfde lijst als bij de Wmo](werkplek/jeugd-team--herverdelen.png)
+
+#### De aanvraag naar een ander Jeugdteam: altijd met een reden, ook als nog niemand haar heeft
+
+![Teamwerkvoorraad Jeugd, De aanvraag naar een ander Jeugdteam: altijd met een reden, ook als nog niemand haar heeft](werkplek/jeugd-team--ander-team.png)
 
 #### Herverdelen zonder reden: de API weigert (422) en dat staat bij het veld
 
@@ -923,6 +1103,16 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De lijst is niet op te halen
 
 ![Teamwerkvoorraad Jeugd, De lijst is niet op te halen](werkplek/jeugd-team--niet-opgehaald.png)
+
+### Jeugd: werk overdragen
+
+#### Van Jasmijn naar Jelle, met de reden Afwezig, en wat er daarna met de aanvragen gebeurt
+
+![Jeugd: werk overdragen, Van Jasmijn naar Jelle, met de reden Afwezig, en wat er daarna met de aanvragen gebeurt](werkplek/jeugd-overdragen--ingevuld.png)
+
+#### Overgedragen: hoeveel aanvragen, van wie, naar wie en hun nummers; het formulier leeg
+
+![Jeugd: werk overdragen, Overgedragen: hoeveel aanvragen, van wie, naar wie en hun nummers; het formulier leeg](werkplek/jeugd-overdragen--overgedragen.png)
 
 ### Beoordeling jeugdhulp
 
@@ -945,6 +1135,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Een ander scherm sloeg intussen op (409): niets gaat verloren
 
 ![Beoordeling jeugdhulp, Een ander scherm sloeg intussen op (409): niets gaat verloren](werkplek/jeugd-beoordeling--veranderd.png)
+
+#### De sessie verliep tijdens het schrijven (401): bovenaan, zoals op elk scherm, hoe je verder kunt
+
+![Beoordeling jeugdhulp, De sessie verliep tijdens het schrijven (401): bovenaan, zoals op elk scherm, hoe je verder kunt](werkplek/jeugd-beoordeling--sessie-verlopen.png)
 
 #### Niet aan jou toegewezen, of het nummer bestaat niet
 
@@ -1002,9 +1196,25 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden (jeugd), Na het aanbieden wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043)](werkplek/jeugd-besluit--opnieuw-aanbieden.png)
 
+#### Na het aanbieden legde de gemeente een laatste dag vast voor de aanbieder, vóór de ingangsdatum (R-043)
+
+![Besluit voorbereiden (jeugd), Na het aanbieden legde de gemeente een laatste dag vast voor de aanbieder, vóór de ingangsdatum (R-043)](werkplek/jeugd-besluit--aanbieder-stopt.png)
+
+#### De jeugdbesluitvormer stuurde het terug: de reden, en aanpassen of opnieuw aanbieden (R-043)
+
+![Besluit voorbereiden (jeugd), De jeugdbesluitvormer stuurde het terug: de reden, en aanpassen of opnieuw aanbieden (R-043)](werkplek/jeugd-besluit--teruggestuurd.png)
+
 #### Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente
 
 ![Besluit voorbereiden (jeugd), Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente](werkplek/jeugd-besluit--niet-aangeboden.png)
+
+#### De gemeente stelde voor Jeugd geen functie en mandaatbesluit in: aanbieden kan niet (R-043)
+
+![Besluit voorbereiden (jeugd), De gemeente stelde voor Jeugd geen functie en mandaatbesluit in: aanbieden kan niet (R-043)](werkplek/jeugd-besluit--zonder-ondertekening.png)
+
+#### Een ingangsdatum ver na de aanvraag: het scherm noemt dat, en opslaan kan gewoon
+
+![Besluit voorbereiden (jeugd), Een ingangsdatum ver na de aanvraag: het scherm noemt dat, en opslaan kan gewoon](werkplek/jeugd-besluit--datum-valt-op.png)
 
 #### Intussen in een ander scherm opgeslagen (409): wat hier is geschreven blijft staan
 
@@ -1090,9 +1300,17 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit vaststellen (jeugd), De consulent koos voor geen bericht naar de aanbieder: de besluitvormer leest de reden](werkplek/jeugd-vaststellen--zonder-bericht.png)
 
-#### Na het aanbieden kwam er bezwaar van de andere ouder: geen knop
+#### Na het aanbieden kwam er bezwaar van de andere ouder: vaststellen kan niet, terugsturen wel
 
-![Besluit vaststellen (jeugd), Na het aanbieden kwam er bezwaar van de andere ouder: geen knop](werkplek/jeugd-vaststellen--bezwaar.png)
+![Besluit vaststellen (jeugd), Na het aanbieden kwam er bezwaar van de andere ouder: vaststellen kan niet, terugsturen wel](werkplek/jeugd-vaststellen--bezwaar.png)
+
+#### Terug naar de consulent, met een reden: zonder reden gaat er niets weg
+
+![Besluit vaststellen (jeugd), Terug naar de consulent, met een reden: zonder reden gaat er niets weg](werkplek/jeugd-vaststellen--terugsturen.png)
+
+#### Teruggestuurd: de consulent is aan zet, en de beslistermijn loopt door
+
+![Besluit vaststellen (jeugd), Teruggestuurd: de consulent is aan zet, en de beslistermijn loopt door](werkplek/jeugd-vaststellen--teruggestuurd.png)
 
 #### De gezagsbron zegt nu dat de ouder geen gezag heeft (422): niets vastgesteld
 
@@ -1105,6 +1323,498 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Niet aangeboden, of het nummer bestaat niet: dezelfde zin
 
 ![Besluit vaststellen (jeugd), Niet aangeboden, of het nummer bestaat niet: dezelfde zin](werkplek/jeugd-vaststellen--niet-gevonden.png)
+
+### Werkvoorraad bijzondere bijstand
+
+#### Drie aanvragen: in behandeling, nog op te pakken en buiten de route, en één waarvan de termijn stilstaat
+
+![Werkvoorraad bijzondere bijstand, Drie aanvragen: in behandeling, nog op te pakken en buiten de route, en één waarvan de termijn stilstaat](werkplek/bijstand-werkvoorraad--vol.png)
+
+#### 2027-000007 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop
+
+![Werkvoorraad bijzondere bijstand, 2027-000007 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop](werkplek/bijstand-werkvoorraad--opgepakt.png)
+
+#### De stand van het besluit: teruggestuurd, wacht op vaststellen, en bekendgemaakt onderaan, met op wie elke aanvraag wacht
+
+![Werkvoorraad bijzondere bijstand, De stand van het besluit: teruggestuurd, wacht op vaststellen, en bekendgemaakt onderaan, met op wie elke aanvraag wacht](werkplek/bijstand-werkvoorraad--besluiten.png)
+
+#### Een gesloten dossier gevonden op zaaknummer, onder de lijst
+
+![Werkvoorraad bijzondere bijstand, Een gesloten dossier gevonden op zaaknummer, onder de lijst](werkplek/bijstand-werkvoorraad--gesloten-dossier.png)
+
+#### Er is geen aanvraag aan jou toegewezen
+
+![Werkvoorraad bijzondere bijstand, Er is geen aanvraag aan jou toegewezen](werkplek/bijstand-werkvoorraad--leeg.png)
+
+#### De lijst is niet op te halen: een fout, geen lege lijst
+
+![Werkvoorraad bijzondere bijstand, De lijst is niet op te halen: een fout, geen lege lijst](werkplek/bijstand-werkvoorraad--niet-opgehaald.png)
+
+#### Een consulent die ook voor de Wmo en Jeugd werkt: in de kop één link per domein
+
+![Werkvoorraad bijzondere bijstand, Een consulent die ook voor de Wmo en Jeugd werkt: in de kop één link per domein](werkplek/bijstand-werkvoorraad--drie-domeinen.png)
+
+### Aanvraag bijzondere bijstand
+
+#### Toegewezen en nog niet opgepakt: openen pakt niet op, daarvoor is de knop
+
+![Aanvraag bijzondere bijstand, Toegewezen en nog niet opgepakt: openen pakt niet op, daarvoor is de knop](werkplek/bijstand-aanvraag--toegewezen.png)
+
+#### Opgepakt, met het besluit van de Raad als document om op te halen
+
+![Aanvraag bijzondere bijstand, Opgepakt, met het besluit van de Raad als document om op te halen](werkplek/bijstand-aanvraag--in-behandeling.png)
+
+#### Om stukken vragen: welke, en tot wanneer; zonder dag verstuurd
+
+![Aanvraag bijzondere bijstand, Om stukken vragen: welke, en tot wanneer; zonder dag verstuurd](werkplek/bijstand-aanvraag--om-stukken-vragen.png)
+
+#### Om stukken gevraagd via het portaal: de termijn staat stil
+
+![Aanvraag bijzondere bijstand, Om stukken gevraagd via het portaal: de termijn staat stil](werkplek/bijstand-aanvraag--wacht-op-stukken.png)
+
+#### Dezelfde vraag voor wie geen berichten via het portaal wil: de brief om af te drukken
+
+![Aanvraag bijzondere bijstand, Dezelfde vraag voor wie geen berichten via het portaal wil: de brief om af te drukken](werkplek/bijstand-aanvraag--stukken-per-post.png)
+
+#### Past niet in de route: waarom, en dat het geen reden is om af te wijzen
+
+![Aanvraag bijzondere bijstand, Past niet in de route: waarom, en dat het geen reden is om af te wijzen](werkplek/bijstand-aanvraag--buiten-de-route.png)
+
+#### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
+
+![Aanvraag bijzondere bijstand, Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin](werkplek/bijstand-aanvraag--niet-gevonden.png)
+
+#### De aanvraag is niet op te halen
+
+![Aanvraag bijzondere bijstand, De aanvraag is niet op te halen](werkplek/bijstand-aanvraag--niet-opgehaald.png)
+
+### Betaling bij een aanvraag
+
+#### De betaling is vrijgegeven; een ander rekeningnummer laat dat vervallen
+
+![Betaling bij een aanvraag, De betaling is vrijgegeven; een ander rekeningnummer laat dat vervallen](werkplek/bijstand-betaling--vrijgegeven.png)
+
+#### Het geld kwam terug, en het ingevulde rekeningnummer klopt niet
+
+![Betaling bij een aanvraag, Het geld kwam terug, en het ingevulde rekeningnummer klopt niet](werkplek/bijstand-betaling--teruggeboekt.png)
+
+#### Er staat een nieuwe betaling klaar
+
+![Betaling bij een aanvraag, Er staat een nieuwe betaling klaar](werkplek/bijstand-betaling--vervangen.png)
+
+#### De gemeente betaalde op een andere manier: wanneer en hoe
+
+![Betaling bij een aanvraag, De gemeente betaalde op een andere manier: wanneer en hoe](werkplek/bijstand-betaling--buiten-het-systeem.png)
+
+### Teamwerkvoorraad bijzondere bijstand
+
+#### Eén team: 2027-000012 in behandeling bij Ivo, 2027-000007 nog niet toegewezen
+
+![Teamwerkvoorraad bijzondere bijstand, Eén team: 2027-000012 in behandeling bij Ivo, 2027-000007 nog niet toegewezen](werkplek/bijstand-team--vol.png)
+
+#### Elke termijn: twee die lopen, één die stilstaat omdat de inwoner aan zet is, en onderaan één die besloten is en wacht op de betaling
+
+![Teamwerkvoorraad bijzondere bijstand, Elke termijn: twee die lopen, één die stilstaat omdat de inwoner aan zet is, en onderaan één die besloten is en wacht op de betaling](werkplek/bijstand-team--termijnen.png)
+
+#### 2027-000007 toegewezen aan Ilona: de bevestiging, en de lijst opnieuw opgehaald
+
+![Teamwerkvoorraad bijzondere bijstand, 2027-000007 toegewezen aan Ilona: de bevestiging, en de lijst opnieuw opgehaald](werkplek/bijstand-team--toegewezen.png)
+
+#### Het formulier onder 2027-000012: met een reden, zonder de keuze voor een ander team
+
+![Teamwerkvoorraad bijzondere bijstand, Het formulier onder 2027-000012: met een reden, zonder de keuze voor een ander team](werkplek/bijstand-team--herverdelen.png)
+
+#### Een gesloten dossier gevonden op zaaknummer, en aan een andere consulent geven
+
+![Teamwerkvoorraad bijzondere bijstand, Een gesloten dossier gevonden op zaaknummer, en aan een andere consulent geven](werkplek/bijstand-team--gesloten-dossier.png)
+
+#### Er liggen geen aanvragen bij het team
+
+![Teamwerkvoorraad bijzondere bijstand, Er liggen geen aanvragen bij het team](werkplek/bijstand-team--zonder-werk.png)
+
+#### Van geen team van Inkomen teamleider
+
+![Teamwerkvoorraad bijzondere bijstand, Van geen team van Inkomen teamleider](werkplek/bijstand-team--geen-team.png)
+
+### Aansluiting bijzondere bijstand
+
+#### Per dag en over de maand, waar het verschil zit, en wat er buiten het systeem is betaald
+
+![Aansluiting bijzondere bijstand, Per dag en over de maand, waar het verschil zit, en wat er buiten het systeem is betaald](werkplek/bijstand-aansluiting--gevuld.png)
+
+#### Een maand waarin niets is betaald
+
+![Aansluiting bijzondere bijstand, Een maand waarin niets is betaald](werkplek/bijstand-aansluiting--leeg.png)
+
+### Bijzondere bijstand beoordelen
+
+#### Nog niets beoordeeld: eerst het besluit van de Raad, en één vraag zonder antwoord
+
+![Bijzondere bijstand beoordelen, Nog niets beoordeeld: eerst het besluit van de Raad, en één vraag zonder antwoord](werkplek/bijstand-beoordeling--leeg.png)
+
+#### Het formulier voor het besluit van de Raad, zonder invoer verstuurd: bij elk veld wat er mist
+
+![Bijzondere bijstand beoordelen, Het formulier voor het besluit van de Raad, zonder invoer verstuurd: bij elk veld wat er mist](werkplek/bijstand-beoordeling--besluit-overnemen.png)
+
+#### Het besluit van de Raad is overgenomen, en er was op tijd aangevraagd
+
+![Bijzondere bijstand beoordelen, Het besluit van de Raad is overgenomen, en er was op tijd aangevraagd](werkplek/bijstand-beoordeling--met-raadsbesluit.png)
+
+#### Elke vraag is ja: door naar de berekening
+
+![Bijzondere bijstand beoordelen, Elke vraag is ja: door naar de berekening](werkplek/bijstand-beoordeling--klaar.png)
+
+#### Het besluit is vastgesteld: de antwoorden zijn alleen nog te lezen
+
+![Bijzondere bijstand beoordelen, Het besluit is vastgesteld: de antwoorden zijn alleen nog te lezen](werkplek/bijstand-beoordeling--vastgesteld.png)
+
+#### Een nee bij de tweede vraag: een voorstel om af te wijzen, en de vraag erna staat er niet
+
+![Bijzondere bijstand beoordelen, Een nee bij de tweede vraag: een voorstel om af te wijzen, en de vraag erna staat er niet](werkplek/bijstand-beoordeling--afwijzen.png)
+
+#### Een nee zonder toelichting: de fout staat bij die vraag, en er is niets opgeslagen
+
+![Bijzondere bijstand beoordelen, Een nee zonder toelichting: de fout staat bij die vraag, en er is niets opgeslagen](werkplek/bijstand-beoordeling--nee-zonder-toelichting.png)
+
+#### Een ander scherm sloeg intussen iets op: niets overschreven, en de invoer blijft staan
+
+![Bijzondere bijstand beoordelen, Een ander scherm sloeg intussen iets op: niets overschreven, en de invoer blijft staan](werkplek/bijstand-beoordeling--ander-scherm.png)
+
+#### Te laat aangevraagd: een vraag erbij over een uitzondering, en twee signalen bij het besluit
+
+![Bijzondere bijstand beoordelen, Te laat aangevraagd: een vraag erbij over een uitzondering, en twee signalen bij het besluit](werkplek/bijstand-beoordeling--te-laat.png)
+
+#### De inwoner meldde zich vóór de aanvraag, en was daarmee op tijd
+
+![Bijzondere bijstand beoordelen, De inwoner meldde zich vóór de aanvraag, en was daarmee op tijd](werkplek/bijstand-beoordeling--eerder-gemeld.png)
+
+#### Het inkomen verbeteren: één maand of het gemiddelde van drie
+
+![Bijzondere bijstand beoordelen, Het inkomen verbeteren: één maand of het gemiddelde van drie](werkplek/bijstand-beoordeling--inkomen-verbeteren.png)
+
+#### Het gemiddelde telt, en wat er eerder stond is nog te lezen
+
+![Bijzondere bijstand beoordelen, Het gemiddelde telt, en wat er eerder stond is nog te lezen](werkplek/bijstand-beoordeling--inkomen-verbeterd.png)
+
+#### De inwoner bleek niet alleen te wonen: geen vragen meer, wel de gegevens
+
+![Bijzondere bijstand beoordelen, De inwoner bleek niet alleen te wonen: geen vragen meer, wel de gegevens](werkplek/bijstand-beoordeling--buiten-de-route.png)
+
+#### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
+
+![Bijzondere bijstand beoordelen, Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin](werkplek/bijstand-beoordeling--niet-gevonden.png)
+
+### Bijzondere bijstand berekenen
+
+#### Er is nog niets vastgelegd
+
+![Bijzondere bijstand berekenen, Er is nog niets vastgelegd](werkplek/bijstand-berekening--leeg.png)
+
+#### Op proef gerekend: elke stap, het voorstel, en de knop om precies dit vast te leggen
+
+![Bijzondere bijstand berekenen, Op proef gerekend: elke stap, het voorstel, en de knop om precies dit vast te leggen](werkplek/bijstand-berekening--proef.png)
+
+#### De inwoner kan de kosten zelf dragen: een voorstel om af te wijzen
+
+![Bijzondere bijstand berekenen, De inwoner kan de kosten zelf dragen: een voorstel om af te wijzen](werkplek/bijstand-berekening--geen-bijstand.png)
+
+#### De gemeente past de drempel toe en de kosten komen er niet boven: eerst de eerdere kosten
+
+![Bijzondere bijstand berekenen, De gemeente past de drempel toe en de kosten komen er niet boven: eerst de eerdere kosten](werkplek/bijstand-berekening--eerdere-kosten-nodig.png)
+
+#### Ook met de eerdere kosten onder de drempel: de gemeente kan weigeren, en hoeft dat niet
+
+![Bijzondere bijstand berekenen, Ook met de eerdere kosten onder de drempel: de gemeente kan weigeren, en hoeft dat niet](werkplek/bijstand-berekening--onder-de-drempel.png)
+
+#### Er loopt al een draagkrachtperiode: wat ervan over is telt, en op verzoek kan de draagkracht omlaag
+
+![Bijzondere bijstand berekenen, Er loopt al een draagkrachtperiode: wat ervan over is telt, en op verzoek kan de draagkracht omlaag](werkplek/bijstand-berekening--lopende-periode.png)
+
+#### Andere kosten toegevoegd zonder bedrag: de fout bij het veld, en er is niet gerekend
+
+![Bijzondere bijstand berekenen, Andere kosten toegevoegd zonder bedrag: de fout bij het veld, en er is niet gerekend](werkplek/bijstand-berekening--andere-kosten-fout.png)
+
+#### Het beleid van de gemeente ontbreekt: geen bedrag, wel wat er mist
+
+![Bijzondere bijstand berekenen, Het beleid van de gemeente ontbreekt: geen bedrag, wel wat er mist](werkplek/bijstand-berekening--niet-gerekend.png)
+
+#### De berekening is vastgelegd, met de gebruikte regels en bedragen open
+
+![Bijzondere bijstand berekenen, De berekening is vastgelegd, met de gebruikte regels en bedragen open](werkplek/bijstand-berekening--vastgelegd.png)
+
+#### Het besluit is vastgesteld: de berekening is er alleen nog om na te kijken
+
+![Bijzondere bijstand berekenen, Het besluit is vastgesteld: de berekening is er alleen nog om na te kijken](werkplek/bijstand-berekening--vastgesteld.png)
+
+#### Na het vastleggen veranderde er iets: dat staat erbij, en de berekening blijft staan
+
+![Bijzondere bijstand berekenen, Na het vastleggen veranderde er iets: dat staat erbij, en de berekening blijft staan](werkplek/bijstand-berekening--verouderd.png)
+
+#### Een ander besluit verbruikte daarna draagkracht: hoeveel er nog over is, en waar het bleef
+
+![Bijzondere bijstand berekenen, Een ander besluit verbruikte daarna draagkracht: hoeveel er nog over is, en waar het bleef](werkplek/bijstand-berekening--draagkracht-veranderd.png)
+
+### Besluit over bijzondere bijstand voorbereiden
+
+#### Het voorstel uit de berekening; de motivering is nog leeg en er is nog geen brief
+
+![Besluit over bijzondere bijstand voorbereiden, Het voorstel uit de berekening; de motivering is nog leeg en er is nog geen brief](werkplek/bijstand-besluit--voorstel.png)
+
+#### Een opgeslagen concept, met de brief zoals ze wordt
+
+![Besluit over bijzondere bijstand voorbereiden, Een opgeslagen concept, met de brief zoals ze wordt](werkplek/bijstand-besluit--concept.png)
+
+#### De kosten komen niet boven het drempelbedrag uit: aanbieden zonder keuze en motivering kan niet
+
+![Besluit over bijzondere bijstand voorbereiden, De kosten komen niet boven het drempelbedrag uit: aanbieden zonder keuze en motivering kan niet](werkplek/bijstand-besluit--drempelkeuze.png)
+
+#### De gemeente wijkt af van haar beleid en kent meer toe dan berekend, met de reden
+
+![Besluit over bijzondere bijstand voorbereiden, De gemeente wijkt af van haar beleid en kent meer toe dan berekend, met de reden](werkplek/bijstand-besluit--afwijking.png)
+
+#### Een voorstel om af te wijzen op een gegeven van de gemeente: laat de inwoner misschien eerst reageren
+
+![Besluit over bijzondere bijstand voorbereiden, Een voorstel om af te wijzen op een gegeven van de gemeente: laat de inwoner misschien eerst reageren](werkplek/bijstand-besluit--afwijzen.png)
+
+#### Aangeboden: een ander stelt het vast
+
+![Besluit over bijzondere bijstand voorbereiden, Aangeboden: een ander stelt het vast](werkplek/bijstand-besluit--aangeboden.png)
+
+#### Teruggestuurd door de besluitvormer, met de reden
+
+![Besluit over bijzondere bijstand voorbereiden, Teruggestuurd door de besluitvormer, met de reden](werkplek/bijstand-besluit--teruggestuurd.png)
+
+#### Een ander besluit verbruikte draagkracht: eerst opnieuw rekenen
+
+![Besluit over bijzondere bijstand voorbereiden, Een ander besluit verbruikte draagkracht: eerst opnieuw rekenen](werkplek/bijstand-besluit--verouderd.png)
+
+#### Vastgesteld, en de inwoner koos niet voor het portaal: de brief afdrukken en de verzending vastleggen
+
+![Besluit over bijzondere bijstand voorbereiden, Vastgesteld, en de inwoner koos niet voor het portaal: de brief afdrukken en de verzending vastleggen](werkplek/bijstand-besluit--versturen.png)
+
+#### Een gevraagd stuk kwam niet: zonder beoordeling is niet behandelen het enige dat kan, en niemand vulde het in
+
+![Besluit over bijzondere bijstand voorbereiden, Een gevraagd stuk kwam niet: zonder beoordeling is niet behandelen het enige dat kan, en niemand vulde het in](werkplek/bijstand-besluit--stukken-uitgebleven.png)
+
+#### Voorgesteld om de aanvraag niet te behandelen, met de brief
+
+![Besluit over bijzondere bijstand voorbereiden, Voorgesteld om de aanvraag niet te behandelen, met de brief](werkplek/bijstand-besluit--niet-behandelen.png)
+
+#### Bekendgemaakt in het portaal, met de laatste dag voor bezwaar
+
+![Besluit over bijzondere bijstand voorbereiden, Bekendgemaakt in het portaal, met de laatste dag voor bezwaar](werkplek/bijstand-besluit--bekendgemaakt.png)
+
+### Besluiten bijzondere bijstand
+
+#### Wat op vaststellen wacht, met de uiterste datum van het besluit; geen naam en geen bedrag
+
+![Besluiten bijzondere bijstand, Wat op vaststellen wacht, met de uiterste datum van het besluit; geen naam en geen bedrag](werkplek/bijstand-besluiten--gevuld.png)
+
+#### Ook een besluit over terugvorderen, zonder beslistermijn; dat staat onderaan
+
+![Besluiten bijzondere bijstand, Ook een besluit over terugvorderen, zonder beslistermijn; dat staat onderaan](werkplek/bijstand-besluiten--terugvorderen.png)
+
+#### Er wacht niets
+
+![Besluiten bijzondere bijstand, Er wacht niets](werkplek/bijstand-besluiten--leeg.png)
+
+### Betalen na een herstel
+
+#### Een betaling waarvan het besluit er niet meer is, met de vraag of ze is uitgezocht
+
+![Betalen na een herstel, Een betaling waarvan het besluit er niet meer is, met de vraag of ze is uitgezocht](werkplek/bijstand-betaalstop--nagaan.png)
+
+#### De hele database was weg: bij welke aanvraag hoort een gevonden betaling
+
+![Betalen na een herstel, De hele database was weg: bij welke aanvraag hoort een gevonden betaling](werkplek/bijstand-betaalstop--koppelen.png)
+
+#### Alles is nagegaan; het betalen kan weer aan
+
+![Betalen na een herstel, Alles is nagegaan; het betalen kan weer aan](werkplek/bijstand-betaalstop--hervatten.png)
+
+#### Het systeem heeft het financiële systeem nog niet uitgelezen
+
+![Betalen na een herstel, Het systeem heeft het financiële systeem nog niet uitgelezen](werkplek/bijstand-betaalstop--nog-niet-bekend.png)
+
+#### Het betalen loopt gewoon
+
+![Betalen na een herstel, Het betalen loopt gewoon](werkplek/bijstand-betaalstop--loopt.png)
+
+### Betalingen bijzondere bijstand
+
+#### Elke stand: vrij te geven, zonder antwoord, geweigerd, teruggeboekt, en een zaak waar deze administrateur zelf aan werkte
+
+![Betalingen bijzondere bijstand, Elke stand: vrij te geven, zonder antwoord, geweigerd, teruggeboekt, en een zaak waar deze administrateur zelf aan werkte](werkplek/bijstand-betalingen--gevuld.png)
+
+#### De bevestiging bij een betaling naar een rekeningnummer waar al iets zonder besluit naartoe ging
+
+![Betalingen bijzondere bijstand, De bevestiging bij een betaling naar een rekeningnummer waar al iets zonder besluit naartoe ging](werkplek/bijstand-betalingen--vrijgeven.png)
+
+#### Meer betalingen tegelijk, met het totaal en de namen
+
+![Betalingen bijzondere bijstand, Meer betalingen tegelijk, met het totaal en de namen](werkplek/bijstand-betalingen--samen-vrijgeven.png)
+
+#### Twee betalingen zijn vrijgegeven en wachten op het financiële systeem
+
+![Betalingen bijzondere bijstand, Twee betalingen zijn vrijgegeven en wachten op het financiële systeem](werkplek/bijstand-betalingen--vrijgegeven.png)
+
+#### Vastleggen dat een geweigerde betaling buiten het systeem is gedaan, zonder toelichting
+
+![Betalingen bijzondere bijstand, Vastleggen dat een geweigerde betaling buiten het systeem is gedaan, zonder toelichting](werkplek/bijstand-betalingen--buiten-het-systeem.png)
+
+#### Na een herstel uit een back-up: het betalen staat stil
+
+![Betalingen bijzondere bijstand, Na een herstel uit een back-up: het betalen staat stil](werkplek/bijstand-betalingen--staat-stil.png)
+
+#### Er staat niets open
+
+![Betalingen bijzondere bijstand, Er staat niets open](werkplek/bijstand-betalingen--leeg.png)
+
+### Dossier bijzondere bijstand
+
+#### Alles wat het sluiten kan tegenhouden, met de weg ernaartoe
+
+![Dossier bijzondere bijstand, Alles wat het sluiten kan tegenhouden, met de weg ernaartoe](werkplek/bijstand-dossier--nog-open.png)
+
+#### Er staat niets meer open: de vraag voor het sluiten
+
+![Dossier bijzondere bijstand, Er staat niets meer open: de vraag voor het sluiten](werkplek/bijstand-dossier--sluiten.png)
+
+#### Net gesloten: de bevestiging, en hoe lang de gemeente het dossier bewaart
+
+![Dossier bijzondere bijstand, Net gesloten: de bevestiging, en hoe lang de gemeente het dossier bewaart](werkplek/bijstand-dossier--gesloten.png)
+
+#### Er is teruggevorderd: het dossier blijft staan, ook na de bewaartermijn
+
+![Dossier bijzondere bijstand, Er is teruggevorderd: het dossier blijft staan, ook na de bewaartermijn](werkplek/bijstand-dossier--vordering.png)
+
+#### De gemeente heeft voor dit besluit geen bewaartermijn ingericht
+
+![Dossier bijzondere bijstand, De gemeente heeft voor dit besluit geen bewaartermijn ingericht](werkplek/bijstand-dossier--geen-categorie.png)
+
+### Bijzondere bijstand terugvorderen
+
+#### Terugvorderen gekozen, en aangeboden zonder bedrag en motivering
+
+![Bijzondere bijstand terugvorderen, Terugvorderen gekozen, en aangeboden zonder bedrag en motivering](werkplek/bijstand-terugvorderen--leeg.png)
+
+#### Het besluit wacht op vaststellen, met de brief zoals ze wordt
+
+![Bijzondere bijstand terugvorderen, Het besluit wacht op vaststellen, met de brief zoals ze wordt](werkplek/bijstand-terugvorderen--aangeboden.png)
+
+#### De besluitvormer stuurde het terug, met de reden
+
+![Bijzondere bijstand terugvorderen, De besluitvormer stuurde het terug, met de reden](werkplek/bijstand-terugvorderen--teruggestuurd.png)
+
+#### Vastgesteld: de brief afdrukken en de verzenddag vastleggen
+
+![Bijzondere bijstand terugvorderen, Vastgesteld: de brief afdrukken en de verzenddag vastleggen](werkplek/bijstand-terugvorderen--versturen.png)
+
+#### Het besluit is bekend, en er is niets meer terug te vorderen; de brief is open te klappen
+
+![Bijzondere bijstand terugvorderen, Het besluit is bekend, en er is niets meer terug te vorderen; de brief is open te klappen](werkplek/bijstand-terugvorderen--bekendgemaakt.png)
+
+#### De inwoner heeft het geld van de toekenning nog niet
+
+![Bijzondere bijstand terugvorderen, De inwoner heeft het geld van de toekenning nog niet](werkplek/bijstand-terugvorderen--niet-betaald.png)
+
+### Besluit over bijzondere bijstand vaststellen
+
+#### Een toekenning voor een inwoner die voor het portaal koos: vaststellen maakt haar meteen bekend
+
+![Besluit over bijzondere bijstand vaststellen, Een toekenning voor een inwoner die voor het portaal koos: vaststellen maakt haar meteen bekend](werkplek/bijstand-vaststellen--toekenning.png)
+
+#### De vraag vóór het vaststellen: dit is niet terug te draaien
+
+![Besluit over bijzondere bijstand vaststellen, De vraag vóór het vaststellen: dit is niet terug te draaien](werkplek/bijstand-vaststellen--bevestiging.png)
+
+#### Een afwijzing zonder berekening en zonder documenten; de consulent verstuurt haar per post
+
+![Besluit over bijzondere bijstand vaststellen, Een afwijzing zonder berekening en zonder documenten; de consulent verstuurt haar per post](werkplek/bijstand-vaststellen--afwijzing-per-post.png)
+
+#### Een voorstel om de aanvraag niet te behandelen, met de laatste dag om dat bekend te maken
+
+![Besluit over bijzondere bijstand vaststellen, Een voorstel om de aanvraag niet te behandelen, met de laatste dag om dat bekend te maken](werkplek/bijstand-vaststellen--niet-behandelen.png)
+
+#### Een besluit na de toekenning: wat er bekend werd, wat er hoogstens terug te vorderen is, en de brief
+
+![Besluit over bijzondere bijstand vaststellen, Een besluit na de toekenning: wat er bekend werd, wat er hoogstens terug te vorderen is, en de brief](werkplek/bijstand-vaststellen--terugvorderen.png)
+
+#### Terugsturen zonder te schrijven wat er mankeert, kan niet
+
+![Besluit over bijzondere bijstand vaststellen, Terugsturen zonder te schrijven wat er mankeert, kan niet](werkplek/bijstand-vaststellen--terugsturen.png)
+
+#### De afwijzing rust op een gegeven van de gemeente: laat de inwoner misschien eerst reageren
+
+![Besluit over bijzondere bijstand vaststellen, De afwijzing rust op een gegeven van de gemeente: laat de inwoner misschien eerst reageren](werkplek/bijstand-vaststellen--eerst-reageren.png)
+
+#### De besluitvormer werkte zelf aan de aanvraag: een ander stelt vast
+
+![Besluit over bijzondere bijstand vaststellen, De besluitvormer werkte zelf aan de aanvraag: een ander stelt vast](werkplek/bijstand-vaststellen--eigen-zaak.png)
+
+### Vernietigingslijst bijzondere bijstand
+
+#### Drie dossiers voorbij de bewaartermijn, de vroegste eerst: één heeft akkoord, twee wachten op controle
+
+![Vernietigingslijst bijzondere bijstand, Drie dossiers voorbij de bewaartermijn, de vroegste eerst: één heeft akkoord, twee wachten op controle](werkplek/bijstand-vernietigingslijst--vol.png)
+
+#### Het formulier onder het dossier, met de verklaring dat er geen bezwaar of beroep loopt
+
+![Vernietigingslijst bijzondere bijstand, Het formulier onder het dossier, met de verklaring dat er geen bezwaar of beroep loopt](werkplek/bijstand-vernietigingslijst--akkoord.png)
+
+#### Akkoord zonder de verklaring: de fout bij het vakje, en er is niets vastgelegd
+
+![Vernietigingslijst bijzondere bijstand, Akkoord zonder de verklaring: de fout bij het vakje, en er is niets vastgelegd](werkplek/bijstand-vernietigingslijst--akkoord-zonder-verklaring.png)
+
+#### Na het akkoord: de bevestiging, en het dossier heeft akkoord; vernietigen doet beheer
+
+![Vernietigingslijst bijzondere bijstand, Na het akkoord: de bevestiging, en het dossier heeft akkoord; vernietigen doet beheer](werkplek/bijstand-vernietigingslijst--akkoord-vastgelegd.png)
+
+#### Uitzonderen zonder reden en zonder laatste dag: de fout bij elk veld
+
+![Vernietigingslijst bijzondere bijstand, Uitzonderen zonder reden en zonder laatste dag: de fout bij elk veld](werkplek/bijstand-vernietigingslijst--uitzonderen-leeg.png)
+
+#### Na het uitzonderen: tot wanneer het dossier blijft, en het staat niet meer op de lijst
+
+![Vernietigingslijst bijzondere bijstand, Na het uitzonderen: tot wanneer het dossier blijft, en het staat niet meer op de lijst](werkplek/bijstand-vernietigingslijst--uitgezonderd.png)
+
+#### Geen dossier voorbij de bewaartermijn
+
+![Vernietigingslijst bijzondere bijstand, Geen dossier voorbij de bewaartermijn](werkplek/bijstand-vernietigingslijst--leeg.png)
+
+#### De lijst kon niet worden opgehaald
+
+![Vernietigingslijst bijzondere bijstand, De lijst kon niet worden opgehaald](werkplek/bijstand-vernietigingslijst--fout.png)
+
+### Bijzondere bijstand na het besluit
+
+#### Er is na de toekenning niets bekend geworden
+
+![Bijzondere bijstand na het besluit, Er is na de toekenning niets bekend geworden](werkplek/bijstand-vervolg--niets-veranderd.png)
+
+#### De teamleider gaf het dossier aan een ander, en die pakte het nog niet op
+
+![Bijzondere bijstand na het besluit, De teamleider gaf het dossier aan een ander, en die pakte het nog niet op](werkplek/bijstand-vervolg--eerst-oppakken.png)
+
+#### Een nieuw besluit van de Raad vastleggen: wat er ontbreekt staat bij de velden
+
+![Bijzondere bijstand na het besluit, Een nieuw besluit van de Raad vastleggen: wat er ontbreekt staat bij de velden](werkplek/bijstand-vervolg--raadsbesluit.png)
+
+#### De eigen bijdrage is lager, en de consulent schrijft op wat hij naging
+
+![Bijzondere bijstand na het besluit, De eigen bijdrage is lager, en de consulent schrijft op wat hij naging](werkplek/bijstand-vervolg--afhandelen.png)
+
+#### De inwoner kreeg geld terug en de toevoeging is ingetrokken: eerst een besluit
+
+![Bijzondere bijstand na het besluit, De inwoner kreeg geld terug en de toevoeging is ingetrokken: eerst een besluit](werkplek/bijstand-vervolg--terugvorderen.png)
+
+#### Een teruggave die niet klopte verbeteren
+
+![Bijzondere bijstand na het besluit, Een teruggave die niet klopte verbeteren](werkplek/bijstand-vervolg--teruggave-verbeteren.png)
+
+#### Het besluit over terugvorderen moet nog op de post
+
+![Bijzondere bijstand na het besluit, Het besluit over terugvorderen moet nog op de post](werkplek/bijstand-vervolg--nog-te-versturen.png)
 
 ### Contactmoment
 
@@ -1150,13 +1860,21 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ### Teams en medewerkers
 
-#### De teams met hun leden op naam en rol (Anker nog zonder leden), en de medewerkers met het ID
+#### De teams met teamleider, aantal leden en of ze nieuwe zaken krijgen, en de medewerkers met het ID
 
-![Teams en medewerkers, De teams met hun leden op naam en rol (Anker nog zonder leden), en de medewerkers met het ID](werkplek/beheer--lijsten.png)
+![Teams en medewerkers, De teams met teamleider, aantal leden en of ze nieuwe zaken krijgen, en de medewerkers met het ID](werkplek/beheer--lijsten.png)
 
-#### Een team van Jeugd en een team van de Wmo, elk met de rollen van het eigen domein (ADR-0042)
+#### Een team van Jeugd en een team van de Wmo (ADR-0042)
 
-![Teams en medewerkers, Een team van Jeugd en een team van de Wmo, elk met de rollen van het eigen domein (ADR-0042)](werkplek/beheer--twee-domeinen.png)
+![Teams en medewerkers, Een team van Jeugd en een team van de Wmo (ADR-0042)](werkplek/beheer--twee-domeinen.png)
+
+#### Een team gezocht op de naam van een lid: hoeveel er over zijn, en alleen dat team (AUD-075)
+
+![Teams en medewerkers, Een team gezocht op de naam van een lid: hoeveel er over zijn, en alleen dat team (AUD-075)](werkplek/beheer--gezocht.png)
+
+#### Geen team met deze tekst: dat staat er, zonder lege tabel
+
+![Teams en medewerkers, Geen team met deze tekst: dat staat er, zonder lege tabel](werkplek/beheer--niets-gevonden.png)
 
 #### Nog geen teams: alleen team aanmaken
 
@@ -1166,17 +1884,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teams en medewerkers, Een team aangemaakt: de bevestiging bovenaan, de lijsten opnieuw opgehaald](werkplek/beheer--team-aangemaakt.png)
 
-#### Een team zonder naam: de API weigert (422), de reden in woorden bovenaan
+#### Een team zonder naam: de API weigert (422), de reden in woorden bij het veld
 
-![Teams en medewerkers, Een team zonder naam: de API weigert (422), de reden in woorden bovenaan](werkplek/beheer--naam-ongeldig.png)
-
-#### Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)
-
-![Teams en medewerkers, Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)](werkplek/beheer--nog-werk.png)
-
-#### Een lidmaatschap beëindigd: de bevestiging bovenaan
-
-![Teams en medewerkers, Een lidmaatschap beëindigd: de bevestiging bovenaan](werkplek/beheer--lid-beeindigd.png)
+![Teams en medewerkers, Een team zonder naam: de API weigert (422), de reden in woorden bij het veld](werkplek/beheer--naam-ongeldig.png)
 
 #### Een medewerker met een ID dat geen account-ID is: de API weigert (400), de vorm in woorden
 
@@ -1189,6 +1899,62 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De lijsten zijn niet op te halen: geen formulieren
 
 ![Teams en medewerkers, De lijsten zijn niet op te halen: geen formulieren](werkplek/beheer--niet-opgehaald.png)
+
+### Eén team beheren
+
+#### De leden met naam, ID en rol, waar nieuwe meldingen binnenkomen, de naam en de laatste wijzigingen
+
+![Eén team beheren, De leden met naam, ID en rol, waar nieuwe meldingen binnenkomen, de naam en de laatste wijzigingen](werkplek/beheer-team--team.png)
+
+#### Een team zonder leden, waar geen nieuwe meldingen meer binnenkomen
+
+![Eén team beheren, Een team zonder leden, waar geen nieuwe meldingen meer binnenkomen](werkplek/beheer-team--nog-geen-leden.png)
+
+#### Een team van Jeugd (ADR-0042), waar nog niets aan veranderde
+
+![Eén team beheren, Een team van Jeugd (ADR-0042), waar nog niets aan veranderde](werkplek/beheer-team--jeugd-zonder-wijzigingen.png)
+
+#### De vraag voordat nieuwe meldingen bij een ander team binnenkomen (AUD-017)
+
+![Eén team beheren, De vraag voordat nieuwe meldingen bij een ander team binnenkomen (AUD-017)](werkplek/beheer-team--nieuwe-zaken-vraag.png)
+
+#### Een team zonder teamleider krijgt geen nieuwe meldingen: geweigerd (422), met wat er eerst moet
+
+![Eén team beheren, Een team zonder teamleider krijgt geen nieuwe meldingen: geweigerd (422), met wat er eerst moet](werkplek/beheer-team--nieuwe-zaken-geweigerd.png)
+
+#### De vraag voor het beëindigen van een lidmaatschap
+
+![Eén team beheren, De vraag voor het beëindigen van een lidmaatschap](werkplek/beheer-team--lid-beeindigen.png)
+
+#### Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)
+
+![Eén team beheren, Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)](werkplek/beheer-team--nog-werk.png)
+
+#### Een lidmaatschap beëindigd: de bevestiging bovenaan
+
+![Eén team beheren, Een lidmaatschap beëindigd: de bevestiging bovenaan](werkplek/beheer-team--lid-beeindigd.png)
+
+#### Een team dat er niet is: alleen de weg terug
+
+![Eén team beheren, Een team dat er niet is: alleen de weg terug](werkplek/beheer-team--niet-gevonden.png)
+
+### De inrichting van de gemeente
+
+#### Elk onderdeel van de inrichting, met de datum van de laatste wijziging
+
+![De inrichting van de gemeente, Elk onderdeel van de inrichting, met de datum van de laatste wijziging](werkplek/beheer-inrichting--ingericht.png)
+
+#### Een gemeente zonder mandaat voor Jeugd, producten, bewaartermijnen en verdeelregels
+
+![De inrichting van de gemeente, Een gemeente zonder mandaat voor Jeugd, producten, bewaartermijnen en verdeelregels](werkplek/beheer-inrichting--deels-ingericht.png)
+
+#### Een nieuwe gemeente, waar nog bijna niets is ingesteld
+
+![De inrichting van de gemeente, Een nieuwe gemeente, waar nog bijna niets is ingesteld](werkplek/beheer-inrichting--nog-niet-ingericht.png)
+
+#### De inrichting kon niet worden opgehaald
+
+![De inrichting van de gemeente, De inrichting kon niet worden opgehaald](werkplek/beheer-inrichting--niet-opgehaald.png)
 
 ## Portaal
 
@@ -1203,6 +1969,16 @@ Telefoon:
 Laptop:
 
 ![Startscherm, Uitgelogd: kies uw gemeente (laptop)](portaal/startscherm--uitgelogd--laptop.png)
+
+#### Zonder sessie een andere pagina dan een bericht geopend: eerst inloggen
+
+Telefoon:
+
+![Startscherm, Zonder sessie een andere pagina dan een bericht geopend: eerst inloggen (telefoon)](portaal/startscherm--op-een-adres--telefoon.png)
+
+Laptop:
+
+![Startscherm, Zonder sessie een andere pagina dan een bericht geopend: eerst inloggen (laptop)](portaal/startscherm--op-een-adres--laptop.png)
 
 #### Terug na een inlog die niet lukte
 
@@ -1286,6 +2062,36 @@ Laptop:
 
 ![Mijn zaken, De aanvragen voor jeugdhulp konden niet worden opgehaald; de meldingen staan er wel (laptop)](portaal/mijn-zaken--jeugdhulp-niet-bereikbaar--laptop.png)
 
+#### Een aanvraag voor bijzondere bijstand, en een link om er een te doen (R-060)
+
+Telefoon:
+
+![Mijn zaken, Een aanvraag voor bijzondere bijstand, en een link om er een te doen (R-060) (telefoon)](portaal/mijn-zaken--met-bijzondere-bijstand--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, Een aanvraag voor bijzondere bijstand, en een link om er een te doen (R-060) (laptop)](portaal/mijn-zaken--met-bijzondere-bijstand--laptop.png)
+
+#### De gemeente wacht op stukken: de laatste dag om te beslissen is nog niet bekend (R-061)
+
+Telefoon:
+
+![Mijn zaken, De gemeente wacht op stukken: de laatste dag om te beslissen is nog niet bekend (R-061) (telefoon)](portaal/mijn-zaken--bijzondere-bijstand-wacht-op-stukken--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, De gemeente wacht op stukken: de laatste dag om te beslissen is nog niet bekend (R-061) (laptop)](portaal/mijn-zaken--bijzondere-bijstand-wacht-op-stukken--laptop.png)
+
+#### De aanvragen voor bijzondere bijstand konden niet worden opgehaald; de meldingen staan er wel
+
+Telefoon:
+
+![Mijn zaken, De aanvragen voor bijzondere bijstand konden niet worden opgehaald; de meldingen staan er wel (telefoon)](portaal/mijn-zaken--bijzondere-bijstand-niet-bereikbaar--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, De aanvragen voor bijzondere bijstand konden niet worden opgehaald; de meldingen staan er wel (laptop)](portaal/mijn-zaken--bijzondere-bijstand-niet-bereikbaar--laptop.png)
+
 #### Nog geen meldingen
 
 Telefoon:
@@ -1358,6 +2164,26 @@ Laptop:
 
 ![Melden, Stap 3: nakijken, met de keuze voor berichten via het portaal (laptop)](portaal/melden--nakijken--laptop.png)
 
+#### Stap 3: wie nog niets koos voor de mail, krijgt bij het vakje de vraag naar een e-mailadres (R-021)
+
+Telefoon:
+
+![Melden, Stap 3: wie nog niets koos voor de mail, krijgt bij het vakje de vraag naar een e-mailadres (R-021) (telefoon)](portaal/melden--emailadres--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 3: wie nog niets koos voor de mail, krijgt bij het vakje de vraag naar een e-mailadres (R-021) (laptop)](portaal/melden--emailadres--laptop.png)
+
+#### Stap 3: geen geldig e-mailadres (422); de fout staat bij het veld en er is niets verstuurd
+
+Telefoon:
+
+![Melden, Stap 3: geen geldig e-mailadres (422); de fout staat bij het veld en er is niets verstuurd (telefoon)](portaal/melden--emailadres-ongeldig--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 3: geen geldig e-mailadres (422); de fout staat bij het veld en er is niets verstuurd (laptop)](portaal/melden--emailadres-ongeldig--laptop.png)
+
 #### Stap 3: de melding kon niet worden verstuurd
 
 Telefoon:
@@ -1367,6 +2193,16 @@ Telefoon:
 Laptop:
 
 ![Melden, Stap 3: de melding kon niet worden verstuurd (laptop)](portaal/melden--versturen-fout--laptop.png)
+
+#### De sessie verliep tijdens het invullen (401): bovenaan, zoals op elke pagina, hoe u verder kunt
+
+Telefoon:
+
+![Melden, De sessie verliep tijdens het invullen (401): bovenaan, zoals op elke pagina, hoe u verder kunt (telefoon)](portaal/melden--sessie-verlopen--telefoon.png)
+
+Laptop:
+
+![Melden, De sessie verliep tijdens het invullen (401): bovenaan, zoals op elke pagina, hoe u verder kunt (laptop)](portaal/melden--sessie-verlopen--laptop.png)
 
 #### Stap 3: even bezet (503); niets verstuurd, de invoer blijft staan (ADR-0033)
 
@@ -1541,6 +2377,16 @@ Telefoon:
 Laptop:
 
 ![Eén eigen melding, De melding is even bezet (503 met Retry-After): het plan is niet verstuurd (laptop)](portaal/zaak--plan-bezet--laptop.png)
+
+#### Na een verloren antwoord een ander bestand (409): het vorige plan is ontvangen, dit nog niet (ADR-0046)
+
+Telefoon:
+
+![Eén eigen melding, Na een verloren antwoord een ander bestand (409): het vorige plan is ontvangen, dit nog niet (ADR-0046) (telefoon)](portaal/zaak--plan-vorige-al-ontvangen--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Na een verloren antwoord een ander bestand (409): het vorige plan is ontvangen, dit nog niet (ADR-0046) (laptop)](portaal/zaak--plan-vorige-al-ontvangen--laptop.png)
 
 #### Het plan kon niet worden verstuurd
 
@@ -1930,6 +2776,16 @@ Laptop:
 
 ![Berichten, Berichten van de Wmo en van Jeugd in één lijst, zonder naam van het kind (laptop)](portaal/berichten--twee-domeinen--laptop.png)
 
+#### Ook berichten over bijzondere bijstand (R-060, R-063 en R-068 van inkomen)
+
+Telefoon:
+
+![Berichten, Ook berichten over bijzondere bijstand (R-060, R-063 en R-068 van inkomen) (telefoon)](portaal/berichten--drie-domeinen--telefoon.png)
+
+Laptop:
+
+![Berichten, Ook berichten over bijzondere bijstand (R-060, R-063 en R-068 van inkomen) (laptop)](portaal/berichten--drie-domeinen--laptop.png)
+
 #### Nog geen berichten
 
 Telefoon:
@@ -1939,6 +2795,16 @@ Telefoon:
 Laptop:
 
 ![Berichten, Nog geen berichten (laptop)](portaal/berichten--geen-berichten--laptop.png)
+
+#### Nog geen melding of aanvraag: waar en wanneer het e-mailadres gevraagd wordt
+
+Telefoon:
+
+![Berichten, Nog geen melding of aanvraag: waar en wanneer het e-mailadres gevraagd wordt (telefoon)](portaal/berichten--nog-geen-zaak--telefoon.png)
+
+Laptop:
+
+![Berichten, Nog geen melding of aanvraag: waar en wanneer het e-mailadres gevraagd wordt (laptop)](portaal/berichten--nog-geen-zaak--laptop.png)
 
 #### Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in (KG9)
 
@@ -2112,6 +2978,36 @@ Laptop:
 
 ![Bericht, Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in (laptop)](portaal/bericht--voorkeur-opnieuw-instellen--laptop.png)
 
+#### De ontvangstbevestiging van een aanvraag voor bijzondere bijstand (R-060 van inkomen)
+
+Telefoon:
+
+![Bericht, De ontvangstbevestiging van een aanvraag voor bijzondere bijstand (R-060 van inkomen) (telefoon)](portaal/bericht--bijstand-ontvangstbevestiging--telefoon.png)
+
+Laptop:
+
+![Bericht, De ontvangstbevestiging van een aanvraag voor bijzondere bijstand (R-060 van inkomen) (laptop)](portaal/bericht--bijstand-ontvangstbevestiging--laptop.png)
+
+#### De gemeente vraagt om stukken voor een aanvraag voor bijzondere bijstand (R-063 van inkomen)
+
+Telefoon:
+
+![Bericht, De gemeente vraagt om stukken voor een aanvraag voor bijzondere bijstand (R-063 van inkomen) (telefoon)](portaal/bericht--bijstand-aanvulling-gevraagd--telefoon.png)
+
+Laptop:
+
+![Bericht, De gemeente vraagt om stukken voor een aanvraag voor bijzondere bijstand (R-063 van inkomen) (laptop)](portaal/bericht--bijstand-aanvulling-gevraagd--laptop.png)
+
+#### Het besluit over bijzondere bijstand, met de berekening (R-068 van inkomen)
+
+Telefoon:
+
+![Bericht, Het besluit over bijzondere bijstand, met de berekening (R-068 van inkomen) (telefoon)](portaal/bericht--bijstand-besluit--telefoon.png)
+
+Laptop:
+
+![Bericht, Het besluit over bijzondere bijstand, met de berekening (R-068 van inkomen) (laptop)](portaal/bericht--bijstand-besluit--laptop.png)
+
 #### Niet gevonden, of niet van u (404)
 
 Telefoon:
@@ -2131,6 +3027,260 @@ Telefoon:
 Laptop:
 
 ![Bericht, Het bericht kon niet worden opgehaald (laptop)](portaal/bericht--fout--laptop.png)
+
+### Bijzondere bijstand aanvragen
+
+#### Met wie de inwoner woont, het inkomen van vorige maand, het vermogen en het rekeningnummer
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, Met wie de inwoner woont, het inkomen van vorige maand, het vermogen en het rekeningnummer (telefoon)](portaal/bijstand-aanvragen--formulier--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, Met wie de inwoner woont, het inkomen van vorige maand, het vermogen en het rekeningnummer (laptop)](portaal/bijstand-aanvragen--formulier--laptop.png)
+
+#### Alleen als het vermogen boven de grens ligt, vraagt het formulier hoe hoog het is; en het e-mailadres
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, Alleen als het vermogen boven de grens ligt, vraagt het formulier hoe hoog het is; en het e-mailadres (telefoon)](portaal/bijstand-aanvragen--meer-vermogen--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, Alleen als het vermogen boven de grens ligt, vraagt het formulier hoe hoog het is; en het e-mailadres (laptop)](portaal/bijstand-aanvragen--meer-vermogen--laptop.png)
+
+#### Versturen zonder antwoorden: een fout bij elk veld
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, Versturen zonder antwoorden: een fout bij elk veld (telefoon)](portaal/bijstand-aanvragen--niet-ingevuld--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, Versturen zonder antwoorden: een fout bij elk veld (laptop)](portaal/bijstand-aanvragen--niet-ingevuld--laptop.png)
+
+#### De ontvangstbevestiging met de uiterste beslisdatum, en het besluit van de Raad toevoegen
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, De ontvangstbevestiging met de uiterste beslisdatum, en het besluit van de Raad toevoegen (telefoon)](portaal/bijstand-aanvragen--ontvangen--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, De ontvangstbevestiging met de uiterste beslisdatum, en het besluit van de Raad toevoegen (laptop)](portaal/bijstand-aanvragen--ontvangen--laptop.png)
+
+#### Past de aanvraag niet in de route: een medewerker behandelt haar, zonder de reden (R-062)
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, Past de aanvraag niet in de route: een medewerker behandelt haar, zonder de reden (R-062) (telefoon)](portaal/bijstand-aanvragen--ontvangen-bij-medewerker--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, Past de aanvraag niet in de route: een medewerker behandelt haar, zonder de reden (R-062) (laptop)](portaal/bijstand-aanvragen--ontvangen-bij-medewerker--laptop.png)
+
+#### De aanvraag is ontvangen, maar het e-mailadres kon niet worden opgeslagen
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, De aanvraag is ontvangen, maar het e-mailadres kon niet worden opgeslagen (telefoon)](portaal/bijstand-aanvragen--emailadres-niet-opgeslagen--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, De aanvraag is ontvangen, maar het e-mailadres kon niet worden opgeslagen (laptop)](portaal/bijstand-aanvragen--emailadres-niet-opgeslagen--laptop.png)
+
+#### Er begon een nieuwe maand terwijl het scherm openstond: de vraag over het inkomen opnieuw
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, Er begon een nieuwe maand terwijl het scherm openstond: de vraag over het inkomen opnieuw (telefoon)](portaal/bijstand-aanvragen--vraag-veranderd--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, Er begon een nieuwe maand terwijl het scherm openstond: de vraag over het inkomen opnieuw (laptop)](portaal/bijstand-aanvragen--vraag-veranderd--laptop.png)
+
+#### De API weigert het rekeningnummer (422): een fout bij het veld
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, De API weigert het rekeningnummer (422): een fout bij het veld (telefoon)](portaal/bijstand-aanvragen--rekeningnummer-geweigerd--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, De API weigert het rekeningnummer (422): een fout bij het veld (laptop)](portaal/bijstand-aanvragen--rekeningnummer-geweigerd--laptop.png)
+
+#### De aanvraag kon niet worden verstuurd; wat is ingevuld blijft staan
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, De aanvraag kon niet worden verstuurd; wat is ingevuld blijft staan (telefoon)](portaal/bijstand-aanvragen--fout-bij-versturen--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, De aanvraag kon niet worden verstuurd; wat is ingevuld blijft staan (laptop)](portaal/bijstand-aanvragen--fout-bij-versturen--laptop.png)
+
+#### De eerste poging kwam aan, en daarna veranderde de inwoner nog iets (409, ADR-0046)
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, De eerste poging kwam aan, en daarna veranderde de inwoner nog iets (409, ADR-0046) (telefoon)](portaal/bijstand-aanvragen--al-ontvangen--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, De eerste poging kwam aan, en daarna veranderde de inwoner nog iets (409, ADR-0046) (laptop)](portaal/bijstand-aanvragen--al-ontvangen--laptop.png)
+
+#### De gemeente neemt nu geen aanvragen via het portaal aan: geen formulier
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, De gemeente neemt nu geen aanvragen via het portaal aan: geen formulier (telefoon)](portaal/bijstand-aanvragen--niet-mogelijk--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, De gemeente neemt nu geen aanvragen via het portaal aan: geen formulier (laptop)](portaal/bijstand-aanvragen--niet-mogelijk--laptop.png)
+
+#### Het formulier kon niet worden opgehaald
+
+Telefoon:
+
+![Bijzondere bijstand aanvragen, Het formulier kon niet worden opgehaald (telefoon)](portaal/bijstand-aanvragen--fout--telefoon.png)
+
+Laptop:
+
+![Bijzondere bijstand aanvragen, Het formulier kon niet worden opgehaald (laptop)](portaal/bijstand-aanvragen--fout--laptop.png)
+
+### Aanvraag voor bijzondere bijstand
+
+#### De datums, wat er nu gebeurt en wat de inwoner invulde; het besluit van de Raad is er nog niet
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, De datums, wat er nu gebeurt en wat de inwoner invulde; het besluit van de Raad is er nog niet (telefoon)](portaal/bijstandsaanvraag--aanvraag--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, De datums, wat er nu gebeurt en wat de inwoner invulde; het besluit van de Raad is er nog niet (laptop)](portaal/bijstandsaanvraag--aanvraag--laptop.png)
+
+#### Het besluit van de Raad is ontvangen; een ander bestand kan nog
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Het besluit van de Raad is ontvangen; een ander bestand kan nog (telefoon)](portaal/bijstandsaanvraag--met-besluit-van-de-raad--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Het besluit van de Raad is ontvangen; een ander bestand kan nog (laptop)](portaal/bijstandsaanvraag--met-besluit-van-de-raad--laptop.png)
+
+#### Buiten de route en zonder berichten via het portaal: een medewerker behandelt haar (R-062)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Buiten de route en zonder berichten via het portaal: een medewerker behandelt haar (R-062) (telefoon)](portaal/bijstandsaanvraag--bij-medewerker--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Buiten de route en zonder berichten via het portaal: een medewerker behandelt haar (R-062) (laptop)](portaal/bijstandsaanvraag--bij-medewerker--laptop.png)
+
+#### De gemeente vroeg om twee stukken en wacht: de laatste dag om te beslissen is nog niet bekend (R-063)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, De gemeente vroeg om twee stukken en wacht: de laatste dag om te beslissen is nog niet bekend (R-063) (telefoon)](portaal/bijstandsaanvraag--stukken-gevraagd--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, De gemeente vroeg om twee stukken en wacht: de laatste dag om te beslissen is nog niet bekend (R-063) (laptop)](portaal/bijstandsaanvraag--stukken-gevraagd--laptop.png)
+
+#### Alles waar de gemeente om vroeg is binnen, en de dagen van het wachten zitten in de termijn (R-061)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Alles waar de gemeente om vroeg is binnen, en de dagen van het wachten zitten in de termijn (R-061) (telefoon)](portaal/bijstandsaanvraag--stukken-ontvangen--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Alles waar de gemeente om vroeg is binnen, en de dagen van het wachten zitten in de termijn (R-061) (laptop)](portaal/bijstandsaanvraag--stukken-ontvangen--laptop.png)
+
+#### De inwoner heeft het besluit van de Raad net verstuurd
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, De inwoner heeft het besluit van de Raad net verstuurd (telefoon)](portaal/bijstandsaanvraag--besluit-verstuurd--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, De inwoner heeft het besluit van de Raad net verstuurd (laptop)](portaal/bijstandsaanvraag--besluit-verstuurd--laptop.png)
+
+#### Versturen zonder bestand: een fout bij het veld
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Versturen zonder bestand: een fout bij het veld (telefoon)](portaal/bijstandsaanvraag--geen-bestand-gekozen--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Versturen zonder bestand: een fout bij het veld (laptop)](portaal/bijstandsaanvraag--geen-bestand-gekozen--laptop.png)
+
+#### Het bestand kon niet worden verstuurd
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Het bestand kon niet worden verstuurd (telefoon)](portaal/bijstandsaanvraag--besluit-niet-verstuurd--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Het bestand kon niet worden verstuurd (laptop)](portaal/bijstandsaanvraag--besluit-niet-verstuurd--laptop.png)
+
+#### De inwoner koos niet voor het portaal, en kan dat nog doen tot het besluit is vastgesteld (R-060)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, De inwoner koos niet voor het portaal, en kan dat nog doen tot het besluit is vastgesteld (R-060) (telefoon)](portaal/bijstandsaanvraag--zonder-portaal--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, De inwoner koos niet voor het portaal, en kan dat nog doen tot het besluit is vastgesteld (R-060) (laptop)](portaal/bijstandsaanvraag--zonder-portaal--laptop.png)
+
+#### Het besluit is bekendgemaakt: het bedrag, de berekening en hoe bezwaar kan (R-068)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Het besluit is bekendgemaakt: het bedrag, de berekening en hoe bezwaar kan (R-068) (telefoon)](portaal/bijstandsaanvraag--toegekend--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Het besluit is bekendgemaakt: het bedrag, de berekening en hoe bezwaar kan (R-068) (laptop)](portaal/bijstandsaanvraag--toegekend--laptop.png)
+
+#### Een afwijzing die per post kwam, ook hier te lezen (R-068)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Een afwijzing die per post kwam, ook hier te lezen (R-068) (telefoon)](portaal/bijstandsaanvraag--afgewezen-per-post--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Een afwijzing die per post kwam, ook hier te lezen (R-068) (laptop)](portaal/bijstandsaanvraag--afgewezen-per-post--laptop.png)
+
+#### Geen eigen aanvraag, of een die niet bestaat: geen onderscheid (R-072)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Geen eigen aanvraag, of een die niet bestaat: geen onderscheid (R-072) (telefoon)](portaal/bijstandsaanvraag--niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Geen eigen aanvraag, of een die niet bestaat: geen onderscheid (R-072) (laptop)](portaal/bijstandsaanvraag--niet-gevonden--laptop.png)
+
+#### De aanvraag kon niet worden opgehaald
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, De aanvraag kon niet worden opgehaald (telefoon)](portaal/bijstandsaanvraag--fout--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, De aanvraag kon niet worden opgehaald (laptop)](portaal/bijstandsaanvraag--fout--laptop.png)
 
 ### Wie zag mijn gegevens
 
@@ -2164,6 +3314,16 @@ Laptop:
 
 ![Wie zag mijn gegevens, Na het bekendmaken: de gegevens gingen automatisch naar de aanbieder, met diens naam (R-031) (laptop)](portaal/raadplegingen--met-verstrekking--laptop.png)
 
+#### Bij meer dan één melding kan de inwoner er een kiezen
+
+Telefoon:
+
+![Wie zag mijn gegevens, Bij meer dan één melding kan de inwoner er een kiezen (telefoon)](portaal/raadplegingen--twee-meldingen--telefoon.png)
+
+Laptop:
+
+![Wie zag mijn gegevens, Bij meer dan één melding kan de inwoner er een kiezen (laptop)](portaal/raadplegingen--twee-meldingen--laptop.png)
+
 #### Nog niets in de lijst
 
 Telefoon:
@@ -2195,6 +3355,16 @@ Telefoon:
 Laptop:
 
 ![Jeugdhulp aanvragen, Een ouder met gezag kiest het kind en beschrijft wat er speelt (laptop)](portaal/jeugdhulp-aanvragen--formulier--laptop.png)
+
+#### Koos de ouder nog niets voor de mail, dan staat bij het vakje de vraag naar een e-mailadres
+
+Telefoon:
+
+![Jeugdhulp aanvragen, Koos de ouder nog niets voor de mail, dan staat bij het vakje de vraag naar een e-mailadres (telefoon)](portaal/jeugdhulp-aanvragen--emailadres--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, Koos de ouder nog niets voor de mail, dan staat bij het vakje de vraag naar een e-mailadres (laptop)](portaal/jeugdhulp-aanvragen--emailadres--laptop.png)
 
 #### Versturen zonder keuze en zonder hulpvraag: een fout bij elk veld
 
@@ -2377,6 +3547,18 @@ Telefoon:
 Laptop:
 
 ![Aanvraag voor jeugdhulp, De aanvraag kon niet worden opgehaald (laptop)](portaal/jeugdaanvraag--fout--laptop.png)
+
+### Onbekend adres
+
+#### Pagina niet gevonden, met een weg terug
+
+Telefoon:
+
+![Onbekend adres, Pagina niet gevonden, met een weg terug (telefoon)](portaal/onbekend-adres--pagina-niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Onbekend adres, Pagina niet gevonden, met een weg terug (laptop)](portaal/onbekend-adres--pagina-niet-gevonden--laptop.png)
 
 ## Bouwstenen
 

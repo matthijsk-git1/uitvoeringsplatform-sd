@@ -9,6 +9,11 @@
   box-sizing: border-box;
 }
 
+/* Net zo wit als een tekstvak; de browser maakt een keuzelijst anders grijs, alsof hij uit staat. */
+.uitvoeringsplatform-variant-a .uitvoeringsplatform-keuzelijst:enabled {
+  background-color: var(--uitvoeringsplatform-color-oppervlak);
+}
+
 /* De fout staat in tekst bij het veld; de rand helpt alleen bij het scannen. */
 .uitvoeringsplatform-keuzelijst[aria-invalid='true'] {
   border-color: var(--uitvoeringsplatform-color-fout);

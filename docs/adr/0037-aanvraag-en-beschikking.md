@@ -518,3 +518,75 @@ Gevolgen:
 - Positief: een besluit gaat niet uit met een toets of ondertekening die bij het aanbieden niet gold.
 - Negatief: wijzigt een gemeente haar mandaatbesluit, dan moet elk besluit dat op dat moment wacht, opnieuw worden aangeboden en getoetst.
 - Omkeerbaarheid: hoog. Down laat de aanbiedingen staan, met het gedrag van vóór deze aanvulling.
+
+## Aanvulling 2026-12-24 • Wie voorbereidde, stelt niet vast (AUD-032, migratie 0067)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-24 ("Ja, alle zes"). Vervangt PL5, optie B, voor wie voorbereidde.
+
+Aanleiding:
+
+- [F] Bij de Wmo bepaalden alleen de rollen wie vaststelt (PL5). In een gemeente zonder toets kon één medewerker onderzoek, verslag, concept en
+  vaststelling doen, met een opdracht aan een aanbieder erachteraan. Jeugd weigerde alleen wie een versie van het concept opsloeg of aanbood; wie
+  de beoordeling schreef, kon wel vaststellen.
+- [F] Geen openbare bron eist vier ogen op een eerste besluit. B-007 art. 10:3 regelt het mandaat, niet wie voorbereidt.
+
+Opties:
+
+1. Niets doen: de audittrail laat zien wie wat deed.
+2. Wie voorbereidde, stelt niet vast, in beide domeinen en zonder uitzondering. Een kleine gemeente kan dan vastlopen.
+3. Zoals 2, met bij de Wmo een instelling waarmee een gemeente het uitdrukkelijk toestaat.
+
+Besluit: optie 3 [P].
+
+- Wmo: `422` `eigen zaak` voor wie een versie van het verslag verstrekte, het concept van het verslag het laatst opsloeg, of een versie van de
+  conceptbeschikking opsloeg of aanbood. Niet als `gemeente_instelling.voorbereider_mag_vaststellen` waar is. Die staat standaard uit, en een wijziging
+  staat in de geschiedenis van de inrichting (ADR-0051).
+- Jeugd: wie een versie van de beoordeling schreef, telt nu mee. Zonder instelling.
+- De toetser blijft zoals hij was: hij toetst geen concept dat hij opsloeg of aanbood, en hij mag wel vaststellen.
+- [A] Het verslag bewaart alleen wie het concept het laatst opsloeg. Wie er eerder in schreef en de zaak overdroeg, telt niet mee. Een geschiedenis van
+  het concept is een eigen besluit.
+
+Gevolgen:
+
+- Positief: een besluit van één persoon kan alleen als de gemeente daar zelf voor koos, en dat is later terug te zien.
+- Negatief: een gemeente met één besluitvormer die ook onderzoek doet, moet de instelling aanzetten of iemand anders laten vaststellen.
+- Omkeerbaarheid: hoog. Down haalt de kolom weg; de regel is één voorwaarde in `vaststellen.ts`.
+
+## Aanvulling 2026-12-25 • Een aanbieding vervalt ook als het product stopt (AUD-071)
+
+- Status: besloten, met ADR-0051, aanvulling 2026-12-25. Daar staan de opties en de gevolgen.
+- `vervallenDoor` kent een derde waarde, `product beëindigd`. De volgorde is: verslag, product, inrichting. Het verslag gaat voor omdat de consulent dan de
+  inhoud opnieuw moet bekijken; het product gaat vóór de inrichting omdat hij dan zelf iets moet aanpassen.
+
+## Aanvulling 2026-12-25 • De versie van het programma en de rol staan bij het besluit (AUD-073, migratie 0084)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-25 op het vierde voorstel van het verbeterprogramma. Geldt ook voor Jeugd (ADR-0042).
+
+Aanleiding:
+
+- [F] Bij een besluit staan de tekst, de versie van het sjabloon, wie besloot en wanneer. Met welke code het is gemaakt, staat er niet. Verandert een
+  regel, dan is achteraf niet na te gaan volgens welke versie van die regel een oud besluit is genomen.
+- [F] Een medewerker kan meer rollen hebben, en zijn rollen kunnen veranderen. In welke rol hij besloot, is later niet meer af te leiden.
+
+Opties:
+
+1. Een versienummer dat iemand ophoogt. Leesbaar, maar het klopt alleen als niemand het vergeet.
+2. De commit waarvan het image is gebouwd. Klopt altijd, en leidt naar de precieze code, de regels en de specificaties van die dag.
+3. De versie van elke gebruikte regel apart. Het meest precies, maar de regels hebben nu geen eigen versie.
+
+Besluit: optie 2 [P].
+
+- `beschikking` en `jeugdbesluit` krijgen `programmaversie` en `rol`. Ze zijn er allebei of geen van beide.
+- `scripts/ci/images.sh` geeft de commit mee bij het bouwen, met `-gewijzigd` erachter als de werkmap anders was. De API leest hem bij de start uit
+  `PROGRAMMAVERSIE`. Buiten een image is de versie `onbekend`. Het script faalt als het image de commit niet draagt.
+- De rol is de rol die het besluit toestond: `besluitvormer` of `jeugdbesluitvormer`. Zijn andere rollen komen er niet bij.
+- Een besluit van vóór de migratie houdt beide velden leeg: invullen zou een aanname zijn.
+- Een test bewaakt dat de tekst van een besluit niet verandert zonder een nieuwe versie van het sjabloon.
+
+Gevolgen:
+
+- Positief: van een besluit is de code terug te vinden, zolang de repository bestaat.
+- Negatief: de commit zegt een jurist of een inwoner niets. Wie de regel van toen wil lezen, heeft iemand nodig die in de repository kan kijken.
+- De velden staan in de database en nog niet op een scherm.
+- De inrichting van de gemeente op dat moment staat niet bij het besluit, op de toets en de ondertekening na. Daarvoor is de geschiedenis van ADR-0051.
+- Omkeerbaarheid: redelijk. Down weigert zolang een besluit een versie draagt.

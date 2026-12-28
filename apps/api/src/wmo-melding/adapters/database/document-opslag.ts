@@ -9,6 +9,8 @@ import type { Betrokkenheidsrol } from '../../application/zaakopslag.js';
 import { DOCUMENTSOORTEN, HERKOMSTEN } from '../../domain/document.js';
 import { parseStatus } from '../../domain/status.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
+import { wieIsCliënt } from './client-lezen.js';
+import { termijnfeitenVan } from './termijnfeiten-lezen.js';
 
 // Documenten in één transactie per gemeente (R-018; ADR-0030). De app-rol voegt alleen toe; de inhoud
 // staat in de objectopslag.
@@ -56,12 +58,13 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Documentopsla
     haalMelding: async (id) => {
       const rij = await trx
         .selectFrom('melding')
-        .select(['id', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'])
+        .select(['id', 'zaaknummer', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'])
         .where('id', '=', id)
         .executeTakeFirst();
       return (
         rij && {
           id: rij.id,
+          zaaknummer: rij.zaaknummer,
           meldingsdatum: rij.meldingsdatum,
           toegewezenAan: rij.toegewezen_aan,
           status: parseStatus(rij.status),
@@ -69,6 +72,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Documentopsla
         }
       );
     },
+    wieIsCliënt: (melding) => wieIsCliënt(trx, melding),
+    termijnfeiten: (melding) => termijnfeitenVan(trx, melding),
     rollenBij: async (melding, persoon) =>
       (
         await trx

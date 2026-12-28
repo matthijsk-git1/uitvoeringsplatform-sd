@@ -11,6 +11,8 @@ import {
 import { type App, padPastBijApp } from '../app-soort.js';
 import { CONFIGURATIE, type Configuratie } from '../configuratie.js';
 import { SESSIES } from '../auth/poorten.js';
+import { log } from '../log/log.js';
+import { huidigVerzoek, VERZOEKKOP } from '../log/verzoeknummer.js';
 import type { SessieService, Verzoek } from '../sessie/sessie.service.js';
 
 /** Headers van de browser die mee mogen naar de API. Nooit cookie, authorization of x-werkplek. */
@@ -34,7 +36,7 @@ const MEE_NAAR_BROWSER = [
 export const TIMEOUT_MS = 10_000;
 
 /**
- * Op de twee routes met de grote body (7 MB; ADR-0030, aanvulling 2026-12-04; besluit B3, #265) wacht de BFF langer:
+ * Op de routes met de grote body (7 MB; ADR-0030, aanvulling 2026-12-04; besluit B3, #265) wacht de BFF langer:
  * een document van 5 MB kan er langer dan 10 seconden over doen, en na een 504 werkt de API gewoon door. Probeert de
  * consulent het dan opnieuw, dan staat er een tweede document dat door Object Lock niet weg kan. Onder de 60
  * seconden die nginx standaard op de BFF wacht (`proxy_read_timeout` staat niet in het template van werkplek en
@@ -45,7 +47,7 @@ export const GROTE_TIMEOUT_MS = 45_000;
 
 const GROTE_ROUTES_TIMEOUT: Readonly<Record<App, RegExp>> = {
   werkplek: /^\/(meldingen|jeugd\/aanvragen)\/[^/]+\/documenten\/?$/,
-  portaal: /^\/portaal\/meldingen\/[^/]+\/persoonlijk-plan\/?$/,
+  portaal: /^\/portaal\/(meldingen\/[^/]+\/persoonlijk-plan|inkomen\/aanvragen\/[^/]+\/documenten)\/?$/,
 };
 
 /** De time-out voor dit verzoek naar de API: ruimer alleen op de grote route van deze app, en alleen bij POST. */
@@ -105,6 +107,8 @@ export class ApiProxyController {
     }
 
     const headers = new Headers({ authorization: `Bearer ${sessie.accessToken}` });
+    const nummer = huidigVerzoek();
+    if (nummer !== undefined) headers.set(VERZOEKKOP, nummer);
     for (const naam of MEE_NAAR_API) {
       const waarde = kop(verzoek, naam);
       if (waarde) headers.set(naam, waarde);
@@ -124,8 +128,10 @@ export class ApiProxyController {
         signal: AbortSignal.timeout(timeoutVoor(this.#app, verzoek.method, pad)),
       });
     } catch (fout) {
-      if (fout instanceof DOMException && fout.name === 'TimeoutError') throw new GatewayTimeoutException();
-      throw new BadGatewayException();
+      // Een HttpException komt niet in de log, en de API weet hier misschien van niets. Dus hier, met het nummer (AUD-009).
+      const teLaat = fout instanceof DOMException && fout.name === 'TimeoutError';
+      log.fout(sessie.gemeente, `de API gaf ${teLaat ? 'niet op tijd' : 'geen'} antwoord bij ${verzoek.method}`, fout);
+      throw teLaat ? new GatewayTimeoutException() : new BadGatewayException();
     }
 
     antwoord.status(uit.status);

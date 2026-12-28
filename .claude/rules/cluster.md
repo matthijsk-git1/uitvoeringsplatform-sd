@@ -25,7 +25,8 @@ Uitsluitend naar de context `kind-uitvoeringsplatform`. De CI-job `cluster` staa
   kubectl, jq, openssl, curl en de poorten 3004, 5001, 5173, 5174, 5555 en 8443 (dus niet
   tegelijk met `pnpm lokaal` of `pnpm controle:omgeving`).
   Uitsluitend naar de context `kind-uitvoeringsplatform`. Zie `infra/k8s/README.md`
-- `pnpm cluster:af`: gooit cluster, registry, Fulcio, TSA en de map met sleutels en certificaten weg
+- `pnpm cluster:af`: gooit cluster, registry, Fulcio, TSA en de map met sleutels en certificaten weg; back-ups in
+  `$STAAT/back-ups` blijven staan, ook bij een nieuwe `cluster:op` (`wis_staat`; `test-cluster-af.sh`)
 - `pnpm cluster:back-up <gemeente> [bestand]` en `pnpm cluster:herstel <gemeente> <bestand>`:
   `pg_dump` met `--inserts` van één gemeentedatabase in het cluster, als beheerrol; beide schrijven
   een auditregel. De stand van de back-up (de laatste migratie) staat in de uitvoer en in de auditregel.
@@ -35,13 +36,15 @@ Uitsluitend naar de context `kind-uitvoeringsplatform`. De CI-job `cluster` staa
   voorkeur voor de kennisgeving veranderde, met alleen het persoons-ID en een auditregel per getoonde persoon, KG9). Een back-up met `COPY` (van
   vóór `--inserts`) wordt geweigerd; maak dan eerst een nieuwe. "database bezet" (`55P03`): niets veranderd,
   later opnieuw. De reeksen van het toewijzingsnummer en de berichtidentificatie gaan bij een herstel nooit terug (een
-  nummer dat de aanbieder al kreeg, komt niet opnieuw; `herstel.sh` meldt het, ADR-0038). Vernietigd blijft vernietigd: de oordelen, de verklaringen van vernietiging en de lijst van objecten die nog weg moeten blijven zoals vóór het herstel, en een zaak met een verklaring die de back-up terugbrengt gaat in dezelfde transactie opnieuw weg, met een auditregel `opnieuw vernietigen na herstel` (R-036, ADR-0041 optie 5A; `test-herstel-schema.sh`, geval 7). Niemand krijgt meer toegang dan vlak vóór het herstel (AUD-005; ADR-0021, aanvulling 2026-12-23; `test-herstel-toegang.sh`): blokkades van
-  ouders en overgedragen zaken van na de back-up komen terug, beëindigde lidmaatschappen eindigen opnieuw, en de uitvoer noemt wie de
+  nummer dat de aanbieder al kreeg, komt niet opnieuw; `herstel.sh` meldt het, ADR-0038). Vernietigd blijft vernietigd: de oordelen, de verklaringen van vernietiging en de lijst van objecten die nog weg moeten blijven zoals vóór het herstel, en een zaak met een verklaring die de back-up terugbrengt gaat in dezelfde transactie opnieuw weg, met een auditregel `opnieuw vernietigen na herstel` (R-036, ADR-0041 optie 5A; `test-herstel-schema.sh`, geval 7). Voor een dossier bijzondere bijstand geldt hetzelfde (geval 7b). Niemand krijgt meer toegang dan vlak vóór het herstel (AUD-005; ADR-0021, aanvulling 2026-12-23; `test-herstel-toegang.sh`): blokkades van
+  ouders en overgedragen zaken van na de back-up komen terug, ook naar een ander team (een team van na de back-up komt terug zonder leden), beëindigde lidmaatschappen eindigen opnieuw, en de uitvoer noemt wie de
   beheerder opnieuw toevoegt. Het herstel weigert als een blokkade niet terug kan (`--blokkade-vervalt=<aanvraag>` bevestigt dat) en als
-  de database de back-up niet kent, dus ook bij een leeg cluster (`--toegang-uit-back-up`). Een kapotte back-up of een back-up van een andere gemeente (ook zonder grants) verandert niets. De map voor de back-up moet van jou zijn en hoogstens 700; een ruimere map wordt
+  de database de back-up niet kent, dus ook bij een leeg cluster (`--toegang-uit-back-up`). In dat laatste geval leest het ook het vernietigingsregister uit de
+  objectopslag, en weigert het als dat ontbreekt of onvolledig is (`--zonder-volledig-register`; AUD-038, ADR-0041 aanvulling
+  2026-12-24, `test-herstel-register.sh`). Wat te doen na verlies: `docs/draaiboeken/herstel-na-verlies.md`. Een kapotte back-up of een back-up van een andere gemeente (ook zonder grants) verandert niets. De map voor de back-up moet van jou zijn en hoogstens 700; een ruimere map wordt
   geweigerd (dreigingsmodel `verslag.md` I7, VS3). `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
-  controleert ook de audit en dat de andere gemeenten ongemoeid blijven, dat een Jeugdzaak met een rij in elke tabel onder
-  `jeugdaanvraag` terug is (een tabel die ze mist, laat de oefening falen; `herstelzaken.sh`), en dat een document met een echt
+  controleert ook de audit en dat de andere gemeenten ongemoeid blijven, dat een Jeugdzaak en een zaak van Inkomen met een rij in elke tabel onder
+  `jeugdaanvraag` en `inkomensaanvraag` terug zijn (een tabel die ze mist, laat de oefening falen; `herstelzaken.sh`), en dat een document met een echt
   object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030). Met `OEFEN_AUDITREGELS=<aantal>`
   ook met zoveel extra auditregels, die daarna blijven staan; de job `cluster` doet dat met een half miljoen (AUD-006)
 - `pnpm cluster:oefen-uitval`: sluit de database van vlietdorp af, zet haar schema een migratie terug en sluit daarna elke database

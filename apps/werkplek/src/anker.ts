@@ -5,3 +5,6 @@ export const correctieverzoekAnker = (correctieverzoek: string): string => `corr
 
 /** Alleen als fragment op de link naar Mijn taken. De actuele takenlijst bepaalt of de taak er nog is. */
 export const taakAnker = (id: string): string => `taak-${id}`;
+
+/** Het intrekken van een aanvraag op het scherm van het besluit; de zaak linkt ernaar. */
+export const INTREKKEN = 'aanvraag-intrekken';

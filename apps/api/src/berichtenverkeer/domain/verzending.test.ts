@@ -73,6 +73,17 @@ describe('R-033 opnieuw aanbieden na een transportfout', () => {
   });
 });
 
+describe('R-033 een poging waarvan de uitkomst niet is vastgelegd (AUD-044)', () => {
+  const onbekend = (tijdstip: string): Verzendpoging => ({ uitkomst: 'onbekend', tijdstip });
+
+  it('telt niet als aangenomen: het bericht is nog te versturen, en pas na de wachttijd opnieuw', () => {
+    const pogingen = [onbekend('2027-02-15T10:00:00.000Z')];
+    expect(standVan(pogingen, undefined)).toBe('te versturen');
+    expect(aanDeBeurt(pogingen, '2027-02-15T10:04:59.999Z')).toBe(false);
+    expect(aanDeBeurt(pogingen, '2027-02-15T10:05:00.000Z')).toBe(true);
+  });
+});
+
 describe('R-032 een retourbericht hoort bij één bericht (IV028; KB-S2)', () => {
   const bericht = { identificatie: '41', dagtekening: '2027-02-15' };
 

@@ -2,6 +2,8 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
+import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
+import type { EerderToegewezen, VorigeConsulent } from '../domain/herverdelen.js';
 import type { Status } from '../domain/status.js';
 import type { OpgeslagenTaak, Retourtaak, Taaksoort } from '../domain/taak.js';
 import type { LidMetNaam, Lidmaatschap } from '../domain/team.js';
@@ -10,6 +12,8 @@ import type { LidMetNaam, Lidmaatschap } from '../domain/team.js';
 
 export interface MeldingGegevens {
   readonly id: string;
+  /** Het nummer waaronder de zaak bekend is (R-051); geeft nooit toegang. */
+  readonly zaaknummer: string;
   /** JJJJ-MM-DD */
   readonly meldingsdatum: string;
   /** Intern ID van de consulent (sub uit het token). */
@@ -32,7 +36,10 @@ export interface MeldingGegevens {
    * optie 6A): de teamwerkvoorraad toont haar dan nog. De opslag vult het altijd.
    */
   readonly openTaak?: boolean;
-  readonly besluitTeruggestuurd?: boolean;
+  /** De soort van elke open taak, ook de afgeleide, zoals in Mijn taken. Alleen bij `toegewezenAan`; weggelaten: niet gelezen. */
+  readonly openTaken?: readonly Taaksoort[];
+  /** Ligt het aangeboden besluit bij de toetser of de besluitvormer (R-029)? Null of weggelaten: nee. De lijsten vullen het altijd. */
+  readonly besluitWachtOp?: 'toetser' | 'besluitvormer' | null;
 }
 
 export interface MeldingenLezer {
@@ -44,6 +51,8 @@ export interface MeldingenLezer {
 
 /** De inhoud van één melding (GC-052; ADR-0028): alleen te lezen ná de toegangscontrole. */
 export interface MeldingInhoud {
+  /** Van wie de zaak is (R-052): alleen naam en geboortedatum. */
+  readonly cliënt: PersoonInHetKort | null;
   /** R-015 en R-017: geen antwoorden, verzoekteksten of motivering in het zaakverloop. */
   readonly reactietijden: readonly { readonly versie: number; readonly tijdstip: string }[];
   readonly correctietijden: readonly { readonly ingediendOp: string; readonly afgehandeldOp: string | null }[];
@@ -53,7 +62,9 @@ export interface MeldingInhoud {
   readonly hulpvraag: string | null;
   /** ISO-tijdstip van de eerste verstrekte versie van het verslag, of null. */
   readonly eersteVerstrekking: string | null;
-  /** De taken bij de melding (TAAKSOORTEN), zonder eigenaar: die wordt afgeleid (ADR-0029). */
+  /** Wie de melding had en heeft, op volgorde van toewijzen, zonder de rijen zonder consulent (R-010, AUD-067). */
+  readonly toewijzingen: readonly EerderToegewezen[];
+  /** De taken bij de melding (TAAKSOORTEN) op volgorde van ontstaan, zonder eigenaar: die wordt afgeleid (ADR-0029). */
   readonly taken: readonly OpgeslagenTaak[];
 }
 
@@ -66,15 +77,19 @@ export interface OpenTaak {
   readonly id: string;
   readonly soort: Taaksoort;
   readonly melding: string;
+  /** Het zaaknummer van de melding (R-051). */
+  readonly zaaknummer: string;
   readonly correctieverzoek: string | null;
   /** Bij een taak `retourbericht` de aanleiding en de retourcodes, anders null of afwezig. */
   readonly retourbericht?: Retourtaak | null;
+  /** Bij een taak `overdracht` van wie de melding kwam (R-010, AUD-067), anders null of afwezig. */
+  readonly vorigeConsulent?: VorigeConsulent | null;
   /** Wanneer de taak ontstond (ISO). */
   readonly sinds: string;
 }
 
 export interface OpenTakenLezer {
-  /** De open taken (zonder afhandeling) van de meldingen die nu aan deze consulent zijn toegewezen. */
+  /** De open taken (zonder afhandeling, en van de overdrachten alleen de laatste) van de meldingen die nu aan deze consulent zijn toegewezen. */
   openTakenVan(gemeente: GemeenteId, consulentId: string): Promise<OpenTaak[]>;
 }
 
@@ -89,6 +104,8 @@ export interface MijnTeamsopslag {
   lidmaatschappenVan(medewerker: string): Promise<Lidmaatschap[]>;
   /** ID en naam van deze teams. */
   teams(ids: readonly string[]): Promise<{ readonly id: string; readonly naam: string }[]>;
+  /** Alle teams van de Wmo met een teamleider: daar kan een melding heen (R-010, AUD-017). */
+  teamsMetTeamleider(): Promise<{ readonly id: string; readonly naam: string }[]>;
   /** Alle lidmaatschappen in deze teams, met de weergavenaam van het lid (of null als die er niet is). */
   ledenVan(teams: readonly string[]): Promise<LidMetNaam[]>;
   schrijfAudit(regel: AuditRegel): Promise<void>;

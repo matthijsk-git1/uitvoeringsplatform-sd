@@ -1604,6 +1604,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit over bijzondere bijstand voorbereiden, Bekendgemaakt in het portaal, met de laatste dag voor bezwaar](werkplek/bijstand-besluit--bekendgemaakt.png)
 
+#### De dag van verzending klopte niet: vóór het opslaan staat er wat het voor de termijn voor bezwaar betekent
+
+![Besluit over bijzondere bijstand voorbereiden, De dag van verzending klopte niet: vóór het opslaan staat er wat het voor de termijn voor bezwaar betekent](werkplek/bijstand-besluit--verzenddag-verbeteren.png)
+
+#### De verbeterde dag geldt, en de eerste blijft zichtbaar met waaruit het bleek
+
+![Besluit over bijzondere bijstand voorbereiden, De verbeterde dag geldt, en de eerste blijft zichtbaar met waaruit het bleek](werkplek/bijstand-besluit--verzenddag-verbeterd.png)
+
 ### Besluiten bijzondere bijstand
 
 #### Wat op vaststellen wacht, met de uiterste datum van het besluit; geen naam en geen bedrag
@@ -1754,9 +1762,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ### Vernietigingslijst bijzondere bijstand
 
-#### Drie dossiers voorbij de bewaartermijn, de vroegste eerst: één heeft akkoord, twee wachten op controle
+#### Drie dossiers voorbij de bewaartermijn, de vroegste eerst: één heeft akkoord, twee wachten op controle. Eronder de dossiers die zijn uitgezonderd, met tot wanneer, waarom en wie
 
-![Vernietigingslijst bijzondere bijstand, Drie dossiers voorbij de bewaartermijn, de vroegste eerst: één heeft akkoord, twee wachten op controle](werkplek/bijstand-vernietigingslijst--vol.png)
+![Vernietigingslijst bijzondere bijstand, Drie dossiers voorbij de bewaartermijn, de vroegste eerst: één heeft akkoord, twee wachten op controle. Eronder de dossiers die zijn uitgezonderd, met tot wanneer, waarom en wie](werkplek/bijstand-vernietigingslijst--vol.png)
 
 #### Het formulier onder het dossier, met de verklaring dat er geen bezwaar of beroep loopt
 
@@ -1778,13 +1786,17 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Vernietigingslijst bijzondere bijstand, Na het uitzonderen: tot wanneer het dossier blijft, en het staat niet meer op de lijst](werkplek/bijstand-vernietigingslijst--uitgezonderd.png)
 
-#### Geen dossier voorbij de bewaartermijn
+#### Een andere laatste dag voor een uitgezonderd dossier, zonder reden: de fout bij het veld (V-I35)
 
-![Vernietigingslijst bijzondere bijstand, Geen dossier voorbij de bewaartermijn](werkplek/bijstand-vernietigingslijst--leeg.png)
+![Vernietigingslijst bijzondere bijstand, Een andere laatste dag voor een uitgezonderd dossier, zonder reden: de fout bij het veld (V-I35)](werkplek/bijstand-vernietigingslijst--andere-laatste-dag.png)
 
-#### De lijst kon niet worden opgehaald
+#### Geen dossier voorbij de bewaartermijn, en geen uitgezonderd
 
-![Vernietigingslijst bijzondere bijstand, De lijst kon niet worden opgehaald](werkplek/bijstand-vernietigingslijst--fout.png)
+![Vernietigingslijst bijzondere bijstand, Geen dossier voorbij de bewaartermijn, en geen uitgezonderd](werkplek/bijstand-vernietigingslijst--leeg.png)
+
+#### De lijst en het overzicht konden niet worden opgehaald
+
+![Vernietigingslijst bijzondere bijstand, De lijst en het overzicht konden niet worden opgehaald](werkplek/bijstand-vernietigingslijst--fout.png)
 
 ### Bijzondere bijstand na het besluit
 
@@ -1795,6 +1807,18 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De teamleider gaf het dossier aan een ander, en die pakte het nog niet op
 
 ![Bijzondere bijstand na het besluit, De teamleider gaf het dossier aan een ander, en die pakte het nog niet op](werkplek/bijstand-vervolg--eerst-oppakken.png)
+
+#### De inwoner stuurde na de toekenning een stuk: de consulent legt vast wat erin staat (V-I34)
+
+![Bijzondere bijstand na het besluit, De inwoner stuurde na de toekenning een stuk: de consulent legt vast wat erin staat (V-I34)](werkplek/bijstand-vervolg--stuk-beoordelen.png)
+
+#### Eerst het stuk, dan pas een besluit over terugvorderen; de consulent schrijft waarom het niets verandert
+
+![Bijzondere bijstand na het besluit, Eerst het stuk, dan pas een besluit over terugvorderen; de consulent schrijft waarom het niets verandert](werkplek/bijstand-vervolg--stuk-zonder-gevolg.png)
+
+#### Beoordeelde stukken, en een stuk van de post toevoegen zonder bestand of soort
+
+![Bijzondere bijstand na het besluit, Beoordeelde stukken, en een stuk van de post toevoegen zonder bestand of soort](werkplek/bijstand-vervolg--stuk-toevoegen.png)
 
 #### Een nieuw besluit van de Raad vastleggen: wat er ontbreekt staat bij de velden
 
@@ -3252,6 +3276,16 @@ Laptop:
 
 ![Aanvraag voor bijzondere bijstand, Het besluit is bekendgemaakt: het bedrag, de berekening en hoe bezwaar kan (R-068) (laptop)](portaal/bijstandsaanvraag--toegekend--laptop.png)
 
+#### Na de toekenning kwam er een bewijs dat de inwoner geld terugkreeg; een volgend stuk kan ook (V-I34)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Na de toekenning kwam er een bewijs dat de inwoner geld terugkreeg; een volgend stuk kan ook (V-I34) (telefoon)](portaal/bijstandsaanvraag--stuk-na-het-besluit--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Na de toekenning kwam er een bewijs dat de inwoner geld terugkreeg; een volgend stuk kan ook (V-I34) (laptop)](portaal/bijstandsaanvraag--stuk-na-het-besluit--laptop.png)
+
 #### Een afwijzing die per post kwam, ook hier te lezen (R-068)
 
 Telefoon:
@@ -3261,6 +3295,16 @@ Telefoon:
 Laptop:
 
 ![Aanvraag voor bijzondere bijstand, Een afwijzing die per post kwam, ook hier te lezen (R-068) (laptop)](portaal/bijstandsaanvraag--afgewezen-per-post--laptop.png)
+
+#### De dag van verzending klopte niet: de nieuwe laatste dag voor bezwaar, en wat er eerst stond (V-I33)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, De dag van verzending klopte niet: de nieuwe laatste dag voor bezwaar, en wat er eerst stond (V-I33) (telefoon)](portaal/bijstandsaanvraag--verzenddag-verbeterd--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, De dag van verzending klopte niet: de nieuwe laatste dag voor bezwaar, en wat er eerst stond (V-I33) (laptop)](portaal/bijstandsaanvraag--verzenddag-verbeterd--laptop.png)
 
 #### Geen eigen aanvraag, of een die niet bestaat: geen onderscheid (R-072)
 

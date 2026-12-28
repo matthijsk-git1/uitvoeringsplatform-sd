@@ -275,6 +275,7 @@ export const UITGEVOERD: readonly string[] = [
   // bijzondere-bijstand-vernietigen.feature (R-073 van inkomen; ADR-0041)
   'De teamleider van Inkomen geeft akkoord op het vernietigen van een dossier',
   'Geen akkoord op het vernietigen zonder na te gaan of er bezwaar loopt',
+  'De teamleider van Inkomen zondert een dossier uit en kiest daarna een andere laatste dag',
   'Een consulent van Inkomen krijgt de vernietigingslijst niet',
   'Een dossier bijzondere bijstand gaat pas weg met een akkoord',
 ];
@@ -440,7 +441,8 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
     'de keuze en de brief toetsen de componenttesten, axe en het schermenboek (R-063 en R-068 van inkomen, ADR-0021)',
   'De consulent stelt het eigen voorstel voor bijzondere bijstand niet vast':
     'de werkplek biedt een consulent dat scherm niet aan; de weigering van de API toetst alleen de API-run (R-068 van inkomen)',
-  // bijzondere-bijstand-vernietigen.feature. Via de browser loopt "De teamleider van Inkomen geeft akkoord op het vernietigen van een dossier" (werkplek).
+  // bijzondere-bijstand-vernietigen.feature. Via de browser lopen "De teamleider van Inkomen geeft akkoord op het vernietigen van een dossier"
+  // en "De teamleider van Inkomen zondert een dossier uit en kiest daarna een andere laatste dag" (werkplek).
   'Geen akkoord op het vernietigen zonder na te gaan of er bezwaar loopt':
     'het scherm houdt het akkoord zelf al tegen, wat de componenttest, axe en het schermenboek toetsen; de weigering van de API toetst alleen de API-run (R-073 van inkomen)',
   'Een consulent van Inkomen krijgt de vernietigingslijst niet':

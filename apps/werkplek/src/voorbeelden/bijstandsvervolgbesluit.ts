@@ -76,7 +76,7 @@ export const vervolgbesluitBekend: Bijstandsvervolgbesluit = {
     {
       volgnummer: 2,
       tekst: vastgesteld,
-      bekendmaking: { kanaal: 'post', bekendgemaaktOp: '2027-05-14', bezwaarTot: '2027-06-25' },
+      bekendmaking: { kanaal: 'post', bekendgemaaktOp: '2027-05-14', bezwaarTot: '2027-06-25', eerder: [] },
     },
   ],
 };

@@ -281,5 +281,9 @@ het alleen wat het zou doen.
   met een berekening en een betaling vernietigen de integratietests en `oefen-herstel.sh`.
 - Het herstel (optie 5A) bewaart ook `inkomensvernietigingsoordeel` en vernietigt per domein opnieuw: eerst de Wmo, dan Inkomen, met dezelfde opdrachten als het commando. Een dossier van Inkomen gaat dus weer
   weg met zijn betaling, zijn persoon en zijn draagkracht. `test-herstel-schema.sh` (geval 7b), `test-herstel-register.sh` (deel 8) en `oefen-herstel.sh` toetsen het.
+- **Overzicht van uitgezonderde dossiers** (2026-12-28; akkoord van Matthijs op die dag, "Akkoord op alle zes adviezen"). Een uitgezonderd dossier was tot de einddatum nergens te zien. Onder de lijst staat nu
+  tot wanneer, waarom en wie het vastlegde, alleen van het eigen team en met een auditregel per dossier. Een andere einddatum is een nieuw oordeel met een eigen reden, dus geen nieuwe tabel. Het verzoek noemt
+  de uitzondering die op het scherm stond; is er intussen een ander oordeel, dan gaat het niet door. Nadeel: de reden is vrije tekst en kan iets over de inwoner zeggen ([Q] P5 van inkomen). Bij de Wmo is er
+  zo'n overzicht nog niet.
 - Omkeerbaarheid: het ontwerp is te veranderen; een uitgevoerde vernietiging niet. Voor gebruik met echte gegevens bevestigen een archivaris (A1, A2, A5, A6), een jurist (A4) en een privacyfunctionaris (P4).
 - Jeugd vernietigt nog niet.

@@ -4,30 +4,30 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
-import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import {
   geefAkkoordOpDossier,
   haalDossiersTeVernietigen,
+  haalUitgezonderdeDossiers,
   type TeVernietigenDossier,
+  type UitgezonderdDossier,
   VERNIETIGSTANDEN,
-  zonderDossierUit,
 } from './bff/bijstandsvernietiging';
-import { REDEN_UITZONDERING_MAX } from './bff/vernietigingslijst';
 import { useBijstandshandeling } from './Bijstandhandeling';
+import { BijstandUitgezonderd } from './BijstandUitgezonderd';
+import { BijstandUitzonderen, DOSSIER_NIET_GEVONDEN } from './BijstandUitzonderen';
 import { useFocusNa } from './focus-na';
-import { Datumveld } from './Invoervelden';
 import { Knoppen } from './Jeugdhandeling';
 import { paginaVan, pastBijZoekterm, telPer, zoeksleutel } from './lijst';
 import { Bladeren, Filterlijst, LIJST_ID, Lijstfilters, Lijstkaart, Zoekveld } from './Lijstdelen';
 import { datum } from './opmaak';
 import { Schermkop } from './Schermkop';
-import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './werkvoorraad.css';
 import './bijstand.css';
 
 // De vernietigingslijst van bijzondere bijstand (R-073 van inkomen, ADR-0041), voor de inkomensteamleider: per gesloten dossier van het eigen team vaste velden
 // zonder de inhoud, en zonder link naar het dossier. Akkoord vraagt de verklaring dat er geen bezwaar of beroep loopt. Hier gaat niets weg: dat doet beheer.
+// Eronder staat wat is uitgezonderd (V-I35); na elke uitzondering haalt het scherm alleen dat overzicht opnieuw op.
 // Zoeken, filteren en bladeren gaan over de lijst die de API gaf, met een auditregel per dossier; na een oordeel verandert alleen dat ene dossier.
 
 const KOLOMMEN = [
@@ -47,16 +47,19 @@ const STAND: Record<TeVernietigenDossier['stand'], string> = {
 const STATUS_ID = 'vernietigen-bericht';
 const FORMULIER = 'vernietigen-oordeel';
 const NIETS_GEKOZEN = { zoek: '', stand: '' };
-const NIET_GEVONDEN = 'Dit dossier is niet gevonden, of het is niet meer van jouw team';
 
 type Oordeel = 'akkoord' | 'uitzonderen';
-const knopId = (oordeel: Oordeel, id: string) => `${oordeel}-${id}`;
+/** `andere-dag`: een uitgezonderd dossier krijgt een andere laatste dag. */
+type Formulier = Oordeel | 'andere-dag';
+const knopId = (formulier: Formulier, id: string) => `${formulier}-${id}`;
 const aantal = (n: number) => `${n} ${n === 1 ? 'dossier' : 'dossiers'}`;
 
 export function BijstandvernietigingslijstScherm() {
   const [stand, zetStand] = useState<readonly TeVernietigenDossier[] | 'fout'>();
   const [bericht, zetBericht] = useState('');
-  const [open, zetOpen] = useState<{ id: string; oordeel: Oordeel }>();
+  const [open, zetOpen] = useState<{ id: string; oordeel: Formulier }>();
+  const [uitgezonderd, zetUitgezonderd] = useState<readonly UitgezonderdDossier[] | 'fout'>();
+  const [versie, zetVersie] = useState(0);
   const [keuze, zetKeuze] = useState(NIETS_GEKOZEN);
   const [gevraagd, zetGevraagd] = useState(0);
   const zoekveld = useRef<HTMLInputElement>(null);
@@ -72,6 +75,17 @@ export function BijstandvernietigingslijstScherm() {
       actief = false;
     };
   }, []);
+
+  useEffect(() => {
+    let actief = true;
+    haalUitgezonderdeDossiers().then(
+      (lijst) => actief && zetUitgezonderd(lijst),
+      () => actief && zetUitgezonderd('fout'),
+    );
+    return () => {
+      actief = false;
+    };
+  }, [versie]);
 
   const alle = stand === undefined || stand === 'fout' ? [] : stand;
   const past = (d: TeVernietigenDossier, gekozen: typeof NIETS_GEKOZEN) =>
@@ -89,6 +103,11 @@ export function BijstandvernietigingslijstScherm() {
   /** `nieuw` is het dossier zoals het nu op de lijst staat; undefined als het eraf is. */
   function klaar(id: string, nieuw: TeVernietigenDossier | undefined, tekst: string) {
     zetStand(alle.flatMap((d) => (d.id === id ? (nieuw ?? []) : d)));
+    if (nieuw === undefined) zetVersie(versie + 1);
+    sluit(tekst);
+  }
+
+  function sluit(tekst: string) {
     zetOpen(undefined);
     zetBericht(tekst);
     focusNa(STATUS_ID);
@@ -207,7 +226,7 @@ export function BijstandvernietigingslijstScherm() {
                         {knop(d, 'uitzonderen')}
                       </div>,
                     ],
-                    onder: open?.id === d.id && (
+                    onder: open?.id === d.id && open.oordeel !== 'andere-dag' && (
                       <Oordeelformulier
                         dossier={d}
                         oordeel={open.oordeel}
@@ -234,6 +253,24 @@ export function BijstandvernietigingslijstScherm() {
           </Lijstkaart>
         </>
       )}
+      <BijstandUitgezonderd
+        stand={uitgezonderd}
+        open={open?.oordeel === 'andere-dag' ? open.id : undefined}
+        geblokkeerd={geblokkeerd}
+        knopId={(id) => knopId('andere-dag', id)}
+        onOpen={(id) => {
+          zetBericht('');
+          zetOpen({ id, oordeel: 'andere-dag' });
+        }}
+        onKlaar={(tekst) => {
+          zetVersie(versie + 1);
+          sluit(tekst);
+        }}
+        onAnnuleren={(id) => {
+          zetOpen(undefined);
+          focusNa(knopId('andere-dag', id));
+        }}
+      />
     </div>
   );
 }
@@ -252,13 +289,24 @@ interface Props {
 }
 
 const Oordeelformulier = ({ oordeel, ...props }: Props & { oordeel: Oordeel }) => (
-  <div id={FORMULIER}>{oordeel === 'akkoord' ? <Akkoord {...props} /> : <Uitzonderen {...props} />}</div>
+  <div id={FORMULIER}>
+    {oordeel === 'akkoord' ? (
+      <Akkoord {...props} />
+    ) : (
+      <BijstandUitzonderen
+        dossier={props.dossier}
+        akkoordVervalt={props.dossier.stand === 'akkoord'}
+        onKlaar={(tekst) => props.onKlaar(undefined, tekst)}
+        onAnnuleren={props.onAnnuleren}
+      />
+    )}
+  </div>
 );
 
 function Akkoord({ dossier: { id, zaaknummer }, onKlaar, onAnnuleren }: Props) {
   const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling(
     ['geenBezwaar'],
-    NIET_GEVONDEN,
+    DOSSIER_NIET_GEVONDEN,
   );
   const [nagegaan, zetNagegaan] = useState(false);
   const fout = foutBij('geenBezwaar');
@@ -313,83 +361,6 @@ function Akkoord({ dossier: { id, zaaknummer }, onKlaar, onAnnuleren }: Props) {
         </label>
       </fieldset>
       <Knoppen bezig={bezig} ja="Akkoord vastleggen" onAnnuleren={onAnnuleren} />
-    </form>
-  );
-}
-
-function Uitzonderen({ dossier: { id, zaaknummer, stand }, onKlaar, onAnnuleren }: Props) {
-  const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling(
-    ['reden', 'einddatum'],
-    NIET_GEVONDEN,
-  );
-  const [reden, zetReden] = useState('');
-  const [einddatum, zetEinddatum] = useState('');
-  useWaarschuwBijVertrek(reden !== '');
-
-  async function verstuur(gebeurtenis: FormEvent) {
-    gebeurtenis.preventDefault();
-    const schoon = reden.trim();
-    const klaar = await doe(
-      () => zonderDossierUit(id, { reden: schoon, einddatum }),
-      'Het dossier is niet uitgezonderd',
-      {
-        ...(schoon === '' && { reden: 'Schrijf waarom het dossier langer moet blijven.' }),
-        ...(schoon.length > REDEN_UITZONDERING_MAX && {
-          reden: `De reden heeft hoogstens ${REDEN_UITZONDERING_MAX} tekens.`,
-        }),
-        ...(einddatum === '' && { einddatum: 'Vul in tot en met welke dag het dossier blijft.' }),
-      },
-    );
-    if (klaar) {
-      onKlaar(
-        undefined,
-        `Dossier ${zaaknummer} blijft tot en met ${datum(klaar.uitgezonderdTotEnMet)}. Daarna staat het weer op de lijst.`,
-      );
-    }
-  }
-
-  return (
-    <form
-      ref={formulier}
-      className="bijstand__rekenen"
-      noValidate
-      aria-label={`Dossier ${zaaknummer} uitzonderen van vernietigen`}
-      onSubmit={(e) => void verstuur(e)}
-    >
-      <Paragraph>
-        Het dossier gaat van de lijst. Na de laatste dag staat het er weer op en beoordeel je het opnieuw.
-        {stand === 'akkoord' && ' Je akkoord vervalt.'}
-      </Paragraph>
-      {melding}
-      <div data-veld="reden">
-        <Veld
-          id="uitzonderen-reden"
-          label="Reden"
-          uitleg={`Waarom moet het dossier langer blijven? Schrijf niets over de inwoner. Hoogstens ${REDEN_UITZONDERING_MAX} tekens.`}
-          fout={foutBij('reden')}
-        >
-          {(koppeling) => (
-            <textarea
-              {...koppeling}
-              rows={3}
-              value={reden}
-              readOnly={bezig}
-              onChange={(e) => tenzijBezig(zetReden)(e.target.value)}
-            />
-          )}
-        </Veld>
-      </div>
-      <div data-veld="einddatum">
-        <Datumveld
-          id="uitzonderen-einddatum"
-          label="Laatste dag"
-          uitleg="Tot en met deze dag blijft het dossier. Kies een dag na vandaag."
-          fout={foutBij('einddatum')}
-          waarde={einddatum}
-          onWijzig={tenzijBezig(zetEinddatum)}
-        />
-      </div>
-      <Knoppen bezig={bezig} ja="Dossier uitzonderen" onAnnuleren={onAnnuleren} />
     </form>
   );
 }

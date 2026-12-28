@@ -5,7 +5,7 @@ import { parseGemeente } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { schrijfAanvulbrief } from '../domain/aanvulbrief.js';
 import { centen } from '../domain/centen.js';
-import type { Inkomensdocumentsoort } from '../domain/document.js';
+import type { Aanvulstuk } from '../domain/document.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { AANVULLING_VELDEN } from './aanvulling-lezen.js';
 import { BijstandAanvullen } from './bijstand-aanvullen.js';
@@ -71,14 +71,14 @@ function zetKlaar(anders: Parameters<typeof bijstandsaanvraag>[1] = {}) {
   opslag.oppakkingen = [{ aanvraag: 'IA-1', nummer: 1 }];
 }
 
-const vraag = (stukken: readonly Inkomensdocumentsoort[] = [RAAD], uiterlijk = UITERLIJK, consulent = IVO) =>
+const vraag = (stukken: readonly Aanvulstuk[] = [RAAD], uiterlijk = UITERLIJK, consulent = IVO) =>
   aanvullen.vraag(consulent, 'IA-1', { stukken, uiterlijk });
-const ontvangen = (soort: Inkomensdocumentsoort, ontvangenOp: string) =>
+const ontvangen = (soort: Aanvulstuk, ontvangenOp: string) =>
   aanvullen.legOntvangstVast(IVO, 'IA-1', { soort, ontvangenOp: kalenderdatum(ontvangenOp) });
 const beslissing = async () => (await zaken.inzien(IVO, 'IA-1')).beslissing;
 const audit = () => opslag.audit.map(({ regel: r }) => [r.actor, r.handeling, r.objecttype, r.objectId, r.doel]);
 /** Nora voegt het stuk in het portaal toe. */
-const uitHetPortaal = (soort: Inkomensdocumentsoort) =>
+const uitHetPortaal = (soort: Aanvulstuk) =>
   opslag.documenten.push({
     id: `ID-${opslag.documenten.length + 1}`,
     aanvraag: 'IA-1',

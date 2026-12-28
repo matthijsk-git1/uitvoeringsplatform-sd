@@ -3,7 +3,7 @@ import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { schrijfAanvulbrief } from '../domain/aanvulbrief.js';
 import { aanvulfout, type Aanvulverzoek, standVanDeAanvulling } from '../domain/aanvulling.js';
-import type { Inkomensdocumentsoort } from '../domain/document.js';
+import type { Aanvulstuk } from '../domain/document.js';
 import { type AanvullingVoorDeConsulent, leesAanvulling, toonAanvulling } from './aanvulling-lezen.js';
 import { leesBeoordeling } from './beoordeling-lezen.js';
 import { vergrendelOpgepakte } from './bijstand-beoordelen.js';
@@ -20,7 +20,7 @@ import type { Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerk
 const AANVULLING = 'inkomensaanvulling';
 
 export interface OntvangenBuitenHetPortaal {
-  readonly soort: Inkomensdocumentsoort;
+  readonly soort: Aanvulstuk;
   readonly ontvangenOp: Kalenderdatum;
 }
 

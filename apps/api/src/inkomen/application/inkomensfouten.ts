@@ -1,7 +1,9 @@
+import type { Inhoudfout } from '../../documentinhoud/domain/inhoud.js';
 import type { Uitzonderingsfout } from '../../archief/domain/vernietigingslijst.js';
 import type { Verzenddagfout } from '../../kalender/domain/verzenddag.js';
 import type { Aanvulfout } from '../domain/aanvulling.js';
 import type { Beoordelingsfout } from '../domain/beoordeling.js';
+import type { Verbeterfout } from '../domain/bekendmaking.js';
 import type { Berekeningsfout } from '../domain/bijstandsberekening.js';
 import type { Centen } from '../domain/centen.js';
 import type { Besluitfout, Voorstelreden } from '../domain/inkomensbesluit.js';
@@ -24,8 +26,7 @@ export type Invoerreden =
   | 'melding niet vóór de aanvraag'
   | 'feit hoort bij het besluit'
   | 'geen toelichting'
-  | 'geen reden'
-  | 'reden te lang'
+  | Verbeterfout
   | Aanvulfout
   | Besluitfout
   | Vervolgbesluitfout
@@ -41,6 +42,7 @@ export type Invoerreden =
   | 'rekeningnummer niet veranderd'
   | 'rekeningnummer al geweigerd'
   | 'bezwaar niet nagegaan'
+  | Inhoudfout
   | Uitzonderingsfout;
 
 /** Een invoerfout van de consulent; er is niets opgeslagen. */
@@ -69,9 +71,12 @@ export type Standreden =
   | 'besluit vastgesteld'
   | 'nog niet vastgesteld'
   | 'al bekendgemaakt'
+  | 'nog niet bekendgemaakt'
+  | 'via het portaal bekendgemaakt'
   | 'besluit ontbreekt'
   | 'niets af te handelen'
   | 'eerst een besluit'
+  | 'stuk al beoordeeld'
   | Vervolgbelet
   | 'rekeningnummer veranderd'
   | 'al vrijgegeven'
@@ -94,6 +99,7 @@ export type Standreden =
   | 'dossier al gesloten'
   | 'niet op de lijst'
   | 'al akkoord'
+  | 'uitzondering geldt niet meer'
   | NietTeBerekenen['soort'];
 
 /** De aanvraag is niet, of niet meer, zoals het verzoek aanneemt; er is niets opgeslagen. */

@@ -6,6 +6,7 @@ import { DATABASEROLLEN } from '../gemeente/configuratie.js';
 import { INKOMENSDOCUMENTSOORTEN } from '../inkomen/domain/document.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0090 from './migraties/0090-inkomensdocument.js';
+import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
 import type { InkomensdocumentTabel, Schema } from './schema.js';
 
 // Migratie 0090 (R-060 van inkomen; ADR-0030; ADR-0050, optie 3A): een document bij een aanvraag. Als beheerrol in een transactie die altijd
@@ -140,7 +141,8 @@ describe('migratie 0090: een document bij een aanvraag bijzondere bijstand', () 
       await voegToe(trx, run);
       await m0090.up(trx);
       expect(await fout(trx, () => m0090.down(trx))).toContain('de tabel gaat niet weg');
-      await sql`truncate inkomensdocument`.execute(trx);
+      await sql`truncate inkomensdocument cascade`.execute(trx);
+      await m0116.down(trx);
       await m0090.down(trx);
       await m0090.down(trx);
       await m0090.up(trx);

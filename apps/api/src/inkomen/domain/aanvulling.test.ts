@@ -8,7 +8,7 @@ import {
   type OntvangenStuk,
   standVanDeAanvulling,
 } from './aanvulling.js';
-import type { Inkomensdocumentsoort } from './document.js';
+import type { Aanvulstuk, Inkomensdocumentsoort } from './document.js';
 
 // R-061 en R-063 (docs/context/inkomen/regels.md). De datums van V-I25: aangevraagd op 25 januari, gevraagd op 27 januari.
 const dag = kalenderdatum;
@@ -22,7 +22,7 @@ const stuk = (soort: Inkomensdocumentsoort, ontvangenOp: string, vastgelegdOp?: 
   vastgelegdOp: vastgelegdOp ?? `${ontvangenOp}T10:00:00.000Z`,
 });
 const gevraagd = (
-  stukken: readonly Inkomensdocumentsoort[],
+  stukken: readonly Aanvulstuk[],
   ontvangen: readonly OntvangenStuk[] = [],
   op = '2027-01-27',
   uiterlijk = '2027-02-10',

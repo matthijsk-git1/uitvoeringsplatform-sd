@@ -5,7 +5,7 @@ import type { Inhoudsopslag } from '../../documentinhoud/application/inhoudsopsl
 import { type Inhoudfout, type Mediatype, toetsInhoud } from '../../documentinhoud/domain/inhoud.js';
 import { InzendingAlOntvangen } from '../../inzending/inzending.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';
-import type { Inkomensdocumentsoort } from '../domain/document.js';
+import { type Inkomensdocumentsoort, type Stukfout, stukfout } from '../domain/document.js';
 import { auditregelVanAanvrager, eisAanvrager, InkomensaanvraagNietGevonden, persoonVan } from './aanvrager.js';
 import {
   type Inkomensdocument,
@@ -17,6 +17,8 @@ import {
 // R-060 en R-063 Een document bij de eigen aanvraag (docs/context/inkomen/regels.md; ADR-0030, ADR-0050). Het besluit van de Raad voor Rechtsbijstand
 // kan met de aanvraag mee of later komen (V-I25), en meer dan een keer, bijvoorbeeld als de eerste foto niet leesbaar was.
 // - Een ander stuk kan alleen als de consulent erom vroeg: de gemeente vraagt en bewaart niet meer dan nodig (B-020 art. 5 lid 1 onder c).
+// - Na een toekenning kan een nieuw besluit van de Raad of een bewijs van teruggave, en na een ander besluit niets (R-070, V-I34). Zo'n stuk is een taak voor de
+//   consulent, en een gesloten dossier gaat er vanzelf van open.
 // - Alleen wie aanvroeg. Een nummer dat niet bestaat en een nummer van een ander geven hetzelfde antwoord.
 // - De inhoud gaat buiten de transactie naar de bucket van Inkomen. Lukt het opslaan daarna niet, dan blijft een los object achter; dat accepteert
 //   ADR-0030. De database verwijst nooit naar iets wat er niet is.
@@ -35,7 +37,7 @@ export interface DocumentOntvangen {
 
 /** Het bestand past niet. De tekst zegt alleen waarom. */
 export class InkomensdocumentGeweigerd extends Error {
-  constructor(readonly reden: Inhoudfout | 'stuk niet gevraagd') {
+  constructor(readonly reden: Inhoudfout | Stukfout) {
     super('Dit bestand kunnen wij niet gebruiken');
     this.name = 'InkomensdocumentGeweigerd';
   }
@@ -66,7 +68,6 @@ export class InkomensdocumentToevoegen {
     inzending?: string,
   ): Promise<DocumentOntvangen> {
     eisAanvrager(inwoner, DOEL);
-    const toegevoegdOp = this.nu();
     // 1. De toegang en het bestand. Slaagt dat, dan is er nog niets toegevoegd en dus geen auditregel.
     const getoetst = await this.#in(inwoner, aanvraag, (opslag, persoon) =>
       this.#toets(opslag, inwoner, persoon, aanvraag, soort, inhoud, inzending),
@@ -80,6 +81,9 @@ export class InkomensdocumentToevoegen {
       await opslag.vergrendelAanvraag(aanvraag);
       const eerder = await this.#eerder(opslag, inwoner, persoon, aanvraag, soort, inhoud, inzending);
       if (eerder !== undefined) return eerder;
+      // Intussen kan er een besluit zijn bekendgemaakt.
+      const fout = await this.#stukfout(opslag, aanvraag, soort);
+      if (fout !== null) return { weigering: new InkomensdocumentGeweigerd(fout) };
       const document: Inkomensdocument = {
         id: `ID-${this.nieuwId()}`,
         aanvraag,
@@ -91,7 +95,8 @@ export class InkomensdocumentToevoegen {
         objectversie: bewaard.versie,
         door: persoon,
         herkomst: 'inwoner',
-        toegevoegdOp,
+        // Onder de lock: het tijdstip zegt of het stuk na het besluit en na het sluiten kwam.
+        toegevoegdOp: this.nu(),
       };
       await opslag.voegDocumentToe({ ...document, inzending });
       await opslag.schrijfAudit(
@@ -112,13 +117,18 @@ export class InkomensdocumentToevoegen {
   ): Promise<Uitkomst<{ readonly mediatype: Mediatype } | { readonly eerder: DocumentOntvangen }>> {
     const toets = toetsInhoud(inhoud);
     if (!toets.geldig) return { weigering: new InkomensdocumentGeweigerd(toets.fout) };
-    if (soort !== 'besluit van de Raad') {
-      const gevraagd = (await opslag.aanvullingen([aanvraag])).get(aanvraag)?.verzoek.stukken ?? [];
-      if (!gevraagd.includes(soort)) return { weigering: new InkomensdocumentGeweigerd('stuk niet gevraagd') };
-    }
+    // Eerst of het er al is: dezelfde inzending krijgt ook na een besluit het antwoord van de eerste keer.
     const eerder = await this.#eerder(opslag, inwoner, persoon, aanvraag, soort, inhoud, inzending);
-    if (eerder === undefined) return { gelukt: { mediatype: toets.mediatype } };
-    return 'gelukt' in eerder ? { gelukt: { eerder: eerder.gelukt } } : eerder;
+    if (eerder !== undefined) return 'gelukt' in eerder ? { gelukt: { eerder: eerder.gelukt } } : eerder;
+    const fout = await this.#stukfout(opslag, aanvraag, soort);
+    if (fout !== null) return { weigering: new InkomensdocumentGeweigerd(fout) };
+    return { gelukt: { mediatype: toets.mediatype } };
+  }
+
+  async #stukfout(opslag: Inkomensopslag, aanvraag: string, soort: Inkomensdocumentsoort): Promise<Stukfout | null> {
+    const [eerste] = (await opslag.bekendgemaakteBesluiten([aanvraag])).get(aanvraag) ?? [];
+    const gevraagd = (await opslag.aanvullingen([aanvraag])).get(aanvraag)?.verzoek.stukken ?? [];
+    return stukfout(soort, eerste === undefined ? null : eerste.kern.soort === 'toekenning', gevraagd);
   }
 
   /** Wat er al is met deze sleutel: hetzelfde document, een weigering, of niets. */

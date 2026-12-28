@@ -11,13 +11,15 @@ import { MAX_AFHANDELTOELICHTING } from './bff/bijstandsbetaling';
 import {
   type Bijstandsvervolg,
   haalBijstandsvervolg,
+  handelStukAf,
   handelVervolgAf,
   VERVOLGTAAKSOORTEN,
   type Vervolgtaak,
 } from './bff/bijstandsvervolg';
 import { bijstandsaanvraagscherm } from './bff/inkomen';
 import { useBijstandshandeling } from './Bijstandhandeling';
-import { BijstandVervolgfeit } from './BijstandVervolgfeit';
+import { BijstandNakomendeStukken, ontvangst, Stuklink } from './BijstandNakomendeStukken';
+import { BijstandVervolgfeit, VASTLEGFORMULIER, type Vastleggen } from './BijstandVervolgfeit';
 import { Vervolgverschil } from './BijstandVervolgverschil';
 import { EerstNodig, type Punt } from './EerstNodig';
 import { useFocusNa } from './focus-na';
@@ -31,7 +33,7 @@ import './zaak.css';
 import './bijstand.css';
 
 // Wat er na een toekenning bekend wordt (R-070 van inkomen, ADR-0047), voor de consulent: een nieuw besluit van de Raad, geld dat de inwoner terugkreeg, of
-// een ingetrokken toevoeging. Het eerste besluit verandert niet. Wat er te doen is en hoeveel er hoogstens terug te vorderen is, zegt de API; er volgt nooit
+// een ingetrokken toevoeging, en de stukken waar dat in staat (V-I34). Het eerste besluit verandert niet. Wat er te doen is en hoeveel er hoogstens terug te vorderen is, zegt de API; er volgt nooit
 // vanzelf een besluit. Vrije tekst over een inwoner: niets in browseropslag of in een log.
 
 type Stand =
@@ -46,8 +48,8 @@ const TOELICHTING = 'afhandelen-toelichting';
 export function BijstandvervolgScherm({ id }: { id: string }) {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
   const [bericht, zetBericht] = useState('');
-  /** Het gegeven waarvan de taak wordt afgehandeld, en de knop waar dat begon. */
-  const [afhandelen, zetAfhandelen] = useState<{ feit: number; knop: string } | null>(null);
+  const [afhandelen, zetAfhandelen] = useState<Afhandeling | null>(null);
+  const [vastleggen, zetVastleggen] = useState<Vastleggen | null>(null);
   const focusNa = useFocusNa();
 
   useEffect(() => {
@@ -64,12 +66,12 @@ export function BijstandvervolgScherm({ id }: { id: string }) {
   const vastgelegd = (vervolg: Bijstandsvervolg, tekst: string) => {
     zetStand({ soort: 'gevonden', vervolg });
     zetAfhandelen(null);
+    zetVastleggen(null);
     zetBericht(tekst);
     focusNa(STATUS_ID);
   };
   const nu = stand.soort === 'gevonden' ? stand.vervolg : undefined;
   const besluitadres = `${bijstandsaanvraagscherm(id)}/vervolgbesluit`;
-  const feit = nu?.feiten.find((f) => f.volgnummer === afhandelen?.feit);
   return (
     <div className="zaak bijstand">
       <BijstandZaakkop id={id} deel="Na het besluit" geenToegang={stand.soort === 'niet gevonden'} zaak={nu} />
@@ -97,16 +99,22 @@ export function BijstandvervolgScherm({ id }: { id: string }) {
       {nu && nu.vervolg !== null && (
         <>
           <EerstNodig
-            punten={watErTeDoenIs(nu, besluitadres, (gekozen) => {
-              zetAfhandelen(gekozen);
-              focusNa(TOELICHTING);
+            punten={watErTeDoenIs(nu, besluitadres, {
+              onAfhandelen: (gekozen) => {
+                zetAfhandelen(gekozen);
+                focusNa(TOELICHTING);
+              },
+              onVastleggen: (gekozen) => {
+                zetVastleggen(gekozen);
+                focusNa(VASTLEGFORMULIER);
+              },
             })}
           />
-          {feit && afhandelen && (
+          {afhandelen && (
             <Afhandelen
-              key={feit.volgnummer}
+              key={afhandelen.knop}
               vervolg={nu}
-              feit={feit}
+              {...afhandelen}
               onVastgelegd={vastgelegd}
               onAnnuleren={() => {
                 zetAfhandelen(null);
@@ -133,6 +141,7 @@ export function BijstandvervolgScherm({ id }: { id: string }) {
               </Vervolgverschil>
             }
           >
+            <BijstandNakomendeStukken vervolg={nu} onVastgelegd={vastgelegd} />
             <Kaart variant="overzicht" titel="Wat er na het besluit bekend werd">
               {nu.feiten.length === 0 ? (
                 <Paragraph>Nog niets.</Paragraph>
@@ -151,7 +160,7 @@ export function BijstandvervolgScherm({ id }: { id: string }) {
                   ))}
                 </ul>
               )}
-              <BijstandVervolgfeit vervolg={nu} onVastgelegd={vastgelegd} />
+              <BijstandVervolgfeit vervolg={nu} open={vastleggen} onOpen={zetVastleggen} onVastgelegd={vastgelegd} />
             </Kaart>
           </Schrijfindeling>
         </>
@@ -160,7 +169,10 @@ export function BijstandvervolgScherm({ id }: { id: string }) {
   );
 }
 
-const TAAK: Readonly<Record<Vervolgtaak['soort'], { naam: string; tekst: string }>> = {
+/** Wat er wordt afgehandeld: een gegeven of een stuk; en de knop waar dat begon. */
+type Afhandeling = { knop: string } & ({ feit: number } | { stuk: string });
+
+const TAAK: Readonly<Record<Exclude<Vervolgtaak['soort'], 'stuk beoordelen'>, { naam: string; tekst: string }>> = {
   'terugvordering beoordelen': {
     naam: 'beoordeel of de gemeente terugvordert',
     tekst:
@@ -187,13 +199,52 @@ const TAAK: Readonly<Record<Vervolgtaak['soort'], { naam: string; tekst: string 
 };
 
 function watErTeDoenIs(
-  { taken, zaakkop }: Bijstandsvervolg,
+  { aanvraag, stukken, taken, zaakkop }: Bijstandsvervolg,
   besluitadres: string,
-  onAfhandelen: (gekozen: { feit: number; knop: string }) => void,
+  {
+    onAfhandelen,
+    onVastleggen,
+  }: { onAfhandelen: (gekozen: Afhandeling) => void; onVastleggen: (gekozen: Vastleggen) => void },
 ) {
   const eerstBesluit = taken.some((t) => t.soort === 'terugvordering beoordelen');
-  const punten: Punt[] = taken.map(({ soort, feit }) => {
+  const eerstStuk = taken.some((t) => t.soort === 'stuk beoordelen');
+  const punten: Punt[] = taken.flatMap((taak): Punt[] => {
+    if (taak.soort === 'stuk beoordelen') return stukpunt(taak.stuk);
+    return [feitpunt(taak)];
+  });
+  function stukpunt(id: string): Punt[] {
+    const stuk = stukken.find((s) => s.id === id);
+    if (!stuk) return [];
+    const [vastleggen, afhandelen] = [`stuk-vastleggen-${id}`, `stuk-afhandelen-${id}`];
+    return [
+      {
+        sleutel: vastleggen,
+        soort: 'aandacht',
+        naam: 'beoordeel het nieuwe stuk',
+        tekst: (
+          <>
+            <Stuklink aanvraag={aanvraag} stuk={stuk} />, {ontvangst(stuk)}. Tot je het hebt beoordeeld, kan er geen
+            besluit over terugvorderen komen en kan het dossier niet dicht.
+          </>
+        ),
+        actie: (
+          <>
+            <Button id={vastleggen} purpose="secondary" onClick={() => onVastleggen({ stuk: id, knop: vastleggen })}>
+              Vastleggen wat erin staat
+            </Button>
+            <Button id={afhandelen} purpose="secondary" onClick={() => onAfhandelen({ stuk: id, knop: afhandelen })}>
+              Er verandert niets
+            </Button>
+          </>
+        ),
+      },
+    ];
+  }
+  function feitpunt({ soort, feit }: Exclude<Vervolgtaak, { soort: 'stuk beoordelen' }>): Punt {
     const { naam, tekst } = TAAK[soort];
+    if (soort === 'terugvordering beoordelen' && eerstStuk) {
+      return { sleutel: soort, soort: 'aandacht', naam, tekst: `${tekst} Beoordeel eerst het nieuwe stuk.` };
+    }
     if (soort === 'terugvordering beoordelen') {
       return {
         sleutel: soort,
@@ -215,7 +266,7 @@ function watErTeDoenIs(
         </Button>
       ),
     };
-  });
+  }
   // Zonder taak is er alleen nog een vastgesteld besluit dat op de post moet (R-070).
   if (taken.length === 0 && zaakkop.vervolgNodig) {
     punten.push({
@@ -231,39 +282,50 @@ function watErTeDoenIs(
 }
 
 function Afhandelen({
-  vervolg: { aanvraag },
-  feit,
+  vervolg: { aanvraag, feiten, stukken },
   onVastgelegd,
   onAnnuleren,
+  ...wat
 }: {
   vervolg: Bijstandsvervolg;
-  feit: Bijstandsvervolg['feiten'][number];
   onVastgelegd: (vervolg: Bijstandsvervolg, bericht: string) => void;
   onAnnuleren: () => void;
-}) {
+} & Afhandeling) {
   const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling(['toelichting']);
+  const feit = 'feit' in wat ? feiten.find((f) => f.volgnummer === wat.feit) : undefined;
+  const stuk = 'stuk' in wat ? stukken.find((s) => s.id === wat.stuk) : undefined;
   const [toelichting, zetToelichting] = useState('');
   useWaarschuwBijVertrek(toelichting !== '');
 
   async function verstuur(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
     const klaar = await doe(
-      () => handelVervolgAf(aanvraag, feit.volgnummer, toelichting.trim()),
+      () =>
+        'stuk' in wat
+          ? handelStukAf(aanvraag, wat.stuk, toelichting.trim())
+          : handelVervolgAf(aanvraag, wat.feit, toelichting.trim()),
       'Dit is niet afgehandeld',
-      toelichting.trim() === '' ? { toelichting: 'Schrijf wat je hebt gedaan.' } : {},
+      toelichting.trim() === ''
+        ? { toelichting: stuk ? 'Schrijf waarom er niets verandert.' : 'Schrijf wat je hebt gedaan.' }
+        : {},
     );
     if (klaar) onVastgelegd(klaar, 'Afgehandeld.');
   }
 
   return (
     <Kaart variant="overzicht" titel="Afhandelen">
-      <Paragraph>{vervolgfeitInWoorden(feit)}</Paragraph>
+      {feit && <Paragraph>{vervolgfeitInWoorden(feit)}</Paragraph>}
+      {stuk && (
+        <Paragraph>
+          <Stuklink aanvraag={aanvraag} stuk={stuk} />, {ontvangst(stuk)}.
+        </Paragraph>
+      )}
       <form ref={formulier} noValidate aria-label="Afhandelen" onSubmit={(e) => void verstuur(e)}>
         {melding}
         <div data-veld="toelichting">
           <Veld
             id={TOELICHTING}
-            label="Wat heb je gedaan?"
+            label={stuk ? 'Waarom verandert er niets?' : 'Wat heb je gedaan?'}
             uitleg={`Dit blijft bij de aanvraag staan en is later niet te wijzigen. Schrijf niets over de rechtszaak. Hoogstens ${MAX_AFHANDELTOELICHTING} tekens.`}
             fout={foutBij('toelichting')}
           >

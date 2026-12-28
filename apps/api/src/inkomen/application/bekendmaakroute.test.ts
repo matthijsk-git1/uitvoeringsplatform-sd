@@ -4,6 +4,7 @@ import { parseGemeente } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
+import { maakBekend } from '../domain/bekendmaking.js';
 import { LEGE_BEOORDELING } from '../domain/beoordeling.js';
 import { centen } from '../domain/centen.js';
 import type { VastgelegdFeit } from '../domain/inkomensfeit.js';
@@ -114,7 +115,7 @@ describe('een besluit bekendmaken (R-068)', () => {
     ]);
     expect(await voorbereiden.inzien(IVO, 'IA-1')).toMatchObject({
       stand: 'bekendgemaakt',
-      bekendmaking: { kanaal: 'portaal', bekendgemaaktOp: '2027-02-22', bezwaarTot: '2027-04-05' },
+      bekendmaking: { kanaal: 'portaal', bekendgemaaktOp: '2027-02-22', bezwaarTot: '2027-04-05', eerder: [] },
     });
     // Er valt niets meer te versturen.
     await expect(versturen.legVerzendingVast(IVO, 'IA-1', '2027-02-22')).rejects.toEqual(pastNiet('al bekendgemaakt'));
@@ -163,6 +164,97 @@ describe('een besluit bekendmaken (R-068)', () => {
       expect(audit().at(-1)).toEqual(['verzending vastleggen geweigerd', 'inkomensbesluit', 'IA-1']);
     }
     expect(opslag.bekendmakingen).toEqual([]);
+  });
+
+  describe('de dag van verzending verbeteren (V-I33)', () => {
+    const REDEN = 'Synthetisch: de brief ging twee dagen eerder op de post.';
+    const EERSTE = { bekendgemaaktOp: '2027-02-24', bezwaarTot: '2027-04-07' };
+
+    /** Ivo legde op 24 februari vast dat de brief die dag wegging. */
+    async function verstuurd(): Promise<void> {
+      await aangeboden(null);
+      await besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 });
+      nu = '2027-02-24T10:00:00.000Z';
+      await versturen.legVerzendingVast(IVO, 'IA-1', '2027-02-24');
+      nu = '2027-03-01T10:00:00.000Z';
+    }
+
+    it('de nieuwe dag geldt voor het bezwaar en het betalen, en de eerste blijft zichtbaar', async () => {
+      await verstuurd();
+      const opdrachten = [...opslag.betaalopdrachten];
+      expect(await versturen.verbeterVerzending(IVO, 'IA-1', { dag: '2027-02-22', reden: ` ${REDEN} ` })).toMatchObject(
+        {
+          stand: 'bekendgemaakt',
+          bekendmaking: {
+            kanaal: 'post',
+            bekendgemaaktOp: '2027-02-22',
+            bezwaarTot: '2027-04-05',
+            eerder: [{ ...EERSTE, verbeterdOp: '2027-03-01', reden: REDEN }],
+          },
+        },
+      );
+      // Zonder de reden, en er komt geen tweede betaling.
+      expect(audit().at(-1)).toEqual(['verzending verbeteren', 'inkomensbesluit', 'IA-1/1']);
+      expect(JSON.stringify(opslag.audit)).not.toContain('Synthetisch');
+      expect(opslag.betaalopdrachten).toEqual(opdrachten);
+      const betaling = await opslag.binnen(VLIETDORP, (o) => o.laatsteBetaalopdracht('IA-1'));
+      expect(betaling).toMatchObject({ kenmerk: KENMERK, bekendgemaaktOp: '2027-02-22' });
+
+      const weer = await versturen.verbeterVerzending(IVO, 'IA-1', {
+        dag: '2027-02-23',
+        reden: 'Synthetisch: nagevraagd.',
+      });
+      expect(weer.bekendmaking).toMatchObject({
+        bekendgemaaktOp: '2027-02-23',
+        eerder: [
+          { bekendgemaaktOp: '2027-02-24' },
+          { bekendgemaaktOp: '2027-02-22', reden: 'Synthetisch: nagevraagd.' },
+        ],
+      });
+    });
+
+    it.each([
+      ['gisteren', REDEN, 'verzenddag is geen datum'],
+      ['2027-03-02', REDEN, 'verzenddag in de toekomst'],
+      ['2027-02-21', REDEN, 'verzenddag voor het vaststellen'],
+      ['2027-02-24', REDEN, 'verzenddag niet veranderd'],
+      ['2027-02-22', '  ', 'geen reden'],
+      ['2027-02-22', 'x'.repeat(501), 'reden te lang'],
+    ] as const)('dag %s, reden "%.12s": %s', async (dag, reden, fout) => {
+      await verstuurd();
+      await expect(versturen.verbeterVerzending(IVO, 'IA-1', { dag, reden })).rejects.toEqual(
+        new InkomensinvoerGeweigerd(fout),
+      );
+      expect(audit().at(-1)).toEqual(['verzending verbeteren geweigerd', 'inkomensbesluit', 'IA-1']);
+      expect(opslag.verzendverbeteringen).toEqual([]);
+    });
+
+    it('alleen als er een dag staat, en niet bij een besluit via het portaal', async () => {
+      const nieuw = { dag: '2027-02-22', reden: REDEN };
+      const verbeter = () => versturen.verbeterVerzending(IVO, 'IA-1', nieuw);
+      await aangeboden(null);
+      await expect(verbeter()).rejects.toEqual(pastNiet('nog niet vastgesteld'));
+      await besluiten.stelVast(INES, 'IA-1', { volgnummer: 1, versie: 1 });
+      await expect(verbeter()).rejects.toEqual(pastNiet('nog niet bekendgemaakt'));
+      await expect(versturen.verbeterVervolgverzending(IVO, 'IA-1', 2, nieuw)).rejects.toEqual(
+        pastNiet('nog niet vastgesteld'),
+      );
+      const [eerste] = opslag.besluiten;
+      if (eerste === undefined) throw new Error('geen besluit');
+      const vast = { aanvraag: 'IA-1', volgnummer: 1, actor: 'u-ines', tijdstip: nu };
+      opslag.bekendmakingen = [{ ...vast, ...maakBekend('portaal', eerste.besluit.dagtekening) }];
+      await expect(verbeter()).rejects.toEqual(pastNiet('via het portaal bekendgemaakt'));
+    });
+
+    it('alleen de consulent van de aanvraag', async () => {
+      await verstuurd();
+      for (const ander of [INES, { ...IVO, id: 'u-iris' }, { ...IVO, rollen: ['wmo-consulent'] }]) {
+        await expect(
+          versturen.verbeterVerzending(ander, 'IA-1', { dag: '2027-02-22', reden: REDEN }),
+        ).rejects.toBeInstanceOf(InkomensaanvraagNietGevonden);
+        expect(audit().at(-1)).toEqual(['verzending verbeteren geweigerd', 'inkomensbesluit', 'IA-1']);
+      }
+    });
   });
 
   it('wie later instemde, kreeg de vraag om stukken nog per post', async () => {

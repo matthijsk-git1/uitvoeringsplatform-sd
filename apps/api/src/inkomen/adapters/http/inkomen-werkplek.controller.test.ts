@@ -37,6 +37,7 @@ import { RekeningnummerWijzigen } from '../../application/rekeningnummer-wijzige
 import { InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { centen } from '../../domain/centen.js';
+import { StukNaBesluitToevoegen } from '../../application/stuk-na-besluit-toevoegen.js';
 import { InkomenBetalingenController } from './inkomen-betalingen.controller.js';
 import { InkomensVernietigingslijst } from '../../application/vernietigingslijst.js';
 import { InkomenVernietigingController } from './inkomen-vernietiging.controller.js';
@@ -64,6 +65,10 @@ const inhoud = new GeheugenInhoudsopslag();
     { provide: BijstandBerekenen, useValue: new BijstandBerekenen(transacties, () => NU) },
     { provide: BijstandsbesluitVoorbereiden, useValue: new BijstandsbesluitVoorbereiden(transacties, () => NU) },
     { provide: BijstandVervolgen, useValue: new BijstandVervolgen(transacties, () => NU) },
+    {
+      provide: StukNaBesluitToevoegen,
+      useValue: new StukNaBesluitToevoegen(transacties, inhoud, () => NU, randomUUID),
+    },
     { provide: InkomensdossierSluiten, useValue: new InkomensdossierSluiten(transacties, () => NU) },
     { provide: InkomensVernietigingslijst, useValue: new InkomensVernietigingslijst(transacties, () => NU) },
     { provide: VervolgbesluitVoorbereiden, useValue: new VervolgbesluitVoorbereiden(transacties, () => NU) },
@@ -439,9 +444,12 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
   it('R-073: de vernietigingslijst en een oordeel; een verzoek dat niet klopt geeft 400, zonder de waarde', async () => {
     const pad = '/vernietigingslijst';
     expect(await vraag(pad, await tessa())).toMatchObject({ status: 200, body: [] });
-    expect((await vraag(pad, undefined)).status).toBe(401);
-    for (const rollen of [['teamleider'], ['inkomensconsulent'], ['uitkeringsadministrateur']]) {
-      expect((await vraag(pad, await token('u-tessa', rollen))).status).toBe(403);
+    expect(await vraag(`${pad}/uitgezonderd`, await tessa())).toMatchObject({ status: 200, body: [] });
+    for (const lijst of [pad, `${pad}/uitgezonderd`]) {
+      expect((await vraag(lijst, undefined)).status).toBe(401);
+      for (const rollen of [['teamleider'], ['inkomensconsulent'], ['uitkeringsadministrateur']]) {
+        expect((await vraag(lijst, await token('u-tessa', rollen))).status).toBe(403);
+      }
     }
     const uitzondering = { reden: 'Synthetisch', einddatum: '2027-12-31' };
     for (const [oordeel, body] of [
@@ -459,6 +467,11 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       expect(fout.status).toBe(400);
       expect(JSON.stringify(fout.body)).not.toContain('Belde');
     }
+    expect(await vraag(`${pad}/IA-1/uitzonderen`, await tessa(), { ...uitzondering, vervangt: 1 })).toMatchObject({
+      status: 409,
+      body: { reden: 'uitzondering geldt niet meer' },
+    });
+    expect((await vraag(`${pad}/IA-1/uitzonderen`, await tessa(), { ...uitzondering, vervangt: 0 })).status).toBe(400);
     const geenDag = { ...uitzondering, einddatum: '2027-02-30' };
     expect((await vraag(`${pad}/IA-1/uitzonderen`, await tessa(), geenDag)).status).toBe(400);
   });
@@ -478,6 +491,8 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
     ['/vervolg/feiten', 'POST', { nieuw: { soort: 'teruggave', bedrag: 1448.05, stuk: 'Belde' } }],
     ['/vervolg/feiten', 'POST', { nieuw: { soort: 'inkomen', bedrag: 19_600 } }],
     ['/vervolg/afhandeling', 'POST', { feit: 0, toelichting: 'Belde' }],
+    ['/vervolg/stukken/ID-1/afhandeling', 'POST', { feit: 5, toelichting: 'Belde' }],
+    ['/documenten', 'POST', { soort: 'bewijs van inkomen', inhoud: 'Belde' }],
     ['/vervolgbesluit', 'PUT', { ...LATER, volgnummer: 1 }],
     ['/vervolgbesluit', 'PUT', { ...LATER, bedrag: 1448.05 }],
     ['/vervolgbesluit', 'PUT', { ...LATER, hoogstens: 22_800 }],
@@ -512,6 +527,10 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       expect((await vraag('/aanvragen/IA-1/vervolg', bearer)).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/vervolg/feiten', bearer, { ...vast, nieuw })).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/vervolg/afhandeling', bearer, klaar)).status).toBe(404);
+      const stuk = '/aanvragen/IA-1/vervolg/stukken/ID-1/afhandeling';
+      expect((await vraag(stuk, bearer, { toelichting: 'Belde' })).status).toBe(404);
+      const post = { soort: 'bewijs van teruggave', inhoud: Buffer.from('%PDF-1.7').toString('base64') };
+      expect((await vraag('/aanvragen/IA-1/documenten', bearer, post)).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/vervolgbesluit', bearer)).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/dossier', bearer)).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/sluiting', bearer, {})).status).toBe(404);

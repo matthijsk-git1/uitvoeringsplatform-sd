@@ -203,3 +203,29 @@ Binnen optie 1A en 4A; de soorten en de reeks waren al besloten.
   handeling de vlag, dan blijft een dossier dicht terwijl de inwoner geen geld heeft.
 - [P] De sluiting verwijst zonder sleutel naar de betaalopdracht, zoals het journaal naar het besluit (ADR-0049). Na een herstel uit een back-up kan een van beide er niet zijn; dan is het dossier open.
 - Nadeel: niemand krijgt een bericht als een dossier weer opengaat. Het staat dan weer in de lijst van de consulent.
+
+## Aanvulling 2026-12-28: de dag van verzending verbeteren
+
+- Besloten door Matthijs op 2026-12-28 (kaart: "Akkoord op alle zes adviezen", adviezen 1 tot en met 3), met het akkoord op de tabel die erbij hoort. Concept-case V-I33.
+- [F] De termijn voor bezwaar begint op de dag na de toezending (B-007 art. 3:41 lid 1 en 6:8 lid 1). Een dag die verkeerd is ingetypt, verandert dat niet.
+- [P] **Een verbetering is een rij naast de eerste dag**, in `inkomensbekendmaking_verbetering` (migratie 0115): alleen toevoegen, met een nummer, een reden en de medewerker. De laatste geldt. De view
+  `geldende_inkomensbekendmaking` zegt welke dat is; het betalen en de vernietigingslijst lezen die.
+- [P] Alternatief: de eerste rij wijzigen. Niet gekozen: dan is niet te zien welke laatste dag voor bezwaar de inwoner eerst zag, en de rol van Inkomen mag niets wijzigen (ADR-0050).
+- [P] **De consulent van de aanvraag doet het zelf, met een reden en een auditregel.** Hij legde de eerste dag ook alleen vast. Nadeel: niemand kijkt mee, terwijl de tijd voor bezwaar korter kan worden.
+- [P] Een gesloten dossier gaat er niet van open: er is niets te doen. De vroegste dag van vernietigen schuift wel mee. Daarvoor telt nu de laatste dag voor bezwaar van alle besluiten bij de aanvraag, en niet
+  alleen die van het laatste besluit.
+- [Q] J20, jurist: of de inwoner mag afgaan op de eerste, latere laatste dag.
+- De Wmo en Jeugd hebben dit niet.
+
+## Aanvulling 2026-12-28: een stuk na het besluit
+
+- Besloten door Matthijs op 2026-12-28 (kaart: "Akkoord op alle zes adviezen", adviezen 4 en 5), met het akkoord op de tabel die erbij hoort. Concept-case V-I34.
+- [F] De inwoner meldt uit eigen beweging wat van belang is voor het recht op bijstand (B-073 art. 17 lid 1), en de gemeente verzamelt de nodige kennis voordat ze besluit (B-007 art. 3:2).
+- [P] **Dat een stuk na het besluit kwam, staat nergens opgeslagen.** Het volgt uit het tijdstip van het stuk en van het eerste besluit (ADR-0029). Beide worden genomen onder de lock op de aanvraag.
+- [P] **Alleen wat de consulent ermee deed, is een rij**: `inkomensstukafhandeling` (migratie 0116), met het feit dat het stuk gaf of een toelichting waarom er niets verandert. Precies een van de twee, één keer per
+  stuk, alleen toevoegen.
+- [P] Alternatief: een kolom bij het document. Niet gekozen: de rol van Inkomen mag niets wijzigen (ADR-0050), en een stuk van vóór het besluit heeft geen afhandeling.
+- [P] **Een stuk dat nog niet is beoordeeld, houdt elk later besluit tegen.** Een besluit dat al ter vaststelling lag, komt pas terug als het stuk is beoordeeld. Zo besluit de gemeente niet langs iets heen dat ze al heeft.
+- [P] Een stuk opent een gesloten dossier; de view `gesloten_inkomensdossier` kent nu ook de stukken. Daarmee vervalt een akkoord op vernietigen, en begint de bewaartermijn bij de volgende sluiting.
+- Nadelen: een inwoner kan het vernietigen uitstellen door een stuk te sturen, en een verkeerd stuk is niet weg te halen zolang het dossier er is.
+- De Wmo en Jeugd hebben dit niet.

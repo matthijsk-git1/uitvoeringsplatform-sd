@@ -2,7 +2,11 @@ import type { Transaction } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
 import { dagInNederland } from '../../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
-import type { GeslotenZaak, NieuwInkomensoordeel } from '../../application/vernietigingslijstopslag.js';
+import type {
+  GeslotenZaak,
+  NieuwInkomensoordeel,
+  VastgelegdeUitzondering,
+} from '../../application/vernietigingslijstopslag.js';
 import type { Inkomensoordeel } from '../../domain/vernietigingslijst.js';
 import { uitLijst } from './uit-lijst.js';
 
@@ -36,11 +40,9 @@ export async function leesGeslotenZaken(
         )
         .as('teruggevorderd'),
       eb
-        .selectFrom('inkomensbekendmaking as k')
-        .select('k.bezwaar_tot')
+        .selectFrom('geldende_inkomensbekendmaking as k')
+        .select((k) => k.fn.max('k.bezwaar_tot').as('bezwaar_tot'))
         .whereRef('k.aanvraag', '=', 'a.id')
-        .orderBy('k.volgnummer', 'desc')
-        .limit(1)
         .as('bezwaar_tot'),
     ])
     .$if(waarop !== undefined, (q) => q.where(waarop ?? 'a.id', 'in', [...waarden]))
@@ -79,6 +81,22 @@ export async function leesVernietigingsoordelen(
     perAanvraag.set(r.aanvraag, eerdere);
   }
   return perAanvraag;
+}
+
+/** De reden en wie haar vastlegde: alleen voor het overzicht van uitgezonderde dossiers. */
+export async function leesUitzonderingen(
+  trx: Transaction<Schema>,
+  volgnummers: readonly number[],
+): Promise<ReadonlyMap<number, VastgelegdeUitzondering>> {
+  if (volgnummers.length === 0) return new Map();
+  const rijen = await trx
+    .selectFrom('inkomensvernietigingsoordeel as o')
+    .leftJoin('medewerker as m', 'm.id', 'o.actor')
+    .select(['o.volgnummer', 'o.reden', 'm.weergavenaam'])
+    .where('o.volgnummer', 'in', volgnummers.map(String))
+    .where('o.oordeel', '=', 'uitzondering')
+    .execute();
+  return new Map(rijen.map((r) => [Number(r.volgnummer), { reden: r.reden ?? '', door: r.weergavenaam }]));
 }
 
 export async function schrijfVernietigingsoordeel(

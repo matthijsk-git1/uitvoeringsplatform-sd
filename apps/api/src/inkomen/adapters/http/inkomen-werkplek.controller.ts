@@ -2,7 +2,12 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Res, type St
 import { z } from 'zod';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
-import { alsBijlage, type DownloadAntwoord } from '../../../documentinhoud/adapters/http/bijlage.js';
+import {
+  alsBijlage,
+  type DownloadAntwoord,
+  inhoudInBase64,
+  uitBase64,
+} from '../../../documentinhoud/adapters/http/bijlage.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { BijstandAanvullen } from '../../application/bijstand-aanvullen.js';
 import type { AanvullingVoorDeConsulent } from '../../application/aanvulling-lezen.js';
@@ -37,10 +42,11 @@ import {
   type VervolgbesluitVoorDeConsulent,
 } from '../../application/vervolgbesluit-voorbereiden.js';
 import { type BetalingVoorDeConsulent, RekeningnummerWijzigen } from '../../application/rekeningnummer-wijzigen.js';
+import { StukNaBesluitToevoegen } from '../../application/stuk-na-besluit-toevoegen.js';
 import { type InkomensteamMetWerk, InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
 import { ANTWOORDEN } from '../../domain/beoordeling.js';
 import { centen, HOOGSTE_BEDRAG } from '../../domain/centen.js';
-import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
+import { AANVULSTUKKEN, STUKKEN_NA_BESLUIT } from '../../domain/document.js';
 import { INTREKKINGSREDENEN, TERUGBETALERS } from '../../domain/inkomensfeit.js';
 import { TOEVOEGINGSOORTEN } from '../../domain/raadsbesluit.js';
 import { LEEFVORMEN } from '../../domain/route.js';
@@ -97,8 +103,11 @@ const raadsbesluitSchema = z.strictObject({
   }),
 });
 
+const document = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
 const vervolgfeitSchema = z.strictObject({
   ...vastlegverzoek,
+  /** Het stuk van na het besluit waar dit in staat (V-I34). */
+  uitStuk: document.optional(),
   nieuw: z.discriminatedUnion('soort', [
     z.strictObject({
       soort: z.literal('besluit van de Raad'),
@@ -120,6 +129,9 @@ const vervolgfeitSchema = z.strictObject({
   ]),
 });
 const afhandelSchema = z.strictObject({ feit: z.int().min(1), toelichting: tekst });
+const stukAfhandelSchema = z.strictObject({ toelichting: tekst });
+// De inhoud komt als base64 in JSON; alleen het toevoegen mag een grote body hebben (`app-instellingen.ts`).
+const stukSchema = z.strictObject({ soort: z.enum(STUKKEN_NA_BESLUIT), inhoud: inhoudInBase64 });
 
 const opgegeven = z.strictObject({ bedrag, herkomst: tekst });
 const opgave = {
@@ -148,6 +160,7 @@ const besluitSchema = z.strictObject({
 
 // De use case toetst of het een dag is (422 met een auditregel).
 const verzendSchema = z.strictObject({ dag: z.string().max(40) });
+const verbeterSchema = z.strictObject({ dag: z.string().max(40), reden: tekst });
 /** Welk besluit in de reeks de besluitvormer las, en in welke versie. */
 const gelezen = { volgnummer: z.int().min(1), versie: z.int().min(1) };
 const vaststelSchema = z.strictObject(gelezen);
@@ -163,9 +176,10 @@ const vervolgbesluitSchema = z.strictObject({
   aanbieden: z.boolean(),
 });
 const vervolgverzendSchema = z.strictObject({ volgnummer: z.int().min(2), dag: z.string().max(40) });
+const vervolgverbeterSchema = vervolgverzendSchema.extend({ reden: tekst });
 
-const soort = z.enum(INKOMENSDOCUMENTSOORTEN);
-const aanvulSchema = z.strictObject({ stukken: z.array(soort).max(INKOMENSDOCUMENTSOORTEN.length), uiterlijk: datum });
+const soort = z.enum(AANVULSTUKKEN);
+const aanvulSchema = z.strictObject({ stukken: z.array(soort).max(AANVULSTUKKEN.length), uiterlijk: datum });
 const ontvangstSchema = z.strictObject({ soort, ontvangenOp: datum });
 
 /** De use case toetst het nummer (422 met een auditregel); het komt nooit in een foutmelding. */
@@ -189,6 +203,7 @@ export class InkomenWerkplekController {
     @Inject(BijstandsbesluitVersturen) private readonly versturen: BijstandsbesluitVersturen,
     @Inject(Bijstandsbesluiten) private readonly besluiten: Bijstandsbesluiten,
     @Inject(BijstandVervolgen) private readonly vervolgen: BijstandVervolgen,
+    @Inject(StukNaBesluitToevoegen) private readonly stukken: StukNaBesluitToevoegen,
     @Inject(VervolgbesluitVoorbereiden) private readonly vervolgbesluiten: VervolgbesluitVoorbereiden,
     @Inject(RekeningnummerWijzigen) private readonly rekening: RekeningnummerWijzigen,
     @Inject(InkomensdossierSluiten) private readonly dossiers: InkomensdossierSluiten,
@@ -235,6 +250,22 @@ export class InkomenWerkplekController {
   ): Promise<StreamableFile> {
     const [aanvraag, nummer] = [leesId(id), leesId(document)];
     return alsBijlage(antwoord, await metHttpFout(() => this.zaken.haalDocument(gebruiker, aanvraag, nummer)));
+  }
+
+  /**
+   * Een stuk dat na de toekenning per post kwam (V-I34): 201 met wat `GET .../vervolg` geeft. 409 zonder toekenning; 422 met de reden als het bestand niet past.
+   */
+  @Post('aanvragen/:id/documenten')
+  @HttpCode(201)
+  @ToegangInUseCase()
+  voegStukToe(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<VervolgVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const { soort, inhoud } = lees(stukSchema, body);
+    return metHttpFout(() => this.stukken.voegToe(gebruiker, aanvraag, soort, uitBase64(inhoud)));
   }
 
   @Post('aanvragen/:id/oppakken')
@@ -424,6 +455,20 @@ export class InkomenWerkplekController {
     return metHttpFout(() => this.versturen.legVerzendingVast(gebruiker, aanvraag, dag));
   }
 
+  /** Een andere dag van verzending, met een reden (V-I33). 409 als er nog geen dag staat of het besluit via het portaal ging. */
+  @Post('aanvragen/:id/besluit/verzending/verbeteren')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  verbeterVerzending(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BesluitVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const nieuw = lees(verbeterSchema, body);
+    return metHttpFout(() => this.versturen.verbeterVerzending(gebruiker, aanvraag, nieuw));
+  }
+
   /** Wat er na de toekenning veranderde, het verschil en wat er nog te doen is (R-070). `vervolg` is null zonder toekenning. */
   @Get('aanvragen/:id/vervolg')
   @ToegangInUseCase()
@@ -458,6 +503,21 @@ export class InkomenWerkplekController {
     const aanvraag = leesId(id);
     const { feit, toelichting } = lees(afhandelSchema, body);
     return metHttpFout(() => this.vervolgen.handelAf(gebruiker, aanvraag, feit, toelichting));
+  }
+
+  /** Een stuk van na de toekenning gaf geen nieuw feit; de toelichting zegt waarom (V-I34). 409 als het al is beoordeeld. */
+  @Post('aanvragen/:id/vervolg/stukken/:document/afhandeling')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  handelStukAf(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Param('document') waarde: unknown,
+    @Body() body: unknown,
+  ): Promise<VervolgVoorDeConsulent> {
+    const [aanvraag, stuk] = [leesId(id), leesId(waarde)];
+    const { toelichting } = lees(stukAfhandelSchema, body);
+    return metHttpFout(() => this.vervolgen.handelStukAf(gebruiker, aanvraag, stuk, toelichting));
   }
 
   /** Het besluit na de toekenning: terugvorderen, of daarvan afzien (R-070). `belet` zegt waarom het nu niet kan. */
@@ -496,6 +556,19 @@ export class InkomenWerkplekController {
     const aanvraag = leesId(id);
     const { volgnummer, dag } = lees(vervolgverzendSchema, body);
     return metHttpFout(() => this.versturen.legVervolgverzendingVast(gebruiker, aanvraag, volgnummer, dag));
+  }
+
+  @Post('aanvragen/:id/vervolgbesluit/verzending/verbeteren')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  verbeterVervolgverzending(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<VervolgbesluitVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const { volgnummer, ...nieuw } = lees(vervolgverbeterSchema, body);
+    return metHttpFout(() => this.versturen.verbeterVervolgverzending(gebruiker, aanvraag, volgnummer, nieuw));
   }
 
   /** Of het dossier dicht is, en zo niet wat het sluiten tegenhoudt (R-071). */

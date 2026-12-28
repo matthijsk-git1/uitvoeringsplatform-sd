@@ -6,7 +6,7 @@ import { BsnBestaatAl, type Personenopslag } from '../../personen/application/pe
 import type { Koppelgrond } from '../../personen/domain/koppelen.js';
 import type { Mediatype } from '../../documentinhoud/domain/inhoud.js';
 import type { Aanvulling } from '../domain/aanvulling.js';
-import type { Bekendmaking } from '../domain/bekendmaking.js';
+import type { GeldendeBekendmaking } from '../domain/bekendmaking.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
 import type { VastgesteldBesluit } from '../domain/inkomensbesluit.js';
 import type { Inkomensfeit } from '../domain/inkomensfeit.js';
@@ -62,7 +62,7 @@ export interface Inkomensdocument {
   readonly objectversie: string;
   /** Het interne ID van wie het toevoegde, en of dat de inwoner zelf was. */
   readonly door: string;
-  readonly herkomst: 'inwoner';
+  readonly herkomst: 'inwoner' | 'medewerker';
   /** ISO-tijdstip. */
   readonly toegevoegdOp: string;
 }
@@ -74,7 +74,7 @@ export interface Aanvullingenlezer {
 }
 
 /** Een besluit zoals de inwoner het kreeg (R-068). */
-export interface BekendgemaaktBesluit extends VastgesteldBesluit, Bekendmaking {
+export interface BekendgemaaktBesluit extends VastgesteldBesluit, GeldendeBekendmaking {
   /** Het volgnummer in de reeks bij de aanvraag (ADR-0047). */
   readonly volgnummer: number;
 }

@@ -48,6 +48,7 @@ export const DOCUMENTTEKST: Readonly<Record<Documentsoort, string>> = {
   'besluit van de Raad': 'Besluit van de Raad voor Rechtsbijstand',
   'bewijs van inkomen': 'Bewijs van inkomen',
   'nota van de advocaat': 'Nota van de advocaat',
+  'bewijs van teruggave': 'Bewijs dat de inwoner geld terugkreeg',
 };
 
 /** Hoe het met de vraag om stukken staat (R-063). */

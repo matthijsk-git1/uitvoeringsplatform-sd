@@ -10,6 +10,7 @@ import { ANTWOORDEN, type Antwoord } from '../../domain/beoordeling.js';
 import { leesInkomenscategorieen } from './bewaring-opslag.js';
 import {
   leesGeslotenZaken,
+  leesUitzonderingen,
   leesVernietigingsoordelen,
   schrijfVernietigingsoordeel,
 } from './vernietigingslijst-opslag.js';
@@ -20,15 +21,17 @@ import {
   aanvragenVanInkomen,
   leesDocumenten,
   leesFeiten,
+  leesNakomendeStukken,
   neemLock,
   schrijfBericht,
+  schrijfDocument,
   schrijfFeiten,
   vergrendelAanvraag,
   zonderDatabasefout,
 } from './inkomens-opslag.js';
 import { uitLijst } from './uit-lijst.js';
 import { leesAanvullingen, schrijfAanvulverzoek } from './aanvulling-opslag.js';
-import { leesVastgesteldeBesluiten, schrijfBekendmaking } from './bekendmaking-opslag.js';
+import { leesVastgesteldeBesluiten, schrijfBekendmaking, schrijfVerzendverbetering } from './bekendmaking-opslag.js';
 import {
   leesAanvraagMetZaaknummer,
   leesAanvragenMetRekeningnummer,
@@ -191,6 +194,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     geslotenZakenVan: (teams) => leesGeslotenZaken(trx, 'a.team', teams),
     geslotenZaak: async (aanvraag) => (await leesGeslotenZaken(trx, 'a.id', [aanvraag]))[0],
     vernietigingsoordelen: (aanvragen) => leesVernietigingsoordelen(trx, aanvragen),
+    uitzonderingen: (volgnummers) => leesUitzonderingen(trx, volgnummers),
     voegVernietigingsoordeelToe: (oordeel) => schrijfVernietigingsoordeel(trx, oordeel),
     voegToewijzingToe: async (toewijzing) => {
       await trx.insertInto('inkomenstoewijzing').values(toewijzing).execute();
@@ -365,6 +369,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     },
     voegInkomensbesluitToe: (besluit) => schrijfInkomensbesluit(trx, besluit),
     voegBekendmakingToe: (bekendmaking) => schrijfBekendmaking(trx, bekendmaking),
+    voegVerzendverbeteringToe: (verbetering) => schrijfVerzendverbetering(trx, verbetering),
     voegInkomensterugsturingToe: async (terugsturing) => schrijfInkomensterugsturing(trx, terugsturing),
     aanvullingen: (aanvragen) => leesAanvullingen(trx, aanvragen),
     voegAanvulverzoekToe: (aanvraag, actor, verzoek) => schrijfAanvulverzoek(trx, aanvraag, actor, verzoek),
@@ -401,6 +406,14 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     hervatBetalen: (door) => schrijfHervattingen(trx, door),
     parameters: () => leesParameters(trx),
     documenten: (aanvraag) => leesDocumenten(trx, aanvraag),
+    voegDocumentToe: (document) => schrijfDocument(trx, document),
+    nakomendeStukken: (aanvraag) => leesNakomendeStukken(trx, aanvraag),
+    voegStukafhandelingToe: async (vastgelegd, document, afhandeling) => {
+      await trx
+        .insertInto('inkomensstukafhandeling')
+        .values({ ...vastgelegd, document, ...afhandeling })
+        .execute();
+    },
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
     },

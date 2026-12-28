@@ -57,6 +57,7 @@ export function BijstandBesluitVersturen<T>({
         variant="overzicht"
         verstuurd="het besluit"
         gevolg="Vanaf de dag erna loopt de termijn van zes weken voor bezwaar."
+        achteraf="Klopt de dag later niet, dan kun je haar verbeteren. De eerste dag blijft zichtbaar."
         bezig={bezig}
         fout={foutBij('dag')}
         mededeling={melding}

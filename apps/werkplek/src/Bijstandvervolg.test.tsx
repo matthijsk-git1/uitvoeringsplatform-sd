@@ -4,10 +4,13 @@ import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import {
   afgehandeld,
+  eerstHetStuk,
   geenToekenning,
   ingetrokken,
   nogNietsVeranderd,
   nogTeVersturen,
+  stukBeoordelen,
+  stukkenBeoordeeld,
   terugvorderen,
   teruggaveNagaan,
 } from './voorbeelden/bijstandsvervolg';
@@ -109,6 +112,94 @@ describe('een taak afhandelen', () => {
     klik('Afhandelen');
     klik('Annuleren');
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Afhandelen' })));
+  });
+});
+
+describe('een stuk na de toekenning (V-I34)', () => {
+  const STUK = `POST ${API}/stukken/ID-3/afhandeling`;
+  const TOEVOEGEN = 'POST /api/inkomen/aanvragen/IA-1/documenten';
+
+  it('is een taak, met het stuk om op te halen', async () => {
+    await open(stukBeoordelen);
+    const punten = within(eerstNodig()!);
+    expect(punten.getByText(/beoordeel het nieuwe stuk/)).toBeTruthy();
+    expect(punten.getByText(/door de inwoner gestuurd op 10 mei 2027/)).toBeTruthy();
+    expect(punten.getByRole('link', { name: 'Bewijs dat de inwoner geld terugkreeg' }).getAttribute('href')).toBe(
+      '/api/inkomen/aanvragen/IA-1/documenten/ID-3',
+    );
+    expect(screen.getByText(/Nog te beoordelen\./)).toBeTruthy();
+  });
+
+  it('vastleggen wat erin staat: het formulier kent het stuk al, en het gaat mee', async () => {
+    await open(stukBeoordelen);
+    klik('Vastleggen wat erin staat');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('form', { name: 'Vastleggen wat er veranderde' })),
+    );
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'De inwoner kreeg geld terug' }).checked).toBe(true);
+    vul('Bedrag dat de inwoner terugkreeg', '228,00');
+    kies('Wie betaalde het terug?', 'De Raad');
+    vul('Dag waarop de inwoner het geld kreeg', '2027-05-03');
+    vul('Uit welk stuk blijkt dit?', 'afschrift van 3 mei');
+    vul('Dag waarop de gemeente dit hoorde', '2027-05-10');
+    bff.routes[`POST ${API}/feiten`] = ok(stukkenBeoordeeld);
+    klik('Vastleggen');
+    await screen.findByText(/^Vastgelegd\./);
+    expect(verstuurd(`POST ${API}/feiten`)).toMatchObject([{ uitStuk: 'ID-3', nieuw: { soort: 'teruggave' } }]);
+    expect(screen.getByText(/^Vastgelegd op 11 mei 2027.*De Raad betaalde/)).toBeTruthy();
+    expect(screen.getByText(/^Er veranderde niets.*hetzelfde besluit als in april/)).toBeTruthy();
+    expect(screen.queryByRole('form', { name: 'Vastleggen wat er veranderde' })).toBeNull();
+  });
+
+  it('er verandert niets: alleen met een toelichting', async () => {
+    await open(stukBeoordelen);
+    klik('Er verandert niets');
+    const veld = screen.getByLabelText('Waarom verandert er niets?');
+    await waitFor(() => expect(document.activeElement).toBe(veld));
+    klik('Afhandelen');
+    expect(screen.getByText('Schrijf waarom er niets verandert.')).toBeTruthy();
+    fireEvent.change(veld, { target: { value: ' Synthetisch: al bekend. ' } });
+    bff.routes[STUK] = ok({ ...nogNietsVeranderd, stukken: [] });
+    klik('Afhandelen');
+    await screen.findByText('Afgehandeld.');
+    expect(verstuurd(STUK)).toEqual([{ toelichting: 'Synthetisch: al bekend.' }]);
+  });
+
+  it('annuleren zet de focus terug op de knop waar het begon', async () => {
+    await open(stukBeoordelen);
+    for (const knop of ['Vastleggen wat erin staat', 'Er verandert niets']) {
+      klik(knop);
+      klik('Annuleren');
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: knop })));
+    }
+  });
+
+  it('punt 4: eerst het stuk, dan pas het besluit over terugvorderen', async () => {
+    await open(eerstHetStuk);
+    const punten = within(eerstNodig()!);
+    expect(punten.getByText(/Beoordeel eerst het nieuwe stuk/)).toBeTruthy();
+    expect(punten.queryByRole('link', { name: 'Besluit voorbereiden' })).toBeNull();
+    expect(punten.getByRole('button', { name: 'Er verandert niets' })).toBeTruthy();
+  });
+
+  it('een stuk van de post toevoegen: wat ontbreekt staat bij de velden, en daarna is het een taak', async () => {
+    await open(nogNietsVeranderd);
+    klik('Stuk toevoegen');
+    klik('Toevoegen');
+    expect(screen.getByText('Kies een bestand.')).toBeTruthy();
+    expect(screen.getByText('Kies wat voor stuk dit is.')).toBeTruthy();
+    const bestand = new File(['%PDF-1.7 synthetisch'], 'stuk.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText('Bestand'), { target: { files: [bestand] } });
+    kies('Wat is het?', 'Bewijs dat de inwoner geld terugkreeg');
+    bff.routes[TOEVOEGEN] = () => ({ status: 422, lichaam: { reden: 'alleen PDF, JPEG of PNG' } });
+    klik('Toevoegen');
+    await screen.findByText('De inhoud van dit bestand is geen PDF, JPEG of PNG.');
+    bff.routes[TOEVOEGEN] = () => ({ status: 201, lichaam: stukBeoordelen });
+    klik('Toevoegen');
+    await screen.findByText(/^Het stuk is toegevoegd\./);
+    expect(verstuurd(TOEVOEGEN)[1]).toEqual({ soort: 'bewijs van teruggave', inhoud: btoa('%PDF-1.7 synthetisch') });
+    expect(within(eerstNodig()!).getByText(/beoordeel het nieuwe stuk/)).toBeTruthy();
+    expect(screen.queryByRole('form', { name: 'Stuk toevoegen' })).toBeNull();
   });
 });
 

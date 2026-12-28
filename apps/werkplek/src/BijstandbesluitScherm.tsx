@@ -2,9 +2,15 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { type ReactNode, useEffect, useState } from 'react';
-import { type Bijstandsbesluit, haalBijstandsbesluit, legBijstandsverzendingVast } from './bff/bijstandsbesluit';
+import {
+  type Bijstandsbesluit,
+  haalBijstandsbesluit,
+  legBijstandsverzendingVast,
+  verbeterBijstandsverzending,
+} from './bff/bijstandsbesluit';
 import { BijstandBesluitVoorbereiden } from './BijstandBesluitVoorbereiden';
 import { BijstandBesluitVersturen } from './BijstandBesluitVersturen';
+import { BijstandVerzenddagVerbeteren } from './BijstandVerzenddagVerbeteren';
 import { Bijstandsbrief } from './Bijstandsbrief';
 import { useFocusNa } from './focus-na';
 import { datum } from './opmaak';
@@ -82,7 +88,16 @@ export function BijstandbesluitScherm({ id }: { id: string }) {
       {besluit && !inVoorbereiding && (
         <Schrijfindeling ernaast={<Brief besluit={besluit} />}>
           {besluit.stand === 'bekendgemaakt' ? (
-            <Bekendgemaakt besluit={besluit} />
+            <Bekendgemaakt besluit={besluit}>
+              {besluit.bekendmaking?.kanaal === 'post' && (
+                <BijstandVerzenddagVerbeteren
+                  volgnummer={1}
+                  nu={besluit.bekendmaking}
+                  verbeter={(nieuw) => verbeterBijstandsverzending(besluit.aanvraag, nieuw)}
+                  onVerbeterd={vastgelegd}
+                />
+              )}
+            </Bekendgemaakt>
           ) : (
             <BijstandBesluitVersturen
               verstuur={(dag) => legBijstandsverzendingVast(besluit.aanvraag, dag)}
@@ -116,6 +131,17 @@ export function Bekendgemaakt({
         <dd>{bekendmaking.kanaal === 'portaal' ? 'als bericht in het portaal' : 'per post'}</dd>
         <dt>Bezwaar kan tot en met</dt>
         <dd>{datum(bekendmaking.bezwaarTot)}</dd>
+        {bekendmaking.eerder.length > 0 && (
+          <>
+            <dt>Eerder vastgelegd</dt>
+            {bekendmaking.eerder.map(({ bekendgemaaktOp, bezwaarTot, verbeterdOp, reden }) => (
+              <dd key={`${bekendgemaaktOp} ${verbeterdOp}`}>
+                {datum(bekendgemaaktOp)}, met bezwaar tot en met {datum(bezwaarTot)}. Verbeterd op {datum(verbeterdOp)}:{' '}
+                <span className="uitvoeringsplatform-vrije-tekst">{reden}</span>
+              </dd>
+            ))}
+          </>
+        )}
       </dl>
       {children}
     </Kaart>

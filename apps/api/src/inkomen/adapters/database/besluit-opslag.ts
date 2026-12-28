@@ -9,7 +9,7 @@ import type {
   Vastgelegd,
 } from '../../application/inkomenswerkopslag.js';
 import { type Centen, centen } from '../../domain/centen.js';
-import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
+import { AANVULSTUKKEN } from '../../domain/document.js';
 import {
   AFWIJZINGSGRONDEN,
   type Besluitkern,
@@ -43,7 +43,7 @@ function kernUit(rij: {
   }
   if (rij.bedrag !== null) return { soort: 'toekenning', bedrag: centen(rij.bedrag) };
   if (rij.stukken !== null) {
-    return { soort: 'niet behandelen', stukken: rij.stukken.map((s) => uitLijst(INKOMENSDOCUMENTSOORTEN, s)) };
+    return { soort: 'niet behandelen', stukken: rij.stukken.map((s) => uitLijst(AANVULSTUKKEN, s)) };
   }
   return { soort: 'afwijzing', grond: uitLijst(AFWIJZINGSGRONDEN, rij.grond ?? '') };
 }

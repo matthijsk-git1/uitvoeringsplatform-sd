@@ -4,9 +4,11 @@ import {
   bijstandsaanvraagAangevuld,
   bijstandsaanvraagAfgewezenPerPost,
   bijstandsaanvraagBijMedewerker,
+  bijstandsaanvraagDagVerbeterd,
   bijstandsaanvraagDieWacht,
   bijstandsaanvraagMetBesluit,
   bijstandsaanvraagMetBesluitVanDeRaad,
+  bijstandsaanvraagMetNakomendStuk,
   bijstandsaanvraagZonderPortaal,
 } from '../../../apps/portaal/src/voorbeelden/bijstandsaanvraag.ts';
 import { besluitVanDeRaad } from '../../../apps/portaal/src/voorbeelden/bijstandsdocument.ts';
@@ -112,11 +114,27 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('heading', { name: 'Zo heeft de gemeente gerekend' }),
     },
     {
+      naam: 'stuk-na-het-besluit',
+      beschrijving:
+        'Na de toekenning kwam er een bewijs dat de inwoner geld terugkreeg; een volgend stuk kan ook (V-I34)',
+      adres,
+      bff: { [AANVRAAG]: ok(bijstandsaanvraagMetNakomendStuk) },
+      klaar: (pagina) => pagina.getByText(/^Bewijs dat u geld terugkreeg, ontvangen op/),
+    },
+    {
       naam: 'afgewezen-per-post',
       beschrijving: 'Een afwijzing die per post kwam, ook hier te lezen (R-068)',
       adres,
       bff: { [AANVRAAG]: ok(bijstandsaanvraagAfgewezenPerPost) },
       klaar: (pagina) => pagina.getByText(/^De gemeente stuurde u dit besluit per post op/),
+    },
+    {
+      naam: 'verzenddag-verbeterd',
+      beschrijving:
+        'De dag van verzending klopte niet: de nieuwe laatste dag voor bezwaar, en wat er eerst stond (V-I33)',
+      adres,
+      bff: { [AANVRAAG]: ok(bijstandsaanvraagDagVerbeterd) },
+      klaar: (pagina) => pagina.getByText(/^De gemeente verbeterde deze dag op/),
     },
     {
       naam: 'niet-gevonden',

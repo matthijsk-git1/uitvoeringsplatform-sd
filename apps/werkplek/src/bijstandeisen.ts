@@ -93,6 +93,7 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
     veld: 'dag',
     tekst: 'De dag ligt in de toekomst. Leg de verzending pas vast als de brief op de post is.',
   },
+  'verzenddag niet veranderd': { veld: 'dag', tekst: 'Deze dag staat er al.' },
   'verzenddag voor het vaststellen': {
     veld: 'dag',
     tekst: 'Op die dag was het besluit nog niet vastgesteld.',
@@ -117,6 +118,10 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
   },
   'afwijken zonder reden': { veld: 'afwijkreden', tekst: 'Schrijf waarom de gemeente hier meer toekent.' },
   'reden voor afwijken te lang': { veld: 'afwijkreden', tekst: 'Deze tekst is te lang.' },
+  // Een stuk na het besluit (R-070).
+  'het document is leeg': { veld: 'bestand', tekst: 'Het bestand is leeg.' },
+  'het document is groter dan 5 MB': { veld: 'bestand', tekst: 'Het bestand is groter dan 5 MB.' },
+  'alleen PDF, JPEG of PNG': { veld: 'bestand', tekst: 'De inhoud van dit bestand is geen PDF, JPEG of PNG.' },
   // Een ander rekeningnummer (R-069).
   'rekeningnummer klopt niet': {
     veld: 'rekeningnummer',
@@ -158,6 +163,9 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'besluit vastgesteld': 'Het besluit is al vastgesteld.',
   'nog niet vastgesteld': 'Het besluit is nog niet vastgesteld. Daarna kan de brief op de post.',
   'al bekendgemaakt': 'Het besluit is al bekendgemaakt.',
+  'nog niet bekendgemaakt': 'Er is nog geen dag van verzending vastgelegd. Vernieuw de pagina.',
+  'via het portaal bekendgemaakt':
+    'Dit besluit staat in het portaal. De dag waarop het bekend werd, staat vast en is niet te verbeteren.',
   'besluit ontbreekt':
     'Het besluit bij deze betaling is er niet meer. Vraag de beheerder of er een back-up is teruggezet.',
   'geen toekenning': 'Bij deze aanvraag is geen bijstand toegekend. Dan is er na het besluit niets vast te leggen.',
@@ -167,6 +175,9 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
     'De inwoner heeft het geld van de toekenning nog niet. Er is dan niets terug te vorderen.',
   'niets terug te vorderen': 'Er is niets (meer) terug te vorderen. Vernieuw de pagina.',
   'niets af te handelen': 'Dit is al afgehandeld. Vernieuw de pagina.',
+  'stuk al beoordeeld': 'Dit stuk is al beoordeeld. Vernieuw de pagina.',
+  'stuk nog niet beoordeeld':
+    'Er kwam na de toekenning een stuk binnen dat nog niet is beoordeeld. Kijk eerst bij "Na het besluit" wat erin staat.',
   'eerst een besluit':
     'De inwoner kreeg geld terug. Bereid eerst een besluit voor: terugvorderen of daarvan afzien. Daarna kun je dit afhandelen.',
   'rekeningnummer veranderd': 'Er is intussen een ander rekeningnummer. Bekijk de betaling opnieuw.',
@@ -200,6 +211,8 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'geen rekenregels': 'Voor deze maand zijn er geen rekenregels.',
   'niet op de lijst':
     'Dit dossier staat niet meer op de vernietigingslijst. Het is misschien weer opengegaan. Vernieuw de pagina.',
+  'uitzondering geldt niet meer':
+    'Deze uitzondering is intussen gewijzigd of voorbij, of het dossier ging weer open. Vernieuw de pagina.',
   'al akkoord': 'Er is al akkoord gegeven op het vernietigen van dit dossier. Vernieuw de pagina.',
   'vermogen opnieuw vragen': 'De inwoner zag een andere vermogensgrens. Leg het vermogen opnieuw vast.',
 };

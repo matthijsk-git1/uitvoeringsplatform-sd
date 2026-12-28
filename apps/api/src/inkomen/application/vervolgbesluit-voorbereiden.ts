@@ -2,7 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import type { Bekendmaking } from '../domain/bekendmaking.js';
+import type { BekendmakingVoorDeConsulent } from '../domain/bekendmaking.js';
 import {
   type Besluitstand,
   type Besluittekst,
@@ -60,7 +60,7 @@ export interface VervolgbesluitVoorDeConsulent extends MetBijstandszaakkop {
   readonly eerder: readonly {
     readonly volgnummer: number;
     readonly tekst: VastgesteldBesluit;
-    readonly bekendmaking: Bekendmaking;
+    readonly bekendmaking: BekendmakingVoorDeConsulent;
   }[];
 }
 

@@ -9,6 +9,8 @@ import {
 } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0114 from './migraties/0114-dossier-inkomen-vernietigen.js';
+import * as m0115 from './migraties/0115-verzenddag-verbeteren.js';
+import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0114 (R-073 van inkomen; ADR-0041 en ADR-0050, aanvulling 2026-12-27; V-I32): wat `vernietiger_<gemeente>` van een dossier bijzondere bijstand mag, de
@@ -127,7 +129,7 @@ describe('migratie 0114: wat de vernietiger van een dossier bijzondere bijstand 
       select a.attname as kolom
       from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
       where c.relnamespace = 'public'::regnamespace
-        and c.relname ~ '^(inkomen|betaal|betaling|gevonden|draagkracht|gesloten_inkomen|bekend_betaal)'
+        and c.relname ~ '^(inkomen|betaal|betaling|gevonden|draagkracht|gesloten_inkomen|geldende_inkomen|bekend_betaal)'
         and has_column_privilege(${ROL}, c.oid, a.attnum, 'SELECT')
       group by a.attname order by a.attname collate "C"`.execute(db);
     expect(rows.map((r) => r.kolom)).toEqual([
@@ -157,6 +159,7 @@ describe('migratie 0114: wat de vernietiger van een dossier bijzondere bijstand 
     ['een rekeningnummer lezen', `select rekeningnummer from betaalrekening`],
     ['een gevonden rekeningnummer lezen', `select rekeningnummer from gevonden_betaling`],
     ['de reden van een uitzondering lezen', `select reden from inkomensvernietigingsoordeel`],
+    ['de reden van een andere dag van verzending lezen', `select reden from inkomensbekendmaking_verbetering`],
     ['een oordeel verwijderen', `delete from inkomensvernietigingsoordeel`],
     ['zelf akkoord geven', `insert into inkomensvernietigingsoordeel (aanvraag) values ('x')`],
     ['draagkracht lezen', `select bedrag from draagkrachtvaststelling`],
@@ -268,6 +271,8 @@ describe('migratie 0114: herhaalbaar (LES-0014)', () => {
   it('up mag twee keer; down weigert na een vernietigd dossier, en mag anders twee keer', async () => {
     await inTransactie(async (trx) => {
       await maakInkomenLeeg(trx);
+      await m0116.down(trx);
+      await m0115.down(trx);
       await sql`alter table vernietigingsverklaring disable trigger user`.execute(trx);
       await sql`delete from te_vernietigen_object o using vernietigingsverklaring v where v.zaak = o.zaak and v.domein = 'inkomen'`.execute(
         trx,

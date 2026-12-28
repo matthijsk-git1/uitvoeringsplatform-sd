@@ -6,7 +6,11 @@ import { InkomensdossierSluiten } from './dossier-sluiten.js';
 import type { GeheugenInkomenswerk } from './geheugen-inkomenswerk.testhulp.js';
 import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import { GeenInkomensrol, type Inkomensmedewerker } from './inkomensmedewerker.js';
-import { DOSSIER_OP_DE_LIJST_VELDEN, InkomensVernietigingslijst } from './vernietigingslijst.js';
+import {
+  DOSSIER_OP_DE_LIJST_VELDEN,
+  InkomensVernietigingslijst,
+  UITGEZONDERD_DOSSIER_VELDEN,
+} from './vernietigingslijst.js';
 import { IVO, VERLAAGD, VLIETDORP, Vervolgopstelling } from './vervolgopstelling.testhulp.js';
 
 // R-073 De vernietigingslijst van Inkomen (docs/context/inkomen/regels.md; ADR-0041, aanvulling 2026-12-27; V-I31). Synthetische ID's.
@@ -161,6 +165,99 @@ describe('uitzonderen', () => {
     expect(proef.audit()).toEqual([
       ['u-tessa', 'uitzonderen van vernietigen geweigerd', 'inkomensaanvraag', 'IA-1', DOEL],
     ]);
+  });
+});
+
+describe('het overzicht van uitgezonderde dossiers (V-I35)', () => {
+  const overzicht = () => lijst.bekijkUitgezonderd(TESSA);
+  const wijzig = (vervangt: number, reden: string | undefined, einddatum: string) =>
+    lijst.zonderUit(TESSA, 'IA-1', { reden, einddatum: kalenderdatum(einddatum), vervangt });
+  const GELDT_NIET = new InkomensstandPastNiet('uitzondering geldt niet meer');
+
+  beforeEach(async () => {
+    opslag.namen = { 'u-tessa': 'Tessa Synthetisch' };
+    await zonderUit('Er loopt een klacht', '2037-06-30');
+    opslag.audit = [];
+    proef.nu = '2037-04-01T10:00:00.000Z';
+  });
+
+  it('punt 1: tot wanneer, waarom en wie, met vaste velden en een auditregel', async () => {
+    expect(await standen()).toEqual([]);
+    const [dossier, ...rest] = await overzicht();
+    expect(rest).toEqual([]);
+    expect(Object.keys(dossier ?? {}).sort()).toEqual([...UITGEZONDERD_DOSSIER_VELDEN].sort());
+    expect(dossier).toEqual({
+      id: 'IA-1',
+      zaaknummer: opslag.aanvragen[0]?.aanvraag.zaaknummer,
+      geslotenOp: '2027-03-22',
+      uitgezonderdTotEnMet: '2037-06-30',
+      reden: 'Er loopt een klacht',
+      door: 'Tessa Synthetisch',
+      vastgelegdOp: '2037-03-23',
+      uitzondering: 1,
+    });
+    expect(proef.audit()).toEqual([['u-tessa', 'raadplegen', 'inkomensaanvraag', 'IA-1', DOEL]]);
+    opslag.namen = {};
+    expect((await overzicht())[0]?.door).toBeNull();
+  });
+
+  it('punt 2 en 5: een andere laatste dag is een nieuw oordeel; alleen het laatste telt', async () => {
+    expect(await wijzig(1, ' Klacht is klaar ', '2037-04-30')).toEqual({
+      id: 'IA-1',
+      uitgezonderdTotEnMet: '2037-04-30',
+    });
+    expect(opslag.vernietigingsoordelen.map((o) => [o.oordeel, o.reden, o.einddatum])).toEqual([
+      ['uitzondering', 'Er loopt een klacht', '2037-06-30'],
+      ['uitzondering', 'Klacht is klaar', '2037-04-30'],
+    ]);
+    expect(proef.audit()).toEqual([['u-tessa', 'uitzonderen van vernietigen', 'inkomensaanvraag', 'IA-1', DOEL]]);
+    expect(await overzicht()).toMatchObject([
+      { uitgezonderdTotEnMet: '2037-04-30', reden: 'Klacht is klaar', vastgelegdOp: '2037-04-01', uitzondering: 2 },
+    ]);
+    proef.nu = '2037-05-01T10:00:00.000Z';
+    expect(await overzicht()).toEqual([]);
+    expect(await standen()).toEqual(['wacht op controle']);
+  });
+
+  it('punt 3: altijd een reden, en een dag na vandaag', async () => {
+    await expect(wijzig(1, undefined, '2037-04-30')).rejects.toEqual(new InkomensinvoerGeweigerd('reden ontbreekt'));
+    await expect(wijzig(1, 'Synthetisch', '2037-04-01')).rejects.toEqual(
+      new InkomensinvoerGeweigerd('einddatum niet in de toekomst'),
+    );
+    expect(opslag.vernietigingsoordelen).toHaveLength(1);
+  });
+
+  it('punt 4: een uitzondering die intussen is gewijzigd of voorbij is, gaat niet door', async () => {
+    await wijzig(1, 'Synthetisch', '2037-04-30');
+    await expect(wijzig(1, 'Synthetisch', '2037-12-31')).rejects.toEqual(GELDT_NIET);
+    proef.nu = '2037-05-01T10:00:00.000Z';
+    await expect(wijzig(2, 'Synthetisch', '2037-12-31')).rejects.toEqual(GELDT_NIET);
+    expect(opslag.vernietigingsoordelen).toHaveLength(2);
+    expect(proef.audit().map(([, handeling]) => handeling)).toEqual([
+      'uitzonderen van vernietigen',
+      'uitzonderen van vernietigen geweigerd',
+      'uitzonderen van vernietigen geweigerd',
+    ]);
+  });
+
+  it('een uitgezonderd dossier krijgt geen akkoord, en geen tweede uitzondering vanaf de lijst', async () => {
+    await expect(akkoord()).rejects.toEqual(new InkomensstandPastNiet('niet op de lijst'));
+    await expect(zonderUit('Synthetisch', '2037-12-31')).rejects.toEqual(new InkomensstandPastNiet('niet op de lijst'));
+    expect(opslag.vernietigingsoordelen).toHaveLength(1);
+  });
+
+  it('punt 6: gaat het dossier open, dan staat het er niet meer', async () => {
+    await proef.leg(VERLAAGD, 4);
+    expect(await overzicht()).toEqual([]);
+    await expect(wijzig(1, 'Synthetisch', '2037-12-31')).rejects.toEqual(GELDT_NIET);
+  });
+
+  it('punt 7: alleen voor de teamleider van het team', async () => {
+    expect(await lijst.bekijkUitgezonderd({ ...TESSA, id: 'u-tom' })).toEqual([]);
+    for (const rollen of [['teamleider'], ['inkomensconsulent'], ['inkomensbesluitvormer'], ['beheerder']]) {
+      await expect(lijst.bekijkUitgezonderd({ ...TESSA, rollen })).rejects.toBeInstanceOf(GeenInkomensrol);
+    }
+    expect(proef.audit()).toEqual([]);
   });
 });
 

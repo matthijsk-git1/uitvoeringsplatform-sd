@@ -195,6 +195,7 @@ export type Beheerweigering =
   | 'nog werk in dit team'
   | 'laatste teamleider'
   | 'team zonder teamleider'
+  | 'dag in het verleden'
   | 'niet gevonden'
   | 'geen beheerder';
 
@@ -517,6 +518,12 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract laatsteWijzigingen(team: string): Promise<readonly Teamwijziging[]>;
   /** Als beheerder: hoe de eigen gemeente is ingericht (AUD-014). */
   abstract inrichting(): Promise<InrichtingVanDeGemeente>;
+  /** Als beheerder: de functie die nu (0 dagen) een besluit van de Wmo ondertekent, of die precies op die dag begint; null als er dan niets ingaat (R-074). */
+  abstract ondertekenaarVanDeWmo(overDagen: number): Promise<string | null>;
+  /** Een andere functie onder een besluit van de Wmo, over zoveel dagen; het mandaatbesluit blijft gelijk. */
+  abstract wijzigOndertekeningVanDeWmo(functie: string, overDagen: number): Promise<UitkomstBeheer>;
+  /** Trekt in wat er over zoveel dagen zou ingaan. */
+  abstract trekOndertekeningVanDeWmoIn(overDagen: number): Promise<UitkomstBeheer>;
   /** Een team aanmaken; het ID maakt het systeem (BH1). Een lege naam is "zonder naam". */
   abstract maakTeam(team: string): Promise<UitkomstBeheer>;
   abstract hernoemTeam(team: string, nieuweNaam: string): Promise<UitkomstBeheer>;

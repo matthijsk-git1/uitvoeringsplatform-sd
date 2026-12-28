@@ -1,12 +1,20 @@
-import { Then, When } from '@cucumber/cucumber';
+import { Given, Then, When } from '@cucumber/cucumber';
 import { contain, Ensure, equals, property } from '@serenity-js/assertions';
 import { actorCalled } from '@serenity-js/core';
 import { MerkDeAudittrail, NieuweAuditregelsVan } from '../dsl/contactmoment.ts';
-import { BekijkDeInrichting, DeInrichtingDieDeBeheerderZag } from '../dsl/inrichting.ts';
-import { laatste } from './gedeeld.ts';
+import { RedenVanDeWeigering } from '../dsl/beheer.ts';
+import {
+  BekijkDeInrichting,
+  DeInrichtingDieDeBeheerderZag,
+  DeOndertekenaarVanDeWmo,
+  LegDeOndertekeningVast,
+  ProbeerDeOndertekeningVastTeLeggen,
+  TrekDeGeplandeOndertekeningIn,
+} from '../dsl/inrichting.ts';
+import { bekend, laatste } from './gedeeld.ts';
 import { TESTBEHEER } from './serenity.ts';
 
-// Stappen voor inrichting.feature (R-050; AUD-014). Alleen de DSL; geen HTTP of database.
+// Stappen voor inrichting.feature (R-050, R-074; AUD-014). Alleen de DSL; geen HTTP of database.
 
 When('{string} de inrichting van de gemeente bekijkt', async (beheerder: string) => {
   laatste.consulent = beheerder;
@@ -32,5 +40,63 @@ Then(
   (gemeente: string, beheerder: string, doel: string) =>
     actorCalled(TESTBEHEER).attemptsTo(
       Ensure.that(NieuweAuditregelsVan(gemeente, beheerder), contain({ handeling: 'raadplegen', doel })),
+    ),
+);
+
+// --- Wie een besluit ondertekent (R-074) ---
+
+/** Alleen wat de beheerder hierna in de audittrail zet, telt. */
+const merkDeAudittrail = (beheerder: string) => {
+  laatste.consulent = beheerder;
+  return actorCalled(TESTBEHEER).attemptsTo(MerkDeAudittrail((beheer) => beheer.gemeenteVan(beheerder)));
+};
+
+async function legVast(beheerder: string, functie: string, dagen: number): Promise<void> {
+  await merkDeAudittrail(beheerder);
+  await actorCalled(beheerder).attemptsTo(LegDeOndertekeningVast(functie, dagen));
+}
+Given('{string} heeft vastgelegd dat {string} over {int} dagen een besluit van de Wmo ondertekent', legVast);
+When('{string} vastlegt dat {string} over {int} dagen een besluit van de Wmo ondertekent', legVast);
+
+When('{string} de wijziging van over {int} dagen intrekt', (beheerder: string, dagen: number) =>
+  actorCalled(beheerder).attemptsTo(TrekDeGeplandeOndertekeningIn(dagen)),
+);
+
+When(
+  '{string} probeert vast te leggen dat {string} vanaf gisteren een besluit van de Wmo ondertekent',
+  async (beheerder: string, functie: string) => {
+    await merkDeAudittrail(beheerder);
+    laatste.poging = 'beheer';
+    laatste.beheerhandeling = 'ondertekening wijzigen';
+    laatste.beheerdoel = 'inrichting beheren';
+    await actorCalled(beheerder).attemptsTo(ProbeerDeOndertekeningVastTeLeggen(functie, -1));
+  },
+);
+
+Then('ziet {string} dat {string} nu nog een besluit van de Wmo ondertekent', (beheerder: string, functie: string) =>
+  actorCalled(beheerder).attemptsTo(Ensure.that(DeOndertekenaarVanDeWmo(0), equals<string | null>(functie))),
+);
+
+Then('ziet {string} dat {string} dat over {int} dagen doet', (beheerder: string, functie: string, dagen: number) =>
+  actorCalled(beheerder).attemptsTo(Ensure.that(DeOndertekenaarVanDeWmo(dagen), equals<string | null>(functie))),
+);
+
+Then(
+  'ziet {string} dat over {int} dagen niemand anders een besluit van de Wmo ondertekent',
+  (beheerder: string, dagen: number) =>
+    actorCalled(beheerder).attemptsTo(Ensure.that(DeOndertekenaarVanDeWmo(dagen), equals<string | null>(null))),
+);
+
+Then('wordt dat geweigerd, omdat een wijziging op zijn vroegst vandaag ingaat', () =>
+  actorCalled(bekend(laatste.consulent, 'beheerder')).attemptsTo(
+    Ensure.that(RedenVanDeWeigering(), equals('dag in het verleden')),
+  ),
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} de ondertekening heeft vastgelegd, met doel {string}',
+  (gemeente: string, beheerder: string, doel: string) =>
+    actorCalled(TESTBEHEER).attemptsTo(
+      Ensure.that(NieuweAuditregelsVan(gemeente, beheerder), contain({ handeling: 'toevoegen', doel })),
     ),
 );

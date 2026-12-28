@@ -437,6 +437,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - Akkoord kan alleen als de teamleider verklaart dat er geen bezwaar of beroep loopt. Het systeem weet dat zelf niet, want bezwaar zit niet in deze route [P] (A4).
     - Uitzonderen vraagt een reden van hoogstens 500 tekens en een einddatum na vandaag. Tot en met die dag staat het dossier niet op de lijst; daarna wacht het weer op controle. Uitzonderen kan ook na een
       akkoord, en trekt dat in.
+  - Onder de lijst staat een **overzicht van uitgezonderde dossiers** van het eigen team [P] (akkoord van Matthijs op 2026-12-28; V-I35): het nummer, de dag van sluiten, de laatste dag, de reden, wie het
+    vastlegde en wanneer. Geen inwoner of bedrag. Elk getoond dossier geeft een auditregel, met hetzelfde doel.
+    - De teamleider kan er een andere laatste dag kiezen, eerder of later. Dat is een nieuw oordeel met een eigen reden, en met dezelfde grenzen. Het gaat alleen door als de uitzondering die op het scherm
+      stond nog geldt (`uitzondering geldt niet meer`).
+    - De reden is vrije tekst en kan toch iets over de inwoner zeggen; het scherm vraagt om dat niet te doen [Q] (P5).
   - Een akkoord hoort bij één sluiting. Gaat het dossier daarna open (R-071), dan is het vervallen, ook als het dossier weer sluit. Een akkoord van vóór de vroegste dag telt niet: dat kan als de gemeente
     de termijn daarna verlengt [P].
   - Vorderde de gemeente iets terug, dan staat het dossier nooit op de lijst [P] (A2).
@@ -453,9 +458,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Gebruikt een ander dossier van de inwoner dezelfde draagkracht (R-065), dan blijven alleen de periode en de bedragen, zonder aanvraag, reden of medewerker [P] (P4). Wat het vernietigde dossier verbruikte, telt
     als één bedrag mee, zodat een volgende berekening blijft kloppen. Is het laatste dossier van die periode weg, dan gaat ook dit weg.
   - Een gevonden betaling die bij geen aanvraag hoort (ADR-0049), hoort bij geen dossier en gaat dus niet mee. [Q] Hoe lang die mag blijven, is vraag A7.
-- Open vragen: A2, A4, A5, A6 (mag een betaling uit het betaaljournaal), A7 (een gevonden betaling zonder aanvraag), P4 (draagkracht die een ander dossier nog gebruikt).
-- Concept-cases: V-I31, V-I32.
+- Open vragen: A2, A4, A5, A6 (mag een betaling uit het betaaljournaal), A7 (een gevonden betaling zonder aanvraag), P4 (draagkracht die een ander dossier nog gebruikt), P5 (de reden van een uitzondering).
+- Concept-cases: V-I31, V-I32, V-I35.
 - Code: `apps/api/src/inkomen/domain/vernietigingslijst.ts`, `application/vernietigingslijst.ts` en `adapters/http/inkomen-vernietiging.controller.ts`; de tabel `inkomensvernietigingsoordeel` (migratie 0113). Het commando:
   `domain/vernietigen.ts`, `application/vernietigen.ts` en `adapters/database/vernietig-opslag.ts`, de ronde die elk domein gelijk doet in `apps/api/src/archief/application/vernietigronde.ts`, het commando zelf in
-  `apps/api/src/vernietiger/`, en migratie 0114. Het herstel: `apps/api/src/database/herstel.ts`. Het scherm: `apps/werkplek/src/BijstandvernietigingslijstScherm.tsx`.
+  `apps/api/src/vernietiger/`, en migratie 0114. Het herstel: `apps/api/src/database/herstel.ts`. De schermen: `apps/werkplek/src/BijstandvernietigingslijstScherm.tsx` en `BijstandUitgezonderd.tsx`.
 - Specificatie: `tests/specificaties/bijzondere-bijstand-vernietigen.feature`.

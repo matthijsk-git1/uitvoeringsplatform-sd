@@ -1029,6 +1029,8 @@ async function herstelDeAanbieders(): Promise<void> {
 /** Wat dit scenario voor een latere dag vastlegde en nog gepland staat, gaat niet door (R-074). Weghalen kan niet: de tabel groeit alleen. */
 async function trekDeGeplandeOndertekeningenIn(): Promise<void> {
   for (const { gemeente, dag } of geplandeOndertekeningen.splice(0)) {
+    // Wat al inging, is niet in te trekken: een geweigerde poging voor gisteren kan rond middernacht een rij van een ander scenario treffen.
+    if (dag <= vandaagInNederland()) continue;
     const db = alsBeheerder(gemeente);
     const laatste = await db
       .selectFrom('ondertekening')

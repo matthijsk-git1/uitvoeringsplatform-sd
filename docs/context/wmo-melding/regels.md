@@ -1252,8 +1252,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - **Voorzieningen** (Wmo). De beheerder voegt een voorziening toe, met haar product en de dag waarop dat ingaat. Twee voorzieningen hebben nooit dezelfde
     naam (`naam bestaat al`). Een inwoner ziet haar meteen. De naam is te verbeteren tot iemand de voorziening aanvraagt (`voorziening al aangevraagd`): daarna
     staat ze in zaken. De voorzieningen van Jeugd zijn voor elke gemeente gelijk (R-037 van jeugd).
-  - **Producten.** Bij de Wmo heeft een voorziening één product: een aanbieder, een productcategorie en een productcode. Bij Jeugd heeft elke aanbieder
-    zijn eigen product, altijd met categorie 45. Een wijziging heeft een ingangsdag: vandaag of later, in Nederlandse tijd (`dag in het verleden`).
+  - **Producten.** Bij de Wmo heeft een voorziening één product: een aanbieder, een productcategorie (`productcategorie ongeldig`) en een
+    productcode (`productcode ongeldig`). Bij Jeugd heeft elke aanbieder zijn eigen product, altijd met categorie 45, en alleen als de gemeente Jeugd
+    gebruikt (`domein staat uit`, R-023). Een wijziging heeft een ingangsdag: vandaag of later, in Nederlandse tijd (`dag in het verleden`).
   - Voor een dag telt de laatste ingangsdag die er dan is. Voor dezelfde ingangsdag telt wat het laatst is vastgelegd. Er verdwijnt nooit iets (GC-263).
   - **De ingangsdag telt voor de dag waarop de hulp ingaat**, niet voor de dag van het besluit. Wat dat voor een besluit betekent, staat in R-028 van
     wmo-aanvraag en R-043 van jeugd.

@@ -5,6 +5,7 @@ import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Ondertekening, Ondertekeningsrij } from '../../ondertekening/domain/ondertekening.js';
 import type { RolInTeam } from '../../autorisatie/domain/teamrollen.js';
+import type { AangebodenAantal, Aanbodstand, Vastlegging } from '../domain/aanbod-wijzigen.js';
 import type { SoortTeamwijziging } from '../domain/beheer.js';
 import type { Inrichtingswijziging } from '../domain/inrichting.js';
 
@@ -69,6 +70,32 @@ export interface Ondertekeningswijziging extends Ondertekening {
   readonly door: Wie | null;
   readonly soort: 'beginstand' | 'vastgelegd' | 'ingetrokken';
   readonly ingangsdag: Kalenderdatum;
+}
+
+/** Wat er aan het aanbod kan veranderen, zoals de beheerder het terugziet (R-075). */
+export type SoortAanbodwijziging = 'beginstand' | 'toegevoegd' | 'gewijzigd' | 'ingetrokken' | 'verwijderd';
+
+/** Eén vastlegging in het aanbod. Wat niet bij het onderdeel hoort, is null. */
+export interface Aanbodwijzigingsrij {
+  /** null bij wat er al stond toen het platform dit ging bijhouden. */
+  readonly tijdstip: Date | null;
+  /** De beheerder die het deed, of null als het buiten de werkplek om gebeurde of er al stond. */
+  readonly door: Wie | null;
+  readonly soort: SoortAanbodwijziging;
+  readonly onderdeel: 'aanbieder' | 'voorziening' | 'product' | 'jeugdproduct';
+  /** De ID's; de naam van nu staat in het overzicht zelf. */
+  readonly voorziening: string | null;
+  readonly aanbieder: string | null;
+  /** Alleen bij een aanbieder of een voorziening: de naam die er toen kwam, en die ervoor. */
+  readonly naam: string | null;
+  readonly naamOud: string | null;
+  readonly agbCode: string | null;
+  readonly categorie: string | null;
+  readonly code: string | null;
+  /** null bij een product: het geldt vanaf het begin. */
+  readonly ingangsdag: Kalenderdatum | null;
+  readonly laatsteDag: Kalenderdatum | null;
+  readonly laatsteDagOud: Kalenderdatum | null;
 }
 
 /** De instelling van de gemeente (R-007, R-029 en R-030; R-043 van jeugd). Welk team nieuwe zaken krijgt, staat bij de teams. */
@@ -180,6 +207,16 @@ export interface Beheeropslag {
   /** De trigger legt haar vast, met het doel `inrichting beheren`. */
   voegOndertekeningToe(domein: Domein, rij: Ondertekening & { readonly geldtVan: Kalenderdatum }): Promise<void>;
   trekOndertekeningIn(domein: Domein, geldtVan: Kalenderdatum): Promise<void>;
+  /** Eén lock op het hele aanbod: twee beheerders wijzigen het niet tegelijk (LES-0015). */
+  vergrendelAanbod(): Promise<void>;
+  /** De aanbieders, de voorzieningen en alles wat er over de producten is vastgelegd (R-075). */
+  aanbod(): Promise<Aanbodstand>;
+  /** De nieuwste wijzigingen, de laatste eerst, hoogstens `hoogstens` (migratie 0119). */
+  aanbodwijzigingen(hoogstens: number): Promise<Aanbodwijzigingsrij[]>;
+  /** Hoeveel aangeboden besluiten op een antwoord wachten, per product en ingangsdatum; geen zaken. */
+  aangebodenProducten(): Promise<readonly AangebodenAantal[]>;
+  /** De triggers leggen het vast, met het doel `inrichting beheren`. */
+  legAanbodVast(vastleggingen: readonly Vastlegging[]): Promise<void>;
   /** De inrichting van de gemeente, alleen om te lezen (AUD-014). */
   inrichting(): Promise<Inrichtingsrijen>;
   schrijfAudit(regel: AuditRegel): Promise<void>;

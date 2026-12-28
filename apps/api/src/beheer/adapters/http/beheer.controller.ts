@@ -18,6 +18,7 @@ import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { DOMEINEN, type Domein } from '../../../autorisatie/domain/doelomschrijving.js';
 import { ROLLEN_IN_EEN_TEAM } from '../../../autorisatie/domain/teamrollen.js';
+import { AanbodBeheren, type Aanbodoverzicht, type Gewijzigd } from '../../application/aanbod-beheren.js';
 import { BeheerGeweigerd, GeenBeheerder, NietGevonden } from '../../application/beheerhandeling.js';
 import { type Inrichting, InrichtingBekijken } from '../../application/inrichting-bekijken.js';
 import {
@@ -33,6 +34,7 @@ import {
   type BeheerTeams,
   TeamsBeheren,
 } from '../../application/teams-beheren.js';
+import type { Aanbodwijziging, Gevolgen } from '../../domain/aanbod-wijzigen.js';
 import { MEDEWERKER_ID } from '../../domain/beheer.js';
 
 // De routes van het beheer (R-023, ADR-0035, BH9 A). Alleen de rol `beheerder` (@Rollen): zonder die rol 403 zonder
@@ -54,6 +56,37 @@ const ingangsdagSchema = z.object({ ingangsdag: z.iso.date().transform(kalenderd
 const ondertekeningSchema = ingangsdagSchema
   .extend({ functie: z.string().max(1000), mandaatbesluit: z.string().max(1000) })
   .strict();
+// Het ID van een aanbieder of voorziening (migratie 0032), en tekst waarvan de use case toetst of ze klopt.
+const aanbodIdSchema = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/);
+const tekstSchema = z.string().max(1000);
+const dagSchema = z.iso.date().transform(kalenderdatum);
+const productvanSchema = z.discriminatedUnion('domein', [
+  z.object({ domein: z.literal('wmo'), voorziening: aanbodIdSchema }).strict(),
+  z.object({ domein: z.literal('jeugd'), aanbieder: aanbodIdSchema }).strict(),
+]);
+const wmoproduct = { aanbieder: aanbodIdSchema, categorie: tekstSchema, code: tekstSchema, ingangsdag: dagSchema };
+const aanbodwijzigingSchema = z.discriminatedUnion('soort', [
+  z.object({ soort: z.literal('aanbieder toevoegen'), naam: tekstSchema, agbCode: tekstSchema }).strict(),
+  z.object({ soort: z.literal('aanbieder hernoemen'), aanbieder: aanbodIdSchema, naam: tekstSchema }).strict(),
+  z
+    .object({ soort: z.literal('laatste dag aanbieder'), aanbieder: aanbodIdSchema, laatsteDag: dagSchema.nullable() })
+    .strict(),
+  z.object({ soort: z.literal('voorziening toevoegen'), naam: tekstSchema, ...wmoproduct }).strict(),
+  z.object({ soort: z.literal('voorziening hernoemen'), voorziening: aanbodIdSchema, naam: tekstSchema }).strict(),
+  z.object({ soort: z.literal('product wijzigen'), voorziening: aanbodIdSchema, ...wmoproduct }).strict(),
+  z
+    .object({
+      soort: z.literal('jeugdproduct wijzigen'),
+      aanbieder: aanbodIdSchema,
+      code: tekstSchema,
+      ingangsdag: dagSchema,
+    })
+    .strict(),
+  z
+    .object({ soort: z.literal('laatste dag product'), van: productvanSchema, laatsteDag: dagSchema.nullable() })
+    .strict(),
+  z.object({ soort: z.literal('geplande wijziging intrekken'), van: productvanSchema, ingangsdag: dagSchema }).strict(),
+]) satisfies z.ZodType<Aanbodwijziging>;
 const leesDomein = (waarde: unknown): Domein => lees(domeinSchema, waarde, 'Onbekend domein');
 
 function lees<T>(schema: z.ZodType<T>, waarde: unknown, melding = 'Ongeldig verzoek'): T {
@@ -90,6 +123,7 @@ export class BeheerController {
     @Inject(TeamsBeheren) private readonly beheer: TeamsBeheren,
     @Inject(InrichtingBekijken) private readonly bekijken: InrichtingBekijken,
     @Inject(OndertekeningBeheren) private readonly ondertekeningen: OndertekeningBeheren,
+    @Inject(AanbodBeheren) private readonly aanbodbeheer: AanbodBeheren,
   ) {}
 
   /** Hoe de gemeente is ingericht, alleen om te lezen (R-050, AUD-014). */
@@ -130,6 +164,27 @@ export class BeheerController {
     const van = leesDomein(domein);
     const { ingangsdag } = lees(ingangsdagSchema, body);
     return metHttpFout(() => this.ondertekeningen.trekIn(gebruiker, van, ingangsdag));
+  }
+
+  /** Welke aanbieder welke hulp levert: nu, gepland en wat er veranderde (R-075). */
+  @Get('inrichting/aanbod')
+  aanbod(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Aanbodoverzicht> {
+    return metHttpFout(() => this.aanbodbeheer.bekijken(gebruiker));
+  }
+
+  @Post('inrichting/aanbod')
+  @HttpCode(200)
+  wijzigAanbod(@HuidigeGebruiker() gebruiker: Gebruiker, @Body() body: unknown): Promise<Gewijzigd> {
+    const wijziging = lees(aanbodwijzigingSchema, body);
+    return metHttpFout(() => this.aanbodbeheer.wijzig(gebruiker, wijziging));
+  }
+
+  /** Wat dezelfde wijziging zou doen, zonder haar vast te leggen. */
+  @Post('inrichting/aanbod/gevolgen')
+  @HttpCode(200)
+  gevolgen(@HuidigeGebruiker() gebruiker: Gebruiker, @Body() body: unknown): Promise<Gevolgen> {
+    const wijziging = lees(aanbodwijzigingSchema, body);
+    return metHttpFout(() => this.aanbodbeheer.gevolgen(gebruiker, wijziging));
   }
 
   @Get('teams')

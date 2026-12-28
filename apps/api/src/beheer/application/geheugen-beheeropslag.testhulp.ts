@@ -4,7 +4,9 @@ import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { RolInTeam } from '../../autorisatie/domain/teamrollen.js';
 import type { Ondertekening, Ondertekeningsrij } from '../../ondertekening/domain/ondertekening.js';
+import type { AangebodenAantal, Aanbodstand } from '../domain/aanbod-wijzigen.js';
 import type {
+  Aanbodwijzigingsrij,
   Beheeropslag,
   Beheertransacties,
   Inrichtingsrijen,
@@ -29,6 +31,24 @@ export const legeInrichting = (): Inrichtingstand => ({
   wijzigingen: [],
 });
 
+/** Een wijziging van het aanbod waar nog niets in staat. */
+export const LEGE_WIJZIGING: Aanbodwijzigingsrij = {
+  tijdstip: null,
+  door: null,
+  soort: 'beginstand',
+  onderdeel: 'product',
+  voorziening: null,
+  aanbieder: null,
+  naam: null,
+  naamOud: null,
+  agbCode: null,
+  categorie: null,
+  code: null,
+  ingangsdag: null,
+  laatsteDag: null,
+  laatsteDagOud: null,
+};
+
 /** De stand van één gemeente in het geheugen. Synthetisch. */
 export interface Stand {
   teams: Omit<TeamRij, 'ontvangtNieuweZaken'>[];
@@ -46,6 +66,10 @@ export interface Stand {
   ondertekeningen: (Ondertekeningsrij & { domein: Domein; actor?: string; tijdstip?: Date })[];
   /** De aangeboden besluiten die op een antwoord wachten, per domein en ondertekening. */
   aangeboden: (Ondertekening & { domein: Domein; aantal: number })[];
+  /** Het aanbod (R-075), en wat de triggers erover vastleggen, de oudste eerst. */
+  aanbod: { -readonly [K in keyof Aanbodstand]: Aanbodstand[K] };
+  aanbodgeschiedenis: Aanbodwijzigingsrij[];
+  aangebodenProducten: AangebodenAantal[];
   /** Hoe de gemeente is ingericht (AUD-014). */
   inrichting: Inrichtingstand;
 }
@@ -71,6 +95,9 @@ export const legeStand = (): Stand => ({
   geschiedenis: [],
   ondertekeningen: [],
   aangeboden: [],
+  aanbod: { aanbieders: [], voorzieningen: [], producten: [], jeugd: false },
+  aanbodgeschiedenis: [],
+  aangebodenProducten: [],
   inrichting: legeInrichting(),
 });
 
@@ -213,6 +240,50 @@ export class GeheugenBeheeropslag implements Beheertransacties {
       voegOndertekeningToe: async (domein, rij) => tekenOp(domein, { ...rij, ingetrokken: false }),
       trekOndertekeningIn: async (domein, geldtVan) =>
         tekenOp(domein, { geldtVan, functie: null, mandaatbesluit: null, ingetrokken: true }),
+      vergrendelAanbod: () => vergrendel('aanbod'),
+      aanbod: async () => s.aanbod,
+      aanbodwijzigingen: async (hoogstens) => [...s.aanbodgeschiedenis].reverse().slice(0, hoogstens),
+      aangebodenProducten: async () => s.aangebodenProducten,
+      legAanbodVast: async (vastleggingen) => {
+        eis('aanbod');
+        const leg = (rij: Partial<Aanbodwijzigingsrij> & Pick<Aanbodwijzigingsrij, 'onderdeel' | 'soort'>) =>
+          void s.aanbodgeschiedenis.push({ ...LEGE_WIJZIGING, tijdstip: this.nu(), door: wie(actor), ...rij });
+        for (const v of vastleggingen) {
+          if (v.wat === 'nieuwe aanbieder') {
+            const { id, naam, agbCode } = v;
+            s.aanbod.aanbieders = [...s.aanbod.aanbieders, { id, naam, agbCode, laatsteDag: null }];
+            leg({ onderdeel: 'aanbieder', soort: 'toegevoegd', aanbieder: id, naam, agbCode });
+          } else if (v.wat === 'aanbieder') {
+            s.aanbod.aanbieders = s.aanbod.aanbieders.map((a) =>
+              a.id === v.id
+                ? { ...a, naam: v.naam ?? a.naam, laatsteDag: v.laatsteDag === undefined ? a.laatsteDag : v.laatsteDag }
+                : a,
+            );
+            leg({ onderdeel: 'aanbieder', soort: 'gewijzigd', aanbieder: v.id });
+          } else if (v.wat === 'nieuwe voorziening') {
+            const { id, naam } = v;
+            s.aanbod.voorzieningen = [...s.aanbod.voorzieningen, { id, naam, aanvragen: 0, zonderBesluit: 0 }];
+            leg({ onderdeel: 'voorziening', soort: 'toegevoegd', voorziening: id, naam });
+          } else if (v.wat === 'voorziening') {
+            const { id, naam } = v;
+            s.aanbod.voorzieningen = s.aanbod.voorzieningen.map((x) => (x.id === id ? { ...x, naam } : x));
+            leg({ onderdeel: 'voorziening', soort: 'gewijzigd', voorziening: id, naam });
+          } else {
+            const { product } = v;
+            s.aanbod.producten = [...s.aanbod.producten, { ...product, volgnummer: s.aanbod.producten.length + 1 }];
+            leg({
+              onderdeel: product.van.domein === 'wmo' ? 'product' : 'jeugdproduct',
+              soort: product.ingetrokken ? 'ingetrokken' : 'toegevoegd',
+              voorziening: product.van.domein === 'wmo' ? product.van.voorziening : 'jeugdhulp-ambulant',
+              aanbieder: product.aanbieder,
+              categorie: product.categorie,
+              code: product.code,
+              ingangsdag: product.geldtVan,
+              laatsteDag: product.laatsteDag,
+            });
+          }
+        }
+      },
       inrichting: async () => s.inrichting,
       schrijfAudit: async (regel) => void audit.push(regel),
     };

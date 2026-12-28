@@ -2,9 +2,13 @@ import { leesParameters } from '../../../inkomen/adapters/database/parameters.js
 import type { Transaction } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
 import { DOMEINEN, type Domein } from '../../../autorisatie/domain/doelomschrijving.js';
-import { JEUGDVOORZIENINGEN, jeugdvoorziening } from '../../../jeugd/domain/voorziening.js';
+import { geldendOp } from '../../../berichtenverkeer/domain/aanbod.js';
+import { JEUGDVOORZIENINGEN } from '../../../jeugd/domain/voorziening.js';
+import { vandaagInNederland } from '../../../klok.js';
 import { leesOndertekening } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
 import type { Inrichtingsrijen, Instelling, VerdeelregelRij } from '../../application/poorten.js';
+import { type Aanbodstand, periodenVan, type Productvan } from '../../domain/aanbod-wijzigen.js';
+import { aanbodopslag } from './aanbod-opslag.js';
 
 // De inrichting van een gemeente lezen (R-050, AUD-014), als teambeheer_<gemeente> (migratie 0078). Alleen lezen. De voorzieningen van
 // Jeugd staan niet in de database: ze zijn voor elke gemeente gelijk (R-037 van jeugd).
@@ -63,19 +67,32 @@ async function verdeelregels(trx: Transaction<Schema>): Promise<VerdeelregelRij[
   });
 }
 
+/** De producten voor hulp die vandaag ingaat; wat later ingaat, staat bij het aanbod (R-075). */
+function productenVanVandaag(aanbod: Aanbodstand): Inrichtingsrijen['producten'] {
+  const vandaag = vandaagInNederland();
+  const naam = new Map([...aanbod.aanbieders, ...aanbod.voorzieningen].map((x) => [x.id, x.naam]));
+  const alle: { van: Productvan; voorziening: string }[] = [
+    ...aanbod.voorzieningen.map((v) => ({
+      van: { domein: 'wmo' as const, voorziening: v.id },
+      voorziening: v.naam,
+    })),
+    ...aanbod.aanbieders.map((a) => ({
+      van: { domein: 'jeugd' as const, aanbieder: a.id },
+      voorziening: JEUGDVOORZIENINGEN[0].naam,
+    })),
+  ];
+  return alle.flatMap(({ van, voorziening }) => {
+    const nu = geldendOp(periodenVan(aanbod, van), vandaag);
+    if (nu === undefined) return [];
+    const { aanbieder, categorie, code, laatsteDag } = nu;
+    return [
+      { domein: van.domein, voorziening, aanbieder: naam.get(aanbieder) ?? aanbieder, categorie, code, laatsteDag },
+    ];
+  });
+}
+
 export async function leesInrichting(trx: Transaction<Schema>): Promise<Inrichtingsrijen> {
-  const wmoVoorzieningen = await trx.selectFrom('voorziening').select('naam').execute();
-  const wmoProducten = await trx
-    .selectFrom('voorziening_product as p')
-    .innerJoin('voorziening as v', 'v.id', 'p.voorziening')
-    .innerJoin('aanbieder as a', 'a.id', 'p.aanbieder')
-    .select(['v.naam as voorziening', 'a.naam as aanbieder', 'p.categorie', 'p.code', 'p.laatste_dag'])
-    .execute();
-  const jeugdproducten = await trx
-    .selectFrom('jeugdproduct as p')
-    .innerJoin('aanbieder as a', 'a.id', 'p.aanbieder')
-    .select(['p.voorziening', 'a.naam as aanbieder', 'p.categorie', 'p.code', 'p.laatste_dag'])
-    .execute();
+  const aanbod = await aanbodopslag(trx).aanbod();
   const categorieen = await trx
     .selectFrom('bewaarcategorie')
     .select(['domein', 'nummer', 'omschrijving', 'bewaartermijn_jaren', 'bewaartermijn_weken', 'grondslag'])
@@ -83,23 +100,11 @@ export async function leesInrichting(trx: Transaction<Schema>): Promise<Inrichti
   return {
     instelling: await instelling(trx),
     voorzieningen: [
-      ...wmoVoorzieningen.map(({ naam }) => ({ domein: 'wmo' as const, naam })),
+      ...aanbod.voorzieningen.map(({ naam }) => ({ domein: 'wmo' as const, naam })),
       ...JEUGDVOORZIENINGEN.map(({ naam }) => ({ domein: 'jeugd' as const, naam })),
     ],
-    producten: [
-      ...wmoProducten.map(({ laatste_dag: laatsteDag, ...p }) => ({ domein: 'wmo' as const, ...p, laatsteDag })),
-      ...jeugdproducten.map(({ laatste_dag: laatsteDag, ...p }) => ({
-        domein: 'jeugd' as const,
-        ...p,
-        laatsteDag,
-        voorziening: jeugdvoorziening(p.voorziening)?.naam ?? p.voorziening,
-      })),
-    ],
-    aanbieders: (await trx.selectFrom('aanbieder').select(['naam', 'agb_code', 'laatste_dag']).execute()).map((a) => ({
-      naam: a.naam,
-      agbCode: a.agb_code,
-      laatsteDag: a.laatste_dag,
-    })),
+    producten: productenVanVandaag(aanbod),
+    aanbieders: aanbod.aanbieders.map(({ naam, agbCode, laatsteDag }) => ({ naam, agbCode, laatsteDag })),
     bewaartermijnen: categorieen.map(({ domein, bewaartermijn_jaren: jaren, bewaartermijn_weken: weken, ...rest }) => ({
       domein: domeinUit(domein),
       jaren,

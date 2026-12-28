@@ -16,7 +16,7 @@ export const NAAM_MAX = 200;
 export const MEDEWERKER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
- * De vaste redenen van een weigering met 422 (R-023 en R-074; ADR-0028, aanvulling 2026-12-04: de reden als vaste waarde naast
+ * De vaste redenen van een weigering met 422 (R-023, R-074 en R-075; ADR-0028, aanvulling 2026-12-04: de reden als vaste waarde naast
  * de zin). Geen meldingen, aantallen of namen: alleen de reden (BE-I1).
  */
 export const BEHEERFOUTEN = [
@@ -34,6 +34,15 @@ export const BEHEERFOUTEN = [
   'dag in het verleden',
   'niets veranderd',
   'geen geplande wijziging',
+  'agb-code ongeldig',
+  'agb-code bestaat al',
+  'naam bestaat al',
+  'voorziening al aangevraagd',
+  'productcategorie ongeldig',
+  'productcode ongeldig',
+  'geen product',
+  'wijziging eerder gepland',
+  'aanbieder gestopt',
 ] as const;
 
 export type Beheerfout = (typeof BEHEERFOUTEN)[number];
@@ -97,7 +106,7 @@ export function magNieuweZakenKrijgen(
   return leden.some((l) => leidt(l.rol)) ? null : 'team zonder teamleider';
 }
 
-/** Hoeveel wijzigingen de beheerder per team en per ondertekening ziet: de nieuwste [P] (AUD-075). De geschiedenis zelf blijft heel. */
+/** Hoeveel wijzigingen de beheerder per team, per ondertekening en van het aanbod ziet: de nieuwste [P] (AUD-075). De geschiedenis zelf blijft heel. */
 export const LAATSTE_WIJZIGINGEN = 20;
 
 /** Wat er aan een team kan veranderen (de view `teamwijziging`, migratie 0077). */

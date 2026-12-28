@@ -78,6 +78,8 @@ export const GEEN_ZAAK = [
   'gemeente_instelling',
   // Ook de beheerder die haar bekijkt of wijzigt (R-074).
   'ondertekening',
+  // Idem het aanbod: aanbieders, voorzieningen en producten (R-075).
+  'aanbod',
   'voorziening',
   'aanbieder',
   'voorziening_product',

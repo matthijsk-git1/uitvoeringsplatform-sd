@@ -22,6 +22,7 @@ voorstel [P] tot ADR-0040 en ADR-0041 besloten zijn.
 | Controle | `controle` | Het oordeel van de teamleider over een zaak op de lijst: akkoord of uitzonderen. | R-035 [P]; I-017 |
 | Akkoord | `geefAkkoord` | De teamleider stemt in met het vernietigen van een zaak zoals ze nu is. Vervalt bij een nieuwe vastlegging. | R-035 [P] |
 | Uitzonderen | `zonderUit` | De teamleider houdt een zaak van de lijst, met een reden en een einddatum. | B-001 art. 5.3.4 lid 1 [F]; R-035 [P] |
+| Uitgezonderde zaak | `UitgezonderdeZaak` | Een zaak die nu niet op de lijst staat omdat haar uitzondering nog geldt. Staat in een eigen overzicht, met de reden. Afgeleid. | R-035 [P] |
 | Vernietigen | `vernietig` | Het verwijderen van een zaak met alles wat erbij hoort, in de database en de objectopslag. Een beheercommando. | B-022 art. 5.3 [F]; R-036 |
 | Verklaring van vernietiging | `Vernietigingsverklaring` | Wat er na het vernietigen van een zaak blijft: welke zaak, welke categorie, wanneer, uit welk systeem en hoe. Zonder persoonsgegevens van de inwoner. | B-038 art. 4.2 [F]; R-036 |
 | Vernietigingsregister | `Vernietigingsregister` | Een kopie van alle verklaringen van vernietiging van een gemeente, met de objecten die nog weg moeten, buiten haar database. Voor een herstel als de database zelf weg is. | R-036 [P]; ADR-0041 |

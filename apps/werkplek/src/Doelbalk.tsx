@@ -115,15 +115,16 @@ export const DOELEN = {
       'De lijst komt per team met dit doel in de audittrail, elke wijziging bij de consulent ook, en een poging die de ' +
       'API inhoudelijk weigert.',
   },
-  // De vernietigingslijst (R-035, ADR-0041), `/vernietigingslijst`: `GET /vernietigingslijst` schrijft per getoonde
+  // De vernietigingslijst (R-035, ADR-0041), `/vernietigingslijst`: `GET /vernietigingslijst` en `.../uitgezonderd` schrijven per getoonde
   // zaak `raadplegen` met het doel `bewaartermijn bewaken`, een akkoord `akkoord op vernietigen` en een uitzondering
   // `uitzonderen van vernietigen`, en een weigering om de inhoud ook (apps/api/src/archief/application/
-  // vernietigingslijst.ts; nagekeken op 2026-12-21). De grondslag van het doel is een eigen lezing (doel.ts, [A]).
+  // vernietigingslijst.ts; nagekeken op 2026-12-28). De grondslag van het doel is een eigen lezing (doel.ts, [A]).
   vernietigingslijst: {
     code: 'bewaartermijn bewaken',
     uitleg:
       'Je ziet van de afgeronde zaken van jouw teams de categorie, de laatste wijziging, vanaf wanneer ze vernietigd ' +
-      'mogen worden en tot en met wanneer de voorziening was toegekend, niet de inhoud (Archiefwet 2026, art. 5.3; Wmo 2015, art. 5.3.4).',
+      'mogen worden en tot en met wanneer de voorziening was toegekend, en van uitgezonderde zaken waarom ze langer ' +
+      'blijven; niet de inhoud (Archiefwet 2026, art. 5.3; Wmo 2015, art. 5.3.4).',
     audit:
       'Elke zaak in de lijst komt met dit doel in de audittrail; een akkoord, een uitzondering en een poging die de ' +
       'API inhoudelijk weigert ook.',

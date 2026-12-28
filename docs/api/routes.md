@@ -302,11 +302,14 @@ De vernietigingslijst (R-035, ADR-0041; module `archief`, rol `teamleider`, doel
 - `GET /vernietigingslijst` (de afgeronde zaken van de eigen teams die voorbij de vroegste dag van vernietigen zijn,
   waarvan de toekenning voorbij is en die niet zijn uitgezonderd, met vaste velden zonder inhoud, `toegekendTot` (of null) en de stand `wacht op controle` of `akkoord`, een auditregel
   per zaak; optioneel `?peildatum=JJJJ-MM-DD`)
+- `GET /vernietigingslijst/uitgezonderd` (GC-267: de zaken van de eigen teams die zijn uitgezonderd, met `zaak`, `zaaknummer`, `laatsteWijziging`, `uitgezonderdTotEnMet`, `reden`,
+  `door` (de weergavenaam, of null), `vastgelegdOp` en `uitzondering`, het nummer van het oordeel; een auditregel per zaak; optioneel `?peildatum=JJJJ-MM-DD`)
 - `POST /vernietigingslijst/:zaak/akkoord` en `POST /vernietigingslijst/:zaak/uitzonderen` (`reden` van hoogstens 500
-  tekens en `einddatum` in de toekomst; 422 met `reden` zonder een van beide)
+  tekens en `einddatum` in de toekomst; 422 met `reden` zonder een van beide). Met `vervangt`, het nummer van een `uitzondering`, krijgt een uitgezonderde zaak een andere
+  einddatum (GC-268)
 
-Altijd op de echte klok, 404 met een auditregel voor wie geen teamleider van het team is, 409 met `reden` (`niet op de
-lijst`, `al akkoord`), zonder de rol 403.
+Een oordeel altijd op de echte klok, 404 met een auditregel voor wie geen teamleider van het team is, 409 met `reden` (`niet op de
+lijst`, `al akkoord`, `uitzondering geldt niet meer`), zonder de rol 403.
 
 Een oordeel is een rij in `vernietigingsoordeel` (migratie 0038) en geen vastlegging bij de zaak; een akkoord vervalt
 als de zaak daarna verandert. De API vernietigt niets (R-036).

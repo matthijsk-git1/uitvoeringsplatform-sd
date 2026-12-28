@@ -14,7 +14,6 @@ import {
   VERNIETIGSTANDEN,
 } from './bff/bijstandsvernietiging';
 import { useBijstandshandeling } from './Bijstandhandeling';
-import { BijstandUitgezonderd } from './BijstandUitgezonderd';
 import { BijstandUitzonderen, DOSSIER_NIET_GEVONDEN } from './BijstandUitzonderen';
 import { useFocusNa } from './focus-na';
 import { Knoppen } from './Jeugdhandeling';
@@ -22,6 +21,7 @@ import { paginaVan, pastBijZoekterm, telPer, zoeksleutel } from './lijst';
 import { Bladeren, Filterlijst, LIJST_ID, Lijstfilters, Lijstkaart, Zoekveld } from './Lijstdelen';
 import { datum } from './opmaak';
 import { Schermkop } from './Schermkop';
+import { Uitgezonderd, type Uitzonderingswoorden } from './Uitgezonderd';
 import './werkvoorraad.css';
 import './bijstand.css';
 
@@ -42,6 +42,15 @@ const KOLOMMEN = [
 const STAND: Record<TeVernietigenDossier['stand'], string> = {
   'wacht op controle': 'Wacht op controle',
   akkoord: 'Akkoord',
+};
+
+const WOORDEN: Uitzonderingswoorden = {
+  kolom: 'Dossier',
+  fout: 'De uitgezonderde dossiers konden niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.',
+  leeg: 'Er is nu geen dossier van jouw team uitgezonderd.',
+  bijschrift: 'de dossiers van jouw team, eerst wat het eerst weer op de lijst komt',
+  knop: 'Andere laatste dag',
+  knopBij: 'Andere laatste dag kiezen voor dossier',
 };
 
 const STATUS_ID = 'vernietigen-bericht';
@@ -253,8 +262,13 @@ export function BijstandvernietigingslijstScherm() {
           </Lijstkaart>
         </>
       )}
-      <BijstandUitgezonderd
-        stand={uitgezonderd}
+      <Uitgezonderd
+        stand={
+          uitgezonderd === undefined || uitgezonderd === 'fout'
+            ? uitgezonderd
+            : uitgezonderd.map((d) => ({ ...d, bijzonderheid: `Gesloten op ${datum(d.geslotenOp)}` }))
+        }
+        woorden={WOORDEN}
         open={open?.oordeel === 'andere-dag' ? open.id : undefined}
         geblokkeerd={geblokkeerd}
         knopId={(id) => knopId('andere-dag', id)}
@@ -262,13 +276,24 @@ export function BijstandvernietigingslijstScherm() {
           zetBericht('');
           zetOpen({ id, oordeel: 'andere-dag' });
         }}
-        onKlaar={(tekst) => {
-          zetVersie(versie + 1);
-          sluit(tekst);
-        }}
-        onAnnuleren={(id) => {
-          zetOpen(undefined);
-          focusNa(knopId('andere-dag', id));
+        formulier={(id) => {
+          const huidig = uitgezonderd === 'fout' ? undefined : uitgezonderd?.find((d) => d.id === id);
+          return (
+            huidig && (
+              <BijstandUitzonderen
+                dossier={huidig}
+                huidig={huidig}
+                onKlaar={(tekst) => {
+                  zetVersie(versie + 1);
+                  sluit(tekst);
+                }}
+                onAnnuleren={() => {
+                  zetOpen(undefined);
+                  focusNa(knopId('andere-dag', id));
+                }}
+              />
+            )
+          );
         }}
       />
     </div>

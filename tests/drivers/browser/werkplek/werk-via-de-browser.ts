@@ -8,6 +8,7 @@ import {
   type UitkomstAanvragen,
   type UitkomstBesluit,
   type UitkomstOordeel,
+  type UitzonderingVanDeZaak,
   type ZaakOpDeVernietigingslijst,
   type DocumentBijDeMelding,
   type EigenTeam,
@@ -366,9 +367,18 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return vernietigingslijstscherm.geefAkkoordOpVernietigen(this.#ingelogd, zaak);
   }
 
-  // Het scherm houdt een uitzondering zonder reden zelf tegen, zodat de weigering van de API niet in beeld komt. Het
+  // Het scherm houdt een uitzondering zonder reden zelf tegen, zodat de weigering van de API niet in beeld komt. Dat
   // scenario draait alleen via de API (ALLEEN_VIA_DE_API in tests/scenarios.ts).
-  zonderUitVanVernietigen(): Promise<UitkomstOordeel> {
-    return Promise.reject(new Error('Uitzonderen van vernietigen: alleen via de API'));
+  zonderUitVanVernietigen(zaak: string, reden: string | null, einddatum: string): Promise<UitkomstOordeel> {
+    if (reden === null) return Promise.reject(new Error('Uitzonderen zonder reden: alleen via de API'));
+    return vernietigingslijstscherm.zonderUitVanVernietigen(this.#ingelogd, zaak, reden, einddatum);
+  }
+
+  kiesAndereEinddatum(zaak: string, uitzondering: UitzonderingVanDeZaak): Promise<UitkomstOordeel> {
+    return vernietigingslijstscherm.kiesAndereEinddatum(this.#ingelogd, zaak, uitzondering);
+  }
+
+  uitzonderingVan(zaak: string): Promise<UitzonderingVanDeZaak | null> {
+    return vernietigingslijstscherm.uitzonderingVan(this.#ingelogd, zaak);
   }
 }

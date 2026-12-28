@@ -30,8 +30,6 @@ PEILDATUM=2026-12-31
 grens=$(sed -n 's/^export const TIMEOUT_MS = \([0-9_]*\);$/\1/p' apps/bff/src/api-proxy/api-proxy.controller.ts | tr -d _)
 [[ "$grens" =~ ^[0-9]+$ ]] || proef_fout "geen TIMEOUT_MS in apps/bff/src/api-proxy/api-proxy.controller.ts"
 grens=$((grens / 2))
-limiet=$(sed -n '/limits:/,/memory:/s/^ *memory: \([0-9]*\)Mi$/\1/p' infra/k8s/base/platform/migratie.yaml)
-[[ "$limiet" =~ ^[0-9]+$ ]] || proef_fout "geen geheugenlimiet in MiB in infra/k8s/base/platform/migratie.yaml"
 
 unset DB_HOST PG_COMMANDO
 proef_wegwerp_postgres
@@ -40,6 +38,7 @@ processen=()
 opruimen() {
   for pid in "${processen[@]}"; do kill "$pid" 2>/dev/null || true; done
   proef_wegwerp_stop
+  proef_limiet_weg
   rm -rf "$map"
 }
 trap opruimen EXIT
@@ -289,12 +288,9 @@ proef_back_up "$map/groot.dump"
 echo "   back-up van $(($(wc -c <"$map/groot.dump") / 1048576)) MiB in $((SECONDS - begin)) s"
 # Elke persoon verandert, zodat een herstel dat niets terugzet opvalt.
 in_gemeente groot "update persoon set achternaam = 'Veranderd'" >/dev/null
-echo "process.on('exit', () => process.stdout.write('piek ' + process.resourceUsage().maxRSS + '\\n'));" >"$map/piek.mjs"
+proef_geheugenlimiet
 begin=$SECONDS
-(
-  export NODE_OPTIONS="--import=file://$map/piek.mjs"
-  proef_herstel "$map/groot.dump"
-) >"$map/herstel" 2>&1 &
+(pg pg_restore -f - <"$map/groot.dump" | proef_herstel_onder_limiet groot.dump) >"$map/herstel" 2>&1 &
 herstel=$!
 traagst=0
 keren=0
@@ -312,7 +308,7 @@ piek=$(sed -n 's/^piek //p' "$map/herstel")
 piek=$((${piek:-0} / 1024))
 geval "het herstel slaagt ($((SECONDS - begin)) s)" "$status" 0
 [ "$status" = 0 ] || tail -5 "$map/herstel" | cut -c1-300
-geval "het herstel past in het geheugen van de herstelpod ($piek van $limiet MiB)" "$([ "$piek" -gt 0 ] && [ "$piek" -lt "$limiet" ] && echo ja)" ja
+geval "het herstel past in het geheugen van de herstelpod ($piek van $proef_limiet MiB; afgedwongen: $proef_afdwingen)" "$([ "$piek" -gt 0 ] && [ "$piek" -lt "$proef_limiet" ] && echo ja)" ja
 geval "tijdens het herstel krijgt klein altijd antwoord ($keren keer)" "$mis" 0
 geval "tijdens het herstel wacht klein er niet op (hoogstens $traagst ms)" "$([ "$traagst" -lt 2000 ] && echo ja)" ja
 stand >"$map/na"

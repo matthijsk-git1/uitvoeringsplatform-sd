@@ -134,6 +134,10 @@ describe('migratie 0117: de ondertekening met een ingangsdag', () => {
         sql`insert into ondertekening (domein, functie, geldt_van, vastgelegd_op, ingetrokken)
           select 'inkomen', ${functie}::text, (now() at time zone 'Europe/Amsterdam')::date - ${geldtVan}::int,
             now() - make_interval(days => ${vastgelegd}::int), ${functie === null}`.execute(trx);
+      // Een andere test kan voor vandaag iets hebben vastgelegd (LES-0011). De tabel groeit alleen; deze test gaat altijd terug.
+      await sql`set local session_replication_role = replica`.execute(trx);
+      await sql`delete from ondertekening where domein = 'inkomen'`.execute(trx);
+      await sql`set local session_replication_role = origin`.execute(trx);
       await eerder(20, 20, 'gold al');
       await eerder(10, 5, 'zou ingaan');
       await eerder(8, 5, null);

@@ -1,3 +1,4 @@
+import type { Aanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import type { Toewijzingsbericht } from '../../berichtenverkeer/domain/toewijzingsbericht.js';
 import { dagInNederland, tijdInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
@@ -28,18 +29,15 @@ export interface Aanbiedertoewijzing {
 }
 
 /** Wat de gemeente bij een voorziening en een aanbieder heeft ingesteld. */
-export interface Jeugdproduct {
-  readonly aanbieder: string;
+export interface Jeugdproduct extends Aanbod {
   /** De synthetische AGB-code, acht cijfers. */
   readonly agbCode: string;
-  readonly categorie: string;
-  readonly code: string;
 }
 
 /** Undefined als de inhoud niet volledig is; aanbieden toetst dat eerder. */
 export function maakAanbiedertoewijzing(
   bij: Pick<Aanbiedertoewijzing, 'id' | 'aanvraag' | 'toewijzingsnummer' | 'toegewezenOp'>,
-  { aanbieder, categorie, code }: Jeugdproduct,
+  { aanbieder, categorie, code }: Aanbod,
   { ingangsdatum, einddatum, omvang, redenNietViaBerichtenverkeer }: Besluitinhoud,
 ): Aanbiedertoewijzing | undefined {
   const { volume, eenheid, frequentie } = omvang;

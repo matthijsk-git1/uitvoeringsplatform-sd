@@ -141,11 +141,13 @@ export class BesluitPerPost {
         });
         if (!toets.geldig) return { weigering: new JeugdinvoerGeweigerd(toets.fout) };
         await opslag.voegVerzendingToe({ aanvraag: id, verzondenOp: toets.dag, actor: consulent.id, tijdstip });
-        const { bekendmaking, laatste } = await opslag.besluitstukken(id);
+        const { bekendmaking, laatste, aanbiedingen } = await opslag.besluitstukken(id);
         if (bekendmaking === undefined || laatste === undefined) {
           throw new Error('Een verstuurd besluit is niet bekendgemaakt');
         }
-        await this.berichten.wijsToe(opslag, gemeente, aanvraag, laatste.inhoud, tijdstip);
+        // Het product van het vaststellen: een wijziging van daarna raakt het besluit niet meer (GC-262).
+        const aanbod = aanbiedingen.at(-1)?.aanbod ?? null;
+        await this.berichten.wijsToe(opslag, gemeente, aanvraag, laatste.inhoud, aanbod, tijdstip);
         return { klaar: { id, verzondenOp: toets.dag, bezwaarTot: bekendmaking.bezwaarTot } };
       },
       JEUGDBESLUIT,

@@ -1,4 +1,5 @@
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
+import type { Aanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
@@ -124,6 +125,8 @@ interface Aangeboden {
   readonly concept: Besluitconcept;
   readonly beoordeling: Beoordelingsrij;
   readonly voorbereiders: readonly string[];
+  /** De aanbieder met het product waarmee is aangeboden; null van vóór migratie 0118. */
+  readonly aanbod: Aanbod | null;
 }
 
 /** De aanvraag als ze nu ter vaststelling ligt, of waarom niet. */
@@ -134,7 +137,8 @@ async function aangeboden(
 ): Promise<Aangeboden | { readonly weigering: Error }> {
   const aanvraag = heeftDoel(besluitvormer, ROL, DOEL) ? await opslag.aanvraag(id) : undefined;
   if (aanvraag === undefined) return { weigering: new JeugdaanvraagNietGevonden() };
-  const { stukken, stand, beoordeling, inrichtingVeranderd, productBeeindigd } = await leesBesluit(opslag, id);
+  const besluit = await leesBesluit(opslag, id);
+  const { stukken, stand, beoordeling, inrichtingVeranderd, aanbodVeranderd, productBeeindigd } = besluit;
   // Wat nooit is aangeboden, bestaat voor hem niet; wat intussen weer bij de consulent ligt, is veranderd.
   if (stukken.aanbiedingen.length === 0) return { weigering: new JeugdaanvraagNietGevonden() };
   const vast = redenNietMeerTeWijzigen(stand);
@@ -142,9 +146,16 @@ async function aangeboden(
   if (stand === 'teruggestuurd') return { weigering: new JeugdstandPastNiet(stand) };
   if (stand !== 'wacht op vaststellen' || stukken.laatste === undefined || beoordeling === undefined) {
     if (productBeeindigd) return { weigering: new JeugdstandPastNiet('product beëindigd') };
+    if (aanbodVeranderd) return { weigering: new JeugdstandPastNiet('aanbod veranderd') };
     return { weigering: new JeugdstandPastNiet(inrichtingVeranderd ? 'inrichting veranderd' : 'concept veranderd') };
   }
-  return { aanvraag, concept: stukken.laatste, beoordeling, voorbereiders: stukken.voorbereiders };
+  return {
+    aanvraag,
+    concept: stukken.laatste,
+    beoordeling,
+    voorbereiders: stukken.voorbereiders,
+    aanbod: stukken.aanbiedingen.at(-1)?.aanbod ?? null,
+  };
 }
 
 /** De versies die de besluitvormer zag. */
@@ -291,7 +302,7 @@ export class Jeugdbesluiten {
           await opslag.vergrendelAanvraag(id);
           const ligt = await ligtKlaar(opslag);
           if ('weigering' in ligt) return geweigerd(opslag, ligt.weigering);
-          const { aanvraag, concept } = ligt;
+          const { aanvraag, concept, aanbod } = ligt;
           await opslag.vergrendelBlokkade({ ouder: aanvraag.aanvrager, jeugdige: aanvraag.jeugdige });
           await aanvrager.legVast(opslag);
           const reden = await redenTegen(opslag, besluitvormer, ligt, aanvrager.bevoegdheid);
@@ -337,7 +348,7 @@ export class Jeugdbesluiten {
             toegankelijkOp: tijdstip,
           });
           await opslag.schrijfAudit(regel(VASTSTELLEN));
-          await this.berichten.wijsToe(opslag, gemeente, aanvraag, concept.inhoud, tijdstip);
+          await this.berichten.wijsToe(opslag, gemeente, aanvraag, concept.inhoud, aanbod, tijdstip);
           return { klaar: { id, dagtekening, bezwaarTot: besluit.bezwaarTot } };
         }),
       auditInNieuweTransactie(this.transacties, gemeente, regel(`${VASTSTELLEN} bezet`)),

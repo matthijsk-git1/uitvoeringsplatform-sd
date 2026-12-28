@@ -1,4 +1,5 @@
 import { tijdInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import type { Aanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 
 import { meldingsdatumUit } from '../../wmo-melding/domain/meldingsdatum.js';
@@ -21,15 +22,9 @@ import type {
 // Het domein leest de klok niet: het tijdstip van bekendmaken komt binnen als parameter.
 
 /** Het product dat de gemeente bij een voorziening toewijst, met de aanbieder die het levert (K8; synthetisch). */
-export interface ProductVanGemeente {
-  /** Het interne ID van de aanbieder. */
-  readonly aanbieder: string;
+export interface ProductVanGemeente extends Aanbod {
   /** De synthetische AGB-code van de aanbieder, acht cijfers. */
   readonly agbCode: string;
-  readonly categorie: string;
-  readonly code: string;
-  /** De laatste dag waarop de hulp nog kan ingaan, van het product of de aanbieder; null zonder einde (AUD-071). */
-  readonly laatsteDag: Kalenderdatum | null;
 }
 
 /** De toewijzing zoals ze bij het bekendmaken ontstaat; ze verandert daarna nooit (K9). */

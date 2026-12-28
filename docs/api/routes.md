@@ -207,9 +207,9 @@ De conceptbeschikking (R-028), voor de consulent van de melding:
   400, verouderd 409 met reden `concept veranderd`. Voor de inhoud gelden de volgende regels (de eenheid en de frequentie van de
   omvang uit de lijsten van iWmo, anders 422; optioneel `nietViaBerichtenverkeer` met een verplichte
   `redenNietViaBerichtenverkeer` en een eigen auditregel, R-031)
-- `POST /meldingen/:id/beschikking/aanbieden` (met `versie` en `verslagversie`, null zonder verslag; 422 met
+- `POST /meldingen/:id/beschikking/aanbieden` (met `versie` en `verslagversie`, null zonder verslag, en `aanbod` zoals het op het scherm stond; 422 met
   `ontbreekt`, of met `reden` `bericht niet geldig`, `cliënt zonder BSN`, `cliënt niet in de BRP` of `gemeente niet ingesteld` als er geen
-  geldig bericht naar de aanbieder kan, AUD-024; 409 met `reden` `concept veranderd` of `verslag veranderd`). Kan ook in de stand `aanbieding vervallen`:
+  geldig bericht naar de aanbieder kan, AUD-024; 409 met `reden` `concept veranderd`, `verslag veranderd` of `aanbod veranderd`). Kan ook in de stand `aanbieding vervallen`:
   dezelfde inhoud wordt dan een nieuwe versie van het concept
 
 Aanbieden, goedkeuren, terugsturen en vaststellen dragen `versie` (het concept) en `verslagversie` (het verslag) zoals ze
@@ -218,7 +218,10 @@ verslag, of ontbreekt het veld, dan volgt 409 `verslag veranderd` met een auditr
 versie van het verslag laat een open aanbieding en haar goedkeuring vervallen (ADR-0037, aanvulling 2026-12-23). Hetzelfde geldt als de gemeente na het
 aanbieden de toets of de ondertekening wijzigde: goedkeuren, terugsturen en vaststellen geven dan 409 `inrichting veranderd` (aanvulling 2026-12-24).
 Stopt het product of de aanbieder vóór de ingangsdatum, dan is de reden `product beëindigd` (AUD-071); aanbieden geeft dan 422 met dezelfde reden.
-Het antwoord aan de consulent noemt in `vervallenDoor` welke van de drie redenen het is, en in `laatsteDag` de laatste dag waarop de voorziening nog kan ingaan (`null` zonder einde).
+Wijzigde de gemeente de aanbieder of het product van de voorziening, dan is de reden `aanbod veranderd` (ADR-0052, aanvulling 2026-12-28, migratie 0118).
+De consulent, de toetser en de besluitvormer lezen in `aanbod` wie de hulp levert (`aanbieder`, `naam`, `categorie` en `code`), na het vaststellen zoals het
+toen was; `null` als de gemeente er geen heeft ingesteld. Stuurt de consulent bij het aanbieden geen `aanbod` mee, dan vergelijkt het systeem het niet.
+Het antwoord aan de consulent noemt in `vervallenDoor` welke van de vier redenen het is, en in `laatsteDag` de laatste dag waarop de voorziening nog kan ingaan (`null` zonder einde).
 
 De toets (R-029; rollen `toetser` en `besluitvormer`, op rol en doel zonder toewijzing):
 
@@ -529,7 +532,8 @@ Vaststellen:
   of is het kind twaalf of ouder, dan alleen het besluit, en is `bezwaarTot` null: de consulent verstuurt het per post. 409
   `inrichting veranderd` als de gemeente na het aanbieden wijzigde wie er ondertekent; de consulent leest dat in `inrichtingVeranderd`. 409
   `product beëindigd` als de aanbieder of het product vóór de ingangsdatum stopt; de consulent leest dat in `productBeeindigd`, en elke aanbieder in
-  `aanbieders` draagt `laatsteDag` (AUD-071). Aanbieden geeft dan 422 met dezelfde reden
+  `aanbieders` draagt `laatsteDag` (AUD-071). Aanbieden geeft dan 422 met dezelfde reden. 409 `aanbod veranderd` als de gemeente na het aanbieden de
+  productcode wijzigde; de consulent leest dat in `aanbodVeranderd` (migratie 0118)
 - `POST /jeugd/besluiten/:id/terugsturen` (`versie`, `beoordelingsversie` en `reden`; rol `jeugdbesluitvormer`; nooit wie voorbereidde):
   terug naar de consulent, 200 met `id`. 422 `reden ontbreekt`, `reden te lang` of `eigen zaak`; 409 als het niet meer wacht of een
   versie veranderde, met `teruggestuurd` als een ander het al terugstuurde. De consulent leest de reden in `teruggestuurd` bij `GET

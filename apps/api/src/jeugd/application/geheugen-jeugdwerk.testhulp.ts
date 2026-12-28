@@ -285,7 +285,8 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         const aanbodVan = (versie: number) => {
           const inhoud = concepten.find((c) => c.versie === versie)?.inhoud;
           const laatsteDag = this.aanbieders.find((a) => a.id === inhoud?.aanbieder)?.laatsteDag ?? null;
-          return { ingangsdatum: inhoud?.ingangsdatum ?? null, laatsteDag };
+          const product = this.aanbieder.producten.find((p) => p.aanbieder === inhoud?.aanbieder);
+          return { ingangsdatum: inhoud?.ingangsdatum ?? null, huidigAanbod: product ?? null, laatsteDag };
         };
         const bevestigd = this.berichten.some((b) => b.aanvraag === aanvraag && b.soort === 'aanvraag ingetrokken');
         return {

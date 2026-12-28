@@ -577,6 +577,56 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     expect(await wachtOp()).toEqual(['consulent', []]);
   });
 
+  it('wijzigt de gemeente de productcode, dan ligt het besluit weer bij de consulent; de toewijzing krijgt de code van het vaststellen (R-043, R-044)', async () => {
+    await voorbereiden.slaOp(JASMIJN, aanvraag, 0, {
+      aanbieder: 'aanbieder-vlietdorp',
+      motivering: 'Synthetisch',
+      ingangsdatum: '2027-04-01',
+      einddatum: '2027-09-30',
+      omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+    });
+    await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
+    const eerst = await beheer
+      .selectFrom('jeugdproduct')
+      .select(['voorziening', 'code'])
+      .where('aanbieder', '=', 'aanbieder-vlietdorp')
+      .execute();
+    try {
+      await beheer
+        .updateTable('jeugdproduct')
+        .set({ code: 'PROEF' })
+        .where('aanbieder', '=', 'aanbieder-vlietdorp')
+        .execute();
+      const eerste = { versie: 1, beoordelingsversie: 1 };
+      await expect(besluiten.stelVast(JAMILA, aanvraag, eerste)).rejects.toMatchObject({ reden: 'aanbod veranderd' });
+      expect((await zaken.inzien(JASMIJN, aanvraag)).taken).toEqual(['besluit opnieuw aanbieden']);
+      expect(await voorbereiden.inzien(JASMIJN, aanvraag)).toMatchObject({ stand: 'concept', aanbodVeranderd: true });
+
+      await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
+      expect(
+        await beheer
+          .selectFrom('jeugdaanbieding')
+          .select(['concept', 'code'])
+          .where('aanvraag', '=', aanvraag)
+          .orderBy('concept')
+          .execute(),
+      ).toMatchObject([{ concept: 1 }, { concept: 2, code: 'PROEF' }]);
+      await besluiten.stelVast(JAMILA, aanvraag, { versie: 2, beoordelingsversie: 1 });
+      expect(
+        await beheer.selectFrom('jeugdaanbiedertoewijzing').select('code').where('aanvraag', '=', aanvraag).execute(),
+      ).toEqual([{ code: 'PROEF' }]);
+    } finally {
+      for (const { voorziening, code } of eerst) {
+        await beheer
+          .updateTable('jeugdproduct')
+          .set({ code })
+          .where('aanbieder', '=', 'aanbieder-vlietdorp')
+          .where('voorziening', '=', voorziening)
+          .execute();
+      }
+    }
+  });
+
   it('AUD-071: stopt de aanbieder vóór de ingangsdatum, dan is het geen fout maar een reden, en ligt het besluit weer bij de consulent (R-043)', async () => {
     const invoer = {
       aanbieder: 'aanbieder-vlietdorp',

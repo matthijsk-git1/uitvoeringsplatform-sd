@@ -44,7 +44,7 @@ import { jeugdzaakkopVan, type MetJeugdzaakkop } from './zaakkop.js';
 // R-043 Het besluit voorbereiden en aanbieden, door de jeugdconsulent met de zaak (docs/context/jeugd/regels.md). Elke keer
 // opslaan is een nieuwe versie. Aanbieden geldt voor precies die versie en voor de beoordeling van dat moment: verandert een
 // van beide, of wie er namens de gemeente ondertekent, dan staat het concept weer bij de consulent. De inhoud staat nooit in de audit.
-// Dat geldt ook als de aanbieder of het product stopt vóór de ingangsdatum (AUD-071).
+// Dat geldt ook als de gemeente het product wijzigt, of als de aanbieder of het product stopt vóór de ingangsdatum (AUD-071).
 // Aanbieden kan pas als er ook een geldig bericht voor de aanbieder te maken is (R-044): na het besluit is het te laat om te
 // merken dat er iets mist.
 
@@ -58,6 +58,8 @@ export interface BesluitVoorDeConsulent extends Besluitinhoud {
   readonly stand: Besluitstand;
   /** Het concept was aangeboden, maar daarna wijzigde de gemeente wie er ondertekent: bied het opnieuw aan. */
   readonly inrichtingVeranderd: boolean;
+  /** Het concept was aangeboden, maar daarna wijzigde de gemeente het product van de aanbieder: bied het opnieuw aan. */
+  readonly aanbodVeranderd: boolean;
   /** Het concept was aangeboden, maar de aanbieder of het product is op de ingangsdatum gestopt: pas het aan en bied het opnieuw aan. */
   readonly productBeeindigd: boolean;
   /** De reden waarom de jeugdbesluitvormer het terugstuurde, tot er opnieuw is aangeboden; anders null. */
@@ -85,6 +87,7 @@ export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'datumVanOntvangst',
   'stand',
   'inrichtingVeranderd',
+  'aanbodVeranderd',
   'productBeeindigd',
   'teruggestuurd',
   'versie',
@@ -123,15 +126,16 @@ async function voorDeConsulent(
   vandaag: Kalenderdatum,
 ): Promise<BesluitVoorDeConsulent> {
   const overzicht = await leesBesluit(opslag, aanvraag.id);
-  const { stukken, stand, beoordelingOntbreekt, inrichtingVeranderd, productBeeindigd, teruggestuurd } = overzicht;
+  const { stukken, stand, beoordelingOntbreekt, teruggestuurd } = overzicht;
   const inhoud = stukken.laatste?.inhoud ?? LEGE_BESLUITINHOUD;
   return {
     aanvraag: aanvraag.id,
     zaaknummer: aanvraag.zaaknummer,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
     stand,
-    inrichtingVeranderd,
-    productBeeindigd,
+    inrichtingVeranderd: overzicht.inrichtingVeranderd,
+    aanbodVeranderd: overzicht.aanbodVeranderd,
+    productBeeindigd: overzicht.productBeeindigd,
     teruggestuurd,
     versie: stukken.laatste?.versie ?? 0,
     opgeslagenOp: stukken.laatste?.tijdstip ?? null,
@@ -260,6 +264,8 @@ export class BesluitVoorbereiden {
         const tijdstip = this.nu();
         const gebreken = await this.berichten.proef(opslag, consulent.gemeente, aanvraag, laatste.inhoud, tijdstip);
         if (gebreken.length > 0) return { weigering: new JeugdbesluitOnvolledig(gebreken) };
+        const product = aanbieder === null ? undefined : await opslag.jeugdproduct(aanvraag.voorziening, aanbieder);
+        if (product === undefined) return { weigering: new JeugdbesluitOnvolledig(['gemeente niet ingesteld']) };
         // Dezelfde inhoud nog eens aanbieden is een nieuwe versie: een versie wordt hoogstens één keer aangeboden, zoals bij de Wmo.
         const concept = eerderAangeboden ? laatste.versie + 1 : laatste.versie;
         if (eerderAangeboden) {
@@ -276,6 +282,7 @@ export class BesluitVoorbereiden {
           concept,
           beoordeling: beoordeling.versie,
           ondertekening,
+          aanbod: { aanbieder: product.aanbieder, categorie: product.categorie, code: product.code },
           tijdstip,
           actor: consulent.id,
         });

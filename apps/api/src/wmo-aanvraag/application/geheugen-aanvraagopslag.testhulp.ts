@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
+import type { Aanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type {
@@ -13,13 +14,14 @@ import type { MeldingGegevens } from '../../wmo-melding/application/poorten.js';
 import type { AanleidingRetourtaak } from '../../wmo-melding/domain/taak.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import { type Toetsinstelling } from '../domain/conceptbeschikking.js';
-import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
+import type { Toewijzing } from '../domain/toewijzing.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
 import type {
   Aanbieding,
   Beschikkingopslag,
   Beschikkingtransacties,
   Conceptversie,
+  IngesteldProduct,
   Instelling,
   NieuwUitgaandBericht,
   Toets,
@@ -63,7 +65,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
     this.instelling = { ...this.instelling, ...anders };
   }
   /** Per voorziening het product en de aanbieder (K8); synthetisch, zoals migratie 0032 voor Vlietdorp. */
-  producten = new Map<string, ProductVanGemeente>([
+  producten = new Map<string, IngesteldProduct>([
     [
       'hulp-bij-het-huishouden',
       { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '01', code: 'VH01', laatsteDag: null },
@@ -73,6 +75,15 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '02', code: 'VB01', laatsteDag: null },
     ],
   ]);
+  /** De gemeente kiest een andere aanbieder of een ander product voor deze voorziening. */
+  wijzigProduct(voorziening: string, anders: Partial<Aanbod>): void {
+    const product = this.producten.get(voorziening);
+    if (product === undefined) throw new Error(`Geen product bij ${voorziening}`);
+    const { aanbieder, categorie, code } = { ...product, ...anders };
+    const agbCode = this.agbCodes.get(aanbieder);
+    if (agbCode === undefined) throw new Error('Een product van een onbekende aanbieder (foreign key in de database)');
+    this.producten.set(voorziening, { ...product, aanbieder, agbCode, categorie, code });
+  }
   /** De gemeente legt vast tot en met welke dag hulp met dit product nog kan ingaan. */
   stopProduct(voorziening: string, laatsteDag: Kalenderdatum | null): void {
     const product = this.producten.get(voorziening);
@@ -104,7 +115,15 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
     readonly reden?: string;
   }[] = [];
   /** Aanbieder naar AGB-code (synthetisch). */
-  agbCodes = new Map<string, string>([['aanbieder-vlietdorp', '00000001']]);
+  agbCodes = new Map<string, string>([
+    ['aanbieder-vlietdorp', '00000001'],
+    ['aanbieder-noord', '00000002'],
+  ]);
+  /** Aanbieder naar naam (synthetisch). */
+  aanbiedernamen = new Map<string, string>([
+    ['aanbieder-vlietdorp', 'Aanbieder Vlietdorp (synthetisch)'],
+    ['aanbieder-noord', 'Aanbieder Noord (synthetisch)'],
+  ]);
   /** De reeksen: zoals in de database loopt een nummer niet terug als de transactie mislukt. */
   laatsteToewijzingsnummer = 0;
   laatsteBerichtidentificatie = 0;
@@ -269,6 +288,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
               uitkomst: toets?.uitkomst ?? null,
               verslagversie: aanbieding.verslagversie,
               inrichting: aanbieding.inrichting,
+              aanbod: aanbieding.aanbod,
+              huidigAanbod: this.producten.get(a.voorziening.id) ?? null,
               ingangsdatum: laatste.ingangsdatum,
               laatsteDag: this.producten.get(a.voorziening.id)?.laatsteDag ?? null,
             },
@@ -360,8 +381,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
         this.uitgaand
           .filter((u) => u.toewijzing === toewijzing)
           .map((u) => ({ id: u.id, retour: this.retouren.get(u.id) ?? null })),
-      naamVanAanbieder: async (aanbieder) =>
-        this.agbCodes.has(aanbieder) ? 'Aanbieder Vlietdorp (synthetisch)' : undefined,
+      naamVanAanbieder: async (aanbieder) => this.aanbiedernamen.get(aanbieder),
       berichtstandenVan: async (toewijzing) =>
         this.uitgaand
           .filter((u) => u.toewijzing === toewijzing)

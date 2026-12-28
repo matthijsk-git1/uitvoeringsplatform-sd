@@ -62,7 +62,8 @@ export class ToewijzingBijBekendmaken {
     cliënt: string,
     tijdstip: string,
   ): Promise<{ readonly kan: TeToewijzen } | { readonly weigering: BeschikkingGeweigerd }> {
-    const product = await opslag.productBij(dossier.aanvraag.voorziening.id);
+    // Na het vaststellen dat van de aanbieding: een wijziging van daarna raakt het besluit niet meer (GC-261).
+    const product = dossier.aanbod;
     const { gemeentecode } = dossier.instelling;
     if (product === undefined || gemeentecode === null) {
       return { weigering: new BeschikkingGeweigerd('gemeente niet ingesteld') };

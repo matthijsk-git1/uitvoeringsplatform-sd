@@ -160,7 +160,7 @@ async function voortgangVan(opslag: Jeugdwerkopslag, aanvraag: JeugdaanvraagMetT
           laatsteUitkomst,
           leeftijd,
           teruggestuurd: besluit.teruggestuurd !== null,
-          opnieuwAanbieden: besluit.inrichtingVeranderd || besluit.productBeeindigd,
+          opnieuwAanbieden: besluit.inrichtingVeranderd || besluit.aanbodVeranderd || besluit.productBeeindigd,
           teVersturen: besluit.stand === 'vastgesteld, nog te versturen',
           bekendgemaakt: besluit.stand === 'bekendgemaakt',
           toetsen: await opslag.toetsenBijHandelingen(aanvraag.id),

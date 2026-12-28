@@ -64,6 +64,13 @@ const gezieneVersies = {
   verslagversie: z.number().int().positive().nullish(),
 };
 const versieSchema = z.strictObject(gezieneVersies);
+// Wie de hulp levert zoals het op het scherm stond; ontbreekt het, dan vergelijkt de use case het niet (R-028).
+const aanbiedenSchema = z.strictObject({
+  ...gezieneVersies,
+  aanbod: z
+    .strictObject({ aanbieder: z.string().max(200), categorie: z.string().max(10), code: z.string().max(10) })
+    .nullish(),
+});
 const terugSchema = z.strictObject({
   ...gezieneVersies,
   reden: z.string().max(4000).optional(),
@@ -176,7 +183,7 @@ export class BeschikkingController {
     @Body() body: unknown,
   ): Promise<BeschikkingVoorDeConsulent> {
     const melding = leesMeldingId(id);
-    const invoer = leesBody(versieSchema, body);
+    const invoer = leesBody(aanbiedenSchema, body);
     return uitvoeren(() => this.voorbereiden.aanbieden(gebruiker, melding, invoer));
   }
 

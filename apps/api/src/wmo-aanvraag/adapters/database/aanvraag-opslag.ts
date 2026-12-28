@@ -25,6 +25,7 @@ import {
   alsUitkomst,
   datumOfNull,
   gemeenteinstelling,
+  aanbodUit,
   inrichtingUit,
 } from './aangeboden-lezen.js';
 
@@ -217,6 +218,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           'toets',
           'functie',
           'mandaatbesluit',
+          'aanbieder',
+          'categorie',
+          'code',
           'aangeboden_door',
           'aangeboden_op',
         ])
@@ -227,6 +231,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
         volgnummer: r.volgnummer,
         verslagversie: r.verslagversie,
         inrichting: inrichtingUit(r),
+        aanbod: aanbodUit(r),
         door: r.aangeboden_door,
         op: new Date(r.aangeboden_op).toISOString(),
       }));
@@ -283,6 +288,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           toets: a.inrichting.toets,
           functie: a.inrichting.functie,
           mandaatbesluit: a.inrichting.mandaatbesluit,
+          aanbieder: a.aanbod.aanbieder,
+          categorie: a.aanbod.categorie,
+          code: a.aanbod.code,
           aangeboden_door: a.door,
           aangeboden_op: a.op,
         })

@@ -1,3 +1,4 @@
+import type { Aanbod } from '../../../berichtenverkeer/domain/aanbod.js';
 import { type Selectable, sql, type Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
 import type { JeugdbesluitconceptTabel, Schema } from '../../../database/schema.js';
@@ -113,6 +114,10 @@ const conceptUit = (rij: Selectable<JeugdbesluitconceptTabel>): Besluitconcept =
 });
 
 const datumOfNull = (waarde: string | null) => (waarde === null ? null : kalenderdatum(waarde));
+/** Een aanbieding van vóór migratie 0118 heeft geen product. */
+const aanbodUit = (aanbieder: string | null, categorie: string | null, code: string | null): Aanbod | null =>
+  aanbieder === null || categorie === null || code === null ? null : { aanbieder, categorie, code };
+
 const laatsteDagUit = (rij: { readonly product_stopt: string | null; readonly aanbieder_stopt: string | null }) =>
   vroegsteLaatsteDag(datumOfNull(rij.product_stopt), datumOfNull(rij.aanbieder_stopt));
 
@@ -441,6 +446,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         )
         .selectAll('a')
         .select(['t.reden', 't.tijdstip as teruggestuurd_op', 'c.ingangsdatum'])
+        .select(['c.aanbieder', 'p.categorie as categorie_nu', 'p.code as code_nu'])
         .select(['p.laatste_dag as product_stopt', 'b.laatste_dag as aanbieder_stopt'])
         .where('a.aanvraag', '=', aanvraag)
         .orderBy('a.tijdstip')
@@ -474,7 +480,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
           concept: a.concept,
           beoordeling: a.beoordeling,
           ondertekening: a.ondertekening_vastgelegd ? { functie: a.functie, mandaatbesluit: a.mandaatbesluit } : null,
+          aanbod: aanbodUit(a.aanbieder, a.categorie, a.code),
           ingangsdatum: datumOfNull(a.ingangsdatum),
+          huidigAanbod: aanbodUit(a.aanbieder, a.categorie_nu, a.code_nu),
           laatsteDag: laatsteDagUit(a),
           tijdstip: a.tijdstip.toISOString(),
           teruggestuurd:
@@ -533,10 +541,16 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         })
         .execute();
     },
-    voegAanbiedingToe: async ({ ondertekening, ...aanbieding }) => {
+    voegAanbiedingToe: async ({ ondertekening, aanbod, ...aanbieding }) => {
       await trx
         .insertInto('jeugdaanbieding')
-        .values({ ...aanbieding, ...ondertekening, ondertekening_vastgelegd: true })
+        .values({
+          ...aanbieding,
+          ...ondertekening,
+          ondertekening_vastgelegd: true,
+          categorie: aanbod.categorie,
+          code: aanbod.code,
+        })
         .execute();
     },
     voegTerugsturingToe: async (terugsturing) => {

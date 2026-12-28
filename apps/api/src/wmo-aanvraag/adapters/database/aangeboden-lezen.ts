@@ -1,5 +1,5 @@
 import { type Kysely, sql } from 'kysely';
-import { vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
+import { type Aanbod, vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
 import type { Schema } from '../../../database/schema.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { leesOndertekening } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
@@ -23,6 +23,16 @@ export function inrichtingUit(r: {
 }): Besluitinrichting | null {
   if (r.toets === null) return null;
   return { toets: alsToetsinstelling(r.toets), functie: r.functie, mandaatbesluit: r.mandaatbesluit };
+}
+
+/** Een aanbieding van vóór migratie 0118 heeft geen van de drie, en een voorziening zonder product ook niet. */
+export function aanbodUit(r: {
+  aanbieder: string | null;
+  categorie: string | null;
+  code: string | null;
+}): Aanbod | null {
+  if (r.aanbieder === null || r.categorie === null || r.code === null) return null;
+  return { aanbieder: r.aanbieder, categorie: r.categorie, code: r.code };
 }
 
 function alsToetsinstelling(waarde: string): Toetsinstelling {
@@ -74,7 +84,8 @@ export async function aangebodenAanvragen(
     .leftJoin('aanbieder as l', 'l.id', 'p.aanbieder')
     .select(['a.id', 'a.melding', 'a.aanvraagdatum', 'v.naam', 't.uitkomst', 'ab.verslagversie'])
     .select(['cb.ingangsdatum', 'p.laatste_dag as product_stopt', 'l.laatste_dag as aanbieder_stopt'])
-    .select(['ab.toets', 'ab.functie', 'ab.mandaatbesluit'])
+    .select(['ab.toets', 'ab.functie', 'ab.mandaatbesluit', 'ab.aanbieder', 'ab.categorie', 'ab.code'])
+    .select(['p.aanbieder as aanbieder_nu', 'p.categorie as categorie_nu', 'p.code as code_nu'])
     .$if(meldingen !== undefined, (qb) => qb.where(sql<boolean>`a.melding = any(${[...(meldingen ?? [])]})`))
     .where('ab.volgnummer', '=', (eb) =>
       eb
@@ -100,6 +111,8 @@ export async function aangebodenAanvragen(
     uitkomst: r.uitkomst === null ? null : alsUitkomst(r.uitkomst),
     verslagversie: r.verslagversie,
     inrichting: inrichtingUit(r),
+    aanbod: aanbodUit(r),
+    huidigAanbod: aanbodUit({ aanbieder: r.aanbieder_nu, categorie: r.categorie_nu, code: r.code_nu }),
     ingangsdatum: datumOfNull(r.ingangsdatum),
     laatsteDag: vroegsteLaatsteDag(datumOfNull(r.product_stopt), datumOfNull(r.aanbieder_stopt)),
   }));

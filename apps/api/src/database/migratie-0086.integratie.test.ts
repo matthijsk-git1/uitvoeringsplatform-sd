@@ -185,6 +185,7 @@ describe('migratie 0086: de audit per domein', () => {
       'inkomensvernietigingsoordeel SELECT',
       // Alleen het ID en de naam.
       'medewerker SELECT',
+      'ondertekening SELECT',
       'parameter SELECT',
       'persoon INSERT',
       'persoon SELECT',

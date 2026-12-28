@@ -38,12 +38,12 @@ const dieMedewerker = (): string => {
 /** De voornaam bij een weergavenaam ("Fatima Synthetisch" -> "Fatima"): zo heten de medewerkers in de specificatie. */
 export const voornaam = (naam: string | null): string | null => naam?.split(' ')[0] ?? null;
 
-const legVast = (actor: Wie, uitkomst: UitkomstBeheer): void => {
+export const legVast = (actor: Wie, uitkomst: UitkomstBeheer): void => {
   uitkomsten.set(actor.name, uitkomst);
   legPogingVast(actor, uitkomst === 'gelukt' ? 'getoond' : 'geweigerd');
 };
 
-const moetLukken = (actor: Wie, wat: string, uitkomst: UitkomstBeheer): void => {
+export const moetLukken = (actor: Wie, wat: string, uitkomst: UitkomstBeheer): void => {
   legVast(actor, uitkomst);
   if (uitkomst !== 'gelukt') throw new Error(`${actor.name} kon niet ${wat}: ${uitkomst.geweigerd}`);
 };

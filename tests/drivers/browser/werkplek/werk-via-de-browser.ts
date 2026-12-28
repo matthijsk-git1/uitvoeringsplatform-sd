@@ -261,6 +261,19 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return inrichtingscherm.inrichting(this.#ingelogd);
   }
 
+  ondertekenaarVanDeWmo(overDagen: number): Promise<string | null> {
+    return inrichtingscherm.ondertekenaarVanDeWmo(this.#ingelogd, overDagen);
+  }
+
+  wijzigOndertekeningVanDeWmo(functie: string, overDagen: number): Promise<UitkomstBeheer> {
+    const gemeente = gemeenteVan(this.#consulent);
+    return inrichtingscherm.wijzigOndertekeningVanDeWmo(this.#ingelogd, functie, overDagen, gemeente);
+  }
+
+  trekOndertekeningVanDeWmoIn(overDagen: number): Promise<UitkomstBeheer> {
+    return inrichtingscherm.trekOndertekeningVanDeWmoIn(this.#ingelogd, overDagen);
+  }
+
   maakTeam(team: string): Promise<UitkomstBeheer> {
     return beheerscherm.maakTeam(this.#ingelogd, team, gemeenteVan(this.#consulent));
   }

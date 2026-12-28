@@ -1,0 +1,84 @@
+import type { AuditRegel } from '../../audit/audittrail.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
+import { metAuditBijBezet } from '../../bezet/melding-bezet.js';
+import type { Beheerfout } from '../domain/beheer.js';
+import type { Beheerder, Beheeropslag, Beheertransacties } from './poorten.js';
+
+// Wat elke handeling van de beheerder gemeen heeft (R-023 en R-074; ADR-0035): de rol en het doel, de auditregels, en hoe een weigering
+// naar buiten komt.
+
+/** Zonder de rol beheerder of het doel: 403, zonder auditregel (T6). */
+export class GeenBeheerder extends Error {
+  constructor() {
+    super('Geen beheerder');
+    this.name = 'GeenBeheerder';
+  }
+}
+
+/** Een onbekend team of een onbekende medewerker: 404, met een auditregel. */
+export class NietGevonden extends Error {
+  constructor() {
+    super('Niet gevonden');
+    this.name = 'NietGevonden';
+  }
+}
+
+/** Een fout in de inhoud: 422 met de reden als vaste waarde, met een auditregel (ADR-0028, aanvulling 2026-12-04). */
+export class BeheerGeweigerd extends Error {
+  constructor(readonly reden: Beheerfout) {
+    super(`Ongeldige invoer: ${reden}`);
+    this.name = 'BeheerGeweigerd';
+  }
+}
+
+export type Uitkomst<T> = { readonly klaar: T } | { readonly weigering: 'niet gevonden' | Beheerfout };
+
+export function eisBeheerder(beheerder: Beheerder, doel: Doel): void {
+  if (!beheerder.rollen.includes('beheerder') || !toetsDoel(beheerder.rollen, doel).toegestaan) {
+    throw new GeenBeheerder();
+  }
+}
+
+/** Waar een handeling over gaat, met het doel (R-005). */
+export interface Voorwerp {
+  readonly objecttype: string;
+  readonly objectId: string;
+  readonly doel: Doel;
+}
+
+export const auditregel = (beheerder: Beheerder, handeling: string, voorwerp: Voorwerp): AuditRegel => ({
+  actor: beheerder.id,
+  actortype: 'medewerker',
+  handeling,
+  ...voorwerp,
+});
+
+/**
+ * Eén wijziging: de rol toetsen, dan in één transactie het werk. Een weigering schrijft `<handeling> geweigerd` in
+ * dezelfde transactie; een lock die te lang wacht `<handeling> bezet` in een nieuwe (ADR-0033).
+ */
+export async function wijzigAlsBeheerder<T>(
+  transacties: Beheertransacties,
+  beheerder: Beheerder,
+  handeling: string,
+  voorwerp: Voorwerp,
+  werk: (opslag: Beheeropslag) => Promise<Uitkomst<T>>,
+): Promise<T> {
+  eisBeheerder(beheerder, voorwerp.doel);
+  const uitkomst = await metAuditBijBezet(
+    () =>
+      transacties.binnen(beheerder.gemeente, beheerder.id, async (opslag) => {
+        const u = await werk(opslag);
+        if ('weigering' in u) await opslag.schrijfAudit(auditregel(beheerder, `${handeling} geweigerd`, voorwerp));
+        return u;
+      }),
+    () =>
+      transacties.binnen(beheerder.gemeente, beheerder.id, (opslag) =>
+        opslag.schrijfAudit(auditregel(beheerder, `${handeling} bezet`, voorwerp)),
+      ),
+  );
+  if ('klaar' in uitkomst) return uitkomst.klaar;
+  if (uitkomst.weigering === 'niet gevonden') throw new NietGevonden();
+  throw new BeheerGeweigerd(uitkomst.weigering);
+}

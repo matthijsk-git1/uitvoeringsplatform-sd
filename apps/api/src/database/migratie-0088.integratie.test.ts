@@ -23,6 +23,7 @@ import * as m0111 from './migraties/0111-inkomensbedragen-bekijken.js';
 import * as m0112 from './migraties/0112-betaling-buiten-het-systeem.js';
 import * as m0115 from './migraties/0115-verzenddag-verbeteren.js';
 import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
+import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0088 (R-065 en R-066 van inkomen; ADR-0048): bedragen en percentages die nooit veranderen. Als beheerrol in een transactie die
@@ -188,6 +189,11 @@ describe('migratie 0088: de bedragen van Inkomen', () => {
 
   it('nog een keer uitvoeren verandert niets; terug laat de geschiedenis staan, en daarna kan het opnieuw', async () => {
     await inTransactie(async (trx) => {
+      // Migratie 0088 kent de tabel van migratie 0117 niet, ook niet in de geschiedenis. Die groeit alleen; deze test gaat altijd terug.
+      await m0117.down(trx);
+      await sql`set local session_replication_role = replica`.execute(trx);
+      await sql`delete from inrichting_geschiedenis where tabel = 'ondertekening'`.execute(trx);
+      await sql`set local session_replication_role = origin`.execute(trx);
       await m0088.up(trx);
       const { id } = await voegToe(trx);
       await m0088.up(trx);

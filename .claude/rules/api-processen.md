@@ -66,7 +66,8 @@ minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo
   `pnpm build` en de migraties (R-050; ADR-0051, aanvulling 2026-12-25; geen route), als beheerrol. Het bestand bevat de hele inrichting en de
   teams (`infra/inrichting/polderveen.json` is het voorbeeld, met een verzonnen gemeente); een pad geldt vanaf de map waar je het typt. Eerst de
   controle van het bestand, dan het verschil met de database. Zonder `--voer-uit` een proef in een transactie die alleen leest. Voegt toe en
-  wijzigt in één transactie, en haalt nooit iets weg. Exit 2: de opdracht of het bestand klopt niet; exit 1: het kan niet of brak af. In
+  wijzigt in één transactie, en haalt nooit iets weg. Wat de gemeente zelf beheert (nu de ondertekening, ADR-0052) vult het alleen als er nog niets
+  staat; een verschil meldt het. In een noodgeval zet `--ook-wat-de-gemeente-beheert` het wel goed. Exit 2: de opdracht of het bestand klopt niet; exit 1: het kan niet of brak af. In
   beide gevallen is er niets veranderd. Nog niet in het cluster
 - `pnpm --filter @uitvoeringsplatform/api normen <bestand.json> [--voer-uit]`: zet de landelijke bedragen van Inkomen uit `infra/normen/inkomen.json`
   in elke gemeente van `GEMEENTEN`, na de migraties en als beheerrol (ADR-0048; geen route). Zonder `--voer-uit` een proef. Voegt alleen toe: een ander

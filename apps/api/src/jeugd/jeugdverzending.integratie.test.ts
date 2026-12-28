@@ -44,6 +44,8 @@ import { ToewijzingOpnieuwVersturen, ToewijzingZelfAfronden } from './applicatio
 import { KinderenToetsen } from './application/kinderen-toetsen.js';
 import { Toewijzingsberichten } from './application/toewijzingsberichten.js';
 import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
+import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
+import { aantalAangeboden, zetOndertekening } from '../testhulp/ondertekening.testhulp.js';
 
 // Van besluit tot antwoord van de aanbieder op een echte database (R-044 en R-045 in docs/context/jeugd/regels.md; migratie 0052;
 // ADR-0044): de gemeente als app_<gemeente>, de verzender als ketenverzender_<gemeente>, met de nagebootste keten en de echte
@@ -619,22 +621,19 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
       einddatum: '2027-09-30',
       omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
     });
+    const vooraf = await aantalAangeboden(beheer, 'jeugd');
     await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
-    const eerst = await beheer
-      .selectFrom('gemeente_instelling')
-      .select(['functie', 'mandaatbesluit', 'jeugd_functie', 'jeugd_mandaatbesluit'])
-      .executeTakeFirstOrThrow();
+    expect(await aantalAangeboden(beheer, 'jeugd')).toBe(vooraf + 1);
+    const eerst = await leesOndertekening(beheer, 'jeugd');
+    const eerstWmo = await leesOndertekening(beheer, 'wmo');
     try {
       // Een andere ondertekening voor de Wmo raakt Jeugd niet (AUD-030).
-      await beheer
-        .updateTable('gemeente_instelling')
-        .set({ functie: 'proeffunctie Wmo', mandaatbesluit: 'proefmandaat Wmo' })
-        .execute();
+      await zetOndertekening(beheer, 'wmo', { functie: 'proeffunctie Wmo', mandaatbesluit: 'proefmandaat Wmo' });
       expect(await voorbereiden.inzien(JASMIJN, aanvraag)).toMatchObject({
         stand: 'wacht op vaststellen',
         inrichtingVeranderd: false,
       });
-      await beheer.updateTable('gemeente_instelling').set({ jeugd_functie: 'afdelingshoofd (synthetisch)' }).execute();
+      await zetOndertekening(beheer, 'jeugd', { ...eerst, functie: 'afdelingshoofd (synthetisch)' });
       await expect(besluiten.stelVast(JAMILA, aanvraag, { versie: 1, beoordelingsversie: 1 })).rejects.toMatchObject({
         reden: 'inrichting veranderd',
       });
@@ -644,15 +643,18 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
         versie: 2,
         inrichtingVeranderd: false,
       });
+      expect(await aantalAangeboden(beheer, 'jeugd')).toBe(vooraf + 1);
       await besluiten.stelVast(JAMILA, aanvraag, { versie: 2, beoordelingsversie: 1 });
+      expect(await aantalAangeboden(beheer, 'jeugd')).toBe(vooraf);
     } finally {
-      await beheer.updateTable('gemeente_instelling').set(eerst).execute();
+      await zetOndertekening(beheer, 'wmo', eerstWmo);
+      await zetOndertekening(beheer, 'jeugd', eerst);
     }
     const { rows } = await sql<{ inhoud: unknown }>`
       select inhoud from jeugdbesluit where aanvraag = ${aanvraag}`.execute(beheer);
     const besluit = JSON.stringify(rows);
     expect(besluit).toContain('afdelingshoofd (synthetisch)');
-    expect(besluit).toContain(eerst.jeugd_mandaatbesluit);
+    expect(besluit).toContain(eerst.mandaatbesluit);
     expect(besluit).not.toMatch(/proeffunctie Wmo|proefmandaat Wmo/);
     expect((await zaken.inzien(JASMIJN, aanvraag)).taken).toEqual([]);
   });

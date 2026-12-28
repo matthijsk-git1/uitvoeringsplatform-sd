@@ -30,6 +30,7 @@ const WEIGERINGEN: readonly (readonly [string, Beheerweigering])[] = [
   ['Deze consulent heeft in dit team nog meldingen of aanvragen die niet zijn afgerond.', 'nog werk in dit team'],
   ['Dit is de laatste teamleider van het team.', 'laatste teamleider'],
   ['Dit team heeft geen teamleider,', 'team zonder teamleider'],
+  ['Kies vandaag of een latere dag.', 'dag in het verleden'],
   ['Niet gevonden: het team of de medewerker bestaat niet (meer).', 'niet gevonden'],
   ['Alleen een beheerder kan teams en medewerkers beheren.', 'geen beheerder'],
 ];
@@ -68,7 +69,7 @@ async function teampagina(ingelogd: IngelogdePagina, team: string): Promise<Page
 }
 
 /** Wacht op de bevestiging bovenaan of op de fout bij het formulier, en zegt wat het was. */
-async function uitkomst(pagina: Page, bevestiging: string): Promise<UitkomstBeheer> {
+export async function uitkomst(pagina: Page, bevestiging: string | RegExp): Promise<UitkomstBeheer> {
   const gelukt = pagina.getByRole('status').getByText(bevestiging, { exact: true });
   const fout = pagina.getByRole('alert').first();
   await gelukt.or(fout).first().waitFor();

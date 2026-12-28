@@ -76,6 +76,8 @@ export const GEEN_ZAAK = [
   'medewerker',
   // Idem de trigger van migratie 0065, bij een wijziging in de inrichting (R-050, ADR-0051).
   'gemeente_instelling',
+  // Ook de beheerder die haar bekijkt of wijzigt (R-074).
+  'ondertekening',
   'voorziening',
   'aanbieder',
   'voorziening_product',

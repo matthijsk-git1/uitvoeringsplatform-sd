@@ -42,6 +42,9 @@ export interface Schema {
   kennisgevingverzending: KennisgevingverzendingTabel;
   kennisgeving_opnieuw_instellen: KennisgevingOpnieuwInstellenTabel;
   gemeente_instelling: GemeenteInstellingTabel;
+  ondertekening: OndertekeningTabel;
+  ondertekening_wijziging: OndertekeningWijzigingView;
+  aangeboden_ondertekening: AangebodenOndertekeningView;
   voorziening: VoorzieningTabel;
   aanvraag: AanvraagTabel;
   conceptbeschikking: ConceptbeschikkingTabel;
@@ -1359,10 +1362,6 @@ export interface GemeenteInstellingTabel {
   enig: Generated<boolean>;
   /** altijd | nooit (R-029) */
   toets: string;
-  /** De functie voor de ondertekening bij de Wmo (R-030); null als ze niet is ingesteld. Geen naam van een medewerker. */
-  functie: string | null;
-  /** De verwijzing naar het mandaatbesluit (R-030); null als ze ontbreekt, en dan weigert vaststellen. */
-  mandaatbesluit: string | null;
   /** De afzender in een bericht aan de keten, vier cijfers (R-031; migratie 0032); synthetisch. */
   gemeentecode: string | null;
   /** Het Jeugdteam waar een aanvraag jeugdhulp terechtkomt (R-037 van jeugd; migratie 0045); null als er geen is. */
@@ -1375,12 +1374,46 @@ export interface GemeenteInstellingTabel {
   voorbereider_mag_vaststellen: Generated<boolean>;
   /** Mag een inwoner melden namens een ander (R-007; migratie 0067)? Standaard niet. */
   melden_namens_ander: Generated<boolean>;
-  /** De functie en het mandaatbesluit voor de ondertekening bij Jeugd (R-043 van jeugd; migratie 0068); null als de gemeente ze niet instelde. */
-  jeugd_functie: ColumnType<string | null, string | null | undefined, string | null>;
-  jeugd_mandaatbesluit: ColumnType<string | null, string | null | undefined, string | null>;
-  /** Idem bij bijzondere bijstand (R-068 van inkomen; migratie 0096). */
-  inkomen_functie: ColumnType<string | null, string | null | undefined, string | null>;
-  inkomen_mandaatbesluit: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+/**
+ * Wie een besluit ondertekent, per domein en met een ingangsdag (R-074; ADR-0052; migratie 0117). Groeit alleen: per domein en ingangsdag telt
+ * de rij met het hoogste nummer. Lees haar met `leesOndertekening`, niet rechtstreeks.
+ */
+export interface OndertekeningTabel {
+  /** Een getal van de database; pg levert bigint als string. */
+  id: ColumnType<string, never, never>;
+  /** wmo | jeugd | inkomen */
+  domein: ColumnType<string, string, never>;
+  /** JJJJ-MM-DD; nooit vóór de dag van vastleggen. */
+  geldt_van: ColumnType<string, string | undefined, never>;
+  /** De functie onder een besluit; geen naam van een medewerker. */
+  functie: ColumnType<string | null, string | null | undefined, never>;
+  mandaatbesluit: ColumnType<string | null, string | null | undefined, never>;
+  /** Haalt weg wat er op die dag zou ingaan; dan zijn functie en mandaatbesluit leeg. */
+  ingetrokken: ColumnType<boolean, boolean | undefined, never>;
+  vastgelegd_op: ColumnType<Date, never, never>;
+}
+
+/** Een ondertekening met wie haar vastlegde; bij wat er al stond, zijn tijdstip en actor leeg (migratie 0117). Alleen voor het beheer. */
+export interface OndertekeningWijzigingView {
+  id: ColumnType<string, never, never>;
+  domein: ColumnType<string, never, never>;
+  geldt_van: ColumnType<string, never, never>;
+  functie: ColumnType<string | null, never, never>;
+  mandaatbesluit: ColumnType<string | null, never, never>;
+  ingetrokken: ColumnType<boolean, never, never>;
+  tijdstip: ColumnType<Date | null, never, never>;
+  actor: ColumnType<string | null, never, never>;
+  actortype: ColumnType<string | null, never, never>;
+}
+
+/** Hoeveel aangeboden besluiten op een antwoord wachten, per domein en ondertekening (migratie 0117). Alleen voor het beheer. */
+export interface AangebodenOndertekeningView {
+  domein: ColumnType<string, never, never>;
+  functie: ColumnType<string | null, never, never>;
+  mandaatbesluit: ColumnType<string | null, never, never>;
+  aantal: ColumnType<number, never, never>;
 }
 
 /** De lijst met voorzieningen van de gemeente (R-025, R-028; PL3). Alleen de beheerrol schrijft. */

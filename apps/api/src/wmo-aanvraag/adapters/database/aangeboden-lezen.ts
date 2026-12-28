@@ -2,6 +2,7 @@ import { type Kysely, sql } from 'kysely';
 import { vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
 import type { Schema } from '../../../database/schema.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { leesOndertekening } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
 import { laatsteVerslagversies } from '../../../wmo-melding/adapters/database/verslagversies-lezen.js';
 import { besluitWachtOp } from '../../application/aangeboden.js';
 import type { AangebodenAanvraag, Instelling } from '../../application/beschikkingopslag.js';
@@ -40,17 +41,15 @@ export const datumOfNull = (waarde: string | null) => (waarde === null ? null : 
 export async function gemeenteinstelling(db: Kysely<Schema>): Promise<Instelling | undefined> {
   const rij = await db
     .selectFrom('gemeente_instelling')
-    .select(['toets', 'functie', 'mandaatbesluit', 'gemeentecode', 'voorbereider_mag_vaststellen'])
+    .select(['toets', 'gemeentecode', 'voorbereider_mag_vaststellen'])
     .executeTakeFirst();
-  return (
-    rij && {
-      toets: alsToetsinstelling(rij.toets),
-      functie: rij.functie,
-      mandaatbesluit: rij.mandaatbesluit,
-      gemeentecode: rij.gemeentecode,
-      voorbereiderMagVaststellen: rij.voorbereider_mag_vaststellen,
-    }
-  );
+  if (rij === undefined) return undefined;
+  return {
+    toets: alsToetsinstelling(rij.toets),
+    ...(await leesOndertekening(db, 'wmo')),
+    gemeentecode: rij.gemeentecode,
+    voorbereiderMagVaststellen: rij.voorbereider_mag_vaststellen,
+  };
 }
 
 /**

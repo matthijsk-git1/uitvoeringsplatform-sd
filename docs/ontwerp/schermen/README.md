@@ -1980,6 +1980,28 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![De inrichting van de gemeente, De inrichting kon niet worden opgehaald](werkplek/beheer-inrichting--niet-opgehaald.png)
 
+### Wie een besluit ondertekent
+
+#### Wat er nu geldt, wat er gepland staat, het formulier en de laatste wijzigingen
+
+![Wie een besluit ondertekent, Wat er nu geldt, wat er gepland staat, het formulier en de laatste wijzigingen](werkplek/beheer-ondertekening--wmo.png)
+
+#### Een domein waar de gemeente nog niets voor instelde, met het gevolg
+
+![Wie een besluit ondertekent, Een domein waar de gemeente nog niets voor instelde, met het gevolg](werkplek/beheer-ondertekening--nog-niets.png)
+
+#### De vraag vooraf: wat er verandert, en hoeveel aangeboden besluiten nog wachten
+
+![Wie een besluit ondertekent, De vraag vooraf: wat er verandert, en hoeveel aangeboden besluiten nog wachten](werkplek/beheer-ondertekening--wijzigen-vraag.png)
+
+#### Geweigerd (422): een wijziging gaat op zijn vroegst vandaag in
+
+![Wie een besluit ondertekent, Geweigerd (422): een wijziging gaat op zijn vroegst vandaag in](werkplek/beheer-ondertekening--dag-in-het-verleden.png)
+
+#### De vraag voor het intrekken van een geplande wijziging
+
+![Wie een besluit ondertekent, De vraag voor het intrekken van een geplande wijziging](werkplek/beheer-ondertekening--intrekken-vraag.png)
+
 ## Portaal
 
 ### Startscherm

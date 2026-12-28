@@ -7,10 +7,14 @@ import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPool, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { log } from '../log/log.js';
 import { MeldingBezet } from '../bezet/melding-bezet.js';
+import { dagInNederland } from '../kalender/domain/dag-in-nederland.js';
+import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
 import { BeheerOpslag } from './adapters/database/beheer-opslag.js';
 import { InrichtingBekijken } from './application/inrichting-bekijken.js';
 import type { Beheerder } from './application/poorten.js';
-import { BeheerGeweigerd, NietGevonden, TeamsBeheren } from './application/teams-beheren.js';
+import { BeheerGeweigerd, NietGevonden } from './application/beheerhandeling.js';
+import { OndertekeningBeheren } from './application/ondertekening-beheren.js';
+import { TeamsBeheren } from './application/teams-beheren.js';
 
 // Het beheer tegen de echte database (R-023, ADR-0035), als teambeheer_<gemeente> (migratie 0027): elke wijziging laat
 // via de trigger (migratie 0026) een rij in de geschiedenis en een auditregel na met de beheerder als actor; de
@@ -480,5 +484,83 @@ describe('de inrichting bekijken als teambeheer_<gemeente> (R-050, AUD-014)', ()
     const inrichting = await bekijken().inrichting(LOTTE);
     expect(inrichting.instelling).toMatchObject({ toets: 'nooit', meldenNamensAnder: false });
     expect(inrichting.aanbieders.map((a) => a.naam).join()).not.toContain('Vlietdorp');
+  });
+});
+
+describe('wie een besluit ondertekent, als teambeheer_<gemeente> (R-074, ADR-0052)', () => {
+  const ondertekening = (d: GemeenteDatabases = databases) =>
+    new OndertekeningBeheren(new BeheerOpslag(d), () => new Date().toISOString());
+  /** Ver weg, en per run een andere dag: wat deze tests vastleggen, gaat nooit in. */
+  const straks = (erbij = 0) =>
+    dagInNederland(new Date(Date.now() + (3000 + randomInt(100_000) + erbij) * 86_400_000).toISOString());
+  const nieuw = { functie: `proeffunctie ${run}`, mandaatbesluit: 'Mandaatbesluit proef (synthetisch)' };
+  const auditVan = (actor: string) =>
+    vd
+      .selectFrom('audit')
+      .select(['handeling', 'objecttype', 'object_id', 'doel'])
+      .where('actor', '=', actor)
+      .orderBy('id')
+      .execute();
+  const eenBeheerder = (naam: string): Beheerder => ({ ...BRAM, id: id(naam) });
+
+  it('vastleggen en intrekken: de stand van nu blijft, en de geschiedenis en de audit noemen de beheerder', async () => {
+    const wie = eenBeheerder('u-ondertekening');
+    const dag = straks();
+    const nu = await leesOndertekening(vd, 'jeugd');
+
+    const na = await ondertekening().wijzig(wie, 'jeugd', { ...nieuw, ingangsdag: dag });
+    expect(na).toMatchObject({ domein: 'jeugd', nu });
+    expect(na.gepland).toContainEqual({ ...nieuw, ingangsdag: dag });
+
+    const terug = await ondertekening().trekIn(wie, 'jeugd', dag);
+    expect(terug.gepland.map((g) => g.ingangsdag)).not.toContain(dag);
+
+    const { wijzigingen } = await ondertekening().bekijken(wie, 'jeugd');
+    expect(wijzigingen.slice(0, 2)).toMatchObject([
+      { soort: 'ingetrokken', ingangsdag: dag, functie: null, door: { id: wie.id } },
+      { soort: 'vastgelegd', ingangsdag: dag, functie: nieuw.functie, door: { id: wie.id } },
+    ]);
+    expect(wijzigingen[0]?.tijdstip).toBeInstanceOf(Date);
+    const doel = { objecttype: 'ondertekening', doel: 'inrichting beheren' };
+    const genummerd = expect.stringMatching(/^jeugd\/\d+$/) as string;
+    expect(await auditVan(wie.id)).toEqual([
+      { ...doel, handeling: 'toevoegen', object_id: genummerd },
+      { ...doel, handeling: 'toevoegen', object_id: genummerd },
+      { ...doel, handeling: 'raadplegen', object_id: 'jeugd' },
+      { ...doel, handeling: 'geschiedenis raadplegen', object_id: 'jeugd' },
+    ]);
+  });
+
+  it('een dag in het verleden: geweigerd met een auditregel, en er komt niets bij', async () => {
+    const wie = eenBeheerder('u-verleden');
+    const gisteren = dagInNederland(new Date(Date.now() - 86_400_000).toISOString());
+    await expect(ondertekening().wijzig(wie, 'jeugd', { ...nieuw, ingangsdag: gisteren })).rejects.toEqual(
+      new BeheerGeweigerd('dag in het verleden'),
+    );
+    expect((await auditVan(wie.id)).map((a) => a.handeling)).toEqual(['ondertekening wijzigen geweigerd']);
+  });
+
+  it('twee keer hetzelfde tegelijk: één vastlegging, de ander hoort dat er niets verandert (LES-0015)', async () => {
+    const wie = eenBeheerder('u-tegelijk');
+    const dag = straks();
+    const uitkomsten = await Promise.allSettled(
+      [1, 2].map(() => ondertekening().wijzig(wie, 'jeugd', { ...nieuw, ingangsdag: dag })),
+    );
+    expect(uitkomsten.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+    expect(uitkomsten.flatMap((u) => (u.status === 'rejected' ? [u.reason as unknown] : []))).toEqual([
+      new BeheerGeweigerd('niets veranderd'),
+    ]);
+    await ondertekening().trekIn(wie, 'jeugd', dag);
+  });
+
+  it('Heuvelstad ziet en verandert niets van Vlietdorp (BE-S2)', async () => {
+    const dag = straks();
+    await ondertekening().wijzig(BRAM, 'jeugd', { ...nieuw, ingangsdag: dag });
+    const gezien = await ondertekening().bekijken(LOTTE, 'jeugd');
+    expect(JSON.stringify(gezien)).not.toContain(nieuw.functie);
+    await expect(ondertekening().trekIn(LOTTE, 'jeugd', dag)).rejects.toEqual(
+      new BeheerGeweigerd('geen geplande wijziging'),
+    );
+    await ondertekening().trekIn(BRAM, 'jeugd', dag);
   });
 });

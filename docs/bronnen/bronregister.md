@@ -121,6 +121,7 @@ Een bron zonder datum van verificatie geldt als niet geverifieerd.
 | B-104 | SWIFT, IBAN Registry, release 36 (SWIFT houdt voor ISO 13616 het register bij) | [kopie van de Banco de Guatemala](https://www.banguat.gob.gt/sites/default/files/banguat/publica/spagos/IBAN_Registry_June_2012_GT1.pdf); swift.com liet zich niet lezen | Release van juni 2012, niet de nieuwste | 2026-12-26 | Gelezen: de algemene opbouw en het deel over Nederland |
 | B-105 | Afdeling bestuursrechtspraak van de Raad van State 14 september 2022, het opschorten van de beslistermijn na een vraag om aanvulling | [ECLI:NL:RVS:2022:2693](https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:RVS:2022:2693) | Uitspraak van 2022-09-14 over de Awb, niet over bijstand | 2026-12-26 | Gelezen: r.o. 3 tot en met 3.3 |
 | B-106 | Mededeling van de pensioengerechtigde leeftijd in 2026 (AOW art. 7a), Stcrt. 2020, 65110 | [stcrt-2020-65110](https://zoek.officielebekendmakingen.nl/stcrt-2020-65110.html) | Mededeling van 2020-12-04, voor 2026 | 2026-12-26 | Gelezen: de bekendmaking |
+| B-107 | Baseline Informatiebeveiliging Overheid 2 (BIO2), versie 2.0 | [minbzk.github.io/Baseline-Informatiebeveiliging-Overheid](https://minbzk.github.io/Baseline-Informatiebeveiliging-Overheid/) | Versie 2.0 | 2026-12-28 | Gelezen: 5.03.01 (functiescheiding) en 8.32.01 (wijzigingsbeheer) |
 
 ## Interne bronnen
 
@@ -337,3 +338,4 @@ Niet gevonden (Copilot, 2026-10-20). In de geraadpleegde documentatie stond niet
 | B-104 | De algemene opbouw en het deel over Nederland | Het controlegetal volgt modulo 97; een Nederlands nummer is 18 tekens: NL, twee cijfers, vier letters en tien cijfers | `docs/context/inkomen/regels.md` (R-060) |
 | B-105 | R.o. 3.3 | Vraagt een bestuursorgaan om aanvulling, dan komen de dagen van de vraag tot de aanvulling bij de beslistermijn: 22 dagen van 25 november tot 17 december | `docs/context/inkomen/regels.md` (R-061, R-063) |
 | B-106 | De bekendmaking | De pensioenleeftijd in 2026 is 67 jaar | `docs/context/inkomen/regels.md` (R-062) |
+| B-107 | 5.03.01 en 8.32.01 | Conflicterende taken scheiden, en wijzigingen gecontroleerd doorvoeren. Voor welke wijziging een tweede persoon nodig is, staat er niet | R-074 in `docs/context/wmo-melding/regels.md`; ADR-0052 |

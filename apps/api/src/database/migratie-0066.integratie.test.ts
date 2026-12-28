@@ -4,6 +4,7 @@ import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configurat
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
 import * as m0066 from './migraties/0066-aanbieding-op-inrichting.js';
+import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0066 (R-028 van wmo-aanvraag en R-043 van jeugd; ADR-0037, aanvulling 2026-12-24; AUD-016): wat er bij het aanbieden gold. Een rij van vóór
@@ -92,6 +93,7 @@ const jeugd = (trx: Transaction<Schema>) =>
 describe('migratie 0066: een aanbieding legt vast wat er in de gemeente gold', () => {
   it('een rij van vóór de migratie blijft staan en krijgt niets ingevuld; up kan nog een keer en verandert niets', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      await m0117.down(trx);
       await m0066.down(trx);
       await aangebodenZonderInrichting(trx);
       for (let keer = 0; keer < 2; keer += 1) {

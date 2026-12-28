@@ -191,8 +191,10 @@ inkomensteam() { # per lid: ID van de medewerker (gecontroleerd hierboven) en ro
     shift 2
   done
   echo "insert into team (id, naam, domein) values ('inkomen', 'Team Inkomen', 'inkomen') on conflict (id) do nothing;
-    update gemeente_instelling set inkomensteam = 'inkomen', inkomen_functie = coalesce(inkomen_functie, 'teammanager Inkomen'),
-      inkomen_mandaatbesluit = coalesce(inkomen_mandaatbesluit, 'Mandaatbesluit Inkomen 2027 (synthetisch)');
+    update gemeente_instelling set inkomensteam = 'inkomen';
+    insert into ondertekening (domein, functie, mandaatbesluit)
+      select 'inkomen', 'teammanager Inkomen', 'Mandaatbesluit Inkomen 2027 (synthetisch)'
+      where not exists (select 1 from ondertekening where domein = 'inkomen');
     insert into bewaarcategorie (nummer, omschrijving, bewaartermijn_jaren, bewaartermijn_weken, grondslag, resultaat, domein) values
       ('8.1', 'Uitkering of inkomensvoorziening verstrekt', 10, null, 'Selectielijst gemeenten 2020, 8.1', 'verstrekt', 'inkomen'),
       ('8.2', 'Uitkering of inkomensvoorziening geweigerd', 5, null, 'Selectielijst gemeenten 2020, 8.2', 'afgewezen', 'inkomen'),

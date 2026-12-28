@@ -50,6 +50,7 @@ import {
   dagUitSpecificatie,
   gebruikersnaam,
   gemeenteVan,
+  geplandeOndertekeningen,
   idUitSpecificatie,
   isVanDitScenario,
   idVanTeam,
@@ -671,6 +672,33 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     };
   }
 
+  async #ondertekening(): Promise<Ondertekeningsoverzicht> {
+    const antwoord = await this.#vraag(ONDERTEKENING_WMO);
+    if (antwoord.status !== 200) throw new Error(`GET ${ONDERTEKENING_WMO}: ${antwoord.status}`);
+    return (await antwoord.json()) as Ondertekeningsoverzicht;
+  }
+
+  async ondertekenaarVanDeWmo(overDagen: number): Promise<string | null> {
+    const { nu, gepland } = await this.#ondertekening();
+    if (overDagen === 0) return nu.functie;
+    return gepland.find(({ ingangsdag }) => ingangsdag === dagInNederland(overDagen))?.functie ?? null;
+  }
+
+  async wijzigOndertekeningVanDeWmo(functie: string, overDagen: number): Promise<UitkomstBeheer> {
+    const { mandaatbesluit } = (await this.#ondertekening()).nu;
+    const ingangsdag = dagInNederland(overDagen);
+    geplandeOndertekeningen.push({ gemeente: gemeenteVan(this.#consulent), dag: ingangsdag });
+    return beheeruitkomst(
+      await this.#vraag(ONDERTEKENING_WMO, 'POST', { functie, mandaatbesluit, ingangsdag }),
+      `POST ${ONDERTEKENING_WMO}`,
+    );
+  }
+
+  async trekOndertekeningVanDeWmoIn(overDagen: number): Promise<UitkomstBeheer> {
+    const pad = `${ONDERTEKENING_WMO}/intrekken`;
+    return beheeruitkomst(await this.#vraag(pad, 'POST', { ingangsdag: dagInNederland(overDagen) }), `POST ${pad}`);
+  }
+
   async teamsVanDeGemeente(): Promise<readonly TeamVoorDeBeheerder[]> {
     const antwoord = await this.#vraag('/beheer/teams');
     if (antwoord.status !== 200) throw new Error(`GET /beheer/teams: ${antwoord.status}`);
@@ -1016,6 +1044,13 @@ async function afhandeling(antwoord: Response): Promise<UitkomstAfhandelen> {
   throw new Error(`Een correctie afhandelen: onverwacht ${antwoord.status}`);
 }
 
+const ONDERTEKENING_WMO = '/beheer/inrichting/ondertekening/wmo';
+/** Wat deze driver ervan leest (`ONDERTEKENING_VELDEN` in apps/api/src/beheer/application/ondertekening-beheren.ts). */
+interface Ondertekeningsoverzicht {
+  nu: { functie: string | null; mandaatbesluit: string | null };
+  gepland: { ingangsdag: string; functie: string | null }[];
+}
+
 /** De vaste redenen van een 422 bij het beheer (`BEHEERFOUTEN` in apps/api/src/beheer/domain/beheer.ts). */
 const BEHEERFOUTEN: readonly Beheerweigering[] = [
   'naam ongeldig',
@@ -1025,6 +1060,7 @@ const BEHEERFOUTEN: readonly Beheerweigering[] = [
   'nog werk in dit team',
   'laatste teamleider',
   'team zonder teamleider',
+  'dag in het verleden',
 ];
 
 /** 200 of 201 is gelukt; anders de weigering (R-023, BE-R2). */

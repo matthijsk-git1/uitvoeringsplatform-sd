@@ -2,6 +2,8 @@ import type { Parameterrij } from '../../inkomen/domain/parameters.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Ondertekening, Ondertekeningsrij } from '../../ondertekening/domain/ondertekening.js';
 import type { RolInTeam } from '../../autorisatie/domain/teamrollen.js';
 import type { SoortTeamwijziging } from '../domain/beheer.js';
 import type { Inrichtingswijziging } from '../domain/inrichting.js';
@@ -59,18 +61,24 @@ export interface Teamwijziging {
   readonly rol: RolInTeam | null;
 }
 
+/** Eén vastlegging van wie er ondertekent (R-074), zoals de beheerder haar terugziet. */
+export interface Ondertekeningswijziging extends Ondertekening {
+  /** null bij wat er al stond toen het platform dit ging bijhouden. */
+  readonly tijdstip: Date | null;
+  /** De beheerder die het deed, of null als het buiten de werkplek om gebeurde of er al stond. */
+  readonly door: Wie | null;
+  readonly soort: 'beginstand' | 'vastgelegd' | 'ingetrokken';
+  readonly ingangsdag: Kalenderdatum;
+}
+
 /** De instelling van de gemeente (R-007, R-029 en R-030; R-043 van jeugd). Welk team nieuwe zaken krijgt, staat bij de teams. */
 export interface Instelling {
   /** Of een collega een besluit van de Wmo toetst voordat het wordt vastgesteld (R-029). */
   readonly toets: 'altijd' | 'nooit';
   /** Of wie het verslag of het concept schreef, het besluit van de Wmo mag vaststellen (R-030). */
   readonly voorbereiderMagVaststellen: boolean;
-  /** Per domein de functie onder een besluit en het mandaatbesluit; null als de gemeente ze niet instelde. */
-  readonly ondertekening: readonly {
-    readonly domein: Domein;
-    readonly functie: string | null;
-    readonly mandaatbesluit: string | null;
-  }[];
+  /** Per domein de functie onder een besluit van vandaag en het mandaatbesluit; null als de gemeente ze niet instelde (R-074). */
+  readonly ondertekening: readonly (Ondertekening & { readonly domein: Domein })[];
   readonly meldenNamensAnder: boolean;
   /** De afzender in een bericht aan een aanbieder (R-031 van wmo-aanvraag). */
   readonly gemeentecode: string | null;
@@ -161,6 +169,17 @@ export interface Beheeropslag {
   beeindigLid(team: string, medewerker: string, rol: RolInTeam): Promise<void>;
   voegMedewerkerToe(medewerker: Pick<MedewerkerRij, 'id' | 'naam'>): Promise<void>;
   wijzigNaam(medewerker: Pick<MedewerkerRij, 'id' | 'naam'>): Promise<void>;
+  /** Een lock per domein: twee beheerders leggen niet tegelijk iets anders vast (LES-0015). */
+  vergrendelOndertekening(domein: Domein): Promise<void>;
+  /** Alle vastleggingen van dit domein (R-074); wat er geldt, volgt daaruit. */
+  ondertekeningen(domein: Domein): Promise<Ondertekeningsrij[]>;
+  /** De nieuwste vastleggingen, de laatste eerst, hoogstens `hoogstens` (migratie 0117). */
+  ondertekeningswijzigingen(domein: Domein, hoogstens: number): Promise<Ondertekeningswijziging[]>;
+  /** Hoeveel aangeboden besluiten van dit domein op een antwoord wachten, per ondertekening; geen zaken. */
+  aangebodenOndertekeningen(domein: Domein): Promise<readonly (Ondertekening & { readonly aantal: number })[]>;
+  /** De trigger legt haar vast, met het doel `inrichting beheren`. */
+  voegOndertekeningToe(domein: Domein, rij: Ondertekening & { readonly geldtVan: Kalenderdatum }): Promise<void>;
+  trekOndertekeningIn(domein: Domein, geldtVan: Kalenderdatum): Promise<void>;
   /** De inrichting van de gemeente, alleen om te lezen (AUD-014). */
   inrichting(): Promise<Inrichtingsrijen>;
   schrijfAudit(regel: AuditRegel): Promise<void>;

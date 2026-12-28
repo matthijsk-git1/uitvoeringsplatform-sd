@@ -56,3 +56,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0049](0049-betaalopdracht-en-herstel.md) | Inkomen: de betaalopdracht, het betaaljournaal en herstel | besloten |
 | [0050](0050-databaserollen-voor-inkomen.md) | Inkomen: eigen databaserollen voor het domein en voor het betaalproces | besloten |
 | [0051](0051-geschiedenis-van-de-inrichting.md) | De inrichting van een gemeente heeft een geschiedenis | besloten |
+| [0052](0052-de-gemeente-beheert-haar-inrichting.md) | De gemeente beheert zelf haar inrichting, met een ingangsdag | besloten |

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import * as m0068 from './migraties/0068-ondertekening-per-domein.js';
+import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0068 (R-043 van jeugd; AUD-030): Jeugd ondertekent met een eigen functie en een eigen mandaatbesluit. Up is herhaalbaar en zet een
@@ -50,16 +51,27 @@ async function inTerugdraaiendeTransactie(
   ).rejects.toBeInstanceOf(TerugDraaien);
 }
 
-const instelling = (trx: Transaction<Schema>) =>
-  trx
-    .selectFrom('gemeente_instelling')
-    .select(['functie', 'mandaatbesluit', 'jeugd_functie', 'jeugd_mandaatbesluit'])
-    .executeTakeFirstOrThrow();
+// De kolommen bestaan alleen nog zonder migratie 0117, die ze door de tabel `ondertekening` verving: elke test gaat eerst zo ver terug.
+interface Kolommen {
+  functie: string | null;
+  mandaatbesluit: string | null;
+  jeugd_functie: string | null;
+  jeugd_mandaatbesluit: string | null;
+}
+
+async function instelling(trx: Transaction<Schema>): Promise<Kolommen | undefined> {
+  const { rows } = await sql<Kolommen>`
+    select functie, mandaatbesluit, jeugd_functie, jeugd_mandaatbesluit from gemeente_instelling`.execute(trx);
+  return rows[0];
+}
 
 const zet = (
   trx: Transaction<Schema>,
-  waarden: Partial<Record<'jeugd_functie' | 'jeugd_mandaatbesluit', string | null>>,
-) => trx.updateTable('gemeente_instelling').set(waarden).execute();
+  { jeugd_functie, jeugd_mandaatbesluit }: Pick<Kolommen, 'jeugd_functie' | 'jeugd_mandaatbesluit'>,
+) =>
+  sql`update gemeente_instelling set jeugd_functie = ${jeugd_functie}, jeugd_mandaatbesluit = ${jeugd_mandaatbesluit}`.execute(
+    trx,
+  );
 
 async function foutVan(trx: Transaction<Schema>, opdracht: () => Promise<unknown>): Promise<string> {
   await sql`savepoint poging`.execute(trx);
@@ -77,13 +89,14 @@ describe('migratie 0068 (AUD-030)', () => {
     ['heuvelstad', 'Mandaatbesluit Jeugd Heuvelstad 2026 (synthetisch)'],
   ])('%s: Jeugd krijgt een eigen functie en mandaatbesluit, en die van de Wmo blijven', async (gemeente, mandaat) => {
     await inTerugdraaiendeTransactie(gemeente, async (trx) => {
-      const { functie, mandaatbesluit } = await instelling(trx);
+      await m0117.down(trx);
+      const voor = await instelling(trx);
       await m0068.down(trx);
       await m0068.up(trx);
 
       expect(await instelling(trx)).toEqual({
-        functie,
-        mandaatbesluit,
+        functie: voor?.functie,
+        mandaatbesluit: voor?.mandaatbesluit,
         jeugd_functie: 'teammanager Jeugd',
         jeugd_mandaatbesluit: mandaat,
       });
@@ -92,6 +105,7 @@ describe('migratie 0068 (AUD-030)', () => {
 
   it('up is herhaalbaar en vult niet in wat de gemeente leeg maakte; down mag twee keer', async () => {
     await inTerugdraaiendeTransactie('vlietdorp', async (trx) => {
+      await m0117.down(trx);
       await zet(trx, { jeugd_functie: 'afdelingshoofd (synthetisch)', jeugd_mandaatbesluit: null });
       await m0068.up(trx);
       expect(await instelling(trx)).toMatchObject({
@@ -109,10 +123,11 @@ describe('migratie 0068 (AUD-030)', () => {
 
   it('beide zijn gevuld of null, niet leeg', async () => {
     await inTerugdraaiendeTransactie('vlietdorp', async (trx) => {
-      expect(await foutVan(trx, () => zet(trx, { jeugd_functie: ' ' }))).toMatch(
+      await m0117.down(trx);
+      expect(await foutVan(trx, () => zet(trx, { jeugd_functie: ' ', jeugd_mandaatbesluit: null }))).toMatch(
         /gemeente_instelling_jeugd_functie_gevuld/,
       );
-      expect(await foutVan(trx, () => zet(trx, { jeugd_mandaatbesluit: '' }))).toMatch(
+      expect(await foutVan(trx, () => zet(trx, { jeugd_functie: null, jeugd_mandaatbesluit: '' }))).toMatch(
         /gemeente_instelling_jeugd_mandaatbesluit_gevuld/,
       );
       expect(await foutVan(trx, () => zet(trx, { jeugd_functie: null, jeugd_mandaatbesluit: null }))).toBe('');
@@ -121,7 +136,8 @@ describe('migratie 0068 (AUD-030)', () => {
 
   it('een wijziging staat in de geschiedenis van de inrichting (R-050)', async () => {
     await inTerugdraaiendeTransactie('heuvelstad', async (trx) => {
-      await zet(trx, { jeugd_functie: 'afdelingshoofd (synthetisch)' });
+      await m0117.down(trx);
+      await zet(trx, { jeugd_functie: 'afdelingshoofd (synthetisch)', jeugd_mandaatbesluit: null });
 
       const laatste = await trx
         .selectFrom('inrichting_geschiedenis')

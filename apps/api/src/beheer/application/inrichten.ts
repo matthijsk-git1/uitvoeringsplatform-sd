@@ -1,4 +1,5 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import {
   type Inrichtingsbestand,
   type Stand,
@@ -27,12 +28,25 @@ export interface Inrichtverslag extends Verschil {
 }
 
 export class Inrichten {
-  constructor(private readonly opslag: Inrichtopslag) {}
+  constructor(
+    private readonly opslag: Inrichtopslag,
+    /** Het tijdstip van nu, ISO met tijdzone. */
+    private readonly nu: () => string,
+  ) {}
 
-  ronde(gemeente: GemeenteId, bestand: Inrichtingsbestand, voerUit: boolean): Promise<Inrichtverslag> {
+  /** `ookVanDeGemeente` is voor een noodgeval: dan zet het bestand ook goed wat de gemeente zelf beheert (ADR-0052). */
+  ronde(
+    gemeente: GemeenteId,
+    bestand: Inrichtingsbestand,
+    voerUit: boolean,
+    ookVanDeGemeente = false,
+  ): Promise<Inrichtverslag> {
     if (bestand.gemeente !== gemeente) throw new Error('Het bestand is van een andere gemeente');
     return this.opslag.transactie(gemeente, !voerUit, async (t) => {
-      const verschil = vergelijk(await t.stand(), bestand);
+      const verschil = vergelijk(await t.stand(), bestand, {
+        vandaag: dagInNederland(this.nu()),
+        ookVanDeGemeente,
+      });
       const uitgevoerd = voerUit && verschil.fouten.length === 0;
       if (uitgevoerd) await t.schrijf(verschil.wijzigingen);
       return { ...verschil, uitgevoerd };

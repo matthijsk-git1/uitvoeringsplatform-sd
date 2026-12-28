@@ -25,8 +25,13 @@ export async function zetUitzonderingKlaarAlsTestgegeven(
  * geen berekening en geen betaling. De inwoner is een verzonnen persoon zonder BSN, dus geen testinwoner (LES-0011). Heeft de gemeente voor een afwijzing nog
  * geen bewaartermijn, dan komt die erbij; ze blijft staan. Geeft het ID van de aanvraag.
  */
-export async function zetOudBijstandsdossierKlaarAlsTestgegeven(gemeente: string, team: string): Promise<string> {
-  const id = uniekId('IA-oud');
+export async function zetOudBijstandsdossierKlaarAlsTestgegeven(
+  gemeente: string,
+  team: string,
+  /** Een andere naam voor een tweede dossier in dezelfde run. */
+  naam = 'IA-oud',
+): Promise<string> {
+  const id = uniekId(naam);
   const [persoon, herkomst, medewerker] = [randomUUID(), randomUUID(), 'u-testgegeven'];
   const vandaag = dagInNederland();
   // De eerste van de maand bestaat elk jaar; een maand later is bezwaar nog niet voorbij, dus sluit het dossier na drie maanden.

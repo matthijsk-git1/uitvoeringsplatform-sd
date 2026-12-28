@@ -25,7 +25,11 @@ export const scherm: Scherm = {
     });
     const dossier = await zetOudBijstandsdossierKlaarAlsTestgegeven(inkomensteamleider.gemeente, idVanTeam(TEAM));
     nummer = await zaaknummerVan(inkomensteamleider.gemeente, dossier);
-    const ander = await zetOudBijstandsdossierKlaarAlsTestgegeven(inkomensteamleider.gemeente, idVanTeam(TEAM));
+    const ander = await zetOudBijstandsdossierKlaarAlsTestgegeven(
+      inkomensteamleider.gemeente,
+      idVanTeam(TEAM),
+      'IA-oud-uitgezonderd',
+    );
     await zetUitzonderingKlaarAlsTestgegeven(inkomensteamleider.gemeente, ander, '2099-06-30');
     uitgezonderd = await zaaknummerVan(inkomensteamleider.gemeente, ander);
   },

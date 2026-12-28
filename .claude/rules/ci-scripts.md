@@ -60,7 +60,8 @@ paths:
 - `bash scripts/ci/test-volume.sh [aantal]`: vult een wegwerpgemeente met 16.000 afgeronde zaken per domein en veel open werk, en toetst
   met de gebouwde API de lijsten, de vernietigingslijst, een back-up en herstel, en of de andere gemeente doorwerkt als deze uitvalt
   (AUD-051; ADR-0006). Niet in `pnpm controle` en niet op een PR, maar elke maandag in de workflow `volume`. Duurt ruim een minuut; met
-  `160` enkele seconden. Draai hem zelf na een wijziging aan een lijst. Vereist `pnpm build`, de XSD's, curl, jq en de binaries van postgres
+  `160` ongeveer tien seconden. Geen PR laat zien dat hij breekt: draai hem zelf na een nieuwe tabel of kolom, en na een wijziging aan een lijst of aan het
+  herstel (LES-0036). Vereist `pnpm build`, de XSD's, curl, jq en de binaries van postgres
 - `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
   `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel`, `cluster:oefen-uitval` en `cluster:af`; in CI met
   `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum).

@@ -699,3 +699,36 @@ hand ophogen van postgres, Mailpit en SeaweedFS binnen de wachttijd van Dependab
   jobs `images-van-anderen`, `omgeving`, `omgeving-browser` en `cluster` zijn de toets.
 - Omkeerbaarheid: hoog. Terug zijn de oude tag en digest op drie regels en de twee uitzonderingen; dan blokkeert de scan
   weer op CVE-2026-149235.
+
+## Aanvulling (2026-12-28, uitzonderingen verlengd en opgeruimd; postgres en SeaweedFS 4.59)
+
+- [F] Op 2026-12-28 stonden er 41 uitzonderingen in `uitzonderingen-images.yaml`. Drie verlopen op 2026-12-31, 37 op
+  2027-01-02 en één op 2027-01-05. Een uitzondering geldt op haar einddatum al niet meer (middernacht UTC), en dan faalt
+  `pnpm controle` op `main` en op elke pull request.
+- [F] **Besluit van de eigenaar (Matthijs, 2026-12-28): verlengen wat nog nodig is, de rest weghalen, en postgres en
+  SeaweedFS ophogen.** Verlengen met 30 dagen, die voor de eigen images met 14 dagen.
+- [F] Vijf vervallen omdat Keycloak 26.8.4-2 de fix al heeft: guava 33.7.2-jre (CVE-2026-102554), `sqlite-libs`
+  3.34.1-13.el9_9 (CVE-2026-119373, CVE-2026-119379 en CVE-2026-119586) en glibc 2.34-290.el9_9.3 (CVE-2026-136270).
+- [F] compose en `infra/k8s` pinnen `postgres:19.0` op `sha256:a3b48114…` (op Docker Hub sinds 2026-12-22). Van de pakketten
+  in de SBOM verschillen er twee met de vorige digest: `passwd` en `login.defs`, nu 1:4.17.5-0+deb13u1. Postgres is gelijk
+  (19.0-2.pgdg13+1). CVE-2026-150246 vervalt.
+- [F] compose en `infra/k8s` pinnen SeaweedFS 4.59 (2026-12-21, `sha256:99e4fa17…`), met `golang.org/x/net` v0.65.0 en
+  busybox 1.38.0-r13. De twee uitzonderingen voor `golang.org/x/net` vervallen. In de releasenotes (GitHub, gelezen
+  2026-12-28) staat geen wijziging die als brekend is gemerkt. [A] API, herstel en vernietigen werken ongewijzigd met 4.59.
+- [F] CVE-2026-97047 in de Go-stdlib van gosu heeft in de database van Trivy nu MEDIUM. De scan kijkt naar HIGH en CRITICAL,
+  dus ook die uitzondering vervalt. Komt ze terug als HIGH, dan blokkeert ze weer en vraagt ze opnieuw akkoord.
+- [F] Er blijven 32 uitzonderingen, elk nagegaan met een scan zonder uitzonderingen:
+  - 30 voor de Go-stdlib in gosu, tot 2027-01-27: ook de nieuwste build van `postgres:19.0` heeft gosu 1.20 met Go v1.24.6;
+  - busybox in Mailpit (CVE-2026-124747), tot 2027-01-27: v1.35.1 is de nieuwste release en heeft 1.38.0-r9. SeaweedFS
+    heeft deze uitzondering niet meer nodig;
+  - glibc in de eigen images (CVE-2026-146838), tot 2027-01-11: de gepinde digest van distroless is nog de nieuwste, en
+    Debian 13 heeft geen fix (Debian-tracker, gelezen 2026-12-28).
+- [F] De scan is nagedaan met het programma uit het gepinde image van Trivy (0.77.0, gecontroleerd op de digest), database
+  van 2026-12-28 07:15 UTC. Met de 32 blijven er in de vier images 86 bevindingen met HIGH of CRITICAL over, geen ervan met
+  een fix. Het basisimage van API en BFF heeft er geen.
+- [F] Het ophogen valt voor postgres nog binnen de wachttijd van zeven dagen uit ADR-0009: de digest staat er zes dagen.
+- [F] Niet getoetst in de cloudsessie (geen Docker): de handtekening van SeaweedFS 4.59, en de omgeving en het cluster met de
+  nieuwe images. De jobs `images-van-anderen`, `omgeving`, `omgeving-browser` en `cluster` zijn de toets.
+- [Q] De 26 oudere uitzonderingen voor `pkg:golang/stdlib` hebben nog steeds geen versie in de purl (vraag van 2026-12-17).
+- Omkeerbaarheid: hoog. Terug zijn de oude digest van postgres, de oude tag en digest van SeaweedFS en de vervallen
+  uitzonderingen.

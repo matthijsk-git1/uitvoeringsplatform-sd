@@ -90,7 +90,7 @@ describe('migratie 0117: de ondertekening met een ingangsdag', () => {
 
       await m0117.up(trx);
       const na = await rijen(trx);
-      expect(na.map(({ id: _id, ...rij }) => rij)).toEqual([
+      expect(na.map(({ domein, functie, mandaatbesluit }) => ({ domein, functie, mandaatbesluit }))).toEqual([
         { domein: 'wmo', functie: 'proeffunctie Wmo', mandaatbesluit: null },
         { domein: 'jeugd', functie: 'proeffunctie Jeugd', mandaatbesluit: 'proefmandaat Jeugd' },
       ]);

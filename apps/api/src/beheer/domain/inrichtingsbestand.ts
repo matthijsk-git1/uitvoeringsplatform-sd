@@ -1,4 +1,5 @@
 import { DOMEINEN, type Domein } from '../../autorisatie/domain/doelomschrijving.js';
+import { geldendOp as productOp, periodenUit, type Productrij } from '../../berichtenverkeer/domain/aanbod.js';
 import {
   blijftGelden,
   invoerfouten,
@@ -9,12 +10,14 @@ import {
 import { INKOMENSRESULTATEN, type Inkomensresultaat } from '../../inkomen/domain/bewaring.js';
 import { PARAMETERS, type Parameterrij } from '../../inkomen/domain/parameters.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { zoekvorm } from './aanbod-wijzigen.js';
 import { geldendOp, isZelfdeOndertekening, type Ondertekeningsrij } from '../../ondertekening/domain/ondertekening.js';
 
 // R-050 Een gemeente inrichten uit een bestand (docs/context/wmo-melding/regels.md; ADR-0051, aanvulling 2026-12-25, AUD-050; akkoord van
 // Matthijs op 2026-12-25). Eigen productregel [P]. Hier staat wat er aan het bestand niet klopt (`fouten`) en wat er zou veranderen
-// (`vergelijk`). Er gaat nooit iets weg: wat niet in het bestand staat, blijft staan en komt in het verslag. Wat de gemeente zelf beheert, nu de
-// ondertekening (R-074; ADR-0052), vult het bestand alleen als er nog niets staat.
+// (`vergelijk`). Er gaat nooit iets weg: wat niet in het bestand staat, blijft staan en komt in het verslag. Wat de gemeente zelf beheert, vult het
+// bestand alleen als er nog niets staat: de ondertekening (R-074), het aanbod (R-075), de naam van een team en het team voor nieuwe zaken (R-023);
+// ADR-0052.
 
 /** Wie voor een domein nieuwe zaken krijgt en wie er ondertekent. */
 export interface Domeininstelling {
@@ -91,14 +94,18 @@ export const SLEUTELS = {
 
 export type Tabel = keyof typeof SLEUTELS;
 export const TABELLEN = Object.keys(SLEUTELS) as readonly Tabel[];
+/** De tabellen die alleen groeien, met een ingangsdag per rij (migratie 0119). */
+export type Producttabel = 'voorziening_product' | 'jeugdproduct';
+const isProducttabel = (tabel: Tabel): tabel is Producttabel =>
+  tabel === 'voorziening_product' || tabel === 'jeugdproduct';
 
 /** De kolommen die het bestand vult; een test houdt ze gelijk aan `rijenUit`, en `scripts/ci/test-inrichten.sh` aan de database. */
 export const KOLOMMEN: Readonly<Record<Tabel, readonly string[]>> = {
   team: ['id', 'naam', 'domein'],
   aanbieder: ['id', 'naam', 'agb_code', 'laatste_dag'],
   voorziening: ['id', 'naam'],
-  voorziening_product: ['voorziening', 'aanbieder', 'categorie', 'code', 'laatste_dag'],
-  jeugdproduct: ['voorziening', 'aanbieder', 'categorie', 'code', 'laatste_dag'],
+  voorziening_product: ['voorziening', 'aanbieder', 'categorie', 'code', 'geldt_van', 'laatste_dag'],
+  jeugdproduct: ['voorziening', 'aanbieder', 'categorie', 'code', 'geldt_van', 'laatste_dag'],
   gemeente_instelling: [
     'gemeentecode',
     'toets',
@@ -129,7 +136,9 @@ export interface GeldendeVerdeelregel {
 
 /** Wat er nu in de database van de gemeente staat. */
 export interface Stand {
-  readonly rijen: Readonly<Record<Tabel, readonly Rij[]>>;
+  readonly rijen: Readonly<Record<Exclude<Tabel, Producttabel>, readonly Rij[]>>;
+  /** Alles wat er over de producten is vastgelegd, ook wat nog moet ingaan (R-075); `object` is de sleutel uit `SLEUTELS`. */
+  readonly producten: readonly (Productrij & { readonly tabel: Producttabel; readonly object: string })[];
   readonly verdeelregels: readonly GeldendeVerdeelregel[];
   /** De bedragen en percentages van Inkomen, ook de landelijke (ADR-0048). */
   readonly parameters: readonly Parameterrij[];
@@ -184,6 +193,8 @@ export function rijenUit(bestand: Inrichtingsbestand): Readonly<Record<Tabel, re
     aanbieder: p.aanbieder,
     categorie: p.categorie,
     code: p.code,
+    // Zonder ingangsdag geldt een product vanaf het begin.
+    geldt_van: null,
     laatste_dag: p.laatsteDag,
   });
   return {
@@ -360,7 +371,7 @@ const parametertoevoeging = (p: Parameterinvoer): Wijziging =>
     bron: p.bron,
   });
 
-/** Wat de database niet toestaat, omdat er al iets staat dat nooit verandert of niet weggaat. */
+/** Wat niet kan, omdat er al iets staat dat nooit verandert, niet weggaat of dezelfde naam heeft. */
 function botsingen(stand: Stand, bestand: Inrichtingsbestand): string[] {
   const uit: string[] = [];
   for (const t of bestand.teams) {
@@ -373,6 +384,13 @@ function botsingen(stand: Stand, bestand: Inrichtingsbestand): string[] {
     const ander = stand.rijen.aanbieder.find((r) => r.agb_code === a.agbCode && r.id !== a.id);
     if (ander !== undefined)
       uit.push(`aanbieder ${a.id}: AGB-code ${a.agbCode} hoort al bij aanbieder ${String(ander.id)}`);
+  }
+  // De gemeente kan de voorziening zelf al hebben toegevoegd (R-075): twee met dezelfde naam kan een inwoner niet uit elkaar houden.
+  const { voorziening } = stand.rijen;
+  for (const v of bestand.voorzieningen) {
+    const ander = voorziening.find((r) => r.id !== v.id && zoekvorm(String(r.naam)) === zoekvorm(v.naam));
+    if (ander !== undefined && !voorziening.some((r) => r.id === v.id))
+      uit.push(`voorziening ${v.id}: de naam ${v.naam} hoort al bij voorziening ${String(ander.id)}`);
   }
   for (const c of bestand.bewaarcategorieen) {
     const ander = stand.rijen.bewaarcategorie.find(
@@ -390,12 +408,118 @@ function botsingen(stand: Stand, bestand: Inrichtingsbestand): string[] {
   return uit;
 }
 
+type Deel = Omit<Verschil, 'fouten'>;
+const alleen = (bron: Rij, kolommen: readonly string[]): Rij =>
+  Object.fromEntries(kolommen.map((kolom) => [kolom, bron[kolom] ?? null]));
+
+/** De kolommen die de gemeente zelf beheert. Een AGB-code niet: die staat voor de gemeente vast, dus een fout erin verbetert alleen het bestand. */
+const VAN_DE_GEMEENTE: Readonly<Record<string, readonly string[]>> = {
+  team: ['naam'],
+  aanbieder: ['naam', 'laatste_dag'],
+  voorziening: ['naam'],
+  gemeente_instelling: ['wmo_team', 'jeugdteam', 'inkomensteam'],
+};
+
+/** R-050: een tabel waarvan elke rij uit het bestand hoogstens één keer in de database staat. */
+function tabelverschil(
+  tabel: Exclude<Tabel, Producttabel>,
+  stand: Stand,
+  gewenst: readonly Rij[],
+  { ookVanDeGemeente }: Uitgangspunt,
+): Deel {
+  const wijzigingen: Wijziging[] = [];
+  const vanDeGemeente: Afwijking[] = [];
+  let ongewijzigd = 0;
+  const nu = new Map(stand.rijen[tabel].map((rij) => [objectVan(tabel, rij), rij]));
+  // Zonder instelling is de gemeente nog nooit ingericht: de naam van het standaardteam komt dan van migratie 0004.
+  const laatStaan = !ookVanDeGemeente && stand.rijen.gemeente_instelling.length > 0;
+  for (const rij of gewenst) {
+    const object = objectVan(tabel, rij);
+    const staand = nu.get(object);
+    nu.delete(object);
+    if (staand === undefined) {
+      wijzigingen.push(toevoegen(tabel, object, rij));
+      continue;
+    }
+    // Welk team nieuwe zaken krijgt, kiest de gemeente. Of ze een domein gebruikt, niet: dan is het team leeg, nu of in het bestand.
+    const isEigen = (kolom: string) =>
+      laatStaan &&
+      VAN_DE_GEMEENTE[tabel]?.includes(kolom) === true &&
+      (tabel !== 'gemeente_instelling' || (staand[kolom] !== null && rij[kolom] !== null));
+    const anders = Object.keys(rij).filter((kolom) => rij[kolom] !== staand[kolom]);
+    const eigen = anders.filter(isEigen);
+    const over = anders.filter((kolom) => !eigen.includes(kolom));
+    if (anders.length === 0) ongewijzigd += 1;
+    if (eigen.length > 0) {
+      vanDeGemeente.push({ tabel, object, nu: alleen(staand, eigen), bestand: alleen(rij, eigen) });
+    }
+    if (over.length > 0) {
+      const sleutel = alleen(rij, SLEUTELS[tabel]);
+      wijzigingen.push({
+        soort: 'wijzigen',
+        tabel,
+        object,
+        waarden: alleen(rij, over),
+        was: alleen(staand, over),
+        sleutel,
+      });
+    }
+  }
+  return { wijzigingen, ongewijzigd, blijft: [...nu.keys()].map((object) => ({ tabel, object })), vanDeGemeente };
+}
+
+/** R-075: een product verandert nooit. In een noodgeval komt er een rij bij die vandaag ingaat; wat er later ingaat, blijft gepland. */
+function productverschil(
+  tabel: Producttabel,
+  stand: Stand,
+  gewenst: readonly Rij[],
+  { vandaag, ookVanDeGemeente }: Uitgangspunt,
+): Deel & Pick<Verschil, 'fouten'> {
+  const wijzigingen: Wijziging[] = [];
+  const vanDeGemeente: Afwijking[] = [];
+  const fouten: string[] = [];
+  let ongewijzigd = 0;
+  const rijen = stand.producten.filter((p) => p.tabel === tabel);
+  for (const rij of gewenst) {
+    const object = objectVan(tabel, rij);
+    const vastgelegd = rijen.filter((p) => p.object === object);
+    if (vastgelegd.length === 0) {
+      wijzigingen.push(toevoegen(tabel, object, rij));
+      continue;
+    }
+    const geldend = productOp(periodenUit(vastgelegd), vandaag);
+    const nu: Rij = {
+      aanbieder: geldend?.aanbieder ?? null,
+      categorie: geldend?.categorie ?? null,
+      code: geldend?.code ?? null,
+      laatste_dag: geldend?.laatsteDag ?? null,
+    };
+    const anders = Object.keys(nu).filter((kolom) => rij[kolom] !== nu[kolom]);
+    const laatsteDag = rij['laatste_dag'];
+    if (anders.length === 0) ongewijzigd += 1;
+    else if (!ookVanDeGemeente) {
+      vanDeGemeente.push({ tabel, object, nu: alleen(nu, anders), bestand: alleen(rij, anders) });
+    } else if (typeof laatsteDag === 'string' && laatsteDag < vandaag) {
+      fouten.push(`${tabel} ${object}: de laatste dag ${laatsteDag} is voorbij, en het product zou vandaag ingaan`);
+    } else wijzigingen.push(toevoegen(tabel, object, { ...rij, geldt_van: vandaag }));
+  }
+  const inBestand = new Set(gewenst.map((rij) => objectVan(tabel, rij)));
+  const blijft = [...new Set(rijen.map((p) => p.object))].filter((object) => !inBestand.has(object));
+  return {
+    wijzigingen,
+    ongewijzigd,
+    blijft: blijft.map((object) => ({ tabel, object })),
+    vanDeGemeente,
+    fouten,
+  };
+}
+
 /** R-074: per domein de ondertekening uit het bestand, naast wat de gemeente vastlegde. */
 function ondertekeningsverschil(
   stand: Stand,
   bestand: Inrichtingsbestand,
   { vandaag, ookVanDeGemeente }: Uitgangspunt,
-): Pick<Verschil, 'wijzigingen' | 'ongewijzigd' | 'blijft' | 'vanDeGemeente'> {
+): Deel {
   const wijzigingen: Wijziging[] = [];
   const blijft: { tabel: string; object: string }[] = [];
   const vanDeGemeente: Afwijking[] = [];
@@ -414,8 +538,12 @@ function ondertekeningsverschil(
       wijzigingen.push(toevoegen('ondertekening', domein, { domein, geldt_van: vandaag, ...gewenst }));
     } else {
       const anders = (['functie', 'mandaatbesluit'] as const).filter((k) => nu[k] !== gewenst[k]);
-      const alleen = (bron: Rij): Rij => Object.fromEntries(anders.map((k) => [k, bron[k] ?? null]));
-      vanDeGemeente.push({ tabel: 'ondertekening', object: domein, nu: alleen({ ...nu }), bestand: alleen(gewenst) });
+      vanDeGemeente.push({
+        tabel: 'ondertekening',
+        object: domein,
+        nu: alleen({ ...nu }, anders),
+        bestand: alleen(gewenst, anders),
+      });
     }
   }
   return { wijzigingen, ongewijzigd, blijft, vanDeGemeente };
@@ -425,36 +553,19 @@ function ondertekeningsverschil(
 export function vergelijk(stand: Stand, bestand: Inrichtingsbestand, uitgangspunt: Uitgangspunt): Verschil {
   const wijzigingen: Wijziging[] = [];
   const blijft: { tabel: string; object: string }[] = [];
+  const vanDeGemeente: Afwijking[] = [];
+  const fouten = botsingen(stand, bestand);
   let ongewijzigd = 0;
   const gewenst = rijenUit(bestand);
   for (const tabel of TABELLEN) {
-    const nu = new Map(stand.rijen[tabel].map((rij) => [objectVan(tabel, rij), rij]));
-    for (const rij of gewenst[tabel]) {
-      const object = objectVan(tabel, rij);
-      const staand = nu.get(object);
-      nu.delete(object);
-      if (staand === undefined) {
-        wijzigingen.push(toevoegen(tabel, object, rij));
-        continue;
-      }
-      const anders = Object.keys(rij).filter((kolom) => rij[kolom] !== staand[kolom]);
-      if (anders.length === 0) {
-        ongewijzigd += 1;
-        continue;
-      }
-      const uit = (bron: Rij, kolommen: readonly string[]): Rij =>
-        Object.fromEntries(kolommen.map((kolom) => [kolom, bron[kolom] ?? null]));
-      const sleutel = uit(rij, SLEUTELS[tabel]);
-      wijzigingen.push({
-        soort: 'wijzigen',
-        tabel,
-        object,
-        waarden: uit(rij, anders),
-        was: uit(staand, anders),
-        sleutel,
-      });
-    }
-    for (const object of nu.keys()) blijft.push({ tabel, object });
+    const deel = isProducttabel(tabel)
+      ? productverschil(tabel, stand, gewenst[tabel], uitgangspunt)
+      : { ...tabelverschil(tabel, stand, gewenst[tabel], uitgangspunt), fouten: [] };
+    wijzigingen.push(...deel.wijzigingen);
+    blijft.push(...deel.blijft);
+    vanDeGemeente.push(...deel.vanDeGemeente);
+    fouten.push(...deel.fouten);
+    ongewijzigd += deel.ongewijzigd;
   }
   for (const regel of bestand.verdeelregels) {
     const nu = stand.verdeelregels.find((r) => r.team === regel.team);
@@ -481,7 +592,7 @@ export function vergelijk(stand: Stand, bestand: Inrichtingsbestand, uitgangspun
     wijzigingen: [...wijzigingen, ...ondertekening.wijzigingen],
     ongewijzigd: ongewijzigd + ondertekening.ongewijzigd,
     blijft: [...blijft, ...ondertekening.blijft],
-    vanDeGemeente: ondertekening.vanDeGemeente,
-    fouten: botsingen(stand, bestand),
+    vanDeGemeente: [...vanDeGemeente, ...ondertekening.vanDeGemeente],
+    fouten,
   };
 }

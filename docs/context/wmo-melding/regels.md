@@ -1271,7 +1271,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Elke wijziging staat in de geschiedenis van de inrichting en in de audit (R-050). Kijken geeft de auditregels `raadplegen` en `geschiedenis raadplegen` op
     het aanbod. Een weigering heet zoals de handeling, met `geweigerd` erachter.
   - Het commando `inrichten` voegt toe wat er nog niet is. Is een aanbieder, voorziening of product anders dan in het bestand, dan blijft het staan en komt het
-    verschil in het verslag (GC-265). Alleen met de vlag voor een noodgeval wijzigt het commando het toch, vanaf vandaag.
+    verschil in het verslag (GC-265). Alleen met de vlag voor een noodgeval wijzigt het commando het toch, vanaf vandaag. Een verkeerde AGB-code kan de
+    gemeente niet zelf verbeteren: dat doet het bestand, zonder die vlag. Heeft de gemeente al een voorziening met dezelfde naam, dan verandert er niets.
 - Open vragen:
   - [Q] Mag een besluit naar een andere aanbieder gaan dan de inwoner verwachtte, en moet de beschikking hem noemen? Jurist.
   - [Q] Een aanbieder die failliet gaat, kan niet met een dag in het verleden stoppen. Wat gebeurt er met lopende hulp?

@@ -8,7 +8,8 @@
 #      tabel of kolom deze controle falen, tot ook het bestand haar kent. Elke wijziging staat in de geschiedenis en in de audit;
 #   5. nog een keer: niets te doen;
 #   6. een gewijzigd bestand: wijzigt en voegt toe, en wat er niet meer in staat blijft staan;
-#   7. wat de gemeente zelf beheert, blijft staan en komt in het verslag; alleen met een eigen vlag wijzigt het toch (R-074, ADR-0052);
+#   7. wat de gemeente zelf beheert (de ondertekening, het aanbod, de naam van een team en het team voor nieuwe zaken), blijft staan en komt in het
+#      verslag; alleen met een eigen vlag wijzigt het toch (R-074, R-075, ADR-0052);
 #   8. iets wat nooit verandert, of een fout van de database halverwege: uitgang 1, en niets veranderd;
 #   9. een schema dat achterloopt, een onbekende gemeente en een bestand dat er niet is: uitgang 1 of 2, en niets veranderd;
 #  10. de landelijke bedragen van Inkomen met het commando `normen` (ADR-0048): een proef, uitvoeren, nog een keer, en een correctie;
@@ -121,6 +122,8 @@ bevat "alles is toegevoegd; het standaardteam bestond al" "klaar: toegevoegd 24,
 ontbreekt=""
 for tabel in $(tabellen); do
   for kolom in $(sql_proef "select attname from pg_attribute where attrelid = '$tabel'::regclass and attnum > 0 and not attisdropped"); do
+    # Een product uit het bestand geldt vanaf het begin: het heeft nooit een ingangsdag (R-075).
+    case "$tabel.$kolom" in voorziening_product.geldt_van | jeugdproduct.geldt_van) continue ;; esac
     if [ "$(sql_proef "select count(\"$kolom\") > 0 from $tabel")" != t ]; then ontbreekt="$ontbreekt $tabel.$kolom"; fi
   done
 done
@@ -143,22 +146,43 @@ bevat "wijzigt de toets" 'gewijzigd gemeente_instelling gemeente_instelling: toe
 bevat "een andere verdeelregel is een nieuwe versie" 'toegevoegd verdeelregel verdeelregel-standaard/2: '
 bevat "een voorziening die er niet meer in staat, blijft" "staat niet in het bestand en blijft staan: voorziening begeleiding"
 geval "de voorziening staat er nog, met haar product" \
-  "$(sql_proef "select count(*) from voorziening join voorziening_product on voorziening = id where id = 'begeleiding'")" 1
+  "$(sql_proef "select count(*) from voorziening v join voorziening_product p on p.voorziening = v.id where v.id = 'begeleiding'")" 1
 geval "de eerste versie van de verdeelregel staat er nog" "$(sql_proef "select count(*) from verdeelregel where team = 'standaard'")" 2
 
 echo "Wat de gemeente zelf beheert:"
 sql_proef "insert into ondertekening (domein, functie, mandaatbesluit) values ('wmo', 'afdelingsmanager Zorg', 'Mandaatbesluit van de gemeente')"
+sql_proef "insert into voorziening_product (voorziening, aanbieder, categorie, code, geldt_van)
+  select voorziening, aanbieder, categorie, 'PH02', (now() at time zone 'Europe/Amsterdam')::date from voorziening_product
+  where voorziening = 'hulp-bij-het-huishouden'"
+sql_proef "update aanbieder set naam = 'Zorg Polderveen' where id = 'aanbieder-polderveen'"
+sql_proef "insert into team (id, naam, domein) values ('wijkteam', 'Wijkteam', 'wmo')"
+sql_proef "update team set naam = 'Team Zorg' where id = 'standaard'"
+sql_proef "update gemeente_instelling set wmo_team = 'wijkteam'"
+aanbod() { sql_proef "select (select code || ' ' || (geldt_van is null)::text from voorziening_product where voorziening = 'hulp-bij-het-huishouden' order by id desc limit 1)
+  || ' ' || (select count(*) from voorziening_product where voorziening = 'hulp-bij-het-huishouden')
+  || ' ' || (select naam from aanbieder where id = 'aanbieder-polderveen') || ', ' || (select naam from team where id = 'standaard')
+  || ', ' || (select wmo_team from gemeente_instelling)"; }
 ondertekent() { sql_proef "select functie || ' ' || count(*) over () from ondertekening where domein = 'wmo' order by geldt_van desc, id desc limit 1"; }
 daarna=$(alles)
 richt_in 0 polderveen "$map/later.json" --voer-uit
 bevat "het verslag noemt het verschil" 'beheert de gemeente zelf en blijft staan: ondertekening wmo: functie "afdelingsmanager Zorg", in het bestand "'
-geval "de ondertekening van de gemeente blijft staan" "$(alles)" "$daarna"
+bevat "het verslag noemt het product" 'blijft staan: voorziening_product hulp-bij-het-huishouden: code "PH02", in het bestand "PH01", laatste_dag leeg, in het bestand "2030-12-31"'
+bevat "het verslag noemt de aanbieder" 'blijft staan: aanbieder aanbieder-polderveen: naam "Zorg Polderveen", in het bestand "'
+bevat "het verslag noemt het team" 'blijft staan: team standaard: naam "Team Zorg", in het bestand "Team Wmo Polderveen"'
+bevat "het verslag noemt het team voor nieuwe zaken" 'blijft staan: gemeente_instelling gemeente_instelling: wmo_team "wijkteam", in het bestand "standaard"'
+bevat "vijf verschillen" "van de gemeente zelf 5"
+geval "wat de gemeente zelf beheert, blijft staan" "$(alles)" "$daarna"
 richt_in 0 polderveen "$map/later.json" --ook-wat-de-gemeente-beheert
 bevat "de proef met de vlag voor een noodgeval" "zou toevoegen ondertekening wmo: "
+bevat "ook het product" "zou toevoegen voorziening_product hulp-bij-het-huishouden: "
 geval "na die proef is niets veranderd" "$(alles)" "$daarna"
 richt_in 0 polderveen "$map/later.json" --voer-uit --ook-wat-de-gemeente-beheert
 geval "met de vlag tekent de functie uit het bestand; wat er stond, staat er nog" "$(ondertekent)" \
   "$(node -p "JSON.parse(require('node:fs').readFileSync('$voorbeeld', 'utf8')).instelling.wmo.functie") 3"
+geval "met de vlag gelden het aanbod en de teams uit het bestand; de twee eerdere producten staan er nog" "$(aanbod)" \
+  "PH01 false 3 Aanbieder Polderveen (synthetisch), Team Wmo Polderveen, standaard"
+richt_in 0 polderveen "$map/later.json" --voer-uit
+bevat "daarna is er geen verschil meer" "van de gemeente zelf 0"
 
 echo "Wat niet kan:"
 daarna=$(alles)

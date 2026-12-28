@@ -124,7 +124,7 @@ const bestaat = (stand: Aanbodstand, van: Productvan): boolean =>
     ? stand.voorzieningen.some((v) => v.id === van.voorziening)
     : stand.aanbieders.some((a) => a.id === van.aanbieder);
 
-const zoekvorm = (naam: string) => naam.toLocaleLowerCase('nl');
+export const zoekvorm = (naam: string) => naam.toLocaleLowerCase('nl');
 
 /** Een andere voorziening met deze naam: een inwoner kan ze dan niet uit elkaar houden. */
 const naamBestaat = (stand: Aanbodstand, naam: string, behalve?: string): boolean =>

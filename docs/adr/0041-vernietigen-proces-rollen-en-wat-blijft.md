@@ -275,7 +275,10 @@ het alleen wat het zou doen.
 - Afgewezen: `vernietigingsoordeel` uitbreiden met een domein en de rijen per rol afschermen. Dan rust de scheiding op een filter in plaats van op een recht.
 - Het bestaande commando doet beide domeinen in één run, elk in een eigen ronde. Een fout in het ene domein houdt het andere niet tegen; het commando eindigt dan met een fout.
 - De draagkracht van keuze 4 verandert alleen via de databasefunctie `draagkracht_zonder_dossier` (migratie 0114). Die weigert zonder verklaring van vernietiging, en geeft geen bedrag terug.
-- Gebouwd in vier stappen: de lijst en het akkoord in de API (2026-12-27); het commando (2026-12-27); het herstel, het register en het cluster (2026-12-27); het scherm.
+- Gebouwd in vier stappen: de lijst en het akkoord in de API (2026-12-27); het commando (2026-12-27); het herstel, het register en het cluster (2026-12-27); het scherm (2026-12-28).
+- Het scherm toont alleen vaste velden, zonder link naar het dossier: de teamleider ziet de inhoud niet (keuze 1). Bij een akkoord staat wat er weggaat, en het vakje over bezwaar en beroep staat nooit vooraf aan.
+- De specificatie `bijzondere-bijstand-vernietigen.feature` heeft vier scenario's; het akkoord loopt ook via de browser en in het cluster. Ze gebruikt een afwijzing van zes jaar geleden. Een toekenning
+  met een berekening en een betaling vernietigen de integratietests en `oefen-herstel.sh`.
 - Het herstel (optie 5A) bewaart ook `inkomensvernietigingsoordeel` en vernietigt per domein opnieuw: eerst de Wmo, dan Inkomen, met dezelfde opdrachten als het commando. Een dossier van Inkomen gaat dus weer
   weg met zijn betaling, zijn persoon en zijn draagkracht. `test-herstel-schema.sh` (geval 7b), `test-herstel-register.sh` (deel 8) en `oefen-herstel.sh` toetsen het.
 - Omkeerbaarheid: het ontwerp is te veranderen; een uitgevoerde vernietiging niet. Voor gebruik met echte gegevens bevestigen een archivaris (A1, A2, A5, A6), een jurist (A4) en een privacyfunctionaris (P4).

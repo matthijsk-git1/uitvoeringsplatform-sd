@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { BeheerInkomenstestgegevens, type Inkomensrol } from '../../dsl/poorten-inkomen.ts';
 import { dagInNederland, gemeentecode, idVanTeam, legTeamVast, legVast, teamnaam, uniekId } from '../context.ts';
 import { auditregelsVan } from './jeugdtestgegevens.ts';
+import { bestaatBijstandsdossier, zetOudBijstandsdossierKlaarAlsTestgegeven } from './oud-bijstandsdossier.ts';
 import { alsBeheerder, geefMedewerkerEenNaamAlsTestgegeven, medewerkerId } from './testgegevens-via-de-database.ts';
 
 // Testgegevens van Inkomen (ADR-0016; bijzondere-bijstand-aanvragen.feature), als beheerrol, zoals de testgegevens van de Wmo en Jeugd.
@@ -63,28 +64,17 @@ export async function laatAanvragenVoorBijstandToeAlsTestgegeven(gemeente: strin
     .execute();
 }
 
-/**
- * Een team van Inkomen van deze run met een teamleider en consulenten, en twee aanvragen voor bijzondere bijstand die nog aan niemand zijn
- * toegewezen (R-060 en R-072), voor de toegankelijkheidscheck van de werkplek: één buiten de route met een document en berichten via het portaal, en
- * één in de route zonder document, per post. De inwoner is een verzonnen persoon zonder BSN. Als beheerrol in één transactie, met vaste datums en
- * zonder auditregel, zoals `zetJeugdaanvraagKlaarAlsTestgegeven`; het document heeft geen inhoud in de objectopslag. Geeft de ID's.
- */
-export async function zetBijstandsaanvragenKlaarAlsTestgegeven(
+/** Een team van Inkomen van deze run met deze leden, voor de toegankelijkheidscheck van de werkplek (LES-0011). Geeft het ID. */
+export async function zetInkomensteamKlaarAlsTestgegeven(
   team: string,
   gemeente: string,
   leden: Readonly<Record<string, Inkomensrol>>,
-): Promise<{ readonly buitenDeRoute: string; readonly inDeRoute: string }> {
+): Promise<string> {
   legTeamVast(team, gemeente);
   const id = idVanTeam(team);
-  const buitenDeRoute = uniekId('IA-axe-buiten');
-  const inDeRoute = uniekId('IA-axe-in');
-  const [herkomst, persoon, document] = [randomUUID(), randomUUID(), randomUUID()];
   const teamleden = await Promise.all(
     Object.entries(leden).map(async ([naam, rol]) => ({ team: id, medewerker: await medewerkerId(naam), rol })),
   );
-  const op = '2026-11-02T09:15:00.000Z';
-  const dag = '2026-11-02';
-  const feit = { bedrag: null, getoonde_grens: null, leefvorm: null, geldt_vanaf: dag };
   await alsBeheerder(gemeentecode(gemeente))
     .transaction()
     .execute(async (trx) => {
@@ -93,6 +83,32 @@ export async function zetBijstandsaanvragenKlaarAlsTestgegeven(
         .values({ id, naam: teamnaam(team), domein: 'inkomen' })
         .execute();
       await trx.insertInto('teamlid').values(teamleden).execute();
+    });
+  for (const naam of Object.keys(leden)) await geefMedewerkerEenNaamAlsTestgegeven(naam, `${naam} Synthetisch`);
+  return id;
+}
+
+/**
+ * Een team van Inkomen van deze run met een teamleider en consulenten, en twee aanvragen voor bijzondere bijstand die nog aan niemand zijn
+ * toegewezen (R-060 en R-072), voor de toegankelijkheidscheck van de werkplek: één buiten de route met een document en berichten via het portaal, en
+ * één in de route zonder document, per post. De inwoner is een verzonnen persoon zonder BSN. De aanvragen als beheerrol in één transactie, met vaste datums en
+ * zonder auditregel, zoals `zetJeugdaanvraagKlaarAlsTestgegeven`; het document heeft geen inhoud in de objectopslag. Geeft de ID's.
+ */
+export async function zetBijstandsaanvragenKlaarAlsTestgegeven(
+  team: string,
+  gemeente: string,
+  leden: Readonly<Record<string, Inkomensrol>>,
+): Promise<{ readonly buitenDeRoute: string; readonly inDeRoute: string }> {
+  const id = await zetInkomensteamKlaarAlsTestgegeven(team, gemeente, leden);
+  const buitenDeRoute = uniekId('IA-axe-buiten');
+  const inDeRoute = uniekId('IA-axe-in');
+  const [herkomst, persoon, document] = [randomUUID(), randomUUID(), randomUUID()];
+  const op = '2026-11-02T09:15:00.000Z';
+  const dag = '2026-11-02';
+  const feit = { bedrag: null, getoonde_grens: null, leefvorm: null, geldt_vanaf: dag };
+  await alsBeheerder(gemeentecode(gemeente))
+    .transaction()
+    .execute(async (trx) => {
       await trx.insertInto('herkomst').values({ id: herkomst, soort: 'invoer' }).execute();
       await trx
         .insertInto('persoon')
@@ -160,7 +176,6 @@ export async function zetBijstandsaanvragenKlaarAlsTestgegeven(
         })
         .execute();
     });
-  for (const naam of Object.keys(leden)) await geefMedewerkerEenNaamAlsTestgegeven(naam, `${naam} Synthetisch`);
   return { buitenDeRoute, inDeRoute };
 }
 
@@ -221,6 +236,14 @@ export class BeheerInkomenstestgegevensViaDeDatabase extends BeheerInkomenstestg
 
   laatTermijnVoorbijgaan(gemeente: string, aanvraag: string): Promise<void> {
     return vraagOmStukkenAlsTestgegeven(gemeente, aanvraag, ['bewijs van inkomen'], true);
+  }
+
+  dossierVanZesJaarGeleden(gemeente: string): Promise<string> {
+    return zetOudBijstandsdossierKlaarAlsTestgegeven(gemeente, INKOMENSTEAM);
+  }
+
+  bestaatDossier(gemeente: string, aanvraag: string): Promise<boolean> {
+    return bestaatBijstandsdossier(gemeente, aanvraag);
   }
 
   auditOver(gemeente: string, aanvraag: string, wie: string) {

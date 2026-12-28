@@ -1,5 +1,5 @@
 import { Given, Then, When } from '@cucumber/cucumber';
-import { contain, Ensure, equals, includes, isFalse, isTrue } from '@serenity-js/assertions';
+import { contain, Ensure, equals, includes, isFalse, isTrue, startsWith } from '@serenity-js/assertions';
 import { actorCalled } from '@serenity-js/core';
 import {
   AantalBesluitenVanDeRaad,
@@ -30,15 +30,26 @@ import {
   OntvangenStukken,
   OntvangstVanBijstandIsVandaag,
   PakBijstandsaanvraagOp,
+  AkkoordZonderBezwaarNaTeGaan,
+  AuditOverHetOudeDossier,
+  DeVerklaringVanHetOudeDossier,
+  GeefAkkoordOpVernietigenVanBijstand,
+  HetAntwoordOpDeVernietigingslijstVanBijstand,
+  HetOudeDossierBestaatNog,
+  StandOpDeVernietigingslijst,
+  HetVernietigenLietHetStaanOm,
+  LegEenOudBijstandsdossierVast,
+  VernietigHetOudeBijstandsdossier,
   VervolgInDeBevestiging,
   VoegBesluitVanDeRaadToe,
   VraagBijstandAan,
   VraagOmStukken,
   ZetInHetTeamVanInkomen,
 } from '../dsl/inkomen.ts';
+import { IdVanMedewerker } from '../dsl/archief.ts';
 import { TESTBEHEER, TIMEOUT_PER_INLOG_MS } from './serenity.ts';
 
-// Stappen voor bijzondere-bijstand-*.feature (R-060 tot en met R-063, R-068 en R-072 van inkomen). De inwoners uit de achtergrond staan in
+// Stappen voor bijzondere-bijstand-*.feature (R-060 tot en met R-063, R-068, R-072 en R-073 van inkomen). De inwoners uit de achtergrond staan in
 // melden.stappen.ts. Alleen de DSL; geen HTTP, browser of database. Een scenario gaat over één aanvraag.
 
 const testbeheer = () => actorCalled(TESTBEHEER);
@@ -238,4 +249,64 @@ Then('ziet {string} bij de aanvraag bijzondere bijstand nog geen besluit', (inwo
 
 Then('leest {string} waarom het voorstel voor bijzondere bijstand terugkwam', (consulent: string) =>
   actorCalled(consulent).attemptsTo(Ensure.that(DeRedenVanTerugsturenKlopt(), isTrue())),
+);
+
+// bijzondere-bijstand-vernietigen.feature. Vernietigen is een beheercommando, geen route (ADR-0041).
+
+Given(
+  'het team van Inkomen van gemeente {string} heeft een afgewezen aanvraag voor bijzondere bijstand die zes jaar geleden is gesloten',
+  (gemeente: string) => testbeheer().attemptsTo(LegEenOudBijstandsdossierVast(gemeente)),
+);
+
+const geeftAkkoord = (teamleider: string) => actorCalled(teamleider).attemptsTo(GeefAkkoordOpVernietigenVanBijstand());
+When('{string} nagaat dat er geen bezwaar loopt en akkoord geeft op het vernietigen van dat dossier', geeftAkkoord);
+
+Then('krijgt {string} geen akkoord vastgelegd zonder na te gaan of er bezwaar loopt', (teamleider: string) =>
+  actorCalled(teamleider).attemptsTo(Ensure.that(AkkoordZonderBezwaarNaTeGaan(), equals('geweigerd'))),
+);
+
+Then('staat dat dossier bij {string} op de vernietigingslijst met {string}', (teamleider: string, stand: string) =>
+  actorCalled(teamleider).attemptsTo(Ensure.that(StandOpDeVernietigingslijst(), equals(stand))),
+);
+
+Then('staat dat dossier bij {string} niet meer op de vernietigingslijst', (teamleider: string) =>
+  actorCalled(teamleider).attemptsTo(Ensure.that(StandOpDeVernietigingslijst(), equals('niet op de lijst'))),
+);
+
+Then('krijgt {string} de vernietigingslijst van bijzondere bijstand niet', (medewerker: string) =>
+  actorCalled(medewerker).attemptsTo(Ensure.that(HetAntwoordOpDeVernietigingslijstVanBijstand(), startsWith('403'))),
+);
+
+When('beheer het vernietigen uitvoert voor dat dossier in gemeente {string}', (gemeente: string) =>
+  testbeheer().attemptsTo(VernietigHetOudeBijstandsdossier(gemeente)),
+);
+
+Then('laat het vernietigen dat dossier staan om {string}', (reden: string) =>
+  testbeheer().attemptsTo(Ensure.that(HetVernietigenLietHetStaanOm(reden), isTrue())),
+);
+
+Then('bestaat dat dossier nog in gemeente {string}', (gemeente: string) =>
+  testbeheer().attemptsTo(Ensure.that(HetOudeDossierBestaatNog(gemeente), isTrue())),
+);
+
+Then(
+  'is er van dat dossier in gemeente {string} alleen nog een verklaring, met de categorie {string} en het akkoord van {string}',
+  async (gemeente: string, categorie: string, teamleider: string) => {
+    const akkoordDoor = await testbeheer().answer(IdVanMedewerker(teamleider));
+    await testbeheer().attemptsTo(
+      Ensure.that(HetOudeDossierBestaatNog(gemeente), isFalse()),
+      Ensure.that(DeVerklaringVanHetOudeDossier(gemeente), equals({ categorie, akkoordDoor })),
+    );
+  },
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} akkoord gaf op het vernietigen van dat dossier, met doel {string}',
+  (gemeente: string, teamleider: string, doel: string) =>
+    testbeheer().attemptsTo(
+      Ensure.that(
+        AuditOverHetOudeDossier(gemeente, teamleider),
+        contain({ handeling: 'akkoord op vernietigen', doel }),
+      ),
+    ),
 );

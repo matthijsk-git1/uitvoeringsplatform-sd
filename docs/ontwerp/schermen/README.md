@@ -1752,6 +1752,40 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit over bijzondere bijstand vaststellen, De besluitvormer werkte zelf aan de aanvraag: een ander stelt vast](werkplek/bijstand-vaststellen--eigen-zaak.png)
 
+### Vernietigingslijst bijzondere bijstand
+
+#### Drie dossiers voorbij de bewaartermijn, de vroegste eerst: één heeft akkoord, twee wachten op controle
+
+![Vernietigingslijst bijzondere bijstand, Drie dossiers voorbij de bewaartermijn, de vroegste eerst: één heeft akkoord, twee wachten op controle](werkplek/bijstand-vernietigingslijst--vol.png)
+
+#### Het formulier onder het dossier, met de verklaring dat er geen bezwaar of beroep loopt
+
+![Vernietigingslijst bijzondere bijstand, Het formulier onder het dossier, met de verklaring dat er geen bezwaar of beroep loopt](werkplek/bijstand-vernietigingslijst--akkoord.png)
+
+#### Akkoord zonder de verklaring: de fout bij het vakje, en er is niets vastgelegd
+
+![Vernietigingslijst bijzondere bijstand, Akkoord zonder de verklaring: de fout bij het vakje, en er is niets vastgelegd](werkplek/bijstand-vernietigingslijst--akkoord-zonder-verklaring.png)
+
+#### Na het akkoord: de bevestiging, en het dossier heeft akkoord; vernietigen doet beheer
+
+![Vernietigingslijst bijzondere bijstand, Na het akkoord: de bevestiging, en het dossier heeft akkoord; vernietigen doet beheer](werkplek/bijstand-vernietigingslijst--akkoord-vastgelegd.png)
+
+#### Uitzonderen zonder reden en zonder laatste dag: de fout bij elk veld
+
+![Vernietigingslijst bijzondere bijstand, Uitzonderen zonder reden en zonder laatste dag: de fout bij elk veld](werkplek/bijstand-vernietigingslijst--uitzonderen-leeg.png)
+
+#### Na het uitzonderen: tot wanneer het dossier blijft, en het staat niet meer op de lijst
+
+![Vernietigingslijst bijzondere bijstand, Na het uitzonderen: tot wanneer het dossier blijft, en het staat niet meer op de lijst](werkplek/bijstand-vernietigingslijst--uitgezonderd.png)
+
+#### Geen dossier voorbij de bewaartermijn
+
+![Vernietigingslijst bijzondere bijstand, Geen dossier voorbij de bewaartermijn](werkplek/bijstand-vernietigingslijst--leeg.png)
+
+#### De lijst kon niet worden opgehaald
+
+![Vernietigingslijst bijzondere bijstand, De lijst kon niet worden opgehaald](werkplek/bijstand-vernietigingslijst--fout.png)
+
 ### Bijzondere bijstand na het besluit
 
 #### Er is na de toekenning niets bekend geworden

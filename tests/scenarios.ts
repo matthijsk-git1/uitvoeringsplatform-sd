@@ -272,6 +272,11 @@ export const UITGEVOERD: readonly string[] = [
   'Een voorstel voor bijzondere bijstand terugsturen naar de consulent',
   'Een aanvraag voor bijzondere bijstand niet behandelen omdat een stuk uitbleef',
   'De consulent stelt het eigen voorstel voor bijzondere bijstand niet vast',
+  // bijzondere-bijstand-vernietigen.feature (R-073 van inkomen; ADR-0041)
+  'De teamleider van Inkomen geeft akkoord op het vernietigen van een dossier',
+  'Geen akkoord op het vernietigen zonder na te gaan of er bezwaar loopt',
+  'Een consulent van Inkomen krijgt de vernietigingslijst niet',
+  'Een dossier bijzondere bijstand gaat pas weg met een akkoord',
 ];
 
 export const UITGESTELD: Readonly<Record<string, string>> = {};
@@ -435,6 +440,13 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
     'de keuze en de brief toetsen de componenttesten, axe en het schermenboek (R-063 en R-068 van inkomen, ADR-0021)',
   'De consulent stelt het eigen voorstel voor bijzondere bijstand niet vast':
     'de werkplek biedt een consulent dat scherm niet aan; de weigering van de API toetst alleen de API-run (R-068 van inkomen)',
+  // bijzondere-bijstand-vernietigen.feature. Via de browser loopt "De teamleider van Inkomen geeft akkoord op het vernietigen van een dossier" (werkplek).
+  'Geen akkoord op het vernietigen zonder na te gaan of er bezwaar loopt':
+    'het scherm houdt het akkoord zelf al tegen, wat de componenttest, axe en het schermenboek toetsen; de weigering van de API toetst alleen de API-run (R-073 van inkomen)',
+  'Een consulent van Inkomen krijgt de vernietigingslijst niet':
+    'de werkplek biedt een consulent dat scherm niet aan; de weigering van de API toetst alleen de API-run (R-073 van inkomen)',
+  'Een dossier bijzondere bijstand gaat pas weg met een akkoord':
+    'vernietigen is een beheercommando zonder scherm; het akkoord loopt al via de browser (R-073 van inkomen, ADR-0041)',
   // bewaren-en-vernietigen.feature. Via de browser lopen "Een melding die nog loopt, heeft geen categorie" (werkplek),
   // "De inwoner ziet hoe lang de gemeente bewaart" (portaal) en "De teamleider geeft akkoord" (werkplek).
   'De consulent ziet bij de zaak hoe lang ze bewaard wordt': KAART_BEWAREN_IN_GEEN_CATEGORIE,
@@ -568,6 +580,8 @@ export const IN_HET_CLUSTER: readonly string[] = [
   'De gemeente vraagt om stukken die ontbreken',
   // bijzondere-bijstand-besluiten.feature: vaststellen en bekendmaken als de databaserol van Inkomen, met het besluit in het portaal.
   'Een besluit over bijzondere bijstand vaststellen en bekendmaken',
+  // bijzondere-bijstand-vernietigen.feature: de vernietigingslijst met een akkoord als de databaserol van Inkomen.
+  'De teamleider van Inkomen geeft akkoord op het vernietigen van een dossier',
   // afwezigheid.feature: de app-rol schrijft in een tabel waar ze tot migratie 0076 alleen in las.
   'Een consulent die de teamleider afwezig meldt, krijgt geen nieuwe melding',
   // ander-team.feature: de toewijzing gaat eraf en het team verandert, als de app-rol.

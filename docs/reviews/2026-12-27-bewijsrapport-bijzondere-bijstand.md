@@ -3,23 +3,24 @@
 - **Datum:** 2026-12-27
 - **Opdracht en plan:** [`plan-bijzondere-bijstand.md`](../ontwerp/plan-bijzondere-bijstand.md), stap I10
 - **Opgesteld door:** Claude Code. Labels: [F] gemeten of in de code na te gaan, [P] voorstel, [A] aanname, [Q] open vraag.
-- **Stand:** definitief voor de route zonder vernietigen (punt 8 hieronder). Vervangt de voorlopige versie van dezelfde dag.
+- **Stand:** definitief. Aangevuld op 2026-12-28 met het vernietigen (punt 8 hieronder).
 - **Zelf nadoen:** [de demo](../demo/werkplek-en-portaal.md#bijzondere-bijstand-voor-de-eigen-bijdrage-bij-rechtsbijstand-portaal-en-werkplek), met `pnpm lokaal` vanaf 1 januari 2027
 
 ## Het antwoord
 
-**Ja, de hele route werkt, van aanvraag tot gesloten dossier. Vernietigen ontbreekt, en geen deskundige heeft de regels nagelezen.** [F] Een inwoner
+**Ja, de hele route werkt, van aanvraag tot gesloten dossier, en na de bewaartermijn gaat het dossier weg. Geen deskundige heeft de regels nagelezen.** [F] Een inwoner
 vraagt aan in het portaal, een consulent beoordeelt en rekent, een tweede medewerker stelt vast en een derde geeft de betaling vrij. Daarna volgt een
-tweede besluit over terugvorderen, en gaat het dossier dicht en vanzelf weer open. Dat is als één verhaal in de browser doorlopen.
+tweede besluit over terugvorderen, en gaat het dossier dicht en vanzelf weer open. Dat is als één verhaal in de browser doorlopen. Het vernietigen kwam er een dag later bij en heeft
+eigen tests.
 
-- [F] Van de 30 concept-cases hebben er 29 een geautomatiseerde test. V-I12 heeft er geen: zie "Wat niet bewezen is".
+- [F] Van de 32 concept-cases hebben er 31 een geautomatiseerde test. V-I12 heeft er geen: zie "Wat niet bewezen is".
 - [F] De Wmo en Jeugd veranderden bijna niet. Er is voor dit domein geen specificatie en geen golden case van een ander domein aangepast.
 - **Niet nagelezen:** geen jurist en geen uitkeringsadministrateur heeft de regels bevestigd. Dat moet vóór gebruik met echte gegevens.
 - [F] Tijdens het doorlopen klopten alle bedragen en datums. Er kwamen drie fouten in de schermen uit, die hersteld zijn: zie "De route in de browser".
 
 ## Wanneer de route bewezen is
 
-De acht punten uit het plan. Zes zijn bewezen, twee deels. De tests staan in `apps/api/src/inkomen/`, tenzij er iets anders staat.
+De acht punten uit het plan. Zeven zijn bewezen, één deels. De tests staan in `apps/api/src/inkomen/`, tenzij er iets anders staat.
 
 | # | Punt | Stand | Bewijs |
 | --- | --- | --- | --- |
@@ -30,7 +31,7 @@ De acht punten uit het plan. Zes zijn bewezen, twee deels. De tests staan in `ap
 | 5 | Het tweede besluit laat het eerste staan | ja | V-I8 en V-I18: `inkomenswerk.integratie.test.ts`, met drie besluiten op één aanvraag tegen een echte database |
 | 6 | Een time-out of een herstel geeft geen tweede betaling | ja | V-I9, V-I10, V-I20 en V-I21: `betaler.integratie.test.ts`. Er wordt geteld aan de kant van het nagebootste systeem |
 | 7 | Een Wmo-medewerker ziet niets | ja | V-I14: `application/werkroute.test.ts`, `inkomen-portaal.integratie.test.ts` en een scenario in `bijzondere-bijstand-behandelen.feature` |
-| 8 | Het dossier is na de termijn te vernietigen, en eerder niet | deels | V-I15: `domain/bewaring.test.ts` geeft de vroegste dag. Vernietigen zelf is niet gebouwd (ADR-0050) |
+| 8 | Het dossier is na de termijn te vernietigen, en eerder niet | ja | V-I15, V-I31 en V-I32: `domain/bewaring.test.ts`, `application/vernietigen.test.ts`, `vernietigen.integratie.test.ts` en `bijzondere-bijstand-vernietigen.feature`. De hersteloefening in het cluster vernietigt een dossier met een betaling en een document, en het blijft weg na een oudere back-up. Na een terugvordering blijft het dossier voorlopig staan (A2) |
 
 De kleinste proeven van [ADR-0047](../adr/0047-besluitenreeks-en-twee-data-bij-een-feit.md), [ADR-0048](../adr/0048-normen-als-gegevens-regels-als-code.md) en
 [ADR-0049](../adr/0049-betaalopdracht-en-herstel.md) zijn uitgevoerd. [F]
@@ -119,5 +120,5 @@ Niet onderzocht: een uitkering die doorloopt, controle achteraf met een steekpro
 - **Bewijs van een betaling buiten het systeem** (F8, V-I29). Een uitkeringsadministrateur verklaart dat ze is gedaan; het financiële systeem bevestigt dat niet.
 - **Rekenen op een echte klok.** De rekenregels gelden vanaf 1 januari 2027. De specificaties via de API en de browser eindigen daarom in een besluit zonder berekening. De hele route met een berekening is één keer doorlopen, met de klok vooruit; ze zit niet in een specificatie die elke keer draait. [P] Dat kan vanaf 1 januari.
 - **De echte omgeving.** De route is niet doorlopen met de echte Keycloak en de echte objectopslag. Die draaien wel in CI, met de specificaties.
-- **Een dossier vernietigen.** Het voorstel ligt er; bouwen wacht op een akkoord.
+- **De keuzes bij het vernietigen.** Een archivaris, een jurist en een privacyfunctionaris hebben de zes keuzes in [ADR-0041](../adr/0041-vernietigen-proces-rollen-en-wat-blijft.md) nog niet bevestigd.
 - **Gebruik door mensen.** Geen consulent, uitkeringsadministrateur of inwoner heeft hiermee gewerkt.

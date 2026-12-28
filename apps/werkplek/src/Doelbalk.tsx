@@ -307,6 +307,15 @@ export const DOELEN = {
       'of wat erin staat (R-072 van inkomen).',
     audit: 'Elk team en elke aanvraag in de lijst komt met dit doel in de audittrail; elke toewijzing ook.',
   },
+  // `GET /inkomen/vernietigingslijst`, akkoord geven en uitzonderen (vernietigingslijst.ts van inkomen, R-073). Nagekeken op 2026-12-27.
+  bijstandsvernietigingslijst: {
+    code: 'bewaartermijn inkomen bewaken',
+    uitleg:
+      'Je ziet van de gesloten dossiers van jouw team de categorie, wanneer ze gesloten zijn en vanaf wanneer ze vernietigd mogen worden, niet van wie ze ' +
+      'zijn of wat erin staat (Archiefwet 2026, art. 5.3; R-073 van inkomen).',
+    audit:
+      'Elk dossier in de lijst komt met dit doel in de audittrail; een akkoord, een uitzondering en een weigering ook.',
+  },
   // Jeugd (R-041 van jeugd): `GET /jeugd/werkvoorraad`, `GET /jeugd/aanvragen/:id` en oppakken schrijven `jeugdhulp
   // beoordelen` (jeugdzaken-behandelen.ts); `GET /jeugd/teams` en toewijzen `jeugd werk verdelen` (jeugdwerk-verdelen.ts).
   // Nagekeken op 2026-12-22. De grondslag volgt jeugd-doelen.ts: B-024 art. 7.4.0 lid 1, voor art. 2.3. Die van `jeugd

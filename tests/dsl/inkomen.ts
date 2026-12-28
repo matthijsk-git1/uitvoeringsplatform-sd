@@ -7,10 +7,11 @@ import {
   type Bijstandsstuk,
   VraagBijstandInHetPortaal,
 } from './poorten-inkomen.ts';
+import { BeheerTestgegevens, type Vernietigingsrun } from './poorten.ts';
 import { hoortBij } from './portaal.ts';
 import { vandaag } from './raadplegingen.ts';
 
-// Taken en vragen voor bijzondere-bijstand-*.feature (R-060 tot en met R-063, R-068 en R-072 van inkomen), in domeintaal (screenplay). Een scenario
+// Taken en vragen voor bijzondere-bijstand-*.feature (R-060 tot en met R-063, R-068, R-072 en R-073 van inkomen), in domeintaal (screenplay). Een scenario
 // gaat over één aanvraag; die onthoudt dit bestand. Geen HTTP-, browser- of databasedetails (.claude/rules/testen.md).
 
 interface Aangevraagd extends BijstandBevestigd {
@@ -23,8 +24,12 @@ const ONBEKEND_NUMMER = 'IA-00000000-0000-4000-8000-000000000000';
 
 // Per scenario.
 let aanvraag: Aangevraagd | undefined;
+let oudDossier: string | undefined;
+let run: Vernietigingsrun | undefined;
 export function nieuwScenario(): void {
   aanvraag = undefined;
+  oudDossier = undefined;
+  run = undefined;
 }
 function deAanvraag(): Aangevraagd {
   if (aanvraag === undefined) throw new Error('Geen aanvraag bijzondere bijstand uit een eerdere stap');
@@ -241,4 +246,73 @@ export const HetBesluitStaatOokBijDeBerichten = () =>
 export const HetAntwoordAanEenMedewerker = (nummer: 'die aanvraag' | 'een onbekende') =>
   Question.about(`het antwoord aan een medewerker op ${nummer}`, (actor) =>
     BehandelBijstand.as(actor).antwoordOpAanvraag(nummer === 'die aanvraag' ? deAanvraag().aanvraag : ONBEKEND_NUMMER),
+  );
+
+// bijzondere-bijstand-vernietigen.feature
+
+function hetOudeDossier(): string {
+  if (oudDossier === undefined) throw new Error('Geen oud dossier bijzondere bijstand uit een eerdere stap');
+  return oudDossier;
+}
+
+export const LegEenOudBijstandsdossierVast = (gemeente: string) =>
+  Interaction.where(
+    `#actor legt een dossier bijzondere bijstand van zes jaar geleden vast in ${gemeente}`,
+    async (actor) => {
+      oudDossier = await BeheerInkomenstestgegevens.as(actor).dossierVanZesJaarGeleden(gemeente);
+    },
+  );
+
+export const GeefAkkoordOpVernietigenVanBijstand = () =>
+  Interaction.where(`#actor geeft akkoord op het vernietigen van het dossier bijzondere bijstand`, async (actor) => {
+    const uitkomst = await BehandelBijstand.as(actor).geefAkkoordOpVernietigen(hetOudeDossier(), true);
+    if (uitkomst !== 'vastgelegd') throw new Error(`${actor.name} kon geen akkoord geven op het dossier`);
+  });
+
+/** Een poging: hetzelfde akkoord, zonder te verklaren dat er geen bezwaar of beroep loopt. */
+export const AkkoordZonderBezwaarNaTeGaan = () =>
+  Question.about('wat er gebeurt bij een akkoord zonder na te gaan of er bezwaar loopt', (actor) =>
+    BehandelBijstand.as(actor).geefAkkoordOpVernietigen(hetOudeDossier(), false),
+  );
+
+/** De stand op de lijst van de teamleider, of `niet op de lijst`. */
+export const StandOpDeVernietigingslijst = () =>
+  Question.about(
+    'hoe het dossier op de vernietigingslijst staat',
+    async (actor) => (await BehandelBijstand.as(actor).opDeVernietigingslijst(hetOudeDossier())) ?? 'niet op de lijst',
+  );
+
+export const HetAntwoordOpDeVernietigingslijstVanBijstand = () =>
+  Question.about('het antwoord op de vernietigingslijst van bijzondere bijstand', (actor) =>
+    BehandelBijstand.as(actor).antwoordOpVernietigingslijst(),
+  );
+
+/** Alleen voor het dossier van dit scenario: zonder nummer zou elk dossier met akkoord in de gedeelde database weggaan (LES-0011). */
+export const VernietigHetOudeBijstandsdossier = (gemeente: string) =>
+  Interaction.where(`#actor voert het vernietigen uit voor het dossier bijzondere bijstand`, async (actor) => {
+    run = await BeheerTestgegevens.as(actor).vernietig(gemeente, [hetOudeDossier()]);
+  });
+
+/** Hoe het commando eindigde, en of het dit dossier om deze reden liet staan. */
+export const HetVernietigenLietHetStaanOm = (reden: string) =>
+  Question.about(`of het vernietigen het dossier liet staan om "${reden}"`, () => {
+    if (run === undefined) throw new Error('Het vernietigen is in dit scenario niet uitgevoerd');
+    return run.status === 0 && run.uitvoer.includes(`geweigerd ${hetOudeDossier()}: ${reden}`);
+  });
+
+export const HetOudeDossierBestaatNog = (gemeente: string) =>
+  Question.about('of het dossier bijzondere bijstand nog bestaat', (actor) =>
+    BeheerInkomenstestgegevens.as(actor).bestaatDossier(gemeente, hetOudeDossier()),
+  );
+
+/** De categorie en wie akkoord gaf, uit de verklaring van vernietiging; null zonder verklaring. */
+export const DeVerklaringVanHetOudeDossier = (gemeente: string) =>
+  Question.about('de verklaring van vernietiging van het dossier bijzondere bijstand', async (actor) => {
+    const verklaring = await BeheerTestgegevens.as(actor).verklaringVanVernietiging(gemeente, hetOudeDossier());
+    return verklaring && { categorie: verklaring.categorie, akkoordDoor: verklaring.akkoordDoor };
+  });
+
+export const AuditOverHetOudeDossier = (gemeente: string, wie: string) =>
+  Question.about(`de audittrail van ${wie} over het dossier bijzondere bijstand`, (actor) =>
+    BeheerInkomenstestgegevens.as(actor).auditOver(gemeente, hetOudeDossier(), wie),
   );

@@ -5,6 +5,7 @@ import type { Schema } from '../database/schema.js';
 import { leesInkomenConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import {
   haalBetaalopdrachtWeg,
   zetBetaalopdrachtKlaar,
@@ -119,12 +120,44 @@ describe('de vernietigingslijst van Inkomen op een echte database', () => {
     ]);
   });
 
+  it('V-I35: uitgezonderd met naam en reden; wijzigen vijf teamleiders tegelijk, dan lukt er één', async () => {
+    await beheer.insertInto('medewerker').values({ id: TESSA.id, weergavenaam: 'Tessa Synthetisch' }).execute();
+    const einddatum = kalenderdatum('2037-12-31');
+    await lijst.zonderUit(TESSA, aanvraag, { reden: 'Er loopt een klacht', einddatum });
+    expect(await lijst.bekijk(TESSA)).toEqual([]);
+    const [eerst] = await lijst.bekijkUitgezonderd(TESSA);
+    expect(eerst).toMatchObject({
+      id: aanvraag,
+      geslotenOp: '2027-06-10',
+      uitgezonderdTotEnMet: '2037-12-31',
+      reden: 'Er loopt een klacht',
+      door: 'Tessa Synthetisch',
+      vastgelegdOp: '2037-06-11',
+    });
+    const wijziging = {
+      reden: 'De klacht is klaar',
+      einddatum: kalenderdatum('2037-06-30'),
+      vervangt: eerst?.uitzondering,
+    };
+    const samen = await Promise.allSettled(
+      Array.from({ length: 5 }, () => lijst.zonderUit(TESSA, aanvraag, wijziging)),
+    );
+    expect(samen.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+    expect(samen.find((u) => u.status === 'rejected')?.reason).toEqual(
+      new InkomensstandPastNiet('uitzondering geldt niet meer'),
+    );
+    expect(await lijst.bekijkUitgezonderd(TESSA)).toMatchObject([
+      { uitgezonderdTotEnMet: '2037-06-30', reden: 'De klacht is klaar' },
+    ]);
+  });
+
   it('komt de betaling terug, dan is het dossier open en staat het er niet meer op, ook niet met akkoord', async () => {
     await beheer
       .insertInto('betaalantwoord')
       .values({ kenmerk, volgnummer: 2, poging: null, soort: 'teruggeboekt', reden: null, ontvangen_op: nu })
       .execute();
     expect(await lijst.bekijk(TESSA)).toEqual([]);
+    expect(await lijst.bekijkUitgezonderd(TESSA)).toEqual([]);
     await expect(lijst.geefAkkoord(TESSA, aanvraag, true)).rejects.toEqual(
       new InkomensstandPastNiet('niet op de lijst'),
     );

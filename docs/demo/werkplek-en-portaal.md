@@ -329,7 +329,7 @@ Na het besluit verandert er iets:
 Log in als `fatima` (Wmo) en open het adres van de aanvraag: "niet gevonden". Elke poging staat in de audit.
 
 **Wat dit niet laat zien.** Of een inwoner een teruggevorderd bedrag betaalt. De vernietigingslijst van
-`imke` is leeg: een dossier komt er pas op als de bewaartermijn voorbij is (R-073 van inkomen). Het scherm staat in het schermenboek
+`imke` is leeg: een dossier komt er pas op als de bewaartermijn voorbij is (R-073 van inkomen). Het overzicht van uitgezonderde dossiers eronder is dus ook leeg. Het scherm staat in het schermenboek
 (`docs/ontwerp/schermen/werkplek/bijstand-vernietigingslijst--*.png`), en `bijzondere-bijstand-vernietigen.feature` vernietigt een dossier dat de test zelf maakt. En de inhoud is
 nog niet bevestigd door een jurist en een uitkeringsadministrateur: dat moet vóór gebruik met echte gegevens. De punten staan in
 `docs/context/inkomen/open-vragen.md`.

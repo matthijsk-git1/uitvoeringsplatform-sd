@@ -6,6 +6,7 @@ import {
   type BijstandBevestigd,
   type Bijstandsstuk,
   VraagBijstandInHetPortaal,
+  type UitzonderingVanVernietigen,
 } from './poorten-inkomen.ts';
 import { BeheerTestgegevens, type Vernietigingsrun } from './poorten.ts';
 import { hoortBij } from './portaal.ts';
@@ -268,6 +269,22 @@ export const GeefAkkoordOpVernietigenVanBijstand = () =>
     const uitkomst = await BehandelBijstand.as(actor).geefAkkoordOpVernietigen(hetOudeDossier(), true);
     if (uitkomst !== 'vastgelegd') throw new Error(`${actor.name} kon geen akkoord geven op het dossier`);
   });
+
+export const ZonderHetOudeDossierUit = (uitzondering: UitzonderingVanVernietigen) =>
+  Interaction.where(`#actor zondert het dossier bijzondere bijstand uit van vernietigen`, (actor) =>
+    BehandelBijstand.as(actor).zonderUitVanVernietigen(hetOudeDossier(), uitzondering),
+  );
+
+export const KiesEenAndereLaatsteDag = (uitzondering: UitzonderingVanVernietigen) =>
+  Interaction.where(`#actor kiest een andere laatste dag voor het uitgezonderde dossier`, (actor) =>
+    BehandelBijstand.as(actor).kiesAndereLaatsteDag(hetOudeDossier(), uitzondering),
+  );
+
+/** De laatste dag en de reden in het overzicht; null als het dossier niet is uitgezonderd. */
+export const DeUitzonderingVanHetOudeDossier = () =>
+  Question.about('de uitzondering van het dossier bijzondere bijstand', (actor) =>
+    BehandelBijstand.as(actor).uitzonderingVan(hetOudeDossier()),
+  );
 
 /** Een poging: hetzelfde akkoord, zonder te verklaren dat er geen bezwaar of beroep loopt. */
 export const AkkoordZonderBezwaarNaTeGaan = () =>

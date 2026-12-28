@@ -64,6 +64,7 @@ eigen bijdrage van aanvraag 1 naar € 196,00, dan had die maar € 196,00 verbr
 | P2 | Is een nieuwe DPIA nodig voor dit domein naast Wmo en Jeugd? | Ja, een eigen DPIA. Voor de PoC met verzonnen gegevens niet | Middel | gebruik met echte gegevens |
 | P3 | Mag iemand die voor twee domeinen werkt, dezelfde inwoner in beide behandelen? | Ja, met gescheiden schermen en een eigen toewijzing per domein. Geen waarschuwing, want die verraadt dat er een zaak is. Controle achteraf | Middel | R-072 |
 | P4 | Een ander dossier van dezelfde inwoner gebruikt draagkracht die in het vernietigde dossier is vastgesteld. Mogen het bedrag en de periode blijven tot ook dat dossier weg mag? | Ja, en niet meer dan dat. Zonder die bedragen klopt de berekening van het andere dossier niet meer. Nadeel: tijdelijk blijft er een klein spoor over bij de inwoner | Middel | R-065, R-073 |
+| P5 | Zondert de teamleider een dossier uit van vernietigen, dan schrijft die een reden. Mag die reden in het overzicht van het team staan, en mag ze blijven als het dossier weg is? | Ja, als er niets over de inwoner in staat; het scherm vraagt daarom. Zonder de reden is later niet te zien waarom een dossier langer bleef. Nadeel: het is vrije tekst, dus het systeem kan het niet tegenhouden. Een alternatief is een vaste lijst met redenen | Middel | R-073 |
 
 ## Archivaris
 

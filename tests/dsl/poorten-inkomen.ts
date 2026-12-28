@@ -84,8 +84,20 @@ export abstract class BehandelBijstand extends Ability {
   abstract opDeVernietigingslijst(aanvraag: string): Promise<'wacht op controle' | 'akkoord' | null>;
   /** Alles wat er op de vernietigingslijst terugkomt, als tekst. */
   abstract antwoordOpVernietigingslijst(): Promise<string>;
+  abstract zonderUitVanVernietigen(aanvraag: string, uitzondering: UitzonderingVanVernietigen): Promise<void>;
+  /** Voor een dossier dat al is uitgezonderd: een andere laatste dag, met een eigen reden. */
+  abstract kiesAndereLaatsteDag(aanvraag: string, uitzondering: UitzonderingVanVernietigen): Promise<void>;
+  /** Zoals het in het overzicht van uitgezonderde dossiers staat, of null als het er niet in staat. */
+  abstract uitzonderingVan(aanvraag: string): Promise<UitzonderingVanVernietigen | null>;
   /** `nagegaan`: de teamleider verklaart dat er geen bezwaar of beroep loopt. */
   abstract geefAkkoordOpVernietigen(aanvraag: string, nagegaan: boolean): Promise<'vastgelegd' | 'geweigerd'>;
+}
+
+/** Een uitzondering van vernietigen, zoals de teamleider haar ziet. */
+export interface UitzonderingVanVernietigen {
+  /** JJJJ-MM-DD. */
+  readonly totEnMet: string;
+  readonly reden: string;
 }
 
 export type Inkomensrol = 'inkomensteamleider' | 'inkomensconsulent';

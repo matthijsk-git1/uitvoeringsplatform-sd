@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
+import { nietsUitgezonderd, uitgezonderdeDossiers } from './voorbeelden/bijstandsuitzonderingen';
 import { dossiersTeVernietigen, nietsTeVernietigen, noraAkkoord } from './voorbeelden/bijstandsvernietiging';
 import { inkomensconsulent, inkomensteamleider } from './voorbeelden/ik';
 
@@ -11,6 +12,7 @@ import { inkomensconsulent, inkomensteamleider } from './voorbeelden/ik';
 const bff = gebruikNepBff();
 
 const LIJST = 'GET /api/inkomen/vernietigingslijst';
+const UITGEZONDERD = 'GET /api/inkomen/vernietigingslijst/uitgezonderd';
 const AKKOORD = 'POST /api/inkomen/vernietigingslijst/IA-4/akkoord';
 const UITZONDEREN = 'POST /api/inkomen/vernietigingslijst/IA-4/uitzonderen';
 const geweigerd =
@@ -38,6 +40,7 @@ const opent = async (naam: RegExp) => {
 
 beforeEach(() => {
   bff.ingelogd(inkomensteamleider);
+  bff.routes[UITGEZONDERD] = ok(nietsUitgezonderd);
 });
 
 describe('de lijst', () => {
@@ -187,6 +190,9 @@ describe('uitzonderen (V-I31)', () => {
     expect(await screen.findByText(/^Dossier 2027-000004 blijft tot en met 31 januari 2038/)).toBeTruthy();
     expect(lichamen(UITZONDEREN)).toEqual([{ reden: 'Er loopt nog een klacht.', einddatum: '2038-01-31' }]);
     expect(rijen().map((r) => r[0])).toEqual(['2032-000009', '2027-000007']);
+    // Alleen het overzicht eronder komt opnieuw op.
+    await waitFor(() => expect(lichamen(UITGEZONDERD)).toHaveLength(2));
+    expect(lichamen(LIJST)).toHaveLength(1);
   });
 
   it('zet een fout van de API bij het veld', async () => {
@@ -203,5 +209,98 @@ describe('uitzonderen (V-I31)', () => {
   it('zegt bij een dossier met akkoord dat het akkoord vervalt', async () => {
     await opent(/^Uitzonderen: dossier 2032-000009/);
     expect(screen.getByText(/Je akkoord vervalt\./)).toBeTruthy();
+  });
+});
+
+describe('de uitgezonderde dossiers (V-I35)', () => {
+  const WIJZIGEN = 'POST /api/inkomen/vernietigingslijst/IA-5/uitzonderen';
+  const KNOP = 'Andere laatste dag kiezen voor dossier 2027-000005';
+  const overzicht = () => screen.findByRole('table', { name: /^Uitgezonderd van vernietigen/ });
+  const openMet = async (uitgezonderd: Route) => {
+    bff.routes[UITGEZONDERD] = uitgezonderd;
+    await open();
+    await screen.findByRole('table', { name: /^Vernietigingslijst/ });
+  };
+
+  it('toont tot wanneer, waarom en wie het vastlegde, zonder link', async () => {
+    await openMet(ok(uitgezonderdeDossiers));
+    const tabel = await overzicht();
+    const cellen = within(tabel)
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => within(r).getAllByRole('cell').map(celtekst));
+    expect(cellen).toEqual([
+      [
+        '2027-000005Gesloten op 15 februari 2027',
+        '30 juni 2037',
+        'Er loopt nog een klacht over de behandeling. Die is naar verwachting in juni klaar.',
+        'Imke Synthetisch23 maart 2037',
+        'Andere laatste dag',
+      ],
+      [
+        '2027-000002Gesloten op 20 januari 2027',
+        '31 januari 2038',
+        'Nodig voor een onderzoek van de rekenkamer.',
+        'Naam onbekend2 februari 2037',
+        'Andere laatste dag',
+      ],
+    ]);
+    expect(within(tabel).queryAllByRole('link')).toEqual([]);
+  });
+
+  it('zegt het als er geen is, ook als de lijst erboven leeg is', async () => {
+    await open(nietsTeVernietigen);
+    expect(await screen.findByText('Er is nu geen dossier van jouw team uitgezonderd.')).toBeTruthy();
+  });
+
+  it('een storing in het overzicht laat de lijst staan', async () => {
+    await openMet(() => ({ status: 500 }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/uitgezonderde dossiers konden niet/);
+    expect(rijen()).toHaveLength(3);
+  });
+
+  it('wijzigt de laatste dag met een eigen reden, en noemt de uitzondering die er stond', async () => {
+    bff.routes[WIJZIGEN] = ok({ id: 'IA-5', uitgezonderdTotEnMet: '2037-04-30' });
+    await openMet(ok(uitgezonderdeDossiers));
+    await overzicht();
+    klik(KNOP);
+    const dag = screen.getByLabelText<HTMLInputElement>('Laatste dag');
+    expect(dag.value).toBe('2037-06-30');
+    klik('Laatste dag wijzigen');
+    expect(screen.getByText('Schrijf waarom de laatste dag verandert.')).toBeTruthy();
+    expect(lichamen(WIJZIGEN)).toEqual([]);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reden' }), { target: { value: ' De klacht is klaar. ' } });
+    fireEvent.change(dag, { target: { value: '2037-04-30' } });
+    klik('Laatste dag wijzigen');
+    const melding = await screen.findByText(/^Dossier 2027-000005 blijft tot en met 30 april 2037/);
+    await waitFor(() => expect(document.activeElement?.contains(melding)).toBe(true));
+    expect(lichamen(WIJZIGEN)).toEqual([{ reden: 'De klacht is klaar.', einddatum: '2037-04-30', vervangt: 12 }]);
+    await waitFor(() => expect(lichamen(UITGEZONDERD)).toHaveLength(2));
+    expect(lichamen(LIJST)).toHaveLength(1);
+    expect(screen.queryByRole('textbox', { name: 'Reden' })).toBeNull();
+  });
+
+  it('wijzigde een ander haar intussen, dan zegt het scherm dat en blijft alles staan', async () => {
+    bff.routes[WIJZIGEN] = geweigerd(409, 'uitzondering geldt niet meer');
+    await openMet(ok(uitgezonderdeDossiers));
+    await overzicht();
+    klik(KNOP);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reden' }), { target: { value: 'De klacht is klaar.' } });
+    klik('Laatste dag wijzigen');
+    expect((await screen.findByRole('alert')).textContent).toMatch(
+      /De laatste dag is niet gewijzigd.*intussen gewijzigd of voorbij/,
+    );
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Reden' }).value).toBe('De klacht is klaar.');
+  });
+
+  it('één formulier tegelijk op het hele scherm; annuleren zet de focus terug', async () => {
+    await openMet(ok(uitgezonderdeDossiers));
+    await overzicht();
+    klik(KNOP);
+    klik(/^Uitzonderen: dossier 2027-000004/);
+    klik('Andere laatste dag kiezen voor dossier 2027-000002');
+    expect(screen.getAllByRole('textbox', { name: 'Reden' })).toHaveLength(1);
+    klik('Annuleren');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: KNOP })));
   });
 });

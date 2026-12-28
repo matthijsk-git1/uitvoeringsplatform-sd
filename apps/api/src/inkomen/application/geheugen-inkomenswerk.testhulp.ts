@@ -409,6 +409,14 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
             ),
           ]),
         ),
+      uitzonderingen: async (volgnummers) =>
+        new Map(
+          this.vernietigingsoordelen.flatMap((o, i) =>
+            volgnummers.includes(i + 1) && o.reden !== null
+              ? [[i + 1, { reden: o.reden, door: this.namen[o.actor] ?? null }] as const]
+              : [],
+          ),
+        ),
       voegVernietigingsoordeelToe: async (oordeel) => {
         eis(oordeel.aanvraag);
         this.vernietigingsoordelen.push(oordeel);

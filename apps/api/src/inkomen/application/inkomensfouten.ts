@@ -99,6 +99,7 @@ export type Standreden =
   | 'dossier al gesloten'
   | 'niet op de lijst'
   | 'al akkoord'
+  | 'uitzondering geldt niet meer'
   | NietTeBerekenen['soort'];
 
 /** De aanvraag is niet, of niet meer, zoals het verzoek aanneemt; er is niets opgeslagen. */

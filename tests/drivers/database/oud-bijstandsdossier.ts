@@ -8,13 +8,30 @@ import { alsBeheerder } from './testgegevens-via-de-database.ts';
 /** Langer dan de vijf jaar van een geweigerde inkomensvoorziening (B-052, 8.2). */
 const JAREN_GELEDEN = 6;
 
+/** Het dossier is uitgezonderd van vernietigen tot en met deze dag (V-I35), zonder dat een teamleider dat via het scherm deed. */
+export async function zetUitzonderingKlaarAlsTestgegeven(
+  gemeente: string,
+  aanvraag: string,
+  einddatum: string,
+): Promise<void> {
+  await sql`
+    insert into inkomensvernietigingsoordeel (aanvraag, oordeel, gesloten_op, geen_bezwaar, reden, einddatum, actor, tijdstip)
+    select aanvraag, 'uitzondering', gesloten_op, false, 'Er loopt een klacht', ${einddatum}::date, 'u-testgegeven', now()
+    from gesloten_inkomensdossier where aanvraag = ${aanvraag}`.execute(alsBeheerder(gemeentecode(gemeente)));
+}
+
 /**
  * Een afgewezen aanvraag, bekendgemaakt en gesloten, met alle datums zes jaar terug, als beheerrol in één transactie. Een afwijzing om de kosten: die vraagt
  * geen berekening en geen betaling. De inwoner is een verzonnen persoon zonder BSN, dus geen testinwoner (LES-0011). Heeft de gemeente voor een afwijzing nog
  * geen bewaartermijn, dan komt die erbij; ze blijft staan. Geeft het ID van de aanvraag.
  */
-export async function zetOudBijstandsdossierKlaarAlsTestgegeven(gemeente: string, team: string): Promise<string> {
-  const id = uniekId('IA-oud');
+export async function zetOudBijstandsdossierKlaarAlsTestgegeven(
+  gemeente: string,
+  team: string,
+  /** Een andere naam voor een tweede dossier in dezelfde run. */
+  naam = 'IA-oud',
+): Promise<string> {
+  const id = uniekId(naam);
   const [persoon, herkomst, medewerker] = [randomUUID(), randomUUID(), 'u-testgegeven'];
   const vandaag = dagInNederland();
   // De eerste van de maand bestaat elk jaar; een maand later is bezwaar nog niet voorbij, dus sluit het dossier na drie maanden.

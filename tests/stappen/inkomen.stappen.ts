@@ -38,6 +38,8 @@ import {
   HetOudeDossierBestaatNog,
   StandOpDeVernietigingslijst,
   HetVernietigenLietHetStaanOm,
+  DeUitzonderingVanHetOudeDossier,
+  KiesEenAndereLaatsteDag,
   LegEenOudBijstandsdossierVast,
   VernietigHetOudeBijstandsdossier,
   VervolgInDeBevestiging,
@@ -45,6 +47,7 @@ import {
   VraagBijstandAan,
   VraagOmStukken,
   ZetInHetTeamVanInkomen,
+  ZonderHetOudeDossierUit,
 } from '../dsl/inkomen.ts';
 import { IdVanMedewerker } from '../dsl/archief.ts';
 import { TESTBEHEER, TIMEOUT_PER_INLOG_MS } from './serenity.ts';
@@ -271,6 +274,24 @@ Then('staat dat dossier bij {string} op de vernietigingslijst met {string}', (te
 
 Then('staat dat dossier bij {string} niet meer op de vernietigingslijst', (teamleider: string) =>
   actorCalled(teamleider).attemptsTo(Ensure.that(StandOpDeVernietigingslijst(), equals('niet op de lijst'))),
+);
+
+When(
+  '{string} dat dossier uitzondert van vernietigen tot en met {string} met de reden {string}',
+  (teamleider: string, totEnMet: string, reden: string) =>
+    actorCalled(teamleider).attemptsTo(ZonderHetOudeDossierUit({ totEnMet, reden })),
+);
+
+When(
+  '{string} voor dat uitgezonderde dossier {string} als laatste dag kiest met de reden {string}',
+  (teamleider: string, totEnMet: string, reden: string) =>
+    actorCalled(teamleider).attemptsTo(KiesEenAndereLaatsteDag({ totEnMet, reden })),
+);
+
+Then(
+  'staat dat dossier bij {string} als uitgezonderd tot en met {string} met de reden {string}',
+  (teamleider: string, totEnMet: string, reden: string) =>
+    actorCalled(teamleider).attemptsTo(Ensure.that(DeUitzonderingVanHetOudeDossier(), equals({ totEnMet, reden }))),
 );
 
 Then('krijgt {string} de vernietigingslijst van bijzondere bijstand niet', (medewerker: string) =>

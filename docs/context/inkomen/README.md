@@ -15,7 +15,7 @@ vanaf 2027-01-01, met synthetische gegevens.
 | --- | --- |
 | `regels.md` | De regels R-060 tot en met R-073. R-050 tot en met R-059 zijn vrijgelaten voor het lopende werk aan Wmo en Jeugd |
 | `woordenlijst.md` | De begrippen, met de namen die de code straks kan gebruiken |
-| `wacht-op-plan/` | De concept-cases V-I1 tot en met V-I34, met rekenvoorbeelden; geen golden cases |
+| `wacht-op-plan/` | De concept-cases V-I1 tot en met V-I35, met rekenvoorbeelden; geen golden cases |
 | `open-vragen.md` | De vragen per deskundige, met een voorstel, hoe zeker dat is en wat de vraag tegenhoudt |
 
 De bronnen staan in `docs/bronnen/bronregister.md` (B-073 tot en met B-087, B-090 tot en met B-105, en aanvullingen op B-007 en B-052).

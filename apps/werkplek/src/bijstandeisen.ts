@@ -211,6 +211,8 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'geen rekenregels': 'Voor deze maand zijn er geen rekenregels.',
   'niet op de lijst':
     'Dit dossier staat niet meer op de vernietigingslijst. Het is misschien weer opengegaan. Vernieuw de pagina.',
+  'uitzondering geldt niet meer':
+    'Deze uitzondering is intussen gewijzigd of voorbij, of het dossier ging weer open. Vernieuw de pagina.',
   'al akkoord': 'Er is al akkoord gegeven op het vernietigen van dit dossier. Vernieuw de pagina.',
   'vermogen opnieuw vragen': 'De inwoner zag een andere vermogensgrens. Leg het vermogen opnieuw vast.',
 };

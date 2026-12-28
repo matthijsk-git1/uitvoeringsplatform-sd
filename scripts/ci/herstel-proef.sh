@@ -103,6 +103,44 @@ proef_back_up() { # bestand
 proef_herstel() { # bestand, extra argumenten van herstel-cli
   pg pg_restore -f - <"$1" | node apps/api/dist/database/herstel-cli.js "$proef_gemeente" "$(basename "$1")" "${@:2}" 2>&1
 }
+
+# De geheugenlimiet van de herstelpod, uit infra/k8s/base/platform/migratie.yaml, waar de pod hem ook vandaan heeft. Alleen meten zegt
+# weinig: zonder limiet neemt Node op een grote machine meer dan het nodig heeft (LES-0027). Daarom een echte limiet, alleen voor
+# herstel-cli: een eigen cgroup (v1, als root) of systemd-run (cgroup v2, met sudo zonder wachtwoord). In CI is dat verplicht; elders (macOS)
+# mag het ook alleen gemeten. Zet $proef_limiet (MiB) en $proef_afdwingen. Ruim op met proef_limiet_weg.
+proef_limiet=""
+proef_afdwingen=""
+proef_cgroup=""
+proef_geheugenlimiet() {
+  proef_limiet=$(sed -n '/limits:/,/memory:/s/^ *memory: \([0-9]*\)Mi$/\1/p' infra/k8s/base/platform/migratie.yaml)
+  [[ "$proef_limiet" =~ ^[0-9]+$ ]] || proef_fout "geen geheugenlimiet in MiB in infra/k8s/base/platform/migratie.yaml"
+  proef_systemd=(sudo -n --preserve-env systemd-run --quiet --scope --uid="$(id -u)" --gid="$(id -g)"
+    -p "MemoryMax=${proef_limiet}M" -p MemorySwapMax=0 --)
+  if [ "$(id -u)" = 0 ] && [ -f /sys/fs/cgroup/memory/memory.limit_in_bytes ] &&
+    mkdir "/sys/fs/cgroup/memory/herstel-proef-$$" 2>/dev/null; then
+    proef_cgroup="/sys/fs/cgroup/memory/herstel-proef-$$"
+    echo $((proef_limiet * 1024 * 1024)) >"$proef_cgroup/memory.limit_in_bytes"
+    proef_afdwingen="cgroup v1"
+  elif [ -f /sys/fs/cgroup/cgroup.controllers ] && "${proef_systemd[@]}" true 2>/dev/null; then
+    proef_afdwingen="systemd-run"
+  else
+    [ -z "${CI:-}" ] || proef_fout "geen manier om de geheugenlimiet af te dwingen; in CI is dat verplicht"
+    proef_afdwingen="niet, alleen gemeten"
+  fi
+}
+proef_limiet_weg() { [ -z "$proef_cgroup" ] || rmdir "$proef_cgroup" 2>/dev/null || true; }
+# herstel-cli onder de limiet, met de SQL op stdin. Zet het piekgebruik van het proces (KiB) als laatste regel in de uitvoer.
+proef_piek_js="data:text/javascript,process.on('exit',()=>process.stdout.write('piek '+process.resourceUsage().maxRSS+'\n'))"
+proef_herstel_onder_limiet() { # naam van de back-up
+  local commando
+  commando=("$(command -v node)" "--import=$proef_piek_js" apps/api/dist/database/herstel-cli.js "$proef_gemeente" "$1")
+  case "$proef_afdwingen" in
+    "cgroup v1") bash -c 'echo $$ >"$1/cgroup.procs"; exec "${@:2}"' _ "$proef_cgroup" "${commando[@]}" ;;
+    systemd-run) "${proef_systemd[@]}" "${commando[@]}" ;;
+    *) "${commando[@]}" ;;
+  esac
+}
+
 # Het schema zoals pg_dump het ziet, zonder de regels \restrict en \unrestrict (die verschillen per run). Per regel
 # met platteGroepering uit herstel.ts: na een herstel schrijft postgres `((a AND b) AND c)` als `(a AND b AND c)`.
 proef_schema() {

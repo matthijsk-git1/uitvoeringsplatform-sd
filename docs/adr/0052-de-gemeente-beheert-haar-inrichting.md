@@ -178,6 +178,8 @@ Optie B [P].
 - Positief: de gemeente regelt een nieuw contract op tijd, en besluiten van vóór de ingangsdag gaan al naar de goede aanbieder.
 - Negatief: een geplande wijziging laat een aangeboden besluit meteen vervallen als de hulp op of na de ingangsdag ingaat, en niet pas op die dag. De
   beheerder ziet vooraf hoeveel het er zijn.
+- Negatief: dat aantal telt ook een aanbieding mee die al om een andere reden verviel, zoals een nieuwe versie van het verslag, net als bij de
+  ondertekening. Het scherm zegt daarom "hoogstens". De database zou anders de regels van de besluiten moeten narekenen.
 - Negatief: een tikfout in de naam van een voorziening staat meteen in het portaal. De naam is te verbeteren tot iemand haar aanvraagt.
 - Negatief: vraagt iemand een voorziening aan waarvan het product stopte, dan loopt de consulent vast tot de beheerder een product vastlegt.
 - Negatief: een verkeerde aanbieder valt pas op bij de consulent, die hem ziet voordat hij aanbiedt.

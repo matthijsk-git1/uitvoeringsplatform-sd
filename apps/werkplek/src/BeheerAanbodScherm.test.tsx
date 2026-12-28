@@ -154,7 +154,7 @@ describe('een wijziging nakijken en vastleggen', () => {
       'Aanbieder: “Aanbieder Vlietdorp (synthetisch)” wordt “Zorg aan het Duin (synthetisch)”.',
       'Product: “02 Begeleiding, code VB01” wordt “02 Begeleiding, code VB05”.',
       'Op 1 januari 2027 gaat daarna in wat er al gepland staat.',
-      '2 aangeboden besluiten vervallen. De consulent moet ze opnieuw bekijken en aanbieden.',
+      'Hoogstens 2 aangeboden besluiten vervallen. De consulent moet ze opnieuw bekijken en aanbieden.',
       'Voor 5 aanvragen is er nog geen besluit.',
     ]) {
       expect(vraag.textContent).toContain(zin);

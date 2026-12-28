@@ -324,13 +324,16 @@ export const NIEUWE_AANBIEDER: Handeling = {
     `Vastgelegd: ${naam.trim()} staat bij de aanbieders. Koppel hem nu aan een voorziening of aan Jeugd.`,
 };
 
-/** Wat de wijziging nu met lopend werk doet. Alleen aantallen: de beheerder ziet geen zaken. */
+/**
+ * Wat de wijziging nu met lopend werk doet. Alleen aantallen: de beheerder ziet geen zaken. "Hoogstens", want een besluit dat al om een andere reden
+ * verviel, zoals een nieuw verslag, telt mee (ADR-0052).
+ */
 export const gevolgenInWoorden = ({ vervallen, zonderBesluit }: Gevolgen): string[] => [
   vervallen === 0
     ? 'Er vervalt geen aangeboden besluit.'
     : vervallen === 1
-      ? 'Eén aangeboden besluit vervalt. De consulent moet het opnieuw bekijken en aanbieden.'
-      : `${vervallen} aangeboden besluiten vervallen. De consulent moet ze opnieuw bekijken en aanbieden.`,
+      ? 'Hoogstens één aangeboden besluit vervalt. De consulent moet het opnieuw bekijken en aanbieden.'
+      : `Hoogstens ${vervallen} aangeboden besluiten vervallen. De consulent moet ze opnieuw bekijken en aanbieden.`,
   // Bij Jeugd telt de API de aanvragen niet.
   ...(zonderBesluit === null || zonderBesluit === 0
     ? []

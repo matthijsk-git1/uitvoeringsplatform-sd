@@ -105,6 +105,8 @@ const CONCEPTFOUTEN: Record<string, string> = {
   'eenheid staat niet in de lijst': 'Kies een eenheid uit de lijst.',
   'frequentie staat niet in de lijst': 'Kies een frequentie uit de lijst.',
   'product beëindigd': 'De ingangsdatum ligt na de laatste dag van het product. Kies een eerdere ingangsdatum.',
+  'product nog niet ingegaan':
+    'De ingangsdatum ligt vóór de eerste dag waarop dit product kan ingaan. Kies een latere ingangsdatum.',
 };
 
 /** Bij welk veld een fout over een datum hoort: daar staat de uitleg ook, en daar gaat de focus heen. */
@@ -112,6 +114,7 @@ const DATUMVELDEN: Readonly<Record<string, 'ingangsdatum' | 'einddatum'>> = {
   'ingangsdatum is geen datum': 'ingangsdatum',
   'ingangsdatum voor 2015': 'ingangsdatum',
   'product beëindigd': 'ingangsdatum',
+  'product nog niet ingegaan': 'ingangsdatum',
   'einddatum is geen datum': 'einddatum',
   'einddatum voor 2015': 'einddatum',
   'einddatum voor de ingangsdatum': 'einddatum',
@@ -466,6 +469,15 @@ function watEerstMoet(b: BeschikkingMetAanvraag, ga: (veld: string) => void): Pu
   return punten;
 }
 
+/** Vanaf en tot wanneer het product kan ingaan, als de gemeente daar een dag voor vastlegde (R-028; R-075 van wmo-melding). */
+function ingangsdatumuitleg({ eersteDag, laatsteDag }: Pick<BeschikkingMetAanvraag, 'eersteDag' | 'laatsteDag'>) {
+  const delen = [
+    eersteDag && `Op zijn vroegst ${datum(eersteDag)}. Dat is de eerste dag van dit product in deze gemeente.`,
+    laatsteDag && `Uiterlijk ${datum(laatsteDag)}. Dat is de laatste dag van dit product in deze gemeente.`,
+  ].filter(Boolean);
+  return delen.length === 0 ? undefined : delen.join(' ');
+}
+
 function Voorbereiden({
   melding,
   beschikking: b,
@@ -678,11 +690,7 @@ function Voorbereiden({
               <Veld
                 id={INGANGSDATUM_VELD}
                 label="Ingangsdatum"
-                {...(b.laatsteDag === null
-                  ? {}
-                  : {
-                      uitleg: `Uiterlijk ${datum(b.laatsteDag)}. Dat is de laatste dag van dit product in deze gemeente.`,
-                    })}
+                uitleg={ingangsdatumuitleg(b)}
                 fout={datumfout?.veld === 'ingangsdatum' ? datumfout.tekst : undefined}
               >
                 {(koppeling) => (

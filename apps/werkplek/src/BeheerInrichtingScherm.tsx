@@ -13,7 +13,9 @@ import { datum, tijdstip } from './opmaak';
 import { procent } from './opmaak-bijstand';
 
 // Hoe de gemeente is ingericht (`/beheer/inrichting`; R-050, AUD-014). Dit scherm zelf is om te lezen; wat de beheerder al kan wijzigen, heeft een
-// eigen scherm met een link hiervandaan: wie een besluit ondertekent (`BeheerOndertekeningScherm.tsx`, R-074). Wat volgt, staat in ADR-0052. Per onderdeel staat wanneer het voor het laatst veranderde. Welk team nieuwe zaken krijgt, staat bij de teams (`BeheerScherm.tsx`).
+// eigen scherm met een link hiervandaan: wie een besluit ondertekent (`BeheerOndertekeningScherm.tsx`, R-074) en welke aanbieder welke hulp levert
+// (`BeheerAanbodScherm.tsx`, R-075). Wat volgt, staat in ADR-0052. Per onderdeel staat wanneer het voor het laatst veranderde. Welk team nieuwe
+// zaken krijgt, staat bij de teams (`BeheerScherm.tsx`).
 
 type Gegevens = { soort: 'laden' } | { soort: 'binnen'; inrichting: Inrichting } | { soort: 'geweigerd' | 'fout' };
 
@@ -38,8 +40,8 @@ export function BeheerInrichtingScherm() {
     <>
       <Schermkop titel="Inrichting van de gemeente" />
       <Paragraph>
-        Hier zie je hoe je gemeente is ingericht. Wie een besluit ondertekent, wijzig je zelf. Klopt er iets anders
-        niet, geef dat dan door aan de leverancier.
+        Hier zie je hoe je gemeente vandaag is ingericht. Wie een besluit ondertekent en welke aanbieder welke hulp
+        levert, wijzig je zelf. Klopt er iets anders niet, geef dat dan door aan de leverancier.
       </Paragraph>
       {gegevens.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {waaromNiet !== undefined && (
@@ -87,6 +89,13 @@ function Onderdeel({ titel, gewijzigd, children }: { titel: string; gewijzigd: s
     </Kaart>
   );
 }
+
+/** De voorzieningen, de producten en de aanbieders wijzigt de beheerder op één scherm. */
+const NaarHetAanbod = ({ wat }: { wat: string }) => (
+  <Paragraph>
+    <Link href="/beheer/inrichting/aanbod">{wat} wijzigen</Link>
+  </Paragraph>
+);
 
 type Tabelprops = ComponentProps<typeof Tabel>;
 
@@ -179,6 +188,7 @@ function Onderdelen({
       </Onderdeel>
       <Onderdeel titel="Voorzieningen" gewijzigd={gewijzigd.voorzieningen}>
         <Paragraph>De voorzieningen van Jeugd zijn voor elke gemeente gelijk.</Paragraph>
+        <NaarHetAanbod wat="Voorzieningen" />
         <Lijst
           naam="Voorzieningen"
           leeg="Er zijn nog geen voorzieningen."
@@ -191,6 +201,8 @@ function Onderdelen({
           Stopt een product of een aanbieder, dan staat de laatste dag erbij. Nieuwe hulp kan ingaan tot en met die dag.
           Hulp die al is toegekend, loopt door.
         </Paragraph>
+        <Paragraph>Een wijziging die later ingaat, staat bij het aanbod.</Paragraph>
+        <NaarHetAanbod wat="Producten" />
         <Lijst
           naam="Producten"
           leeg="Er zijn nog geen producten."
@@ -206,6 +218,7 @@ function Onderdelen({
         />
       </Onderdeel>
       <Onderdeel titel="Aanbieders" gewijzigd={gewijzigd.aanbieders}>
+        <NaarHetAanbod wat="Aanbieders" />
         <Lijst
           naam="Aanbieders"
           leeg="Er zijn nog geen aanbieders."

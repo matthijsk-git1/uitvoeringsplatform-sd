@@ -130,6 +130,8 @@ const metAanvraagSchema = z.object({
   aanbod: aanbodSchema.nullable(),
   /** De laatste dag waarop de voorziening nog kan ingaan, omdat het product of de aanbieder stopt; null zonder einde (R-028). */
   laatsteDag: z.string().nullable(),
+  /** De eerste dag waarop de voorziening kan ingaan, als het concept een eerdere ingangsdatum heeft; anders null (R-075 van wmo-melding). */
+  eersteDag: z.string().nullable(),
   vast: vastSchema,
   concept: conceptSchema.nullable(),
   /**

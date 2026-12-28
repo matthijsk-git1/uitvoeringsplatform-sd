@@ -19,6 +19,7 @@ import {
   vastgesteldTeVersturen,
   vervallenDoorAanbod,
   vervallenDoorInrichting,
+  productNogNietIngegaan,
   vervallenDoorProduct,
   wachtOpToets,
   wachtOpVaststellen,
@@ -725,6 +726,18 @@ describe('de conceptbeschikking (R-028)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aanbieden voor de toets' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
       'De ingangsdatum ligt na de laatste dag van het product. Kies een eerdere ingangsdatum. Het concept is niet aangeboden.',
+    );
+    expect(veld('Ingangsdatum').getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('het product gaat later in dan de hulp: vanaf wanneer het kan, en weigert de API, dan staat dat bij de ingangsdatum (GC-266)', async () => {
+    bff.routes[BESCHIKKING] = ok(productNogNietIngegaan);
+    bff.routes[AANBIEDEN] = () => ({ status: 422, lichaam: { message: 'x', reden: 'product nog niet ingegaan' } });
+    open();
+    expect(await screen.findByText(/^Op zijn vroegst 1 januari 2027\./)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Aanbieden voor de toets' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'De ingangsdatum ligt vóór de eerste dag waarop dit product kan ingaan. Kies een latere ingangsdatum. Het concept is niet aangeboden.',
     );
     expect(veld('Ingangsdatum').getAttribute('aria-invalid')).toBe('true');
   });

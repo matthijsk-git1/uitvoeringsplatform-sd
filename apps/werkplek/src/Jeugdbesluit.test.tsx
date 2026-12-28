@@ -578,6 +578,27 @@ describe('het besluit voorbereiden (R-043)', () => {
     expect(screen.getByRole('button', { name: 'Aanbieden om vast te stellen' })).toBeTruthy();
   });
 
+  it('een aanbieder met een product dat later ingaat: de dag staat in de lijst, en de fout bij de ingangsdatum (GC-266)', async () => {
+    const [vlinder, kompas] = conceptJeugdbesluit.aanbieders;
+    if (vlinder === undefined || kompas === undefined) throw new Error('geen aanbieders');
+    bff.routes[BESLUIT] = ok({
+      ...conceptJeugdbesluit,
+      aanbieders: [{ ...vlinder, eersteDag: '2027-04-01', laatsteDag: '2027-12-31' }, kompas],
+    });
+    bff.routes[AANBIEDEN] = geweigerd(422, 'product nog niet ingegaan');
+    besluit();
+    expect(
+      await screen.findByRole('option', {
+        name: 'Jeugdhulp De Vlinder (synthetisch), vanaf 1 april 2027, tot en met 31 december 2027',
+      }),
+    ).toBeTruthy();
+    await klik('Aanbieden om vast te stellen');
+    expect((await screen.findAllByText(/^Het product van deze aanbieder gaat pas later in\./)).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getByLabelText('Ingangsdatum').getAttribute('aria-invalid')).toBe('true');
+  });
+
   it('teruggestuurd: de reden staat er, ook na het opslaan, tot er opnieuw is aangeboden (GC-232)', async () => {
     bff.routes[BESLUIT] = ok(teruggestuurdJeugdbesluit);
     bff.routes[OPSLAAN] = ok(aangepastNaTerugsturenJeugdbesluit);

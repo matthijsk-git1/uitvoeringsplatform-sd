@@ -103,20 +103,20 @@ export type Wijziging =
   /** Het team of de medewerker is even bezet (503, ADR-0033): niets veranderd. */
   | { soort: 'bezet'; opnieuwNa: number | null }
   /** Geen duidelijk antwoord (502, 504, de verbinding viel weg): de wijziging kan wel gelukt zijn. */
-  | { soort: 'onzeker' };
+  | { soort: 'onzeker' }
+  /** Hetzelfde bij het nakijken vooraf, dat niets vastlegt: er is zeker niets veranderd. */
+  | { soort: 'niet nagekeken' };
 
-/** Een wijziging door de beheerder. Het antwoord van de API blijft liggen: het scherm haalt daarna opnieuw op wat er staat. */
-export async function wijzig(methode: 'POST' | 'PUT', pad: string, lichaam: unknown): Promise<Wijziging> {
-  let antwoord: Response;
-  try {
-    antwoord = await haal(pad, {
-      method: methode,
-      headers: { ...CSRF, 'Content-Type': 'application/json' },
-      body: JSON.stringify(lichaam),
-    });
-  } catch {
-    return { soort: 'onzeker' };
-  }
+/** Verstuurt een wijziging van de beheerder. */
+export const stuur = (methode: 'POST' | 'PUT', pad: string, lichaam: unknown): Promise<Response> =>
+  haal(pad, {
+    method: methode,
+    headers: { ...CSRF, 'Content-Type': 'application/json' },
+    body: JSON.stringify(lichaam),
+  });
+
+/** Wat het antwoord van de API betekent. */
+export async function uitkomstVan(antwoord: Response): Promise<Wijziging> {
   if (antwoord.ok) return { soort: 'gelukt' };
   switch (antwoord.status) {
     case 400:
@@ -133,6 +133,15 @@ export async function wijzig(methode: 'POST' | 'PUT', pad: string, lichaam: unkn
       return { soort: 'bezet', opnieuwNa: opnieuwNa(antwoord) };
     default:
       return { soort: 'onzeker' };
+  }
+}
+
+/** Een wijziging door de beheerder. Het antwoord van de API blijft liggen: het scherm haalt daarna opnieuw op wat er staat. */
+export async function wijzig(methode: 'POST' | 'PUT', pad: string, lichaam: unknown): Promise<Wijziging> {
+  try {
+    return await uitkomstVan(await stuur(methode, pad, lichaam));
+  } catch {
+    return { soort: 'onzeker' };
   }
 }
 

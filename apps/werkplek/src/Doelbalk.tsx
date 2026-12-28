@@ -197,6 +197,17 @@ export const DOELEN = {
       'Dat je de ondertekening en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
       'die de API weigert.',
   },
+  // Welke aanbieder welke hulp levert (`/beheer/inrichting/aanbod`, R-075, ADR-0052): `raadplegen` en `geschiedenis raadplegen` op het aanbod, een
+  // auditregel per wijziging van een aanbieder, voorziening of product, `raadplegen` bij het nakijken, en `<handeling> geweigerd` of `bezet`.
+  beheerAanbod: {
+    code: 'inrichting beheren',
+    uitleg:
+      'Je beheert welke aanbieder welke hulp levert (R-075). Je ziet ook welke collega dat het laatst wijzigde, en geen ' +
+      'meldingen of aanvragen, alleen hoeveel er zijn.',
+    audit:
+      'Dat je het aanbod en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
+      'die de API weigert.',
+  },
   // Besluit voorbereiden (W6), `/meldingen/:id/besluit`: `GET /meldingen/:id/beschikking`, het concept opslaan en
   // aanbieden schrijven `besluit voorbereiden` (beschikking-voorbereiden.ts), een aanvraag registreren ook
   // (aanvraag-registreren.ts); elk ook bij een weigering. Nagekeken op 2026-12-10. De grondslag volgt doel.ts: B-001

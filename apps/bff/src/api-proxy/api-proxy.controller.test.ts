@@ -340,6 +340,7 @@ describe('/api/* naar de API (ADR-0018)', () => {
   it.each([
     ['werkplek', '/api/meldingen/M-1/documenten'],
     ['werkplek', '/api/jeugd/aanvragen/JA-1/documenten'],
+    ['werkplek', '/api/inkomen/aanvragen/IA-1/documenten'],
     ['portaal', '/api/portaal/meldingen/M-1/persoonlijk-plan'],
     ['portaal', '/api/portaal/inkomen/aanvragen/IA-1/documenten'],
   ] as const)('%s, zonder sessie: 401 op %s vóórdat de body binnen is', async (soort, pad) => {
@@ -363,6 +364,7 @@ describe('/api/* naar de API (ADR-0018)', () => {
   it.each([
     ['werkplek', '/api/meldingen/M-1/documenten'],
     ['werkplek', '/api/jeugd/aanvragen/JA-1/documenten'],
+    ['werkplek', '/api/inkomen/aanvragen/IA-1/documenten'],
     ['portaal', '/api/portaal/meldingen/M-1/persoonlijk-plan'],
     ['portaal', '/api/portaal/inkomen/aanvragen/IA-1/documenten'],
   ] as const)('%s, zonder de CSRF-header: 403 op %s vóórdat de body binnen is', async (soort, pad) => {

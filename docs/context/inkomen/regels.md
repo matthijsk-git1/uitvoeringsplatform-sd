@@ -43,7 +43,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Heeft de gemeente geen team van Inkomen, of is er voor die dag geen vermogensgrens bekend, dan kan aanvragen in het portaal niet [P].
   - Het besluit van de Raad kan met de aanvraag mee of later komen, en meer dan een keer, bijvoorbeeld als de eerste foto niet leesbaar was [P]. Een PDF, JPEG of PNG tot 5 MB, zoals bij de
     andere domeinen. Het systeem bewaart geen bestandsnaam: die kan zeggen waar de rechtszaak over gaat.
-  - Een ander stuk kan de inwoner alleen toevoegen als de consulent erom vroeg (R-063) [P]. Zo bewaart de gemeente niet meer dan nodig (B-020 art. 5 lid 1 onder c [F]).
+  - Een ander stuk kan de inwoner alleen toevoegen als de consulent erom vroeg (R-063) [P]. Zo bewaart de gemeente niet meer dan nodig (B-020 art. 5 lid 1 onder c [F]). Wat er na het besluit
+    nog bij kan, staat in R-070.
   - De consulent neemt vijf gegevens uit het besluit van de Raad over: de datum, het kenmerk, de soort toevoeging, de eigen bijdrage en of de verlaging is toegepast. Bij het
     uploaden staat dat de inwoner de omschrijving van de zaak mag weglakken [P] (P1).
   - De datum van ontvangst is de dag in Nederlandse tijd. De inwoner krijgt een ontvangstbevestiging met de uiterste beslisdatum (R-061).
@@ -336,6 +337,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - B-095 [F]: de Raad betaalt het verschil terug of verrekent het met een schuld. Wie de eigen bijdrage nooit betaalde, krijgt niets terug.
   - B-077 art. 33, 34a en 34g [F]: wanneer een toevoeging wordt ingetrokken of vervalt, en wanneer de inwoner de eigen bijdrage dan kan terugvragen.
   - B-073 art. 58 lid 8, na B-075 [F]: bij dringende redenen, waaronder onevenredige gevolgen, kan de gemeente er geheel of deels van afzien.
+  - B-073 art. 17 lid 1 [F]: de inwoner meldt uit eigen beweging en onverwijld wat van belang is voor het recht op bijstand.
+  - B-007 art. 3:2 [F]: de gemeente verzamelt de nodige kennis voordat ze besluit.
   - B-073 art. 58 lid 1, 54 lid 3, na B-075 [F]: is het bedrag te hoog doordat de inwoner iets niet meldde, dan is terugvorderen verplicht, met een grens van
     vijf jaar (soms twintig) en twee verplichte uitzonderingen. Dat geval zit niet in deze route.
 - Regel:
@@ -354,6 +357,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Het systeem noemt wat er te doen is, en volgt daarbij altijd de feiten [P]: `terugvordering beoordelen` (de inwoner kreeg geld terug), `teruggave nagaan` (de eigen bijdrage is lager, en van
     teruggekregen geld is nog niet alles bekend), `eigen bijdrage hoger`, `toevoeging ingetrokken` en `terugvordering te hoog` (de gemeente vorderde meer terug dan er nu terug te vorderen was; J19). De eerste gaat alleen weg met een besluit. De andere handelt de consulent af, met een toelichting die
     niemand later wijzigt. Dat kan alleen als er niets terug te vorderen is; anders komt er eerst een besluit, ook als de gemeente ervan afziet (akkoord van Matthijs op 2026-12-26). Komt er daarna een nieuw feit bij, dan kan er opnieuw iets te doen zijn.
+  - Na een toekenning kan er een stuk bij: een nieuw `besluit van de Raad` of een `bewijs van teruggave`. De inwoner stuurt het via het portaal; komt het per post, dan voegt de consulent van de aanvraag het toe
+    [P] (akkoord van Matthijs op 2026-12-28; V-I34). Na een afwijzing of niet behandelen kan het niet: stukken voor bezwaar horen niet in deze route.
+  - Zo'n stuk is een taak voor de consulent: `stuk beoordelen`. Hij legt vast wat erin staat en wijst daarbij het stuk aan, of zegt waarom er niets verandert. Dat laatste kan ook als er iets terug te vorderen
+    is. Zolang een stuk niet is beoordeeld, kan er geen later besluit worden aangeboden of vastgesteld. Er volgt nooit vanzelf een besluit [P].
+  - Een stuk is niet te verwijderen zolang het dossier er is [P].
   - Het eerste besluit, zijn berekening en de betaling blijven ongewijzigd staan. Het verschil is een eigen regel.
   - Heeft de inwoner de eigen bijdrage nooit betaald, dan is er geen teruggave en past deze grond niet. Het systeem biedt dan geen terugvordering aan; er komt een taak voor een mens [P].
   - Wordt de toevoeging ingetrokken, dan is dat een feit met twee data en een reden, en een taak voor een mens. Er volgt nooit vanzelf een terugvordering [P] (J12; ADR-0047, aanvulling
@@ -361,7 +369,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Innen, verrekenen en een betalingsregeling zitten niet in deze route. Verrekenen vraagt altijd een wettelijke grondslag (B-007 art. 4:93 [F]).
   - Wordt de eigen bijdrage hoger, dan is dat een nieuwe aanvraag [P]. Het bewijs is dan het besluit van de Raad na hercontrole (J11).
 - Open vragen: J10 (terugvordering zonder herziening), J11 (hogere eigen bijdrage), J12 (intrekken van de toevoeging), J14, J15, J17, J18 (eerst reageren), J19 (te veel teruggevorderd), U2, U6, U7.
-- Concept-cases: V-I8, V-I18, V-I26.
+- Concept-cases: V-I8, V-I18, V-I26, V-I34.
 
 ## R-071 Sluiten en bewaren
 
@@ -371,7 +379,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Sluiten kan pas als er geen taak openstaat, en elke betaalopdracht `uitgevoerd` is, is vervangen of door een mens is afgehandeld.
   - Sluiten doet de consulent van de aanvraag. Het kan pas als elk besluit is bekendgemaakt en de mail erover is afgehandeld. Zo niet, dan zegt het antwoord wat er nog openstaat [P] (V-I15).
   - Een lopende termijn voor bezwaar houdt het sluiten niet tegen, zoals bij Jeugd. Het systeem noemt de laatste dag [P].
-  - Heropenen is geen handeling (ADR-0047). Komt er na het sluiten een feit of een betaalopdracht bij, of komt de betaling terug, dan is het dossier vanzelf weer open. Het sluit opnieuw met een eigen rij.
+  - Heropenen is geen handeling (ADR-0047). Komt er na het sluiten een feit, een stuk (R-070) of een betaalopdracht bij, of komt de betaling terug, dan is het dossier vanzelf weer open. Het sluit opnieuw met een eigen rij.
   - Een gesloten dossier staat in geen enkele lijst met werk. De consulent bij wie het ligt en de teamleider van het team vinden het terug op zaaknummer [P]. De Raad kan de eigen bijdrage immers
     ook na het sluiten verlagen (R-070).
   - Weigert het financiële systeem een betaling om een andere reden dan het rekeningnummer, dan is ze niet te vervangen. Het dossier blijft open tot een uitkeringsadministrateur vastlegt dat er buiten het systeem is betaald (R-069) [P] (F8).
@@ -388,7 +396,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     van een taak, wat het laatst kwam.
   - De teksten van Wmo en Jeugd over bewaren gelden hier niet. Zonder categorie voor dit domein staat er `geen categorie`.
 - Open vragen: A1 (wanneer begint de termijn bij een eenmalige betaling), A2, A3, A4, A5, F8 (bewijs van een betaling buiten het systeem).
-- Concept-cases: V-I15, V-I29, V-I31.
+- Concept-cases: V-I15, V-I29, V-I31, V-I34.
 
 ## R-072 Wie een zaak ziet
 

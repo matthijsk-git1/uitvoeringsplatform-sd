@@ -315,7 +315,8 @@ is nagebootst.
 
 Na het besluit verandert er iets:
 
-9. `ivo`, op dezelfde aanvraag: **Na het besluit**, **Iets vastleggen**. Eerst **De Raad nam een nieuw besluit**, met een eigen bijdrage van `148`. Daarna
+9. `kees` stuurt in het portaal, bij **Is er iets veranderd?**, een verzonnen PDF als nieuw besluit van de Raad. `ivo` ziet bij **Na het besluit** dat er een stuk
+   is te beoordelen, en kiest **Vastleggen wat erin staat**: een eigen bijdrage van `148`. Daarna **Iets vastleggen**,
    **De inwoner kreeg geld terug**: `48`, van de Raad. Het scherm rekent uit dat er hoogstens € 48,00 terug te vorderen is.
 10. **Besluit voorbereiden**, **De gemeente vordert terug**, `48`, een motivering, en aanbieden. `ines` stelt het vast. Kees ziet beide besluiten naast elkaar.
 11. `ivo`, tabblad **Dossier**: er staat niets meer open. Na **Dossier sluiten** staan er categorie 8.1, tien jaar en de vroegste dag van vernietigen. Er

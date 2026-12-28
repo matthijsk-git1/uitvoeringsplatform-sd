@@ -844,9 +844,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ### Vernietigingslijst
 
-#### Twee zaken voorbij de bewaartermijn, de vroegste eerst: één wacht op controle, één heeft akkoord
+#### Twee zaken voorbij de bewaartermijn, de vroegste eerst: één wacht op controle, één heeft akkoord. Eronder de zaken die zijn uitgezonderd, met tot wanneer, waarom en wie
 
-![Vernietigingslijst, Twee zaken voorbij de bewaartermijn, de vroegste eerst: één wacht op controle, één heeft akkoord](werkplek/vernietigingslijst--vol.png)
+![Vernietigingslijst, Twee zaken voorbij de bewaartermijn, de vroegste eerst: één wacht op controle, één heeft akkoord. Eronder de zaken die zijn uitgezonderd, met tot wanneer, waarom en wie](werkplek/vernietigingslijst--vol.png)
 
 #### Na een akkoord: de bevestiging, en de zaak heeft akkoord; vernietigen doet beheer
 
@@ -860,21 +860,25 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Vernietigingslijst, Uitzonderen zonder reden en zonder einddatum: de fout bij elk veld](werkplek/vernietigingslijst--uitzonderen-leeg.png)
 
-#### Na het uitzonderen: de bevestiging met de einddatum, en de zaak staat niet meer op de lijst
+#### Na het uitzonderen: de bevestiging met de einddatum, en de zaak staat niet meer op de lijst maar in het overzicht eronder
 
-![Vernietigingslijst, Na het uitzonderen: de bevestiging met de einddatum, en de zaak staat niet meer op de lijst](werkplek/vernietigingslijst--uitgezonderd.png)
+![Vernietigingslijst, Na het uitzonderen: de bevestiging met de einddatum, en de zaak staat niet meer op de lijst maar in het overzicht eronder](werkplek/vernietigingslijst--uitgezonderd.png)
 
-#### Met een peildatum in het adres: de lijst van die dag, zonder knoppen
+#### Een andere einddatum voor een uitgezonderde zaak, zonder reden: de fout bij het veld
 
-![Vernietigingslijst, Met een peildatum in het adres: de lijst van die dag, zonder knoppen](werkplek/vernietigingslijst--peildatum.png)
+![Vernietigingslijst, Een andere einddatum voor een uitgezonderde zaak, zonder reden: de fout bij het veld](werkplek/vernietigingslijst--andere-einddatum.png)
 
-#### Geen zaak voorbij de bewaartermijn
+#### Met een peildatum in het adres: de lijst en het overzicht van die dag, zonder knoppen
 
-![Vernietigingslijst, Geen zaak voorbij de bewaartermijn](werkplek/vernietigingslijst--leeg.png)
+![Vernietigingslijst, Met een peildatum in het adres: de lijst en het overzicht van die dag, zonder knoppen](werkplek/vernietigingslijst--peildatum.png)
 
-#### De lijst kon niet worden opgehaald
+#### Geen zaak voorbij de bewaartermijn, en geen uitgezonderd
 
-![Vernietigingslijst, De lijst kon niet worden opgehaald](werkplek/vernietigingslijst--fout.png)
+![Vernietigingslijst, Geen zaak voorbij de bewaartermijn, en geen uitgezonderd](werkplek/vernietigingslijst--leeg.png)
+
+#### De lijst en het overzicht konden niet worden opgehaald
+
+![Vernietigingslijst, De lijst en het overzicht konden niet worden opgehaald](werkplek/vernietigingslijst--fout.png)
 
 ### Onbekend adres
 

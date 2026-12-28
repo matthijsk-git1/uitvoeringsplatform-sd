@@ -27,6 +27,7 @@ import { OpnieuwVersturenKanNiet, ToewijzingOpnieuwVersturen } from './applicati
 import { ToewijzingBijBekendmaken } from './application/toewijzing-bij-bekendmaken.js';
 import { BeschikkingVaststellen } from './application/vaststellen.js';
 import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
+import { wmoproduct } from '../testhulp/product.testhulp.js';
 import { aantalAangeboden, zetOndertekening } from '../testhulp/ondertekening.testhulp.js';
 
 // De conceptbeschikking en de toets (R-028, R-029; ADR-0037) tegen de echte database, met de app-rol: Vlietdorp
@@ -383,8 +384,8 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
         (t) => t.melding === melding,
       );
     const dag = CONCEPT.ingangsdatum;
-    const stopProduct = (laatste_dag: string | null) =>
-      vd.updateTable('voorziening_product').set({ laatste_dag }).where('voorziening', '=', 'begeleiding').execute();
+    const product = await wmoproduct(vd, 'begeleiding');
+    const stopProduct = (laatste_dag: string | null) => product.wijzig({ laatste_dag });
     const stopAanbieder = (laatste_dag: string | null) =>
       vd.updateTable('aanbieder').set({ laatste_dag }).where('id', '=', 'aanbieder-vlietdorp').execute();
 
@@ -427,13 +428,7 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
 
   it('wijzigt de gemeente de aanbieder of het product, dan vervalt de aanbieding en krijgt de consulent een taak; na het vaststellen niet meer (R-028, R-031)', async () => {
     const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
-    const eerst = await vd
-      .selectFrom('voorziening_product')
-      .select(['aanbieder', 'categorie', 'code'])
-      .where('voorziening', '=', 'begeleiding')
-      .executeTakeFirstOrThrow();
-    const wijzig = (anders: { aanbieder?: string; code?: string }) =>
-      vd.updateTable('voorziening_product').set(anders).where('voorziening', '=', 'begeleiding').execute();
+    const { eerst, wijzig } = await wmoproduct(vd, 'begeleiding');
     const taken = async () =>
       (await new TakenBekijken(new MeldingOpslag(databases), new Audittrail(databases)).voor(FATIMA)).taken
         .filter((t) => t.melding === melding)
@@ -446,7 +441,12 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
         .orderBy('volgnummer')
         .execute();
     const naam = 'Aanbieder Proef (synthetisch)';
-    await vd.insertInto('aanbieder').values({ id: 'aanbieder-proef', naam, agb_code: '00000099' }).execute();
+    // Een aanbieder met een product blijft staan (migratie 0119): een volgende run vindt hem al.
+    await vd
+      .insertInto('aanbieder')
+      .values({ id: 'aanbieder-proef', naam, agb_code: '00000097' })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
 
     try {
       await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
@@ -466,7 +466,7 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
         aanbod: { aanbieder: 'aanbieder-proef', naam },
       });
 
-      await wijzig(eerst);
+      await wijzig();
       expect((await inDeLijst(TARA, aanvraag))?.stand).toBe('wacht op vaststellen');
       expect(await taken()).toEqual([]);
 
@@ -479,14 +479,13 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
       await vaststellen().stelVast(TARA, aanvraag, V2);
 
       // Vastgesteld en nog niet verstuurd: een wijziging raakt het besluit niet meer.
-      await wijzig(eerst);
+      await wijzig();
       expect(await taken()).toEqual(['besluit versturen']);
       expect(await voorbereiden().inzien(FATIMA, melding)).toMatchObject({ aanbod: { ...eerst, code: 'PROEF' } });
       await perPost().legVerzendingVast(FATIMA, melding, '2027-02-16');
       expect(await toewijzingenBij(vd, aanvraag)).toMatchObject([{ ...eerst, code: 'PROEF' }]);
     } finally {
-      await wijzig(eerst);
-      await vd.deleteFrom('aanbieder').where('id', '=', 'aanbieder-proef').execute();
+      await wijzig();
     }
   });
 
@@ -499,20 +498,14 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
       .set({ aanbieder: null, categorie: null, code: null })
       .where('aanvraag', '=', aanvraag)
       .execute();
-    const zetCode = (code: string) =>
-      vd.updateTable('voorziening_product').set({ code }).where('voorziening', '=', 'begeleiding').execute();
-    const { code } = await vd
-      .selectFrom('voorziening_product')
-      .select('code')
-      .where('voorziening', '=', 'begeleiding')
-      .executeTakeFirstOrThrow();
+    const { wijzig } = await wmoproduct(vd, 'begeleiding');
     try {
-      await zetCode('PROEF');
+      await wijzig({ code: 'PROEF' });
       expect((await inDeLijst(TARA, aanvraag))?.stand).toBe('wacht op toets');
       const { taken } = await new TakenBekijken(new MeldingOpslag(databases), new Audittrail(databases)).voor(FATIMA);
       expect(taken.filter((t) => t.melding === melding)).toEqual([]);
     } finally {
-      await zetCode(code);
+      await wijzig();
     }
   });
 

@@ -16,6 +16,7 @@ import type { Gezagsbron } from '../personen/application/gezagsbron.js';
 import { parseBsn } from '../personen/domain/koppelen.js';
 import { TESTINWONERS, TESTKINDEREN } from '../personen/adapters/testinwoners.js';
 import { vrijeTestnummers } from '../testhulp/bsn.testhulp.js';
+import { jeugdproducten } from '../testhulp/product.testhulp.js';
 import { beheerdatabase, laatGezagsbronZeggen, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
 import { KetenMetUitval } from '../testhulp/keten-uitval.testhulp.js';
 import { slotOpBericht } from './adapters/database/aanbiedertoewijzing-opslag.js';
@@ -586,17 +587,9 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
       omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
     });
     await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
-    const eerst = await beheer
-      .selectFrom('jeugdproduct')
-      .select(['voorziening', 'code'])
-      .where('aanbieder', '=', 'aanbieder-vlietdorp')
-      .execute();
+    const { wijzig } = await jeugdproducten(beheer, 'aanbieder-vlietdorp');
     try {
-      await beheer
-        .updateTable('jeugdproduct')
-        .set({ code: 'PROEF' })
-        .where('aanbieder', '=', 'aanbieder-vlietdorp')
-        .execute();
+      await wijzig({ code: 'PROEF' });
       const eerste = { versie: 1, beoordelingsversie: 1 };
       await expect(besluiten.stelVast(JAMILA, aanvraag, eerste)).rejects.toMatchObject({ reden: 'aanbod veranderd' });
       expect((await zaken.inzien(JASMIJN, aanvraag)).taken).toEqual(['besluit opnieuw aanbieden']);
@@ -616,14 +609,7 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
         await beheer.selectFrom('jeugdaanbiedertoewijzing').select('code').where('aanvraag', '=', aanvraag).execute(),
       ).toEqual([{ code: 'PROEF' }]);
     } finally {
-      for (const { voorziening, code } of eerst) {
-        await beheer
-          .updateTable('jeugdproduct')
-          .set({ code })
-          .where('aanbieder', '=', 'aanbieder-vlietdorp')
-          .where('voorziening', '=', voorziening)
-          .execute();
-      }
+      await wijzig();
     }
   });
 
@@ -637,8 +623,8 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     };
     await voorbereiden.slaOp(JASMIJN, aanvraag, 0, invoer);
     await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
-    const stop = (laatste_dag: string | null) =>
-      beheer.updateTable('jeugdproduct').set({ laatste_dag }).where('aanbieder', '=', 'aanbieder-vlietdorp').execute();
+    const { wijzig } = await jeugdproducten(beheer, 'aanbieder-vlietdorp');
+    const stop = (laatste_dag: string | null) => wijzig({ laatste_dag });
     try {
       await stop('2027-03-31');
 
@@ -653,7 +639,7 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
       // Weghalen, zoals de gemeente eerst deed, kan niet meer: dan zou het besluit vastlopen op een fout.
       await expect(
         beheer.deleteFrom('jeugdproduct').where('aanbieder', '=', 'aanbieder-vlietdorp').execute(),
-      ).rejects.toThrow(/geef het een laatste dag/);
+      ).rejects.toThrow(/een product verandert nooit/);
       await voorbereiden.slaOp(JASMIJN, aanvraag, 1, { ...invoer, ingangsdatum: '2027-03-31' });
       await voorbereiden.biedAan(JASMIJN, aanvraag, 2);
       await besluiten.stelVast(JAMILA, aanvraag, { versie: 2, beoordelingsversie: 1 });

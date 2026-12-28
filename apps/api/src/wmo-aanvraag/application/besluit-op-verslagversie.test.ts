@@ -631,6 +631,52 @@ describe('een andere aanbieder of een ander product (R-028, R-031; ADR-0052, aan
     expect(o.opslag.toewijzingen).toMatchObject([{ aanbieder: 'aanbieder-noord', code: 'NH01' }]);
   });
 
+  it('GC-266: een geplande wijziging raakt alleen hulp die daarna ingaat, en intrekken herstelt het', async () => {
+    const [A1, A2] = [opzet('altijd'), opzet('altijd')];
+    const eersteDag = kalenderdatum('2027-03-01');
+    A2.opslag.aanvragen = A2.opslag.aanvragen.map((a) => ({ ...a, id: 'A-2' }));
+    await A1.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, ingangsdatum: '2027-02-22' }, null);
+    await A2.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, ingangsdatum: '2027-03-15' }, null);
+    for (const o of [A1, A2]) {
+      await o.voorbereiden.aanbieden(FATIMA, 'M-1', V1);
+      o.opslag.agbCodes.set('aanbieder-noord', '00000077');
+      o.opslag.wijzigProduct('hulp-bij-het-huishouden', { aanbieder: 'aanbieder-noord', code: 'NH01' }, eersteDag);
+    }
+    // 1.
+    expect(await A1.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({ stand: 'wacht op toets', vervallenDoor: null });
+    expect((await A1.besluiten.lijst(TOETSER)).besluiten).toMatchObject([{ aanvraag: 'A-1' }]);
+    // 2.
+    expect(await A2.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({
+      stand: 'aanbieding vervallen',
+      vervallenDoor: 'aanbod veranderd',
+      aanbod: { aanbieder: 'aanbieder-noord', code: 'NH01' },
+    });
+    expect((await A2.besluiten.lijst(TOETSER)).besluiten).toEqual([]);
+    // 3.
+    A2.opslag.trekProductIn('hulp-bij-het-huishouden', eersteDag);
+    expect(await A2.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({ stand: 'wacht op toets', vervallenDoor: null });
+    expect((await A2.besluiten.lijst(TOETSER)).besluiten).toMatchObject([{ aanvraag: 'A-2' }]);
+    // 4. Een voorziening waarvan het eerste product nog moet ingaan.
+    const nieuw = opzet('altijd');
+    nieuw.opslag.producten.set('hulp-bij-het-huishouden', [
+      {
+        volgnummer: 1,
+        aanbieder: 'aanbieder-vlietdorp',
+        categorie: '01',
+        code: 'VH01',
+        geldtVan: kalenderdatum('2027-04-01'),
+        laatsteDag: null,
+        ingetrokken: false,
+      },
+    ]);
+    const concept = await nieuw.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null);
+    expect(concept).toMatchObject({ eersteDag: '2027-04-01', aanbod: { code: 'VH01' } });
+    const geweigerd = await fout(nieuw.voorbereiden.aanbieden(FATIMA, 'M-1', V1));
+    expect(geweigerd).toBeInstanceOf(BeschikkingGeweigerd);
+    expect(geweigerd).toMatchObject({ reden: 'product nog niet ingegaan' });
+    expect(nieuw.opslag.aanbiedingen).toEqual([]);
+  });
+
   it('GC-261: vastgesteld voor de post en daarna een andere aanbieder: de toewijzing gaat naar de aanbieder van het vaststellen', async () => {
     const o = opzet('altijd');
     await perPost(o);

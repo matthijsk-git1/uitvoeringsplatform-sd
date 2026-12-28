@@ -138,7 +138,7 @@ export interface AangebodenAanvraag {
   readonly inrichting: Besluitinrichting | null;
   /** Zoals in `Aanbieding`. */
   readonly aanbod: Aanbod | null;
-  /** De aanbieder en het product die de gemeente nu bij deze voorziening heeft, of null. */
+  /** De aanbieder en het product die gelden als de hulp ingaat, zoals de gemeente het nu heeft vastgelegd, of null (R-075 van wmo-melding). */
   readonly huidigAanbod: Aanbod | null;
   readonly ingangsdatum: Kalenderdatum | null;
   /** De laatste dag waarop deze voorziening nog kan ingaan, of null. */
@@ -152,8 +152,10 @@ export type NieuweAanbieding = Aanbieding & {
   readonly aanbod: Aanbod;
 };
 
-/** Het product bij een voorziening zoals de gemeente het nu heeft vastgelegd. */
+/** Het product bij een voorziening voor hulp die op een dag ingaat, zoals de gemeente het nu heeft vastgelegd (R-075 van wmo-melding). */
 export interface IngesteldProduct extends ProductVanGemeente {
+  /** Niet null: het product gaat pas op deze dag in, en op de gevraagde dag geldt er nog niets. */
+  readonly eersteDag: Kalenderdatum | null;
   /** De laatste dag waarop de hulp nog kan ingaan, van het product of de aanbieder; null zonder einde (AUD-071). */
   readonly laatsteDag: Kalenderdatum | null;
 }
@@ -212,8 +214,8 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   voegVerzendingToe(melding: string, aanvraag: string, verzending: Verzending): Promise<void>;
   /** Eén intrekking per aanvraag (primaire sleutel). */
   voegIntrekkingToe(melding: string, aanvraag: string, intrekking: VastgelegdeIntrekking): Promise<void>;
-  /** Het product en de aanbieder bij een voorziening uit de lijst van de gemeente (K8), of undefined. */
-  productBij(voorziening: string): Promise<IngesteldProduct | undefined>;
+  /** Het product en de aanbieder bij een voorziening (K8), voor hulp die op deze dag ingaat; null is vandaag. Undefined zonder product. */
+  productBij(voorziening: string, ingangsdatum: Kalenderdatum | null): Promise<IngesteldProduct | undefined>;
   /** Het BSN van de persoon, of undefined als hij er geen heeft. Alleen voor de bevraging van de BRP: nooit loggen. */
   bsnVan(persoon: string): Promise<string | undefined>;
   /** Het volgende toewijzingsnummer van de gemeente (TR332): elk nummer wordt één keer uitgegeven. */

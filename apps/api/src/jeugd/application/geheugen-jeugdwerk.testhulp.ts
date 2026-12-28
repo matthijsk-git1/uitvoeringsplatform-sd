@@ -45,6 +45,9 @@ export const jeugdaanvraag = (id: string, anders: Partial<Jeugdaanvraag> = {}): 
 
 const paar = ({ ouder, jeugdige }: OuderEnKind): string => `${ouder} ${jeugdige}`;
 
+/** Een product zonder eerste of laatste dag. */
+const GEEN_GRENZEN = { eersteDag: null, laatsteDag: null };
+
 /** Het werk van Jeugd per gemeente in het geheugen: alles of niets, en schrijven zonder lock faalt (LES-0015). */
 export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   aanvragen: { gemeente: string; aanvraag: Jeugdaanvraag }[] = [];
@@ -65,7 +68,9 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   berichten: Jeugdbericht[] = [];
   vaststellingen: Bevoegdheidsvaststelling[] = [];
   afsluitingen: Parameters<Jeugdwerkopslag['voegTaakafsluitingToe']>[0][] = [];
-  aanbieders: AanbiederMetProduct[] = [{ id: 'aanbieder-a', naam: 'Aanbieder A (synthetisch)', laatsteDag: null }];
+  aanbieders: AanbiederMetProduct[] = [
+    { id: 'aanbieder-a', naam: 'Aanbieder A (synthetisch)', eersteDag: null, laatsteDag: null },
+  ];
   ondertekening: Awaited<ReturnType<Jeugdwerkopslag['ondertekening']>> = {
     functie: 'teammanager',
     mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)',
@@ -274,6 +279,11 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         this.woonplaatsen.push(rij);
       },
       aanbiedersVoor: async () => this.aanbieders,
+      jeugdproduct: async (_, aanbieder) => {
+        const product = this.aanbieder.producten.find((p) => p.aanbieder === aanbieder);
+        const { eersteDag, laatsteDag } = this.aanbieders.find((a) => a.id === aanbieder) ?? GEEN_GRENZEN;
+        return product && { ...product, eersteDag, laatsteDag };
+      },
       ondertekening: async () => this.ondertekening,
       besluitstukken: async (aanvraag) => {
         const concepten = this.concepten.filter((c) => c.aanvraag === aanvraag);

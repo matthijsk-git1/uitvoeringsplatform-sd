@@ -1,5 +1,5 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import { isGestopt, isTeKiezen } from '../../berichtenverkeer/domain/aanbod.js';
+import { isGestopt, isNogNietIngegaan, isTeKiezen } from '../../berichtenverkeer/domain/aanbod.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { NaamVanDeel } from '../domain/beoordeling.js';
@@ -253,9 +253,15 @@ export class BesluitVoorbereiden {
           return { weigering: new JeugdbesluitOnvolledig(ontbreekt) };
         }
         const { aanbieder, ingangsdatum } = laatste.inhoud;
-        const aanbod = (await opslag.aanbiedersVoor(aanvraag.voorziening)).find((a) => a.id === aanbieder);
-        if (isGestopt(aanbod?.laatsteDag ?? null, ingangsdatum)) {
+        const product =
+          aanbieder === null
+            ? undefined
+            : await opslag.jeugdproduct(aanvraag.voorziening, aanbieder, laatste.inhoud.ingangsdatum);
+        if (isGestopt(product?.laatsteDag ?? null, ingangsdatum)) {
           return { weigering: new JeugdinvoerGeweigerd('product beëindigd') };
+        }
+        if (isNogNietIngegaan(product?.eersteDag ?? null, ingangsdatum)) {
+          return { weigering: new JeugdinvoerGeweigerd('product nog niet ingegaan') };
         }
         const ondertekening = await opslag.ondertekening();
         if (!isIngesteld(ondertekening)) return { weigering: new JeugdinvoerGeweigerd('gemeente niet ingesteld') };
@@ -264,7 +270,6 @@ export class BesluitVoorbereiden {
         const tijdstip = this.nu();
         const gebreken = await this.berichten.proef(opslag, consulent.gemeente, aanvraag, laatste.inhoud, tijdstip);
         if (gebreken.length > 0) return { weigering: new JeugdbesluitOnvolledig(gebreken) };
-        const product = aanbieder === null ? undefined : await opslag.jeugdproduct(aanvraag.voorziening, aanbieder);
         if (product === undefined) return { weigering: new JeugdbesluitOnvolledig(['gemeente niet ingesteld']) };
         // Dezelfde inhoud nog eens aanbieden is een nieuwe versie: een versie wordt hoogstens één keer aangeboden, zoals bij de Wmo.
         const concept = eerderAangeboden ? laatste.versie + 1 : laatste.versie;

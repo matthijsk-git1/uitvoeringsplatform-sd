@@ -7,6 +7,7 @@ import { personenopslagIn } from '../../../personen/adapters/database/personen-o
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { meldingpoortIn } from '../../../wmo-melding/adapters/database/meldingpoort.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { vandaagInNederland } from '../../../klok.js';
 import type { OpgeslagenAanvraag } from '../../application/aanvraagopslag.js';
 import type {
   Beschikkingopslag,
@@ -18,7 +19,7 @@ import { WEGEN_BIJ_REGISTREREN, type Weg } from '../../domain/aanvraag.js';
 import type { Bekendmakingskanaal, Beschikkingtekst } from '../../domain/beschikking.js';
 import { eenheidUitOpslag, frequentieUitOpslag } from '../../domain/conceptbeschikking.js';
 import { INTREKWEGEN, type Intrekweg } from '../../../intrekking/domain/intrekking.js';
-import { vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
+import { voorHulpOp, vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
 import { standVan } from '../../../berichtenverkeer/domain/verzending.js';
 import {
   aangebodenAanvragen,
@@ -28,6 +29,7 @@ import {
   aanbodUit,
   inrichtingUit,
 } from './aangeboden-lezen.js';
+import { leesProductperioden } from './producten-lezen.js';
 
 // De aanvraag, de conceptbeschikking en de toets in één transactie per gemeente (R-025, R-028, R-029; ADR-0037). De
 // app-rol voegt alleen toe (migraties 0029, 0054, 0059 en 0061); de stand wordt afgeleid in de applicatielaag. De
@@ -340,23 +342,24 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
         .values({ aanvraag, ingetrokken_op: i.ingetrokkenOp, weg: i.weg, actor: i.door, tijdstip: i.op })
         .execute();
     },
-    productBij: async (voorziening) => {
-      const rij = await trx
-        .selectFrom('voorziening_product as p')
-        .innerJoin('aanbieder as a', 'a.id', 'p.aanbieder')
-        .select(['p.aanbieder', 'a.agb_code', 'p.categorie', 'p.code'])
-        .select(['p.laatste_dag as product_stopt', 'a.laatste_dag as aanbieder_stopt'])
-        .where('p.voorziening', '=', voorziening)
-        .executeTakeFirst();
-      return (
-        rij && {
-          aanbieder: rij.aanbieder,
-          agbCode: rij.agb_code,
-          categorie: rij.categorie,
-          code: rij.code,
-          laatsteDag: vroegsteLaatsteDag(datumOfNull(rij.product_stopt), datumOfNull(rij.aanbieder_stopt)),
-        }
-      );
+    productBij: async (voorziening, ingangsdatum) => {
+      const perioden = (await leesProductperioden(trx, voorziening)).get(voorziening) ?? [];
+      const gevonden = voorHulpOp(perioden, ingangsdatum ?? vandaagInNederland());
+      if (gevonden === undefined) return undefined;
+      const { product, eersteDag } = gevonden;
+      const aanbieder = await trx
+        .selectFrom('aanbieder')
+        .select(['agb_code', 'laatste_dag'])
+        .where('id', '=', product.aanbieder)
+        .executeTakeFirstOrThrow();
+      return {
+        aanbieder: product.aanbieder,
+        agbCode: aanbieder.agb_code,
+        categorie: product.categorie,
+        code: product.code,
+        eersteDag,
+        laatsteDag: vroegsteLaatsteDag(product.laatsteDag, datumOfNull(aanbieder.laatste_dag)),
+      };
     },
     // De tabel `persoon` is van de module personen: via haar poort (ADR-0025, aanvulling 2026-10-27).
     bsnVan: async (persoon) => (await personenopslagIn(trx).bsnVan(persoon)) ?? undefined,

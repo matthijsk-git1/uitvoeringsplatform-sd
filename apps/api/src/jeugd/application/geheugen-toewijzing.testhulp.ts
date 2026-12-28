@@ -80,7 +80,11 @@ export class Geheugentoewijzingen {
     const eisBij = (toewijzing: string) => eis(this.toewijzingen.find((t) => t.id === toewijzing)?.aanvraag ?? '');
     return {
       gemeentecode: async () => this.gemeentecode,
-      jeugdproduct: async (_, aanbieder) => this.producten.find((p) => p.aanbieder === aanbieder),
+      jeugdproduct: async (_, aanbieder) => {
+        const product = this.producten.find((p) => p.aanbieder === aanbieder);
+        return product && { ...product, eersteDag: null, laatsteDag: null };
+      },
+      agbCodeVan: async (aanbieder) => this.producten.find((p) => p.aanbieder === aanbieder)?.agbCode,
       bsnVan: async (persoon) => this.bsn[persoon] ?? null,
       volgendToewijzingsnummer: async () => (this.nummer += 1),
       volgendeBerichtidentificatie: async () => String((this.identificatie += 1)),

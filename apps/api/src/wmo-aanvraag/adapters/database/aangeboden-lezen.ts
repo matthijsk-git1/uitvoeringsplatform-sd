@@ -1,7 +1,8 @@
 import { type Kysely, sql } from 'kysely';
-import { type Aanbod, vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
+import { type Aanbod, geldendOp, vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
 import type { Schema } from '../../../database/schema.js';
-import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { vandaagInNederland } from '../../../klok.js';
 import { leesOndertekening } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
 import { laatsteVerslagversies } from '../../../wmo-melding/adapters/database/verslagversies-lezen.js';
 import { besluitWachtOp } from '../../application/aangeboden.js';
@@ -12,6 +13,7 @@ import {
   type Toetsinstelling,
   type Toetsuitkomst,
 } from '../../domain/conceptbeschikking.js';
+import { laatsteDagVanAanbieders, leesProductperioden } from './producten-lezen.js';
 
 // De aangeboden besluiten (R-029), voor de lijst Besluiten en voor "wacht op" in de werkvoorraden (R-004 van wmo-melding). Zonder inhoud.
 
@@ -64,7 +66,7 @@ export async function gemeenteinstelling(db: Kysely<Schema>): Promise<Instelling
 
 /**
  * De aanvragen waarvan de laatste versie van het concept is aangeboden en die nog niet zijn vastgesteld of ingetrokken, met de uitkomst van
- * de toets op die aanbieding. Eén query, zonder inhoud. Met `meldingen` alleen die.
+ * de toets op die aanbieding. Zonder inhoud. Met `meldingen` alleen die.
  */
 export async function aangebodenAanvragen(
   db: Kysely<Schema>,
@@ -80,12 +82,9 @@ export async function aangebodenAanvragen(
     .leftJoin('toets as t', (join) =>
       join.onRef('t.aanvraag', '=', 'ab.aanvraag').onRef('t.volgnummer', '=', 'ab.volgnummer'),
     )
-    .leftJoin('voorziening_product as p', 'p.voorziening', 'a.voorziening')
-    .leftJoin('aanbieder as l', 'l.id', 'p.aanbieder')
     .select(['a.id', 'a.melding', 'a.aanvraagdatum', 'v.naam', 't.uitkomst', 'ab.verslagversie'])
-    .select(['cb.ingangsdatum', 'p.laatste_dag as product_stopt', 'l.laatste_dag as aanbieder_stopt'])
+    .select(['a.voorziening', 'cb.ingangsdatum'])
     .select(['ab.toets', 'ab.functie', 'ab.mandaatbesluit', 'ab.aanbieder', 'ab.categorie', 'ab.code'])
-    .select(['p.aanbieder as aanbieder_nu', 'p.categorie as categorie_nu', 'p.code as code_nu'])
     .$if(meldingen !== undefined, (qb) => qb.where(sql<boolean>`a.melding = any(${[...(meldingen ?? [])]})`))
     .where('ab.volgnummer', '=', (eb) =>
       eb
@@ -103,6 +102,20 @@ export async function aangebodenAanvragen(
     )
     .orderBy('a.id')
     .execute();
+  if (rijen.length === 0) return [];
+  const perioden = await leesProductperioden(db);
+  const stoptOp = await laatsteDagVanAanbieders(db);
+  const vandaag = vandaagInNederland();
+  /** Wat er geldt als de hulp ingaat (R-075 van wmo-melding). */
+  const nuVoor = (voorziening: string, ingangsdatum: Kalenderdatum | null) => {
+    const product = geldendOp(perioden.get(voorziening) ?? [], ingangsdatum ?? vandaag);
+    if (product === undefined) return { huidigAanbod: null, laatsteDag: null };
+    const { aanbieder, categorie, code } = product;
+    return {
+      huidigAanbod: { aanbieder, categorie, code },
+      laatsteDag: vroegsteLaatsteDag(product.laatsteDag, stoptOp.get(aanbieder) ?? null),
+    };
+  };
   return rijen.map((r) => ({
     aanvraag: r.id,
     melding: r.melding,
@@ -112,9 +125,8 @@ export async function aangebodenAanvragen(
     verslagversie: r.verslagversie,
     inrichting: inrichtingUit(r),
     aanbod: aanbodUit(r),
-    huidigAanbod: aanbodUit({ aanbieder: r.aanbieder_nu, categorie: r.categorie_nu, code: r.code_nu }),
     ingangsdatum: datumOfNull(r.ingangsdatum),
-    laatsteDag: vroegsteLaatsteDag(datumOfNull(r.product_stopt), datumOfNull(r.aanbieder_stopt)),
+    ...nuVoor(r.voorziening, datumOfNull(r.ingangsdatum)),
   }));
 }
 

@@ -1,3 +1,4 @@
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type {
   Aanbiedertoewijzing,
   BerichtMetVerloop,
@@ -36,11 +37,23 @@ export interface NieuwUitgaandBericht {
   readonly gemaaktOp: string;
 }
 
+export interface IngesteldJeugdproduct extends Jeugdproduct {
+  /** Niet null: het product gaat pas op deze dag in, en op de gevraagde dag geldt er nog niets. */
+  readonly eersteDag: Kalenderdatum | null;
+  /** De vroegste laatste dag van het product en de aanbieder; null zonder einde. */
+  readonly laatsteDag: Kalenderdatum | null;
+}
+
 export interface Aanbiedertoewijzingsopslag {
   /** De synthetische gemeentecode, of null als die niet is ingesteld. */
   gemeentecode(): Promise<string | null>;
-  /** Wat de gemeente bij deze voorziening en deze aanbieder heeft ingesteld. */
-  jeugdproduct(voorziening: string, aanbieder: string): Promise<Jeugdproduct | undefined>;
+  /** Wat de gemeente bij deze voorziening en deze aanbieder vastlegde voor hulp die op deze dag ingaat; null is vandaag (R-075 van wmo-melding). */
+  jeugdproduct(
+    voorziening: string,
+    aanbieder: string,
+    ingangsdatum: Kalenderdatum | null,
+  ): Promise<IngesteldJeugdproduct | undefined>;
+  agbCodeVan(aanbieder: string): Promise<string | undefined>;
   /** Het BSN van een persoon, alleen voor het bericht. */
   bsnVan(persoon: string): Promise<string | null>;
   volgendToewijzingsnummer(): Promise<number>;

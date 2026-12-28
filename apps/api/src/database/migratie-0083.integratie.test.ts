@@ -2,6 +2,7 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beheerdatabase, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
 import * as m0083 from './migraties/0083-laatste-dag-product.js';
+import * as m0119 from './migraties/0119-aanbod-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0083 (R-028 van wmo-aanvraag, R-043 van jeugd; ADR-0051, aanvulling 2026-12-25; AUD-071): een product of aanbieder krijgt een
@@ -72,6 +73,7 @@ const GEBRUIKT = /geef het een laatste dag/;
 describe('migratie 0083: een product stopt op een dag', () => {
   it('de laatste dag staat bij het product en de aanbieder, en komt in de geschiedenis van de inrichting', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      await m0119.down(trx);
       await zetProductenNeer(trx);
       await sql`update jeugdproduct set laatste_dag = '2027-03-31' where aanbieder = 'ab-0083'`.execute(trx);
       await sql`update aanbieder set laatste_dag = '2027-02-28' where id = 'ab-0083'`.execute(trx);
@@ -87,6 +89,7 @@ describe('migratie 0083: een product stopt op een dag', () => {
 
   it('Wmo: een product zonder besluit gaat weg; na het aanbieden van een besluit weigert de database, ook een andere voorziening', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      await m0119.down(trx);
       await zetProductenNeer(trx);
       await zetWmoAanvraagKlaar(trx);
       expect(await foutVan(trx, WEG_WMO)).toBe('');
@@ -111,6 +114,7 @@ describe('migratie 0083: een product stopt op een dag', () => {
 
   it('Jeugd: een concept dat de aanbieder noemt, houdt het product al vast', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      await m0119.down(trx);
       await zetProductenNeer(trx);
       await zetJeugdaanvraagKlaar(trx, '0083');
       expect(await foutVan(trx, WEG_JEUGD)).toBe('');
@@ -132,6 +136,7 @@ describe('migratie 0083: een product stopt op een dag', () => {
 
   it('terug kan alleen zonder laatste dag; up en down mogen twee keer', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      await m0119.down(trx);
       const alle = ['aanbieder', 'jeugdproduct', 'voorziening_product'];
       expect(await kolommen(trx)).toEqual(alle);
       await m0083.up(trx);
@@ -151,7 +156,7 @@ describe('migratie 0083: een product stopt op een dag', () => {
     });
   });
 
-  it('de rollen die de producten lezen, lezen de laatste dag mee, en geen van hen wijzigt hem', async () => {
+  it('de rollen die de producten lezen, lezen de laatste dag mee; alleen het beheer wijzigt hem, bij een aanbieder (R-075)', async () => {
     const { rows } = await sql<{ recht: string }>`
       select rol || ' ' || lower(p) || ' ' || tabel as recht
       from unnest(array['app', 'teambeheer', 'kennisgever', 'vernietiger']) rol, unnest(array['SELECT', 'UPDATE']) p,
@@ -165,6 +170,7 @@ describe('migratie 0083: een product stopt op een dag', () => {
       'teambeheer select aanbieder',
       'teambeheer select jeugdproduct',
       'teambeheer select voorziening_product',
+      'teambeheer update aanbieder',
     ]);
   });
 });

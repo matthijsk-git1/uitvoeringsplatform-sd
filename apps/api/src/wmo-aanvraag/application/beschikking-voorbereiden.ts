@@ -1,4 +1,4 @@
-import { type Aanbod, isGestopt, isZelfdeAanbod } from '../../berichtenverkeer/domain/aanbod.js';
+import { type Aanbod, isGestopt, isNogNietIngegaan, isZelfdeAanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
@@ -80,6 +80,8 @@ export type BeschikkingVoorDeConsulent =
       readonly vervallenDoor: Vervalreden | null;
       /** De laatste dag waarop de voorziening nog kan ingaan, omdat het product of de aanbieder stopt; null zonder einde. */
       readonly laatsteDag: Kalenderdatum | null;
+      /** De eerste dag waarop de voorziening kan ingaan, als de hulp eerder ingaat dan het product; anders null. */
+      readonly eersteDag: Kalenderdatum | null;
       /** Wie de hulp levert, met welk product; na het vaststellen zoals het toen was. Null als de gemeente er geen heeft ingesteld. */
       readonly aanbod: AanbodInBeschikking | null;
       readonly vast: VasteBlokken;
@@ -122,6 +124,7 @@ export const BESCHIKKING_CONSULENT_VELDEN = {
     'stand',
     'vervallenDoor',
     'laatsteDag',
+    'eersteDag',
     'aanbod',
     'vast',
     'concept',
@@ -302,7 +305,7 @@ export class BeschikkingVoorbereiden {
 
   /**
    * Biedt de versie aan die de consulent zag: aan de toets, of zonder toets aan de besluitvormer (R-029). 422 met wat
-   * ontbreekt als een verplicht deel leeg is, of met de reden als het product op de ingangsdatum is gestopt (AUD-071) of er geen geldig bericht naar de aanbieder kan (AUD-024); 409 als het concept of het verslag intussen is veranderd, of als het al
+   * ontbreekt als een verplicht deel leeg is, of met de reden als het product op de ingangsdatum is gestopt (AUD-071) of nog niet is ingegaan (R-075 van wmo-melding), of er geen geldig bericht naar de aanbieder kan (AUD-024); 409 als het concept of het verslag intussen is veranderd, of als het al
    * is aangeboden. Is een eerdere aanbieding vervallen door een nieuwe versie van het verslag, een andere aanbieder of een
    * andere inrichting, dan wordt dezelfde
    * inhoud als nieuwe versie van het concept aangeboden: een versie wordt hoogstens één keer aangeboden (ADR-0037,
@@ -331,6 +334,9 @@ export class BeschikkingVoorbereiden {
       // R-028: na de laatste dag van het product gaat er geen nieuwe hulp meer in; een andere ingangsdatum kan de consulent zelf kiezen.
       if (isGestopt(dossier.laatsteDag, dossier.laatste.ingangsdatum)) {
         return { weigering: new BeschikkingGeweigerd('product beëindigd') };
+      }
+      if (isNogNietIngegaan(dossier.eersteDag, dossier.laatste.ingangsdatum)) {
+        return { weigering: new BeschikkingGeweigerd('product nog niet ingegaan') };
       }
       const cliënt = await opslag.cliëntVan(melding);
       if (cliënt === undefined) return { weigering: new BeschikkingGeweigerd('geen cliënt bij de melding') };
@@ -390,6 +396,7 @@ export class BeschikkingVoorbereiden {
       stand: dossier.stand,
       vervallenDoor: dossier.vervallenDoor,
       laatsteDag: dossier.laatsteDag,
+      eersteDag: dossier.eersteDag,
       aanbod: await aanbodOmTeTonen(opslag, dossier),
       vast: await blokkenOmTeTonen(opslag, medewerker.gemeente, dossier),
       concept: dossier.laatste === undefined ? null : conceptInBeschikking(dossier.laatste),

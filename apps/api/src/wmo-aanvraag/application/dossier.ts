@@ -63,6 +63,7 @@ export class StandVeranderd extends Error {
       | 'aanbod veranderd'
       /** De gemeente kent het product op de ingangsdatum niet meer toe (ADR-0051, aanvulling 2026-12-25). */
       | 'product beëindigd'
+      | 'product nog niet ingegaan'
       | 'al aangeboden'
       | 'niet in deze stand'
       | 'al vastgesteld'
@@ -118,6 +119,8 @@ export interface Dossier {
   readonly vervallenDoor: Vervalreden | null;
   /** De laatste dag waarop de gevraagde voorziening nog kan ingaan, of null (R-028). */
   readonly laatsteDag: Kalenderdatum | null;
+  /** Niet null: het product gaat pas op deze dag in, en de hulp eerder (R-028). */
+  readonly eersteDag: Kalenderdatum | null;
   /**
    * Wie de hulp levert, met welk product: na het vaststellen zoals het bij de aanbieding vastligt, daarvoor zoals de gemeente het nu heeft. Undefined
    * als de gemeente er geen heeft ingesteld.
@@ -148,12 +151,14 @@ export async function leesDossier(
   const aanbieding = laatste && aanbiedingen.find((a) => a.volgnummer === laatste.volgnummer);
   const toets = laatste && toetsen.find((t) => t.volgnummer === laatste.volgnummer);
   const laatsteToets = [...toetsen].sort((a, b) => a.volgnummer - b.volgnummer).at(-1);
-  const product = await opslag.productBij(aanvraag.voorziening.id);
+  const product = await opslag.productBij(aanvraag.voorziening.id, laatste?.ingangsdatum ?? null);
+  // Wat pas later ingaat, geldt niet voor deze hulp.
+  const huidigAanbod = product === undefined || product.eersteDag !== null ? null : product;
   const laatsteDag = product?.laatsteDag ?? null;
   const geldigheid = {
     opLaatsteVerslag: aanbieding !== undefined && isOpLaatsteVerslag(aanbieding.verslagversie, verslag?.versie),
     opHuidigeInrichting: aanbieding !== undefined && isOpHuidigeInrichting(aanbieding.inrichting, instelling),
-    opHuidigAanbod: aanbieding !== undefined && isOpHuidigAanbod(aanbieding.aanbod, product ?? null),
+    opHuidigAanbod: aanbieding !== undefined && isOpHuidigAanbod(aanbieding.aanbod, huidigAanbod),
     productBeeindigd: isGestopt(laatsteDag, laatste?.ingangsdatum ?? null),
   };
   const stand =
@@ -184,6 +189,7 @@ export async function leesDossier(
     stand,
     vervallenDoor: stand === 'aanbieding vervallen' ? redenVervallen(geldigheid) : null,
     laatsteDag,
+    eersteDag: product?.eersteDag ?? null,
     aanbod:
       vaststelling !== undefined && aanbieding?.aanbod ? await vastgelegdAanbod(opslag, aanbieding.aanbod) : product,
     voorbereiders: [...new Set([...versies.map((v) => v.opgeslagenDoor), ...aanbiedingen.map((a) => a.door)])],

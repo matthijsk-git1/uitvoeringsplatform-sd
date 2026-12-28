@@ -33,6 +33,13 @@ const andereGeboortedatums: { gemeente: string; persoon: string; was: string | n
 const gestopteProducten: { gemeente: string; voorziening: string; aanbieder: string; was: string | null }[] = [];
 const toegevoegdeLeden: { gemeente: string; medewerker: string; rol: string }[] = [];
 
+/** Een product verandert nooit: de laatste dag komt op een nieuwe rij met hetzelfde product, en de laatste telt (migratie 0119). */
+const geefLaatsteDag = (gemeente: string, van: { voorziening: string; aanbieder: string }, laatsteDag: string | null) =>
+  sql`insert into jeugdproduct (voorziening, aanbieder, categorie, code, laatste_dag)
+    select voorziening, aanbieder, categorie, code, ${laatsteDag}::date from jeugdproduct
+    where voorziening = ${van.voorziening} and aanbieder = ${van.aanbieder} and geldt_van is null
+    order by id desc limit 1`.execute(alsBeheerder(gemeente));
+
 async function lidVanHetJeugdteam(gemeente: string, naam: string, rol: 'jeugdteamleider' | 'jeugdconsulent') {
   legVast(naam, gemeente);
   const medewerker = await medewerkerId(naam);
@@ -102,9 +109,12 @@ export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegeven
     const gemeente = gemeentecode(bij);
     const db = alsBeheerder(gemeente);
     const { rows } = await sql<{ voorziening: string; aanbieder: string; was: string | null }>`
-      select voorziening, aanbieder, to_char(laatste_dag, 'YYYY-MM-DD') as was from jeugdproduct`.execute(db);
-    gestopteProducten.push(...rows.map((product) => ({ gemeente, ...product })));
-    await sql`update jeugdproduct set laatste_dag = ${laatsteDag}`.execute(db);
+      select distinct on (voorziening, aanbieder) voorziening, aanbieder, to_char(laatste_dag, 'YYYY-MM-DD') as was
+      from jeugdproduct where geldt_van is null order by voorziening, aanbieder, id desc`.execute(db);
+    for (const product of rows) {
+      gestopteProducten.push({ gemeente, ...product });
+      await geefLaatsteDag(gemeente, product, laatsteDag);
+    }
   }
 
   async wijsToe(gemeente: string, aanvraag: string, consulent: string): Promise<void> {
@@ -180,9 +190,7 @@ export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegeven
         .execute();
     }
     for (const { gemeente, voorziening, aanbieder, was } of gestopteProducten.splice(0).reverse()) {
-      await sql`
-        update jeugdproduct set laatste_dag = ${was}
-        where voorziening = ${voorziening} and aanbieder = ${aanbieder}`.execute(alsBeheerder(gemeente));
+      await geefLaatsteDag(gemeente, { voorziening, aanbieder }, was);
     }
     for (const kind of aangewezen.splice(0)) {
       await sql`delete from nagebootste_gezagsbron_aanwijzing where kind = ${kind.persoonslijst}`.execute(

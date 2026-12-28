@@ -19,6 +19,7 @@ import * as m0072 from './migraties/0072-verzendpoging-zonder-uitkomst.js';
 import * as m0073 from './migraties/0073-jeugdbesluit-terugsturen.js';
 import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import * as m0118 from './migraties/0118-aanbieding-op-aanbod.js';
+import * as m0119 from './migraties/0119-aanbod-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0032 (R-031, R-032, R-033; ADR-0038, optie 2A, 3A en 4A): de toewijzing aan de aanbieder, de uitgaande
@@ -330,10 +331,12 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
 
   it('Vlietdorp heeft een gemeentecode, één synthetische aanbieder en per voorziening een product (K8)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      // Terug tot vóór migratie 0119: één rij per voorziening, met wat er vandaag geldt.
+      await m0119.down(trx);
       expect((await trx.selectFrom('gemeente_instelling').select('gemeentecode').execute())[0]?.gemeentecode).toBe(
         '0518',
       );
-      expect(await trx.selectFrom('aanbieder').selectAll().execute()).toEqual([
+      expect(await trx.selectFrom('aanbieder').selectAll().where('id', '=', 'aanbieder-vlietdorp').execute()).toEqual([
         {
           id: 'aanbieder-vlietdorp',
           naam: 'Aanbieder Vlietdorp (synthetisch)',
@@ -362,6 +365,7 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
 
   it('de configuratie: een gemeentecode van vier cijfers, een AGB-code van acht, een code van hoogstens vijf posities', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      await m0119.down(trx);
       const fout = async (stap: () => Promise<unknown>) => String(await probeer(trx, stap));
       expect(await fout(() => sql`update gemeente_instelling set gemeentecode = '518'`.execute(trx))).toMatch(
         /gemeente_instelling_gemeentecode_geldig/,
@@ -589,7 +593,9 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
       expect((await trx.selectFrom('gemeente_instelling').select('gemeentecode').execute())[0]?.gemeentecode).toBe(
         '9999',
       );
-      expect(await trx.selectFrom('aanbieder').select('id').execute()).toHaveLength(1);
+      expect(
+        await trx.selectFrom('aanbieder').select('id').where('id', '=', 'aanbieder-vlietdorp').execute(),
+      ).toHaveLength(1);
       expect(await trx.selectFrom('uitgaand_bericht').select('id').where('toewijzing', '=', t).execute()).toHaveLength(
         1,
       );
@@ -600,6 +606,7 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
       // Een beschikking per post houdt migratie 0059 tegen.
       await sql`truncate beschikking cascade`.execute(trx);
       await geefPogingenEenUitkomst(trx);
+      await m0119.down(trx);
       await m0118.down(trx);
       await m0117.down(trx);
       await m0073.down(trx);

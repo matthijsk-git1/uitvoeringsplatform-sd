@@ -224,7 +224,7 @@ interface Schema {
   /** Wie een voorziening levert, en met welk product (R-031; migratie 0032). */
   voorziening: { id: string; naam: string };
   aanbieder: { id: string; naam: string; agb_code: string };
-  voorziening_product: { voorziening: string; aanbieder: string };
+  voorziening_product: { id: number; voorziening: string; aanbieder: string; geldt_van: string | null };
   conceptonderwerp: {
     verslag: string;
     letter: string;
@@ -1008,19 +1008,19 @@ async function ruimDeTeamsVanHetScenarioOp(): Promise<void> {
   }
 }
 
-/** De aanbieder die een scenario kiest; hij bestaat alleen zolang dat scenario loopt. */
+/** De aanbieder die een scenario kiest. Hij blijft staan: een aanbieder met een product gaat niet weg (migratie 0119). */
 const ANDERE_AANBIEDER = { id: 'aanbieder-scenario', naam: 'Aanbieder Scenario (synthetisch)', agb_code: '00000098' };
+
+/** Een product verandert nooit: dit is een nieuwe rij met hetzelfde product bij een andere aanbieder, en de laatste telt (migratie 0119). */
+const geefVoorzieningAan = (db: Kysely<Schema>, voorziening: string, aanbieder: string) =>
+  sql`insert into voorziening_product (voorziening, aanbieder, categorie, code, laatste_dag)
+    select voorziening, ${aanbieder}, categorie, code, laatste_dag from voorziening_product
+    where voorziening = ${voorziening} and geldt_van is null order by id desc limit 1`.execute(db);
 
 /** Zet elke voorziening terug bij de aanbieder die ze vóór het scenario had. */
 async function herstelDeAanbieders(): Promise<void> {
   for (const { gemeente, voorziening, was } of tijdelijk.aanbieders.splice(0).reverse()) {
-    const db = alsBeheerder(gemeente);
-    await db
-      .updateTable('voorziening_product')
-      .set({ aanbieder: was })
-      .where('voorziening', '=', voorziening)
-      .execute();
-    await db.deleteFrom('aanbieder').where('id', '=', ANDERE_AANBIEDER.id).execute();
+    await geefVoorzieningAan(alsBeheerder(gemeente), voorziening, was);
   }
 }
 
@@ -1458,14 +1458,16 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .innerJoin('voorziening as v', 'v.id', 'p.voorziening')
       .select(['p.voorziening', 'p.aanbieder as was'])
       .where('v.naam', '=', naam)
+      .where('p.geldt_van', 'is', null)
+      .orderBy('p.id', 'desc')
       .executeTakeFirstOrThrow();
     tijdelijk.aanbieders.push({ gemeente, voorziening, was });
-    await db.insertInto('aanbieder').values(ANDERE_AANBIEDER).execute();
     await db
-      .updateTable('voorziening_product')
-      .set({ aanbieder: ANDERE_AANBIEDER.id })
-      .where('voorziening', '=', voorziening)
+      .insertInto('aanbieder')
+      .values(ANDERE_AANBIEDER)
+      .onConflict((oc) => oc.doNothing())
       .execute();
+    await geefVoorzieningAan(db, voorziening, ANDERE_AANBIEDER.id);
   }
 
   gemeenteVanTeam(team: string): string {

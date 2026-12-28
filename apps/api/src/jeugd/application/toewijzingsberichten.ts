@@ -152,7 +152,9 @@ export class Toewijzingsberichten {
   ): Promise<Aanbiedertoewijzing | undefined> {
     const product =
       vastgelegd ??
-      (inhoud.aanbieder === null ? undefined : await opslag.jeugdproduct(aanvraag.voorziening, inhoud.aanbieder));
+      (inhoud.aanbieder === null
+        ? undefined
+        : await opslag.jeugdproduct(aanvraag.voorziening, inhoud.aanbieder, inhoud.ingangsdatum));
     const bij = { id: this.nieuwId(), aanvraag: aanvraag.id, toewijzingsnummer, toegewezenOp };
     return product && maakAanbiedertoewijzing(bij, product, inhoud);
   }
@@ -167,8 +169,9 @@ export class Toewijzingsberichten {
     identificatie: string,
   ): Promise<{ readonly xml: string } | { readonly ontbreekt: readonly Berichtgebrek[] }> {
     const afzender = await opslag.gemeentecode();
-    const product = await opslag.jeugdproduct(aanvraag.voorziening, toewijzing.aanbieder);
-    if (afzender === null || product === undefined) return { ontbreekt: ['gemeente niet ingesteld'] };
+    // Alleen de AGB-code van de aanbieder: het product ligt al vast in de toewijzing.
+    const ontvanger = await opslag.agbCodeVan(toewijzing.aanbieder);
+    if (afzender === null || ontvanger === undefined) return { ontbreekt: ['gemeente niet ingesteld'] };
     const bsnKind = await opslag.bsnVan(aanvraag.jeugdige);
     if (bsnKind === null) throw new Error('Een jeugdige zonder BSN in de administratie');
     const bsnOuder = await opslag.bsnVan(aanvraag.aanvrager);
@@ -176,7 +179,7 @@ export class Toewijzingsberichten {
       bsn === null ? undefined : voorBericht(await this.brp.bevraag(gemeente, parseBsn(bsn)));
     const opgesteld = stelToewijzingsberichtOp(
       toewijzing,
-      { afzender, ontvanger: product.agbCode, identificatie, dagtekening: dagInNederland(tijdstip) },
+      { afzender, ontvanger, identificatie, dagtekening: dagInNederland(tijdstip) },
       {
         kind: { bsn: bsnKind, gegevens: await uitDeBrp(bsnKind) },
         ouder: { bsn: bsnOuder, gegevens: await uitDeBrp(bsnOuder) },

@@ -93,6 +93,7 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
     veld: 'dag',
     tekst: 'De dag ligt in de toekomst. Leg de verzending pas vast als de brief op de post is.',
   },
+  'verzenddag niet veranderd': { veld: 'dag', tekst: 'Deze dag staat er al.' },
   'verzenddag voor het vaststellen': {
     veld: 'dag',
     tekst: 'Op die dag was het besluit nog niet vastgesteld.',
@@ -158,6 +159,9 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'besluit vastgesteld': 'Het besluit is al vastgesteld.',
   'nog niet vastgesteld': 'Het besluit is nog niet vastgesteld. Daarna kan de brief op de post.',
   'al bekendgemaakt': 'Het besluit is al bekendgemaakt.',
+  'nog niet bekendgemaakt': 'Er is nog geen dag van verzending vastgelegd. Vernieuw de pagina.',
+  'via het portaal bekendgemaakt':
+    'Dit besluit staat in het portaal. De dag waarop het bekend werd, staat vast en is niet te verbeteren.',
   'besluit ontbreekt':
     'Het besluit bij deze betaling is er niet meer. Vraag de beheerder of er een back-up is teruggezet.',
   'geen toekenning': 'Bij deze aanvraag is geen bijstand toegekend. Dan is er na het besluit niets vast te leggen.',

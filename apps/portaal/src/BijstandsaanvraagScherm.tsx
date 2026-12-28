@@ -128,6 +128,7 @@ function Aanvraag({ aanvraag, ververs }: { aanvraag: Bijstandsaanvraag; ververs:
           {besluit.kanaal === 'post' && (
             <Paragraph>De gemeente stuurde u dit besluit per post op {datum(besluit.bekendgemaaktOp)}.</Paragraph>
           )}
+          {besluit.eerder.length > 0 && <VerbeterdeDag besluit={besluit} />}
           <Bijstandsbesluit besluit={besluit} />
         </section>
       ))}
@@ -195,6 +196,21 @@ export function Vervolg({
 }
 
 /** Waar de gemeente om vroeg, en wat er al is (R-063). Een stuk kan ook per post of aan de balie zijn gekomen. */
+/** V-I33: klopte de dag van verzending niet, dan ziet de inwoner ook wat er eerst stond. De reden is van de gemeente en komt hier niet. */
+function VerbeterdeDag({ besluit: { eerder } }: { besluit: Bijstandsaanvraag['besluiten'][number] }) {
+  return (
+    <Mededeling>
+      {eerder.map(({ bekendgemaaktOp, bezwaarTot, verbeterdOp }) => (
+        <Paragraph key={`${bekendgemaaktOp} ${verbeterdOp}`}>
+          De gemeente verbeterde deze dag op {datum(verbeterdOp)}. Eerst stond hier {datum(bekendgemaaktOp)}, en dat
+          bezwaar maken kon tot en met {datum(bezwaarTot)}.
+        </Paragraph>
+      ))}
+      <Paragraph>Heeft u hier vragen over? Neem dan contact op met de gemeente.</Paragraph>
+    </Mededeling>
+  );
+}
+
 function GevraagdeStukken({ uiterlijk, stukken }: NonNullable<Bijstandsaanvraag['aanvulling']>) {
   const compleet = stukken.every(({ ontvangenOp }) => ontvangenOp !== null);
   return (

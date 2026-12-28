@@ -1604,6 +1604,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit over bijzondere bijstand voorbereiden, Bekendgemaakt in het portaal, met de laatste dag voor bezwaar](werkplek/bijstand-besluit--bekendgemaakt.png)
 
+#### De dag van verzending klopte niet: vóór het opslaan staat er wat het voor de termijn voor bezwaar betekent
+
+![Besluit over bijzondere bijstand voorbereiden, De dag van verzending klopte niet: vóór het opslaan staat er wat het voor de termijn voor bezwaar betekent](werkplek/bijstand-besluit--verzenddag-verbeteren.png)
+
+#### De verbeterde dag geldt, en de eerste blijft zichtbaar met waaruit het bleek
+
+![Besluit over bijzondere bijstand voorbereiden, De verbeterde dag geldt, en de eerste blijft zichtbaar met waaruit het bleek](werkplek/bijstand-besluit--verzenddag-verbeterd.png)
+
 ### Besluiten bijzondere bijstand
 
 #### Wat op vaststellen wacht, met de uiterste datum van het besluit; geen naam en geen bedrag
@@ -3261,6 +3269,16 @@ Telefoon:
 Laptop:
 
 ![Aanvraag voor bijzondere bijstand, Een afwijzing die per post kwam, ook hier te lezen (R-068) (laptop)](portaal/bijstandsaanvraag--afgewezen-per-post--laptop.png)
+
+#### De dag van verzending klopte niet: de nieuwe laatste dag voor bezwaar, en wat er eerst stond (V-I33)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, De dag van verzending klopte niet: de nieuwe laatste dag voor bezwaar, en wat er eerst stond (V-I33) (telefoon)](portaal/bijstandsaanvraag--verzenddag-verbeterd--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, De dag van verzending klopte niet: de nieuwe laatste dag voor bezwaar, en wat er eerst stond (V-I33) (laptop)](portaal/bijstandsaanvraag--verzenddag-verbeterd--laptop.png)
 
 #### Geen eigen aanvraag, of een die niet bestaat: geen onderscheid (R-072)
 

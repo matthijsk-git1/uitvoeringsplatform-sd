@@ -3,7 +3,7 @@ import { beslissingOver } from '../../../api/src/inkomen/domain/aanvulling';
 import { kalenderdatum } from '../../../api/src/kalender/domain/kalenderdatum';
 import { type Bijstandsaanvraag, bijstandsaanvraagSchema } from '../bff';
 import { bijstandAangevraagd, bijstandAangevraagdBijMedewerker } from './bijstand-aangevraagd';
-import { bijstandAfgewezen, bijstandToegekend } from './bijstandsbesluit';
+import { bijstandAfgewezen, bijstandDagVerbeterd, bijstandToegekend } from './bijstandsbesluit';
 import { besluitVanDeRaad, bewijsVanInkomen } from './bijstandsdocument';
 
 // Eén eigen aanvraag voor bijzondere bijstand (`GET /api/portaal/inkomen/aanvragen/:id`, R-060 van inkomen; Nora uit V-I1). Het rekeningnummer
@@ -117,4 +117,11 @@ export const bijstandsaanvraagAfgewezenPerPost: Bijstandsaanvraag = {
   instemmingPortaal: false,
   beslotenOp: bijstandAfgewezen.bekendgemaaktOp,
   besluiten: [bijstandAfgewezen],
+};
+
+/** Daarna verbeterde de gemeente de dag van verzending (V-I33). */
+export const bijstandsaanvraagDagVerbeterd: Bijstandsaanvraag = {
+  ...bijstandsaanvraagAfgewezenPerPost,
+  beslotenOp: bijstandDagVerbeterd.bekendgemaaktOp,
+  besluiten: [bijstandDagVerbeterd],
 };

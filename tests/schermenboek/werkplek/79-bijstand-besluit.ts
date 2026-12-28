@@ -2,6 +2,7 @@ import {
   besluitAangeboden,
   besluitAfwijzen,
   besluitBekendgemaakt,
+  besluitDagVerbeterd,
   besluitInConcept,
   besluitMetAfwijking,
   besluitMetDrempelkeuze,
@@ -10,6 +11,7 @@ import {
   besluitStukkenUitgebleven,
   besluitTeruggestuurd,
   besluitVerouderd,
+  besluitVerstuurd,
   nogGeenBesluit,
 } from '../../../apps/werkplek/src/voorbeelden/bijstandsbesluit.ts';
 import { inkomensconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
@@ -112,6 +114,27 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [LEZEN]: ok(besluitBekendgemaakt) },
       klaar: (pagina) => pagina.getByText('als bericht in het portaal'),
+    },
+    {
+      naam: 'verzenddag-verbeteren',
+      beschrijving:
+        'De dag van verzending klopte niet: vóór het opslaan staat er wat het voor de termijn voor bezwaar betekent',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(besluitVerstuurd) },
+      handeling: async (pagina) => {
+        await pagina.getByRole('button', { name: 'Dag van verzending verbeteren' }).click();
+        await pagina.getByLabel('Dag waarop de brief echt is verstuurd').fill('2027-02-22');
+        await pagina.getByLabel('Waar blijkt dat uit?').fill('Synthetisch: volgens de verzendlijst een dag eerder.');
+        await pagina.getByRole('button', { name: 'Dag verbeteren', exact: true }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, verbeter de dag' }),
+    },
+    {
+      naam: 'verzenddag-verbeterd',
+      beschrijving: 'De verbeterde dag geldt, en de eerste blijft zichtbaar met waaruit het bleek',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(besluitDagVerbeterd) },
+      klaar: (pagina) => pagina.getByText('Eerder vastgelegd'),
     },
   ],
 };

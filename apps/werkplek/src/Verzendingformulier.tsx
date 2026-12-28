@@ -16,6 +16,7 @@ export const VERZENDDAG = 'verzenddag';
 export function Verzendingformulier({
   verstuurd,
   gevolg = 'Vanaf de dag erna loopt de termijn van zes weken voor bezwaar, en de aanbieder krijgt dan pas de toewijzing.',
+  achteraf = 'Dit kan niet worden teruggedraaid.',
   variant,
   bezig,
   fout,
@@ -28,6 +29,8 @@ export function Verzendingformulier({
   verstuurd: string;
   /** Wat er na de verzending gebeurt. */
   gevolg?: string;
+  /** Wat er kan als de dag niet blijkt te kloppen. */
+  achteraf?: string;
   variant?: 'overzicht';
   bezig: boolean;
   fout: string | undefined;
@@ -89,7 +92,7 @@ export function Verzendingformulier({
             focusNa(VERZENDDAG);
           }}
         >
-          Je legt vast dat de brief op {datum(dag)} op de post ging. Dit kan niet worden teruggedraaid.
+          Je legt vast dat de brief op {datum(dag)} op de post ging. {achteraf}
         </Bevestiging>
       )}
     </Kaart>

@@ -375,6 +375,7 @@ export async function haalBetaalopdrachtWeg(trx: Transaction<Schema>, kenmerk: s
   for (const tabel of [
     'inkomenssluiting',
     'inkomensafhandeling',
+    'inkomensbekendmaking_verbetering',
     'inkomensbekendmaking',
     'inkomensbesluit',
     'inkomensaanbieding',

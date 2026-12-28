@@ -2,6 +2,7 @@ import type { Uitzonderingsfout } from '../../archief/domain/vernietigingslijst.
 import type { Verzenddagfout } from '../../kalender/domain/verzenddag.js';
 import type { Aanvulfout } from '../domain/aanvulling.js';
 import type { Beoordelingsfout } from '../domain/beoordeling.js';
+import type { Verbeterfout } from '../domain/bekendmaking.js';
 import type { Berekeningsfout } from '../domain/bijstandsberekening.js';
 import type { Centen } from '../domain/centen.js';
 import type { Besluitfout, Voorstelreden } from '../domain/inkomensbesluit.js';
@@ -24,8 +25,7 @@ export type Invoerreden =
   | 'melding niet vóór de aanvraag'
   | 'feit hoort bij het besluit'
   | 'geen toelichting'
-  | 'geen reden'
-  | 'reden te lang'
+  | Verbeterfout
   | Aanvulfout
   | Besluitfout
   | Vervolgbesluitfout
@@ -69,6 +69,8 @@ export type Standreden =
   | 'besluit vastgesteld'
   | 'nog niet vastgesteld'
   | 'al bekendgemaakt'
+  | 'nog niet bekendgemaakt'
+  | 'via het portaal bekendgemaakt'
   | 'besluit ontbreekt'
   | 'niets af te handelen'
   | 'eerst een besluit'

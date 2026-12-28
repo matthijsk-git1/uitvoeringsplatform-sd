@@ -202,6 +202,7 @@ Akkoord van Matthijs op 2026-12-27, op het voorstel met zes keuzes (ADR-0041, aa
 - `inkomen_<gemeente>` leest de oordelen over vernietigen en voegt ze toe (migratie 0113). Verwijderen mag ze niets, en de API krijgt ook geen sleutel die de lock op een document omzeilt.
 - **`vernietiger_<gemeente>` verwijdert ook dossiers van Inkomen** (migratie 0114). Ze leest alleen wat nodig is om een dossier te vinden en opnieuw te toetsen: nummers, dagen, de soort van een besluit, en wie wanneer
   akkoord gaf. Geen naam, bedrag, rekeningnummer of tekst; ook de reden van een uitzondering ziet ze niet. `migratie-0114.integratie.test.ts` legt elke kolom vast.
+- Een verbeterde dag van verzending verwijdert ze ook (migratie 0115). Ze leest uit `geldende_inkomensbekendmaking` alleen de laatste dag voor bezwaar, en de reden niet.
 - Draagkracht verwijdert ze niet zelf. Dat doet de functie `draagkracht_zonder_dossier`, met de rechten van de beheerrol; alleen de vernietiger mag haar aanroepen, en alleen na een verklaring.
 - Afgewezen: een eigen rol per domein. Eén rol kan nu in twee domeinen verwijderen, dat is het nadeel. Een tweede rol geeft per gemeente nog een wachtwoord en nog een commando, terwijl dezelfde beheerder ze start.
 - Er komt geen verbinding bij: het commando gebruikt er één, en draait alleen als iemand het start.

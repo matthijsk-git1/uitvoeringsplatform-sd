@@ -12,6 +12,29 @@ import { geslotenDossier } from './0109-inkomensdossier-sluiten.js';
 //
 // Herhaalbaar en zonder eigen transactie (LES-0014).
 
+/** `bekendmaking` is de tabel of de view met de dag waarop het besluit bekend werd; migratie 0115 leest de geldende dag. */
+export const bewaakAfhandeling = (bekendmaking: string) =>
+  `create or replace function betaalafhandeling_bewaak() returns trigger language plpgsql set search_path = public, pg_temp as $$
+   declare
+     opdracht betaalopdracht%rowtype;
+   begin
+     perform pg_advisory_xact_lock(hashtextextended('betaling:' || new.kenmerk, 0));
+     select * into opdracht from betaalopdracht o where o.kenmerk = new.kenmerk;
+     if ${LAATSTE('soort', 'new.kenmerk')} is distinct from 'geweigerd' or ${OM_REKENINGNUMMER_GEWEIGERD('new.kenmerk')}
+         or not exists (select 1 from betaalopdracht o where o.kenmerk = new.kenmerk and ${NIET_VERVANGEN}) then
+       raise exception 'afhandelen kan alleen als de betaling is geweigerd en niet te vervangen is (ADR-0049)' using errcode = 'check_violation';
+     end if;
+     if not exists (select 1 from ${bekendmaking} k where k.aanvraag = opdracht.aanvraag and k.volgnummer = opdracht.besluit
+         and new.betaald_op between k.bekendgemaakt_op and (new.tijdstip at time zone 'Europe/Amsterdam')::date) then
+       raise exception 'de dag van betalen ligt tussen de bekendmaking en vandaag' using errcode = 'check_violation';
+     end if;
+     if new.actor in (${BETROKKENEN}) then
+       raise exception 'wie voorbereidde of vaststelde, handelt de betaling niet af (R-069)' using errcode = 'check_violation';
+     end if;
+     return new;
+   end
+   $$`;
+
 const STAPPEN_UP = [
   `create table if not exists betaalafhandeling (
     kenmerk text not null,
@@ -25,26 +48,7 @@ const STAPPEN_UP = [
     constraint betaalafhandeling_toelichting_geldig check (btrim(toelichting) <> '' and char_length(toelichting) <= 2000),
     constraint betaalafhandeling_rol_geldig check (rol = 'uitkeringsadministrateur')
   )`,
-  `create or replace function betaalafhandeling_bewaak() returns trigger language plpgsql set search_path = public, pg_temp as $$
-   declare
-     opdracht betaalopdracht%rowtype;
-   begin
-     perform pg_advisory_xact_lock(hashtextextended('betaling:' || new.kenmerk, 0));
-     select * into opdracht from betaalopdracht o where o.kenmerk = new.kenmerk;
-     if ${LAATSTE('soort', 'new.kenmerk')} is distinct from 'geweigerd' or ${OM_REKENINGNUMMER_GEWEIGERD('new.kenmerk')}
-         or not exists (select 1 from betaalopdracht o where o.kenmerk = new.kenmerk and ${NIET_VERVANGEN}) then
-       raise exception 'afhandelen kan alleen als de betaling is geweigerd en niet te vervangen is (ADR-0049)' using errcode = 'check_violation';
-     end if;
-     if not exists (select 1 from inkomensbekendmaking k where k.aanvraag = opdracht.aanvraag and k.volgnummer = opdracht.besluit
-         and new.betaald_op between k.bekendgemaakt_op and (new.tijdstip at time zone 'Europe/Amsterdam')::date) then
-       raise exception 'de dag van betalen ligt tussen de bekendmaking en vandaag' using errcode = 'check_violation';
-     end if;
-     if new.actor in (${BETROKKENEN}) then
-       raise exception 'wie voorbereidde of vaststelde, handelt de betaling niet af (R-069)' using errcode = 'check_violation';
-     end if;
-     return new;
-   end
-   $$`,
+  bewaakAfhandeling('inkomensbekendmaking'),
   `create or replace trigger betaalafhandeling_bewaak before insert on betaalafhandeling
      for each row execute function betaalafhandeling_bewaak()`,
   geslotenDossier(` or exists (select 1 from betaalafhandeling b where b.kenmerk = s.betaling)`),

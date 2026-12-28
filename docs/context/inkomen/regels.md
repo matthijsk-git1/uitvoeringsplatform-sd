@@ -265,13 +265,19 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Een besluit werkt pas als het is bekendgemaakt (B-007 art. 3:40 en 3:41 lid 1 [F]). De inwoner ziet het daarom pas dan, ook in het portaal.
   - Stemde de inwoner in met het portaal, dan maakt vaststellen het besluit meteen bekend, met een bericht en een e-mail (B-007 art. 2:8 [F]; ADR-0031).
   - Stemde hij niet in, dan verstuurt de consulent de brief en legt hij de dag vast waarop die op de post ging. Die dag is de bekendmaking [P]. Hij ligt niet vóór de dagtekening en niet in de
-    toekomst. Eén keer: een verkeerde dag verbeteren kan nog niet. Ligt hij bij `niet behandelen` na de vier weken, dan legt het systeem hem toch vast: het is een feit. Het scherm noemt de
+    toekomst. Ligt hij bij `niet behandelen` na de vier weken, dan legt het systeem hem toch vast: het is een feit. Het scherm noemt de
     laatste dag vooraf [P].
+  - Klopte die dag niet, dan verbetert de consulent van de aanvraag haar, met waar de juiste dag uit blijkt [P] (V-I33). Bezwaar loopt vanaf de toezending, niet vanaf wat iemand intypte (B-007 art. 3:41
+    lid 1 en 6:8 lid 1 [F]). De laatste verbetering geldt, met dezelfde eisen als aan de eerste dag, en elke eerdere dag blijft staan. De laatste dag voor bezwaar, de laatste dag om te betalen (R-069) en
+    de vroegste dag van vernietigen (R-073) volgen eruit. Een betaling die al klaarstaat, verandert niet, en een gesloten dossier gaat er niet van open.
+  - De inwoner ziet in het portaal de nieuwe en de oude dag, met de laatste dag voor bezwaar die erbij hoorde, en niet de reden. Hij krijgt er geen bericht van [P]. [Q] J20: mag hij afgaan op de eerste,
+    latere laatste dag?
+  - Een besluit via het portaal is bekend op de dag van vaststellen. Die dag is niet te verbeteren [P].
   - Het bezwaar loopt zes weken vanaf de dag na de bekendmaking (B-007 art. 6:7 en 6:8 lid 1 [F]). Het systeem noemt de laatste dag; valt die op een weekend of een feestdag, dan schuift hij door [A].
   - Ook een besluit dat per post kwam, staat daarna met de berekening bij de aanvraag in het portaal [P]. Het
     scherm vraagt dan geen stukken meer; wat de Raad later verandert, hoort bij het tweede besluit (R-070).
-- Open vragen: J9, J14 (is afzien een besluit met bezwaar), F1 (is een tweede persoon bij elk bedrag nodig).
-- Concept-cases: V-I1, V-I4, V-I11, V-I18, V-I28.
+- Open vragen: J9, J14 (is afzien een besluit met bezwaar), J20 (afgaan op een te late laatste dag), F1 (is een tweede persoon bij elk bedrag nodig).
+- Concept-cases: V-I1, V-I4, V-I11, V-I18, V-I28, V-I33.
 
 ## R-069 Betalen
 

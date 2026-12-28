@@ -148,6 +148,7 @@ const besluitSchema = z.strictObject({
 
 // De use case toetst of het een dag is (422 met een auditregel).
 const verzendSchema = z.strictObject({ dag: z.string().max(40) });
+const verbeterSchema = z.strictObject({ dag: z.string().max(40), reden: tekst });
 /** Welk besluit in de reeks de besluitvormer las, en in welke versie. */
 const gelezen = { volgnummer: z.int().min(1), versie: z.int().min(1) };
 const vaststelSchema = z.strictObject(gelezen);
@@ -163,6 +164,7 @@ const vervolgbesluitSchema = z.strictObject({
   aanbieden: z.boolean(),
 });
 const vervolgverzendSchema = z.strictObject({ volgnummer: z.int().min(2), dag: z.string().max(40) });
+const vervolgverbeterSchema = vervolgverzendSchema.extend({ reden: tekst });
 
 const soort = z.enum(INKOMENSDOCUMENTSOORTEN);
 const aanvulSchema = z.strictObject({ stukken: z.array(soort).max(INKOMENSDOCUMENTSOORTEN.length), uiterlijk: datum });
@@ -424,6 +426,20 @@ export class InkomenWerkplekController {
     return metHttpFout(() => this.versturen.legVerzendingVast(gebruiker, aanvraag, dag));
   }
 
+  /** Een andere dag van verzending, met een reden (V-I33). 409 als er nog geen dag staat of het besluit via het portaal ging. */
+  @Post('aanvragen/:id/besluit/verzending/verbeteren')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  verbeterVerzending(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<BesluitVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const nieuw = lees(verbeterSchema, body);
+    return metHttpFout(() => this.versturen.verbeterVerzending(gebruiker, aanvraag, nieuw));
+  }
+
   /** Wat er na de toekenning veranderde, het verschil en wat er nog te doen is (R-070). `vervolg` is null zonder toekenning. */
   @Get('aanvragen/:id/vervolg')
   @ToegangInUseCase()
@@ -496,6 +512,19 @@ export class InkomenWerkplekController {
     const aanvraag = leesId(id);
     const { volgnummer, dag } = lees(vervolgverzendSchema, body);
     return metHttpFout(() => this.versturen.legVervolgverzendingVast(gebruiker, aanvraag, volgnummer, dag));
+  }
+
+  @Post('aanvragen/:id/vervolgbesluit/verzending/verbeteren')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  verbeterVervolgverzending(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<VervolgbesluitVoorDeConsulent> {
+    const aanvraag = leesId(id);
+    const { volgnummer, ...nieuw } = lees(vervolgverbeterSchema, body);
+    return metHttpFout(() => this.versturen.verbeterVervolgverzending(gebruiker, aanvraag, volgnummer, nieuw));
   }
 
   /** Of het dossier dicht is, en zo niet wat het sluiten tegenhoudt (R-071). */

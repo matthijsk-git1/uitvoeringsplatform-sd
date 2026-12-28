@@ -28,7 +28,7 @@ import {
 } from './inkomens-opslag.js';
 import { uitLijst } from './uit-lijst.js';
 import { leesAanvullingen, schrijfAanvulverzoek } from './aanvulling-opslag.js';
-import { leesVastgesteldeBesluiten, schrijfBekendmaking } from './bekendmaking-opslag.js';
+import { leesVastgesteldeBesluiten, schrijfBekendmaking, schrijfVerzendverbetering } from './bekendmaking-opslag.js';
 import {
   leesAanvraagMetZaaknummer,
   leesAanvragenMetRekeningnummer,
@@ -365,6 +365,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     },
     voegInkomensbesluitToe: (besluit) => schrijfInkomensbesluit(trx, besluit),
     voegBekendmakingToe: (bekendmaking) => schrijfBekendmaking(trx, bekendmaking),
+    voegVerzendverbeteringToe: (verbetering) => schrijfVerzendverbetering(trx, verbetering),
     voegInkomensterugsturingToe: async (terugsturing) => schrijfInkomensterugsturing(trx, terugsturing),
     aanvullingen: (aanvragen) => leesAanvullingen(trx, aanvragen),
     voegAanvulverzoekToe: (aanvraag, actor, verzoek) => schrijfAanvulverzoek(trx, aanvraag, actor, verzoek),

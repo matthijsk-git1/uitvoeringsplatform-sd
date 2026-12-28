@@ -87,6 +87,8 @@ export interface Schema {
   inkomensbesluit: InkomensbesluitTabel;
   inkomensterugsturing: InkomensterugsturingTabel;
   inkomensbekendmaking: InkomensbekendmakingTabel;
+  inkomensbekendmaking_verbetering: InkomensbekendmakingVerbeteringTabel;
+  geldende_inkomensbekendmaking: GeldendeInkomensbekendmakingView;
   inkomensinstemming: InkomensinstemmingTabel;
   betaalopdracht: BetaalopdrachtTabel;
   betaalrekening: BetaalrekeningTabel;
@@ -711,6 +713,29 @@ export interface InkomensbekendmakingTabel {
   bezwaar_tot: ColumnType<string, string, never>;
   actor: ColumnType<string, string, never>;
   tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een andere dag van verzending in de plaats van de vorige (R-068 van inkomen; migratie 0115). Alleen toevoegen. */
+export interface InkomensbekendmakingVerbeteringTabel {
+  aanvraag: ColumnType<string, string, never>;
+  volgnummer: ColumnType<number, number, never>;
+  /** 1 bij de eerste verbetering. */
+  nummer: ColumnType<number, number, never>;
+  bekendgemaakt_op: ColumnType<string, string, never>;
+  bezwaar_tot: ColumnType<string, string, never>;
+  /** Vrije tekst van de consulent; nooit naar de inwoner, een log of de audit. */
+  reden: ColumnType<string, string, never>;
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** De bekendmaking zoals ze nu geldt: na de laatste verbetering (migratie 0115). Alleen lezen. */
+export interface GeldendeInkomensbekendmakingView {
+  aanvraag: ColumnType<string, never, never>;
+  volgnummer: ColumnType<number, never, never>;
+  kanaal: ColumnType<string, never, never>;
+  bekendgemaakt_op: ColumnType<string, never, never>;
+  bezwaar_tot: ColumnType<string, never, never>;
 }
 
 /** De inwoner stemde later alsnog in met berichten via het portaal (R-060 van inkomen; migratie 0099). Alleen toevoegen. */

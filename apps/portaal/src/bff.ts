@@ -464,7 +464,12 @@ export const bijstandsaanvraagSchema = eigenBijstandsaanvraagSchema.extend({
     .nullable(),
   /** De bekendgemaakte besluiten, op volgorde; ook als het per post kwam. */
   besluiten: z.array(
-    bijstandsbesluittekstSchema.extend({ kanaal: z.enum(['portaal', 'post']), bekendgemaaktOp: z.string() }),
+    bijstandsbesluittekstSchema.extend({
+      kanaal: z.enum(['portaal', 'post']),
+      bekendgemaaktOp: z.string(),
+      /** De dagen van verzending die niet klopten, oudste eerst (V-I33). */
+      eerder: z.array(z.object({ bekendgemaaktOp: z.string(), bezwaarTot: z.string(), verbeterdOp: z.string() })),
+    }),
   ),
 });
 const bijstandsberichtBasis = {

@@ -7,6 +7,7 @@ import {
   bijstandsaanvraag,
   bijstandsaanvraagAangevuld,
   bijstandsaanvraagAfgewezenPerPost,
+  bijstandsaanvraagDagVerbeterd,
   bijstandsaanvraagBijMedewerker,
   bijstandsaanvraagDieWacht,
   bijstandsaanvraagMetBesluit,
@@ -139,6 +140,19 @@ describe('het besluit van de gemeente (R-068)', () => {
     expect(screen.queryByText('Zo heeft de gemeente gerekend')).toBeNull();
     expect(screen.queryByText('Wat u heeft gestuurd')).toBeNull();
     expect(screen.getByText('Bezwaar maken kan tot en met 7 april 2027.')).toBeTruthy();
+    expect(screen.queryByText(/verbeterde/)).toBeNull();
+  });
+
+  it('V-I33: de gemeente verbeterde de dag van verzending; de oude en de nieuwe laatste dag staan er allebei', async () => {
+    opAanvraag(200, bijstandsaanvraagDagVerbeterd);
+
+    expect(await screen.findByText('De gemeente stuurde u dit besluit per post op 22 februari 2027.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        /^De gemeente verbeterde deze dag op 1 maart 2027\. Eerst stond hier 24 februari 2027, en dat bezwaar maken kon tot en met 7 april 2027\./,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Bezwaar maken kan tot en met 5 april 2027.')).toBeTruthy();
   });
 });
 

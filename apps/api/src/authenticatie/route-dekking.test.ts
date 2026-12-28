@@ -114,6 +114,8 @@ describe('dekking van de routes', () => {
       'InkomenWerkplekController.stelVast',
       'InkomenWerkplekController.stuurTerug',
       'InkomenWerkplekController.terVaststellingInzien',
+      'InkomenWerkplekController.verbeterVervolgverzending',
+      'InkomenWerkplekController.verbeterVerzending',
       'InkomenWerkplekController.vervangBetaling',
       'InkomenWerkplekController.vervolg',
       'InkomenWerkplekController.vervolgbesluit',

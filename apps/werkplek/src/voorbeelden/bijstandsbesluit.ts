@@ -223,10 +223,28 @@ export const besluitBekendgemaakt: Bijstandsbesluit = {
   ...besluitNogTeVersturen,
   stand: 'bekendgemaakt',
   zaakkop: kopBekendgemaakt,
-  bekendmaking: { kanaal: 'portaal', bekendgemaaktOp: '2027-02-22', bezwaarTot: '2027-04-05' },
+  bekendmaking: { kanaal: 'portaal', bekendgemaaktOp: '2027-02-22', bezwaarTot: '2027-04-05', eerder: [] },
 };
 
 export const besluitVerstuurd: Bijstandsbesluit = {
   ...besluitBekendgemaakt,
-  bekendmaking: { kanaal: 'post', bekendgemaaktOp: '2027-02-23', bezwaarTot: '2027-04-06' },
+  bekendmaking: { kanaal: 'post', bekendgemaaktOp: '2027-02-23', bezwaarTot: '2027-04-06', eerder: [] },
+};
+
+/** V-I33: de dag van verzending klopte niet. */
+export const besluitDagVerbeterd: Bijstandsbesluit = {
+  ...besluitVerstuurd,
+  bekendmaking: {
+    kanaal: 'post',
+    bekendgemaaktOp: '2027-02-22',
+    bezwaarTot: '2027-04-05',
+    eerder: [
+      {
+        bekendgemaaktOp: '2027-02-23',
+        bezwaarTot: '2027-04-06',
+        verbeterdOp: '2027-03-01',
+        reden: 'Synthetisch: volgens de verzendlijst ging de brief een dag eerder weg.',
+      },
+    ],
+  },
 };

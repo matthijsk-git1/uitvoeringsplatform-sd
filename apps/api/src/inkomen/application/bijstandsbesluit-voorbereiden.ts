@@ -3,7 +3,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { NietBehandelen } from '../domain/aanvulling.js';
-import type { Bekendmaking } from '../domain/bekendmaking.js';
+import type { BekendmakingVoorDeConsulent } from '../domain/bekendmaking.js';
 import type { Centen } from '../domain/centen.js';
 import {
   type Besluitdeel,
@@ -78,7 +78,7 @@ export interface BesluitVoorDeConsulent extends Besluitkeuzes, MetBijstandszaakk
   /** De brief zoals ze met het opgeslagen concept wordt, of zoals ze is vastgesteld: dan met `kenmerk` en `dagtekening`. */
   readonly tekst: Besluittekst | VastgesteldBesluit | null;
   /** Null zolang het besluit de inwoner nog niet heeft bereikt; per post legt de consulent de dag van verzending vast. */
-  readonly bekendmaking: Bekendmaking | null;
+  readonly bekendmaking: BekendmakingVoorDeConsulent | null;
 }
 
 /** Vaste velden: een test bewaakt dat er geen veld bij komt. */

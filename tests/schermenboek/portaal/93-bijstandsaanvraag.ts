@@ -4,6 +4,7 @@ import {
   bijstandsaanvraagAangevuld,
   bijstandsaanvraagAfgewezenPerPost,
   bijstandsaanvraagBijMedewerker,
+  bijstandsaanvraagDagVerbeterd,
   bijstandsaanvraagDieWacht,
   bijstandsaanvraagMetBesluit,
   bijstandsaanvraagMetBesluitVanDeRaad,
@@ -117,6 +118,14 @@ export const scherm: Scherm = {
       adres,
       bff: { [AANVRAAG]: ok(bijstandsaanvraagAfgewezenPerPost) },
       klaar: (pagina) => pagina.getByText(/^De gemeente stuurde u dit besluit per post op/),
+    },
+    {
+      naam: 'verzenddag-verbeterd',
+      beschrijving:
+        'De dag van verzending klopte niet: de nieuwe laatste dag voor bezwaar, en wat er eerst stond (V-I33)',
+      adres,
+      bff: { [AANVRAAG]: ok(bijstandsaanvraagDagVerbeterd) },
+      klaar: (pagina) => pagina.getByText(/^De gemeente verbeterde deze dag op/),
     },
     {
       naam: 'niet-gevonden',

@@ -6,7 +6,7 @@ import type { Herverdeelreden } from '../../herverdeling/domain/reden.js';
 import type { OpenKennisgeving } from '../../kennisgeving/domain/kennisgeving.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Aanvulverzoek, OntvangenStuk } from '../domain/aanvulling.js';
-import type { Bekendmaking } from '../domain/bekendmaking.js';
+import type { Bekendmaking, BekendmakingVoorDeConsulent } from '../domain/bekendmaking.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Inkomenscategorie } from '../domain/bewaring.js';
 import type { Bijstandsberekening, OpgegevenBedrag } from '../domain/bijstandsberekening.js';
@@ -109,6 +109,13 @@ export interface NieuweBekendmaking extends Bekendmaking {
   readonly volgnummer: number;
 }
 
+/** Een andere dag van verzending in de plaats van de vorige (V-I33). */
+export interface NieuweVerzendverbetering extends NieuweBekendmaking {
+  /** 1 bij de eerste verbetering. */
+  readonly nummer: number;
+  readonly reden: string;
+}
+
 /** Wat een vastgesteld besluit met de draagkracht van de inwoner doet (R-065): alles samen, in de transactie van het besluit. */
 export interface NieuwDraagkrachtverbruik {
   readonly persoon: string;
@@ -129,7 +136,7 @@ export interface BesluitInDeReeks {
   readonly volgnummer: number;
   readonly besluit: VastgesteldBesluit;
   /** Undefined zolang het nog verstuurd moet worden. */
-  readonly bekendmaking: Bekendmaking | undefined;
+  readonly bekendmaking: BekendmakingVoorDeConsulent | undefined;
 }
 
 export interface Besluitstukken {
@@ -143,7 +150,7 @@ export interface Besluitstukken {
   readonly terugsturing: (Inkomensterugsturing & { readonly tijdstip: string }) | undefined;
   readonly besluit: VastgesteldBesluit | undefined;
   /** Hoe en wanneer het besluit is bekendgemaakt; undefined zolang het nog verstuurd moet worden. */
-  readonly bekendmaking: Bekendmaking | undefined;
+  readonly bekendmaking: BekendmakingVoorDeConsulent | undefined;
   /** Wie beoordeelde, rekende, een feit vastlegde, een versie opsloeg of aanbood. */
   readonly voorbereiders: readonly string[];
 }
@@ -261,6 +268,7 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag, V
   voegInkomensbesluitToe(besluit: Vastgelegd & NieuwInkomensbesluit): Promise<void>;
   /** Hoogstens één keer per besluit. */
   voegBekendmakingToe(bekendmaking: Vastgelegd & NieuweBekendmaking): Promise<void>;
+  voegVerzendverbeteringToe(verbetering: Vastgelegd & NieuweVerzendverbetering): Promise<void>;
   voegInkomensterugsturingToe(terugsturing: Vastgelegd & Inkomensterugsturing): Promise<void>;
   /** Hoogstens één keer per aanvraag. */
   voegAanvulverzoekToe(aanvraag: string, actor: string, verzoek: Aanvulverzoek): Promise<void>;

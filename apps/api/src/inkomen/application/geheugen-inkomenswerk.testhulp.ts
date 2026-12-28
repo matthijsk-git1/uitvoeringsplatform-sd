@@ -17,6 +17,7 @@ import {
   type Vergelijkuitkomst,
 } from '../domain/betaling.js';
 import type { Betaalverloop } from '../domain/aansluiting.js';
+import { type BekendmakingVoorDeConsulent, laatsteBezwaardag, naVerbetering } from '../domain/bekendmaking.js';
 import { centen } from '../domain/centen.js';
 import type { Draagkrachtverbruik } from '../domain/draagkrachtperiode.js';
 import { leesRekeningnummer, type Rekeningnummer } from '../domain/rekeningnummer.js';
@@ -49,6 +50,7 @@ import type {
   NieuwDraagkrachtverbruik,
   NieuwInkomensbesluit,
   NieuweBekendmaking,
+  NieuweVerzendverbetering,
   Inkomenswerkopslag,
   Inkomenswerktransacties,
   NieuweSluiting,
@@ -110,6 +112,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   terugsturingen: (Vastgelegd & Inkomensterugsturing)[] = [];
   besluiten: (Vastgelegd & NieuwInkomensbesluit)[] = [];
   bekendmakingen: (Vastgelegd & NieuweBekendmaking)[] = [];
+  verzendverbeteringen: (Vastgelegd & NieuweVerzendverbetering)[] = [];
   draagkracht: (Vastgelegd & NieuwDraagkrachtverbruik)[] = [];
   /** Van een vernietigd dossier is alleen het verbruikte bedrag over (R-073). */
   vernietigd = new Set<string>();
@@ -176,6 +179,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       terugsturingen: [...this.terugsturingen],
       besluiten: [...this.besluiten],
       bekendmakingen: [...this.bekendmakingen],
+      verzendverbeteringen: [...this.verzendverbeteringen],
       draagkracht: [...this.draagkracht],
       aanvulverzoeken: [...this.aanvulverzoeken],
       ontvangsten: [...this.ontvangsten],
@@ -219,6 +223,20 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
         .filter((f) => f.soort === 'eigen bijdrage')
         .map((f) => ({ soort: RAAD, ontvangenOp: f.bekendOp, vastgelegdOp: f.vastgelegdOp })),
     ];
+  }
+
+  /** Met de laatste verbetering, zoals de view `geldende_inkomensbekendmaking` van migratie 0115. */
+  #bekendmaking(aanvraag: string, volgnummer: number): BekendmakingVoorDeConsulent | undefined {
+    const bij = (b: { aanvraag: string; volgnummer: number }) => b.aanvraag === aanvraag && b.volgnummer === volgnummer;
+    const eerste = this.bekendmakingen.find(bij);
+    const verbeteringen = this.verzendverbeteringen.filter(bij);
+    return (
+      eerste &&
+      naVerbetering(
+        eerste,
+        verbeteringen.map((v) => ({ ...v, verbeterdOp: dagInNederland(v.tijdstip) })),
+      )
+    );
   }
 
   #isVervangen({ kenmerk }: NieuweBetaalopdracht): boolean {
@@ -281,7 +299,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
             (r) => r.rekeningnummer === rekening.rekeningnummer,
           ),
       ),
-      bekendgemaaktOp: this.bekendmakingen.find(bij)?.bekendgemaaktOp ?? null,
+      bekendgemaaktOp: this.#bekendmaking(o.aanvraag, o.besluit)?.bekendgemaaktOp ?? null,
       betrokkenen: [...new Set(wie.map((v) => v.actor))],
     };
   }
@@ -307,7 +325,8 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
     const [eerste] = besluiten;
     if (geslotenOp === null || eerste === undefined || isVervolgkern(eerste)) return [];
     const teruggevorderd = besluiten.some((kern) => kern.soort === 'terugvordering');
-    const bezwaarTot = this.bekendmakingen.filter((b) => b.aanvraag === id).at(-1)?.bezwaarTot ?? null;
+    const bekend = this.bekendmakingen.filter((b) => b.aanvraag === id);
+    const bezwaarTot = laatsteBezwaardag(bekend.flatMap((b) => this.#bekendmaking(id, b.volgnummer) ?? []));
     return [{ id, zaaknummer, geslotenOp, eersteBesluit: eerste.soort, teruggevorderd, bezwaarTot }];
   }
 
@@ -321,10 +340,6 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       if (!sloten.has(slot)) throw new Error(`schrijven zonder lock op ${slot}`);
     };
     const teams = this.teams.filter((t) => t.gemeente === gemeente);
-    const bekendmakingVan = (aanvraag: string, volgnummer: number) =>
-      this.bekendmakingen
-        .filter((b) => b.aanvraag === aanvraag && b.volgnummer === volgnummer)
-        .map(({ kanaal, bekendgemaaktOp, bezwaarTot }) => ({ kanaal, bekendgemaaktOp, bezwaarTot }))[0];
     const alles = () =>
       this.aanvragen
         .filter((a) => a.gemeente === gemeente)
@@ -474,7 +489,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
           ooitAangeboden: aanbiedingen.length > 0,
           terugsturing: this.terugsturingen.filter(bij).find((t) => t.versie === concept?.versie),
           besluit: this.besluiten.find(bij)?.besluit,
-          bekendmaking: bekendmakingVan(aanvraag, volgnummer),
+          bekendmaking: this.#bekendmaking(aanvraag, volgnummer),
           voorbereiders: [
             ...new Set(
               [
@@ -500,7 +515,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
           .map(({ volgnummer, besluit }) => ({
             volgnummer,
             besluit,
-            bekendmaking: bekendmakingVan(aanvraag, volgnummer),
+            bekendmaking: this.#bekendmaking(aanvraag, volgnummer),
           })),
       ooitAangeboden: async (aanvragen) =>
         new Set(this.aanbiedingen.filter((b) => aanvragen.includes(b.aanvraag)).map((b) => b.aanvraag)),
@@ -537,6 +552,10 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       voegBekendmakingToe: async (bekendmaking) => {
         eis(bekendmaking.aanvraag);
         this.bekendmakingen.push(bekendmaking);
+      },
+      voegVerzendverbeteringToe: async (verbetering) => {
+        eis(verbetering.aanvraag);
+        this.verzendverbeteringen.push(verbetering);
       },
       voegInkomensterugsturingToe: async (terugsturing) => {
         eis(terugsturing.aanvraag);

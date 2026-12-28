@@ -1,5 +1,6 @@
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { laatsteBezwaardag } from '../domain/bekendmaking.js';
 import { betaalstandVan } from '../domain/betaling.js';
 import {
   bewaringVanInkomensdossier,
@@ -55,7 +56,7 @@ export async function leesDossierstand(
     mailOpen: await opslag.heeftOpenMail(aanvraag),
     taakOpen: taken.length > 0,
   });
-  const bezwaarTot = bekend.at(-1)?.bezwaarTot ?? null;
+  const bezwaarTot = laatsteBezwaardag(bekend);
   if (openstaand.length > 0) return { openstaand, sluitenVanaf: null, bezwaarTot };
   const uitgevoerd = opdracht && (opdracht.afhandeling?.tijdstip ?? (await opslag.uitgevoerdOp(opdracht.kenmerk)));
   const afgehandeld = [...(await opslag.afhandelingen(aanvraag)).values()].map((a) => a.tijdstip);

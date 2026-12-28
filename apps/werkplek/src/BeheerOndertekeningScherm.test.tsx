@@ -219,6 +219,30 @@ describe('wijzigen', () => {
   });
 });
 
+describe('terugzetten terwijl er iets openstaat', () => {
+  const TERUGZETTEN = 'Terugzetten: teamleider Wmo, Mandaatbesluit Vlietdorp 2026 (synthetisch)';
+
+  it('de vraag over de vorige invoer gaat dicht', async () => {
+    open();
+    await vraagWijziging();
+    expect(await screen.findByRole('button', { name: 'Ja, wijzigen' })).toBeTruthy();
+    klik(TERUGZETTEN);
+    expect(screen.queryByRole('button', { name: 'Ja, wijzigen' })).toBeNull();
+    expect(veld('Functie onder het besluit').value).toBe('teamleider Wmo');
+    expect(screen.getByRole('button', { name: 'Wijziging nakijken' })).toBeTruthy();
+  });
+
+  it('een fout bij een leeg veld verdwijnt als het gevuld is', async () => {
+    open();
+    await kaart('Wijzigen');
+    typ('Functie onder het besluit', '');
+    klik('Wijziging nakijken');
+    expect(await screen.findByText('Vul een functie in van 1 tot 200 tekens.')).toBeTruthy();
+    klik(TERUGZETTEN);
+    expect(screen.queryByText('Vul een functie in van 1 tot 200 tekens.')).toBeNull();
+  });
+});
+
 describe('een geplande wijziging intrekken', () => {
   it('na de vraag, met de dag in het verzoek', async () => {
     bff.routes[`POST ${WMO}/intrekken`] = ok({});

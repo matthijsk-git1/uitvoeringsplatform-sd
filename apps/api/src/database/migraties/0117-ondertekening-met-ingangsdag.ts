@@ -208,7 +208,8 @@ const OP = [
   `alter table gemeente_instelling ${KOLOMMEN.map((k) => `drop column if exists ${k}`).join(', ')}`,
 ];
 
-// Terug zet de waarden van vandaag neer; de trigger op de instelling legt dat vast als een wijziging door de beheerrol.
+// Terug zet de waarden van vandaag neer, volgens dezelfde regel als `geldendOp`: per ingangsdag telt de laatste rij, en is die ingetrokken, dan telt de
+// dag niet mee. De trigger op de instelling legt dat vast als een wijziging door de beheerrol.
 const TERUG = `do $$
    begin
      if to_regclass('public.ondertekening') is null then
@@ -220,8 +221,10 @@ const TERUG = `do $$
      end if;
      ${DOMEINEN.map(
        (d) => `update gemeente_instelling i set ${d.functie} = o.functie, ${d.mandaatbesluit} = o.mandaatbesluit
-       from (select functie, mandaatbesluit from ondertekening
-         where domein = '${d.domein}' and geldt_van <= ${VANDAAG} and not ingetrokken order by geldt_van desc, id desc limit 1) o;`,
+       from (select l.functie, l.mandaatbesluit from (
+           select distinct on (geldt_van) geldt_van, functie, mandaatbesluit, ingetrokken from ondertekening
+           where domein = '${d.domein}' and geldt_van <= ${VANDAAG} order by geldt_van, id desc) l
+         where not l.ingetrokken order by l.geldt_van desc limit 1) o;`,
      ).join('\n     ')}
    end
    $$`;

@@ -228,24 +228,26 @@ function Wijzigen({
   voerUit,
 }: Standprops & { id: string; invoer: NieuweOndertekening; zetInvoer: (invoer: NieuweOndertekening) => void }) {
   const focusNa = useFocusNa();
-  const [vraag, zetVraag] = useState(false);
+  /** De invoer die is nagekeken. Verandert de invoer daarna, ook door Terugzetten, dan gaat de vraag dicht. */
+  const [nagekeken, zetNagekeken] = useState<NieuweOndertekening>();
+  const vraag = nagekeken === invoer;
   /** De velden die leeg waren bij het nakijken: zonder kan het scherm niet laten zien wat er verandert. De rest toetst de API. */
   const [leeg, zetLeeg] = useState<readonly Veldnaam[]>([]);
   const veld = (naam: Veldnaam) => `${id}-${naam}`;
-  const foutVan = (naam: Veldnaam) => (leeg.includes(naam) ? LEEGFOUT[naam] : foutBijVeld(fout, veld(naam)));
+  const isLeeg = (naam: Veldnaam) => invoer[naam].trim() === '';
+  const foutVan = (naam: Veldnaam) =>
+    leeg.includes(naam) && isLeeg(naam) ? LEEGFOUT[naam] : foutBijVeld(fout, veld(naam));
   const zet = (naam: Veldnaam) => (waarde: string) => {
     if (bezig) return;
-    zetVraag(false);
-    zetLeeg(leeg.filter((l) => l !== naam));
     zetInvoer({ ...invoer, [naam]: waarde });
   };
 
   function kijkNa(e: FormEvent) {
     e.preventDefault();
     if (bezig) return;
-    const zonder = (['functie', 'mandaatbesluit', 'ingangsdag'] as const).filter((naam) => invoer[naam].trim() === '');
+    const zonder = (['functie', 'mandaatbesluit', 'ingangsdag'] as const).filter(isLeeg);
     zetLeeg(zonder);
-    zetVraag(zonder.length === 0);
+    zetNagekeken(zonder.length === 0 ? invoer : undefined);
     if (zonder[0] !== undefined) focusNa(veld(zonder[0]));
   }
 
@@ -259,7 +261,7 @@ function Wijzigen({
         return naam && veld(naam);
       },
     });
-    zetVraag(false);
+    zetNagekeken(undefined);
     if (gelukt) {
       zetInvoer({ functie: invoer.functie.trim(), mandaatbesluit: invoer.mandaatbesluit.trim(), ingangsdag: '' });
     }
@@ -312,7 +314,7 @@ function Wijzigen({
           bezig={bezig}
           onJa={() => void legVast()}
           onAnnuleren={() => {
-            zetVraag(false);
+            zetNagekeken(undefined);
             focusNa(veld('functie'));
           }}
         >

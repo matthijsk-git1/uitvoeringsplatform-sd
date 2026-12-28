@@ -128,6 +128,22 @@ describe('migratie 0117: de ondertekening met een ingangsdag', () => {
     });
   });
 
+  it('terug telt een ingetrokken dag niet mee, ook niet als die dag voorbij is', async () => {
+    await inTransactie(async (trx) => {
+      const eerder = (vastgelegd: number, geldtVan: number, functie: string | null) =>
+        sql`insert into ondertekening (domein, functie, geldt_van, vastgelegd_op, ingetrokken)
+          select 'inkomen', ${functie}::text, (now() at time zone 'Europe/Amsterdam')::date - ${geldtVan}::int,
+            now() - make_interval(days => ${vastgelegd}::int), ${functie === null}`.execute(trx);
+      await eerder(20, 20, 'gold al');
+      await eerder(10, 5, 'zou ingaan');
+      await eerder(8, 5, null);
+      expect((await leesOndertekening(trx, 'inkomen')).functie).toBe('gold al');
+      await m0117.down(trx);
+      const { rows } = await sql`select inkomen_functie as functie from gemeente_instelling`.execute(trx);
+      expect(rows).toEqual([{ functie: 'gold al' }]);
+    });
+  });
+
   it('de ingangsdag ligt nooit in het verleden, en intrekken kan alleen vooraf en zonder waarden', async () => {
     await inTransactie(async (trx) => {
       const [gisteren, vandaag, morgen] = [await dag(trx, -1), await dag(trx, 0), await dag(trx, 1)];

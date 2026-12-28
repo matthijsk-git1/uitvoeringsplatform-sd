@@ -1129,8 +1129,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     één auditregel, met alleen de tabel en de sleutel. Dat geldt langs elk pad, ook buiten de toepassing om. Een wijziging zonder verschil telt
     niet.
   - De geschiedenis groeit alleen. Wat er al stond toen de geschiedenis begon, heet `beginstand`, zonder tijdstip en zonder naam.
-  - De beheerder kiest zelf welk team nieuwe zaken krijgt (R-023, AUD-017) en wie er ondertekent (R-074). Al het andere wijzigt nu alleen de
-    beheerrol van de database; wat de gemeente nog meer zelf gaat beheren, staat in ADR-0052.
+  - De beheerder kiest zelf welk team nieuwe zaken krijgt (R-023, AUD-017), wie er ondertekent (R-074) en welke aanbieder welke hulp levert (R-075). Al het
+    andere wijzigt nu alleen de beheerrol van de database; wat de gemeente nog meer zelf gaat beheren, staat in ADR-0052.
   - **De beheerder ziet de inrichting van de eigen gemeente op één pagina, om te lezen** [P] (AUD-014, akkoord van Matthijs op 2026-12-24;
     ADR-0035 en ADR-0051, aanvulling 2026-12-25; GC-244).
     - Er staat: de toets en of de voorbereider mag vaststellen, wie ondertekent, melden voor een ander, de gemeentecode, de voorzieningen, de
@@ -1141,9 +1141,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     - Niet op deze pagina: welk team nieuwe zaken krijgt (dat staat bij de teams, R-023), en dat Jeugd aan of uit staat.
     - Elke keer dat iemand kijkt, geeft een auditregel `raadplegen` op de inrichting. Een team met een verdeelregel op wijk krijgt er ook een, want
       daar staan namen van collega's.
-    - Vanaf hier gaat de beheerder naar het wijzigen van de ondertekening (R-074). De rest is alleen om te lezen.
+    - Vanaf hier gaat de beheerder naar het wijzigen van de ondertekening (R-074) en van het aanbod (R-075). De rest is alleen om te lezen.
   - **Een product of een aanbieder kan een laatste dag krijgen** [P] (AUD-071, akkoord van Matthijs op 2026-12-25; ADR-0051, aanvulling
-    2026-12-25). De beheerrol van de database legt die vast. De beheerder ziet de dag bij het product en bij de aanbieder. Wat er dan met een
+    2026-12-25). De beheerder legt die vast (R-075). Hij ziet de dag bij het product en bij de aanbieder. Wat er dan met een
     besluit gebeurt, staat in R-028 van wmo-aanvraag en R-043 van jeugd.
   - **Een gemeente wordt ingericht uit een bestand** [P] (AUD-050, akkoord van Matthijs op 2026-12-25; ADR-0051, aanvulling 2026-12-25; GC-251).
     - In het bestand staat de hele inrichting, met de teams. Klopt er iets niet of ontbreekt er iets, dan komen alle fouten in beeld en verandert
@@ -1153,7 +1153,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     - Wat nooit verandert, houdt alles tegen: het domein van een team, de AGB-code van een andere aanbieder, en een andere bewaarcategorie voor een
       domein en resultaat waar er al een voor is.
     - Nog een keer hetzelfde bestand verandert niets.
-    - Wat de gemeente zelf beheert, laat het staan (R-074; GC-259).
+    - Wat de gemeente zelf beheert, laat het staan (R-074 en R-075; GC-259 en GC-265). Dat geldt ook voor de naam van een team en het team voor nieuwe
+      zaken (R-023).
     - Het beleid van Inkomen (R-065 van inkomen) staat ook in het bestand. Een ander percentage is een nieuwe rij naast de oude, nooit een wijziging.
   - Na een herstel staat de geschiedenis zoals in de back-up. De auditregels van na de back-up blijven.
 - Open vragen:
@@ -1238,3 +1239,43 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Code: migratie `0117-ondertekening-met-ingangsdag.ts`; `apps/api/src/ondertekening/` (wat er op een dag geldt, voor alle domeinen);
   `apps/api/src/beheer/domain/ondertekening-wijzigen.ts` en `application/ondertekening-beheren.ts`; `domain/inrichtingsbestand.ts` in dezelfde map voor het commando;
   `apps/werkplek/src/BeheerOndertekeningScherm.tsx` (`/beheer/inrichting/ondertekening/<domein>`).
+
+## R-075 De beheerder beheert welke aanbieder welke hulp levert (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0052, aanvulling 2026-12-28; akkoord van Matthijs op 2026-12-28; AUD-014). Achtergrond: de productcategorie komt uit een
+  vaste lijst en de productcode is vrije tekst van een tot vijf posities (B-056 voor de Wmo, B-062 voor Jeugd) [F]; de aanbieder heeft in het bericht een
+  AGB-code van acht cijfers (B-002, klasse Header) [F]. Doel: `inrichting beheren` (R-005).
+- Geldig: vanaf 2026-12-28; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - **Aanbieders** (Wmo en Jeugd). De beheerder voegt een aanbieder toe met een naam (1 tot 200 tekens) en een AGB-code (`agb-code ongeldig`). Een AGB-code
+    komt één keer voor (`agb-code bestaat al`) en staat daarna vast. De naam is te verbeteren.
+  - **Voorzieningen** (Wmo). De beheerder voegt een voorziening toe, met haar product en de dag waarop dat ingaat. Twee voorzieningen hebben nooit dezelfde
+    naam (`naam bestaat al`). Een inwoner ziet haar meteen. De naam is te verbeteren tot iemand de voorziening aanvraagt (`voorziening al aangevraagd`): daarna
+    staat ze in zaken. De voorzieningen van Jeugd zijn voor elke gemeente gelijk (R-037 van jeugd).
+  - **Producten.** Bij de Wmo heeft een voorziening één product: een aanbieder, een productcategorie en een productcode. Bij Jeugd heeft elke aanbieder
+    zijn eigen product, altijd met categorie 45. Een wijziging heeft een ingangsdag: vandaag of later, in Nederlandse tijd (`dag in het verleden`).
+  - Voor een dag telt de laatste ingangsdag die er dan is. Voor dezelfde ingangsdag telt wat het laatst is vastgelegd. Er verdwijnt nooit iets (GC-263).
+  - **De ingangsdag telt voor de dag waarop de hulp ingaat**, niet voor de dag van het besluit. Wat dat voor een besluit betekent, staat in R-028 van
+    wmo-aanvraag en R-043 van jeugd.
+  - **Laatste dag.** Een product en een aanbieder krijgen een laatste dag, vandaag of later. Daarna gaat er geen nieuwe hulp meer in; hulp die loopt, loopt
+    door. De beheerder kan de dag verzetten of weghalen. Bij een product gaat het om wat vandaag geldt (`geen product`), en de dag ligt vóór een wijziging die
+    al gepland staat (`wijziging eerder gepland`).
+  - Een product van een aanbieder die op de ingangsdag al is gestopt, weigert het systeem (`aanbieder gestopt`).
+  - Wat nog moet ingaan, kan de beheerder intrekken (`geen geplande wijziging`). Een wijziging die niets verandert, weigert het systeem (`niets veranderd`).
+  - Een wijziging werkt direct, zonder goedkeuring van een tweede persoon.
+  - **Vooraf ziet de beheerder** hoeveel aangeboden besluiten er door de wijziging vervallen en voor hoeveel aanvragen nog geen besluit is. Alleen het
+    aantal, geen zaken.
+  - De beheerder ziet de laatste twintig wijzigingen van het aanbod: wie, wanneer en wat. Wat er al stond toen het platform dit ging bijhouden, heeft geen
+    datum en geen naam (GC-264).
+  - Elke wijziging staat in de geschiedenis van de inrichting en in de audit (R-050). Kijken geeft de auditregels `raadplegen` en `geschiedenis raadplegen` op
+    het aanbod. Een weigering heet zoals de handeling, met `geweigerd` erachter.
+  - Het commando `inrichten` voegt toe wat er nog niet is. Is een aanbieder, voorziening of product anders dan in het bestand, dan blijft het staan en komt het
+    verschil in het verslag (GC-265). Alleen met de vlag voor een noodgeval wijzigt het commando het toch, vanaf vandaag.
+- Open vragen:
+  - [Q] Mag een besluit naar een andere aanbieder gaan dan de inwoner verwachtte, en moet de beschikking hem noemen? Jurist.
+  - [Q] Een aanbieder die failliet gaat, kan niet met een dag in het verleden stoppen. Wat gebeurt er met lopende hulp?
+- Golden cases: GC-263, GC-264 en GC-265; wat een geplande wijziging met een besluit doet: GC-266 (R-028 van wmo-aanvraag). De specificatie:
+  `tests/specificaties/inrichting.feature`.
+- Code: migratie `0119-aanbod-met-ingangsdag.ts`; `apps/api/src/berichtenverkeer/domain/aanbod.ts` (wat er op een dag geldt);
+  `apps/api/src/beheer/domain/aanbod-wijzigen.ts` en `application/aanbod-beheren.ts`; `domain/inrichtingsbestand.ts` in dezelfde map voor het commando;
+  `apps/werkplek/src/BeheerAanbodScherm.tsx` (`/beheer/inrichting/aanbod`).

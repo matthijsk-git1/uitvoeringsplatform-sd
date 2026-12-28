@@ -79,7 +79,8 @@ De volgorde is: de ondertekening (nu), het aanbod, de verdeelregels en signaalgr
   dat aantal anders zijn.
 - Negatief: het aantal telt ook een aanbieding mee die al om een andere reden verviel, zoals een nieuwe versie van het verslag. Het is dus hoogstens te hoog.
 - Na een herstel staat de ondertekening zoals in de back-up, zoals elke inrichting (ADR-0051). Een wijziging van daarna legt de beheerder opnieuw vast.
-- De naam van een team en het team voor nieuwe zaken zet het commando `inrichten` nog wel terug (ADR-0051, aanvulling AUD-050). Dat gaat mee in stap 2.
+- De naam van een team en het team voor nieuwe zaken zet het commando `inrichten` nog wel terug (ADR-0051, aanvulling AUD-050). Opgelost in stap 2, tweede
+  deel (hieronder).
 - Van een ondertekening die er al stond, is niet bekend wie haar vastlegde en wanneer. Ze staat er als `beginstand`.
 - [A] Voor een besluit telt het mandaat van de dag van vaststellen. Jurist.
 - [Q] Is deze verdeling tussen direct en met een tweede persoon genoeg voor de BIO2? CISO van de gemeente.
@@ -130,3 +131,58 @@ Optie 3 [P].
 - [Q] Jurist: mag een toekenning naar een andere aanbieder gaan dan de cliënt verwachtte, en moet de beschikking de aanbieder noemen? In de Wmo
   noemt ze hem niet, bij Jeugd wel.
 - Omkeerbaarheid: goed. Down haalt de kolommen weg; aanbiedingen volgen dan weer het aanbod van nu.
+
+## Aanvulling 2026-12-28: de gemeente beheert zelf haar aanbod (stap 2, tweede deel; migratie 0119)
+
+Akkoord van Matthijs op 2026-12-28 op het plan voor stap 2, met de vier geadviseerde keuzes hieronder.
+
+### Context
+
+- [F] Welke aanbieder welke hulp levert, met welk product, legt nu alleen de leverancier vast. Een wijziging werkt direct en overschrijft wat er stond.
+- [F] Een contract gaat op een dag in. Hulp die daarna begint, hoort bij de nieuwe aanbieder, ook als het besluit eerder valt.
+- [F] Een aanbieding vervalt al als het aanbod verandert (het eerste deel van deze stap), en een product kan al een laatste dag hebben (ADR-0051, aanvulling
+  2026-12-25).
+
+### Opties voor het datamodel
+
+A. Eén nieuwe tabel voor de producten van de Wmo en Jeugd samen. Eén vorm, maar de verwijzing naar de voorziening vervalt, want die van Jeugd staan niet in
+   de database. De geschiedenis van de oude tabellen hoort dan bij een naam die niet meer bestaat.
+B. De twee tabellen houden en elk laten groeien, met een ingangsdag per rij. Dezelfde kolommen, en één regel in de code voor allebei.
+C. De ingangsdag in een aparte tabel met alleen geplande wijzigingen, die een taak op de dag zelf verwerkt. Dat wees dit ADR al af.
+
+### Besluit
+
+Optie B [P].
+
+- `voorziening_product` en `jeugdproduct` groeien voortaan alleen, ook voor de beheerrol. Elke rij is een vastlegging: de aanbieder, het product, de dag
+  waarop ze ingaat en een laatste dag. Per ingangsdag telt de laatste rij; een rij `ingetrokken` haalt weg wat er op die dag zou ingaan.
+- Een rij zonder ingangsdag geldt vanaf het begin. Zo komt mee wat er al stond, en zo vult het commando `inrichten` een nieuwe gemeente. De gemeente zelf
+  geeft altijd een ingangsdag, vandaag of later. Dat bewaakt de database ook.
+- Een laatste dag geven is een nieuwe rij vanaf vandaag, met hetzelfde product.
+- De regel wat er op een dag geldt, staat op één plek voor beide domeinen: `berichtenverkeer/domain/aanbod.ts`. De database rekent hem niet na; een lijst
+  krijgt de uitgerekende perioden mee.
+- **De ingangsdag telt voor de dag waarop de hulp ingaat** (keuze 1), net als de laatste dag. Zonder ingangsdatum in het concept telt vandaag.
+- **Een inwoner ziet een nieuwe voorziening meteen** (keuze 2), ook als het product later ingaat. Gaat de hulp eerder in dan het product, dan kan de
+  consulent niet aanbieden (`product nog niet ingegaan`).
+- **Een voorziening zonder lopend product is nog aan te vragen** (keuze 3), zoals het al was.
+- **Er kijkt geen tweede persoon mee** (keuze 4), zoals hierboven besloten.
+- `teambeheer_<gemeente>` voegt aan de vier tabellen toe, en wijzigt alleen de naam van een voorziening en de naam en de laatste dag van een aanbieder. De
+  AGB-code staat vast. Verwijderen kan niemand. In de toepassing mag alleen de rol `beheerder` dit, met het doel `inrichting beheren`.
+- Drie views geven het beheer wat het nodig heeft zonder zaken: aantallen aangeboden besluiten per product en ingangsdatum, aantallen aanvragen per
+  voorziening, en de laatste wijzigingen met wie en wanneer. De beheerder krijgt alleen het totaal te zien.
+- `inrichten` laat de aanbieders, voorzieningen en producten staan die er al zijn, en ook de naam van een team en het team voor nieuwe zaken (R-023). Het
+  meldt het verschil. `--ook-wat-de-gemeente-beheert` zet ze wel goed, vanaf vandaag.
+
+### Gevolgen
+
+- Positief: de gemeente regelt een nieuw contract op tijd, en besluiten van vóór de ingangsdag gaan al naar de goede aanbieder.
+- Negatief: een geplande wijziging laat een aangeboden besluit meteen vervallen als de hulp op of na de ingangsdag ingaat, en niet pas op die dag. De
+  beheerder ziet vooraf hoeveel het er zijn.
+- Negatief: een tikfout in de naam van een voorziening staat meteen in het portaal. De naam is te verbeteren tot iemand haar aanvraagt.
+- Negatief: vraagt iemand een voorziening aan waarvan het product stopte, dan loopt de consulent vast tot de beheerder een product vastlegt.
+- Negatief: een verkeerde aanbieder valt pas op bij de consulent, die hem ziet voordat hij aanbiedt.
+- Negatief: een product dat de gemeente per ongeluk toevoegde, gaat niet weg. Het krijgt een laatste dag, of het wordt vóór de ingangsdag ingetrokken.
+- Na een herstel staat het aanbod zoals in de back-up, zoals elke inrichting (ADR-0051).
+- [Q] Een aanbieder die failliet gaat, stopt hier op zijn vroegst vandaag. Wat er dan met lopende hulp gebeurt, valt buiten deze stap.
+- [Q] De vraag voor de jurist uit het eerste deel blijft staan: mag hulp naar een andere aanbieder gaan dan de cliënt verwachtte?
+- Omkeerbaarheid: redelijk. Down houdt per product de vastlegging van vandaag over, en weigert zolang er iets gepland staat.

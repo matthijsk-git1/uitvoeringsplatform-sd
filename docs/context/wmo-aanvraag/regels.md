@@ -253,6 +253,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - Veranderde er meer, dan noemt het systeem het eerste uit deze rij: het verslag, een gestopt product, het aanbod, de inrichting.
     - Een vastgesteld besluit houdt de aanbieder en het product waarmee het is vastgesteld, ook als het nog op de post moet (R-031).
     - Van een aanbieding van vóór deze regel is niet bekend wat er gold. Die volgt het aanbod van nu, en vervalt er niet om.
+    - **Welk product geldt, hangt af van de dag waarop de hulp ingaat** [P] (besloten door Matthijs op 2026-12-28, ADR-0052, tweede aanvulling 2026-12-28; R-075 van
+      wmo-melding). Een wijziging die de gemeente plant, raakt dus meteen een aangeboden besluit waarvan de hulp op of na die dag ingaat, en een ander niet
+      (GC-266). Staat er nog geen ingangsdatum in het concept, dan ziet de consulent het product van vandaag.
+    - Gaat de hulp in vóór de eerste ingangsdag van het product, dan geeft aanbieden `422` met de reden `product nog niet ingegaan`.
   - **Een product of aanbieder stopt op een dag.** [P] (eigen productregel, besloten door Matthijs op 2026-12-25, ADR-0051; AUD-071.) De gemeente
     legt een laatste dag vast bij het product, bij de aanbieder of bij allebei; de vroegste telt. Op die dag zelf kan hulp nog ingaan, daarna niet
     meer.
@@ -264,7 +268,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - Een vastgesteld besluit verandert niet, ook niet als het nog op de post moet. Hulp die al is toegekend, loopt door.
     - De voorziening aanvragen kan een inwoner nog steeds: een contract dat stopt, zegt niets over wat hij nodig heeft. Een ander aanbod legt de
       gemeente vast door het product van de voorziening te wijzigen.
-    - Een product dat een aangeboden besluit of een toewijzing gebruikt, gaat niet weg. De database weigert dat, ook voor de beheerrol.
+    - Een product gaat nooit weg. De database weigert dat, ook voor de beheerrol (R-075 van wmo-melding).
   - De audit: `beschikking voorbereiden`, met de geweigerde variant, objecttype `beschikking` (besluit 11).
 - Open vragen:
   - [F] Besloten door Matthijs op 2026-12-10 (akkoord op ADR-0037): stap 8 kent alleen de aangevraagde voorziening

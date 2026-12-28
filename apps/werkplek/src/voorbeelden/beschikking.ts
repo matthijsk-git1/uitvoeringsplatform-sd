@@ -69,6 +69,12 @@ export const zonderConcept: BeschikkingMetAanvraag = {
   toets: 'altijd',
   stand: null,
   vervallenDoor: null,
+  aanbod: {
+    aanbieder: 'aanbieder-vlietdorp',
+    naam: 'Aanbieder Vlietdorp (synthetisch)',
+    categorie: '01',
+    code: 'VH01',
+  },
   laatsteDag: null,
   vast,
   concept: null,
@@ -132,6 +138,17 @@ export const vervallenDoorInrichting: BeschikkingMetAanvraag = {
   stand: 'aanbieding vervallen',
   vervallenDoor: 'inrichting veranderd',
 };
+
+/** Na het aanbieden koos de gemeente een andere aanbieder voor de voorziening (R-028). */
+export const vervallenDoorAanbod: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  stand: 'aanbieding vervallen',
+  vervallenDoor: 'aanbod veranderd',
+  aanbod: { aanbieder: 'zorg-aan-de-vliet', naam: 'Zorg aan de Vliet (synthetisch)', categorie: '01', code: 'VH01' },
+};
+
+/** De gemeente koppelde nog geen product en aanbieder aan de voorziening: vaststellen kan dan niet (R-031). */
+export const zonderAanbod: BeschikkingMetAanvraag = { ...conceptVolledig, aanbod: null };
 
 /** Na het aanbieden legde de gemeente een laatste dag vast voor het product, vóór de ingangsdatum (R-028, AUD-071). */
 export const vervallenDoorProduct: BeschikkingMetAanvraag = {

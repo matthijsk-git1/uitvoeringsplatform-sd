@@ -17,10 +17,12 @@ import {
   perPostVerstuurd,
   teruggestuurd,
   vastgesteldTeVersturen,
+  vervallenDoorAanbod,
   vervallenDoorInrichting,
   vervallenDoorProduct,
   wachtOpToets,
   wachtOpVaststellen,
+  zonderAanbod,
   zonderAanvraag,
   zonderConcept,
   zonderEinddatum,
@@ -41,6 +43,8 @@ const BESCHIKKING = 'GET /api/meldingen/M-6/beschikking';
 const REGISTREREN = 'POST /api/meldingen/M-6/aanvraag';
 const OPSLAAN = 'PUT /api/meldingen/M-6/beschikking/concept';
 const AANBIEDEN = 'POST /api/meldingen/M-6/beschikking/aanbieden';
+/** De aanbieder en het product die op het scherm stonden, zonder de naam (R-028). */
+const AANBOD = { aanbieder: 'aanbieder-vlietdorp', categorie: '01', code: 'VH01' };
 
 function open(zoek = ''): void {
   window.history.replaceState({}, '', `/meldingen/M-6/besluit${zoek}`);
@@ -533,7 +537,7 @@ describe('de conceptbeschikking (R-028)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Aanbieden voor de toets' }));
 
     await uitkomstMetFocus('De conceptbeschikking is aangeboden voor de toets.');
-    expect(verzoekenNaar(AANBIEDEN)[0]?.body).toEqual({ versie: 2, verslagversie: 1 });
+    expect(verzoekenNaar(AANBIEDEN)[0]?.body).toEqual({ versie: 2, verslagversie: 1, aanbod: AANBOD });
     expect(within(await kaart('Stand')).getByText(/De conceptbeschikking wacht op de toets\.$/)).toBeDefined();
     // Aangeboden: geen knop om nog eens aan te bieden; opslaan maakt een nieuwe versie.
     expect(screen.queryByRole('button', { name: 'Aanbieden voor de toets' })).toBeNull();
@@ -622,7 +626,7 @@ describe('de conceptbeschikking (R-028)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Aanbieden voor de toets' }));
 
     await screen.findByText(/is aangeboden voor de toets/);
-    expect(verzoekenNaar(AANBIEDEN)[0]?.body).toEqual({ versie: 2, verslagversie: null });
+    expect(verzoekenNaar(AANBIEDEN)[0]?.body).toEqual({ versie: 2, verslagversie: null, aanbod: AANBOD });
   });
 
   it('aanbieding vervallen: waarom, en opnieuw aanbieden zonder iets te wijzigen (GC-192)', async () => {
@@ -639,7 +643,7 @@ describe('de conceptbeschikking (R-028)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aanbieden voor de toets' }));
 
     await screen.findByText(/is aangeboden voor de toets/);
-    expect(verzoekenNaar(AANBIEDEN).map((v) => v.body)).toEqual([{ versie: 2, verslagversie: 2 }]);
+    expect(verzoekenNaar(AANBIEDEN).map((v) => v.body)).toEqual([{ versie: 2, verslagversie: 2, aanbod: AANBOD }]);
   });
 
   it('aanbieding vervallen doordat de gemeente de toets of de ondertekening wijzigde: dat staat er, en opnieuw aanbieden kan (GC-212)', async () => {
@@ -655,6 +659,55 @@ describe('de conceptbeschikking (R-028)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aanbieden voor de toets' }));
 
     await screen.findByText(/is aangeboden voor de toets/);
+  });
+
+  it('wie de hulp levert en met welk product, staat er vóór het aanbieden (R-028)', async () => {
+    bff.routes[BESCHIKKING] = ok(conceptVolledig);
+    open();
+    const aanvraag = await kaart('Aanvraag');
+    expect(within(aanvraag).getByText('Aanbieder Vlietdorp (synthetisch)')).toBeDefined();
+    expect(within(aanvraag).getByText('categorie 01, code VH01')).toBeDefined();
+  });
+
+  it('koos de gemeente nog geen aanbieder, dan staat dat er, en gaat dat mee bij het aanbieden (R-031)', async () => {
+    bff.routes[BESCHIKKING] = ok(zonderAanbod);
+    bff.routes[AANBIEDEN] = ok({ ...zonderAanbod, stand: 'wacht op toets' });
+    open();
+    expect((await kaart('Aanvraag')).textContent).toContain('nog geen aanbieder en product. Vaststellen kan dan niet.');
+    fireEvent.click(screen.getByRole('button', { name: 'Aanbieden voor de toets' }));
+
+    await screen.findByText(/is aangeboden voor de toets/);
+    expect(verzoekenNaar(AANBIEDEN)[0]?.body).toEqual({ versie: 2, verslagversie: 1, aanbod: null });
+  });
+
+  it('aanbieding vervallen doordat de gemeente de aanbieder of het product wijzigde: van wie de hulp nu komt, en opnieuw aanbieden (GC-260)', async () => {
+    bff.routes[BESCHIKKING] = ok(vervallenDoorAanbod);
+    bff.routes[AANBIEDEN] = ok(wachtOpToets);
+    open();
+
+    expect(within(await kaart('Stand')).getByText(/^Aanbieding vervallen \(versie 2/)).toBeDefined();
+    const uitleg = await kaart('Eerst nodig');
+    expect(uitleg.textContent).toContain('Houdt het besluit tegen: aanbieding vervallen.');
+    expect(uitleg.textContent).toContain('wijzigde de gemeente de aanbieder of het product van deze voorziening');
+    expect(uitleg.textContent).toContain('De hulp komt nu van Zorg aan de Vliet (synthetisch).');
+    fireEvent.click(screen.getByRole('button', { name: 'Aanbieden voor de toets' }));
+
+    await screen.findByText(/is aangeboden voor de toets/);
+    expect(verzoekenNaar(AANBIEDEN).map((v) => v.body)).toEqual([
+      { versie: 2, verslagversie: 1, aanbod: { ...AANBOD, aanbieder: 'zorg-aan-de-vliet' } },
+    ]);
+  });
+
+  it('wijzigde de gemeente de aanbieder terwijl het scherm openstond (409): niets aangeboden, en eerst opnieuw kijken', async () => {
+    bff.routes[BESCHIKKING] = ok(conceptVolledig);
+    bff.routes[AANBIEDEN] = () => ({ status: 409, lichaam: { message: 'een zin', reden: 'aanbod veranderd' } });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Aanbieden voor de toets' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'De gemeente wijzigde intussen de aanbieder of het product van deze voorziening. Het concept is niet aangeboden. Vernieuw de pagina om te zien wie de hulp nu levert; daarna kun je aanbieden.',
+    );
+    expect(verzoekenNaar(AANBIEDEN)).toHaveLength(1);
   });
 
   it('aanbieding vervallen doordat het product stopt: tot wanneer het kan, en weigert de API, dan staat dat bij de ingangsdatum (GC-248)', async () => {

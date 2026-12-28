@@ -13,6 +13,7 @@ export const besluitWachtOpToets: Besluit = {
   zaaknummer: '2026-000006',
   aanvraag: conceptVolledig.aanvraag,
   stand: 'wacht op toets',
+  aanbod: conceptVolledig.aanbod,
   vast: conceptVolledig.vast,
   concept: conceptVolledig.concept,
   openCorrectieverzoeken: 0,
@@ -48,6 +49,9 @@ export const vaststellenMetCorrectieverzoek: Besluit = { ...besluitWachtOpVastst
 
 /** Zonder verstrekt verslag bij de melding. */
 export const besluitZonderVerslag: Besluit = { ...besluitWachtOpVaststellen, verslag: null };
+
+/** De gemeente koppelde nog geen product en aanbieder aan de voorziening (R-031). */
+export const besluitZonderAanbod: Besluit = { ...besluitWachtOpVaststellen, aanbod: null };
 
 /** Een aanvraag buiten de feestdagentabel (#505): de uiterste beslisdatum is onbekend. */
 export const besluitZonderEinddatum: Besluit = {

@@ -480,9 +480,17 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, Na het aanbieden wijzigde de gemeente de toets of de ondertekening: opnieuw aanbieden (R-028)](werkplek/besluit-voorbereiden--aanbieding-vervallen-inrichting.png)
 
+#### Na het aanbieden koos de gemeente een andere aanbieder: opnieuw aanbieden (R-028)
+
+![Besluit voorbereiden, Na het aanbieden koos de gemeente een andere aanbieder: opnieuw aanbieden (R-028)](werkplek/besluit-voorbereiden--aanbieding-vervallen-aanbod.png)
+
 #### Na het aanbieden legde de gemeente een laatste dag vast, vóór de ingangsdatum: opnieuw aanbieden (R-028)
 
 ![Besluit voorbereiden, Na het aanbieden legde de gemeente een laatste dag vast, vóór de ingangsdatum: opnieuw aanbieden (R-028)](werkplek/besluit-voorbereiden--aanbieding-vervallen-product.png)
+
+#### Aanbieden terwijl de gemeente intussen een andere aanbieder of een ander product koos (409)
+
+![Besluit voorbereiden, Aanbieden terwijl de gemeente intussen een andere aanbieder of een ander product koos (409)](werkplek/besluit-voorbereiden--aanbieden-aanbod-veranderd.png)
 
 #### Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)
 
@@ -817,6 +825,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Vastgesteld, en nog niet bekendgemaakt: de brief moet nog op de post (R-030)
 
 ![Besluiten, Vastgesteld, en nog niet bekendgemaakt: de brief moet nog op de post (R-030)](werkplek/besluiten--vastgesteld-voor-de-post.png)
+
+#### Vaststellen geweigerd (409): de gemeente koos intussen een andere aanbieder of een ander product (R-030)
+
+![Besluiten, Vaststellen geweigerd (409): de gemeente koos intussen een andere aanbieder of een ander product (R-030)](werkplek/besluiten--aanbod-veranderd.png)
+
+#### De gemeente koos nog geen aanbieder en product voor deze voorziening (R-031)
+
+![Besluiten, De gemeente koos nog geen aanbieder en product voor deze voorziening (R-031)](werkplek/besluiten--zonder-aanbieder.png)
 
 #### Een zaak zonder verstrekt verslag
 
@@ -1195,6 +1211,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Na het aanbieden wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043)
 
 ![Besluit voorbereiden (jeugd), Na het aanbieden wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043)](werkplek/jeugd-besluit--opnieuw-aanbieden.png)
+
+#### Na het aanbieden wijzigde de gemeente de productcode van de aanbieder: opnieuw aanbieden (R-043)
+
+![Besluit voorbereiden (jeugd), Na het aanbieden wijzigde de gemeente de productcode van de aanbieder: opnieuw aanbieden (R-043)](werkplek/jeugd-besluit--andere-productcode.png)
 
 #### Na het aanbieden legde de gemeente een laatste dag vast voor de aanbieder, vóór de ingangsdatum (R-043)
 

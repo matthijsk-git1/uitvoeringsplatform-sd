@@ -12,6 +12,7 @@ export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
   datumVanOntvangst: '2027-02-08',
   stand: 'geen concept',
   inrichtingVeranderd: false,
+  aanbodVeranderd: false,
   productBeeindigd: false,
   teruggestuurd: null,
   versie: 0,
@@ -61,6 +62,12 @@ export const conceptJeugdbesluit: JeugdbesluitVoorbereiden = {
 export const opnieuwAanTeBiedenJeugdbesluit: JeugdbesluitVoorbereiden = {
   ...conceptJeugdbesluit,
   inrichtingVeranderd: true,
+};
+
+/** Aangeboden, en daarna wijzigde de gemeente de productcode van de gekozen aanbieder (R-043). */
+export const andereProductcodeJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...conceptJeugdbesluit,
+  aanbodVeranderd: true,
 };
 
 /** Aangeboden, en daarna legde de gemeente vast dat de gekozen aanbieder stopt vóór de ingangsdatum (R-043, AUD-071). */

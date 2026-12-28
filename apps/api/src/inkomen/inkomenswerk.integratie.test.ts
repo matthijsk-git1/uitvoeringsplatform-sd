@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { type Kysely, sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BeheerOpslag } from '../beheer/adapters/database/beheer-opslag.js';
-import { BeheerGeweigerd, TeamsBeheren } from '../beheer/application/teams-beheren.js';
+import { BeheerGeweigerd } from '../beheer/application/beheerhandeling.js';
+import { TeamsBeheren } from '../beheer/application/teams-beheren.js';
 import type { Schema } from '../database/schema.js';
 import { GeheugenInhoudsopslag } from '../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
 import { leesInkomenConfiguratie, leesTeambeheerConfiguratie } from '../gemeente/configuratie.js';
@@ -50,6 +51,7 @@ import { geldendFeit } from './domain/inkomensfeit.js';
 import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import { VervolgbesluitVoorbereiden } from './application/vervolgbesluit-voorbereiden.js';
 import { InkomenswerkVerdelen, ToewijzingVeranderd } from './application/inkomenswerk-verdelen.js';
+import { aantalAangeboden } from '../testhulp/ondertekening.testhulp.js';
 
 // Behandelen en verdelen bij Inkomen op een echte database (R-072 van inkomen; migratie 0092), met de rechten van inkomen_<gemeente> en van het
 // teambeheer. Eigen team, medewerkers en aanvraag per test (LES-0011).
@@ -581,12 +583,15 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
       const aangeboden = () =>
         new InkomenswerkOpslag(databases).binnen(VLIETDORP, (o) => o.ooitAangeboden([aanvraag, 'onbekend']));
       expect([...(await aangeboden())]).toEqual([]);
+      const vooraf = await aantalAangeboden(beheer, 'inkomen');
       await biedAan();
       expect([...(await aangeboden())]).toEqual([aanvraag]);
+      expect(await aantalAangeboden(beheer, 'inkomen')).toBe(vooraf + 1);
       const uitkomsten = await Promise.allSettled(
         [1, 2, 3].map(() => besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 1 })),
       );
       expect(uitkomsten.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+      expect(await aantalAangeboden(beheer, 'inkomen')).toBe(vooraf);
       expect(uitkomsten.flatMap((u) => (u.status === 'rejected' ? [u.reason as unknown] : []))).toEqual([
         new InkomensstandPastNiet('besluit vastgesteld'),
         new InkomensstandPastNiet('besluit vastgesteld'),

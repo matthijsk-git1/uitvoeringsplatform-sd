@@ -119,10 +119,18 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
 - `PUT /beheer/medewerkers/:medewerker/naam`
 - `GET /beheer/inrichting` (alleen lezen: `instelling`, leeg als ze ontbreekt, `voorzieningen`, `producten`, `aanbieders`, `bewaartermijnen`,
   `inkomensbedragen` (elk een heel getal in zijn `eenheid`; wat nu geldt en wat nog komt), `verdeelregels`, en `laatstGewijzigd` per onderdeel; doel `inrichting beheren`; een auditregel `raadplegen` op de inrichting en op elk team met een
-  verdeelregel op wijk; R-050, AUD-014). Een product en een aanbieder dragen `laatsteDag`, `null` zonder einde (AUD-071)
+  verdeelregel op wijk; R-050, AUD-014). Een product en een aanbieder dragen `laatsteDag`, `null` zonder einde (AUD-071). `instelling.ondertekening` is
+  die van vandaag
+- `GET /beheer/inrichting/ondertekening/:domein` (`wmo`, `jeugd` of `inkomen`; wie een besluit ondertekent: `nu`, `gepland` (elk met `ingangsdag`),
+  `aangeboden`: hoeveel aangeboden besluiten de ondertekening van nu hebben, `wijzigingen`: hoogstens twintig, de laatste eerst, met `soort`
+  (`beginstand`, `vastgelegd` of `ingetrokken`), `tijdstip` en `door`, en `meer`; doel `inrichting beheren`; auditregels `raadplegen` en
+  `geschiedenis raadplegen` op de ondertekening van het domein; R-074, ADR-0052)
+- `POST /beheer/inrichting/ondertekening/:domein` (`functie`, `mandaatbesluit`, `ingangsdag`; 200 met `domein`, `nu` en `gepland`; 422 `functie ongeldig`,
+  `mandaatbesluit ongeldig`, `dag in het verleden` of `niets veranderd`; 503 als een ander net hetzelfde doet; R-074)
+- `POST /beheer/inrichting/ondertekening/:domein/intrekken` (`ingangsdag`; haalt weg wat er op die dag zou ingaan; 422 `geen geplande wijziging`; R-074)
 
 Zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404 en een fout in de inhoud 422 met `reden`, beide
-met een auditregel `<handeling> geweigerd`; elke wijziging schrijft via de trigger van migratie 0026 de geschiedenis
+met een auditregel `<handeling> geweigerd`; elke wijziging schrijft via de trigger van migratie 0026 of 0065 de geschiedenis
 en de auditregel met de beheerder als actor.
 
 ## Taken

@@ -26,6 +26,8 @@ import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from './application/dos
 import { OpnieuwVersturenKanNiet, ToewijzingOpnieuwVersturen } from './application/opnieuw-versturen.js';
 import { ToewijzingBijBekendmaken } from './application/toewijzing-bij-bekendmaken.js';
 import { BeschikkingVaststellen } from './application/vaststellen.js';
+import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
+import { aantalAangeboden, zetOndertekening } from '../testhulp/ondertekening.testhulp.js';
 
 // De conceptbeschikking en de toets (R-028, R-029; ADR-0037) tegen de echte database, met de app-rol: Vlietdorp
 // toetst altijd, Heuvelstad nooit (migratie 0029). De versies, de aanbieding en de toets als rijen; de stand
@@ -427,16 +429,17 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
     const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
     await stemIn(vd, persoon);
     await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+    const vooraf = await aantalAangeboden(vd, 'wmo');
     await voorbereiden().aanbieden(FATIMA, melding, V1);
+    expect(await aantalAangeboden(vd, 'wmo')).toBe(vooraf + 1);
     await besluiten().keurGoed(TARA, aanvraag, V1);
     const opslag = new MeldingOpslag(databases);
     const taken = async () =>
       (await new TakenBekijken(opslag, new Audittrail(databases)).voor(FATIMA)).taken.filter(
         (t) => t.melding === melding,
       );
-    const eerst = await vd.selectFrom('gemeente_instelling').select('mandaatbesluit').executeTakeFirstOrThrow();
-    const stelIn = (mandaatbesluit: string | null) =>
-      vd.updateTable('gemeente_instelling').set({ mandaatbesluit }).execute();
+    const eerst = await leesOndertekening(vd, 'wmo');
+    const stelIn = (mandaatbesluit: string | null) => zetOndertekening(vd, 'wmo', { ...eerst, mandaatbesluit });
     expect(await taken()).toEqual([]);
 
     try {
@@ -463,6 +466,8 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
         stand: 'wacht op toets',
         concept: { versie: 2 },
       });
+      // Alleen de laatste aanbieding wacht.
+      expect(await aantalAangeboden(vd, 'wmo')).toBe(vooraf + 1);
       expect(await taken()).toEqual([]);
     } finally {
       await stelIn(eerst.mandaatbesluit);
@@ -471,6 +476,7 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
     expect(await taken()).toMatchObject([{ soort: 'besluit opnieuw aanbieden' }]);
     await intrekken().trekIn(FATIMA, melding, INTREKKING);
     expect(await taken()).toEqual([]);
+    expect(await aantalAangeboden(vd, 'wmo')).toBe(vooraf);
   });
 
   it('AUD-020: de laatste aanbieding bepaalt de taak, ook bij opslaan en herverdelen', async () => {

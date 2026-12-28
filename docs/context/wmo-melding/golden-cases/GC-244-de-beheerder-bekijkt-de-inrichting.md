@@ -26,5 +26,5 @@
   - Het team Noord krijgt een eigen auditregel, omdat bij een verdeelregel op wijk staat welke collega welke wijk heeft. Bij caseload staan er geen
     collega's.
   - Bram ziet wanneer iets veranderde, niet wie het deed en niet wat er eerst stond.
-  - Wijzigen kan hier niet.
+  - Wijzigen kan hier niet. Wie er ondertekent, wijzigt Bram op een eigen scherm (R-074, GC-258; aangevuld op 2026-12-28).
 - Opgesteld door / datum: Claude Code / 2026-12-25

@@ -1,0 +1,88 @@
+# ADR-0052: De gemeente beheert zelf haar inrichting, met een ingangsdag
+
+- Status: besloten
+- Datum: 2026-12-28
+- Beslisser: Matthijs (akkoord 2026-12-28 op het voorstel "de gemeente beheert zelf haar inrichting": eerst dit ADR en de ondertekening; AUD-014,
+  AUD-072 en AUD-106)
+
+## Context
+
+- [F] De beheerder ziet de inrichting van de gemeente (R-050), maar wijzigt zelf alleen teams en welk team nieuwe zaken krijgt (R-023). Al het andere
+  doet de leverancier, met de beheerrol van de database: met SQL of met het commando `inrichten` (ADR-0051).
+- [F] Een wijziging werkt direct door. Een ingangsdag is er alleen voor de bedragen van Inkomen (ADR-0048) en voor het stoppen van een product of
+  aanbieder (ADR-0051, aanvulling 2026-12-25).
+- [F] Een aangeboden besluit legt vast welke ondertekening er toen gold, en vervalt als die verandert (ADR-0037, aanvulling 2026-12-24; ADR-0042 en
+  ADR-0047).
+- [F] De BIO2, de norm voor informatiebeveiliging bij de overheid, vraagt conflicterende taken te scheiden (B-107, 5.03) en wijzigingen gecontroleerd door te voeren (8.32). Ze
+  zegt niet voor welke wijziging een tweede persoon nodig is. Welke dat bij ons zijn, is een eigen keuze [P].
+
+## Opties
+
+### Wie keurt een wijziging goed
+
+1. Altijd een tweede persoon. Dat remt ook gewoon werk, zoals een andere functienaam onder een besluit.
+2. Nooit. Dan zet één persoon een controle uit die een inwoner beschermt.
+3. Alleen bij wat een controle uitzet of het geld van een inwoner raakt. Al het andere wijzigt de beheerder direct.
+
+### Hoe een ingangsdag werkt
+
+A. De kolommen laten staan en 's nachts omzetten wat er ingaat. De lezers veranderen niet, maar het is een taak die kan uitvallen, en dan tekent de
+   verkeerde persoon zonder dat iemand het merkt.
+B. Een eigen tabel die alleen groeit, met per rij een ingangsdag. Wat er geldt, volgt uit de rijen. Geen taak, en wat er stond blijft staan. Elke lezer
+   moet wel mee.
+C. Zoals B, met in de database een view van wat er vandaag geldt. Dan beslist de klok van de database, en die van de toepassing niet; een test kan geen
+   andere dag kiezen (ADR-0015).
+
+## Besluit
+
+Optie 3 en optie B [P].
+
+### Wat de gemeente zelf beheert
+
+- **Direct, door de beheerder:** de ondertekening per domein; de voorzieningen, producten en aanbieders, met een laatste dag; en de signaalgrenzen, binnen
+  vaste grenzen. De teamleider beheert de verdeelregel van het eigen team.
+- **Met goedkeuring van een tweede persoon:** de toets van de Wmo uitzetten, toestaan dat een voorbereider vaststelt, toestaan dat een inwoner voor een
+  ander meldt, en het beleid voor bijzondere bijstand. Een controle weer aanzetten kan direct. De tweede persoon krijgt een eigen rol, `goedkeurder`, en is nooit wie de
+  wijziging voorstelde.
+- **Alleen om te lezen:** de naam en de code van de gemeente, of een domein aan staat, wettelijke termijnen, landelijke bedragen, bewaartermijnen, en
+  rollen en doelen.
+- Deze indeling verandert met de ervaring. Of een onderdeel goedkeuring vraagt, komt daarom op één plek in de code te staan.
+
+De volgorde is: de ondertekening (nu), het aanbod, de verdeelregels en signaalgrenzen, en dan het goedkeuren. Elk krijgt een eigen aanvulling bij dit ADR.
+
+### Wat voor elk onderdeel geldt
+
+- Een wijziging heeft een ingangsdag: vandaag of later, nooit eerder.
+- Wat nog moet ingaan, is in te trekken. Wat al geldt, zet de beheerder terug met een nieuwe wijziging met de vorige waarden.
+- Vooraf staat erbij wat de wijziging raakt, in aantallen en zonder zaken.
+- De beheerder ziet de laatste wijzigingen, met wie en wanneer. De geschiedenis zelf blijft dicht (ADR-0051).
+- Het commando `inrichten` laat staan wat de gemeente zelf beheert, en meldt het verschil met het bestand. Het vult alleen wat er nog niet is. In een
+  noodgeval zet `--ook-wat-de-gemeente-beheert` het wel goed. Dat staat dan op naam van de beheerrol in de geschiedenis en de audit.
+
+### De ondertekening (stap 1, migratie 0117)
+
+- De tabel `ondertekening` vervangt zes kolommen van `gemeente_instelling`. Eén rij per vastlegging, per domein. Ze groeit alleen, ook voor de
+  beheerrol. Per ingangsdag telt de laatst vastgelegde rij; een rij `ingetrokken` haalt weg wat er op die dag zou ingaan.
+- De regel staat op één plek, `ondertekening/domain/ondertekening.ts`. Alle domeinen lezen haar daar, met de dag van de toepassing. De database bewaakt
+  zelf dat een ingangsdag niet vóór de dag van vastleggen ligt.
+- De functie en het mandaatbesluit zijn allebei verplicht: zonder een van beide stelt niemand een besluit vast (R-030 van wmo-aanvraag).
+- `teambeheer_<gemeente>` leest en voegt toe. De rollen van de domeinen lezen alleen.
+- Op de ingangsdag vervalt een aangeboden besluit met de vorige ondertekening vanzelf, en biedt de consulent het opnieuw aan. Dat werkte al zo.
+
+## Gevolgen
+
+- Positief: een gemeente regelt een andere manager of een nieuw mandaatbesluit zelf, op tijd, en ziet wie wat deed.
+- Positief: er is geen taak die op de ingangsdag moet draaien.
+- Negatief: de ondertekening heeft geen tweede persoon. Een vergissing van één beheerder staat onder elk besluit, tot iemand het ziet. Een vastgesteld
+  besluit verandert daarna niet meer.
+- Negatief: op de ingangsdag komt er werk bij voor de consulenten die een besluit aanboden. Het scherm zegt hoeveel het er nu zijn; op de ingangsdag kan
+  dat aantal anders zijn.
+- Negatief: het aantal telt ook een aanbieding mee die al om een andere reden verviel, zoals een nieuwe versie van het verslag. Het is dus hoogstens te hoog.
+- Na een herstel staat de ondertekening zoals in de back-up, zoals elke inrichting (ADR-0051). Een wijziging van daarna legt de beheerder opnieuw vast.
+- De naam van een team en het team voor nieuwe zaken zet het commando `inrichten` nog wel terug (ADR-0051, aanvulling AUD-050). Dat gaat mee in stap 2.
+- Van een ondertekening die er al stond, is niet bekend wie haar vastlegde en wanneer. Ze staat er als `beginstand`.
+- [A] Voor een besluit telt het mandaat van de dag van vaststellen. Jurist.
+- [Q] Is deze verdeling tussen direct en met een tweede persoon genoeg voor de BIO2? CISO van de gemeente.
+- [Q] Hoelang de geschiedenis bewaard blijft (archivaris), en de grondslag voor de namen van beheerders erin (privacyfunctionaris). Beide staan al open bij
+  ADR-0051.
+- Omkeerbaarheid: redelijk. Down zet de waarden van vandaag terug in de kolommen, en weigert zolang er iets gepland staat. De geschiedenis blijft.

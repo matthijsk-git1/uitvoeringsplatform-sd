@@ -13,6 +13,20 @@ import { useFocusNa } from './focus-na';
 /** De vaste zin bij een 403: zonder de rol beheerder. */
 export const GEEN_BEHEERDER = 'Alleen een beheerder kan teams en medewerkers beheren.';
 
+/** Waar een handeling over gaat, in de woorden van een weigering. */
+export interface Onderwerp {
+  geenBeheerder: string;
+  /** Het begin van de zin: "... bestaat niet (meer)." */
+  nietGevonden: string;
+  /** Het begin van de zin: "... is even bezet." */
+  bezet: string;
+}
+const TEAMS_EN_MEDEWERKERS: Onderwerp = {
+  geenBeheerder: GEEN_BEHEERDER,
+  nietGevonden: 'het team of de medewerker',
+  bezet: 'Het team of de medewerker',
+};
+
 export const ROLWOORD: Record<Teamrol, string> = {
   consulent: 'consulent',
   teamleider: 'teamleider',
@@ -43,6 +57,11 @@ export const WOORDEN_BIJ_REDEN: Record<string, string> = {
   'team zonder teamleider':
     'Dit team heeft geen teamleider, dus niemand kan het werk verdelen. Voeg eerst een teamleider toe.',
   'domein staat uit': 'Jeugd staat bij deze gemeente nog niet aan. Dat regelt de leverancier.',
+  'functie ongeldig': 'Vul een functie in van 1 tot 200 tekens.',
+  'mandaatbesluit ongeldig': 'Vul een mandaatbesluit in van 1 tot 200 tekens.',
+  'dag in het verleden': 'Kies vandaag of een latere dag.',
+  'niets veranderd': 'Dit is al wat er op die dag geldt.',
+  'geen geplande wijziging': 'Deze wijziging staat niet (meer) gepland. Vernieuw de pagina.',
 };
 
 /** Wat niet lukte: bij welk formulier (`plek`), en bij welk veld als het aan een veld ligt. */
@@ -57,15 +76,25 @@ export interface Plek {
 
 export const VORMFOUT = 'vormfout';
 
+/** Iemand bij een wijziging: de naam van nu, of het ID van het account als die er niet is. */
+export const wie = ({ id, naam }: { id: string; naam: string | null }): ReactNode => naam ?? <code>{id}</code>;
+/** Wie een wijziging deed, of null als het buiten de werkplek om gebeurde. */
+export const doorWie = (door: { id: string; naam: string | null } | null): ReactNode =>
+  door === null ? 'Technisch beheer, buiten de werkplek om' : wie(door);
+
 export const naamVan = (naam: string | null): string => naam ?? '(geen naam)';
 
 /** Wat een wijziging die niet lukte, betekent, in woorden. */
-function foutBij(wijziging: Exclude<Wijziging, { soort: 'gelukt' }>, vormfout: string): ReactNode {
+function foutBij(
+  wijziging: Exclude<Wijziging, { soort: 'gelukt' }>,
+  vormfout: string,
+  onderwerp: Onderwerp,
+): ReactNode {
   switch (wijziging.soort) {
     case 'geen beheerder':
-      return GEEN_BEHEERDER;
+      return onderwerp.geenBeheerder;
     case 'niet gevonden':
-      return 'Niet gevonden: het team of de medewerker bestaat niet (meer). Er is niets veranderd. Vernieuw de pagina.';
+      return `Niet gevonden: ${onderwerp.nietGevonden} bestaat niet (meer). Er is niets veranderd. Vernieuw de pagina.`;
     case 'ongeldig':
       return `Er is niets veranderd. ${WOORDEN_BIJ_REDEN[wijziging.reden] ?? 'Probeer het opnieuw.'}`;
     case 'vormfout':
@@ -82,7 +111,7 @@ function foutBij(wijziging: Exclude<Wijziging, { soort: 'gelukt' }>, vormfout: s
       );
     case 'bezet': {
       const over = wijziging.opnieuwNa;
-      return `Het team of de medewerker is even bezet. Er is niets veranderd; probeer het ${
+      return `${onderwerp.bezet} is even bezet. Er is niets veranderd; probeer het ${
         over === null ? 'zo' : `over ${over} ${over === 1 ? 'seconde' : 'seconden'}`
       } opnieuw.`;
     }
@@ -123,7 +152,7 @@ export const medewerkerLabel = (m: BeheerMedewerker) => `${m.naam} (${m.id})`;
 /**
  * De handelingen van een scherm van het beheer. `haal` haalt op wat er nu staat; na een wijziging die lukte, gebeurt dat opnieuw.
  */
-export function useBeheerhandeling(haal: () => Promise<void>) {
+export function useBeheerhandeling(haal: () => Promise<void>, onderwerp: Onderwerp = TEAMS_EN_MEDEWERKERS) {
   const [gelukt, zetGelukt] = useState<string>();
   const [fout, zetFout] = useState<Fout>();
   const [bezig, zetBezig] = useState(false);
@@ -145,7 +174,7 @@ export function useBeheerhandeling(haal: () => Promise<void>) {
       zetGelukt(bevestiging);
       focusNa(uitkomstplek);
     } else {
-      const inhoud = foutBij(wijziging, waar.vormfout);
+      const inhoud = foutBij(wijziging, waar.vormfout, onderwerp);
       const reden =
         wijziging.soort === 'ongeldig' ? wijziging.reden : wijziging.soort === 'vormfout' ? VORMFOUT : undefined;
       const veld = reden === undefined ? undefined : waar.veldBij?.(reden);

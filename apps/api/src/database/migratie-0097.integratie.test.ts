@@ -20,6 +20,7 @@ import * as m0110 from './migraties/0110-bewaartermijn-inkomen.js';
 import * as m0112 from './migraties/0112-betaling-buiten-het-systeem.js';
 import * as m0115 from './migraties/0115-verzenddag-verbeteren.js';
 import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
+import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0097 (R-068 van inkomen; ADR-0047): een besluit vaststellen of terugsturen. Als beheerrol in een transactie die altijd teruggaat (LES-0011).
@@ -254,6 +255,7 @@ describe('migratie 0097: een besluit over bijzondere bijstand vaststellen', () =
       expect(await fout(trx, () => m0097.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`truncate inkomensterugsturing`.execute(trx);
       // Migratie 0098 en 0099 wijzen ernaar.
+      await m0117.down(trx);
       await m0116.down(trx);
       await m0115.down(trx);
       await m0112.down(trx);

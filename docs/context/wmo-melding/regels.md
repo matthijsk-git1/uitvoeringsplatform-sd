@@ -191,7 +191,7 @@ Code verwijst naar het regel-ID.
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
       (R-015), `persoonlijk plan indienen` (R-020), `aanvraag doen` (R-025), van Jeugd `jeugdhulp aanvragen` en
       `jeugd zaak volgen` (R-037 en R-039 van jeugd; ADR-0042, optie 3A), en van Inkomen `bijstand aanvragen` en `bijstand zaak volgen` (R-060 en R-072 van inkomen)
-    - beheerder: `toegang inrichten` (R-023) en `inrichting beheren` (kiezen welk team nieuwe zaken krijgt, R-023; AUD-017; en de inrichting bekijken, R-050; AUD-014)
+    - beheerder: `toegang inrichten` (R-023) en `inrichting beheren` (kiezen welk team nieuwe zaken krijgt, R-023; AUD-017; de inrichting bekijken, R-050; AUD-014; en wijzigen wie er ondertekent, R-074)
     - systeemactor: `persoon koppelen`, `werk verdelen` (R-009), `kennisgeving sturen` (R-021) en `levering door aanbieder` (R-031 van wmo-aanvraag; ADR-0038, optie 1A), van Jeugd `jeugdhulp laten leveren` (R-044 van jeugd; ADR-0044), en van Inkomen `berekeningen narekenen` (R-067 van inkomen; ADR-0048) en `bijstand betalen` (R-069 van inkomen; ADR-0049)
     - beheerrol: `toegang inrichten`, `inrichting beheren` (R-050), `gegevens veiligstellen`, `bewaartermijn bewaken` (vernietigen als beheercommando, R-036 van archief; ADR-0041, optie 6A) en `bewaartermijn inkomen bewaken` (hetzelfde commando, R-073 van inkomen)
 
@@ -1122,15 +1122,16 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   gemeente moet kunnen aantonen dat zij de beginselen naleeft. Doel: `inrichting beheren` (R-005).
 - Geldig: vanaf 2026-12-24; productregel, geen wettelijke ingangsdatum.
 - Regel:
-  - De inrichting is: de instelling van de gemeente (toets, functie en mandaatbesluit van wie ondertekent, gemeentecode, Jeugdteam), de
+  - De inrichting is: de instelling van de gemeente (toets, gemeentecode, Jeugdteam), wie er ondertekent (R-074), de
     voorzieningen, de aanbieders, de producten van de Wmo en van Jeugd, de bewaarcategorieën, de bedragen en percentages voor bijzondere bijstand en de verdeelregels met hun wijken. Teams en
     medewerkers vallen onder R-023.
   - Elke toevoeging, wijziging of verwijdering geeft één regel in de geschiedenis: wie, wanneer, welke tabel, en de waarden ervoor en erna. En
     één auditregel, met alleen de tabel en de sleutel. Dat geldt langs elk pad, ook buiten de toepassing om. Een wijziging zonder verschil telt
     niet.
   - De geschiedenis groeit alleen. Wat er al stond toen de geschiedenis begon, heet `beginstand`, zonder tijdstip en zonder naam.
-  - De beheerder kiest zelf welk team nieuwe zaken krijgt (R-023, AUD-017). Al het andere wijzigt alleen de beheerrol van de database.
-  - **De beheerder ziet de inrichting van de eigen gemeente op één pagina, alleen om te lezen** [P] (AUD-014, akkoord van Matthijs op 2026-12-24;
+  - De beheerder kiest zelf welk team nieuwe zaken krijgt (R-023, AUD-017) en wie er ondertekent (R-074). Al het andere wijzigt nu alleen de
+    beheerrol van de database; wat de gemeente nog meer zelf gaat beheren, staat in ADR-0052.
+  - **De beheerder ziet de inrichting van de eigen gemeente op één pagina, om te lezen** [P] (AUD-014, akkoord van Matthijs op 2026-12-24;
     ADR-0035 en ADR-0051, aanvulling 2026-12-25; GC-244).
     - Er staat: de toets en of de voorbereider mag vaststellen, wie ondertekent, melden voor een ander, de gemeentecode, de voorzieningen, de
       producten, de aanbieders, de bewaartermijnen en de verdeelregels die nu gelden.
@@ -1140,7 +1141,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     - Niet op deze pagina: welk team nieuwe zaken krijgt (dat staat bij de teams, R-023), en dat Jeugd aan of uit staat.
     - Elke keer dat iemand kijkt, geeft een auditregel `raadplegen` op de inrichting. Een team met een verdeelregel op wijk krijgt er ook een, want
       daar staan namen van collega's.
-    - Wijzigen in een scherm komt later: eerst is een besluit nodig over wie een wijziging goedkeurt.
+    - Vanaf hier gaat de beheerder naar het wijzigen van de ondertekening (R-074). De rest is alleen om te lezen.
   - **Een product of een aanbieder kan een laatste dag krijgen** [P] (AUD-071, akkoord van Matthijs op 2026-12-25; ADR-0051, aanvulling
     2026-12-25). De beheerrol van de database legt die vast. De beheerder ziet de dag bij het product en bij de aanbieder. Wat er dan met een
     besluit gebeurt, staat in R-028 van wmo-aanvraag en R-043 van jeugd.
@@ -1152,6 +1153,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     - Wat nooit verandert, houdt alles tegen: het domein van een team, de AGB-code van een andere aanbieder, en een andere bewaarcategorie voor een
       domein en resultaat waar er al een voor is.
     - Nog een keer hetzelfde bestand verandert niets.
+    - Wat de gemeente zelf beheert, laat het staan (R-074; GC-259).
     - Het beleid van Inkomen (R-065 van inkomen) staat ook in het bestand. Een ander percentage is een nieuwe rij naast de oude, nooit een wijziging.
   - Na een herstel staat de geschiedenis zoals in de back-up. De auditregels van na de back-up blijven.
 - Open vragen:
@@ -1204,3 +1206,35 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Golden cases: GC-245.
 - Code: `apps/api/src/wmo-melding/application/client-van-de-zaak.ts` en `zaakkop.ts` (status en termijn), het veld `cliënt` in `melding-inzien.ts`, `verslag-opstellen.ts`,
   `documenten-consulent.ts` en `wmo-aanvraag/application/beschikking-voorbereiden.ts`; `apps/werkplek/src/Clientregel.tsx`.
+
+## R-074 De beheerder wijzigt wie een besluit ondertekent (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0052, akkoord van Matthijs op 2026-12-28; AUD-014). Achtergrond: een besluit in mandaat vermeldt namens welk
+  bestuursorgaan het is genomen (B-007 art. 10:10) [F], en dat staat er met de functie en het mandaatbesluit (R-030 van wmo-aanvraag, R-043 van jeugd en R-068
+  van inkomen). Taken scheiden en wijzigingen beheersen: B-107 [F]. Doel: `inrichting beheren` (R-005).
+- Geldig: vanaf 2026-12-28; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - De beheerder legt per domein (Wmo, Jeugd en bijzondere bijstand) vast welke functie ondertekent en onder welk mandaatbesluit. Allebei verplicht, elk
+    1 tot 200 tekens. Het is een functie, nooit een naam.
+  - Elke wijziging heeft een ingangsdag: vandaag of later, in Nederlandse tijd. Nooit eerder (`dag in het verleden`).
+  - Op een dag geldt de laatste ingangsdag die er dan is. Legt de beheerder voor dezelfde ingangsdag nog iets vast, dan telt het laatste. Er verandert of
+    verdwijnt nooit een vastlegging (GC-257).
+  - Wat nog moet ingaan, kan de beheerder intrekken. Vanaf de ingangsdag kan dat niet meer (`geen geplande wijziging`); dan is een nieuwe wijziging
+    nodig.
+  - Een wijziging die niets verandert op haar ingangsdag, weigert het systeem (`niets veranderd`).
+  - Een wijziging werkt direct, zonder goedkeuring van een tweede persoon (ADR-0052, optie 3).
+  - Een aangeboden besluit met een andere ondertekening dan die van vandaag vervalt; de consulent biedt het opnieuw aan (R-028 en R-030 van wmo-aanvraag, R-043 van
+    jeugd, R-068 van inkomen). De beheerder ziet vooraf hoeveel aangeboden besluiten nu de ondertekening van vandaag hebben. Alleen het aantal, geen zaken.
+  - De beheerder ziet de laatste twintig wijzigingen: wie, wanneer, de ingangsdag, de functie en het mandaatbesluit. Wat er al stond toen het platform dit
+    ging bijhouden, heeft geen datum en geen naam. Terugzetten vult een nieuwe wijziging met de vorige waarden (GC-258).
+  - Elke wijziging staat in de geschiedenis van de inrichting en in de audit (R-050). Kijken geeft de auditregels `raadplegen` en `geschiedenis
+    raadplegen` op de ondertekening van dat domein, een weigering `ondertekening wijzigen geweigerd` of `geplande ondertekening intrekken geweigerd`.
+  - Het commando `inrichten` vult de ondertekening alleen als er voor het domein nog niets staat. Is ze anders dan in het bestand, dan blijft ze staan en
+    komt het verschil in het verslag. Alleen met een aparte vlag voor een noodgeval wijzigt het commando haar toch, vanaf vandaag (GC-259).
+- Open vragen:
+  - [A] Voor een besluit telt het mandaat van de dag van vaststellen. Jurist.
+  - [Q] Is een wijziging zonder tweede persoon hier genoeg voor B-107? CISO van de gemeente.
+- Golden cases: GC-257, GC-258 en GC-259. De specificatie: `tests/specificaties/inrichting.feature`.
+- Code: migratie `0117-ondertekening-met-ingangsdag.ts`; `apps/api/src/ondertekening/` (wat er op een dag geldt, voor alle domeinen);
+  `apps/api/src/beheer/domain/ondertekening-wijzigen.ts` en `application/ondertekening-beheren.ts`; `domain/inrichtingsbestand.ts` in dezelfde map voor het commando;
+  `apps/werkplek/src/BeheerOndertekeningScherm.tsx` (`/beheer/inrichting/ondertekening/<domein>`).

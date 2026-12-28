@@ -42,6 +42,7 @@ import {
   gebruikersnaam,
   gemeentecode,
   gemeenteVan,
+  geplandeOndertekeningen,
   gemeenteVanTeam,
   idUitSpecificatie,
   idVanTeam,
@@ -91,9 +92,15 @@ interface Schema {
   gemeente_instelling: {
     jeugdteam: string | null;
     inkomensteam: string | null;
-    /** Wie besluiten van Inkomen ondertekent (R-068 van inkomen, migratie 0096). */
-    inkomen_functie: string | null;
-    inkomen_mandaatbesluit: string | null;
+  };
+  /** Wie een besluit ondertekent, per domein en ingangsdag (R-074, migratie 0117). Groeit alleen. */
+  ondertekening: {
+    id: Generated<number>;
+    domein: string;
+    geldt_van: Generated<string>;
+    functie: string | null;
+    mandaatbesluit: string | null;
+    ingetrokken: Generated<boolean>;
   };
   /** De bedragen van Inkomen (ADR-0048, migratie 0088). */
   parameter: {
@@ -995,6 +1002,26 @@ async function ruimDeTeamsVanHetScenarioOp(): Promise<void> {
   }
 }
 
+/** Wat dit scenario voor een latere dag vastlegde en nog gepland staat, gaat niet door (R-074). Weghalen kan niet: de tabel groeit alleen. */
+async function trekDeGeplandeOndertekeningenIn(): Promise<void> {
+  for (const { gemeente, dag } of geplandeOndertekeningen.splice(0)) {
+    const db = alsBeheerder(gemeente);
+    const laatste = await db
+      .selectFrom('ondertekening')
+      .select('ingetrokken')
+      .where('domein', '=', 'wmo')
+      .where('geldt_van', '=', dag)
+      .orderBy('id', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    if (laatste === undefined || laatste.ingetrokken) continue;
+    await db
+      .insertInto('ondertekening')
+      .values({ domein: 'wmo', geldt_van: dag, functie: null, mandaatbesluit: null, ingetrokken: true })
+      .execute();
+  }
+}
+
 /**
  * Wie een regel in de geschiedenis schreef, of wie er lid werd: een naam uit de specificatie, "het beheer" (de
  * beheerrol, zoals de testgegevens) of "een ander". Alleen de medewerkers en inwoners die het scenario noemt.
@@ -1388,6 +1415,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       await ruimHetPortaalteamOp();
       await ruimDeTeamledenOp();
       await ruimDeTeamsVanHetScenarioOp();
+      await trekDeGeplandeOndertekeningenIn();
     } finally {
       await herstelRollen();
     }

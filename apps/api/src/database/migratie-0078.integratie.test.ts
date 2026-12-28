@@ -93,11 +93,11 @@ describe('migratie 0078: het beheer leest de inrichting', () => {
     await inTransactie(async (trx) => {
       const nu = (await sql<{ nu: Date }>`select now() as nu`.execute(trx)).rows[0]?.nu.getTime();
       const voor = await laatst(trx, 'gemeente_instelling');
-      await sql`update gemeente_instelling set mandaatbesluit = coalesce(mandaatbesluit, '') || ' (0078)'`.execute(trx);
+      await sql`update gemeente_instelling set gemeentecode = '0078'`.execute(trx);
       const na = await laatst(trx, 'gemeente_instelling');
-      expect(na.get('mandaatbesluit')).toBe(nu);
-      expect([...na].filter(([veld]) => veld !== 'mandaatbesluit')).toEqual(
-        [...voor].filter(([veld]) => veld !== 'mandaatbesluit'),
+      expect(na.get('gemeentecode')).toBe(nu);
+      expect([...na].filter(([veld]) => veld !== 'gemeentecode')).toEqual(
+        [...voor].filter(([veld]) => veld !== 'gemeentecode'),
       );
 
       await trx

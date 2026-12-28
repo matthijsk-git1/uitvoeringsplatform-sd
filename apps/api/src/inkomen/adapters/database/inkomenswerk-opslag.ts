@@ -3,6 +3,7 @@ import { auditrij } from '../../../audit/audittrail.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { leesOndertekening } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
 import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import type { Inkomenswerkopslag, Inkomenswerktransacties } from '../../application/inkomenswerkopslag.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
@@ -59,7 +60,6 @@ import {
   leesBesluitstukken,
   schrijfInkomensbesluit,
   schrijfInkomensterugsturing,
-  leesOndertekening,
   schrijfBesluitconcept,
   schrijfInkomensaanbieding,
 } from './besluit-opslag.js';
@@ -292,7 +292,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     voegBerekeningToe: (vastgelegd, berekening) => schrijfBerekening(trx, vastgelegd, berekening),
     draagkrachtperioden: (persoon) => leesDraagkrachtperioden(trx, persoon),
     voegDraagkrachtverbruikToe: (verbruik) => schrijfDraagkrachtverbruik(trx, verbruik),
-    ondertekening: () => leesOndertekening(trx),
+    ondertekening: () => leesOndertekening(trx, 'inkomen'),
     besluitstukken: (aanvraag, volgnummer) => leesBesluitstukken(trx, aanvraag, volgnummer),
     voegBesluitconceptToe: (concept) => schrijfBesluitconcept(trx, concept),
     voegInkomensaanbiedingToe: (aanbieding) => schrijfInkomensaanbieding(trx, aanbieding),

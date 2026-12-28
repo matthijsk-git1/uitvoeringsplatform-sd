@@ -4,7 +4,7 @@ import { rij } from '../../inkomen/domain/parameters.testhulp.js';
 import { GeheugenBeheeropslag, legeInrichting } from './geheugen-beheeropslag.testhulp.js';
 import { INRICHTING_VELDEN, InrichtingBekijken } from './inrichting-bekijken.js';
 import type { Beheerder } from './poorten.js';
-import { GeenBeheerder } from './teams-beheren.js';
+import { GeenBeheerder } from './beheerhandeling.js';
 
 // De beheerder ziet hoe de eigen gemeente is ingericht (R-050; AUD-014): alleen lezen, met per onderdeel de datum van de laatste
 // wijziging. Synthetisch.

@@ -2,6 +2,7 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0061 from './migraties/0061-aanvraag-intrekken.js';
+import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0061 (R-048 in docs/context/wmo-aanvraag/regels.md; ADR-0045): wat een intrekking vastlegt, wie haar ziet, schrijft en
@@ -109,6 +110,7 @@ describe('migratie 0061: een aanvraag voor de Wmo intrekken', () => {
       expect(await foutVan(trx, () => m0061.down(trx))).toContain('er is een aanvraag ingetrokken');
       await sql`delete from aanvraagintrekking`.execute(trx);
       await bericht(trx, 'B-0061');
+      await m0117.down(trx);
       await m0061.down(trx);
       await m0061.down(trx);
       expect(await foutVan(trx, () => bericht(trx, 'B-0062'))).toMatch(/bericht_soort_geldig/);

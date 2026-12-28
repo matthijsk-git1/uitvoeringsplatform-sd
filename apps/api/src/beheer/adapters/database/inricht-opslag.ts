@@ -2,6 +2,8 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
+import { DOMEINEN } from '../../../autorisatie/domain/doelomschrijving.js';
+import { ondertekeningsrijen } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
 import { leesParameters } from '../../../inkomen/adapters/database/parameters.js';
 import type { Inrichtopslag, Inrichttransactie } from '../../application/inrichten.js';
 import {
@@ -49,7 +51,16 @@ async function stand(trx: Transaction<Schema>): Promise<Stand> {
       .select([...KOLOMMEN[tabel]])
       .execute();
   }
-  return { rijen, verdeelregels: await geldendeVerdeelregels(trx), parameters: await leesParameters(trx) };
+  const ondertekeningen = [];
+  for (const domein of DOMEINEN) {
+    for (const rij of await ondertekeningsrijen(trx, domein)) ondertekeningen.push({ domein, ...rij });
+  }
+  return {
+    rijen,
+    verdeelregels: await geldendeVerdeelregels(trx),
+    parameters: await leesParameters(trx),
+    ondertekeningen,
+  };
 }
 
 async function schrijf(trx: Transaction<Schema>, wijziging: Wijziging): Promise<void> {
@@ -76,7 +87,9 @@ export class InrichtOpslag implements Inrichtopslag {
         if (alleenLezen) await sql`set transaction isolation level repeatable read, read only`.execute(trx);
         // Wie leest gaat door; een beheerder die tegelijk een team wijzigt, wacht tot dit klaar is.
         else {
-          const tabellen = [...TABELLEN, 'verdeelregel', 'verdeelregel_wijk', 'parameter'].map((t) => sql.table(t));
+          const tabellen = [...TABELLEN, 'verdeelregel', 'verdeelregel_wijk', 'parameter', 'ondertekening'].map((t) =>
+            sql.table(t),
+          );
           await sql`lock table ${sql.join(tabellen)} in share row exclusive mode`.execute(trx);
         }
         return werk({

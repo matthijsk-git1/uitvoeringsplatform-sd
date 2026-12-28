@@ -7,6 +7,7 @@ import { teamsMetTeamleider, teamVanDomein } from '../../../herverdeling/adapter
 import { INTREKWEGEN } from '../../../intrekking/domain/intrekking.js';
 import { vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { leesOndertekening } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
 import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { GEZAGSANTWOORDEN } from '../../../personen/domain/gezag.js';
 import type { Besluitconcept, Jeugdwerkopslag, Jeugdwerktransacties } from '../../application/jeugdwerkopslag.js';
@@ -414,14 +415,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
           .orderBy('b.naam')
           .execute()
       ).map((rij) => ({ id: rij.id, naam: rij.naam, laatsteDag: laatsteDagUit(rij) })),
-    ondertekening: async () =>
-      (await trx
-        .selectFrom('gemeente_instelling')
-        .select(['jeugd_functie as functie', 'jeugd_mandaatbesluit as mandaatbesluit'])
-        .executeTakeFirst()) ?? {
-        functie: null,
-        mandaatbesluit: null,
-      },
+    ondertekening: () => leesOndertekening(trx, 'jeugd'),
     besluitstukken: async (aanvraag) => {
       const concepten = await trx
         .selectFrom('jeugdbesluitconcept')

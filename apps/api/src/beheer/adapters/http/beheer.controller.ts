@@ -13,20 +13,24 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
-import { DOMEINEN } from '../../../autorisatie/domain/doelomschrijving.js';
+import { DOMEINEN, type Domein } from '../../../autorisatie/domain/doelomschrijving.js';
 import { ROLLEN_IN_EEN_TEAM } from '../../../autorisatie/domain/teamrollen.js';
+import { BeheerGeweigerd, GeenBeheerder, NietGevonden } from '../../application/beheerhandeling.js';
 import { type Inrichting, InrichtingBekijken } from '../../application/inrichting-bekijken.js';
+import {
+  OndertekeningBeheren,
+  type Ondertekeningsoverzicht,
+  type Ondertekeningstand,
+} from '../../application/ondertekening-beheren.js';
 import {
   type BeheerMedewerker,
   type BeheerMedewerkers,
-  BeheerGeweigerd,
   type BeheerTeam,
   type BeheerTeamMetWijzigingen,
   type BeheerTeams,
-  GeenBeheerder,
-  NietGevonden,
   TeamsBeheren,
 } from '../../application/teams-beheren.js';
 import { MEDEWERKER_ID } from '../../domain/beheer.js';
@@ -45,6 +49,12 @@ const naamSchema = z.object({ naam: z.string().max(1000) }).strict();
 const teamSchema = z.object({ naam: z.string().max(1000), domein: z.enum(DOMEINEN).optional() }).strict();
 const lidSchema = z.object({ medewerker: medewerkerIdSchema, rol: z.enum(ROLLEN_IN_EEN_TEAM) }).strict();
 const medewerkerSchema = z.object({ id: medewerkerIdSchema, naam: z.string().max(1000) }).strict();
+const domeinSchema = z.enum(DOMEINEN);
+const ingangsdagSchema = z.object({ ingangsdag: z.iso.date().transform(kalenderdatum) }).strict();
+const ondertekeningSchema = ingangsdagSchema
+  .extend({ functie: z.string().max(1000), mandaatbesluit: z.string().max(1000) })
+  .strict();
+const leesDomein = (waarde: unknown): Domein => lees(domeinSchema, waarde, 'Onbekend domein');
 
 function lees<T>(schema: z.ZodType<T>, waarde: unknown, melding = 'Ongeldig verzoek'): T {
   const uitkomst = schema.safeParse(waarde ?? {});
@@ -79,12 +89,47 @@ export class BeheerController {
   constructor(
     @Inject(TeamsBeheren) private readonly beheer: TeamsBeheren,
     @Inject(InrichtingBekijken) private readonly bekijken: InrichtingBekijken,
+    @Inject(OndertekeningBeheren) private readonly ondertekeningen: OndertekeningBeheren,
   ) {}
 
   /** Hoe de gemeente is ingericht, alleen om te lezen (R-050, AUD-014). */
   @Get('inrichting')
   inrichting(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Inrichting> {
     return metHttpFout(() => this.bekijken.inrichting(gebruiker));
+  }
+
+  /** Wie een besluit van dit domein ondertekent: nu, gepland en wat er veranderde (R-074). */
+  @Get('inrichting/ondertekening/:domein')
+  ondertekening(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('domein') domein: unknown,
+  ): Promise<Ondertekeningsoverzicht> {
+    const van = leesDomein(domein);
+    return metHttpFout(() => this.ondertekeningen.bekijken(gebruiker, van));
+  }
+
+  @Post('inrichting/ondertekening/:domein')
+  @HttpCode(200)
+  wijzigOndertekening(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('domein') domein: unknown,
+    @Body() body: unknown,
+  ): Promise<Ondertekeningstand> {
+    const van = leesDomein(domein);
+    const invoer = lees(ondertekeningSchema, body);
+    return metHttpFout(() => this.ondertekeningen.wijzig(gebruiker, van, invoer));
+  }
+
+  @Post('inrichting/ondertekening/:domein/intrekken')
+  @HttpCode(200)
+  trekOndertekeningIn(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('domein') domein: unknown,
+    @Body() body: unknown,
+  ): Promise<Ondertekeningstand> {
+    const van = leesDomein(domein);
+    const { ingangsdag } = lees(ingangsdagSchema, body);
+    return metHttpFout(() => this.ondertekeningen.trekIn(gebruiker, van, ingangsdag));
   }
 
   @Get('teams')

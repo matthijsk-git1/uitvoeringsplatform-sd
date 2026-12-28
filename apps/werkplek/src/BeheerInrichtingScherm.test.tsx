@@ -6,7 +6,7 @@ import { gebruikNepBff, ok } from './test/nep-bff';
 import { beheerder, consulent } from './voorbeelden/ik';
 import { deelsIngericht, ingericht, nogNiets } from './voorbeelden/inrichting';
 
-// De inrichting op `/beheer/inrichting` (R-050, AUD-014): alleen om te lezen, met per onderdeel wanneer het voor het laatst veranderde.
+// De inrichting op `/beheer/inrichting` (R-050, AUD-014): dit scherm zelf is om te lezen, met een link naar wat de beheerder wijzigt (R-074), en per onderdeel wanneer het voor het laatst veranderde.
 
 const bff = gebruikNepBff();
 const PAD = 'GET /api/beheer/inrichting';
@@ -34,13 +34,18 @@ beforeEach(() => {
 });
 
 describe('de inrichting van de gemeente', () => {
-  it('de kop, het doel en de link in de navigatie; er is niets om te wijzigen', async () => {
+  it('de kop, het doel en de link in de navigatie; alleen de ondertekening is te wijzigen, op een eigen scherm (R-074)', async () => {
     open();
     expect(await screen.findByRole('heading', { level: 1, name: 'Inrichting van de gemeente' })).toBeTruthy();
     expect(screen.getByText('Doel: inrichting beheren.', { exact: false })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Inrichting' }).getAttribute('aria-current')).toBe('page');
     await kaart('Verdeelregels');
     expect(screen.queryByRole('form')).toBeNull();
+    expect(screen.getAllByRole('link', { name: /wijzigen$/ }).map((link) => link.getAttribute('href'))).toEqual([
+      '/beheer/inrichting/ondertekening/wmo',
+      '/beheer/inrichting/ondertekening/jeugd',
+      '/beheer/inrichting/ondertekening/inkomen',
+    ]);
     expect(screen.getAllByRole('button').map((knop) => knop.textContent)).toEqual(['Uitloggen', 'Meer over dit doel']);
   });
 
@@ -53,9 +58,9 @@ describe('de inrichting van de gemeente', () => {
       await gegeven('Toetsen en vaststellen', 'Wie een besluit van de Wmo voorbereidde, mag het vaststellen'),
     ).toBe('Nee');
     expect(await rijen('Ondertekening')).toEqual([
-      ['Wmo', 'teammanager Wmo', 'Mandaatbesluit Vlietdorp 2026 (synthetisch)'],
-      ['Jeugd', 'teammanager Jeugd', 'Mandaatbesluit Jeugd Vlietdorp 2026 (synthetisch)'],
-      ['Inkomen', 'teammanager Inkomen', 'Mandaatbesluit Inkomen Vlietdorp 2027 (synthetisch)'],
+      ['Wmo', 'teammanager Wmo', 'Mandaatbesluit Vlietdorp 2026 (synthetisch)', 'Wijzigen'],
+      ['Jeugd', 'teammanager Jeugd', 'Mandaatbesluit Jeugd Vlietdorp 2026 (synthetisch)', 'Wijzigen'],
+      ['Inkomen', 'teammanager Inkomen', 'Mandaatbesluit Inkomen Vlietdorp 2027 (synthetisch)', 'Wijzigen'],
     ]);
     expect(await gegeven('Melden en berichten', 'Een inwoner mag melden voor iemand anders')).toBe('Ja');
     expect(await gegeven('Melden en berichten', 'Gemeentecode in berichten aan aanbieders')).toBe('0518');
@@ -135,7 +140,12 @@ describe('de inrichting van de gemeente', () => {
     expect(
       await gegeven('Toetsen en vaststellen', 'Een collega toetst elk besluit van de Wmo vóór het vaststellen'),
     ).toBe('Nee, nooit');
-    expect((await rijen('Ondertekening'))[1]).toEqual(['Jeugd', 'Nog niet ingesteld', 'Nog niet ingesteld']);
+    expect((await rijen('Ondertekening'))[1]).toEqual([
+      'Jeugd',
+      'Nog niet ingesteld',
+      'Nog niet ingesteld',
+      'Wijzigen',
+    ]);
     expect((await kaart('Ondertekening')).textContent).toContain(
       'Zonder functie en mandaatbesluit kan niemand een besluit van dat domein vaststellen.',
     );

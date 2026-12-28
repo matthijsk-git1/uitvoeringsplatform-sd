@@ -3,6 +3,7 @@ import type { Transaction } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
 import { DOMEINEN, type Domein } from '../../../autorisatie/domain/doelomschrijving.js';
 import { JEUGDVOORZIENINGEN, jeugdvoorziening } from '../../../jeugd/domain/voorziening.js';
+import { leesOndertekening } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
 import type { Inrichtingsrijen, Instelling, VerdeelregelRij } from '../../application/poorten.js';
 
 // De inrichting van een gemeente lezen (R-050, AUD-014), als teambeheer_<gemeente> (migratie 0078). Alleen lezen. De voorzieningen van
@@ -17,25 +18,16 @@ function domeinUit(waarde: string): Domein {
 async function instelling(trx: Transaction<Schema>): Promise<Instelling | null> {
   const rij = await trx
     .selectFrom('gemeente_instelling')
-    .select(['toets', 'voorbereider_mag_vaststellen', 'functie', 'mandaatbesluit', 'jeugd_functie'])
-    .select([
-      'jeugd_mandaatbesluit',
-      'inkomen_functie',
-      'inkomen_mandaatbesluit',
-      'melden_namens_ander',
-      'gemeentecode',
-    ])
+    .select(['toets', 'voorbereider_mag_vaststellen', 'melden_namens_ander', 'gemeentecode'])
     .executeTakeFirst();
   if (rij === undefined) return null;
   if (rij.toets !== 'altijd' && rij.toets !== 'nooit') throw new Error(`Onbekende toets: ${JSON.stringify(rij.toets)}`);
+  const ondertekening = [];
+  for (const domein of DOMEINEN) ondertekening.push({ domein, ...(await leesOndertekening(trx, domein)) });
   return {
     toets: rij.toets,
     voorbereiderMagVaststellen: rij.voorbereider_mag_vaststellen,
-    ondertekening: [
-      { domein: 'wmo', functie: rij.functie, mandaatbesluit: rij.mandaatbesluit },
-      { domein: 'jeugd', functie: rij.jeugd_functie, mandaatbesluit: rij.jeugd_mandaatbesluit },
-      { domein: 'inkomen', functie: rij.inkomen_functie, mandaatbesluit: rij.inkomen_mandaatbesluit },
-    ],
+    ondertekening,
     meldenNamensAnder: rij.melden_namens_ander,
     gemeentecode: rij.gemeentecode,
   };

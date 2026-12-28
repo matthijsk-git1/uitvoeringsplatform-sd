@@ -18,6 +18,7 @@ import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
 import { GeheugenBeheeropslag } from '../../application/geheugen-beheeropslag.testhulp.js';
 import type { Beheertransacties } from '../../application/poorten.js';
 import { InrichtingBekijken } from '../../application/inrichting-bekijken.js';
+import { OndertekeningBeheren } from '../../application/ondertekening-beheren.js';
 import { TeamsBeheren } from '../../application/teams-beheren.js';
 import { BeheerController } from './beheer.controller.js';
 
@@ -41,6 +42,10 @@ const transacties: Beheertransacties = {
   providers: [
     { provide: TeamsBeheren, useValue: new TeamsBeheren(transacties, () => 'nieuw-team') },
     { provide: InrichtingBekijken, useValue: new InrichtingBekijken(transacties, () => '2027-02-15T10:00:00.000Z') },
+    {
+      provide: OndertekeningBeheren,
+      useValue: new OndertekeningBeheren(transacties, () => '2027-02-15T10:00:00.000Z'),
+    },
   ],
 })
 class TestModule {}
@@ -102,6 +107,13 @@ const ROUTES: [string, string, unknown?][] = [
   ['GET', '/beheer/teams/noord'],
   ['GET', '/beheer/medewerkers'],
   ['GET', '/beheer/inrichting'],
+  ['GET', '/beheer/inrichting/ondertekening/wmo'],
+  [
+    'POST',
+    '/beheer/inrichting/ondertekening/wmo',
+    { functie: 'teammanager Wmo', mandaatbesluit: 'Mandaatbesluit 2027', ingangsdag: '2027-03-01' },
+  ],
+  ['POST', '/beheer/inrichting/ondertekening/wmo/intrekken', { ingangsdag: '2027-03-01' }],
   ['POST', '/beheer/teams', { naam: 'Team Oost' }],
   ['PUT', '/beheer/teams/noord/naam', { naam: 'Team N' }],
   ['POST', '/beheer/teams/noord/nieuwe-zaken', {}],
@@ -215,6 +227,32 @@ describe('de beheerder', () => {
     expect(await buren.json()).toMatchObject({ aanbieders: [] });
   });
 
+  it('de ondertekening: vastleggen, bekijken en intrekken, alleen in de eigen gemeente (R-074)', async () => {
+    const pad = '/beheer/inrichting/ondertekening/wmo';
+    const token = await tokenVan(['beheerder']);
+    const nieuw = { functie: 'teammanager Wmo', mandaatbesluit: 'Mandaatbesluit 2027' };
+    const vastgelegd = await vraag('POST', pad, token, { ...nieuw, ingangsdag: '2027-03-01' });
+    expect(vastgelegd.status).toBe(200);
+    expect(await vastgelegd.json()).toEqual({
+      domein: 'wmo',
+      nu: { functie: null, mandaatbesluit: null },
+      gepland: [{ ingangsdag: '2027-03-01', ...nieuw }],
+    });
+    const bekeken = await vraag('GET', pad, token);
+    expect(bekeken.headers.get('cache-control')).toBe('no-store');
+    expect(await bekeken.json()).toMatchObject({
+      aangeboden: 0,
+      wijzigingen: [{ soort: 'vastgelegd', ingangsdag: '2027-03-01', door: { id: 'u-bram', naam: null }, ...nieuw }],
+      meer: false,
+    });
+    const buren = await vraag('GET', pad, await tokenVan(['beheerder'], 'heuvelstad'));
+    expect(await buren.json()).toMatchObject({ gepland: [], wijzigingen: [] });
+    expect((await vraag('POST', `${pad}/intrekken`, token, { ingangsdag: '2027-03-01' })).status).toBe(200);
+    const nogEens = await vraag('POST', `${pad}/intrekken`, token, { ingangsdag: '2027-03-01' });
+    expect(nogEens.status).toBe(422);
+    expect(await nogEens.json()).toMatchObject({ reden: 'geen geplande wijziging' });
+  });
+
   it('de beheerder van Heuvelstad ziet alleen Heuvelstad (BE-S2)', async () => {
     const antwoord = await vraag('GET', '/beheer/teams', await tokenVan(['beheerder'], 'heuvelstad'));
     expect(await antwoord.json()).toEqual({
@@ -287,6 +325,14 @@ describe('de beheerder', () => {
     ['een onbekende rol', 'POST', '/beheer/teams/noord/leden', { medewerker: FATIMA, rol: 'beheerder' }],
     ['een extra veld', 'POST', '/beheer/teams', { naam: 'X', id: 'eigen-id' }],
     ['geen naam', 'POST', '/beheer/teams', {}],
+    ['een onbekend domein', 'GET', '/beheer/inrichting/ondertekening/schulden', undefined],
+    ['geen dag om in te trekken', 'POST', '/beheer/inrichting/ondertekening/wmo/intrekken', {}],
+    [
+      'een ingangsdag die niet bestaat',
+      'POST',
+      '/beheer/inrichting/ondertekening/wmo',
+      { functie: 'X', mandaatbesluit: 'Y', ingangsdag: '2027-02-30' },
+    ],
   ])('%s: 400 zonder auditregel', async (_omschrijving, methode, pad, body) => {
     expect((await vraag(methode, pad, await tokenVan(['beheerder']), body)).status).toBe(400);
     expect(opslag.actoren).toEqual([]);

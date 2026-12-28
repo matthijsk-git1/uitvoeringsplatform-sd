@@ -1,6 +1,5 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { DOMEINEN, type Domein } from '../../autorisatie/domain/doelomschrijving.js';
-import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import {
   type Eenheid,
   geldendeEnKomendeParameters,
@@ -11,6 +10,7 @@ import {
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { opNaamDanId } from '../../volgorde.js';
 import { laatsteWijzigingen, type Onderdeel } from '../domain/inrichting.js';
+import { auditregel, eisBeheerder } from './beheerhandeling.js';
 import type {
   Beheerder,
   Beheertransacties,
@@ -19,10 +19,10 @@ import type {
   VerdeelregelRij,
   Wijkregel,
 } from './poorten.js';
-import { GeenBeheerder } from './teams-beheren.js';
 
 // R-050 De inrichting bekijken (AUD-014; ADR-0035 en ADR-0051, aanvulling 2026-12-25). Alleen de rol `beheerder` met het doel
-// `inrichting beheren`; zonder die rol 403 zonder auditregel, zoals bij de teams. Alleen lezen: wijzigen doet de beheerrol van de database.
+// `inrichting beheren`; zonder die rol 403 zonder auditregel, zoals bij de teams. Alleen lezen: de ondertekening
+// wijzigt de beheerder in `ondertekening-beheren.ts` (R-074), de rest doet de beheerrol van de database.
 // Elke keer kijken geeft een auditregel op de inrichting. Een verdeelregel op wijk noemt collega's, en geeft er daarom een op het team bij.
 
 const DOEL: Doel = 'inrichting beheren';
@@ -85,21 +85,12 @@ export class InrichtingBekijken {
   ) {}
 
   async inrichting(beheerder: Beheerder): Promise<Inrichting> {
-    if (!beheerder.rollen.includes('beheerder') || !toetsDoel(beheerder.rollen, DOEL).toegestaan) {
-      throw new GeenBeheerder();
-    }
+    eisBeheerder(beheerder, DOEL);
     return this.transacties.binnen(beheerder.gemeente, beheerder.id, async (opslag) => {
       const { wijzigingen, ...rijen } = await opslag.inrichting();
       const verdeelregels = [...rijen.verdeelregels].sort((a, b) => opNaamDanId(a.team, b.team));
       const raadplegen = (objecttype: string, objectId: string) =>
-        opslag.schrijfAudit({
-          actor: beheerder.id,
-          actortype: 'medewerker',
-          handeling: 'raadplegen',
-          objecttype,
-          objectId,
-          doel: DOEL,
-        });
+        opslag.schrijfAudit(auditregel(beheerder, 'raadplegen', { objecttype, objectId, doel: DOEL }));
       await raadplegen('inrichting', beheerder.gemeente);
       for (const { team, wijken } of verdeelregels) if (wijken.length > 0) await raadplegen('team', team.id);
       return {

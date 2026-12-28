@@ -12,8 +12,8 @@ import { haalInrichting, type Inrichting } from './bff/inrichting';
 import { datum, tijdstip } from './opmaak';
 import { procent } from './opmaak-bijstand';
 
-// Hoe de gemeente is ingericht (`/beheer/inrichting`; R-050, AUD-014). Alleen om te lezen: wie een wijziging goedkeurt, is nog geen besluit.
-// Per onderdeel staat wanneer het voor het laatst veranderde. Welk team nieuwe zaken krijgt, staat bij de teams (`BeheerScherm.tsx`).
+// Hoe de gemeente is ingericht (`/beheer/inrichting`; R-050, AUD-014). Dit scherm zelf is om te lezen; wat de beheerder al kan wijzigen, heeft een
+// eigen scherm met een link hiervandaan: wie een besluit ondertekent (`BeheerOndertekeningScherm.tsx`, R-074). Wat volgt, staat in ADR-0052. Per onderdeel staat wanneer het voor het laatst veranderde. Welk team nieuwe zaken krijgt, staat bij de teams (`BeheerScherm.tsx`).
 
 type Gegevens = { soort: 'laden' } | { soort: 'binnen'; inrichting: Inrichting } | { soort: 'geweigerd' | 'fout' };
 
@@ -38,8 +38,8 @@ export function BeheerInrichtingScherm() {
     <>
       <Schermkop titel="Inrichting van de gemeente" />
       <Paragraph>
-        Hier zie je hoe je gemeente is ingericht. Je kunt hier niets wijzigen. Klopt er iets niet, geef dat dan door aan
-        de leverancier.
+        Hier zie je hoe je gemeente is ingericht. Wie een besluit ondertekent, wijzig je zelf. Klopt er iets anders
+        niet, geef dat dan door aan de leverancier.
       </Paragraph>
       {gegevens.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {waaromNiet !== undefined && (
@@ -150,11 +150,18 @@ function Onderdelen({
         <Lijst
           naam="Ondertekening"
           leeg={`${NIET_INGESTELD}.`}
-          kolommen={['Domein', 'Functie onder het besluit', 'Mandaatbesluit']}
+          kolommen={['Domein', 'Functie onder het besluit', 'Mandaatbesluit', 'Wijzigen']}
           rijen={(instelling?.ondertekening ?? []).map((o) => [
             DOMEINWOORD[o.domein],
             o.functie ?? NIET_INGESTELD,
             o.mandaatbesluit ?? NIET_INGESTELD,
+            <Link
+              key="wijzigen"
+              href={`/beheer/inrichting/ondertekening/${o.domein}`}
+              aria-label={`Ondertekening van ${DOMEINWOORD[o.domein]} wijzigen`}
+            >
+              Wijzigen
+            </Link>,
           ])}
         />
       </Onderdeel>

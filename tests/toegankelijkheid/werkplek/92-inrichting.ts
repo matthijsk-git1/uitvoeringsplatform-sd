@@ -1,6 +1,6 @@
 import { type Scherm, url } from './scherm.ts';
 
-// De inrichting van de gemeente (R-050; AUD-014): Bram, de testbeheerder van Vlietdorp, opent haar. Alleen lezen, dus
+// De inrichting van de gemeente (R-050; AUD-014): Bram, de testbeheerder van Vlietdorp, opent haar. Dit scherm is om te lezen, dus
 // één toestand. Wat er per onderdeel kan ontbreken, staat in de componenttests en het schermenboek. Het bestand komt na 90-beheer.ts: vlak na
 // het inloggen laadt `/` nog de teams, en dat schrijft een ander doel dan deze doelbalk noemt.
 

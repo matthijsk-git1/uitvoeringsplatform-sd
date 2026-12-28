@@ -186,6 +186,17 @@ export const DOELEN = {
       'meldingen.',
     audit: 'Dat je dit bekijkt, komt met dit doel in de audittrail, en ook bij elk team met een verdeelregel op wijk.',
   },
+  // Wie een besluit ondertekent (`/beheer/inrichting/ondertekening/:domein`, R-074, ADR-0052): `raadplegen` en `geschiedenis raadplegen` op de
+  // ondertekening van dit domein, `toevoegen` bij elke wijziging, en `<handeling> geweigerd` of `bezet` bij een weigering.
+  beheerOndertekening: {
+    code: 'inrichting beheren',
+    uitleg:
+      'Je beheert wie de besluiten van dit domein ondertekent (R-074). Je ziet ook welke collega dat het laatst wijzigde, en ' +
+      'geen meldingen of aanvragen.',
+    audit:
+      'Dat je de ondertekening en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
+      'die de API weigert.',
+  },
   // Besluit voorbereiden (W6), `/meldingen/:id/besluit`: `GET /meldingen/:id/beschikking`, het concept opslaan en
   // aanbieden schrijven `besluit voorbereiden` (beschikking-voorbereiden.ts), een aanvraag registreren ook
   // (aanvraag-registreren.ts); elk ook bij een weigering. Nagekeken op 2026-12-10. De grondslag volgt doel.ts: B-001

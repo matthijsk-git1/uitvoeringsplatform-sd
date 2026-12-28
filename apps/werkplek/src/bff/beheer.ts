@@ -35,7 +35,7 @@ export const beheerTeamSchema = z
   })
   .strict();
 export const beheerTeamsSchema = z.object({ teams: z.array(beheerTeamSchema) }).strict();
-const wieSchema = z.object({ id: z.string(), naam: z.string().nullable() }).strict();
+export const wieSchema = z.object({ id: z.string(), naam: z.string().nullable() }).strict();
 /** Eén wijziging van een team (AUD-075); wat niet bij de soort hoort, is null. */
 export const teamwijzigingSchema = z
   .object({
@@ -105,7 +105,8 @@ export type Wijziging =
   /** Geen duidelijk antwoord (502, 504, de verbinding viel weg): de wijziging kan wel gelukt zijn. */
   | { soort: 'onzeker' };
 
-async function wijzig(methode: 'POST' | 'PUT', pad: string, lichaam: unknown): Promise<Wijziging> {
+/** Een wijziging door de beheerder. Het antwoord van de API blijft liggen: het scherm haalt daarna opnieuw op wat er staat. */
+export async function wijzig(methode: 'POST' | 'PUT', pad: string, lichaam: unknown): Promise<Wijziging> {
   let antwoord: Response;
   try {
     antwoord = await haal(pad, {

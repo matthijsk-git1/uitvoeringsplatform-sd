@@ -344,7 +344,10 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
           laatste_dag: null,
         },
       ]);
-      expect(await trx.selectFrom('voorziening_product').selectAll().orderBy('categorie').execute()).toEqual([
+      // Alleen de voorzieningen uit de inrichting: wat het beheer in een andere test toevoegde, blijft staan (R-075).
+      const ingericht = ['begeleiding', 'hulp-bij-het-huishouden'];
+      const producten = trx.selectFrom('voorziening_product').selectAll().where('voorziening', 'in', ingericht);
+      expect(await producten.orderBy('categorie').execute()).toEqual([
         {
           voorziening: 'hulp-bij-het-huishouden',
           aanbieder: 'aanbieder-vlietdorp',

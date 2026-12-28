@@ -146,6 +146,9 @@ describe('migratie 0083: een product stopt op een dag', () => {
       await expect(m0083.down(trx)).rejects.toThrow(/gaat niet ongemerkt weg/);
       await sql`rollback to savepoint poging`.execute(trx);
       await sql`update aanbieder set laatste_dag = null`.execute(trx);
+      // Ook een product dat het beheer in een andere test een laatste dag gaf (R-075).
+      await sql`update voorziening_product set laatste_dag = null`.execute(trx);
+      await sql`update jeugdproduct set laatste_dag = null`.execute(trx);
       await m0083.down(trx);
       await m0083.down(trx);
       expect(await kolommen(trx)).toEqual([]);

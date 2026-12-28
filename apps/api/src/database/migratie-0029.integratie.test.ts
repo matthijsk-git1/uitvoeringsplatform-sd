@@ -174,7 +174,11 @@ describe('migratie 0029: aanvraag en beschikking', () => {
         functie: 'teammanager Wmo',
         mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
       });
-      expect(await trx.selectFrom('voorziening').selectAll().orderBy('id').execute()).toEqual([
+      // Alleen de voorzieningen uit de inrichting: wat het beheer in een andere test toevoegde, blijft staan (R-075).
+      const ingericht = ['begeleiding', 'hulp-bij-het-huishouden'];
+      expect(
+        await trx.selectFrom('voorziening').selectAll().where('id', 'in', ingericht).orderBy('id').execute(),
+      ).toEqual([
         { id: 'begeleiding', naam: 'begeleiding' },
         { id: 'hulp-bij-het-huishouden', naam: 'hulp bij het huishouden' },
       ]);

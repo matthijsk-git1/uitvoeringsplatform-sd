@@ -41,3 +41,4 @@ personen zijn verzonnen: Nora (inwoner), Ivo (inkomensconsulent), Ines (inkomens
 | V-I30 | Wie aan zet is, van aanvraag tot sluiten | R-061, R-072 |
 | V-I31 | De teamleider controleert een dossier waarvan de termijn voorbij is | R-071, R-073 |
 | V-I32 | Het beheer vernietigt een dossier, en een ander dossier houdt zijn draagkracht | R-065, R-073 |
+| V-I33 | De dag van verzending klopt niet, en de consulent verbetert haar | R-068, R-069, R-073 |

@@ -2,7 +2,7 @@
 
 - Context: API en werkplek, besluit van Jeugd vaststellen (R-043)
 - Categorie: ontbrekende-test
-- Herhaling van: nee; kwam zelf terug bij de Wmo (2026-12-23, onderaan)
+- Herhaling van: nee; kwam zelf twee keer terug bij de Wmo (2026-12-23 en 2026-12-28, onderaan)
 - Status: voorstel
 
 ## Wat ging er mis
@@ -49,3 +49,18 @@ Aanvulling op de les: leg de versie ook vast bij elke tussenstap waarop het besl
 Borging: `besluit-op-verslagversie.test.ts` (use cases), `beschikking.controller.test.ts` (route), `beschikking.integratie.test.ts`
 (postgres, ook met twee transacties tegelijk), `BesluitenScherm.test.tsx` (scherm) en twee scenario's in
 `aanvragen-en-beschikken.feature`.
+
+## Herhaling, 2026-12-28: de aanbieder en het product (Wmo)
+
+Wijzigde de gemeente de aanbieder van een voorziening nadat een besluit was goedgekeurd, dan slaagde het vaststellen en ging de toewijzing naar de nieuwe
+aanbieder. Niemand kreeg daar iets van te zien. Gevonden bij het uitwerken van de schermen waarmee de gemeente haar aanbod zelf beheert, en nagespeeld met een
+integratietest.
+
+Bij AUD-016 is wel vastgelegd met welke toets en ondertekening was aangeboden, omdat die in de beschikking staan of haar route bepalen. De aanbieder staat bij
+de Wmo niet in de beschikking, en stond dus op geen scherm. Daardoor viel hij buiten die lijst, terwijl het besluit er wel naartoe leidt.
+
+Aanvulling op de les: kijk niet alleen naar wat er in het besluit staat, maar ook naar wat het systeem er daarna mee doet. Alles wat het pas bij het gevolg
+opzoekt en wat de gemeente kan wijzigen, hoort op het scherm vóór het besluit en in de aanbieding.
+
+Borging: GC-260 en GC-261 (`besluit-op-verslagversie.test.ts`), GC-262 (`besluitroute.test.ts` van Jeugd), `beschikking.integratie.test.ts` (postgres),
+`BesluitenScherm.test.tsx` (scherm) en een scenario in `aanvragen-en-beschikken.feature`.

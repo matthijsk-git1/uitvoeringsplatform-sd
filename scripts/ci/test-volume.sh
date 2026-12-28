@@ -110,6 +110,8 @@ declare
   tekst text;
   eigen text;
   blijft text;
+  kolommen text;
+  waarden text;
 begin
   -- Per rij: het merkteken en het jaar van de proefzaak worden die van zaak n.
   tekst := 'replace(replace(replace(replace(to_jsonb(t)::text, ''$1-'', ''$1'' || n || ''-''), ''"2028-02-29'', ''"'' || 2011 + n % 16 || ''-02-28''),
@@ -130,10 +132,14 @@ begin
         when a.attname = 'zaaknummer' then 'volgend_zaaknummer()'
         else format('((t.%I)::text::bigint * 100000 + n)::text', a.attname) end), ' '), '')
       into eigen from pg_attribute a where a.attrelid = tabel.oid and a.attnum > 0 and not a.attisdropped
-        and a.attname in ('id', 'inzending', 'toewijzingsnummer', 'identificatie', 'zaaknummer');
-    execute format('insert into %1\$I select r.* from %1\$I t cross join generate_series(1, $2) n
+        and a.attidentity <> 'a' and a.attname in ('id', 'inzending', 'toewijzingsnummer', 'identificatie', 'zaaknummer');
+    -- Een kolom die de database zelf vult (een berekende kolom of een vast volgnummer), weigert een waarde.
+    select string_agg(quote_ident(a.attname), ', ' order by a.attnum), string_agg('r.' || quote_ident(a.attname), ', ' order by a.attnum)
+      into kolommen, waarden from pg_attribute a where a.attrelid = tabel.oid and a.attnum > 0 and not a.attisdropped
+        and a.attgenerated = '' and a.attidentity <> 'a';
+    execute format('insert into %1\$I (%5\$s) select %6\$s from %1\$I t cross join generate_series(1, $2) n
       cross join lateral jsonb_populate_record(null::%1\$I, (%2\$s)::jsonb %3\$s) r
-      where strpos(t::text, %4\$L) > 0', tabel.relname, tekst, eigen, '$1-');
+      where strpos(t::text, %4\$L) > 0', tabel.relname, tekst, eigen, '$1-', kolommen, waarden);
   end loop;
 end \$\$;
 -- De afgeronde zaken liggen bij hetzelfde team als het open werk.
@@ -267,10 +273,11 @@ done
 geval "groot werkt weer zonder herstart van de API" "$status" 200
 
 stap "Back-up en herstel van groot"
-# Elke tabel met het aantal rijen en een vingerafdruk over de inhoud, behalve de audit, die bij een herstel alleen groeit.
+# Elke tabel met het aantal rijen en een vingerafdruk over de inhoud, behalve de audit, die bij een herstel alleen groeit, en
+# de betaalstop, die elk herstel zelf zet (ADR-0049).
 stand() {
   in_gemeente groot "select format('select %L || count(*) || '' '' || coalesce(sum(hashtextextended(t::text, 0)), 0) from public.%I t;', tablename || ' ', tablename)
-    from pg_tables where schemaname = 'public' and tablename <> 'audit' order by tablename" >"$map/stand.sql"
+    from pg_tables where schemaname = 'public' and tablename not in ('audit', 'betaalstop') order by tablename" >"$map/stand.sql"
   pg psql -X -q -t -A -v ON_ERROR_STOP=1 -d gemeente_groot -f - <"$map/stand.sql"
 }
 stand >"$map/voor"
@@ -309,6 +316,7 @@ geval "tijdens het herstel krijgt klein altijd antwoord ($keren keer)" "$mis" 0
 geval "tijdens het herstel wacht klein er niet op (hoogstens $traagst ms)" "$([ "$traagst" -lt 2000 ] && echo ja)" ja
 stand >"$map/na"
 geval "elke tabel heeft dezelfde inhoud als voor het herstel" "$(diff "$map/voor" "$map/na" | head -5)" ""
+geval "het herstel legt het betalen van groot één keer stil (ADR-0049)" "$(in_gemeente groot "select count(*) from betaalstop")" 1
 geval "elke auditregel van ervoor staat er nog" \
   "$(in_gemeente groot "select count(*) || ' ' || sum(hashtextextended(a::text, 0)) || ' ' || max(id) from audit a where id <= ${audit_voor##* }")" "$audit_voor"
 lijst "teamwerkvoorraad van de Wmo na het herstel" leider teamleider /teamwerkvoorraad '.meldingen | length' "$open" "$open"

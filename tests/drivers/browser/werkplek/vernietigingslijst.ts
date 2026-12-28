@@ -1,10 +1,10 @@
 import type { Page } from 'playwright';
-import type { ZaakOpDeVernietigingslijst } from '../../../dsl/poorten.ts';
+import type { UitkomstOordeel, ZaakOpDeVernietigingslijst } from '../../../dsl/poorten.ts';
 import { kalenderdatum } from '../datum.ts';
 import { type Handeling, idsBijNummers, type IngelogdePagina, nummerOpHetScherm, werkplek } from './browser.ts';
 
 // Het scherm Vernietigingslijst van de teamleider (`/vernietigingslijst`, R-035). Een zaak staat er bij haar nummer
-// zoals de gemeente het kent. Uitzonderen draait alleen via de API (ALLEEN_VIA_DE_API in tests/scenarios.ts).
+// zoals de gemeente het kent. Eronder staat het overzicht van uitgezonderde zaken (GC-267).
 
 const STAND: Readonly<Record<string, ZaakOpDeVernietigingslijst['stand']>> = {
   'Wacht op controle': 'wacht op controle',
@@ -81,4 +81,54 @@ export const geefAkkoordOpVernietigen: Handeling<'geefAkkoordOpVernietigen'> = a
   const status = pagina.getByRole('status');
   await status.filter({ hasText: /\S/ }).waitFor();
   return (await status.innerText()).includes('is vastgelegd') ? 'vastgelegd' : 'geweigerd';
+};
+
+/** Vult het open formulier in en verstuurt het met deze knop; de zin in de statusregio zegt of het is vastgelegd. */
+async function legUitzonderingVast(
+  pagina: Page,
+  reden: string,
+  einddatum: string,
+  knop: string,
+): Promise<UitkomstOordeel> {
+  await pagina.getByRole('textbox', { name: 'Reden' }).fill(reden);
+  await pagina.getByLabel('Einddatum', { exact: true }).fill(einddatum);
+  await pagina.getByRole('button', { name: knop, exact: true }).click();
+  const status = pagina.getByRole('status');
+  await status.filter({ hasText: /\S/ }).waitFor();
+  return (await status.innerText()).includes('is uitgezonderd van vernietigen') ? 'vastgelegd' : 'geweigerd';
+}
+
+export const zonderUitVanVernietigen = async (
+  ingelogd: IngelogdePagina,
+  zaak: string,
+  reden: string,
+  einddatum: string,
+): Promise<UitkomstOordeel> => {
+  const pagina = await openLijst(ingelogd);
+  if (pagina === 'geweigerd') return 'geweigerd';
+  const nummer = await nummerOpHetScherm(pagina, zaak);
+  await pagina.getByRole('button', { name: `Uitzonderen: zaak ${nummer} nog niet vernietigen` }).click();
+  return legUitzonderingVast(pagina, reden, einddatum, 'Zaak uitzonderen');
+};
+
+export const kiesAndereEinddatum: Handeling<'kiesAndereEinddatum'> = async (ingelogd, zaak, { totEnMet, reden }) => {
+  const pagina = await openLijst(ingelogd);
+  if (pagina === 'geweigerd') return 'geweigerd';
+  const nummer = await nummerOpHetScherm(pagina, zaak);
+  await pagina.getByRole('button', { name: `Andere einddatum kiezen voor zaak ${nummer}` }).click();
+  return legUitzonderingVast(pagina, reden, totEnMet, 'Einddatum wijzigen');
+};
+
+export const uitzonderingVan: Handeling<'uitzonderingVan'> = async (ingelogd, zaak) => {
+  const pagina = await openLijst(ingelogd);
+  if (pagina === 'geweigerd') throw new Error('De teamleider krijgt de vernietigingslijst niet');
+  const overzicht = pagina.getByRole('table', { name: /^Uitgezonderd van vernietigen/ });
+  await overzicht.or(pagina.getByText('Er is geen zaak van jouw teams uitgezonderd.')).waitFor();
+  const rij = overzicht.getByRole('row').filter({ hasText: await nummerOpHetScherm(pagina, zaak) });
+  if ((await rij.count()) === 0) return null;
+  const cellen = rij.getByRole('cell');
+  return {
+    totEnMet: (await cellen.nth(1).locator('time').getAttribute('datetime')) ?? '',
+    reden: (await cellen.nth(2).locator('.bijstand__toelichting').innerText()).trim(),
+  };
 };

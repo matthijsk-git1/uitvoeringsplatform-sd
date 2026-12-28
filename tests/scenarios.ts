@@ -228,6 +228,7 @@ export const UITGEVOERD: readonly string[] = [
   'Een consulent krijgt de vernietigingslijst niet',
   'De teamleider geeft akkoord',
   'Uitzonderen vraagt een reden en een einddatum',
+  'De teamleider ziet wat is uitgezonderd en kiest een andere einddatum',
   'Zonder akkoord wordt er niets vernietigd',
   'Een akkoord vervalt als de zaak daarna verandert',
   'Met akkoord gaat de zaak weg en blijft er een verklaring',
@@ -456,7 +457,8 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een dossier bijzondere bijstand gaat pas weg met een akkoord':
     'vernietigen is een beheercommando zonder scherm; het akkoord loopt al via de browser (R-073 van inkomen, ADR-0041)',
   // bewaren-en-vernietigen.feature. Via de browser lopen "Een melding die nog loopt, heeft geen categorie" (werkplek),
-  // "De inwoner ziet hoe lang de gemeente bewaart" (portaal) en "De teamleider geeft akkoord" (werkplek).
+  // "De inwoner ziet hoe lang de gemeente bewaart" (portaal), "De teamleider geeft akkoord" en "De teamleider ziet wat is
+  // uitgezonderd en kiest een andere einddatum" (werkplek).
   'De consulent ziet bij de zaak hoe lang ze bewaard wordt': KAART_BEWAREN_IN_GEEN_CATEGORIE,
   'Vastleggen schuift de vroegste dag op, bekijken niet': KAART_BEWAREN_IN_GEEN_CATEGORIE,
   'Een document neemt de categorie en de dag van zijn zaak over': BEWARING_BIJ_EEN_DOCUMENT,

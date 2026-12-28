@@ -40,7 +40,6 @@ const GEDEELD = [
   'objectopslag',
   'personen',
   'programmaversie.ts',
-  'vernietiger',
   'volgorde.ts',
   'zaakverwijzing.ts',
   'wachtrij',
@@ -57,6 +56,7 @@ const SAMENSTELLING: Readonly<Record<string, string>> = {
   kennisgever: 'het proces dat de mail van elk domein verstuurt',
   ketenverzender: 'het proces dat de berichten van elk domein verstuurt',
   testhulp: 'testgegevens',
+  vernietiger: 'het beheercommando dat in elk domein vernietigt (ADR-0041)',
 };
 
 /** De tabellen per domein. Een nieuwe tabel komt hier of bij de gedeelde. */

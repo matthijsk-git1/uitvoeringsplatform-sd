@@ -273,6 +273,9 @@ het alleen wat het zou doen.
   blijft één tabel voor alle domeinen; die krijgt een domein, en een termijn in jaren of weken.
 - Wat blijft: de auditregels, de verklaring, de oordelen met hun reden, en de persoon als een ander domein of een ander dossier die kent.
 - Afgewezen: `vernietigingsoordeel` uitbreiden met een domein en de rijen per rol afschermen. Dan rust de scheiding op een filter in plaats van op een recht.
-- Gebouwd in vier stappen: de lijst en het akkoord in de API (2026-12-27); het commando; het herstel, het register en het cluster; het scherm.
+- Het bestaande commando doet beide domeinen in één run, elk in een eigen ronde. Een fout in het ene domein houdt het andere niet tegen; het commando eindigt dan met een fout.
+- De draagkracht van keuze 4 verandert alleen via de databasefunctie `draagkracht_zonder_dossier` (migratie 0114). Die weigert zonder verklaring van vernietiging, en geeft geen bedrag terug.
+- Gebouwd in vier stappen: de lijst en het akkoord in de API (2026-12-27); het commando (2026-12-27); het herstel, het register en het cluster; het scherm. Tot de derde stap brengt een herstel uit een oudere back-up een
+  vernietigd dossier van Inkomen nog terug.
 - Omkeerbaarheid: het ontwerp is te veranderen; een uitgevoerde vernietiging niet. Voor gebruik met echte gegevens bevestigen een archivaris (A1, A2, A5, A6), een jurist (A4) en een privacyfunctionaris (P4).
 - Jeugd vernietigt nog niet.

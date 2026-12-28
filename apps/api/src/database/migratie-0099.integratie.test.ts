@@ -136,7 +136,7 @@ describe('migratie 0099: een besluit over bijzondere bijstand bekendmaken', () =
     });
   });
 
-  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt of verwijdert', async () => {
+  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt, alleen de vernietiger verwijdert', async () => {
     const { rows } = await sql<{ wie: string }>`
       select r.rolname || ' ' || t || ' ' || p as wie
       from pg_roles r, unnest(array['inkomensbekendmaking', 'inkomensinstemming']) t,
@@ -150,6 +150,8 @@ describe('migratie 0099: een besluit over bijzondere bijstand bekendmaken', () =
       'inkomen_vlietdorp inkomensbekendmaking SELECT',
       'inkomen_vlietdorp inkomensinstemming INSERT',
       'inkomen_vlietdorp inkomensinstemming SELECT',
+      'vernietiger_vlietdorp inkomensbekendmaking DELETE',
+      'vernietiger_vlietdorp inkomensinstemming DELETE',
     ]);
   });
 

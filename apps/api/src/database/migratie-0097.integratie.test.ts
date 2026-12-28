@@ -217,7 +217,7 @@ describe('migratie 0097: een besluit over bijzondere bijstand vaststellen', () =
     });
   });
 
-  it('alleen de rol van Inkomen leest en voegt toe en gebruikt de reeks; niemand wijzigt of verwijdert (ADR-0050)', async () => {
+  it('alleen de rol van Inkomen leest en voegt toe en gebruikt de reeks; niemand wijzigt, alleen de vernietiger verwijdert (ADR-0050)', async () => {
     const { rows } = await sql<{ recht: string }>`
       select r || ' ' || t || ' ' || p as recht from unnest(${sql.val([...DATABASEROLLEN])}::text[]) r,
         unnest(array['inkomensbesluit', 'inkomensterugsturing']) t,
@@ -232,6 +232,8 @@ describe('migratie 0097: een besluit over bijzondere bijstand vaststellen', () =
       'inkomen inkomensterugsturing INSERT',
       'inkomen inkomensterugsturing SELECT',
       'inkomen reeks USAGE',
+      'vernietiger inkomensbesluit DELETE',
+      'vernietiger inkomensterugsturing DELETE',
     ]);
   });
 

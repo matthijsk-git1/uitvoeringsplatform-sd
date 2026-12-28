@@ -203,7 +203,7 @@ describe('migratie 0089: de aanvraag bijzondere bijstand', () => {
     });
   });
 
-  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt of verwijdert', async () => {
+  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt, alleen de vernietiger verwijdert', async () => {
     const { rows } = await sql<{ recht: string }>`
       select r || ' ' || t || ' ' || p as recht
       from unnest(${sql.val([...DATABASEROLLEN])}::text[]) r,
@@ -219,7 +219,12 @@ describe('migratie 0089: de aanvraag bijzondere bijstand', () => {
       'inkomen inkomensfeit SELECT',
       'inkomen inkomensrekening INSERT',
       'inkomen inkomensrekening SELECT',
+      'vernietiger inkomensaanvraag DELETE',
       'vernietiger inkomensaanvraag SELECT',
+      'vernietiger inkomensfeit DELETE',
+      'vernietiger inkomensfeit SELECT',
+      'vernietiger inkomensrekening DELETE',
+      'vernietiger inkomensrekening SELECT',
     ]);
     const kolommen = await sql<{ kolom: string }>`
       select c.relname || '.' || a.attname || ' ' || r as kolom
@@ -234,7 +239,11 @@ describe('migratie 0089: de aanvraag bijzondere bijstand', () => {
       'gemeente_instelling.inkomen_functie inkomen_vlietdorp',
       'gemeente_instelling.inkomen_mandaatbesluit inkomen_vlietdorp',
       'gemeente_instelling.inkomensteam inkomen_vlietdorp',
+      'inkomensaanvraag.id vernietiger_vlietdorp',
+      'inkomensaanvraag.koppelherkomst vernietiger_vlietdorp',
       'inkomensaanvraag.persoon vernietiger_vlietdorp',
+      'inkomensaanvraag.team vernietiger_vlietdorp',
+      'inkomensaanvraag.zaaknummer vernietiger_vlietdorp',
       'team.domein inkomen_vlietdorp',
       'team.id inkomen_vlietdorp',
       'team.naam inkomen_vlietdorp',

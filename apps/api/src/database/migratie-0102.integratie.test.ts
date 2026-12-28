@@ -236,7 +236,7 @@ describe('migratie 0102: een betaalopdracht aanbieden', () => {
     });
   });
 
-  it('de rol van Inkomen leest alles en voegt alleen een beslissing toe, het betaalproces de rest; niemand wijzigt of verwijdert', async () => {
+  it('de rol van Inkomen leest alles en voegt alleen een beslissing toe, het betaalproces de rest; niemand wijzigt, alleen de vernietiger verwijdert', async () => {
     const { rows } = await sql<{ wie: string }>`
       select r.rolname || ' ' || t || ' ' || p as wie
       from pg_roles r, unnest(array['betaalantwoord', 'betaalbeslissing', 'betaalpoging']) t,
@@ -253,6 +253,9 @@ describe('migratie 0102: een betaalopdracht aanbieden', () => {
       'inkomen_vlietdorp betaalbeslissing INSERT',
       'inkomen_vlietdorp betaalbeslissing SELECT',
       'inkomen_vlietdorp betaalpoging SELECT',
+      'vernietiger_vlietdorp betaalantwoord DELETE',
+      'vernietiger_vlietdorp betaalbeslissing DELETE',
+      'vernietiger_vlietdorp betaalpoging DELETE',
     ]);
   });
 

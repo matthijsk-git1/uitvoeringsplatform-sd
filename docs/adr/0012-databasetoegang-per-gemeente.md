@@ -121,6 +121,9 @@ Optie B.
   functie `vergrendel_melding_voor_vernietigen` (`SECURITY DEFINER`, vast `search_path`, uitvoeren alleen voor
   deze rol). Op teams, medewerkers en de instellingen van de gemeente verwijdert ze niets.
   `migratie-0039.integratie.test.ts` toetst per tabel en per kolom wat ze mag en wat geweigerd wordt. [F]
+- Aanvulling (2026-12-27, ADR-0041 en ADR-0050, migratie 0114): `vernietiger_<naam>` mag ook de rijen van een dossier
+  bijzondere bijstand en van zijn betaling verwijderen, en leest daarvan alleen nummers, dagen en de soort van een besluit.
+  `migratie-0114.integratie.test.ts` toetst het. [F]
 
 ## Gevolgen
 

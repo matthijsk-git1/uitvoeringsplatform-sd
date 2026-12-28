@@ -207,9 +207,11 @@ describe('R-036 vernietigen', () => {
     expect(geheugen.verklaringen).toEqual([
       {
         zaak: 'M-1',
+        domein: 'wmo',
         categorie: '8.1.1',
         omschrijving: 'Wmo-voorziening verstrekt',
         bewaartermijnJaren: 15,
+        bewaartermijnWeken: null,
         grondslag: 'Wmo 2015 art. 5.3.4',
         laatsteWijziging: '2027-02-15',
         vroegsteDag: '2042-02-15',

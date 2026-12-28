@@ -3,9 +3,11 @@ import { leesRegister, RegisterOngeldig } from './registeropslag.js';
 
 const verklaring = {
   zaak: 'M-1',
+  domein: 'wmo',
   categorie: '8.1.1',
   omschrijving: 'Wmo-voorziening verstrekt',
   bewaartermijn_jaren: 15,
+  bewaartermijn_weken: null,
   grondslag: 'Wmo 2015, art. 5.3.4',
   laatste_wijziging: '2027-02-15',
   vroegste_dag: '2042-02-15',
@@ -30,6 +32,18 @@ const register = {
 describe('het vernietigingsregister lezen (R-036, AUD-038)', () => {
   it('leest een geldig register, met de microseconden van postgres', () => {
     expect(leesRegister(JSON.stringify(register))).toEqual(register);
+  });
+
+  it('een register van vóór migratie 0114 kent geen domein en geen weken: dat is van de Wmo', () => {
+    const oud = Object.fromEntries(
+      Object.entries(verklaring).filter(([veld]) => veld !== 'domein' && veld !== 'bewaartermijn_weken'),
+    );
+    expect(leesRegister(JSON.stringify({ ...register, verklaringen: [oud] }))).toEqual(register);
+  });
+
+  it('een dossier bijzondere bijstand heeft een termijn in jaren of in weken (R-073 van inkomen)', () => {
+    const weken = { ...verklaring, domein: 'inkomen', bewaartermijn_jaren: null, bewaartermijn_weken: 6 };
+    expect(leesRegister(JSON.stringify({ ...register, verklaringen: [weken] }))?.verklaringen).toEqual([weken]);
   });
 
   it.each([

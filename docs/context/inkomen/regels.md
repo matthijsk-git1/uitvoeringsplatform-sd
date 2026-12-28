@@ -427,7 +427,18 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     de termijn daarna verlengt [P].
   - Vorderde de gemeente iets terug, dan staat het dossier nooit op de lijst [P] (A2).
   - Een oordeel verandert niet meer; een ander oordeel is een nieuwe rij, en het laatste telt. Het blijft bewaard als het dossier weg is.
-  - Met een akkoord gaat er niets weg: dat doet een commando van het beheer, dat alles opnieuw toetst. Dat commando is er voor dit domein nog niet; het volgt in de volgende stap (ADR-0041, aanvulling 2026-12-27).
-- Open vragen: A2, A4, A5, A6 (mag een betaling uit het betaaljournaal), P4 (draagkracht die een ander dossier nog gebruikt).
-- Concept-cases: V-I31.
-- Code: `apps/api/src/inkomen/domain/vernietigingslijst.ts`, `application/vernietigingslijst.ts` en `adapters/http/inkomen-vernietiging.controller.ts`; de tabel `inkomensvernietigingsoordeel` (migratie 0113).
+  - Met een akkoord gaat er niets weg. Dat doet het commando van het beheer dat ook zaken van de Wmo vernietigt (R-036 van archief), met dezelfde regels: een mens start het, het toetst op de klok van nu en zonder
+    `--voer-uit` is het een proef.
+  - Het commando neemt eerst de lock op het dossier en op de betalingen ervan, en toetst dan opnieuw. Het weigert, met een auditregel, als er geen geldig akkoord is (`geen akkoord`), als het dossier open is of de
+    termijn nog loopt (`niet aan de beurt`) of als er is teruggevorderd (`terugvordering`).
+  - Weg gaat alles van het dossier: de aanvraag, de feiten, de beoordeling, de berekeningen, de besluiten, de brieven, de documenten met alle versies, het rekeningnummer en de betalingen, ook een betaling die na
+    een herstel is gevonden en aan het dossier is gekoppeld. De inwoner gaat mee als geen dossier en geen ander domein hem nog kent.
+  - Er blijft: de verklaring van vernietiging, de oordelen met hun reden, en de auditregels.
+  - Gebruikt een ander dossier van de inwoner dezelfde draagkracht (R-065), dan blijven alleen de periode en de bedragen, zonder aanvraag, reden of medewerker [P] (P4). Wat het vernietigde dossier verbruikte, telt
+    als één bedrag mee, zodat een volgende berekening blijft kloppen. Is het laatste dossier van die periode weg, dan gaat ook dit weg.
+  - Een gevonden betaling die bij geen aanvraag hoort (ADR-0049), hoort bij geen dossier en gaat dus niet mee. [Q] Hoe lang die mag blijven, is vraag A7.
+- Open vragen: A2, A4, A5, A6 (mag een betaling uit het betaaljournaal), A7 (een gevonden betaling zonder aanvraag), P4 (draagkracht die een ander dossier nog gebruikt).
+- Concept-cases: V-I31, V-I32.
+- Code: `apps/api/src/inkomen/domain/vernietigingslijst.ts`, `application/vernietigingslijst.ts` en `adapters/http/inkomen-vernietiging.controller.ts`; de tabel `inkomensvernietigingsoordeel` (migratie 0113). Het commando:
+  `domain/vernietigen.ts`, `application/vernietigen.ts` en `adapters/database/vernietig-opslag.ts`, de ronde die elk domein gelijk doet in `apps/api/src/archief/application/vernietigronde.ts`, het commando zelf in
+  `apps/api/src/vernietiger/`, en migratie 0114.

@@ -97,5 +97,8 @@ minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo
   `--voer-uit` zonder die sleutel exit 2 en niets gedaan), dan het tijdstip en een auditregel `objecten vernietigen`;
   blijft er een object staan, dan exit 1 en maakt een volgende run het af (ADR-0030, aanvulling 2026-12-21). Vóór en
   na een echte run schrijft het commando het vernietigingsregister (`register-<gemeente>`; ADR-0041, aanvulling 2026-12-24):
-  lukt het vooraf niet, of kent het register zaken die de database niet kent, dan exit 1 en niets vernietigd. Nooit
+  lukt het vooraf niet, of kent het register zaken die de database niet kent, dan exit 1 en niets vernietigd. Dezelfde
+  run doet na de Wmo ook de dossiers bijzondere bijstand (R-073 van inkomen; migratie 0114; doel `bewaartermijn inkomen
+  bewaken`; de bucket van Inkomen); breekt één domein af, dan gaat het andere door en is het exit 1. Een nieuwe tabel onder
+  `inkomensaanvraag` hoort in `VERWIJDEREN` van een nieuwe migratie en in `vernietig-opslag.ts` van inkomen. Nooit
   tegen iets buiten de lokale omgeving

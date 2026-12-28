@@ -50,6 +50,7 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['inkomensteamleider', 'inkomen werk verdelen'],
     // ADR-0041, aanvulling 2026-12-27 (R-073 van inkomen).
     ['inkomensteamleider', 'bewaartermijn inkomen bewaken'],
+    ['beheer', 'bewaartermijn inkomen bewaken'],
     ['inkomensbesluitvormer', 'inkomensbesluit nemen'],
     ['uitkeringsadministrateur', 'bijstand betalen'],
     ['systeem', 'persoon koppelen'],

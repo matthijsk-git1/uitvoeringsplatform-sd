@@ -161,13 +161,17 @@ describe('migratie 0112: een betaling buiten het systeem', () => {
     });
   });
 
-  it('de rol van Inkomen leest en voegt toe; niemand wijzigt of verwijdert', async () => {
+  it('de rol van Inkomen leest en voegt toe; niemand wijzigt, alleen de vernietiger verwijdert', async () => {
     const { rows } = await sql<{ recht: string }>`
       select r.rolname || ' ' || p as recht from pg_roles r, unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p
       where has_table_privilege(r.oid, 'betaalafhandeling', p) and not r.rolsuper and r.rolname not like 'pg\\_%'
         and r.rolname like '%vlietdorp%' and r.oid <> (select relowner from pg_class where relname = 'betaalafhandeling')
       order by 1`.execute(db);
-    expect(rows.map((r) => r.recht)).toEqual(['inkomen_vlietdorp INSERT', 'inkomen_vlietdorp SELECT']);
+    expect(rows.map((r) => r.recht)).toEqual([
+      'inkomen_vlietdorp INSERT',
+      'inkomen_vlietdorp SELECT',
+      'vernietiger_vlietdorp DELETE',
+    ]);
   });
 
   it('up mag twee keer; down weigert zolang er een afhandeling is, en daarna telt alleen een uitgevoerde betaling', async () => {

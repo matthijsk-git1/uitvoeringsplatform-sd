@@ -129,16 +129,19 @@ describe('migratie 0094: rekenen bij bijzondere bijstand', () => {
     });
   });
 
-  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt of verwijdert (ADR-0050)', async () => {
+  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt, alleen de vernietiger verwijdert (ADR-0050)', async () => {
     const { rows } = await sql<{ recht: string }>`
       select r || ' ' || t || ' ' || p collate "C" as recht from unnest(${sql.val([...DATABASEROLLEN])}::text[]) r,
         unnest(array['inkomensberekening', 'inkomensberekening_feit', 'inkomensberekening_parameter', 'inkomensberekening_andere_kosten']) t,
         unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p
       where has_table_privilege(r || '_vlietdorp', t, p) order by 1`.execute(db);
     expect(rows.map((r) => r.recht)).toEqual(
-      ['', '_andere_kosten', '_feit', '_parameter'].flatMap((t) =>
-        ['INSERT', 'SELECT'].map((p) => `inkomen inkomensberekening${t} ${p}`),
-      ),
+      ['inkomen INSERT', 'inkomen SELECT', 'vernietiger DELETE']
+        .flatMap((r) => {
+          const [rol, recht] = r.split(' ');
+          return ['', '_andere_kosten', '_feit', '_parameter'].map((t) => `${rol} inkomensberekening${t} ${recht}`);
+        })
+        .sort(),
     );
   });
 

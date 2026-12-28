@@ -74,6 +74,7 @@ eigen bijdrage van aanvraag 1 naar € 196,00, dan had die maar € 196,00 verbr
 | A4 | Een afgebroken aanvraag blijft zes weken. Mag het dossier weg terwijl er nog bezwaar loopt, of kan komen? | Nee: nooit vóór het einde van de termijn voor bezwaar. Nadeel: het systeem weet niet of er echt bezwaar is gemaakt, want bezwaar zit niet in deze route. Daarom geeft de teamleider pas akkoord op vernietigen na de verklaring dat er geen bezwaar of beroep loopt (R-073). Is dat vinkje genoeg? | Middel | R-073 |
 | A5 | Valt een aanvraag die de gemeente niet behandelt omdat er stukken ontbreken onder afgebroken (8.4.1, zes weken) of onder geweigerd (8.2, vijf jaar)? | Afgebroken, want er is niet over de aanvraag zelf beslist. Nadeel als dat niet klopt: het dossier zou bijna vijf jaar te vroeg weg mogen | Middel | R-071 |
 | A6 | Mag een betaling met het dossier mee uit het betaaljournaal? | Ja: naam, rekeningnummer en bedrag gaan weg. Het financiële systeem van de gemeente houdt haar eigen administratie, met een eigen bewaartermijn. Nadeel: hier is daarna niet meer te zien dát er is betaald | Middel | R-073, ADR-0049 |
+| A7 | Na een herstel kan er een betaling zijn die bij geen aanvraag hoort. Die noemt een naam, een rekeningnummer en een bedrag. Hoe lang blijft ze? | Tot de vraag is beantwoord blijft ze staan, want er is geen dossier waarvan ze de termijn kan overnemen. Nadeel: tot dan bewaart de gemeente ze zonder einddatum | Laag | R-073, ADR-0049 |
 
 ## Controller of accountant
 

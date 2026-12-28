@@ -8,12 +8,13 @@ import { uitLijst } from './uit-lijst.js';
 
 // De gesloten dossiers en het oordeel van de teamleider (R-073; migraties 0109 en 0113). Van een dossier alleen wat de bewaartermijn bepaalt.
 
+/** Zonder `waarop` elk gesloten dossier van de gemeente: alleen voor het commando dat vernietigt. */
 export async function leesGeslotenZaken(
   trx: Transaction<Schema>,
-  waarop: 'a.team' | 'a.id',
-  waarden: readonly string[],
+  waarop?: 'a.team' | 'a.id',
+  waarden: readonly string[] = [],
 ): Promise<readonly GeslotenZaak[]> {
-  if (waarden.length === 0) return [];
+  if (waarop !== undefined && waarden.length === 0) return [];
   const rijen = await trx
     .selectFrom('gesloten_inkomensdossier as d')
     .innerJoin('inkomensaanvraag as a', 'a.id', 'd.aanvraag')
@@ -42,7 +43,7 @@ export async function leesGeslotenZaken(
         .limit(1)
         .as('bezwaar_tot'),
     ])
-    .where(waarop, 'in', [...waarden])
+    .$if(waarop !== undefined, (q) => q.where(waarop ?? 'a.id', 'in', [...waarden]))
     .execute();
   return rijen.map((r) => ({
     id: r.id,

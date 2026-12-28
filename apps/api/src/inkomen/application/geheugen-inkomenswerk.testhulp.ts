@@ -18,6 +18,7 @@ import {
 } from '../domain/betaling.js';
 import type { Betaalverloop } from '../domain/aansluiting.js';
 import { centen } from '../domain/centen.js';
+import type { Draagkrachtverbruik } from '../domain/draagkrachtperiode.js';
 import { leesRekeningnummer, type Rekeningnummer } from '../domain/rekeningnummer.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Inkomenscategorie } from '../domain/bewaring.js';
@@ -110,6 +111,8 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   besluiten: (Vastgelegd & NieuwInkomensbesluit)[] = [];
   bekendmakingen: (Vastgelegd & NieuweBekendmaking)[] = [];
   draagkracht: (Vastgelegd & NieuwDraagkrachtverbruik)[] = [];
+  /** Van een vernietigd dossier is alleen het verbruikte bedrag over (R-073). */
+  vernietigd = new Set<string>();
   /** Per aanvraag; zonder rij geldt het nummer uit het formulier van Nora. */
   rekeningen: Record<string, Rekeningnummer> = {};
   /** Wat een medewerker daarna vastlegde. */
@@ -445,10 +448,11 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
             einde,
             vaststelling: laatste.volgnummer,
             bedrag: laatste.bedrag,
-            verbruik: bij.flatMap(({ aanvraag, eigenKosten, andereKosten }) => [
-              { aanvraag, bedrag: eigenKosten, herkomst: null },
-              ...andereKosten.map((k) => ({ aanvraag, ...k })),
-            ]),
+            verbruik: bij.flatMap(({ aanvraag, eigenKosten, andereKosten }): Draagkrachtverbruik[] =>
+              this.vernietigd.has(aanvraag)
+                ? [{ aanvraag: null, bedrag: eigenKosten, herkomst: null }]
+                : [{ aanvraag, bedrag: eigenKosten, herkomst: null }, ...andereKosten.map((k) => ({ aanvraag, ...k }))],
+            ),
           };
         });
       },

@@ -314,9 +314,10 @@ describe('bijzondere bijstand aanvragen, met de rol inkomen_<gemeente>', () => {
       expect(regels, rol).toHaveLength(rol === 'inkomen' ? 1 : 0);
       const lezen = beheer.transaction().execute(async (trx) => {
         await sql`set local role ${sql.id(`${rol}_vlietdorp`)}`.execute(trx); // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- vaste rolnaam uit deze test
-        return trx.selectFrom('inkomensaanvraag').select('id').where('id', '=', id).execute();
+        // De vernietiger zoekt op het nummer (migratie 0114), en leest niet wat er is aangevraagd.
+        return trx.selectFrom('inkomensaanvraag').select(['id', 'kostensoort']).where('id', '=', id).execute();
       });
-      if (rol === 'inkomen') expect(await lezen).toEqual([{ id }]);
+      if (rol === 'inkomen') expect(await lezen).toMatchObject([{ id }]);
       else await expect(lezen, rol).rejects.toThrow('permission denied');
     }
   });

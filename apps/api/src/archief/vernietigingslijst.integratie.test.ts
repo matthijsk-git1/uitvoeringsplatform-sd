@@ -281,6 +281,55 @@ describe('de vernietigingslijst tegen de database (R-035, ADR-0041)', () => {
     ]);
   });
 
+  it('GC-267 en GC-268: uitgezonderd met naam en reden; wijzigen vijf tegelijk, dan lukt er één', async () => {
+    const melding = await maakZaak();
+    const vandaag = vandaagInNederland();
+    const eerst = { reden: 'Er loopt een klacht', einddatum: plusDagen(vandaag, 90) };
+    await vd
+      .insertInto('medewerker')
+      .values({ id: tara.id, weergavenaam: 'Tara Synthetisch' })
+      .onConflict((c) => c.doNothing())
+      .execute();
+    const overzicht = async (dag = vandaag) => eigen((await lijst().uitgezonderd(tara, dag)).zaken, melding);
+    expect(await overzicht()).toEqual([]);
+
+    await oordelen().zonderUit(tara, melding, eerst);
+
+    const [zaak] = (await lijst().uitgezonderd(tara)).zaken.filter((z) => z.zaak === melding);
+    expect(zaak).toEqual({
+      zaak: melding,
+      zaaknummer: expect.stringMatching(/^\d{4}-\d{6}$/),
+      laatsteWijziging: '2011-02-15',
+      uitgezonderdTotEnMet: eerst.einddatum,
+      reden: 'Er loopt een klacht',
+      door: 'Tara Synthetisch',
+      vastgelegdOp: vandaag,
+      uitzondering: expect.any(Number),
+    });
+    expect((await lijst().uitgezonderd(andereTeamleider)).zaken).toEqual([]);
+    expect((await lijst().uitgezonderd(taraInHeuvelstad)).zaken).toEqual([]);
+    expect(await overzicht(plusDagen(eerst.einddatum, 1))).toEqual([]);
+
+    const wijziging = {
+      reden: 'De klacht is bijna klaar',
+      einddatum: plusDagen(vandaag, 30),
+      vervangt: zaak?.uitzondering,
+    };
+    const samen = await Promise.allSettled(
+      Array.from({ length: 5 }, () => oordelen().zonderUit(tara, melding, wijziging)),
+    );
+    expect(samen.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+    expect(samen.find((u) => u.status === 'rejected')?.reason).toMatchObject({ reden: 'uitzondering geldt niet meer' });
+    expect(await overzicht()).toMatchObject([
+      { uitgezonderdTotEnMet: wijziging.einddatum, reden: 'De klacht is bijna klaar' },
+    ]);
+    const oordeel = vd.selectFrom('vernietigingsoordeel').select('reden').where('zaak', '=', melding);
+    expect((await oordeel.orderBy('volgnummer').execute()).map((r) => r.reden)).toEqual([
+      'Er loopt een klacht',
+      'De klacht is bijna klaar',
+    ]);
+  });
+
   it('wie geen teamleider van het team is: 404 met een auditregel en zonder oordeel', async () => {
     const melding = await maakZaak();
 

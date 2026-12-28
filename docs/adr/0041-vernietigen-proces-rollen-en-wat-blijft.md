@@ -283,7 +283,21 @@ het alleen wat het zou doen.
   weg met zijn betaling, zijn persoon en zijn draagkracht. `test-herstel-schema.sh` (geval 7b), `test-herstel-register.sh` (deel 8) en `oefen-herstel.sh` toetsen het.
 - **Overzicht van uitgezonderde dossiers** (2026-12-28; akkoord van Matthijs op die dag, "Akkoord op alle zes adviezen"). Een uitgezonderd dossier was tot de einddatum nergens te zien. Onder de lijst staat nu
   tot wanneer, waarom en wie het vastlegde, alleen van het eigen team en met een auditregel per dossier. Een andere einddatum is een nieuw oordeel met een eigen reden, dus geen nieuwe tabel. Het verzoek noemt
-  de uitzondering die op het scherm stond; is er intussen een ander oordeel, dan gaat het niet door. Nadeel: de reden is vrije tekst en kan iets over de inwoner zeggen ([Q] P5 van inkomen). Bij de Wmo is er
-  zo'n overzicht nog niet.
+  de uitzondering die op het scherm stond; is er intussen een ander oordeel, dan gaat het niet door. Nadeel: de reden is vrije tekst en kan iets over de inwoner zeggen ([Q] P5 van inkomen). Voor de Wmo: de
+  aanvulling van 2026-12-28 hieronder.
 - Omkeerbaarheid: het ontwerp is te veranderen; een uitgevoerde vernietiging niet. Voor gebruik met echte gegevens bevestigen een archivaris (A1, A2, A5, A6), een jurist (A4) en een privacyfunctionaris (P4).
 - Jeugd vernietigt nog niet.
+
+## Aanvulling 2026-12-28: het overzicht van uitgezonderde zaken bij de Wmo
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-28: "Ja graag" op het voorstel voor het overzicht, en "Ja, net als bij bijzondere bijstand" op de vraag of de
+  teamleider ook een andere laatste dag mag kiezen. De regel is R-035; GC-267 en GC-268.
+- Aanleiding: een uitgezonderde zaak was tot de einddatum nergens te zien, en een verkeerde einddatum was pas na die dag te herstellen.
+- Besluit: hetzelfde als bij bijzondere bijstand. Onder de lijst staat tot wanneer, waarom en wie het vastlegde, alleen van de eigen teams en met een auditregel per
+  zaak. Een andere einddatum is een nieuw oordeel met een eigen reden (optie 1A), en gaat alleen door als de uitzondering die op het scherm stond nog geldt.
+- Er is geen migratie en geen nieuw recht: de app-rol las `vernietigingsoordeel` en `medewerker` al.
+- Het overzicht volgt ook een peildatum, zoals de lijst (ADR-0015), en is dan alleen om te lezen.
+- Nadeel: de reden is vrije tekst en staat nu op een scherm. Wie eerder een reden schreef, kreeg niet de vraag om niets over de inwoner te schrijven; die staat er
+  nu bij. [Q] Mag de reden daar staan? Zie R-035.
+- Nadeel: met een latere einddatum blijft een zaak langer zonder dat ze eerst terugkomt op de lijst.
+- Omkeerbaarheid: hoog.

@@ -278,6 +278,13 @@ export interface ZaakOpDeVernietigingslijst extends BewaringVanDeZaak {
 
 export type UitkomstOordeel = 'vastgelegd' | 'geweigerd';
 
+/** Een uitzondering van vernietigen zoals het overzicht van de teamleider haar toont (R-035, GC-267). */
+export interface UitzonderingVanDeZaak {
+  /** JJJJ-MM-DD. */
+  readonly totEnMet: string;
+  readonly reden: string;
+}
+
 /** De vaste zin in het portaal (R-034, ST8): hoe lang en op grond waarvan, en of er een datum bij staat. */
 export interface BewaartermijnVoorDeInwoner {
   readonly jaren: number;
@@ -590,6 +597,10 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract geefAkkoordOpVernietigen(zaak: string): Promise<UitkomstOordeel>;
   /** Uitzonderen met een reden en een einddatum (JJJJ-MM-DD); zonder reden weigert het platform (R-035). */
   abstract zonderUitVanVernietigen(zaak: string, reden: string | null, einddatum: string): Promise<UitkomstOordeel>;
+  /** Een andere einddatum voor een zaak die al is uitgezonderd, met een eigen reden (GC-268). */
+  abstract kiesAndereEinddatum(zaak: string, uitzondering: UitzonderingVanDeZaak): Promise<UitkomstOordeel>;
+  /** Zoals de zaak in het overzicht van uitgezonderde zaken staat, of null als ze er niet in staat. */
+  abstract uitzonderingVan(zaak: string): Promise<UitzonderingVanDeZaak | null>;
   /** De toewijzing opnieuw versturen vanuit de taak `retourbericht` bij de melding (R-033). */
   abstract verstuurToewijzingOpnieuw(melding: string, taak: string): Promise<UitkomstOpnieuwVersturen>;
 }

@@ -2,6 +2,7 @@ import {
   type Beheerweigering,
   type BewaringVanDeZaak,
   type UitkomstOordeel,
+  type UitzonderingVanDeZaak,
   type ZaakOpDeVernietigingslijst,
   type AfgerondeZaak,
   type BesluitInDeLijst,
@@ -93,6 +94,14 @@ const bewaringUit = (b: BewaringVanDeApi): BewaringVanDeZaak => ({
   laatsteWijziging: b.laatsteWijziging,
   vroegsteDagVanVernietigen: b.vroegsteDagVanVernietigen,
 });
+
+/** Wat de driver leest van `GET /vernietigingslijst/uitgezonderd` (R-035, GC-267). */
+interface UitgezonderdeZaakVanDeApi {
+  zaak: string;
+  uitgezonderdTotEnMet: string;
+  reden: string;
+  uitzondering: number;
+}
 
 /** Wat de driver leest van `GET /meldingen/:id/beschikking` als er een aanvraag is. */
 interface BeschikkingVanDeApi {
@@ -1064,10 +1073,31 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     throw new Error(`POST /vernietigingslijst/:zaak/akkoord: onverwacht ${antwoord.status}`);
   }
 
-  async zonderUitVanVernietigen(zaak: string, reden: string | null, einddatum: string): Promise<UitkomstOordeel> {
+  zonderUitVanVernietigen(zaak: string, reden: string | null, einddatum: string): Promise<UitkomstOordeel> {
+    return this.#zonderUit(zaak, reden, einddatum);
+  }
+
+  async kiesAndereEinddatum(zaak: string, { totEnMet, reden }: UitzonderingVanDeZaak): Promise<UitkomstOordeel> {
+    return this.#zonderUit(zaak, reden, totEnMet, (await this.#uitgezonderd(zaak))?.uitzondering);
+  }
+
+  async uitzonderingVan(zaak: string): Promise<UitzonderingVanDeZaak | null> {
+    const uitgezonderd = await this.#uitgezonderd(zaak);
+    return uitgezonderd ? { totEnMet: uitgezonderd.uitgezonderdTotEnMet, reden: uitgezonderd.reden } : null;
+  }
+
+  async #uitgezonderd(zaak: string): Promise<UitgezonderdeZaakVanDeApi | undefined> {
+    const antwoord = await this.#vraag('/vernietigingslijst/uitgezonderd');
+    if (antwoord.status !== 200) throw new Error(`GET /vernietigingslijst/uitgezonderd: onverwacht ${antwoord.status}`);
+    const { zaken } = (await antwoord.json()) as { zaken: UitgezonderdeZaakVanDeApi[] };
+    return zaken.find((z) => z.zaak === zaak);
+  }
+
+  async #zonderUit(zaak: string, reden: string | null, einddatum: string, vervangt?: number): Promise<UitkomstOordeel> {
     const antwoord = await this.#vraag(`/vernietigingslijst/${encodeURIComponent(zaak)}/uitzonderen`, 'POST', {
       ...(reden === null ? {} : { reden }),
       einddatum,
+      ...(vervangt === undefined ? {} : { vervangt }),
     });
     if (antwoord.status === 200) return 'vastgelegd';
     // 422: zonder reden of zonder einddatum in de toekomst; verder zoals akkoord.

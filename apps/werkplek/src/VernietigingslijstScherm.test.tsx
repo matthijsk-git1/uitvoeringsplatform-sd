@@ -4,6 +4,7 @@ import { App } from './App';
 import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import { consulent, teamleider } from './voorbeelden/ik';
+import { geenUitgezonderd, tweeUitgezonderd } from './voorbeelden/uitgezonderdezaken';
 import { beideAkkoord, leeg, naUitzonderen, tweeZaken } from './voorbeelden/vernietigingslijst';
 
 // De vernietigingslijst (R-035, ADR-0041) op `/vernietigingslijst`, in elke toestand.
@@ -11,6 +12,7 @@ import { beideAkkoord, leeg, naUitzonderen, tweeZaken } from './voorbeelden/vern
 const bff = gebruikNepBff();
 
 const LIJST = 'GET /api/vernietigingslijst';
+const UITGEZONDERD = 'GET /api/vernietigingslijst/uitgezonderd';
 const AKKOORD = 'POST /api/vernietigingslijst/M-4/akkoord';
 const UITZONDEREN = 'POST /api/vernietigingslijst/M-4/uitzonderen';
 
@@ -45,6 +47,7 @@ const verstuur = async () => fireEvent.click(await knop('Zaak uitzonderen'));
 beforeEach(() => {
   bff.ingelogd(teamleider);
   bff.routes[LIJST] = ok(tweeZaken);
+  bff.routes[UITGEZONDERD] = ok(geenUitgezonderd);
 });
 
 describe('de vernietigingslijst (ingelogd als teamleider)', () => {
@@ -198,7 +201,7 @@ describe('uitzonderen', () => {
     expect(wijzigend()[0]?.body).toEqual({ reden: 'Er loopt een bezwaar.', einddatum: '2027-06-30' });
     expect(wijzigend()[0]?.headers.get('X-Werkplek')).toBe('1');
     await waitFor(async () => expect((await rijen()).map((r) => r[0])).toEqual(['2026-000009']));
-    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /uitzonderen van vernietigen$/ })).toBeNull();
   });
 
   it('zonder reden en zonder einddatum: de fout bij elk veld, en geen verzoek', async () => {
@@ -244,7 +247,7 @@ describe('uitzonderen', () => {
     await waitFor(() =>
       expect(status()).toBe('Zaak 2026-000004 staat niet meer op de vernietigingslijst. Er is niets vastgelegd.'),
     );
-    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /uitzonderen van vernietigen$/ })).toBeNull();
   });
 
   it('even bezet (503): het formulier blijft open met de invoer', async () => {
@@ -292,7 +295,141 @@ describe('uitzonderen', () => {
     fireEvent.click(await knop('Uitzonderen: zaak 2026-000004 nog niet vernietigen'));
     fireEvent.click(await knop('Annuleren'));
 
-    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /uitzonderen van vernietigen$/ })).toBeNull();
+    expect(wijzigend()).toHaveLength(0);
+  });
+});
+
+describe('de uitgezonderde zaken (GC-267 en GC-268)', () => {
+  const WIJZIGEN = 'POST /api/vernietigingslijst/M-5/uitzonderen';
+  const KNOP = 'Andere einddatum kiezen voor zaak 2026-000005';
+  const overzicht = () => screen.findByRole('table', { name: /^Uitgezonderd van vernietigen/ });
+  const opgehaald = (pad: string) => bff.verzoeken.filter((v) => v.methode === 'GET' && v.pad === pad).length;
+
+  beforeEach(() => {
+    bff.routes[UITGEZONDERD] = ok(tweeUitgezonderd);
+  });
+
+  it('toont tot wanneer, waarom en wie het vastlegde, zonder link naar de zaak', async () => {
+    open();
+
+    const cellen = within(await overzicht())
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => within(r).getAllByRole('cell').map(celtekst));
+    expect(cellen).toEqual([
+      [
+        '2026-000005Laatste wijziging 21 december 2026',
+        '30 juni 2042',
+        'Er loopt nog een klacht over de behandeling. Die is naar verwachting in juni klaar.',
+        'Tara Synthetisch6 januari 2042',
+        'Andere einddatum',
+      ],
+      [
+        '2026-000002Laatste wijziging 15 december 2026',
+        '31 januari 2043',
+        'Nodig voor een onderzoek van de rekenkamer.',
+        'Naam onbekend17 december 2041',
+        'Andere einddatum',
+      ],
+    ]);
+    expect(within(await overzicht()).queryAllByRole('link')).toEqual([]);
+  });
+
+  it('zegt het als er geen is, ook als de lijst erboven leeg is', async () => {
+    bff.routes[LIJST] = ok(leeg);
+    bff.routes[UITGEZONDERD] = ok(geenUitgezonderd);
+    open();
+
+    expect(await screen.findByText('Er is geen zaak van jouw teams uitgezonderd.')).toBeDefined();
+  });
+
+  it('een storing in het overzicht laat de lijst staan', async () => {
+    bff.routes[UITGEZONDERD] = () => ({ status: 500 });
+    open();
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/uitgezonderde zaken konden niet/);
+    expect(await rijen()).toHaveLength(2);
+  });
+
+  it('met een peildatum: het overzicht van die dag, zonder knoppen', async () => {
+    open('?peildatum=2042-03-02');
+
+    await overzicht();
+    expect(opgehaald('/api/vernietigingslijst/uitgezonderd?peildatum=2042-03-02')).toBe(1);
+    expect(screen.queryByRole('button', { name: /einddatum/ })).toBeNull();
+  });
+
+  it('na het uitzonderen komt ook het overzicht opnieuw op, na een akkoord niet', async () => {
+    bff.routes[AKKOORD] = ok(beideAkkoord.zaken[0]);
+    bff.routes[UITZONDEREN] = ok({ zaak: 'M-4', uitgezonderdTotEnMet: '2042-06-30' });
+    open();
+
+    fireEvent.click(await knop('Akkoord op het vernietigen van zaak 2026-000004'));
+    await waitFor(() => expect(opgehaald('/api/vernietigingslijst')).toBe(2));
+    expect(opgehaald('/api/vernietigingslijst/uitgezonderd')).toBe(1);
+    await waitFor(async () =>
+      expect((await knop(/^Uitzonderen: zaak 2026-000004/)).getAttribute('aria-disabled')).not.toBe('true'),
+    );
+    await vulUitzonderingIn('Er loopt een klacht.', '2042-06-30');
+    await verstuur();
+    await waitFor(() => expect(opgehaald('/api/vernietigingslijst/uitgezonderd')).toBe(2));
+  });
+
+  it('wijzigt de einddatum met een eigen reden, en noemt de uitzondering die er stond', async () => {
+    bff.routes[WIJZIGEN] = ok({ zaak: 'M-5', uitgezonderdTotEnMet: '2042-04-30' });
+    open();
+
+    fireEvent.click(await knop(KNOP));
+    const dag = screen.getByLabelText(/^Einddatum/) as HTMLInputElement;
+    expect(dag.value).toBe('2042-06-30');
+    fireEvent.click(await knop('Einddatum wijzigen'));
+    expect(await screen.findByText('Vul een reden in.')).toBeDefined();
+    expect(wijzigend()).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText(/^Reden/), { target: { value: 'De klacht is bijna klaar.' } });
+    fireEvent.change(dag, { target: { value: '2042-04-30' } });
+    fireEvent.click(await knop('Einddatum wijzigen'));
+
+    await waitFor(() =>
+      expect(status()).toBe('Zaak 2026-000005 is uitgezonderd van vernietigen tot en met 30 april 2042.'),
+    );
+    expect(wijzigend().map((v) => v.body)).toEqual([
+      { reden: 'De klacht is bijna klaar.', einddatum: '2042-04-30', vervangt: 12 },
+    ]);
+    await waitFor(() => expect(opgehaald('/api/vernietigingslijst/uitgezonderd')).toBe(2));
+    // De lijst erboven verandert niet; opnieuw ophalen geeft alleen auditregels.
+    expect(opgehaald('/api/vernietigingslijst')).toBe(1);
+    expect(screen.queryByLabelText(/^Reden/)).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('status'));
+  });
+
+  it('wijzigde een ander haar intussen (409), dan zegt het scherm dat en komen beide opnieuw op', async () => {
+    bff.routes[WIJZIGEN] = () => ({ status: 409, lichaam: { reden: 'uitzondering geldt niet meer' } });
+    open();
+
+    fireEvent.click(await knop(KNOP));
+    fireEvent.change(screen.getByLabelText(/^Reden/), { target: { value: 'De klacht is bijna klaar.' } });
+    fireEvent.click(await knop('Einddatum wijzigen'));
+
+    await waitFor(() =>
+      expect(status()).toBe(
+        'De uitzondering van zaak 2026-000005 is intussen gewijzigd of voorbij. Er is niets vastgelegd.',
+      ),
+    );
+    await waitFor(() => expect(opgehaald('/api/vernietigingslijst')).toBe(2));
+    expect(opgehaald('/api/vernietigingslijst/uitgezonderd')).toBe(2);
+  });
+
+  it('één formulier tegelijk; annuleren zet de focus terug op de knop', async () => {
+    open();
+
+    fireEvent.click(await knop('Uitzonderen: zaak 2026-000004 nog niet vernietigen'));
+    fireEvent.click(await knop(KNOP));
+    expect(screen.getAllByLabelText(/^Reden/)).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Zaak uitzonderen' })).toBeNull();
+    fireEvent.click(await knop('Annuleren'));
+
+    await waitFor(async () => expect(document.activeElement).toBe(await knop(KNOP)));
     expect(wijzigend()).toHaveLength(0);
   });
 });

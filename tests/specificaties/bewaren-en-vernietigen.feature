@@ -3,7 +3,8 @@
 # Bron: docs/context/archief/regels.md (R-034, R-035, R-036), met daarin B-001 art. 5.3.4 lid 1, B-022 art. 5.3,
 #   B-038 art. 2.5 en 4.2, B-039 art. 4.1 en B-052 (8.1.1) [F]; de besluiten ST1 tot en met ST8 in
 #   docs/ontwerp/plan-stap-10.md [P]. ADR-0040 en ADR-0041 (besloten 2026-12-20).
-# Golden cases: GC-172 tot en met GC-191 in docs/context/archief/golden-cases/. Elk scenario noemt de zijne.
+# Op 2026-12-28 kwam het overzicht van uitgezonderde zaken erbij (geschreven door Claude Code; de merge door Matthijs is de goedkeuring).
+# Golden cases: GC-172 tot en met GC-191, GC-267 en GC-268 in docs/context/archief/golden-cases/. Elk scenario noemt de zijne.
 # Vijftien jaar wachten kan een test niet. Een zaak "van zestien jaar geleden" is een testgegeven via de database:
 #   een afgeronde zaak met een toekenning, met alle datums en auditregels zoveel jaar terug. De lijst en het
 #   vernietigen rekenen met de echte klok (R-036). De cliënt van zo'n zaak is een synthetische persoon zonder BSN,
@@ -14,7 +15,8 @@
 #   zonder zou het elke zaak met akkoord in de gedeelde database vernietigen (LES-0011). Dat kan alleen waar het
 #   commando naast de specificaties staat (de job omgeving); in het cluster vernietigt pnpm cluster:oefen-herstel.
 # Via de browser (ADR-0006) [P]: "Een melding die nog loopt, heeft geen categorie" (werkplek), "De inwoner ziet hoe
-#   lang de gemeente bewaart" (portaal) en "De teamleider geeft akkoord" (werkplek). De andere alleen via de API: het
+#   lang de gemeente bewaart" (portaal), "De teamleider geeft akkoord" en "De teamleider ziet wat is uitgezonderd en
+#   kiest een andere einddatum" (werkplek). De andere alleen via de API: het
 #   commando, de verklaring en de audittrail hebben geen scherm, en elk scenario via de browser kost de job omgeving
 #   ongeveer een minuut (ADR-0021); de redenen per scenario staan in tests/scenarios.ts.
 # De testgebruikers zijn gedeeld (LES-0011): elk scenario toetst alleen bij zijn eigen zaak.
@@ -116,6 +118,16 @@ Functionaliteit: Bewaren en vernietigen
     Dan wordt dat geweigerd
     Als "Tara" zaak "Z-1" uitzondert met een reden en een einddatum over een jaar
     Dan staat zaak "Z-1" niet meer op de vernietigingslijst van "Tara"
+
+  # R-035 [P]; B-020 art. 5 lid 1 onder e [F]: niet langer bewaren dan nodig, dus een einddatum en een reden. GC-267 en GC-268.
+  # Via de API en de werkplek.
+  Scenario: De teamleider ziet wat is uitgezonderd en kiest een andere einddatum
+    Gegeven een afgeronde zaak "Z-1" bij "Fatima" in "Team Archief" met de laatste wijziging zestien jaar geleden
+    Als "Tara" zaak "Z-1" uitzondert van vernietigen tot en met "2099-06-30" met de reden "Er loopt een klacht"
+    Dan staat zaak "Z-1" niet meer op de vernietigingslijst van "Tara"
+    En staat zaak "Z-1" bij "Tara" als uitgezonderd tot en met "2099-06-30" met de reden "Er loopt een klacht"
+    Als "Tara" voor de uitgezonderde zaak "Z-1" "2099-04-30" als einddatum kiest met de reden "De klacht is bijna klaar"
+    Dan staat zaak "Z-1" bij "Tara" als uitgezonderd tot en met "2099-04-30" met de reden "De klacht is bijna klaar"
 
   # --- Vernietigen (R-036) ------------------------------------------------------------
 

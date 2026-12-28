@@ -2323,6 +2323,19 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
   }
 }
 
+/** De zaak uit het verleden is uitgezonderd van vernietigen tot en met deze dag (GC-267), zonder dat een teamleider dat deed. */
+export async function zetUitzonderingVanDeZaakKlaarAlsTestgegeven(
+  gemeente: string,
+  zaak: string,
+  einddatum: string,
+): Promise<void> {
+  await sql`
+    insert into vernietigingsoordeel (zaak, oordeel, reden, einddatum, door, tijdstip, laatste_wijziging)
+    select m.id, 'uitzondering', 'Er loopt een klacht', ${einddatum}::date, 'u-testgegeven', now(), max(b.dagtekening)
+    from melding m join aanvraag a on a.melding = m.id join beschikking b on b.aanvraag = a.id
+    where m.id = ${zaak} group by m.id`.execute(alsBeheerder(gemeentecode(gemeente)));
+}
+
 /** Het gebouwde beheercommando dat vernietigt (ADR-0041, optie 6A): `pnpm build` gaat eraan vooraf. */
 const VERNIETIGER = fileURLToPath(new URL('../../../apps/api/dist/vernietiger/main.js', import.meta.url));
 

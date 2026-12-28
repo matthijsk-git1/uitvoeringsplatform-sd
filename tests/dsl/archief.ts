@@ -4,6 +4,7 @@ import {
   BeheerTestgegevens,
   type BewaartermijnVoorDeInwoner,
   GebruikHetPortaal,
+  type UitzonderingVanDeZaak,
   type Vernietigingsrun,
   WerkMetHetPlatform,
   type ZaakOpDeVernietigingslijst,
@@ -125,6 +126,18 @@ export const ZonderUitVanVernietigen = (zaak: string) =>
     if (uitkomst !== 'vastgelegd') throw new Error(`${actor.name} kon ${zaak} niet uitzonderen`);
   });
 
+export const ZonderUitTotEnMet = (zaak: string, { totEnMet, reden }: UitzonderingVanDeZaak) =>
+  Interaction.where(`#actor zondert ${zaak} uit van vernietigen tot en met ${totEnMet}`, async (actor) => {
+    const uitkomst = await WerkMetHetPlatform.as(actor).zonderUitVanVernietigen(nummerVan(zaak), reden, totEnMet);
+    if (uitkomst !== 'vastgelegd') throw new Error(`${actor.name} kon ${zaak} niet uitzonderen`);
+  });
+
+export const KiesEenAndereEinddatum = (zaak: string, uitzondering: UitzonderingVanDeZaak) =>
+  Interaction.where(`#actor kiest een andere einddatum voor de uitgezonderde zaak ${zaak}`, async (actor) => {
+    const uitkomst = await WerkMetHetPlatform.as(actor).kiesAndereEinddatum(nummerVan(zaak), uitzondering);
+    if (uitkomst !== 'vastgelegd') throw new Error(`${actor.name} kon voor ${zaak} geen andere einddatum kiezen`);
+  });
+
 export const LeesDeBewaartermijnBijDeZaakVan = (inwoner: string) =>
   Interaction.where(`#actor leest bij de eigen zaak hoe lang de gemeente bewaart`, async (actor) => {
     gelezen.set(actor.name, await GebruikHetPortaal.as(actor).bewaartermijnBij(meldingVan(inwoner)));
@@ -143,6 +156,12 @@ export const OpDeVernietigingslijst = (zaak: string) =>
 export const StaatOpDeVernietigingslijst = (zaak: string) =>
   Question.about(`of ${zaak} op de vernietigingslijst staat`, async (actor) =>
     Boolean(await OpDeVernietigingslijst(zaak).answeredBy(actor)),
+  );
+
+/** De einddatum en de reden in het overzicht van uitgezonderde zaken; null als de zaak er niet in staat. */
+export const DeUitzonderingVan = (zaak: string) =>
+  Question.about(`de uitzondering van ${zaak}`, (actor) =>
+    WerkMetHetPlatform.as(actor).uitzonderingVan(nummerVan(zaak)),
   );
 
 export const GelezenBewaartermijn = () =>

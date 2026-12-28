@@ -47,19 +47,23 @@ describe('het aanbod van een gemeente', () => {
       '/beheer/inrichting',
     );
     expect(screen.getByText('Doel: inrichting beheren.', { exact: false })).toBeTruthy();
-    expect(rijen('Voorzieningen van de Wmo').map((r) => r.slice(0, 5))).toEqual([
+    expect(rijen('Voorzieningen van de Wmo').map((r) => r.slice(0, 3))).toEqual([
       [
         'begeleiding',
-        'Aanbieder Vlietdorp (synthetisch)',
-        '02 Begeleiding, code VB01',
+        'Aanbieder Vlietdorp (synthetisch), 02 Begeleiding, code VB01Vanaf 1 januari 2027: Zorg aan het Duin (synthetisch), 02 Begeleiding, code VB09',
         '30 juni 2027, dan stopt de aanbieder',
-        'Vanaf 1 januari 2027: Zorg aan het Duin (synthetisch), 02 Begeleiding, code VB09',
       ],
-      ['dagbesteding', 'Zorg aan het Duin (synthetisch)', '07 Dagbesteding, code VD07', '31 december 2026', 'Niets'],
+      ['dagbesteding', 'Zorg aan het Duin (synthetisch), 07 Dagbesteding, code VD07', '31 december 2026'],
     ]);
     expect(rijen('Aanbieders van ambulante jeugdhulp').map((r) => r.slice(0, 2))).toEqual([
       ['Aanbieder Vlietdorp (synthetisch)', 'VJ45'],
     ]);
+    // Elke kolom heeft een kop.
+    for (const tabel of screen.getAllByRole('table')) {
+      const [kop, eerste] = within(tabel).getAllByRole('row');
+      if (kop === undefined || eerste === undefined) throw new Error('een lege tabel');
+      expect(within(kop).getAllByRole('columnheader').length).toBe(within(eerste).getAllByRole('cell').length);
+    }
     expect(rijen('Aanbieders').map((r) => r[1])).toEqual(['00000014', '00000001']);
   });
 

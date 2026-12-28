@@ -20,7 +20,7 @@ import {
   voorVoorziening,
   wijzigingInWoorden,
 } from './aanbodhandelingen';
-import { type Aanbod, haalAanbod, type Voorziening } from './bff/aanbod';
+import { type Aanbod, haalAanbod, type Product, type Voorziening } from './bff/aanbod';
 import { BffFout } from './bff/basis';
 import { doorWie, type Handelprops, type Onderwerp, useBeheerhandeling } from './beheerhandeling';
 import { useFocusNa } from './focus-na';
@@ -79,8 +79,6 @@ export function BeheerAanbodScherm() {
   );
 }
 
-const GEEN_PRODUCT = 'Nog geen';
-
 /** De laatste dag van het product, of van de aanbieder als die eerder stopt. */
 function laatsteDagVan(aanbod: Aanbod, { nu }: Pick<Voorziening, 'nu'>): string {
   if (nu === null) return 'Geen';
@@ -91,19 +89,21 @@ function laatsteDagVan(aanbod: Aanbod, { nu }: Pick<Voorziening, 'nu'>): string 
   return nu.laatsteDag === null ? 'Geen' : datum(nu.laatsteDag);
 }
 
-function Gepland({
+/** Wat er nu geldt, met eronder wat er later ingaat. */
+function NuEnGepland({
+  nu,
   gepland,
   inWoorden,
-}: Pick<Voorziening, 'gepland'> & { inWoorden: (g: Voorziening['gepland'][number]) => string }) {
-  if (gepland.length === 0) return 'Niets';
+}: Pick<Voorziening, 'nu' | 'gepland'> & { inWoorden: (product: Product) => string }) {
   return (
-    <ul>
+    <>
+      {nu === null ? 'Nog geen' : inWoorden(nu)}
       {gepland.map((g) => (
-        <li key={g.ingangsdag}>
+        <div key={g.ingangsdag}>
           Vanaf {datum(g.ingangsdag)}: {inWoorden(g)}
-        </li>
+        </div>
       ))}
-    </ul>
+    </>
   );
 }
 
@@ -200,6 +200,7 @@ function Onderdelen({ aanbod, ...handel }: { aanbod: Aanbod } & Handelprops) {
     </>
   );
 
+  const levering = (p: Product) => `${aanbiedernaam(aanbod, p.aanbieder)}, ${productnaam(aanbod, p)}`;
   const nogNietVoorJeugd = aanbieders.filter((a) => jeugdproducten?.every((p) => p.aanbieder !== a.id));
   return (
     <>
@@ -208,26 +209,16 @@ function Onderdelen({ aanbod, ...handel }: { aanbod: Aanbod } & Handelprops) {
           'voorziening',
           'Voorzieningen van de Wmo',
           'Er zijn nog geen voorzieningen.',
-          [
-            { kop: 'Voorziening', smal: 'vrij' },
-            { kop: 'Aanbieder' },
-            { kop: 'Product' },
-            { kop: 'Laatste dag' },
-            { kop: 'Gepland' },
-          ],
+          [{ kop: 'Voorziening', smal: 'vrij' }, { kop: 'Aanbieder en product' }, { kop: 'Laatste dag' }],
           voorzieningen.map((v) => ({
             id: v.id,
             naam: v.naam,
             cellen: [
-              v.naam,
-              v.nu === null ? GEEN_PRODUCT : aanbiedernaam(aanbod, v.nu.aanbieder),
-              v.nu === null ? GEEN_PRODUCT : productnaam(aanbod, v.nu),
+              <span key="naam" className="uitvoeringsplatform-hele-woorden">
+                {v.naam}
+              </span>,
+              <NuEnGepland key="nu" nu={v.nu} gepland={v.gepland} inWoorden={levering} />,
               laatsteDagVan(aanbod, v),
-              <Gepland
-                key="gepland"
-                gepland={v.gepland}
-                inWoorden={(g) => `${aanbiedernaam(aanbod, g.aanbieder)}, ${productnaam(aanbod, g)}`}
-              />,
             ],
             handelingen: () => voorVoorziening(aanbod, v),
             toelichting: v.aangevraagd && (
@@ -248,15 +239,14 @@ function Onderdelen({ aanbod, ...handel }: { aanbod: Aanbod } & Handelprops) {
             'jeugd',
             'Aanbieders van ambulante jeugdhulp',
             'Er is nog geen aanbieder voor Jeugd.',
-            [{ kop: 'Aanbieder', smal: 'vrij' }, { kop: 'Productcode' }, { kop: 'Laatste dag' }, { kop: 'Gepland' }],
+            [{ kop: 'Aanbieder', smal: 'vrij' }, { kop: 'Productcode' }, { kop: 'Laatste dag' }],
             jeugdproducten.map((p) => ({
               id: p.aanbieder,
               naam: `Jeugdhulp van ${aanbiedernaam(aanbod, p.aanbieder)}`,
               cellen: [
                 aanbiedernaam(aanbod, p.aanbieder),
-                p.nu?.code ?? GEEN_PRODUCT,
+                <NuEnGepland key="nu" nu={p.nu} gepland={p.gepland} inWoorden={({ code }) => code} />,
                 laatsteDagVan(aanbod, p),
-                <Gepland key="gepland" gepland={p.gepland} inWoorden={(g) => `code ${g.code}`} />,
               ],
               handelingen: () => voorJeugdproduct(aanbod, p),
             })),

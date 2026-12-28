@@ -1,4 +1,5 @@
 import type { Betalingopslag } from './betalingopslag.js';
+import type { Vernietigingslijstopslag } from './vernietigingslijstopslag.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Herverdeelreden } from '../../herverdeling/domain/reden.js';
@@ -186,7 +187,7 @@ export interface ConsulentVanEenTeam {
   readonly naam: string | null;
 }
 
-export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag {
+export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag, Vernietigingslijstopslag {
   /**
    * De lock op het team, dezelfde als die van het beheer: een lidmaatschap eindigt niet terwijl iemand toewijst (ADR-0033; R-023, BH8). Altijd
    * vóór de lock op een aanvraag.

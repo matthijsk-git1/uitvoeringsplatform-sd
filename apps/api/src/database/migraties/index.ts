@@ -111,6 +111,7 @@ import * as m0109 from './0109-inkomensdossier-sluiten.js';
 import * as m0110 from './0110-bewaartermijn-inkomen.js';
 import * as m0111 from './0111-inkomensbedragen-bekijken.js';
 import * as m0112 from './0112-betaling-buiten-het-systeem.js';
+import * as m0113 from './0113-vernietigingslijst-inkomen.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -226,6 +227,7 @@ const alle: Record<string, Migration> = {
   '0110-bewaartermijn-inkomen': m0110,
   '0111-inkomensbedragen-bekijken': m0111,
   '0112-betaling-buiten-het-systeem': m0112,
+  '0113-vernietigingslijst-inkomen': m0113,
 };
 
 export const migraties: MigrationProvider = {

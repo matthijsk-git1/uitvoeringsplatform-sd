@@ -42,6 +42,14 @@ export const INKOMEN_DOELEN = [
       'De uitkeringsadministrateur geeft een betaalopdracht vrij, en ziet daarvan alleen de naam, het rekeningnummer, het bedrag en het kenmerk. Het systeem biedt haar daarna aan het financiële systeem aan.',
   },
   {
+    code: 'bewaartermijn inkomen bewaken',
+    domein: 'inkomen',
+    // [A] Een eigen lezing, zoals bij `bewaartermijn bewaken` van de Wmo (ADR-0041, optie 2A).
+    grondslag: 'B-022, art. 5.3; B-052, 8.1, 8.2 en 8.4.1',
+    omschrijving:
+      'De inkomensteamleider controleert welke gesloten dossiers van het eigen team weg mogen, zonder de inhoud.',
+  },
+  {
     code: 'berekeningen narekenen',
     domein: 'inkomen',
     grondslag: 'Eigen productregel (R-067 van inkomen; ADR-0048, derde aanvulling 2026-12-26)',
@@ -56,7 +64,7 @@ type InkomenDoel = (typeof INKOMEN_DOELEN)[number]['code'];
 export const INKOMEN_DOELEN_PER_ROL = {
   inwoner: ['bijstand aanvragen', 'bijstand zaak volgen'],
   inkomensconsulent: ['bijstand beoordelen'],
-  inkomensteamleider: ['inkomen werk verdelen'],
+  inkomensteamleider: ['inkomen werk verdelen', 'bewaartermijn inkomen bewaken'],
   inkomensbesluitvormer: ['inkomensbesluit nemen'],
   uitkeringsadministrateur: ['bijstand betalen'],
   systeem: ['berekeningen narekenen', 'bijstand betalen'],

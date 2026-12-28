@@ -103,6 +103,8 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   'inkomen werk verdelen': 'een aanvraag voor bijzondere bijstand aan een consulent toewijzen, zonder de inhoud',
   'inkomensbesluit nemen': 'een besluit over bijzondere bijstand nemen',
   'bijstand betalen': 'bijzondere bijstand betalen',
+  'bewaartermijn inkomen bewaken':
+    'nagaan of de bewaartermijn van een dossier bijzondere bijstand voorbij is, zonder de inhoud',
   'berekeningen narekenen': 'nagaan of een berekening van bijzondere bijstand nog klopt',
   // De doelen van beheer (R-023, ADR-0035, BH7). Voorstel van spoor 9; Matthijs stelt de teksten vast (WZ9). De
   // regels van `toegang inrichten` gaan over teams en medewerkers en zijn niet naar een inwoner te herleiden.

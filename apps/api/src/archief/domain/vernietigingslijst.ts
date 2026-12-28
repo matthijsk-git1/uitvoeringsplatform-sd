@@ -37,11 +37,11 @@ export type PlaatsOpDeLijst =
   | { readonly opDeLijst: false; readonly reden: NietOpDeLijst };
 
 /** Het laatste oordeel dat op de peildatum al bestond (ADR-0015), of null. */
-export function laatsteOordeel(
-  oordelen: readonly Vernietigingsoordeel[],
+export function laatsteOordeel<T extends Pick<Vernietigingsoordeel, 'volgnummer' | 'dag'>>(
+  oordelen: readonly T[],
   peildatum: Kalenderdatum,
-): Vernietigingsoordeel | null {
-  let laatste: Vernietigingsoordeel | null = null;
+): T | null {
+  let laatste: T | null = null;
   for (const oordeel of oordelen) {
     if (oordeel.dag > peildatum) continue;
     if (laatste === null || oordeel.volgnummer > laatste.volgnummer) laatste = oordeel;

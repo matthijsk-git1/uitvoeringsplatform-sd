@@ -1,3 +1,4 @@
+import type { Uitzonderingsfout } from '../../archief/domain/vernietigingslijst.js';
 import type { Verzenddagfout } from '../../kalender/domain/verzenddag.js';
 import type { Aanvulfout } from '../domain/aanvulling.js';
 import type { Beoordelingsfout } from '../domain/beoordeling.js';
@@ -38,7 +39,9 @@ export type Invoerreden =
   | 'betaald vóór het besluit'
   | 'rekeningnummer klopt niet'
   | 'rekeningnummer niet veranderd'
-  | 'rekeningnummer al geweigerd';
+  | 'rekeningnummer al geweigerd'
+  | 'bezwaar niet nagegaan'
+  | Uitzonderingsfout;
 
 /** Een invoerfout van de consulent; er is niets opgeslagen. */
 export class InkomensinvoerGeweigerd extends Error {
@@ -89,6 +92,8 @@ export type Standreden =
   | 'heeft al een betaling'
   | 'er staat nog iets open'
   | 'dossier al gesloten'
+  | 'niet op de lijst'
+  | 'al akkoord'
   | NietTeBerekenen['soort'];
 
 /** De aanvraag is niet, of niet meer, zoals het verzoek aanneemt; er is niets opgeslagen. */

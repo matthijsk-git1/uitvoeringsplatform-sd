@@ -48,6 +48,8 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     // Inkomen ook, met een vierde rol voor het betalen (R-072 van inkomen; AUD-104).
     ['inkomensconsulent', 'bijstand beoordelen'],
     ['inkomensteamleider', 'inkomen werk verdelen'],
+    // ADR-0041, aanvulling 2026-12-27 (R-073 van inkomen).
+    ['inkomensteamleider', 'bewaartermijn inkomen bewaken'],
     ['inkomensbesluitvormer', 'inkomensbesluit nemen'],
     ['uitkeringsadministrateur', 'bijstand betalen'],
     ['systeem', 'persoon koppelen'],
@@ -140,6 +142,10 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['inkomensconsulent', 'inkomensbesluit nemen'],
     ['inkomensconsulent', 'bijstand betalen'],
     ['inkomensteamleider', 'bijstand beoordelen'],
+    // Wie de Wmo leidt, ziet niet dat er een dossier van Inkomen is, en andersom.
+    ['teamleider', 'bewaartermijn inkomen bewaken'],
+    ['inkomensteamleider', 'bewaartermijn bewaken'],
+    ['inkomensconsulent', 'bewaartermijn inkomen bewaken'],
     ['inkomensbesluitvormer', 'bijstand beoordelen'],
     ['inkomensbesluitvormer', 'bijstand betalen'],
     ['uitkeringsadministrateur', 'bijstand beoordelen'],

@@ -127,6 +127,14 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
     veld: 'rekeningnummer',
     tekst: 'Een betaling naar dit rekeningnummer is geweigerd. Vraag de inwoner om een ander nummer.',
   },
+  // De vernietigingslijst (R-073).
+  'bezwaar niet nagegaan': {
+    veld: 'geenBezwaar',
+    tekst: 'Ga eerst na dat er geen bezwaar of beroep loopt, en vink dat aan.',
+  },
+  'reden ontbreekt': { veld: 'reden', tekst: 'Schrijf waarom het dossier langer moet blijven.' },
+  'einddatum ontbreekt': { veld: 'einddatum', tekst: 'Vul in tot en met welke dag het dossier blijft.' },
+  'einddatum niet in de toekomst': { veld: 'einddatum', tekst: 'Kies een dag na vandaag.' },
 };
 
 const STAND_PAST_NIET: Readonly<Record<string, string>> = {
@@ -190,6 +198,9 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'parameters ontbreken': 'Er ontbreken bedragen of regels van de gemeente. Reken opnieuw om te zien welke.',
   'eigen drempelbedrag te hoog': 'Het drempelbedrag van de gemeente klopt niet. Neem contact op met beheer.',
   'geen rekenregels': 'Voor deze maand zijn er geen rekenregels.',
+  'niet op de lijst':
+    'Dit dossier staat niet meer op de vernietigingslijst. Het is misschien weer opengegaan. Vernieuw de pagina.',
+  'al akkoord': 'Er is al akkoord gegeven op het vernietigen van dit dossier. Vernieuw de pagina.',
   'vermogen opnieuw vragen': 'De inwoner zag een andere vermogensgrens. Leg het vermogen opnieuw vast.',
 };
 

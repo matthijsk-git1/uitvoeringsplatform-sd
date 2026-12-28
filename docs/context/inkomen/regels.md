@@ -376,20 +376,20 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     opgeslagen, maar elke keer afgeleid, ook vóór het vernietigen [P] (A3).
   - Het dossier blijft in elk geval tot de termijn voor bezwaar tegen het laatste besluit voorbij is. Dat telt vooral bij de zes weken van een afgebroken aanvraag [P] (A4).
   - Na een `terugvordering` staat er dat een vordering het vernietigen tegenhoudt. Het systeem weet niet of de inwoner heeft betaald, want innen gebeurt in het financiële systeem [P] (A2).
-  - Het vernietigen zelf bestaat voor dit domein nog niet; dat is een later besluit (ADR-0050).
+  - Hoe een dossier na die dag weggaat, staat in R-073.
   - De termijn begint bij het sluiten, en na heropenen bij de laatste sluiting. Een terugvordering hoort bij de zaak [P] (A1, A2).
   - Staat er een maand na de laatste stap niets meer open, dan krijgt de consulent een taak om te sluiten [P] (A1). De laatste stap is de bekendmaking, de uitvoering van de betaling of het afhandelen
     van een taak, wat het laatst kwam.
   - De teksten van Wmo en Jeugd over bewaren gelden hier niet. Zonder categorie voor dit domein staat er `geen categorie`.
 - Open vragen: A1 (wanneer begint de termijn bij een eenmalige betaling), A2, A3, A4, A5, F8 (bewijs van een betaling buiten het systeem).
-- Concept-cases: V-I15, V-I29.
+- Concept-cases: V-I15, V-I29, V-I31.
 
 ## R-072 Wie een zaak ziet
 
 - Bron: B-073 art. 65 [F]: geheimhouding met een korte lijst uitzonderingen; Wmo en Jeugd staan daar niet bij. B-020 art. 5 [F]. ADR-0042 als voorbeeld; eigen rollen en
   een eigen databaserol: eigen productregel [P] (IB3, O4).
 - Regel:
-  - Vier rollen, elk met één doel: `inkomensconsulent` (`bijstand beoordelen`) en `inkomensteamleider` (`inkomen werk verdelen`) in een team; `inkomensbesluitvormer` (`inkomensbesluit nemen`) en
+  - Vier rollen, met eigen doelen: `inkomensconsulent` (`bijstand beoordelen`) en `inkomensteamleider` (`inkomen werk verdelen`, en `bewaartermijn inkomen bewaken` van R-073) in een team; `inkomensbesluitvormer` (`inkomensbesluit nemen`) en
     `uitkeringsadministrateur` (`bijstand betalen`) voor de hele gemeente, buiten de teams (akkoord van Matthijs op 2026-12-26; ADR-0042, aanvulling 2026-12-26).
   - Het systeem zelf heeft één doel, `berekeningen narekenen` (R-067), en geen toegang tot andere handelingen (akkoord van Matthijs op 2026-12-26).
   - Een medewerker ziet een zaak alleen met een rol van dit domein en een toewijzing. Een Wmo- of Jeugdrol geeft geen toegang, ook geen teken dát er een zaak is.
@@ -409,3 +409,25 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Het besluit van de Raad kan iets zeggen over de rechtszaak. Alleen de consulent en de besluitvormer van die zaak kunnen het openen.
 - Open vragen: P2, P3.
 - Concept-cases: V-I14, V-I22, V-I30.
+
+## R-073 Een dossier vernietigen
+
+- Bron: B-022 art. 5.3 [F]: vernietigen als de bewaartermijn voorbij is. B-038 art. 4.1 en 4.2 [F]: volgens een procesbeschrijving, en met een verklaring. B-052, resultaten 8.1, 8.2 en 8.4.1 [F].
+  B-020 art. 5 lid 1 onder e [F]: niet langer bewaren dan nodig. Wie controleert en hoe: eigen productregel [P], zoals R-035 en R-036 van archief; akkoord van Matthijs op 2026-12-27 (ADR-0041 en
+  ADR-0050, aanvulling van die dag).
+- Regel:
+  - Een gesloten dossier staat op de vernietigingslijst vanaf de dag na de vroegste dag van vernietigen (R-071). De lijst wordt elke keer afgeleid.
+  - De `inkomensteamleider` ziet de dossiers van het eigen team met vaste velden: het nummer, de categorie, de grondslag, de dag van sluiten, de vroegste dag en de stand (`wacht op controle` of
+    `akkoord`). Geen inwoner, consulent of bedrag. Elk getoond dossier geeft een auditregel, met het doel `bewaartermijn inkomen bewaken`.
+  - Per dossier geeft de teamleider **akkoord** of **zondert uit**.
+    - Akkoord kan alleen als de teamleider verklaart dat er geen bezwaar of beroep loopt. Het systeem weet dat zelf niet, want bezwaar zit niet in deze route [P] (A4).
+    - Uitzonderen vraagt een reden van hoogstens 500 tekens en een einddatum na vandaag. Tot en met die dag staat het dossier niet op de lijst; daarna wacht het weer op controle. Uitzonderen kan ook na een
+      akkoord, en trekt dat in.
+  - Een akkoord hoort bij één sluiting. Gaat het dossier daarna open (R-071), dan is het vervallen, ook als het dossier weer sluit. Een akkoord van vóór de vroegste dag telt niet: dat kan als de gemeente
+    de termijn daarna verlengt [P].
+  - Vorderde de gemeente iets terug, dan staat het dossier nooit op de lijst [P] (A2).
+  - Een oordeel verandert niet meer; een ander oordeel is een nieuwe rij, en het laatste telt. Het blijft bewaard als het dossier weg is.
+  - Met een akkoord gaat er niets weg: dat doet een commando van het beheer, dat alles opnieuw toetst. Dat commando is er voor dit domein nog niet; het volgt in de volgende stap (ADR-0041, aanvulling 2026-12-27).
+- Open vragen: A2, A4, A5, A6 (mag een betaling uit het betaaljournaal), P4 (draagkracht die een ander dossier nog gebruikt).
+- Concept-cases: V-I31.
+- Code: `apps/api/src/inkomen/domain/vernietigingslijst.ts`, `application/vernietigingslijst.ts` en `adapters/http/inkomen-vernietiging.controller.ts`; de tabel `inkomensvernietigingsoordeel` (migratie 0113).

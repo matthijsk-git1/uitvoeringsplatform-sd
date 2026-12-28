@@ -8,6 +8,11 @@ import type { Inkomenswerkopslag, Inkomenswerktransacties } from '../../applicat
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { ANTWOORDEN, type Antwoord } from '../../domain/beoordeling.js';
 import { leesInkomenscategorieen } from './bewaring-opslag.js';
+import {
+  leesGeslotenZaken,
+  leesVernietigingsoordelen,
+  schrijfVernietigingsoordeel,
+} from './vernietigingslijst-opslag.js';
 import { TOEVOEGINGSOORTEN } from '../../domain/raadsbesluit.js';
 import { INKOMEN_TEAMROLLEN } from '../../domain/inkomensteam.js';
 import {
@@ -183,6 +188,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
         .execute();
     },
     bewaarcategorieen: () => leesInkomenscategorieen(trx),
+    geslotenZakenVan: (teams) => leesGeslotenZaken(trx, 'a.team', teams),
+    geslotenZaak: async (aanvraag) => (await leesGeslotenZaken(trx, 'a.id', [aanvraag]))[0],
+    vernietigingsoordelen: (aanvragen) => leesVernietigingsoordelen(trx, aanvragen),
+    voegVernietigingsoordeelToe: (oordeel) => schrijfVernietigingsoordeel(trx, oordeel),
     voegToewijzingToe: async (toewijzing) => {
       await trx.insertInto('inkomenstoewijzing').values(toewijzing).execute();
     },

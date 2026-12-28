@@ -84,7 +84,7 @@ Voor gedeeld werk krijgen drie bestaande rollen iets kleins erbij, met een test 
 
 - `kennisgever_`: wie en wanneer bij een bericht van Inkomen, zonder inhoud. De mail zegt niet waar het over gaat. Gebouwd op 2026-12-26 met de view `inkomensbericht_voor_kennisgeving` (migratie 0091). [F]
 - `teambeheer_`: of een medewerker nog werk heeft in een inkomensteam. Het antwoord is ja of nee (ADR-0042, optie 4A). Gebouwd op 2026-12-26 met de view `inkomen_open_werk` (migratie 0092). [F]
-- `vernietiger_`: of Inkomen een persoon nog kent. Een inkomenszaak vernietigen is een later besluit.
+- `vernietiger_`: of Inkomen een persoon nog kent. Een inkomenszaak vernietigen is een later besluit (genomen op 2026-12-27, zie onderaan).
 
 ### Vrijgeven door een derde persoon
 
@@ -194,3 +194,13 @@ Akkoord van Matthijs op 2026-12-26.
 - [A] Postgres krijgt in het cluster hoogstens 768 MB geheugen in plaats van 512, want elke open verbinding is een eigen proces.
 - Wat we niet doen: een gedeelde pool voor postgres, zoals PgBouncer. Dat is een extra onderdeel om te beheren, en bij twee gemeenten is het niet nodig. [Q] Bij meer gemeenten wel; zie de open vraag in ADR-0012.
 - Terugdraaien is één regel per bestand, zodra het betaalproces niet meer draait.
+
+## Aanvulling 2026-12-27: vernietigen
+
+Akkoord van Matthijs op 2026-12-27, op het voorstel met zes keuzes (ADR-0041, aanvulling van dezelfde dag).
+
+- `inkomen_<gemeente>` leest de oordelen over vernietigen en voegt ze toe (migratie 0113). Verwijderen mag ze niets, en de API krijgt ook geen sleutel die de lock op een document omzeilt.
+- **`vernietiger_<gemeente>` gaat ook dossiers van Inkomen verwijderen**, met de stap die het commando bouwt. Ze mag dan verwijderen, en alleen lezen wat nodig is om een dossier te vinden en opnieuw te toetsen: geen naam,
+  bedrag, rekeningnummer of tekst.
+- Afgewezen: een eigen rol per domein. Eén rol kan nu in twee domeinen verwijderen, dat is het nadeel. Een tweede rol geeft per gemeente nog een wachtwoord en nog een commando, terwijl dezelfde beheerder ze start.
+- Er komt geen verbinding bij: het commando gebruikt er één, en draait alleen als iemand het start.

@@ -38,6 +38,8 @@ import { InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { centen } from '../../domain/centen.js';
 import { InkomenBetalingenController } from './inkomen-betalingen.controller.js';
+import { InkomensVernietigingslijst } from '../../application/vernietigingslijst.js';
+import { InkomenVernietigingController } from './inkomen-vernietiging.controller.js';
 import { InkomenWerkplekController } from './inkomen-werkplek.controller.js';
 
 // De routes van Inkomen in de werkplek over HTTP (R-072 van inkomen), met de echte guards en tokencontrole en de opslag in het geheugen. De negatieve
@@ -52,7 +54,7 @@ const transacties: Inkomenswerktransacties = { binnen: (gemeente, werk) => opsla
 const inhoud = new GeheugenInhoudsopslag();
 
 @Module({
-  controllers: [InkomenWerkplekController, InkomenBetalingenController],
+  controllers: [InkomenWerkplekController, InkomenBetalingenController, InkomenVernietigingController],
   providers: [
     { provide: BijstandBehandelen, useValue: new BijstandBehandelen(transacties, inhoud, () => NU) },
     { provide: InkomenswerkVerdelen, useValue: new InkomenswerkVerdelen(transacties, () => NU) },
@@ -63,6 +65,7 @@ const inhoud = new GeheugenInhoudsopslag();
     { provide: BijstandsbesluitVoorbereiden, useValue: new BijstandsbesluitVoorbereiden(transacties, () => NU) },
     { provide: BijstandVervolgen, useValue: new BijstandVervolgen(transacties, () => NU) },
     { provide: InkomensdossierSluiten, useValue: new InkomensdossierSluiten(transacties, () => NU) },
+    { provide: InkomensVernietigingslijst, useValue: new InkomensVernietigingslijst(transacties, () => NU) },
     { provide: VervolgbesluitVoorbereiden, useValue: new VervolgbesluitVoorbereiden(transacties, () => NU) },
     { provide: RekeningnummerWijzigen, useValue: new RekeningnummerWijzigen(transacties, () => NU, randomUUID) },
     {
@@ -431,6 +434,33 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       });
     }
     expect((await vraag(`/gesloten-dossiers/${zaaknummer}`, await token('u-wim', ['consulent']))).status).toBe(404);
+  });
+
+  it('R-073: de vernietigingslijst en een oordeel; een verzoek dat niet klopt geeft 400, zonder de waarde', async () => {
+    const pad = '/vernietigingslijst';
+    expect(await vraag(pad, await tessa())).toMatchObject({ status: 200, body: [] });
+    expect((await vraag(pad, undefined)).status).toBe(401);
+    for (const rollen of [['teamleider'], ['inkomensconsulent'], ['uitkeringsadministrateur']]) {
+      expect((await vraag(pad, await token('u-tessa', rollen))).status).toBe(403);
+    }
+    const uitzondering = { reden: 'Synthetisch', einddatum: '2027-12-31' };
+    for (const [oordeel, body] of [
+      ['akkoord', { geenBezwaar: true }],
+      ['uitzonderen', uitzondering],
+    ] as const) {
+      expect(await vraag(`${pad}/IA-1/${oordeel}`, await tessa(), body)).toMatchObject({
+        status: 409,
+        body: { reden: 'niet op de lijst' },
+      });
+      for (const bearer of [await ivo(), await token('u-tessa', ['teamleider'])]) {
+        expect((await vraag(`${pad}/IA-1/${oordeel}`, bearer, body)).status).toBe(404);
+      }
+      const fout = await vraag(`${pad}/IA-1/${oordeel}`, await tessa(), { ...body, opmerking: 'Belde' });
+      expect(fout.status).toBe(400);
+      expect(JSON.stringify(fout.body)).not.toContain('Belde');
+    }
+    const geenDag = { ...uitzondering, einddatum: '2027-02-30' };
+    expect((await vraag(`${pad}/IA-1/uitzonderen`, await tessa(), geenDag)).status).toBe(400);
   });
 
   it.each([

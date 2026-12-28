@@ -22,7 +22,7 @@ import { leesRekeningnummer, type Rekeningnummer } from '../domain/rekeningnumme
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Inkomenscategorie } from '../domain/bewaring.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
-import type { Ondertekening } from '../domain/inkomensbesluit.js';
+import { isVervolgkern, type Ondertekening } from '../domain/inkomensbesluit.js';
 import type { VastgelegdFeit } from '../domain/inkomensfeit.js';
 import { rij, VLIETDORP } from '../domain/parameters.testhulp.js';
 import type { Parameterrij } from '../domain/parameters.js';
@@ -54,6 +54,7 @@ import type {
   NieuweToewijzing,
   Vastgelegd,
 } from './inkomenswerkopslag.js';
+import type { GeslotenZaak, NieuwInkomensoordeel } from './vernietigingslijstopslag.js';
 
 const RAAD: Inkomensdocumentsoort = 'besluit van de Raad';
 
@@ -98,6 +99,8 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   afhandelingen: (Vastgelegd & { feit: number; toelichting: string })[] = [];
   sluitingen: NieuweSluiting[] = [];
   bewaarcategorieen: Inkomenscategorie[] = [];
+  /** Op volgorde van vastleggen. */
+  vernietigingsoordelen: NieuwInkomensoordeel[] = [];
   meldingen: (EerdereMelding & { aanvraag: string; volgnummer: number })[] = [];
   beoordelingen: { aanvraag: string; versie: number; beoordeling: Beoordeling; tijdstip: string; actor: string }[] = [];
   berekeningen: (BewaardeBerekening & { aanvraag: string; actor: string })[] = [];
@@ -162,6 +165,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       meldingen: [...this.meldingen],
       afhandelingen: [...this.afhandelingen],
       sluitingen: [...this.sluitingen],
+      vernietigingsoordelen: [...this.vernietigingsoordelen],
       beoordelingen: [...this.beoordelingen],
       berekeningen: [...this.berekeningen],
       concepten: [...this.concepten],
@@ -294,6 +298,16 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
     return past ? tijdstip : null;
   }
 
+  #geslotenZaak({ id, zaaknummer }: Inkomensaanvraag): readonly GeslotenZaak[] {
+    const geslotenOp = this.#geslotenOp(id);
+    const besluiten = this.besluiten.filter((b) => b.aanvraag === id).map((b) => b.besluit.kern);
+    const [eerste] = besluiten;
+    if (geslotenOp === null || eerste === undefined || isVervolgkern(eerste)) return [];
+    const teruggevorderd = besluiten.some((kern) => kern.soort === 'terugvordering');
+    const bezwaarTot = this.bekendmakingen.filter((b) => b.aanvraag === id).at(-1)?.bezwaarTot ?? null;
+    return [{ id, zaaknummer, geslotenOp, eersteBesluit: eerste.soort, teruggevorderd, bezwaarTot }];
+  }
+
   #opslag(gemeente: GemeenteId): Inkomenswerkopslag {
     const sloten = new Set<string>();
     const vergrendel = async (slot: string) => {
@@ -355,6 +369,27 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
         ),
       heeftOpenMail: async (aanvraag) => this.openBerichten.some((b) => b.aanvraag === aanvraag),
       bewaarcategorieen: async () => this.bewaarcategorieen,
+      geslotenZakenVan: async (ids) =>
+        alles()
+          .filter((a) => ids.includes(a.team))
+          .flatMap((a) => this.#geslotenZaak(a)),
+      geslotenZaak: async (id) =>
+        alles()
+          .filter((a) => a.id === id)
+          .flatMap((a) => this.#geslotenZaak(a))[0],
+      vernietigingsoordelen: async (ids) =>
+        new Map(
+          ids.map((id) => [
+            id,
+            this.vernietigingsoordelen.flatMap((o, i) =>
+              o.aanvraag === id ? [{ ...o, volgnummer: i + 1, dag: dagInNederland(o.tijdstip) }] : [],
+            ),
+          ]),
+        ),
+      voegVernietigingsoordeelToe: async (oordeel) => {
+        eis(oordeel.aanvraag);
+        this.vernietigingsoordelen.push(oordeel);
+      },
       voegSluitingToe: async (sluiting) => {
         eis(sluiting.aanvraag);
         this.sluitingen.push(sluiting);

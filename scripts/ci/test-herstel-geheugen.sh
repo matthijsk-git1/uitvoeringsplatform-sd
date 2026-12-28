@@ -18,48 +18,21 @@ cd "$(dirname "$0")/../.."
 aantal="${1:-500000}"
 [[ "$aantal" =~ ^[0-9]+$ ]] || proef_fout "geen aantal: $aantal"
 [ -f apps/api/dist/database/herstel-cli.js ] || proef_fout "geen apps/api/dist/database/herstel-cli.js; eerst pnpm build"
-limiet=$(sed -n '/limits:/,/memory:/s/^ *memory: \([0-9]*\)Mi$/\1/p' infra/k8s/base/platform/migratie.yaml)
-[[ "$limiet" =~ ^[0-9]+$ ]] || proef_fout "geen geheugenlimiet in MiB in infra/k8s/base/platform/migratie.yaml"
 
 # Altijd een eigen wegwerp-postgres, ook als DB_HOST gezet is.
 unset DB_HOST PG_COMMANDO
 proef_wegwerp_postgres
 map="$proef_map/toets"
 mkdir "$map"
-cgroup=""
 opruimen() {
   proef_ruim_gemeente_op
   proef_wegwerp_stop
-  [ -z "$cgroup" ] || rmdir "$cgroup" 2>/dev/null || true
+  proef_limiet_weg
 }
 trap opruimen EXIT
 
-# Hoe de limiet afgedwongen wordt: een eigen cgroup (v1, als root), systemd-run (cgroup v2, met sudo zonder wachtwoord), of niet.
-node=$(command -v node)
-systemd_limiet=(sudo -n --preserve-env systemd-run --quiet --scope --uid="$(id -u)" --gid="$(id -g)"
-  -p "MemoryMax=${limiet}M" -p MemorySwapMax=0 --)
-if [ "$(id -u)" = 0 ] && [ -f /sys/fs/cgroup/memory/memory.limit_in_bytes ] &&
-  mkdir "/sys/fs/cgroup/memory/herstel-proef-$$" 2>/dev/null; then
-  cgroup="/sys/fs/cgroup/memory/herstel-proef-$$"
-  echo $((limiet * 1024 * 1024)) >"$cgroup/memory.limit_in_bytes"
-  afdwingen="cgroup v1"
-elif [ -f /sys/fs/cgroup/cgroup.controllers ] && "${systemd_limiet[@]}" true 2>/dev/null; then
-  afdwingen="systemd-run"
-else
-  [ -z "${CI:-}" ] || proef_fout "geen manier om de geheugenlimiet af te dwingen; in CI is dat verplicht"
-  afdwingen="niet, alleen gemeten"
-fi
-
-# herstel-cli onder de limiet. Zet het piekgebruik van het proces (KiB) als laatste regel in de uitvoer.
-piek_js="data:text/javascript,process.on('exit',()=>process.stdout.write('piek '+process.resourceUsage().maxRSS+'\n'))"
-herstel_cli() { # bestand met de SQL
-  local commando=("$node" "--import=$piek_js" apps/api/dist/database/herstel-cli.js "$proef_gemeente" groot.dump)
-  case "$afdwingen" in
-    "cgroup v1") bash -c 'echo $$ >"$1/cgroup.procs"; exec "${@:2}"' _ "$cgroup" "${commando[@]}" <"$1" ;;
-    systemd-run) "${systemd_limiet[@]}" "${commando[@]}" <"$1" ;;
-    *) "${commando[@]}" <"$1" ;;
-  esac
-}
+proef_geheugenlimiet
+herstel_cli() { proef_herstel_onder_limiet groot.dump <"$1"; } # bestand met de SQL
 
 fouten=0
 geval() { # omschrijving, uitkomst, verwacht
@@ -100,7 +73,7 @@ max_voor=$(sql_proef "select max(id) from audit")
 audit_voor=$(audit_tot "$max_voor")
 hele_stand >"$map/voor"
 echo "$aantal auditregels, dump $(($(wc -c <"$map/groot.dump") / 1048576)) MiB, SQL $(($(wc -c <"$map/groot.sql") / 1048576)) MiB;" \
-  "limiet $limiet MiB, afgedwongen: $afdwingen"
+  "limiet $proef_limiet MiB, afgedwongen: $proef_afdwingen"
 
 onveranderd() { # omschrijving
   hele_stand >"$map/na"
@@ -159,10 +132,10 @@ for keer in "na de fouten opnieuw" "nog een keer"; do
   duur=$(($(date +%s) - begin))
   piek=$(sed -n 's/^piek //p' "$map/uit")
   piek=$((${piek:-0} / 1024)) # geen regel: het proces is gestopt op de limiet
-  echo "$keer: $aantal auditregels, piek $piek MiB van $limiet MiB, $duur seconden, exit $status"
+  echo "$keer: $aantal auditregels, piek $piek MiB van $proef_limiet MiB, $duur seconden, exit $status"
   geval "$keer: het herstel slaagt" "$status $(grep -cx "$proef_gemeente: herstel klaar" "$map/uit")" "0 1"
   [ "$status" = 0 ] || sed 's/^/   /' "$map/uit" | cut -c1-300
-  geval "$keer: het piekgebruik past in de limiet" "$([ "$piek" -gt 0 ] && [ "$piek" -lt "$limiet" ] && echo ja)" ja
+  geval "$keer: het piekgebruik past in de limiet" "$([ "$piek" -gt 0 ] && [ "$piek" -lt "$proef_limiet" ] && echo ja)" ja
   geval "$keer: elke auditregel van ervoor staat er, met dezelfde inhoud en volgorde" "$(audit_tot "$max_voor")" "$audit_voor"
 done
 geval "de auditregels van na de back-up staan er nog" "$(sql_proef "select count(*) from audit where actor like 'erna-%'")" 2500
@@ -174,4 +147,4 @@ hele_stand >"$map/na"
 geval "elke andere tabel, elke andere reeks en het schema zijn zoals in de back-up" \
   "$(diff <(grep -Ev '^(audit|betaalstop )' "$map/voor") <(grep -Ev '^(audit|betaalstop )' "$map/na") | head -5)" ""
 [ "$fouten" = 0 ] || exit 1
-echo "Een herstel met $aantal auditregels past in $limiet MiB, en een fout onderweg verandert niets."
+echo "Een herstel met $aantal auditregels past in $proef_limiet MiB, en een fout onderweg verandert niets."

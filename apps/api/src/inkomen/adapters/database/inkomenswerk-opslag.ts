@@ -10,6 +10,7 @@ import { ANTWOORDEN, type Antwoord } from '../../domain/beoordeling.js';
 import { leesInkomenscategorieen } from './bewaring-opslag.js';
 import {
   leesGeslotenZaken,
+  leesUitzonderingen,
   leesVernietigingsoordelen,
   schrijfVernietigingsoordeel,
 } from './vernietigingslijst-opslag.js';
@@ -193,6 +194,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     geslotenZakenVan: (teams) => leesGeslotenZaken(trx, 'a.team', teams),
     geslotenZaak: async (aanvraag) => (await leesGeslotenZaken(trx, 'a.id', [aanvraag]))[0],
     vernietigingsoordelen: (aanvragen) => leesVernietigingsoordelen(trx, aanvragen),
+    uitzonderingen: (volgnummers) => leesUitzonderingen(trx, volgnummers),
     voegVernietigingsoordeelToe: (oordeel) => schrijfVernietigingsoordeel(trx, oordeel),
     voegToewijzingToe: async (toewijzing) => {
       await trx.insertInto('inkomenstoewijzing').values(toewijzing).execute();

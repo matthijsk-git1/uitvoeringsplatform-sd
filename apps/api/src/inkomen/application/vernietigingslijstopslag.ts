@@ -30,11 +30,21 @@ export interface NieuwInkomensoordeel {
   readonly tijdstip: string;
 }
 
+/** Wat het overzicht van uitgezonderde dossiers van een uitzondering laat zien (R-073). */
+export interface VastgelegdeUitzondering {
+  /** Vrije tekst: nooit loggen. */
+  readonly reden: string;
+  /** De weergavenaam, of null als de medewerker er geen heeft (ADR-0034). */
+  readonly door: string | null;
+}
+
 export interface Vernietigingslijstopslag {
   geslotenZakenVan(teams: readonly string[]): Promise<readonly GeslotenZaak[]>;
   /** Undefined als het dossier open is, of niet bestaat. */
   geslotenZaak(aanvraag: string): Promise<GeslotenZaak | undefined>;
   /** Per aanvraag, op volgorde; een aanvraag zonder oordeel ontbreekt. */
   vernietigingsoordelen(aanvragen: readonly string[]): Promise<ReadonlyMap<string, readonly Inkomensoordeel[]>>;
+  /** Per volgnummer van een oordeel; een akkoord ontbreekt. */
+  uitzonderingen(volgnummers: readonly number[]): Promise<ReadonlyMap<number, VastgelegdeUitzondering>>;
   voegVernietigingsoordeelToe(oordeel: NieuwInkomensoordeel): Promise<void>;
 }

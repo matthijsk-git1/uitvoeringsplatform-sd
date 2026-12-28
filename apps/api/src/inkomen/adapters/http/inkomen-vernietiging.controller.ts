@@ -3,7 +3,11 @@ import { z } from 'zod';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
-import { type DossierOpDeLijst, InkomensVernietigingslijst } from '../../application/vernietigingslijst.js';
+import {
+  type DossierOpDeLijst,
+  InkomensVernietigingslijst,
+  type UitgezonderdDossier,
+} from '../../application/vernietigingslijst.js';
 import { lees, leesId, metHttpFout } from './inkomen-verzoek.js';
 
 /** Zonder de verklaring geeft de use case 422, met een auditregel. */
@@ -12,6 +16,8 @@ const akkoordSchema = z.strictObject({ geenBezwaar: z.boolean().default(false) }
 const uitzonderSchema = z.strictObject({
   reden: z.string().max(2000).optional(),
   einddatum: z.iso.date().transform(kalenderdatum).optional(),
+  /** Alleen bij een andere einddatum: de uitzondering die het overzicht toonde. */
+  vervangt: z.int().positive().optional(),
 });
 
 /** De vernietigingslijst van Inkomen (R-073; ADR-0041). Vernietigen kan hier niet: dat doet een commando van het beheer. */
@@ -23,6 +29,13 @@ export class InkomenVernietigingController {
   @Rollen('inkomensteamleider')
   bekijk(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<readonly DossierOpDeLijst[]> {
     return metHttpFout(() => this.lijst.bekijk(gebruiker));
+  }
+
+  /** Een eigen route: de reden gaat alleen mee voor wie het overzicht opent. */
+  @Get('uitgezonderd')
+  @Rollen('inkomensteamleider')
+  bekijkUitgezonderd(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<readonly UitgezonderdDossier[]> {
+    return metHttpFout(() => this.lijst.bekijkUitgezonderd(gebruiker));
   }
 
   @Post(':id/akkoord')

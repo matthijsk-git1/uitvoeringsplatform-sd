@@ -444,9 +444,12 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
   it('R-073: de vernietigingslijst en een oordeel; een verzoek dat niet klopt geeft 400, zonder de waarde', async () => {
     const pad = '/vernietigingslijst';
     expect(await vraag(pad, await tessa())).toMatchObject({ status: 200, body: [] });
-    expect((await vraag(pad, undefined)).status).toBe(401);
-    for (const rollen of [['teamleider'], ['inkomensconsulent'], ['uitkeringsadministrateur']]) {
-      expect((await vraag(pad, await token('u-tessa', rollen))).status).toBe(403);
+    expect(await vraag(`${pad}/uitgezonderd`, await tessa())).toMatchObject({ status: 200, body: [] });
+    for (const lijst of [pad, `${pad}/uitgezonderd`]) {
+      expect((await vraag(lijst, undefined)).status).toBe(401);
+      for (const rollen of [['teamleider'], ['inkomensconsulent'], ['uitkeringsadministrateur']]) {
+        expect((await vraag(lijst, await token('u-tessa', rollen))).status).toBe(403);
+      }
     }
     const uitzondering = { reden: 'Synthetisch', einddatum: '2027-12-31' };
     for (const [oordeel, body] of [
@@ -464,6 +467,11 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       expect(fout.status).toBe(400);
       expect(JSON.stringify(fout.body)).not.toContain('Belde');
     }
+    expect(await vraag(`${pad}/IA-1/uitzonderen`, await tessa(), { ...uitzondering, vervangt: 1 })).toMatchObject({
+      status: 409,
+      body: { reden: 'uitzondering geldt niet meer' },
+    });
+    expect((await vraag(`${pad}/IA-1/uitzonderen`, await tessa(), { ...uitzondering, vervangt: 0 })).status).toBe(400);
     const geenDag = { ...uitzondering, einddatum: '2027-02-30' };
     expect((await vraag(`${pad}/IA-1/uitzonderen`, await tessa(), geenDag)).status).toBe(400);
   });

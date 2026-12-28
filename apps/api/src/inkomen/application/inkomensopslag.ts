@@ -62,7 +62,7 @@ export interface Inkomensdocument {
   readonly objectversie: string;
   /** Het interne ID van wie het toevoegde, en of dat de inwoner zelf was. */
   readonly door: string;
-  readonly herkomst: 'inwoner';
+  readonly herkomst: 'inwoner' | 'medewerker';
   /** ISO-tijdstip. */
   readonly toegevoegdOp: string;
 }

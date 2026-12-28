@@ -20,8 +20,10 @@ import {
   aanvragenVanInkomen,
   leesDocumenten,
   leesFeiten,
+  leesNakomendeStukken,
   neemLock,
   schrijfBericht,
+  schrijfDocument,
   schrijfFeiten,
   vergrendelAanvraag,
   zonderDatabasefout,
@@ -402,6 +404,14 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     hervatBetalen: (door) => schrijfHervattingen(trx, door),
     parameters: () => leesParameters(trx),
     documenten: (aanvraag) => leesDocumenten(trx, aanvraag),
+    voegDocumentToe: (document) => schrijfDocument(trx, document),
+    nakomendeStukken: (aanvraag) => leesNakomendeStukken(trx, aanvraag),
+    voegStukafhandelingToe: async (vastgelegd, document, afhandeling) => {
+      await trx
+        .insertInto('inkomensstukafhandeling')
+        .values({ ...vastgelegd, document, ...afhandeling })
+        .execute();
+    },
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
     },

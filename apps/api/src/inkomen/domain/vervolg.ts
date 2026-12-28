@@ -11,6 +11,7 @@ import { type Feitsoort, geldendFeit, type Inkomensfeit } from './inkomensfeit.j
 // - Terugvorderen kan tot het verschil, en nooit meer dan de inwoner terugkreeg. Wat een eerder vervolgbesluit al afwoog, telt niet nog een keer.
 // - Week de gemeente bij de toekenning af van haar beleid, dan blijft het deel dat de inwoner zelf betaalt gelijk ([Q] J17).
 // - Het verbruik van de draagkracht verandert niet; de consulent ziet hoeveel er vrij zou komen ([Q] J15).
+// - Een nieuw stuk is een taak. Tot ze klaar is, komt er geen later besluit: er kan iets in staan wat het verandert (V-I34; akkoord van Matthijs op 2026-12-28).
 // - Er volgt nooit vanzelf een besluit. Een taak staat nergens: ze volgt uit de feiten, en gaat weg met een besluit of doordat een mens haar afhandelt.
 
 /** Het vastgestelde eerste besluit, een toekenning. */
@@ -93,10 +94,20 @@ export const VERVOLGTAAKSOORTEN = [
 export type Vervolgtaaksoort = (typeof VERVOLGTAAKSOORTEN)[number];
 
 /** Iets voor de consulent, met het feit waar het van komt. */
-export interface Vervolgtaak {
+export interface Feittaak {
   readonly soort: Vervolgtaaksoort;
   readonly feit: number;
 }
+
+/** Een stuk dat na het besluit binnenkwam en dat de consulent nog niet beoordeelde (V-I34). */
+export interface Stuktaak {
+  readonly soort: 'stuk beoordelen';
+  readonly stuk: string;
+}
+
+export type Vervolgtaak = Feittaak | Stuktaak;
+
+export const isStuktaak = (taak: Vervolgtaak): taak is Stuktaak => taak.soort === 'stuk beoordelen';
 
 /** `terugvordering beoordelen` gaat alleen weg met een besluit; de rest als een mens het feit afhandelt, en dat kan pas als er niets terug te vorderen is. */
 export function vervolgtaken(
@@ -107,7 +118,7 @@ export function vervolgtaken(
   vandaag: Kalenderdatum,
   /** Wat de gemeente met eerdere vervolgbesluiten samen terugvorderde. */
   gevorderd: Centen,
-): readonly Vervolgtaak[] {
+): readonly Feittaak[] {
   const bijdragen = nieuweFeiten(feiten, 'eigen bijdrage', eersteFeit);
   const nu = geldendFeit(bijdragen, 'eigen bijdrage', vandaag, vandaag);
   const daarvoor = geldendFeit(
@@ -117,7 +128,7 @@ export function vervolgtaken(
     vandaag,
   );
   const teruggave = nieuweFeiten(feiten, 'teruggave', eersteFeit).at(-1);
-  const taken: Vervolgtaak[] = [];
+  const taken: Feittaak[] = [];
   if (teruggave !== undefined && hoogstens > 0)
     taken.push({ soort: 'terugvordering beoordelen', feit: teruggave.volgnummer });
   if (nu !== null && !afgehandeld.has(nu.volgnummer)) {

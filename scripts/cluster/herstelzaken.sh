@@ -178,6 +178,7 @@ insert into inkomensdocument (id, aanvraag, soort, mediatype, grootte, sha256, o
     toegevoegd_op, inzending) values
   ('$m-ID', '$m-IA', 'besluit van de Raad', 'application/pdf', 9, repeat('0', 64), '$m-ID', 'v1', 'inwoner', '$m-NORA',
     '2027-02-08T09:16:00Z', gen_random_uuid());
+insert into inkomensstukafhandeling (aanvraag, document, toelichting, actor, tijdstip) values ('$m-IA', '$m-ID', 'Synthetisch', '$m-U4', '2027-05-10T09:06:00Z');
 insert into inkomenstoewijzing (aanvraag, nummer, consulent, reden, actor, tijdstip) values
   ('$m-IA', 1, '$m-U4', null, '$m-U5', '2027-02-09T09:00:00Z'), ('$m-IA', 2, '$m-U5', 'afwezig', '$m-U5', '2027-02-10T09:00:00Z');
 insert into inkomensoppakking (aanvraag, nummer, tijdstip) values ('$m-IA', 2, '2027-02-10T09:15:00Z');
@@ -262,7 +263,7 @@ inkomenszaak_weg_sql() { # merkteken
     delete from inkomensberekening_feit where aanvraag = '$m-IA'; delete from inkomensberekening where aanvraag = '$m-IA';
     delete from inkomensontvangst where aanvraag = '$m-IA'; delete from inkomensaanvulling where aanvraag = '$m-IA';
     delete from inkomensbeoordeling where aanvraag = '$m-IA'; delete from inkomensmelding where aanvraag = '$m-IA';
-    delete from inkomensvernietigingsoordeel where aanvraag = '$m-IA'; delete from inkomenssluiting where aanvraag = '$m-IA'; delete from inkomensafhandeling where aanvraag = '$m-IA';
+    delete from inkomensvernietigingsoordeel where aanvraag = '$m-IA'; delete from inkomenssluiting where aanvraag = '$m-IA'; delete from inkomensafhandeling where aanvraag = '$m-IA'; delete from inkomensstukafhandeling where aanvraag = '$m-IA';
     delete from inkomensraadsbesluit where aanvraag = '$m-IA'; delete from inkomensfeit where aanvraag = '$m-IA';
     delete from inkomensdocument where aanvraag = '$m-IA'; delete from inkomensoppakking where aanvraag = '$m-IA';
     delete from inkomenstoewijzing where aanvraag = '$m-IA';

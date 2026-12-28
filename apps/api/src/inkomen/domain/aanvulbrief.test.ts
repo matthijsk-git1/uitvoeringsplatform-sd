@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { schrijfAanvulbrief } from './aanvulbrief.js';
-import type { Inkomensdocumentsoort } from './document.js';
+import type { Aanvulstuk } from './document.js';
 
 // R-063 (docs/context/inkomen/regels.md; V-I25).
-const brief = (...stukken: Inkomensdocumentsoort[]) =>
+const brief = (...stukken: Aanvulstuk[]) =>
   schrijfAanvulbrief(
     { stukken, gevraagdOp: kalenderdatum('2027-01-27'), uiterlijk: kalenderdatum('2027-02-10') },
     kalenderdatum('2027-01-25'),

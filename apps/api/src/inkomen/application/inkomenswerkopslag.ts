@@ -11,6 +11,7 @@ import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Inkomenscategorie } from '../domain/bewaring.js';
 import type { Bijstandsberekening, OpgegevenBedrag } from '../domain/bijstandsberekening.js';
 import type { Centen } from '../domain/centen.js';
+import type { Inkomensdocumentsoort } from '../domain/document.js';
 import type { Draagkrachtperiode, VastgesteldePeriode } from '../domain/draagkrachtperiode.js';
 import type { Besluitkern, Besluitkeuzes, Ondertekening, VastgesteldBesluit } from '../domain/inkomensbesluit.js';
 import type { Inkomensfeit, VastgelegdFeit } from '../domain/inkomensfeit.js';
@@ -168,6 +169,21 @@ export interface Afhandeling {
   readonly tijdstip: string;
 }
 
+/** Een stuk is beoordeeld: het gaf een nieuw feit, of de consulent zegt in vrije tekst waarom niet. Precies een van de twee. */
+export type Stukafhandeling =
+  { readonly toelichting: string; readonly feit: null } | { readonly toelichting: null; readonly feit: number };
+
+/** Een stuk dat na het eerste besluit binnenkwam (V-I34). */
+export interface NakomendStuk {
+  readonly id: string;
+  readonly soort: Inkomensdocumentsoort;
+  readonly herkomst: Inkomensdocument['herkomst'];
+  /** ISO-tijdstip. */
+  readonly toegevoegdOp: string;
+  /** Null zolang de consulent er nog naar moet kijken. */
+  readonly afgehandeld: (Stukafhandeling & { readonly tijdstip: string }) | null;
+}
+
 /** Het dossier gaat dicht, met wat er dan ligt: het laatste feit en de laatste betaalopdracht. Zijn die er later niet meer de laatste, dan is het weer open. */
 export interface NieuweSluiting extends Vastgelegd {
   readonly feit: number;
@@ -278,6 +294,11 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag, V
   parameters(): Promise<readonly Parameterrij[]>;
   /** Op volgorde van toevoegen. */
   documenten(aanvraag: string): Promise<readonly Inkomensdocument[]>;
+  voegDocumentToe(document: Inkomensdocument): Promise<void>;
+  /** De stukken van na het eerste besluit, op volgorde van toevoegen; leeg zonder besluit. */
+  nakomendeStukken(aanvraag: string): Promise<readonly NakomendStuk[]>;
+  /** Hoogstens één keer per stuk. */
+  voegStukafhandelingToe(vastgelegd: Vastgelegd, stuk: string, afhandeling: Stukafhandeling): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 

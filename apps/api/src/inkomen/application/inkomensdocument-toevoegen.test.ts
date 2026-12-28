@@ -119,6 +119,49 @@ describe('het besluit van de Raad toevoegen', () => {
     expect(opslag.documenten.map((d) => d.id)).toEqual([eerste.id, tweede.id]);
   });
 
+  it('V-I34, punten 1, 3 en 7: na een toekenning een nieuw besluit of een bewijs van teruggave, na een ander besluit niets', async () => {
+    const eigen = new EigenBijstandsaanvragen(opslag, () => nu);
+    const besluit = (soort: string) => opslag.besluiten.set(aanvraag, [{ volgnummer: 1, kern: { soort } } as never]);
+    const stuur = (soort: Parameters<InkomensdocumentToevoegen['voegToe']>[2]) =>
+      besluiten.voegToe(KAROLIEN, aanvraag, soort, PDF);
+    const teruggave = 'bewijs van teruggave';
+    await expect(stuur(teruggave)).rejects.toEqual(new InkomensdocumentGeweigerd('stuk niet gevraagd'));
+    expect((await eigen.inzien(KAROLIEN, aanvraag)).stukkenNaBesluit).toBeNull();
+
+    besluit('toekenning');
+    expect((await eigen.inzien(KAROLIEN, aanvraag)).stukkenNaBesluit).toEqual([RAAD, teruggave]);
+    await stuur(RAAD);
+    await stuur(teruggave);
+    await expect(stuur('bewijs van inkomen')).rejects.toEqual(new InkomensdocumentGeweigerd('stuk niet gevraagd'));
+    expect(opslag.documenten.map((d) => d.soort)).toEqual([RAAD, teruggave]);
+
+    for (const soort of ['afwijzing', 'niet behandelen']) {
+      besluit(soort);
+      expect((await eigen.inzien(KAROLIEN, aanvraag)).stukkenNaBesluit).toEqual([]);
+      await expect(stuur(RAAD)).rejects.toEqual(new InkomensdocumentGeweigerd('stuk past niet bij dit besluit'));
+    }
+    expect([opslag.documenten.length, inhoud.objecten.size]).toEqual([2, 2]);
+  });
+
+  it('V-I34, punt 7: is er tijdens het opslaan een afwijzing bekendgemaakt, dan komt het stuk er niet bij', async () => {
+    const bewaar = inhoud.bewaar.bind(inhoud);
+    inhoud.bewaar = (...alles) => {
+      opslag.besluiten.set(aanvraag, [{ volgnummer: 1, kern: { soort: 'afwijzing' } } as never]);
+      return bewaar(...alles);
+    };
+    await expect(besluiten.voegToe(KAROLIEN, aanvraag, RAAD, PDF)).rejects.toEqual(
+      new InkomensdocumentGeweigerd('stuk past niet bij dit besluit'),
+    );
+    expect(opslag.documenten).toEqual([]);
+    expect(audit().map(([handeling]) => handeling)).toEqual(['toevoegen geweigerd']);
+  });
+
+  it('dezelfde inzending krijgt ook na een besluit het antwoord van de eerste keer', async () => {
+    const eerste = await besluiten.voegToe(KAROLIEN, aanvraag, RAAD, PDF, SLEUTEL);
+    opslag.besluiten.set(aanvraag, [{ volgnummer: 1, kern: { soort: 'afwijzing' } } as never]);
+    expect(await besluiten.voegToe(KAROLIEN, aanvraag, RAAD, PDF, SLEUTEL)).toEqual(eerste);
+  });
+
   it.each([
     ['een leeg bestand', new Uint8Array(), 'het document is leeg'],
     ['een ander soort bestand', new TextEncoder().encode('tekst'), 'alleen PDF, JPEG of PNG'],

@@ -22,7 +22,11 @@ interface GroteRoute {
  */
 const GROTE_ROUTES: Readonly<Record<App, readonly GroteRoute[]>> = {
   werkplek: [
-    { pad: /^\/api\/(meldingen|jeugd\/aanvragen)\/[^/]+\/documenten\/?$/, methode: 'POST', limiet: GROTE_JSON_LIMIET },
+    {
+      pad: /^\/api\/(meldingen|(jeugd|inkomen)\/aanvragen)\/[^/]+\/documenten\/?$/,
+      methode: 'POST',
+      limiet: GROTE_JSON_LIMIET,
+    },
     { pad: /^\/api\/meldingen\/[^/]+\/verslag\/?$/, methode: 'PUT', limiet: VERSLAG_JSON_LIMIET },
     {
       pad: /^\/api\/meldingen\/[^/]+\/verslag\/correcties\/[^/]+\/verwerken\/?$/,

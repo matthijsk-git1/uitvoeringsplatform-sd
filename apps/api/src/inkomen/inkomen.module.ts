@@ -29,6 +29,7 @@ import { BijstandBetalen } from './application/bijstand-betalen.js';
 import { BijstandVervolgen } from './application/bijstand-vervolgen.js';
 import { InkomensdossierSluiten } from './application/dossier-sluiten.js';
 import { InkomensVernietigingslijst } from './application/vernietigingslijst.js';
+import { StukNaBesluitToevoegen } from './application/stuk-na-besluit-toevoegen.js';
 import { VervolgbesluitVoorbereiden } from './application/vervolgbesluit-voorbereiden.js';
 import { RekeningnummerWijzigen } from './application/rekeningnummer-wijzigen.js';
 import { BijstandInstemmen } from './application/bijstand-instemmen.js';
@@ -148,6 +149,12 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
       provide: BijstandVervolgen,
       useFactory: (opslag: InkomenswerkOpslag) => new BijstandVervolgen(opslag, () => nuAlsTijdstip()),
       inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: StukNaBesluitToevoegen,
+      useFactory: (opslag: InkomenswerkOpslag, inhoud: InkomensInhoudsopslag) =>
+        new StukNaBesluitToevoegen(opslag, inhoud, () => nuAlsTijdstip(), randomUUID),
+      inject: [InkomenswerkOpslag, InkomensInhoudsopslag],
     },
     {
       provide: VervolgbesluitVoorbereiden,

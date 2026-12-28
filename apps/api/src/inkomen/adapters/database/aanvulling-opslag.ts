@@ -3,7 +3,7 @@ import type { Schema } from '../../../database/schema.js';
 import { dagInNederland } from '../../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import type { Aanvulling, Aanvulverzoek, OntvangenStuk } from '../../domain/aanvulling.js';
-import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
+import { AANVULSTUKKEN, INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
 import { uitLijst } from './uit-lijst.js';
 
 // Waar de consulent om vroeg, en wat er binnenkwam (migratie 0095; R-061 en R-063): voor het portaal en voor de medewerkers hetzelfde.
@@ -59,7 +59,7 @@ export async function leesAanvullingen(
       v.aanvraag,
       {
         verzoek: {
-          stukken: v.stukken.map((soort) => uitLijst(INKOMENSDOCUMENTSOORTEN, soort)),
+          stukken: v.stukken.map((soort) => uitLijst(AANVULSTUKKEN, soort)),
           gevraagdOp: kalenderdatum(v.gevraagd_op),
           tijdstip: v.tijdstip.toISOString(),
           uiterlijk: kalenderdatum(v.uiterlijk),

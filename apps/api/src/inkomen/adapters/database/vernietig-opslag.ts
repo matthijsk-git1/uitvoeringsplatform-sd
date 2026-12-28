@@ -64,6 +64,7 @@ async function verwijderRijen(trx: Trx, aanvraag: string): Promise<{ persoon: st
     sql`delete from inkomensbeoordeling where aanvraag = ${aanvraag}`,
     sql`delete from inkomensmelding where aanvraag = ${aanvraag}`,
     sql`delete from inkomenssluiting where aanvraag = ${aanvraag}`,
+    sql`delete from inkomensstukafhandeling where aanvraag = ${aanvraag}`,
     sql`delete from inkomensafhandeling where aanvraag = ${aanvraag}`,
     sql`delete from inkomensraadsbesluit where aanvraag = ${aanvraag}`,
     sql`delete from inkomensfeit where aanvraag = ${aanvraag}`,

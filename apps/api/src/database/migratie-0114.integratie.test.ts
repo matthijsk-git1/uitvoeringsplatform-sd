@@ -10,6 +10,7 @@ import {
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0114 from './migraties/0114-dossier-inkomen-vernietigen.js';
 import * as m0115 from './migraties/0115-verzenddag-verbeteren.js';
+import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0114 (R-073 van inkomen; ADR-0041 en ADR-0050, aanvulling 2026-12-27; V-I32): wat `vernietiger_<gemeente>` van een dossier bijzondere bijstand mag, de
@@ -270,6 +271,7 @@ describe('migratie 0114: herhaalbaar (LES-0014)', () => {
   it('up mag twee keer; down weigert na een vernietigd dossier, en mag anders twee keer', async () => {
     await inTransactie(async (trx) => {
       await maakInkomenLeeg(trx);
+      await m0116.down(trx);
       await m0115.down(trx);
       await sql`alter table vernietigingsverklaring disable trigger user`.execute(trx);
       await sql`delete from te_vernietigen_object o using vernietigingsverklaring v where v.zaak = o.zaak and v.domein = 'inkomen'`.execute(

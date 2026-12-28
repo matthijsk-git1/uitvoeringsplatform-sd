@@ -5,7 +5,7 @@ import type { Inwoner } from '../../personen/application/inwoner.js';
 import { type Antwoorden, antwoordenUit } from '../domain/aanvraagformulier.js';
 import { uitlegVanStuk } from '../domain/aanvulbrief.js';
 import { type Aanvulling, type Beslissing, beslissingOver, standVanDeAanvulling } from '../domain/aanvulling.js';
-import type { Inkomensdocumentsoort } from '../domain/document.js';
+import { type Aanvulstuk, type Inkomensdocumentsoort, stukkenNa, type StukNaBesluit } from '../domain/document.js';
 import { MEDEWERKER_BEHANDELT } from '../domain/ontvangstbevestiging.js';
 import { auditregelVanAanvrager, eisAanvrager, InkomensaanvraagNietGevonden, persoonVan } from './aanvrager.js';
 import type { BekendgemaaktBesluit, Inkomensaanvraag, Inkomenstransacties } from './inkomensopslag.js';
@@ -40,7 +40,7 @@ export interface GevraagdeAanvulling {
   /** De laatste dag om de stukken te sturen. */
   readonly uiterlijk: Kalenderdatum;
   readonly stukken: readonly {
-    readonly soort: Inkomensdocumentsoort;
+    readonly soort: Aanvulstuk;
     readonly uitleg: string;
     /** Null zolang het er nog niet is. */
     readonly ontvangenOp: Kalenderdatum | null;
@@ -57,6 +57,8 @@ export interface EigenBijstandsaanvraagDetail extends EigenBijstandsaanvraag, An
   readonly documenten: readonly EigenDocument[];
   /** Null als de gemeente nergens om vroeg. */
   readonly aanvulling: GevraagdeAanvulling | null;
+  /** Wat de inwoner na het besluit nog kan sturen (V-I34); leeg na een ander besluit dan een toekenning, en null zolang er geen besluit is. */
+  readonly stukkenNaBesluit: readonly StukNaBesluit[] | null;
   /** De bekendgemaakte besluiten met de berekening, op volgorde (R-068). Ook als het besluit per post kwam. */
   readonly besluiten: readonly BekendgemaaktBesluit[];
 }
@@ -78,6 +80,7 @@ export const EIGEN_BIJSTANDSAANVRAAG_VELDEN = [
   'kanNogInstemmen',
   'documenten',
   'aanvulling',
+  'stukkenNaBesluit',
   'besluiten',
 ] as const satisfies readonly (keyof EigenBijstandsaanvraagDetail)[];
 
@@ -155,6 +158,7 @@ export class EigenBijstandsaanvragen {
       const aanvulling = (await opslag.aanvullingen([id])).get(id);
       const besluiten = (await opslag.bekendgemaakteBesluiten([id])).get(id) ?? [];
       const vandaag = dagInNederland(this.nu());
+      const [eerste] = besluiten;
       return {
         ...kort(aanvraag, aanvulling, besluiten, vandaag),
         ...antwoordenUit(await opslag.feiten(id)),
@@ -167,6 +171,7 @@ export class EigenBijstandsaanvragen {
           toegevoegdOp: d.toegevoegdOp,
         })),
         aanvulling: aanvulling ? gevraagd(aanvraag, aanvulling, vandaag) : null,
+        stukkenNaBesluit: eerste === undefined ? null : stukkenNa(eerste.kern.soort === 'toekenning'),
         besluiten,
       };
     });

@@ -634,7 +634,9 @@ describe('elke route met elke rol (V-J21, V-J23)', () => {
     ['jeugdbesluitvormer', 'heuvelstad'],
   ])('%s in %s: een aangeboden besluit bestaat niet, met één auditregel per poging', async (rol, realm) => {
     const actor = 'u-jasmijn';
-    opslag.aanbiedingen = [{ aanvraag: 'JA-1', concept: 1, beoordeling: 1, ondertekening: null, actor, tijdstip: NU }];
+    opslag.aanbiedingen = [
+      { aanvraag: 'JA-1', concept: 1, beoordeling: 1, ondertekening: null, aanbod: null, actor, tijdstip: NU },
+    ];
     const wie = await token('u-ander', [rol ?? ''], realm);
     for (const [methode, pad, body] of [
       ['GET', '', undefined],

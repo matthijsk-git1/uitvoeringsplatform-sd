@@ -55,7 +55,9 @@ const STANDEN: Record<Besluitstand, string> = {
 };
 
 const standInWoorden = (b: JeugdbesluitVoorbereiden): string =>
-  b.productBeeindigd || b.inrichtingVeranderd ? 'Het concept wacht niet meer op vaststellen.' : STANDEN[b.stand];
+  b.productBeeindigd || b.aanbodVeranderd || b.inrichtingVeranderd
+    ? 'Het concept wacht niet meer op vaststellen.'
+    : STANDEN[b.stand];
 
 /** Wat er eerst moet gebeuren voordat het besluit verder kan (R-043), met de weg erheen. */
 function watEerstMoet(b: JeugdbesluitVoorbereiden, ga: (veld: Veldnaam) => void): Punt[] {
@@ -90,6 +92,15 @@ function watEerstMoet(b: JeugdbesluitVoorbereiden, ga: (veld: Veldnaam) => void)
       tekst:
         'De aanbieder of het product stopt vóór de ingangsdatum. Kies een eerdere ingangsdatum of een andere aanbieder, sla het concept op en bied het opnieuw aan.',
       actie: naar('aanbieder', 'Naar de aanbieder'),
+    });
+  } else if (b.aanbodVeranderd) {
+    // Aangeboden, en daarna wijzigde de gemeente de productcode van de gekozen aanbieder.
+    punten.push({
+      sleutel: 'aanbod',
+      ...houdtTegen,
+      naam: 'aanbieding vervallen',
+      tekst:
+        'De gemeente wijzigde na het aanbieden het product van deze aanbieder. Controleer het concept en bied het opnieuw aan.',
     });
   } else if (b.inrichtingVeranderd) {
     // Aangeboden, en daarna wijzigde de gemeente wie er ondertekent.

@@ -116,6 +116,7 @@ import * as m0114 from './0114-dossier-inkomen-vernietigen.js';
 import * as m0115 from './0115-verzenddag-verbeteren.js';
 import * as m0116 from './0116-stuk-na-het-besluit.js';
 import * as m0117 from './0117-ondertekening-met-ingangsdag.js';
+import * as m0118 from './0118-aanbieding-op-aanbod.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -236,6 +237,7 @@ const alle: Record<string, Migration> = {
   '0115-verzenddag-verbeteren': m0115,
   '0116-stuk-na-het-besluit': m0116,
   '0117-ondertekening-met-ingangsdag': m0117,
+  '0118-aanbieding-op-aanbod': m0118,
 };
 
 export const migraties: MigrationProvider = {

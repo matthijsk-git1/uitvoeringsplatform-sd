@@ -113,7 +113,6 @@ describe('het toewijzingsbericht als WMO301 (R-031, GC-161)', () => {
         agbCode: '00000001',
         categorie: '01',
         code: 'VH01',
-        laatsteDag: null,
       },
       bekendgemaaktOp: '2027-02-15T10:00:00.000Z',
       inhoud: {

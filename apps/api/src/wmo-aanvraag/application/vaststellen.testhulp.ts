@@ -50,7 +50,7 @@ export const KEES = { ...KEES_IN_DE_BRP, bsn: TESTBSN_A };
 export const BERICHT_PAST: Pick<ToewijzingBijBekendmaken, 'toets'> = {
   toets: async () => ({
     kan: {
-      product: { aanbieder: 'AB-1', agbCode: '01000001', categorie: '01', code: '01A01', laatsteDag: null },
+      product: { aanbieder: 'AB-1', agbCode: '01000001', categorie: '01', code: '01A01' },
       gemeentecode: '0518',
       cliënt: undefined,
     },

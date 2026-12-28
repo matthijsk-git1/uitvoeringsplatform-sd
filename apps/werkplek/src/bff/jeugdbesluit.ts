@@ -91,6 +91,8 @@ export const jeugdbesluitVoorbereidenSchema = z
     stand: besluitstandSchema,
     /** Het concept was aangeboden, maar daarna wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043). */
     inrichtingVeranderd: z.boolean(),
+    /** Het concept was aangeboden, maar daarna wijzigde de gemeente de productcode van deze aanbieder (R-043). */
+    aanbodVeranderd: z.boolean(),
     /** Het concept was aangeboden, maar de ingangsdatum ligt na de laatste dag van de aanbieder of het product (R-043). */
     productBeeindigd: z.boolean(),
     /** Waarom de besluitvormer het terugstuurde, en wanneer; null als dat niet gebeurde of er opnieuw is aangeboden (R-043). */

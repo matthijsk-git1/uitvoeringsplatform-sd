@@ -20,6 +20,7 @@ import * as m0071 from './migraties/0071-jeugdtoewijzing-zelf-afronden.js';
 import * as m0072 from './migraties/0072-verzendpoging-zonder-uitkomst.js';
 import * as m0073 from './migraties/0073-jeugdbesluit-terugsturen.js';
 import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
+import * as m0118 from './migraties/0118-aanbieding-op-aanbod.js';
 import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
 import type { Schema } from './schema.js';
 
@@ -182,6 +183,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
   it('de instelling is één rij, met de toets altijd of nooit; functie en mandaatbesluit mogen ontbreken (GC-146)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       // Sinds migratie 0117 staan de functie en het mandaatbesluit in `ondertekening`.
+      await m0118.down(trx);
       await m0117.down(trx);
       const fout = async (stap: () => Promise<unknown>) => String(await probeer(trx, stap));
       expect(await fout(() => sql`insert into gemeente_instelling (toets) values ('nooit')`.execute(trx))).toMatch(
@@ -422,6 +424,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
   it('up mag twee keer en laat de instelling staan; down mag twee keer; daarna weer up (LES-0014)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       // Migratie 0117 verving de functie en het mandaatbesluit die deze migratie neerzet.
+      await m0118.down(trx);
       await m0117.down(trx);
       await sql`update gemeente_instelling set gemeentecode = '0029'`.execute(trx);
       const a = await aanvraag(trx, 'A-1');

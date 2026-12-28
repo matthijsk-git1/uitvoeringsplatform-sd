@@ -1,4 +1,4 @@
-import { isGestopt } from '../../berichtenverkeer/domain/aanbod.js';
+import { type Aanbod, isGestopt, isZelfdeAanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
@@ -29,6 +29,9 @@ import type { BerichtInOverzicht, Beschikkingopslag, Beschikkingtransacties } fr
 import {
   type AanvraagInBeschikking,
   aanvraagInBeschikking,
+  AANBOD_VELDEN,
+  type AanbodInBeschikking,
+  aanbodOmTeTonen,
   BeschikkingGeweigerd,
   besluitinrichtingVan,
   blokkenOmTeTonen,
@@ -77,6 +80,8 @@ export type BeschikkingVoorDeConsulent =
       readonly vervallenDoor: Vervalreden | null;
       /** De laatste dag waarop de voorziening nog kan ingaan, omdat het product of de aanbieder stopt; null zonder einde. */
       readonly laatsteDag: Kalenderdatum | null;
+      /** Wie de hulp levert, met welk product; na het vaststellen zoals het toen was. Null als de gemeente er geen heeft ingesteld. */
+      readonly aanbod: AanbodInBeschikking | null;
       readonly vast: VasteBlokken;
       readonly concept: ConceptInBeschikking | null;
       /**
@@ -117,6 +122,7 @@ export const BESCHIKKING_CONSULENT_VELDEN = {
     'stand',
     'vervallenDoor',
     'laatsteDag',
+    'aanbod',
     'vast',
     'concept',
     'kanaal',
@@ -126,6 +132,7 @@ export const BESCHIKKING_CONSULENT_VELDEN = {
     'toewijzing',
   ],
   cliënt: CLIËNT_VELDEN,
+  aanbod: AANBOD_VELDEN,
   vastgesteld: ['dagtekening', 'bekendgemaaktOp', 'bezwaarTot'],
   intrekking: ['ingetrokkenOp', 'weg'],
   toewijzing: ['toewijzingsnummer', 'aanbieder', 'redenNietViaBerichtenverkeer', 'berichten'],
@@ -296,7 +303,7 @@ export class BeschikkingVoorbereiden {
   /**
    * Biedt de versie aan die de consulent zag: aan de toets, of zonder toets aan de besluitvormer (R-029). 422 met wat
    * ontbreekt als een verplicht deel leeg is, of met de reden als het product op de ingangsdatum is gestopt (AUD-071) of er geen geldig bericht naar de aanbieder kan (AUD-024); 409 als het concept of het verslag intussen is veranderd, of als het al
-   * is aangeboden. Is een eerdere aanbieding vervallen door een nieuwe versie van het verslag of een
+   * is aangeboden. Is een eerdere aanbieding vervallen door een nieuwe versie van het verslag, een andere aanbieder of een
    * andere inrichting, dan wordt dezelfde
    * inhoud als nieuwe versie van het concept aangeboden: een versie wordt hoogstens één keer aangeboden (ADR-0037,
    * aanvulling 2026-12-23).
@@ -304,7 +311,8 @@ export class BeschikkingVoorbereiden {
   async aanbieden(
     medewerker: Medewerker,
     melding: string,
-    invoer: GezieneVersies,
+    /** `aanbod` is wie de hulp levert zoals het op het scherm stond, null als er niets stond; zonder wordt het niet vergeleken. */
+    invoer: GezieneVersies & { readonly aanbod?: Aanbod | null | undefined },
   ): Promise<BeschikkingVoorDeConsulent> {
     const tijdstip = this.nu();
     return this.#schrijvend(medewerker, melding, async (opslag, dossier) => {
@@ -314,6 +322,9 @@ export class BeschikkingVoorbereiden {
       if (dossier.aanbieding !== undefined && !vervallen) return { weigering: new StandVeranderd('al aangeboden') };
       if (!zagLaatsteVerslag(invoer.verslagversie, dossier.verslag?.versie)) {
         return { weigering: new StandVeranderd('verslag veranderd') };
+      }
+      if (invoer.aanbod !== undefined && !isZelfdeAanbod(invoer.aanbod, dossier.aanbod ?? null)) {
+        return { weigering: new StandVeranderd('aanbod veranderd') };
       }
       const ontbreekt = ontbrekendeDelen(inhoudVan(dossier.laatste));
       if (ontbreekt.length > 0) return { weigering: new BeschikkingGeweigerd('onvolledig', ontbreekt) };
@@ -325,6 +336,8 @@ export class BeschikkingVoorbereiden {
       if (cliënt === undefined) return { weigering: new BeschikkingGeweigerd('geen cliënt bij de melding') };
       const toewijzing = await this.toewijzing.toets(opslag, medewerker.gemeente, dossier, cliënt, tijdstip);
       if ('weigering' in toewijzing) return toewijzing;
+      if (dossier.aanbod === undefined) return { weigering: new BeschikkingGeweigerd('gemeente niet ingesteld') };
+      const { aanbieder, categorie, code } = dossier.aanbod;
       let { volgnummer } = dossier.laatste;
       if (vervallen) {
         volgnummer += 1;
@@ -339,6 +352,7 @@ export class BeschikkingVoorbereiden {
         volgnummer,
         verslagversie: dossier.verslag?.versie ?? ZONDER_VERSLAG,
         inrichting: besluitinrichtingVan(dossier.instelling),
+        aanbod: { aanbieder, categorie, code },
         door: medewerker.id,
         op: tijdstip,
       });
@@ -376,6 +390,7 @@ export class BeschikkingVoorbereiden {
       stand: dossier.stand,
       vervallenDoor: dossier.vervallenDoor,
       laatsteDag: dossier.laatsteDag,
+      aanbod: await aanbodOmTeTonen(opslag, dossier),
       vast: await blokkenOmTeTonen(opslag, medewerker.gemeente, dossier),
       concept: dossier.laatste === undefined ? null : conceptInBeschikking(dossier.laatste),
       kanaal: await kanaalVan(opslag, dossier),

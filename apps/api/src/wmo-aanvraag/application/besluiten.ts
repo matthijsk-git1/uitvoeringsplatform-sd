@@ -17,6 +17,9 @@ import { standVanAangeboden } from './aangeboden.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
 import type { Beschikkingopslag, Beschikkingtransacties } from './beschikkingopslag.js';
 import {
+  AANBOD_VELDEN,
+  type AanbodInBeschikking,
+  aanbodOmTeTonen,
   type AanvraagInBeschikking,
   aanvraagInBeschikking,
   BeschikkingGeweigerd,
@@ -84,6 +87,8 @@ export interface Besluit {
   readonly stand: Stand;
   readonly vast: VasteBlokken;
   readonly concept: ConceptInBeschikking;
+  /** Wie de hulp gaat leveren, met welk product (R-028): daar gaat de toewijzing na het bekendmaken heen. */
+  readonly aanbod: AanbodInBeschikking | null;
   /** De laatst verstrekte versie van het verslag, of null als er geen is. */
   readonly verslag: {
     readonly versie: number;
@@ -100,8 +105,19 @@ export interface Besluit {
 }
 
 export const BESLUIT_VELDEN = {
-  besluit: ['zaaknummer', 'aanvraag', 'stand', 'vast', 'concept', 'verslag', 'openCorrectieverzoeken', 'kanaal'],
+  besluit: [
+    'zaaknummer',
+    'aanvraag',
+    'stand',
+    'vast',
+    'concept',
+    'aanbod',
+    'verslag',
+    'openCorrectieverzoeken',
+    'kanaal',
+  ],
   verslag: ['versie', 'verstrektOp', 'onderwerpen'],
+  aanbod: AANBOD_VELDEN,
   onderwerp: ['letter', 'inhoud', 'nietVanToepassingReden', 'herkomst'],
 } as const;
 
@@ -295,6 +311,7 @@ export class Besluiten {
       stand: dossier.stand,
       vast: blokkenVoor(medewerker.gemeente, dossier),
       concept: conceptInBeschikking(dossier.laatste),
+      aanbod: await aanbodOmTeTonen(opslag, dossier),
       verslag:
         verslag === undefined
           ? null

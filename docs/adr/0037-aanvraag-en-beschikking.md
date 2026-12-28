@@ -557,6 +557,7 @@ Gevolgen:
 - Status: besloten, met ADR-0051, aanvulling 2026-12-25. Daar staan de opties en de gevolgen.
 - `vervallenDoor` kent een derde waarde, `product beëindigd`. De volgorde is: verslag, product, inrichting. Het verslag gaat voor omdat de consulent dan de
   inhoud opnieuw moet bekijken; het product gaat vóór de inrichting omdat hij dan zelf iets moet aanpassen.
+- Sinds 2026-12-28 is er een vierde, `aanbod veranderd`: de gemeente wijzigde de aanbieder of het product. Zie ADR-0052, aanvulling 2026-12-28.
 
 ## Aanvulling 2026-12-25 • De versie van het programma en de rol staan bij het besluit (AUD-073, migratie 0084)
 

@@ -200,6 +200,7 @@ export const UITGEVOERD: readonly string[] = [
   'De inwoner trekt de aanvraag in voordat het besluit er is',
   'Een nieuwe versie van het verslag laat de goedkeuring vervallen',
   'Na een nieuwe versie van het verslag biedt de consulent opnieuw aan',
+  'Een andere aanbieder laat de goedkeuring vervallen',
   'Zonder de rol besluitvormer kan niemand een beschikking vaststellen',
   'Alleen de cliënt leest de beschikking',
   'De inwoner ziet dat een toetser en een besluitvormer zijn gegevens zagen',
@@ -366,6 +367,8 @@ const VASTSTELLEN_NIET_AANGEBODEN =
   'Besluiten toont de knop Vaststellen en bekendmaken dan niet; de weigering van de API toetst alleen de API-run (R-030)';
 const OPNIEUW_AANBIEDEN_IN_DE_COMPONENTTEST =
   'opnieuw aanbieden na een nieuwe versie van het verslag toetst de componenttest van Besluit voorbereiden; de weigering loopt via de browser in "Een nieuwe versie van het verslag laat de goedkeuring vervallen", en een tweede scenario met dezelfde voorgeschiedenis kost de job omgeving-browser een minuut (R-028, ADR-0021)';
+const ANDERE_AANBIEDER_IN_DE_COMPONENTTEST =
+  'de weigering, de reden en de aanbieder op het scherm toetsen de componenttests van Besluit voorbereiden en Besluiten; dezelfde voorgeschiedenis kost de job omgeving-browser een minuut (R-028, ADR-0021)';
 
 // toewijzing-naar-aanbieder.feature: de redenen uit de kop van de specificatie.
 const WACHTRIJ_ZONDER_SCHERM =
@@ -487,6 +490,7 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'In Vlietdorp kan een beschikking niet worden vastgesteld vóór de toets': VASTSTELLEN_NIET_AANGEBODEN,
   'Zonder de rol besluitvormer kan niemand een beschikking vaststellen': VASTSTELLEN_NIET_AANGEBODEN,
   'Na een nieuwe versie van het verslag biedt de consulent opnieuw aan': OPNIEUW_AANBIEDEN_IN_DE_COMPONENTTEST,
+  'Een andere aanbieder laat de goedkeuring vervallen': ANDERE_AANBIEDER_IN_DE_COMPONENTTEST,
   'Bij de beschikking krijgt de inwoner een e-mail zonder de voorziening of de uitkomst':
     KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,
   // teamwerkvoorraad.feature. De andere elf, en het scenario over Vlietdorp in melden-in-het-portaal.feature, lopen

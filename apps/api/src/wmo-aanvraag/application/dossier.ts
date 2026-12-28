@@ -4,7 +4,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { binnenDeTabel, uitlegBuitenDeTabel } from '../../kalender/domain/feestdagen.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalBeslistermijn, binnenBeslistermijn } from '../domain/beslistermijn.js';
-import { isGestopt } from '../../berichtenverkeer/domain/aanbod.js';
+import { type Aanbod, isGestopt, isOpHuidigAanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import { type Bekendmakingskanaal, bepaalBezwaartermijn, type OntbrekendDeel } from '../domain/beschikking.js';
 import {
   type Besluitinrichting,
@@ -20,6 +20,7 @@ import {
   type VerplichtDeel,
   type Vervalreden,
 } from '../domain/conceptbeschikking.js';
+import type { ProductVanGemeente } from '../domain/toewijzing.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
 import type {
   Aanbieding,
@@ -58,6 +59,8 @@ export class StandVeranderd extends Error {
       | 'verslag veranderd'
       /** De toets of de ondertekening van de gemeente is sinds het aanbieden veranderd (ADR-0037, aanvulling 2026-12-24). */
       | 'inrichting veranderd'
+      /** De aanbieder of het product van de voorziening is sinds het aanbieden veranderd (ADR-0052, aanvulling 2026-12-28). */
+      | 'aanbod veranderd'
       /** De gemeente kent het product op de ingangsdatum niet meer toe (ADR-0051, aanvulling 2026-12-25). */
       | 'product beëindigd'
       | 'al aangeboden'
@@ -115,6 +118,11 @@ export interface Dossier {
   readonly vervallenDoor: Vervalreden | null;
   /** De laatste dag waarop de gevraagde voorziening nog kan ingaan, of null (R-028). */
   readonly laatsteDag: Kalenderdatum | null;
+  /**
+   * Wie de hulp levert, met welk product: na het vaststellen zoals het bij de aanbieding vastligt, daarvoor zoals de gemeente het nu heeft. Undefined
+   * als de gemeente er geen heeft ingesteld.
+   */
+  readonly aanbod: ProductVanGemeente | undefined;
   /** Wie een versie opsloeg of aanbood (R-029). */
   readonly voorbereiders: readonly string[];
   /** De laatste toets, als die terugstuurde: de consulent ziet de reden (GC-148). */
@@ -140,10 +148,12 @@ export async function leesDossier(
   const aanbieding = laatste && aanbiedingen.find((a) => a.volgnummer === laatste.volgnummer);
   const toets = laatste && toetsen.find((t) => t.volgnummer === laatste.volgnummer);
   const laatsteToets = [...toetsen].sort((a, b) => a.volgnummer - b.volgnummer).at(-1);
-  const laatsteDag = (await opslag.productBij(aanvraag.voorziening.id))?.laatsteDag ?? null;
+  const product = await opslag.productBij(aanvraag.voorziening.id);
+  const laatsteDag = product?.laatsteDag ?? null;
   const geldigheid = {
     opLaatsteVerslag: aanbieding !== undefined && isOpLaatsteVerslag(aanbieding.verslagversie, verslag?.versie),
     opHuidigeInrichting: aanbieding !== undefined && isOpHuidigeInrichting(aanbieding.inrichting, instelling),
+    opHuidigAanbod: aanbieding !== undefined && isOpHuidigAanbod(aanbieding.aanbod, product ?? null),
     productBeeindigd: isGestopt(laatsteDag, laatste?.ingangsdatum ?? null),
   };
   const stand =
@@ -174,9 +184,44 @@ export async function leesDossier(
     stand,
     vervallenDoor: stand === 'aanbieding vervallen' ? redenVervallen(geldigheid) : null,
     laatsteDag,
+    aanbod:
+      vaststelling !== undefined && aanbieding?.aanbod ? await vastgelegdAanbod(opslag, aanbieding.aanbod) : product,
     voorbereiders: [...new Set([...versies.map((v) => v.opgeslagenDoor), ...aanbiedingen.map((a) => a.door)])],
     teruggestuurd: laatsteToets?.uitkomst === 'teruggestuurd' ? laatsteToets : undefined,
   };
+}
+
+/** De AGB-code hoort bij de aanbieder en ligt niet vast bij de aanbieding. */
+async function vastgelegdAanbod(opslag: Beschikkingopslag, aanbod: Aanbod): Promise<ProductVanGemeente> {
+  const agbCode = await opslag.agbCodeVan(aanbod.aanbieder);
+  if (agbCode === undefined) throw new Error('Een aanbieding met een aanbieder die er niet is');
+  return { ...aanbod, agbCode };
+}
+
+/** Wie de hulp levert zoals consulent, toetser en besluitvormer het zien, vóór ze iets doen (R-028). */
+export interface AanbodInBeschikking extends Aanbod {
+  /** De naam van de aanbieder, een organisatie. */
+  readonly naam: string;
+}
+
+export const AANBOD_VELDEN = [
+  'aanbieder',
+  'naam',
+  'categorie',
+  'code',
+] as const satisfies readonly (keyof AanbodInBeschikking)[];
+
+export async function aanbodOmTeTonen(
+  opslag: Beschikkingopslag,
+  dossier: Dossier,
+): Promise<AanbodInBeschikking | null> {
+  // Na het bekendmaken telt wat er is toegewezen, ook bij een aanbieding waarbij nog niets vastlag.
+  const toegewezen =
+    dossier.stand === 'bekendgemaakt' ? await opslag.toewijzingBij(dossier.aanvraag.melding) : undefined;
+  const aanbod: Aanbod | undefined = toegewezen ?? dossier.aanbod;
+  if (aanbod === undefined) return null;
+  const { aanbieder, categorie, code } = aanbod;
+  return { aanbieder, naam: (await opslag.naamVanAanbieder(aanbieder)) ?? '', categorie, code };
 }
 
 /** Wat de consulent van een vastgestelde beschikking ziet, naast haar tekst (R-030). */

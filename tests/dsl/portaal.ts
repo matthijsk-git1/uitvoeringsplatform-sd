@@ -107,6 +107,11 @@ export const MaakLidVanHetPortaalteam = (medewerker: string, rol: Teamrol) =>
     BeheerTestgegevens.as(actor).wordtLidVanHetPortaalteam(medewerker, rol),
   );
 
+export const KiesEenAndereAanbieder = (gemeente: string, voorziening: string) =>
+  Interaction.where(`#actor laat ${gemeente} een andere aanbieder kiezen voor ${voorziening}`, (actor) =>
+    BeheerTestgegevens.as(actor).kiestAndereAanbieder(gemeente, voorziening),
+  );
+
 export const GeefDeMinsteOpenstaandeMeldingen = (consulent: string) =>
   Interaction.where(`#actor zorgt dat ${consulent} in het portaalteam de minste openstaande meldingen heeft`, (actor) =>
     BeheerTestgegevens.as(actor).heeftDeMinsteInHetPortaalteam(consulent),

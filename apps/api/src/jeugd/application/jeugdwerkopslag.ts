@@ -1,3 +1,4 @@
+import type { Aanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import type { Rol } from '../../autorisatie/domain/rol-doel.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
@@ -148,6 +149,8 @@ export interface Aanbieding {
   readonly beoordeling: number;
   /** Wie er toen ondertekende; null alleen bij een aanbieding van vóór migratie 0066. */
   readonly ondertekening: Ondertekening | null;
+  /** De aanbieder uit het concept met het product van toen; null alleen bij een aanbieding van vóór migratie 0118. */
+  readonly aanbod: Aanbod | null;
   /** ISO-tijdstip. */
   readonly tijdstip: string;
 }
@@ -155,6 +158,8 @@ export interface Aanbieding {
 export interface AanbiedingMetUitkomst extends Aanbieding {
   /** Uit de aangeboden versie van het concept. */
   readonly ingangsdatum: Kalenderdatum | null;
+  /** Dezelfde aanbieder met het product dat de gemeente nu heeft, of null. */
+  readonly huidigAanbod: Aanbod | null;
   /** De laatste dag waarop hulp van die aanbieder nog kan ingaan, zoals de gemeente het nu heeft vastgelegd; null zonder einde. */
   readonly laatsteDag: Kalenderdatum | null;
   readonly teruggestuurd: Terugsturing | null;
@@ -329,10 +334,11 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   /** De aanvragen die ooit zijn aangeboden en nog geen besluit hebben. */
   aanvragenMetAanbieding(): Promise<readonly JeugdaanvraagMetToewijzing[]>;
   voegBesluitconceptToe(concept: Besluitconcept & { readonly aanvraag: string; readonly actor: string }): Promise<void>;
-  /** Een nieuwe aanbieding legt altijd vast wie er dan ondertekent. */
+  /** Een nieuwe aanbieding legt altijd vast wie er dan ondertekent en welk product de aanbieder levert. */
   voegAanbiedingToe(
     aanbieding: Aanbieding & {
       readonly ondertekening: Ondertekening;
+      readonly aanbod: Aanbod;
       readonly aanvraag: string;
       readonly actor: string;
     },

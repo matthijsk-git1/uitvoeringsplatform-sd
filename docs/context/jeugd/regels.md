@@ -382,6 +382,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Wijzigt de gemeente na het aanbieden wie er ondertekent of het mandaatbesluit, dan vervalt de aanbieding ook (besloten door Matthijs op
     2026-12-24; ADR-0037, aanvulling 2026-12-24; AUD-016). Vaststellen geeft `409`, `inrichting veranderd`. De consulent krijgt de taak
     `besluit opnieuw aanbieden`, die vanzelf verdwijnt. Dezelfde inhoud opnieuw aanbieden maakt een nieuwe versie van het concept.
+  - Wijzigt de gemeente na het aanbieden de productcategorie of de productcode, dan vervalt de aanbieding ook (besloten door Matthijs op 2026-12-28;
+    ADR-0052, aanvulling 2026-12-28). De aanbieder kiest de consulent zelf en staat al in het concept. Vaststellen geeft `409`, `aanbod veranderd`, en de
+    consulent krijgt dezelfde taak. Een vastgesteld besluit houdt het product waarmee het is vastgesteld, ook als het nog op de post moet. Een aanbieding
+    van vóór deze regel volgt het product van nu.
   - Een product of aanbieder stopt op een dag (besloten door Matthijs op 2026-12-25; ADR-0051, aanvulling 2026-12-25; AUD-071). De vroegste laatste
     dag van het product en de aanbieder telt; op die dag zelf kan jeugdhulp nog ingaan.
     - Na die dag staat de aanbieder niet meer in de lijst waaruit de consulent kiest. Staat hij al in het concept, dan blijft hij daar staan: de
@@ -399,7 +403,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     liggen, met een taak. Wat dan moet, is nog niet gebouwd (AUD-003).
   - Stond het besluit al in het portaal voordat het kind twaalf werd, en is de mail nog niet weg, dan gaat er geen mail meer: die wijst
     naar een bericht dat de ouder niet meer kan openen.
-- Golden cases: GC-198, GC-200, GC-214, GC-219, GC-224, GC-225, GC-232 en GC-249. Concept-cases: V-J10, V-J13, V-J14, V-J15.
+- Golden cases: GC-198, GC-200, GC-214, GC-219, GC-224, GC-225, GC-232, GC-249 en GC-262. Concept-cases: V-J10, V-J13, V-J14, V-J15.
 - Code: `apps/api/src/jeugd/domain/besluit.ts`, `application/besluit-voorbereiden.ts`, `jeugdbesluiten.ts`, `besluit-per-post.ts` en `jeugdkennisgeving.ts`,
   migraties `0049-jeugdbesluit`, `0050-jeugdkennisgeving`, `0058-jeugdbesluit-per-post`, `0068-ondertekening-per-domein`,
   `0073-jeugdbesluit-terugsturen` en `0084-versie-en-rol-bij-besluit`; de kennisgever voor alle domeinen in `apps/api/src/kennisgeving/`; in de
@@ -420,7 +424,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Geldig: zie boven.
 - Regel:
   - Een toekenning in natura geeft, zodra ze is bekendgemaakt, precies één toewijzing met één toewijzingsnummer uit de reeks van Jeugd, en één
-    JW301 in de wachtrij.
+    JW301 in de wachtrij. Het product is dat van het vaststellen (R-043). [P]
   - In het bericht staan het kind als cliënt, het product, de periode, de omvang en **de aanvrager als gezagsdrager**, met
     relatiesoort `ouder`. Meer niet: geen hulpvraag, beoordeling of motivering, en niets over de andere ouder.
   - Het adres van de gezagsdrager gaat alleen mee als het gelijk is aan dat van het kind. Anders gaat het bericht niet

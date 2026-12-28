@@ -1000,6 +1000,69 @@ it('weigeringen zijn herkenbare fouten', () => {
   expect(redenVan(new JeugdstandPastNiet('al aangeboden'))).toBe('al aangeboden');
 });
 
+describe('R-043 en R-044: een ander product van dezelfde aanbieder (ADR-0052, aanvulling 2026-12-28)', () => {
+  /** De gemeente wijzigt het product van Aanbieder A. */
+  const wijzig = (anders: { readonly categorie?: string; readonly code?: string }) => {
+    opslag.aanbieder.producten = opslag.aanbieder.producten.map((p) => ({ ...p, ...anders }));
+  };
+  const taken = async () => (await zaken.inzien(JASMIJN, 'JA-1')).taken;
+
+  it('GC-262: vaststellen geweigerd zonder gevolgen, een taak voor de consulent, en na het vaststellen verandert het product niet meer', async () => {
+    wijzig({ code: 'JA01' });
+    await aangeboden();
+    wijzig({ code: 'JA02' });
+
+    // 1.
+    expect(await weigering(stelVast())).toBe('aanbod veranderd');
+    expect([opslag.besluiten, opslag.berichten]).toEqual([[], []]);
+    expect(audit()).toEqual([['u-jamila', 'vaststellen en bekendmaken geweigerd', 'jeugdbesluit', 'JA-1', NEMEN]]);
+    expect(await besluiten.lijst(JAMILA)).toEqual([]);
+
+    // 2.
+    expect(await voorbereiden.inzien(JASMIJN, 'JA-1')).toMatchObject({
+      stand: 'concept',
+      aanbodVeranderd: true,
+      inrichtingVeranderd: false,
+      productBeeindigd: false,
+    });
+    expect(await taken()).toEqual(['besluit opnieuw aanbieden']);
+
+    // 3. Per post: tussen het vaststellen en het versturen wijzigt het product nog een keer.
+    opslag.aanvragen = opslag.aanvragen.map((a) => ({ ...a, aanvraag: { ...a.aanvraag, instemmingPortaalOp: null } }));
+    expect(await voorbereiden.biedAan(JASMIJN, 'JA-1', 1)).toMatchObject({
+      stand: 'wacht op vaststellen',
+      aanbodVeranderd: false,
+      versie: 2,
+    });
+    await stelVast(JAMILA, 2);
+    wijzig({ code: 'JA03' });
+    expect(await voorbereiden.inzien(JASMIJN, 'JA-1')).toMatchObject({
+      stand: 'vastgesteld, nog te versturen',
+      aanbodVeranderd: false,
+    });
+    await perPost.openBrief(JASMIJN, 'JA-1');
+    await perPost.legVerzendingVast(JASMIJN, 'JA-1', '2027-03-15');
+    expect(opslag.aanbieder.toewijzingen).toMatchObject([{ aanbieder: 'aanbieder-a', code: 'JA02' }]);
+  });
+
+  it('teruggezet zonder opnieuw aan te bieden: de aanbieding geldt weer', async () => {
+    const eerst = opslag.aanbieder.producten;
+    await aangeboden();
+    wijzig({ categorie: '99' });
+    expect(await weigering(stelVast())).toBe('aanbod veranderd');
+    opslag.aanbieder.producten = eerst;
+    await expect(stelVast()).resolves.toMatchObject({ id: 'JA-1' });
+  });
+
+  it('een aanbieding van vóór migratie 0118 volgt het product van nu', async () => {
+    await aangeboden();
+    opslag.aanbiedingen = opslag.aanbiedingen.map((a) => ({ ...a, aanbod: null }));
+    wijzig({ code: 'JA02' });
+    await expect(stelVast()).resolves.toMatchObject({ id: 'JA-1' });
+    expect(opslag.aanbieder.toewijzingen).toMatchObject([{ code: 'JA02' }]);
+  });
+});
+
 describe('R-043: een aanbieder die stopt (AUD-071)', () => {
   const A = { id: 'aanbieder-a', naam: 'Aanbieder A (synthetisch)' };
   const B = { id: 'aanbieder-b', naam: 'Aanbieder B (synthetisch)', laatsteDag: null };

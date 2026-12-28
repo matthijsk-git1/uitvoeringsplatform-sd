@@ -11,6 +11,7 @@ import {
   jeugdbesluitZonderOndertekening,
   leegJeugdbesluit,
   opnieuwAanTeBiedenJeugdbesluit,
+  andereProductcodeJeugdbesluit,
   perPostVerstuurdJeugdbesluit,
   gestopteAanbiederJeugdbesluit,
   teruggestuurdJeugdbesluit,
@@ -543,6 +544,17 @@ describe('het besluit voorbereiden (R-043)', () => {
     expect(screen.getByRole('button', { name: 'Aanbieden om vast te stellen' })).toBeTruthy();
   });
 
+  it('na een andere productcode van de aanbieder: waarom het weer hier ligt, en opnieuw aanbieden kan (GC-262)', async () => {
+    bff.routes[BESLUIT] = ok(andereProductcodeJeugdbesluit);
+    besluit();
+    expect(within(await eerstNodig()).getByText('Houdt het besluit tegen: aanbieding vervallen.')).toBeTruthy();
+    expect((await eerstNodig()).textContent).toContain(
+      'De gemeente wijzigde na het aanbieden het product van deze aanbieder.',
+    );
+    expect(screen.getByText(/^Het concept wacht niet meer op vaststellen\./)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Aanbieden om vast te stellen' })).toBeTruthy();
+  });
+
   it('een gestopte aanbieder: waarom het weer hier ligt, tot wanneer het nog kan, en de fout bij het aanbieden (GC-249)', async () => {
     bff.routes[BESLUIT] = ok(gestopteAanbiederJeugdbesluit);
     bff.routes[AANBIEDEN] = geweigerd(422, 'product beëindigd');
@@ -1044,6 +1056,20 @@ describe('vaststellen en bekendmaken (R-043)', () => {
     await klik(JA);
 
     expect(await alarm()).toMatch(/de gemeente heeft intussen gewijzigd wie het besluit ondertekent/);
+    expect(await screen.findByText(/^Dit besluit wacht niet meer op vaststellen/)).toBeTruthy();
+  });
+
+  it('de productcode intussen gewijzigd (409): niets vastgesteld, en de consulent is aan zet (GC-262)', async () => {
+    bff.routes[EEN] = ok(terVaststelling);
+    bff.routes[VASTSTELLEN] = () => {
+      bff.routes[EEN] = geweigerd(409, 'aanbod veranderd');
+      return { status: 409, lichaam: { message: 'x', statusCode: 409, reden: 'aanbod veranderd' } };
+    };
+    een();
+    await klik(VRAAG);
+    await klik(JA);
+
+    expect(await alarm()).toMatch(/de gemeente heeft intussen het product van de aanbieder gewijzigd/);
     expect(await screen.findByText(/^Dit besluit wacht niet meer op vaststellen/)).toBeTruthy();
   });
 

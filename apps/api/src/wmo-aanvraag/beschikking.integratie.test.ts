@@ -425,6 +425,97 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
     }
   });
 
+  it('wijzigt de gemeente de aanbieder of het product, dan vervalt de aanbieding en krijgt de consulent een taak; na het vaststellen niet meer (R-028, R-031)', async () => {
+    const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    const eerst = await vd
+      .selectFrom('voorziening_product')
+      .select(['aanbieder', 'categorie', 'code'])
+      .where('voorziening', '=', 'begeleiding')
+      .executeTakeFirstOrThrow();
+    const wijzig = (anders: { aanbieder?: string; code?: string }) =>
+      vd.updateTable('voorziening_product').set(anders).where('voorziening', '=', 'begeleiding').execute();
+    const taken = async () =>
+      (await new TakenBekijken(new MeldingOpslag(databases), new Audittrail(databases)).voor(FATIMA)).taken
+        .filter((t) => t.melding === melding)
+        .map((t) => t.soort);
+    const vastgelegd = () =>
+      vd
+        .selectFrom('aanbieding')
+        .select(['volgnummer', 'aanbieder', 'categorie', 'code'])
+        .where('aanvraag', '=', aanvraag)
+        .orderBy('volgnummer')
+        .execute();
+    const naam = 'Aanbieder Proef (synthetisch)';
+    await vd.insertInto('aanbieder').values({ id: 'aanbieder-proef', naam, agb_code: '00000099' }).execute();
+
+    try {
+      await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+      expect(await voorbereiden().aanbieden(FATIMA, melding, { ...V1, aanbod: eerst })).toMatchObject({
+        aanbod: { ...eerst, naam: 'Aanbieder Vlietdorp (synthetisch)' },
+      });
+      await besluiten().keurGoed(TARA, aanvraag, V1);
+      expect(await vastgelegd()).toEqual([{ volgnummer: 1, ...eerst }]);
+
+      await wijzig({ aanbieder: 'aanbieder-proef' });
+      expect(await fout(vaststellen().stelVast(TARA, aanvraag, V1))).toMatchObject({ reden: 'aanbod veranderd' });
+      expect(await inDeLijst(TARA, aanvraag)).toBeUndefined();
+      expect(await taken()).toEqual(['besluit opnieuw aanbieden']);
+      expect(await voorbereiden().inzien(FATIMA, melding)).toMatchObject({
+        stand: 'aanbieding vervallen',
+        vervallenDoor: 'aanbod veranderd',
+        aanbod: { aanbieder: 'aanbieder-proef', naam },
+      });
+
+      await wijzig(eerst);
+      expect((await inDeLijst(TARA, aanvraag))?.stand).toBe('wacht op vaststellen');
+      expect(await taken()).toEqual([]);
+
+      await wijzig({ code: 'PROEF' });
+      expect(await taken()).toEqual(['besluit opnieuw aanbieden']);
+      const V2 = { ...V1, versie: 2 };
+      await voorbereiden().aanbieden(FATIMA, melding, V1);
+      expect(await taken()).toEqual([]);
+      await besluiten().keurGoed(TARA, aanvraag, V2);
+      await vaststellen().stelVast(TARA, aanvraag, V2);
+
+      // Vastgesteld en nog niet verstuurd: een wijziging raakt het besluit niet meer.
+      await wijzig(eerst);
+      expect(await taken()).toEqual(['besluit versturen']);
+      expect(await voorbereiden().inzien(FATIMA, melding)).toMatchObject({ aanbod: { ...eerst, code: 'PROEF' } });
+      await perPost().legVerzendingVast(FATIMA, melding, '2027-02-16');
+      expect(await toewijzingenBij(vd, aanvraag)).toMatchObject([{ ...eerst, code: 'PROEF' }]);
+    } finally {
+      await wijzig(eerst);
+      await vd.deleteFrom('aanbieder').where('id', '=', 'aanbieder-proef').execute();
+    }
+  });
+
+  it('een aanbieding van vóór migratie 0118 volgt het aanbod van nu, zonder taak (R-028)', async () => {
+    const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+    await voorbereiden().aanbieden(FATIMA, melding, V1);
+    await vd
+      .updateTable('aanbieding')
+      .set({ aanbieder: null, categorie: null, code: null })
+      .where('aanvraag', '=', aanvraag)
+      .execute();
+    const zetCode = (code: string) =>
+      vd.updateTable('voorziening_product').set({ code }).where('voorziening', '=', 'begeleiding').execute();
+    const { code } = await vd
+      .selectFrom('voorziening_product')
+      .select('code')
+      .where('voorziening', '=', 'begeleiding')
+      .executeTakeFirstOrThrow();
+    try {
+      await zetCode('PROEF');
+      expect((await inDeLijst(TARA, aanvraag))?.stand).toBe('wacht op toets');
+      const { taken } = await new TakenBekijken(new MeldingOpslag(databases), new Audittrail(databases)).voor(FATIMA);
+      expect(taken.filter((t) => t.melding === melding)).toEqual([]);
+    } finally {
+      await zetCode(code);
+    }
+  });
+
   it('AUD-016: wijzigt de gemeente de ondertekening, dan vervalt de aanbieding en krijgt de consulent een taak; teruggezet geldt ze weer', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
     await stemIn(vd, persoon);

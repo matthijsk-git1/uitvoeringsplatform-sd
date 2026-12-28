@@ -86,3 +86,47 @@ De volgorde is: de ondertekening (nu), het aanbod, de verdeelregels en signaalgr
 - [Q] Hoelang de geschiedenis bewaard blijft (archivaris), en de grondslag voor de namen van beheerders erin (privacyfunctionaris). Beide staan al open bij
   ADR-0051.
 - Omkeerbaarheid: redelijk. Down zet de waarden van vandaag terug in de kolommen, en weigert zolang er iets gepland staat. De geschiedenis blijft.
+
+## Aanvulling 2026-12-28: een besluit houdt zijn aanbieder en product (stap 2, eerste deel; migratie 0118)
+
+Akkoord van Matthijs op 2026-12-28 op het plan voor stap 2: eerst dit herstel, daarna de schermen waarmee de gemeente haar aanbod beheert.
+
+### Context
+
+- [F] Bij de Wmo hoort bij elke voorziening één product van één aanbieder. Dat stond nergens bij een aanbieding. Het systeem las het pas bij het maken
+  van de toewijzing.
+- [F] Nagespeeld op `main` (a7b84f23): de gemeente wijzigt de aanbieder na de goedkeuring, en vaststellen slaagt. De toewijzing gaat naar de nieuwe
+  aanbieder, zonder dat iemand het ziet. De aanbieder stond pas na het bekendmaken op een scherm.
+- [F] Per post zit er tijd tussen vaststellen en versturen. Een wijziging daartussen kwam ook in de toewijzing van een besluit dat al vaststond.
+- [F] Bij Jeugd kiest de consulent de aanbieder in het concept en noemt het besluit hem. Alleen de productcode kon ongemerkt veranderen.
+- Nu wijzigt alleen de leverancier het aanbod. Beheert de gemeente het straks zelf, dan komt dit vaker voor.
+
+### Opties
+
+1. Alles laten volgen: de toewijzing krijgt het aanbod van het moment van versturen. Zo was het. Niemand die het besluit nam, zag het.
+2. Het aanbod vastleggen bij het aanbieden en daar altijd aan vasthouden, ook als de gemeente het daarna wijzigt. Dan gaat er nieuwe hulp naar een
+   aanbieder waar de gemeente net van af wilde.
+3. Het aanbod vastleggen bij het aanbieden, en de aanbieding laten vervallen als het verandert. Zoals bij de toets en de ondertekening (ADR-0037, aanvulling
+   2026-12-24). Na het vaststellen ligt het vast.
+
+### Besluit
+
+Optie 3 [P].
+
+- `aanbieding` krijgt de kolommen `aanbieder`, `categorie` en `code`; `jeugdaanbieding` krijgt `categorie` en `code`. De rechten veranderen niet.
+- De vergelijking staat op één plek voor beide domeinen: `berichtenverkeer/domain/aanbod.ts`. Er komt een vierde reden bij waarom een aanbieding vervalt,
+  `aanbod veranderd`. De volgorde is: verslag, gestopt product, aanbod, inrichting.
+- De consulent, de toetser en de besluitvormer zien de aanbieder en het product voordat ze iets doen. De consulent stuurt mee wat er op het scherm stond;
+  is dat niet meer zo, dan weigert aanbieden.
+- De toewijzing van een vastgesteld besluit neemt over wat er bij de aanbieding staat. De AGB-code komt van de aanbieder zelf.
+- Bij een aanbieding van vóór de migratie is niet bekend wat er gold. Er wordt niets ingevuld, en ze volgt het aanbod van nu, zoals bij migratie 0066.
+
+### Gevolgen
+
+- Positief: hulp gaat naar de aanbieder die de besluitvormer zag.
+- Negatief: wijzigt de gemeente het aanbod, dan ligt er werk bij de consulent van elk besluit dat nog wacht. Bij een toets begint die opnieuw. Ook een andere
+  productcode bij dezelfde aanbieder doet dat.
+- Negatief: gaat een aanbieder failliet tussen het vaststellen en het versturen van de brief, dan gaat de toewijzing toch naar hem. [Q]
+- [Q] Jurist: mag een toekenning naar een andere aanbieder gaan dan de cliënt verwachtte, en moet de beschikking de aanbieder noemen? In de Wmo
+  noemt ze hem niet, bij Jeugd wel.
+- Omkeerbaarheid: goed. Down haalt de kolommen weg; aanbiedingen volgen dan weer het aanbod van nu.

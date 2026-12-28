@@ -13,6 +13,7 @@ import {
 import {
   besluitWachtOpToets,
   besluitWachtOpVaststellen,
+  besluitZonderAanbod,
   besluitZonderEinddatum,
   besluitZonderInstemming,
   besluitZonderVerslag,
@@ -128,6 +129,12 @@ describe('één zaak', () => {
     expect(within(aanvraag).getByText(/feestdagentabel dekt 2010 niet volledig/)).toBeDefined();
   });
 
+  it('zonder aanbieder en product: dat staat er vóór het vaststellen (R-031)', async () => {
+    bff.routes[ZAAK] = ok(besluitZonderAanbod);
+    open('/besluiten/A-6', besluitvormer);
+    expect((await kaart('Aanvraag')).textContent).toContain('nog geen aanbieder en product. Vaststellen kan dan niet.');
+  });
+
   it('de aanvraag, het verstrekte verslag, de vaste delen en het concept; één verzoek', async () => {
     bff.routes[ZAAK] = ok(besluitWachtOpToets);
     open('/besluiten/A-6', toetser);
@@ -137,6 +144,9 @@ describe('één zaak', () => {
     expect(within(aanvraag).getByText('hulp bij het huishouden')).toBeDefined();
     expect(within(aanvraag).getByText('1 december 2026')).toBeDefined();
     expect(within(aanvraag).getByText('wacht op de toets')).toBeDefined();
+    // Wie de hulp levert, en met welk product (R-029, R-030).
+    expect(within(aanvraag).getByText('Aanbieder Vlietdorp (synthetisch)')).toBeDefined();
+    expect(within(aanvraag).getByText('categorie 01, code VH01')).toBeDefined();
     const verslag = await kaart('Verslag van het onderzoek');
     expect(within(verslag).getByText('Versie 1, verstrekt op 12 november 2026 om 11:15.')).toBeDefined();
     expect(within(verslag).getByText(/^Synthetisch: mevrouw kan het huis niet meer zelf schoonhouden/)).toBeDefined();
@@ -312,6 +322,11 @@ describe('toetsen (R-029)', () => {
     [422, 'geen toets in deze gemeente', 'Deze gemeente toetst niet vooraf.'],
     [409, 'concept veranderd', 'Het concept is intussen veranderd.'],
     [409, 'verslag veranderd', 'Er is een nieuwe versie van het verslag.'],
+    [
+      409,
+      'aanbod veranderd',
+      'De gemeente wijzigde na het aanbieden de aanbieder of het product van deze voorziening.',
+    ],
     [409, 'inrichting veranderd', 'De gemeente wijzigde na het aanbieden de toets of wie het besluit ondertekent.'],
     [409, 'product beëindigd', 'De gemeente legde na het aanbieden een laatste dag vast voor dit product'],
     [409, 'niet in deze stand', 'De conceptbeschikking wacht hier niet meer op.'],

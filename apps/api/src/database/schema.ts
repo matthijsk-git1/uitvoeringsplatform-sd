@@ -1469,6 +1469,10 @@ export interface AanbiedingTabel {
   toets: string | null;
   functie: string | null;
   mandaatbesluit: string | null;
+  /** De aanbieder en het product die toen golden (migratie 0118, R-028); alle drie null van vóór die migratie. */
+  aanbieder: string | null;
+  categorie: string | null;
+  code: string | null;
   aangeboden_door: string;
   aangeboden_op: ColumnType<Date, string, never>;
 }
@@ -1902,6 +1906,9 @@ export interface JeugdaanbiedingTabel {
   ondertekening_vastgelegd: ColumnType<boolean, true, never>;
   functie: string | null;
   mandaatbesluit: string | null;
+  /** Het product van de aanbieder in het concept (migratie 0118, R-043); allebei null van vóór die migratie. */
+  categorie: string | null;
+  code: string | null;
   actor: string;
   tijdstip: ColumnType<Date, string, never>;
 }

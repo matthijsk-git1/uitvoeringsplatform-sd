@@ -154,7 +154,9 @@ describe('R-029 de stand, afgeleid', () => {
     opLaatsteVerslag: true,
     opHuidigeInrichting: true,
     productBeeindigd: false,
+    opHuidigAanbod: true,
   } as const;
+  const anderAanbod = { ...basis, aangeboden: true, opHuidigAanbod: false } as const;
   const nieuwVerslag = { ...basis, aangeboden: true, opLaatsteVerslag: false } as const;
   const gestopt = { ...basis, aangeboden: true, productBeeindigd: true } as const;
   const andereInrichting = { ...basis, aangeboden: true, opHuidigeInrichting: false } as const;
@@ -204,6 +206,10 @@ describe('R-029 de stand, afgeleid', () => {
     ['een gestopt product in een concept', { ...gestopt, aangeboden: false }, 'concept'],
     ['een product stopt na het vaststellen', { ...gestopt, vastgesteld: true }, 'vastgesteld, nog te versturen'],
     ['een product stopt na het bekendmaken', { ...gestopt, bekendgemaakt: true }, 'bekendgemaakt'],
+    ['goedgekeurd, daarna een andere aanbieder', { ...anderAanbod, uitkomst: 'goedgekeurd' }, 'aanbieding vervallen'],
+    ['zonder toets, daarna een andere aanbieder', { ...anderAanbod, toets: 'nooit' }, 'aanbieding vervallen'],
+    ['teruggestuurd, daarna een andere aanbieder', { ...anderAanbod, uitkomst: 'teruggestuurd' }, 'teruggestuurd'],
+    ['een andere aanbieder na het vaststellen', { ...anderAanbod, vastgesteld: true }, 'vastgesteld, nog te versturen'],
     [
       'GC-203: ingetrokken, wat er ook al lag',
       { ...nieuwVerslag, ingetrokken: true, uitkomst: 'teruggestuurd' },

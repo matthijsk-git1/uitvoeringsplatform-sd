@@ -1,5 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
+import type { Aanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import { OngeldigBericht } from '../../berichtenverkeer/application/berichtenformaat.js';
 import { KETENVERZENDER } from '../../berichtenverkeer/application/verzendproces.js';
 import type { Toewijzingsbericht } from '../../berichtenverkeer/domain/toewijzingsbericht.js';
@@ -65,7 +66,7 @@ export class Toewijzingsberichten {
     inhoud: Besluitinhoud,
     tijdstip: string,
   ): Promise<readonly Berichtgebrek[]> {
-    const toewijzing = await this.#toewijzing(opslag, aanvraag, inhoud, tijdstip, 1);
+    const toewijzing = await this.#toewijzing(opslag, aanvraag, inhoud, null, tijdstip, 1);
     if (toewijzing === undefined) return ['gemeente niet ingesteld'];
     if (toewijzing.redenNietViaBerichtenverkeer !== null) return [];
     const uitkomst = await this.#xml(opslag, gemeente, aanvraag, toewijzing, inhoud.telefoonOuder, tijdstip, '1');
@@ -78,12 +79,15 @@ export class Toewijzingsberichten {
     gemeente: GemeenteId,
     aanvraag: Aanvraagdeel,
     inhoud: Besluitinhoud,
+    /** Het product waarmee is vastgesteld (R-043); null als dat niet vastligt, en dan telt dat van nu. */
+    vastgelegd: Aanbod | null,
     tijdstip: string,
   ): Promise<void> {
     const toewijzing = await this.#toewijzing(
       opslag,
       aanvraag,
       inhoud,
+      vastgelegd,
       tijdstip,
       await opslag.volgendToewijzingsnummer(),
     );
@@ -142,11 +146,13 @@ export class Toewijzingsberichten {
     opslag: Jeugdwerkopslag,
     aanvraag: Aanvraagdeel,
     inhoud: Besluitinhoud,
+    vastgelegd: Aanbod | null,
     toegewezenOp: string,
     toewijzingsnummer: number,
   ): Promise<Aanbiedertoewijzing | undefined> {
     const product =
-      inhoud.aanbieder === null ? undefined : await opslag.jeugdproduct(aanvraag.voorziening, inhoud.aanbieder);
+      vastgelegd ??
+      (inhoud.aanbieder === null ? undefined : await opslag.jeugdproduct(aanvraag.voorziening, inhoud.aanbieder));
     const bij = { id: this.nieuwId(), aanvraag: aanvraag.id, toewijzingsnummer, toegewezenOp };
     return product && maakAanbiedertoewijzing(bij, product, inhoud);
   }

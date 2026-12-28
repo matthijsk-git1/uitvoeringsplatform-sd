@@ -1,6 +1,6 @@
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
-import type { OntbrekendDeel, VasteBlokken } from './bff/besluit';
+import type { Aanbod, OntbrekendDeel, VasteBlokken } from './bff/besluit';
 import { datum, tijdstip } from './opmaak';
 
 // De vaste delen van het sjabloon van de beschikking (R-028): de API vult ze uit de aanvraag, het verstrekte verslag
@@ -14,6 +14,27 @@ export const DEELNAMEN: Record<OntbrekendDeel, string> = {
   einddatum: 'de einddatum',
   omvang: 'de omvang (volume, eenheid en frequentie)',
 };
+
+/** Wie de hulp levert, en met welk product (R-028, R-031): iedereen ziet dat vóór het aanbieden, goedkeuren en vaststellen. */
+export function Aanbodregels({ aanbod }: { aanbod: Aanbod | null }) {
+  return (
+    <>
+      <dt>Aanbieder</dt>
+      <dd>
+        {aanbod?.naam ??
+          'De gemeente koos voor deze voorziening nog geen aanbieder en product. Vaststellen kan dan niet.'}
+      </dd>
+      {aanbod && (
+        <>
+          <dt>Product</dt>
+          <dd>
+            categorie {aanbod.categorie}, code {aanbod.code}
+          </dd>
+        </>
+      )}
+    </>
+  );
+}
 
 type Beschikkingdelenprops = {
   vast: VasteBlokken;

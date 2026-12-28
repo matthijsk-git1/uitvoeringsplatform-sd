@@ -36,7 +36,7 @@ import { EerstNodig, type Punt } from './EerstNodig';
 import { Opslagbalk, Schrijfindeling, Veldenrij } from './Schrijfscherm';
 import { AanvraagIntrekken, Intrekkingsbrief } from './AanvraagIntrekken';
 import { intrekwegInWoorden } from './Intrekformulier';
-import { Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
+import { Aanbodregels, Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
 import { BesluitVersturen } from './BesluitVersturen';
 import { datum, datumOfOnbekend, pogingZonderUitkomst, tijdstip } from './opmaak';
 import { Uitkomstplek } from './Uitkomstplek';
@@ -138,6 +138,8 @@ function conceptfout(
       return 'Het concept is intussen veranderd. Vernieuw de pagina om de laatste versie te zien; daarna kun je aanbieden.';
     if (u.reden === 'verslag veranderd')
       return `Er is een nieuwe versie van het verslag. ${niet} Vernieuw de pagina, lees het verslag en controleer het concept; daarna kun je aanbieden.`;
+    if (u.reden === 'aanbod veranderd')
+      return `De gemeente wijzigde intussen de aanbieder of het product van deze voorziening. ${niet} Vernieuw de pagina om te zien wie de hulp nu levert; daarna kun je aanbieden.`;
     return niet;
   }
   if (u.status === 422) {
@@ -444,9 +446,11 @@ function watEerstMoet(b: BeschikkingMetAanvraag, ga: (veld: string) => void): Pu
       naam: 'aanbieding vervallen',
       tekst: product
         ? `De gemeente legde na het aanbieden een laatste dag vast voor dit product: ${datumOfOnbekend(b.laatsteDag)}. De ingangsdatum ligt daarna. Pas de ingangsdatum aan, sla het concept op en bied het opnieuw aan. Kan dat niet, neem dan contact op met beheer.`
-        : b.vervallenDoor === 'inrichting veranderd'
-          ? 'Na het aanbieden wijzigde de gemeente de toets of wie het besluit ondertekent. Controleer het concept en bied het opnieuw aan.'
-          : 'Na het aanbieden is een nieuwe versie van het verslag verstrekt. Lees het verslag, controleer het concept en bied het opnieuw aan.',
+        : b.vervallenDoor === 'aanbod veranderd'
+          ? `Na het aanbieden wijzigde de gemeente de aanbieder of het product van deze voorziening. ${b.aanbod ? `De hulp komt nu van ${b.aanbod.naam}. ` : ''}Controleer het concept en bied het opnieuw aan.`
+          : b.vervallenDoor === 'inrichting veranderd'
+            ? 'Na het aanbieden wijzigde de gemeente de toets of wie het besluit ondertekent. Controleer het concept en bied het opnieuw aan.'
+            : 'Na het aanbieden is een nieuwe versie van het verslag verstrekt. Lees het verslag, controleer het concept en bied het opnieuw aan.',
       ...(product ? { actie: naar(INGANGSDATUM_VELD, 'Naar de ingangsdatum') } : {}),
     });
   }
@@ -558,6 +562,7 @@ function Voorbereiden({
     const uitkomst = await biedAan(melding, {
       versie: b.concept.versie,
       verslagversie: b.vast.verslag?.versie ?? null,
+      aanbod: b.aanbod,
     });
     if ('gelukt' in uitkomst) {
       onVeranderd(uitkomst.gelukt);
@@ -606,6 +611,7 @@ function Voorbereiden({
         <dl className="uitvoeringsplatform-gegevens">
           <dt>Voorziening</dt>
           <dd>{b.aanvraag.voorziening.naam}</dd>
+          {!ingetrokken && <Aanbodregels aanbod={b.aanbod} />}
           <dt>Aanvraagdatum</dt>
           <dd>{datum(b.aanvraag.aanvraagdatum)}</dd>
           <dt>Binnengekomen</dt>

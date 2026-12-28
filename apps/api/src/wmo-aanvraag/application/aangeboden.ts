@@ -1,4 +1,4 @@
-import { isGestopt } from '../../berichtenverkeer/domain/aanbod.js';
+import { isGestopt, isOpHuidigAanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import {
   type Besluitinrichting,
   isOpHuidigeInrichting,
@@ -12,7 +12,10 @@ import type { AangebodenAanvraag } from './beschikkingopslag.js';
 // van wmo-melding), zodat ze nooit iets anders zeggen.
 
 export const standVanAangeboden = (
-  aangeboden: Pick<AangebodenAanvraag, 'uitkomst' | 'verslagversie' | 'inrichting' | 'ingangsdatum' | 'laatsteDag'>,
+  aangeboden: Pick<
+    AangebodenAanvraag,
+    'uitkomst' | 'verslagversie' | 'inrichting' | 'aanbod' | 'huidigAanbod' | 'ingangsdatum' | 'laatsteDag'
+  >,
   instelling: Besluitinrichting,
   /** Undefined als er geen verslag is verstrekt. */
   laatsteVerslagversie: number | undefined,
@@ -27,6 +30,7 @@ export const standVanAangeboden = (
     uitkomst: aangeboden.uitkomst,
     opHuidigeInrichting: isOpHuidigeInrichting(aangeboden.inrichting, instelling),
     opLaatsteVerslag: isOpLaatsteVerslag(aangeboden.verslagversie, laatsteVerslagversie),
+    opHuidigAanbod: isOpHuidigAanbod(aangeboden.aanbod, aangeboden.huidigAanbod),
     productBeeindigd: isGestopt(aangeboden.laatsteDag, aangeboden.ingangsdatum),
   });
 

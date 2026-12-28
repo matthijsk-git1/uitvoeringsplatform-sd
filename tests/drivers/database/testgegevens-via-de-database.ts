@@ -221,6 +221,10 @@ interface Schema {
     koppelherkomst: string;
   };
   verslagconcept: { verslag: string; bijgewerkt: string; bijgewerkt_door: string };
+  /** Wie een voorziening levert, en met welk product (R-031; migratie 0032). */
+  voorziening: { id: string; naam: string };
+  aanbieder: { id: string; naam: string; agb_code: string };
+  voorziening_product: { voorziening: string; aanbieder: string };
   conceptonderwerp: {
     verslag: string;
     letter: string;
@@ -979,6 +983,8 @@ const tijdelijk = {
   /** Wie voor dit scenario nog nooit inlogde, en daarna weer wel (AUD-018). */
   nooitIngelogd: [] as { gemeente: string; medewerker: string }[],
   teamleden: [] as { gemeente: string; team: string; medewerker: string }[],
+  /** Bij welke aanbieder een voorziening hoorde vóór dit scenario (R-031). */
+  aanbieders: [] as { gemeente: string; voorziening: string; was: string }[],
 };
 
 async function ruimDeTeamledenOp(): Promise<void> {
@@ -999,6 +1005,22 @@ async function ruimDeTeamledenOp(): Promise<void> {
 async function ruimDeTeamsVanHetScenarioOp(): Promise<void> {
   for (const { gemeente, id } of teamsVanHetScenario()) {
     await alsBeheerder(gemeente).deleteFrom('teamlid').where('team', '=', id).execute();
+  }
+}
+
+/** De aanbieder die een scenario kiest; hij bestaat alleen zolang dat scenario loopt. */
+const ANDERE_AANBIEDER = { id: 'aanbieder-scenario', naam: 'Aanbieder Scenario (synthetisch)', agb_code: '00000098' };
+
+/** Zet elke voorziening terug bij de aanbieder die ze vóór het scenario had. */
+async function herstelDeAanbieders(): Promise<void> {
+  for (const { gemeente, voorziening, was } of tijdelijk.aanbieders.splice(0).reverse()) {
+    const db = alsBeheerder(gemeente);
+    await db
+      .updateTable('voorziening_product')
+      .set({ aanbieder: was })
+      .where('voorziening', '=', voorziening)
+      .execute();
+    await db.deleteFrom('aanbieder').where('id', '=', ANDERE_AANBIEDER.id).execute();
   }
 }
 
@@ -1416,6 +1438,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       await ruimDeTeamledenOp();
       await ruimDeTeamsVanHetScenarioOp();
       await trekDeGeplandeOndertekeningenIn();
+      await herstelDeAanbieders();
     } finally {
       await herstelRollen();
     }
@@ -1425,6 +1448,24 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
 
   async isBekendAlsMedewerker(medewerker: string): Promise<void> {
     await geefMedewerkerEenNaamAlsTestgegeven(medewerker, `${medewerker} Synthetisch`);
+  }
+
+  async kiestAndereAanbieder(bij: string, naam: string): Promise<void> {
+    const gemeente = gemeentecode(bij);
+    const db = alsBeheerder(gemeente);
+    const { voorziening, was } = await db
+      .selectFrom('voorziening_product as p')
+      .innerJoin('voorziening as v', 'v.id', 'p.voorziening')
+      .select(['p.voorziening', 'p.aanbieder as was'])
+      .where('v.naam', '=', naam)
+      .executeTakeFirstOrThrow();
+    tijdelijk.aanbieders.push({ gemeente, voorziening, was });
+    await db.insertInto('aanbieder').values(ANDERE_AANBIEDER).execute();
+    await db
+      .updateTable('voorziening_product')
+      .set({ aanbieder: ANDERE_AANBIEDER.id })
+      .where('voorziening', '=', voorziening)
+      .execute();
   }
 
   gemeenteVanTeam(team: string): string {

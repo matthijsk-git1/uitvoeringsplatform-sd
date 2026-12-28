@@ -54,6 +54,7 @@ import {
 import { MailsAanHetEigenAdres, ProbeerHetBerichtTeOpenen, WACHT_OP_DE_KENNISGEVER_MS } from '../dsl/berichten.ts';
 import {
   AuditOverDeMeldingVan,
+  KiesEenAndereAanbieder,
   MaakLidVanHetPortaalteam,
   MeldZichVoorZichzelf,
   StatusVanDeEigenZaak,
@@ -652,6 +653,15 @@ When('{string} vanaf dat scherm probeert de beschikking vast te stellen en beken
 });
 
 Then('wordt dat geweigerd omdat het verslag is veranderd', () => handelingGeweigerdOmdat('verslag veranderd'));
+
+// De gemeente wijzigt haar aanbod terwijl het besluit wacht (ADR-0052, aanvulling 2026-12-28; GC-260). Na het scenario staat het terug.
+Given('gemeente {string} heeft een andere aanbieder gekozen voor {string}', (gemeente: string, voorziening: string) =>
+  actorCalled(TESTBEHEER).attemptsTo(KiesEenAndereAanbieder(gemeente, voorziening)),
+);
+
+Then('wordt dat geweigerd omdat de gemeente een andere aanbieder koos', () =>
+  handelingGeweigerdOmdat('aanbod veranderd'),
+);
 
 Then('is de aanbieding van de conceptbeschikking vervallen', () =>
   actorCalled(consulent()).attemptsTo(

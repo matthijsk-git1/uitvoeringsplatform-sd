@@ -756,6 +756,8 @@ export abstract class BeheerTestgegevens extends Ability {
   abstract teamBestaat(team: string, gemeente: string): Promise<void>;
   abstract wordtLid(medewerker: string, team: string, rol: Teamrol): Promise<void>;
   abstract verlaatTeam(medewerker: string, team: string): Promise<void>;
+  /** De gemeente laat een voorziening voor de duur van het scenario door een andere aanbieder leveren (R-031). */
+  abstract kiestAndereAanbieder(gemeente: string, voorziening: string): Promise<void>;
   /** Een melding bij een team, toegewezen aan een consulent of aan niemand (null), zo nodig al afgerond. */
   abstract legMeldingBijTeam(
     melding: string,

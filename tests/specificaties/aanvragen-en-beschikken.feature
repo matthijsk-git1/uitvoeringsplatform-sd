@@ -50,6 +50,8 @@
 # Toegevoegd op 2026-12-26 (AUD-065; R-004, GC-254 en GC-255): een stap in "In Vlietdorp gaat het concept naar de toets" over op wie de
 #   zaak wacht, en een in "Vaststellen en bekendmaken: ..." over de lijst Afgerond. In een bestaand scenario, omdat dezelfde
 #   voorgeschiedenis via de browser anders nog eens een minuut kost. De andere stappen zijn niet veranderd.
+# Toegevoegd op 2026-12-28 (ADR-0052, aanvulling; GC-260): "Een andere aanbieder laat de goedkeuring vervallen". De bestaande
+#   scenario's zijn niet veranderd.
 # [Q] Open bij dit concept, voor Matthijs:
 #   1. Het doel `aanvraag doen` voor de inwoner (R-025) is een voorstel.
 #   2. Of de kennisgeving de laatste dag van de bezwaartermijn noemt of alleen "zes weken" (R-030). Het scenario
@@ -297,6 +299,17 @@ Functionaliteit: Aanvragen en beschikken
     Dan wacht de conceptbeschikking op de toets
     En kan "Tara" haar goedkeuren, vaststellen en bekendmaken
     En noemt de beschikking voor "Kees" versie 2 van het verslag
+
+  # R-028, R-030, R-031; ADR-0052, aanvulling 2026-12-28 [P]. GC-260. Alleen via de API: de teksten op het scherm toetsen de componenttests.
+  Scenario: Een andere aanbieder laat de goedkeuring vervallen
+    Gegeven een conceptbeschikking voor "Kees" van "Fatima" is goedgekeurd door "Tara"
+    En "Tara" heeft de beschikking open om haar vast te stellen
+    En gemeente "Vlietdorp" heeft een andere aanbieder gekozen voor "hulp bij het huishouden"
+    Als "Tara" vanaf dat scherm probeert de beschikking vast te stellen en bekend te maken
+    Dan wordt dat geweigerd omdat de gemeente een andere aanbieder koos
+    En heeft "Kees" geen bericht "beschikking"
+    En is de aanbieding van de conceptbeschikking vervallen
+    En heeft "Fatima" bij de melding van "Kees" een open taak "besluit opnieuw aanbieden"
 
   # R-030, R-005; besluit 7 [P]. GC-153. Voorstel: alleen via de API.
   Scenario: Zonder de rol besluitvormer kan niemand een beschikking vaststellen

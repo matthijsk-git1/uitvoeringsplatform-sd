@@ -155,7 +155,7 @@ export async function leesBetaalopdrachten(
     .leftJoin('betaalvrijgave as v', (join) =>
       join.onRef('v.kenmerk', '=', 'o.kenmerk').onRef('v.rekening', '=', 'nu.volgnummer'),
     )
-    .leftJoin('inkomensbekendmaking as k', (join) =>
+    .leftJoin('geldende_inkomensbekendmaking as k', (join) =>
       join.onRef('k.aanvraag', '=', 'o.aanvraag').onRef('k.volgnummer', '=', 'o.besluit'),
     )
     .leftJoinLateral(

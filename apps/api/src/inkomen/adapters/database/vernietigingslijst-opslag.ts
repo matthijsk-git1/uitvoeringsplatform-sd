@@ -36,11 +36,9 @@ export async function leesGeslotenZaken(
         )
         .as('teruggevorderd'),
       eb
-        .selectFrom('inkomensbekendmaking as k')
-        .select('k.bezwaar_tot')
+        .selectFrom('geldende_inkomensbekendmaking as k')
+        .select((k) => k.fn.max('k.bezwaar_tot').as('bezwaar_tot'))
         .whereRef('k.aanvraag', '=', 'a.id')
-        .orderBy('k.volgnummer', 'desc')
-        .limit(1)
         .as('bezwaar_tot'),
     ])
     .$if(waarop !== undefined, (q) => q.where(waarop ?? 'a.id', 'in', [...waarden]))

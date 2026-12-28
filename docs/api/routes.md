@@ -366,6 +366,8 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   terug wat `GET` geeft, ook met `draagkrachtNu`. 409 met `besluit veranderd`, `onderbouwing veranderd`, `berekening nodig` of `berekening verouderd`; 422 met `onvolledig` en wat er `ontbreekt`, of `gemeente niet ingesteld`)
 - `POST /inkomen/aanvragen/:id/besluit/verzending` (de consulent van nu, voor een inwoner die niet voor het portaal koos: `dag`, waarop de brief op de post ging. Dat maakt het besluit bekend; geeft terug wat
   `GET` geeft. 409 met `nog niet vastgesteld` of `al bekendgemaakt`; 422 met `verzenddag is geen datum`, `verzenddag in de toekomst` of `verzenddag voor het vaststellen`; R-068, migratie 0099)
+- `POST /inkomen/aanvragen/:id/besluit/verzending/verbeteren` (de consulent van nu: een andere `dag`, met `reden`; de laatste geldt, en in `bekendmaking.eerder` blijft elke eerdere dag staan. Geeft terug wat `GET`
+  geeft. 409 met `nog niet vastgesteld`, `nog niet bekendgemaakt` of `via het portaal bekendgemaakt`; 422 als bij het vastleggen, of met `verzenddag niet veranderd`, `geen reden` of `reden te lang`; R-068, migratie 0115)
 - `GET /inkomen/besluiten` (rol `inkomensbesluitvormer`: wat in de hele gemeente op vaststellen wacht, zonder inwoner en zonder bedrag. `volgnummer` is de plaats in de reeks; vanaf 2 gaat het over terugvorderen, en is `beslissing` null. `bekendTotEnMet` is bij `niet behandelen` de laatste dag om het besluit bekend te maken. De vroegste van die dag en de beslistermijn staat bovenaan)
 - `GET /inkomen/besluiten/:id` (de besluitvormer: de `versie`, de inwoner, de `tekst` van de brief, de beoordeling, de berekening en de documenten zonder inhoud; `kanaal` is `portaal` of `post`; `houdtTegen` is `eigen zaak` als hij
   eraan meewerkte. Bij een later besluit zijn `beoordeling` en `berekening` null, en staan in `vervolg` het verschil en de `feiten` van na de toekenning. 404 als het niet, of niet meer, ter vaststelling ligt)
@@ -380,6 +382,7 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
 - `PUT /inkomen/aanvragen/:id/vervolgbesluit` (`volgnummer`, `versie` en `feit` van het scherm, `bedrag` of null om van terugvorderen af te zien, `motivering` en `aanbieden`. Geeft terug wat `GET` geeft. 409
   met het `belet`, `besluit veranderd` of `onderbouwing veranderd`; 422 met `bedrag past niet`, `onvolledig` of `gemeente niet ingesteld`)
 - `POST /inkomen/aanvragen/:id/vervolgbesluit/verzending` (`volgnummer` en `dag`: wanneer de brief van dit besluit op de post ging; verder als bij het eerste besluit)
+- `POST /inkomen/aanvragen/:id/vervolgbesluit/verzending/verbeteren` (`volgnummer`, `dag` en `reden`; verder als bij het eerste besluit)
 - `GET /inkomen/aanvragen/:id/dossier` (de consulent van de aanvraag: `geslotenOp` of null, `openstaand` met wat het sluiten tegenhoudt (`besluit niet bekendgemaakt`, `betaling niet uitgevoerd`,
   `mail niet verstuurd` of `open taak`), `sluitenVanaf`: de dag waarop sluiten een taak wordt, en `bezwaarTot`. Bij een gesloten dossier ook
   `bewaring`: de `categorie`, de `grondslag`, de `termijn` in `jaren` of `weken`, `vroegsteDagVanVernietigen`, en `houdtTegen` is `vordering` na een terugvordering, anders null. Heeft de gemeente voor dit besluit geen

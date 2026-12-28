@@ -732,8 +732,37 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         expect(await voorbereiden.inzien(IVO, aanvraag)).toMatchObject({ stand: 'bekendgemaakt' });
         expect(await eigen.inzien(nora, aanvraag)).toMatchObject({
           beslotenOp: '2027-02-22',
-          besluiten: [{ kenmerk, kanaal: 'post', bekendgemaaktOp: '2027-02-22', bezwaarTot: '2027-04-05' }],
+          besluiten: [{ kenmerk, kanaal: 'post', bekendgemaaktOp: '2027-02-22', bezwaarTot: '2027-04-05', eerder: [] }],
         });
+      });
+
+      it('V-I33: de dag van verzending verbeteren, vijf keer tegelijk is één keer; de inwoner ziet beide dagen en niet de reden', async () => {
+        await biedAan();
+        await besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 1 });
+        const later = '2027-03-01T10:00:00.000Z';
+        const versturen = new BijstandsbesluitVersturen(new InkomenswerkOpslag(databases), () => later, randomUUID);
+        await versturen.legVerzendingVast(IVO, aanvraag, '2027-02-24');
+        const nieuw = { dag: '2027-02-22', reden: 'Synthetisch: verkeerde dag overgenomen.' };
+        const uitkomsten = await Promise.allSettled(
+          Array.from({ length: 5 }, () => versturen.verbeterVerzending(IVO, aanvraag, nieuw)),
+        );
+        expect(uitkomsten.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+        expect(uitkomsten.find((u) => u.status === 'rejected')?.reason).toEqual(
+          new InkomensinvoerGeweigerd('verzenddag niet veranderd'),
+        );
+        // De eerste rij verandert niet.
+        expect(await bekendmakingen()).toEqual([
+          { ...PER_POST, bekendgemaakt_op: '2027-02-24', bezwaar_tot: '2027-04-07' },
+        ]);
+        const eerste = { bekendgemaaktOp: '2027-02-24', bezwaarTot: '2027-04-07', verbeterdOp: '2027-03-01' };
+        const geldt = { kanaal: 'post', bekendgemaaktOp: '2027-02-22', bezwaarTot: '2027-04-05' };
+        expect(await voorbereiden.inzien(IVO, aanvraag)).toMatchObject({
+          bekendmaking: { ...geldt, eerder: [{ ...eerste, reden: nieuw.reden }] },
+        });
+        const eigen = new EigenBijstandsaanvragen(new InkomensOpslag(databases), () => later);
+        const gezien = await eigen.inzien(nora, aanvraag);
+        expect(gezien).toMatchObject({ beslotenOp: '2027-02-22', besluiten: [geldt] });
+        expect(gezien.besluiten[0]?.eerder).toEqual([eerste]);
       });
 
       it('na later instemmen staat het meteen in het portaal, met een bericht', async () => {

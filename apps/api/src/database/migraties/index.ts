@@ -113,6 +113,7 @@ import * as m0111 from './0111-inkomensbedragen-bekijken.js';
 import * as m0112 from './0112-betaling-buiten-het-systeem.js';
 import * as m0113 from './0113-vernietigingslijst-inkomen.js';
 import * as m0114 from './0114-dossier-inkomen-vernietigen.js';
+import * as m0115 from './0115-verzenddag-verbeteren.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -230,6 +231,7 @@ const alle: Record<string, Migration> = {
   '0112-betaling-buiten-het-systeem': m0112,
   '0113-vernietigingslijst-inkomen': m0113,
   '0114-dossier-inkomen-vernietigen': m0114,
+  '0115-verzenddag-verbeteren': m0115,
 };
 
 export const migraties: MigrationProvider = {

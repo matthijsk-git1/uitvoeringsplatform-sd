@@ -117,6 +117,7 @@ describe('migratie 0086: de audit per domein', () => {
       'draagkrachtvaststelling SELECT',
       'draagkrachtverbruik INSERT',
       'draagkrachtverbruik SELECT',
+      'geldende_inkomensbekendmaking SELECT',
       // Alleen de kolom met het team van Inkomen (migratie 0089).
       'gemeente_instelling SELECT',
       'gesloten_inkomensdossier SELECT',
@@ -134,6 +135,8 @@ describe('migratie 0086: de audit per domein', () => {
       'inkomensafhandeling SELECT',
       'inkomensbekendmaking INSERT',
       'inkomensbekendmaking SELECT',
+      'inkomensbekendmaking_verbetering INSERT',
+      'inkomensbekendmaking_verbetering SELECT',
       'inkomensbeoordeling INSERT',
       'inkomensbeoordeling SELECT',
       'inkomensberekening INSERT',

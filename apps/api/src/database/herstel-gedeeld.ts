@@ -39,7 +39,7 @@ export interface BewaardeTabel {
   readonly sleutel: readonly string[];
 }
 
-/** Zet de rijen van vóór het herstel terug die de back-up niet heeft. Geeft het aantal. */
+/** Zet de rijen van vóór het herstel terug die de back-up niet heeft, met hun eigen volgnummer. Geeft het aantal. */
 export async function zetTerug(trx: Transaction<unknown>, { tabel, bewaard, sleutel }: BewaardeTabel): Promise<number> {
   const namen = await kolommenVan(trx, `public.${tabel}`);
   // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- kolomnamen uit pg_attribute, als identifier gequote
@@ -56,7 +56,7 @@ export async function zetTerug(trx: Transaction<unknown>, { tabel, bewaard, sleu
   const bSleutel = sql.join(sleutel.map((k) => sql.id('b', k)));
   const { rows } = await sql<{ aantal: string }>`
     with terug as (
-      insert into ${doel} (${kolommen})
+      insert into ${doel} (${kolommen}) overriding system value
       select ${bKolommen} from ${bron} b
       where not exists (select 1 from ${doel} t where (${tSleutel}) = (${bSleutel}))
       returning 1)

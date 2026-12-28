@@ -41,7 +41,7 @@ paths:
   geblokkeerd, een beëindigd lidmaatschap en een overgedragen zaak. Komt er een nieuwe manier om toegang in te trekken, dan hoort
   ze ook hier en in `apps/api/src/database/herstel-toegang.ts` (LES-0025; in `pnpm controle`, vereist de binaries van postgres)
 - `bash scripts/ci/test-herstel-register.sh`: vernietigt met het gebouwde commando, gooit de database weg en herstelt een oudere
-  back-up, met een volledig, een onvolledig en zonder vernietigingsregister (AUD-038; GC-215, GC-216). De objectopslag is nagebootst
+  back-up, met een volledig, een onvolledig en zonder vernietigingsregister (AUD-038; GC-215, GC-216), ook met een dossier bijzondere bijstand en zijn betaling. De objectopslag is nagebootst
   (`nep-objectopslag.mjs`); in `pnpm controle`, vereist de binaries van postgres
 - `bash scripts/ci/test-inrichten.sh`: richt met het gebouwde commando een derde, verzonnen gemeente in uit
   `infra/inrichting/polderveen.json` (AUD-050). Blijft een tabel met de geschiedenis van ADR-0051 of een kolom daarvan leeg, dan faalt hij: een

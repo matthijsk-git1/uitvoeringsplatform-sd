@@ -200,6 +200,29 @@ export const scherm: Scherm = {
       },
     },
     {
+      naam: 'besluit over bijstand: de dag van verzending verbeteren, zonder dag',
+      wie,
+      async zet(pagina) {
+        await pagina.getByRole('button', { name: 'Dag van verzending verbeteren' }).click();
+        await pagina.getByRole('button', { name: 'Dag verbeteren', exact: true }).click();
+        await pagina
+          .getByLabel('Dag waarop de brief echt is verstuurd')
+          .and(pagina.locator('[aria-invalid="true"]'))
+          .waitFor();
+      },
+    },
+    {
+      naam: 'besluit over bijstand: een andere dag van verzending, de bevestiging',
+      wie,
+      async zet(pagina) {
+        // Er is hier geen dag die de API aanneemt: het besluit is van vandaag. Het scherm vraagt eerst na wat er gebeurt.
+        await pagina.getByLabel('Dag waarop de brief echt is verstuurd').fill('2026-01-05');
+        await pagina.getByLabel('Waar blijkt dat uit?').fill('Synthetisch: de verzendlijst.');
+        await pagina.getByRole('button', { name: 'Dag verbeteren', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Ja, verbeter de dag' }).waitFor();
+      },
+    },
+    {
       naam: 'besluit over bijstand: een gevraagd stuk bleef uit, nog niets gekozen',
       wie,
       async zet(pagina) {

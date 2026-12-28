@@ -72,6 +72,7 @@ export interface Schema {
   inkomensraadsbesluit: InkomensraadsbesluitTabel;
   inkomensmelding: InkomensmeldingTabel;
   inkomensafhandeling: InkomensafhandelingTabel;
+  inkomensstukafhandeling: InkomensstukafhandelingTabel;
   inkomenssluiting: InkomenssluitingTabel;
   gesloten_inkomensdossier: GeslotenInkomensdossierView;
   inkomensvernietigingsoordeel: InkomensvernietigingsoordeelTabel;
@@ -670,7 +671,7 @@ export interface InkomensrekeningTabel {
 export interface InkomensdocumentTabel {
   id: ColumnType<string, string, never>;
   aanvraag: ColumnType<string, string, never>;
-  /** besluit van de Raad | bewijs van inkomen | nota van de advocaat */
+  /** besluit van de Raad | bewijs van inkomen | nota van de advocaat | bewijs van teruggave */
   soort: ColumnType<string, string, never>;
   mediatype: ColumnType<string, string, never>;
   grootte: ColumnType<number, number, never>;
@@ -807,6 +808,19 @@ export interface InkomensafhandelingTabel {
   feit: ColumnType<number, number, never>;
   /** Vrije tekst over een inwoner. Nooit loggen (R-072). */
   toelichting: ColumnType<string, string, never>;
+  /** Intern ID van de inkomensconsulent. */
+  actor: ColumnType<string, string, never>;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een stuk van na het besluit dat de consulent beoordeelde (migratie 0116); alleen toevoegen, hoogstens één keer per stuk. */
+export interface InkomensstukafhandelingTabel {
+  aanvraag: ColumnType<string, string, never>;
+  document: ColumnType<string, string, never>;
+  /** Vrije tekst over een inwoner, of null als het stuk een feit gaf. Nooit loggen (R-072). */
+  toelichting: ColumnType<string | null, string | null, never>;
+  /** Het volgnummer van het feit dat het stuk gaf, of null. */
+  feit: ColumnType<number | null, number | null, never>;
   /** Intern ID van de inkomensconsulent. */
   actor: ColumnType<string, string, never>;
   tijdstip: ColumnType<Date, string, never>;

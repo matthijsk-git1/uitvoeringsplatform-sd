@@ -35,6 +35,9 @@ export const bewaakAfhandeling = (bekendmaking: string) =>
    end
    $$`;
 
+/** Een afgehandelde betaling telt bij het sluiten als uitgevoerd. */
+export const OOK_BUITEN_HET_SYSTEEM = ` or exists (select 1 from betaalafhandeling b where b.kenmerk = s.betaling)`;
+
 const STAPPEN_UP = [
   `create table if not exists betaalafhandeling (
     kenmerk text not null,
@@ -51,7 +54,7 @@ const STAPPEN_UP = [
   bewaakAfhandeling('inkomensbekendmaking'),
   `create or replace trigger betaalafhandeling_bewaak before insert on betaalafhandeling
      for each row execute function betaalafhandeling_bewaak()`,
-  geslotenDossier(` or exists (select 1 from betaalafhandeling b where b.kenmerk = s.betaling)`),
+  geslotenDossier(OOK_BUITEN_HET_SYSTEEM),
   `do $$
    begin
      execute format('grant select, insert on betaalafhandeling to %I', 'inkomen_' || substring(current_database() from '^gemeente_(.+)$'));

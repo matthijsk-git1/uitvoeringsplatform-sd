@@ -4,7 +4,7 @@ import { kalenderdatum } from '../../../api/src/kalender/domain/kalenderdatum';
 import { type Bijstandsaanvraag, bijstandsaanvraagSchema } from '../bff';
 import { bijstandAangevraagd, bijstandAangevraagdBijMedewerker } from './bijstand-aangevraagd';
 import { bijstandAfgewezen, bijstandDagVerbeterd, bijstandToegekend } from './bijstandsbesluit';
-import { besluitVanDeRaad, bewijsVanInkomen } from './bijstandsdocument';
+import { besluitVanDeRaad, bewijsVanInkomen, bewijsVanTeruggave } from './bijstandsdocument';
 
 // Eén eigen aanvraag voor bijzondere bijstand (`GET /api/portaal/inkomen/aanvragen/:id`, R-060 van inkomen; Nora uit V-I1). Het rekeningnummer
 // is een voorbeeld uit het register van IBAN's (B-104).
@@ -30,6 +30,7 @@ export const bijstandsaanvraag: Bijstandsaanvraag = {
   documenten: [],
   aanvulling: null,
   beslotenOp: null,
+  stukkenNaBesluit: null,
   besluiten: [],
 };
 
@@ -108,7 +109,14 @@ export const bijstandsaanvraagAangevuld: Bijstandsaanvraag = {
 export const bijstandsaanvraagMetBesluit: Bijstandsaanvraag = {
   ...bijstandsaanvraagMetBesluitVanDeRaad,
   beslotenOp: bijstandToegekend.bekendgemaaktOp,
+  stukkenNaBesluit: ['besluit van de Raad', 'bewijs van teruggave'],
   besluiten: [bijstandToegekend],
+};
+
+/** Na de toekenning stuurde de inwoner een bewijs van een teruggave (V-I34). */
+export const bijstandsaanvraagMetNakomendStuk: Bijstandsaanvraag = {
+  ...bijstandsaanvraagMetBesluit,
+  documenten: [...bijstandsaanvraagMetBesluit.documenten, bewijsVanTeruggave],
 };
 
 /** Afgewezen, en per post verstuurd. */
@@ -116,6 +124,7 @@ export const bijstandsaanvraagAfgewezenPerPost: Bijstandsaanvraag = {
   ...bijstandsaanvraag,
   instemmingPortaal: false,
   beslotenOp: bijstandAfgewezen.bekendgemaaktOp,
+  stukkenNaBesluit: [],
   besluiten: [bijstandAfgewezen],
 };
 

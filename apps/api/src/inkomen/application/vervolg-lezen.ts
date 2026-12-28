@@ -5,7 +5,13 @@ import type { VastgelegdFeit } from '../domain/inkomensfeit.js';
 import type { Raadsbesluit } from '../domain/raadsbesluit.js';
 import { type Vervolg, vervolgOp, type Vervolgtaak, vervolgtaken } from '../domain/vervolg.js';
 import { EERSTE_BESLUIT } from './inkomensbesluitstukken.js';
-import type { Afhandeling, BesluitInDeReeks, Besluitstukken, Inkomenswerkopslag } from './inkomenswerkopslag.js';
+import type {
+  Afhandeling,
+  BesluitInDeReeks,
+  Besluitstukken,
+  Inkomenswerkopslag,
+  NakomendStuk,
+} from './inkomenswerkopslag.js';
 
 // R-070 Wat er na een toekenning veranderde (docs/context/inkomen/regels.md). Alleen lezen: vastleggen doet `bijstand-vervolgen.ts`.
 
@@ -21,6 +27,8 @@ export type Vervolgfeit = VastgelegdFeit & {
 export interface Vervolgstand {
   readonly vervolg: Vervolg | null;
   readonly taken: readonly Vervolgtaak[];
+  /** De stukken van na de toekenning, op volgorde van toevoegen (V-I34). */
+  readonly stukken: readonly NakomendStuk[];
   /** Het laatste feit waar het eerste besluit op rust; null zonder toekenning. */
   readonly bijBesluit: number | null;
   /** Elk vastgesteld besluit, op volgorde. */
@@ -41,7 +49,7 @@ export async function leesVervolg(
 ): Promise<Vervolgstand> {
   const reeks = await opslag.vastgesteldeBesluiten(aanvraag);
   const toegekend = toekenningUit(await opslag.besluitstukken(aanvraag, EERSTE_BESLUIT));
-  if (toegekend === null) return { vervolg: null, taken: [], bijBesluit: null, reeks };
+  if (toegekend === null) return { vervolg: null, taken: [], stukken: [], bijBesluit: null, reeks };
   const { feit } = toegekend;
   // Na het besluit komt er geen berekening meer bij: dit is die van het besluit.
   const berekening = (await opslag.laatsteBerekening(aanvraag))?.berekening;
@@ -56,8 +64,12 @@ export async function leesVervolg(
   );
   const gevorderd = eerder.map((kern) => (kern.soort === 'terugvordering' ? kern.bedrag : centen(0)));
   const afgehandeld = new Set((await opslag.afhandelingen(aanvraag)).keys());
-  const taken = vervolgtaken(feiten, feit, vervolg, afgehandeld, vandaag, som(gevorderd));
-  return { vervolg, taken, bijBesluit: feit, reeks };
+  const stukken = await opslag.nakomendeStukken(aanvraag);
+  const taken: Vervolgtaak[] = [
+    ...stukken.filter((s) => s.afgehandeld === null).map((s) => ({ soort: 'stuk beoordelen' as const, stuk: s.id })),
+    ...vervolgtaken(feiten, feit, vervolg, afgehandeld, vandaag, som(gevorderd)),
+  ];
+  return { vervolg, taken, stukken, bijBesluit: feit, reeks };
 }
 
 /** De feiten van na het eerste besluit, op volgorde van vastleggen. */

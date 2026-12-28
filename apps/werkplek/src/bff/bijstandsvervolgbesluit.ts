@@ -15,6 +15,7 @@ export const VERVOLGBELETTEN = [
   'vorig besluit nog niet bekendgemaakt',
   'betaling niet uitgevoerd',
   'niets terug te vorderen',
+  'stuk nog niet beoordeeld',
 ] as const;
 
 export const vervolgbesluitSchema = z

@@ -313,10 +313,10 @@ Bijzondere bijstand, voor de eigen bijdrage bij een toevoeging (R-060 tot en met
 - `GET /portaal/inkomen/aanvragen` en `GET /portaal/inkomen/aanvragen/:id` (alleen wie aanvroeg; anders 404 zonder reden, met een auditregel). `beslissing` heeft `staatStil` zolang de gemeente op stukken
   wacht; bij `:id` staat in `aanvulling` waar ze om vroeg, `uiterlijk` wanneer en wat er al is, of null.
   `beslotenOp` is de dag van de laatste bekendmaking, of null; bij `:id` staan in `besluiten` de bekendgemaakte besluiten met de hele tekst, de berekening, `kanaal`, `bekendgemaaktOp` en `bezwaarTot`,
-  en zegt `kanNogInstemmen` of de inwoner nog voor het portaal kan kiezen
+  en zegt `kanNogInstemmen` of de inwoner nog voor het portaal kan kiezen. `stukkenNaBesluit` is wat de inwoner na een toekenning nog kan sturen, leeg na een ander besluit, en null zolang er geen besluit is
 - `POST /portaal/inkomen/aanvragen/:id/instemming` (later alsnog instemmen met berichten via het portaal, zonder inhoud; 204. 409 met `al ingestemd` of `al vastgesteld`, anders 404. Migratie 0099)
 - `POST /portaal/inkomen/aanvragen/:id/documenten` (een stuk bij de eigen aanvraag: `inhoud` als base64, optioneel `inzending` en `soort`: `besluit van de Raad` (ook zonder `soort`),
-  `bewijs van inkomen` of `nota van de advocaat`, die laatste twee alleen als de gemeente erom vroeg, anders 422 `stuk niet gevraagd`; PDF, JPEG of
+  `bewijs van inkomen` of `nota van de advocaat`, die laatste twee alleen als de gemeente erom vroeg, anders 422 `stuk niet gevraagd`. Na een toekenning alleen `besluit van de Raad` of `bewijs van teruggave`, en na een ander besluit niets: 422 `stuk past niet bij dit besluit` (R-070). PDF, JPEG of
   PNG tot 5 MB; 201 met `id`, `soort` en `toegevoegdOp`; 422 met `reden`, 409 `al ontvangen`, anders 404). Het staat daarna zonder inhoud in `documenten` bij de aanvraag. De inhoud
   gaat naar de bucket van Inkomen, met de sleutel `inkomen_<gemeente>` (`OBJECTOPSLAG_INKOMEN_<NAAM>_PASSWORD`); zonder die geheimen start de API niet
 
@@ -372,12 +372,17 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
 - `GET /inkomen/besluiten/:id` (de besluitvormer: de `versie`, de inwoner, de `tekst` van de brief, de beoordeling, de berekening en de documenten zonder inhoud; `kanaal` is `portaal` of `post`; `houdtTegen` is `eigen zaak` als hij
   eraan meewerkte. Bij een later besluit zijn `beoordeling` en `berekening` null, en staan in `vervolg` het verschil en de `feiten` van na de toekenning. 404 als het niet, of niet meer, ter vaststelling ligt)
 - `GET /inkomen/aanvragen/:id/vervolg` (de consulent van de aanvraag, na een toekenning: `vervolg` met het `verschil`, wat er is `teruggekregen` en `hoogstens` terug te vorderen, of null zonder toekenning; de `feiten`
-  van na het besluit met een eventueel `raadsbesluit` en hoe ze zijn `afgehandeld`; en de `taken`, elk met `soort` en `feit`; R-070, migratie 0107)
-- `POST /inkomen/aanvragen/:id/vervolg/feiten` (`gezien`, `bekendOp`, `vervangt` of null, en `nieuw` met `soort` `besluit van de Raad`, `teruggave` of `toevoeging ingetrokken`. Geeft terug wat `GET` geeft. 409
-  met `geen toekenning` of `feiten veranderd`; 422 met de reden, zoals `geen stuk` of `feit hoort bij het besluit`)
+  van na het besluit met een eventueel `raadsbesluit` en hoe ze zijn `afgehandeld`; de `stukken` van na het besluit, met `herkomst` en hoe ze zijn `afgehandeld`; en de `taken`, elk met `soort` en `feit`, of
+  `stuk beoordelen` met `stuk`; R-070, migraties 0107 en 0116)
+- `POST /inkomen/aanvragen/:id/vervolg/feiten` (`gezien`, `bekendOp`, `vervangt` of null, en `nieuw` met `soort` `besluit van de Raad`, `teruggave` of `toevoeging ingetrokken`. Optioneel `uitStuk`: het stuk waar het in staat, dat daarmee is
+  beoordeeld. Geeft terug wat `GET` geeft. 409 met `geen toekenning`, `feiten veranderd` of `stuk al beoordeeld`; 422 met de reden, zoals `geen stuk` of `feit hoort bij het besluit`)
 - `POST /inkomen/aanvragen/:id/vervolg/afhandeling` (`feit` en `toelichting`: wat de consulent met de taak deed. 409 met `niets af te handelen`, of met `eerst een besluit` zolang er iets terug te vorderen is)
+- `POST /inkomen/aanvragen/:id/vervolg/stukken/:document/afhandeling` (`toelichting`: waarom er door dit stuk niets verandert. Geeft terug wat `GET .../vervolg` geeft. 409 met `stuk al beoordeeld`; 422 met
+  `geen toelichting` of `toelichting te lang`)
+- `POST /inkomen/aanvragen/:id/documenten` (de consulent van de aanvraag, na een toekenning: `soort` `besluit van de Raad` of `bewijs van teruggave`, en `inhoud` in base64, hoogstens 5 MB. 201 met wat
+  `GET .../vervolg` geeft. 409 met `geen toekenning`; 422 met de reden als het bestand niet past)
 - `GET /inkomen/aanvragen/:id/vervolgbesluit` (de consulent van de aanvraag: het besluit na het laatste dat is bekendgemaakt, met zijn `volgnummer`, `versie` en `stand`; `belet` zegt waarom het nu niet kan
-  (`geen toekenning`, `vorig besluit nog niet bekendgemaakt`, `betaling niet uitgevoerd` of `niets terug te vorderen`), of null; `vervolg` als hierboven, de `kern` met wat de consulent koos, de `tekst` van
+  (`geen toekenning`, `vorig besluit nog niet bekendgemaakt`, `betaling niet uitgevoerd`, `niets terug te vorderen` of `stuk nog niet beoordeeld`), of null; `vervolg` als hierboven, de `kern` met wat de consulent koos, de `tekst` van
   de brief, en in `eerder` de besluiten na de toekenning die al bekend zijn; R-068 en R-070, migratie 0108)
 - `PUT /inkomen/aanvragen/:id/vervolgbesluit` (`volgnummer`, `versie` en `feit` van het scherm, `bedrag` of null om van terugvorderen af te zien, `motivering` en `aanbieden`. Geeft terug wat `GET` geeft. 409
   met het `belet`, `besluit veranderd` of `onderbouwing veranderd`; 422 met `bedrag past niet`, `onvolledig` of `gemeente niet ingesteld`)

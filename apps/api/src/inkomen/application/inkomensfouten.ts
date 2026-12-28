@@ -1,3 +1,4 @@
+import type { Inhoudfout } from '../../documentinhoud/domain/inhoud.js';
 import type { Uitzonderingsfout } from '../../archief/domain/vernietigingslijst.js';
 import type { Verzenddagfout } from '../../kalender/domain/verzenddag.js';
 import type { Aanvulfout } from '../domain/aanvulling.js';
@@ -41,6 +42,7 @@ export type Invoerreden =
   | 'rekeningnummer niet veranderd'
   | 'rekeningnummer al geweigerd'
   | 'bezwaar niet nagegaan'
+  | Inhoudfout
   | Uitzonderingsfout;
 
 /** Een invoerfout van de consulent; er is niets opgeslagen. */
@@ -74,6 +76,7 @@ export type Standreden =
   | 'besluit ontbreekt'
   | 'niets af te handelen'
   | 'eerst een besluit'
+  | 'stuk al beoordeeld'
   | Vervolgbelet
   | 'rekeningnummer veranderd'
   | 'al vrijgegeven'

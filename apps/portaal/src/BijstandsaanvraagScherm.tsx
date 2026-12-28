@@ -153,11 +153,34 @@ function Aanvraag({ aanvraag, ververs }: { aanvraag: Bijstandsaanvraag; ververs:
           <Vervolg {...aanvraag} />
         </>
       ) : (
-        aanvraag.documenten.length > 0 && (
-          <Kaart titel="Wat u heeft gestuurd">
-            <OntvangenStukken stukken={aanvraag.documenten} voluit />
-          </Kaart>
-        )
+        <>
+          {(aanvraag.stukkenNaBesluit ?? []).length > 0 && (
+            <Kaart titel="Is er iets veranderd?">
+              <Paragraph>
+                Nam de Raad voor Rechtsbijstand een nieuw besluit over uw eigen bijdrage, of kreeg u geld terug? Laat
+                dat dan zo snel mogelijk aan de gemeente weten. Dat bent u verplicht. U kunt het stuk hieronder sturen.
+              </Paragraph>
+              <Paragraph>De gemeente bekijkt het stuk. Neemt zij daarna een nieuw besluit, dan krijgt u dat.</Paragraph>
+            </Kaart>
+          )}
+          {aanvraag.stukkenNaBesluit?.map((soort) => (
+            <Stuk
+              key={soort}
+              aanvraag={aanvraag.id}
+              // Wat er al is, staat hieronder bij alles wat de inwoner stuurde.
+              documenten={[]}
+              naToevoegen={ververs}
+              soort={soort}
+              nogNiets={NA_HET_BESLUIT[soort]}
+              bijHetVeld="Kijk goed of dit het juiste bestand is. U kunt het daarna niet zelf verwijderen. Staat er een omschrijving van uw rechtszaak in? Die mag u onleesbaar maken."
+            />
+          ))}
+          {aanvraag.documenten.length > 0 && (
+            <Kaart titel="Wat u heeft gestuurd">
+              <OntvangenStukken stukken={aanvraag.documenten} voluit />
+            </Kaart>
+          )}
+        </>
       )}
       <Kaart titel="Wat u heeft ingevuld">
         <dl className="uitvoeringsplatform-gegevens">
@@ -195,7 +218,6 @@ export function Vervolg({
   );
 }
 
-/** Waar de gemeente om vroeg, en wat er al is (R-063). Een stuk kan ook per post of aan de balie zijn gekomen. */
 /** V-I33: klopte de dag van verzending niet, dan ziet de inwoner ook wat er eerst stond. De reden is van de gemeente en komt hier niet. */
 function VerbeterdeDag({ besluit: { eerder } }: { besluit: Bijstandsaanvraag['besluiten'][number] }) {
   return (
@@ -211,6 +233,7 @@ function VerbeterdeDag({ besluit: { eerder } }: { besluit: Bijstandsaanvraag['be
   );
 }
 
+/** Waar de gemeente om vroeg, en wat er al is (R-063). Een stuk kan ook per post of aan de balie zijn gekomen. */
 function GevraagdeStukken({ uiterlijk, stukken }: NonNullable<Bijstandsaanvraag['aanvulling']>) {
   const compleet = stukken.every(({ ontvangenOp }) => ontvangenOp !== null);
   return (
@@ -265,6 +288,20 @@ const STUK: Readonly<Record<Documentsoort, Stuktekst>> = {
     knop: 'Nota versturen',
     veld: 'nota-van-de-advocaat',
   },
+  'bewijs van teruggave': {
+    naam: 'Bewijs dat u geld terugkreeg',
+    kort: 'Uw bewijs',
+    kies: 'Kies het bewijs',
+    knop: 'Bewijs versturen',
+    veld: 'bewijs-van-teruggave',
+  },
+};
+
+/** V-I34: wat de inwoner na een toekenning kan sturen. */
+const NA_HET_BESLUIT: Readonly<Record<NonNullable<Bijstandsaanvraag['stukkenNaBesluit']>[number], string>> = {
+  'besluit van de Raad': 'Kreeg u een nieuw besluit van de Raad, stuur het dan hier.',
+  'bewijs van teruggave':
+    'Kreeg u geld terug van de Raad of van uw advocaat, stuur dan bijvoorbeeld de brief of een afschrift waarop dat staat.',
 };
 
 interface Stukken {

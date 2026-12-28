@@ -226,6 +226,7 @@ describe('de eigen aanvragen (R-072)', () => {
       documenten: [],
       aanvulling: null,
       beslotenOp: null,
+      stukkenNaBesluit: null,
       besluiten: [],
     });
     expect(Object.keys(detail).sort()).toEqual([...EIGEN_BIJSTANDSAANVRAAG_VELDEN].sort());

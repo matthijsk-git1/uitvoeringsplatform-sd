@@ -12,9 +12,10 @@ import {
   bijstandsaanvraagDieWacht,
   bijstandsaanvraagMetBesluit,
   bijstandsaanvraagMetBesluitVanDeRaad,
+  bijstandsaanvraagMetNakomendStuk,
   bijstandsaanvraagZonderPortaal,
 } from './voorbeelden/bijstandsaanvraag';
-import { besluitVanDeRaad, bewijsVanInkomen } from './voorbeelden/bijstandsdocument';
+import { besluitVanDeRaad, bewijsVanInkomen, bewijsVanTeruggave } from './voorbeelden/bijstandsdocument';
 
 // Eén eigen aanvraag voor bijzondere bijstand (`/bijstand/aanvragen/:id`, R-060 tot en met R-062 van inkomen).
 
@@ -108,7 +109,7 @@ describe('later alsnog instemmen met het portaal (R-060)', () => {
 describe('het besluit van de gemeente (R-068)', () => {
   beforeEach(() => bff.ingelogd());
 
-  it('V-I3: het bedrag, de berekening en tot wanneer bezwaar kan; en geen uiterste dag en geen stuk meer om te sturen', async () => {
+  it('V-I3: het bedrag, de berekening en tot wanneer bezwaar kan; en geen uiterste dag meer', async () => {
     opAanvraag(200, bijstandsaanvraagMetBesluit);
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Het besluit van de gemeente' })).toBeTruthy();
@@ -118,7 +119,6 @@ describe('het besluit van de gemeente (R-068)', () => {
     expect(screen.getByText('Bezwaar maken kan tot en met 5 april 2027.')).toBeTruthy();
     for (const weg of ['Beslissing uiterlijk op', /per post/, /De gemeente beslist uiterlijk/])
       expect(screen.queryByText(weg)).toBeNull();
-    expect(screen.queryByLabelText(/^Kies /)).toBeNull();
   });
 
   it('R-070: een later besluit komt bovenaan, en het eerste blijft staan', async () => {
@@ -220,6 +220,34 @@ describe('het besluit van de Raad voor Rechtsbijstand (R-060; V-I25)', () => {
 
     expect((await screen.findByRole('alert')).textContent).toMatch(tekst);
     expect(screen.queryByText(/Uw besluit is ontvangen op/)).toBeNull();
+  });
+});
+
+describe('een stuk na het besluit (R-070; V-I34)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  it('na een toekenning: het bewijs van een teruggave versturen, en daarna staat het bij wat de inwoner stuurde', async () => {
+    bff.routes[DOCUMENTEN] = () => ({ status: 201, lichaam: bewijsVanTeruggave });
+    opAanvraag(200, bijstandsaanvraagMetBesluit);
+    expect(await screen.findByRole('heading', { name: 'Is er iets veranderd?' })).toBeTruthy();
+    expect(screen.getByLabelText('Kies het besluit')).toBeTruthy();
+    const veld = screen.getByLabelText('Kies het bewijs');
+    expect(beschrijvingVan(veld)).toContain('U kunt het daarna niet zelf verwijderen.');
+
+    bff.routes[`GET ${AANVRAAG}`] = () => ({ status: 200, lichaam: bijstandsaanvraagMetNakomendStuk });
+    fireEvent.change(veld, { target: { files: [PDF()] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Bewijs versturen' }));
+    expect(await screen.findByText('Bewijs dat u geld terugkreeg, ontvangen op 10 mei 2027')).toBeTruthy();
+    expect(screen.getByText('Uw bewijs is verstuurd.')).toBeTruthy();
+    const verzoek = bff.verzoeken.find((v) => v.methode === 'POST');
+    expect(JSON.parse(verzoek?.lichaam ?? '{}')).toMatchObject({ soort: 'bewijs van teruggave' });
+  });
+
+  it('na een afwijzing is er niets te sturen', async () => {
+    opAanvraag(200, bijstandsaanvraagAfgewezenPerPost);
+    await screen.findByRole('heading', { level: 2, name: 'Het besluit van de gemeente' });
+    expect(screen.queryByRole('heading', { name: 'Is er iets veranderd?' })).toBeNull();
+    expect(screen.queryByLabelText(/^Kies /)).toBeNull();
   });
 });
 

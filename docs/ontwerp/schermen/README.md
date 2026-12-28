@@ -1804,6 +1804,18 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Bijzondere bijstand na het besluit, De teamleider gaf het dossier aan een ander, en die pakte het nog niet op](werkplek/bijstand-vervolg--eerst-oppakken.png)
 
+#### De inwoner stuurde na de toekenning een stuk: de consulent legt vast wat erin staat (V-I34)
+
+![Bijzondere bijstand na het besluit, De inwoner stuurde na de toekenning een stuk: de consulent legt vast wat erin staat (V-I34)](werkplek/bijstand-vervolg--stuk-beoordelen.png)
+
+#### Eerst het stuk, dan pas een besluit over terugvorderen; de consulent schrijft waarom het niets verandert
+
+![Bijzondere bijstand na het besluit, Eerst het stuk, dan pas een besluit over terugvorderen; de consulent schrijft waarom het niets verandert](werkplek/bijstand-vervolg--stuk-zonder-gevolg.png)
+
+#### Beoordeelde stukken, en een stuk van de post toevoegen zonder bestand of soort
+
+![Bijzondere bijstand na het besluit, Beoordeelde stukken, en een stuk van de post toevoegen zonder bestand of soort](werkplek/bijstand-vervolg--stuk-toevoegen.png)
+
 #### Een nieuw besluit van de Raad vastleggen: wat er ontbreekt staat bij de velden
 
 ![Bijzondere bijstand na het besluit, Een nieuw besluit van de Raad vastleggen: wat er ontbreekt staat bij de velden](werkplek/bijstand-vervolg--raadsbesluit.png)
@@ -3259,6 +3271,16 @@ Telefoon:
 Laptop:
 
 ![Aanvraag voor bijzondere bijstand, Het besluit is bekendgemaakt: het bedrag, de berekening en hoe bezwaar kan (R-068) (laptop)](portaal/bijstandsaanvraag--toegekend--laptop.png)
+
+#### Na de toekenning kwam er een bewijs dat de inwoner geld terugkreeg; een volgend stuk kan ook (V-I34)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Na de toekenning kwam er een bewijs dat de inwoner geld terugkreeg; een volgend stuk kan ook (V-I34) (telefoon)](portaal/bijstandsaanvraag--stuk-na-het-besluit--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Na de toekenning kwam er een bewijs dat de inwoner geld terugkreeg; een volgend stuk kan ook (V-I34) (laptop)](portaal/bijstandsaanvraag--stuk-na-het-besluit--laptop.png)
 
 #### Een afwijzing die per post kwam, ook hier te lezen (R-068)
 

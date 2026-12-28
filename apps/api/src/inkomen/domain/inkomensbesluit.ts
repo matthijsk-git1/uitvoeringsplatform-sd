@@ -5,7 +5,7 @@ import type { Beoordelingsuitkomst } from './beoordeling.js';
 import { type Berekeningsstap, legBerekeningUit } from './berekeningsuitleg.js';
 import type { Bijstandsberekening } from './bijstandsberekening.js';
 import { type Centen, formatteerBedrag } from './centen.js';
-import type { Inkomensdocumentsoort } from './document.js';
+import type { Aanvulstuk } from './document.js';
 
 // R-068 Het besluit over bijzondere bijstand (docs/context/inkomen/regels.md; ADR-0047).
 // - B-073 art. 35 lid 1 [F]: wie de kosten niet zelf kan dragen, heeft recht op bijstand. Een toekenning is om niet (art. 48 lid 1 [F]).
@@ -41,7 +41,7 @@ type Inhoudelijk =
 export type Eerstekern =
   | Inhoudelijk
   /** De stukken die de inwoner niet stuurde. */
-  | { readonly soort: 'niet behandelen'; readonly stukken: readonly Inkomensdocumentsoort[] };
+  | { readonly soort: 'niet behandelen'; readonly stukken: readonly Aanvulstuk[] };
 
 /** Een later besluit, na een toekenning (R-070). `hoogstens` is het meeste dat toen terug te vorderen was. */
 export type Vervolgkern =

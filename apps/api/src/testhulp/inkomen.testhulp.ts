@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type Kysely, sql, type Transaction } from 'kysely';
 import type { Schema } from '../database/schema.js';
+import type { Inkomensdocumentsoort } from '../inkomen/domain/document.js';
 import { PARAMETERS, type Parameternaam } from '../inkomen/domain/parameters.js';
 
 // Wat een integratietest van Inkomen als beheerrol klaarzet (R-060 van inkomen). Herhaalbaar: het team kan van een vorige run al bestaan.
@@ -374,6 +375,7 @@ export async function haalBetaalopdrachtWeg(trx: Transaction<Schema>, kenmerk: s
   await trx.deleteFrom('betaalopdracht').where('aanvraag', '=', aanvraag).execute();
   for (const tabel of [
     'inkomenssluiting',
+    'inkomensstukafhandeling',
     'inkomensafhandeling',
     'inkomensbekendmaking_verbetering',
     'inkomensbekendmaking',
@@ -389,6 +391,33 @@ export async function haalBetaalopdrachtWeg(trx: Transaction<Schema>, kenmerk: s
 }
 
 /** De drie bewaartermijnen van Inkomen, zoals in het voorbeeld van het inrichtingsbestand (R-071; B-052). Alleen in een transactie die teruggaat. */
+/** Een stuk van de inwoner; de inhoud staat nergens. Geeft het nummer. */
+export async function zetInkomensstuk(
+  trx: Transaction<Schema>,
+  aanvraag: string,
+  toegevoegdOp: string,
+  soort: Inkomensdocumentsoort = 'besluit van de Raad',
+): Promise<string> {
+  const id = `ID-${randomUUID()}`;
+  await trx
+    .insertInto('inkomensdocument')
+    .values({
+      id,
+      aanvraag,
+      soort,
+      mediatype: 'application/pdf',
+      grootte: 9,
+      sha256: '0'.repeat(64),
+      objectsleutel: id,
+      objectversie: 'v1',
+      herkomst: 'inwoner',
+      toegevoegd_door: 'p-nora',
+      toegevoegd_op: toegevoegdOp,
+    })
+    .execute();
+  return id;
+}
+
 export async function zetBewaartermijnen(trx: Transaction<Schema>): Promise<void> {
   const rij = (nummer: string, resultaat: string, jaren: number | null, weken: number | null) => ({
     nummer,

@@ -55,6 +55,7 @@ import type {
   Inkomenswerktransacties,
   NieuweSluiting,
   NieuweToewijzing,
+  Stukafhandeling,
   Vastgelegd,
 } from './inkomenswerkopslag.js';
 import type { GeslotenZaak, NieuwInkomensoordeel } from './vernietigingslijstopslag.js';
@@ -100,6 +101,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   feiten: Record<string, readonly VastgelegdFeit[]> = {};
   raadsbesluiten: { aanvraag: string; volgnummer: number; besluit: Raadsbesluit }[] = [];
   afhandelingen: (Vastgelegd & { feit: number; toelichting: string })[] = [];
+  stukafhandelingen: (Vastgelegd & { stuk: string; afhandeling: Stukafhandeling })[] = [];
   sluitingen: NieuweSluiting[] = [];
   bewaarcategorieen: Inkomenscategorie[] = [];
   /** Op volgorde van vastleggen. */
@@ -170,6 +172,8 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       raadsbesluiten: [...this.raadsbesluiten],
       meldingen: [...this.meldingen],
       afhandelingen: [...this.afhandelingen],
+      stukafhandelingen: [...this.stukafhandelingen],
+      documenten: [...this.documenten],
       sluitingen: [...this.sluitingen],
       vernietigingsoordelen: [...this.vernietigingsoordelen],
       beoordelingen: [...this.beoordelingen],
@@ -304,7 +308,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
     };
   }
 
-  /** Zoals de view `gesloten_inkomensdossier` van migraties 0109 en 0112. */
+  /** Zoals de view `gesloten_inkomensdossier` van migraties 0109, 0112 en 0116. */
   #geslotenOp(aanvraag: string): string | null {
     const laatste = this.sluitingen.filter((s) => s.aanvraag === aanvraag).at(-1);
     if (laatste === undefined) return null;
@@ -312,6 +316,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
     const opdracht = this.betaalopdrachten.find((o) => o.aanvraag === aanvraag && !this.#isVervangen(o));
     const past =
       feit === Math.max(...this.#feitenVan(aanvraag).map((f) => f.volgnummer)) &&
+      !this.documenten.some((d) => d.aanvraag === aanvraag && d.toegevoegdOp > tijdstip) &&
       betaling === (opdracht?.kenmerk ?? null) &&
       (betaling === null ||
         this.betaalverloop[betaling]?.systeemstand === 'uitgevoerd' ||
@@ -699,6 +704,24 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       },
       parameters: async () => this.parameters,
       documenten: async (aanvraag) => this.documenten.filter((d) => d.aanvraag === aanvraag),
+      voegDocumentToe: async (document) => {
+        eis(document.aanvraag);
+        this.documenten.push(document);
+      },
+      nakomendeStukken: async (aanvraag) => {
+        const eerste = this.besluiten.find((b) => b.aanvraag === aanvraag && b.volgnummer === 1);
+        return this.documenten
+          .filter((d) => d.aanvraag === aanvraag && eerste !== undefined && d.toegevoegdOp > eerste.tijdstip)
+          .map(({ id, soort, herkomst, toegevoegdOp }) => {
+            const gedaan = this.stukafhandelingen.find((a) => a.stuk === id);
+            const afgehandeld = gedaan ? { ...gedaan.afhandeling, tijdstip: gedaan.tijdstip } : null;
+            return { id, soort, herkomst, toegevoegdOp, afgehandeld };
+          });
+      },
+      voegStukafhandelingToe: async (vastgelegd, stuk, afhandeling) => {
+        eis(vastgelegd.aanvraag);
+        this.stukafhandelingen.push({ ...vastgelegd, stuk, afhandeling });
+      },
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };
   }

@@ -15,6 +15,7 @@ import {
   type NieuwOordeel,
   OngeldigeUitzondering,
   OordeelNietMogelijk,
+  UITGEZONDERDE_ZAAK_VELDEN,
   VERNIETIGINGSLIJST_VELDEN,
   VernietigingOordelen,
   VernietigingslijstBekijken,
@@ -23,8 +24,8 @@ import {
 } from './vernietigingslijst.js';
 import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
-// R-035 De vernietigingslijst en de controle. De cases GC-175, GC-180 tot en met GC-183 en GC-185
-// (docs/context/archief/). Alle ID's zijn verzonnen.
+// R-035 De vernietigingslijst en de controle. De cases GC-175, GC-180 tot en met GC-183, GC-185,
+// GC-267 en GC-268 (docs/context/archief/). Alle ID's zijn verzonnen.
 
 const vlietdorp = 'vlietdorp' as GemeenteId;
 const TARA: Medewerker = { id: 'TL-1', gemeente: vlietdorp, rollen: ['teamleider'] };
@@ -77,6 +78,7 @@ class Geheugen implements Vernietigingslijsttransacties {
   /** Hoe vaak de lijst zaken ophaalde. */
   keren = 0;
   bezet = false;
+  readonly namen: Record<string, string> = { 'TL-1': 'Tara Synthetisch' };
 
   async binnen<T>(_gemeente: GemeenteId, werk: (opslag: Vernietigingslijstopslag) => Promise<T>): Promise<T> {
     const vergrendeld = new Set<string>();
@@ -120,6 +122,14 @@ class Geheugen implements Vernietigingslijsttransacties {
                 einddatum: o.einddatum,
               })),
           ]),
+        ),
+      uitzonderingen: async (volgnummers) =>
+        new Map(
+          this.oordelen.flatMap((o) =>
+            volgnummers.includes(o.volgnummer) && o.reden !== null
+              ? [[o.volgnummer, { reden: o.reden, door: this.namen[o.door] ?? null }] as const]
+              : [],
+          ),
         ),
       voegOordeelToe: async (oordeel) => {
         if (!vergrendeld.has(oordeel.zaak)) throw new Error('Een oordeel zonder lock op de melding');
@@ -500,5 +510,143 @@ describe('R-035 uitzonderen', () => {
 
     expect(geheugen.oordelen).toHaveLength(1);
     expect(geheugen.audit.at(-1)?.handeling).toBe('uitzonderen van vernietigen geweigerd');
+  });
+});
+
+describe('R-035 de uitgezonderde zaken', () => {
+  const EERST = { reden: 'Er loopt een klacht', einddatum: kalenderdatum('2042-06-30') };
+  const GELDT_NIET = { reden: 'uitzondering geldt niet meer' };
+
+  /** M-1 is op 2042-02-17 uitgezonderd tot en met 2042-06-30; het is nu 2042-03-03. */
+  async function uitgezonderd() {
+    const proef = opstelling();
+    await proef.oordelen.zonderUit(TARA, 'M-1', EERST);
+    proef.geheugen.audit.length = 0;
+    proef.klok.nu = '2042-03-03T09:00:00+01:00';
+    return proef;
+  }
+
+  it('GC-267: wat, tot wanneer, waarom en door wie, met één auditregel; alleen voor het eigen team en zolang de uitzondering geldt', async () => {
+    const { geheugen, lijst, oordelen } = await uitgezonderd();
+
+    expect((await lijst.voor(TARA)).zaken).toEqual([]);
+    const { peildatum, zaken } = await lijst.uitgezonderd(TARA);
+
+    expect(peildatum).toBe('2042-03-03');
+    expect(zaken).toEqual([
+      {
+        zaak: 'M-1',
+        zaaknummer: '2027-000001',
+        laatsteWijziging: '2027-02-15',
+        uitgezonderdTotEnMet: '2042-06-30',
+        reden: 'Er loopt een klacht',
+        door: 'Tara Synthetisch',
+        vastgelegdOp: '2042-02-17',
+        uitzondering: 1,
+      },
+    ]);
+    for (const zaak of zaken) expect(Object.keys(zaak).sort()).toEqual([...UITGEZONDERDE_ZAAK_VELDEN].sort());
+    expect(geheugen.audit).toEqual([
+      {
+        actor: 'TL-1',
+        actortype: 'medewerker',
+        handeling: 'raadplegen',
+        objecttype: 'melding',
+        objectId: 'M-1',
+        doel: 'bewaartermijn bewaken',
+      },
+    ]);
+
+    // De teamleider van een ander team en een consulent zien niets, zonder auditregel.
+    geheugen.audit.length = 0;
+    expect((await lijst.uitgezonderd(ANDERE_TEAMLEIDER)).zaken).toEqual([]);
+    await expect(lijst.uitgezonderd(FATIMA)).rejects.toBeInstanceOf(GeenTeamleider);
+    expect(geheugen.audit).toEqual([]);
+
+    // Tot en met de einddatum in het overzicht, de dag erna weer op de lijst.
+    const opDag = async (dag: string) => [
+      (await lijst.uitgezonderd(TARA, kalenderdatum(dag))).zaken.map((z) => z.zaak),
+      (await lijst.voor(TARA, kalenderdatum(dag))).zaken.map((z) => z.zaak),
+    ];
+    expect(await opDag('2042-02-16')).toEqual([[], ['M-1']]);
+    expect(await opDag('2042-06-30')).toEqual([['M-1'], []]);
+    expect(await opDag('2042-07-01')).toEqual([[], ['M-1']]);
+
+    // Na een vastlegging begint de termijn opnieuw: niet op de lijst en niet in het overzicht.
+    const zaak = geheugen.zaken.get('M-1')!;
+    geheugen.zaken.set('M-1', {
+      ...zaak,
+      zaak: { ...zaak.zaak, sporen: [...zaak.zaak.sporen, spoor('2042-03-02T10:00:00+01:00', 'opnieuw versturen')] },
+    });
+    expect(await opDag('2042-03-03')).toEqual([[], []]);
+    await expect(oordelen.zonderUit(TARA, 'M-1', { ...EERST, vervangt: 1 })).rejects.toMatchObject(GELDT_NIET);
+  });
+
+  it('zonder naam van de medewerker blijft `door` leeg; wat het eerst terugkomt, staat eerst', async () => {
+    const { geheugen, lijst, oordelen } = await uitgezonderd();
+    geheugen.zaken.set('M-2', m1());
+    delete geheugen.namen['TL-1'];
+    await oordelen.zonderUit(TARA, 'M-2', { reden: 'Synthetisch', einddatum: kalenderdatum('2042-04-30') });
+
+    expect((await lijst.uitgezonderd(TARA)).zaken.map((z) => [z.zaak, z.door])).toEqual([
+      ['M-2', null],
+      ['M-1', null],
+    ]);
+  });
+
+  it('leest alleen de zaken met een geldende uitzondering, niet elke zaak voorbij de termijn', async () => {
+    const { geheugen, lijst } = await uitgezonderd();
+    for (let n = 2; n <= 1200; n += 1) geheugen.zaken.set(`M-${n}`, m1());
+    geheugen.zakenGelezen = 0;
+
+    expect((await lijst.uitgezonderd(TARA)).zaken).toHaveLength(1);
+    expect(geheugen.zakenGelezen).toBe(1);
+  });
+
+  it('GC-268: een andere einddatum is een nieuw oordeel met een eigen reden; anders geweigerd, zonder nieuw oordeel', async () => {
+    const { geheugen, klok, lijst, oordelen } = await uitgezonderd();
+    const wijzig = (invoer: object, wie = TARA) => oordelen.zonderUit(wie, 'M-1', { ...EERST, vervangt: 1, ...invoer });
+
+    // Zonder reden, met een dag die niet na vandaag ligt, of door een teamleider van een ander team: geen nieuw oordeel.
+    await expect(wijzig({ reden: ' ' })).rejects.toMatchObject({ reden: 'reden ontbreekt' });
+    await expect(wijzig({ einddatum: kalenderdatum('2042-03-03') })).rejects.toMatchObject({
+      reden: 'einddatum niet in de toekomst',
+    });
+    await expect(wijzig({}, ANDERE_TEAMLEIDER)).rejects.toBeInstanceOf(MeldingNietGevonden);
+    expect(geheugen.oordelen).toHaveLength(1);
+    expect(geheugen.audit.map((r) => `${r.actor} ${r.handeling}`)).toEqual([
+      'TL-1 uitzonderen van vernietigen geweigerd',
+      'TL-1 uitzonderen van vernietigen geweigerd',
+      'TL-2 uitzonderen van vernietigen geweigerd',
+    ]);
+
+    geheugen.audit.length = 0;
+    await wijzig({ reden: ' De klacht is bijna klaar ', einddatum: kalenderdatum('2042-04-30') });
+
+    expect(geheugen.oordelen.map((o) => [o.oordeel, o.reden, o.einddatum, o.laatsteWijziging])).toEqual([
+      ['uitzondering', 'Er loopt een klacht', '2042-06-30', '2027-02-15'],
+      ['uitzondering', 'De klacht is bijna klaar', '2042-04-30', '2027-02-15'],
+    ]);
+    expect(geheugen.audit.map((r) => r.handeling)).toEqual(['uitzonderen van vernietigen']);
+    expect((await lijst.uitgezonderd(TARA)).zaken).toMatchObject([
+      {
+        uitgezonderdTotEnMet: '2042-04-30',
+        reden: 'De klacht is bijna klaar',
+        vastgelegdOp: '2042-03-03',
+        uitzondering: 2,
+      },
+    ]);
+
+    // Een wijziging van wat intussen is vervangen of voorbij is, gaat niet door, met een auditregel.
+    geheugen.audit.length = 0;
+    await expect(wijzig({})).rejects.toMatchObject({ reden: 'uitzondering geldt niet meer' });
+    klok.nu = '2042-05-01T09:00:00+02:00';
+    await expect(wijzig({ vervangt: 2 })).rejects.toMatchObject({ reden: 'uitzondering geldt niet meer' });
+    expect(geheugen.oordelen).toHaveLength(2);
+    expect(geheugen.audit.map((r) => r.handeling)).toEqual(Array(2).fill('uitzonderen van vernietigen geweigerd'));
+
+    // De dag na de nieuwe einddatum staat M-1 weer op de lijst, zonder akkoord.
+    expect((await lijst.uitgezonderd(TARA)).zaken).toEqual([]);
+    expect((await lijst.voor(TARA)).zaken).toEqual([{ ...M1_OP_DE_LIJST, stand: 'wacht op controle' }]);
   });
 });

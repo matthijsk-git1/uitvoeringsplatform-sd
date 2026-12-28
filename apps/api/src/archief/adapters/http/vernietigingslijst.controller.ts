@@ -23,6 +23,7 @@ import {
   type Lijstregel,
   OngeldigeUitzondering,
   OordeelNietMogelijk,
+  type UitgezonderdeZaken,
   VernietigingOordelen,
   type Vernietigingslijst,
   VernietigingslijstBekijken,
@@ -34,7 +35,12 @@ const zaakSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
 // Alleen de vorm; of de reden en de einddatum kloppen, toetst de use case, zodat een fout in de inhoud 422 met een
 // auditregel geeft en geen 400 zonder (R-035).
 const uitzonderingSchema = z
-  .object({ reden: z.string().max(2000).optional(), einddatum: datumSchema.optional() })
+  .object({
+    reden: z.string().max(2000).optional(),
+    einddatum: datumSchema.optional(),
+    /** Alleen bij een andere einddatum: de uitzondering die het overzicht toonde. */
+    vervangt: z.int().positive().optional(),
+  })
   .strict();
 
 function leesDatum(waarde: unknown, wat: string): Kalenderdatum {
@@ -100,6 +106,24 @@ export class VernietigingslijstController {
   }
 
   /**
+   * De uitgezonderde zaken op een peildatum (GC-267). Een eigen route: de reden gaat alleen mee voor wie het overzicht
+   * opent.
+   */
+  @Get('vernietigingslijst/uitgezonderd')
+  @Rollen('teamleider')
+  async bekijkUitgezonderd(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Query('peildatum') peildatum: unknown,
+  ): Promise<UitgezonderdeZaken> {
+    const dag = peildatum === undefined ? undefined : leesDatum(peildatum, 'peildatum');
+    try {
+      return await this.lijst.uitgezonderd(gebruiker, dag);
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /**
    * Akkoord op het vernietigen van een zaak op de lijst, op de echte klok. 404 met een auditregel als je geen
    * teamleider van het team bent of de zaak niet bestaat; 409 met `reden` als ze niet op de lijst staat of al akkoord
    * heeft.
@@ -118,7 +142,8 @@ export class VernietigingslijstController {
 
   /**
    * Een zaak uitzonderen met een reden en een einddatum in de toekomst: tot en met die dag staat ze niet op de lijst.
-   * 422 met `reden` zonder een van beide; verder zoals akkoord.
+   * 422 met `reden` zonder een van beide; verder zoals akkoord. Met `vervangt` krijgt een uitgezonderde zaak een andere
+   * einddatum; 409 als die uitzondering niet meer geldt.
    */
   @Post('vernietigingslijst/:zaak/uitzonderen')
   @HttpCode(200)
@@ -134,7 +159,11 @@ export class VernietigingslijstController {
     // Een datum die niet bestaat (30 februari) is een vormfout: 400.
     const einddatum = invoer.data.einddatum === undefined ? undefined : leesDatum(invoer.data.einddatum, 'einddatum');
     try {
-      await this.oordelen.zonderUit(gebruiker, id, { reden: invoer.data.reden, einddatum });
+      await this.oordelen.zonderUit(gebruiker, id, {
+        reden: invoer.data.reden,
+        einddatum,
+        vervangt: invoer.data.vervangt,
+      });
     } catch (fout) {
       throw alsHttpFout(fout);
     }

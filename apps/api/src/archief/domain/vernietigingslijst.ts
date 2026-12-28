@@ -49,6 +49,16 @@ export function laatsteOordeel<T extends Pick<Vernietigingsoordeel, 'volgnummer'
   return laatste;
 }
 
+/** De uitzondering die op de peildatum geldt: het laatste oordeel, tot en met haar einddatum. Anders null. */
+export function geldendeUitzondering(
+  oordelen: readonly Vernietigingsoordeel[],
+  peildatum: Kalenderdatum,
+): (Vernietigingsoordeel & { readonly einddatum: Kalenderdatum }) | null {
+  const oordeel = laatsteOordeel(oordelen, peildatum);
+  if (oordeel?.oordeel !== 'uitzondering' || oordeel.einddatum === null || peildatum > oordeel.einddatum) return null;
+  return { ...oordeel, einddatum: oordeel.einddatum };
+}
+
 /**
  * R-035: een zaak staat op de vernietigingslijst als ze een categorie heeft, de vroegste dag van vernietigen vóór de
  * peildatum ligt, de toekenning voorbij is, en ze niet is uitgezonderd. Op de vroegste dag zelf nog niet; de dag erna
@@ -66,10 +76,8 @@ export function plaatsOpDeLijst(
   if (bewaring === GEEN_CATEGORIE) return { opDeLijst: false, reden: 'geen categorie' };
   if (bewaring.vroegsteDagVanVernietigen >= peildatum) return { opDeLijst: false, reden: 'termijn loopt nog' };
   if (toegekendTot !== null && toegekendTot >= peildatum) return { opDeLijst: false, reden: 'toekenning loopt nog' };
+  if (geldendeUitzondering(oordelen, peildatum) !== null) return { opDeLijst: false, reden: 'uitgezonderd' };
   const oordeel = laatsteOordeel(oordelen, peildatum);
-  if (oordeel?.oordeel === 'uitzondering' && oordeel.einddatum !== null && peildatum <= oordeel.einddatum) {
-    return { opDeLijst: false, reden: 'uitgezonderd' };
-  }
   const tijdensDeToekenning = oordeel !== null && toegekendTot !== null && oordeel.dag <= toegekendTot;
   if (
     oordeel?.oordeel === 'akkoord' &&

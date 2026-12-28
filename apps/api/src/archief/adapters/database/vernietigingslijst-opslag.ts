@@ -82,6 +82,16 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Vernietigings
       }
       return perZaak;
     },
+    uitzonderingen: async (volgnummers) => {
+      const rijen = await trx
+        .selectFrom('vernietigingsoordeel as o')
+        .leftJoin('medewerker as m', 'm.id', 'o.door')
+        .select(['o.volgnummer', 'o.reden', 'm.weergavenaam'])
+        .where(sql<boolean>`o.volgnummer = any(${volgnummers.map(String)}::bigint[])`)
+        .where('o.oordeel', '=', 'uitzondering')
+        .execute();
+      return new Map(rijen.map((r) => [Number(r.volgnummer), { reden: r.reden ?? '', door: r.weergavenaam }]));
+    },
     voegOordeelToe: async (o) => {
       await trx
         .insertInto('vernietigingsoordeel')

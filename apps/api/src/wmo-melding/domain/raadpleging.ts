@@ -95,8 +95,8 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   'jeugd werk verdelen': 'een aanvraag voor jeugdhulp aan een consulent toewijzen, zonder de inhoud',
   'jeugdbesluit nemen': 'een besluit over jeugdhulp nemen',
   'jeugdhulp laten leveren': 'de aanbieder laten weten welke jeugdhulp is toegekend',
-  // De doelen van de medewerkers van Inkomen (R-072 van inkomen). [P] Idem. De Wmo ziet deze regels niet: de database houdt ze apart
-  // (ADR-0050, migratie 0086).
+  // De doelen van de medewerkers van Inkomen (R-072 van inkomen). [P] Idem. Deze lijst toont ze nog niet: de database houdt de
+  // regels van Inkomen apart (ADR-0050, migratie 0086; vraag P7 in docs/context/inkomen/open-vragen.md).
   'bijstand aanvragen': 'bijzondere bijstand aanvragen',
   'bijstand zaak volgen': 'uw eigen aanvragen bijzondere bijstand volgen',
   'bijstand beoordelen': 'een aanvraag voor bijzondere bijstand beoordelen',

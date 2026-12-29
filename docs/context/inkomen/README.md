@@ -1,8 +1,10 @@
 # Context: inkomen (bijzondere bijstand, één smalle route)
 
-Stand 2026-12-26: **in aanbouw, na het besluit van Matthijs van die dag.** De rekenregels (stap I1, `apps/api/src/inkomen/domain/`), de databaserol
-`inkomen_<gemeente>` met een eigen deel van de audit (I2) en de rollen, teams en normen (I3) staan in de code; er is nog geen scherm en geen aanvraag.
-De landelijke bedragen staan in `infra/normen/inkomen.json`, het beleid van een gemeente in haar inrichtingsbestand (ADR-0048).
+Stand 2026-12-29: **gebouwd, niet nagelezen door een jurist of uitkeringsadministrateur.** De hele route werkt met verzonnen gegevens, in de API, het portaal en de
+werkplek: van aanvraag tot gesloten dossier, en het vernietigen daarna. Wat bewezen is en wat niet, staat in het
+[bewijsrapport](../../reviews/2026-12-27-bewijsrapport-bijzondere-bijstand.md). Vóór gebruik met echte gegevens heeft elke vraag in `open-vragen.md` een antwoord, een plan of een geaccepteerd risico.
+De landelijke bedragen staan in `infra/normen/inkomen.json`, het beleid van een nieuwe gemeente in haar inrichtingsbestand (ADR-0048). Daarna beheert de gemeente het
+zelf (R-080 van wmo-melding).
 De dreigingen staan in `docs/dreigingsmodel/inkomen.md`. Dit is de bronbasis die in de platformaudit ontbrak (AUD-102). Het plan met de keuzes staat in
 `docs/ontwerp/plan-bijzondere-bijstand.md`.
 
@@ -14,11 +16,11 @@ vanaf 2027-01-01, met synthetische gegevens.
 | Bestand | Wat erin staat |
 | --- | --- |
 | `regels.md` | De regels R-060 tot en met R-073. R-050 tot en met R-059 zijn vrijgelaten voor het lopende werk aan Wmo en Jeugd |
-| `woordenlijst.md` | De begrippen, met de namen die de code straks kan gebruiken |
+| `woordenlijst.md` | De begrippen, met een naam voor in de code; een paar heten in de code anders |
 | `wacht-op-plan/` | De concept-cases V-I1 tot en met V-I35, met rekenvoorbeelden; geen golden cases |
 | `open-vragen.md` | De vragen per deskundige, met een voorstel, hoe zeker dat is en wat de vraag tegenhoudt |
 
-De bronnen staan in `docs/bronnen/bronregister.md` (B-073 tot en met B-087, B-090 tot en met B-105, en aanvullingen op B-007 en B-052).
+De bronnen staan in `docs/bronnen/bronregister.md` (B-073 tot en met B-087, B-090 tot en met B-106, en aanvullingen op B-007 en B-052).
 
 ## Wat er niet in zit
 
@@ -32,4 +34,4 @@ invordering en beslag, een voorschot (B-073 art. 52 lid 3), Suwinet en andere br
 2. Een jurist en een uitkeringsadministrateur lezen `regels.md`, de rekenvoorbeelden en de voorstellen in `open-vragen.md` na.
 3. De vier ontwerpvoorstellen zijn uitgewerkt en besloten: ADR-0047 tot en met ADR-0050 (2026-12-24), met aanvullingen op
    de eerste drie (2026-12-26).
-4. Bouwen gaat in stappen; ze staan in het plan. Zodra de Participatiewet in de versie van 2027-01-01 te lezen is, lezen we de artikelen opnieuw.
+4. Matthijs besloot op 2026-12-26 om te bouwen. Alle stappen uit het plan zijn klaar. Zodra de Participatiewet in de versie van 2027-01-01 te lezen is, lezen we de artikelen opnieuw.

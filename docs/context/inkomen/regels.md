@@ -413,7 +413,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Wie in twee domeinen werkt, ziet ze nooit op één scherm, en heeft per domein een eigen toewijzing nodig. Is dezelfde inwoner in beide bekend, dan waarschuwt het systeem niet, want dat verraadt
     dat er een zaak is. De controle is achteraf, met de audit [P] (P3).
   - Elke raadpleging en wijziging schrijft een auditregel met het doel. Bedragen, het rekeningnummer en het juridische probleem komen nooit in de audit of in een log.
-  - De inwoner heeft recht op de datums en de doelen van die raadplegingen (B-019 dictum 1 en 2, B-020 art. 15 lid 1) [F], maar "wie zag mijn gegevens" (R-024 van wmo-melding) toont ze nog niet [Q] (P7).
+  - De inwoner heeft recht op de datums en de doelen van die raadplegingen (B-019 dictum 1 en 2, B-020 art. 15 lid 1) [F], maar "wie zag mijn gegevens" (R-024 van wmo-melding) toont ze nog niet [Q] (P7). Het scherm zegt dat aan iedereen, ook aan wie niets aanvroeg [P].
   - Verdelen gaat zoals bij de Wmo (R-010 van wmo-melding) en Jeugd [P]: de teamleider van het team wijst toe, en geeft bij herverdelen een reden. De vorige consulent kan er meteen niet meer bij. De
     nieuwe pakt de aanvraag zelf op; dat is de stand `in behandeling`.
   - De teamleider ziet per aanvraag het nummer, de data met de termijnstatus (R-061), de stand, de consulent en op wie de aanvraag wacht. Niet de inwoner, het inkomen, het vermogen, het rekeningnummer of waarom de aanvraag buiten de route valt [P].

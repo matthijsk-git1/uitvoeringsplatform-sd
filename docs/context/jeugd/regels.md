@@ -67,7 +67,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Zonder ingesteld Jeugdteam kan niemand aanvragen: 422 met een reden, en er ontstaat niets. Welk Jeugdteam nieuwe aanvragen krijgt, kiest de
     beheerder (R-023 van wmo-melding; AUD-017); Jeugd aanzetten kan zo niet.
   - De instemming met berichten wordt vastgelegd bij de aanvraag. Zonder instemming staat de ontvangstbevestiging alleen op het scherm.
-  - "Wie zag mijn gegevens" (R-024) zegt dat jeugdhulp er nog niet volledig in staat.
+  - "Wie zag mijn gegevens" (R-024) zegt dat wie een aanvraag voor jeugdhulp bekeek of behandelde, er niet in staat (AUD-035).
 - Golden cases: GC-202 en GC-206. Concept-cases: V-J1, V-J5, V-J23.
 - Code: `apps/api/src/jeugd/application/kinderen-tonen.ts`, `jeugdhulp-aanvragen.ts` en `jeugd-instemmen.ts` (migratie `0060-alsnog-instemmen`),
   `jeugd/domain/voorziening.ts` en `ontvangstbevestiging.ts`, `jeugd/adapters/kindsleutel.ts`, migratie `0045-jeugdaanvraag`;

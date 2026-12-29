@@ -122,6 +122,9 @@ Een bron zonder datum van verificatie geldt als niet geverifieerd.
 | B-105 | Afdeling bestuursrechtspraak van de Raad van State 14 september 2022, het opschorten van de beslistermijn na een vraag om aanvulling | [ECLI:NL:RVS:2022:2693](https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:RVS:2022:2693) | Uitspraak van 2022-09-14 over de Awb, niet over bijstand | 2026-12-26 | Gelezen: r.o. 3 tot en met 3.3 |
 | B-106 | Mededeling van de pensioengerechtigde leeftijd in 2026 (AOW art. 7a), Stcrt. 2020, 65110 | [stcrt-2020-65110](https://zoek.officielebekendmakingen.nl/stcrt-2020-65110.html) | Mededeling van 2020-12-04, voor 2026 | 2026-12-26 | Gelezen: de bekendmaking |
 | B-107 | Baseline Informatiebeveiliging Overheid 2 (BIO2), versie 2.0 | [minbzk.github.io/Baseline-Informatiebeveiliging-Overheid](https://minbzk.github.io/Baseline-Informatiebeveiliging-Overheid/) | Versie 2.0 | 2026-12-28 | Gelezen: 5.03.01 (functiescheiding) en 8.32.01 (wijzigingsbeheer) |
+| B-108 | CBS, Buurt, wijk en gemeente 2026 voor postcode huisnummer | [cbs.nl/maatwerk/2026/38](https://www.cbs.nl/nl-nl/maatwerk/2026/38/buurt-wijk-en-gemeente-2026-voor-postcode-huisnummer); [het bestand](https://download.cbs.nl/postcode/pc6hnr20260801_gwb.zip) | Verschenen 2026-09-18, peildatum 2026-08-01; elk jaar een nieuwe | 2026-12-29 | Gelezen: de pagina en de bestanden. Vrij te gebruiken met bronvermelding ([CC BY 4.0](https://www.cbs.nl/nl-nl/over-ons/website/copyright)) |
+| B-109 | CBS, Toelichting Wijk- en Buurtkaart 2023, 2024 en 2025 | [cbs.nl/longread](https://www.cbs.nl/nl-nl/longread/diversen/2025/toelichting-wijk-en-buurtkaart-2023-2024-en-2025) | 2025 | 2026-12-29 | Gelezen: wie de indeling vaststelt |
+| B-110 | RvIG, Logisch Ontwerp BRP 2025.Q2 | [rvig.nl (pdf)](https://rvig.nl/sites/default/files/2025-05/Logisch%20Ontwerp%20BRP%202025.Q2.pdf) | Versie 2025.Q2; er is een nieuwere (2026.Q1), die is niet gelezen | 2026-12-29 | Gelezen: element 10.20 Gemeentedeel en de verblijfplaats |
 
 ## Interne bronnen
 
@@ -339,3 +342,6 @@ Niet gevonden (Copilot, 2026-10-20). In de geraadpleegde documentatie stond niet
 | B-105 | R.o. 3.3 | Vraagt een bestuursorgaan om aanvulling, dan komen de dagen van de vraag tot de aanvulling bij de beslistermijn: 22 dagen van 25 november tot 17 december | `docs/context/inkomen/regels.md` (R-061, R-063) |
 | B-106 | De bekendmaking | De pensioenleeftijd in 2026 is 67 jaar | `docs/context/inkomen/regels.md` (R-062) |
 | B-107 | 5.03.01 en 8.32.01 | Conflicterende taken scheiden, en wijzigingen gecontroleerd doorvoeren. Voor welke wijziging een tweede persoon nodig is, staat er niet | R-074 in `docs/context/wmo-melding/regels.md`; ADR-0052 |
+| B-108 | De twee bestanden | Per postcode en huisnummer één buurt, één wijk en één gemeente, zonder toevoeging; en de naam van elke wijk | R-081 in `docs/context/wmo-melding/regels.md`; ADR-0027 |
+| B-109 | Wijken en buurten | Gemeenten stellen de indeling in wijken en buurten in principe zelf vast | R-081 in `docs/context/wmo-melding/regels.md`; ADR-0027 |
+| B-110 | Element 10.20 | Een gemeentedeel staat alleen bij een adres als de straatnaam in de gemeente niet uniek is. Een wijkcode is er niet | R-081 in `docs/context/wmo-melding/regels.md`; ADR-0027 |

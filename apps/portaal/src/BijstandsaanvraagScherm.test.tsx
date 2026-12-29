@@ -71,7 +71,8 @@ describe('mijn aanvraag voor bijzondere bijstand (R-060)', () => {
     opAanvraag(404);
 
     expect((await screen.findByRole('alert')).textContent).toMatch(/U kunt deze aanvraag niet bekijken/);
-    expect(document.title).toBe('Aanvraag niet gevonden · Mijn Wmo');
+    // De titel komt uit een effect, en dat loopt pas na de melding.
+    await waitFor(() => expect(document.title).toBe('Aanvraag niet gevonden · Mijn Wmo'));
   });
 
   it('niet opgehaald: een fout, en niet "niet gevonden"', async () => {

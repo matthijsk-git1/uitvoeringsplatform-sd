@@ -1331,7 +1331,6 @@ interface Ondertekeningsoverzicht {
 const VERDEELWOORD: Readonly<Record<Verdeling, Verdeelwoord>> = {
   caseload: 'op aantal zaken',
   geen: 'niet automatisch',
-  wijk: 'op wijk',
 };
 /** Wat deze driver ervan leest (`VERDEELREGEL_VELDEN` in apps/api/src/beheer/application/verdeelregel-beheren.ts). */
 interface Verdeeloverzicht {

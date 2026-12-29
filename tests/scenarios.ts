@@ -35,7 +35,8 @@ export const UITGEVOERD: readonly string[] = [
   'Een inwoner ziet alleen de eigen meldingen',
   'Het melden staat in de audittrail, met doel en tijdstip',
   'In Heuvelstad komt een melding bij de consulent met de minste openstaande meldingen',
-  'In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent',
+  'Een melding komt bij het team van de wijk waar de inwoner woont',
+  'Een melding uit een wijk zonder team komt bij het team dat de nieuwe meldingen krijgt',
   'Een inwoner van een andere gemeente ziet een melding niet, ook niet met het nummer',
   'Een medewerker kan zich niet melden in het portaal',
   // verslag-en-correctie.feature (herstelplan 3.3)

@@ -5,7 +5,7 @@
 #   POST /portaal/meldingen) en melding-herverdelen.ts (POST /meldingen/:id/herverdelen, ook voor een melding zonder
 #   consulent); de regel in domain/verdelen.ts. De keten staat al in keten-melden-verdelen.integratie.test.ts.
 # Wat melden-in-het-portaal.feature al dekt, staat hier niet nog eens: verdelen op caseload naar de consulent met de
-#   minste openstaande meldingen (GC-039) en een melding zonder bekende wijk bij het team (GC-041).
+#   minste openstaande meldingen (GC-039) en het team van de wijk (GC-038 en GC-041).
 # Testgegevens: verdeelregels, lidmaatschap van het team dat de meldingen uit het portaal krijgt, openstaande meldingen,
 #   eerdere toewijzingen en afwezigheid hebben geen route. De database-driver zet ze als beheerrol, voor de duur van het
 #   scenario, zoals heeftDeMinsteInHetPortaalteam en verdeelPortaalmeldingen nu (testgegevens-via-de-database.ts), en
@@ -85,8 +85,8 @@ Functionaliteit: Toewijzen en verdelen
 
   # R-009, C-R02, C-R03 (optie A: de melding blijft bij het team, zonder consulent), C-R04; GC-042. Eén auditregel
   # "toewijzen zonder consulent" van de systeemactor, met doel "werk verdelen". Het signaal voor de teamleider met de
-  # reden "niemand beschikbaar" wordt geschreven, maar lezen is nog niet gebouwd (ADR-0027); geen stap toetst het, zoals
-  # bij "wijk onbekend" in melden-in-het-portaal.feature. Via de applicatie ziet Hanna de melding in de
+  # reden "niemand beschikbaar" wordt geschreven, maar lezen is nog niet gebouwd (ADR-0027); geen stap toetst het.
+  # Via de applicatie ziet Hanna de melding in de
   # teamwerkvoorraad (T4).
   Scenario: Is niemand in het team beschikbaar, dan blijft de melding bij het team, zonder consulent
     Gegeven meldingen uit het portaal in gemeente "Heuvelstad" worden verdeeld op caseload
@@ -121,14 +121,13 @@ Functionaliteit: Toewijzen en verdelen
     En staat in de audittrail van gemeente "Vlietdorp" dat "Tara" melding "M-3" heeft herverdeeld, met doel "werk verdelen" en tijdstip
 
 # Niet opgenomen
-# - Toewijzen op wijk naar een consulent (GC-038): de wijkcode komt uit het adres (R-081), met een tabel die er in de
-#   testomgeving niet staat. Deze regel verdwijnt als een wijk bij een team hoort (R-009); daar komt dan een scenario voor.
-#   De uitkomst zonder wijkcode (GC-041) staat al in melden-in-het-portaal.feature.
+# - Een melding die naar het team van de wijk gaat (GC-038), of zonder team voor de wijk blijft waar ze binnenkomt (GC-041): die scenario's staan in
+#   melden-in-het-portaal.feature.
 # - De termijn bij de toewijzing door de verdeelregel (GC-043): de systeemactor verdeelt direct na het melden, op de dag
 #   van de melding. Rekenen vanaf de meldingsdatum en vanaf de toewijzing geeft dan dezelfde datum; een scenario kan de
 #   fout niet vangen. De unittest van GC-043 (toewijzen.test.ts) doet dat wel. Het scenario met de teamleider hierboven
 #   toetst dezelfde regel waar het verschil wel zichtbaar is.
-# - Het signaal voor de teamleider (reden "wijk onbekend" of "niemand beschikbaar"): lezen is niet gebouwd (ADR-0027);
+# - Het signaal voor de teamleider (reden "niemand beschikbaar"): lezen is niet gebouwd (ADR-0027);
 #   wie het opent en met welke audit is een [Q] in R-009.
 # - Een team zonder verdeelregel (er gebeurt niets, ook geen auditregel): een scenario kan een verdeelregel niet
 #   weghalen; de hoogste versie geldt, en de demo van pnpm lokaal zet er een. De ketentest toetst het alleen in een

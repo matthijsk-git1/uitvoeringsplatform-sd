@@ -102,6 +102,11 @@ export const VerdeelPortaalmeldingen = (gemeente: string, soort: Verdeling) =>
     BeheerTestgegevens.as(actor).verdeelPortaalmeldingen(gemeente, soort),
   );
 
+export const LegWijkBijTeam = (inwoner: string, team: string | null) =>
+  Interaction.where(`#actor koppelt de wijk van ${inwoner} aan ${team ?? 'geen team'}`, (actor) =>
+    BeheerTestgegevens.as(actor).legWijkBijTeam(inwoner, team),
+  );
+
 export const MaakLidVanHetPortaalteam = (medewerker: string, rol: Teamrol) =>
   Interaction.where(`#actor maakt ${medewerker} ${rol} van het team dat de meldingen uit het portaal krijgt`, (actor) =>
     BeheerTestgegevens.as(actor).wordtLidVanHetPortaalteam(medewerker, rol),

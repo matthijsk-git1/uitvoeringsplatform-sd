@@ -775,9 +775,9 @@ export interface NieuweAuditregel {
   readonly noemtHetOnbekendeBsn: boolean;
 }
 
-export type Verdeling = 'wijk' | 'caseload' | 'geen';
+export type Verdeling = 'caseload' | 'geen';
 /** Hoe een team verdeelt, in de woorden van de werkplek (R-076). Alleen de eerste twee kan een beheerder kiezen. */
-export type Verdeelwoord = 'op aantal zaken' | 'niet automatisch' | 'op wijk';
+export type Verdeelwoord = 'op aantal zaken' | 'niet automatisch';
 
 /**
  * Een regel uit de geschiedenis van een team, een lidmaatschap of een medewerker (migratie 0026). `door` is een naam uit
@@ -908,6 +908,8 @@ export abstract class BeheerTestgegevens extends Ability {
    * met een versie boven de hoogste die er al is (ADR-0027).
    */
   abstract verdeelPortaalmeldingen(gemeente: string, soort: Verdeling): Promise<void>;
+  /** De wijk waar de inwoner woont, hoort voor de duur van het scenario bij dit team, of bij geen (R-081 en R-082). */
+  abstract legWijkBijTeam(inwoner: string, team: string | null): Promise<void>;
   /**
    * De openstaande meldingen van twee consulenten in het portaalteam gelijk (`evenveel`) of de eerste één minder
    * (`minder`), met hulpmeldingen voor de duur van het scenario (C-R02). Het team heeft dan precies deze twee

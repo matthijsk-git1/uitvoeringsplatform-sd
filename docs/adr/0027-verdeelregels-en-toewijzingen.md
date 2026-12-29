@@ -291,10 +291,10 @@ ADR-0052, aanvulling 2026-12-29. Niet meer de hoogste versie geldt, maar de vers
 - Negatief: de tabel verschijnt één keer per jaar. Nieuwbouw heeft tot dan geen wijk. [F]
 - Negatief: de indeling van het CBS kan afwijken van hoe een gemeente haar teams indeelt. Gemeenten stellen de wijken in principe zelf vast (B-109), maar met een ander doel. [P]
 - Negatief: het adres van een persoon die het systeem al kende, wordt niet bijgewerkt (ADR-0024). Wie verhuisde, krijgt de wijk van het oude adres. [F]
-- Negatief: de leverancier moet elk jaar een bestand van ongeveer 250 MB ophalen en per gemeente inlezen. Vergeet ze dat, dan meldt niets dat de tabel oud is; het overzicht daarvan
-  komt bij het scherm in het derde deel. [P]
+- Negatief: de leverancier moet elk jaar een bestand van ongeveer 250 MB ophalen en per gemeente inlezen. Vergeet ze dat, dan zegt alleen het scherm van
+  de beheerder dat de tabel oud is (vierde aanvulling). [P]
 - [Q] De grondslag voor het gebruik van het adres, en een geheim adres: voor de privacyfunctionaris (R-081).
-- Hierna: een wijk hoort bij een team (deel 2, de aanvulling hieronder). Daarna het scherm voor de beheerder (deel 3).
+- Hierna: een wijk hoort bij een team (deel 2), en het scherm voor de beheerder (deel 3); zie de twee aanvullingen hieronder.
 - **Omkeerbaarheid**: hoog. `down` haalt de tabellen en `wijkuitkomst` weg; een gevonden `wijkcode` op een melding blijft staan. [F]
 
 ## Aanvulling (2026-12-29, derde): een wijk hoort bij een team (migratie 0126)
@@ -323,9 +323,26 @@ ADR-0052, aanvulling 2026-12-29. Niet meer de hoogste versie geldt, maar de vers
 - Negatief: heeft het team van de wijk geen verdeelregel, dan ligt de melding daar tot de teamleider haar ziet. Er komt geen signaal. [F]
 - Negatief: is het in de ene wijk drukker dan in de andere, dan verschilt de werklast per team, en het systeem verdeelt niet tussen teams. [P]
 - [Q] De vragen voor de privacyfunctionaris bij R-081 gelden ook hier: uit het team is de wijk van een cliënt af te leiden (R-082).
-- Hierna: het scherm voor de beheerder, en bij de melding waarom ze bij dit team kwam (deel 3). Tot dan koppelt een beheerder alleen via de API of het inrichtingsbestand.
+- Hierna: het scherm voor de beheerder, en bij de melding waarom ze bij dit team kwam (deel 3, de aanvulling hieronder).
 - **Omkeerbaarheid**: redelijk. `down` weigert zolang een wijk een team heeft of een melding zo haar team kreeg. De versies `geen` blijven staan; de regel op wijk komt niet
   vanzelf terug. [F]
+
+## Aanvulling (2026-12-29, vierde): het scherm voor de wijken, en waarom een melding bij een team ligt
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-29 op hetzelfde plan. Dit is het laatste van drie delen. Er komt geen migratie bij.
+- **Het scherm** `/beheer/inrichting/wijken`: per wijk het team van vandaag en wat er gepland staat, met een formulier onder de wijk. Vóór het vastleggen staat er waar nieuwe meldingen
+  heen gaan, dat de andere blijven liggen, en of de teamleider van dat team alles zelf moet toewijzen. Het scherm telt geen meldingen per wijk: zo ziet een beheerder nooit iets
+  over een inwoner.
+- **Een oude tabel**: vanaf vijftien maanden na de peildatum zegt het scherm dat er een nieuwere is [P]. Het CBS geeft er elk jaar een, met peildatum 1 augustus (B-108) [F]. De waarschuwing
+  komt dus begin november. Het verdelen gaat gewoon door.
+- **Waarom een melding bij dit team ligt** staat bij de teamleider in het formulier waarmee ze toewijst of herverdeelt: door de wijk, omdat de wijk geen team had, omdat de wijk onbekend is, of omdat
+  een ander team haar overdroeg. Opties:
+  - A: alleen de reden, zonder de wijk.
+  - B: ook de naam van de wijk. Dat is duidelijker, maar het zegt waar iemand woont, ook bij een geheim adres.
+- **Besluit**: optie A [P]. De reden is het dertiende vaste veld van de teamwerkvoorraad (`waaromBijTeam`, GC-016 en GC-290; ADR-0024).
+- Negatief: een teamleider die denkt dat het team niet klopt, ziet niet welke wijk het systeem vond. De beheerder of de leverancier moet dat dan nagaan. [P]
+- Negatief: alleen wie het scherm van de beheerder opent, ziet dat de tabel oud is. De leverancier krijgt geen bericht. [F]
+- **Omkeerbaarheid**: hoog. Het scherm en het veld kunnen weg zonder gegevens te raken. [F]
 
 ## Gevolgen
 
@@ -336,7 +353,7 @@ ADR-0052, aanvulling 2026-12-29. Niet meer de hoogste versie geldt, maar de vers
   portaal een signaal `wijk onbekend`. [F] Vervallen op 2026-12-29: de wijk komt uit het adres, en een
   melding met een onbekende wijk wordt gewoon verdeeld (derde aanvulling).
 - Negatief: verdeelregels en wijkcodes zijn alleen via testgegevens of de beheerrol te
-  wijzigen; een beheerfunctie komt later. [P] Sinds 2026-12-29 is die er voor de keuze per team en, zonder scherm, voor de wijken.
+  wijzigen; een beheerfunctie komt later. [P] Sinds 2026-12-29 is die er voor de keuze per team en voor de wijken.
 - Negatief: nieuwe tabellen met een foreign key naar `melding` (`toewijzing`, `signaal`) moet de
   hersteloefening `oefen-herstel.sh` kennen, anders faalt die zodra er gegevens in staan
   (LES-0010). [F]

@@ -34,6 +34,7 @@ const BEDRAGEN = Object.entries({
   geldtVan: kalenderdatum('2027-01-01'),
   geldtTotEnMet: kalenderdatum('2027-06-30'),
   bron: 'synthetisch',
+  vervalt: false,
   geregistreerdOp: new Date('2026-12-20T09:00:00Z'),
 }));
 

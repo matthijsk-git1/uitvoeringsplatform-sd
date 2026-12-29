@@ -56,9 +56,12 @@ export type Rekenparameter = Exclude<Parameternaam, 'aanvraagtermijn'>;
 
 const REKENPARAMETERS = PARAMETERNAMEN.filter((naam): naam is Rekenparameter => naam !== 'aanvraagtermijn');
 
+/** Een rij die geldt. Dat ze niet vervalt, staat er niet bij: anders kwam het in elke berekening die de API laat zien. */
+export type GeldendeRij = Omit<Parameterrij, 'vervalt'>;
+
 /** De rijen die op één dag gelden, een per naam. */
 export type Parameterset = Readonly<
-  Record<Exclude<Rekenparameter, 'eigen drempelbedrag'>, Parameterrij> & { 'eigen drempelbedrag': Parameterrij | null }
+  Record<Exclude<Rekenparameter, 'eigen drempelbedrag'>, GeldendeRij> & { 'eigen drempelbedrag': GeldendeRij | null }
 >;
 
 export type Parameterkeuze =
@@ -95,7 +98,7 @@ export function eersteDagVanDeMaand(datum: Kalenderdatum): Kalenderdatum {
  */
 export function kiesParameters(rijen: readonly Parameterrij[], aangevraagdOp: Kalenderdatum): Parameterkeuze {
   const dag = eersteDagVanDeMaand(aangevraagdOp);
-  const gekozen = new Map(REKENPARAMETERS.map((naam) => [naam, laatsteRij(rijen, naam, dag)]));
+  const gekozen = new Map(REKENPARAMETERS.map((naam) => [naam, zonderVervalt(laatsteRij(rijen, naam, dag))]));
   const namen = REKENPARAMETERS.filter((naam) => gekozen.get(naam) === null && !PARAMETERS[naam].magOntbreken);
   if (namen.length > 0) return { soort: 'ontbreekt', dag, namen };
 
@@ -105,6 +108,12 @@ export function kiesParameters(rijen: readonly Parameterrij[], aangevraagdOp: Ka
     return { soort: 'eigen drempelbedrag te hoog', dag };
   }
   return { soort: 'compleet', dag, parameters };
+}
+
+function zonderVervalt(rij: Parameterrij | null): GeldendeRij | null {
+  if (rij === null) return null;
+  const { id, naam, waarde, geldtVan, geldtTotEnMet, bron, geregistreerdOp } = rij;
+  return { id, naam, waarde, geldtVan, geldtTotEnMet, bron, geregistreerdOp };
 }
 
 /** Eén parameter voor een aanvraag van deze dag, ook als er andere ontbreken; null als ze er niet is. */

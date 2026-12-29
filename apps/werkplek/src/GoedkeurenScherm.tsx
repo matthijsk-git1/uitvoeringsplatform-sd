@@ -117,9 +117,9 @@ function Inhoud({ voorstel }: { voorstel: TeBeoordelen }) {
     const { beleid, gevolgen } = voorstel;
     return (
       <>
-        <Beleidsvergelijking naam={`Oud en nieuw: ${titel}`} wens={beleid} nu={gevolgen.nu} />
         {tabel([{ sleutel: 'periode', cellen: ['Geldt', periodeInWoorden(beleid)] }, ...wieEnWaarom])}
         <Paragraph>{beleidszinnen(beleid, gevolgen).join(' ')}</Paragraph>
+        <Beleidsvergelijking naam={`Oud en nieuw: ${titel}`} wens={beleid} nu={gevolgen.nu} />
       </>
     );
   }

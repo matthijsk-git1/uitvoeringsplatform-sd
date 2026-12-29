@@ -28,8 +28,11 @@ export const geplandeProducten: { gemeente: string; voorziening: string; dag: st
 export const gewijzigdeSignaalgrenzen = new Set<string>();
 /** De controles die dit scenario aanzette, met de ingangsdag (R-078). `ruimOp` zet terug wat er gold. */
 export const gewijzigdeControles: { gemeente: string; controle: string; dag: string }[] = [];
-/** De voorstellen die dit scenario deed (R-079). `ruimOp` handelt af wat nog openstaat, en laat wat is goedgekeurd niet doorgaan. */
-export const gedaneVoorstellen: { gemeente: string; controle: string; dag: string }[] = [];
+/**
+ * De voorstellen die dit scenario deed (R-079 en R-080); `controle` is null bij het beleid. `ruimOp` handelt af wat nog openstaat, en laat een goedgekeurde
+ * controle niet doorgaan.
+ */
+export const gedaneVoorstellen: { gemeente: string; controle: string | null; dag: string }[] = [];
 export const nieuweAanbieders: { gemeente: string; agbCode: string }[] = [];
 
 export function legIdVast(id: string): void {
@@ -122,6 +125,14 @@ export function dagInNederland(plusDagen = 0): string {
   const datum = new Date(`${dag}T00:00:00Z`);
   datum.setUTCDate(datum.getUTCDate() + plusDagen);
   return datum.toISOString().slice(0, 10);
+}
+
+/** De eerste en de laatste dag van de maand die zoveel maanden na deze begint. */
+export function maandInNederland(plusMaanden: number): { eerste: string; laatste: string } {
+  const [jaar = 0, maand = 1] = dagInNederland().split('-').map(Number);
+  const dag = (maanden: number, dagen: number) =>
+    new Date(Date.UTC(jaar, maand - 1 + maanden, dagen)).toISOString().slice(0, 10);
+  return { eerste: dag(plusMaanden, 1), laatste: dag(plusMaanden + 1, 0) };
 }
 
 export const dagUitSpecificatie = (dag: 'vandaag' | 'gisteren'): string => dagInNederland(dag === 'vandaag' ? 0 : -1);

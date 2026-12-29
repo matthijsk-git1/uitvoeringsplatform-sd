@@ -372,3 +372,48 @@ Optie C [P].
 - Het aantal besluiten dat vervalt, is dat van het moment van kijken. Op de ingangsdag kan het anders zijn.
 - Na een herstel staan voorstellen en controles zoals in de back-up (ADR-0051).
 - Omkeerbaarheid: down gooit de voorstellen weg en laat de controles staan zoals ze zijn. Daarna zet alleen de leverancier een controle uit. Wat in de audit staat, blijft.
+
+## Aanvulling 2026-12-29, deel 5: nieuw beleid voor bijzondere bijstand (stap 4, derde deel; migratie 0124)
+
+Zelfde akkoord als deel 4: het plan voor stap 4, met de vier adviezen daarin.
+
+### Context
+
+- [F] De gemeente kiest wat als draagkracht telt en of het drempelbedrag geldt (B-073 art. 35 lid 1 en 2). Tot nu zette de leverancier dat beleid met het inrichtingsbestand in de
+  database (ADR-0048, aanvulling 2026-12-26).
+- [F] Het beleid bestaat uit zes gegevens met elk een periode en een bron, in `parameter`. Een rij verandert nooit; de laatst vastgelegde telt (ADR-0048).
+- [F] De berekening leest wat geldt op de eerste dag van de maand van aanvraag (R-065 van inkomen).
+
+### Opties: wat een voorstel bevat
+
+A. Eén gegeven per voorstel. Kleine voorstellen, maar beleid dat bij elkaar hoort kan dan half ingaan, en de goedkeurder ziet het geheel niet.
+B. Het hele beleid als één geheel, met één periode en één bron. Meer invullen, ook als er één percentage verandert.
+
+### Besluit
+
+Optie B [P].
+
+- **Eén voorstel is het hele beleid**, van de eerste dag van een maand tot en met de laatste dag van een maand, hoogstens vijf jaar. Het scherm vult in wat er het laatst geldt.
+- **Elke wijziging vraagt een goedkeurder**, met dezelfde rol, tabellen en stappen als in deel 4. Of beleid ruimer of strenger is, beoordeelt het systeem niet.
+- `voorstel` krijgt kolommen voor het beleid, en `controle` is daar leeg. Een voorstel gaat over één controle of over het beleid, en over het beleid staat er hoogstens één open.
+- Goedkeuren voegt zes rijen toe aan `parameter`, met het nummer van het voorstel. Er verandert geen bestaande rij.
+- **Een gemeente kan een eigen drempelbedrag of een aanvraagtermijn weer kwijt.** Dat kon niet: zonder rij blijft een oudere gelden. Een nieuwe kolom `vervalt` zegt dat er in deze
+  periode geen waarde is. Alleen bij deze twee, want zonder de andere vier rekent het systeem niet.
+- **De database bewaakt het ook.** `teambeheer_<gemeente>` voegt alleen een rij toe die precies in een goedgekeurd voorstel staat, dat nog klopt, en elke naam één keer. De landelijke
+  bedragen kan die rol niet toevoegen.
+- **Afwijking van de regel dat de beheerder een geplande wijziging zelf intrekt:** goedgekeurd beleid dat nog moet ingaan, trekt niemand in. Terug naar het oude is ook een voorstel,
+  want het gaat over geld van inwoners.
+- `inrichten` vult het beleid van een nieuwe gemeente. Staat er al beleid, dan blijft dat staan en noemt het verslag het verschil. De vlag voor een noodgeval zet het beleid uit het
+  bestand er weer bij, zonder voorstel.
+
+### Gevolgen
+
+- Positief: een gemeente wijzigt haar beleid zonder de leverancier, en bij elk beleid staat wie het voorstelde, waarom, wie het goedkeurde en op welke bron het rust.
+- Positief: een bewaarde berekening blijft na te rekenen, want de rijen waar ze op rust veranderen niet.
+- Negatief: **een fout in beleid dat al geldt, herstelt de gemeente niet met terugwerkende kracht.** Dat doet de leverancier, en besluiten die al zijn genomen veranderen daar niet door.
+- Negatief: het hele formulier komt langs, ook voor één percentage. Een vergissing in een ander veld valt op doordat oud en nieuw naast elkaar staan, met per regel of er iets anders
+  wordt.
+- Negatief: loopt het beleid af zonder nieuw voorstel, dan kan niemand een berekening maken. Het scherm waarschuwt bij het voorstel; er komt geen bericht als de datum nadert [P].
+- Een eigen drempelbedrag vergelijkt het systeem met de landelijke bedragen die er al staan. Komt er later een lager landelijk bedrag, dan houdt dat het rekenen tegen (ADR-0048).
+- [Q] Voor de jurist: moet het college of de gemeenteraad het beleid eerst vaststellen? Het systeem vraagt naar de bron en controleert die niet.
+- Omkeerbaarheid: down kan zolang er geen eigen drempelbedrag of aanvraagtermijn is vervallen; daarna weigert ze, want zonder de kolom zou het oude weer gelden. Het beleid zelf blijft.

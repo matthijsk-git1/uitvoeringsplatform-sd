@@ -18,6 +18,7 @@ import {
   type TeamVoorDeBeheerder,
   type Controlewoord,
   type OpenVoorstel,
+  type Voorstelonderwerp,
   type VoorstelVoorDeBeheerder,
   type UitkomstBeheer,
   type Verdeelwoord,
@@ -53,6 +54,7 @@ import {
   gemeenteVan,
   gewijzigdeControles,
   gewijzigdeSignaalgrenzen,
+  maandInNederland,
 } from '../../context.ts';
 import * as afgerondscherm from './afgerond.ts';
 import * as afwezigheidscherm from './afwezigheid.ts';
@@ -351,24 +353,39 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return uitkomst;
   }
 
-  laatsteVoorstel(controle: Controlewoord): Promise<VoorstelVoorDeBeheerder | null> {
-    return goedkeurscherm.laatsteVoorstel(this.#ingelogd, controle);
+  async stelBeleidVoor(draagkracht: number, overMaanden: number, waarom: string): Promise<UitkomstBeheer> {
+    const uitkomst = await goedkeurscherm.stelBeleidVoor(this.#ingelogd, draagkracht, overMaanden, waarom);
+    if (uitkomst === 'gelukt')
+      gedaneVoorstellen.push({
+        gemeente: gemeenteVan(this.#consulent),
+        controle: null,
+        dag: maandInNederland(overMaanden).eerste,
+      });
+    return uitkomst;
   }
 
-  trekVoorstelIn(controle: Controlewoord): Promise<UitkomstBeheer> {
-    return goedkeurscherm.trekVoorstelIn(this.#ingelogd, controle);
+  draagkrachtInHetBeleid(overMaanden: number): Promise<number | null> {
+    return goedkeurscherm.draagkrachtInHetBeleid(this.#ingelogd, overMaanden);
   }
 
-  openVoorstel(controle: Controlewoord): Promise<OpenVoorstel | null> {
-    return goedkeurscherm.openVoorstel(this.#ingelogd, controle);
+  laatsteVoorstel(onderwerp: Voorstelonderwerp): Promise<VoorstelVoorDeBeheerder | null> {
+    return goedkeurscherm.laatsteVoorstel(this.#ingelogd, onderwerp);
   }
 
-  keurVoorstelGoed(controle: Controlewoord): Promise<UitkomstBeheer> {
-    return goedkeurscherm.keurVoorstelGoed(this.#ingelogd, controle);
+  trekVoorstelIn(onderwerp: Voorstelonderwerp): Promise<UitkomstBeheer> {
+    return goedkeurscherm.trekVoorstelIn(this.#ingelogd, onderwerp);
   }
 
-  wijsVoorstelAf(controle: Controlewoord, reden: string): Promise<UitkomstBeheer> {
-    return goedkeurscherm.wijsVoorstelAf(this.#ingelogd, controle, reden);
+  openVoorstel(onderwerp: Voorstelonderwerp): Promise<OpenVoorstel | null> {
+    return goedkeurscherm.openVoorstel(this.#ingelogd, onderwerp);
+  }
+
+  keurVoorstelGoed(onderwerp: Voorstelonderwerp): Promise<UitkomstBeheer> {
+    return goedkeurscherm.keurVoorstelGoed(this.#ingelogd, onderwerp);
+  }
+
+  wijsVoorstelAf(onderwerp: Voorstelonderwerp, reden: string): Promise<UitkomstBeheer> {
+    return goedkeurscherm.wijsVoorstelAf(this.#ingelogd, onderwerp, reden);
   }
 
   verdelingVanEigenTeam(team: string): Promise<Verdeelwoord> {

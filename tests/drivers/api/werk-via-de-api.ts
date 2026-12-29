@@ -18,6 +18,7 @@ import {
   type TeamVoorDeBeheerder,
   type Controlewoord,
   type OpenVoorstel,
+  type Voorstelonderwerp,
   type VoorstelVoorDeBeheerder,
   type UitkomstBeheer,
   type Verdeelwoord,
@@ -67,6 +68,7 @@ import {
   idVanTeam,
   idVanTeamOfPortaalteam,
   legIdVast,
+  maandInNederland,
   legTeamIdVast,
   omgeving,
   teamBijId,
@@ -864,43 +866,84 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     return uitkomst;
   }
 
-  async laatsteVoorstel(controle: Controlewoord): Promise<VoorstelVoorDeBeheerder | null> {
-    const { voorstel } = await this.#controle(controle);
+  async #beleid(): Promise<Beleidsoverzicht> {
+    const antwoord = await this.#vraag(BELEID);
+    if (antwoord.status !== 200) throw new Error(`GET ${BELEID}: ${antwoord.status}`);
+    const { beleid } = (await antwoord.json()) as { beleid: Beleidsoverzicht | null };
+    if (beleid === null) throw new Error('Deze gemeente heeft geen team voor bijzondere bijstand');
+    return beleid;
+  }
+
+  async stelBeleidVoor(draagkracht: number, overMaanden: number, waarom: string): Promise<UitkomstBeheer> {
+    const { versie } = await this.#beleid();
+    const { eerste, laatste } = maandInNederland(overMaanden);
+    const beleid = {
+      vrijgesteldPercentage: 11_000,
+      draagkrachtpercentage: draagkracht * 100,
+      draagkrachtperiode: 12,
+      drempelbedragToepassen: false,
+      eigenDrempelbedrag: null,
+      aanvraagtermijn: 6,
+      // Een eigen bron per scenario: hetzelfde beleid nog een keer voorstellen weigert de API.
+      bron: uniekId('Beleidsregels (synthetisch)'),
+      ingangsdag: eerste,
+      laatsteDag: laatste,
+    };
+    const pad = `${BELEID}/voorstellen`;
+    const uitkomst = await beheeruitkomst(await this.#vraag(pad, 'POST', { beleid, versie, waarom }), `POST ${pad}`);
+    if (uitkomst === 'gelukt')
+      gedaneVoorstellen.push({ gemeente: gemeenteVan(this.#consulent), controle: null, dag: eerste });
+    return uitkomst;
+  }
+
+  async draagkrachtInHetBeleid(overMaanden: number): Promise<number | null> {
+    const { eerste } = maandInNederland(overMaanden);
+    const { perioden } = await this.#beleid();
+    const beleid = perioden.find((p) => p.vanaf <= eerste && eerste <= p.totEnMet)?.beleid;
+    return beleid ? beleid.draagkrachtpercentage / 100 : null;
+  }
+
+  async #voorstelVan(onderwerp: Voorstelonderwerp): Promise<Controlestand['voorstel']> {
+    return onderwerp === 'beleid' ? (await this.#beleid()).voorstel : (await this.#controle(onderwerp)).voorstel;
+  }
+
+  async laatsteVoorstel(onderwerp: Voorstelonderwerp): Promise<VoorstelVoorDeBeheerder | null> {
+    const voorstel = await this.#voorstelVan(onderwerp);
     return voorstel && { status: voorstel.status, reden: voorstel.afgehandeld?.reden ?? null };
   }
 
-  async trekVoorstelIn(controle: Controlewoord): Promise<UitkomstBeheer> {
-    const { voorstel } = await this.#controle(controle);
-    if (voorstel === null) throw new Error(`Geen voorstel voor ${controle}`);
-    const pad = `${VOORSTELLEN}/${voorstel.nummer}/intrekken`;
+  async trekVoorstelIn(onderwerp: Voorstelonderwerp): Promise<UitkomstBeheer> {
+    const voorstel = await this.#voorstelVan(onderwerp);
+    if (voorstel === null) throw new Error(`Geen voorstel voor ${onderwerp}`);
+    const pad = `${onderwerp === 'beleid' ? `${BELEID}/voorstellen` : VOORSTELLEN}/${voorstel.nummer}/intrekken`;
     return beheeruitkomst(await this.#vraag(pad, 'POST', {}), `POST ${pad}`);
   }
 
-  async #voorstelOpDeLijst(controle: Controlewoord): Promise<Voorstelregel | undefined> {
+  async #voorstelOpDeLijst(onderwerp: Voorstelonderwerp): Promise<Voorstelregel | undefined> {
     const antwoord = await this.#vraag(VOORSTELLEN);
     if (antwoord.status !== 200) throw new Error(`GET ${VOORSTELLEN}: ${antwoord.status}`);
     const { open } = (await antwoord.json()) as { open: Voorstelregel[] };
-    return open.find((v) => v.controle === controle);
+    return open.find((v) => (v.soort === 'beleid' ? 'beleid' : v.controle) === onderwerp);
   }
 
-  async openVoorstel(controle: Controlewoord): Promise<OpenVoorstel | null> {
-    const voorstel = await this.#voorstelOpDeLijst(controle);
+  async openVoorstel(onderwerp: Voorstelonderwerp): Promise<OpenVoorstel | null> {
+    const voorstel = await this.#voorstelOpDeLijst(onderwerp);
     return voorstel ? { door: voorstel.door?.naam?.split(' ')[0] ?? '', waarom: voorstel.waarom } : null;
   }
 
-  async #beoordeel(controle: Controlewoord, oordeel: string, lichaam: object): Promise<UitkomstBeheer> {
-    const voorstel = await this.#voorstelOpDeLijst(controle);
-    if (voorstel === undefined) throw new Error(`Er wacht geen voorstel voor ${controle}`);
+  async #beoordeel(onderwerp: Voorstelonderwerp, oordeel: string, lichaam: object): Promise<UitkomstBeheer> {
+    const voorstel = await this.#voorstelOpDeLijst(onderwerp);
+    if (voorstel === undefined) throw new Error(`Er wacht geen voorstel voor ${onderwerp}`);
     const pad = `${VOORSTELLEN}/${voorstel.nummer}/${oordeel}`;
     return beheeruitkomst(await this.#vraag(pad, 'POST', lichaam), `POST ${pad}`);
   }
 
-  keurVoorstelGoed(controle: Controlewoord): Promise<UitkomstBeheer> {
-    return this.#beoordeel(controle, 'goedkeuren', {});
+  keurVoorstelGoed(onderwerp: Voorstelonderwerp): Promise<UitkomstBeheer> {
+    return this.#beoordeel(onderwerp, 'goedkeuren', {});
   }
 
-  wijsVoorstelAf(controle: Controlewoord, reden: string): Promise<UitkomstBeheer> {
-    return this.#beoordeel(controle, 'afwijzen', { reden });
+  wijsVoorstelAf(onderwerp: Voorstelonderwerp, reden: string): Promise<UitkomstBeheer> {
+    return this.#beoordeel(onderwerp, 'afwijzen', { reden });
   }
 
   async verdelingVanEigenTeam(team: string): Promise<Verdeelwoord> {
@@ -1324,9 +1367,19 @@ const VOORSTELLEN = '/beheer/voorstellen';
 /** Wat deze driver leest van een voorstel op de lijst van de goedkeurder (`VOORSTELVELDEN` in apps/api/src/beheer/application/voorstelbeeld.ts). */
 interface Voorstelregel {
   nummer: number;
-  controle: string;
+  soort: string;
+  /** Alleen bij een voorstel over een controle. */
+  controle?: string;
   waarom: string;
   door: { naam: string | null } | null;
+}
+
+const BELEID = '/beheer/inrichting/beleid';
+/** Wat deze driver ervan leest (`BELEID_VELDEN` in apps/api/src/beheer/application/beleid-beheren.ts). */
+interface Beleidsoverzicht {
+  versie: number;
+  perioden: { vanaf: string; totEnMet: string; beleid: { draagkrachtpercentage: number } | null }[];
+  voorstel: Controlestand['voorstel'];
 }
 
 const AANBOD = '/beheer/inrichting/aanbod';

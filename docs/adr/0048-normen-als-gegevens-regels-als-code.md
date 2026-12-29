@@ -190,6 +190,8 @@ Concept-case V-I22, tegen een echte database: twee aanvragen in één periode, e
 - [P] De drie landelijke bedragen gelden in het bestand tot en met 2027-06-30. B-076 noemt geen einddatum. Ook wat dan niet verandert, krijgt een nieuwe rij (optie 3A).
 - De bedragen en het beleid staan sinds stap I10 (deel 10a, migratie 0111) op het scherm Inrichting van de beheerder, alleen om te lezen. `teambeheer_<gemeente>` mag daarvoor `parameter` lezen, en geen andere tabel van
   Inkomen. Er staat niets van een inwoner in.
+- Sinds 2026-12-29 (migratie 0124) wijzigt de gemeente haar beleid zelf, met een voorstel en een goedkeurder (R-080 van wmo-melding; ADR-0052, aanvulling 2026-12-29, deel 5). `inrichten` vult het beleid
+  dan alleen nog bij een nieuwe gemeente.
 
 ## Aanvulling 2026-12-26 (derde): wie de berekeningen narekent (stap I6)
 

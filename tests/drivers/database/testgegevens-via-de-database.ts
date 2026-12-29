@@ -1098,14 +1098,18 @@ async function zetDeControlesTerug(): Promise<void> {
 }
 
 /**
- * De voorstellen (R-079), als beheerrol: wat nog openstaat, is ingetrokken, en wat is goedgekeurd maar nog niet geldt, gaat niet door. Weghalen kan niet.
+ * De voorstellen (R-079 en R-080), als beheerrol: wat nog openstaat, is ingetrokken, en een controle die is goedgekeurd maar nog niet geldt, gaat niet door.
+ * Weghalen kan niet. Goedgekeurd beleid blijft dus staan: het geldt voor één maand die nog komt, en geen ander scenario rekent daarmee.
  */
 async function handelDeVoorstellenAf(): Promise<void> {
   for (const { gemeente, controle, dag } of gedaneVoorstellen.splice(0)) {
     const db = alsBeheerder(gemeente);
     await sql`insert into voorstel_afhandeling (voorstel, uitkomst)
       select v.id, 'ingetrokken' from voorstel v left join voorstel_afhandeling a on a.voorstel = v.id
-      where v.controle = ${controle} and v.geldt_van = ${dag}::date and a.voorstel is null`.execute(db);
+      where v.controle is not distinct from ${controle}::text and v.geldt_van = ${dag}::date and a.voorstel is null`.execute(
+      db,
+    );
+    if (controle === null) continue;
     await sql`insert into controle (controle, geldt_van, aan)
       select l.controle, l.geldt_van, null from (select * from controle where controle = ${controle} and geldt_van = ${dag}::date order by id desc limit 1) l
       where l.voorstel is not null and l.geldt_van > ${vandaagInNederland()}::date`.execute(db);

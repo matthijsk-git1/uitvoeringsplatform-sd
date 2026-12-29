@@ -2,14 +2,16 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { eisDoel } from '../../autorisatie/domain/rol-doel.js';
+import { type Gevonden, zoekadres } from '../../wijk/domain/wijk.js';
 import { kiesConsulent, type Verdeelbeslissing } from '../domain/verdelen.js';
-import type { Verdeeltransacties } from './verdeelopslag.js';
+import type { Verdeelopslag, Verdeeltransacties } from './verdeelopslag.js';
 
 // R-009 Verdelen (docs/context/wmo-melding/regels.md; ADR-0027). De systeemactor voert de
 // verdeelregel van het team uit, zonder gebruikerstoken (besluiten-briefing-c.md punt 11). In één
 // transactie, met een lock op het team: de toewijzing of geen, de geschiedenis met regel en versie,
 // bij geen consulent een signaal voor de teamleiders, en één auditregel. Het signaal krijgt geen eigen
-// auditregel; het hoort bij dezelfde handeling (punt 11).
+// auditregel; het hoort bij dezelfde handeling (punt 11). Daarvoor zoekt ze één keer de wijk bij het adres op (R-081), ook als het
+// team geen verdeelregel heeft.
 
 /** De vaste systeemactor voor verdelen (ADR-0027). */
 export const VERDEELACTOR = { id: 'verdelen', rollen: ['systeem'] } as const;
@@ -57,6 +59,8 @@ export class MeldingVerdelen {
 
       if (melding.status !== 'nieuw' || (await opslag.isVerdeeld(id))) return { melding: id, uitkomst: 'al verdeeld' };
 
+      const wijkcode = melding.wijkBepaald ? melding.wijkcode : await this.#zoekWijk(opslag, id);
+
       const regel = await opslag.verdeelregelVan(melding.team, peildatum);
       if (regel === undefined) return { melding: id, uitkomst: 'geen verdeelregel' };
 
@@ -64,7 +68,7 @@ export class MeldingVerdelen {
       const beslissing = kiesConsulent({
         peildatum,
         regel,
-        wijkcode: melding.wijkcode,
+        wijkcode,
         consulenten,
         afwezigheden: await opslag.afwezighedenVan(consulenten),
         nooitIngelogd: await opslag.nooitIngelogdVan(consulenten),
@@ -96,5 +100,29 @@ export class MeldingVerdelen {
       });
       return { melding: id, uitkomst: 'verdeeld', beslissing };
     });
+  }
+
+  /**
+   * De wijk bij het adres van de cliënt (R-081), één keer per melding. Het adres staat al bij de persoon: er gaat geen vraag naar de BRP of naar buiten.
+   * Het gebruik ervan geeft een auditregel, ook als er geen wijk bij hoort. Zonder tabel leest niemand het adres, dus dan ook geen regel.
+   */
+  async #zoekWijk(opslag: Verdeelopslag, melding: string): Promise<string | null> {
+    if (!(await opslag.heeftWijktabel())) {
+      await opslag.legWijkVast(melding, { wijkcode: null, uitkomst: 'geen wijktabel' });
+      return null;
+    }
+    const adres = zoekadres(await opslag.adresVanCliënt(melding));
+    const wijk: Gevonden =
+      adres === undefined ? { wijkcode: null, uitkomst: 'geen adres' } : await opslag.wijkBij(adres);
+    await opslag.legWijkVast(melding, wijk);
+    await opslag.schrijfAudit({
+      actor: VERDEELACTOR.id,
+      actortype: 'systeem',
+      handeling: 'wijk opzoeken',
+      objecttype: 'melding',
+      objectId: melding,
+      doel: DOEL,
+    });
+    return wijk.wijkcode;
   }
 }

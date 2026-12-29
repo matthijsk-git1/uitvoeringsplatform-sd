@@ -46,6 +46,8 @@ const GEDEELD = [
   'volgorde.ts',
   'zaakverwijzing.ts',
   'wachtrij',
+  // De wijk bij een adres (R-081): elk domein kan haar gebruiken.
+  'wijk',
 ];
 
 /** Wat de domeinen samenbrengt, en waarom dat mag. */
@@ -238,6 +240,9 @@ const GEDEELDE_TABELLEN = [
   'vernietigingsverklaring',
   'te_vernietigen_object',
   'nagebootste_gezagsbron_aanwijzing',
+  'wijk',
+  'adreswijk',
+  'wijktabel',
 ];
 
 /** De rollen per domein. Een nieuwe rol komt hier of bij de gedeelde. */

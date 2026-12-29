@@ -75,8 +75,8 @@ Functionaliteit: Melden in het portaal
     Dan staat de melding in de werkvoorraad van "Iris"
     En staat in de audittrail van gemeente "Heuvelstad" dat het systeem de melding heeft toegewezen, met doel "werk verdelen"
 
-  # R-009, C-R01 en C-R03 (GC-041), ADR-0027. Een melding uit het portaal heeft nog geen wijkcode (herstelplan 2.2:
-  # nu niet). Het signaal "wijk onbekend" wordt geschreven, maar lezen is nog niet gebouwd; de ketentest toetst het
+  # R-009, C-R01 en C-R03 (GC-041), ADR-0027. De wijkcode komt uit het adres, met een tabel die de leverancier inleest
+  # (R-081); in de testomgeving staat geen tabel, dus blijft de wijk onbekend. Het signaal "wijk onbekend" wordt geschreven, maar lezen is nog niet gebouwd; de ketentest toetst het
   # in de database. Een scenario voor het signaal volgt als het lezen gebouwd is (Matthijs, 2026-10-28).
   Scenario: In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent
     Gegeven meldingen uit het portaal in gemeente "Vlietdorp" worden verdeeld op wijk

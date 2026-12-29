@@ -4,6 +4,8 @@ import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { teamVanDomein } from '../../../herverdeling/adapters/database/teams-van-domein.js';
+import { adresVan } from '../../../personen/adapters/database/personen-opslag.js';
+import { heeftWijktabel, wijkBij } from '../../../wijk/adapters/database/wijktabel-opslag.js';
 import type { Onverdeeld, OnverdeeldLezer } from '../../application/onverdeeld-verdelen.js';
 import type { Verdeelopslag, Verdeeltransacties } from '../../application/verdeelopslag.js';
 import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
@@ -11,6 +13,7 @@ import { parseStatus } from '../../domain/status.js';
 import { parseTeamrol } from '../../domain/team.js';
 import { geldendeVersie, soortOp } from '../../domain/verdeelregel.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
+import { cliëntVan } from './client-lezen.js';
 import { heeftOpenTaak } from './open-taak.js';
 import { perTeam, regelversies } from './verdeelregel-lezen.js';
 
@@ -26,7 +29,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
     haalMelding: async (id) => {
       const rij = await trx
         .selectFrom('melding')
-        .select(['id', 'team', 'wijkcode', 'toegewezen_aan', 'status'])
+        .select(['id', 'team', 'wijkcode', 'wijkuitkomst', 'toegewezen_aan', 'status'])
         .where('id', '=', id)
         .executeTakeFirst();
       return (
@@ -34,10 +37,25 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
           id: rij.id,
           team: rij.team,
           wijkcode: rij.wijkcode,
+          wijkBepaald: rij.wijkuitkomst !== null || rij.wijkcode !== null,
           toegewezenAan: rij.toegewezen_aan,
           status: parseStatus(rij.status),
         }
       );
+    },
+    heeftWijktabel: () => heeftWijktabel(trx),
+    adresVanCliënt: async (melding) => {
+      const persoon = await cliëntVan(trx, melding);
+      return persoon === undefined ? null : adresVan(trx, persoon);
+    },
+    wijkBij: (adres) => wijkBij(trx, adres),
+    legWijkVast: async (melding, { wijkcode, uitkomst }) => {
+      await trx
+        .updateTable('melding')
+        .set({ wijkcode, wijkuitkomst: uitkomst })
+        .where('id', '=', melding)
+        .where('wijkuitkomst', 'is', null)
+        .execute();
     },
     isVerdeeld: async (melding) =>
       (await trx.selectFrom('toewijzing').select('id').where('melding', '=', melding).limit(1).executeTakeFirst()) !==
@@ -231,7 +249,6 @@ export class VerdeelOpslag implements Verdeeltransacties, OnverdeeldLezer {
     const teams = [...perTeam(await regelversies(db))].flatMap(([team, versies]) =>
       soortOp(versies, dag) === 'geen' ? [] : [team],
     );
-    if (teams.length === 0) return [];
     const rijen = await db
       .selectFrom('melding as m')
       .select(['m.id', 'm.ontvangen_op'])
@@ -241,7 +258,13 @@ export class VerdeelOpslag implements Verdeeltransacties, OnverdeeldLezer {
       .where(({ exists, not, selectFrom }) =>
         not(exists(selectFrom('toewijzing as t').select('t.id').whereRef('t.melding', '=', 'm.id'))),
       )
-      .where('m.team', 'in', teams)
+      // Ook zonder verdeelregel, als de wijk nog niet is opgezocht (R-081).
+      .where((eb) =>
+        eb.or([
+          eb.and([eb('m.wijkuitkomst', 'is', null), eb('m.wijkcode', 'is', null)]),
+          ...(teams.length === 0 ? [] : [eb('m.team', 'in', teams)]),
+        ]),
+      )
       .where((eb) =>
         na === undefined
           ? eb.lit(true)

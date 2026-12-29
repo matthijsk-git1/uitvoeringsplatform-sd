@@ -394,6 +394,10 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
       sql`insert into verdeelregel (id, versie, team, soort) values ('indringer', 1, 'standaard', 'caseload')`,
     ],
     ['een wijk in een verdeelregel wijzigen', sql`update verdeelregel_wijk set consulent = 'x'`],
+    // R-081, migratie 0125: de tabel van het CBS komt er alleen met de beheerrol in.
+    ['een adres in een andere wijk leggen', sql`update adreswijk set wijkcode = 'x'`],
+    ['een wijk toevoegen', sql`insert into wijk (code, naam) values ('051899', 'Indringer')`],
+    ['een ingelezen wijktabel aanmaken', sql`insert into wijktabel (peildatum, adressen) values ('2026-08-01', 1)`],
     // Sinds migratie 0076 legt de teamleider afwezigheid vast (AUD-069); van wie ze is en wanneer ze begint, wijzigt niemand.
     ['een afwezigheid van een ander maken', sql`update afwezigheid set medewerker = 'x'`],
     ['het begin van een afwezigheid wijzigen', sql`update afwezigheid set van = '2026-11-16'`],
@@ -433,7 +437,6 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ],
     ['een markering na een herstel wissen', sql`delete from kennisgeving_opnieuw_instellen`],
     ['een markering na een herstel verleggen', sql`update kennisgeving_opnieuw_instellen set voorkeur = null`],
-    ['een wijkcode wijzigen', sql`update melding set wijkcode = 'W-X'`],
     // E2 in docs/dreigingsmodel/verslag.md: instemming alleen lezen en toevoegen (migratie 0011, ADR-0028).
     ['instemming met het portaal aan een ander hangen (E2)', sql`update instemming_portaal set persoon = 'x'`],
     ['instemming met het portaal verplaatsen in de tijd', sql`update instemming_portaal set tijdstip = now()`],

@@ -77,6 +77,12 @@ minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo
   de gemeente, want zonder bedrag wordt er niet gerekend. Het beleid zelf staat in het inrichtingsbestand (`inrichten`). Een nieuw bedrag is een
   pull request met een bron uit het bronregister. Exit 1: bij minstens één gemeente mislukt, en daar is niets veranderd; exit 2: de opdracht of
   het bestand klopt niet. Nog niet in het cluster
+- `pnpm --filter @uitvoeringsplatform/api wijken <gemeente> <adressen.csv> <wijken.csv> <peildatum> [--voer-uit]`: leest de tabel van het CBS met per
+  postcode en huisnummer de wijk en de buurt (R-081, B-108; geen route) in de database van één gemeente, na de migraties en na `inrichten`, als beheerrol.
+  Haal de zip bij het CBS op en pak haar uit; `infra/wijken/` is een verzonnen voorbeeld. Alleen de adressen met de gemeentecode van de gemeente komen erin. De
+  peildatum staat bij het bestand op de site van het CBS, en het jaar moet kloppen met de kop. Zonder `--voer-uit` een proef. Een nieuwe tabel vervangt de vorige in één
+  transactie; een oudere weigert het. Geldt voor meldingen die daarna binnenkomen. Exit 2: de opdracht of een bestand klopt niet, of de tabel is ouder; exit 1: het kan niet
+  of brak af. In beide gevallen is er niets veranderd. Nog niet in het cluster
 - `pnpm --filter @uitvoeringsplatform/api narekenen`: rekent in elke gemeente van `GEMEENTEN` elke bewaarde berekening van bijzondere bijstand opnieuw
   uit en vergelijkt alles (R-067 van inkomen, ADR-0048; geen route), met de rol `inkomen_<gemeente>`. Verandert geen berekening. Toont aantallen, en bij een verschil
   het ID van de berekening, met een auditregel; nooit een bedrag. Draai het na een wijziging van de rekenregels en na een herstel. Exit 1: een verschil, of

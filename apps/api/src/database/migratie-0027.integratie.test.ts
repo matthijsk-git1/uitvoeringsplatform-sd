@@ -90,6 +90,7 @@ describe('migratie 0027: de rol teambeheer_<gemeente>', () => {
           'verdeelregel',
           'afwezigheid',
           'ooit_ingelogd',
+          'beheerdernaam',
         ]),
       ).toEqual({
         team: 'SIUD',
@@ -104,6 +105,7 @@ describe('migratie 0027: de rol teambeheer_<gemeente>', () => {
         verdeelregel: 'S', // sinds migratie 0078 (AUD-014)
         afwezigheid: '',
         ooit_ingelogd: 'S', // sinds migratie 0070 (AUD-018)
+        beheerdernaam: 'SI', // sinds migratie 0127; van de naam ook wijzigen
       });
     });
   });

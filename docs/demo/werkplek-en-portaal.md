@@ -395,7 +395,7 @@ Doe dit na het verhaal hierboven: `pnpm lokaal` zet een keuze van de beheerder n
    standaardteam. Vanaf 1 november 2027 staat er een waarschuwing dat de tabel oud is (R-082).
 3. Bij Oost: **Wijzigen**, kies Team Noord en vandaag, en **Wijziging nakijken**. Het scherm zegt wat er verandert: nieuwe meldingen uit de wijk gaan naar
    Team Noord, wat er al ligt blijft liggen, en de teamleider wijst ze daar zelf toe. Er staat geen naam of adres van een inwoner bij.
-4. **Ja, wijzigen**. De wijziging staat onder **Laatste wijzigingen**, met de naam van Bram.
+4. **Ja, wijzigen**. De wijziging staat onder **Laatste wijzigingen**, met de naam van Bram: die komt uit zijn inlog.
 5. Marieke woont in Oost. Log in het portaal in als `marieke` en doe een melding: Tara ziet haar bij Team Noord, met de reden in het formulier onder **Toewijzen**.
 6. Log in als `lotte` (Heuvelstad): daar is nog geen tabel ingelezen, en het scherm zegt wat er dan nodig is.
 

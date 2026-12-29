@@ -3,7 +3,7 @@ import type { GemeenteId } from '../gemeente/gemeente.js';
 import { type Bsn, parseBsn } from '../personen/domain/koppelen.js';
 import type { AuthenticatieConfiguratie } from './configuratie.js';
 
-/** De geauthenticeerde gebruiker. Alleen interne ID's, geen persoonsgegevens; het BSN alleen bij een inwoner. */
+/** De geauthenticeerde gebruiker. Alleen interne ID's; het BSN alleen bij een inwoner, en de naam alleen bij wie beheert of goedkeurt. */
 export interface Gebruiker {
   readonly id: string;
   readonly gemeente: GemeenteId;
@@ -13,6 +13,11 @@ export interface Gebruiker {
    * teruggeven; het dient alleen om de persoon te vinden.
    */
   readonly bsn?: Bsn;
+  /**
+   * Alleen bij de rol beheerder of goedkeurder, en als de inlogdienst hem geeft: de naam bij een wijziging van de inrichting (R-023; ADR-0034, aanvulling
+   * 2026-12-29). Nooit loggen of teruggeven.
+   */
+  readonly naam?: string;
 }
 
 /**
@@ -119,13 +124,14 @@ export class TokenControle {
       const rollen = realmRollen(payload);
       if (rollen.includes(SYSTEEMROL)) throw new NietGeauthenticeerd('Token met de rol systeem');
       if (rollen.includes(BEHEERROL)) throw new NietGeauthenticeerd('Token met de rol beheer');
-      if (
-        [BEHEERDERSROL, GOEDKEURDERSROL].some((rol) => rollen.includes(rol)) &&
-        [...MEDEWERKERSROLLEN, 'inwoner'].some((rol) => rollen.includes(rol))
-      ) {
+      const beheert = [BEHEERDERSROL, GOEDKEURDERSROL].some((rol) => rollen.includes(rol));
+      if (beheert && [...MEDEWERKERSROLLEN, 'inwoner'].some((rol) => rollen.includes(rol))) {
         throw new NietGeauthenticeerd(
           'Token met de rol beheerder of goedkeurder en een rol van een medewerker of inwoner',
         );
+      }
+      if (beheert && typeof payload['name'] === 'string') {
+        return { id: payload.sub, gemeente, rollen, naam: payload['name'] };
       }
       if (!rollen.includes('inwoner')) return { id: payload.sub, gemeente, rollen };
       if (MEDEWERKERSROLLEN.some((rol) => rollen.includes(rol))) {

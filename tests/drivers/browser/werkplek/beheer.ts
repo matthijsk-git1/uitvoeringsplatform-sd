@@ -140,6 +140,8 @@ export const laatsteWijzigingen: Handeling<'laatsteWijzigingen'> = async (ingelo
       lid: gevonden ? await wieIs(gevonden.lid, gemeente) : null,
       rol: gevonden?.rol ?? null,
       door: await wieIs(door, gemeente),
+      // Zonder naam toont het scherm het ID van het account, een UUID.
+      opNaam: !/^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(door),
     });
   }
   return wijzigingen;

@@ -13,6 +13,7 @@ insert into voorziening_product (voorziening, aanbieder, categorie, code) values
 insert into jeugdproduct (voorziening, aanbieder, categorie, code) values ('jeugdhulp-ambulant', '$m-ab', '45', 'PROEF');
 insert into team (id, naam) values ('$m-T', 'Proefteam Wmo'), ('$m-T0', 'Proefteam Wmo van eerst');
 insert into medewerker (id, weergavenaam) values ('$m-U1', 'Proefmedewerker Synthetisch');
+insert into beheerdernaam (id, weergavenaam) values ('$m-B1', 'Proefbeheerder Synthetisch');
 insert into teamlid (team, medewerker, rol) values ('$m-T', '$m-U1', 'consulent');
 insert into ooit_ingelogd (medewerker) values ('$m-U1');
 insert into afwezigheid (medewerker, van, tot_en_met) values ('$m-U1', '2027-01-04', '2027-01-08');

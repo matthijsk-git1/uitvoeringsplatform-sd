@@ -222,7 +222,7 @@ inkomensbeleid() { # vrijgesteld en draagkrachtpercentage in honderdste procent,
 # een collega op naam ziet (GET /mijn-teams). Een naam die er al staat, krijgt de naam uit de realm. Alleen letters,
 # spaties en -, omdat de naam in SQL komt.
 naampatroon='^[A-Za-z][A-Za-z -]{0,99}$'
-# De beheerder hoort erbij, zodat bij een wijziging in de inrichting de naam staat en niet het ID.
+# De beheerder en de goedkeurder horen er niet bij: hun naam komt uit de inlog zodra ze iets wijzigen (migratie 0127), en ze zijn geen teamlid.
 # Ze tellen als iemand die ooit inlogde (AUD-018): anders kreeg in Heuvelstad niemand een portaalmelding voordat Iris inlogt.
 medewerkers() { # gebruikersnamen (gecontroleerd hierboven)
   local gebruiker idvar naamvar waarden="" ids=""
@@ -262,7 +262,7 @@ for gemeente in $gemeenten; do
       [ -n "${ID_IMKE:-}" ] && [ -n "${ID_IVO:-}" ] && [ -n "${ID_ILONA:-}" ] && [ -n "${ID_INES:-}" ] && [ -n "${ID_UDO:-}" ] ||
         fout "testgebruiker imke, ivo, ilona, ines of udo ontbreekt in vlietdorp (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
       # Als toewijzing, zodat een fout in medewerkers het script stopt (set -e).
-      namen=$(medewerkers bram tara fatima daan joost jasmijn jelle jamila imke ivo ilona ines udo)
+      namen=$(medewerkers tara fatima daan joost jasmijn jelle jamila imke ivo ilona ines udo)
       laad_demogegevens vlietdorp \
         "insert into team (id, naam) values ('demo-noord', 'Team Noord') on conflict (id) do nothing;
          insert into teamlid (team, medewerker, rol) values
@@ -320,7 +320,7 @@ for gemeente in $gemeenten; do
       [ -n "${ID_HANNA:-}" ] && [ -n "${ID_IRIS:-}" ] || fout "testgebruiker hanna of iris ontbreekt in heuvelstad"
       [ -n "${ID_JORIEN:-}" ] || fout "testgebruiker jorien ontbreekt in heuvelstad (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
       [ -n "${ID_INGE:-}" ] || fout "testgebruiker inge ontbreekt in heuvelstad (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
-      namen=$(medewerkers lotte hanna iris jorien inge)
+      namen=$(medewerkers hanna iris jorien inge)
       laad_demogegevens heuvelstad \
         "$(standaardteam caseload "$ID_HANNA" teamleider "$ID_IRIS" consulent)
          $(jeugdteam "$ID_JORIEN" jeugdconsulent)

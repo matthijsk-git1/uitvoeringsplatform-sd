@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   ForbiddenException,
   Get,
@@ -34,6 +35,12 @@ import {
   type BeheerTeams,
   TeamsBeheren,
 } from '../../application/teams-beheren.js';
+import {
+  VerdeelregelBeheren,
+  type Verdeeloverzicht,
+  type Verdeelstand,
+} from '../../application/verdeelregel-beheren.js';
+import { VERDEELKEUZES, type Verdeelgevolgen } from '../../domain/verdeelregel-wijzigen.js';
 import type { Aanbodwijziging, Gevolgen } from '../../domain/aanbod-wijzigen.js';
 import { MEDEWERKER_ID } from '../../domain/beheer.js';
 
@@ -60,6 +67,9 @@ const ondertekeningSchema = ingangsdagSchema
 const aanbodIdSchema = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/);
 const tekstSchema = z.string().max(1000);
 const dagSchema = z.iso.date().transform(kalenderdatum);
+const verdeelwensSchema = z.object({ soort: z.enum(VERDEELKEUZES), ingangsdag: dagSchema }).strict();
+// De laatste versie die de beheerder zag: anders overschrijft de een de ander.
+const versieSchema = z.int().min(0);
 const productvanSchema = z.discriminatedUnion('domein', [
   z.object({ domein: z.literal('wmo'), voorziening: aanbodIdSchema }).strict(),
   z.object({ domein: z.literal('jeugd'), aanbieder: aanbodIdSchema }).strict(),
@@ -95,15 +105,13 @@ function lees<T>(schema: z.ZodType<T>, waarde: unknown, melding = 'Ongeldig verz
   return uitkomst.data;
 }
 
-/** Weigeringen naar HTTP: 403 zonder rol, 404 onbekend, 422 met de reden als vaste waarde (ADR-0028). */
+/** Weigeringen naar HTTP: 403 zonder rol, 404 onbekend, 422 met de reden als vaste waarde (ADR-0028); 409 als een ander eerder was (R-076). */
 function alsHttpFout(fout: unknown): unknown {
   if (fout instanceof GeenBeheerder) return new ForbiddenException();
   if (fout instanceof NietGevonden) return new NotFoundException();
   if (fout instanceof BeheerGeweigerd) {
-    return new UnprocessableEntityException({
-      ...(new UnprocessableEntityException(fout.message).getResponse() as object),
-      reden: fout.reden,
-    });
+    const Fout = fout.reden === 'intussen gewijzigd' ? ConflictException : UnprocessableEntityException;
+    return new Fout({ ...(new Fout(fout.message).getResponse() as object), reden: fout.reden });
   }
   return fout;
 }
@@ -124,6 +132,7 @@ export class BeheerController {
     @Inject(InrichtingBekijken) private readonly bekijken: InrichtingBekijken,
     @Inject(OndertekeningBeheren) private readonly ondertekeningen: OndertekeningBeheren,
     @Inject(AanbodBeheren) private readonly aanbodbeheer: AanbodBeheren,
+    @Inject(VerdeelregelBeheren) private readonly verdeelregels: VerdeelregelBeheren,
   ) {}
 
   /** Hoe de gemeente is ingericht, alleen om te lezen (R-050, AUD-014). */
@@ -185,6 +194,50 @@ export class BeheerController {
   gevolgen(@HuidigeGebruiker() gebruiker: Gebruiker, @Body() body: unknown): Promise<Gevolgen> {
     const wijziging = lees(aanbodwijzigingSchema, body);
     return metHttpFout(() => this.aanbodbeheer.gevolgen(gebruiker, wijziging));
+  }
+
+  /** Hoe een team van de Wmo nieuwe meldingen verdeelt: nu, gepland en wat er veranderde (R-076). */
+  @Get('inrichting/verdeelregel/:team')
+  verdeelregel(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('team') team: unknown): Promise<Verdeeloverzicht> {
+    const id = lees(teamIdSchema, team, 'Ongeldig team-ID');
+    return metHttpFout(() => this.verdeelregels.bekijken(gebruiker, id));
+  }
+
+  @Post('inrichting/verdeelregel/:team')
+  @HttpCode(200)
+  kiesVerdeelregel(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('team') team: unknown,
+    @Body() body: unknown,
+  ): Promise<Verdeelstand> {
+    const id = lees(teamIdSchema, team, 'Ongeldig team-ID');
+    const keuze = lees(verdeelwensSchema.extend({ versie: versieSchema }).strict(), body);
+    return metHttpFout(() => this.verdeelregels.kies(gebruiker, id, keuze));
+  }
+
+  /** Wat dezelfde keuze zou doen met de meldingen die er nu liggen, zonder haar vast te leggen. */
+  @Post('inrichting/verdeelregel/:team/gevolgen')
+  @HttpCode(200)
+  verdeelgevolgen(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('team') team: unknown,
+    @Body() body: unknown,
+  ): Promise<Verdeelgevolgen> {
+    const id = lees(teamIdSchema, team, 'Ongeldig team-ID');
+    const wens = lees(verdeelwensSchema, body);
+    return metHttpFout(() => this.verdeelregels.gevolgen(gebruiker, id, wens));
+  }
+
+  @Post('inrichting/verdeelregel/:team/intrekken')
+  @HttpCode(200)
+  trekVerdeelregelIn(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('team') team: unknown,
+    @Body() body: unknown,
+  ): Promise<Verdeelstand> {
+    const id = lees(teamIdSchema, team, 'Ongeldig team-ID');
+    const gepland = lees(ingangsdagSchema.extend({ versie: versieSchema }).strict(), body);
+    return metHttpFout(() => this.verdeelregels.trekIn(gebruiker, id, gepland));
   }
 
   @Get('teams')

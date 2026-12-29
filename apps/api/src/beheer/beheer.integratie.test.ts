@@ -17,6 +17,7 @@ import type { Beheerder } from './application/poorten.js';
 import { BeheerGeweigerd, NietGevonden } from './application/beheerhandeling.js';
 import { OndertekeningBeheren } from './application/ondertekening-beheren.js';
 import { TeamsBeheren } from './application/teams-beheren.js';
+import { VerdeelregelBeheren } from './application/verdeelregel-beheren.js';
 
 // Het beheer tegen de echte database (R-023, ADR-0035), als teambeheer_<gemeente> (migratie 0027): elke wijziging laat
 // via de trigger (migratie 0026) een rij in de geschiedenis en een auditregel na met de beheerder als actor; de
@@ -477,9 +478,11 @@ describe('de inrichting bekijken als teambeheer_<gemeente> (R-050, AUD-014)', ()
       { handeling: 'raadplegen', objecttype: 'team', object_id: team, doel: 'inrichting beheren' },
     ]);
 
-    // Stopt het team met de regel, dan staat ze er niet meer bij (AUD-097).
+    // Stopt het team met de regel, dan verdeelt het niet automatisch (AUD-097); sinds R-076 staat ook dat er.
     await vd.insertInto('verdeelregel').values({ id: regel, versie: 3, team, soort: 'geen' }).execute();
-    expect((await bekijken().inrichting(BRAM)).verdeelregels.filter((r) => r.team.id === team)).toEqual([]);
+    expect((await bekijken().inrichting(BRAM)).verdeelregels.filter((r) => r.team.id === team)).toEqual([
+      { team: { id: team, naam: 'Team Wijk' }, soort: 'geen', versie: 3, wijken: [] },
+    ]);
   });
 
   it('Heuvelstad ziet de eigen inrichting: geen toets, en niets van Vlietdorp', async () => {
@@ -564,6 +567,100 @@ describe('wie een besluit ondertekent, als teambeheer_<gemeente> (R-074, ADR-005
       new BeheerGeweigerd('geen geplande wijziging'),
     );
     await ondertekening().trekIn(BRAM, 'jeugd', dag);
+  });
+});
+
+describe('de verdeelregel van een team, als teambeheer_<gemeente> (R-076, ADR-0052)', () => {
+  const verdeelregel = (d: GemeenteDatabases = databases) =>
+    new VerdeelregelBeheren(new BeheerOpslag(d), () => new Date().toISOString());
+  const overDagen = (dagen: number) => dagInNederland(new Date(Date.now() + dagen * 86_400_000).toISOString());
+  const eenBeheerder = (naam: string): Beheerder => ({ ...BRAM, id: id(naam) });
+
+  it('van de gevolgen tot intrekken; de geschiedenis en de audit noemen de beheerder', async () => {
+    const wie = eenBeheerder('u-verdeelregel');
+    const team = await nieuwTeam('Team Verdeelt');
+    await beheren().voegLidToe(BRAM, team, { medewerker: await nieuweMedewerker(), rol: 'consulent' });
+    await vd
+      .insertInto('melding')
+      .values({ id: id('M-verdeelregel'), meldingsdatum: overDagen(0), status: 'nieuw', team })
+      .execute();
+    const dag = overDagen(30);
+    const wens = { soort: 'caseload', ingangsdag: dag } as const;
+
+    // Wie nog nooit inlogde, doet niet mee: dan vindt de regel niemand, en blijft de melding liggen.
+    expect(await verdeelregel().gevolgen(wie, team, wens)).toEqual({
+      consulenten: { doenMee: 0, afwezig: 0, nooitIngelogd: 1 },
+      meldingen: { krijgenConsulent: 0, blijvenLiggen: 1 },
+    });
+    const naam = { id: team, naam: 'Team Verdeelt' };
+    expect(await verdeelregel().kies(wie, team, { ...wens, versie: 0 })).toEqual({
+      team: naam,
+      nu: 'geen',
+      gepland: [wens],
+      versie: 1,
+    });
+    const nogEens = verdeelregel().kies(wie, team, { soort: 'geen', ingangsdag: dag, versie: 0 });
+    await expect(nogEens).rejects.toEqual(new BeheerGeweigerd('intussen gewijzigd'));
+    expect(await verdeelregel().trekIn(wie, team, { ingangsdag: dag, versie: 1 })).toMatchObject({
+      nu: 'geen',
+      gepland: [],
+      versie: 2,
+    });
+    await verdeelregel().kies(wie, team, { soort: 'caseload', ingangsdag: overDagen(0), versie: 2 });
+
+    const overzicht = await verdeelregel().bekijken(wie, team);
+    expect([overzicht.nu, overzicht.versie, overzicht.meer]).toEqual(['caseload', 3, false]);
+    expect(overzicht.wijzigingen).toEqual(
+      [
+        { soort: 'vastgelegd', verdeling: 'caseload', ingangsdag: overDagen(0) },
+        { soort: 'ingetrokken', verdeling: 'geen', ingangsdag: dag },
+        { soort: 'vastgelegd', verdeling: 'caseload', ingangsdag: dag },
+      ].map((w) => ({ ...w, tijdstip: expect.any(Date) as Date, door: { id: wie.id, naam: null } })),
+    );
+    const audit = await vd
+      .selectFrom('audit')
+      .select(['handeling', 'objecttype', 'object_id', 'doel'])
+      .where('actor', '=', wie.id)
+      .orderBy('id')
+      .execute();
+    const regel = { objecttype: 'verdeelregel', object_id: team, doel: 'inrichting beheren' };
+    const versie = (nummer: number) => ({
+      ...regel,
+      handeling: 'toevoegen',
+      object_id: `verdeelregel-${team}/${nummer}`,
+    });
+    expect(audit).toEqual([
+      { ...regel, handeling: 'raadplegen' },
+      versie(1),
+      { ...regel, handeling: 'verdeelregel wijzigen geweigerd' },
+      versie(2),
+      versie(3),
+      { ...regel, handeling: 'raadplegen' },
+      { ...regel, handeling: 'geschiedenis raadplegen' },
+    ]);
+  });
+
+  it('twee beheerders tegelijk: één keuze telt, de ander hoort dat er iets veranderd is (LES-0015)', async () => {
+    const team = await nieuwTeam('Team Tegelijk');
+    const uitkomsten = await Promise.allSettled(
+      ['u-een', 'u-twee'].map((naam) =>
+        verdeelregel().kies(eenBeheerder(naam), team, { soort: 'caseload', ingangsdag: overDagen(0), versie: 0 }),
+      ),
+    );
+    expect(uitkomsten.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+    expect(uitkomsten.flatMap((u) => (u.status === 'rejected' ? [u.reason as unknown] : []))).toEqual([
+      new BeheerGeweigerd('intussen gewijzigd'),
+    ]);
+  });
+
+  it('een team van Jeugd en een team van een andere gemeente zijn hier onbekend (BE-S2)', async () => {
+    const jeugd = await nieuwTeam('Team Jeugd', 'jeugd');
+    const team = await nieuwTeam('Team Vlietdorp');
+    await expect(verdeelregel().bekijken(BRAM, jeugd)).rejects.toBeInstanceOf(NietGevonden);
+    await expect(verdeelregel().bekijken(LOTTE, team)).rejects.toBeInstanceOf(NietGevonden);
+    const wens = { soort: 'caseload', ingangsdag: overDagen(0), versie: 0 } as const;
+    await expect(verdeelregel().kies(LOTTE, team, wens)).rejects.toBeInstanceOf(NietGevonden);
+    expect(await hs.selectFrom('verdeelregel').select('id').where('team', '=', team).execute()).toEqual([]);
   });
 });
 

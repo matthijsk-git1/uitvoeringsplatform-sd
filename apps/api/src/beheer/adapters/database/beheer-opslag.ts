@@ -19,8 +19,11 @@ import type {
   Ondertekeningswijziging,
   Teamwijziging,
   TeamRij,
+  Verdeelregelwijziging,
 } from '../../application/poorten.js';
 import { SOORTEN_TEAMWIJZIGING } from '../../domain/beheer.js';
+import { hoogsteVersie, parseVerdeelsoort } from '../../../wmo-melding/domain/verdeelregel.js';
+import { regelversies } from '../../../wmo-melding/adapters/database/verdeelregel-lezen.js';
 import { aanbodopslag } from './aanbod-opslag.js';
 import { leesInrichting } from './inrichting-lezen.js';
 
@@ -89,6 +92,12 @@ function soortUit(waarde: string): Teamwijziging['soort'] {
 
 function soortVastlegging(rij: { tijdstip: Date | null; ingetrokken: boolean }): Ondertekeningswijziging['soort'] {
   if (rij.tijdstip === null) return 'beginstand';
+  return rij.ingetrokken ? 'ingetrokken' : 'vastgelegd';
+}
+
+function soortRegelwijziging(rij: { soort: string; ingetrokken: boolean }): Verdeelregelwijziging['soort'] {
+  if (rij.soort === 'beginstand') return 'beginstand';
+  if (rij.soort === 'verwijderen') return 'verwijderd';
   return rij.ingetrokken ? 'ingetrokken' : 'vastgelegd';
 }
 
@@ -251,6 +260,49 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     voegOndertekeningToe: (domein, { geldtVan, functie, mandaatbesluit }) =>
       voegToe({ domein, geldt_van: geldtVan, functie, mandaatbesluit }),
     trekOndertekeningIn: (domein, geldtVan) => voegToe({ domein, geldt_van: geldtVan, ingetrokken: true }),
+    verdeelregelversies: (team) => regelversies(trx, team),
+    // Alleen de views en de functie van migratie 0120: geen geschiedenis, geen meldingen en geen afwezigheid.
+    verdeelregelwijzigingen: async (team, hoogstens) => {
+      const rijen = await trx
+        .selectFrom('verdeelregel_wijziging as w')
+        .leftJoin('medewerker as m', 'm.id', 'w.actor')
+        .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.soort', 'w.verdeling', 'w.geldt_van', 'w.ingetrokken'])
+        .select('m.weergavenaam')
+        .where('w.team', '=', team)
+        .orderBy('w.id', 'desc')
+        .limit(hoogstens)
+        .execute();
+      return rijen.map((r) => ({
+        tijdstip: r.tijdstip,
+        door: r.actor !== null && r.actortype === 'medewerker' ? { id: r.actor, naam: r.weergavenaam } : null,
+        soort: soortRegelwijziging(r),
+        verdeling: parseVerdeelsoort(r.verdeling),
+        ingangsdag: r.geldt_van === null ? null : kalenderdatum(r.geldt_van),
+      }));
+    },
+    verdeelbezetting: async (team, dag) => {
+      const { rows } = await sql<{ doenMee: number; afwezig: number; nooitIngelogd: number }>`
+        select doen_mee as "doenMee", afwezig, nooit_ingelogd as "nooitIngelogd" from verdeelbezetting(${team}, ${dag}::date)`.execute(
+        trx,
+      );
+      return rows[0] ?? { doenMee: 0, afwezig: 0, nooitIngelogd: 0 };
+    },
+    onverdeeld: async (team) => {
+      const rij = await trx
+        .selectFrom('onverdeelde_melding')
+        .select(['te_verdelen', 'voor_teamleider'])
+        .where('team', '=', team)
+        .executeTakeFirst();
+      return { teVerdelen: rij?.te_verdelen ?? 0, voorTeamleider: rij?.voor_teamleider ?? 0 };
+    },
+    voegVerdeelregelToe: async (team, { soort, geldtVan, ingetrokken }) => {
+      const versies = await regelversies(trx, team);
+      const versie = hoogsteVersie(versies) + 1;
+      const id = versies.find((v) => v.versie === versie - 1)?.id ?? `verdeelregel-${team}`;
+      await alsInrichting(() =>
+        trx.insertInto('verdeelregel').values({ id, versie, team, soort, geldt_van: geldtVan, ingetrokken }).execute(),
+      );
+    },
     ...aanbod,
     legAanbodVast: (vastleggingen) => alsInrichting(() => aanbod.legAanbodVast(vastleggingen)),
     inrichting: () => leesInrichting(trx),

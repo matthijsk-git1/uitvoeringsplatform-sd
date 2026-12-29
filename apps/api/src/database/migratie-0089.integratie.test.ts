@@ -3,6 +3,7 @@ import { type Insertable, type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DATABASEROLLEN } from '../gemeente/configuratie.js';
 import { LEEFVORMEN, REDENEN_BUITEN_DE_ROUTE } from '../inkomen/domain/route.js';
+import { haalAanvraagtermijnWeg } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0089 from './migraties/0089-inkomensaanvraag.js';
 import * as m0090 from './migraties/0090-inkomensdocument.js';
@@ -256,6 +257,7 @@ describe('migratie 0089: de aanvraag bijzondere bijstand', () => {
       await m0089.up(trx);
       expect(await fout(trx, () => m0089.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
+      await haalAanvraagtermijnWeg(trx);
       await m0117.down(trx);
       await m0116.down(trx);
       await m0115.down(trx);

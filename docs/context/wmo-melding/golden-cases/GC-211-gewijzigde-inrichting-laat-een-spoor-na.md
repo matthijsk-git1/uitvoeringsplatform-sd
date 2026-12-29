@@ -11,4 +11,4 @@
 - Toelichting:
   - Tot 2026-12-29 ging deze case over de toets. Die staat sinds R-078 in een eigen tabel, waar een wijziging een nieuwe rij is: GC-275.
   - De test is een geval in `scripts/ci/test-herstel-schema.sh`, met een echte database. Daar staat ook wat een herstel ermee doet.
-- Opgesteld door / datum: Claude Code / 2026-12-24; instelling gewijzigd 2026-12-29
+- Opgesteld door / datum: Claude Code / 2026-12-24 (gewijzigd op 2026-12-29)

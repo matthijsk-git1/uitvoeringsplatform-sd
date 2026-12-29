@@ -382,7 +382,7 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
     });
   });
 
-  // Peildatum 2026-12-28. De toets wijzigt, aanbieder twee komt erbij, en aanbieder drie staat alleen in de database.
+  // Peildatum 2026-12-28. De gemeentecode wijzigt, aanbieder twee komt erbij, en aanbieder drie staat alleen in de database.
   it('GC-251: het bestand voegt toe en wijzigt, en haalt niets weg', () => {
     const aanbieder = (id: string, naam: string, agbCode: string) => ({ id, naam, agbCode, laatsteDag: null });
     const eerst = met({

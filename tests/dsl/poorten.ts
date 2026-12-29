@@ -540,6 +540,14 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract wijzigProductcode(voorziening: string, code: string, overDagen: number): Promise<UitkomstBeheer>;
   /** Trekt in wat er over zoveel dagen voor deze voorziening zou ingaan. */
   abstract trekProductwijzigingIn(voorziening: string, overDagen: number): Promise<UitkomstBeheer>;
+  /** Als beheerder: hoe dit team nu (0 dagen) verdeelt, of wat er precies op die dag ingaat; null als er dan niets ingaat (R-076). */
+  abstract verdelingVan(team: string, overDagen: number): Promise<Verdeelwoord | null>;
+  /** Laat dit team over zoveel dagen op aantal zaken verdelen; null is het team dat de meldingen uit het portaal krijgt. */
+  abstract verdeelOpAantalZaken(team: string | null, overDagen: number): Promise<UitkomstBeheer>;
+  /** Trekt in wat er over zoveel dagen voor dit team zou ingaan. */
+  abstract trekVerdelingIn(team: string, overDagen: number): Promise<UitkomstBeheer>;
+  /** Als teamleider: hoe dit eigen team vandaag verdeelt. */
+  abstract verdelingVanEigenTeam(team: string): Promise<Verdeelwoord>;
   /** Een team aanmaken; het ID maakt het systeem (BH1). Een lege naam is "zonder naam". */
   abstract maakTeam(team: string): Promise<UitkomstBeheer>;
   abstract hernoemTeam(team: string, nieuweNaam: string): Promise<UitkomstBeheer>;
@@ -729,7 +737,9 @@ export interface NieuweAuditregel {
   readonly noemtHetOnbekendeBsn: boolean;
 }
 
-export type Verdeling = 'wijk' | 'caseload';
+export type Verdeling = 'wijk' | 'caseload' | 'geen';
+/** Hoe een team verdeelt, in de woorden van de werkplek (R-076). Alleen de eerste twee kan een beheerder kiezen. */
+export type Verdeelwoord = 'op aantal zaken' | 'niet automatisch' | 'op wijk';
 
 /**
  * Een regel uit de geschiedenis van een team, een lidmaatschap of een medewerker (migratie 0026). `door` is een naam uit

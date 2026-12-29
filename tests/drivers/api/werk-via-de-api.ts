@@ -17,6 +17,8 @@ import {
   type Teamwijziging,
   type TeamVoorDeBeheerder,
   type UitkomstBeheer,
+  type Verdeelwoord,
+  type Verdeling,
   type Documentsoort,
   type Herkomst,
   type NieuwContactmoment,
@@ -768,6 +770,40 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     );
   }
 
+  async #verdeelregel(team: string | null): Promise<{ pad: string } & Verdeeloverzicht> {
+    const pad = `/beheer/inrichting/verdeelregel/${encodeURIComponent(idVanTeamOfPortaalteam(team))}`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    return { pad, ...((await antwoord.json()) as Verdeeloverzicht) };
+  }
+
+  async verdelingVan(team: string, overDagen: number): Promise<Verdeelwoord | null> {
+    const { nu, gepland } = await this.#verdeelregel(team);
+    const soort = overDagen === 0 ? nu : gepland.find((g) => g.ingangsdag === dagInNederland(overDagen))?.soort;
+    return soort === undefined ? null : VERDEELWOORD[soort];
+  }
+
+  async verdeelOpAantalZaken(team: string | null, overDagen: number): Promise<UitkomstBeheer> {
+    const { pad, versie } = await this.#verdeelregel(team);
+    const keuze = { soort: 'caseload', ingangsdag: dagInNederland(overDagen), versie };
+    return beheeruitkomst(await this.#vraag(pad, 'POST', keuze), `POST ${pad}`);
+  }
+
+  async trekVerdelingIn(team: string, overDagen: number): Promise<UitkomstBeheer> {
+    const { pad, versie } = await this.#verdeelregel(team);
+    const gepland = { ingangsdag: dagInNederland(overDagen), versie };
+    return beheeruitkomst(await this.#vraag(`${pad}/intrekken`, 'POST', gepland), `POST ${pad}/intrekken`);
+  }
+
+  async verdelingVanEigenTeam(team: string): Promise<Verdeelwoord> {
+    const antwoord = await this.#vraag('/mijn-teams');
+    if (antwoord.status !== 200) throw new Error(`GET /mijn-teams: ${antwoord.status}`);
+    const { teams } = (await antwoord.json()) as { teams: { id: string; verdeling: Verdeling }[] };
+    const eigen = teams.find((t) => t.id === idVanTeam(team));
+    if (eigen === undefined) throw new Error(`${team} is geen eigen team`);
+    return VERDEELWOORD[eigen.verdeling];
+  }
+
   async teamsVanDeGemeente(): Promise<readonly TeamVoorDeBeheerder[]> {
     const antwoord = await this.#vraag('/beheer/teams');
     if (antwoord.status !== 200) throw new Error(`GET /beheer/teams: ${antwoord.status}`);
@@ -1139,6 +1175,18 @@ const ONDERTEKENING_WMO = '/beheer/inrichting/ondertekening/wmo';
 interface Ondertekeningsoverzicht {
   nu: { functie: string | null; mandaatbesluit: string | null };
   gepland: { ingangsdag: string; functie: string | null }[];
+}
+
+const VERDEELWOORD: Readonly<Record<Verdeling, Verdeelwoord>> = {
+  caseload: 'op aantal zaken',
+  geen: 'niet automatisch',
+  wijk: 'op wijk',
+};
+/** Wat deze driver ervan leest (`VERDEELREGEL_VELDEN` in apps/api/src/beheer/application/verdeelregel-beheren.ts). */
+interface Verdeeloverzicht {
+  nu: Verdeling;
+  gepland: { ingangsdag: string; soort: Verdeling }[];
+  versie: number;
 }
 
 const AANBOD = '/beheer/inrichting/aanbod';

@@ -17,6 +17,7 @@ import {
   type Teamwijziging,
   type TeamVoorDeBeheerder,
   type UitkomstBeheer,
+  type Verdeelwoord,
   type NieuwContactmoment,
   type NieuwDocument,
   type ReactieOpHetVerslag,
@@ -295,6 +296,22 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   trekProductwijzigingIn(voorziening: string, overDagen: number): Promise<UitkomstBeheer> {
     return aanbodscherm.trekProductwijzigingIn(this.#ingelogd, voorziening, overDagen);
+  }
+
+  verdelingVan(team: string, overDagen: number): Promise<Verdeelwoord | null> {
+    return inrichtingscherm.verdelingVan(this.#ingelogd, team, overDagen);
+  }
+
+  verdeelOpAantalZaken(team: string | null, overDagen: number): Promise<UitkomstBeheer> {
+    return inrichtingscherm.verdeelOpAantalZaken(this.#ingelogd, team, overDagen);
+  }
+
+  trekVerdelingIn(team: string, overDagen: number): Promise<UitkomstBeheer> {
+    return inrichtingscherm.trekVerdelingIn(this.#ingelogd, team, overDagen);
+  }
+
+  verdelingVanEigenTeam(team: string): Promise<Verdeelwoord> {
+    return teamwerkvoorraadscherm.verdelingVanEigenTeam(this.#ingelogd, team);
   }
 
   maakTeam(team: string): Promise<UitkomstBeheer> {

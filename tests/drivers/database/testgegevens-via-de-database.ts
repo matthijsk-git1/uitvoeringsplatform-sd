@@ -1049,6 +1049,17 @@ async function trekDeGeplandeOndertekeningenIn(): Promise<void> {
   }
 }
 
+/** Een verdeelregel die dit scenario voor een latere dag vastlegde, gaat niet door (R-076). Het team zelf blijft staan. */
+async function trekDeGeplandeVerdeelregelsIn(): Promise<void> {
+  for (const { gemeente, id } of teamsVanHetScenario()) {
+    await sql`insert into verdeelregel (id, versie, team, soort, geldt_van, ingetrokken)
+      select r.id, (select max(versie) from verdeelregel where team = r.team) + row_number() over (order by r.geldt_van),
+        r.team, 'geen', r.geldt_van, true
+      from (select distinct on (geldt_van) * from verdeelregel where team = ${id} order by geldt_van, versie desc) r
+      where r.geldt_van > ${vandaagInNederland()}::date and not r.ingetrokken`.execute(alsBeheerder(gemeente));
+  }
+}
+
 /** Wat dit scenario met het aanbod deed (R-075): wat gepland staat gaat niet door, en een aanbieder zonder product gaat weer weg. */
 async function herstelHetAanbod(): Promise<void> {
   for (const { gemeente, voorziening, dag } of geplandeProducten.splice(0)) {
@@ -1458,6 +1469,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       await ruimDeTeamledenOp();
       await ruimDeTeamsVanHetScenarioOp();
       await trekDeGeplandeOndertekeningenIn();
+      await trekDeGeplandeVerdeelregelsIn();
       await herstelHetAanbod();
       await herstelDeAanbieders();
     } finally {

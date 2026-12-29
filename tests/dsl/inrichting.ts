@@ -3,8 +3,8 @@ import { Interaction, Question } from '@serenity-js/core';
 import { legVast, moetLukken } from './beheer.ts';
 import { type InrichtingVanDeGemeente, WerkMetHetPlatform } from './poorten.ts';
 
-// De inrichting van de gemeente bekijken (R-050; AUD-014) en wijzigen wie een besluit ondertekent (R-074) en welke aanbieder welke
-// hulp levert (R-075), in domeintaal (screenplay). Geen HTTP- of browserdetails.
+// De inrichting van de gemeente bekijken (R-050; AUD-014) en wijzigen wie een besluit ondertekent (R-074), welke aanbieder welke
+// hulp levert (R-075) en hoe een team verdeelt (R-076), in domeintaal (screenplay). Geen HTTP- of browserdetails.
 
 /** Per scenario: wat elke beheerder zag. */
 const gezien = new Map<string, InrichtingVanDeGemeente>();
@@ -108,4 +108,44 @@ export const TrekDeProductwijzigingIn = (voorziening: string, overDagen: number)
 export const DeProductcodeVan = (voorziening: string, overDagen: number) =>
   Question.about(`de productcode van ${voorziening} over ${overDagen} dagen`, (actor) =>
     WerkMetHetPlatform.as(actor).productcodeVan(voorziening, overDagen),
+  );
+
+// --- Hoe een team nieuwe meldingen verdeelt (R-076) ---
+
+/** Zonder team: het team dat de meldingen uit het portaal krijgt. */
+export const LaatOpAantalZakenVerdelen = (team: string | null, overDagen: number) =>
+  Interaction.where(
+    `#actor laat ${team ?? 'het portaalteam'} over ${overDagen} dagen op aantal zaken verdelen`,
+    async (actor) =>
+      moetLukken(
+        actor,
+        'de verdeelregel vastleggen',
+        await WerkMetHetPlatform.as(actor).verdeelOpAantalZaken(team, overDagen),
+      ),
+  );
+
+export const ProbeerOpAantalZakenTeLatenVerdelen = (team: string, overDagen: number) =>
+  Interaction.where(
+    `#actor probeert ${team} over ${overDagen} dagen op aantal zaken te laten verdelen`,
+    async (actor) => legVast(actor, await WerkMetHetPlatform.as(actor).verdeelOpAantalZaken(team, overDagen)),
+  );
+
+export const TrekDeNieuweVerdeelregelIn = (team: string, overDagen: number) =>
+  Interaction.where(`#actor trekt de verdeelregel van ${team} van over ${overDagen} dagen in`, async (actor) =>
+    moetLukken(
+      actor,
+      'de geplande verdeelregel intrekken',
+      await WerkMetHetPlatform.as(actor).trekVerdelingIn(team, overDagen),
+    ),
+  );
+
+/** Hoe het team nu (0) verdeelt, of wat er precies op die dag ingaat; null als er dan niets ingaat. */
+export const DeVerdelingVan = (team: string, overDagen: number) =>
+  Question.about(`hoe ${team} over ${overDagen} dagen verdeelt`, (actor) =>
+    WerkMetHetPlatform.as(actor).verdelingVan(team, overDagen),
+  );
+
+export const DeVerdelingVanHetEigenTeam = (team: string) =>
+  Question.about(`hoe het eigen team ${team} verdeelt`, (actor) =>
+    WerkMetHetPlatform.as(actor).verdelingVanEigenTeam(team),
   );

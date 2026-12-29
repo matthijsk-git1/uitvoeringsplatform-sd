@@ -40,3 +40,18 @@ paths:
   (ADR-0025, aanvulling 2026-12-02), met het BSN dat geen gemeente kent; een verzonnen persoon in een test krijgt een
   gereserveerd testnummer uit `apps/api/src/testhulp/bsn.testhulp.ts`, nooit een zelfbedacht nummer dat de elfproef
   haalt; na een realmwijziging eerst `pnpm infra:down`, want Keycloak importeert een bestaande realm niet opnieuw
+
+## Een route van de API
+
+- `authenticatie/toegang-per-route.test.ts` toetst elke route vanzelf: zonder token of met een vervalst token 401, met een
+  rol die er niet hoort 403. Daar hoef je niets voor te doen.
+- Wat de use case beslist, schrijf je zelf, in de test van de controller. `testhulp/api.testhulp.ts` start de controller met
+  de echte guards voor twee gemeenten; geef elke gemeente een eigen opslag in het geheugen. Voorbeeld:
+  `wmo-melding/adapters/http/afwezigheid.controller.test.ts`.
+- Na een volledige run van de unittests van de API kijkt een controle (`testhulp/routecontrole.testhulp.ts`) welke routes
+  echt zijn aangeroepen. Hij faalt met de naam van de route als een test ontbreekt die de use case bereikt, die komt vanuit
+  een andere gemeente, of, bij `@ToegangInUseCase`, die 404 krijgt. Draai je een deel van de tests, dan slaat hij over.
+- De controle ziet dat er een test is, niet of die het goede toetst: controleer zelf ook de auditregel, en dat er in de
+  andere gemeente niets verandert.
+- Een paar routes van de Wmo zijn alleen tegen de echte database getest; die staan met hun bestand in
+  `testhulp/routes-op-de-lijst.testhulp.ts`. Een nieuwe route komt daar niet bij.

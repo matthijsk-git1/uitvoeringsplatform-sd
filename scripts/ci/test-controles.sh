@@ -127,6 +127,14 @@ realm '"users": [{"username": "proef", "realmRoles": ["beheerder"]}],' ""
 geval "beheerder zonder andere rol" ok "" node scripts/ci/controleer-realms.mjs
 realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "teamleider"]}],' ""
 geval "beheerder en teamleider" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "goedkeurder"]}],' ""
+geval "beheerder en goedkeurder" ok "" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["goedkeurder"]}],' ""
+geval "goedkeurder zonder andere rol" ok "" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["goedkeurder", "besluitvormer"]}],' ""
+geval "goedkeurder en besluitvormer" fout "proef is goedkeurder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner", "goedkeurder"]' '["111111111"]'
+geval "goedkeurder en inwoner" fout "proef is goedkeurder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
 realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "besluitvormer"]}],' ""
 geval "beheerder en besluitvormer" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
 realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "toetser"]}],' ""

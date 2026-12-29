@@ -77,9 +77,12 @@ for (const naam of bestanden) {
     if (inwoner && rollen.some((rol) => MEDEWERKERSROLLEN.includes(rol))) {
       fouten.push(`${naam}: ${gebruiker.username} is inwoner en medewerker`);
     }
-    // ADR-0035 (BH2, BE-S3): wie beheert, is geen consulent, teamleider of inwoner; de API weigert zo'n token.
-    if (rollen.includes('beheerder') && rollen.some((rol) => [...MEDEWERKERSROLLEN, 'inwoner'].includes(rol))) {
-      fouten.push(`${naam}: ${gebruiker.username} is beheerder en heeft een andere rol`);
+    // ADR-0035 (BH2, BE-S3) en ADR-0052: wie beheert of goedkeurt, is geen consulent, teamleider of inwoner; de API weigert zo'n token.
+    // Beheerder en goedkeurder samen mag: twee beheerders keuren dan elkaars voorstellen goed, nooit het eigen (R-079).
+    for (const rol of ['beheerder', 'goedkeurder']) {
+      if (rollen.includes(rol) && rollen.some((ander) => [...MEDEWERKERSROLLEN, 'inwoner'].includes(ander))) {
+        fouten.push(`${naam}: ${gebruiker.username} is ${rol} en heeft een andere rol`);
+      }
     }
     const bsns = gebruiker.attributes?.bsn ?? [];
     if (bsns.length > 0 && !inwoner) fouten.push(`${naam}: ${gebruiker.username} heeft een BSN maar is geen inwoner`);
@@ -114,5 +117,5 @@ if (fouten.length > 0) {
   process.exit(1);
 }
 console.log(
-  `ok: ${bestanden.length} realm-exports zonder testclient of wachtwoordgrant, met brute-forcebescherming, met de beheergebeurtenissen bewaard, elke inwoner een testinwoner uit de tabel met het eigen testnummer, het BSN alleen in de client portaal, geen beheerder met een andere rol, geen inwoner die ook medewerker is, in welk domein ook`,
+  `ok: ${bestanden.length} realm-exports zonder testclient of wachtwoordgrant, met brute-forcebescherming, met de beheergebeurtenissen bewaard, elke inwoner een testinwoner uit de tabel met het eigen testnummer, het BSN alleen in de client portaal, geen beheerder of goedkeurder die ook medewerker of inwoner is, geen inwoner die ook medewerker is, in welk domein ook`,
 );

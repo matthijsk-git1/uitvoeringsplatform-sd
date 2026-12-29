@@ -305,6 +305,7 @@ for gemeente in $gemeenten; do
   vlietdorp    kees       inwoner: in het portaal melden, en vanaf 1 januari 2027 bijzondere bijstand aanvragen (de landelijke bedragen
                           beginnen dan)
   vlietdorp    bram       beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
+  vlietdorp    gijs       goedkeurder (ADR-0052): keurt een voorstel van bram goed of wijst het af (/beheer/goedkeuren)
 " ;;
     heuvelstad)
       [ -n "${ID_HANNA:-}" ] && [ -n "${ID_IRIS:-}" ] || fout "testgebruiker hanna of iris ontbreekt in heuvelstad"
@@ -330,6 +331,7 @@ for gemeente in $gemeenten; do
   heuvelstad   jorien     jeugdconsulent in Team Jeugd, met een lege werkvoorraad: niets uit vlietdorp
   heuvelstad   inge       inkomensconsulent in Team Inkomen, met een lege werkvoorraad: niets uit vlietdorp
   heuvelstad   lotte      beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
+  heuvelstad   greet      beheerder en goedkeurder (ADR-0052): keurt een voorstel van lotte goed, nooit een van zichzelf
 " ;;
     *) echo "geen demomeldingen voor $gemeente" ;;
   esac

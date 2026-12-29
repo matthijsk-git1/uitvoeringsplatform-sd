@@ -253,6 +253,24 @@ describe('wie mag (BE-S1, BE-S3)', () => {
   });
 });
 
+describe('elke gemeente apart (ADR-0003)', () => {
+  it.each([...ROUTES, ...GOEDKEURROUTES])('%s %s: alleen in de gemeente van het token', async (methode, pad, body) => {
+    for (const [eigen, andere] of [
+      [vlietdorp, heuvelstad],
+      [heuvelstad, vlietdorp],
+    ] as const) {
+      const vooraf = structuredClone(opslag.stand(andere));
+      const vanaf = opslag.audit.length;
+      const antwoord = await vraag(methode, pad, await tokenVan(['beheerder', 'goedkeurder'], eigen), body);
+
+      // Wat er in de eigen gemeente uitkomt, staat hieronder per route; hier telt dat de use case is bereikt.
+      expect([200, 201, 404, 409, 422]).toContain(antwoord.status);
+      expect(opslag.stand(andere)).toEqual(vooraf);
+      expect(opslag.audit.slice(vanaf).filter((a) => a.gemeente !== eigen)).toEqual([]);
+    }
+  });
+});
+
 describe('de beheerder', () => {
   it('GET /beheer/teams/:team: het team en de laatste wijzigingen; onbekend 404, een ID van de verkeerde vorm 400', async () => {
     const token = await tokenVan(['beheerder']);

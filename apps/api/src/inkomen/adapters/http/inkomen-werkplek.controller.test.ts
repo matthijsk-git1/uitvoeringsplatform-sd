@@ -38,6 +38,9 @@ import { RekeningnummerWijzigen } from '../../application/rekeningnummer-wijzige
 import { InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { centen } from '../../domain/centen.js';
+import { AANVULSTUKKEN, STUKKEN_NA_BESLUIT } from '../../domain/document.js';
+import { TOEVOEGINGSOORTEN } from '../../domain/raadsbesluit.js';
+import { LEEFVORMEN } from '../../domain/route.js';
 import { StukNaBesluitToevoegen } from '../../application/stuk-na-besluit-toevoegen.js';
 import { InkomenBetaalstopController } from './inkomen-betaalstop.controller.js';
 import { InkomenBetalingenController } from './inkomen-betalingen.controller.js';
@@ -143,6 +146,117 @@ async function vraag(pad: string, bearer: string | undefined, body?: unknown, me
   const json = antwoord.headers.get('content-type')?.includes('json') === true;
   return { status: antwoord.status, body: json ? (JSON.parse(tekst) as unknown) : tekst, kop: antwoord.headers };
 }
+
+const ANTWOORD = { antwoord: null };
+const RUST_OP = { beoordeling: 0, berekening: null, feit: 0 };
+const FEIT = { gezien: 0, bekendOp: '2027-02-22', vervangt: null };
+const RAADSBESLUIT = { datum: '2027-02-01', kenmerk: 'x', soort: TOEVOEGINGSOORTEN[0], verlaging: false };
+const DAG = { dag: '2027-02-22' };
+/** Elke route op één aanvraag, betaling of dossier, met een body die de vorm haalt; `?` is het nummer. */
+const OP_NUMMER: [string, string, unknown?][] = [
+  ['GET', '/aanvragen/?'],
+  ['GET', '/aanvragen/?/documenten/ID-1'],
+  ['POST', '/aanvragen/?/documenten', { soort: STUKKEN_NA_BESLUIT[0], inhoud: 'JVBERi0=' }],
+  ['POST', '/aanvragen/?/oppakken', {}],
+  ['POST', '/aanvragen/?/toewijzen', { van: null, naar: 'u-ivo' }],
+  ['GET', '/aanvragen/?/beoordeling'],
+  [
+    'PUT',
+    '/aanvragen/?/beoordeling',
+    { versie: 0, kosten: ANTWOORD, noodzaak: ANTWOORD, omstandigheden: ANTWOORD, uitzondering: ANTWOORD },
+  ],
+  [
+    'POST',
+    '/aanvragen/?/feiten',
+    { ...FEIT, geldtVanaf: '2027-01-01', waarde: { soort: 'leefvorm', leefvorm: LEEFVORMEN[0] } },
+  ],
+  [
+    'POST',
+    '/aanvragen/?/raadsbesluit',
+    { ...FEIT, eigenBijdrage: 100, besluit: { ...RAADSBESLUIT, ontvangenDoorAdvocaat: null } },
+  ],
+  ['POST', '/aanvragen/?/melding', { gemeldOp: '2027-02-01', reden: 'x' }],
+  ['POST', '/aanvragen/?/aanvulling', { stukken: [AANVULSTUKKEN[0]], uiterlijk: '2027-03-08' }],
+  ['POST', '/aanvragen/?/ontvangst', { soort: AANVULSTUKKEN[0], ontvangenOp: '2027-02-22' }],
+  ['GET', '/aanvragen/?/berekening'],
+  ['POST', '/aanvragen/?/proefberekening', {}],
+  ['POST', '/aanvragen/?/berekening', { gezien: 0, bijstand: 0 }],
+  ['GET', '/aanvragen/?/besluit'],
+  ['PUT', '/aanvragen/?/besluit', { versie: 0, rustOp: RUST_OP, aanbieden: false }],
+  ['POST', '/aanvragen/?/besluit/verzending', DAG],
+  ['POST', '/aanvragen/?/besluit/verzending/verbeteren', { ...DAG, reden: 'x' }],
+  ['GET', '/aanvragen/?/vervolg'],
+  [
+    'POST',
+    '/aanvragen/?/vervolg/feiten',
+    { ...FEIT, nieuw: { soort: 'besluit van de Raad', eigenBijdrage: 100, besluit: RAADSBESLUIT } },
+  ],
+  ['POST', '/aanvragen/?/vervolg/afhandeling', { feit: 1, toelichting: 'x' }],
+  ['POST', '/aanvragen/?/vervolg/stukken/ID-1/afhandeling', { toelichting: 'x' }],
+  ['GET', '/aanvragen/?/vervolgbesluit'],
+  ['PUT', '/aanvragen/?/vervolgbesluit', LATER],
+  ['POST', '/aanvragen/?/vervolgbesluit/verzending', { volgnummer: 2, ...DAG }],
+  ['POST', '/aanvragen/?/vervolgbesluit/verzending/verbeteren', { volgnummer: 2, ...DAG, reden: 'x' }],
+  ['GET', '/aanvragen/?/dossier'],
+  ['POST', '/aanvragen/?/sluiting', {}],
+  ['GET', '/aanvragen/?/betaling'],
+  ['POST', '/aanvragen/?/rekeningnummer', { gezien: 1, rekeningnummer: 'NL91ABNA0417164300' }],
+  ['POST', '/aanvragen/?/vervangende-betaling', { gezien: 1, rekeningnummer: 'NL91ABNA0417164300' }],
+  ['GET', '/besluiten/?'],
+  ['GET', '/besluiten/?/documenten/ID-1'],
+  ['POST', '/besluiten/?/vaststellen', { volgnummer: 1, versie: 1 }],
+  ['POST', '/besluiten/?/terugsturen', { volgnummer: 1, versie: 1, reden: 'x' }],
+  ['POST', '/vernietigingslijst/?/akkoord', {}],
+  ['POST', '/vernietigingslijst/?/uitzonderen', { reden: 'x', einddatum: '2028-01-01' }],
+  ['GET', '/gesloten-dossiers/?'],
+];
+const LIJSTEN: [string, string][] = [
+  ['/werkvoorraad', 'inkomensconsulent'],
+  ['/teams', 'inkomensteamleider'],
+  ['/besluiten', 'inkomensbesluitvormer'],
+  ['/betalingen', 'uitkeringsadministrateur'],
+  ['/betalingen/aansluiting', 'uitkeringsadministrateur'],
+  ['/vernietigingslijst', 'inkomensteamleider'],
+  ['/vernietigingslijst/uitgezonderd', 'inkomensteamleider'],
+];
+
+describe('wie er niet bij mag: elke route op een nummer (V-I14)', () => {
+  it.each(OP_NUMMER)('%s %s: precies het antwoord van een nummer dat niet bestaat', async (methode, pad, body) => {
+    await vraag('/aanvragen/IA-1/toewijzen', await tessa(), { van: null, naar: 'u-ivo' });
+    const vanaf = opslag.audit.length;
+    for (const [sub, rollen, realm] of [
+      ['u-fatima', ['consulent', 'teamleider', 'besluitvormer'], 'vlietdorp'],
+      ['u-ander', ['inkomensconsulent', 'inkomensteamleider'], 'vlietdorp'],
+      // Dezelfde mensen met een token van een andere gemeente.
+      ['u-ivo', ['inkomensconsulent'], 'heuvelstad'],
+      ['u-tessa', ['inkomensteamleider'], 'heuvelstad'],
+      ['u-ines', ['inkomensbesluitvormer'], 'heuvelstad'],
+    ] as const) {
+      const wie = await token(sub, [...rollen], realm);
+      const [bestaat, bestaatNiet] = [
+        await vraag(pad.replace('?', 'IA-1'), wie, body, methode),
+        await vraag(pad.replace('?', 'IA-9'), wie, body, methode),
+      ];
+      expect([sub, realm, bestaat.status]).toEqual([sub, realm, 404]);
+      expect(bestaat.body).toEqual(bestaatNiet.body);
+    }
+    expect(opslag.audit.slice(vanaf).every((a) => a.regel.handeling.endsWith('geweigerd'))).toBe(true);
+    expect(opslag.audit.every((a) => a.gemeente === 'vlietdorp')).toBe(true);
+    expect(vanHeuvelstad.audit.every((a) => a.gemeente === 'heuvelstad')).toBe(true);
+    expect(opslag.toewijzingen).toHaveLength(1);
+  });
+
+  it.each(LIJSTEN)('GET %s in een andere gemeente: niets van Vlietdorp', async (pad, rol) => {
+    await vraag('/aanvragen/IA-1/toewijzen', await tessa(), { van: null, naar: 'u-ivo' });
+    const vanaf = opslag.audit.length;
+    for (const sub of ['u-ivo', 'u-tessa']) {
+      const antwoord = await vraag(pad, await token(sub, [rol], 'heuvelstad'));
+      expect(antwoord.status).toBe(200);
+      expect(JSON.stringify(antwoord.body)).not.toMatch(/IA-1|inkomen/);
+    }
+    expect(opslag.audit).toHaveLength(vanaf);
+  });
+});
 
 describe('bijzondere bijstand in de werkplek, over HTTP', () => {
   it('toewijzen, de lijsten, openen en oppakken', async () => {
@@ -606,6 +720,14 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       expect((await vraag(`/betalingen/aansluiting?${query}`, udo)).status).toBe(400);
     }
     expect((await vraag('/betalingen/aansluiting', await token('u-ivo', ['inkomensconsulent']))).status).toBe(403);
+    const elders = await token('u-udo', ['uitkeringsadministrateur'], 'heuvelstad');
+    for (const [wat, body] of [
+      ['vrijgeven', { rekening: 1 }],
+      ['opnieuw-aanbieden', { poging: 1 }],
+      ['buiten-het-systeem-betaald', { betaaldOp: '2027-02-22', toelichting: 'Synthetisch' }],
+    ] as const) {
+      expect((await vraag(`/betalingen/${kenmerk}/${wat}`, elders, body)).status, `${wat} in Heuvelstad`).toBe(404);
+    }
     const geefVrij = async (bearer: string, body: unknown) => vraag(`/betalingen/${kenmerk}/vrijgeven`, bearer, body);
     for (const body of [{}, { rekening: 0 }, { rekening: 1, bedrag: 19_600 }]) {
       expect((await geefVrij(udo, body)).status).toBe(400);

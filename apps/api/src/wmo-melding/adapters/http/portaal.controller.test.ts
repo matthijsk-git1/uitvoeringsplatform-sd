@@ -183,22 +183,36 @@ const gegevens = {
   },
 };
 
+/** Voor wie elke use case is aangeroepen, met de gemeente uit het token. */
+const aanroepen: { naam: string; gemeente: string }[] = [];
+const volg = <T extends object>(useCase: T): T =>
+  new Proxy(useCase, {
+    get: (doel, sleutel) => {
+      const waarde = Reflect.get(doel, sleutel) as unknown;
+      if (typeof waarde !== 'function') return waarde;
+      return (wie: Inwoner | string, ...rest: unknown[]) => {
+        aanroepen.push({ naam: String(sleutel), gemeente: typeof wie === 'string' ? wie : wie.gemeente });
+        return (waarde as (...alles: unknown[]) => unknown).call(doel, wie, ...rest);
+      };
+    },
+  });
+
 @Module({
   controllers: [PortaalController, PostvakController],
   providers: [
-    { provide: MeldingIndienen, useValue: melden },
-    { provide: EigenZaakInzien, useValue: zaak },
-    { provide: EigenMeldingenBekijken, useValue: meldingen },
-    { provide: EigenGegevensInzien, useValue: gegevens },
-    { provide: EigenVerslagInzien, useValue: verslag },
-    { provide: VerslagReageren, useValue: reageren },
-    { provide: CorrectieVragen, useValue: correctieVragen },
-    { provide: CorrectieInzien, useValue: correctieInzien },
-    { provide: DocumentenVoorDeInwoner, useValue: documenten },
-    { provide: PersoonlijkPlanIndienen, useValue: plan },
-    { provide: Berichten, useValue: berichten },
-    { provide: Postvak, useValue: new Postvak(berichten as unknown as Berichten) },
-    { provide: RaadplegingenBekijken, useValue: raadplegingen },
+    { provide: MeldingIndienen, useValue: volg(melden) },
+    { provide: EigenZaakInzien, useValue: volg(zaak) },
+    { provide: EigenMeldingenBekijken, useValue: volg(meldingen) },
+    { provide: EigenGegevensInzien, useValue: volg(gegevens) },
+    { provide: EigenVerslagInzien, useValue: volg(verslag) },
+    { provide: VerslagReageren, useValue: volg(reageren) },
+    { provide: CorrectieVragen, useValue: volg(correctieVragen) },
+    { provide: CorrectieInzien, useValue: volg(correctieInzien) },
+    { provide: DocumentenVoorDeInwoner, useValue: volg(documenten) },
+    { provide: PersoonlijkPlanIndienen, useValue: volg(plan) },
+    { provide: Berichten, useValue: volg(berichten) },
+    { provide: Postvak, useValue: new Postvak(volg(berichten) as unknown as Berichten) },
+    { provide: RaadplegingenBekijken, useValue: volg(raadplegingen) },
     // Deze test gaat over de guards en de vorm van de invoer; de bewaring staat in bewaring-bij-het-antwoord.test.ts.
     { provide: Bewaringlezer, useValue: { vanMelding: async () => 'geen categorie' } },
   ],
@@ -240,9 +254,12 @@ afterAll(async () => {
 beforeEach(() => {
   ingediend.length = 0;
   gevraagd.length = 0;
+  reacties.length = 0;
   correcties.length = 0;
+  plannen.length = 0;
   log.length = 0;
   voorkeuren.length = 0;
+  aanroepen.length = 0;
 });
 
 const inwonerToken = (realm = 'vlietdorp', bsn = EIGEN_BSN) =>
@@ -281,6 +298,43 @@ const zetKennisgeving = async (body: string, token?: string) =>
   });
 
 describe('routes van het portaal (ADR-0025)', () => {
+  const NIEUW = { hulpvraag: 'x', melding: { voor: 'zichzelf' } };
+  it.each<[string, string, unknown?]>([
+    ['GET', '/portaal/mijn-gegevens'],
+    ['GET', '/portaal/meldingen'],
+    ['POST', '/portaal/meldingen', NIEUW],
+    ['GET', '/portaal/meldingen/M-1'],
+    ['GET', '/portaal/meldingen/M-1/verslag'],
+    ['POST', '/portaal/meldingen/M-1/verslag/reactie', { versie: 1, verslag: 'akkoord' }],
+    ['POST', '/portaal/meldingen/M-1/verslag/correcties', { versie: 1, tekst: 'x' }],
+    ['GET', '/portaal/meldingen/M-1/verslag/correcties/CV-1'],
+    ['GET', '/portaal/meldingen/M-1/documenten'],
+    ['GET', '/portaal/meldingen/M-1/documenten/DOC-1'],
+    ['POST', '/portaal/meldingen/M-1/persoonlijk-plan', { inhoud: 'JVBERi0=' }],
+    ['GET', '/portaal/raadplegingen'],
+    ['GET', '/portaal/kennisgeving'],
+    ['PUT', '/portaal/kennisgeving', { adres: null, wilKennisgeving: false }],
+    ['GET', '/portaal/berichten'],
+    ['GET', '/portaal/berichten/B-M-1'],
+  ])('%s %s: altijd de gemeente uit het token, ook als een kop een andere noemt', async (methode, pad, body) => {
+    for (const gemeente of ['vlietdorp', 'heuvelstad'] as const) {
+      aanroepen.length = 0;
+      const antwoord = await fetch(`${basis}${pad}?gemeente=vlietdorp`, {
+        method: methode,
+        headers: {
+          authorization: `Bearer ${await inwonerToken(gemeente)}`,
+          'x-gemeente': 'vlietdorp',
+          ...(body !== undefined && { 'content-type': 'application/json' }),
+        },
+        ...(body !== undefined && { body: JSON.stringify(body) }),
+      });
+
+      expect([200, 201]).toContain(antwoord.status);
+      expect(aanroepen).not.toEqual([]);
+      expect(new Set(aanroepen.map((a) => a.gemeente))).toEqual(new Set([gemeente]));
+    }
+  });
+
   it('POST /portaal/meldingen als inwoner: 201, met de gemeente en het BSN uit het token', async () => {
     const antwoord = await post(
       JSON.stringify({ hulpvraag: 'Synthetisch', melding: { voor: 'zichzelf' } }),

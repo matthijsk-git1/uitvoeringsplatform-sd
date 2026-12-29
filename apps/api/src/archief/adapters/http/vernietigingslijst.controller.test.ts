@@ -323,16 +323,20 @@ describe('de routes van de vernietigingslijst (R-035, ADR-0041)', () => {
     ]);
   });
 
-  it('dezelfde teamleider met een token van Heuvelstad: alleen Heuvelstad gelezen, lege lijst en 404', async () => {
+  it('dezelfde teamleider met een token van Heuvelstad: alleen Heuvelstad gelezen, lege lijsten en 404', async () => {
     const token = await maakToken(sleutels, { realm: 'heuvelstad', rollen: ['teamleider'], sub: 'u-tara' });
 
     expect(await (await vraag('GET', '/vernietigingslijst', token)).json()).toEqual({
       peildatum: '2042-02-17',
       zaken: [],
     });
+    uitgezonderd = true;
+    expect(await (await vraag('GET', '/vernietigingslijst/uitgezonderd', token)).json()).toMatchObject({ zaken: [] });
     expect((await vraag('POST', '/vernietigingslijst/M-1/akkoord', token)).status).toBe(404);
+    const uitzondering = { reden: 'Synthetische reden', einddatum: '2043-02-16' };
+    expect((await vraag('POST', '/vernietigingslijst/M-1/uitzonderen', token, uitzondering)).status).toBe(404);
     expect(gelezen.every((g) => g === 'heuvelstad')).toBe(true);
-    expect(audit.map((a) => a.gemeente)).toEqual(['heuvelstad']);
+    expect(audit.map((a) => a.gemeente)).toEqual(['heuvelstad', 'heuvelstad']);
     expect(oordelen).toEqual([]);
   });
 

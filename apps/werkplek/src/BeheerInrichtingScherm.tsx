@@ -306,6 +306,15 @@ function Onderdelen({
           ])}
         />
       </Onderdeel>
+      <Kaart titel="Wijken">
+        <Paragraph>
+          Een melding van de Wmo gaat eerst naar het team van de wijk waar de inwoner woont, en daarna verdeelt dat team
+          haar.
+        </Paragraph>
+        <Paragraph>
+          <Link href="/beheer/inrichting/wijken">Wijken bekijken of aan een team koppelen</Link>
+        </Paragraph>
+      </Kaart>
       <Onderdeel titel="Signaalgrenzen" gewijzigd={gewijzigd.signaalgrenzen}>
         <Paragraph>Bij zoveel dagen over staat een termijn in de werkvoorraad op “Let op”.</Paragraph>
         <Paragraph>

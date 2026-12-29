@@ -134,7 +134,7 @@ describe('kiezen hoe een team verdeelt', () => {
     );
     expect(tekst).toContain(
       'Er liggen nu 4 nieuwe meldingen zonder consulent. Wat er op die dag nog ligt, krijgt dan een consulent: nu 3 meldingen. ' +
-        'De andere 1 wijst de teamleider toe.',
+        '1 blijft bij de teamleider.',
     );
     expect(posts(`${NOORD}/gevolgen`)).toEqual([{ soort: 'caseload', ingangsdag: '2026-12-15' }]);
     expect(posts(NOORD)).toEqual([]);

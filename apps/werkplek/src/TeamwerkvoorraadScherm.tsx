@@ -85,11 +85,19 @@ const alsTeamregel = (melding: Teamwerkvoorraadregel) => ({
 
 /** Hoe elk eigen team vandaag verdeelt (R-076), zodat een teamleider weet of er iets toe te wijzen blijft. Alleen de beheerder wijzigt dat. */
 function Verdeelregels({ teams }: MijnWmoTeams) {
-  return teams.map(({ id, naam, verdeling }) => (
-    <Paragraph key={id}>
-      {naam} verdeelt nieuwe meldingen {VERDELING[verdeling]}. {VERDELING_UITLEG[verdeling]}
+  if (teams.length === 0) return null;
+  return (
+    <Paragraph>
+      {teams.map(({ id, naam, verdeling }, i) => (
+        <Fragment key={id}>
+          {i > 0 && <br />}
+          <span>
+            {naam} verdeelt nieuwe meldingen {VERDELING[verdeling]}. {VERDELING_UITLEG[verdeling]}
+          </span>
+        </Fragment>
+      ))}
     </Paragraph>
-  ));
+  );
 }
 
 export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | undefined }) {

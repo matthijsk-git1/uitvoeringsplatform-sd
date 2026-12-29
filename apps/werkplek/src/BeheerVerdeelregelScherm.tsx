@@ -332,7 +332,7 @@ function meldingenInWoorden({ krijgenConsulent, blijvenLiggen }: Verdeelgevolgen
   const toegewezen = `Wat er op die dag nog ligt, krijgt dan een consulent: nu ${tel(krijgenConsulent, 'melding', 'meldingen')}.`;
   return blijvenLiggen === 0
     ? `${liggen} ${toegewezen}`
-    : `${liggen} ${toegewezen} De andere ${blijvenLiggen} wijst de teamleider toe.`;
+    : `${liggen} ${toegewezen} ${tel(blijvenLiggen, 'blijft', 'blijven')} bij de teamleider.`;
 }
 
 /** Wat er is vastgelegd, in woorden. */

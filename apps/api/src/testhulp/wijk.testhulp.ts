@@ -6,6 +6,9 @@ import { type Kysely, sql } from 'kysely';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- de acceptatietests kennen een eigen, kleiner schema
 type Database = Kysely<any>;
 
+/** Zo heet een wijk die een test toevoegt. */
+export const NAAM_VAN_DE_PROEFWIJK = 'Proefwijk (synthetisch)';
+
 export interface Wijkadres {
   readonly postcode: string;
   readonly huisnummer: number;
@@ -34,7 +37,7 @@ export async function zetAdresInWijk(db: Database, adres: Wijkadres): Promise<()
   const [stond, nieuweWijk, nieuweTabel] = await db.transaction().execute(async (trx) => {
     const eerst = await sql<{ wijkcode: string; buurtcode: string }>`select wijkcode, buurtcode from adreswijk
       where postcode = ${postcode} and huisnummer = ${huisnummer}`.execute(trx);
-    const wijk = await sql`insert into wijk (code, naam) values (${wijkcode}, 'Proefwijk (synthetisch)')
+    const wijk = await sql`insert into wijk (code, naam) values (${wijkcode}, ${NAAM_VAN_DE_PROEFWIJK})
       on conflict do nothing returning code`.execute(trx);
     await zet(trx, wijkcode, `${wijkcode}01`);
     const tabel = await sql<{ id: string }>`insert into wijktabel (peildatum, adressen)

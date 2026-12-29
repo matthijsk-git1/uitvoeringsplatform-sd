@@ -1,4 +1,4 @@
-import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { type Kalenderdatum, plusMaanden } from '../../kalender/domain/kalenderdatum.js';
 
 // De tabel van het CBS voor één gemeente (R-081, B-108), en wat er verandert als ze een eerdere vervangt.
 
@@ -27,6 +27,12 @@ export interface StaandeWijktabel {
   readonly adressen: readonly Adresregel[];
   readonly wijken: readonly (Wijk & { readonly vervallen: boolean })[];
 }
+
+/** [P] Het CBS geeft elk jaar een nieuwe tabel, met peildatum 1 augustus (B-108). Vanaf vijftien maanden is er dus een nieuwere. */
+export const VEROUDERD_NA_MAANDEN = 15;
+
+export const isVerouderd = (peildatum: Kalenderdatum, vandaag: Kalenderdatum): boolean =>
+  plusMaanden(peildatum, VEROUDERD_NA_MAANDEN) <= vandaag;
 
 export interface Wijktabelverschil {
   readonly nieuweWijken: readonly Wijk[];

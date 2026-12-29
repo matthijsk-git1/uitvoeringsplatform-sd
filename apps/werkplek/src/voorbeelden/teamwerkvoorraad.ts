@@ -18,10 +18,10 @@ export const teamwerkvoorraad: Teamwerkvoorraad = {
   peildatum,
   emailNietVerstuurd: [],
   meldingen: [
-    { ...regelVerstreken, wachtOp: 'consulent', team: 'noord', toegewezenAan: 'C-15' },
-    { ...regelVandaag, wachtOp: 'teamleider', team: 'zuid', toegewezenAan: null },
-    { ...nieuweRegel, wachtOp: 'teamleider', team: 'noord', toegewezenAan: null },
-    { ...regelInBehandeling, wachtOp: 'consulent', team: 'noord', toegewezenAan: 'C-22' },
+    { ...regelVerstreken, wachtOp: 'consulent', team: 'noord', toegewezenAan: 'C-15', waaromBijTeam: 'wijk' },
+    { ...regelVandaag, wachtOp: 'teamleider', team: 'zuid', toegewezenAan: null, waaromBijTeam: 'wijk onbekend' },
+    { ...nieuweRegel, wachtOp: 'teamleider', team: 'noord', toegewezenAan: null, waaromBijTeam: null },
+    { ...regelInBehandeling, wachtOp: 'consulent', team: 'noord', toegewezenAan: 'C-22', waaromBijTeam: 'ander team' },
   ],
 };
 
@@ -29,7 +29,7 @@ export const teamwerkvoorraad: Teamwerkvoorraad = {
 export const teamwerkvoorraadMetEenMelding: Teamwerkvoorraad = {
   peildatum,
   emailNietVerstuurd: [],
-  meldingen: [{ ...nieuweRegel, wachtOp: 'teamleider', team: 'noord', toegewezenAan: null }],
+  meldingen: [{ ...nieuweRegel, wachtOp: 'teamleider', team: 'noord', toegewezenAan: null, waaromBijTeam: null }],
 };
 
 /** Geen meldingen bij jouw teams, of je bent van geen team teamleider (T6). */
@@ -48,6 +48,7 @@ export const metOpenTaak: Teamwerkvoorraad = {
       wachtOp: 'consulent',
       team: 'zuid',
       toegewezenAan: 'C-41',
+      waaromBijTeam: 'geen team bij de wijk',
       status: 'afgerond',
       termijn: 'beslistermijn',
       einddatum: null,
@@ -69,6 +70,7 @@ export const tweePaginasEchteLengte: Teamwerkvoorraad = {
     wachtOp: 'teamleider',
     team: 'standaard',
     toegewezenAan: null,
+    waaromBijTeam: null,
   })),
 };
 

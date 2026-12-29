@@ -99,6 +99,8 @@ export const UITGEVOERD: readonly string[] = [
   'Een beheerder trekt een nieuwe verdeelregel in voordat ze ingaat',
   'Een andere verdeelregel gaat nooit in het verleden in',
   'Een teamleider ziet hoe het eigen team vandaag verdeelt',
+  'Een melding komt bij het team dat de beheerder aan de wijk koppelt',
+  'Een wijk gaat nooit in het verleden naar een ander team',
   'Een melding staat eerder op "let op" zodra de beheerder dat kiest',
   'Een beheerder legt vast dat het onderzoek over een maand eerder op "let op" staat',
   'Een beheerder trekt een nieuwe signaalgrens in voordat ze ingaat',

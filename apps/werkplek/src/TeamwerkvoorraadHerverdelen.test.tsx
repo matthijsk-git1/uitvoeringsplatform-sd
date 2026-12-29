@@ -174,6 +174,23 @@ describe('het formulier onder de regel', () => {
     expect((await knop('Herverdelen melding 2026-000002')).getAttribute('aria-expanded')).toBe('false');
   });
 
+  // R-082: de teamleider ziet waarom de melding bij dit team ligt, en niet welke wijk het is.
+  it.each([
+    ['Herverdelen melding 2026-000002', /^Deze melding kwam bij dit team door de wijk waar de inwoner woont\.$/],
+    ['Toewijzen melding 2026-000004', /^De wijk waar de inwoner woont, is niet gevonden\. Daarom kwam deze melding/],
+  ])('%s: waarom de melding bij dit team ligt', async (naam, tekst) => {
+    render(<App />);
+    fireEvent.click(await knop(naam));
+    expect(within(await screen.findByRole('form', { name: /^Melding/ })).getByText(tekst)).toBeDefined();
+  });
+
+  it('speelde de wijk geen rol, dan staat er niets over', async () => {
+    render(<App />);
+    fireEvent.click(await knop('Toewijzen melding 2026-000003'));
+    const f = await screen.findByRole('form', { name: /^Melding/ });
+    expect(within(f).queryByText(/wijk/)).toBeNull();
+  });
+
   it('met een toelichting: een waarschuwing bij vertrek, en een andere regel wist haar niet (AUD-021)', async () => {
     const vraagt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
     const f = await openM2();

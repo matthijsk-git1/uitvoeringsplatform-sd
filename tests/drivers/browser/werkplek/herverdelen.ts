@@ -1,5 +1,5 @@
 import type { Locator, Page } from 'playwright';
-import { teamnaam, uniekId } from '../../context.ts';
+import { apiId, teamnaam } from '../../context.ts';
 import { type Handeling, type IngelogdePagina, nummerOpHetScherm, werkplek } from './browser.ts';
 
 // Toewijzen en herverdelen door de teamleider (R-010; T2), op de teamwerkvoorraad (`/team`): per regel de knop, en
@@ -23,7 +23,7 @@ async function openFormulier(
   melding: string,
 ): Promise<{ readonly pagina: Page; readonly formulier: Locator; readonly fout: Locator; readonly nummer: string }> {
   const pagina = await ingelogd();
-  const nummer = await nummerOpHetScherm(pagina, uniekId(melding));
+  const nummer = await nummerOpHetScherm(pagina, apiId(melding));
   await pagina.goto(werkplek('/team'));
 
   // De knoppen staan er pas als de eigen teams binnen zijn; een fout of een lege lijst staat er dan al.
@@ -63,6 +63,13 @@ async function bevestig(formulier: Locator, bevestiging: Locator, fout: Locator,
   if (GEWEIGERD.test(tekst)) return false;
   throw new Error(`${wat}: ${tekst}`);
 }
+
+/** In het formulier staat waarom de melding bij dit team ligt (R-082). */
+export const ligtDoorDeWijkBijHetTeam: Handeling<'ligtDoorDeWijkBijHetTeam'> = async (ingelogd, melding) => {
+  const { formulier } = await openFormulier(ingelogd, melding);
+  await formulier.waitFor();
+  return formulier.getByText(/^Deze melding kwam bij dit team door de wijk/).isVisible();
+};
 
 export const herverdeel: Handeling<'herverdeel'> = async (ingelogd, melding, naar, reden, toelichting) => {
   const { pagina, formulier, fout, nummer } = await openFormulier(ingelogd, melding);

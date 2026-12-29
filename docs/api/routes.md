@@ -80,7 +80,8 @@ ADR-0020), behalve voor een inwoner: 403.
 ## Teams, verdelen en overdragen
 
 - `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent, audit per melding; optioneel
-  `?peildatum=JJJJ-MM-DD`, ADR-0020); per melding ook `wachtOp`, wie nu aan zet is (R-004), ook de `teamleider` zelf; in `emailNietVerstuurd` het ID en het zaaknummer van de meldingen waarbij de e-mail na 48 uur nog niet weg is, met
+  `?peildatum=JJJJ-MM-DD`, ADR-0020); per melding ook `wachtOp`, wie nu aan zet is (R-004), ook de `teamleider` zelf, en `waaromBijTeam`
+  (`wijk`, `geen team bij de wijk`, `wijk onbekend`, `ander team` of `null`; R-082); in `emailNietVerstuurd` het ID en het zaaknummer van de meldingen waarbij de e-mail na 48 uur nog niet weg is, met
   een eigen auditregel als de melding niet in de lijst staat (R-021)
 - `POST /meldingen/:id/herverdelen` (teamleider van het team, met `van` (verplicht: bij wie de melding lag in de
   lijst, of null), `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, ook 422 als `naar` de huidige
@@ -145,9 +146,9 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
   `nooitIngelogd` op de ingangsdag, `null` bij `geen`; `meldingen` met `krijgenConsulent` en `blijvenLiggen`; dezelfde 422; auditregel `raadplegen`)
 - `POST /beheer/inrichting/verdeelregel/:team/intrekken` (`ingangsdag` en `versie`; haalt weg wat er op die dag zou ingaan; 409 `intussen gewijzigd`, 422
   `geen geplande wijziging`; R-076)
-- `GET /beheer/inrichting/wijken` (welk team van de Wmo een wijk heeft: `peildatum` van de ingelezen tabel, `null` zonder; `zonderWijk`: het team dat een melding zonder wijk of zonder team
+- `GET /beheer/inrichting/wijken` (welk team van de Wmo een wijk heeft: `peildatum` van de ingelezen tabel, `null` zonder, en `verouderd`; `zonderWijk`: het team dat een melding zonder wijk of zonder team
   bij de wijk krijgt; `wijken`, elk met `wijkcode`, `naam`, `vervallen`, `team` (`null` zonder), `gepland` (elk met `ingangsdag` en `team`) en `versie` (het laatste nummer, 0 zonder);
-  `teams` om uit te kiezen, `wijzigingen`: hoogstens twintig, de laatste eerst, en `meer`; geen adressen en geen meldingen; doel `inrichting beheren`; auditregels `raadplegen` en
+  `teams` om uit te kiezen, elk met hun `verdeling` (`caseload` of `geen`) van vandaag, `wijzigingen`: hoogstens twintig, de laatste eerst, en `meer`; geen adressen en geen meldingen; doel `inrichting beheren`; auditregels `raadplegen` en
   `geschiedenis raadplegen`; R-082, ADR-0027)
 - `POST /beheer/inrichting/wijken/:wijkcode` (`team` (`null` voor geen team), `ingangsdag` en de `versie` die de beheerder zag; 200 met de wijk zoals hierboven; 404 bij een onbekende
   wijk of een ander team dan een van de Wmo; 409 `intussen gewijzigd`; 422 `dag in het verleden`, `niets veranderd`, `team zonder teamleider` of `wijk vervallen`; 503 als een ander net

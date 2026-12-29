@@ -68,6 +68,7 @@ export function HerverdeelFormulier({
   verstuur,
   verstuurNaarTeam,
   metReden,
+  herkomst,
   gevolg,
   termijn,
   namen,
@@ -86,6 +87,8 @@ export function HerverdeelFormulier({
   verstuurNaarTeam?: (zaak: string, invoer: Herverdeelinvoer) => Promise<Teamoverdracht>;
   /** Of er bij een consulent een reden nodig is: alleen als de zaak er al een heeft (R-010 van de Wmo, R-041 van Jeugd). */
   metReden: boolean;
+  /** Waarom de zaak bij dit team ligt, als daar iets over te zeggen is (R-082 van de Wmo). */
+  herkomst?: string | undefined;
   /** Wat er gebeurt als een consulent de zaak krijgt, in woorden. */
   gevolg: ReactNode;
   /** Wat er met de termijn gebeurt, bij een consulent en bij een ander team. */
@@ -205,6 +208,7 @@ export function HerverdeelFormulier({
         {hoofdletter(woord)} {zaak.zaaknummer} {handelingVoor(zaak).naam.toLowerCase()}
       </Heading>
       {huidig && <Paragraph>Nu bij {huidig}.</Paragraph>}
+      {herkomst !== undefined && <Paragraph>{herkomst}</Paragraph>}
       {mededeling && (
         <Mededeling soort="fout" rol="alert">
           {mededeling}

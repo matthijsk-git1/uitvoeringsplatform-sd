@@ -8,15 +8,21 @@ import { haal } from '../sessie';
 // De teamwerkvoorraad van de teamleider (ADR-0020, T1): de niet-afgeronde meldingen van de teams waarvan je
 // teamleider bent, toegewezen of niet, in de volgorde van de API (R-003).
 
+/** `WAAROM_BIJ_TEAM` in apps/api/src/wmo-melding/domain/wijkteam.ts. */
+export const WAAROM_BIJ_TEAM = ['wijk', 'geen team bij de wijk', 'wijk onbekend', 'ander team'] as const;
+export type WaaromBijTeam = (typeof WAAROM_BIJ_TEAM)[number];
+
 /**
- * Eén regel van de teamwerkvoorraad: de twaalf vaste velden van de API (`TEAMWERKVOORRAAD_VELDEN` in
- * `teamwerkvoorraad-bekijken.ts`, T4). De regel van de werkvoorraad, plus op wie ze wacht, het team en het interne ID van de
+ * Eén regel van de teamwerkvoorraad: de dertien vaste velden van de API (`TEAMWERKVOORRAAD_VELDEN` in
+ * `teamwerkvoorraad-bekijken.ts`, T4). De regel van de werkvoorraad, plus op wie ze wacht, waarom ze bij dit team ligt, het team en het interne ID van de
  * toegewezen consulent, of `null` als de melding aan niemand is toegewezen.
  */
 export const teamwerkvoorraadregelSchema = werkvoorraadregelSchema.extend({
   wachtOp: wachtOpSchema,
   team: z.string(),
   toegewezenAan: z.string().nullable(),
+  /** Of de melding door de wijk bij dit team ligt (R-082); null als de wijk geen rol speelde. De wijk zelf staat er niet bij. */
+  waaromBijTeam: z.enum(WAAROM_BIJ_TEAM).nullable(),
 });
 
 export const teamwerkvoorraadSchema = z.object({

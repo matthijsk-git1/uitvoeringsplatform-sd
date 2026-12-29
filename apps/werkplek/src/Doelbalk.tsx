@@ -218,6 +218,17 @@ export const DOELEN = {
       'Dat je de verdeelregel en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
       'die de API weigert.',
   },
+  // Welk team een wijk heeft (`/beheer/inrichting/wijken`, R-082, ADR-0027): `raadplegen` en `geschiedenis raadplegen` op de wijken van de gemeente,
+  // `toevoegen` bij elke wijziging, en `<handeling> geweigerd` of `bezet`.
+  beheerWijken: {
+    code: 'inrichting beheren',
+    uitleg:
+      'Je beheert welk team de nieuwe meldingen uit een wijk krijgt (R-082). Je ziet ook welke collega dat het laatst wijzigde, en ' +
+      'geen meldingen, namen of adressen van inwoners.',
+    audit:
+      'Dat je de wijken en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging ook, en een poging die de ' +
+      'API weigert.',
+  },
   // Welke controles er aan staan (`/beheer/inrichting/controles`, R-078 en R-079, ADR-0052): `raadplegen` en `geschiedenis raadplegen` per controle,
   // `raadplegen` bij het nakijken, `toevoegen` bij aanzetten en intrekken, `voorstellen` en `voorstel intrekken`, en `<handeling> geweigerd` of `bezet`.
   beheerControles: {

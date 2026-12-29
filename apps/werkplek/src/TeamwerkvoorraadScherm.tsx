@@ -9,7 +9,12 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Schermkop } from './Schermkop';
 import { haalMijnTeams, type MijnWmoTeams } from './bff/mijn-teams';
 import { herverdeel, naarAnderTeam } from './bff/herverdelen';
-import { haalTeamwerkvoorraad, type Teamwerkvoorraad, type Teamwerkvoorraadregel } from './bff/teamwerkvoorraad';
+import {
+  haalTeamwerkvoorraad,
+  type Teamwerkvoorraad,
+  type Teamwerkvoorraadregel,
+  type WaaromBijTeam,
+} from './bff/teamwerkvoorraad';
 import { WACHT_OP } from './bff/werkvoorraad';
 import { Emailsignaal } from './Emailsignaal';
 import { type Afloop, HerverdeelFormulier, handelingVoor } from './HerverdeelFormulier';
@@ -77,6 +82,16 @@ function termijnBijVerdelen(melding: Teamwerkvoorraadregel): string {
     ? 'De beslistermijn loopt door.'
     : 'De termijn van het onderzoek loopt door.';
 }
+
+/** Waarom een melding bij dit team ligt (R-082). Niet welke wijk het is: dat zegt waar de inwoner woont. */
+const HERKOMST: Record<WaaromBijTeam, string> = {
+  wijk: 'Deze melding kwam bij dit team door de wijk waar de inwoner woont.',
+  'geen team bij de wijk':
+    'De wijk waar de inwoner woont, had bij de melding geen team. Daarom kwam ze bij het team dat de nieuwe meldingen krijgt.',
+  'wijk onbekend':
+    'De wijk waar de inwoner woont, is niet gevonden. Daarom kwam deze melding bij het team dat de nieuwe meldingen krijgt.',
+  'ander team': 'Deze melding is overgedragen door een ander team.',
+};
 
 const alsTeamregel = (melding: Teamwerkvoorraadregel) => ({
   ...melding,
@@ -304,6 +319,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
                         verstuur={herverdeel}
                         verstuurNaarTeam={naarAnderTeam}
                         metReden={m.toegewezenAan !== null}
+                        herkomst={m.waaromBijTeam === null ? undefined : HERKOMST[m.waaromBijTeam]}
                         gevolg="De consulent krijgt een taak voor de overdracht."
                         termijn={termijnBijVerdelen(m)}
                         namen={namen}

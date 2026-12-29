@@ -43,6 +43,7 @@ function opzet(opslag: GeheugenVerslagopslag, vandaag: Kalenderdatum) {
     eersteVerstrekking: eersteVerstrekking(m.id),
   });
   const lezer = {
+    signaalgrenzen: async () => [],
     toegewezenAan: async (_g: GemeenteId, consulent: string) =>
       opslag.meldingen.filter((m) => m.toegewezenAan === consulent).map(metVerstrekking),
     haal: async (_g: GemeenteId, id: string) => {

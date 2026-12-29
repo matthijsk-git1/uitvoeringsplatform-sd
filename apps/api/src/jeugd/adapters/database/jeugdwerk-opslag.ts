@@ -1,3 +1,4 @@
+import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
 import { type Selectable, sql, type Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
 import type { JeugdbesluitconceptTabel, Schema } from '../../../database/schema.js';
@@ -425,6 +426,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
       });
     },
     ondertekening: () => leesOndertekening(trx, 'jeugd'),
+    signaalgrenzen: () => leesSignaalgrenzen(trx),
     besluitstukken: async (aanvraag) => {
       const concepten = await trx
         .selectFrom('jeugdbesluitconcept')

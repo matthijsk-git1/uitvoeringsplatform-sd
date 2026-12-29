@@ -1,3 +1,4 @@
+import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
@@ -149,6 +150,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   /** Het laatste nummer uit de reeks; een mislukte transactie geeft het niet terug. */
   kenmerknummer = 0;
   /** Namens wie de gemeente over bijstand besluit; synthetisch. */
+  signaalgrenzen: Signaalgrensrij[] = [];
   ondertekening: Ondertekening = { functie: 'teammanager Inkomen', mandaatbesluit: 'Mandaatbesluit Inkomen 2027' };
   aanvulverzoeken: { aanvraag: string; actor: string; verzoek: Aanvulverzoek }[] = [];
   ontvangsten: (OntvangenStuk & { aanvraag: string; actor: string })[] = [];
@@ -490,6 +492,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
         this.draagkracht.push(verbruik);
       },
       ondertekening: async () => this.ondertekening,
+      signaalgrenzen: async () => this.signaalgrenzen,
       besluitstukken: async (aanvraag, volgnummer) => {
         const bij = (b: { aanvraag: string; volgnummer: number }) =>
           b.aanvraag === aanvraag && b.volgnummer === volgnummer;

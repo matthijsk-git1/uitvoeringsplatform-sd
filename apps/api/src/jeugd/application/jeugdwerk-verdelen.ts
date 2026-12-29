@@ -194,6 +194,7 @@ export class JeugdwerkVerdelen {
       );
       const anderen = new Map<string, WachtOp>();
       for (const a of aanvragen) if (kandidaten.has(a.id)) anderen.set(a.id, await wachtOpBij(opslag, a, vandaag));
+      const grenzen = await opslag.signaalgrenzen();
       const uit = teams.map((team): JeugdteamMetWerk => ({
         id: team.id,
         naam: team.naam,
@@ -208,7 +209,7 @@ export class JeugdwerkVerdelen {
               zaaknummer: a.zaaknummer,
               datumVanOntvangst: a.datumVanOntvangst,
               beslissing,
-              termijn: lopendeTermijn({ einddatum: beslissing.einddatum, loopt }, vandaag),
+              termijn: lopendeTermijn({ einddatum: beslissing.einddatum, loopt }, vandaag, grenzen),
               stand: standVan(a.toewijzing, a.geslotenOp),
               bekendgemaakt: bekendgemaakt.has(a.id),
               consulent: a.toewijzing?.consulent ?? null,

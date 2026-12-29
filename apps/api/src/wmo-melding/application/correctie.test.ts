@@ -70,6 +70,7 @@ function opzet(nu: string) {
   const inzienAudit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   const melding = new MeldingInzien(
     {
+      signaalgrenzen: async () => [],
       toegewezenAan: async () => opslag.meldingen,
       haal: async (_g, id) => opslag.meldingen.find((m) => m.id === id),
       bijTeams: async () => opslag.meldingen,

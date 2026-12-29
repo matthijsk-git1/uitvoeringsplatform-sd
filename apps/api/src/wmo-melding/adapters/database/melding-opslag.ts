@@ -1,3 +1,5 @@
+import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
+import type { Signaalgrensrij } from '../../../signaalgrens/domain/signaalgrens.js';
 import { type Kysely, type Selectable, sql } from 'kysely';
 import { type AuditRegel, auditrij } from '../../../audit/audittrail.js';
 import type { MeldingTabel, Schema } from '../../../database/schema.js';
@@ -254,6 +256,10 @@ export class MeldingOpslag
 
   constructor(databases: GemeenteDatabases) {
     this.#databases = databases;
+  }
+
+  signaalgrenzen(gemeente: GemeenteId): Promise<Signaalgrensrij[]> {
+    return leesSignaalgrenzen(this.#databases.voor(gemeente));
   }
 
   /** Zonder status wordt een melding nieuw (R-004). */

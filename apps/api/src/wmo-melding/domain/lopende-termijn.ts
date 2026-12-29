@@ -4,6 +4,7 @@ import {
   type TermijnstatusBeslistermijn,
 } from '../../wmo-aanvraag/domain/termijnstatus-beslistermijn.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { grensOp, type Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import { bepaalOnderzoekstermijn } from './onderzoekstermijn.js';
 import { bepaalTermijnstatus, type Termijnstatus } from './termijnstatus.js';
 
@@ -46,10 +47,19 @@ export function looptBeslistermijn(
   return melding.aanvraagdatum !== null && melding.aanvraagdatum <= peildatum;
 }
 
-export function bepaalLopendeTermijn(melding: TermijnenVanMelding, peildatum: Kalenderdatum): LopendeTermijn {
+/** Met de signaalgrenzen van de gemeente zoals die op de peildatum gelden (R-077). */
+export function bepaalLopendeTermijn(
+  melding: TermijnenVanMelding,
+  peildatum: Kalenderdatum,
+  grenzen: readonly Signaalgrensrij[],
+): LopendeTermijn {
   if (looptBeslistermijn(melding, peildatum)) {
     const termijn = bepaalBeslistermijn(melding.aanvraagdatum);
-    const { status, resterendeDagen } = bepaalTermijnstatusBeslistermijn(termijn.einddatum, peildatum);
+    const { status, resterendeDagen } = bepaalTermijnstatusBeslistermijn(
+      termijn.einddatum,
+      peildatum,
+      grensOp(grenzen, 'wmo-beslissen', peildatum),
+    );
     return {
       regel: 'R-027',
       termijn: 'beslistermijn',
@@ -60,7 +70,12 @@ export function bepaalLopendeTermijn(melding: TermijnenVanMelding, peildatum: Ka
     };
   }
   const termijn = bepaalOnderzoekstermijn(melding.meldingsdatum);
-  const { status, resterendeDagen } = bepaalTermijnstatus(termijn.einddatum, peildatum, melding.onderzoekUitgevoerdOp);
+  const { status, resterendeDagen } = bepaalTermijnstatus(
+    termijn.einddatum,
+    peildatum,
+    grensOp(grenzen, 'wmo-onderzoek', peildatum),
+    melding.onderzoekUitgevoerdOp,
+  );
   return {
     regel: 'R-027',
     termijn: 'onderzoekstermijn',

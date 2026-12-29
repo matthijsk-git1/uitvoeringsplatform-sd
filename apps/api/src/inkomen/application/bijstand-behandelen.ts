@@ -105,11 +105,12 @@ export class BijstandBehandelen {
       const vandaag = dagInNederland(this.nu());
       const aanvragen = await opslag.aanvragenBij(consulent.id);
       const aanvullingen = await opslag.aanvullingen(aanvragen.map((a) => a.id));
+      const grenzen = await opslag.signaalgrenzen();
       const regels: BijstandswerkRegel[] = [];
       for (const aanvraag of aanvragen) {
         const aanvulling = aanvullingen.get(aanvraag.id);
         const voortgang = await voortgangVan(opslag, aanvraag, aanvulling, consulent.gemeente, vandaag);
-        regels.push(regelVan(aanvraag, await opslag.feiten(aanvraag.id), aanvulling, voortgang, vandaag));
+        regels.push(regelVan(aanvraag, await opslag.feiten(aanvraag.id), aanvulling, voortgang, vandaag, grenzen));
       }
       regels.sort((a, b) => Number(isKlaar(a)) - Number(isKlaar(b)) || opBeslisdatum(a, b));
       for (const { id } of regels) {
@@ -128,7 +129,7 @@ export class BijstandBehandelen {
       const vandaag = dagInNederland(this.nu());
       const voortgang = await voortgangVan(opslag, aanvraag, aanvulling, consulent.gemeente, vandaag);
       const zaak: BijstandszaakVoorDeConsulent = {
-        ...regelVan(aanvraag, feiten, aanvulling, voortgang, vandaag),
+        ...regelVan(aanvraag, feiten, aanvulling, voortgang, vandaag, await opslag.signaalgrenzen()),
         geslotenOp: aanvraag.geslotenOp,
         inwoner: await inwonerVan(opslag, aanvraag),
         antwoorden: antwoordenUit(feiten),

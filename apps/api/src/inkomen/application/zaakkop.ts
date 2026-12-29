@@ -55,7 +55,8 @@ export async function bijstandszaakkopVan(
 ): Promise<Bijstandszaakkop> {
   const aanvulling = await leesAanvulling(opslag, aanvraag.id);
   const voortgang = await voortgangVan(opslag, aanvraag, aanvulling, gemeente, vandaag);
-  const regel = regelVan(aanvraag, await opslag.feiten(aanvraag.id), aanvulling, voortgang, vandaag);
+  const feiten = await opslag.feiten(aanvraag.id);
+  const regel = regelVan(aanvraag, feiten, aanvulling, voortgang, vandaag, await opslag.signaalgrenzen());
   return {
     inwoner: { naam: (await inwonerVan(opslag, aanvraag)).naam },
     beslissing: regel.beslissing,

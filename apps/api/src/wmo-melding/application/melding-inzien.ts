@@ -158,7 +158,7 @@ export class MeldingInzien {
     });
 
     if (!toegestaan) throw new MeldingNietGevonden();
-    const regel = regelVoor(melding, peildatum);
+    const regel = regelVoor(melding, peildatum, await this.lezer.signaalgrenzen(medewerker.gemeente));
     const eindeOnderzoek = eindeOnderzoekstermijn(regel.meldingsdatum);
     const inhoud = await this.inhoud.inhoud(medewerker.gemeente, id);
     const { hulpvraag, eersteVerstrekking, taken, documenttijden } = inhoud;

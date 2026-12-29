@@ -10,7 +10,7 @@ describe('R-027 de lopende termijn van een melding', () => {
   const M1 = { meldingsdatum: d('2027-01-11'), onderzoekUitgevoerdOp: d('2027-02-01'), aanvraagdatum: d('2027-02-08') };
 
   it('met een aanvraag loopt de beslistermijn, ook als het onderzoek is uitgevoerd (GC-142)', () => {
-    expect(bepaalLopendeTermijn(M1, d('2027-02-09'))).toEqual({
+    expect(bepaalLopendeTermijn(M1, d('2027-02-09'), [])).toEqual({
       regel: 'R-027',
       termijn: 'beslistermijn',
       einddatum: '2027-02-22',
@@ -24,7 +24,7 @@ describe('R-027 de lopende termijn van een melding', () => {
   it('zonder aanvraag en zonder verslag loopt de onderzoekstermijn (R-002) (GC-142)', () => {
     const m2 = { meldingsdatum: d('2027-01-18'), onderzoekUitgevoerdOp: null, aanvraagdatum: null };
 
-    expect(bepaalLopendeTermijn(m2, d('2027-02-09'))).toMatchObject({
+    expect(bepaalLopendeTermijn(m2, d('2027-02-09'), [])).toMatchObject({
       termijn: 'onderzoekstermijn',
       einddatum: '2027-03-01',
       status: 'ruim',
@@ -35,16 +35,16 @@ describe('R-027 de lopende termijn van een melding', () => {
   it('GC-142 en GC-157: zonder aanvraag en met een verstrekt verslag is het onderzoek uitgevoerd', () => {
     const m3 = { meldingsdatum: d('2027-01-11'), onderzoekUitgevoerdOp: d('2027-02-02'), aanvraagdatum: null };
 
-    expect(bepaalLopendeTermijn(m3, d('2027-02-09'))).toMatchObject({
+    expect(bepaalLopendeTermijn(m3, d('2027-02-09'), [])).toMatchObject({
       termijn: 'onderzoekstermijn',
       status: 'onderzoek uitgevoerd',
       resterendeDagen: null,
     });
-    expect(bepaalLopendeTermijn(m3, d('2027-03-08')).status).toBe('onderzoek uitgevoerd');
+    expect(bepaalLopendeTermijn(m3, d('2027-03-08'), []).status).toBe('onderzoek uitgevoerd');
   });
 
   it('vijf dagen voor het einde van de beslistermijn is het let op, niet ruim zoals bij R-002 (GC-143)', () => {
-    expect(bepaalLopendeTermijn(M1, d('2027-02-17'))).toMatchObject({
+    expect(bepaalLopendeTermijn(M1, d('2027-02-17'), [])).toMatchObject({
       termijn: 'beslistermijn',
       einddatum: '2027-02-22',
       status: 'let op',
@@ -55,23 +55,23 @@ describe('R-027 de lopende termijn van een melding', () => {
   it('een aanvraag na een te laat onderzoek: de beslistermijn loopt, de verstreken onderzoekstermijn niet meer (GC-132)', () => {
     const laat = { meldingsdatum: d('2027-01-11'), onderzoekUitgevoerdOp: null, aanvraagdatum: d('2027-02-23') };
 
-    expect(bepaalLopendeTermijn(laat, d('2027-02-22'))).toMatchObject({
+    expect(bepaalLopendeTermijn(laat, d('2027-02-22'), [])).toMatchObject({
       termijn: 'onderzoekstermijn',
       status: 'vandaag',
     });
-    expect(bepaalLopendeTermijn(laat, d('2027-02-23'))).toMatchObject({
+    expect(bepaalLopendeTermijn(laat, d('2027-02-23'), [])).toMatchObject({
       termijn: 'beslistermijn',
       einddatum: '2027-03-09',
       status: 'ruim',
     });
     // Het verslag komt daarna alsnog: het einde van de beslistermijn blijft staan.
-    expect(bepaalLopendeTermijn({ ...laat, onderzoekUitgevoerdOp: d('2027-03-02') }, d('2027-03-03')).einddatum).toBe(
-      '2027-03-09',
-    );
+    expect(
+      bepaalLopendeTermijn({ ...laat, onderzoekUitgevoerdOp: d('2027-03-02') }, d('2027-03-03'), []).einddatum,
+    ).toBe('2027-03-09');
   });
 
   it('op een peildatum vóór de aanvraagdatum loopt nog de onderzoekstermijn (ADR-0015)', () => {
-    expect(bepaalLopendeTermijn(M1, d('2027-02-05'))).toMatchObject({
+    expect(bepaalLopendeTermijn(M1, d('2027-02-05'), [])).toMatchObject({
       termijn: 'onderzoekstermijn',
       status: 'onderzoek uitgevoerd',
     });
@@ -86,7 +86,7 @@ describe('R-027 de lopende termijn van een melding', () => {
     ].map((m) => ({
       id: m.id,
       meldingsdatum: m.meldingsdatum,
-      einddatum: bepaalLopendeTermijn(m, peildatum).einddatum,
+      einddatum: bepaalLopendeTermijn(m, peildatum, []).einddatum,
     }));
 
     expect(sorteerWerkvoorraad(regels).map((r) => r.id)).toEqual(['M-1', 'M-2']);

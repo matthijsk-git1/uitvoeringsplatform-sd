@@ -1,3 +1,4 @@
+import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { Aanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import type { Rol } from '../../autorisatie/domain/rol-doel.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
@@ -330,6 +331,8 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   aanbiedersVoor(voorziening: string): Promise<readonly AanbiederMetProduct[]>;
   /** Namens wie de gemeente over jeugdhulp besluit, los van de Wmo (B-007 art. 10:3 en 10:10; AUD-030); null wat niet is ingesteld. */
   ondertekening(): Promise<Ondertekening>;
+  /** Wat de gemeente over haar signaalgrenzen vastlegde (R-077 van wmo-melding), voor de termijnstatus. */
+  signaalgrenzen(): Promise<Signaalgrensrij[]>;
   besluitstukken(aanvraag: string): Promise<Besluitstukken>;
   /** Hoogstens één per aanvraag, en alleen zolang er geen besluit is vastgesteld. */
   voegIntrekkingToe(intrekking: NieuweJeugdintrekking): Promise<void>;

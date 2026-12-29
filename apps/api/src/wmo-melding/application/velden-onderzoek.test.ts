@@ -56,6 +56,7 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     } as MeldingGegevens;
     const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
     const lezer = {
+      signaalgrenzen: async () => [],
       toegewezenAan: async () => [melding],
       haal: async (_g: GemeenteId, id: string) => (id === 'M-1' ? melding : undefined),
       bijTeams: async () => [melding],
@@ -108,6 +109,7 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     const terug = await new WerkvoorraadBekijken(
       {
         ...lezer,
+        signaalgrenzen: async () => [],
         toegewezenAan: async () => [
           { ...melding, openTaken: ['besluit teruggestuurd'], reden: 'privé' } as MeldingGegevens,
         ],

@@ -334,7 +334,12 @@ describe('lock bezet: MeldingBezet met één auditregel `... bezet` (ADR-0033, a
     const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
     const nieuw = { ...M1, status: 'nieuw' as const };
     const oppakken = new MeldingOppakken(
-      { toegewezenAan: async () => [nieuw], haal: async () => nieuw, bijTeams: async () => [nieuw] },
+      {
+        signaalgrenzen: async () => [],
+        toegewezenAan: async () => [nieuw],
+        haal: async () => nieuw,
+        bijTeams: async () => [nieuw],
+      },
       {
         wijzigStatus: async () => {
           throw new MeldingBezet();

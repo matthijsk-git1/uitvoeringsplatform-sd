@@ -17,6 +17,7 @@ function opzet(meldingen: MeldingGegevens[], opties: { gelijktijdigGewijzigd?: b
   const alle = meldingen.map((m) => ({ ...m }));
   const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   const lezer = {
+    signaalgrenzen: async () => [],
     toegewezenAan: async (_gemeente: GemeenteId, consulent: string) =>
       alle.filter((m) => m.toegewezenAan === consulent),
     haal: async (_gemeente: GemeenteId, id: string) => alle.find((m) => m.id === id),

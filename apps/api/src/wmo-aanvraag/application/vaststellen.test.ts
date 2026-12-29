@@ -378,7 +378,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
       onderzoekUitgevoerdOp: kalenderdatum('2027-02-01'),
       aanvraagdatum: kalenderdatum('2027-02-08'),
     };
-    expect(bepaalLopendeTermijn(m1, kalenderdatum('2027-02-23'))).toMatchObject({
+    expect(bepaalLopendeTermijn(m1, kalenderdatum('2027-02-23'), [])).toMatchObject({
       termijn: 'beslistermijn',
       einddatum: '2027-02-22',
       status: 'verstreken',

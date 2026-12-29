@@ -47,6 +47,9 @@ export interface Schema {
   ondertekening: OndertekeningTabel;
   ondertekening_wijziging: OndertekeningWijzigingView;
   aangeboden_ondertekening: AangebodenOndertekeningView;
+  signaalgrens: SignaalgrensTabel;
+  signaalgrens_wijziging: SignaalgrensWijzigingView;
+  lopende_termijn: LopendeTermijnView;
   voorziening: VoorzieningTabel;
   aanvraag: AanvraagTabel;
   conceptbeschikking: ConceptbeschikkingTabel;
@@ -1448,6 +1451,42 @@ export interface AangebodenOndertekeningView {
   domein: ColumnType<string, never, never>;
   functie: ColumnType<string | null, never, never>;
   mandaatbesluit: ColumnType<string | null, never, never>;
+  aantal: ColumnType<number, never, never>;
+}
+
+/** Vanaf hoeveel dagen een termijn op `let op` staat, met een ingangsdag (R-077, migratie 0121). Alleen toevoegen. */
+export interface SignaalgrensTabel {
+  /** bigint identity; geen invoer. De volgorde van vastleggen. */
+  id: ColumnType<string, never, never>;
+  termijn: ColumnType<string, string, never>;
+  /** Kalenderdatum JJJJ-MM-DD in Nederlandse tijd; zonder waarde vandaag. */
+  geldt_van: ColumnType<string, string | undefined, never>;
+  /** Leeg haalt weg wat er op die dag zou ingaan. */
+  dagen: ColumnType<number | null, number | null, never>;
+  vastgelegd_op: ColumnType<Date, never, never>;
+}
+
+/** Een signaalgrens met wie haar vastlegde (migratie 0121). Alleen voor het beheer. */
+export interface SignaalgrensWijzigingView {
+  id: ColumnType<string, never, never>;
+  termijn: ColumnType<string, never, never>;
+  geldt_van: ColumnType<string, never, never>;
+  dagen: ColumnType<number | null, never, never>;
+  tijdstip: ColumnType<Date | null, never, never>;
+  actor: ColumnType<string | null, never, never>;
+  actortype: ColumnType<string | null, never, never>;
+}
+
+/** Hoeveel zaken er per termijn en begindag lopen, zonder zaken (migratie 0121). Alleen voor het beheer. */
+export interface LopendeTermijnView {
+  termijn: ColumnType<string, never, never>;
+  /** Kalenderdatum: de meldingsdatum, de aanvraagdatum of de datum van ontvangst. */
+  begindag: ColumnType<string, never, never>;
+  /** Alleen bij Inkomen, als de gemeente om stukken vroeg. */
+  gevraagd_op: ColumnType<string | null, never, never>;
+  uiterlijk: ColumnType<string | null, never, never>;
+  /** De dag waarop alles er was; leeg als er nog iets ontbreekt. */
+  aangevuld_op: ColumnType<string | null, never, never>;
   aantal: ColumnType<number, never, never>;
 }
 

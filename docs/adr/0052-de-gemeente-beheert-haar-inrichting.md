@@ -265,7 +265,7 @@ C. De beheerder leest de lopende zaken zelf. Dat geeft meer inzage dan nodig (AV
 Optie B [P].
 
 - Een nieuwe tabel `signaalgrens` die alleen groeit, zoals `ondertekening`: welke termijn, hoeveel dagen en vanaf welke dag. Per ingangsdag telt de laatst vastgelegde rij; een
-  rij `ingetrokken` haalt weg wat er op die dag zou ingaan. Zonder rij gelden de getallen van nu.
+  rij zonder aantal haalt weg wat er op die dag zou ingaan. Zonder rij gelden de getallen van nu.
 - De regel, de getallen zonder instelling en de laagste en hoogste aantallen staan op één plek: `signaalgrens/domain/signaalgrens.ts`. Elk domein rekent zelf zijn status uit en
   krijgt de grens daarvandaan. De database bewaakt de laagste en hoogste aantallen ook.
 - `teambeheer_<gemeente>` leest en voegt toe. De rol van de toepassing en die van Inkomen lezen alleen. In de toepassing mag alleen de rol `beheerder` dit, met het doel
@@ -280,4 +280,4 @@ Optie B [P].
 - Negatief: de beheerder ziet in de aantallen hoeveel zaken er lopen. Bij heel weinig zaken zegt dat iets.
 - Negatief: de laagste en hoogste aantallen staan in de code en in de database. Een test houdt ze gelijk.
 - Na een herstel staan de signaalgrenzen zoals in de back-up, zoals elke inrichting (ADR-0051).
-- Omkeerbaarheid: goed. Down gooit de instellingen weg, en dan gelden de getallen van nu weer; het weigert als een gemeente iets instelde.
+- Omkeerbaarheid: goed. Down gooit de tabel weg, en dan gelden overal de getallen van nu. Het weigert als er bij een gemeente iets anders geldt of gepland staat.

@@ -81,6 +81,7 @@ function routes(opslag: GeheugenVerslagopslag, nu: string) {
 function meldingInzien(opslag: GeheugenVerslagopslag, peildatum: string) {
   return new MeldingInzien(
     {
+      signaalgrenzen: async () => [],
       toegewezenAan: async () => opslag.meldingen,
       haal: async (_g, id) => opslag.meldingen.find((m) => m.id === id),
       bijTeams: async () => opslag.meldingen,

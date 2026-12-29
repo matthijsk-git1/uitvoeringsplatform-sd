@@ -70,7 +70,8 @@ const DOEL: Doel = 'termijnen bewaken';
  */
 function afgerondMetOpenTaak(melding: MeldingGegevens, peildatum: Kalenderdatum): WerkvoorraadRegel {
   return {
-    ...regelVoor(melding, peildatum),
+    // De signaalgrens doet er niet toe: de termijnstatus valt hieronder weg.
+    ...regelVoor(melding, peildatum, []),
     einddatum: null,
     termijnstatus: null,
     resterendeDagen: null,
@@ -109,9 +110,12 @@ export class TeamwerkvoorraadBekijken {
     const meldingen = (await this.lezer.bijTeams(teamleider.gemeente, teams)).filter(
       (melding) => teams.includes(melding.team) && inTeamwerkvoorraad(melding.status, melding.openTaak === true),
     );
+    const grenzen = await this.lezer.signaalgrenzen(teamleider.gemeente);
     const regels = sorteer(
       meldingen.map((melding): TeamwerkvoorraadRegel => ({
-        ...(melding.status === 'afgerond' ? afgerondMetOpenTaak(melding, peildatum) : regelVoor(melding, peildatum)),
+        ...(melding.status === 'afgerond'
+          ? afgerondMetOpenTaak(melding, peildatum)
+          : regelVoor(melding, peildatum, grenzen)),
         team: melding.team,
         toegewezenAan: melding.toegewezenAan,
         wachtOp: wachtOpBij(melding),

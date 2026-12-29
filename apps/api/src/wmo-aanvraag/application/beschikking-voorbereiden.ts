@@ -245,7 +245,11 @@ export class BeschikkingVoorbereiden {
       const aanvraag = await opslag.aanvraagBij(melding);
       const zaakkop = zaakkopVan(
         gegevens,
-        { eersteVerstrekking: gegevens.eersteVerstrekking ?? null, aanvraagdatum: aanvraag?.aanvraagdatum ?? null },
+        {
+          eersteVerstrekking: gegevens.eersteVerstrekking ?? null,
+          aanvraagdatum: aanvraag?.aanvraagdatum ?? null,
+          signaalgrenzen: await opslag.signaalgrenzen(),
+        },
         peildatum,
       );
       if (aanvraag === undefined) {

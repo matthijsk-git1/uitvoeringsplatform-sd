@@ -18,6 +18,8 @@ import type { Beheerder } from './application/poorten.js';
 import { BeheerGeweigerd, NietGevonden } from './application/beheerhandeling.js';
 import { OndertekeningBeheren } from './application/ondertekening-beheren.js';
 import { TeamsBeheren } from './application/teams-beheren.js';
+import type { Beleidswens } from '../inkomen/domain/beleid.js';
+import { BeleidBeheren } from './application/beleid-beheren.js';
 import { ControlesBeheren } from './application/controles-beheren.js';
 import { VoorstellenGoedkeuren } from './application/voorstellen-goedkeuren.js';
 import { SignaalgrenzenBeheren } from './application/signaalgrenzen-beheren.js';
@@ -934,6 +936,132 @@ describe('voorstellen en goedkeuren, als teambeheer_<gemeente> (R-079, ADR-0052)
     const { open } = await goedkeuren().bekijken(buur);
     expect(open.filter((v) => v.door.id === BRAM.id)).toEqual([]);
     await controles().trekVoorstelIn(BRAM, nummer);
+  });
+});
+
+describe('nieuw beleid voor bijzondere bijstand, als teambeheer_<gemeente> (R-080, ADR-0052)', () => {
+  // Zonder een team voor bijzondere bijstand heeft een gemeente geen beleid. Wat hier stond, komt na afloop terug.
+  let inkomensteam: string | null = null;
+  beforeAll(async () => {
+    const rij = await vd.selectFrom('gemeente_instelling').select('inkomensteam').executeTakeFirstOrThrow();
+    inkomensteam = rij.inkomensteam;
+    const team = { id: 'inkomen', naam: 'Team Inkomen', domein: 'inkomen' as const };
+    await vd
+      .insertInto('team')
+      .values(team)
+      .onConflict((c) => c.doNothing())
+      .execute();
+    if (inkomensteam === null) await vd.updateTable('gemeente_instelling').set({ inkomensteam: team.id }).execute();
+  });
+  afterAll(() => vd.updateTable('gemeente_instelling').set({ inkomensteam }).execute());
+
+  const nu = () => new Date().toISOString();
+  const beleid = () => new BeleidBeheren(new BeheerOpslag(databases), nu);
+  const goedkeuren = () => new VoorstellenGoedkeuren(new BeheerOpslag(databases), nu);
+  const GIJS: Beheerder = { ...BRAM, id: id('u-gijs'), rollen: ['goedkeurder'] };
+  const WAAROM = 'Synthetisch: een proef.';
+  // Eén maand, ver genoeg vooruit: een ander heeft daar geen aanvragen. Zo blijft ook het beleid van andere tests staan.
+  const straks = () => {
+    const [jaar, maand] = [2100 + randomInt(7000), randomInt(12)];
+    const dag = (d: Date) => d.toISOString().slice(0, 10) as Kalenderdatum;
+    return {
+      ingangsdag: dag(new Date(Date.UTC(jaar, maand, 1))),
+      laatsteDag: dag(new Date(Date.UTC(jaar, maand + 1, 0))),
+    };
+  };
+  const eenWens = (): Beleidswens => {
+    const { ingangsdag, laatsteDag } = straks();
+    return {
+      vrijgesteldPercentage: 11_000,
+      draagkrachtpercentage: 3000,
+      draagkrachtperiode: 12,
+      drempelbedragToepassen: false,
+      eigenDrempelbedrag: null,
+      aanvraagtermijn: 6,
+      bron: `Beleidsregels ${run} (synthetisch)`,
+      ingangsdag,
+      laatsteDag,
+    };
+  };
+  const stand = async () => {
+    const { beleid: van } = await beleid().bekijken(BRAM);
+    if (van === null) throw new Error('Geen beleid');
+    return van;
+  };
+  const stelVoor = async (wie: Beheerder, wens: Beleidswens) => {
+    const { voorstel } = await beleid().stelVoor(wie, { beleid: wens, versie: (await stand()).versie, waarom: WAAROM });
+    if (voorstel === null) throw new Error('Geen voorstel');
+    return voorstel.nummer;
+  };
+
+  it('van voorstel tot nieuw beleid: pas na goedkeuren staan de zes rijen er, met beide namen in de geschiedenis en de audit', async () => {
+    const wie: Beheerder = { ...BRAM, id: id('u-beleid') };
+    const wens = eenWens();
+    const eerst = await stand();
+    const nummer = await stelVoor(wie, wens);
+    expect(await stand()).toMatchObject({ versie: eerst.versie, perioden: eerst.perioden });
+    const { open } = await goedkeuren().bekijken(GIJS);
+    expect(open.find((v) => v.nummer === nummer)).toMatchObject({ soort: 'beleid', waarom: WAAROM, eigen: false });
+    await expect(goedkeuren().keurGoed({ ...wie, rollen: ['beheerder', 'goedkeurder'] }, nummer)).rejects.toEqual(
+      new BeheerGeweigerd('eigen voorstel'),
+    );
+    expect(await goedkeuren().keurGoed(GIJS, nummer)).toMatchObject({ soort: 'beleid', status: 'goedgekeurd' });
+
+    const daarna = await stand();
+    expect(daarna.versie).toBeGreaterThan(eerst.versie);
+    expect(daarna.perioden.find((p) => p.vanaf === wens.ingangsdag)?.beleid).toMatchObject({
+      vrijgesteldPercentage: 11_000,
+      draagkrachtpercentage: 3000,
+      aanvraagtermijn: 6,
+    });
+    expect(daarna.wijzigingen[0]).toMatchObject({
+      ingangsdag: wens.ingangsdag,
+      bron: wens.bron,
+      door: { id: GIJS.id },
+      voorstel: { door: { id: wie.id, naam: null }, waarom: WAAROM },
+    });
+    const audit = await vd
+      .selectFrom('audit')
+      .select(['actor', 'handeling', 'objecttype'])
+      .distinct()
+      .where('actor', 'in', [wie.id, GIJS.id])
+      .where('objecttype', '=', 'parameter')
+      .where('handeling', '=', 'toevoegen')
+      .execute();
+    expect(audit).toEqual([{ actor: GIJS.id, handeling: 'toevoegen', objecttype: 'parameter' }]);
+  });
+
+  it('twee goedkeurders tegelijk: het beleid komt er één keer (LES-0015)', async () => {
+    const wens = eenWens();
+    const nummer = await stelVoor(BRAM, wens);
+    const uitkomsten = await Promise.allSettled([
+      goedkeuren().keurGoed(GIJS, nummer),
+      goedkeuren().keurGoed({ ...GIJS, id: id('u-greet') }, nummer),
+    ]);
+    expect(uitkomsten.flatMap((u) => (u.status === 'rejected' ? [u.reason as unknown] : []))).toEqual([
+      new BeheerGeweigerd('al afgehandeld'),
+    ]);
+    const rijen = await vd
+      .selectFrom('parameter')
+      .select('naam')
+      .where('voorstel', '=', String(nummer))
+      .where('naam', '=', 'draagkrachtpercentage')
+      .execute();
+    expect(rijen).toHaveLength(1);
+  });
+
+  it('twee beheerders tegelijk: hoogstens één open voorstel over het beleid', async () => {
+    const { versie } = await stand();
+    const uitkomsten = await Promise.allSettled(
+      ['u-een', 'u-twee'].map((naam) =>
+        beleid().stelVoor({ ...BRAM, id: id(naam) }, { beleid: eenWens(), versie, waarom: WAAROM }),
+      ),
+    );
+    expect(uitkomsten.flatMap((u) => (u.status === 'rejected' ? [u.reason as unknown] : []))).toEqual([
+      new BeheerGeweigerd('al een voorstel'),
+    ]);
+    const nummer = (await stand()).voorstel?.nummer ?? 0;
+    expect((await beleid().trekVoorstelIn(BRAM, nummer)).voorstel?.status).toBe('ingetrokken');
   });
 });
 

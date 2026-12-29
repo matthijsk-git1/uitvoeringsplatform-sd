@@ -124,8 +124,8 @@ for tabel in $(tabellen); do
   for kolom in $(sql_proef "select attname from pg_attribute where attrelid = '$tabel'::regclass and attnum > 0 and not attisdropped"); do
     # Een product en een eerste verdeelregel uit het bestand gelden vanaf het begin: ze hebben geen ingangsdag (R-075 en R-076).
     case "$tabel.$kolom" in voorziening_product.geldt_van | jeugdproduct.geldt_van | verdeelregel.geldt_van) continue ;; esac
-    # Een voorstel hoort bij een beheerder en een goedkeurder (R-079); het bestand heeft er geen nodig.
-    [ "$tabel.$kolom" = controle.voorstel ] && continue
+    # Een voorstel hoort bij een beheerder en een goedkeurder (R-079 en R-080); het bestand heeft er geen nodig.
+    case "$tabel.$kolom" in controle.voorstel | parameter.voorstel) continue ;; esac
     if [ "$(sql_proef "select count(\"$kolom\") > 0 from $tabel")" != t ]; then ontbreekt="$ontbreekt $tabel.$kolom"; fi
   done
 done
@@ -158,6 +158,8 @@ geval "de eerste versie van de verdeelregel staat er nog" "$(sql_proef "select c
 echo "Wat de gemeente zelf beheert:"
 sql_proef "insert into ondertekening (domein, functie, mandaatbesluit) values ('wmo', 'afdelingsmanager Zorg', 'Mandaatbesluit van de gemeente')"
 sql_proef "insert into signaalgrens (termijn, dagen) values ('wmo-beslissen', 8)"
+sql_proef "insert into parameter (naam, niveau, eenheid, waarde, geldt_van, geldt_tot_en_met, bron)
+  values ('draagkrachtpercentage', 'gemeente', 'honderdste procent', 3000, '2027-03-01', '2027-12-31', 'Nieuw beleid van de gemeente (synthetisch)')"
 sql_proef "insert into voorziening_product (voorziening, aanbieder, categorie, code, geldt_van)
   select voorziening, aanbieder, categorie, 'PH02', (now() at time zone 'Europe/Amsterdam')::date from voorziening_product
   where voorziening = 'hulp-bij-het-huishouden'"
@@ -180,7 +182,8 @@ bevat "het verslag noemt het team voor nieuwe zaken" 'blijft staan: gemeente_ins
 bevat "het verslag noemt de verdeelregel" 'blijft staan: verdeelregel team standaard: soort "wijk", in het bestand "caseload"'
 bevat "het verslag noemt de signaalgrens" 'blijft staan: signaalgrens wmo-beslissen: dagen 8, in het bestand 7'
 bevat "het verslag noemt de controle" 'blijft staan: controle toets: '
-bevat "acht verschillen" "van de gemeente zelf 8"
+bevat "het verslag noemt het beleid voor bijzondere bijstand (R-080)" 'blijft staan: parameter draagkrachtpercentage/2027-01-01: waarde 3000, in het bestand 4000'
+bevat "negen verschillen" "van de gemeente zelf 9"
 geval "wat de gemeente zelf beheert, blijft staan" "$(alles)" "$daarna"
 richt_in 0 polderveen "$map/later.json" --ook-wat-de-gemeente-beheert
 bevat "de proef met de vlag voor een noodgeval" "zou toevoegen ondertekening wmo: "
@@ -195,6 +198,8 @@ geval "met de vlag verdeelt het team vanaf vandaag zoals in het bestand" \
   "$(sql_proef "select soort || ' ' || versie || ' ' || (geldt_van = (now() at time zone 'Europe/Amsterdam')::date) from verdeelregel where team = 'standaard' order by versie desc limit 1")" "caseload 3 true"
 geval "met de vlag geldt vanaf vandaag de signaalgrens uit het bestand; wat er stond, staat er nog" \
   "$(sql_proef "select string_agg(dagen::text, ' ' order by id) from signaalgrens where termijn = 'wmo-beslissen'")" "7 8 7"
+geval "met de vlag geldt het beleid uit het bestand weer; wat er stond, staat er nog" \
+  "$(sql_proef "select string_agg(waarde::text, ' ' order by id) from parameter where naam = 'draagkrachtpercentage'")" "4000 3000 4000"
 geval "met de vlag staat de toets vanaf vandaag uit, zoals in het bestand; dat hij aanstond, staat er nog" \
   "$(sql_proef "select string_agg(aan::text, ' ' order by id) from controle where controle = 'toets'")" "true false"
 richt_in 0 polderveen "$map/later.json" --voer-uit
@@ -231,7 +236,7 @@ normen 0 "$map/correctie.json" --voer-uit
 bevat "een correctie noemt wat er tot nu toe gold" "€ 1.449,05, bron B-076; vervangt 2027-01-01 tot en met 2027-06-30: € 1.448,05"
 geval "het oude bedrag staat er nog, en elke rij heeft een auditregel" \
   "$(sql_proef "select string_agg(waarde::text, ' ' order by id) || ' ' || (select count(*) from audit where objecttype = 'parameter') from parameter where naam = 'norm alleenstaande'")" \
-  "144805 144905 9"
+  "144805 144905 11"
 richt_in 2 polderveen "$(bestand_met drempel "b.instelling.inkomen.beleid.push({ ...b.instelling.inkomen.beleid[0], naam: 'drempelbedrag' })")" --voer-uit
 bevat "een gemeente vult geen landelijk bedrag in" "drempelbedrag is van niveau landelijk, niet gemeente"
 

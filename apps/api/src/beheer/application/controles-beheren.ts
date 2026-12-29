@@ -17,24 +17,46 @@ import {
   magControleAan,
   magControleAanzetten,
 } from '../domain/controle-wijzigen.js';
+import {
+  hoeIntrekken,
+  magDirectIntrekken,
+  magIntrekken,
+  magVoorstellen,
+  toetsReden,
+  type Voorstelgevolgen,
+  voorstelgevolgen,
+  type Voorstelwens,
+  vraagtGoedkeuring,
+} from '../domain/voorstel.js';
 import { auditregel, eisBeheerder, type Voorwerp, wijzigAlsBeheerder } from './beheerhandeling.js';
-import type { Beheerder, Beheertransacties, Controlewijziging } from './poorten.js';
+import type { Beheerder, Beheeropslag, Beheertransacties, Controlewijziging, Voorstelrij } from './poorten.js';
+import { type Voorstelbeeld, voorstelbeeld } from './voorstelbeeld.js';
+import { vergrendeldVoorstel } from './voorstellen-goedkeuren.js';
 
-// R-078 De beheerder ziet welke controles er aan staan en zet er een aan, met een ingangsdag (ADR-0052, aanvulling 2026-12-29, deel 3). Alleen de rol
-// `beheerder` met het doel `inrichting beheren`; zonder die rol 403 zonder auditregel. Uitzetten en intrekken kan hier niet: dat vraagt een tweede
-// persoon, en de database weigert het ook. Een wijziging is een nieuwe rij: de trigger schrijft de geschiedenis en de auditregel.
+// R-078 De beheerder ziet welke controles er aan staan en zet er een aan, met een ingangsdag (ADR-0052, aanvulling 2026-12-29, deel 3 en 4). Alleen de rol
+// `beheerder` met het doel `inrichting beheren`; zonder die rol 403 zonder auditregel. Een wijziging is een nieuwe rij: de trigger schrijft de
+// geschiedenis en de auditregel. Maakt een wijziging een controle losser, dan doet de beheerder een voorstel (R-079): er verandert pas iets als een
+// ander het goedkeurt (`voorstellen-goedkeuren.ts`). De database weigert het anders ook.
 
 const DOEL: Doel = 'inrichting beheren';
 const AANZETTEN = 'controle aanzetten';
+const VOORSTELLEN = 'voorstellen';
+
+/** Een geplande stand, met hoe ze weg kan: `direct`, met een `voorstel`, of null als dat niets verandert (R-079). */
+export interface Geplandestand extends GeplandeControle {
+  readonly intrekken: 'direct' | 'voorstel' | null;
+}
 
 export interface Controlestand {
   readonly controle: Controle;
   /** Of de controle vandaag aan staat. */
   readonly aan: boolean;
   /** Wat er nog ingaat, de vroegste eerst. */
-  readonly gepland: readonly GeplandeControle[];
+  readonly gepland: readonly Geplandestand[];
   /** Het nummer van de laatste vastlegging; een wijziging stuurt het mee, zodat niemand ongemerkt de keuze van een ander overschrijft. */
   readonly versie: number;
+  /** Het laatste voorstel over deze controle en wat ermee gebeurde, of null (R-079). */
+  readonly voorstel: Voorstelbeeld | null;
 }
 
 export interface Controleoverzicht extends Controlestand {
@@ -50,25 +72,37 @@ export interface Controles {
 
 /** Vaste velden van het antwoord (BE-I1): bij de gevolgen een aantal, geen zaken. */
 export const CONTROLE_VELDEN = {
-  controle: ['controle', 'aan', 'gepland', 'versie', 'wijzigingen', 'meer'],
-  gepland: ['ingangsdag', 'aan'],
-  wijziging: ['tijdstip', 'door', 'soort', 'aan', 'ingangsdag'],
+  controle: ['controle', 'aan', 'gepland', 'versie', 'voorstel', 'wijzigingen', 'meer'],
+  gepland: ['ingangsdag', 'aan', 'intrekken'],
+  wijziging: ['tijdstip', 'door', 'soort', 'aan', 'ingangsdag', 'voorstel'],
   gevolgen: ['vervalt'],
 } as const satisfies {
   readonly controle: readonly (keyof Controleoverzicht)[];
-  readonly gepland: readonly (keyof GeplandeControle)[];
+  readonly gepland: readonly (keyof Geplandestand)[];
   readonly wijziging: readonly (keyof Controlewijziging)[];
   readonly gevolgen: readonly (keyof Controlegevolgen)[];
 };
 
 const voorwerp = (controle: Controle): Voorwerp => ({ objecttype: 'controle', objectId: controle, doel: DOEL });
 
-const standUit = (controle: Controle, rijen: readonly Controlerij[], vandaag: Kalenderdatum): Controlestand => ({
+const alsStand = (
+  controle: Controle,
+  rijen: readonly Controlerij[],
+  laatste: Voorstelrij | null,
+  vandaag: Kalenderdatum,
+): Controlestand => ({
   controle,
   aan: staatAan(rijen, controle, vandaag),
-  gepland: geplandeControles(rijen, controle, vandaag),
+  gepland: geplandeControles(rijen, controle, vandaag).map((g) => ({
+    ...g,
+    intrekken: hoeIntrekken(rijen, controle, g.ingangsdag, vandaag),
+  })),
   versie: laatsteNummer(rijen, controle),
+  voorstel: laatste && voorstelbeeld(laatste, rijen, vandaag),
 });
+
+const standUit = async (opslag: Beheeropslag, controle: Controle, vandaag: Kalenderdatum): Promise<Controlestand> =>
+  alsStand(controle, await opslag.controles(), await opslag.laatsteVoorstel(controle), vandaag);
 
 export class ControlesBeheren {
   constructor(
@@ -88,7 +122,7 @@ export class ControlesBeheren {
         await opslag.schrijfAudit(auditregel(beheerder, 'raadplegen', voorwerp(controle)));
         await opslag.schrijfAudit(auditregel(beheerder, 'geschiedenis raadplegen', voorwerp(controle)));
         controles.push({
-          ...standUit(controle, rijen, this.vandaag()),
+          ...alsStand(controle, rijen, await opslag.laatsteVoorstel(controle), this.vandaag()),
           wijzigingen: wijzigingen.slice(0, LAATSTE_WIJZIGINGEN),
           meer: wijzigingen.length > LAATSTE_WIJZIGINGEN,
         });
@@ -119,7 +153,65 @@ export class ControlesBeheren {
       const fout = magControleAanzetten(await opslag.controles(), controle, versie, ingangsdag, vandaag);
       if (fout !== null) return { weigering: fout };
       await opslag.zetControleAan(controle, ingangsdag);
-      return { klaar: standUit(controle, await opslag.controles(), vandaag) };
+      return { klaar: await standUit(opslag, controle, vandaag) };
+    });
+  }
+
+  /** Haalt een geplande "uit" weg: dan blijft de controle aan, en daar is geen goedkeuring voor nodig. Ook als een ander die "uit" goedkeurde. */
+  trekIn(
+    beheerder: Beheerder,
+    controle: Controle,
+    { ingangsdag, versie }: { readonly ingangsdag: Kalenderdatum; readonly versie: number },
+  ): Promise<Controlestand> {
+    return wijzigAlsBeheerder(this.transacties, beheerder, 'controle intrekken', voorwerp(controle), async (opslag) => {
+      await opslag.vergrendelControle(controle);
+      const vandaag = this.vandaag();
+      const fout = magDirectIntrekken(await opslag.controles(), controle, versie, ingangsdag, vandaag);
+      if (fout !== null) return { weigering: fout };
+      await opslag.trekControleIn(controle, ingangsdag);
+      return { klaar: await standUit(opslag, controle, vandaag) };
+    });
+  }
+
+  /** Wat er gebeurt als een ander dit voorstel goedkeurt, zonder het te doen. Wat niet kan, is hier al een weigering. */
+  voorstelgevolgen(beheerder: Beheerder, wens: Voorstelwens): Promise<Voorstelgevolgen> {
+    return wijzigAlsBeheerder(this.transacties, beheerder, VOORSTELLEN, voorwerp(wens.controle), async (opslag) => {
+      const rijen = await opslag.controles();
+      const fout = vraagtGoedkeuring(rijen, wens, this.vandaag());
+      if (fout !== null) return { weigering: fout };
+      await opslag.schrijfAudit(auditregel(beheerder, 'raadplegen', voorwerp(wens.controle)));
+      return { klaar: voorstelgevolgen(rijen, wens, await opslag.aangebodenPerToets()) };
+    });
+  }
+
+  /** Er verandert nog niets aan de controle. */
+  stelVoor(
+    beheerder: Beheerder,
+    { versie, waarom, ...wens }: Voorstelwens & { readonly versie: number; readonly waarom: string },
+  ): Promise<Controlestand> {
+    const { controle } = wens;
+    return wijzigAlsBeheerder(this.transacties, beheerder, VOORSTELLEN, voorwerp(controle), async (opslag) => {
+      await opslag.vergrendelControle(controle);
+      const vandaag = this.vandaag();
+      const laatste = (await opslag.laatsteVoorstel(controle))?.voorstel ?? null;
+      const fout = magVoorstellen(await opslag.controles(), laatste, wens, waarom, versie, vandaag);
+      if (fout !== null) return { weigering: fout };
+      await opslag.doeVoorstel({ ...wens, versie, waarom: toetsReden(waarom) ?? waarom });
+      return { klaar: await standUit(opslag, controle, vandaag) };
+    });
+  }
+
+  /** Een open voorstel, ook dat van een collega. */
+  trekVoorstelIn(beheerder: Beheerder, nummer: number): Promise<Controlestand> {
+    const object: Voorwerp = { objecttype: 'voorstel', objectId: String(nummer), doel: DOEL };
+    return wijzigAlsBeheerder(this.transacties, beheerder, 'voorstel intrekken', object, async (opslag) => {
+      const gevonden = await vergrendeldVoorstel(opslag, nummer);
+      if (gevonden === null) return { weigering: 'niet gevonden' };
+      const vandaag = this.vandaag();
+      const fout = magIntrekken(gevonden.voorstel, await opslag.controles(), vandaag);
+      if (fout !== null) return { weigering: fout };
+      await opslag.trekVoorstelIn(nummer);
+      return { klaar: await standUit(opslag, gevonden.voorstel.controle, vandaag) };
     });
   }
 

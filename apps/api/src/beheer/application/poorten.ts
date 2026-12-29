@@ -14,6 +14,7 @@ import type { Signaalgrensrij, Termijn } from '../../signaalgrens/domain/signaal
 import type { AangebodenBesluiten } from '../domain/controle-wijzigen.js';
 import type { LopendeZaken } from '../domain/signaalgrens-wijzigen.js';
 import type { Bezetting, Onverdeeld, Verdeelkeuze } from '../domain/verdeelregel-wijzigen.js';
+import type { Voorstel } from '../domain/voorstel.js';
 
 /** Wie beheert: het interne ID uit het token, de gemeente uit de issuer en de rollen (ADR-0014). */
 export interface Beheerder {
@@ -137,6 +138,17 @@ export interface Controlewijziging {
   /** null als de wijziging voor deze dag is ingetrokken. */
   readonly aan: boolean | null;
   readonly ingangsdag: Kalenderdatum;
+  /** Het voorstel waarmee een tweede persoon dit goedkeurde; dan is `door` de goedkeurder. Anders null (R-079). */
+  readonly voorstel: { readonly door: Wie; readonly waarom: string } | null;
+}
+
+/** Een voorstel (R-079) met wie het deed en wat ermee gebeurde. */
+export interface Voorstelrij {
+  readonly voorstel: Voorstel;
+  readonly tijdstip: Date;
+  readonly door: Wie;
+  /** null zolang niemand het afhandelde; of het nog open is, volgt uit de dag en de controle. */
+  readonly afgehandeld: { readonly tijdstip: Date; readonly door: Wie; readonly reden: string | null } | null;
 }
 
 /** De instelling van de gemeente (R-007, R-029 en R-030; R-043 van jeugd). Welk team nieuwe zaken krijgt, staat bij de teams. */
@@ -291,8 +303,22 @@ export interface Beheeropslag {
   controlewijzigingen(controle: Controle, hoogstens: number): Promise<Controlewijziging[]>;
   /** Hoeveel aangeboden besluiten van de Wmo op een antwoord wachten, met en zonder toets; geen zaken (migratie 0122). */
   aangebodenPerToets(): Promise<readonly AangebodenBesluiten[]>;
-  /** Een nieuwe rij. De trigger legt haar vast, met het doel `inrichting beheren`. Uitzetten kan deze rol niet. */
+  /** Een nieuwe rij. De trigger legt haar vast, met het doel `inrichting beheren`. Uitzetten kan alleen met `keurVoorstelGoed`. */
   zetControleAan(controle: Controle, geldtVan: Kalenderdatum): Promise<void>;
+  /** Haalt een geplande "uit" weg. Een geplande "aan" weigert de database zonder voorstel (migratie 0123). */
+  trekControleIn(controle: Controle, geldtVan: Kalenderdatum): Promise<void>;
+  /** De nieuwste voorstellen, het laatste eerst, hoogstens `hoogstens` (migratie 0123). */
+  voorstellen(hoogstens: number): Promise<Voorstelrij[]>;
+  laatsteVoorstel(controle: Controle): Promise<Voorstelrij | null>;
+  voorstel(nummer: number): Promise<Voorstelrij | null>;
+  /** De trigger legt het vast, met wie het doet en het doel `inrichting beheren`. */
+  doeVoorstel(voorstel: Pick<Voorstel, 'controle' | 'soort' | 'ingangsdag' | 'waarom' | 'versie'>): Promise<void>;
+  /** Met het doel `inrichting beheren`. */
+  trekVoorstelIn(nummer: number): Promise<void>;
+  /** Met het doel `inrichting goedkeuren`: de afhandeling, en de wijziging van de controle erbij. */
+  keurVoorstelGoed(voorstel: Voorstel): Promise<void>;
+  /** Met het doel `inrichting goedkeuren`. */
+  wijsVoorstelAf(nummer: number, reden: string): Promise<void>;
   /** De inrichting van de gemeente, alleen om te lezen (AUD-014). */
   inrichting(): Promise<Inrichtingsrijen>;
   schrijfAudit(regel: AuditRegel): Promise<void>;

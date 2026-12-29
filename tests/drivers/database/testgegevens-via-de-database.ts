@@ -45,6 +45,7 @@ import {
   gemeenteVan,
   geplandeOndertekeningen,
   geplandeProducten,
+  gedaneVoorstellen,
   gewijzigdeControles,
   gewijzigdeSignaalgrenzen,
   nieuweAanbieders,
@@ -1096,6 +1097,42 @@ async function zetDeControlesTerug(): Promise<void> {
   }
 }
 
+/**
+ * De voorstellen (R-079), als beheerrol: wat nog openstaat, is ingetrokken, en wat is goedgekeurd maar nog niet geldt, gaat niet door. Weghalen kan niet.
+ */
+async function handelDeVoorstellenAf(): Promise<void> {
+  for (const { gemeente, controle, dag } of gedaneVoorstellen.splice(0)) {
+    const db = alsBeheerder(gemeente);
+    await sql`insert into voorstel_afhandeling (voorstel, uitkomst)
+      select v.id, 'ingetrokken' from voorstel v left join voorstel_afhandeling a on a.voorstel = v.id
+      where v.controle = ${controle} and v.geldt_van = ${dag}::date and a.voorstel is null`.execute(db);
+    await sql`insert into controle (controle, geldt_van, aan)
+      select l.controle, l.geldt_van, null from (select * from controle where controle = ${controle} and geldt_van = ${dag}::date order by id desc limit 1) l
+      where l.voorstel is not null and l.geldt_van > ${vandaagInNederland()}::date`.execute(db);
+  }
+}
+
+/**
+ * Een open voorstel van deze beheerder om een controle uit te zetten, voor de toegankelijkheidscheck van de goedkeurder (R-079). Staat er al een open,
+ * dan blijft dat staan (LES-0011).
+ */
+export async function doeVoorstelAlsTestgegeven(beheerder: string, controle: string, dag: string): Promise<void> {
+  const gemeente = gemeenteVan(beheerder);
+  const actor = await gebruikerId(gemeente, gebruikersnaam(beheerder));
+  await alsBeheerder(gemeente)
+    .transaction()
+    .execute(async (trx) => {
+      await sql`select set_config('uitvoeringsplatform.actor', ${actor}, true),
+        set_config('uitvoeringsplatform.doel', 'inrichting beheren', true)`.execute(trx);
+      await sql`insert into voorstel (controle, soort, geldt_van, waarom, versie)
+        select ${controle}, 'uitzetten', ${dag}::date, 'De afspraak hierover verandert (synthetisch).',
+          (select coalesce(max(id), 0) from controle where controle = ${controle})
+        where not exists (select 1 from voorstel v left join voorstel_afhandeling a on a.voorstel = v.id
+          where v.controle = ${controle} and a.voorstel is null)`.execute(trx);
+    });
+  gedaneVoorstellen.push({ gemeente, controle, dag });
+}
+
 /** Wat dit scenario met het aanbod deed (R-075): wat gepland staat gaat niet door, en een aanbieder zonder product gaat weer weg. */
 async function herstelHetAanbod(): Promise<void> {
   for (const { gemeente, voorziening, dag } of geplandeProducten.splice(0)) {
@@ -1507,6 +1544,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       await trekDeGeplandeOndertekeningenIn();
       await trekDeGeplandeVerdeelregelsIn();
       await zetDeSignaalgrensTerug();
+      await handelDeVoorstellenAf();
       await zetDeControlesTerug();
       await herstelHetAanbod();
       await herstelDeAanbieders();

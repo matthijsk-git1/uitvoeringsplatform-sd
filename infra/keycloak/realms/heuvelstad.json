@@ -66,7 +66,11 @@
       },
       {
         "name": "beheerder",
-        "description": "Medewerker die teams, medewerkers en lidmaatschappen inricht; geen andere rol (ADR-0035)"
+        "description": "Medewerker die teams, medewerkers en lidmaatschappen inricht; hoogstens samen met goedkeurder (ADR-0035, ADR-0052)"
+      },
+      {
+        "name": "goedkeurder",
+        "description": "Medewerker die een voorstel van een beheerder goedkeurt of afwijst; hoogstens samen met beheerder (ADR-0052)"
       },
       {
         "name": "inwoner",
@@ -208,6 +212,16 @@
       "lastName": "Synthetisch",
       "email": "lotte@heuvelstad.example",
       "realmRoles": ["beheerder"],
+      "requiredActions": []
+    },
+    {
+      "username": "greet",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Greet",
+      "lastName": "Synthetisch",
+      "email": "greet@heuvelstad.example",
+      "realmRoles": ["beheerder", "goedkeurder"],
       "requiredActions": []
     },
     {

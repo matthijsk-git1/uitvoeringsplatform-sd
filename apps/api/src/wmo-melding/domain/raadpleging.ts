@@ -111,6 +111,8 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   'toegang inrichten': 'vastleggen welke medewerkers in welk team werken',
   // R-050, ADR-0051: gaat over de inrichting en is niet naar een inwoner te herleiden. [P] Voorstel, zoals hierboven.
   'inrichting beheren': 'de instellingen van de gemeente beheren',
+  // R-079: hetzelfde, voor wie een voorstel beoordeelt.
+  'inrichting goedkeuren': 'een wijziging van de instellingen van de gemeente beoordelen',
   'gegevens veiligstellen': 'een reservekopie maken van de gegevens, of ze daaruit terugzetten',
 };
 

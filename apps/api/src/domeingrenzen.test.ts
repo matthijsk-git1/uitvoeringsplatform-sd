@@ -219,6 +219,8 @@ const GEDEELDE_TABELLEN = [
   'signaalgrens_wijziging',
   'controle',
   'controle_wijziging',
+  'voorstel',
+  'voorstel_afhandeling',
   'ondertekening_wijziging',
   'aangeboden_ondertekening',
   'aanbod_wijziging',
@@ -245,7 +247,7 @@ const ROLLEN_PER_DOMEIN: Readonly<Record<Domein, readonly string[]>> = {
 };
 
 /** Rollen die bij geen domein horen: zij komen in elk domein, of juist in geen enkel. */
-const GEDEELDE_ROLLEN = ['inwoner', 'beheerder', 'systeem', 'beheer'];
+const GEDEELDE_ROLLEN = ['inwoner', 'beheerder', 'goedkeurder', 'systeem', 'beheer'];
 
 const hier = import.meta.dirname;
 const bestanden = lees(hier);

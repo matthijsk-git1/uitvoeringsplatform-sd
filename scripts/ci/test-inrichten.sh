@@ -124,6 +124,8 @@ for tabel in $(tabellen); do
   for kolom in $(sql_proef "select attname from pg_attribute where attrelid = '$tabel'::regclass and attnum > 0 and not attisdropped"); do
     # Een product en een eerste verdeelregel uit het bestand gelden vanaf het begin: ze hebben geen ingangsdag (R-075 en R-076).
     case "$tabel.$kolom" in voorziening_product.geldt_van | jeugdproduct.geldt_van | verdeelregel.geldt_van) continue ;; esac
+    # Een voorstel hoort bij een beheerder en een goedkeurder (R-079); het bestand heeft er geen nodig.
+    [ "$tabel.$kolom" = controle.voorstel ] && continue
     if [ "$(sql_proef "select count(\"$kolom\") > 0 from $tabel")" != t ]; then ontbreekt="$ontbreekt $tabel.$kolom"; fi
   done
 done

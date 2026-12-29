@@ -10,6 +10,7 @@ import type { Signaalgrensrij, Termijn } from '../../signaalgrens/domain/signaal
 import type { AangebodenBesluiten } from '../domain/controle-wijzigen.js';
 import type { LopendeZaken } from '../domain/signaalgrens-wijzigen.js';
 import type { Bezetting, Onverdeeld } from '../domain/verdeelregel-wijzigen.js';
+import type { UitkomstVoorstel, Voorstel } from '../domain/voorstel.js';
 import type { AangebodenAantal, Aanbodstand } from '../domain/aanbod-wijzigen.js';
 import type {
   Aanbodwijzigingsrij,
@@ -19,6 +20,7 @@ import type {
   MedewerkerRij,
   Teamwijziging,
   TeamRij,
+  Voorstelrij,
 } from './poorten.js';
 
 /** De inrichting, waar een test iets in kan zetten. */
@@ -83,7 +85,9 @@ export interface Stand {
   signaalgrenzen: (Signaalgrensrij & { actor: string | null; tijdstip: Date })[];
   lopend: Partial<Record<Termijn, LopendeZaken[]>>;
   /** Wat er over de controles is vastgelegd (R-078); zonder actor stond het er al. En hoeveel aangeboden besluiten er wachten. */
-  controles: (Controlerij & { actor?: string; tijdstip?: Date })[];
+  controles: (Controlerij & { actor?: string; tijdstip?: Date; voorstel?: number })[];
+  /** De voorstellen (R-079), het oudste eerst. */
+  voorstellen: Bewaardvoorstel[];
   aangebodenPerToets: AangebodenBesluiten[];
   /** Het aanbod (R-075), en wat de triggers erover vastleggen, de oudste eerst. */
   aanbod: { -readonly [K in keyof Aanbodstand]: Aanbodstand[K] };
@@ -91,6 +95,11 @@ export interface Stand {
   aangebodenProducten: AangebodenAantal[];
   /** Hoe de gemeente is ingericht (AUD-014). */
   inrichting: Inrichtingstand;
+}
+
+interface Bewaardvoorstel extends Voorstel {
+  tijdstip: Date;
+  afgehandeld: { door: string; tijdstip: Date; reden: string | null } | null;
 }
 
 interface Vastgelegd {
@@ -120,6 +129,7 @@ export const legeStand = (): Stand => ({
   signaalgrenzen: [],
   lopend: {},
   controles: [],
+  voorstellen: [],
   aangebodenPerToets: [],
   aanbod: { aanbieders: [], voorzieningen: [], producten: [], jeugd: false },
   aanbodgeschiedenis: [],
@@ -176,6 +186,27 @@ export class GeheugenBeheeropslag implements Beheertransacties {
       eis(`ondertekening:${domein}`);
       const volgnummer = s.ondertekeningen.length + 1;
       s.ondertekeningen.push({ ...rij, domein, volgnummer, actor, tijdstip: this.nu() });
+    };
+    const alsVoorstel = ({ tijdstip, afgehandeld, ...voorstel }: Bewaardvoorstel): Voorstelrij => ({
+      voorstel,
+      tijdstip,
+      door: wie(voorstel.door),
+      afgehandeld: afgehandeld && { ...afgehandeld, door: wie(afgehandeld.door) },
+    });
+    /** Zoals de database (migratie 0123): één keer, en nooit door wie het voorstel deed. */
+    const handelAf = (nummer: number, uitkomst: UitkomstVoorstel, reden: string | null) => {
+      const van = s.voorstellen.find((v) => v.nummer === nummer);
+      if (van === undefined || van.afhandeling !== null) throw new Error(`voorstel ${nummer} is niet af te handelen`);
+      eis(`controle:${van.controle}`);
+      if (uitkomst !== 'ingetrokken' && van.door === actor)
+        throw new Error('wie een voorstel doet, beoordeelt het niet');
+      s.voorstellen = s.voorstellen.map((v) =>
+        v === van ? { ...v, afhandeling: uitkomst, afgehandeld: { door: actor, tijdstip: this.nu(), reden } } : v,
+      );
+    };
+    const zetControle = (rij: Omit<Controlerij, 'volgnummer'> & { voorstel?: number }) => {
+      eis(`controle:${rij.controle}`);
+      s.controles.push({ ...rij, volgnummer: s.controles.length + 1, actor, tijdstip: this.nu() });
     };
     const opslag: Beheeropslag = {
       vergrendelTeam: (team) => vergrendel(`team:${team}`),
@@ -320,18 +351,43 @@ export class GeheugenBeheeropslag implements Beheertransacties {
           .filter((c) => c.controle === controle)
           .reverse()
           .slice(0, hoogstens)
-          .map(({ actor, tijdstip, geldtVan, aan }) => ({
+          .map(({ actor, tijdstip, geldtVan, aan, voorstel }) => ({
             tijdstip: tijdstip ?? null,
             door: actor === undefined ? null : wie(actor),
             soort: tijdstip === undefined ? 'beginstand' : aan === null ? 'ingetrokken' : 'vastgelegd',
             aan,
             ingangsdag: geldtVan,
+            voorstel:
+              s.voorstellen
+                .filter((v) => v.nummer === voorstel)
+                .map((v) => ({ door: wie(v.door), waarom: v.waarom }))[0] ?? null,
           })),
       aangebodenPerToets: async () => s.aangebodenPerToets,
-      zetControleAan: async (controle, geldtVan) => {
-        eis(`controle:${controle}`);
-        const volgnummer = s.controles.length + 1;
-        s.controles.push({ volgnummer, controle, geldtVan, aan: true, actor, tijdstip: this.nu() });
+      zetControleAan: async (controle, geldtVan) => zetControle({ controle, geldtVan, aan: true }),
+      trekControleIn: async (controle, geldtVan) => zetControle({ controle, geldtVan, aan: null }),
+      voorstellen: async (hoogstens) => s.voorstellen.map(alsVoorstel).reverse().slice(0, hoogstens),
+      laatsteVoorstel: async (controle) =>
+        s.voorstellen
+          .filter((v) => v.controle === controle)
+          .map(alsVoorstel)
+          .at(-1) ?? null,
+      voorstel: async (nummer) => s.voorstellen.filter((v) => v.nummer === nummer).map(alsVoorstel)[0] ?? null,
+      doeVoorstel: async (voorstel) => {
+        eis(`controle:${voorstel.controle}`);
+        s.voorstellen.push({
+          ...voorstel,
+          nummer: s.voorstellen.length + 1,
+          door: actor,
+          tijdstip: this.nu(),
+          afhandeling: null,
+          afgehandeld: null,
+        });
+      },
+      trekVoorstelIn: async (nummer) => handelAf(nummer, 'ingetrokken', null),
+      wijsVoorstelAf: async (nummer, reden) => handelAf(nummer, 'afgewezen', reden),
+      keurVoorstelGoed: async ({ nummer, controle, soort, ingangsdag }) => {
+        handelAf(nummer, 'goedgekeurd', null);
+        zetControle({ controle, geldtVan: ingangsdag, aan: soort === 'uitzetten' ? false : null, voorstel: nummer });
       },
       vergrendelAanbod: () => vergrendel('aanbod'),
       aanbod: async () => s.aanbod,

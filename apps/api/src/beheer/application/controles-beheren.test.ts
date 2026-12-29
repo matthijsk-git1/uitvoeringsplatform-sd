@@ -52,8 +52,9 @@ describe('de controles beheren (R-078)', () => {
     expect(gepland).toEqual({
       controle: 'toets',
       aan: false,
-      gepland: [{ ingangsdag: '2027-03-01', aan: true }],
+      gepland: [{ ingangsdag: '2027-03-01', aan: true, intrekken: 'voorstel' }],
       versie: 2,
+      voorstel: null,
     });
 
     const gisteren = { ingangsdag: kalenderdatum('2027-02-14'), versie: 2 };
@@ -81,11 +82,6 @@ describe('de controles beheren (R-078)', () => {
       ['andere-vaststeller', true, 0],
       ['alleen-voor-jezelf', true, 0],
     ]);
-  });
-
-  it('er is geen handeling om een controle uit te zetten of een geplande in te trekken: dat vraagt een tweede persoon', () => {
-    const handelingenVanDeBeheerder = Object.getOwnPropertyNames(ControlesBeheren.prototype);
-    expect(handelingenVanDeBeheerder.sort()).toEqual(['bekijken', 'constructor', 'gevolgen', 'vandaag', 'zetAan']);
   });
 
   it.each([['consulent'], ['teamleider'], ['inwoner']])('een %s: niets gelezen en geen auditregel', async (rol) => {

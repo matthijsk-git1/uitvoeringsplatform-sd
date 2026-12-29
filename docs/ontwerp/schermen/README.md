@@ -2090,17 +2090,43 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![De controles van de gemeente, Per controle of ze aan staat, wat er gepland staat en, als ze uit staat, het formulier; onderaan de laatste wijzigingen](werkplek/beheer-controles--controles.png)
 
-#### Een gemeente waar elke controle aan staat: er is niets aan te zetten
+#### Een gemeente waar elke controle aan staat: uitzetten kan alleen met een voorstel
 
-![De controles van de gemeente, Een gemeente waar elke controle aan staat: er is niets aan te zetten](werkplek/beheer-controles--alles-aan.png)
+![De controles van de gemeente, Een gemeente waar elke controle aan staat: uitzetten kan alleen met een voorstel](werkplek/beheer-controles--alles-aan.png)
 
 #### De vraag vooraf: hoeveel aangeboden besluiten er vervallen als de toets aangaat
 
 ![De controles van de gemeente, De vraag vooraf: hoeveel aangeboden besluiten er vervallen als de toets aangaat](werkplek/beheer-controles--aanzetten-vraag.png)
 
+#### Een voorstel dat op goedkeuring wacht, een dat is goedgekeurd en straks ingaat, en een dat is afgewezen
+
+![De controles van de gemeente, Een voorstel dat op goedkeuring wacht, een dat is goedgekeurd en straks ingaat, en een dat is afgewezen](werkplek/beheer-controles--voorstellen.png)
+
+#### De vraag vóór een voorstel: wat er geldt als een goedkeurder het goedkeurt
+
+![De controles van de gemeente, De vraag vóór een voorstel: wat er geldt als een goedkeurder het goedkeurt](werkplek/beheer-controles--uitzetten-vraag.png)
+
 #### Geweigerd (409): een collega wijzigde de controle terwijl dit scherm openstond
 
 ![De controles van de gemeente, Geweigerd (409): een collega wijzigde de controle terwijl dit scherm openstond](werkplek/beheer-controles--intussen-gewijzigd.png)
+
+### Voorstellen goedkeuren
+
+#### Een voorstel van een collega, een eigen voorstel zonder knoppen, en wat er met eerdere voorstellen gebeurde
+
+![Voorstellen goedkeuren, Een voorstel van een collega, een eigen voorstel zonder knoppen, en wat er met eerdere voorstellen gebeurde](werkplek/beheer-goedkeuren--voorstellen.png)
+
+#### Er wacht niets op een oordeel
+
+![Voorstellen goedkeuren, Er wacht niets op een oordeel](werkplek/beheer-goedkeuren--geen-voorstellen.png)
+
+#### De vraag vóór het goedkeuren: vanaf wanneer het geldt
+
+![Voorstellen goedkeuren, De vraag vóór het goedkeuren: vanaf wanneer het geldt](werkplek/beheer-goedkeuren--goedkeuren-vraag.png)
+
+#### Afwijzen vraagt een reden
+
+![Voorstellen goedkeuren, Afwijzen vraagt een reden](werkplek/beheer-goedkeuren--afwijzen-zonder-reden.png)
 
 ## Portaal
 

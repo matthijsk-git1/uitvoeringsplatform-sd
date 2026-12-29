@@ -44,8 +44,8 @@ export function BeheerInrichtingScherm() {
       <Paragraph>
         Hier zie je hoe je gemeente vandaag is ingericht. Wie een besluit ondertekent, welke aanbieder welke hulp
         levert, hoe een team van de Wmo nieuwe meldingen verdeelt en wanneer een termijn op “Let op” staat, wijzig je
-        zelf. Een controle die uit staat, zet je zelf aan. Klopt er iets anders niet, geef dat dan door aan de
-        leverancier.
+        zelf. Een controle zet je zelf aan; uitzetten gaat met een voorstel aan een goedkeurder. Klopt er iets anders
+        niet, geef dat dan door aan de leverancier.
       </Paragraph>
       {gegevens.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {waaromNiet !== undefined && (
@@ -167,7 +167,7 @@ function Onderdelen({
           Bij Jeugd en Inkomen is er geen toets, en stelt altijd een ander het besluit vast dan wie het voorbereidde.
           Dat is voor elke gemeente gelijk.
         </Paragraph>
-        <NaarDeControles wat="Controles op een besluit bekijken of aanzetten" />
+        <NaarDeControles wat="Controles op een besluit bekijken of wijzigen" />
       </Onderdeel>
       <Onderdeel titel="Ondertekening" gewijzigd={gewijzigd.ondertekening}>
         {(instelling?.ondertekening ?? [null]).some((o) => o?.functie == null || o.mandaatbesluit === null) && (
@@ -202,7 +202,7 @@ function Onderdelen({
             <dd>{instelling.gemeentecode ?? NIET_INGESTELD}</dd>
           </dl>
         )}
-        <NaarDeControles wat="Controle op melden voor iemand anders bekijken of aanzetten" />
+        <NaarDeControles wat="Controle op melden voor iemand anders bekijken of wijzigen" />
       </Onderdeel>
       <Onderdeel titel="Voorzieningen" gewijzigd={gewijzigd.voorzieningen}>
         <Paragraph>De voorzieningen van Jeugd zijn voor elke gemeente gelijk.</Paragraph>

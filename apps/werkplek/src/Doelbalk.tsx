@@ -220,16 +220,26 @@ export const DOELEN = {
       'Dat je de verdeelregel en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
       'die de API weigert.',
   },
-  // Welke controles er aan staan (`/beheer/inrichting/controles`, R-078, ADR-0052): `raadplegen` en `geschiedenis raadplegen` per controle,
-  // `raadplegen` bij het nakijken, `toevoegen` bij aanzetten, en `<handeling> geweigerd` of `bezet`.
+  // Welke controles er aan staan (`/beheer/inrichting/controles`, R-078 en R-079, ADR-0052): `raadplegen` en `geschiedenis raadplegen` per controle,
+  // `raadplegen` bij het nakijken, `toevoegen` bij aanzetten en intrekken, `voorstellen` en `voorstel intrekken`, en `<handeling> geweigerd` of `bezet`.
   beheerControles: {
     code: 'inrichting beheren',
     uitleg:
-      'Je beheert welke controles er aan staan (R-078). Je ziet ook welke collega dat het laatst wijzigde, en geen meldingen of ' +
+      'Je beheert welke controles er aan staan (R-078 en R-079). Je ziet ook welke collega dat het laatst wijzigde, en geen meldingen of ' +
       'besluiten, alleen hoeveel er vervallen.',
     audit:
-      'Dat je de controles en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke controle die je aanzet ook, en een ' +
-      'poging die de API weigert.',
+      'Dat je de controles en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging en elk voorstel ook, en ' +
+      'een poging die de API weigert.',
+  },
+  // Voorstellen beoordelen (`/beheer/goedkeuren`, R-079, ADR-0052): `raadplegen` op de lijst en op elk open voorstel, `goedkeuren` of `afwijzen`, en
+  // `<handeling> geweigerd` of `bezet`. De grondslag is een open vraag, zoals die van `inrichting beheren`.
+  beheerGoedkeuren: {
+    code: 'inrichting goedkeuren',
+    uitleg:
+      'Je beoordeelt wat een beheerder voorstelt (R-079). Je ziet wie het voorstelt en waarom, en geen meldingen of besluiten, ' +
+      'alleen hoeveel er vervallen.',
+    audit:
+      'Dat je de voorstellen bekijkt, komt met dit doel in de audittrail, elk oordeel ook, en een poging die de API weigert.',
   },
   // Vanaf hoeveel dagen een termijn op `let op` staat (`/beheer/inrichting/signaalgrenzen`, R-077, ADR-0052): `raadplegen` en `geschiedenis raadplegen`
   // per grens, `raadplegen` bij het nakijken, `toevoegen` bij elke wijziging, en `<handeling> geweigerd` of `bezet`.

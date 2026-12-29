@@ -105,6 +105,12 @@ export const UITGEVOERD: readonly string[] = [
   'Een beheerder zet de toets over een maand aan',
   'Een controle gaat nooit in het verleden aan',
   'Een inwoner meldt niet meer voor een ander zodra de beheerder die controle aanzet',
+  // inrichting-goedkeuren.feature (R-079)
+  'Een goedkeurder keurt goed dat de toets over een maand uitgaat',
+  'Zolang niemand het voorstel goedkeurt, blijft de toets aan',
+  'Een goedkeurder wijst een voorstel af, en de beheerder leest waarom',
+  'Een beheerder trekt een voorstel in voordat iemand het beoordeelt',
+  'Wie een voorstel doet, keurt het niet zelf goed',
   // beheer.feature (R-023, ADR-0035; goedgekeurd door Matthijs op 2026-12-07)
   'Een beheerder ziet de teams van de eigen gemeente met de leden op naam en rol',
   'Een beheerder maakt een team',
@@ -375,6 +381,8 @@ const KENNISGEVER_ALLEEN_NAAST_DE_API_RUN =
 // mijn-teams.feature: zonder de rol teamleider staat Werk overdragen niet in de kop (de kop van mijn-teams.feature).
 const TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT =
   'zonder de rol teamleider biedt de werkplek Werk overdragen niet aan; de weigering van de API toetst alleen de API-run (T6)';
+const EIGEN_VOORSTEL_NIET_AANGEBODEN =
+  'het scherm toont bij een eigen voorstel geen knoppen; de weigering van de API toetst alleen de API-run (R-079)';
 const MELDEN_NAMENS_NIET_AANGEBODEN =
   'het portaal biedt melden namens een ander niet aan; alleen de API-run (R-007, R-024)';
 // aanvragen-en-beschikken.feature: de redenen uit de kop van de specificatie.
@@ -572,6 +580,8 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Melden namens een ander kan niet in een gemeente die dat niet aanzette': MELDEN_NAMENS_NIET_AANGEBODEN,
   // inrichting.feature. De andere scenario's van de controles lopen ook via de browser.
   'Een inwoner meldt niet meer voor een ander zodra de beheerder die controle aanzet': MELDEN_NAMENS_NIET_AANGEBODEN,
+  // inrichting-goedkeuren.feature. De andere vier lopen ook via de browser.
+  'Wie een voorstel doet, keurt het niet zelf goed': EIGEN_VOORSTEL_NIET_AANGEBODEN,
   // overdragen.feature: de drie uit de kop van het bestand. Naar consulent biedt alleen de consulenten van het gekozen
   // team, de keuze van het team alleen de eigen teams, en zonder de rol teamleider staat Werk overdragen niet in de kop.
   'Overdragen aan een consulent buiten het team kan niet': OVERDRAGEN_NIET_AANGEBODEN,
@@ -621,6 +631,8 @@ export const IN_HET_CLUSTER: readonly string[] = [
   'Een beheerder ziet hoe de gemeente is ingericht',
   // inrichting.feature: vastleggen en intrekken als de rol teambeheer, met de rechten van migratie 0117.
   'Een beheerder trekt een wijziging van de ondertekening in voordat ze ingaat',
+  // inrichting-goedkeuren.feature: twee personen na elkaar als de rol teambeheer, met de tabellen van migratie 0123.
+  'Een goedkeurder keurt goed dat de toets over een maand uitgaat',
   // berichten-en-kennisgeving.feature: een bericht lezen en de voorkeur voor de kennisgeving schrijven.
   'De inwoner opent de ontvangstbevestiging bij de berichten',
   'De inwoner geeft een e-mailadres op voor de kennisgeving',

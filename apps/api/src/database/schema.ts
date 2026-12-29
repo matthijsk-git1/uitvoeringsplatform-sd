@@ -51,6 +51,8 @@ export interface Schema {
   signaalgrens_wijziging: SignaalgrensWijzigingView;
   controle: ControleTabel;
   controle_wijziging: ControleWijzigingView;
+  voorstel: VoorstelTabel;
+  voorstel_afhandeling: VoorstelAfhandelingTabel;
   voorziening: VoorzieningTabel;
   aanvraag: AanvraagTabel;
   conceptbeschikking: ConceptbeschikkingTabel;
@@ -1473,7 +1475,7 @@ export interface SignaalgrensWijzigingView {
   actortype: ColumnType<string, never, never>;
 }
 
-/** Welke controle er aan staat, met een ingangsdag (R-078, migratie 0122). Alleen toevoegen; `teambeheer_<gemeente>` alleen met `aan` true. */
+/** Welke controle er aan staat, met een ingangsdag (R-078, migratie 0122). Alleen toevoegen; `teambeheer_<gemeente>` maakt haar alleen losser met een goedgekeurd voorstel (R-079). */
 export interface ControleTabel {
   /** bigint identity; geen invoer. De volgorde van vastleggen. */
   id: ColumnType<string, never, never>;
@@ -1483,6 +1485,8 @@ export interface ControleTabel {
   /** Leeg haalt weg wat er op die dag zou ingaan. */
   aan: ColumnType<boolean | null, boolean | null, never>;
   vastgelegd_op: ColumnType<Date, never, never>;
+  /** Het goedgekeurde voorstel waarmee de controle losser werd (migratie 0123); leeg bij alle andere wijzigingen. */
+  voorstel: ColumnType<string | null, string | undefined, never>;
 }
 
 /** Een vastlegging van een controle met wie haar deed (migratie 0122). Alleen voor het beheer. */
@@ -1495,6 +1499,33 @@ export interface ControleWijzigingView {
   tijdstip: ColumnType<Date | null, never, never>;
   actor: ColumnType<string | null, never, never>;
   actortype: ColumnType<string | null, never, never>;
+  voorstel: ColumnType<string | null, never, never>;
+}
+
+/** Een voorstel van een beheerder om een controle losser te maken (R-079, migratie 0123). Alleen toevoegen; de actor komt uit de sessie. */
+export interface VoorstelTabel {
+  /** bigint identity; geen invoer. */
+  id: ColumnType<string, never, never>;
+  controle: ColumnType<string, string, never>;
+  /** `uitzetten` of `intrekken`. */
+  soort: ColumnType<string, string, never>;
+  geldt_van: ColumnType<string, string, never>;
+  waarom: ColumnType<string, string, never>;
+  /** De laatste vastlegging van de controle die de beheerder zag; 0 zonder. */
+  versie: ColumnType<string, string | number, never>;
+  actor: ColumnType<string, never, never>;
+  vastgelegd_op: ColumnType<Date, never, never>;
+}
+
+/** Wat er met een voorstel gebeurde (R-079, migratie 0123), hoogstens één keer. Alleen toevoegen. */
+export interface VoorstelAfhandelingTabel {
+  voorstel: ColumnType<string, string, never>;
+  /** `goedgekeurd`, `afgewezen` of `ingetrokken`. */
+  uitkomst: ColumnType<string, string, never>;
+  /** Alleen bij `afgewezen`. */
+  reden: ColumnType<string | null, string | null | undefined, never>;
+  actor: ColumnType<string, never, never>;
+  vastgelegd_op: ColumnType<Date, never, never>;
 }
 
 /** De lijst met voorzieningen van de gemeente (R-025, R-028; PL3). De beheerder voegt toe en verbetert een naam (R-075 van wmo-melding). */

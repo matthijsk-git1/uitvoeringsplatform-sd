@@ -324,3 +324,51 @@ Optie B [P].
 - Na een herstel staan de controles zoals in de back-up, zoals elke inrichting (ADR-0051). Wat na de back-up is aangezet, staat dan weer uit. [Q] Of een herstel dat moet melden:
   voor de CISO.
 - Omkeerbaarheid: goed. Down zet de drie kolommen terug met wat er vandaag geldt, en weigert als er iets gepland staat.
+
+## Aanvulling 2026-12-29, deel 4: een tweede persoon keurt goed dat een controle uitgaat (stap 4, tweede deel; migratie 0123)
+
+Akkoord van Matthijs op 2026-12-29 op het plan voor stap 4, met de vier adviezen daarin.
+
+### Context
+
+- [F] Een controle uitzetten vraagt een tweede persoon (het besluit hierboven). Tot nu deed de leverancier dat, en draaide een beheerder een vergissing niet terug (deel 3).
+- [F] B-107 (5.03.01 en 8.32.01) noemt het scheiden van taken die elkaar tegenwerken, en het gecontroleerd doorvoeren van wijzigingen. Of dat hier een tweede persoon vraagt, is
+  een [Q] voor de CISO.
+- [F] Een beheerder heeft geen andere rol (ADR-0035, BH2): wie beheert, ziet geen zaken.
+
+### Opties: wie de tweede persoon is
+
+A. Een andere beheerder. Geen nieuwe rol. Een kleine gemeente heeft dan twee beheerders nodig, die ook alle andere inrichting mogen wijzigen.
+B. Een eigen rol `goedkeurder`, nooit samen met een andere rol. De strengste scheiding. Twee beheerders kunnen elkaar dan niet controleren.
+C. Een eigen rol `goedkeurder`, die samen mag met `beheerder` en met geen andere. Een gemeente kiest zelf: iemand die alleen goedkeurt, of twee beheerders die elkaars voorstel
+   beoordelen.
+
+### Besluit
+
+Optie C [P].
+
+- De rol `goedkeurder` krijgt één doel, `inrichting goedkeuren`, en geen toegang tot zaken. Een token met `goedkeurder` en een rol van een medewerker of `inwoner` is ongeldig. Dit
+  wijzigt BH2 van ADR-0035 op één punt: `beheerder` mag samen met `goedkeurder`.
+- Wanneer het nodig is, volgt uit wat er per dag geldt, niet uit het woord "uit": één functie vergelijkt de stand zonder en met de wijziging. Zo is er geen omweg, zoals een
+  geplande "aan" intrekken.
+- Twee tabellen die alleen groeien: `voorstel` en `voorstel_afhandeling`. Verlopen en achterhaald staan er niet in; dat volgt uit de ingangsdag en uit wat er intussen is
+  vastgelegd.
+- Goedkeuren legt de wijziging meteen vast in `controle`, met de ingangsdag en het nummer van het voorstel. Er is geen proces dat later iets moet doen.
+- **De database bewaakt het ook.** `teambeheer_<gemeente>` zet een controle alleen uit met een goedgekeurd voorstel van precies die inhoud, dat nog klopt en nog niet is gebruikt.
+  Wie het voorstel deed, keurt het niet goed. De beheerrol heeft geen voorstel nodig: `inrichten` met de vlag voor een noodgeval, en het herstel.
+- Geen eigen databaserol voor de goedkeurder: hij komt via `teambeheer_<gemeente>`. Wie wat mag, toetst de API met de rol en het doel.
+- Een geplande "uit" trekt de beheerder zelf in. Een open voorstel trekt elke beheerder in, ook dat van een collega.
+- Een voorstel gaat over één controle, en per controle staat er hoogstens één open.
+
+### Gevolgen
+
+- Positief: een gemeente zet een controle uit zonder de leverancier, en een vergissing bij het aanzetten is terug te draaien.
+- Positief: bij elke controle die uitging, staat wie het voorstelde, waarom en wie het goedkeurde.
+- Negatief: **wie nu besluiten vaststelt of een team leidt, heeft voor het goedkeuren een tweede account nodig.** Dat is de prijs van een token dat of zaken geeft, of beheer.
+- Negatief: één persoon met twee accounts keurt zijn eigen voorstel goed. Het systeem ziet dat niet (BE-T1i). [Q] CISO.
+- Negatief: er gaat geen bericht naar de goedkeurder. De beheerder ziet dat het voorstel wacht, en vraagt het zelf.
+- Negatief: na goedkeuren mag één persoon een besluit van de Wmo voorbereiden en vaststellen, als ook de andere controle uit staat. Het systeem waarschuwt beiden en houdt het niet
+  tegen [P].
+- Het aantal besluiten dat vervalt, is dat van het moment van kijken. Op de ingangsdag kan het anders zijn.
+- Na een herstel staan voorstellen en controles zoals in de back-up (ADR-0051).
+- Omkeerbaarheid: down gooit de voorstellen weg en laat de controles staan zoals ze zijn. Daarna zet alleen de leverancier een controle uit. Wat in de audit staat, blijft.

@@ -37,6 +37,7 @@ import { BijstandteamScherm } from './BijstandteamScherm';
 import { BijstandvernietigingslijstScherm } from './BijstandvernietigingslijstScherm';
 import { ContactmomentScherm } from './ContactmomentScherm';
 import { type Doel, Doelbalk, DOELEN } from './Doelbalk';
+import { GoedkeurenScherm } from './GoedkeurenScherm';
 import { DocumentenScherm } from './DocumentenScherm';
 import { JeugdbeoordelingScherm } from './JeugdbeoordelingScherm';
 import { JeugdbesluitenScherm } from './JeugdbesluitenScherm';
@@ -268,7 +269,7 @@ const SCHERMEN: readonly Scherm[] = [
     () => <BijstandbetaalstopScherm />,
     '/bijstand/betalingen',
   ),
-  // Met de rol beheerder (en nooit een andere, BH2) is Beheer het startscherm (R-023, ADR-0035).
+  // Met de rol beheerder (en nooit een andere dan goedkeurder, BH2 en R-079) is Beheer het startscherm (R-023, ADR-0035).
   scherm('/', 'beheerder', DOELEN.beheer, () => <BeheerScherm />, '/beheer'),
   scherm('/beheer', 'beheerder', DOELEN.beheer, () => <BeheerScherm />),
   scherm('/beheer/inrichting', 'beheerder', DOELEN.beheerInrichting, () => <BeheerInrichtingScherm />),
@@ -307,6 +308,9 @@ const SCHERMEN: readonly Scherm[] = [
     ({ parameters }) => <BeheerVerdeelregelScherm team={parameters.team} />,
     '/beheer/inrichting',
   ),
+  // Wie alleen goedkeurt, begint bij de voorstellen; wie ook beheert, bij de teams (R-079, ADR-0052).
+  scherm('/', 'goedkeurder', DOELEN.beheerGoedkeuren, () => <GoedkeurenScherm />, '/beheer/goedkeuren'),
+  scherm('/beheer/goedkeuren', 'goedkeurder', DOELEN.beheerGoedkeuren, () => <GoedkeurenScherm />),
   scherm(
     '/beheer/teams/:team',
     'beheerder',

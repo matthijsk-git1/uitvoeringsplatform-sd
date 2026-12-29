@@ -165,6 +165,7 @@ Code verwijst naar het regel-ID.
   - Werkvoorraad bekijken, een melding inzien en oppakken: `onderzoek`. De teamwerkvoorraad:
     `termijnen bewaken`. Teams, medewerkers en lidmaatschappen inrichten: `toegang inrichten` (R-023). Een back-up
     maken of terugzetten: `gegevens veiligstellen` (ADR-0035, BH7). De inrichting van de gemeente bekijken of wijzigen: `inrichting beheren` (R-050).
+    Een voorstel daarvoor beoordelen: `inrichting goedkeuren` (R-079).
   - De vernietigingslijst controleren en een zaak vernietigen: `bewaartermijn bewaken` (ADR-0041, optie 2A, besloten
     2026-12-20). [A] De grondslag is een eigen lezing: B-022 art. 5.3 en B-001 art. 5.3.4.
   - [Q] De grondslag van `toegang inrichten` en `gegevens veiligstellen` is een voorstel, geen feit: B-020 (AVG)
@@ -191,7 +192,8 @@ Code verwijst naar het regel-ID.
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
       (R-015), `persoonlijk plan indienen` (R-020), `aanvraag doen` (R-025), van Jeugd `jeugdhulp aanvragen` en
       `jeugd zaak volgen` (R-037 en R-039 van jeugd; ADR-0042, optie 3A), en van Inkomen `bijstand aanvragen` en `bijstand zaak volgen` (R-060 en R-072 van inkomen)
-    - beheerder: `toegang inrichten` (R-023) en `inrichting beheren` (kiezen welk team nieuwe zaken krijgt, R-023; AUD-017; de inrichting bekijken, R-050; AUD-014; en wijzigen wie er ondertekent, R-074; welke aanbieder welke hulp levert, R-075; hoe een team verdeelt, R-076; de signaalgrenzen, R-077; en een controle aanzetten, R-078)
+    - beheerder: `toegang inrichten` (R-023) en `inrichting beheren` (kiezen welk team nieuwe zaken krijgt, R-023; AUD-017; de inrichting bekijken, R-050; AUD-014; en wijzigen wie er ondertekent, R-074; welke aanbieder welke hulp levert, R-075; hoe een team verdeelt, R-076; de signaalgrenzen, R-077; en een controle aanzetten, R-078; en voorstellen er een uit te zetten, R-079)
+    - goedkeurder: `inrichting goedkeuren` (een voorstel van een beheerder bekijken, goedkeuren of afwijzen, R-079; ADR-0052)
     - systeemactor: `persoon koppelen`, `werk verdelen` (R-009), `kennisgeving sturen` (R-021) en `levering door aanbieder` (R-031 van wmo-aanvraag; ADR-0038, optie 1A), van Jeugd `jeugdhulp laten leveren` (R-044 van jeugd; ADR-0044), en van Inkomen `berekeningen narekenen` (R-067 van inkomen; ADR-0048) en `bijstand betalen` (R-069 van inkomen; ADR-0049)
     - beheerrol: `toegang inrichten`, `inrichting beheren` (R-050), `gegevens veiligstellen`, `bewaartermijn bewaken` (vernietigen als beheercommando, R-036 van archief; ADR-0041, optie 6A) en `bewaartermijn inkomen bewaken` (hetzelfde commando, R-073 van inkomen)
 
@@ -290,7 +292,7 @@ namens` en de ander met de rol `cliënt` (P3). Precies één cliënt per melding
   - **Melden namens een ander staat uit, tenzij de gemeente het aanzet** [P] (AUD-031, akkoord van Matthijs op 2026-12-24; ADR-0024). Het
     systeem toetst nog niet of iemand namens een ander mag melden, ook niet of een ouder gezag heeft. Staat het uit, dan volgt `422` met de
     reden `melden namens een ander kan niet in deze gemeente` en een auditregel `melding indienen geweigerd`, voordat het BSN wordt
-    opgezocht: een bekend en een onbekend BSN geven hetzelfde antwoord (GC-222). Vlietdorp heeft het aan, Heuvelstad niet. De beheerder zet het zelf uit (R-078).
+    opgezocht: een bekend en een onbekend BSN geven hetzelfde antwoord (GC-222). Vlietdorp heeft het aan, Heuvelstad niet. De beheerder zet het zelf uit (R-078); weer toestaan vraagt een tweede persoon (R-079).
   - De melding krijgt status `nieuw` en als meldingsdatum de dag van ontvangst (R-001, B4). De
     hulpvraag hoort bij de melding, niet bij de persoon (P2).
   - De auditregel heeft handeling `melding indienen`, objecttype `melding`, de melder als actor en
@@ -1377,8 +1379,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     rekent met de stand van vandaag (GC-275).
   - **De beheerder zet een controle zelf aan**, zonder goedkeuring van een tweede persoon: de gemeente wordt er strenger van. Staat de controle op die dag al aan, dan weigert
     het systeem (`niets veranderd`). Wijzigde een ander deze controle intussen, dan ook (`intussen gewijzigd`), en laat het scherm de nieuwe stand zien (GC-276).
-  - **Uitzetten vraagt een tweede persoon.** Dat voorstellen en goedkeuren kan nog niet in de werkplek. Tot het er is, zet alleen de leverancier een controle uit. Ook intrekken
-    wat gepland staat, kan nog niet: dat komt op hetzelfde neer. De database weigert beide voor de beheerder.
+  - **Uitzetten vraagt een tweede persoon**, en een geplande "aan" intrekken ook: de beheerder stelt het voor en een goedkeurder beslist (R-079). Een geplande "uit" trekt de
+    beheerder zelf in, want dan blijft de controle aan.
   - **Vooraf ziet de beheerder** bij de toets hoeveel besluiten er zonder toets zijn aangeboden en nog op vaststellen wachten. Die vervallen op de ingangsdag en moeten opnieuw
     worden aangeboden (R-028 van wmo-aanvraag). Het is een aantal, geen lijst met zaken, en hoogstens: een besluit kan al om een andere reden zijn vervallen.
   - De beheerder ziet per controle de laatste twintig wijzigingen: wie, wanneer, de ingangsdag en of de controle aan of uit ging.
@@ -1388,7 +1390,40 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     noodgeval wijzigt het commando een controle toch, vanaf vandaag (GC-277).
 - Open vragen:
   - [Q] Voor de CISO van een gemeente: vraagt B-107 bij deze drie controles een tweede persoon, en ook bij het aanzetten?
-- Golden cases: GC-275, GC-276 en GC-277. De specificatie: `tests/specificaties/inrichting.feature`.
+- Golden cases: GC-275, GC-276 en GC-277. De specificatie: `tests/specificaties/inrichting.feature`; uitzetten staat in `inrichting-goedkeuren.feature`.
 - Code: migratie `0122-controle.ts`; `apps/api/src/controle/domain/controle.ts` (wat er op een dag geldt); `apps/api/src/beheer/domain/controle-wijzigen.ts` en
   `application/controles-beheren.ts`; `domain/inrichtingsbestand.ts` in dezelfde map voor het commando; `apps/werkplek/src/BeheerControlesScherm.tsx`
   (`/beheer/inrichting/controles`).
+
+## R-079 Een tweede persoon keurt goed dat een controle uitgaat (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0052, aanvulling 2026-12-29, deel 4; akkoord van Matthijs op 2026-12-29; AUD-014). Achtergrond: B-107 5.03.01 en 8.32.01: conflicterende
+  taken scheiden en wijzigingen gecontroleerd doorvoeren. Doelen: `inrichting beheren` voor wie voorstelt, en `inrichting goedkeuren` voor wie goedkeurt (R-005).
+- Geldig: vanaf 2026-12-29; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - **Wanneer er een tweede persoon nodig is.** Het systeem vergelijkt per dag hoe een controle staat, zonder en met de wijziging. Staat ze op een dag uit die eerst aan stond, dan
+    is goedkeuring nodig. Anders niet. Dus ook een geplande "aan" intrekken vraagt goedkeuring, en een geplande "uit" intrekken niet (GC-278).
+  - **Voorstellen** doet een beheerder: welke controle, uitzetten of een geplande dag intrekken, de ingangsdag en waarom. De reden is verplicht. De ingangsdag is vandaag of later.
+    Vooraf ziet hij de gevolgen. Er verandert nog niets.
+  - Per controle is er hoogstens één open voorstel (`al een voorstel`).
+  - **Goedkeuren of afwijzen** doet iemand met de rol `goedkeurder`, en nooit wie het voorstel deed (`eigen voorstel`). Hij ziet wat er nu geldt, wat het wordt en vanaf wanneer, wie
+    het voorstelt, wanneer en waarom, en de gevolgen van nu. Hij wijzigt niets aan het voorstel. Afwijzen vraagt een reden.
+  - Na goedkeuren gaat de wijziging in op de ingangsdag, zonder nog een handeling (GC-279).
+  - **Een voorstel vervalt vanzelf** als de ingangsdag voorbij is voordat iemand het goedkeurde (`voorstel verlopen`), of als de controle intussen is gewijzigd (`intussen
+    gewijzigd`). Dan is een nieuw voorstel nodig. Een voorstel om een geplande dag in te trekken verloopt al op die dag zelf: dan is ze ingegaan.
+  - Elke beheerder van de gemeente trekt een open voorstel in, ook dat van een collega.
+  - **De rol `goedkeurder`** geeft geen toegang tot meldingen, aanvragen of besluiten. Ze mag samen met `beheerder`, zodat twee beheerders elkaar controleren. Samen met een rol van
+    een consulent, teamleider, toetser, besluitvormer of andere medewerker, of met `inwoner`, is een token ongeldig.
+  - De beheerder ziet per controle het laatste voorstel en wat ermee gebeurde. Er gaat geen e-mail naar de goedkeurder.
+  - **De gevolgen vooraf**, voor beiden: bij de toets hoeveel besluiten er met toets zijn aangeboden en hoogstens vervallen (R-028 van wmo-aanvraag). Staan de toets
+    én vaststellen door een ander dan op een dag tegelijk uit, dan staat er dat één persoon een besluit van de Wmo in zijn eentje voorbereidt en vaststelt. Dat mag [P]. Bij melden voor een ander staat er
+    dat het systeem niet toetst of iemand dat mag (R-007).
+  - Elk voorstel, elke uitkomst en elke weigering staat in de audit, en wat er met de controle gebeurt in de geschiedenis van de inrichting (R-050). Een voorstel verandert nooit.
+  - De database bewaakt dit ook: de beheerder zet een controle alleen uit met een goedgekeurd voorstel van precies die inhoud, en één voorstel telt één keer.
+  - De beheerrol van de database (de leverancier, `inrichten` met de vlag voor een noodgeval) heeft geen voorstel nodig. De geschiedenis laat zien dat zij het was.
+- Open vragen:
+  - [Q] Voor de CISO van een gemeente: één persoon met twee accounts keurt zijn eigen voorstel goed. Het systeem ziet dat niet; dat moet de gemeente bij het uitgeven van accounts regelen.
+  - [Q] Voor de privacyfunctionaris: hoe lang blijven de namen en de redenen bij een voorstel staan? Ze staan er nu zolang de inrichting er staat.
+- Golden cases: GC-278, GC-279 en GC-280. De specificatie: `tests/specificaties/inrichting-goedkeuren.feature`.
+- Code: migratie `0123-voorstel.ts`; `apps/api/src/controle/domain/controle.ts` (`wordtLosser`); `apps/api/src/beheer/domain/voorstel.ts`, `application/controles-beheren.ts` en
+  `application/voorstellen-goedkeuren.ts`; `apps/werkplek/src/BeheerControlesScherm.tsx` en `GoedkeurenScherm.tsx` (`/beheer/goedkeuren`).

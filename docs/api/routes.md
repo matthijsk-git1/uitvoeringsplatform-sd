@@ -156,13 +156,30 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
 - `POST /beheer/inrichting/signaalgrenzen/:termijn/intrekken` (`ingangsdag` en `versie`; haalt weg wat er op die dag zou ingaan; 409 `intussen gewijzigd`, 422
   `geen geplande wijziging`; R-077)
 - `GET /beheer/inrichting/controles` (welke controles er aan staan: `controles`, elk met `controle` (`toets`, `andere-vaststeller` of `alleen-voor-jezelf`), `aan` (vandaag),
-  `gepland` (elk met `ingangsdag` en `aan`), `versie` (de laatst vastgelegde, 0 zonder), `wijzigingen`: hoogstens twintig, de laatste eerst, en `meer`; doel
-  `inrichting beheren`; per controle auditregels `raadplegen` en `geschiedenis raadplegen`; R-078, ADR-0052)
+  `gepland` (elk met `ingangsdag`, `aan` en `intrekken`: `direct`, `voorstel` of null), `versie` (de laatst vastgelegde, 0 zonder), `voorstel` (het laatste, of null),
+  `wijzigingen`: hoogstens twintig, de laatste eerst, en `meer`; doel `inrichting beheren`; per controle auditregels `raadplegen` en `geschiedenis raadplegen`; R-078 en
+  R-079, ADR-0052)
 - `POST /beheer/inrichting/controles/:controle/aanzetten` (`ingangsdag` en de `versie` die de beheerder zag; 200 met `controle`, `aan`, `gepland` en `versie`; 400 bij een
-  onbekende controle; 409 `intussen gewijzigd`; 422 `dag in het verleden` of `niets veranderd`; 503 als een ander net hetzelfde doet; er is geen route om een controle uit te
-  zetten of een geplande in te trekken; R-078)
+  onbekende controle; 409 `intussen gewijzigd`; 422 `dag in het verleden` of `niets veranderd`; 503 als een ander net hetzelfde doet; er is geen route om een controle
+  rechtstreeks uit te zetten; R-078)
 - `POST /beheer/inrichting/controles/:controle/gevolgen` (`ingangsdag`, zonder iets vast te leggen; `vervalt`: hoeveel aangeboden besluiten er hoogstens vervallen, bij de twee
   andere controles dan de toets altijd 0; dezelfde 422; auditregel `raadplegen`; R-078)
+- `POST /beheer/inrichting/controles/:controle/intrekken` (`ingangsdag` en `versie`; haalt een geplande "uit" weg; 409 `intussen gewijzigd`; 422 `geen geplande wijziging`,
+  of `goedkeuring nodig` bij een geplande "aan"; R-079)
+- `POST /beheer/inrichting/controles/:controle/voorstellen` (`soort` (`uitzetten` of `intrekken`), `ingangsdag`, `waarom` en `versie`; 201 met het voorstel; 409 `intussen
+  gewijzigd`; 422 `reden ongeldig`, `dag in het verleden`, `niets veranderd`, `geen geplande wijziging`, `geen goedkeuring nodig` of `al een voorstel`; auditregel `voorstellen`;
+  R-079)
+- `POST /beheer/inrichting/controles/:controle/voorstellen/gevolgen` (`soort` en `ingangsdag`, zonder iets vast te leggen; `vervalt`: hoeveel aangeboden besluiten er hoogstens
+  vervallen, `eenPersoon`: of één persoon dan alleen een besluit van de Wmo voorbereidt en vaststelt, en `weerAan`: de dag waarop de controle al weer aangaat, of null; R-079)
+- `POST /beheer/voorstellen/:nummer/intrekken` (leeg object; ook een voorstel van een collega; 404 onbekend; 422 `al afgehandeld`; R-079)
+
+Goedkeuren (R-079, ADR-0052): rol `goedkeurder`, doel `inrichting goedkeuren`. Deze drie routes geven een beheerder zonder die rol 403.
+
+- `GET /beheer/voorstellen` (`open`: elk met het voorstel (`nummer`, `controle`, `soort`, `ingangsdag`, `waarom`, `door`, `tijdstip`, `status`, `afgehandeld`), `aan`,
+  `gepland`, `gevolgen` en `eigen`; `eerder`: hoogstens twintig, de laatste eerst, en `meer`; een auditregel `raadplegen` op de lijst en op elk open voorstel)
+- `POST /beheer/voorstellen/:nummer/goedkeuren` (leeg object: wat er gebeurt, staat in het voorstel; 404 onbekend; 409 `intussen gewijzigd`; 422 `eigen voorstel`,
+  `al afgehandeld` of `voorstel verlopen`)
+- `POST /beheer/voorstellen/:nummer/afwijzen` (`reden`; 404 onbekend; 422 `reden ongeldig`, `eigen voorstel` of `al afgehandeld`)
 
 Zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404, een verouderde versie 409 en een fout in de inhoud 422 met `reden`, alle drie
 met een auditregel `<handeling> geweigerd`; elke wijziging schrijft via de trigger van migratie 0026 of 0065 de geschiedenis

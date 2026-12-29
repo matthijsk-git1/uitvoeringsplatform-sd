@@ -34,14 +34,16 @@ beforeEach(() => {
 });
 
 describe('de inrichting van de gemeente', () => {
-  it('de kop, het doel en de link in de navigatie; de ondertekening, het aanbod, de verdeelregels en de signaalgrenzen zijn te wijzigen en de controles aan te zetten, op een eigen scherm (R-074 t/m R-078)', async () => {
+  it('de kop, het doel en de link in de navigatie; de ondertekening, het aanbod, de verdeelregels, de signaalgrenzen en de controles zijn te wijzigen, op een eigen scherm (R-074 t/m R-079)', async () => {
     open();
     expect(await screen.findByRole('heading', { level: 1, name: 'Inrichting van de gemeente' })).toBeTruthy();
     expect(screen.getByText('Doel: inrichting beheren.', { exact: false })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Inrichting' }).getAttribute('aria-current')).toBe('page');
     await kaart('Verdeelregels');
     expect(screen.queryByRole('form')).toBeNull();
-    expect(screen.getAllByRole('link', { name: /wijzigen$/ }).map((link) => link.getAttribute('href'))).toEqual([
+    expect(
+      screen.getAllByRole('link', { name: /(?<!^Controle.*)wijzigen$/ }).map((link) => link.getAttribute('href')),
+    ).toEqual([
       '/beheer/inrichting/ondertekening/wmo',
       '/beheer/inrichting/ondertekening/jeugd',
       '/beheer/inrichting/ondertekening/inkomen',
@@ -51,7 +53,7 @@ describe('de inrichting van de gemeente', () => {
       '/beheer/inrichting/signaalgrenzen',
     ]);
     // Bij het toetsen en vaststellen, en bij het melden.
-    expect(screen.getAllByRole('link', { name: /^Controle.* aanzetten$/ }).map((l) => l.getAttribute('href'))).toEqual(
+    expect(screen.getAllByRole('link', { name: /^Controle.* wijzigen$/ }).map((l) => l.getAttribute('href'))).toEqual(
       Array<string>(2).fill('/beheer/inrichting/controles'),
     );
     expect(screen.getAllByRole('button').map((knop) => knop.textContent)).toEqual(['Uitloggen', 'Meer over dit doel']);

@@ -61,3 +61,34 @@ export const geplandeControles = (
 /** Het nummer van de laatste vastlegging van een controle; 0 zonder. */
 export const laatsteNummer = (rijen: readonly Controlerij[], controle: Controle): number =>
   Math.max(0, ...rijen.filter((r) => r.controle === controle).map((r) => r.volgnummer));
+
+/** De vastleggingen met deze erbij. */
+export const metVastlegging = (
+  rijen: readonly Controlerij[],
+  nieuw: Omit<Controlerij, 'volgnummer'>,
+): readonly Controlerij[] => [...rijen, { ...nieuw, volgnummer: Math.max(0, ...rijen.map((r) => r.volgnummer)) + 1 }];
+
+/** De dagen vanaf `vanaf` waarop de stand in een van deze standen kan veranderen. */
+const dagen = (standen: readonly (readonly Controlerij[])[], controle: Controle, vanaf: Kalenderdatum) => [
+  ...new Set([
+    vanaf,
+    ...standen.flatMap((rijen) => geplandeControles(rijen, controle, vanaf).map((g) => g.ingangsdag)),
+  ]),
+];
+
+/** R-079: staat de controle met de wijziging op een dag uit, die zonder de wijziging aan staat? Dan is er een tweede persoon nodig. */
+export const wordtLosser = (
+  voor: readonly Controlerij[],
+  na: readonly Controlerij[],
+  controle: Controle,
+  vanaf: Kalenderdatum,
+): boolean => dagen([voor, na], controle, vanaf).some((d) => staatAan(voor, controle, d) && !staatAan(na, controle, d));
+
+/** Of de controle op alle dagen vanaf `vanaf` hetzelfde blijft. */
+export const blijftGelijk = (
+  voor: readonly Controlerij[],
+  na: readonly Controlerij[],
+  controle: Controle,
+  vanaf: Kalenderdatum,
+): boolean =>
+  dagen([voor, na], controle, vanaf).every((d) => staatAan(voor, controle, d) === staatAan(na, controle, d));

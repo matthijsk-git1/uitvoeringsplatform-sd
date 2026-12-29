@@ -21,6 +21,11 @@ insert into verdeelregel_wijk (regel, versie, wijkcode, consulent) values ('$m-R
 insert into gemeente_instelling (wmo_team) values ('$m-T');
 insert into controle (controle, aan) values ('toets', true);
 insert into ondertekening (domein, functie) values ('wmo', '$m-functie');
+-- Wie een voorstel doet, wijst het niet zelf af (R-079): de beheerder is de proefmedewerker, wie afwijst de beheerrol.
+set uitvoeringsplatform.actor = '$m-U1';
+insert into voorstel (controle, soort, geldt_van, waarom, versie) values ('andere-vaststeller', 'uitzetten', '2099-01-01', '$m-waarom', 0);
+set uitvoeringsplatform.actor = '';
+insert into voorstel_afhandeling (voorstel, uitkomst, reden) select id, 'afgewezen', '$m-reden' from voorstel where waarom = '$m-waarom';
 insert into signaalgrens (termijn, dagen) values ('wmo-onderzoek', 21);
 insert into nagebootste_gezagsbron_aanwijzing (kind, antwoord, gezagsdragers) values ('Lg01_1', 'niet te bepalen', '{$m-X}');
 SQL

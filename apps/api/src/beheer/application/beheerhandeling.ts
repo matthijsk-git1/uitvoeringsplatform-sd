@@ -1,14 +1,14 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
-import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
+import { type Rol, toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import type { Beheerfout } from '../domain/beheer.js';
 import type { Beheerder, Beheeropslag, Beheertransacties } from './poorten.js';
 
-// Wat elke handeling van de beheerder gemeen heeft (R-023 en R-074; ADR-0035): de rol en het doel, de auditregels, en hoe een weigering
+// Wat elke handeling van de beheerder en de goedkeurder gemeen heeft (R-023, R-074 en R-079; ADR-0035): de rol en het doel, de auditregels, en hoe een weigering
 // naar buiten komt.
 
-/** Zonder de rol beheerder of het doel: 403, zonder auditregel (T6). */
+/** Zonder de rol die bij de handeling hoort, of het doel: 403, zonder auditregel (T6). */
 export class GeenBeheerder extends Error {
   constructor() {
     super('Geen beheerder');
@@ -34,8 +34,11 @@ export class BeheerGeweigerd extends Error {
 
 export type Uitkomst<T> = { readonly klaar: T } | { readonly weigering: 'niet gevonden' | Beheerfout };
 
+/** Eén doel is van de goedkeurder (R-079), de rest van de beheerder. Ook de beheerrol heeft het doel van de beheerder; die komt hier nooit. */
+const rolBij = (doel: Doel): Rol => (doel === 'inrichting goedkeuren' ? 'goedkeurder' : 'beheerder');
+
 export function eisBeheerder(beheerder: Beheerder, doel: Doel): void {
-  if (!beheerder.rollen.includes('beheerder') || !toetsDoel(beheerder.rollen, doel).toegestaan) {
+  if (!beheerder.rollen.includes(rolBij(doel)) || !toetsDoel(beheerder.rollen, doel).toegestaan) {
     throw new GeenBeheerder();
   }
 }

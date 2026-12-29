@@ -27,7 +27,7 @@ paths:
   met Iris), zet Joost (teamleider), Jasmijn en Jelle (Vlietdorp) en Jorien (Heuvelstad) in Team Jeugd (R-041 van jeugd; Jamila is de jeugdbesluitvormer van Vlietdorp, zonder team, R-043 van jeugd), zet Imke (teamleider), Ivo en Ilona (Vlietdorp) en Inge (Heuvelstad) in Team Inkomen (R-072 van inkomen; Ines, inkomensbesluitvormer, en Udo, uitkeringsadministrateur, werken zonder team), geeft beide gemeenten een verzonnen beleid voor bijzondere bijstand als dat er nog niet staat (R-065 van inkomen), zet de testmedewerkers met hun synthetische naam uit de realm in `medewerker` (ADR-0034), zet per start een vers secret voor de clients `werkplek` en
   `portaal` en een vers wachtwoord per testgebruiker in Keycloak (alleen in het geheugen en in de
   terminal; ook voor de testbeheerders `bram` (Vlietdorp) en `lotte` (Heuvelstad), met alleen de rol `beheerder`,
-  ADR-0035), en start API, BFF en werkplek (5173), en de BFF van het portaal (3002) en het portaal
+  ADR-0035, en voor `gijs` (Vlietdorp, alleen `goedkeurder`) en `greet` (Heuvelstad, `beheerder` en `goedkeurder`), ADR-0052), en start API, BFF en werkplek (5173), en de BFF van het portaal (3002) en het portaal
   (5174, ADR-0026), en de kennisgever (elke 10 seconden; de mail in Mailpit op `http://127.0.0.1:8025`,
   ADR-0031) en de ketenverzender (elke 10 seconden, met de nagebootste keten; ADR-0038). Meldt aan het eind als de teamwerkvoorraad gegroeid is (meldingen uit het portaal aan niemand
   toegewezen, teams uit oude testruns; gooit niets weg, #275). Vereist Docker, jq, openssl en de poorten 3000, 3001,

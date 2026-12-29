@@ -299,3 +299,9 @@ en krijgen hetzelfde doel.
 - **Wat er niet op staat** [P]: welk team nieuwe zaken krijgt (dat staat bij de teams), en of Jeugd aan staat.
 - **Zelf wijzigen** komt later. Dat vraagt eerst een besluit over wie een wijziging goedkeurt.
 - **Omkeerbaarheid**: hoog. Migratie 0078 terugdraaien haalt de view en de leesrechten weg. [F]
+
+## Aanvulling 2026-12-29: `beheerder` mag samen met `goedkeurder` (BH2)
+
+BH2 A zei: wie de rol `beheerder` heeft, heeft geen andere rol. Sinds ADR-0052, aanvulling 2026-12-29, deel 4, is daar één uitzondering op: de rol `goedkeurder` (R-079 van
+wmo-melding). Twee beheerders kunnen zo elkaars voorstellen beoordelen, en nooit het eigen. Met een rol van een medewerker of `inwoner` blijft een token met `beheerder` ongeldig, en
+met `goedkeurder` ook. Akkoord van Matthijs op 2026-12-29 op het plan voor stap 4.

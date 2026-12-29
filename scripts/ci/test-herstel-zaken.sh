@@ -21,6 +21,7 @@ betaling_nagegaan|Hoort bij een herstel, niet bij een zaak; test-herstel-schema.
 bewaarcategorie|Inrichting uit een migratie, hoogstens één rij per domein en resultaat; hangt niet aan een zaak
 gevonden_betaling|Hoort bij een herstel, niet bij een zaak; test-herstel-schema.sh, geval 8
 gevonden_betaling_uitkomst|Hoort bij een herstel, niet bij een zaak; test-herstel-schema.sh, geval 8
+controle|Inrichting, zonder tekst voor het merkteken van de proef; hangt niet aan een zaak; hieronder apart vergeleken
 kysely_migration|Van de migraties; test-herstel-schema.sh toetst de stand na het herstel
 kysely_migration_lock|Van de migraties; hangt niet aan een zaak
 parameter|Inrichting uit een bestand (ADR-0048); hangt niet aan een zaak
@@ -76,6 +77,8 @@ uitvoer=$(proef_herstel "$bestand") || { echo "$uitvoer"; geval "het herstel luk
 na=$(sql_proef "$(rijen_per_tabel_sql "$m")")
 geval "de signaalgrens van de gemeente geldt na het herstel nog (R-077)" \
   "$(sql_proef "select string_agg(termijn || ' ' || dagen, ',') from signaalgrens")" "wmo-onderzoek 21"
+geval "de controle van de gemeente staat na het herstel nog aan (R-078)" \
+  "$(sql_proef "select string_agg(controle || ' ' || aan, ',') from controle")" "toets true"
 geval "elke tabel heeft na het herstel dezelfde rijen, met dezelfde inhoud" "$(diff <(echo "$voor") <(echo "$na") || true)" ""
 geval "de app-rol leest de Jeugdzaak na het herstel" \
   "$(pg psql -X -q -t -A -U "app_$proef_gemeente" -d "gemeente_$proef_gemeente" \

@@ -216,11 +216,11 @@ describe('migratie 0121: van hoeveel zaken een termijn loopt', () => {
         .insertInto('verslag')
         .values(['verslag', 'concept'].map((naam) => ({ id: `V-${naam}-${run}`, melding: m(naam) })))
         .execute();
-      /* eslint-disable no-restricted-syntax -- testgegevens als beheerrol; de poort Personenopslag is voor de API zelf */
+
       await sql`insert into herkomst (id, soort) values (${`h-${run}`}, 'brp')`.execute(trx);
       await sql`insert into persoon (id, voornamen, achternaam, geboortedatum, gegevens_herkomst)
         values (${`p-${run}`}, 'Nora', 'Synthetisch', '1992-06-15', ${`h-${run}`})`.execute(trx);
-      /* eslint-enable no-restricted-syntax */
+
       await trx
         .insertInto('verslagversie')
         .values({

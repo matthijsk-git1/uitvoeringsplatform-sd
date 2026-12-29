@@ -85,6 +85,7 @@ Labels: [F] feit (staat in de code of is getest), [P] voorstel, [A] aanname, [Q]
 | BE-A4 | De gebruikers uit de realm halen in plaats van het ID overtypen (BH4 B, BE-T4) | Na de PoC |
 | BE-A5 | Een bewaartermijn voor de geschiedenis van namen en lidmaatschappen (BE-I2) | Met W3 in `verdelen.md` |
 | BE-A6 | Een tweede factor voor elke medewerker (ADR-0004, aanvulling 2026-12-25); het normenkader is een vraag aan de CISO | Vóór echte gegevens |
+| BE-A7 | Hoort een beheerder alleen bij bepaalde teams of afdelingen zodra een gemeente er meer heeft (ADR-0035, aanvulling 2026-12-29)? Nu ziet elke beheerder alle teams van de eigen gemeente | [Q] Vóór echte gegevens, met de eerste gemeente |
 
 ## Buiten dit model
 

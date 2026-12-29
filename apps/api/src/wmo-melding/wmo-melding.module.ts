@@ -31,7 +31,7 @@ import { DocumentenVoorDeInwoner } from './application/documenten-inwoner.js';
 import { PersoonlijkPlanIndienen } from './application/persoonlijk-plan.js';
 import { Berichten } from './application/berichten.js';
 import { BerichtOpslag } from './adapters/database/bericht-opslag.js';
-import { RaadplegingenBekijken } from './application/raadplegingen-bekijken.js';
+import { WmoRaadplegingen } from './application/wmo-raadplegingen.js';
 import { RaadplegingenOpslag } from './adapters/database/raadplegingen-opslag.js';
 import { EigenGegevensInzien } from './application/eigen-gegevens-inzien.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from './application/eigen-zaak-inzien.js';
@@ -107,9 +107,9 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
       inject: [PortaalOpslag, GemeenteDatabases],
     },
     {
-      provide: RaadplegingenBekijken,
+      provide: WmoRaadplegingen,
       useFactory: (portaal: PortaalOpslag, databases: GemeenteDatabases) =>
-        new RaadplegingenBekijken(portaal, new RaadplegingenOpslag(databases)),
+        new WmoRaadplegingen(portaal, new RaadplegingenOpslag(databases)),
       inject: [PortaalOpslag, GemeenteDatabases],
     },
     {
@@ -365,6 +365,6 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
     },
   ],
   // Voor de lijst met berichten van alle domeinen (ADR-0031, aanvulling 2026-12-22).
-  exports: [Berichten],
+  exports: [Berichten, WmoRaadplegingen],
 })
 export class WmoMeldingModule {}

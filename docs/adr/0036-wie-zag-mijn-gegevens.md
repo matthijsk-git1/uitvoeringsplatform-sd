@@ -94,3 +94,19 @@ medewerker had en wat er getoond wordt (R-024 in het voorstel). Geen kolom en ge
 - Een mislukte poging (`... mislukt`) wordt niet getoond: er ging niets naar de aanbieder. [P]
 - Het begin van een poging (`... begonnen`, sinds AUD-044, ADR-0044) ook niet. Bleef de uitkomst onbekend, dan biedt de verzender het bericht
   opnieuw aan tot het is aangenomen, en dan staat de verstrekking er. [P]
+
+## Aanvulling 2026-12-29: ook bijzondere bijstand, met een bron per domein
+
+Akkoord van Matthijs op 2026-12-29 ("Ja, dezelfde lijst, en bouwen"), op het plan voor vraag P7 van inkomen.
+
+- **Eén lijst voor de inwoner** [P]. De regels van bijzondere bijstand staan tussen die van de Wmo, per dag samengevat. De inwoner hoeft niet te weten welke afdeling wat doet. Nadeel: wie meekijkt, ziet ook dat er
+  een aanvraag voor bijstand is.
+- **Het samenvatten is gedeeld, het lezen niet** [P]. `apps/api/src/raadplegingen/` maakt van auditregels een lijst. Elk domein levert de eigen regels aan, zoals bij de berichten in het portaal. Zo blijft het kiezen van
+  wat over de inwoner gaat in het domein zelf, en leest de Wmo niets van Inkomen (ADR-0050).
+- Alleen bij bijzondere bijstand geeft de API een veld extra: `bijstandsaanvraagdatum`, de dag van ontvangst. Er komen vier rollen bij. [P]
+- **Alles of niets** [P]. Kan één domein niet lezen, dan geeft de API een fout en geen halve lijst. Nadeel: een storing bij Inkomen raakt ook wie alleen een Wmo-melding heeft.
+- Elk domein schrijft een eigen auditregel over het kijken. Inkomen doet dat alleen als er iets te tonen is. [P]
+- "Wie een objecttype toevoegt, breidt de adapter uit" is voor Inkomen nu een test: `raadplegingen-opslag.test.ts` eist dat elk objecttype in de lijst staat, of met een reden erbuiten. De integratietests vergelijken
+  daarnaast elke auditregel die ze maken met wat de inwoner te zien krijgt. [F]
+- Afgewezen: een aparte lijst bij de aanvraag zelf. Dan moet de inwoner op twee plekken kijken, en mist wie er één vergeet de helft. [P]
+- Jeugd blijft erbuiten: eerst moet duidelijk zijn wat een ouder mag zien van raadplegingen over een kind. [Q]

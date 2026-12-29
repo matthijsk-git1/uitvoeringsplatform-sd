@@ -1,7 +1,7 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { datumInNederland } from '../../wmo-melding/domain/raadpleging.js';
+import { datumInNederland } from '../../raadplegingen/domain/raadpleging.js';
 import { type Bewaarcategorie, bewaringVanZaak } from '../domain/bewaartermijn.js';
 import {
   besluitOverVernietigen,

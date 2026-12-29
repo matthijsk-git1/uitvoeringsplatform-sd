@@ -1998,8 +1998,11 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     gemeente: string,
     merkteken: string,
     inwoner: string,
+    domein: 'wmo' | 'inkomen',
   ): Promise<readonly { handeling: string; doel: string }[]> {
-    const db = database(gemeentecode(gemeente));
+    // De regel van Inkomen alleen als beheerrol: de app-rol ziet hem niet (row level security, ADR-0050).
+    const code = gemeentecode(gemeente);
+    const db = domein === 'inkomen' ? alsBeheerder(code) : database(code);
     const personen = (await db.selectFrom('persoon').select('id').where('bsn', '=', bsnVan(inwoner)).execute()).map(
       (p) => p.id,
     );
@@ -2008,7 +2011,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .selectFrom('audit')
       .select(['handeling', 'doel'])
       .where('actor', 'in', personen)
-      .where('objecttype', '=', 'raadplegingen')
+      .where('objecttype', '=', domein === 'inkomen' ? 'inkomensraadplegingen' : 'raadplegingen')
       .where('id', '>', merkteken)
       .orderBy('id')
       .execute();

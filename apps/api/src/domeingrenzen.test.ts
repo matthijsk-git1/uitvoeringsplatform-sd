@@ -60,6 +60,7 @@ const SAMENSTELLING: Readonly<Record<string, string>> = {
   database: 'de migraties, het schema en het herstel',
   kennisgever: 'het proces dat de mail van elk domein verstuurt',
   ketenverzender: 'het proces dat de berichten van elk domein verstuurt',
+  raadplegingen: 'één lijst voor de inwoner, met een tekst per doel (ADR-0036)',
   testhulp: 'testgegevens',
   vernietiger: 'het beheercommando dat in elk domein vernietigt (ADR-0041)',
 };

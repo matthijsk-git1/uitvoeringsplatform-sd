@@ -290,6 +290,11 @@ const raadplegingSchema = z.object({
     'teamleider',
     'toetser',
     'besluitvormer',
+    // Bijzondere bijstand (R-072 van inkomen).
+    'inkomensconsulent',
+    'inkomensteamleider',
+    'inkomensbesluitvormer',
+    'uitkeringsadministrateur',
     'automatisch',
     'beheer',
     'melder namens',
@@ -301,6 +306,8 @@ const raadplegingSchema = z.object({
   doel: z.string(),
   aantal: z.number().int().positive(),
   meldingsdatum: z.string().nullable(),
+  /** Alleen bij bijzondere bijstand: de datum van de aanvraag. */
+  bijstandsaanvraagdatum: z.string().optional(),
 });
 export const raadplegingenSchema = z.array(raadplegingSchema);
 export const eigenMeldingenSchema = z.array(eigenMeldingSchema);

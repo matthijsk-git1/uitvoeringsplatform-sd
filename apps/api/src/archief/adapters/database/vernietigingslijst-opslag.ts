@@ -5,7 +5,7 @@ import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
-import { datumInNederland } from '../../../wmo-melding/domain/raadpleging.js';
+import { datumInNederland } from '../../../raadplegingen/domain/raadpleging.js';
 import { parseTeamrol } from '../../../wmo-melding/domain/team.js';
 import type { Vernietigingsoordeel } from '../../domain/vernietigingslijst.js';
 import type { Vernietigingslijstopslag, Vernietigingslijsttransacties } from '../../application/vernietigingslijst.js';

@@ -676,19 +676,32 @@ export type UitkomstMelden = Ontvangstbevestiging | 'geweigerd';
 
 /**
  * Eén regel van "Wie zag mijn gegevens" (R-024, ADR-0036): per dag, rol, wat, doel en melding samengevat, zonder naam,
- * ID of tijd. De rol en wat in de woorden van de API (`RolInLijst`, `Wat` in domain/raadpleging.ts); het doel als de
+ * ID of tijd. De rol en wat in de woorden van de API (`RolInLijst`, `Wat` in raadplegingen/domain/raadpleging.ts); het doel als de
  * tekst die de inwoner leest. Datums als JJJJ-MM-DD; `meldingsdatum` null als de regel bij geen melding hoort.
  */
 export interface RaadplegingVoorDeInwoner {
   readonly datum: string;
   readonly rol:
-    'consulent' | 'teamleider' | 'toetser' | 'besluitvormer' | 'automatisch' | 'beheer' | 'melder namens' | 'overig';
+    | 'consulent'
+    | 'teamleider'
+    | 'toetser'
+    | 'besluitvormer'
+    | 'inkomensconsulent'
+    | 'inkomensteamleider'
+    | 'inkomensbesluitvormer'
+    | 'uitkeringsadministrateur'
+    | 'automatisch'
+    | 'beheer'
+    | 'melder namens'
+    | 'overig';
   readonly wat: 'bekeken' | 'vastgelegd' | 'verstrekt';
   readonly doel: string;
   readonly aantal: number;
   readonly meldingsdatum: string | null;
   /** Alleen bij `verstrekt`: de naam van de aanbieder die de gegevens kreeg (R-031 van wmo-aanvraag). */
   readonly aanbieder?: string;
+  /** Alleen bij bijzondere bijstand: de dag van ontvangst van de aanvraag (R-072 van inkomen). */
+  readonly bijstandsaanvraagdatum?: string;
 }
 
 /** Wat de inwoner bij "Wie zag mijn gegevens" krijgt: de regels, en alle tekst zoals hij die krijgt (het antwoord of het scherm). */
@@ -1000,12 +1013,13 @@ export abstract class BeheerTestgegevens extends Ability {
   ): Promise<readonly { readonly handeling: string; readonly doel: string; readonly tijdstip: Date }[]>;
   /**
    * De auditregels die de inwoner na het merkteken schreef over zijn eigen raadplegingen (R-024, WZ5 A): handeling en
-   * doel. Op de persoon die de gemeente bij zijn BSN kent.
+   * doel. Op de persoon die de gemeente bij zijn BSN kent. Elk domein schrijft een eigen regel (ADR-0050).
    */
   abstract raadplegingenAuditSinds(
     gemeente: string,
     merkteken: string,
     inwoner: string,
+    domein: 'wmo' | 'inkomen',
   ): Promise<readonly { readonly handeling: string; readonly doel: string }[]>;
   /** Herstelt wat een scenario heeft veranderd: een extra rol, en een verdeelregel of lidmaatschap van het portaalteam. */
   // Aanvragen en beschikken (R-016, R-021, R-030; aanvragen-en-beschikken.feature).

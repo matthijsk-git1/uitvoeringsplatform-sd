@@ -39,6 +39,7 @@ import { LEEFVORMEN, REDENEN_BUITEN_DE_ROUTE } from '../../domain/route.js';
 import { leesAanvullingen } from './aanvulling-opslag.js';
 import { heeftBesluit, leesBekendgemaakteBesluiten } from './bekendmaking-opslag.js';
 import { leesParameters } from './parameters.js';
+import { leesSporen } from './raadplegingen-opslag.js';
 import { uitLijst } from './uit-lijst.js';
 
 // De tabellen van Inkomen (migraties 0089 tot en met 0091, 0095 en 0099; ADR-0047, ADR-0050) in één transactie per gemeente, met de rol inkomen_<gemeente>. Alleen lezen en
@@ -411,6 +412,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopsla
           .orderBy('b.id')
           .execute()
       ).map(berichtUit),
+    sporenVan: (persoon) => leesSporen(trx, gemeente, persoon),
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
     },

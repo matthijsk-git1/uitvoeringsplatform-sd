@@ -6,6 +6,7 @@ import {
   DOEL_TEKST,
   datumInNederland,
   isGetoond,
+  MEDEWERKERSROLLEN,
   rolInLijst,
   samenvatten,
   tekstVoorDoel,
@@ -33,8 +34,7 @@ function spoor(deel: Partial<Auditspoor>): Auditspoor {
 
 describe('R-024 welke rol de inwoner ziet (WZ1 B, WZ9)', () => {
   it('elk doel van een medewerker hoort bij precies één rol, anders is de rol niet af te leiden (ADR-0036)', () => {
-    const medewerkersrollen = ['consulent', 'teamleider', 'toetser', 'besluitvormer'] as const;
-    const doelen = medewerkersrollen.flatMap((rol) => [...DOELEN_PER_ROL[rol]]);
+    const doelen = MEDEWERKERSROLLEN.flatMap((rol) => [...DOELEN_PER_ROL[rol]]);
     expect(new Set(doelen).size).toBe(doelen.length);
   });
 
@@ -48,6 +48,11 @@ describe('R-024 welke rol de inwoner ziet (WZ1 B, WZ9)', () => {
     ['werk verdelen', 'teamleider'],
     ['besluit toetsen', 'toetser'],
     ['besluit nemen', 'besluitvormer'],
+    ['bijstand beoordelen', 'inkomensconsulent'],
+    ['inkomen werk verdelen', 'inkomensteamleider'],
+    ['bewaartermijn inkomen bewaken', 'inkomensteamleider'],
+    ['inkomensbesluit nemen', 'inkomensbesluitvormer'],
+    ['bijstand betalen', 'uitkeringsadministrateur'],
   ] as const)('een medewerker met doel %s is %s', (doel, rol) => {
     expect(rolInLijst(spoor({ doel }))).toBe(rol);
   });
@@ -131,6 +136,10 @@ describe('R-024 bekeken of vastgelegd (WZ3 B)', () => {
     ['toewijzen', 'vastgelegd'],
     ['koppelen', 'vastgelegd'],
     ['melding indienen', 'vastgelegd'],
+    // Een proef bewaart niets (R-067 van inkomen); het narekenen wijzigt de berekening niet.
+    ['proefberekenen', 'bekeken'],
+    ['narekenen geeft iets anders', 'bekeken'],
+    ['stand geweigerd', 'vastgelegd'],
   ] as const)('%s is %s', (handeling, wat) => {
     expect(watGebeurde(handeling)).toBe(wat);
   });
@@ -401,5 +410,66 @@ describe('R-024 bewaren en vernietigen (R-035 en R-036 van archief)', () => {
     );
 
     expect(regels.map((r) => [r.rol, r.wat, r.doel, r.aantal])).toEqual([['beheer', 'bekeken', TEKST, 1]]);
+  });
+});
+
+describe('R-024 de regels van bijzondere bijstand (R-072 van inkomen, V-I36)', () => {
+  const VAN_NORA = { id: 'IA-1', datum: '2027-02-08' };
+  const bijstand = (deel: Partial<Auditspoor>): Auditspoor =>
+    spoor({
+      tijdstip: '2027-02-10T09:00:00Z',
+      doel: 'bijstand beoordelen',
+      objecttype: 'inkomensaanvraag',
+      melding: null,
+      rolInZaak: null,
+      bijstandsaanvraag: VAN_NORA,
+      ...deel,
+    });
+
+  it('V-I36: bij de aanvraag staat haar datum, en geen melding of ID', () => {
+    const regels = samenvatten(
+      [
+        bijstand({}),
+        bijstand({ tijdstip: '2027-02-10T09:30:00Z' }),
+        bijstand({ handeling: 'proefberekenen', objecttype: 'inkomensberekening', tijdstip: '2027-02-10T10:00:00Z' }),
+        bijstand({ handeling: 'vastleggen', objecttype: 'inkomensberekening', tijdstip: '2027-02-10T10:05:00Z' }),
+        bijstand({ handeling: 'raadplegen geweigerd', actor: 'IC-2' }),
+      ],
+      ZELF,
+    );
+    const vast = {
+      datum: '2027-02-10',
+      rol: 'inkomensconsulent',
+      doel: 'een aanvraag voor bijzondere bijstand beoordelen',
+      meldingsdatum: null,
+      bijstandsaanvraagdatum: '2027-02-08',
+    };
+    expect(regels).toEqual([
+      { ...vast, wat: 'vastgelegd', aantal: 1 },
+      { ...vast, wat: 'bekeken', aantal: 3 },
+    ]);
+    expect(JSON.stringify(regels)).not.toMatch(/IA-1|IC-2|C-15/);
+  });
+
+  it('V-I36: een betaling die het financiële systeem weigert, is geen geweigerde toegang en staat er wel', () => {
+    const betaler = {
+      actor: 'betaler',
+      actortype: 'systeem',
+      doel: 'bijstand betalen',
+      objecttype: 'inkomensbetaling',
+    };
+    expect(isGetoond(bijstand({ ...betaler, handeling: 'stand geweigerd' }), ZELF)).toBe(true);
+    expect(isGetoond(bijstand({ ...betaler, handeling: 'vrijgeven geweigerd' }), ZELF)).toBe(false);
+    const [regel] = samenvatten([bijstand({ ...betaler, handeling: 'stand geweigerd' })], ZELF);
+    expect(regel).toMatchObject({ rol: 'automatisch', wat: 'vastgelegd', doel: 'bijzondere bijstand betalen' });
+  });
+
+  it('twee aanvragen op dezelfde dag blijven apart, en de regels van de Wmo krijgen het veld niet', () => {
+    const regels = samenvatten(
+      [bijstand({}), bijstand({ bijstandsaanvraag: { id: 'IA-2', datum: '2027-02-08' } }), spoor({})],
+      ZELF,
+    );
+    expect(regels.map((r) => r.bijstandsaanvraagdatum)).toEqual(['2027-02-08', '2027-02-08', undefined]);
+    expect(regels[2]).not.toHaveProperty('bijstandsaanvraagdatum');
   });
 });

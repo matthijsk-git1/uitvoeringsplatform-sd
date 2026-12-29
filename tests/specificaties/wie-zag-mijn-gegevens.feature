@@ -3,7 +3,7 @@
 # Bron: B-019 (HvJ EU C-579/21) dictum 1 en 2 en B-020 (AVG) art. 15 lid 1 [F] voor datum en doel; de rol, de
 #   samenvatting per dag en wat niet getoond wordt: eigen productregel [P], WZ1 tot en met WZ12 (akkoord Matthijs,
 #   2026-12-07). Regel R-024 in docs/context/wmo-melding/regels.md; ADR-0036.
-# De code: de domeinlaag apps/api/src/wmo-melding/domain/raadpleging.ts, de route GET /portaal/raadplegingen (#397) en
+# De code: de domeinlaag apps/api/src/raadplegingen/domain/raadpleging.ts, de route GET /portaal/raadplegingen (#397) en
 #   het scherm /raadplegingen in het portaal (#402). De DSL, de drivers en de stappen bouwt spoor 5.
 # Golden cases: GC-070 tot en met GC-074 (opgesteld door Matthijs, 2026-12-07); elk scenario noemt de zijne.
 # Voorstel voor de bouw: via de API en via het portaal in de browser. De datums zijn "vandaag": de API leest de echte
@@ -13,6 +13,9 @@
 # Nieuwe stappen bij de bouw (nog niet in tests/stappen/): de raadplegingen van de eigen gegevens bekijken; een regel
 #   zien met datum, rol, wat, doel en aantal; een regel niet zien; "heeft de raadplegingen geraadpleegd" in de
 #   audittrail. Bestaand en bruikbaar: melden, toewijzen, verstrekken, en de stappen over de audittrail.
+# De drie scenario's over bijzondere bijstand: geschreven door Claude Code op 2026-12-29; de merge door Matthijs is de goedkeuring.
+#   Bron: R-072 in docs/context/inkomen/regels.md (B-019, B-020 art. 15 lid 1 en B-073 art. 65 [F]); concept-case V-I36. Nog niet
+#   nagelezen door een jurist. Wat er na het behandelen komt (besluiten en betalen), toetsen de unittests en de integratietest.
 
 Functionaliteit: Wie zag mijn gegevens
   Als inwoner wil ik zien wanneer en waarvoor de gemeente mijn gegevens bekeek of vastlegde, zodat ik kan nagaan of
@@ -81,6 +84,34 @@ Functionaliteit: Wie zag mijn gegevens
     En de melding van "Kees" is toegewezen aan "Fatima"
     Als "Anita" bekijkt wie haar gegevens zag
     Dan ziet zij geen regel bij de melding van "Kees"
+
+  # R-072 van inkomen, R-024. V-I36. API en browser (werkplek en portaal).
+  Scenario: De inwoner ziet ook wie zijn aanvraag voor bijzondere bijstand zag
+    Gegeven gemeente "Vlietdorp" neemt aanvragen voor bijzondere bijstand aan
+    En gemeente "Vlietdorp" heeft een team van Inkomen met teamleider "Imke" en consulent "Ivo"
+    En "Kees" heeft bijzondere bijstand aangevraagd met berichten via het portaal
+    En "Imke" geeft die aanvraag bijzondere bijstand aan "Ivo", die haar oppakt
+    Als "Kees" bekijkt wie zijn gegevens zag
+    Dan ziet hij bij zijn aanvraag bijzondere bijstand dat een consulent bijzondere bijstand vandaag iets vastlegde voor "een aanvraag voor bijzondere bijstand beoordelen"
+    En ziet hij bij zijn aanvraag bijzondere bijstand dat een teamleider vandaag iets vastlegde voor "een aanvraag voor bijzondere bijstand aan een consulent toewijzen, zonder de inhoud"
+    En staat bij geen regel een naam of een tijdstip
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Kees" de raadplegingen van zijn aanvraag bijzondere bijstand heeft geraadpleegd, met doel "bijstand zaak volgen"
+
+  # R-072 van inkomen, R-024; WZ5 A. V-I36, verwachting 5. API en browser.
+  Scenario: Wat de inwoner zelf deed bij zijn aanvraag voor bijzondere bijstand, staat er niet bij
+    Gegeven gemeente "Vlietdorp" neemt aanvragen voor bijzondere bijstand aan
+    En "Kees" heeft bijzondere bijstand aangevraagd met berichten via het portaal
+    Als "Kees" bekijkt wie zijn gegevens zag
+    Dan ziet hij geen regel bij zijn aanvraag bijzondere bijstand voor "bijzondere bijstand aanvragen" of "uw eigen aanvragen bijzondere bijstand volgen"
+
+  # R-072 van inkomen, R-024; alleen de eigen gemeente (security.md). Alleen via de API, om dezelfde reden als hierboven.
+  Scenario: Een inwoner van een andere gemeente ziet niets van de aanvraag bijzondere bijstand van Kees
+    Gegeven gemeente "Vlietdorp" neemt aanvragen voor bijzondere bijstand aan
+    En gemeente "Vlietdorp" heeft een team van Inkomen met teamleider "Imke" en consulent "Ivo"
+    En "Kees" heeft bijzondere bijstand aangevraagd met berichten via het portaal
+    En "Imke" geeft die aanvraag bijzondere bijstand aan "Ivo", die haar oppakt
+    Als "Anita" bekijkt wie haar gegevens zag
+    Dan ziet zij geen regel bij de aanvraag bijzondere bijstand van "Kees"
 
   # Niet opgenomen:
   # - De back-up van de hele database (WZ7 B, GC-074): een back-up draait alleen in het cluster als beheerrol

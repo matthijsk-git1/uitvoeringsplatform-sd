@@ -7,6 +7,7 @@ import {
   raadplegingenBijEenMeldingNamens,
   raadplegingenBijTweeMeldingen,
   raadplegingenMetBesluit,
+  raadplegingenMetBijstand,
   raadplegingenMetVerstrekking,
 } from './voorbeelden/raadplegingen';
 
@@ -105,7 +106,7 @@ describe('wie zag mijn gegevens (P5, R-024)', () => {
         .map((o) => o.textContent),
     ).toEqual(['Alles', 'Alleen uw melding van 7 november 2026', 'Alleen uw melding van 20 oktober 2026']);
 
-    fireEvent.change(keuze, { target: { value: '2026-11-07' } });
+    fireEvent.change(keuze, { target: { value: 'uw melding van 7 november 2026' } });
     const over = dagen(screen.getByRole('list', { name: 'Wie uw gegevens zag' }));
     expect(over).toHaveLength(1);
     expect(over[0]?.textContent).toContain('Bij uw melding van 7 november 2026');
@@ -114,6 +115,31 @@ describe('wie zag mijn gegevens (P5, R-024)', () => {
 
     fireEvent.change(keuze, { target: { value: '' } });
     expect(dagen(screen.getByRole('list', { name: 'Wie uw gegevens zag' }))).toHaveLength(4);
+  });
+
+  it('V-I36: bijzondere bijstand staat in dezelfde lijst, met de aanvraag erbij en te kiezen (R-072 van inkomen)', async () => {
+    bff.routes[LIJST] = () => ({ status: 200, lichaam: raadplegingenMetBijstand });
+    opRaadplegingen();
+
+    const lijst = await screen.findByRole('list', { name: 'Wie uw gegevens zag' });
+    const [eersteDag] = dagen(lijst);
+    expect(eersteDag?.textContent).toContain('Medewerker die de betaling regelt');
+    expect(eersteDag?.textContent).toContain('Bij uw aanvraag voor bijzondere bijstand van 8 februari 2027');
+    expect(eersteDag?.textContent).not.toContain('uw melding van');
+    expect(within(lijst).getByText('Consulent bijzondere bijstand')).toBeTruthy();
+    expect(within(lijst).getByText('Medewerker die het besluit neemt')).toBeTruthy();
+
+    const keuze = screen.getByRole('combobox', { name: 'Toon' });
+    const opties = within(keuze).getAllByRole<HTMLOptionElement>('option');
+    expect(opties.map((o) => o.textContent)).toEqual([
+      'Alles',
+      'Alleen uw aanvraag voor bijzondere bijstand van 8 februari 2027',
+      'Alleen uw melding van 20 oktober 2026',
+    ]);
+    fireEvent.change(keuze, { target: { value: opties[1]?.value } });
+    const over = screen.getByRole('list', { name: 'Wie uw gegevens zag' });
+    expect(dagen(over)).toHaveLength(4);
+    expect(over.textContent).not.toContain('Consulent Wmo');
   });
 
   it('één melding: dan is er niets te kiezen', async () => {
@@ -136,16 +162,16 @@ describe('wie zag mijn gegevens (P5, R-024)', () => {
     expect(screen.getByText('Klopt er iets niet? Neem contact op met de gemeente.')).toBeTruthy();
   });
 
-  it('zegt ronduit dat jeugdhulp en bijzondere bijstand er niet in staan, ook bij een lege lijst (AUD-035; #624)', async () => {
+  it('zegt ronduit dat jeugdhulp er niet in staat, ook bij een lege lijst (AUD-035)', async () => {
     bff.routes[LIJST] = () => ({ status: 200, lichaam: [] });
     opRaadplegingen();
 
     await screen.findByText('Er staat nog niets in de lijst.');
     expect(
-      screen.getByText(
-        'Wie een aanvraag voor jeugdhulp of bijzondere bijstand bekeek of behandelde, staat niet in deze lijst.',
-      ),
+      screen.getByText('Wie een aanvraag voor jeugdhulp bekeek of behandelde, staat niet in deze lijst.'),
     ).toBeTruthy();
+    // Het narekenen staat niet per inwoner in de audit (R-067 van inkomen); ook dat leest iedereen.
+    expect(screen.getByText(/controleert soms alle berekeningen van bijzondere bijstand tegelijk/)).toBeTruthy();
     expect(screen.queryByText(/nog niet volledig/)).toBeNull();
   });
 

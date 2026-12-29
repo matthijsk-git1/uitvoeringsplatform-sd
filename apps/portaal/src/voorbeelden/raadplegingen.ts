@@ -123,4 +123,50 @@ export const raadplegingenBijTweeMeldingen: Raadpleging[] = [
   ...raadplegingen,
 ];
 
+/** Een melding en een aanvraag voor bijzondere bijstand (R-072 van inkomen, V-I36), tot en met een betaling. */
+const bijstand = { meldingsdatum: null, bijstandsaanvraagdatum: '2027-02-08' };
+export const raadplegingenMetBijstand: Raadpleging[] = [
+  {
+    ...bijstand,
+    datum: '2027-02-25',
+    rol: 'automatisch',
+    wat: 'vastgelegd',
+    doel: 'bijzondere bijstand betalen',
+    aantal: 2,
+  },
+  {
+    ...bijstand,
+    datum: '2027-02-25',
+    rol: 'uitkeringsadministrateur',
+    wat: 'vastgelegd',
+    doel: 'bijzondere bijstand betalen',
+    aantal: 1,
+  },
+  {
+    ...bijstand,
+    datum: '2027-02-24',
+    rol: 'inkomensbesluitvormer',
+    wat: 'vastgelegd',
+    doel: 'een besluit over bijzondere bijstand nemen',
+    aantal: 1,
+  },
+  {
+    ...bijstand,
+    datum: '2027-02-10',
+    rol: 'inkomensconsulent',
+    wat: 'bekeken',
+    doel: 'een aanvraag voor bijzondere bijstand beoordelen',
+    aantal: 3,
+  },
+  {
+    ...bijstand,
+    datum: '2027-02-09',
+    rol: 'inkomensteamleider',
+    wat: 'vastgelegd',
+    doel: 'een aanvraag voor bijzondere bijstand aan een consulent toewijzen, zonder de inhoud',
+    aantal: 1,
+  },
+  ...raadplegingen,
+];
+
 export const geenRaadplegingen: Raadpleging[] = [];

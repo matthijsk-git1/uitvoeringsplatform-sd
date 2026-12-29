@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type Kysely, sql } from 'kysely';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BeheerOpslag } from '../beheer/adapters/database/beheer-opslag.js';
 import { BeheerGeweigerd } from '../beheer/application/beheerhandeling.js';
 import { TeamsBeheren } from '../beheer/application/teams-beheren.js';
@@ -13,6 +13,7 @@ import type { Inwoner } from '../personen/application/inwoner.js';
 import { parseBsn } from '../personen/domain/koppelen.js';
 import { vrijeTestnummers } from '../testhulp/bsn.testhulp.js';
 import {
+  nietInDeLijst,
   zetBedragenEnBeleid,
   zetBijstandsaanvraagKlaar,
   zetInkomensstuk,
@@ -123,6 +124,27 @@ beforeEach(async () => {
       .execute();
     await trx.insertInto('medewerker').values({ id: IVO.id, weergavenaam: 'Ivo Synthetisch' }).execute();
   });
+});
+
+// V-I36: wat een medewerker in een van deze tests met een aanvraag deed, vindt de inwoner terug in "Wie zag mijn gegevens" (R-072).
+afterEach(async () => {
+  // Udo ziet in zijn lijst ook de betalingen die een andere test achterliet.
+  const personen = await beheer
+    .selectFrom('inkomensaanvraag as a')
+    .leftJoin('betaalopdracht as b', 'b.aanvraag', 'a.id')
+    .select('a.persoon')
+    .distinct()
+    .where((e) => e.or([e('a.team', '=', team), e('b.kenmerk', 'is not', null)]))
+    .execute();
+  const actoren = [IVO, IMRE, TESSA, INES].map((m) => m.id).concat(`u-udo-${persoon}`);
+  const ontbreekt = await nietInDeLijst(
+    beheer,
+    databases,
+    VLIETDORP,
+    personen.map((p) => p.persoon),
+    { actoren },
+  );
+  expect(ontbreekt).toEqual([]);
 });
 
 const geefAan = (naar: Inkomensmedewerker, van: Inkomensmedewerker | null = null) =>

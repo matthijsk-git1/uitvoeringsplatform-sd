@@ -6,7 +6,7 @@ import type { Medewerker } from '../../wmo-melding/application/poorten.js';
 import { GeenTeamleider } from '../../wmo-melding/application/teamwerkvoorraad-bekijken.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { datumInNederland } from '../../wmo-melding/domain/raadpleging.js';
+import { datumInNederland } from '../../raadplegingen/domain/raadpleging.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { isTeamleiderVanTeam, type Teamrol } from '../../wmo-melding/domain/team.js';
 import {

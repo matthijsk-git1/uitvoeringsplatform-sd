@@ -1,10 +1,11 @@
 import { randomInt } from 'node:crypto';
 import { Interaction, Question } from '@serenity-js/core';
 import { legVast, moetLukken } from './beheer.ts';
-import { type InrichtingVanDeGemeente, WerkMetHetPlatform } from './poorten.ts';
+import { type Controlewoord, type InrichtingVanDeGemeente, WerkMetHetPlatform } from './poorten.ts';
 
 // De inrichting van de gemeente bekijken (R-050; AUD-014) en wijzigen wie een besluit ondertekent (R-074), welke aanbieder welke
-// hulp levert (R-075), hoe een team verdeelt (R-076) en vanaf hoeveel dagen het onderzoek op "let op" staat (R-077), in domeintaal (screenplay). Geen HTTP- of browserdetails.
+// hulp levert (R-075), hoe een team verdeelt (R-076), vanaf hoeveel dagen het onderzoek op "let op" staat (R-077) en welke controles er aan staan
+// (R-078), in domeintaal (screenplay). Geen HTTP- of browserdetails.
 
 /** Per scenario: wat elke beheerder zag. */
 const gezien = new Map<string, InrichtingVanDeGemeente>();
@@ -181,4 +182,22 @@ export const TrekDeNieuweSignaalgrensIn = (overDagen: number) =>
 export const DeSignaalgrensVanHetOnderzoek = (overDagen: number) =>
   Question.about(`de signaalgrens van het onderzoek over ${overDagen} dagen`, (actor) =>
     WerkMetHetPlatform.as(actor).signaalgrensVanHetOnderzoek(overDagen),
+  );
+
+// --- Welke controles er aan staan (R-078) ---
+
+export const ZetDeControleAan = (controle: Controlewoord, overDagen: number) =>
+  Interaction.where(`#actor zet de controle ${controle} over ${overDagen} dagen aan`, async (actor) =>
+    moetLukken(actor, 'de controle aanzetten', await WerkMetHetPlatform.as(actor).zetControleAan(controle, overDagen)),
+  );
+
+export const ProbeerDeControleAanTeZetten = (controle: Controlewoord, overDagen: number) =>
+  Interaction.where(`#actor probeert de controle ${controle} over ${overDagen} dagen aan te zetten`, async (actor) =>
+    legVast(actor, await WerkMetHetPlatform.as(actor).zetControleAan(controle, overDagen)),
+  );
+
+/** Of de controle nu (0) aan staat, of precies op die dag aan of uit gaat; null als er dan niets ingaat. */
+export const OfDeControleAanStaat = (controle: Controlewoord, overDagen: number) =>
+  Question.about(`of de controle ${controle} over ${overDagen} dagen aan staat`, (actor) =>
+    WerkMetHetPlatform.as(actor).controleStaatAan(controle, overDagen),
   );

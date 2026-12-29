@@ -16,6 +16,7 @@ import {
   type InrichtingVanDeGemeente,
   type Teamwijziging,
   type TeamVoorDeBeheerder,
+  type Controlewoord,
   type UitkomstBeheer,
   type Verdeelwoord,
   type Verdeling,
@@ -55,6 +56,7 @@ import {
   gemeenteVan,
   geplandeOndertekeningen,
   geplandeProducten,
+  gewijzigdeControles,
   gewijzigdeSignaalgrenzen,
   nieuweAanbieders,
   idUitSpecificatie,
@@ -825,6 +827,28 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     return beheeruitkomst(await this.#vraag(pad, 'POST', gepland), `POST ${pad}`);
   }
 
+  async #controle(controle: Controlewoord): Promise<Controlestand> {
+    const antwoord = await this.#vraag(CONTROLES);
+    if (antwoord.status !== 200) throw new Error(`GET ${CONTROLES}: ${antwoord.status}`);
+    const { controles } = (await antwoord.json()) as { controles: Controlestand[] };
+    const stand = controles.find((c) => c.controle === controle);
+    if (stand === undefined) throw new Error(`Geen controle ${controle}`);
+    return stand;
+  }
+
+  async controleStaatAan(controle: Controlewoord, overDagen: number): Promise<boolean | null> {
+    const { aan, gepland } = await this.#controle(controle);
+    return overDagen === 0 ? aan : (gepland.find((g) => g.ingangsdag === dagInNederland(overDagen))?.aan ?? null);
+  }
+
+  async zetControleAan(controle: Controlewoord, overDagen: number): Promise<UitkomstBeheer> {
+    const pad = `${CONTROLES}/${controle}/aanzetten`;
+    const { versie } = await this.#controle(controle);
+    gewijzigdeControles.add(gemeenteVan(this.#consulent));
+    const wens = { ingangsdag: dagInNederland(overDagen), versie };
+    return beheeruitkomst(await this.#vraag(pad, 'POST', wens), `POST ${pad}`);
+  }
+
   async verdelingVanEigenTeam(team: string): Promise<Verdeelwoord> {
     const antwoord = await this.#vraag('/mijn-teams');
     if (antwoord.status !== 200) throw new Error(`GET /mijn-teams: ${antwoord.status}`);
@@ -1225,6 +1249,15 @@ interface Signaalgrensstand {
   termijn: string;
   nu: number;
   gepland: { ingangsdag: string; dagen: number }[];
+  versie: number;
+}
+
+const CONTROLES = '/beheer/inrichting/controles';
+/** Wat deze driver ervan leest (`CONTROLE_VELDEN` in apps/api/src/beheer/application/controles-beheren.ts). */
+interface Controlestand {
+  controle: string;
+  aan: boolean;
+  gepland: { ingangsdag: string; aan: boolean }[];
   versie: number;
 }
 

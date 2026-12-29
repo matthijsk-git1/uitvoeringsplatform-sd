@@ -19,8 +19,8 @@ export const CONTROLE: Record<Controle, { titel: string; aan: string; uit: strin
   },
   'alleen-voor-jezelf': {
     titel: 'Alleen voor jezelf melden',
-    aan: 'Een inwoner mag in het portaal alleen voor zichzelf melden.',
-    uit: 'Een inwoner mag in het portaal ook voor iemand anders melden.',
+    aan: 'Een inwoner mag alleen voor zichzelf melden.',
+    uit: 'Een inwoner mag ook voor iemand anders melden.',
     lopend: 'Meldingen die al voor iemand anders zijn gedaan, blijven staan.',
   },
 };

@@ -1,5 +1,5 @@
 import type { Locator, Page } from 'playwright';
-import type { InrichtingVanDeGemeente, UitkomstBeheer, Verdeelwoord } from '../../../dsl/poorten.ts';
+import type { Controlewoord, InrichtingVanDeGemeente, UitkomstBeheer, Verdeelwoord } from '../../../dsl/poorten.ts';
 import { dagInNederland, geplandeOndertekeningen, idVanTeamOfPortaalteam } from '../../context.ts';
 import { kalenderdatum } from '../datum.ts';
 import { uitkomst } from './beheer.ts';
@@ -7,8 +7,9 @@ import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
 
 // De inrichting van de gemeente (R-050; `/beheer/inrichting`, BeheerInrichtingScherm.tsx), wie een besluit ondertekent (R-074;
 // `/beheer/inrichting/ondertekening/:domein`, BeheerOndertekeningScherm.tsx), hoe een team verdeelt (R-076;
-// `/beheer/inrichting/verdeelregel/:team`, BeheerVerdeelregelScherm.tsx) en vanaf hoeveel dagen een termijn op "let op" staat (R-077;
-// `/beheer/inrichting/signaalgrenzen`, BeheerSignaalgrenzenScherm.tsx). Zoeken op rol en toegankelijke naam (testen.md).
+// `/beheer/inrichting/verdeelregel/:team`, BeheerVerdeelregelScherm.tsx), vanaf hoeveel dagen een termijn op "let op" staat (R-077;
+// `/beheer/inrichting/signaalgrenzen`, BeheerSignaalgrenzenScherm.tsx) en welke controles er aan staan (R-078; `/beheer/inrichting/controles`,
+// BeheerControlesScherm.tsx). Zoeken op rol en toegankelijke naam (testen.md).
 
 const TOETS: Readonly<Record<string, InrichtingVanDeGemeente['toets']>> = {
   'Ja, altijd': 'altijd',
@@ -193,4 +194,44 @@ export const trekSignaalgrensVanHetOnderzoekIn: Handeling<'trekSignaalgrensVanHe
   await rij.getByRole('button', { name: /intrekken$/ }).click();
   await pagina.getByRole('button', { name: 'Ja, intrekken' }).click();
   return uitkomst(pagina, /gaat niet door\.$/);
+};
+
+const CONTROLETITEL: Record<Controlewoord, string> = {
+  toets: 'Toets bij de Wmo',
+  'alleen-voor-jezelf': 'Alleen voor jezelf melden',
+};
+
+/** Het scherm van de controles, via de link op de inrichting. */
+async function controlesscherm(ingelogd: IngelogdePagina): Promise<Page> {
+  const pagina = await ingelogd();
+  await pagina.goto(werkplek('/beheer/inrichting'));
+  await pagina.getByRole('link', { name: 'Controles op een besluit bekijken of aanzetten' }).click();
+  await pagina.getByRole('region', { name: 'Laatste wijzigingen' }).waitFor();
+  return pagina;
+}
+
+export const controleStaatAan: Handeling<'controleStaatAan'> = async (ingelogd, controle, overDagen) => {
+  const pagina = await controlesscherm(ingelogd);
+  const titel = CONTROLETITEL[controle];
+  if (overDagen !== 0) {
+    const rij = await geplandOp(pagina, overDagen, `Gepland: ${titel}`);
+    return rij === undefined ? null : (await rij.getByRole('cell').nth(1).innerText()).trim() === 'Aan';
+  }
+  const tekst = await pagina
+    .getByRole('region', { name: titel })
+    .getByText(/^Staat nu /)
+    .innerText();
+  return tekst.startsWith('Staat nu aan.');
+};
+
+export const zetControleAan: Handeling<'zetControleAan'> = async (ingelogd, controle, overDagen) => {
+  const pagina = await controlesscherm(ingelogd);
+  const formulier = pagina.getByRole('form', { name: `${CONTROLETITEL[controle]} aanzetten` });
+  await formulier.getByLabel('Gaat aan op').fill(dagInNederland(overDagen));
+  await formulier.getByRole('button', { name: 'Wijziging nakijken' }).click();
+  // Wat niet kan, weigert de API al bij het nakijken.
+  const ja = pagina.getByRole('button', { name: 'Ja, aanzetten' });
+  await ja.or(pagina.getByRole('alert')).first().waitFor();
+  if (await ja.isVisible()) await ja.click();
+  return uitkomst(pagina, /^Vastgelegd: vanaf .* staat de controle “/);
 };

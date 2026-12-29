@@ -16,6 +16,8 @@ import {
   LegDeOndertekeningVast,
   LegDeProductcodeVast,
   LegDeSignaalgrensVast,
+  OfDeControleAanStaat,
+  ProbeerDeControleAanTeZetten,
   ProbeerDeOndertekeningVastTeLeggen,
   ProbeerDeProductcodeVastTeLeggen,
   ProbeerDeSignaalgrensVastTeLeggen,
@@ -25,12 +27,13 @@ import {
   TrekDeNieuweVerdeelregelIn,
   TrekDeProductwijzigingIn,
   VoegEenAanbiederToe,
+  ZetDeControleAan,
 } from '../dsl/inrichting.ts';
-import type { Verdeelwoord } from '../dsl/poorten.ts';
+import type { Controlewoord, Verdeelwoord } from '../dsl/poorten.ts';
 import { bekend, laatste } from './gedeeld.ts';
 import { TESTBEHEER } from './serenity.ts';
 
-// Stappen voor inrichting.feature (R-050, R-074 t/m R-077; AUD-014). Alleen de DSL; geen HTTP of database.
+// Stappen voor inrichting.feature (R-050, R-074 t/m R-078; AUD-014). Alleen de DSL; geen HTTP of database.
 
 When('{string} de inrichting van de gemeente bekijkt', async (beheerder: string) => {
   laatste.consulent = beheerder;
@@ -276,6 +279,48 @@ Then(
 
 Then(
   'staat in de audittrail van gemeente {string} dat {string} de signaalgrens heeft vastgelegd, met doel {string}',
+  (gemeente: string, beheerder: string, doel: string) =>
+    actorCalled(TESTBEHEER).attemptsTo(
+      Ensure.that(NieuweAuditregelsVan(gemeente, beheerder), contain({ handeling: 'toevoegen', doel })),
+    ),
+);
+
+// --- Welke controles er aan staan (R-078) ---
+
+async function zetControleAan(beheerder: string, controle: Controlewoord, overDagen: number): Promise<void> {
+  await merkDeAudittrail(beheerder);
+  await actorCalled(beheerder).attemptsTo(ZetDeControleAan(controle, overDagen));
+}
+When(
+  '{string} vastlegt dat een collega over {int} dagen elk besluit van de Wmo toetst',
+  (beheerder: string, overDagen: number) => zetControleAan(beheerder, 'toets', overDagen),
+);
+When('{string} vastlegt dat een inwoner vanaf vandaag alleen voor zichzelf mag melden', (beheerder: string) =>
+  zetControleAan(beheerder, 'alleen-voor-jezelf', 0),
+);
+
+When(
+  '{string} probeert vast te leggen dat een collega vanaf gisteren elk besluit van de Wmo toetst',
+  async (beheerder: string) => {
+    await merkDeAudittrail(beheerder);
+    laatste.poging = 'beheer';
+    laatste.beheerhandeling = 'controle aanzetten';
+    laatste.beheerdoel = 'inrichting beheren';
+    await actorCalled(beheerder).attemptsTo(ProbeerDeControleAanTeZetten('toets', -1));
+  },
+);
+
+const zietDeToets = (beheerder: string, overDagen: number, aan: boolean) =>
+  actorCalled(beheerder).attemptsTo(Ensure.that(OfDeControleAanStaat('toets', overDagen), equals<boolean | null>(aan)));
+Then('ziet {string} dat een collega nu nog geen besluit van de Wmo toetst', (beheerder: string) =>
+  zietDeToets(beheerder, 0, false),
+);
+Then('ziet {string} dat een collega over {int} dagen elk besluit van de Wmo toetst', (wie: string, overDagen: number) =>
+  zietDeToets(wie, overDagen, true),
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} de controle heeft aangezet, met doel {string}',
   (gemeente: string, beheerder: string, doel: string) =>
     actorCalled(TESTBEHEER).attemptsTo(
       Ensure.that(NieuweAuditregelsVan(gemeente, beheerder), contain({ handeling: 'toevoegen', doel })),

@@ -64,7 +64,7 @@ describe('de controles', () => {
     for (const [titel, nu] of [
       ['Toets bij de Wmo', 'Staat nu uit. Een besluit van de Wmo gaat zonder toets'],
       ['Vaststellen door een ander bij de Wmo', 'Staat nu uit. Wie een besluit van de Wmo voorbereidde, mag het ook'],
-      ['Alleen voor jezelf melden', 'Staat nu aan. Een inwoner mag in het portaal alleen voor zichzelf melden.'],
+      ['Alleen voor jezelf melden', 'Staat nu aan. Een inwoner mag alleen voor zichzelf melden.'],
     ] as const) {
       expect((await kaart(titel)).textContent).toContain(nu);
     }

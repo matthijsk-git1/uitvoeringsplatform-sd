@@ -432,6 +432,9 @@ export interface BesluitVoorDeToets {
   readonly tekst: string;
 }
 
+/** De controles die een scenario aanzet (R-078). */
+export type Controlewoord = 'toets' | 'alleen-voor-jezelf';
+
 export abstract class WerkMetHetPlatform extends Ability {
   /** Aanmelden, zoals de medewerker de werkplek opent (in de browser: inloggen; de werkvoorraad is het startscherm). */
   abstract meldAan(): Promise<void>;
@@ -551,6 +554,9 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract wijzigSignaalgrensVanHetOnderzoek(dagen: number, overDagen: number): Promise<UitkomstBeheer>;
   /** Trekt in wat er over zoveel dagen zou ingaan. */
   abstract trekSignaalgrensVanHetOnderzoekIn(overDagen: number): Promise<UitkomstBeheer>;
+  /** Als beheerder: of deze controle nu (0 dagen) aan staat, of precies op die dag aan of uit gaat; anders null (R-078). */
+  abstract controleStaatAan(controle: Controlewoord, overDagen: number): Promise<boolean | null>;
+  abstract zetControleAan(controle: Controlewoord, overDagen: number): Promise<UitkomstBeheer>;
   /** Als teamleider: hoe dit eigen team vandaag verdeelt. */
   abstract verdelingVanEigenTeam(team: string): Promise<Verdeelwoord>;
   /** Een team aanmaken; het ID maakt het systeem (BH1). Een lege naam is "zonder naam". */

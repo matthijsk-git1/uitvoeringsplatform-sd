@@ -83,7 +83,7 @@ export const UITGEVOERD: readonly string[] = [
   'Een contactmoment wordt maar één keer een melding',
   'Een anoniem contactmoment kan geen melding worden',
   'Een teamleider kan geen contactmoment vastleggen',
-  // inrichting.feature (R-050, R-074 t/m R-077; AUD-014)
+  // inrichting.feature (R-050, R-074 t/m R-078; AUD-014)
   'Een beheerder ziet hoe de gemeente is ingericht',
   'Een beheerder ziet de inrichting van de eigen gemeente en niet die van een andere',
   'Een beheerder legt vast wie over een maand een besluit ondertekent',
@@ -102,6 +102,9 @@ export const UITGEVOERD: readonly string[] = [
   'Een beheerder legt vast dat het onderzoek over een maand eerder op "let op" staat',
   'Een beheerder trekt een nieuwe signaalgrens in voordat ze ingaat',
   'Een andere signaalgrens gaat nooit in het verleden in',
+  'Een beheerder zet de toets over een maand aan',
+  'Een controle gaat nooit in het verleden aan',
+  'Een inwoner meldt niet meer voor een ander zodra de beheerder die controle aanzet',
   // beheer.feature (R-023, ADR-0035; goedgekeurd door Matthijs op 2026-12-07)
   'Een beheerder ziet de teams van de eigen gemeente met de leden op naam en rol',
   'Een beheerder maakt een team',
@@ -567,6 +570,8 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Wie namens een ander meldde, leest het verslag niet; de cliënt wel': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Instemmen bij een melding namens een ander geldt niet voor de cliënt': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Melden namens een ander kan niet in een gemeente die dat niet aanzette': MELDEN_NAMENS_NIET_AANGEBODEN,
+  // inrichting.feature. De andere scenario's van de controles lopen ook via de browser.
+  'Een inwoner meldt niet meer voor een ander zodra de beheerder die controle aanzet': MELDEN_NAMENS_NIET_AANGEBODEN,
   // overdragen.feature: de drie uit de kop van het bestand. Naar consulent biedt alleen de consulenten van het gekozen
   // team, de keuze van het team alleen de eigen teams, en zonder de rol teamleider staat Werk overdragen niet in de kop.
   'Overdragen aan een consulent buiten het team kan niet': OVERDRAGEN_NIET_AANGEBODEN,

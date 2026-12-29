@@ -70,7 +70,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Vraagt de consulent pas op of na de laatste dag, dan komt er niets bij [P].
   - Zolang de termijn stilstaat, is de laatste dag niet bekend. De inwoner leest dat, en geen datum [P]. De werkvoorraad sorteert op het einde als alles vandaag binnenkwam [P].
   - Een lijst toont hoe dringend het besluit is [P], met de grenzen van R-038 van jeugd: `ruim` bij meer dan 14 dagen, `let op` vanaf 14 dagen, `vandaag` en `verstreken`. Staat de termijn stil, of is het
-    besluit bekendgemaakt, dan is er geen aantal dagen.
+    besluit bekendgemaakt, dan is er geen aantal dagen. De 14 dagen gelden als de gemeente niets instelde; de beheerder kan een ander getal kiezen (R-077 van wmo-melding).
 - J2 is beantwoord met B-091. Het voorschot dat die uitspraak noemt (B-073 art. 52 lid 3 [F]), zit niet in de route.
 - Concept-cases: V-I1, V-I24, V-I25, V-I30.
 

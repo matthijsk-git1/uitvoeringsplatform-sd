@@ -94,7 +94,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     zichtbaar.
   - De werkvoorraad, de teamlijst en de aanvraag tonen een **termijnstatus**, uit de resterende kalenderdagen tot de uiterste beslisdatum: `ruim`
     (meer dan 14), `let op` (1 tot en met 14), `vandaag` (0) of `verstreken` (minder dan 0). Dat zijn de grenzen van R-002 van wmo-melding. [P]
-    (AUD-068, akkoord 2026-12-26) Ze zijn een voorstel en worden later per gemeente instelbaar.
+    (AUD-068, akkoord 2026-12-26) De 14 dagen gelden als de gemeente niets instelde; de beheerder kan een ander getal kiezen (R-077 van wmo-melding).
   - Zonder lopende termijn is er geen termijnstatus: na het bekendmaken (R-043), na het intrekken (R-049), bij een gesloten dossier (R-046), en
     als de uiterste beslisdatum onbekend is. [P]
 - Open vragen:

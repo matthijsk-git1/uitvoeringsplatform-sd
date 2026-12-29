@@ -164,6 +164,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - `let op`: 1 tot en met 5 dagen
     - `vandaag`: 0 dagen
     - `verstreken`: minder dan 0 dagen
+  - De 5 dagen gelden als de gemeente niets instelde. De beheerder kan een ander getal kiezen (R-077 van wmo-melding).
   - Een overschreden onderzoekstermijn blijft zichtbaar in de zaak, niet in de lijst.
   - De sortering (R-003) gebruikt de einddatum van de lopende termijn. Een melding met een aanvraag komt dus weer
     omhoog uit de groep `onderzoek uitgevoerd`. Bij gelijke einddatum blijft de volgorde van R-003: meldingsdatum,

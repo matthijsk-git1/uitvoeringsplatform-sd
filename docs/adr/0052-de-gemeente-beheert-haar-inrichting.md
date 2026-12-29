@@ -242,3 +242,42 @@ Optie 2 en optie A [P].
 - Na een herstel staat de verdeelregel zoals in de back-up, zoals elke inrichting (ADR-0051).
 - [Q] Een wijk aan een team koppelen in plaats van aan één consulent (Matthijs, 2026-12-28). Eerst moet de wijkcode uit het adres komen (R-009).
 - Omkeerbaarheid: redelijk. Down laat gelden wat er vandaag geldt, en weigert zolang er iets gepland staat.
+
+## Aanvulling 2026-12-29, deel 2: de signaalgrenzen (stap 3, tweede deel; migratie 0121)
+
+Akkoord van Matthijs op 2026-12-28 op het plan voor stap 3, met de laagste en hoogste aantallen die daarin stonden.
+
+### Context
+
+- [F] Vier termijnen tonen `let op` als er nog een vast aantal dagen over is: 14, en bij het beslissen van de Wmo 5 (R-002, R-027, R-038 van jeugd, R-061 van inkomen). Die
+  getallen staan in de code en zijn een eigen productregel; er is geen bron voor.
+- [F] De domeinen delen geen code (ADR-0042). Een gedeelde module mag wel, zoals bij de ondertekening.
+- [F] Wanneer een termijn eindigt, rekent de toepassing uit: met feestdagen, en bij bijzondere bijstand met de dagen waarop ze stilstond. De database kent die regels niet.
+
+### Opties: de aantallen vooraf
+
+A. De database telt zelf. Dan staan de regels voor de einddatum ook in SQL, en kunnen ze uit elkaar gaan lopen.
+B. De database geeft per termijn alleen de begindagen van wat er loopt, met een aantal erbij, en de toepassing rekent met de regel van het domein.
+C. De beheerder leest de lopende zaken zelf. Dat geeft meer inzage dan nodig (AVG art. 5 lid 1 onder c, B-020).
+
+### Besluit
+
+Optie B [P].
+
+- Een nieuwe tabel `signaalgrens` die alleen groeit, zoals `ondertekening`: welke termijn, hoeveel dagen en vanaf welke dag. Per ingangsdag telt de laatst vastgelegde rij; een
+  rij `ingetrokken` haalt weg wat er op die dag zou ingaan. Zonder rij gelden de getallen van nu.
+- De regel, de getallen zonder instelling en de laagste en hoogste aantallen staan op één plek: `signaalgrens/domain/signaalgrens.ts`. Elk domein rekent zelf zijn status uit en
+  krijgt de grens daarvandaan. De database bewaakt de laagste en hoogste aantallen ook.
+- `teambeheer_<gemeente>` leest en voegt toe. De rol van de toepassing en die van Inkomen lezen alleen. In de toepassing mag alleen de rol `beheerder` dit, met het doel
+  `inrichting beheren`. Geen nieuwe rol en geen nieuw doel.
+- De view `lopende_termijn` geeft `teambeheer_<gemeente>` per termijn en begindag een aantal, zonder nummers van zaken of namen.
+- `inrichten` laat staan wat de gemeente koos, en vult alleen wat ze nooit instelde.
+
+### Gevolgen
+
+- Positief: een gemeente die eerder of later een seintje wil, regelt dat zelf, op een dag die zij kiest.
+- Negatief: twee gemeenten kunnen dezelfde stand verschillend tonen. Een `let op` is dus niet te vergelijken tussen gemeenten.
+- Negatief: de beheerder ziet in de aantallen hoeveel zaken er lopen. Bij heel weinig zaken zegt dat iets.
+- Negatief: de laagste en hoogste aantallen staan in de code en in de database. Een test houdt ze gelijk.
+- Na een herstel staan de signaalgrenzen zoals in de back-up, zoals elke inrichting (ADR-0051).
+- Omkeerbaarheid: goed. Down gooit de instellingen weg, en dan gelden de getallen van nu weer; het weigert als een gemeente iets instelde.

@@ -46,6 +46,7 @@ export const LINKS: readonly { tekst: string; pad: string; rol: string | readonl
   { tekst: 'Besluiten', pad: '/besluiten', rol: ['toetser', 'besluitvormer'], domein: 'Wmo' },
   { tekst: 'Teams en medewerkers', pad: '/beheer', rol: 'beheerder', domein: 'Beheer' },
   { tekst: 'Inrichting', pad: '/beheer/inrichting', rol: 'beheerder', domein: 'Beheer' },
+  { tekst: 'Goedkeuren', pad: '/beheer/goedkeuren', rol: 'goedkeurder', domein: 'Beheer' },
   { tekst: 'Mijn werkvoorraad', pad: '/jeugd', rol: 'jeugdconsulent', domein: 'Jeugd' },
   { tekst: 'Teamwerkvoorraad', pad: '/jeugd/team', rol: 'jeugdteamleider', domein: 'Jeugd' },
   { tekst: 'Werk overdragen', pad: '/jeugd/team/overdragen', rol: 'jeugdteamleider', domein: 'Jeugd' },

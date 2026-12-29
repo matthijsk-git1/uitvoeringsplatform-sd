@@ -13,8 +13,14 @@ export const teamleider: Ik = { gemeente: 'vlietdorp', rollen: ['teamleider'] };
 /** Een teamleider die ook consulent is: de kop toont beide lijsten (T5). */
 export const consulentEnTeamleider: Ik = { gemeente: 'heuvelstad', rollen: ['consulent', 'teamleider'] };
 
-/** Een beheerder (R-023, ADR-0035): alleen die rol, nooit samen met een andere (BH2). */
+/** Een beheerder (R-023, ADR-0035): alleen die rol, nooit samen met die van een medewerker (BH2). */
 export const beheerder: Ik = { gemeente: 'vlietdorp', rollen: ['beheerder'] };
+
+/** Wie voorstellen van een beheerder beoordeelt, zoals Gijs in Vlietdorp (R-079, ADR-0052). */
+export const goedkeurder: Ik = { gemeente: 'vlietdorp', rollen: ['goedkeurder'] };
+
+/** Een beheerder die ook voorstellen van een collega beoordeelt, zoals Greet in Heuvelstad. */
+export const beheerderEnGoedkeurder: Ik = { gemeente: 'heuvelstad', rollen: ['beheerder', 'goedkeurder'] };
 
 /** Een jeugdconsulent, zoals Jasmijn in Vlietdorp (R-041 van jeugd, ADR-0042). */
 export const jeugdconsulent: Ik = { gemeente: 'vlietdorp', rollen: ['jeugdconsulent'] };

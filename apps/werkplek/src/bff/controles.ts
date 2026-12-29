@@ -2,13 +2,18 @@ import { z } from 'zod';
 import { haal } from '../sessie';
 import { json } from './basis';
 import { kijkNa, wieSchema, wijzig } from './beheer';
+import {
+  type Controle,
+  controleSchema,
+  geplandSchema,
+  type Voorstelwens,
+  voorstelgevolgenSchema,
+  voorstelSchema,
+} from './voorstellen';
 
-// Welke controles er aan staan, en er een aanzetten met een ingangsdag (`/api/beheer/inrichting/controles`; R-078, ADR-0052). Alleen met de rol
+// Welke controles er aan staan, er een aanzetten met een ingangsdag, en voorstellen er een uit te zetten (`/api/beheer/inrichting/controles`; R-078 en R-079, ADR-0052). Alleen met de rol
 // `beheerder`. De schema's volgen precies de vaste velden van de API (`CONTROLE_VELDEN` in
 // apps/api/src/beheer/application/controles-beheren.ts). `strict`: komt er in de API een veld bij, dan faalt het scherm hardop, en niet stil.
-
-export const controleSchema = z.enum(['toets', 'andere-vaststeller', 'alleen-voor-jezelf']);
-export type Controle = z.infer<typeof controleSchema>;
 
 export const controlesSchema = z
   .object({
@@ -19,9 +24,18 @@ export const controlesSchema = z
           /** Of de controle vandaag aan staat. */
           aan: z.boolean(),
           /** Wat er nog ingaat, de vroegste eerst. */
-          gepland: z.array(z.object({ ingangsdag: z.string(), aan: z.boolean() }).strict()),
+          gepland: z.array(
+            geplandSchema
+              .extend({
+                /** Hoe dit weg kan: direct, met een voorstel, of null als er dan niets verandert (R-079). */
+                intrekken: z.enum(['direct', 'voorstel']).nullable(),
+              })
+              .strict(),
+          ),
           /** De laatste vastlegging; een wijziging stuurt haar mee. */
           versie: z.number(),
+          /** Het laatste voorstel over deze controle, of null (R-079). */
+          voorstel: voorstelSchema.nullable(),
           /** De laatste eerst. */
           wijzigingen: z.array(
             z
@@ -34,6 +48,8 @@ export const controlesSchema = z
                 /** null bij wat is ingetrokken. */
                 aan: z.boolean().nullable(),
                 ingangsdag: z.string(),
+                /** Wie dit voorstelde en waarom, als een goedkeurder het goedkeurde; dan is `door` de goedkeurder. */
+                voorstel: z.object({ door: wieSchema, waarom: z.string() }).strict().nullable(),
               })
               .strict(),
           ),
@@ -63,3 +79,17 @@ export const kijkControleNa = (controle: Controle, ingangsdag: string) =>
 
 export const zetControleAan = (controle: Controle, ingangsdag: string, versie: number) =>
   wijzig('POST', `${PAD}/${controle}/aanzetten`, { ingangsdag, versie });
+
+/** Een geplande "uit" weghalen: dan blijft de controle aan. Een geplande "aan" gaat met een voorstel. */
+export const trekControleIn = (controle: Controle, ingangsdag: string, versie: number) =>
+  wijzig('POST', `${PAD}/${controle}/intrekken`, { ingangsdag, versie });
+
+/** Wat er gebeurt als een goedkeurder dit goedkeurt. De API legt niets vast, en weigert al wat niet kan. */
+export const kijkVoorstelNa = (controle: Controle, wens: Voorstelwens) =>
+  kijkNa(`${PAD}/${controle}/voorstellen/gevolgen`, wens, voorstelgevolgenSchema);
+
+export const stelVoor = (controle: Controle, wens: Voorstelwens, waarom: string, versie: number) =>
+  wijzig('POST', `${PAD}/${controle}/voorstellen`, { ...wens, waarom, versie });
+
+/** Een open voorstel, ook dat van een collega. */
+export const trekVoorstelIn = (nummer: number) => wijzig('POST', `/api/beheer/voorstellen/${nummer}/intrekken`, {});

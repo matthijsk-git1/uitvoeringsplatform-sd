@@ -15,6 +15,7 @@ import {
   type Controlestand,
   haalControles,
   kijkControleNa,
+  trekControleIn,
   zetControleAan,
 } from './bff/controles';
 import {
@@ -25,13 +26,15 @@ import {
   type Onderwerp,
   useBeheerhandeling,
 } from './beheerhandeling';
+import { Voorstelformulier, Voorstelstand } from './Controlevoorstel';
 import { aanOfUit, CONTROLE } from './controlewoorden';
 import { useFocusNa } from './focus-na';
 import { datum, tijdstip } from './opmaak';
 
 // Welke controles er aan staan (`/beheer/inrichting/controles`; R-078, ADR-0052): per controle wat er nu geldt en wat er gepland staat, en onderaan wat
-// er veranderde. De beheerder zet een controle zelf aan. Uitzetten en intrekken vraagt een tweede persoon; daar is hier nog geen handeling voor, en
-// de API heeft er ook geen. Bij het nakijken telt de API hoeveel besluiten er vervallen, zonder iets vast te leggen.
+// er veranderde. De beheerder zet een controle zelf aan, en trekt een geplande "uit" zelf in. Wat een controle losser maakt, gaat met een voorstel dat een
+// goedkeurder beoordeelt (R-079, `Controlevoorstel.tsx`). Welke van de twee het is, zegt de API. Bij het nakijken telt de API hoeveel besluiten er
+// vervallen, zonder iets vast te leggen.
 
 type Gegevens =
   | { soort: 'laden' }
@@ -71,9 +74,9 @@ export function BeheerControlesScherm() {
       </Paragraph>
       <Schermkop titel="Controles" />
       <Paragraph>
-        Een controle die uit staat, zet je hier zelf aan. Een controle uitzetten vraagt een tweede persoon, en dat kan
-        nog niet in de werkplek. Wat je aanzet, kun je daarom niet zelf terugdraaien, ook niet voordat het ingaat. Moet
-        een controle toch uit, geef dat dan door aan de leverancier.
+        Een controle die uit staat, zet je hier zelf aan. Een controle uitzetten vraagt een tweede persoon: je doet een
+        voorstel, en een goedkeurder keurt het goed of wijst het af. Er gaat geen bericht naar de goedkeurder; laat het
+        dus zelf weten.
       </Paragraph>
       {bevestiging}
       {gegevens.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
@@ -97,8 +100,49 @@ export function BeheerControlesScherm() {
 type Controleprops = Controlestand & Handelprops;
 
 function Controlekaart(props: Controleprops) {
-  const { controle, aan, gepland } = props;
+  const { controle, aan, gepland, versie, voorstel, bezig, fout, voerUit } = props;
+  const id = useId();
+  const focusNa = useFocusNa();
   const woorden = CONTROLE[controle];
+  /** De geplande dag waarvan is gevraagd haar in te trekken. */
+  const [teStoppen, zetTeStoppen] = useState<string>();
+  /** Het open formulier voor een voorstel: uitzetten, of deze geplande dag niet laten ingaan. */
+  const [vorm, zetVorm] = useState<{ dag: string | undefined }>();
+  const magVoorstellen = voorstel?.status !== 'open';
+  const knopVan = (dag = 'uitzetten') => `${id}-${dag}`;
+
+  async function stop(dag: string) {
+    await voerUit(
+      () => trekControleIn(controle, dag, versie),
+      `De controle “${woorden.titel}” gaat op ${datum(dag)} niet uit.`,
+      { plek: id, vormfout: 'Vernieuw de pagina.' },
+    );
+    zetTeStoppen(undefined);
+  }
+
+  function intrekknop({ ingangsdag, intrekken }: Controlestand['gepland'][number]) {
+    if (intrekken === null || (intrekken === 'voorstel' && !magVoorstellen)) return '';
+    const wat = intrekken === 'direct' ? 'Intrekken' : 'Intrekken voorstellen';
+    return (
+      <Button
+        key="intrekken"
+        id={knopVan(ingangsdag)}
+        purpose="secondary"
+        disabled={bezig}
+        aria-label={`${wat}: ${woorden.titel} op ${datum(ingangsdag)}`}
+        onClick={
+          bezig
+            ? undefined
+            : () => {
+                zetTeStoppen(intrekken === 'direct' ? ingangsdag : undefined);
+                zetVorm(intrekken === 'direct' ? undefined : { dag: ingangsdag });
+              }
+        }
+      >
+        {wat}
+      </Button>
+    );
+  }
   return (
     <Kaart titel={woorden.titel}>
       <Paragraph>
@@ -108,9 +152,59 @@ function Controlekaart(props: Controleprops) {
         <Tabel
           variant="overzicht"
           bijschrift={`Gepland: ${woorden.titel}`}
-          kolommen={[{ kop: 'Gaat in op', smal: 'vrij' }, { kop: 'Aan of uit' }]}
-          rijen={gepland.map((g) => ({ sleutel: g.ingangsdag, cellen: [datum(g.ingangsdag), aanOfUit(g.aan)] }))}
+          kolommen={[
+            { kop: 'Gaat in op', smal: 'vrij' },
+            { kop: 'Aan of uit' },
+            { kop: 'Wijzigen', verborgen: true, smal: 'acties' },
+          ]}
+          rijen={gepland.map((g) => ({
+            sleutel: g.ingangsdag,
+            cellen: [datum(g.ingangsdag), aanOfUit(g.aan), intrekknop(g)],
+          }))}
         />
+      )}
+      {teStoppen !== undefined && (
+        <Bevestiging
+          key={teStoppen}
+          kop={`${woorden.titel}: niet uitzetten op ${datum(teStoppen)}?`}
+          niveau={3}
+          ja="Ja, intrekken"
+          bezig={bezig}
+          onJa={() => void stop(teStoppen)}
+          onAnnuleren={() => {
+            zetTeStoppen(undefined);
+            focusNa(knopVan(teStoppen));
+          }}
+        >
+          Op die dag verandert er dan niets: de controle blijft aan. Wil je haar later toch uitzetten, dan is er een
+          nieuw voorstel nodig.
+        </Bevestiging>
+      )}
+      {voorstel && <Voorstelstand voorstel={voorstel} plek={id} bezig={bezig} voerUit={voerUit} />}
+      <Foutmelding plek={id} fout={fout} />
+      {magVoorstellen && vorm && (
+        <Voorstelformulier
+          key={vorm.dag}
+          {...props}
+          soort={vorm.dag === undefined ? 'uitzetten' : 'intrekken'}
+          dag={vorm.dag}
+          plek={id}
+          onDicht={(gelukt) => {
+            zetVorm(undefined);
+            if (!gelukt) focusNa(knopVan(vorm.dag));
+          }}
+        />
+      )}
+      {magVoorstellen && !vorm && (aan || gepland.some((g) => g.aan)) && (
+        <Button
+          id={knopVan()}
+          purpose="secondary"
+          disabled={bezig}
+          aria-label={`${woorden.titel}: uitzetten voorstellen`}
+          onClick={bezig ? undefined : () => zetVorm({ dag: undefined })}
+        >
+          Uitzetten voorstellen
+        </Button>
       )}
       {/* Staat de controle vanaf vandaag altijd aan, dan valt er niets aan te zetten. */}
       {(!aan || gepland.some((g) => !g.aan)) && <Aanzetten {...props} />}
@@ -189,7 +283,7 @@ function Aanzetten({ controle, gepland, versie, bezig, fout, voerUit, kijkNa }: 
         >
           {watVerandert({ controle, gepland }, vraag)}
           <br />
-          Je kunt dit niet zelf terugdraaien.
+          Terugdraaien kan daarna alleen als een goedkeurder dat goedkeurt.
         </Bevestiging>
       )}
     </>
@@ -220,6 +314,16 @@ function watVervalt({ vervalt }: Controlegevolgen): string {
     ? 'Er wacht nu hoogstens 1 besluit op vaststellen dat zonder toets is aangeboden. Is het op die dag niet vastgesteld, dan vervalt het aanbod en moet het opnieuw worden aangeboden.'
     : `Er wachten nu hoogstens ${vervalt} besluiten op vaststellen die zonder toets zijn aangeboden. Wat op die dag niet is vastgesteld, vervalt en moet opnieuw worden aangeboden.`;
 }
+
+/** Met een voorstel zijn het er twee: wie het goedkeurde en wie het voorstelde. */
+const Wie = ({ door, voorstel }: Pick<Controlestand['wijzigingen'][number], 'door' | 'voorstel'>) =>
+  voorstel === null ? (
+    doorWie(door)
+  ) : (
+    <>
+      {doorWie(door)}, op voorstel van {doorWie(voorstel.door)}
+    </>
+  );
 
 /** Wat er al stond toen het platform dit ging bijhouden, is het oudst. */
 const wanneer = ({ tijdstip: t }: Controlestand['wijzigingen'][number]): number => (t === null ? 0 : Date.parse(t));
@@ -254,7 +358,7 @@ function Wijzigingen({ controles }: { controles: readonly Controlestand[] }) {
               w.aan === null ? 'Geplande wijziging ingetrokken' : aanOfUit(w.aan),
               w.tijdstip === null ? 'Stond er al' : datum(w.ingangsdag),
               w.tijdstip === null ? 'Voordat het platform dit bijhield' : tijdstip(w.tijdstip),
-              w.tijdstip === null ? 'Niet bekend' : doorWie(w.door),
+              w.tijdstip === null ? 'Niet bekend' : <Wie key="door" {...w} />,
             ],
           }))}
         />

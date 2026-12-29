@@ -20,6 +20,8 @@ export interface Onderwerp {
   nietGevonden: string;
   /** Het begin van de zin: "... is even bezet." */
   bezet: string;
+  /** Wat er bij `intussen gewijzigd` staat, als de gewone zin niet klopt. */
+  intussenGewijzigd?: string;
 }
 const TEAMS_EN_MEDEWERKERS: Onderwerp = {
   geenBeheerder: GEEN_BEHEERDER,
@@ -74,8 +76,18 @@ export const WOORDEN_BIJ_REDEN: Record<string, string> = {
   'wijziging eerder gepland':
     'Er staat een wijziging gepland die op die dag al is ingegaan. Kies een eerdere dag, of trek die wijziging eerst in.',
   'dagen buiten de grenzen': 'Kies een aantal dagen uit de lijst.',
+  'reden ongeldig': 'Vul een reden in van 1 tot 1000 tekens.',
+  'goedkeuring nodig': 'Dit kan alleen als een goedkeurder het goedkeurt. Doe een voorstel.',
+  'geen goedkeuring nodig': 'Hier is geen goedkeuring voor nodig: dit kun je zelf intrekken.',
+  'al een voorstel': 'Er staat al een voorstel open voor deze controle. Op deze pagina staat het nu.',
+  'al afgehandeld': 'Een collega handelde dit voorstel intussen af. Op deze pagina staat nu wat ermee gebeurde.',
+  'eigen voorstel': 'Je deed dit voorstel zelf. Een andere goedkeurder beoordeelt het.',
+  'voorstel verlopen': 'De ingangsdag van dit voorstel is voorbij. Er is een nieuw voorstel nodig.',
   'aanbieder gestopt': 'Deze aanbieder is op die dag al gestopt. Kies een andere aanbieder of een eerdere dag.',
 };
+
+/** Bij deze redenen klopt niet meer wat er op het scherm staat. */
+const COLLEGA_WAS_EERDER = ['intussen gewijzigd', 'al een voorstel', 'al afgehandeld', 'voorstel verlopen'];
 
 /** Wat niet lukte: bij welk formulier (`plek`), en bij welk veld als het aan een veld ligt. */
 export type Fout = { plek: string; inhoud: ReactNode; veld?: string | undefined; veldfout?: string } | undefined;
@@ -108,7 +120,11 @@ function foutBij(wijziging: Mislukt, vormfout: string, onderwerp: Onderwerp): Re
     case 'niet gevonden':
       return `Niet gevonden: ${onderwerp.nietGevonden} bestaat niet (meer). Er is niets veranderd. Vernieuw de pagina.`;
     case 'ongeldig':
-      return `Er is niets veranderd. ${WOORDEN_BIJ_REDEN[wijziging.reden] ?? 'Probeer het opnieuw.'}`;
+      return `Er is niets veranderd. ${
+        (wijziging.reden === 'intussen gewijzigd' ? onderwerp.intussenGewijzigd : undefined) ??
+        WOORDEN_BIJ_REDEN[wijziging.reden] ??
+        'Probeer het opnieuw.'
+      }`;
     case 'vormfout':
       return `Er is niets veranderd. ${vormfout}`;
     case 'sessie verlopen':
@@ -197,8 +213,8 @@ export function useBeheerhandeling(haal: () => Promise<void>, onderwerp: Onderwe
     }
     const inhoud = foutBij(uitkomst, waar.vormfout, onderwerp);
     const reden = uitkomst.soort === 'ongeldig' ? uitkomst.reden : uitkomst.soort === 'vormfout' ? VORMFOUT : undefined;
-    // Een collega was eerder (R-076): eerst de nieuwe stand, dan pas de fout.
-    if (reden === 'intussen gewijzigd') await haal();
+    // Een collega was eerder (R-076 en R-079): eerst de nieuwe stand, dan pas de fout.
+    if (reden !== undefined && COLLEGA_WAS_EERDER.includes(reden)) await haal();
     const veld = reden === undefined ? undefined : waar.veldBij?.(reden);
     const veldfout = (reden === VORMFOUT ? undefined : WOORDEN_BIJ_REDEN[reden ?? '']) ?? waar.vormfout;
     zetFout({ plek: waar.plek, inhoud, veld, veldfout });

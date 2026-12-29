@@ -1,10 +1,8 @@
 import { type Kysely, sql } from 'kysely';
-import { vandaagInNederland } from '../klok.js';
-import { regelversies } from '../wmo-melding/adapters/database/verdeelregel-lezen.js';
-import { geldendeVersie, hoogsteVersie } from '../wmo-melding/domain/verdeelregel.js';
 
 // Een verdeelregel op een team dat blijft staan, zoals het standaardteam, en na de test weer wat er gold. Weghalen kan niet: een versie die is
-// gebruikt, ligt vast (ADR-0027, aanvulling 2026-12-25; AUD-097). Terugzetten is dus een nieuwe versie. Ook voor de acceptatietests (tests/drivers).
+// gebruikt, ligt vast (ADR-0027, aanvulling 2026-12-25; AUD-097). Terugzetten is dus een nieuwe versie. Ook voor de acceptatietests (tests/drivers): Node
+// draait dit bestand daar zonder build, dus het importeert niets uit de API en leest de geldende versie zelf (R-076, `domain/verdeelregel.ts`).
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- de acceptatietests kennen een eigen, kleiner schema
 type Database = Kysely<any>;
@@ -15,10 +13,16 @@ export interface GeldendeRegel {
   readonly soort: string;
 }
 
+const VANDAAG = sql`(now() at time zone 'Europe/Amsterdam')::date`;
+
 /** Wat er vandaag voor het team geldt; undefined als het nog nooit een regel had. */
 export async function geldendeRegel(db: Database, team: string): Promise<GeldendeRegel | undefined> {
-  const regel = geldendeVersie(await regelversies(db, team), vandaagInNederland());
-  return regel && { id: regel.id, versie: regel.versie, soort: regel.soort };
+  const { rows } = await sql<GeldendeRegel>`select r.id, r.versie, r.soort from verdeelregel r
+    where r.team = ${team} and (r.geldt_van is null or r.geldt_van <= ${VANDAAG}) and not r.ingetrokken
+      and not exists (select from verdeelregel h
+        where h.team = r.team and h.geldt_van is not distinct from r.geldt_van and h.versie > r.versie)
+    order by r.geldt_van desc nulls last limit 1`.execute(db);
+  return rows[0];
 }
 
 /**
@@ -26,11 +30,11 @@ export async function geldendeRegel(db: Database, team: string): Promise<Geldend
  * vandaag in: een versie zonder ingangsdag geldt vanaf het begin, en verliest dan van de andere. Anders heeft ze er geen, zoals wat er altijd al stond.
  */
 export async function legRegelVast(db: Database, team: string, regel: { id: string; soort: string }): Promise<number> {
-  const versies = await regelversies(db, team);
-  const versie = hoogsteVersie(versies) + 1;
-  const geldtVan = versies.some((v) => v.geldtVan !== null) ? vandaagInNederland() : null;
-  await sql`insert into verdeelregel (id, versie, team, soort, geldt_van)
-    values (${regel.id}, ${versie}, ${team}, ${regel.soort}, ${geldtVan})`.execute(db);
+  const { rows } = await sql<{ versie: number }>`insert into verdeelregel (id, versie, team, soort, geldt_van)
+    select ${regel.id}, coalesce(max(versie), 0) + 1, ${team}, ${regel.soort}, case when bool_or(geldt_van is not null) then ${VANDAAG} end
+    from verdeelregel where team = ${team} returning versie`.execute(db);
+  const versie = rows[0]?.versie;
+  if (versie === undefined) throw new Error(`Geen verdeelregel vastgelegd voor team ${team}`);
   return versie;
 }
 

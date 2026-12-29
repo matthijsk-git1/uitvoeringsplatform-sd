@@ -220,6 +220,17 @@ export const DOELEN = {
       'Dat je de verdeelregel en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
       'die de API weigert.',
   },
+  // Welke controles er aan staan (`/beheer/inrichting/controles`, R-078, ADR-0052): `raadplegen` en `geschiedenis raadplegen` per controle,
+  // `raadplegen` bij het nakijken, `toevoegen` bij aanzetten, en `<handeling> geweigerd` of `bezet`.
+  beheerControles: {
+    code: 'inrichting beheren',
+    uitleg:
+      'Je beheert welke controles er aan staan (R-078). Je ziet ook welke collega dat het laatst wijzigde, en geen meldingen of ' +
+      'besluiten, alleen hoeveel er vervallen.',
+    audit:
+      'Dat je de controles en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke controle die je aanzet ook, en een ' +
+      'poging die de API weigert.',
+  },
   // Vanaf hoeveel dagen een termijn op `let op` staat (`/beheer/inrichting/signaalgrenzen`, R-077, ADR-0052): `raadplegen` en `geschiedenis raadplegen`
   // per grens, `raadplegen` bij het nakijken, `toevoegen` bij elke wijziging, en `<handeling> geweigerd` of `bezet`.
   beheerSignaalgrenzen: {

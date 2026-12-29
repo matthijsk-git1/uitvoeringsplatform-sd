@@ -10,6 +10,7 @@ import { haalIk, type Ik, logUit } from './bff/ik';
 import { AfgerondScherm } from './AfgerondScherm';
 import { AfwezigheidScherm } from './AfwezigheidScherm';
 import { BeheerAanbodScherm } from './BeheerAanbodScherm';
+import { BeheerControlesScherm } from './BeheerControlesScherm';
 import { BeheerInrichtingScherm } from './BeheerInrichtingScherm';
 import { BeheerOndertekeningScherm } from './BeheerOndertekeningScherm';
 import { BeheerScherm } from './BeheerScherm';
@@ -283,6 +284,13 @@ const SCHERMEN: readonly Scherm[] = [
     'beheerder',
     DOELEN.beheerOndertekening,
     ({ parameters }) => <BeheerOndertekeningScherm domein={parameters.domein} />,
+    '/beheer/inrichting',
+  ),
+  scherm(
+    '/beheer/inrichting/controles',
+    'beheerder',
+    DOELEN.beheerControles,
+    () => <BeheerControlesScherm />,
     '/beheer/inrichting',
   ),
   scherm(

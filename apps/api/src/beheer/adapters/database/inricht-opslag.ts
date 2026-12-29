@@ -3,6 +3,9 @@ import { PRODUCTKOLOMMEN, productrijUit } from '../../../berichtenverkeer/adapte
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
+import type { Kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { perTeam, regelversies } from '../../../wmo-melding/adapters/database/verdeelregel-lezen.js';
+import { geldendeVersie, hoogsteVersie } from '../../../wmo-melding/domain/verdeelregel.js';
 import { DOMEINEN } from '../../../autorisatie/domain/doelomschrijving.js';
 import { ondertekeningsrijen } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
 import { leesParameters } from '../../../inkomen/adapters/database/parameters.js';
@@ -26,26 +29,26 @@ import {
 /** Dezelfde transactie, voor een tabel die pas bij het draaien bekend is; het schema kan de kolommen dan niet typen. */
 const los = (trx: Transaction<Schema>) => trx as unknown as Kysely<Record<string, Record<string, Waarde>>>;
 
-async function geldendeVerdeelregels(trx: Transaction<Schema>): Promise<GeldendeVerdeelregel[]> {
-  const regels = await trx
-    .selectFrom('verdeelregel')
-    .distinctOn('team')
-    .select(['id', 'versie', 'team', 'soort'])
-    .orderBy('team')
-    .orderBy('versie', 'desc')
-    .execute();
+async function geldendeVerdeelregels(
+  trx: Transaction<Schema>,
+  vandaag: Kalenderdatum,
+): Promise<GeldendeVerdeelregel[]> {
   const wijken = await trx.selectFrom('verdeelregel_wijk').selectAll().execute();
-  return regels.map(({ id, versie, team, soort }) => ({
-    team,
-    versie,
-    soort,
-    wijken: wijken
-      .filter((w) => w.regel === id && w.versie === versie)
-      .map(({ wijkcode, consulent }) => ({ wijkcode, consulent })),
-  }));
+  return [...perTeam(await regelversies(trx))].map(([team, versies]) => {
+    const geldend = geldendeVersie(versies, vandaag);
+    return {
+      team,
+      soort: geldend?.soort ?? 'geen',
+      hoogsteVersie: hoogsteVersie(versies),
+      metIngangsdag: versies.some((v) => v.geldtVan !== null),
+      wijken: wijken
+        .filter((w) => w.regel === geldend?.id && w.versie === geldend.versie)
+        .map(({ wijkcode, consulent }) => ({ wijkcode, consulent })),
+    };
+  });
 }
 
-async function stand(trx: Transaction<Schema>): Promise<Stand> {
+async function stand(trx: Transaction<Schema>, vandaag: Kalenderdatum): Promise<Stand> {
   const rijen = {} as Record<Exclude<Tabel, Producttabel>, readonly Rij[]>;
   for (const tabel of TABELLEN) {
     if (tabel === 'voorziening_product' || tabel === 'jeugdproduct') continue;
@@ -70,7 +73,7 @@ async function stand(trx: Transaction<Schema>): Promise<Stand> {
         ...productrijUit(p),
       })),
     ],
-    verdeelregels: await geldendeVerdeelregels(trx),
+    verdeelregels: await geldendeVerdeelregels(trx, vandaag),
     parameters: await leesParameters(trx),
     ondertekeningen,
   };
@@ -106,7 +109,7 @@ export class InrichtOpslag implements Inrichtopslag {
           await sql`lock table ${sql.join(tabellen)} in share row exclusive mode`.execute(trx);
         }
         return werk({
-          stand: () => stand(trx),
+          stand: (vandaag) => stand(trx, vandaag),
           schrijf: async (wijzigingen) => {
             for (const wijziging of wijzigingen) await schrijf(trx, wijziging);
           },

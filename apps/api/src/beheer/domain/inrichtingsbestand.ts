@@ -10,14 +10,15 @@ import {
 import { INKOMENSRESULTATEN, type Inkomensresultaat } from '../../inkomen/domain/bewaring.js';
 import { PARAMETERS, type Parameterrij } from '../../inkomen/domain/parameters.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Verdeelsoort } from '../../wmo-melding/domain/verdeelregel.js';
 import { zoekvorm } from './aanbod-wijzigen.js';
 import { geldendOp, isZelfdeOndertekening, type Ondertekeningsrij } from '../../ondertekening/domain/ondertekening.js';
 
 // R-050 Een gemeente inrichten uit een bestand (docs/context/wmo-melding/regels.md; ADR-0051, aanvulling 2026-12-25, AUD-050; akkoord van
 // Matthijs op 2026-12-25). Eigen productregel [P]. Hier staat wat er aan het bestand niet klopt (`fouten`) en wat er zou veranderen
 // (`vergelijk`). Er gaat nooit iets weg: wat niet in het bestand staat, blijft staan en komt in het verslag. Wat de gemeente zelf beheert, vult het
-// bestand alleen als er nog niets staat: de ondertekening (R-074), het aanbod (R-075), de naam van een team en het team voor nieuwe zaken (R-023);
-// ADR-0052.
+// bestand alleen als er nog niets staat: de ondertekening (R-074), het aanbod (R-075), hoe een team verdeelt (R-076), de naam van een team en het team
+// voor nieuwe zaken (R-023); ADR-0052.
 
 /** Wie voor een domein nieuwe zaken krijgt en wie er ondertekent. */
 export interface Domeininstelling {
@@ -126,11 +127,14 @@ export const KOLOMMEN: Readonly<Record<Tabel, readonly string[]>> = {
   ],
 };
 
-/** De verdeelregel die nu voor een team geldt: de hoogste versie. */
+/** Hoe een team vandaag verdeelt (R-076). Alleen de teams waar ooit iets voor is vastgelegd. */
 export interface GeldendeVerdeelregel {
   readonly team: string;
-  readonly versie: number;
-  readonly soort: string;
+  readonly soort: Verdeelsoort;
+  /** De laatst vastgelegde versie, ook als die nog moet ingaan of is ingetrokken; de volgende komt daarboven. */
+  readonly hoogsteVersie: number;
+  /** Of er ooit een ingangsdag is vastgelegd: dan geldt een versie zonder dag niet meer vanzelf. */
+  readonly metIngangsdag: boolean;
   readonly wijken: readonly { readonly wijkcode: string; readonly consulent: string }[];
 }
 
@@ -349,10 +353,16 @@ const toevoegen = (tabel: Wijziging['tabel'], object: string, waarden: Rij): Wij
 });
 
 /** Een andere verdeelregel is altijd een nieuwe versie (R-009, AUD-097), met de wijken erbij. */
-function verdeelregelwijzigingen(regel: Verdeelregel, versie: number): Wijziging[] {
+function verdeelregelwijzigingen(regel: Verdeelregel, versie: number, geldtVan: Kalenderdatum | null): Wijziging[] {
   const id = `verdeelregel-${regel.team}`;
   return [
-    toevoegen('verdeelregel', `${id}/${versie}`, { id, versie, team: regel.team, soort: regel.soort }),
+    toevoegen('verdeelregel', `${id}/${versie}`, {
+      id,
+      versie,
+      team: regel.team,
+      soort: regel.soort,
+      geldt_van: geldtVan,
+    }),
     ...wijkenUit(regel).map(({ wijkcode, consulent }) =>
       toevoegen('verdeelregel_wijk', `${id}/${versie}/${wijkcode}`, { regel: id, versie, wijkcode, consulent }),
     ),
@@ -549,6 +559,39 @@ function ondertekeningsverschil(
   return { wijzigingen, ongewijzigd, blijft, vanDeGemeente };
 }
 
+/** R-076: hoe een team verdeelt, kiest de gemeente. Welke consulent er bij een wijk hoort niet: dat komt alleen uit het bestand. */
+function verdeelregelverschil(
+  stand: Stand,
+  bestand: Inrichtingsbestand,
+  { vandaag, ookVanDeGemeente }: Uitgangspunt,
+): Deel {
+  const wijzigingen: Wijziging[] = [];
+  const vanDeGemeente: Afwijking[] = [];
+  let ongewijzigd = 0;
+  for (const regel of bestand.verdeelregels) {
+    const nu = stand.verdeelregels.find((r) => r.team === regel.team);
+    const zelfdeSoort = (nu?.soort ?? 'geen') === regel.soort;
+    if (zelfdeSoort && alsTekst(nu?.wijken ?? []) === alsTekst(wijkenUit(regel))) ongewijzigd += 1;
+    // De eerste regel van een team geldt vanaf het begin.
+    else if (nu === undefined) wijzigingen.push(...verdeelregelwijzigingen(regel, 1, null));
+    else if (zelfdeSoort || ookVanDeGemeente) {
+      const geldtVan = zelfdeSoort && !nu.metIngangsdag ? null : vandaag;
+      wijzigingen.push(...verdeelregelwijzigingen(regel, nu.hoogsteVersie + 1, geldtVan));
+    } else {
+      vanDeGemeente.push({
+        tabel: 'verdeelregel',
+        object: `team ${regel.team}`,
+        nu: { soort: nu.soort },
+        bestand: { soort: regel.soort },
+      });
+    }
+  }
+  const blijft = stand.verdeelregels
+    .filter((nu) => nu.soort !== 'geen' && !bestand.verdeelregels.some((r) => r.team === nu.team))
+    .map((nu) => ({ tabel: 'verdeelregel', object: `team ${nu.team}` }));
+  return { wijzigingen, ongewijzigd, blijft, vanDeGemeente };
+}
+
 /** Wat er zou veranderen als dit bestand wordt uitgevoerd. */
 export function vergelijk(stand: Stand, bestand: Inrichtingsbestand, uitgangspunt: Uitgangspunt): Verschil {
   const wijzigingen: Wijziging[] = [];
@@ -567,20 +610,11 @@ export function vergelijk(stand: Stand, bestand: Inrichtingsbestand, uitgangspun
     fouten.push(...deel.fouten);
     ongewijzigd += deel.ongewijzigd;
   }
-  for (const regel of bestand.verdeelregels) {
-    const nu = stand.verdeelregels.find((r) => r.team === regel.team);
-    const zelfde =
-      nu === undefined
-        ? regel.soort === 'geen'
-        : nu.soort === regel.soort && alsTekst(nu.wijken) === alsTekst(wijkenUit(regel));
-    if (zelfde) ongewijzigd += 1;
-    else wijzigingen.push(...verdeelregelwijzigingen(regel, (nu?.versie ?? 0) + 1));
-  }
-  for (const nu of stand.verdeelregels) {
-    if (nu.soort !== 'geen' && !bestand.verdeelregels.some((r) => r.team === nu.team)) {
-      blijft.push({ tabel: 'verdeelregel', object: `team ${nu.team}` });
-    }
-  }
+  const verdeling = verdeelregelverschil(stand, bestand, uitgangspunt);
+  wijzigingen.push(...verdeling.wijzigingen);
+  blijft.push(...verdeling.blijft);
+  vanDeGemeente.push(...verdeling.vanDeGemeente);
+  ongewijzigd += verdeling.ongewijzigd;
   const beleid = bestand.instelling.inkomen?.beleid ?? [];
   const nieuwBeleid = nieuweRijen(stand.parameters, beleid);
   wijzigingen.push(...nieuwBeleid.map(parametertoevoeging));

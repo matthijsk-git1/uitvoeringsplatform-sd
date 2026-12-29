@@ -1427,3 +1427,29 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Golden cases: GC-278, GC-279 en GC-280. De specificatie: `tests/specificaties/inrichting-goedkeuren.feature`.
 - Code: migratie `0123-voorstel.ts`; `apps/api/src/controle/domain/controle.ts` (`wordtLosser`); `apps/api/src/beheer/domain/voorstel.ts`, `application/controles-beheren.ts` en
   `application/voorstellen-goedkeuren.ts`; `apps/werkplek/src/BeheerControlesScherm.tsx` en `GoedkeurenScherm.tsx` (`/beheer/goedkeuren`).
+
+## R-080 Een tweede persoon keurt nieuw beleid voor bijzondere bijstand goed (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0052, aanvulling 2026-12-29, deel 5; akkoord van Matthijs op 2026-12-29; AUD-014). Dat de gemeente dit beleid kiest: B-073 art. 35 lid 1 en 2
+  [F]. Wat het beleid doet, staat in R-064, R-065 en R-066 van inkomen. Doelen: `inrichting beheren` voor wie voorstelt, en `inrichting goedkeuren` voor wie goedkeurt (R-005).
+- Geldig: vanaf 2026-12-29; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - **Het beleid is één geheel**: het vrijgesteld percentage, het draagkrachtpercentage, de draagkrachtperiode, of de gemeente het drempelbedrag toepast, een eigen drempelbedrag of
+    niet, een aanvraagtermijn of niet, en de bron. Een beheerder stelt altijd het hele beleid voor, ook als er één percentage verandert. Het scherm vult in wat er al geldt.
+  - **Elke wijziging vraagt een tweede persoon.** Het systeem beoordeelt niet of beleid ruimer of strenger is.
+  - Nieuw beleid begint op de eerste dag van een maand, want die dag bepaalt wat voor een aanvraag telt (R-065 van inkomen). Die dag is vandaag of later. Het eindigt op de laatste dag
+    van een maand, hoogstens vijf jaar na het begin. Zonder beleid rekent het systeem niet (ADR-0048); daarom moet iemand het op tijd verlengen.
+  - Een eigen drempelbedrag ligt nooit boven het landelijke van dezelfde periode (R-066 van inkomen), en kan alleen als de gemeente het drempelbedrag toepast.
+  - **De gevolgen vooraf**, voor beiden: oud en nieuw naast elkaar, en wat er na de laatste dag geldt. Dat is het beleid dat er al stond, of niets.
+  - Voorstellen, goedkeuren, afwijzen, intrekken en verlopen gaan zoals bij een controle (R-079). Er is hoogstens één open voorstel voor het beleid. Is het beleid intussen gewijzigd, dan
+    gaat het voorstel niet door.
+  - Voor een aanvraag uit een eerdere maand verandert er niets. Een fout in beleid dat al geldt, kan de gemeente niet met terugwerkende kracht herstellen; dat doet de leverancier.
+  - Goedgekeurd beleid dat nog moet ingaan, trekt niemand zelf in. Terug naar het oude is ook een voorstel, want het gaat over geld van inwoners.
+  - De landelijke bedragen wijzigt de gemeente niet (R-065 van inkomen).
+  - Het inrichtingsbestand vult het beleid van een nieuwe gemeente. Staat er al beleid, dan laat het dat staan, behalve met de vlag voor een noodgeval. Dan is er geen voorstel, en laat
+    de geschiedenis zien dat de beheerrol het deed.
+  - Een gemeente die het platform niet voor Inkomen gebruikt, heeft geen beleid.
+- Open vragen:
+  - [Q] Voor de jurist: moet het college of de gemeenteraad het beleid eerst vaststellen? Het systeem vraagt naar de bron en controleert die niet.
+  - [Q] Voor de CISO en de privacyfunctionaris: dezelfde vragen als bij R-079.
+- Golden cases: GC-281, GC-282 en GC-283.

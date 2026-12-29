@@ -8,16 +8,20 @@ import {
   DeInrichtingDieDeBeheerderZag,
   DeOndertekenaarVanDeWmo,
   DeProductcodeVan,
+  DeSignaalgrensVanHetOnderzoek,
   DeVerdelingVan,
   DeVerdelingVanHetEigenTeam,
   DieAanbiederInHetAanbod,
   LaatOpAantalZakenVerdelen,
   LegDeOndertekeningVast,
   LegDeProductcodeVast,
+  LegDeSignaalgrensVast,
   ProbeerDeOndertekeningVastTeLeggen,
   ProbeerDeProductcodeVastTeLeggen,
+  ProbeerDeSignaalgrensVastTeLeggen,
   ProbeerOpAantalZakenTeLatenVerdelen,
   TrekDeGeplandeOndertekeningIn,
+  TrekDeNieuweSignaalgrensIn,
   TrekDeNieuweVerdeelregelIn,
   TrekDeProductwijzigingIn,
   VoegEenAanbiederToe,
@@ -26,7 +30,7 @@ import type { Verdeelwoord } from '../dsl/poorten.ts';
 import { bekend, laatste } from './gedeeld.ts';
 import { TESTBEHEER } from './serenity.ts';
 
-// Stappen voor inrichting.feature (R-050, R-074 t/m R-076; AUD-014). Alleen de DSL; geen HTTP of database.
+// Stappen voor inrichting.feature (R-050, R-074 t/m R-077; AUD-014). Alleen de DSL; geen HTTP of database.
 
 When('{string} de inrichting van de gemeente bekijkt', async (beheerder: string) => {
   laatste.consulent = beheerder;
@@ -220,6 +224,58 @@ Then('ziet teamleider {string} dat {string} op aantal zaken verdeelt', (teamleid
 
 Then(
   'staat in de audittrail van gemeente {string} dat {string} de verdeelregel heeft vastgelegd, met doel {string}',
+  (gemeente: string, beheerder: string, doel: string) =>
+    actorCalled(TESTBEHEER).attemptsTo(
+      Ensure.that(NieuweAuditregelsVan(gemeente, beheerder), contain({ handeling: 'toevoegen', doel })),
+    ),
+);
+
+// --- Vanaf hoeveel dagen het onderzoek op "let op" staat (R-077) ---
+
+async function legSignaalgrensVast(beheerder: string, overDagen: number, dagen: number): Promise<void> {
+  await merkDeAudittrail(beheerder);
+  await actorCalled(beheerder).attemptsTo(LegDeSignaalgrensVast(dagen, overDagen));
+}
+Given(
+  '{string} heeft vastgelegd dat het onderzoek over {int} dagen bij {int} dagen op "let op" staat',
+  legSignaalgrensVast,
+);
+When('{string} vastlegt dat het onderzoek over {int} dagen bij {int} dagen op "let op" staat', legSignaalgrensVast);
+When(
+  '{string} vastlegt dat het onderzoek vanaf vandaag bij {int} dagen op "let op" staat',
+  (beheerder: string, dagen: number) => legSignaalgrensVast(beheerder, 0, dagen),
+);
+
+When('{string} de nieuwe signaalgrens van over {int} dagen intrekt', (beheerder: string, overDagen: number) =>
+  actorCalled(beheerder).attemptsTo(TrekDeNieuweSignaalgrensIn(overDagen)),
+);
+
+When(
+  '{string} probeert vast te leggen dat het onderzoek vanaf gisteren bij {int} dagen op "let op" staat',
+  async (beheerder: string, dagen: number) => {
+    await merkDeAudittrail(beheerder);
+    laatste.poging = 'beheer';
+    laatste.beheerhandeling = 'signaalgrens wijzigen';
+    laatste.beheerdoel = 'inrichting beheren';
+    await actorCalled(beheerder).attemptsTo(ProbeerDeSignaalgrensVastTeLeggen(dagen, -1));
+  },
+);
+
+const zietSignaalgrens = (beheerder: string, overDagen: number, dagen: number | null) =>
+  actorCalled(beheerder).attemptsTo(
+    Ensure.that(DeSignaalgrensVanHetOnderzoek(overDagen), equals<number | null>(dagen)),
+  );
+Then('ziet {string} dat het onderzoek nu nog bij {int} dagen op "let op" staat', (wie: string, dagen: number) =>
+  zietSignaalgrens(wie, 0, dagen),
+);
+Then('ziet {string} dat het onderzoek over {int} dagen bij {int} dagen op "let op" staat', zietSignaalgrens);
+Then(
+  'ziet {string} dat er over {int} dagen niets verandert aan de signaalgrens van het onderzoek',
+  (wie: string, overDagen: number) => zietSignaalgrens(wie, overDagen, null),
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} de signaalgrens heeft vastgelegd, met doel {string}',
   (gemeente: string, beheerder: string, doel: string) =>
     actorCalled(TESTBEHEER).attemptsTo(
       Ensure.that(NieuweAuditregelsVan(gemeente, beheerder), contain({ handeling: 'toevoegen', doel })),

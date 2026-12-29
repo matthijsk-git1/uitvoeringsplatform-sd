@@ -77,6 +77,12 @@ Given(
     actorCalled(TESTBEHEER).attemptsTo(WijsMeldingToe(melding, consulent, { meldingsdatum })),
 );
 
+Given(
+  'melding {string} van {int} dagen geleden is toegewezen aan {string}',
+  (melding: string, dagen: number, consulent: string) =>
+    actorCalled(TESTBEHEER).attemptsTo(WijsMeldingToe(melding, consulent, { dagenGeleden: dagen })),
+);
+
 When('{string} haar/zijn werkvoorraad bekijkt', (consulent: string) => {
   laatste.consulent = consulent;
   raadpleegdoel.set(consulent, 'onderzoek');

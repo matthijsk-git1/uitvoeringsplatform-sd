@@ -2066,6 +2066,24 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Hoe een team nieuwe meldingen verdeelt, Geweigerd (409): een collega wijzigde het team terwijl dit scherm openstond](werkplek/beheer-verdeelregel--intussen-gewijzigd.png)
 
+### De signaalgrenzen van de gemeente
+
+#### Per termijn wat er nu geldt, wat er gepland staat en het formulier; onderaan de laatste wijzigingen
+
+![De signaalgrenzen van de gemeente, Per termijn wat er nu geldt, wat er gepland staat en het formulier; onderaan de laatste wijzigingen](werkplek/beheer-signaalgrenzen--grenzen.png)
+
+#### Een gemeente met alleen de Wmo, die nog niets koos: dan gelden de vaste aantallen
+
+![De signaalgrenzen van de gemeente, Een gemeente met alleen de Wmo, die nog niets koos: dan gelden de vaste aantallen](werkplek/beheer-signaalgrenzen--nog-niets-gekozen.png)
+
+#### De vraag vooraf: hoeveel zaken er nu en met de nieuwe grens op "Let op" staan
+
+![De signaalgrenzen van de gemeente, De vraag vooraf: hoeveel zaken er nu en met de nieuwe grens op "Let op" staan](werkplek/beheer-signaalgrenzen--wijzigen-vraag.png)
+
+#### Geweigerd (409): een collega wijzigde de grens terwijl dit scherm openstond
+
+![De signaalgrenzen van de gemeente, Geweigerd (409): een collega wijzigde de grens terwijl dit scherm openstond](werkplek/beheer-signaalgrenzen--intussen-gewijzigd.png)
+
 ## Portaal
 
 ### Startscherm

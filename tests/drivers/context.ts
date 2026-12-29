@@ -24,6 +24,8 @@ export const geplandeOndertekeningen: { gemeente: string; dag: string }[] = [];
 
 /** De producten die dit scenario voor een latere dag vastlegde (R-075), en de aanbieders die het toevoegde. `ruimOp` haalt ze weer weg. */
 export const geplandeProducten: { gemeente: string; voorziening: string; dag: string }[] = [];
+/** De gemeenten waar dit scenario de signaalgrens van het onderzoek wijzigde (R-077). */
+export const gewijzigdeSignaalgrenzen = new Set<string>();
 export const nieuweAanbieders: { gemeente: string; agbCode: string }[] = [];
 
 export function legIdVast(id: string): void {

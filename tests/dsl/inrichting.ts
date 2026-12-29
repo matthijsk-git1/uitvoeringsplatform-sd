@@ -4,7 +4,7 @@ import { legVast, moetLukken } from './beheer.ts';
 import { type InrichtingVanDeGemeente, WerkMetHetPlatform } from './poorten.ts';
 
 // De inrichting van de gemeente bekijken (R-050; AUD-014) en wijzigen wie een besluit ondertekent (R-074), welke aanbieder welke
-// hulp levert (R-075) en hoe een team verdeelt (R-076), in domeintaal (screenplay). Geen HTTP- of browserdetails.
+// hulp levert (R-075), hoe een team verdeelt (R-076) en vanaf hoeveel dagen het onderzoek op "let op" staat (R-077), in domeintaal (screenplay). Geen HTTP- of browserdetails.
 
 /** Per scenario: wat elke beheerder zag. */
 const gezien = new Map<string, InrichtingVanDeGemeente>();
@@ -148,4 +148,37 @@ export const DeVerdelingVan = (team: string, overDagen: number) =>
 export const DeVerdelingVanHetEigenTeam = (team: string) =>
   Question.about(`hoe het eigen team ${team} verdeelt`, (actor) =>
     WerkMetHetPlatform.as(actor).verdelingVanEigenTeam(team),
+  );
+
+// --- Vanaf hoeveel dagen het onderzoek op "let op" staat (R-077) ---
+
+export const LegDeSignaalgrensVast = (dagen: number, overDagen: number) =>
+  Interaction.where(`#actor zet het onderzoek over ${overDagen} dagen bij ${dagen} dagen op "let op"`, async (actor) =>
+    moetLukken(
+      actor,
+      'de signaalgrens vastleggen',
+      await WerkMetHetPlatform.as(actor).wijzigSignaalgrensVanHetOnderzoek(dagen, overDagen),
+    ),
+  );
+
+export const ProbeerDeSignaalgrensVastTeLeggen = (dagen: number, overDagen: number) =>
+  Interaction.where(
+    `#actor probeert het onderzoek over ${overDagen} dagen bij ${dagen} dagen op "let op" te zetten`,
+    async (actor) =>
+      legVast(actor, await WerkMetHetPlatform.as(actor).wijzigSignaalgrensVanHetOnderzoek(dagen, overDagen)),
+  );
+
+export const TrekDeNieuweSignaalgrensIn = (overDagen: number) =>
+  Interaction.where(`#actor trekt de signaalgrens van over ${overDagen} dagen in`, async (actor) =>
+    moetLukken(
+      actor,
+      'de geplande signaalgrens intrekken',
+      await WerkMetHetPlatform.as(actor).trekSignaalgrensVanHetOnderzoekIn(overDagen),
+    ),
+  );
+
+/** Bij hoeveel dagen het onderzoek nu (0) op "let op" staat, of wat er precies op die dag ingaat; null als er dan niets ingaat. */
+export const DeSignaalgrensVanHetOnderzoek = (overDagen: number) =>
+  Question.about(`de signaalgrens van het onderzoek over ${overDagen} dagen`, (actor) =>
+    WerkMetHetPlatform.as(actor).signaalgrensVanHetOnderzoek(overDagen),
   );

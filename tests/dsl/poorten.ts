@@ -546,6 +546,11 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract verdeelOpAantalZaken(team: string | null, overDagen: number): Promise<UitkomstBeheer>;
   /** Trekt in wat er over zoveel dagen voor dit team zou ingaan. */
   abstract trekVerdelingIn(team: string, overDagen: number): Promise<UitkomstBeheer>;
+  /** Als beheerder: vanaf hoeveel dagen het onderzoek nu (0 dagen) op "let op" staat, of wat er precies op die dag ingaat; anders null (R-077). */
+  abstract signaalgrensVanHetOnderzoek(overDagen: number): Promise<number | null>;
+  abstract wijzigSignaalgrensVanHetOnderzoek(dagen: number, overDagen: number): Promise<UitkomstBeheer>;
+  /** Trekt in wat er over zoveel dagen zou ingaan. */
+  abstract trekSignaalgrensVanHetOnderzoekIn(overDagen: number): Promise<UitkomstBeheer>;
   /** Als teamleider: hoe dit eigen team vandaag verdeelt. */
   abstract verdelingVanEigenTeam(team: string): Promise<Verdeelwoord>;
   /** Een team aanmaken; het ID maakt het systeem (BH1). Een lege naam is "zonder naam". */

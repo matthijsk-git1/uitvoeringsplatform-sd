@@ -6,8 +6,9 @@ import { uitkomst } from './beheer.ts';
 import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
 
 // De inrichting van de gemeente (R-050; `/beheer/inrichting`, BeheerInrichtingScherm.tsx), wie een besluit ondertekent (R-074;
-// `/beheer/inrichting/ondertekening/:domein`, BeheerOndertekeningScherm.tsx) en hoe een team verdeelt (R-076;
-// `/beheer/inrichting/verdeelregel/:team`, BeheerVerdeelregelScherm.tsx). Zoeken op rol en toegankelijke naam (testen.md).
+// `/beheer/inrichting/ondertekening/:domein`, BeheerOndertekeningScherm.tsx), hoe een team verdeelt (R-076;
+// `/beheer/inrichting/verdeelregel/:team`, BeheerVerdeelregelScherm.tsx) en vanaf hoeveel dagen een termijn op "let op" staat (R-077;
+// `/beheer/inrichting/signaalgrenzen`, BeheerSignaalgrenzenScherm.tsx). Zoeken op rol en toegankelijke naam (testen.md).
 
 const TOETS: Readonly<Record<string, InrichtingVanDeGemeente['toets']>> = {
   'Ja, altijd': 'altijd',
@@ -42,8 +43,12 @@ async function ondertekeningscherm(ingelogd: IngelogdePagina): Promise<Page> {
 }
 
 /** De rij van deze dag in de tabel Gepland; undefined als er dan niets ingaat. */
-async function geplandOp(pagina: Page, overDagen: number): Promise<Locator | undefined> {
-  const rijen = pagina.getByRole('table', { name: 'Gepland' }).getByRole('row');
+async function geplandOp(
+  pagina: Page,
+  overDagen: number,
+  tabel: string | RegExp = 'Gepland',
+): Promise<Locator | undefined> {
+  const rijen = pagina.getByRole('table', { name: tabel }).getByRole('row');
   for (const rij of (await rijen.all()).slice(1)) {
     if (kalenderdatum(await rij.getByRole('cell').first().innerText()) === dagInNederland(overDagen)) return rij;
   }
@@ -133,6 +138,58 @@ export const trekVerdelingIn: Handeling<'trekVerdelingIn'> = async (ingelogd, te
   const pagina = await verdeelregelscherm(ingelogd, team);
   const rij = await geplandOp(pagina, overDagen);
   if (rij === undefined) throw new Error(`Over ${overDagen} dagen staat er niets gepland voor ${team}`);
+  await rij.getByRole('button', { name: /intrekken$/ }).click();
+  await pagina.getByRole('button', { name: 'Ja, intrekken' }).click();
+  return uitkomst(pagina, /gaat niet door\.$/);
+};
+
+/** Het scherm van de signaalgrenzen, via de link op de inrichting. */
+async function signaalgrenzenscherm(ingelogd: IngelogdePagina): Promise<Page> {
+  const pagina = await ingelogd();
+  await pagina.goto(werkplek('/beheer/inrichting'));
+  await pagina.getByRole('link', { name: 'Signaalgrenzen wijzigen' }).click();
+  await pagina.getByRole('form', { name: ONDERZOEK_WIJZIGEN }).waitFor();
+  return pagina;
+}
+const ONDERZOEK_WIJZIGEN = 'Onderzoek bij de Wmo wijzigen';
+const GEPLAND_ONDERZOEK = 'Gepland voor het onderzoek bij de Wmo';
+
+export const signaalgrensVanHetOnderzoek: Handeling<'signaalgrensVanHetOnderzoek'> = async (ingelogd, overDagen) => {
+  const pagina = await signaalgrenzenscherm(ingelogd);
+  const tekst =
+    overDagen === 0
+      ? pagina.getByRole('region', { name: 'Onderzoek bij de Wmo' }).getByText(/^Nu “Let op” bij/)
+      : (await geplandOp(pagina, overDagen, GEPLAND_ONDERZOEK))?.getByRole('cell').nth(1);
+  if (tekst === undefined) return null;
+  const dagen = /(\d+) dagen of minder/.exec(await tekst.innerText())?.[1];
+  if (dagen === undefined) throw new Error(`Een onbekende signaalgrens: ${await tekst.innerText()}`);
+  return Number(dagen);
+};
+
+export const wijzigSignaalgrensVanHetOnderzoek: Handeling<'wijzigSignaalgrensVanHetOnderzoek'> = async (
+  ingelogd,
+  dagen,
+  overDagen,
+) => {
+  const pagina = await signaalgrenzenscherm(ingelogd);
+  const formulier = pagina.getByRole('form', { name: ONDERZOEK_WIJZIGEN });
+  await formulier.getByRole('combobox', { name: '“Let op” bij' }).selectOption(String(dagen));
+  await formulier.getByLabel('Gaat in op').fill(dagInNederland(overDagen));
+  await formulier.getByRole('button', { name: 'Wijziging nakijken' }).click();
+  // Wat niet kan, weigert de API al bij het nakijken.
+  const ja = pagina.getByRole('button', { name: 'Ja, wijzigen' });
+  await ja.or(pagina.getByRole('alert')).first().waitFor();
+  if (await ja.isVisible()) await ja.click();
+  return uitkomst(pagina, /^Vastgelegd: vanaf .* staat het onderzoek bij de Wmo op “Let op”/);
+};
+
+export const trekSignaalgrensVanHetOnderzoekIn: Handeling<'trekSignaalgrensVanHetOnderzoekIn'> = async (
+  ingelogd,
+  overDagen,
+) => {
+  const pagina = await signaalgrenzenscherm(ingelogd);
+  const rij = await geplandOp(pagina, overDagen, GEPLAND_ONDERZOEK);
+  if (rij === undefined) throw new Error(`Over ${overDagen} dagen staat er niets gepland voor het onderzoek`);
   await rij.getByRole('button', { name: /intrekken$/ }).click();
   await pagina.getByRole('button', { name: 'Ja, intrekken' }).click();
   return uitkomst(pagina, /gaat niet door\.$/);

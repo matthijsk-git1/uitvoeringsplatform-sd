@@ -53,11 +53,19 @@ updates:
   # Basisimages van API, BFF, werkplek en portaal (infra/images/Dockerfile, ADR-0022).
   - package-ecosystem: docker
     directory: /infra/images
+    # Elke werkdag: de controle op de Node-versie geeft zeven dagen, en met een week tussen twee runs is
+    # dat te kort (ADR-0022, aanvulling 2026-12-29).
     schedule:
-      interval: weekly
-    # Zelfde wachttijd als npm (ADR-0009).
+      interval: daily
+    # Zelfde wachttijd als npm (ADR-0009). Geldt voor node en nginx; van gcr.io (distroless) kent
+    # Dependabot geen publicatiedatum, dus daar wacht hij niet.
     cooldown:
       default-days: 7
+    # Niet weghalen. De tag van distroless is altijd `nonroot`, dus voor Dependabot is elke nieuwe digest dezelfde
+    # versie. Zonder groep houdt één gesloten pull request (#167) daarom elke volgende tegen (LES-0038).
+    groups:
+      distroless:
+        patterns: ['distroless/*']
     ignore:
       # Bouwen met dezelfde Node als de runtime (distroless nodejs24) en .nvmrc (24). Ophogen
       # samen met .nvmrc en het distroless-image.

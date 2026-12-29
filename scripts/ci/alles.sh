@@ -56,7 +56,7 @@ node scripts/ci/controleer-k8s-images.mjs
 stap "Dependabot werkt compose en infra/k8s samen bij (LES-0013)" "Eén pull request van Dependabot hoogt een image van anderen op elke plek op"
 node scripts/ci/controleer-dependabot-images.mjs
 
-stap "Uitzonderingen voor de images van anderen (ADR-0022)" "Elke uitzondering op de scan heeft een reden en een einddatum, en is niet verlopen"
+stap "Uitzonderingen voor de images van anderen (ADR-0022)" "Elke uitzondering op de scan heeft een reden en een einddatum, en is niet verlopen; een nieuwe Trivy is nagekeken"
 node scripts/ci/controleer-uitzonderingen-images.mjs
 
 stap "Images van anderen uit infra/k8s/base/basis (ADR-0022)" "De scan vindt de images, elk op tag plus digest"

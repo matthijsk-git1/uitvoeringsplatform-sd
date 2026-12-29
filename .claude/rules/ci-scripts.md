@@ -122,7 +122,8 @@ paths:
 - `bash scripts/ci/images-van-anderen.sh`: SBOM en Trivy-scan van de images van anderen uit
   `infra/k8s/base/basis/` (postgres, Keycloak, SeaweedFS, Mailpit; niet het gereedschap voor het lokale
   cluster), met de uitzonderingen uit `scripts/ci/trivy/uitzonderingen-images.yaml` (elk met reden en
-  einddatum, hoogstens 30 dagen na vandaag, 14 onder de kop `# Eigen images`; `pnpm controle` toetst dat). Faalt op HIGH of CRITICAL met een fix (zonder fix alleen
+  einddatum, hoogstens 30 dagen na vandaag, 14 onder de kop `# Eigen images`; `pnpm controle` toetst dat, en ook of de Trivy uit `scripts/ci/trivy/compose.yml` is nagekeken: bij een nieuwe versie
+  eerst doen wat ADR-0022, aanvulling 2026-12-29 zegt, dan `# nagekeken:` bijwerken). Faalt op HIGH of CRITICAL met een fix (zonder fix alleen
   gemeld); met `RAPPORT=<bestand>` een rapport met alles en geen fout op een bevinding. Op een PR de job
   `images-van-anderen` in `ci.yml`: de job `wijzigingen` (`scripts/ci/images-van-anderen-nodig.sh`, bij twijfel ja)
   laat hem overslaan op een PR die `infra/compose/docker-compose.yml`, `infra/k8s/base/basis/` en de scan

@@ -15,6 +15,10 @@
 // ervoor, vervolgregels (een lange reden, een lijst purls) met zes. De einddatum als jjjj-mm-dd
 // zonder aanhalingstekens, zoals in de documentatie van Trivy.
 //
+// Ook: is de Trivy uit scripts/ci/trivy/compose.yml nagekeken op hoe hij dat bestand leest? De regel "# nagekeken:" daar
+// noemt de laatst nagekeken versie. Hoogt Dependabot Trivy op, dan faalt deze controle tot iemand het heeft nagegaan
+// (ADR-0022, aanvulling 2026-12-29).
+//
 // CONTROLE_ROOT: een andere map controleren (scripts/ci/test-controles.sh).
 import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -23,6 +27,8 @@ const root = process.env.CONTROLE_ROOT
   ? pathToFileURL(`${process.env.CONTROLE_ROOT}/`)
   : new URL('../../', import.meta.url);
 const BESTAND = 'scripts/ci/trivy/uitzonderingen-images.yaml';
+
+const TRIVY = 'scripts/ci/trivy/compose.yml';
 
 const MAX_DAGEN = 30;
 const MAX_DAGEN_EIGEN = 14;
@@ -112,6 +118,22 @@ for (const { id, velden, eigen } of uitzonderingen) {
           'hoogstens zo ver, met akkoord van de eigenaar (ADR-0022)',
       );
     }
+  }
+}
+
+if (!existsSync(new URL(TRIVY, root))) {
+  fouten.push(`${TRIVY} ontbreekt`);
+} else {
+  const tekst = readFileSync(new URL(TRIVY, root), 'utf8');
+  const versie = tekst.match(/^\s*image:\s*aquasec\/trivy:(\d+\.\d+\.\d+)@/m)?.[1];
+  const nagekeken = tekst.match(/^# nagekeken: (\d+\.\d+\.\d+)$/m)?.[1];
+  if (versie === undefined) {
+    fouten.push(`${TRIVY}: geen image aquasec/trivy met een versie en een digest`);
+  } else if (versie !== nagekeken) {
+    fouten.push(
+      `${TRIVY}: Trivy ${versie} is niet nagekeken (nagekeken: ${nagekeken ?? 'geen'}); ga na of statement, expired_at en ` +
+        'een purl nog werken zoals nu, en zet daarna de versie bij "# nagekeken:" (ADR-0022, aanvulling 2026-12-29)',
+    );
   }
 }
 

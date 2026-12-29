@@ -71,6 +71,7 @@ import {
   maandInNederland,
   legTeamIdVast,
   omgeving,
+  SCENARIOWIJK,
   teamBijId,
   teamnaam,
   uniekId,
@@ -165,6 +166,15 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
 
   async teamwerkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
     return this.#lijst('/teamwerkvoorraad', peildatum);
+  }
+
+  async ligtDoorDeWijkBijHetTeam(melding: string): Promise<boolean> {
+    const antwoord = await this.#vraag('/teamwerkvoorraad');
+    if (antwoord.status !== 200) throw new Error(`GET /teamwerkvoorraad: ${antwoord.status}`);
+    const { meldingen } = (await antwoord.json()) as { meldingen: { id: string; waaromBijTeam: string | null }[] };
+    const regel = meldingen.find((m) => m.id === apiId(melding));
+    if (regel === undefined) throw new Error(`${melding} staat niet in de teamwerkvoorraad`);
+    return regel.waaromBijTeam === 'wijk';
   }
 
   /** Een werkvoorraad of teamwerkvoorraad; alleen de meldingen van dit scenario. */
@@ -803,6 +813,17 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     return beheeruitkomst(await this.#vraag(`${pad}/intrekken`, 'POST', gepland), `POST ${pad}/intrekken`);
   }
 
+  async koppelWijkAanTeam(team: string, overDagen: number): Promise<UitkomstBeheer> {
+    const antwoord = await this.#vraag(WIJKEN);
+    if (antwoord.status !== 200) throw new Error(`GET ${WIJKEN}: ${antwoord.status}`);
+    const { wijken } = (await antwoord.json()) as { wijken: { wijkcode: string; versie: number }[] };
+    const wijk = wijken.find((w) => w.wijkcode === SCENARIOWIJK);
+    if (wijk === undefined) throw new Error('De wijk van het scenario staat niet in de tabel');
+    const keuze = { team: idVanTeam(team), ingangsdag: dagInNederland(overDagen), versie: wijk.versie };
+    const pad = `${WIJKEN}/${wijk.wijkcode}`;
+    return beheeruitkomst(await this.#vraag(pad, 'POST', keuze), `POST ${pad}`);
+  }
+
   async #signaalgrensVanHetOnderzoek(): Promise<Signaalgrensstand> {
     const antwoord = await this.#vraag(SIGNAALGRENZEN);
     if (antwoord.status !== 200) throw new Error(`GET ${SIGNAALGRENZEN}: ${antwoord.status}`);
@@ -1331,7 +1352,6 @@ interface Ondertekeningsoverzicht {
 const VERDEELWOORD: Readonly<Record<Verdeling, Verdeelwoord>> = {
   caseload: 'op aantal zaken',
   geen: 'niet automatisch',
-  wijk: 'op wijk',
 };
 /** Wat deze driver ervan leest (`VERDEELREGEL_VELDEN` in apps/api/src/beheer/application/verdeelregel-beheren.ts). */
 interface Verdeeloverzicht {
@@ -1340,6 +1360,7 @@ interface Verdeeloverzicht {
   versie: number;
 }
 
+const WIJKEN = '/beheer/inrichting/wijken';
 const SIGNAALGRENZEN = '/beheer/inrichting/signaalgrenzen';
 /** Wat deze driver ervan leest (`SIGNAALGRENS_VELDEN` in apps/api/src/beheer/application/signaalgrenzen-beheren.ts). */
 interface Signaalgrensstand {

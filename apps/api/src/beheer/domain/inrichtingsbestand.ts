@@ -27,13 +27,15 @@ import {
   type Termijn,
 } from '../../signaalgrens/domain/signaalgrens.js';
 import type { Verdeelsoort } from '../../wmo-melding/domain/verdeelregel.js';
+import { laatsteWijknummer, teamOp, type Wijkteamrij } from '../../wmo-melding/domain/wijkteam.js';
+import type { Verdeelkeuze } from './verdeelregel-wijzigen.js';
 import { zoekvorm } from './aanbod-wijzigen.js';
 import { geldendOp, isZelfdeOndertekening, type Ondertekeningsrij } from '../../ondertekening/domain/ondertekening.js';
 
 // R-050 Een gemeente inrichten uit een bestand (docs/context/wmo-melding/regels.md; ADR-0051, aanvulling 2026-12-25, AUD-050; akkoord van
 // Matthijs op 2026-12-25). Eigen productregel [P]. Hier staat wat er aan het bestand niet klopt (`fouten`) en wat er zou veranderen
 // (`vergelijk`). Er gaat nooit iets weg: wat niet in het bestand staat, blijft staan en komt in het verslag. Wat de gemeente zelf beheert, vult het
-// bestand alleen als er nog niets staat: de ondertekening (R-074), het aanbod (R-075), hoe een team verdeelt (R-076), de signaalgrenzen (R-077), de controles (R-078),
+// bestand alleen als er nog niets staat: de ondertekening (R-074), het aanbod (R-075), hoe een team verdeelt (R-076), het team van een wijk (R-082), de signaalgrenzen (R-077), de controles (R-078),
 // de naam van een team en het team voor nieuwe zaken (R-023); ADR-0052.
 
 /** Wie voor een domein nieuwe zaken krijgt en wie er ondertekent. */
@@ -50,10 +52,10 @@ export interface Product {
   readonly laatsteDag: string | null;
 }
 
-export type Verdeelregel = { readonly team: string } & (
-  | { readonly soort: 'caseload' | 'geen' }
-  | { readonly soort: 'wijk'; readonly wijken: readonly { readonly wijkcode: string; readonly consulent: string }[] }
-);
+export interface Verdeelregel {
+  readonly team: string;
+  readonly soort: Verdeelkeuze;
+}
 
 export interface Inrichtingsbestand {
   readonly gemeente: string;
@@ -93,6 +95,8 @@ export interface Inrichtingsbestand {
     readonly resultaat: Inkomensresultaat;
   }[];
   readonly verdeelregels: readonly Verdeelregel[];
+  /** Welk team de nieuwe meldingen uit een wijk krijgt (R-082). De wijk hoeft nog niet te zijn ingelezen (R-081). */
+  readonly wijkteams: readonly { readonly wijkcode: string; readonly team: string }[];
   /** Vanaf hoeveel dagen een termijn op `let op` staat (R-077). Voor een termijn die er niet in staat, geldt het vaste aantal. */
   readonly signaalgrenzen: readonly { readonly termijn: Termijn; readonly dagen: number }[];
 }
@@ -145,7 +149,6 @@ export interface GeldendeVerdeelregel {
   readonly hoogsteVersie: number;
   /** Of er ooit een ingangsdag is vastgelegd: dan geldt een versie zonder dag niet meer vanzelf. */
   readonly metIngangsdag: boolean;
-  readonly wijken: readonly { readonly wijkcode: string; readonly consulent: string }[];
 }
 
 /** Wat er nu in de database van de gemeente staat. */
@@ -154,6 +157,8 @@ export interface Stand {
   /** Alles wat er over de producten is vastgelegd, ook wat nog moet ingaan (R-075); `object` is de sleutel uit `SLEUTELS`. */
   readonly producten: readonly (Productrij & { readonly tabel: Producttabel; readonly object: string })[];
   readonly verdeelregels: readonly GeldendeVerdeelregel[];
+  /** Alles wat er over de teams van de wijken is vastgelegd, ook wat nog moet ingaan (R-082). */
+  readonly wijkteams: readonly Wijkteamrij[];
   /** De bedragen en percentages van Inkomen, ook de landelijke (ADR-0048). */
   readonly parameters: readonly Parameterrij[];
   /** Alles wat er over de signaalgrenzen is vastgelegd, ook wat nog moet ingaan (R-077). */
@@ -166,8 +171,7 @@ export interface Stand {
 
 export interface Wijziging {
   readonly soort: 'toevoegen' | 'wijzigen';
-  readonly tabel:
-    Tabel | 'verdeelregel' | 'verdeelregel_wijk' | 'parameter' | 'ondertekening' | 'signaalgrens' | 'controle';
+  readonly tabel: Tabel | 'verdeelregel' | 'wijkteam' | 'parameter' | 'ondertekening' | 'signaalgrens' | 'controle';
   /** De sleutel zoals in de geschiedenis (migratie 0065): de kolommen met een `/` ertussen. */
   readonly object: string;
   /** Bij toevoegen de hele rij, bij wijzigen alleen de kolommen die anders worden. */
@@ -260,6 +264,7 @@ export function fouten(bestand: Inrichtingsbestand): string[] {
     jeugdproducten,
     bewaarcategorieen,
     verdeelregels,
+    wijkteams,
     signaalgrenzen,
     instelling,
   } = bestand;
@@ -306,12 +311,10 @@ export function fouten(bestand: Inrichtingsbestand): string[] {
     if (instelling[domein] === null)
       uit.push(`signaalgrens ${termijn}: deze gemeente heeft geen instelling voor ${domein}`);
   }
-  for (const r of verdeelregels) {
-    uniek(
-      `team ${r.team}: wijk`,
-      wijkenUit(r).map((w) => w.wijkcode),
-    );
-  }
+  uniek(
+    'wijk',
+    wijkteams.map((w) => w.wijkcode),
+  );
 
   const domeinVan = new Map(teams.map((t) => [t.id, t.domein]));
   const teamVan = (waar: string, team: string, domein: Domein) => {
@@ -329,6 +332,11 @@ export function fouten(bestand: Inrichtingsbestand): string[] {
   }
   // Alleen de Wmo verdeelt met een regel (R-009); bij Jeugd verdeelt de jeugdteamleider (R-041 van jeugd).
   for (const r of verdeelregels) teamVan('verdeelregels', r.team, 'wmo');
+  for (const w of wijkteams) {
+    teamVan(`wijkteams: ${w.wijkcode}`, w.team, 'wmo');
+    if (!w.wijkcode.startsWith(instelling.gemeentecode))
+      uit.push(`wijkteams: wijk ${w.wijkcode} hoort niet bij gemeentecode ${instelling.gemeentecode}`);
+  }
 
   const bekend = new Set(aanbieders.map((a) => a.id));
   for (const { waar, aanbieder } of [
@@ -370,11 +378,6 @@ export function fouten(bestand: Inrichtingsbestand): string[] {
 const objectVan = (tabel: Tabel, rij: Rij): string =>
   SLEUTELS[tabel].length === 0 ? tabel : SLEUTELS[tabel].map((k) => String(rij[k])).join('/');
 
-type Wijken = GeldendeVerdeelregel['wijken'];
-const wijkenUit = (regel: Verdeelregel): Wijken => (regel.soort === 'wijk' ? regel.wijken : []);
-/** Alleen om te vergelijken: de volgorde van de wijken telt niet. */
-const alsTekst = (wijken: Wijken): string => JSON.stringify(wijken.map((w) => `${w.wijkcode}/${w.consulent}`).sort());
-
 const toevoegen = (tabel: Wijziging['tabel'], object: string, waarden: Rij): Wijziging => ({
   soort: 'toevoegen',
   tabel,
@@ -384,21 +387,14 @@ const toevoegen = (tabel: Wijziging['tabel'], object: string, waarden: Rij): Wij
   sleutel: {},
 });
 
-/** Een andere verdeelregel is altijd een nieuwe versie (R-009, AUD-097), met de wijken erbij. */
-function verdeelregelwijzigingen(regel: Verdeelregel, versie: number, geldtVan: Kalenderdatum | null): Wijziging[] {
-  const id = `verdeelregel-${regel.team}`;
-  return [
-    toevoegen('verdeelregel', `${id}/${versie}`, {
-      id,
-      versie,
-      team: regel.team,
-      soort: regel.soort,
-      geldt_van: geldtVan,
-    }),
-    ...wijkenUit(regel).map(({ wijkcode, consulent }) =>
-      toevoegen('verdeelregel_wijk', `${id}/${versie}/${wijkcode}`, { regel: id, versie, wijkcode, consulent }),
-    ),
-  ];
+/** Een andere verdeelregel is altijd een nieuwe versie (R-009, AUD-097). */
+function verdeelregelwijziging(
+  { team, soort }: Verdeelregel,
+  versie: number,
+  geldtVan: Kalenderdatum | null,
+): Wijziging {
+  const id = `verdeelregel-${team}`;
+  return toevoegen('verdeelregel', `${id}/${versie}`, { id, versie, team, soort, geldt_van: geldtVan });
 }
 
 /** Het beleid van Inkomen verandert nooit: iets anders is een nieuwe rij, en de laatst geregistreerde telt (ADR-0048). */
@@ -593,7 +589,7 @@ function ondertekeningsverschil(
   return { wijzigingen, ongewijzigd, blijft, vanDeGemeente };
 }
 
-/** R-076: hoe een team verdeelt, kiest de gemeente. Welke consulent er bij een wijk hoort niet: dat komt alleen uit het bestand. */
+/** R-076: hoe een team verdeelt, kiest de gemeente. */
 function verdeelregelverschil(
   stand: Stand,
   bestand: Inrichtingsbestand,
@@ -604,14 +600,11 @@ function verdeelregelverschil(
   let ongewijzigd = 0;
   for (const regel of bestand.verdeelregels) {
     const nu = stand.verdeelregels.find((r) => r.team === regel.team);
-    const zelfdeSoort = (nu?.soort ?? 'geen') === regel.soort;
-    if (zelfdeSoort && alsTekst(nu?.wijken ?? []) === alsTekst(wijkenUit(regel))) ongewijzigd += 1;
+    if ((nu?.soort ?? 'geen') === regel.soort) ongewijzigd += 1;
     // De eerste regel van een team geldt vanaf het begin.
-    else if (nu === undefined) wijzigingen.push(...verdeelregelwijzigingen(regel, 1, null));
-    else if (zelfdeSoort || ookVanDeGemeente) {
-      const geldtVan = zelfdeSoort && !nu.metIngangsdag ? null : vandaag;
-      wijzigingen.push(...verdeelregelwijzigingen(regel, nu.hoogsteVersie + 1, geldtVan));
-    } else {
+    else if (nu === undefined) wijzigingen.push(verdeelregelwijziging(regel, 1, null));
+    else if (ookVanDeGemeente) wijzigingen.push(verdeelregelwijziging(regel, nu.hoogsteVersie + 1, vandaag));
+    else {
       vanDeGemeente.push({
         tabel: 'verdeelregel',
         object: `team ${regel.team}`,
@@ -623,6 +616,28 @@ function verdeelregelverschil(
   const blijft = stand.verdeelregels
     .filter((nu) => nu.soort !== 'geen' && !bestand.verdeelregels.some((r) => r.team === nu.team))
     .map((nu) => ({ tabel: 'verdeelregel', object: `team ${nu.team}` }));
+  return { wijzigingen, ongewijzigd, blijft, vanDeGemeente };
+}
+
+/** R-082: het bestand vult het team van een wijk alleen als de gemeente er nog nooit iets over vastlegde. */
+function wijkteamverschil(
+  { wijkteams: rijen }: Stand,
+  bestand: Inrichtingsbestand,
+  { vandaag, ookVanDeGemeente }: Uitgangspunt,
+): Deel {
+  const wijzigingen: Wijziging[] = [];
+  const vanDeGemeente: Afwijking[] = [];
+  let ongewijzigd = 0;
+  for (const { wijkcode, team } of bestand.wijkteams) {
+    const nu = teamOp(rijen, wijkcode, vandaag);
+    if (nu === team) ongewijzigd += 1;
+    else if (laatsteWijknummer(rijen, wijkcode) === 0 || ookVanDeGemeente) {
+      wijzigingen.push(toevoegen('wijkteam', wijkcode, { wijkcode, geldt_van: vandaag, team }));
+    } else vanDeGemeente.push({ tabel: 'wijkteam', object: wijkcode, nu: { team: nu }, bestand: { team } });
+  }
+  const blijft = [...new Set(rijen.map((r) => r.wijkcode))]
+    .filter((wijkcode) => !bestand.wijkteams.some((w) => w.wijkcode === wijkcode))
+    .map((object) => ({ tabel: 'wijkteam', object }));
   return { wijzigingen, ongewijzigd, blijft, vanDeGemeente };
 }
 
@@ -737,6 +752,7 @@ export function vergelijk(stand: Stand, bestand: Inrichtingsbestand, uitgangspun
   vanDeGemeente.push(...verdeling.vanDeGemeente);
   ongewijzigd += verdeling.ongewijzigd;
   const overig = [
+    wijkteamverschil(stand, bestand, uitgangspunt),
     beleidsverschil(stand, bestand, uitgangspunt),
     controleverschil(stand, bestand, uitgangspunt),
     signaalgrensverschil(stand, bestand, uitgangspunt),

@@ -2,23 +2,19 @@ import { z } from 'zod';
 import { haal } from '../sessie';
 import { json } from './basis';
 import { kijkNa, wieSchema, wijzig } from './beheer';
-import { verdeelsoortSchema } from './verdeelsoort';
+import { type Verdeelkeuze, verdeelkeuzeSchema, verdeelsoortSchema } from './verdeelsoort';
 
 // Hoe een team van de Wmo nieuwe meldingen verdeelt, met een ingangsdag (`/api/beheer/inrichting/verdeelregel/:team`; R-076, ADR-0052). Alleen met
 // de rol `beheerder`. De schema's volgen precies de vaste velden van de API (`VERDEELREGEL_VELDEN` in
 // apps/api/src/beheer/application/verdeelregel-beheren.ts). `strict`: komt er in de API een veld bij, dan faalt het scherm hardop, en niet stil.
 
-/** Wat de beheerder kan kiezen; op wijk nog niet, want een melding uit het portaal heeft geen wijkcode. */
-export const VERDEELKEUZES = ['caseload', 'geen'] as const;
-export type Verdeelkeuze = (typeof VERDEELKEUZES)[number];
-
 export const verdeeloverzichtSchema = z
   .object({
     team: z.object({ id: z.string(), naam: z.string() }).strict(),
     /** Hoe het team vandaag verdeelt. */
-    nu: verdeelsoortSchema,
+    nu: verdeelkeuzeSchema,
     /** Wat er nog ingaat, de vroegste eerst. */
-    gepland: z.array(z.object({ ingangsdag: z.string(), soort: verdeelsoortSchema }).strict()),
+    gepland: z.array(z.object({ ingangsdag: z.string(), soort: verdeelkeuzeSchema }).strict()),
     /** De laatst vastgelegde versie; een wijziging stuurt haar mee. */
     versie: z.number(),
     /** De laatste eerst. */

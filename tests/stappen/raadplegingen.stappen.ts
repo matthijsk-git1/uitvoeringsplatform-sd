@@ -50,7 +50,7 @@ const MEDEWERKERS = ['Fatima', 'Daan'];
 // --- Voorbereiding ---
 
 // Vlak vóór de eerste stap na de achtergrond, eenmaal per scenario:
-// - Het team van de portaalmeldingen verdeelt op wijk, zoals in de demo van pnpm lokaal: dan legt het systeem bij het
+// - Het team van de portaalmeldingen verdeelt op aantal zaken, zoals in de demo van pnpm lokaal: dan legt het systeem bij het
 //   melden de verdeling vast (R-009), de regel "automatisch" uit GC-070. Een verse omgeving heeft geen verdeelregel, en
 //   zonder regel schrijft het systeem niets (ADR-0027). ruimOp haalt de regel na het scenario weer weg.
 // - De consulenten openen de werkplek. In de browser is de werkvoorraad het startscherm, en die raadpleegt elke
@@ -74,7 +74,7 @@ BeforeStep({ timeout: 5 * TIMEOUT_PER_INLOG_MS }, async ({ gherkinDocument, pick
   if (inlogs > 5)
     throw new Error(`De voorbereiding logt ${inlogs} keer in; de time-out van de hook rekent op hoogstens 5`);
   for (const gemeente of new Set(achtergrond.inwoners.map((i) => i.gemeente))) {
-    await actorCalled(TESTBEHEER).attemptsTo(VerdeelPortaalmeldingen(gemeente, 'wijk'));
+    await actorCalled(TESTBEHEER).attemptsTo(VerdeelPortaalmeldingen(gemeente, 'caseload'));
   }
   for (const consulent of achtergrond.consulenten) await actorCalled(consulent).attemptsTo(OpentDeWerkplek());
   for (const { naam } of achtergrond.inwoners) await actorCalled(naam).attemptsTo(OnthoudWatAlBekendWas());

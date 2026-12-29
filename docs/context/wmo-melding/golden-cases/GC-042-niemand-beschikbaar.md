@@ -28,12 +28,11 @@
   - Waarom niemand: de regel op caseload kiest alleen uit teamleden die beschikbaar
     zijn (C-R02). Beide leden zijn afwezig, dus er is niemand om uit te kiezen. Hun
     caseload doet dan niet ter zake.
-  - Wat er dan gebeurt, is hetzelfde als in GC-041 (C-R03, optie A). De melding blijft
+  - Wat er dan gebeurt (C-R03, optie A): de melding blijft
     zonder consulent bij het team. De teamleider krijgt een signaal en verdeelt met de
     hand. `geen consulent` is een uitkomst, geen weigering, dus geen `404`.
-  - De reden verschilt van GC-041. Daar is de regel niet compleet (`wijk onbekend`),
-    hier is er niemand (`niemand beschikbaar`). Zo ziet de teamleider of de regel moet
-    worden aangepast of dat er iemand moet worden gevonden.
+  - De reden is `niemand beschikbaar`: de teamleider weet zo dat er iemand moet worden
+    gevonden. Een onbekende wijk is geen reden meer (R-082, GC-041).
   - Buiten deze case: wie afwezigheid vastlegt en hoe. Hier staat ze vast in de
     testdata (`twijfels-briefing-c.md`).
 - Opgesteld door / datum: Matthijs / 2026-10-29

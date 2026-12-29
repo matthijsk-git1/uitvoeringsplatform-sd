@@ -15,6 +15,7 @@ import {
   legRegelVast,
   zetRegelTerug,
 } from '../../../apps/api/src/testhulp/verdeelregel.testhulp.ts';
+import { koppelWijk, zetAdresInWijk } from '../../../apps/api/src/testhulp/wijk.testhulp.ts';
 import {
   type Auditregel,
   type AuditregelOverDeToewijzing,
@@ -54,6 +55,7 @@ import {
   idVanTeam,
   isVanDitScenario,
   legTeamVast,
+  SCENARIOWIJK,
   STANDAARDTEAM,
   teamnaam,
   teamsVanHetScenario,
@@ -92,7 +94,6 @@ interface Schema {
   contactmoment: { id: string; persoon: string | null; vastgelegd_door: string };
   contactmomentmelding: { contactmoment: string; melding: string };
   verdeelregel: { id: string; versie: number; team: string; soort: string };
-  verdeelregel_wijk: { regel: string; versie: number; wijkcode: string; consulent: string };
   /** Zonder domein is een team van de Wmo (migratie 0044, ADR-0042). */
   team: { id: string; naam: string; domein?: string };
   gemeente_instelling: {
@@ -989,6 +990,8 @@ const tijdelijk = {
   /** Wie voor dit scenario nog nooit inlogde, en daarna weer wel (AUD-018). */
   nooitIngelogd: [] as { gemeente: string; medewerker: string }[],
   teamleden: [] as { gemeente: string; team: string; medewerker: string }[],
+  /** Wat de wijk van een inwoner weer terugzet (R-081 en R-082). */
+  wijken: [] as (() => Promise<void>)[],
   /** Bij welke aanbieder een voorziening hoorde vóór dit scenario (R-031). */
   aanbieders: [] as { gemeente: string; voorziening: string; was: string }[],
 };
@@ -1184,6 +1187,7 @@ async function gemeenteVanMedewerkerId(id: string): Promise<string> {
 }
 
 async function ruimHetPortaalteamOp(): Promise<void> {
+  for (const zetTerug of tijdelijk.wijken.splice(0).reverse()) await zetTerug();
   // Een regel die een melding toewees, gaat niet meer weg (AUD-097). Wat ervoor gold, komt terug als nieuwe versie.
   for (const { gemeente, was } of tijdelijk.regels.splice(0)) {
     await zetRegelTerug(alsBeheerder(gemeente), STANDAARDTEAM, was);
@@ -1770,15 +1774,18 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     const db = alsBeheerder(code);
     const was = await geldendeRegel(db, STANDAARDTEAM);
     const regel = { id: uniekId(`VR-${soort}`), soort };
-    const versie = await legRegelVast(db, STANDAARDTEAM, regel);
+    await legRegelVast(db, STANDAARDTEAM, regel);
     if (!tijdelijk.regels.some((r) => r.gemeente === code)) tijdelijk.regels.push({ gemeente: code, was });
-    // Een wijk met een synthetische consulent; een melding uit het portaal heeft geen wijkcode (GC-041).
-    if (soort === 'wijk') {
-      await db
-        .insertInto('verdeelregel_wijk')
-        .values({ regel: regel.id, versie, wijkcode: uniekId('W-NOORD'), consulent: uniekId('C-15') })
-        .execute();
-    }
+  }
+
+  async legWijkBijTeam(inwoner: string, team: string | null): Promise<void> {
+    const db = alsBeheerder(gemeenteVan(inwoner));
+    const { postcode, huisnummer } = brpGegevensBij(bsnVan(inwoner));
+    tijdelijk.wijken.push(
+      await zetAdresInWijk(db, { postcode, huisnummer: Number.parseInt(huisnummer, 10), wijkcode: SCENARIOWIJK }),
+    );
+    await koppelWijk(db, SCENARIOWIJK, team === null ? null : idVanTeam(team));
+    tijdelijk.wijken.push(async () => void (await koppelWijk(db, SCENARIOWIJK, null)));
   }
 
   async wordtLidVanHetPortaalteam(medewerker: string, rol: Teamrol): Promise<void> {

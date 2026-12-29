@@ -89,6 +89,7 @@ export const WOORDEN_BIJ_REDEN: Record<string, string> = {
     'Een waarde kan niet: de draagkracht is hoogstens 100%, het vrijgestelde inkomen hoogstens 1.000%, en een aantal maanden ligt tussen 1 en 60.',
   'bron ongeldig': 'Vul een bron in van 1 tot 500 tekens.',
   'eigen drempelbedrag te hoog': 'Een eigen drempelbedrag mag niet hoger zijn dan het landelijke.',
+  'wijk vervallen': 'Deze wijk staat niet meer in de tabel. Ze kan daarom geen team meer krijgen.',
   'aanbieder gestopt': 'Deze aanbieder is op die dag al gestopt. Kies een andere aanbieder of een eerdere dag.',
 };
 

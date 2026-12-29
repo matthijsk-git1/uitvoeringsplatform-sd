@@ -458,6 +458,8 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract afgerondeZaken(): Promise<readonly AfgerondeZaak[]>;
   /** De teamwerkvoorraad van een teamleider (ADR-0020). */
   abstract teamwerkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]>;
+  /** Als teamleider: of het scherm bij deze melding zegt dat ze door de wijk bij dit team ligt (R-082). */
+  abstract ligtDoorDeWijkBijHetTeam(melding: string): Promise<boolean>;
   abstract bekijkMelding(melding: string): Promise<UitkomstInzien>;
   /** De zaak van één melding (R-011, R-013), of geweigerd (ADR-0020); optioneel met een peildatum (ADR-0015). */
   abstract zaak(melding: string, peildatum: string | undefined): Promise<ZaakVoorDeConsulent | 'geweigerd'>;
@@ -564,6 +566,8 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract verdeelOpAantalZaken(team: string | null, overDagen: number): Promise<UitkomstBeheer>;
   /** Trekt in wat er over zoveel dagen voor dit team zou ingaan. */
   abstract trekVerdelingIn(team: string, overDagen: number): Promise<UitkomstBeheer>;
+  /** Als beheerder: de wijk van de scenario's hoort over zoveel dagen bij dit team (R-082). */
+  abstract koppelWijkAanTeam(team: string, overDagen: number): Promise<UitkomstBeheer>;
   /** Als beheerder: vanaf hoeveel dagen het onderzoek nu (0 dagen) op "let op" staat, of wat er precies op die dag ingaat; anders null (R-077). */
   abstract signaalgrensVanHetOnderzoek(overDagen: number): Promise<number | null>;
   abstract wijzigSignaalgrensVanHetOnderzoek(dagen: number, overDagen: number): Promise<UitkomstBeheer>;
@@ -775,9 +779,9 @@ export interface NieuweAuditregel {
   readonly noemtHetOnbekendeBsn: boolean;
 }
 
-export type Verdeling = 'wijk' | 'caseload' | 'geen';
+export type Verdeling = 'caseload' | 'geen';
 /** Hoe een team verdeelt, in de woorden van de werkplek (R-076). Alleen de eerste twee kan een beheerder kiezen. */
-export type Verdeelwoord = 'op aantal zaken' | 'niet automatisch' | 'op wijk';
+export type Verdeelwoord = 'op aantal zaken' | 'niet automatisch';
 
 /**
  * Een regel uit de geschiedenis van een team, een lidmaatschap of een medewerker (migratie 0026). `door` is een naam uit
@@ -908,6 +912,8 @@ export abstract class BeheerTestgegevens extends Ability {
    * met een versie boven de hoogste die er al is (ADR-0027).
    */
   abstract verdeelPortaalmeldingen(gemeente: string, soort: Verdeling): Promise<void>;
+  /** De wijk waar de inwoner woont, hoort voor de duur van het scenario bij dit team, of bij geen (R-081 en R-082). */
+  abstract legWijkBijTeam(inwoner: string, team: string | null): Promise<void>;
   /**
    * De openstaande meldingen van twee consulenten in het portaalteam gelijk (`evenveel`) of de eerste één minder
    * (`minder`), met hulpmeldingen voor de duur van het scenario (C-R02). Het team heeft dan precies deze twee

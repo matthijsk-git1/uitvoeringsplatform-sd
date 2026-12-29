@@ -322,6 +322,14 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return inrichtingscherm.trekVerdelingIn(this.#ingelogd, team, overDagen);
   }
 
+  koppelWijkAanTeam(team: string, overDagen: number): Promise<UitkomstBeheer> {
+    return inrichtingscherm.koppelWijkAanTeam(this.#ingelogd, team, overDagen);
+  }
+
+  ligtDoorDeWijkBijHetTeam(melding: string): Promise<boolean> {
+    return herverdelenscherm.ligtDoorDeWijkBijHetTeam(this.#ingelogd, melding);
+  }
+
   signaalgrensVanHetOnderzoek(overDagen: number): Promise<number | null> {
     return inrichtingscherm.signaalgrensVanHetOnderzoek(this.#ingelogd, overDagen);
   }

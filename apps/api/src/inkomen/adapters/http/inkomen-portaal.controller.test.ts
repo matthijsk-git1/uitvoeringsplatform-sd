@@ -32,9 +32,10 @@ const gemeenten = namen.map((g) => parseGemeente(g, namen));
 const NU = '2027-02-08T09:15:00.000Z';
 
 let opslag = new GeheugenInkomensopslag();
-// Alleen Vlietdorp heeft gegevens; een andere gemeente begint leeg.
+/** Elke gemeente heeft een eigen opslag; die van Heuvelstad begint leeg. */
+let vanHeuvelstad = new GeheugenInkomensopslag();
 const perGemeente: GeheugenInkomensopslag['binnen'] = (gemeente, werk) =>
-  (gemeente === 'vlietdorp' ? opslag : new GeheugenInkomensopslag()).binnen(gemeente, werk);
+  (gemeente === 'vlietdorp' ? opslag : vanHeuvelstad).binnen(gemeente, werk);
 const transacties = { binnen: perGemeente };
 let teller = 0;
 const inhoud = new GeheugenInhoudsopslag();
@@ -90,9 +91,10 @@ afterAll(async () => {
 });
 beforeEach(() => {
   opslag = new GeheugenInkomensopslag();
+  vanHeuvelstad = new GeheugenInkomensopslag();
 });
 
-const inwoner = (account: 'karolien' | 'karel', realm = 'vlietdorp') =>
+const inwoner = (account: 'karolien' | 'karel' | 'anita', realm = 'vlietdorp') =>
   maakToken(sleutels, { realm, sub: `sub-${account}`, rollen: ['inwoner'], bsn: TESTINWONERS[account].bsn });
 
 async function vraag(pad: string, token: string | undefined, body?: unknown) {
@@ -141,6 +143,14 @@ describe('/portaal/inkomen', () => {
     const detail = await vraag(`/aanvragen/${id}`, token);
     expect(detail.status).toBe(200);
     expect(Object.keys(detail.body as object).sort()).toEqual([...EIGEN_BIJSTANDSAANVRAAG_VELDEN].sort());
+  });
+
+  it('aanvragen in een andere gemeente komt niet in Vlietdorp terecht', async () => {
+    const elders = await inwoner('anita', 'heuvelstad');
+    expect((await vraag('/formulier', elders)).status).toBe(200);
+    expect(await vraag('/aanvragen', elders, AANVRAAG)).toMatchObject({ status: 201 });
+    expect([vanHeuvelstad.aanvragen.length, opslag.aanvragen.length]).toEqual([1, 0]);
+    expect(await vraag('/aanvragen', await inwoner('karolien'))).toMatchObject({ status: 200, body: [] });
   });
 
   it('kan aanvragen in deze gemeente niet, dan is het formulier leeg en geeft aanvragen 422', async () => {
@@ -229,7 +239,9 @@ describe('/portaal/inkomen', () => {
     const token = await inwoner('karolien');
     const { id } = (await vraag('/aanvragen', token, { ...AANVRAAG, instemmingPortaal: false })).body as { id: string };
     const pad = `/aanvragen/${id}/instemming`;
-    expect((await vraag(pad, await inwoner('karel'), {})).status).toBe(404);
+    for (const ander of [await inwoner('karel'), await inwoner('karolien', 'heuvelstad')]) {
+      expect((await vraag(pad, ander, {})).status).toBe(404);
+    }
     expect(await vraag(`/aanvragen/${id}`, token)).toMatchObject({
       body: { instemmingPortaal: false, kanNogInstemmen: true },
     });
@@ -251,6 +263,7 @@ describe('/portaal/inkomen', () => {
     for (const token of [await inwoner('karel'), await inwoner('karolien', 'heuvelstad')]) {
       const antwoord = await vraag(`/aanvragen/${id}`, token);
       expect([antwoord.status, antwoord.body]).toEqual([404, bestaatNiet.body]);
+      expect(await vraag('/aanvragen', token)).toMatchObject({ status: 200, body: [] });
     }
     expect((await vraag('/aanvragen/geen%20nummer', await inwoner('karolien'))).status).toBe(400);
   });

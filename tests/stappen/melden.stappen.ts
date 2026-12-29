@@ -22,6 +22,7 @@ import {
   ProbeerTeMelden,
   StaatDeBevestigingBijDeBerichten,
   StatusVanDeEigenZaak,
+  LegWijkBijTeam,
   VerdeelPortaalmeldingen,
   meldingVan,
 } from '../dsl/portaal.ts';
@@ -31,7 +32,8 @@ import {
   LegVast,
   MeldingenInDeWerkvoorraad,
 } from '../dsl/werkvoorraad.ts';
-import type { Verdeling } from '../dsl/poorten.ts';
+import { LigtZonderConsulentBij } from '../dsl/herverdelen.ts';
+import { LigtDoorDeWijkBijHetTeam } from '../dsl/inrichting.ts';
 import { achtergrond, bekend, laatste } from './gedeeld.ts';
 import { TESTBEHEER } from './serenity.ts';
 
@@ -141,13 +143,20 @@ Then(
 
 // --- Verdelen (R-009, ADR-0027) ---
 
-Given(
-  /^meldingen uit het portaal in gemeente "([^"]+)" worden verdeeld op (wijk|caseload)$/,
-  (gemeente: string, soort: Verdeling) => actorCalled(TESTBEHEER).attemptsTo(VerdeelPortaalmeldingen(gemeente, soort)),
+Given('meldingen uit het portaal in gemeente {string} worden verdeeld op caseload', (gemeente: string) =>
+  actorCalled(TESTBEHEER).attemptsTo(VerdeelPortaalmeldingen(gemeente, 'caseload')),
 );
 
 Given('meldingen uit het portaal in gemeente {string} worden niet automatisch verdeeld', (gemeente: string) =>
   actorCalled(TESTBEHEER).attemptsTo(VerdeelPortaalmeldingen(gemeente, 'geen')),
+);
+
+Given('de wijk waar {string} woont hoort bij {string}', (inwoner: string, team: string) =>
+  actorCalled(TESTBEHEER).attemptsTo(LegWijkBijTeam(inwoner, team)),
+);
+
+Given('de wijk waar {string} woont hoort bij geen team', (inwoner: string) =>
+  actorCalled(TESTBEHEER).attemptsTo(LegWijkBijTeam(inwoner, null)),
 );
 
 Given('{string} heeft in dat team de minste openstaande meldingen', (consulent: string) =>
@@ -176,6 +185,10 @@ Then(
     ),
 );
 
+Then('ligt de melding zonder consulent bij {string}', (team: string) =>
+  actorCalled(TESTBEHEER).attemptsTo(Ensure.that(LigtZonderConsulentBij(meldingVan(inwoner()), team), isTrue())),
+);
+
 Then('is de melding aan niemand toegewezen', () =>
   actorCalled(TESTBEHEER).attemptsTo(Ensure.that(IsDeMeldingToegewezen(inwoner()), isFalse())),
 );
@@ -185,6 +198,10 @@ Then('ziet {string} de melding in de teamwerkvoorraad', (teamleider: string) =>
     BekijkDeTeamwerkvoorraad(),
     Ensure.that(MeldingenInDeWerkvoorraad(), contain(meldingVan(inwoner()))),
   ),
+);
+
+Then('ziet {string} dat de melding door de wijk bij het team ligt', (teamleider: string) =>
+  actorCalled(teamleider).attemptsTo(Ensure.that(LigtDoorDeWijkBijHetTeam(meldingVan(inwoner())), isTrue())),
 );
 
 // --- Weigeren (ADR-0003, ADR-0012, ADR-0026) ---

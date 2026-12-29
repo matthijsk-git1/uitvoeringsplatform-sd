@@ -93,6 +93,7 @@ export const GEEN_ZAAK = [
   'parameter',
   // Het commando `wijken` leest de tabel met wijken en adressen in (R-081); er staat geen zaak in.
   'wijktabel',
+  'wijkteam',
   'verdeelregel_wijk',
   // De beheerder die de inrichting bekijkt (AUD-014).
   'inrichting',

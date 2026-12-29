@@ -290,24 +290,11 @@ function Onderdelen({
           naam="Verdeelregels"
           leeg="Er is nog geen team van de Wmo."
           kolommen={['Team', 'Wie krijgt een nieuwe melding', 'Versie', 'Wijzigen']}
-          rijen={verdeelregels.map(({ team, soort, versie, wijken }) => [
+          rijen={verdeelregels.map(({ team, soort, versie }) => [
             <Link key="team" href={`/beheer/teams/${encodeURIComponent(team.id)}`}>
               {team.naam}
             </Link>,
-            soort !== 'wijk' ? (
-              VERDEELT[soort]
-            ) : (
-              <>
-                De consulent van de wijk
-                <ul>
-                  {wijken.map(({ wijkcode, consulent }) => (
-                    <li key={wijkcode}>
-                      {wijkcode}: {consulent.naam ?? <code>{consulent.id}</code>}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ),
+            VERDEELT[soort],
             versie ?? 'Geen',
             <Link
               key="wijzigen"
@@ -319,6 +306,15 @@ function Onderdelen({
           ])}
         />
       </Onderdeel>
+      <Kaart titel="Wijken">
+        <Paragraph>
+          Een melding van de Wmo gaat eerst naar het team van de wijk waar de inwoner woont, en daarna verdeelt dat team
+          haar.
+        </Paragraph>
+        <Paragraph>
+          <Link href="/beheer/inrichting/wijken">Wijken bekijken of aan een team koppelen</Link>
+        </Paragraph>
+      </Kaart>
       <Onderdeel titel="Signaalgrenzen" gewijzigd={gewijzigd.signaalgrenzen}>
         <Paragraph>Bij zoveel dagen over staat een termijn in de werkvoorraad op “Let op”.</Paragraph>
         <Paragraph>

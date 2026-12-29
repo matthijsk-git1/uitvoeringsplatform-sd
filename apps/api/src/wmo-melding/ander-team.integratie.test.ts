@@ -148,6 +148,8 @@ describe('een melding naar een ander team (R-010, AUD-017)', () => {
         actor: id('tara'),
       },
     ]);
+    const [bijOost] = await new MeldingOpslag(databases).bijTeams(vlietdorp, [id('oost')]);
+    expect(bijOost?.waaromBijTeam).toBe('ander team');
     expect(await auditOver()).toEqual([
       [id('fatima'), 'raadplegen', 'onderzoek'],
       [id('tara'), 'aan ander team overdragen', 'werk verdelen'],

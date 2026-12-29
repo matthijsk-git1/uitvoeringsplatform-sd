@@ -16,8 +16,12 @@ insert into medewerker (id, weergavenaam) values ('$m-U1', 'Proefmedewerker Synt
 insert into teamlid (team, medewerker, rol) values ('$m-T', '$m-U1', 'consulent');
 insert into ooit_ingelogd (medewerker) values ('$m-U1');
 insert into afwezigheid (medewerker, van, tot_en_met) values ('$m-U1', '2027-01-04', '2027-01-08');
-insert into verdeelregel (id, versie, team, soort) values ('$m-R', 1, '$m-T', 'wijk');
+-- Versie 1 is uit de tijd dat een team één consulent per wijk had (R-082): oude rijen blijven staan, nieuwe weigert de trigger.
+alter table verdeelregel disable trigger verdeelregel_niet_op_wijk;
+insert into verdeelregel (id, versie, team, soort) values ('$m-R', 1, '$m-T', 'wijk'), ('$m-R', 2, '$m-T', 'caseload');
+alter table verdeelregel enable trigger verdeelregel_niet_op_wijk;
 insert into verdeelregel_wijk (regel, versie, wijkcode, consulent) values ('$m-R', 1, 'WK051801', '$m-U1');
+insert into wijkteam (wijkcode, team) values ('051801', '$m-T');
 insert into gemeente_instelling (wmo_team) values ('$m-T');
 insert into controle (controle, aan) values ('toets', true);
 insert into ondertekening (domein, functie) values ('wmo', '$m-functie');

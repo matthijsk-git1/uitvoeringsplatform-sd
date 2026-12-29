@@ -157,6 +157,27 @@ describe('nagaan en hervatten', () => {
   });
 });
 
+it('een uitkeringsadministrateur van een andere gemeente ziet en verandert niets; de weigering staat bij de eigen gemeente', async () => {
+  verloop(B, 'uitgevoerd');
+  const heuvelstad = new GeheugenInkomenswerk();
+  const perGemeente = new BetalenHervatten(
+    { binnen: (gemeente, werk) => (gemeente === VLIETDORP ? opslag : heuvelstad).binnen(gemeente, werk) },
+    () => NU,
+  );
+  const elders: Inkomensmedewerker = { ...UDO, gemeente: parseGemeente('heuvelstad', ['vlietdorp', 'heuvelstad']) };
+  expect(await perGemeente.inzien(elders)).toBeNull();
+  const nietStil = geweigerd('betalen staat niet stil');
+  await expect(perGemeente.gaNa(elders, 'BS-1', B)).rejects.toEqual(nietStil);
+  await expect(perGemeente.koppel(elders, 'BS-1', B, null)).rejects.toEqual(nietStil);
+  await expect(perGemeente.hervat(elders, 'BS-1')).rejects.toEqual(nietStil);
+  expect([opslag.nagegaan, opslag.hervattingen, opslag.betaalstops, opslag.audit]).toEqual([[], [], [STOP], []]);
+  expect(heuvelstad.audit.map(({ gemeente, regel }) => [gemeente, regel.handeling])).toEqual([
+    ['heuvelstad', 'nagaan na een herstel geweigerd'],
+    ['heuvelstad', 'geen aanvraag na een herstel geweigerd'],
+    ['heuvelstad', 'betalen hervatten geweigerd'],
+  ]);
+});
+
 it('de lijst om vrij te geven waarschuwt als er al een betaling zonder besluit naar hetzelfde rekeningnummer ging', async () => {
   const lijst = async () => (await new BijstandBetalen(opslag, () => NU).lijst(UDO)).betalingen;
   expect((await lijst()).map((b) => b.eerderBetaald)).toEqual([false, false]);

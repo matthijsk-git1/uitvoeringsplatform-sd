@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { haal } from '../sessie';
-import { verdeelsoortSchema } from './verdeelsoort';
+import { verdeelkeuzeSchema } from './verdeelsoort';
 import { json } from './basis';
 import { beheerTeamSchema } from './beheer';
 import { termijnSchema } from './signaalgrenzen';
@@ -74,17 +74,9 @@ export const inrichtingSchema = z
       z
         .object({
           team: z.object({ id: z.string(), naam: z.string() }).strict(),
-          soort: verdeelsoortSchema,
+          soort: verdeelkeuzeSchema,
           /** null als er voor dit team nog niets is vastgelegd. */
           versie: z.number().nullable(),
-          wijken: z.array(
-            z
-              .object({
-                wijkcode: z.string(),
-                consulent: z.object({ id: z.string(), naam: tekstOfNiets }).strict(),
-              })
-              .strict(),
-          ),
         })
         .strict(),
     ),
@@ -110,7 +102,7 @@ export const inrichtingSchema = z
 
 export type Inrichting = z.infer<typeof inrichtingSchema>;
 
-/** De inrichting van de gemeente; een auditregel op de inrichting, en een op elk team met een verdeelregel op wijk. */
+/** De inrichting van de gemeente; een auditregel op de inrichting. */
 export async function haalInrichting(): Promise<Inrichting> {
   return json(await haal('/api/beheer/inrichting'), inrichtingSchema);
 }

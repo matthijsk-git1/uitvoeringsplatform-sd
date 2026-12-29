@@ -28,6 +28,7 @@ import { VoorstellenGoedkeuren } from '../../application/voorstellen-goedkeuren.
 import { BeleidController } from './beleid.controller.js';
 import { GoedkeurenController } from './goedkeuren.controller.js';
 import { SignaalgrenzenBeheren } from '../../application/signaalgrenzen-beheren.js';
+import { WijkenBeheren } from '../../application/wijken-beheren.js';
 import { VerdeelregelBeheren } from '../../application/verdeelregel-beheren.js';
 import { BeheerController } from './beheer.controller.js';
 
@@ -51,6 +52,10 @@ const transacties: Beheertransacties = {
   providers: [
     { provide: TeamsBeheren, useValue: new TeamsBeheren(transacties, () => 'nieuw-team') },
     { provide: InrichtingBekijken, useValue: new InrichtingBekijken(transacties, () => '2027-02-15T10:00:00.000Z') },
+    {
+      provide: WijkenBeheren,
+      useValue: new WijkenBeheren(transacties, () => '2027-02-15T10:00:00.000Z'),
+    },
     {
       provide: OndertekeningBeheren,
       useValue: new OndertekeningBeheren(transacties, () => '2027-02-15T10:00:00.000Z'),
@@ -133,6 +138,8 @@ const vraag = async (methode: string, pad: string, token?: string, body?: unknow
 const NIEUWE_AANBIEDER = { soort: 'aanbieder toevoegen', naam: 'Aanbieder Noord (synthetisch)', agbCode: '00000077' };
 const VERDEELREGEL = '/beheer/inrichting/verdeelregel/noord';
 const SIGNAALGRENS = '/beheer/inrichting/signaalgrenzen/wmo-onderzoek';
+const WIJK = '/beheer/inrichting/wijken/051801';
+const BIJ_NOORD = { team: 'noord', ingangsdag: '2027-03-01' };
 const TOETS = '/beheer/inrichting/controles/toets';
 const BELEID = '/beheer/inrichting/beleid';
 const NIEUW_BELEID = {
@@ -173,6 +180,9 @@ const ROUTES: [string, string, unknown?][] = [
   ['POST', SIGNAALGRENS, { ...DRIE_WEKEN, versie: 0 }],
   ['POST', `${SIGNAALGRENS}/gevolgen`, DRIE_WEKEN],
   ['POST', `${SIGNAALGRENS}/intrekken`, { ingangsdag: '2027-03-01', versie: 1 }],
+  ['GET', '/beheer/inrichting/wijken'],
+  ['POST', WIJK, { ...BIJ_NOORD, versie: 0 }],
+  ['POST', `${WIJK}/intrekken`, { ingangsdag: '2027-03-01', versie: 1 }],
   ['GET', '/beheer/inrichting/controles'],
   ['POST', `${TOETS}/aanzetten`, { ...VANAF_MAART, versie: 0 }],
   ['POST', `${TOETS}/gevolgen`, VANAF_MAART],
@@ -240,6 +250,24 @@ describe('wie mag (BE-S1, BE-S3)', () => {
   it.each([['consulent'], ['teamleider']])('een beheerder die ook %s is: 401 (BH2)', async (rol) => {
     expect((await vraag('GET', '/beheer/teams', await tokenVan(['beheerder', rol]))).status).toBe(401);
     expect(opslag.actoren).toEqual([]);
+  });
+});
+
+describe('elke gemeente apart (ADR-0003)', () => {
+  it.each([...ROUTES, ...GOEDKEURROUTES])('%s %s: alleen in de gemeente van het token', async (methode, pad, body) => {
+    for (const [eigen, andere] of [
+      [vlietdorp, heuvelstad],
+      [heuvelstad, vlietdorp],
+    ] as const) {
+      const vooraf = structuredClone(opslag.stand(andere));
+      const vanaf = opslag.audit.length;
+      const antwoord = await vraag(methode, pad, await tokenVan(['beheerder', 'goedkeurder'], eigen), body);
+
+      // Wat er in de eigen gemeente uitkomt, staat hieronder per route; hier telt dat de use case is bereikt.
+      expect([200, 201, 404, 409, 422]).toContain(antwoord.status);
+      expect(opslag.stand(andere)).toEqual(vooraf);
+      expect(opslag.audit.slice(vanaf).filter((a) => a.gemeente !== eigen)).toEqual([]);
+    }
   });
 });
 
@@ -384,6 +412,32 @@ describe('de beheerder', () => {
     expect((await vraag('POST', jeugd, token, { ...DRIE_WEKEN, versie: 0 })).status).toBe(404);
 
     const weg = await vraag('POST', `${SIGNAALGRENS}/intrekken`, token, { ingangsdag: '2027-03-01', versie: 1 });
+    expect([weg.status, await weg.json()]).toMatchObject([200, { gepland: [], versie: 2 }]);
+  });
+
+  it('de wijken: koppelen, bekijken en intrekken, alleen in de eigen gemeente (R-082)', async () => {
+    const token = await tokenVan(['beheerder']);
+    const s = opslag.stand(vlietdorp);
+    s.wijktabel.wijken.push({ code: '051801', naam: 'Kreek', vervallen: false });
+    s.leden.push({ team: 'noord', medewerker: FATIMA, rol: 'teamleider' });
+    const gekoppeld = await vraag('POST', WIJK, token, { ...BIJ_NOORD, versie: 0 });
+    expect(gekoppeld.status).toBe(200);
+    const gepland = (await gekoppeld.json()) as { gepland: { team: { id: string } }[]; versie: number };
+    expect([gepland.gepland.map((g) => g.team.id), gepland.versie]).toEqual([['noord'], 1]);
+    const wijken = async (gemeente: string) => {
+      const antwoord = await vraag('GET', '/beheer/inrichting/wijken', await tokenVan(['beheerder'], gemeente));
+      return ((await antwoord.json()) as { wijken: { wijkcode: string }[] }).wijken.map((w) => w.wijkcode);
+    };
+    expect([await wijken('vlietdorp'), await wijken('heuvelstad')]).toEqual([['051801'], []]);
+
+    const oud = await vraag('POST', WIJK, token, { team: null, ingangsdag: '2027-03-01', versie: 0 });
+    expect([oud.status, await oud.json()]).toMatchObject([409, { reden: 'intussen gewijzigd' }]);
+    const gisteren = await vraag('POST', WIJK, token, { team: null, ingangsdag: '2027-02-14', versie: 1 });
+    expect([gisteren.status, await gisteren.json()]).toMatchObject([422, { reden: 'dag in het verleden' }]);
+    const nooit = '/beheer/inrichting/wijken/051877';
+    expect((await vraag('POST', nooit, token, { ...BIJ_NOORD, versie: 0 })).status).toBe(404);
+
+    const weg = await vraag('POST', `${WIJK}/intrekken`, token, { ingangsdag: '2027-03-01', versie: 1 });
     expect([weg.status, await weg.json()]).toMatchObject([200, { gepland: [], versie: 2 }]);
   });
 
@@ -660,6 +714,9 @@ describe('de beheerder', () => {
     ['een onbekende termijn', 'POST', '/beheer/inrichting/signaalgrenzen/wmo', { ...DRIE_WEKEN, versie: 0 }],
     ['een signaalgrens zonder de versie van het scherm', 'POST', SIGNAALGRENS, DRIE_WEKEN],
     ['een halve dag', 'POST', SIGNAALGRENS, { ...DRIE_WEKEN, dagen: 7.5, versie: 0 }],
+    ['een wijkcode die geen wijkcode is', 'POST', '/beheer/inrichting/wijken/kreek', { ...BIJ_NOORD, versie: 0 }],
+    ['een wijk zonder de versie van het scherm', 'POST', WIJK, BIJ_NOORD],
+    ['een wijk zonder te zeggen welk team', 'POST', WIJK, { ingangsdag: '2027-03-01', versie: 0 }],
     ['een onbekende controle', 'POST', '/beheer/inrichting/controles/vier-ogen/gevolgen', VANAF_MAART],
     ['een controle zonder de versie van het scherm', 'POST', `${TOETS}/aanzetten`, VANAF_MAART],
     [

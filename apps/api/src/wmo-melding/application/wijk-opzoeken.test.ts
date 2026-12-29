@@ -89,16 +89,6 @@ describe('de wijk bij het adres (R-081)', () => {
     expect(auditVan('M-1')).toHaveLength(1);
   });
 
-  it('de verdeelregel van het team gebruikt de wijk die net is gevonden', async () => {
-    opslag.regels = [{ id: 'VR-1', versie: 1, team: 'T-V1', soort: 'wijk', wijken: new Map([['051801', 'C-15']]) }];
-    opslag.teamleden = [{ team: 'T-V1', medewerker: 'C-15', rol: 'consulent' }];
-
-    await verdeel('M-1');
-
-    expect(opslag.meldingen[0]?.toegewezenAan).toBe('C-15');
-    expect(auditVan('M-1').map((r) => r.handeling)).toEqual(['wijk opzoeken', 'toewijzen']);
-  });
-
   it('een zaak die al bij iemand ligt of niet meer nieuw is, blijft zoals ze is', async () => {
     opslag.meldingen = [nieuw('M-1', { toegewezenAan: 'C-15' }), nieuw('M-2', { status: 'in behandeling' })];
     await verdeel('M-1');
@@ -110,7 +100,7 @@ describe('de wijk bij het adres (R-081)', () => {
     expect(opslag.audit).toEqual([]);
   });
 
-  it('mislukt het verdelen daarna, dan gaat ook de wijk terug en zoekt de volgende ronde opnieuw', async () => {
+  it('mislukt het verdelen daarna, dan blijft de wijk staan: de volgende ronde verdeelt, en zoekt niet opnieuw', async () => {
     opslag.regels = [{ id: 'VR-1', versie: 1, team: 'T-V1', soort: 'caseload' }];
     const consulenten = opslag.teamleden;
     Object.defineProperty(opslag, 'teamleden', {
@@ -120,11 +110,11 @@ describe('de wijk bij het adres (R-081)', () => {
       },
     });
     await expect(verdeel('M-1')).rejects.toThrow('synthetische fout');
-    expect(wijkVan('M-1')).toEqual([null, null]);
-    expect(opslag.audit).toEqual([]);
+    expect(wijkVan('M-1')).toEqual(['051801', 'gevonden']);
+    expect(auditVan('M-1').map((r) => r.handeling)).toEqual(['wijk opzoeken']);
 
     Object.defineProperty(opslag, 'teamleden', { configurable: true, writable: true, value: consulenten });
     await verdeel('M-1');
-    expect(wijkVan('M-1')).toEqual(['051801', 'gevonden']);
+    expect(auditVan('M-1').map((r) => r.handeling)).toEqual(['wijk opzoeken', 'toewijzen zonder consulent']);
   });
 });

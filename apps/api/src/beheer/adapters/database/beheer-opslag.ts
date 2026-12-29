@@ -26,7 +26,7 @@ import { SOORTEN_TEAMWIJZIGING } from '../../domain/beheer.js';
 import { hoogsteVersie, parseVerdeelsoort } from '../../../wmo-melding/domain/verdeelregel.js';
 import { leesControles } from '../../../controle/adapters/database/controle-lezen.js';
 import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
-import { regelversies } from '../../../wmo-melding/adapters/database/verdeelregel-lezen.js';
+import { regelversies, wijkteams } from '../../../wmo-melding/adapters/database/verdeelregel-lezen.js';
 import { aanbodopslag } from './aanbod-opslag.js';
 import { leesInrichting } from './inrichting-lezen.js';
 import { voorstelopslag } from './voorstel-opslag.js';
@@ -355,6 +355,46 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     },
     voegSignaalgrensToe: ({ termijn, geldtVan, dagen }) =>
       alsInrichting(() => trx.insertInto('signaalgrens').values({ termijn, geldt_van: geldtVan, dagen }).execute()),
+    vergrendelWijk: async (wijkcode) => {
+      await sql`select pg_advisory_xact_lock(hashtextextended(${`wijkteam:${wijkcode}`}, 0))`.execute(trx);
+    },
+    wijken: async () => {
+      const laatste = await trx
+        .selectFrom('wijktabel')
+        .select('peildatum')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return {
+        peildatum: laatste === undefined ? null : kalenderdatum(laatste.peildatum),
+        wijken: await trx.selectFrom('wijk').select(['code', 'naam', 'vervallen']).execute(),
+      };
+    },
+    wijkteams: () => wijkteams(trx),
+    // Alleen de view van migratie 0126: geen geschiedenis van andere tabellen.
+    wijkteamwijzigingen: async (hoogstens) => {
+      const rijen = await trx
+        .selectFrom('wijkteam_wijziging as w')
+        .leftJoin('medewerker as m', 'm.id', 'w.actor')
+        .leftJoin('team as t', 't.id', 'w.team')
+        .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.wijkcode', 'w.geldt_van', 'w.ingetrokken', 'w.team'])
+        .select(['m.weergavenaam', 't.naam'])
+        .orderBy('w.id', 'desc')
+        .limit(hoogstens)
+        .execute();
+      return rijen.map((r) => ({
+        tijdstip: r.tijdstip,
+        door: r.actortype === 'medewerker' ? { id: r.actor, naam: r.weergavenaam } : null,
+        soort: r.ingetrokken ? 'ingetrokken' : 'vastgelegd',
+        wijkcode: r.wijkcode,
+        team: r.team === null ? null : { id: r.team, naam: r.naam ?? r.team },
+        ingangsdag: kalenderdatum(r.geldt_van),
+      }));
+    },
+    voegWijkteamToe: ({ wijkcode, geldtVan, team, ingetrokken }) =>
+      alsInrichting(() =>
+        trx.insertInto('wijkteam').values({ wijkcode, geldt_van: geldtVan, team, ingetrokken }).execute(),
+      ),
     vergrendelControle: async (controle) => {
       await sql`select pg_advisory_xact_lock(hashtextextended(${`controle:${controle}`}, 0))`.execute(trx);
     },

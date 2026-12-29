@@ -22,6 +22,7 @@ import { GeheugenTaakopslag } from '../../application/geheugen-taakopslag.testhu
 import { OverdrachtAfhandelen } from '../../application/overdracht-afhandelen.js';
 import { MIJN_TAAK_VELDEN, TakenBekijken } from '../../application/taken-bekijken.js';
 import { TakenController } from './taken.controller.js';
+import type { Taaktransacties } from '../../application/taakopslag.js';
 import { zaaknummerBij } from '../../../testhulp/zaaknummer.testhulp.js';
 
 // GET /taken over HTTP (W7; ADR-0029, aanvulling 2026-12-05), met de echte guards en tokencontrole, en open taken in
@@ -68,14 +69,22 @@ const lezer: OpenTakenLezer = {
 
 // Voor het afhandelen (besluit 6): een melding van u-fatima met een open overdracht, in het geheugen.
 const taakopslag = new GeheugenTaakopslag();
+/** Heuvelstad heeft een eigen, lege opslag. */
+const vanHeuvelstad = new GeheugenTaakopslag();
+const transacties: Taaktransacties = {
+  binnen: (gemeente, werk) => (gemeente === 'heuvelstad' ? vanHeuvelstad : taakopslag).binnen(gemeente, werk),
+};
 
 @Module({
   controllers: [TakenController],
   providers: [
-    { provide: OverdrachtAfhandelen, useValue: new OverdrachtAfhandelen(taakopslag, () => '2026-11-20T10:00:00.000Z') },
+    {
+      provide: OverdrachtAfhandelen,
+      useValue: new OverdrachtAfhandelen(transacties, () => '2026-11-20T10:00:00.000Z'),
+    },
     {
       provide: DubbelePersoonBeoordelen,
-      useValue: new DubbelePersoonBeoordelen(taakopslag, () => '2026-11-20T10:00:00.000Z'),
+      useValue: new DubbelePersoonBeoordelen(transacties, () => '2026-11-20T10:00:00.000Z'),
     },
     {
       provide: TakenBekijken,
@@ -115,6 +124,7 @@ beforeEach(() => {
   audit.length = 0;
   gelezen.length = 0;
   taakopslag.audit = [];
+  vanHeuvelstad.audit = [];
   taakopslag.meldingen = [
     {
       id: 'M-1',
@@ -302,12 +312,22 @@ describe('POST /meldingen/:id/taken/:taak/afhandelen (besluit 6)', () => {
   it.each([
     ['zonder toewijzing (daan)', 'vlietdorp', ['consulent'], 'u-daan'],
     ['een teamleider', 'vlietdorp', ['teamleider'], 'u-tara'],
-    // Een andere gemeente toetst taken.integratie.test.ts tegen de database; de geheugenopslag kent er één.
   ])('%s: 404 met een auditregel geweigerd, niets afgehandeld', async (_naam, realm, rollen, sub) => {
     const token = await maakToken(sleutels, { realm, rollen, sub });
 
     expect((await handelAf(token)).status).toBe(404);
     expect(taakopslag.audit.map((a) => a.regel.handeling)).toEqual(['taak afhandelen geweigerd']);
+    expect(taakopslag.taken[0]?.afgehandeld).toBeNull();
+  });
+
+  it('fatima met een token van een andere gemeente: 404 met een auditregel daar, niets in Vlietdorp', async () => {
+    const token = await maakToken(sleutels, { realm: 'heuvelstad', rollen: ['consulent'], sub: 'u-fatima' });
+
+    expect((await handelAf(token)).status).toBe(404);
+    expect(vanHeuvelstad.audit.map((a) => [a.gemeente, a.regel.handeling])).toEqual([
+      ['heuvelstad', 'taak afhandelen geweigerd'],
+    ]);
+    expect(taakopslag.audit).toEqual([]);
     expect(taakopslag.taken[0]?.afgehandeld).toBeNull();
   });
 
@@ -397,6 +417,19 @@ describe('een mogelijke dubbele persoon beoordelen (R-006, AUD-076)', () => {
       'raadplegen geweigerd',
       'taak afhandelen geweigerd',
     ]);
+  });
+
+  it('fatima met een token van een andere gemeente: twee keer 404 met een auditregel daar, niets in Vlietdorp', async () => {
+    const token = await maakToken(sleutels, { realm: 'heuvelstad', rollen: ['consulent'], sub: 'u-fatima' });
+
+    expect((await vergelijk(token)).status).toBe(404);
+    expect((await geenDubbele(token, { reden: 'identiteit vastgesteld' })).status).toBe(404);
+    expect(vanHeuvelstad.audit.map((a) => a.regel.handeling)).toEqual([
+      'raadplegen geweigerd',
+      'taak afhandelen geweigerd',
+    ]);
+    expect(taakopslag.audit).toEqual([]);
+    expect(taakopslag.taken[1]?.afgehandeld).toBeNull();
   });
 
   it('zonder token 401, en een inwoner 403: geen auditregel', async () => {

@@ -18,6 +18,8 @@ De cases heten nu GC-038 t/m GC-049; dat was C-1 t/m C-12, in dezelfde volgorde.
   adres voor `werk verdelen`. Dat verdient een eigen case en past bij punt 8.
 - **Bewust niet:** meer consulenten per wijk. Dan heb je een tweede regel nodig om te
   kiezen (bijvoorbeeld caseload binnen de wijk). Kan later.
+- **Vervangen op 2026-12-29:** een wijk hoort bij een team in plaats van bij één consulent (akkoord van Matthijs): R-082 en ADR-0027, derde aanvulling van
+  2026-12-29. GC-038, GC-041 en GC-043 zijn daarop aangepast.
 
 ## 2. Verdeelregel Heuvelstad: op caseload (C-R02)
 
@@ -36,6 +38,7 @@ De cases heten nu GC-038 t/m GC-049; dat was C-1 t/m C-12, in dezelfde volgorde.
 - **Gebruikt:** optie A. De melding blijft bij het team, zonder consulent. De
   teamleider krijgt een signaal met een reden (`wijk onbekend` of
   `niemand beschikbaar`). Geen `404`: het is een uitkomst, geen weigering.
+  Sinds 2026-12-29 komt `wijk onbekend` niet meer voor (punt 1).
 - **Cases:** GC-041, GC-042.
 - **Waarom:** zonder consulent kan niemand de melding openen (T3), terwijl de termijn
   doorloopt (R-001). Het signaal is wat voorkomt dat dat stil gebeurt.
@@ -144,7 +147,7 @@ Besloten door Matthijs op 2026-10-28 (herstel- en bewijsplan, stap 2.2).
   een eigen plan, een aanvulling op ADR-0027 en een B-bron. Een tabel van postcode naar wijk per gemeente is dan
   de eerste optie om te onderzoeken.
 - **Vervangen op 2026-12-29:** dat plan is er, met akkoord van Matthijs. De wijk komt uit een tabel van het CBS (B-108), op postcode en huisnummer: R-081 en ADR-0027, aanvulling
-  2026-12-29.
+  2026-12-29. Het signaal `wijk onbekend` is vervallen: een onbekende wijk houdt het verdelen niet meer tegen (R-082).
 
 ## 14. Aanvulling 2026-10-28: verdelen in de demo
 
@@ -157,6 +160,7 @@ Besloten door Matthijs op 2026-10-28 (herstel- en bewijsplan, stap 2.3; audit T-
   
   Zo laat de demo beide paden zien: in Heuvelstad toewijzen op caseload, in Vlietdorp het signaal bij een
   onbekende wijk, met de melding zichtbaar voor de teamleider.
+- **Gewijzigd op 2026-12-29:** de regel op wijk bestaat niet meer (R-082). In Vlietdorp verdeelt het standaardteam niet automatisch; de melding is nog steeds zichtbaar voor Tara.
 - **Alleen `pnpm lokaal`:** het cluster heeft geen demomeldingen en krijgt deze gegevens ook niet.
 - **Geen productgedrag:** de regels en de toegang blijven gelijk. Het zijn demogegevens, zoals het demoteam Team
   Noord.

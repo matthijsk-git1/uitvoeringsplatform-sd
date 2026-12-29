@@ -5,6 +5,7 @@ import { parameterinvoerSchema } from '../../../inkomen/adapters/bestand/paramet
 import { JEUGDVOORZIENINGEN } from '../../../jeugd/domain/voorziening.js';
 import { TERMIJNEN } from '../../../signaalgrens/domain/signaalgrens.js';
 import { fouten, type Inrichtingsbestand } from '../../domain/inrichtingsbestand.js';
+import { VERDEELKEUZES } from '../../domain/verdeelregel-wijzigen.js';
 
 // Het inrichtingsbestand van een gemeente lezen en controleren, vóór er iets naar de database gaat (R-050, AUD-050). De vorm van elk veld is die
 // van de controles in de database (migraties 0004, 0029, 0032, 0037, 0049 en 0065). Elk veld is verplicht en een onbekend veld is een fout: een
@@ -54,15 +55,9 @@ const bestandSchema = z.strictObject({
       grondslag: gevuld,
     }),
   ),
-  verdeelregels: z.array(
-    z.discriminatedUnion('soort', [
-      z.strictObject({ team: teamId, soort: z.literal(['caseload', 'geen']) }),
-      z.strictObject({
-        team: teamId,
-        soort: z.literal('wijk'),
-        wijken: z.array(z.strictObject({ wijkcode: gevuld, consulent: gevuld })).min(1),
-      }),
-    ]),
+  verdeelregels: z.array(z.strictObject({ team: teamId, soort: z.enum(VERDEELKEUZES) })),
+  wijkteams: z.array(
+    z.strictObject({ wijkcode: vorm(/^[0-9]{4}[0-9A-Z]{2}$/, 'zes tekens, zoals 999801'), team: teamId }),
   ),
   signaalgrenzen: z.array(z.strictObject({ termijn: z.enum(TERMIJNEN), dagen: z.int() })),
 });

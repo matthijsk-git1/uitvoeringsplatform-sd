@@ -80,7 +80,8 @@ ADR-0020), behalve voor een inwoner: 403.
 ## Teams, verdelen en overdragen
 
 - `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent, audit per melding; optioneel
-  `?peildatum=JJJJ-MM-DD`, ADR-0020); per melding ook `wachtOp`, wie nu aan zet is (R-004), ook de `teamleider` zelf; in `emailNietVerstuurd` het ID en het zaaknummer van de meldingen waarbij de e-mail na 48 uur nog niet weg is, met
+  `?peildatum=JJJJ-MM-DD`, ADR-0020); per melding ook `wachtOp`, wie nu aan zet is (R-004), ook de `teamleider` zelf, en `waaromBijTeam`
+  (`wijk`, `geen team bij de wijk`, `wijk onbekend`, `ander team` of `null`; R-082); in `emailNietVerstuurd` het ID en het zaaknummer van de meldingen waarbij de e-mail na 48 uur nog niet weg is, met
   een eigen auditregel als de melding niet in de lijst staat (R-021)
 - `POST /meldingen/:id/herverdelen` (teamleider van het team, met `van` (verplicht: bij wie de melding lag in de
   lijst, of null), `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, ook 422 als `naar` de huidige
@@ -91,7 +92,7 @@ ADR-0020), behalve voor een inwoner: 403.
 - `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; 200 met `team`, `consulent` en van elke melding het ID en het zaaknummer; zonder rol teamleider 403, 422 als `van` gelijk is aan
   `naar`, ADR-0027)
 - `GET /mijn-teams` (teamleider): de eigen teams met hun consulenten op naam, in `andereTeams` waar een melding heen kan, en in `verdeling` hoe het team vandaag
-  nieuwe meldingen verdeelt (`caseload`, `wijk` of `geen`; R-076); een auditregel per eigen team (ADR-0034)
+  nieuwe meldingen verdeelt (`caseload` of `geen`; R-076); een auditregel per eigen team (ADR-0034)
 - `GET /teams/:team/afwezigheid` (teamleider van het team): de consulenten van het team en hun afwezigheid die nu loopt of nog komt; één auditregel
   op het team (R-009, AUD-069)
 - `POST /teams/:team/afwezigheid` (`medewerker`, `van`, optioneel `totEnMet`; 201), `POST .../:id/einddatum` (`totEnMet`, `null` als de laatste dag
@@ -118,8 +119,8 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
 - `POST /beheer/medewerkers` (`id` in de vorm van een UUID, `naam`)
 - `PUT /beheer/medewerkers/:medewerker/naam`
 - `GET /beheer/inrichting` (alleen lezen: `instelling`, leeg als ze ontbreekt, `voorzieningen`, `producten`, `aanbieders`, `bewaartermijnen`,
-  `inkomensbedragen` (elk een heel getal in zijn `eenheid`; wat nu geldt en wat nog komt), `verdeelregels`, `signaalgrenzen` (per `termijn` de `dagen` van vandaag), en `laatstGewijzigd` per onderdeel; doel `inrichting beheren`; een auditregel `raadplegen` op de inrichting en op elk team met een
-  verdeelregel op wijk; R-050, AUD-014). Een product en een aanbieder dragen `laatsteDag`, `null` zonder einde (AUD-071). `instelling.ondertekening` en
+  `inkomensbedragen` (elk een heel getal in zijn `eenheid`; wat nu geldt en wat nog komt), `verdeelregels`, `signaalgrenzen` (per `termijn` de `dagen` van vandaag), en `laatstGewijzigd` per onderdeel; doel `inrichting beheren`; een auditregel `raadplegen` op de inrichting;
+  R-050, AUD-014). Een product en een aanbieder dragen `laatsteDag`, `null` zonder einde (AUD-071). `instelling.ondertekening` en
   `producten` zijn die van vandaag
 - `GET /beheer/inrichting/ondertekening/:domein` (`wmo`, `jeugd` of `inkomen`; wie een besluit ondertekent: `nu`, `gepland` (elk met `ingangsdag`),
   `aangeboden`: hoeveel aangeboden besluiten de ondertekening van nu hebben, `wijzigingen`: hoogstens twintig, de laatste eerst, met `soort`
@@ -136,8 +137,8 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
   over ging; 422 met een reden uit R-075; 503 als een ander net het aanbod wijzigt)
 - `POST /beheer/inrichting/aanbod/gevolgen` (dezelfde invoer en dezelfde weigeringen, zonder iets vast te leggen; `vervallen`: hoeveel aangeboden besluiten er
   door de wijziging vervallen, en `zonderBesluit`: hoeveel aanvragen om deze voorzieningen nog geen besluit hebben, `null` buiten de Wmo; auditregel `raadplegen`)
-- `GET /beheer/inrichting/verdeelregel/:team` (hoe een team van de Wmo nieuwe meldingen verdeelt: `team`, `nu` (`caseload`, `wijk` of `geen`), `gepland` (elk met
-  `ingangsdag` en `soort`), `versie` (de laatst vastgelegde, 0 zonder), `wijzigingen`: hoogstens twintig, de laatste eerst, en `meer`; doel `inrichting beheren`;
+- `GET /beheer/inrichting/verdeelregel/:team` (hoe een team van de Wmo nieuwe meldingen verdeelt: `team`, `nu` (`caseload` of `geen`), `gepland` (elk met
+  `ingangsdag` en `soort`), `versie` (de laatst vastgelegde, 0 zonder), `wijzigingen`: hoogstens twintig, de laatste eerst, waarin ook `wijk` kan staan (R-082), en `meer`; doel `inrichting beheren`;
   auditregels `raadplegen` en `geschiedenis raadplegen` op de verdeelregel van het team; 404 bij een ander team dan een van de Wmo; R-076, ADR-0052)
 - `POST /beheer/inrichting/verdeelregel/:team` (`soort`: `caseload` of `geen`, `ingangsdag` en de `versie` die de beheerder zag; 200 met `team`, `nu`, `gepland` en
   `versie`; 409 `intussen gewijzigd` als een ander dit team eerder wijzigde; 422 `dag in het verleden` of `niets veranderd`; 503 als een ander net het team wijzigt)
@@ -145,6 +146,14 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
   `nooitIngelogd` op de ingangsdag, `null` bij `geen`; `meldingen` met `krijgenConsulent` en `blijvenLiggen`; dezelfde 422; auditregel `raadplegen`)
 - `POST /beheer/inrichting/verdeelregel/:team/intrekken` (`ingangsdag` en `versie`; haalt weg wat er op die dag zou ingaan; 409 `intussen gewijzigd`, 422
   `geen geplande wijziging`; R-076)
+- `GET /beheer/inrichting/wijken` (welk team van de Wmo een wijk heeft: `peildatum` van de ingelezen tabel, `null` zonder, en `verouderd`; `zonderWijk`: het team dat een melding zonder wijk of zonder team
+  bij de wijk krijgt; `wijken`, elk met `wijkcode`, `naam`, `vervallen`, `team` (`null` zonder), `gepland` (elk met `ingangsdag` en `team`) en `versie` (het laatste nummer, 0 zonder);
+  `teams` om uit te kiezen, elk met hun `verdeling` (`caseload` of `geen`) van vandaag, `wijzigingen`: hoogstens twintig, de laatste eerst, en `meer`; geen adressen en geen meldingen; doel `inrichting beheren`; auditregels `raadplegen` en
+  `geschiedenis raadplegen`; R-082, ADR-0027)
+- `POST /beheer/inrichting/wijken/:wijkcode` (`team` (`null` voor geen team), `ingangsdag` en de `versie` die de beheerder zag; 200 met de wijk zoals hierboven; 404 bij een onbekende
+  wijk of een ander team dan een van de Wmo; 409 `intussen gewijzigd`; 422 `dag in het verleden`, `niets veranderd`, `team zonder teamleider` of `wijk vervallen`; 503 als een ander net
+  de wijken wijzigt)
+- `POST /beheer/inrichting/wijken/:wijkcode/intrekken` (`ingangsdag` en `versie`; haalt weg wat er op die dag zou ingaan; 409 `intussen gewijzigd`, 422 `geen geplande wijziging`; R-082)
 - `GET /beheer/inrichting/signaalgrenzen` (vanaf hoeveel dagen een termijn op `let op` staat: `signaalgrenzen`, van de domeinen die de gemeente gebruikt, elk met
   `termijn` (`wmo-onderzoek`, `wmo-beslissen`, `jeugd-beslissen` of `inkomen-beslissen`), `nu`, `gepland` (elk met `ingangsdag` en `dagen`), `versie` (de laatst
   vastgelegde, 0 zonder), `laagste`, `hoogste`, `wijzigingen`: hoogstens twintig, de laatste eerst, en `meer`; doel `inrichting beheren`; per grens auditregels

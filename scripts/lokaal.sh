@@ -86,6 +86,11 @@ node apps/api/dist/financieel-nagebootst/inrichten-cli.js
 stap "Landelijke bedragen van Inkomen (ADR-0048)"
 pnpm --silent --filter @uitvoeringsplatform/api normen "$PWD/infra/normen/inkomen.json" --voer-uit
 
+# Verzonnen wijken bij de adressen van de testpersonen (R-081); elke start leest dezelfde tabel opnieuw in. Heuvelstad krijgt er geen: daar zegt het
+# scherm van de beheerder dat de tabel nog ontbreekt.
+stap "Wijken en adressen van Vlietdorp (R-081)"
+pnpm --silent --filter @uitvoeringsplatform/api wijken vlietdorp "$PWD/infra/wijken/voorbeeld-adressen.csv" "$PWD/infra/wijken/voorbeeld-wijken.csv" 2026-08-01 --voer-uit
+
 # De API leest ze bij de start (ADR-0039); ze staan niet in de repository. Ligt de zip er al, dan haalt het niets op.
 stap "XSD's van iWmo 3.2 (istandaarden.nl, op checksum)"
 bash scripts/ci/iwmo-xsd.sh
@@ -133,14 +138,14 @@ done
 # hieronder in de terminal; in de werkplek staat het in de kolom Toegewezen van de teamwerkvoorraad. De meldingsdata liggen relatief aan
 # vandaag, verspreid over de termijnstatussen van R-002; de precieze status hangt af van de
 # verschuiving uit R-001. Elke start verwijdert alle DEMO-meldingen en zet ze opnieuw neer, in
-# hun begintoestand, net als het demoteam. Geschreven als beheerrol, buiten de API om, net als de database-driver van
+# hun begintoestand, net als de leden van het demoteam. Het team zelf blijft, want een wijk verwijst ernaar (R-082). Geschreven als beheerrol, buiten de API om, net als de database-driver van
 # de acceptatietests; daarom zonder audit.
 # Het standaardteam krijgt meldingen uit het portaal (ADR-0020). In de demo krijgt het per gemeente een teamleider en
 # een verdeelregel (besluiten-briefing-c.md, punt 14; audit T-26), zodat een nieuwe portaalmelding ergens te zien
-# is: in Heuvelstad op caseload naar Iris, in Vlietdorp op wijk. Een portaalmelding heeft geen wijkcode (punt 13),
-# dus in Vlietdorp krijgt Tara die melding als niet toegewezen in de teamwerkvoorraad. Fatima en Daan zijn in Vlietdorp
+# is: in Heuvelstad op caseload naar Iris, in Vlietdorp niet automatisch. In Vlietdorp hoort de wijk Noord, waar Kees woont, bij Team Noord
+# (R-082); de andere wijken hebben geen team. In beide teams krijgt Tara die melding als niet toegewezen in de teamwerkvoorraad. Fatima en Daan zijn in Vlietdorp
 # consulent van het standaardteam (plan herverdelen en overdragen, besluit E), zodat Tara zo'n melding aan een van hen
-# kan geven; de regel blijft op wijk, dus de melding zelf blijft eerst niet toegewezen. Ook dit gaat er bij elke
+# kan geven; de regel blijft niet automatisch, dus de melding zelf blijft eerst niet toegewezen. Ook dit gaat er bij elke
 # start af en weer op. De verdeelregel blijft staan: een gebruikte versie ligt vast (ADR-0027, aanvulling 2026-12-25).
 # Geldt er iets anders, dan komt er een versie boven de hoogste op het team bij. Koos een beheerder op het scherm een regel (R-076), dan blijft die staan.
 demomelding() { # id, dagen geleden, ID van de consulent (gecontroleerd hierboven) of leeg, status, team
@@ -217,6 +222,7 @@ inkomensbeleid() { # vrijgesteld en draagkrachtpercentage in honderdste procent,
 # een collega op naam ziet (GET /mijn-teams). Een naam die er al staat, krijgt de naam uit de realm. Alleen letters,
 # spaties en -, omdat de naam in SQL komt.
 naampatroon='^[A-Za-z][A-Za-z -]{0,99}$'
+# De beheerder hoort erbij, zodat bij een wijziging in de inrichting de naam staat en niet het ID.
 # Ze tellen als iemand die ooit inlogde (AUD-018): anders kreeg in Heuvelstad niemand een portaalmelding voordat Iris inlogt.
 medewerkers() { # gebruikersnamen (gecontroleerd hierboven)
   local gebruiker idvar naamvar waarden="" ids=""
@@ -239,7 +245,6 @@ laad_demogegevens() { # gemeente, SQL voor het demoteam (of leeg), regels uit de
     psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_ADMIN_USER" -d "gemeente_$1" -c "
       delete from melding where id like 'DEMO-%';
       delete from teamlid where team like 'demo-%';
-      delete from team where id like 'demo-%';
       $2
       insert into melding (id, meldingsdatum, toegewezen_aan, status, team) values
       $waarden"
@@ -257,14 +262,16 @@ for gemeente in $gemeenten; do
       [ -n "${ID_IMKE:-}" ] && [ -n "${ID_IVO:-}" ] && [ -n "${ID_ILONA:-}" ] && [ -n "${ID_INES:-}" ] && [ -n "${ID_UDO:-}" ] ||
         fout "testgebruiker imke, ivo, ilona, ines of udo ontbreekt in vlietdorp (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
       # Als toewijzing, zodat een fout in medewerkers het script stopt (set -e).
-      namen=$(medewerkers tara fatima daan joost jasmijn jelle jamila imke ivo ilona ines udo)
+      namen=$(medewerkers bram tara fatima daan joost jasmijn jelle jamila imke ivo ilona ines udo)
       laad_demogegevens vlietdorp \
-        "insert into team (id, naam) values ('demo-noord', 'Team Noord');
+        "insert into team (id, naam) values ('demo-noord', 'Team Noord') on conflict (id) do nothing;
          insert into teamlid (team, medewerker, rol) values
          $(lidmaatschap demo-noord "$ID_TARA" teamleider),
          $(lidmaatschap demo-noord "$ID_FATIMA" consulent),
          $(lidmaatschap demo-noord "$ID_DAAN" consulent);
-         $(standaardteam wijk "$ID_TARA" teamleider "$ID_FATIMA" consulent "$ID_DAAN" consulent)
+         $(standaardteam geen "$ID_TARA" teamleider "$ID_FATIMA" consulent "$ID_DAAN" consulent)
+         insert into wijkteam (wijkcode, team) select '051890', 'demo-noord'
+           where not exists (select 1 from wijkteam where wijkcode = '051890');
          $(jeugdteam "$ID_JOOST" jeugdteamleider "$ID_JASMIJN" jeugdconsulent "$ID_JELLE" jeugdconsulent)
          $(inkomensteam "$ID_IMKE" inkomensteamleider "$ID_IVO" inkomensconsulent "$ID_ILONA" inkomensconsulent)
          $(inkomensbeleid 12000 5000 0)
@@ -278,13 +285,14 @@ for gemeente in $gemeenten; do
         "$(demomelding DEMO-VD-007 10 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-008 38 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-009 5 '' nieuw demo-noord)"
-      echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, ook van het standaardteam, met een regel op wijk, en fatima en daan als consulent; namen van tara, fatima en daan; Team Jeugd: joost teamleider, jasmijn en jelle als consulent; Team Inkomen: imke teamleider, ivo en ilona als consulent)"
+      echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, met de wijk Noord; tara ook van het standaardteam, zonder automatisch verdelen, en fatima en daan als consulent; namen van tara, fatima en daan; Team Jeugd: joost teamleider, jasmijn en jelle als consulent; Team Inkomen: imke teamleider, ivo en ilona als consulent)"
       verwachting="$verwachting  vlietdorp    fatima     6 meldingen: DEMO-VD-001 tot en met 006
   vlietdorp    daan       2 meldingen: DEMO-VD-007 en 008
   vlietdorp    tara       teamleider van Team Noord en van het standaardteam: in de werkplek de teamwerkvoorraad,
                           herverdelen en werk overdragen (de demo: docs/demo/werkplek-en-portaal.md);
                           GET /api/teamwerkvoorraad geeft alle 9 DEMO-VD-*, ook DEMO-VD-009, en elke nieuwe
-                          portaalmelding van Vlietdorp, aan niemand toegewezen (wijk onbekend, met een signaal);
+                          portaalmelding van Vlietdorp, aan niemand toegewezen (de teams verdelen niet automatisch): die van
+                          kees bij Team Noord, door zijn wijk, en de andere bij het standaardteam;
                           GET /api/mijn-teams geeft het Standaardteam en Team Noord, elk met Daan en Fatima op naam;
                           ook toetser en besluitvormer (ADR-0037; Vlietdorp toetst elke beschikking), nog zonder scherm
   (DEMO-VD-009 is aan niemand toegewezen en hoort bij geen consulent te staan)
@@ -304,14 +312,15 @@ for gemeente in $gemeenten; do
   vlietdorp    udo        uitkeringsadministrateur: nog zonder scherm
   vlietdorp    kees       inwoner: in het portaal melden, en vanaf 1 januari 2027 bijzondere bijstand aanvragen (de landelijke bedragen
                           beginnen dan)
-  vlietdorp    bram       beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
+  vlietdorp    bram       beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer) en welk team een wijk heeft
+                          (/beheer/inrichting/wijken), geen werkvoorraad
   vlietdorp    gijs       goedkeurder (ADR-0052): keurt een voorstel van bram goed of wijst het af (/beheer/goedkeuren)
 " ;;
     heuvelstad)
       [ -n "${ID_HANNA:-}" ] && [ -n "${ID_IRIS:-}" ] || fout "testgebruiker hanna of iris ontbreekt in heuvelstad"
       [ -n "${ID_JORIEN:-}" ] || fout "testgebruiker jorien ontbreekt in heuvelstad (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
       [ -n "${ID_INGE:-}" ] || fout "testgebruiker inge ontbreekt in heuvelstad (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
-      namen=$(medewerkers hanna iris jorien inge)
+      namen=$(medewerkers lotte hanna iris jorien inge)
       laad_demogegevens heuvelstad \
         "$(standaardteam caseload "$ID_HANNA" teamleider "$ID_IRIS" consulent)
          $(jeugdteam "$ID_JORIEN" jeugdconsulent)
@@ -338,7 +347,7 @@ for gemeente in $gemeenten; do
 done
 
 # Wat in deze omgeving blijft staan (#275). Meldingen uit het portaal die aan niemand zijn toegewezen, blijven in de
-# teamwerkvoorraad van het standaardteam, en de audit groeit bij elke weergave met een regel per rij. lokaal.sh gooit
+# teamwerkvoorraad van het standaardteam of van Team Noord, en de audit groeit bij elke weergave met een regel per rij. lokaal.sh gooit
 # ze niet weg: het kunnen meldingen zijn die iemand in de demo met de hand maakte. Boven de grens zegt het hoe je
 # schoon begint. Lidmaatschappen van teams uit testruns van vóór #275 tellen mee; de tests ruimen die nu zelf op.
 GROEI_GRENS=25
@@ -347,13 +356,13 @@ for gemeente in $gemeenten; do
   aantallen=$(docker compose -f infra/compose/docker-compose.yml --env-file .env exec -T postgres \
     psql -At -F ' ' -v ON_ERROR_STOP=1 -U "$POSTGRES_ADMIN_USER" -d "gemeente_$gemeente" -c "
       select
-        (select count(*) from melding where team = 'standaard' and toegewezen_aan is null
+        (select count(*) from melding where team in ('standaard', 'demo-noord') and toegewezen_aan is null
            and status <> 'afgerond' and id not like 'DEMO-%'),
         (select count(*) from teamlid where team <> 'standaard' and team not like 'demo-%')") ||
     fout "de omvang van de teamwerkvoorraad in $gemeente is niet te lezen"
   read -r open_meldingen testteamleden <<<"$aantallen"
   if [ "$open_meldingen" -gt "$GROEI_GRENS" ] || [ "$testteamleden" -gt 0 ]; then
-    groei="$groei  $gemeente: $open_meldingen meldingen in het standaardteam aan niemand toegewezen, $testteamleden lidmaatschappen van teams uit testruns
+    groei="$groei  $gemeente: $open_meldingen meldingen uit het portaal aan niemand toegewezen, $testteamleden lidmaatschappen van teams uit testruns
 "
   fi
 done

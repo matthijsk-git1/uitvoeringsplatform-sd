@@ -38,15 +38,11 @@ export async function legRegelVast(db: Database, team: string, regel: { id: stri
   return versie;
 }
 
-/** Zet terug wat gold, met dezelfde wijken; gold er niets, dan heeft het team daarna weer geen regel. */
+/** Zet terug wat gold; gold er niets, dan heeft het team daarna weer geen regel. */
 export async function zetRegelTerug(db: Database, team: string, was: GeldendeRegel | undefined): Promise<void> {
   await db.transaction().execute(async (trx) => {
     const nu = await geldendeRegel(trx, team);
     if (nu === undefined || nu.versie === was?.versie || (was === undefined && nu.soort === 'geen')) return;
-    const versie = await legRegelVast(trx, team, { id: was?.id ?? nu.id, soort: was?.soort ?? 'geen' });
-    if (was === undefined) return;
-    await sql`insert into verdeelregel_wijk (regel, versie, wijkcode, consulent)
-      select regel, ${versie}, wijkcode, consulent from verdeelregel_wijk
-      where regel = ${was.id} and versie = ${was.versie}`.execute(trx);
+    await legRegelVast(trx, team, { id: was?.id ?? nu.id, soort: was?.soort ?? 'geen' });
   });
 }

@@ -26,8 +26,8 @@ export const geplandeOndertekeningen: { gemeente: string; dag: string }[] = [];
 export const geplandeProducten: { gemeente: string; voorziening: string; dag: string }[] = [];
 /** De gemeenten waar dit scenario de signaalgrens van het onderzoek wijzigde (R-077). */
 export const gewijzigdeSignaalgrenzen = new Set<string>();
-/** De gemeenten waar dit scenario een controle aanzette (R-078). */
-export const gewijzigdeControles = new Set<string>();
+/** De controles die dit scenario aanzette, met de ingangsdag (R-078). `ruimOp` zet terug wat er gold. */
+export const gewijzigdeControles: { gemeente: string; controle: string; dag: string }[] = [];
 export const nieuweAanbieders: { gemeente: string; agbCode: string }[] = [];
 
 export function legIdVast(id: string): void {

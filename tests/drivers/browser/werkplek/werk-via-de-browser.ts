@@ -45,7 +45,7 @@ import {
   WerkMetHetPlatform,
   type Werkvoorraadregel,
 } from '../../../dsl/poorten.ts';
-import { gemeenteVan, gewijzigdeControles, gewijzigdeSignaalgrenzen } from '../../context.ts';
+import { dagInNederland, gemeenteVan, gewijzigdeControles, gewijzigdeSignaalgrenzen } from '../../context.ts';
 import * as afgerondscherm from './afgerond.ts';
 import * as afwezigheidscherm from './afwezigheid.ts';
 import * as beheerscherm from './beheer.ts';
@@ -328,9 +328,11 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return inrichtingscherm.controleStaatAan(this.#ingelogd, controle, overDagen);
   }
 
-  zetControleAan(controle: Controlewoord, overDagen: number): Promise<UitkomstBeheer> {
-    gewijzigdeControles.add(gemeenteVan(this.#consulent));
-    return inrichtingscherm.zetControleAan(this.#ingelogd, controle, overDagen);
+  async zetControleAan(controle: Controlewoord, overDagen: number): Promise<UitkomstBeheer> {
+    const uitkomst = await inrichtingscherm.zetControleAan(this.#ingelogd, controle, overDagen);
+    if (uitkomst === 'gelukt')
+      gewijzigdeControles.push({ gemeente: gemeenteVan(this.#consulent), controle, dag: dagInNederland(overDagen) });
+    return uitkomst;
   }
 
   verdelingVanEigenTeam(team: string): Promise<Verdeelwoord> {

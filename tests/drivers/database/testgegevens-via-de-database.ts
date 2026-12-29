@@ -1082,22 +1082,18 @@ async function zetDeSignaalgrensTerug(): Promise<void> {
 }
 
 /**
- * De controles (R-078): wat gepland staat, gaat niet door, en vandaag geldt weer wat er vóór vandaag gold. Weghalen kan niet; het is een nieuwe rij, als
- * beheerrol, want een beheerder zet een controle niet uit. Zonder eerdere rij stond de controle aan.
+ * De controles (R-078): wat gepland staat, gaat niet door, en vandaag geldt weer wat er vóór het scenario gold. Weghalen kan niet; het is een nieuwe rij,
+ * als beheerrol, want een beheerder zet een controle niet uit. Dat kan ook een rij van vandaag zijn: van migratie 0122 of van een eerder scenario.
  */
 async function zetDeControlesTerug(): Promise<void> {
-  for (const gemeente of gewijzigdeControles) {
-    const vandaag = sql`${vandaagInNederland()}::date`;
-    await sql`with laatste as (select distinct on (controle, geldt_van) * from controle order by controle, geldt_van, id desc),
-      stand as (select l.*, coalesce((select e.aan from laatste e where e.controle = l.controle and e.geldt_van < ${vandaag} and e.aan is not null
-        order by e.geldt_van desc limit 1), true) as eerder from laatste l)
-      insert into controle (controle, geldt_van, aan)
-      select controle, geldt_van, case when geldt_van = ${vandaag} then eerder end from stand
-      where aan is not null and (geldt_van > ${vandaag} or geldt_van = ${vandaag} and aan <> eerder)`.execute(
+  for (const { gemeente, controle, dag } of gewijzigdeControles.splice(0).reverse()) {
+    const ervoor = sql`coalesce((select aan from controle where controle = ${controle} and geldt_van <= ${dag}::date and aan is not null
+      order by geldt_van desc, id desc offset 1 limit 1), true)`;
+    await sql`insert into controle (controle, geldt_van, aan)
+      values (${controle}, ${dag}::date, ${dag > vandaagInNederland() ? sql`null` : ervoor})`.execute(
       alsBeheerder(gemeente),
     );
   }
-  gewijzigdeControles.clear();
 }
 
 /** Wat dit scenario met het aanbod deed (R-075): wat gepland staat gaat niet door, en een aanbieder zonder product gaat weer weg. */

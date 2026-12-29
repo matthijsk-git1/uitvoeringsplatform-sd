@@ -844,9 +844,11 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   async zetControleAan(controle: Controlewoord, overDagen: number): Promise<UitkomstBeheer> {
     const pad = `${CONTROLES}/${controle}/aanzetten`;
     const { versie } = await this.#controle(controle);
-    gewijzigdeControles.add(gemeenteVan(this.#consulent));
     const wens = { ingangsdag: dagInNederland(overDagen), versie };
-    return beheeruitkomst(await this.#vraag(pad, 'POST', wens), `POST ${pad}`);
+    const uitkomst = await beheeruitkomst(await this.#vraag(pad, 'POST', wens), `POST ${pad}`);
+    if (uitkomst === 'gelukt')
+      gewijzigdeControles.push({ gemeente: gemeenteVan(this.#consulent), controle, dag: wens.ingangsdag });
+    return uitkomst;
   }
 
   async verdelingVanEigenTeam(team: string): Promise<Verdeelwoord> {

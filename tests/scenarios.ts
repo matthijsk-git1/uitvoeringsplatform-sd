@@ -123,6 +123,7 @@ export const UITGEVOERD: readonly string[] = [
   'Een beheerder maakt een consulent lid van een team',
   'Een beheerder beëindigt een lidmaatschap zonder open werk',
   'Een beheerder ziet wie een team het laatst heeft gewijzigd',
+  'Een beheerder die in geen team zit, staat met zijn naam bij een wijziging',
   'Een consulent met open werk in het team blijft lid',
   'De laatste teamleider van een team blijft lid',
   'Bij een team zonder teamleider kunnen geen nieuwe meldingen binnenkomen',

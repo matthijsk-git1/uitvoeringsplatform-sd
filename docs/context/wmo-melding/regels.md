@@ -1050,14 +1050,22 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     team de laatste twintig wijzigingen, met wie, wanneer en wat (GC-243).
     - Het gaat om: aangemaakt, een andere naam, een lid erbij, een lidmaatschap beëindigd, en of nieuwe zaken hier of elders binnenkomen.
     - Wie buiten de werkplek om met de beheerrol wijzigt, heet "Technisch beheer, buiten de werkplek om".
+    - **Wie het deed, staat er met de naam uit de inlog** [P] (akkoord van Matthijs op 2026-12-29; ADR-0034, aanvulling van die dag; GC-291). Dat geldt op elk
+      scherm van de inrichting met laatste wijzigingen, en ook voor een goedkeurder (R-079).
+      - Het platform bewaart de naam bij de eerste wijziging of poging daartoe, en werkt hem bij als de inlog later een andere naam geeft. Het is dus altijd de
+        naam van nu, ook bij oudere wijzigingen. Alleen kijken bewaart niets.
+      - De namen staan in een eigen lijst. Een beheerder komt er niet door bij de medewerkers, en is dus niet per ongeluk als teamlid te kiezen.
+      - Geeft de inlog geen bruikbare naam, dan telt de naam die een beheerder bij de medewerkers invulde. Is die er ook niet, dan staat er het ID van het
+        account. Dat geldt ook voor wie na 2026-12-29 niets meer wijzigt.
+      - Bewaren geeft een auditregel `naam uit de inlog vastleggen`, met het ID en zonder de naam.
     - Elke keer dat iemand kijkt, geeft een auditregel `geschiedenis raadplegen` op het team, naast `raadplegen`, met doel `toegang inrichten`.
   - Elke wijziging komt in de geschiedenis en in de audit; de stand van nu bepaalt de toegang (BH5, BH6).
-- Golden cases: GC-237 (welk team nieuwe meldingen krijgt) en GC-243 (de laatste wijzigingen van een team). De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
+- Golden cases: GC-237 (welk team nieuwe meldingen krijgt), GC-243 (de laatste wijzigingen van een team) en GC-291 (de naam erbij). De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
   heeft, regelt ADR-0035 (BH2), niet deze regel.
 - Code: het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`; de rol in
   `apps/api/src/authenticatie/token-controle.ts`; de regels in `apps/api/src/beheer/domain/beheer.ts` en de routes in
   `apps/api/src/beheer/`; de geschiedenis en de trigger in migratie `0026-geschiedenis-teams.ts`, de rol
-  `teambeheer_<gemeente>` in `0027-rol-teambeheer.ts`, en wat die rol van de geschiedenis leest in `0077-geschiedenis-van-een-team.ts`; de
+  `teambeheer_<gemeente>` in `0027-rol-teambeheer.ts`, de naam van wie beheert in `0127-naam-van-de-beheerder.ts`, en wat die rol van de geschiedenis leest in `0077-geschiedenis-van-een-team.ts`; de
   schermen in `apps/werkplek/src/BeheerScherm.tsx` (`/beheer`) en `BeheerTeamScherm.tsx` (`/beheer/teams/:team`).
 
 ## R-024 Wie zag mijn gegevens (voorlopig)

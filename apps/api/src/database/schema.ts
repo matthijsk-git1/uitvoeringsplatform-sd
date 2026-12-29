@@ -7,6 +7,7 @@ export interface Schema {
   team: TeamTabel;
   teamlid: TeamlidTabel;
   medewerker: MedewerkerTabel;
+  beheerdernaam: BeheerdernaamTabel;
   ooit_ingelogd: OoitIngelogdTabel;
   wijk: WijkTabel;
   adreswijk: AdreswijkTabel;
@@ -377,6 +378,14 @@ export interface TeamlidTabel {
  * Een medewerker met een weergavenaam (ADR-0034, migratie 0020); alleen-lezen voor de app-rol. Geen foreign key
  * naar of van `teamlid`: een lid zonder rij hier heeft geen naam.
  */
+/** De naam uit de inlog van wie beheert of goedkeurt (migratie 0127); geen medewerker en geen teamlid. */
+export interface BeheerdernaamTabel {
+  /** Intern ID van het account (sub uit het token). */
+  id: string;
+  /** Een persoonsgegeven; alleen op het scherm, nooit in een log of auditregel. */
+  weergavenaam: string;
+}
+
 export interface MedewerkerTabel {
   /** Intern ID van de medewerker (sub uit het token). */
   id: string;

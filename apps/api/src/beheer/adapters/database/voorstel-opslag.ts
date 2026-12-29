@@ -12,6 +12,7 @@ import {
   type UitkomstVoorstel,
   type Voorstel,
 } from '../../domain/voorstel.js';
+import { namenBijWijziging } from './naam-bij-wijziging.js';
 
 // De voorstellen (R-079 en R-080, migraties 0123 en 0124), als teambeheer_<gemeente>. Wie het doet en wanneer, vult de database in uit de sessie; de triggers schrijven de
 // auditregels. Deze rol wijzigt en verwijdert niets.
@@ -32,8 +33,8 @@ const alleVoorstellen = (trx: Transaction<Schema>) =>
   trx
     .selectFrom('voorstel as v')
     .leftJoin('voorstel_afhandeling as a', 'a.voorstel', 'v.id')
-    .leftJoin('medewerker as m', 'm.id', 'v.actor')
-    .leftJoin('medewerker as n', 'n.id', 'a.actor')
+    .leftJoin(namenBijWijziging(trx, 'm'), 'm.id', 'v.actor')
+    .leftJoin(namenBijWijziging(trx, 'n'), 'n.id', 'a.actor')
     .select([
       'v.id',
       'v.controle',

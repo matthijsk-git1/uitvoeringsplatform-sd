@@ -125,6 +125,7 @@ import * as m0123 from './0123-voorstel.js';
 import * as m0124 from './0124-beleid-voorstellen.js';
 import * as m0125 from './0125-wijk-bij-adres.js';
 import * as m0126 from './0126-wijk-bij-team.js';
+import * as m0127 from './0127-naam-van-de-beheerder.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -254,6 +255,7 @@ const alle: Record<string, Migration> = {
   '0124-beleid-voorstellen': m0124,
   '0125-wijk-bij-adres': m0125,
   '0126-wijk-bij-team': m0126,
+  '0127-naam-van-de-beheerder': m0127,
 };
 
 export const migraties: MigrationProvider = {

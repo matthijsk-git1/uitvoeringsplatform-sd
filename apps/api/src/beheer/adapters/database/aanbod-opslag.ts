@@ -9,6 +9,7 @@ import { JEUGDVOORZIENINGEN } from '../../../jeugd/domain/voorziening.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import type { Aanbodwijzigingsrij, Beheeropslag, SoortAanbodwijziging } from '../../application/poorten.js';
 import type { NieuwProduct, Productvan } from '../../domain/aanbod-wijzigen.js';
+import { namenBijWijziging } from './naam-bij-wijziging.js';
 
 // Het aanbod van een gemeente lezen en vastleggen, als teambeheer_<gemeente> (R-075; migratie 0119). De ingangsdag en de laatste dag bewaakt de
 // database ook. De PoC kent bij Jeugd één voorziening (R-037 van jeugd): een product van Jeugd hoort daarom alleen bij een aanbieder.
@@ -103,7 +104,7 @@ export const aanbodopslag = (
   aanbodwijzigingen: async (hoogstens) => {
     const rijen = await trx
       .selectFrom('aanbod_wijziging as w')
-      .leftJoin('medewerker as m', 'm.id', 'w.actor')
+      .leftJoin(namenBijWijziging(trx, 'm'), 'm.id', 'w.actor')
       .selectAll('w')
       .select('m.weergavenaam')
       .orderBy('w.id', 'desc')

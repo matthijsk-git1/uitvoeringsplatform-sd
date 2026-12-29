@@ -231,6 +231,8 @@ export interface Teamwijziging {
   readonly lid: string | null;
   readonly rol: string | null;
   readonly door: string;
+  /** Of er bij wie het deed een naam staat, en geen ID (GC-291). */
+  readonly opNaam: boolean;
 }
 
 /** Een eigen team van de teamleider met de consulenten op naam (ADR-0034); null is een consulent zonder naam. */

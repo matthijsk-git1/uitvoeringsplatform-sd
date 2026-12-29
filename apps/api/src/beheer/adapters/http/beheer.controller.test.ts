@@ -116,7 +116,11 @@ beforeEach(() => {
   opslag.stand(heuvelstad).teams.push({ id: 'west', naam: 'Team West', domein: 'wmo' });
 });
 
-const tokenVan = (rollen: string[], realm = 'vlietdorp', extra: { verlooptOver?: string; sub?: string } = {}) =>
+const tokenVan = (
+  rollen: string[],
+  realm = 'vlietdorp',
+  extra: { verlooptOver?: string; sub?: string; naam?: string } = {},
+) =>
   maakToken(sleutels, {
     realm,
     rollen,
@@ -272,6 +276,17 @@ describe('elke gemeente apart (ADR-0003)', () => {
 });
 
 describe('de beheerder', () => {
+  it('de naam uit het token staat bij de laatste wijzigingen, ook voor een andere beheerder; bij de buren niet (GC-291)', async () => {
+    const bram = await tokenVan(['beheerder'], 'vlietdorp', { naam: 'Bram Synthetisch' });
+    expect((await vraag('PUT', '/beheer/teams/noord/naam', bram, { naam: 'Team N' })).status).toBe(200);
+
+    const lies = await tokenVan(['beheerder'], 'vlietdorp', { sub: 'u-lies' });
+    const gezien = await vraag('GET', '/beheer/teams/noord', lies);
+
+    expect(await gezien.json()).toMatchObject({ wijzigingen: [{ door: { id: 'u-bram', naam: 'Bram Synthetisch' } }] });
+    expect(opslag.stand(heuvelstad).beheerdernamen).toEqual({});
+  });
+
   it('GET /beheer/teams/:team: het team en de laatste wijzigingen; onbekend 404, een ID van de verkeerde vorm 400', async () => {
     const token = await tokenVan(['beheerder']);
     await vraag('PUT', '/beheer/teams/noord/naam', token, { naam: 'Team N' });

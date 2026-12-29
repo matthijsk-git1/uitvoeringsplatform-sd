@@ -23,6 +23,8 @@ export interface Beheerder {
   readonly id: string;
   readonly gemeente: GemeenteId;
   readonly rollen: readonly string[];
+  /** De naam uit het token, als de inlogdienst hem geeft (ADR-0034, aanvulling 2026-12-29). */
+  readonly naam?: string;
 }
 
 export interface TeamRij {
@@ -51,7 +53,7 @@ export interface MedewerkerRij {
   readonly ingelogd: boolean;
 }
 
-/** Een medewerker bij een wijziging: het ID, en de naam van nu of null als die er niet is. */
+/** Een medewerker bij een wijziging: het ID, en de naam van nu of null als die er niet is. Van wie de wijziging deed, telt eerst de naam uit de inlog. */
 export interface Wie {
   readonly id: string;
   readonly naam: string | null;
@@ -282,6 +284,10 @@ export interface Beheeropslag {
   beeindigLid(team: string, medewerker: string, rol: RolInTeam): Promise<void>;
   voegMedewerkerToe(medewerker: Pick<MedewerkerRij, 'id' | 'naam'>): Promise<void>;
   wijzigNaam(medewerker: Pick<MedewerkerRij, 'id' | 'naam'>): Promise<void>;
+  /** De naam uit de inlog van wie beheert of goedkeurt (migratie 0127), of null. Die lijst staat los van de medewerkers: wie erin staat, is geen teamlid te maken. */
+  beheerdernaam(id: string): Promise<string | null>;
+  /** Voegt de naam toe, of vervangt de vorige. Zonder trigger: de use case schrijft de auditregel. */
+  bewaarBeheerdernaam(id: string, naam: string): Promise<void>;
   /** Een lock per domein: twee beheerders leggen niet tegelijk iets anders vast (LES-0015). */
   vergrendelOndertekening(domein: Domein): Promise<void>;
   /** Alle vastleggingen van dit domein (R-074); wat er geldt, volgt daaruit. */

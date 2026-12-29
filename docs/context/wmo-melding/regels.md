@@ -292,7 +292,7 @@ namens` en de ander met de rol `cliënt` (P3). Precies één cliënt per melding
   - **Melden namens een ander staat uit, tenzij de gemeente het aanzet** [P] (AUD-031, akkoord van Matthijs op 2026-12-24; ADR-0024). Het
     systeem toetst nog niet of iemand namens een ander mag melden, ook niet of een ouder gezag heeft. Staat het uit, dan volgt `422` met de
     reden `melden namens een ander kan niet in deze gemeente` en een auditregel `melding indienen geweigerd`, voordat het BSN wordt
-    opgezocht: een bekend en een onbekend BSN geven hetzelfde antwoord (GC-222). Vlietdorp heeft het aan, Heuvelstad niet. De beheerder zet het zelf uit (R-078).
+    opgezocht: een bekend en een onbekend BSN geven hetzelfde antwoord (GC-222). Vlietdorp heeft het aan, Heuvelstad niet. De beheerder zet het zelf uit (R-078); weer toestaan vraagt een tweede persoon (R-079).
   - De melding krijgt status `nieuw` en als meldingsdatum de dag van ontvangst (R-001, B4). De
     hulpvraag hoort bij de melding, niet bij de persoon (P2).
   - De auditregel heeft handeling `melding indienen`, objecttype `melding`, de melder als actor en
@@ -1379,8 +1379,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     rekent met de stand van vandaag (GC-275).
   - **De beheerder zet een controle zelf aan**, zonder goedkeuring van een tweede persoon: de gemeente wordt er strenger van. Staat de controle op die dag al aan, dan weigert
     het systeem (`niets veranderd`). Wijzigde een ander deze controle intussen, dan ook (`intussen gewijzigd`), en laat het scherm de nieuwe stand zien (GC-276).
-  - **Uitzetten vraagt een tweede persoon.** Dat voorstellen en goedkeuren kan nog niet in de werkplek. Tot het er is, zet alleen de leverancier een controle uit. Ook intrekken
-    wat gepland staat, kan nog niet: dat komt op hetzelfde neer. De database weigert beide voor de beheerder.
+  - **Uitzetten vraagt een tweede persoon**, en een geplande "aan" intrekken ook: de beheerder stelt het voor en een goedkeurder beslist (R-079). Een geplande "uit" trekt de
+    beheerder zelf in, want dan blijft de controle aan.
   - **Vooraf ziet de beheerder** bij de toets hoeveel besluiten er zonder toets zijn aangeboden en nog op vaststellen wachten. Die vervallen op de ingangsdag en moeten opnieuw
     worden aangeboden (R-028 van wmo-aanvraag). Het is een aantal, geen lijst met zaken, en hoogstens: een besluit kan al om een andere reden zijn vervallen.
   - De beheerder ziet per controle de laatste twintig wijzigingen: wie, wanneer, de ingangsdag en of de controle aan of uit ging.
@@ -1390,7 +1390,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     noodgeval wijzigt het commando een controle toch, vanaf vandaag (GC-277).
 - Open vragen:
   - [Q] Voor de CISO van een gemeente: vraagt B-107 bij deze drie controles een tweede persoon, en ook bij het aanzetten?
-- Golden cases: GC-275, GC-276 en GC-277. De specificatie: `tests/specificaties/inrichting.feature`.
+- Golden cases: GC-275, GC-276 en GC-277. De specificatie: `tests/specificaties/inrichting.feature`; uitzetten staat in `inrichting-goedkeuren.feature`.
 - Code: migratie `0122-controle.ts`; `apps/api/src/controle/domain/controle.ts` (wat er op een dag geldt); `apps/api/src/beheer/domain/controle-wijzigen.ts` en
   `application/controles-beheren.ts`; `domain/inrichtingsbestand.ts` in dezelfde map voor het commando; `apps/werkplek/src/BeheerControlesScherm.tsx`
   (`/beheer/inrichting/controles`).

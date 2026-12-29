@@ -182,6 +182,8 @@ function Controlekaart(props: Controleprops) {
       )}
       {voorstel && <Voorstelstand voorstel={voorstel} plek={id} bezig={bezig} voerUit={voerUit} />}
       <Foutmelding plek={id} fout={fout} />
+      {/* Staat de controle vanaf vandaag altijd aan, dan valt er niets aan te zetten. */}
+      {(!aan || gepland.some((g) => !g.aan)) && <Aanzetten {...props} />}
       {magVoorstellen && vorm && (
         <Voorstelformulier
           key={vorm.dag}
@@ -206,8 +208,6 @@ function Controlekaart(props: Controleprops) {
           Uitzetten voorstellen
         </Button>
       )}
-      {/* Staat de controle vanaf vandaag altijd aan, dan valt er niets aan te zetten. */}
-      {(!aan || gepland.some((g) => !g.aan)) && <Aanzetten {...props} />}
     </Kaart>
   );
 }

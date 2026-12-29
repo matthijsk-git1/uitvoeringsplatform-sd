@@ -176,11 +176,9 @@ describe('wie zag mijn gegevens, met bijzondere bijstand', () => {
     const wim = nieuweInwoner();
     const id = `wim-${randomUUID()}`;
     // Dezelfde herkomst als Nora; die zegt hier niets.
-    /* eslint-disable no-restricted-syntax -- testgegevens als beheerrol; de poort Personenopslag is voor de API zelf */
     await sql`insert into persoon (id, bsn, bsn_herkomst, voornamen, achternaam, geboortedatum, gegevens_herkomst)
       select ${id}, ${wim.bsn}, bsn_herkomst, 'Wim', 'Synthetisch', '1980-01-01', gegevens_herkomst
       from persoon where id = ${persoon}`.execute(beheer);
-    /* eslint-enable no-restricted-syntax */
     expect(await bekijken.bekijk(wim)).toEqual([]);
     const regels = await beheer.selectFrom('audit').select('objecttype').where('object_id', '=', id).execute();
     expect(regels.map((r) => r.objecttype)).toEqual(['raadplegingen']);

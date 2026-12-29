@@ -1998,6 +1998,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     gemeente: string,
     merkteken: string,
     inwoner: string,
+    domein: 'wmo' | 'inkomen',
   ): Promise<readonly { handeling: string; doel: string }[]> {
     const db = database(gemeentecode(gemeente));
     const personen = (await db.selectFrom('persoon').select('id').where('bsn', '=', bsnVan(inwoner)).execute()).map(
@@ -2008,7 +2009,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .selectFrom('audit')
       .select(['handeling', 'doel'])
       .where('actor', 'in', personen)
-      .where('objecttype', '=', 'raadplegingen')
+      .where('objecttype', '=', domein === 'inkomen' ? 'inkomensraadplegingen' : 'raadplegingen')
       .where('id', '>', merkteken)
       .orderBy('id')
       .execute();

@@ -4,6 +4,7 @@ import {
   raadplegingen,
   raadplegingenBijTweeMeldingen,
   raadplegingenMetBesluit,
+  raadplegingenMetBijstand,
   raadplegingenMetVerstrekking,
 } from '../../../apps/portaal/src/voorbeelden/raadplegingen.ts';
 import { ok, type Scherm } from '../scherm.ts';
@@ -43,6 +44,13 @@ export const scherm: Scherm = {
       adres: '/raadplegingen',
       bff: { [LIJST]: ok(raadplegingenBijTweeMeldingen) },
       klaar: (pagina) => pagina.getByRole('combobox', { name: 'Toon' }),
+    },
+    {
+      naam: 'met-bijstand',
+      beschrijving: 'Een aanvraag voor bijzondere bijstand naast een melding (R-072 van inkomen, V-I36)',
+      adres: '/raadplegingen',
+      bff: { [LIJST]: ok(raadplegingenMetBijstand) },
+      klaar: (pagina) => pagina.getByText('Consulent bijzondere bijstand'),
     },
     {
       naam: 'leeg',

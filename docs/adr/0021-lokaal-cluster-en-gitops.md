@@ -361,8 +361,9 @@ besloten.
   gemeenten geldt ook voor back-ups.
 - [F] `herstel.ts` weigert nu een back-up van een andere gemeente, met `HerstelGeweigerd` en de melding "de back-up
   is van een andere gemeente", op twee plekken:
-  1. vóór de transactie, op de SQL: een regel `GRANT` of `REVOKE` aan `app_<naam>` of `kennisgever_<naam>` van een
-     andere gemeente (`eisGrantsVanGemeente`). De melding noemt de rol;
+  1. vóór de transactie, op de SQL: een regel `GRANT` of `REVOKE` aan een databaserol van een andere gemeente
+     (`eisGrantsVanGemeente`). De melding noemt de rol. Sinds 2026-12-29 geldt dat voor elke rol uit
+     `rollen-per-gemeente.txt` (ADR-0050); ervoor alleen voor `app_<naam>` en `kennisgever_<naam>` (#416, LES-0037);
   2. na stap 5, nog in de transactie: een auditregel uit de back-up met een andere gemeente. Dat vangt een back-up
      zonder grants. Een back-up van `back-up.sh` heeft altijd een auditregel: die schrijft hem vóór `pg_dump`.
 - [F] Beide controles kijken alleen naar namen van rollen en gemeenten, niet naar gegevens. Een regel met gegevens

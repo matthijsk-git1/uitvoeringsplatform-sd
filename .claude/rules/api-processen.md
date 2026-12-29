@@ -25,7 +25,8 @@ minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo
 - `pnpm --filter @uitvoeringsplatform/api test:integratie`: integratietests tegen een
   draaiende database en Keycloak, met dezelfde variabelen plus `KEYCLOAK_URL`,
   `API_AUDIENCE`, `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD` en `OBJECTOPSLAG_INKOMEN_<NAAM>_PASSWORD`
-  in de omgeving, en voor de kennisgever `KENNISGEVER_<NAAM>_PASSWORD`, `SMTP_HOST`, `SMTP_PORT` en
+  in de omgeving, het wachtwoord van elke databaserol uit `infra/compose/init/rollen-per-gemeente.txt` (`<ROL>_<NAAM>_PASSWORD`,
+  dus ook `TEAMBEHEER_`, `KETENVERZENDER_` en `VERNIETIGER_`), en voor de mail `SMTP_HOST`, `SMTP_PORT` en
   `MAILPIT_URL` (de HTTP-API van Mailpit); vereist de testclient
 - `pnpm --filter @uitvoeringsplatform/api kennisgever`: de kennisgever na `pnpm build` (ADR-0031): elke
   `KENNISGEVER_INTERVAL_SECONDEN` (standaard 60) per gemeente de berichten die aan de beurt zijn, als de rol

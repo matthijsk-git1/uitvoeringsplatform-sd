@@ -13,8 +13,8 @@ te lang op een lock, dan 503 met `Retry-After: 2` en een auditregel `<handeling>
 minstens één gemeente te bedienen is en anders 503, met alleen de status (readiness, ADR-0014, aanvulling 2026-12-23);
 geeft de database van een gemeente geen verbinding, of loopt haar schema achter op de code, dan krijgt elke route met een
 token van die gemeente 503 met `Retry-After: 30`; de log noemt de gemeente en de reden, het antwoord niet;
-elke andere route vereist een token uit de realm van een gemeente (ADR-0014); vereist de databasevariabelen,
-`KEYCLOAK_URL` en `API_AUDIENCE` in `.env`.
+elke andere route vereist een token uit de realm van een gemeente (ADR-0014); vereist de databasevariabelen
+(`DB_HOST`, `DB_PORT`, `GEMEENTEN` en per gemeente `APP_`, `TEAMBEHEER_` en `INKOMEN_<NAAM>_PASSWORD`), `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`.
 
 Elk antwoord van API en BFF heeft `Cache-Control: no-store`, op één plek in `pasInstellingenToe` (VS1). nginx zet ook
 `no-store` op de HTML van werkplek en portaal (niet op `/assets/`), zodat geen scherm in de back/forward-cache komt

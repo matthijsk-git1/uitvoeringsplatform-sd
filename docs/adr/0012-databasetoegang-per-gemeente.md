@@ -67,8 +67,8 @@ Optie B.
   beheerroutes (R-023). Ze leest en wijzigt `team`, `teamlid` en `medewerker`, leest van een melding alleen ID, team,
   toewijzing en status, voegt auditregels toe en roept de schrijffunctie van de trigger van migratie 0026 aan; geen
   rechten op de geschiedenis zelf of op andere tabellen. De app-rol blijft teams alleen lezen. Configuratie uit
-  `leesTeambeheerConfiguratie` (`TEAMBEHEER_<NAAM>_PASSWORD`); de API gebruikt die verbinding pas vanaf de
-  beheerroutes (stap 4 van het beheerplan). `01-gemeenten.sh` maakt de rol, in compose en in het cluster (Secret
+  `leesTeambeheerConfiguratie` (`TEAMBEHEER_<NAAM>_PASSWORD`); de API gebruikt die verbinding sinds de
+  beheerroutes (#401) en start niet zonder dat wachtwoord. `01-gemeenten.sh` maakt de rol, in compose en in het cluster (Secret
   `database-teambeheer`); migratie 0027 weigert zonder de rol, zoals 0017, dus een lokaal volume van daarvoor eerst
   weggooien (`pnpm infra:down`). `test-omgeving.sh` toetst dat `teambeheer_<naam>` geen verbinding krijgt met de
   database van een andere gemeente, `migratie-0027.integratie.test.ts` de grants. [F]

@@ -6,7 +6,7 @@ import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzie
 import type { Medewerker } from '../../wmo-melding/application/poorten.js';
 import { GeenTeamleider } from '../../wmo-melding/application/teamwerkvoorraad-bekijken.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { datumInNederland } from '../../wmo-melding/domain/raadpleging.js';
+import { datumInNederland } from '../../raadplegingen/domain/raadpleging.js';
 import type { Teamrol } from '../../wmo-melding/domain/team.js';
 import type { Bewaarcategorie, Vastleggingsspoor } from '../domain/bewaartermijn.js';
 import type { Vernietigingsoordeel } from '../domain/vernietigingslijst.js';

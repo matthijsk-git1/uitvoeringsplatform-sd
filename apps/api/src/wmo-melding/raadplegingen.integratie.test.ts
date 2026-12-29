@@ -10,7 +10,7 @@ import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-da
 import { TESTINWONERS } from '../personen/adapters/testinwoners.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
 import { RaadplegingenOpslag } from './adapters/database/raadplegingen-opslag.js';
-import { type Auditspoor, samenvatten } from './domain/raadpleging.js';
+import { type Auditspoor, samenvatten } from '../raadplegingen/domain/raadpleging.js';
 
 // Wie zag mijn gegevens (R-024, ADR-0036) tegen de echte Keycloak en database (job omgeving). De afleiding per
 // objecttype (melding, verslag, document, persoon, bericht) met echte regels uit de API, en de route met de negatieve

@@ -4,7 +4,8 @@ import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { TESTBSN_A, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 import type { Auditspoor } from '../domain/raadpleging.js';
-import type { PortaalLezer } from './eigen-zaak-inzien.js';
+import type { PortaalLezer } from '../../wmo-melding/application/eigen-zaak-inzien.js';
+import { WmoRaadplegingen } from '../../wmo-melding/application/wmo-raadplegingen.js';
 import { GeenInwoner } from '../../personen/application/inwoner.js';
 import { RAADPLEGINGEN_VELDEN, RaadplegingenBekijken } from './raadplegingen-bekijken.js';
 
@@ -34,16 +35,18 @@ function opzet(sporen: Auditspoor[]) {
     zaak: async () => undefined,
     meldingenAlsCliënt: async () => [],
   };
-  const bekijken = new RaadplegingenBekijken(portaal, {
-    binnen: async (gemeente, werk) =>
-      werk({
-        sporenVan: async (persoon) => {
-          gevraagd.push(persoon);
-          return sporen;
-        },
-        schrijfAudit: async (regel) => void audit.push({ gemeente, regel }),
-      }),
-  });
+  const bekijken = new RaadplegingenBekijken(
+    new WmoRaadplegingen(portaal, {
+      binnen: async (gemeente, werk) =>
+        werk({
+          sporenVan: async (persoon) => {
+            gevraagd.push(persoon);
+            return sporen;
+          },
+          schrijfAudit: async (regel) => void audit.push({ gemeente, regel }),
+        }),
+    }),
+  );
   return { bekijken, audit, gevraagd };
 }
 
@@ -176,13 +179,15 @@ describe('R-024 wie zag mijn gegevens: de golden cases', () => {
       zaak: async () => undefined,
       meldingenAlsCliënt: async () => [],
     };
-    const bekijken = new RaadplegingenBekijken(portaal, {
-      binnen: async (_gemeente, werk) =>
-        werk({
-          sporenVan: async (persoon) => sporenPerPersoon[persoon] ?? [],
-          schrijfAudit: async (r) => void audit.push(r),
-        }),
-    });
+    const bekijken = new RaadplegingenBekijken(
+      new WmoRaadplegingen(portaal, {
+        binnen: async (_gemeente, werk) =>
+          werk({
+            sporenVan: async (persoon) => sporenPerPersoon[persoon] ?? [],
+            schrijfAudit: async (r) => void audit.push(r),
+          }),
+      }),
+    );
     return { bekijken, audit };
   }
 

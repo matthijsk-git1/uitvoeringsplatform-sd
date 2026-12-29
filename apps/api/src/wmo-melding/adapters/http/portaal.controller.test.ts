@@ -22,7 +22,8 @@ import { PersoonlijkPlanIndienen } from '../../application/persoonlijk-plan.js';
 import { PostvakController } from '../../../berichten/postvak.controller.js';
 import { Postvak } from '../../../berichten/postvak.js';
 import { Berichten } from '../../application/berichten.js';
-import { RaadplegingenBekijken } from '../../application/raadplegingen-bekijken.js';
+import { RaadplegingenBekijken } from '../../../raadplegingen/application/raadplegingen-bekijken.js';
+import { RaadplegingenController } from '../../../raadplegingen/raadplegingen.controller.js';
 import { EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
 import { VerslagReageren } from '../../application/verslag-reageren.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from '../../application/eigen-zaak-inzien.js';
@@ -198,7 +199,7 @@ const volg = <T extends object>(useCase: T): T =>
   });
 
 @Module({
-  controllers: [PortaalController, PostvakController],
+  controllers: [PortaalController, PostvakController, RaadplegingenController],
   providers: [
     { provide: MeldingIndienen, useValue: volg(melden) },
     { provide: EigenZaakInzien, useValue: volg(zaak) },

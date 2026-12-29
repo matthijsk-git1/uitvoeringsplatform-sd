@@ -3,7 +3,7 @@ import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
-import { datumInNederland } from '../../../wmo-melding/domain/raadpleging.js';
+import { datumInNederland } from '../../../raadplegingen/domain/raadpleging.js';
 import type { Vernietigopslag, Vernietigtransacties } from '../../application/vernietigen.js';
 import { BEKENDGEMAAKT_OP, leesCategorieen, leesZaak } from './bewaring-opslag.js';
 import { type PersoonInGebruik, persoonInGebruik } from './persoon-in-gebruik.js';

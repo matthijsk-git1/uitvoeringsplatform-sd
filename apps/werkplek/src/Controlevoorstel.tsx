@@ -62,7 +62,7 @@ export function Voorstelstand({
           id={knop}
           purpose="secondary"
           disabled={bezig}
-          aria-label={`Voorstel voor ${titel} intrekken`}
+          aria-label={`Voorstel intrekken: ${titel}`}
           onClick={bezig ? undefined : () => zetGevraagd(true)}
         >
           Voorstel intrekken

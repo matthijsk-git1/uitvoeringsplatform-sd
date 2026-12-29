@@ -324,7 +324,7 @@ describe('voorstellen om een controle uit te zetten (R-079)', () => {
     klik('Ja, voorstellen');
     expect((await screen.findByRole('alert')).textContent).toContain('Er staat al een voorstel open');
     expect(screen.queryByRole('form', { name: /uitzetten voorstellen/ })).toBeNull();
-    expect(screen.getByRole('button', { name: `Voorstel voor ${TITEL} intrekken` })).toBeTruthy();
+    expect(screen.getByRole('button', { name: `Voorstel intrekken: ${TITEL}` })).toBeTruthy();
   });
 
   it('een geplande "aan" intrekken gaat ook met een voorstel: de dag staat vast', async () => {
@@ -366,7 +366,7 @@ describe('voorstellen om een controle uit te zetten (R-079)', () => {
       bff.routes['POST /api/beheer/voorstellen/7/intrekken'] = ok({});
       open();
       await kaart('Toets bij de Wmo');
-      klik('Voorstel voor Toets bij de Wmo intrekken');
+      klik('Voorstel intrekken: Toets bij de Wmo');
       klik('Ja, intrekken');
       expect(await screen.findByText('Het voorstel voor “Toets bij de Wmo” is ingetrokken.')).toBeTruthy();
       expect(posts('/api/beheer/voorstellen/7/intrekken')).toEqual([{}]);
@@ -376,7 +376,7 @@ describe('voorstellen om een controle uit te zetten (R-079)', () => {
       bff.routes['POST /api/beheer/voorstellen/7/intrekken'] = geweigerd(422, 'al afgehandeld');
       open();
       await kaart('Toets bij de Wmo');
-      klik('Voorstel voor Toets bij de Wmo intrekken');
+      klik('Voorstel intrekken: Toets bij de Wmo');
       klik('Ja, intrekken');
       expect((await screen.findByRole('alert')).textContent).toContain(
         'Een collega handelde dit voorstel intussen af.',

@@ -43,7 +43,7 @@ function voorstelIn(tekst: string): VoorstelVoorDeBeheerder {
 
 export const trekVoorstelIn: Handeling<'trekVoorstelIn'> = async (ingelogd, controle) => {
   const pagina = await controlesscherm(ingelogd);
-  await pagina.getByRole('button', { name: `Voorstel voor ${CONTROLETITEL[controle]} intrekken`, exact: true }).click();
+  await pagina.getByRole('button', { name: `Voorstel intrekken: ${CONTROLETITEL[controle]}`, exact: true }).click();
   await pagina.getByRole('button', { name: 'Ja, intrekken' }).click();
   return uitkomst(pagina, /^Het voorstel voor “.*” is ingetrokken\.$/);
 };

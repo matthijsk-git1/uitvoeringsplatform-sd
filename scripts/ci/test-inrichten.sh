@@ -8,8 +8,8 @@
 #      tabel of kolom deze controle falen, tot ook het bestand haar kent. Elke wijziging staat in de geschiedenis en in de audit;
 #   5. nog een keer: niets te doen;
 #   6. een gewijzigd bestand: wijzigt en voegt toe, en wat er niet meer in staat blijft staan;
-#   7. wat de gemeente zelf beheert (de ondertekening, het aanbod, de naam van een team en het team voor nieuwe zaken), blijft staan en komt in het
-#      verslag; alleen met een eigen vlag wijzigt het toch (R-074, R-075, ADR-0052);
+#   7. wat de gemeente zelf beheert (de ondertekening, het aanbod, de verdeelregel, de signaalgrenzen, de naam van een team en het team voor nieuwe zaken), blijft staan en komt in het
+#      verslag; alleen met een eigen vlag wijzigt het toch (R-074 tot en met R-077, ADR-0052);
 #   8. iets wat nooit verandert, of een fout van de database halverwege: uitgang 1, en niets veranderd;
 #   9. een schema dat achterloopt, een onbekende gemeente en een bestand dat er niet is: uitgang 1 of 2, en niets veranderd;
 #  10. de landelijke bedragen van Inkomen met het commando `normen` (ADR-0048): een proef, uitvoeren, nog een keer, en een correctie;
@@ -118,7 +118,7 @@ geval "na de proef is niets veranderd" "$(alles)" "$eerst"
 echo "Uitvoeren:"
 regels_eerst=$(sql_proef "select count(*) from audit")
 richt_in 0 polderveen "$voorbeeld" --voer-uit
-bevat "alles is toegevoegd; het standaardteam bestond al" "klaar: toegevoegd 24, gewijzigd 1, ongewijzigd 0, niet in het bestand 0"
+bevat "alles is toegevoegd; het standaardteam bestond al" "klaar: toegevoegd 25, gewijzigd 1, ongewijzigd 0, niet in het bestand 0"
 ontbreekt=""
 for tabel in $(tabellen); do
   for kolom in $(sql_proef "select attname from pg_attribute where attrelid = '$tabel'::regclass and attnum > 0 and not attisdropped"); do
@@ -130,13 +130,13 @@ done
 geval "elke tabel en elke kolom van de inrichting is gevuld" "$ontbreekt" ""
 geval "elke wijziging geeft één auditregel, op naam van de beheerrol" \
   "$(sql_proef "select count(*) || ' ' || string_agg(distinct actortype || ' ' || doel, ', ' order by actortype || ' ' || doel) from audit where id > $regels_eerst")" \
-  "25 beheer inrichting beheren, beheer toegang inrichten"
+  "26 beheer inrichting beheren, beheer toegang inrichten"
 geval "elke wijziging staat in de geschiedenis" \
-  "$(sql_proef "select (select count(*) from inrichting_geschiedenis where soort <> 'beginstand') || ' ' || (select count(*) from team_geschiedenis where soort <> 'beginstand')")" "22 3"
+  "$(sql_proef "select (select count(*) from inrichting_geschiedenis where soort <> 'beginstand') || ' ' || (select count(*) from team_geschiedenis where soort <> 'beginstand')")" "23 3"
 
 daarna=$(alles)
 richt_in 0 polderveen "$voorbeeld" --voer-uit
-bevat "nog een keer: niets te doen" "klaar: toegevoegd 0, gewijzigd 0, ongewijzigd 24, niet in het bestand 0"
+bevat "nog een keer: niets te doen" "klaar: toegevoegd 0, gewijzigd 0, ongewijzigd 25, niet in het bestand 0"
 geval "nog een keer: niets veranderd" "$(alles)" "$daarna"
 
 echo "Een gewijzigd bestand:"
@@ -154,6 +154,7 @@ geval "de eerste versie van de verdeelregel staat er nog" "$(sql_proef "select c
 
 echo "Wat de gemeente zelf beheert:"
 sql_proef "insert into ondertekening (domein, functie, mandaatbesluit) values ('wmo', 'afdelingsmanager Zorg', 'Mandaatbesluit van de gemeente')"
+sql_proef "insert into signaalgrens (termijn, dagen) values ('wmo-beslissen', 8)"
 sql_proef "insert into voorziening_product (voorziening, aanbieder, categorie, code, geldt_van)
   select voorziening, aanbieder, categorie, 'PH02', (now() at time zone 'Europe/Amsterdam')::date from voorziening_product
   where voorziening = 'hulp-bij-het-huishouden'"
@@ -174,7 +175,8 @@ bevat "het verslag noemt de aanbieder" 'blijft staan: aanbieder aanbieder-polder
 bevat "het verslag noemt het team" 'blijft staan: team standaard: naam "Team Zorg", in het bestand "Team Wmo Polderveen"'
 bevat "het verslag noemt het team voor nieuwe zaken" 'blijft staan: gemeente_instelling gemeente_instelling: wmo_team "wijkteam", in het bestand "standaard"'
 bevat "het verslag noemt de verdeelregel" 'blijft staan: verdeelregel team standaard: soort "wijk", in het bestand "caseload"'
-bevat "zes verschillen" "van de gemeente zelf 6"
+bevat "het verslag noemt de signaalgrens" 'blijft staan: signaalgrens wmo-beslissen: dagen 8, in het bestand 7'
+bevat "zeven verschillen" "van de gemeente zelf 7"
 geval "wat de gemeente zelf beheert, blijft staan" "$(alles)" "$daarna"
 richt_in 0 polderveen "$map/later.json" --ook-wat-de-gemeente-beheert
 bevat "de proef met de vlag voor een noodgeval" "zou toevoegen ondertekening wmo: "
@@ -187,6 +189,8 @@ geval "met de vlag gelden het aanbod en de teams uit het bestand; de twee eerder
   "PH01 false 3 Aanbieder Polderveen (synthetisch), Team Wmo Polderveen, standaard"
 geval "met de vlag verdeelt het team vanaf vandaag zoals in het bestand" \
   "$(sql_proef "select soort || ' ' || versie || ' ' || (geldt_van = (now() at time zone 'Europe/Amsterdam')::date) from verdeelregel where team = 'standaard' order by versie desc limit 1")" "caseload 3 true"
+geval "met de vlag geldt vanaf vandaag de signaalgrens uit het bestand; wat er stond, staat er nog" \
+  "$(sql_proef "select string_agg(dagen::text, ' ' order by id) from signaalgrens where termijn = 'wmo-beslissen'")" "7 8 7"
 richt_in 0 polderveen "$map/later.json" --voer-uit
 bevat "daarna is er geen verschil meer" "van de gemeente zelf 0"
 

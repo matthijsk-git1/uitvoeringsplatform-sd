@@ -105,7 +105,7 @@ do \$\$
 declare
   tabel record;
   inrichting text[] := array['aanbieder', 'voorziening', 'voorziening_product', 'jeugdproduct', 'team', 'medewerker', 'teamlid',
-    'ooit_ingelogd', 'afwezigheid', 'verdeelregel', 'verdeelregel_wijk', 'gemeente_instelling', 'ondertekening',
+    'ooit_ingelogd', 'afwezigheid', 'verdeelregel', 'verdeelregel_wijk', 'gemeente_instelling', 'ondertekening', 'signaalgrens',
     'nagebootste_gezagsbron_aanwijzing'];
   tekst text;
   eigen text;

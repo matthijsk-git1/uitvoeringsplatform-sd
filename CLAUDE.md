@@ -92,7 +92,7 @@ Lokaal draaien (`.claude/rules/lokaal.md`, `.claude/rules/api-processen.md`):
 Lokaal cluster (`.claude/rules/cluster.md`, `infra/k8s/README.md`). Uitsluitend naar de context
 `kind-uitvoeringsplatform`, en niet tegelijk met `pnpm lokaal` of `pnpm controle:omgeving`:
 
-- `pnpm cluster:op` / `pnpm cluster:af`: van niets tot werkend platform, en alles weer weg
+- `pnpm cluster:op` / `pnpm cluster:af`: van niets tot werkend platform, en alles weer weg behalve de back-ups
 - `pnpm cluster:specificaties`: de specificaties en axe via de browser tegen het cluster
 - `pnpm cluster:back-up <gemeente> [bestand]`, `pnpm cluster:herstel <gemeente> <bestand>` en
   `pnpm cluster:oefen-herstel [gemeente]`: de audittrail groeit bij een herstel alleen, en vernietigd blijft vernietigd

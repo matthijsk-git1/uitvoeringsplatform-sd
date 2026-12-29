@@ -258,6 +258,11 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
 - **Omkeerbaarheid**: hoog zolang geen team is gestopt. Migratie 0085 weigert terug te gaan als er een versie `geen` is: anders zou de vorige regel weer
   gaan verdelen. [F]
 
+## Aanvulling (2026-12-29): de beheerder kiest de verdeelregel
+
+Een versie van een verdeelregel heeft nu een ingangsdag, en de beheerder kiest de regel van een team op een scherm (R-076, migratie 0120). Het besluit staat in
+ADR-0052, aanvulling 2026-12-29. Niet meer de hoogste versie geldt, maar de versie van de laatste ingangsdag tot en met vandaag.
+
 ## Gevolgen
 
 - Positief: elke toewijzing is uit te leggen (welke regel, welke versie, of welke reden en wie); de
@@ -266,7 +271,7 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
 - Negatief: zolang de wijkcode niet uit het adres komt, krijgt in Vlietdorp elke melding uit het
   portaal een signaal `wijk onbekend`. [F]
 - Negatief: verdeelregels en wijkcodes zijn alleen via testgegevens of de beheerrol te
-  wijzigen; een beheerfunctie komt later. [P]
+  wijzigen; een beheerfunctie komt later. [P] Sinds 2026-12-29 is die er voor de keuze per team; voor de wijken nog niet.
 - Negatief: nieuwe tabellen met een foreign key naar `melding` (`toewijzing`, `signaal`) moet de
   hersteloefening `oefen-herstel.sh` kennen, anders faalt die zodra er gegevens in staan
   (LES-0010). [F]

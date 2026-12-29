@@ -2150,6 +2150,32 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Beleid voor bijzondere bijstand, Een gemeente die op dit platform nog geen bijzondere bijstand behandelt](werkplek/beheer-beleid--zonder-bijzondere-bijstand.png)
 
+### De wijken en hun team
+
+#### Per wijk het team en wat er gepland staat: ook een wijk zonder team, en een die niet meer in de tabel staat; onderaan de laatste wijzigingen
+
+![De wijken en hun team, Per wijk het team en wat er gepland staat: ook een wijk zonder team, en een die niet meer in de tabel staat; onderaan de laatste wijzigingen](werkplek/beheer-wijken--wijken.png)
+
+#### De leverancier las de tabel van het CBS nog niet in: alle nieuwe meldingen gaan naar één team
+
+![De wijken en hun team, De leverancier las de tabel van het CBS nog niet in: alle nieuwe meldingen gaan naar één team](werkplek/beheer-wijken--nog-geen-tabel.png)
+
+#### De tabel is meer dan vijftien maanden oud, met wat de beheerder dan doet
+
+![De wijken en hun team, De tabel is meer dan vijftien maanden oud, met wat de beheerder dan doet](werkplek/beheer-wijken--oude-tabel.png)
+
+#### Het formulier onder een wijk waar al iets gepland staat, met intrekken
+
+![De wijken en hun team, Het formulier onder een wijk waar al iets gepland staat, met intrekken](werkplek/beheer-wijken--wijk-met-geplande-wijziging.png)
+
+#### De vraag vooraf: waar nieuwe meldingen heen gaan, dat de rest blijft liggen, en dat dit team niet automatisch verdeelt
+
+![De wijken en hun team, De vraag vooraf: waar nieuwe meldingen heen gaan, dat de rest blijft liggen, en dat dit team niet automatisch verdeelt](werkplek/beheer-wijken--wijzigen-vraag.png)
+
+#### Geweigerd (409): een collega wijzigde de wijk terwijl dit scherm openstond
+
+![De wijken en hun team, Geweigerd (409): een collega wijzigde de wijk terwijl dit scherm openstond](werkplek/beheer-wijken--intussen-gewijzigd.png)
+
 ## Portaal
 
 ### Startscherm

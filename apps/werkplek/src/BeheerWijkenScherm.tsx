@@ -140,7 +140,7 @@ function Wijken({ overzicht, ...handel }: { overzicht: Wijkoverzicht } & Handelp
           return {
             sleutel: wijkcode,
             cellen: [
-              <div key="wijk">
+              <div key="wijk" className="uitvoeringsplatform-hele-woorden">
                 {naam}
                 {vervallen && <div>Staat niet meer in de tabel</div>}
               </div>,
@@ -372,7 +372,9 @@ function Wijzigingen({ wijken, wijzigingen, meer }: Wijkoverzicht) {
           sleutel: String(i),
           cellen: [
             // Een wijk die niet meer in de tabel staat en geen team meer heeft, staat niet in de lijst hierboven.
-            namen.get(w.wijkcode) ?? w.wijkcode,
+            <span key="wijk" className="uitvoeringsplatform-hele-woorden">
+              {namen.get(w.wijkcode) ?? w.wijkcode}
+            </span>,
             w.soort === 'ingetrokken'
               ? 'Geplande wijziging ingetrokken'
               : w.team === null

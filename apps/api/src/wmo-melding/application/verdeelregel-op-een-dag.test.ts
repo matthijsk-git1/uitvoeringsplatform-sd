@@ -11,9 +11,8 @@ const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 
 it('GC-269: een regel geldt vanaf zijn ingangsdag, de laatste vastlegging van die dag telt, en wat is ingetrokken niet', async () => {
   const opslag = new GeheugenVerdeelopslag();
-  const wijken = new Map<string, string>();
   const regels: Geheugenregel[] = [
-    { ...regelversie(1, 'wijk', null), soort: 'wijk', wijken, team: 'noord' },
+    { ...regelversie(1, 'caseload', null), soort: 'caseload', team: 'noord' },
     { ...regelversie(2, 'caseload', '2027-03-01'), soort: 'caseload', team: 'noord' },
     { ...regelversie(3, 'geen', '2027-03-01'), soort: 'geen', team: 'noord' },
     { ...regelversie(4, 'caseload', '2027-04-01'), soort: 'caseload', team: 'noord' },
@@ -34,7 +33,7 @@ it('GC-269: een regel geldt vanaf zijn ingangsdag, de laatste vastlegging van di
   ];
 
   const op = (dag: string) => geldendeVersie(regels.map(alsVersie), kalenderdatum(dag));
-  expect(op('2027-02-28')).toMatchObject({ versie: 1, soort: 'wijk' });
+  expect(op('2027-02-28')).toMatchObject({ versie: 1, soort: 'caseload' });
   expect(op('2027-03-01')).toMatchObject({ versie: 3, soort: 'geen' });
   expect(op('2027-04-01')).toMatchObject({ versie: 4, soort: 'caseload' });
   expect(op('2027-05-01')).toMatchObject({ versie: 4, soort: 'caseload' });

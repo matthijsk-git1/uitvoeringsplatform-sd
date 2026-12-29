@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { json } from './basis';
 import { haal } from '../sessie';
-import { verdeelsoortSchema } from './verdeelsoort';
+import { verdeelkeuzeSchema } from './verdeelsoort';
 
 // De eigen teams met hun consulenten (ADR-0034; `GET /api/mijn-teams`): de teams waarvan je teamleider bent, met per
 // team de consulenten met hun interne ID en weergavenaam. Voor de keuzelijst bij herverdelen (R-010) en de naam in
@@ -20,7 +20,7 @@ export const mijnTeamSchema = z
     id: z.string(),
     naam: z.string(),
     /** Hoe het team vandaag nieuwe meldingen verdeelt; de beheerder kiest dat (R-076). */
-    verdeling: verdeelsoortSchema,
+    verdeling: verdeelkeuzeSchema,
     consulenten: z.array(collegaSchema),
     andereTeams: z.array(anderTeamSchema),
   })

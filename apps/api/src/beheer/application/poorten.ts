@@ -7,6 +7,7 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Ondertekening, Ondertekeningsrij } from '../../ondertekening/domain/ondertekening.js';
 import type { RolInTeam } from '../../autorisatie/domain/teamrollen.js';
 import type { Regelversie, Verdeelsoort } from '../../wmo-melding/domain/verdeelregel.js';
+import type { Wijkteamrij } from '../../wmo-melding/domain/wijkteam.js';
 import type { AangebodenAantal, Aanbodstand, Vastlegging } from '../domain/aanbod-wijzigen.js';
 import type { SoortTeamwijziging } from '../domain/beheer.js';
 import type { Inrichtingswijziging } from '../domain/inrichting.js';
@@ -129,6 +130,25 @@ export interface Signaalgrenswijziging {
   readonly ingangsdag: Kalenderdatum;
 }
 
+/** Een wijk uit de tabel van het CBS (R-081). */
+export interface Wijkrij {
+  readonly code: string;
+  readonly naam: string;
+  readonly vervallen: boolean;
+}
+
+/** Eén vastlegging over het team van een wijk (R-082), zoals de beheerder haar terugziet. */
+export interface Wijkteamwijziging {
+  readonly tijdstip: Date;
+  /** De beheerder die het deed, of null als het buiten de werkplek om gebeurde. */
+  readonly door: Wie | null;
+  readonly soort: 'vastgelegd' | 'ingetrokken';
+  readonly wijkcode: string;
+  /** null als de wijk vanaf dan geen team heeft, en bij wat is ingetrokken. */
+  readonly team: { readonly id: string; readonly naam: string } | null;
+  readonly ingangsdag: Kalenderdatum;
+}
+
 /** Eén vastlegging van een controle (R-078), zoals de beheerder haar terugziet. */
 export interface Controlewijziging {
   /** null bij wat er al stond toen het platform dit ging bijhouden. */
@@ -182,19 +202,12 @@ export interface Instelling {
   readonly gemeentecode: string | null;
 }
 
-export interface Wijkregel {
-  readonly wijkcode: string;
-  readonly consulent: Wie;
-}
-
 /** Hoe een team van de Wmo vandaag verdeelt (R-009 en R-076). Elk team staat erin, ook als het niet automatisch verdeelt. */
 export interface VerdeelregelRij {
   readonly team: { readonly id: string; readonly naam: string };
   readonly soort: Verdeelsoort;
   /** De versie die nu geldt; null als er voor dit team nog niets geldt. */
   readonly versie: number | null;
-  /** Alleen bij een regel op wijk. */
-  readonly wijken: readonly Wijkregel[];
 }
 
 /** De inrichting van een gemeente zoals ze nu is (R-050, AUD-014). */
@@ -313,6 +326,16 @@ export interface Beheeropslag {
   lopendeZaken(termijn: Termijn): Promise<LopendeZaken[]>;
   /** Een nieuwe rij; zonder aantal dagen trekt ze in wat er op die dag zou ingaan. De trigger legt haar vast, met het doel `inrichting beheren`. */
   voegSignaalgrensToe(rij: Omit<Signaalgrensrij, 'volgnummer'>): Promise<void>;
+  /** Een lock per wijk: twee beheerders leggen niet tegelijk iets anders vast (LES-0015). */
+  vergrendelWijk(wijkcode: string): Promise<void>;
+  /** De wijken uit de laatst ingelezen tabel en wat er eerder in stond, met haar peildatum (R-081). */
+  wijken(): Promise<{ readonly peildatum: Kalenderdatum | null; readonly wijken: readonly Wijkrij[] }>;
+  /** Alles wat er over de teams van de wijken is vastgelegd (R-082); wat er geldt, volgt daaruit. */
+  wijkteams(): Promise<readonly Wijkteamrij[]>;
+  /** De nieuwste vastleggingen over alle wijken, de laatste eerst, hoogstens `hoogstens` (migratie 0126). */
+  wijkteamwijzigingen(hoogstens: number): Promise<Wijkteamwijziging[]>;
+  /** Een nieuwe rij. De trigger legt haar vast, met het doel `inrichting beheren`. */
+  voegWijkteamToe(rij: Omit<Wijkteamrij, 'id'>): Promise<void>;
   /** Een lock per controle: twee beheerders leggen niet tegelijk iets anders vast (LES-0015). */
   vergrendelControle(controle: Controle): Promise<void>;
   /** Alles wat er over de controles is vastgelegd (R-078); wat er geldt, volgt daaruit. */

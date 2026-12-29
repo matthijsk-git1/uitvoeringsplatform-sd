@@ -4,7 +4,7 @@ import { type Inrichting, inrichtingSchema } from '../bff/inrichting';
 
 export const schema = inrichtingSchema;
 
-/** Een gemeente met de Wmo en Jeugd, en drie teams van de Wmo: op aantal zaken, op wijk en niet automatisch. */
+/** Een gemeente met de Wmo en Jeugd, en drie teams van de Wmo: op aantal zaken, niet automatisch, en nog niets gekozen. */
 export const ingericht: Inrichting = {
   instelling: {
     toets: 'altijd',
@@ -178,20 +178,9 @@ export const ingericht: Inrichting = {
     },
   ],
   verdeelregels: [
-    { team: { id: 'anker', naam: 'Anker' }, soort: 'caseload', versie: 1, wijken: [] },
-    {
-      team: { id: 'noord', naam: 'Team Noord' },
-      soort: 'wijk',
-      versie: 2,
-      wijken: [
-        {
-          wijkcode: 'W-NOORD',
-          consulent: { id: '1a2b3c4d-0000-4000-8000-000000000002', naam: 'Fatima Synthetisch' },
-        },
-        { wijkcode: 'W-ZUID', consulent: { id: '1a2b3c4d-0000-4000-8000-000000000004', naam: null } },
-      ],
-    },
-    { team: { id: 'oost', naam: 'Team Oost' }, soort: 'geen', versie: null, wijken: [] },
+    { team: { id: 'anker', naam: 'Anker' }, soort: 'caseload', versie: 1 },
+    { team: { id: 'noord', naam: 'Team Noord' }, soort: 'geen', versie: 2 },
+    { team: { id: 'oost', naam: 'Team Oost' }, soort: 'geen', versie: null },
   ],
   signaalgrenzen: [
     { termijn: 'wmo-onderzoek', dagen: 21 },
@@ -231,7 +220,7 @@ export const deelsIngericht: Inrichting = {
   aanbieders: [],
   bewaartermijnen: [],
   inkomensbedragen: [],
-  verdeelregels: [{ team: { id: 'west', naam: 'Team West' }, soort: 'geen', versie: null, wijken: [] }],
+  verdeelregels: [{ team: { id: 'west', naam: 'Team West' }, soort: 'geen', versie: null }],
   signaalgrenzen: [
     { termijn: 'wmo-onderzoek', dagen: 14 },
     { termijn: 'wmo-beslissen', dagen: 5 },

@@ -137,10 +137,10 @@ done
 # de acceptatietests; daarom zonder audit.
 # Het standaardteam krijgt meldingen uit het portaal (ADR-0020). In de demo krijgt het per gemeente een teamleider en
 # een verdeelregel (besluiten-briefing-c.md, punt 14; audit T-26), zodat een nieuwe portaalmelding ergens te zien
-# is: in Heuvelstad op caseload naar Iris, in Vlietdorp op wijk. Een portaalmelding heeft geen wijkcode (punt 13),
+# is: in Heuvelstad op caseload naar Iris, in Vlietdorp niet automatisch. In de demo hoort nog geen wijk bij een team (R-082),
 # dus in Vlietdorp krijgt Tara die melding als niet toegewezen in de teamwerkvoorraad. Fatima en Daan zijn in Vlietdorp
 # consulent van het standaardteam (plan herverdelen en overdragen, besluit E), zodat Tara zo'n melding aan een van hen
-# kan geven; de regel blijft op wijk, dus de melding zelf blijft eerst niet toegewezen. Ook dit gaat er bij elke
+# kan geven; de regel blijft niet automatisch, dus de melding zelf blijft eerst niet toegewezen. Ook dit gaat er bij elke
 # start af en weer op. De verdeelregel blijft staan: een gebruikte versie ligt vast (ADR-0027, aanvulling 2026-12-25).
 # Geldt er iets anders, dan komt er een versie boven de hoogste op het team bij. Koos een beheerder op het scherm een regel (R-076), dan blijft die staan.
 demomelding() { # id, dagen geleden, ID van de consulent (gecontroleerd hierboven) of leeg, status, team
@@ -264,7 +264,7 @@ for gemeente in $gemeenten; do
          $(lidmaatschap demo-noord "$ID_TARA" teamleider),
          $(lidmaatschap demo-noord "$ID_FATIMA" consulent),
          $(lidmaatschap demo-noord "$ID_DAAN" consulent);
-         $(standaardteam wijk "$ID_TARA" teamleider "$ID_FATIMA" consulent "$ID_DAAN" consulent)
+         $(standaardteam geen "$ID_TARA" teamleider "$ID_FATIMA" consulent "$ID_DAAN" consulent)
          $(jeugdteam "$ID_JOOST" jeugdteamleider "$ID_JASMIJN" jeugdconsulent "$ID_JELLE" jeugdconsulent)
          $(inkomensteam "$ID_IMKE" inkomensteamleider "$ID_IVO" inkomensconsulent "$ID_ILONA" inkomensconsulent)
          $(inkomensbeleid 12000 5000 0)
@@ -278,13 +278,13 @@ for gemeente in $gemeenten; do
         "$(demomelding DEMO-VD-007 10 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-008 38 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-009 5 '' nieuw demo-noord)"
-      echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, ook van het standaardteam, met een regel op wijk, en fatima en daan als consulent; namen van tara, fatima en daan; Team Jeugd: joost teamleider, jasmijn en jelle als consulent; Team Inkomen: imke teamleider, ivo en ilona als consulent)"
+      echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, ook van het standaardteam, zonder automatisch verdelen, en fatima en daan als consulent; namen van tara, fatima en daan; Team Jeugd: joost teamleider, jasmijn en jelle als consulent; Team Inkomen: imke teamleider, ivo en ilona als consulent)"
       verwachting="$verwachting  vlietdorp    fatima     6 meldingen: DEMO-VD-001 tot en met 006
   vlietdorp    daan       2 meldingen: DEMO-VD-007 en 008
   vlietdorp    tara       teamleider van Team Noord en van het standaardteam: in de werkplek de teamwerkvoorraad,
                           herverdelen en werk overdragen (de demo: docs/demo/werkplek-en-portaal.md);
                           GET /api/teamwerkvoorraad geeft alle 9 DEMO-VD-*, ook DEMO-VD-009, en elke nieuwe
-                          portaalmelding van Vlietdorp, aan niemand toegewezen (wijk onbekend, met een signaal);
+                          portaalmelding van Vlietdorp, aan niemand toegewezen (het team verdeelt niet automatisch);
                           GET /api/mijn-teams geeft het Standaardteam en Team Noord, elk met Daan en Fatima op naam;
                           ook toetser en besluitvormer (ADR-0037; Vlietdorp toetst elke beschikking), nog zonder scherm
   (DEMO-VD-009 is aan niemand toegewezen en hoort bij geen consulent te staan)

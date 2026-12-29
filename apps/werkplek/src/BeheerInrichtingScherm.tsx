@@ -290,24 +290,11 @@ function Onderdelen({
           naam="Verdeelregels"
           leeg="Er is nog geen team van de Wmo."
           kolommen={['Team', 'Wie krijgt een nieuwe melding', 'Versie', 'Wijzigen']}
-          rijen={verdeelregels.map(({ team, soort, versie, wijken }) => [
+          rijen={verdeelregels.map(({ team, soort, versie }) => [
             <Link key="team" href={`/beheer/teams/${encodeURIComponent(team.id)}`}>
               {team.naam}
             </Link>,
-            soort !== 'wijk' ? (
-              VERDEELT[soort]
-            ) : (
-              <>
-                De consulent van de wijk
-                <ul>
-                  {wijken.map(({ wijkcode, consulent }) => (
-                    <li key={wijkcode}>
-                      {wijkcode}: {consulent.naam ?? <code>{consulent.id}</code>}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ),
+            VERDEELT[soort],
             versie ?? 'Geen',
             <Link
               key="wijzigen"

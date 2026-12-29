@@ -4,7 +4,7 @@ import type { Schema } from '../../../database/schema.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { Kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
-import { perTeam, regelversies } from '../../../wmo-melding/adapters/database/verdeelregel-lezen.js';
+import { perTeam, regelversies, wijkteams } from '../../../wmo-melding/adapters/database/verdeelregel-lezen.js';
 import { geldendeVersie, hoogsteVersie } from '../../../wmo-melding/domain/verdeelregel.js';
 import { DOMEINEN } from '../../../autorisatie/domain/doelomschrijving.js';
 import { ondertekeningsrijen } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
@@ -35,7 +35,6 @@ async function geldendeVerdeelregels(
   trx: Transaction<Schema>,
   vandaag: Kalenderdatum,
 ): Promise<GeldendeVerdeelregel[]> {
-  const wijken = await trx.selectFrom('verdeelregel_wijk').selectAll().execute();
   return [...perTeam(await regelversies(trx))].map(([team, versies]) => {
     const geldend = geldendeVersie(versies, vandaag);
     return {
@@ -43,9 +42,6 @@ async function geldendeVerdeelregels(
       soort: geldend?.soort ?? 'geen',
       hoogsteVersie: hoogsteVersie(versies),
       metIngangsdag: versies.some((v) => v.geldtVan !== null),
-      wijken: wijken
-        .filter((w) => w.regel === geldend?.id && w.versie === geldend.versie)
-        .map(({ wijkcode, consulent }) => ({ wijkcode, consulent })),
     };
   });
 }
@@ -77,6 +73,7 @@ async function stand(trx: Transaction<Schema>, vandaag: Kalenderdatum): Promise<
     ],
     verdeelregels: await geldendeVerdeelregels(trx, vandaag),
     parameters: await leesParameters(trx),
+    wijkteams: await wijkteams(trx),
     signaalgrenzen: await leesSignaalgrenzen(trx),
     controles: await leesControles(trx),
     ondertekeningen,
@@ -110,7 +107,7 @@ export class InrichtOpslag implements Inrichtopslag {
           const tabellen = [
             ...TABELLEN,
             'verdeelregel',
-            'verdeelregel_wijk',
+            'wijkteam',
             'parameter',
             'ondertekening',
             'signaalgrens',

@@ -131,12 +131,7 @@
       "grondslag": "Selectielijst gemeenten 2020, 8.4.1"
     }
   ],
-  "verdeelregels": [
-    {
-      "team": "standaard",
-      "soort": "wijk",
-      "wijken": [{ "wijkcode": "W-POLDER", "consulent": "00000000-0000-4000-8000-000000000001" }]
-    }
-  ],
+  "verdeelregels": [{ "team": "standaard", "soort": "caseload" }],
+  "wijkteams": [{ "wijkcode": "999801", "team": "standaard" }],
   "signaalgrenzen": [{ "termijn": "wmo-beslissen", "dagen": 7 }]
 }

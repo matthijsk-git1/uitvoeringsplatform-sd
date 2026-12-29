@@ -4,9 +4,7 @@ import type { Status } from './status.js';
 
 // R-009 Verdelen (docs/context/wmo-melding/regels.md; besluiten-briefing-c.md punt 1 t/m 3; ADR-0027).
 // Eigen productregel [P]: de Wmo regelt niet hoe een gemeente werk verdeelt (bronnen-briefing-c.md).
-// - C-R01 op wijk: een wijkcode wijst naar precies één consulent. Kent de regel de wijk niet, of heeft
-//   de melding geen wijkcode: `wijk onbekend`. Is die consulent geen consulent in het team of afwezig:
-//   `niemand beschikbaar` (twijfels-briefing-c.md, vervolgcase).
+// - C-R01 op wijk, met één consulent per wijk, is vervallen: een wijk hoort sinds 2026-12-29 bij een team (R-082, `wijkteam.ts`).
 // - C-R02 op caseload: meldingen in het team die aan de consulent zijn toegewezen en niet `afgerond`
 //   zijn. De laagste wint; bij gelijke stand wie het langst geen toewijzing kreeg (nooit telt als het
 //   langst, ADR-0027), daarna het ID als tekst (punt 2).
@@ -14,20 +12,15 @@ import type { Status } from './status.js';
 // - Alleen consulenten in het team die op de peildatum niet afwezig zijn, doen mee (T3), en alleen wie ooit inlogde: een
 //   verkeerd overgetypt account-ID krijgt zo geen meldingen die niemand ziet (AUD-018).
 
-export type Verdeelregel =
-  | {
-      readonly id: string;
-      readonly versie: number;
-      readonly soort: 'wijk';
-      /** Wijkcode naar consulent (intern ID). */
-      readonly wijken: ReadonlyMap<string, string>;
-    }
-  | { readonly id: string; readonly versie: number; readonly soort: 'caseload' };
+export interface Verdeelregel {
+  readonly id: string;
+  readonly versie: number;
+  readonly soort: 'caseload';
+}
 
 export interface Verdeelsituatie {
   readonly peildatum: Kalenderdatum;
   readonly regel: Verdeelregel;
-  readonly wijkcode: string | null;
   /** De medewerkers met de rol consulent in het team waar de melding ligt. */
   readonly consulenten: readonly string[];
   readonly afwezigheden: readonly Afwezigheid[];
@@ -39,7 +32,8 @@ export interface Verdeelsituatie {
   readonly laatsteToewijzing: ReadonlyMap<string, string | null>;
 }
 
-export type GeenConsulentReden = 'wijk onbekend' | 'niemand beschikbaar';
+/** Een toewijzing of signaal van vóór migratie 0126 kan ook `wijk onbekend` noemen. */
+export type GeenConsulentReden = 'niemand beschikbaar';
 
 export type Verdeeluitkomst =
   | { readonly soort: 'consulent'; readonly consulent: string }
@@ -57,12 +51,6 @@ function beschikbaar(situatie: Verdeelsituatie): string[] {
   const afwezig = (consulent: string) =>
     situatie.afwezigheden.some((a) => a.medewerker === consulent && isAfwezigOp(a, situatie.peildatum));
   return [...new Set(situatie.consulenten)].filter((c) => !afwezig(c) && !situatie.nooitIngelogd.includes(c));
-}
-
-function opWijk(situatie: Verdeelsituatie, wijken: ReadonlyMap<string, string>): Verdeeluitkomst {
-  const consulent = situatie.wijkcode === null ? undefined : wijken.get(situatie.wijkcode);
-  if (consulent === undefined) return { soort: 'geen consulent', reden: 'wijk onbekend' };
-  return beschikbaar(situatie).includes(consulent) ? { soort: 'consulent', consulent } : NIEMAND;
 }
 
 function opCaseload(situatie: Verdeelsituatie): Verdeeluitkomst {
@@ -89,6 +77,6 @@ export function kiesConsulent(situatie: Verdeelsituatie): Verdeelbeslissing {
   return {
     regel: 'R-009',
     verdeelregel: { id: regel.id, versie: regel.versie },
-    uitkomst: regel.soort === 'wijk' ? opWijk(situatie, regel.wijken) : opCaseload(situatie),
+    uitkomst: opCaseload(situatie),
   };
 }

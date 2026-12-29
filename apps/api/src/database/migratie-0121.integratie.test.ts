@@ -68,9 +68,9 @@ describe('migratie 0121: de signaalgrenzen', () => {
           where tabel = 'signaalgrens' order by id desc limit 1`.execute(trx)
         ).rows[0]?.object ?? '';
       const eerste = await nummer();
-      // Migratie 0121 kent de tabel van migratie 0122 niet, ook niet in de geschiedenis. Die groeit alleen; deze test gaat altijd terug.
+      // Migratie 0121 kent de tabellen van migratie 0122 en 0126 niet, ook niet in de geschiedenis. Die groeit alleen; deze test gaat altijd terug.
       await sql`set local session_replication_role = replica`.execute(trx);
-      await sql`delete from inrichting_geschiedenis where tabel = 'controle'`.execute(trx);
+      await sql`delete from inrichting_geschiedenis where tabel in ('controle', 'wijkteam')`.execute(trx);
       await sql`set local session_replication_role = origin`.execute(trx);
       expect(eerste).toMatch(/^wmo-onderzoek\/\d+$/);
       await m0121.down(trx);

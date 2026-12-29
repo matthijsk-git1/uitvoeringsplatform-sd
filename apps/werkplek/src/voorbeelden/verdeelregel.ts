@@ -36,16 +36,6 @@ export const verdelingNoord: Verdeeloverzicht = {
   meer: false,
 };
 
-/** Een team op wijk, zoals de leverancier dat inrichtte. */
-export const verdelingOpWijk: Verdeeloverzicht = {
-  team: { id: 'zuid', naam: 'Team Zuid' },
-  nu: 'wijk',
-  gepland: [],
-  versie: 1,
-  wijzigingen: [{ tijdstip: null, door: null, soort: 'beginstand', verdeling: 'wijk', ingangsdag: null }],
-  meer: false,
-};
-
 /** Een team waar nog nooit iets voor is vastgelegd. */
 export const verdelingNogNiets: Verdeeloverzicht = {
   team: { id: 'oost', naam: 'Team Oost' },

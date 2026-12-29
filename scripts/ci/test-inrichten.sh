@@ -8,8 +8,8 @@
 #      tabel of kolom deze controle falen, tot ook het bestand haar kent. Elke wijziging staat in de geschiedenis en in de audit;
 #   5. nog een keer: niets te doen;
 #   6. een gewijzigd bestand: wijzigt en voegt toe, en wat er niet meer in staat blijft staan;
-#   7. wat de gemeente zelf beheert (de ondertekening, het aanbod, de verdeelregel, de signaalgrenzen, de naam van een team en het team voor nieuwe zaken), blijft staan en komt in het
-#      verslag; alleen met een eigen vlag wijzigt het toch (R-074 tot en met R-077, ADR-0052);
+#   7. wat de gemeente zelf beheert (de ondertekening, het aanbod, de verdeelregel, het team van een wijk, de signaalgrenzen, de naam van een team en het team voor nieuwe zaken), blijft staan en komt in het
+#      verslag; alleen met een eigen vlag wijzigt het toch (R-074 tot en met R-077 en R-082, ADR-0052);
 #   8. iets wat nooit verandert, of een fout van de database halverwege: uitgang 1, en niets veranderd;
 #   9. een schema dat achterloopt, een onbekende gemeente en een bestand dat er niet is: uitgang 1 of 2, en niets veranderd;
 #  10. de landelijke bedragen van Inkomen met het commando `normen` (ADR-0048): een proef, uitvoeren, nog een keer, en een correctie;
@@ -125,6 +125,8 @@ for tabel in $(tabellen); do
   for kolom in $(sql_proef "select attname from pg_attribute where attrelid = '$tabel'::regclass and attnum > 0 and not attisdropped"); do
     # Een product en een eerste verdeelregel uit het bestand gelden vanaf het begin: ze hebben geen ingangsdag (R-075 en R-076).
     case "$tabel.$kolom" in voorziening_product.geldt_van | jeugdproduct.geldt_van | verdeelregel.geldt_van) continue ;; esac
+    # Eén consulent per wijk: die verdeelregel is er niet meer (R-082). Oude rijen blijven staan, nieuwe komen er niet.
+    case "$tabel" in verdeelregel_wijk) continue ;; esac
     # Een voorstel hoort bij een beheerder en een goedkeurder (R-079 en R-080); het bestand heeft er geen nodig.
     case "$tabel.$kolom" in controle.voorstel | parameter.voorstel) continue ;; esac
     if [ "$(sql_proef "select count(\"$kolom\") > 0 from $tabel")" != t ]; then ontbreekt="$ontbreekt $tabel.$kolom"; fi
@@ -139,22 +141,21 @@ geval "elke wijziging staat in de geschiedenis" \
 
 daarna=$(alles)
 richt_in 0 polderveen "$voorbeeld" --voer-uit
-bevat "nog een keer: niets te doen" "klaar: toegevoegd 0, gewijzigd 0, ongewijzigd 28, niet in het bestand 0"
+bevat "nog een keer: niets te doen" "klaar: toegevoegd 0, gewijzigd 0, ongewijzigd 29, niet in het bestand 0"
 geval "nog een keer: niets veranderd" "$(alles)" "$daarna"
 
 echo "Een gewijzigd bestand:"
-richt_in 0 polderveen "$(bestand_met later "b.instelling.gemeentecode = '9997'; b.instelling.toets = 'nooit'; b.voorzieningen.pop(); b.verdeelregels = [{ team: 'standaard', soort: 'caseload' }];
+richt_in 0 polderveen "$(bestand_met later "b.instelling.gemeentecode = '9997'; b.instelling.toets = 'nooit'; b.voorzieningen.pop(); b.verdeelregels = [{ team: 'standaard', soort: 'geen' }]; b.wijkteams = [{ wijkcode: '999701', team: 'standaard' }];
   b.aanbieders.push({ id: 'aanbieder-twee', naam: 'Aanbieder Twee (synthetisch)', agbCode: '00000004' })")" --voer-uit
 bevat "wijzigt de gemeentecode" 'gewijzigd gemeente_instelling gemeente_instelling: gemeentecode van "9998" naar "9997"'
 bevat "een controle zet het bestand niet uit (R-078)" 'beheert de gemeente zelf en blijft staan: controle toets: aan ja, in het bestand nee'
-bevat "hoe een team verdeelt, kiest de gemeente" 'blijft staan: verdeelregel team standaard: soort "wijk", in het bestand "caseload"'
+bevat "hoe een team verdeelt, kiest de gemeente" 'blijft staan: verdeelregel team standaard: soort "caseload", in het bestand "geen"'
 bevat "een voorziening die er niet meer in staat, blijft" "staat niet in het bestand en blijft staan: voorziening begeleiding"
 geval "de voorziening staat er nog, met haar product" \
   "$(sql_proef "select count(*) from voorziening v join voorziening_product p on p.voorziening = v.id where v.id = 'begeleiding'")" 1
 geval "de verdeelregel bleef zoals hij was" "$(sql_proef "select count(*) from verdeelregel where team = 'standaard'")" 1
-richt_in 0 polderveen "$(bestand_met wijken "b.instelling.gemeentecode = '9997'; b.verdeelregels[0].wijken.push({ ...b.verdeelregels[0].wijken[0], wijkcode: 'W-NIEUW' })")" --voer-uit
-bevat "een andere wijk is een nieuwe versie" 'toegevoegd verdeelregel verdeelregel-standaard/2: '
-geval "de eerste versie van de verdeelregel staat er nog" "$(sql_proef "select count(*) from verdeelregel where team = 'standaard'")" 2
+bevat "een wijk erbij krijgt haar team (R-082)" 'toegevoegd wijkteam 999701: '
+bevat "een wijk die er niet meer in staat, houdt haar team" "staat niet in het bestand en blijft staan: wijkteam 999801"
 
 echo "Wat de gemeente zelf beheert:"
 sql_proef "insert into ondertekening (domein, functie, mandaatbesluit) values ('wmo', 'afdelingsmanager Zorg', 'Mandaatbesluit van de gemeente')"
@@ -168,6 +169,7 @@ sql_proef "update aanbieder set naam = 'Zorg Polderveen' where id = 'aanbieder-p
 sql_proef "insert into team (id, naam, domein) values ('wijkteam', 'Wijkteam', 'wmo')"
 sql_proef "update team set naam = 'Team Zorg' where id = 'standaard'"
 sql_proef "update gemeente_instelling set wmo_team = 'wijkteam'"
+sql_proef "insert into wijkteam (wijkcode, team) values ('999701', 'wijkteam')"
 aanbod() { sql_proef "select (select code || ' ' || (geldt_van is null)::text from voorziening_product where voorziening = 'hulp-bij-het-huishouden' order by id desc limit 1)
   || ' ' || (select count(*) from voorziening_product where voorziening = 'hulp-bij-het-huishouden')
   || ' ' || (select naam from aanbieder where id = 'aanbieder-polderveen') || ', ' || (select naam from team where id = 'standaard')
@@ -180,11 +182,12 @@ bevat "het verslag noemt het product" 'blijft staan: voorziening_product hulp-bi
 bevat "het verslag noemt de aanbieder" 'blijft staan: aanbieder aanbieder-polderveen: naam "Zorg Polderveen", in het bestand "'
 bevat "het verslag noemt het team" 'blijft staan: team standaard: naam "Team Zorg", in het bestand "Team Wmo Polderveen"'
 bevat "het verslag noemt het team voor nieuwe zaken" 'blijft staan: gemeente_instelling gemeente_instelling: wmo_team "wijkteam", in het bestand "standaard"'
-bevat "het verslag noemt de verdeelregel" 'blijft staan: verdeelregel team standaard: soort "wijk", in het bestand "caseload"'
+bevat "het verslag noemt de verdeelregel" 'blijft staan: verdeelregel team standaard: soort "caseload", in het bestand "geen"'
+bevat "het verslag noemt het team van een wijk (R-082)" 'blijft staan: wijkteam 999701: team "wijkteam", in het bestand "standaard"'
 bevat "het verslag noemt de signaalgrens" 'blijft staan: signaalgrens wmo-beslissen: dagen 8, in het bestand 7'
 bevat "het verslag noemt de controle" 'blijft staan: controle toets: '
 bevat "het verslag noemt het beleid voor bijzondere bijstand (R-080)" 'blijft staan: parameter draagkrachtpercentage/2027-01-01: waarde 3000, in het bestand 4000'
-bevat "negen verschillen" "van de gemeente zelf 9"
+bevat "tien verschillen" "van de gemeente zelf 10"
 geval "wat de gemeente zelf beheert, blijft staan" "$(alles)" "$daarna"
 richt_in 0 polderveen "$map/later.json" --ook-wat-de-gemeente-beheert
 bevat "de proef met de vlag voor een noodgeval" "zou toevoegen ondertekening wmo: "
@@ -196,7 +199,9 @@ geval "met de vlag tekent de functie uit het bestand; wat er stond, staat er nog
 geval "met de vlag gelden het aanbod en de teams uit het bestand; de twee eerdere producten staan er nog" "$(aanbod)" \
   "PH01 false 3 Aanbieder Polderveen (synthetisch), Team Wmo Polderveen, standaard"
 geval "met de vlag verdeelt het team vanaf vandaag zoals in het bestand" \
-  "$(sql_proef "select soort || ' ' || versie || ' ' || (geldt_van = (now() at time zone 'Europe/Amsterdam')::date) from verdeelregel where team = 'standaard' order by versie desc limit 1")" "caseload 3 true"
+  "$(sql_proef "select soort || ' ' || versie || ' ' || (geldt_van = (now() at time zone 'Europe/Amsterdam')::date) from verdeelregel where team = 'standaard' order by versie desc limit 1")" "geen 2 true"
+geval "met de vlag heeft de wijk weer het team uit het bestand; wat er stond, staat er nog" \
+  "$(sql_proef "select string_agg(team, ', ' order by id) from wijkteam where wijkcode = '999701'")" "standaard, wijkteam, standaard"
 geval "met de vlag geldt vanaf vandaag de signaalgrens uit het bestand; wat er stond, staat er nog" \
   "$(sql_proef "select string_agg(dagen::text, ' ' order by id) from signaalgrens where termijn = 'wmo-beslissen'")" "7 8 7"
 geval "met de vlag geldt het beleid uit het bestand weer; wat er stond, staat er nog" \

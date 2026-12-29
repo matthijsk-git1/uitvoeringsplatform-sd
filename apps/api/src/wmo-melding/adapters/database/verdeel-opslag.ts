@@ -12,10 +12,11 @@ import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kale
 import { parseStatus } from '../../domain/status.js';
 import { parseTeamrol } from '../../domain/team.js';
 import { geldendeVersie, soortOp } from '../../domain/verdeelregel.js';
+import { geldendWijkteam } from '../../domain/wijkteam.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { cliëntVan } from './client-lezen.js';
 import { heeftOpenTaak } from './open-taak.js';
-import { perTeam, regelversies } from './verdeelregel-lezen.js';
+import { perTeam, regelversies, wijkteams } from './verdeelregel-lezen.js';
 
 // Verdelen, herverdelen en overdragen in één transactie per gemeente (R-009, R-010; ADR-0027). De lock op het team is een advisory lock
 // voor de duur van de transactie: `select ... for update` op `team` vraagt UPDATE-rechten, en de
@@ -36,7 +37,6 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
         rij && {
           id: rij.id,
           team: rij.team,
-          wijkcode: rij.wijkcode,
           wijkBepaald: rij.wijkuitkomst !== null || rij.wijkcode !== null,
           toegewezenAan: rij.toegewezen_aan,
           status: parseStatus(rij.status),
@@ -49,10 +49,14 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
       return persoon === undefined ? null : adresVan(trx, persoon);
     },
     wijkBij: (adres) => wijkBij(trx, adres),
-    legWijkVast: async (melding, { wijkcode, uitkomst }) => {
+    wijkteamOp: async (wijkcode, dag) => {
+      const rij = geldendWijkteam(await wijkteams(trx, wijkcode), wijkcode, dag);
+      return rij === undefined || rij.team === null ? undefined : { id: rij.id, team: rij.team };
+    },
+    legWijkVast: async (melding, { wijkcode, uitkomst }, wijkteam) => {
       await trx
         .updateTable('melding')
-        .set({ wijkcode, wijkuitkomst: uitkomst })
+        .set({ wijkcode, wijkuitkomst: uitkomst, wijkteam })
         .where('id', '=', melding)
         .where('wijkuitkomst', 'is', null)
         .execute();
@@ -62,20 +66,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
       undefined,
     verdeelregelVan: async (team, dag) => {
       const regel = geldendeVersie(await regelversies(trx, team), dag);
-      if (regel === undefined || regel.soort === 'geen') return undefined;
-      if (regel.soort === 'caseload') return { id: regel.id, versie: regel.versie, soort: 'caseload' };
-      const wijken = await trx
-        .selectFrom('verdeelregel_wijk')
-        .select(['wijkcode', 'consulent'])
-        .where('regel', '=', regel.id)
-        .where('versie', '=', regel.versie)
-        .execute();
-      return {
-        id: regel.id,
-        versie: regel.versie,
-        soort: 'wijk',
-        wijken: new Map(wijken.map((w) => [w.wijkcode, w.consulent])),
-      };
+      if (regel?.soort !== 'caseload') return undefined;
+      return { id: regel.id, versie: regel.versie, soort: 'caseload' };
     },
     consulentenIn: async (team) =>
       (
@@ -247,7 +239,7 @@ export class VerdeelOpslag implements Verdeeltransacties, OnverdeeldLezer {
   ): Promise<Onverdeeld[]> {
     const db = this.#databases.voor(gemeente);
     const teams = [...perTeam(await regelversies(db))].flatMap(([team, versies]) =>
-      soortOp(versies, dag) === 'geen' ? [] : [team],
+      soortOp(versies, dag) === 'caseload' ? [team] : [],
     );
     const rijen = await db
       .selectFrom('melding as m')

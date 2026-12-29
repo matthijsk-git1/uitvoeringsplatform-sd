@@ -243,6 +243,8 @@ const GEDEELDE_TABELLEN = [
   'wijk',
   'adreswijk',
   'wijktabel',
+  'wijkteam',
+  'wijkteam_wijziging',
 ];
 
 /** De rollen per domein. Een nieuwe rol komt hier of bij de gedeelde. */

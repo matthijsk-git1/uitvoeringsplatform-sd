@@ -1444,6 +1444,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - **De gevolgen vooraf**, voor beiden: oud en nieuw naast elkaar, en wat er na de laatste dag geldt. Dat is het beleid dat er al stond, of niets.
   - Voorstellen, goedkeuren, afwijzen, intrekken en verlopen gaan zoals bij een controle (R-079). Er is hoogstens één open voorstel voor het beleid. Is het beleid intussen gewijzigd, dan
     gaat het voorstel niet door.
+  - Bij goedkeuren kijkt het systeem opnieuw of het beleid kan. Kwam er na het voorstel een lager landelijk drempelbedrag, en ligt het eigen bedrag daar nu boven, dan gaat het niet door
+    (`eigen drempelbedrag te hoog`). Het voorstel blijft open: de goedkeurder wijst het af of de beheerder trekt het in.
   - Voor een aanvraag uit een eerdere maand verandert er niets. Een fout in beleid dat al geldt, kan de gemeente niet met terugwerkende kracht herstellen; dat doet de leverancier.
   - Goedgekeurd beleid dat nog moet ingaan, trekt niemand zelf in. Terug naar het oude is ook een voorstel, want het gaat over geld van inwoners.
   - De landelijke bedragen wijzigt de gemeente niet (R-065 van inkomen).

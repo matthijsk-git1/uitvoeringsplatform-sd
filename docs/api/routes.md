@@ -189,7 +189,7 @@ Goedkeuren (R-079 en R-080, ADR-0052): rol `goedkeurder`, doel `inrichting goedk
 - `GET /beheer/voorstellen` (`open`: elk met het voorstel (`nummer`, `controle`, `soort`, `ingangsdag`, `waarom`, `door`, `tijdstip`, `status`, `afgehandeld`), `aan`,
   `gepland`, `gevolgen` en `eigen`; is `soort` `beleid`, dan staat er `beleid` in plaats van `controle`, zonder `aan` en `gepland`, en heeft `gevolgen` `nu` en `daarna`; `eerder`: hoogstens twintig, de laatste eerst, en `meer`; een auditregel `raadplegen` op de lijst en op elk open voorstel)
 - `POST /beheer/voorstellen/:nummer/goedkeuren` (leeg object: wat er gebeurt, staat in het voorstel; 404 onbekend; 409 `intussen gewijzigd`; 422 `eigen voorstel`,
-  `al afgehandeld` of `voorstel verlopen`)
+  `al afgehandeld`, `voorstel verlopen` of, bij beleid, `eigen drempelbedrag te hoog`)
 - `POST /beheer/voorstellen/:nummer/afwijzen` (`reden`; 404 onbekend; 422 `reden ongeldig`, `eigen voorstel` of `al afgehandeld`)
 
 Zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404, een verouderde versie 409 en een fout in de inhoud 422 met `reden`, alle drie

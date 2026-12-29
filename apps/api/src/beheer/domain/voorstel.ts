@@ -170,6 +170,16 @@ export const magGoedkeuren = (
   vandaag: Kalenderdatum,
 ): Beheerfout | null => magIntrekken(voorstel, stand, vandaag) ?? (voorstel.door === wie ? 'eigen voorstel' : null);
 
+/**
+ * Of het beleid in een open voorstel nog kan (R-080). Een nieuw landelijk drempelbedrag telt niet als een wijziging van het beleid, maar het eigen bedrag ligt er
+ * dan misschien boven, en dan zou niemand meer kunnen rekenen (R-066 van inkomen). Afwijzen en intrekken kan dan nog wel.
+ */
+export const inhoudsfout = (
+  voorstel: Voorstel,
+  { parameters }: Vastgelegd,
+  vandaag: Kalenderdatum,
+): Beheerfout | null => (voorstel.soort === 'beleid' ? beleidsfout(parameters, voorstel.beleid, vandaag) : null);
+
 export const magAfwijzen = (
   voorstel: Voorstel,
   stand: number,

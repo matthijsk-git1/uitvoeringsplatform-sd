@@ -5,6 +5,7 @@ import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Beheerfout, LAATSTE_WIJZIGINGEN } from '../domain/beheer.js';
 import {
+  inhoudsfout,
   magAfwijzen,
   magGoedkeuren,
   type Onderwerp,
@@ -123,7 +124,8 @@ export class VoorstellenGoedkeuren {
       goedkeurder,
       nummer,
       'goedkeuren',
-      (voorstel, stand, vandaag) => magGoedkeuren(voorstel, stand, goedkeurder.id, vandaag),
+      (voorstel, stand, vandaag, vastgelegd) =>
+        magGoedkeuren(voorstel, stand, goedkeurder.id, vandaag) ?? inhoudsfout(voorstel, vastgelegd, vandaag),
       (opslag, voorstel) => opslag.keurVoorstelGoed(voorstel),
     );
   }
@@ -143,15 +145,16 @@ export class VoorstellenGoedkeuren {
     goedkeurder: Beheerder,
     nummer: number,
     handeling: string,
-    mag: (voorstel: Voorstel, stand: number, vandaag: Kalenderdatum) => Beheerfout | null,
+    mag: (voorstel: Voorstel, stand: number, vandaag: Kalenderdatum, vastgelegd: Vastgelegd) => Beheerfout | null,
     werk: (opslag: Beheeropslag, voorstel: Voorstel) => Promise<void>,
   ): Promise<Voorstelbeeld> {
     return wijzigAlsBeheerder(this.transacties, goedkeurder, handeling, voorwerp(nummer), async (opslag) => {
       const gevonden = await vergrendeldVoorstel(opslag, nummer);
       if (gevonden === null) return { weigering: 'niet gevonden' };
       const vandaag = this.vandaag();
-      const stand = standVan(await leesVastgelegd(opslag), onderwerpVan(gevonden.voorstel));
-      const fout = mag(gevonden.voorstel, stand, vandaag);
+      const vastgelegd = await leesVastgelegd(opslag);
+      const stand = standVan(vastgelegd, onderwerpVan(gevonden.voorstel));
+      const fout = mag(gevonden.voorstel, stand, vandaag, vastgelegd);
       if (fout !== null) return { weigering: fout };
       await werk(opslag, gevonden.voorstel);
       const daarna = (await opslag.voorstel(nummer)) ?? gevonden;

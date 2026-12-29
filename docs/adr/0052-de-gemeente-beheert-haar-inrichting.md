@@ -414,6 +414,7 @@ Optie B [P].
 - Negatief: het hele formulier komt langs, ook voor één percentage. Een vergissing in een ander veld valt op doordat oud en nieuw naast elkaar staan, met per regel of er iets anders
   wordt.
 - Negatief: loopt het beleid af zonder nieuw voorstel, dan kan niemand een berekening maken. Het scherm waarschuwt bij het voorstel; er komt geen bericht als de datum nadert [P].
-- Een eigen drempelbedrag vergelijkt het systeem met de landelijke bedragen die er al staan. Komt er later een lager landelijk bedrag, dan houdt dat het rekenen tegen (ADR-0048).
+- Een eigen drempelbedrag vergelijkt het systeem met de landelijke bedragen die er al staan, bij het voorstel en nog eens bij goedkeuren. Komt er daarna een lager landelijk bedrag, dan
+  houdt dat het rekenen tegen (ADR-0048).
 - [Q] Voor de jurist: moet het college of de gemeenteraad het beleid eerst vaststellen? Het systeem vraagt naar de bron en controleert die niet.
 - Omkeerbaarheid: down kan zolang er geen eigen drempelbedrag of aanvraagtermijn is vervallen; daarna weigert ze, want zonder de kolom zou het oude weer gelden. Het beleid zelf blijft.

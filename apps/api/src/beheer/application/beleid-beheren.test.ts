@@ -184,4 +184,27 @@ describe('het beleid goedkeuren (R-080)', () => {
     s.parameters.push(...s.parameters.slice(0, 1).map((r) => ({ ...r, id: '7', geregistreerdOp: new Date() })));
     expect(await geweigerd(goedkeuren.keurGoed(GIJS, 1))).toBe('intussen gewijzigd');
   });
+
+  it('komt er na het voorstel een lager landelijk drempelbedrag, dan gaat een hoger eigen bedrag niet door; afwijzen kan wel', async () => {
+    const landelijk = (id: string, waarde: number) =>
+      opslag.stand(vlietdorp).parameters.push({
+        id,
+        naam: 'drempelbedrag',
+        waarde,
+        vervalt: false,
+        geldtVan: dag('2027-01-01'),
+        geldtTotEnMet: dag('2027-12-31'),
+        bron: 'B-076',
+        geregistreerdOp: opslag.nu(),
+      });
+    landelijk('7', 18_100);
+    expect(await geweigerd(stelVoor({ ...NIEUW, drempelbedragToepassen: true, eigenDrempelbedrag: 18_000 }))).toBe(
+      'gelukt',
+    );
+    opDag('2027-02-16');
+    landelijk('8', 17_000);
+    expect(await geweigerd(goedkeuren.keurGoed(GIJS, 1))).toBe('eigen drempelbedrag te hoog');
+    expect(opslag.audit.at(-1)?.regel.handeling).toBe('goedkeuren geweigerd');
+    expect((await goedkeuren.wijsAf(GIJS, 1, 'Synthetisch: het bedrag is te hoog.')).status).toBe('afgewezen');
+  });
 });

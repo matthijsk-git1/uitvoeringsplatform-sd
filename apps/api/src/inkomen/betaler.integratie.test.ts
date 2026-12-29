@@ -17,6 +17,7 @@ import { dagInNederland } from '../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import {
   haalBetaalopdrachtWeg,
+  nietInDeLijst,
   zetBetaalopdrachtKlaar,
   zetToekenningBekend,
   zetBijstandsaanvraagKlaar,
@@ -89,7 +90,19 @@ beforeEach(async () => {
     return zetBetaalopdrachtKlaar(trx, aanvraag);
   });
 });
-afterEach(() => beheer.transaction().execute((trx) => haalBetaalopdrachtWeg(trx, kenmerk)));
+afterEach(async () => {
+  // V-I36: wat het betaalproces deed, vindt de inwoner terug in "Wie zag mijn gegevens" (R-072).
+  const personen = await beheer.selectFrom('inkomensaanvraag').select('persoon').where('id', '=', aanvraag).execute();
+  const ontbreekt = await nietInDeLijst(
+    beheer,
+    inkomen,
+    vlietdorp,
+    personen.map((p) => p.persoon),
+    { object: kenmerk },
+  );
+  await beheer.transaction().execute((trx) => haalBetaalopdrachtWeg(trx, kenmerk));
+  expect(ontbreekt).toEqual([]);
+});
 
 const nieuwProces = () => new Betaler(new BetalerOpslag(databases), systeem, { navraagNaSeconden: 1 });
 const ronde = (betaler = nieuwProces()) => betaler.ronde(vlietdorp, () => nu);

@@ -19,6 +19,9 @@ export const RAADPLEGINGEN_VELDEN = [
 /** Het ene veld dat er alleen bij een verstrekking aan de aanbieder bij komt: de naam van de aanbieder (R-031, K6). */
 export const RAADPLEGING_VELD_BIJ_VERSTREKKING = 'aanbieder' as const satisfies keyof Raadpleging;
 
+/** Het ene veld dat er alleen bij bijzondere bijstand bij komt: de datum van de aanvraag (R-072 van inkomen). */
+export const RAADPLEGING_VELD_BIJ_BIJSTAND = 'bijstandsaanvraagdatum' as const satisfies keyof Raadpleging;
+
 /** Wat een domein over deze inwoner in de audit heeft. */
 export interface GevondenSporen {
   /** Het interne ID van de inwoner, om de eigen handelingen te herkennen. */
@@ -52,7 +55,7 @@ export class RaadplegingenBekijken {
     }
     // Veld voor veld uit de samenvatting, niets met `...` (ADR-0024, aanvulling 2026-12-03).
     return samenvatten(sporen, { persoon, inlog: inwoner.id }).map(
-      ({ datum, rol, wat, doel, aantal, meldingsdatum, aanbieder }) => ({
+      ({ datum, rol, wat, doel, aantal, meldingsdatum, aanbieder, bijstandsaanvraagdatum }) => ({
         datum,
         rol,
         wat,
@@ -60,6 +63,7 @@ export class RaadplegingenBekijken {
         aantal,
         meldingsdatum,
         ...(aanbieder === undefined ? {} : { aanbieder }),
+        ...(bijstandsaanvraagdatum === undefined ? {} : { bijstandsaanvraagdatum }),
       }),
     );
   }

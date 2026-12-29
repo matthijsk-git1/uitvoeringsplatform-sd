@@ -1,10 +1,11 @@
 import { DOELEN, type Doel } from '../../autorisatie/domain/doel.js';
-import { DOELEN_PER_ROL } from '../../autorisatie/domain/rol-doel.js';
+import { DOELEN_PER_ROL, type Rol } from '../../autorisatie/domain/rol-doel.js';
 
 // R-024 Wie zag mijn gegevens (docs/context/wmo-melding/regels.md). Datum en doel van elke raadpleging:
 // B-019 dictum 1 en 2, B-020 art. 15 lid 1. De rol zonder naam, de samenvatting per dag en wat niet getoond
 // wordt: eigen productregel [P], besluiten WZ1 tot en met WZ12 (Matthijs, 2026-12-07) in
 // docs/ontwerp/plan-wie-zag-mijn-gegevens.md. ADR-0036: alles wordt afgeleid uit de audit, zonder kolom.
+// Ook voor bijzondere bijstand (R-072 in docs/context/inkomen/regels.md; ADR-0036, aanvulling 2026-12-29).
 
 /** Eén auditregel die over de inwoner gaat, zoals de adapter hem vindt (alleen interne ID's). */
 export interface Auditspoor {
@@ -21,6 +22,8 @@ export interface Auditspoor {
   readonly melding: { readonly id: string; readonly meldingsdatum: string } | null;
   /** De rol van de inwoner in die melding; null zonder melding. */
   readonly rolInZaak: 'cliënt' | 'melder namens' | null;
+  /** De aanvraag voor bijzondere bijstand waar de regel bij hoort (R-072 van inkomen); de datum van ontvangst als JJJJ-MM-DD. */
+  readonly bijstandsaanvraag?: { readonly id: string; readonly datum: string };
   /**
    * De naam van de aanbieder, bij een regel op een toewijzing of een bericht voor de aanbieder (R-031 van
    * wmo-aanvraag); anders null of afwezig. Een organisatie, geen medewerker (K6).
@@ -34,16 +37,21 @@ export interface Zelf {
   readonly inlog: string;
 }
 
-export type RolInLijst =
-  | 'consulent'
-  | 'teamleider'
-  // De rollen van stap 8 (R-029, R-030): wie het besluit controleert en wie het neemt, zonder naam.
-  | 'toetser'
-  | 'besluitvormer'
-  | 'automatisch'
-  | 'beheer'
-  | 'melder namens'
-  | 'overig';
+/** De rollen van medewerkers in de lijst, zonder naam. Die van Jeugd ontbreken: de lijst toont nog geen Jeugdzaken (AUD-035). */
+export const MEDEWERKERSROLLEN = [
+  'consulent',
+  'teamleider',
+  // Wie het besluit controleert en wie het neemt (R-029, R-030).
+  'toetser',
+  'besluitvormer',
+  // Bijzondere bijstand (R-072 van inkomen).
+  'inkomensconsulent',
+  'inkomensteamleider',
+  'inkomensbesluitvormer',
+  'uitkeringsadministrateur',
+] as const satisfies readonly Rol[];
+
+export type RolInLijst = (typeof MEDEWERKERSROLLEN)[number] | 'automatisch' | 'beheer' | 'melder namens' | 'overig';
 // `verstrekt`: de gegevens gingen naar een ontvanger buiten de gemeente (R-031 van wmo-aanvraag; B-020 art. 15 lid 1
 // onder c: de ontvangers). [P] Een eigen woord, omdat het geen bekijken of vastleggen door de gemeente is.
 export type Wat = 'bekeken' | 'vastgelegd' | 'verstrekt';
@@ -51,7 +59,7 @@ export type Wat = 'bekeken' | 'vastgelegd' | 'verstrekt';
 /** De handeling waarmee de ketenverzender een bericht aan de aanbieder gaf (R-031; alleen bij `aangenomen`). */
 const VERSTREKKEN_AAN_AANBIEDER = 'verstrekken aan aanbieder';
 
-/** Eén regel op het scherm: per dag, rol, wat, doel en melding samengevat (WZ2 C). Geen ID, naam, team of tijd. */
+/** Eén regel op het scherm: per dag, rol, wat, doel en zaak samengevat (WZ2 C). Geen ID, naam, team of tijd. */
 export interface Raadpleging {
   readonly datum: string;
   readonly rol: RolInLijst;
@@ -61,6 +69,8 @@ export interface Raadpleging {
   readonly meldingsdatum: string | null;
   /** Alleen bij `verstrekt`: de naam van de aanbieder die de gegevens kreeg (R-031, K6). Anders is het veld er niet. */
   readonly aanbieder?: string;
+  /** Alleen bij bijzondere bijstand: de datum van ontvangst van de aanvraag. Anders is het veld er niet. */
+  readonly bijstandsaanvraagdatum?: string;
 }
 
 /** De teksten per doel na "Waarvoor:" (WZ9, vastgesteld door Matthijs op 2026-12-07). */
@@ -95,8 +105,7 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   'jeugd werk verdelen': 'een aanvraag voor jeugdhulp aan een consulent toewijzen, zonder de inhoud',
   'jeugdbesluit nemen': 'een besluit over jeugdhulp nemen',
   'jeugdhulp laten leveren': 'de aanbieder laten weten welke jeugdhulp is toegekend',
-  // De doelen van de medewerkers van Inkomen (R-072 van inkomen). [P] Idem. Deze lijst toont ze nog niet: de database houdt de
-  // regels van Inkomen apart (ADR-0050, migratie 0086; vraag P7 in docs/context/inkomen/open-vragen.md).
+  // De doelen van Inkomen (R-072 van inkomen). [P] Idem. Alleen Inkomen zelf leest deze regels (ADR-0050, migratie 0086).
   'bijstand aanvragen': 'bijzondere bijstand aanvragen',
   'bijstand zaak volgen': 'uw eigen aanvragen bijzondere bijstand volgen',
   'bijstand beoordelen': 'een aanvraag voor bijzondere bijstand beoordelen',
@@ -136,10 +145,9 @@ export function tekstVoorDoel(doel: string): string {
 export function rolInLijst(spoor: Auditspoor): RolInLijst {
   switch (spoor.actortype) {
     case 'medewerker':
-      if ((DOELEN_PER_ROL.consulent as readonly string[]).includes(spoor.doel)) return 'consulent';
-      if ((DOELEN_PER_ROL.teamleider as readonly string[]).includes(spoor.doel)) return 'teamleider';
-      if ((DOELEN_PER_ROL.toetser as readonly string[]).includes(spoor.doel)) return 'toetser';
-      if ((DOELEN_PER_ROL.besluitvormer as readonly string[]).includes(spoor.doel)) return 'besluitvormer';
+      for (const rol of MEDEWERKERSROLLEN) {
+        if ((DOELEN_PER_ROL[rol] as readonly string[]).includes(spoor.doel)) return rol;
+      }
       return 'overig';
     case 'systeem':
       return 'automatisch';
@@ -153,8 +161,14 @@ export function rolInLijst(spoor: Auditspoor): RolInLijst {
   }
 }
 
-/** Een brief openen toont wat er al vastligt (R-030 van wmo-aanvraag). */
-const BEKIJKEN: readonly string[] = ['raadplegen', 'brief openen'];
+/**
+ * Een brief openen toont wat er al vastligt (R-030 van wmo-aanvraag). Een proefberekening bewaart niets, en narekenen wijzigt de
+ * berekening niet (R-067 van inkomen).
+ */
+const BEKIJKEN: readonly string[] = ['raadplegen', 'brief openen', 'proefberekenen', 'narekenen geeft iets anders'];
+
+/** Het financiële systeem weigerde een betaling (R-069 van inkomen). Iedereen die mocht, deed zijn werk: geen geweigerde toegang. */
+const BETALING_GEWEIGERD = 'stand geweigerd';
 
 /** "bekeken" bij raadplegen, "verstrekt" bij een bericht aan de aanbieder (R-031), anders "vastgelegd" (WZ3 B). */
 export function watGebeurde(handeling: string): Wat {
@@ -170,7 +184,8 @@ function isEigen(spoor: Auditspoor, zelf: Zelf): boolean {
 
 /** Wat de inwoner te zien krijgt (WZ4 A, WZ5 A, WZ7 B, WZ10 A). */
 export function isGetoond(spoor: Auditspoor, zelf: Zelf): boolean {
-  if (spoor.handeling.endsWith(' geweigerd') || spoor.handeling.endsWith(' bezet')) return false;
+  if (spoor.handeling.endsWith(' geweigerd') && spoor.handeling !== BETALING_GEWEIGERD) return false;
+  if (spoor.handeling.endsWith(' bezet')) return false;
   // Een poging die mislukte (een transportfout, R-033): er is niets verstrekt.
   if (spoor.handeling.endsWith(' mislukt')) return false;
   // Het begin van een poging (AUD-044): dezelfde verstrekking staat er al als ze lukte. [P] Bleef de uitkomst onbekend, dan staat de
@@ -198,7 +213,7 @@ export function datumInNederland(tijdstip: string): string {
 
 /**
  * Per dag samengevat, de nieuwste dag eerst; binnen een dag de groep met de laatste regel eerst (WZ2 C).
- * Een groep is datum, rol, wat, doel, melding en (bij een verstrekking) de aanbieder.
+ * Een groep is datum, rol, wat, doel, de melding of de aanvraag bijzondere bijstand, en (bij een verstrekking) de aanbieder.
  */
 export function samenvatten(sporen: readonly Auditspoor[], zelf: Zelf): Raadpleging[] {
   const groepen = new Map<string, { regel: Raadpleging; laatste: number }>();
@@ -211,7 +226,8 @@ export function samenvatten(sporen: readonly Auditspoor[], zelf: Zelf): Raadpleg
     const moment = new Date(spoor.tijdstip).getTime();
     // De naam van de aanbieder alleen bij de verstrekking zelf (GC-170).
     const aanbieder = wat === 'verstrekt' ? (spoor.aanbieder ?? undefined) : undefined;
-    const sleutel = JSON.stringify([datum, rol, wat, doel, spoor.melding?.id ?? null, aanbieder ?? null]);
+    const zaak = [spoor.melding?.id ?? null, spoor.bijstandsaanvraag?.id ?? null];
+    const sleutel = JSON.stringify([datum, rol, wat, doel, ...zaak, aanbieder ?? null]);
     const groep = groepen.get(sleutel);
     if (groep === undefined) {
       groepen.set(sleutel, {
@@ -223,6 +239,7 @@ export function samenvatten(sporen: readonly Auditspoor[], zelf: Zelf): Raadpleg
           aantal: 1,
           meldingsdatum: spoor.melding?.meldingsdatum ?? null,
           ...(aanbieder === undefined ? {} : { aanbieder }),
+          ...(spoor.bijstandsaanvraag === undefined ? {} : { bijstandsaanvraagdatum: spoor.bijstandsaanvraag.datum }),
         },
         laatste: moment,
       });

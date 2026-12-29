@@ -4,6 +4,10 @@ import type { Schema } from '../database/schema.js';
 import type { Inkomensdocumentsoort } from '../inkomen/domain/document.js';
 import { PARAMETERS, type Parameternaam } from '../inkomen/domain/parameters.js';
 import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
+import type { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import type { GemeenteId } from '../gemeente/gemeente.js';
+import { NIET_IN_DE_LIJST } from '../inkomen/adapters/database/raadplegingen-opslag.js';
+import { InkomensOpslag } from '../inkomen/adapters/database/inkomens-opslag.js';
 import { isZelfdeOndertekening } from '../ondertekening/domain/ondertekening.js';
 import { zetOndertekening } from './ondertekening.testhulp.js';
 
@@ -446,4 +450,36 @@ export async function zetBewaartermijnen(trx: Transaction<Schema>): Promise<void
     .insertInto('bewaarcategorie')
     .values([rij('8.1', 'verstrekt', 10, null), rij('8.2', 'afgewezen', 5, null), rij('8.4.1', 'afgebroken', null, 6)])
     .execute();
+}
+
+/**
+ * De auditregels die deze actoren schreven, of die over dit object gaan, en die "Wie zag mijn gegevens" bij geen van deze inwoners vindt (R-072, V-I36). Leeg als het
+ * klopt. Zo hoort bij elke handeling die een andere test doet ook de controle dat de inwoner haar ziet. Een geweigerde of bezette poging telt niet mee: die staat
+ * nooit in de lijst, en ze kan een nummer noemen dat niet bestaat.
+ */
+export async function nietInDeLijst(
+  beheer: Kysely<Schema>,
+  inkomen: GemeenteDatabases,
+  gemeente: GemeenteId,
+  personen: readonly string[],
+  wat: { readonly actoren: readonly string[] } | { readonly object: string },
+): Promise<string[]> {
+  const sleutel = (r: { actor: string; handeling: string; objecttype: string; tijdstip: string }) =>
+    `${r.tijdstip} ${r.actor} ${r.handeling} ${r.objecttype}`;
+  const rijen = await beheer
+    .selectFrom('audit')
+    .select(['actor', 'handeling', 'objecttype', 'tijdstip'])
+    .where('objecttype', 'like', 'inkomen%')
+    .where('objecttype', 'not in', Object.keys(NIET_IN_DE_LIJST))
+    .where((e) => ('object' in wat ? e('object_id', '=', wat.object) : e('actor', 'in', [...wat.actoren])))
+    .execute();
+  const gevonden = new Set<string>();
+  for (const persoon of new Set(personen)) {
+    const sporen = await new InkomensOpslag(inkomen).binnen(gemeente, (opslag) => opslag.sporenVan(persoon));
+    for (const spoor of sporen) gevonden.add(sleutel(spoor));
+  }
+  return rijen
+    .filter((r) => r.handeling === 'stand geweigerd' || !/ (geweigerd|bezet)$/.test(r.handeling))
+    .map((r) => sleutel({ ...r, tijdstip: new Date(r.tijdstip).toISOString() }))
+    .filter((regel) => !gevonden.has(regel));
 }

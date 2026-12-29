@@ -7,7 +7,12 @@ import type { Auditspoor } from '../domain/raadpleging.js';
 import type { PortaalLezer } from '../../wmo-melding/application/eigen-zaak-inzien.js';
 import { WmoRaadplegingen } from '../../wmo-melding/application/wmo-raadplegingen.js';
 import { GeenInwoner } from '../../personen/application/inwoner.js';
-import { RAADPLEGINGEN_VELDEN, RaadplegingenBekijken } from './raadplegingen-bekijken.js';
+import {
+  RAADPLEGING_VELD_BIJ_BIJSTAND,
+  RAADPLEGINGEN_VELDEN,
+  RaadplegingenBekijken,
+  type Raadplegingenbron,
+} from './raadplegingen-bekijken.js';
 
 // R-024 (ADR-0036). Kees is P-1 en bekend bij de gemeente; Marieke niet. Gemeente Vlietdorp; ID's synthetisch.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
@@ -326,5 +331,53 @@ describe('R-024 wie zag mijn gegevens: de golden cases', () => {
     const regels = await bekijken.bekijk(KEES);
     expect(regels.some((r) => r.datum === '2026-11-10')).toBe(false);
     expect(regels).toEqual(await bekijkMet({ [P1]: gc070 }).bekijken.bekijk(KEES));
+  });
+});
+
+// V-I36 (docs/context/inkomen/wacht-op-plan/): de regels van de Wmo en van bijzondere bijstand in één lijst.
+describe('R-024 en R-072 van inkomen: meer dan één domein in de lijst', () => {
+  const vanInkomen = (deel: Partial<Auditspoor> = {}) =>
+    spoor({
+      tijdstip: '2027-02-10T09:00:00Z',
+      actor: 'IC-1',
+      doel: 'bijstand beoordelen',
+      objecttype: 'inkomensaanvraag',
+      melding: null,
+      rolInZaak: null,
+      bijstandsaanvraag: { id: 'IA-1', datum: '2027-02-08' },
+      ...deel,
+    });
+  const bron = (domein: Raadplegingenbron['domein'], sporen: readonly Auditspoor[] | undefined): Raadplegingenbron => ({
+    domein,
+    lees: async () => sporen && { persoon: 'P-1', sporen },
+  });
+
+  it('V-I36: door elkaar, de nieuwste dag eerst, met de melding of de aanvraag erbij', async () => {
+    const bekijken = new RaadplegingenBekijken(
+      bron('wmo', [spoor({ tijdstip: '2027-02-09T09:00:00Z' }), spoor({ tijdstip: '2027-02-24T09:00:00Z' })]),
+      bron('inkomen', [vanInkomen()]),
+    );
+    const regels = await bekijken.bekijk(KEES);
+    expect(regels.map((r) => [r.datum, r.rol, r.meldingsdatum, r.bijstandsaanvraagdatum])).toEqual([
+      ['2027-02-24', 'consulent', '2026-11-02', undefined],
+      ['2027-02-10', 'inkomensconsulent', null, '2027-02-08'],
+      ['2027-02-09', 'consulent', '2026-11-02', undefined],
+    ]);
+    expect(Object.keys(regels[1] ?? {}).sort()).toEqual(
+      [...RAADPLEGINGEN_VELDEN, RAADPLEGING_VELD_BIJ_BIJSTAND].sort(),
+    );
+    expect(JSON.stringify(regels)).not.toMatch(/IA-1|IC-1|P-1|T09/);
+  });
+
+  it('V-I36: wat de inwoner zelf bij zijn aanvraag deed, staat er niet, ook niet als de Wmo hem niet kent', async () => {
+    const eigen = vanInkomen({ actor: 'P-1', actortype: 'persoon', doel: 'bijstand zaak volgen' });
+    const bekijken = new RaadplegingenBekijken(bron('wmo', undefined), bron('inkomen', [eigen, vanInkomen()]));
+    expect(await bekijken.bekijk(KEES)).toHaveLength(1);
+  });
+
+  it('V-I36: lukt het lezen van één domein niet, dan is er geen lijst', async () => {
+    const stuk: Raadplegingenbron = { domein: 'inkomen', lees: () => Promise.reject(new Error('geen verbinding')) };
+    const bekijken = new RaadplegingenBekijken(bron('wmo', [spoor({})]), stuk);
+    await expect(bekijken.bekijk(KEES)).rejects.toThrow('geen verbinding');
   });
 });

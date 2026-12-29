@@ -51,6 +51,7 @@ const M3: MeldingGegevens = {
 function opzet(meldingen: MeldingGegevens[], eersteVerstrekking: string | null = '2027-02-01T09:00:00.000Z') {
   const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   const lezer = {
+    signaalgrenzen: async () => [],
     toegewezenAan: async (_g: GemeenteId, consulent: string) => meldingen.filter((m) => m.toegewezenAan === consulent),
     haal: async (_g: GemeenteId, id: string) => meldingen.find((m) => m.id === id),
     bijTeams: async (_g: GemeenteId, teams: readonly string[]) => meldingen.filter((m) => teams.includes(m.team)),

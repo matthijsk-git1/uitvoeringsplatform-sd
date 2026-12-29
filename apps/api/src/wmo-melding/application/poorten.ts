@@ -1,3 +1,4 @@
+import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
@@ -44,6 +45,8 @@ export interface MeldingGegevens {
 }
 
 export interface MeldingenLezer {
+  /** Wat de gemeente over haar signaalgrenzen vastlegde (R-077), voor de termijnstatus. */
+  signaalgrenzen(gemeente: GemeenteId): Promise<Signaalgrensrij[]>;
   toegewezenAan(gemeente: GemeenteId, consulentId: string): Promise<MeldingGegevens[]>;
   haal(gemeente: GemeenteId, id: string): Promise<MeldingGegevens | undefined>;
   /** De meldingen die bij een van deze teams liggen, in de database van de eigen gemeente. */

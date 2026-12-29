@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { haal } from '../sessie';
 import { json } from './basis';
-import { stuur, uitkomstVan, type Wijziging, wieSchema, wijzig } from './beheer';
+import { kijkNa, wieSchema, wijzig } from './beheer';
 
 // Welke aanbieder welke hulp levert (`/api/beheer/inrichting/aanbod`; R-075, ADR-0052). Alleen met de rol `beheerder`. De schema's volgen precies de
 // vaste velden van de API (`AANBOD_VELDEN` in apps/api/src/beheer/application/aanbod-beheren.ts). `strict`: komt er in de API een veld bij, dan faalt
@@ -114,15 +114,4 @@ export async function haalAanbod(): Promise<Aanbod> {
 export const wijzigAanbod = (wijziging: Aanbodwijziging) => wijzig('POST', PAD, wijziging);
 
 /** Wat de wijziging nu zou doen. De API legt niets vast, en weigert al wat niet kan. */
-export async function kijkAanbodNa(
-  wijziging: Aanbodwijziging,
-): Promise<{ soort: 'gelukt'; gevolgen: Gevolgen } | Exclude<Wijziging, { soort: 'gelukt' }>> {
-  try {
-    const antwoord = await stuur('POST', `${PAD}/gevolgen`, wijziging);
-    const uitkomst = await uitkomstVan(antwoord);
-    if (uitkomst.soort === 'gelukt') return { soort: 'gelukt', gevolgen: await json(antwoord, gevolgenSchema) };
-    return uitkomst.soort === 'onzeker' ? { soort: 'niet nagekeken' } : uitkomst;
-  } catch {
-    return { soort: 'niet nagekeken' };
-  }
-}
+export const kijkAanbodNa = (wijziging: Aanbodwijziging) => kijkNa(`${PAD}/gevolgen`, wijziging, gevolgenSchema);

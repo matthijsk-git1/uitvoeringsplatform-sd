@@ -1,3 +1,4 @@
+import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
@@ -90,6 +91,7 @@ function regelVan(
   aanvulling: Aanvulling | undefined,
   gelezen: Bijzonder | undefined,
   vandaag: Kalenderdatum,
+  grenzen: readonly Signaalgrensrij[],
 ): InkomensteamRegel {
   const beslissing = beslissingOver(datumVanOntvangst, aanvulling, vandaag);
   const stand = standVan(toewijzing);
@@ -106,7 +108,7 @@ function regelVan(
     id,
     zaaknummer,
     datumVanOntvangst,
-    ...termijnNu(beslissing, loopt, vandaag),
+    ...termijnNu(beslissing, loopt, vandaag, grenzen),
     stand,
     consulent: toewijzing?.consulent ?? null,
     wachtOp: gelezen?.wachtOp ?? wachtOp(zonderBesluit),
@@ -140,13 +142,14 @@ export class InkomenswerkVerdelen {
         gelezen.set(a.id, await voortgangVan(opslag, a, aanvullingen.get(a.id), teamleider.gemeente, vandaag));
       }
       const besloten = (id: string) => gelezen.get(id)?.besluit === 'bekendgemaakt';
+      const grenzen = await opslag.signaalgrenzen();
       const uit = teams.map(({ id, naam }): InkomensteamMetWerk => ({
         id,
         naam,
         consulenten: consulenten.filter((c) => c.team === id).map((c) => ({ id: c.id, naam: c.naam })),
         aanvragen: aanvragen
           .filter((a) => a.team === id)
-          .map((a) => regelVan(a, aanvullingen.get(a.id), gelezen.get(a.id), vandaag))
+          .map((a) => regelVan(a, aanvullingen.get(a.id), gelezen.get(a.id), vandaag, grenzen))
           .sort((a, b) => Number(besloten(a.id)) - Number(besloten(b.id)) || opBeslisdatum(a, b)),
         emailNietVerstuurd: zonderEmail.filter((zaak) => teamVan.get(zaak.id) === id),
       }));

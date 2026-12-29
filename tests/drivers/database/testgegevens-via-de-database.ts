@@ -45,6 +45,7 @@ import {
   gemeenteVan,
   geplandeOndertekeningen,
   geplandeProducten,
+  gewijzigdeSignaalgrenzen,
   nieuweAanbieders,
   gemeenteVanTeam,
   idUitSpecificatie,
@@ -1060,6 +1061,25 @@ async function trekDeGeplandeVerdeelregelsIn(): Promise<void> {
   }
 }
 
+/**
+ * De signaalgrens van het onderzoek (R-077): wat gepland staat, gaat niet door, en vandaag geldt weer wat er vóór vandaag gold. Weghalen kan niet; het
+ * is een nieuwe rij. Zonder eerdere rij zijn het de 14 dagen uit `signaalgrens/domain/signaalgrens.ts`.
+ */
+async function zetDeSignaalgrensTerug(): Promise<void> {
+  for (const gemeente of gewijzigdeSignaalgrenzen) {
+    const vandaag = sql`${vandaagInNederland()}::date`;
+    await sql`with laatste as (select distinct on (geldt_van) * from signaalgrens where termijn = 'wmo-onderzoek' order by geldt_van, id desc),
+      eerder as (select coalesce(
+        (select dagen from laatste where geldt_van < ${vandaag} and dagen is not null order by geldt_van desc limit 1), 14) as dagen)
+      insert into signaalgrens (termijn, geldt_van, dagen)
+      select 'wmo-onderzoek', l.geldt_van, case when l.geldt_van = ${vandaag} then e.dagen end from laatste l, eerder e
+      where l.dagen is not null and (l.geldt_van > ${vandaag} or l.geldt_van = ${vandaag} and l.dagen <> e.dagen)`.execute(
+      alsBeheerder(gemeente),
+    );
+  }
+  gewijzigdeSignaalgrenzen.clear();
+}
+
 /** Wat dit scenario met het aanbod deed (R-075): wat gepland staat gaat niet door, en een aanbieder zonder product gaat weer weg. */
 async function herstelHetAanbod(): Promise<void> {
   for (const { gemeente, voorziening, dag } of geplandeProducten.splice(0)) {
@@ -1470,6 +1490,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       await ruimDeTeamsVanHetScenarioOp();
       await trekDeGeplandeOndertekeningenIn();
       await trekDeGeplandeVerdeelregelsIn();
+      await zetDeSignaalgrensTerug();
       await herstelHetAanbod();
       await herstelDeAanbieders();
     } finally {

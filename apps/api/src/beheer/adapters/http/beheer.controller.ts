@@ -40,6 +40,13 @@ import {
   type Verdeeloverzicht,
   type Verdeelstand,
 } from '../../application/verdeelregel-beheren.js';
+import {
+  type Signaalgrenzen,
+  SignaalgrenzenBeheren,
+  type Signaalgrensstand,
+} from '../../application/signaalgrenzen-beheren.js';
+import { TERMIJNEN, type Termijn } from '../../../signaalgrens/domain/signaalgrens.js';
+import type { Signaalgevolgen } from '../../domain/signaalgrens-wijzigen.js';
 import { VERDEELKEUZES, type Verdeelgevolgen } from '../../domain/verdeelregel-wijzigen.js';
 import type { Aanbodwijziging, Gevolgen } from '../../domain/aanbod-wijzigen.js';
 import { MEDEWERKER_ID } from '../../domain/beheer.js';
@@ -68,6 +75,9 @@ const aanbodIdSchema = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/);
 const tekstSchema = z.string().max(1000);
 const dagSchema = z.iso.date().transform(kalenderdatum);
 const verdeelwensSchema = z.object({ soort: z.enum(VERDEELKEUZES), ingangsdag: dagSchema }).strict();
+// Een heel aantal; of het tussen de laagste en de hoogste ligt, toetst de use case (422).
+const grenswensSchema = z.object({ dagen: z.int(), ingangsdag: dagSchema }).strict();
+const termijnSchema = z.enum(TERMIJNEN);
 // De laatste versie die de beheerder zag: anders overschrijft de een de ander.
 const versieSchema = z.int().min(0);
 const productvanSchema = z.discriminatedUnion('domein', [
@@ -98,6 +108,7 @@ const aanbodwijzigingSchema = z.discriminatedUnion('soort', [
   z.object({ soort: z.literal('geplande wijziging intrekken'), van: productvanSchema, ingangsdag: dagSchema }).strict(),
 ]) satisfies z.ZodType<Aanbodwijziging>;
 const leesDomein = (waarde: unknown): Domein => lees(domeinSchema, waarde, 'Onbekend domein');
+const leesTermijn = (waarde: unknown): Termijn => lees(termijnSchema, waarde, 'Onbekende termijn');
 
 function lees<T>(schema: z.ZodType<T>, waarde: unknown, melding = 'Ongeldig verzoek'): T {
   const uitkomst = schema.safeParse(waarde ?? {});
@@ -133,6 +144,7 @@ export class BeheerController {
     @Inject(OndertekeningBeheren) private readonly ondertekeningen: OndertekeningBeheren,
     @Inject(AanbodBeheren) private readonly aanbodbeheer: AanbodBeheren,
     @Inject(VerdeelregelBeheren) private readonly verdeelregels: VerdeelregelBeheren,
+    @Inject(SignaalgrenzenBeheren) private readonly grenzen: SignaalgrenzenBeheren,
   ) {}
 
   /** Hoe de gemeente is ingericht, alleen om te lezen (R-050, AUD-014). */
@@ -238,6 +250,49 @@ export class BeheerController {
     const id = lees(teamIdSchema, team, 'Ongeldig team-ID');
     const gepland = lees(ingangsdagSchema.extend({ versie: versieSchema }).strict(), body);
     return metHttpFout(() => this.verdeelregels.trekIn(gebruiker, id, gepland));
+  }
+
+  /** Vanaf hoeveel dagen een termijn op `let op` staat: nu, gepland en wat er veranderde (R-077). */
+  @Get('inrichting/signaalgrenzen')
+  signaalgrenzen(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Signaalgrenzen> {
+    return metHttpFout(() => this.grenzen.bekijken(gebruiker));
+  }
+
+  @Post('inrichting/signaalgrenzen/:termijn')
+  @HttpCode(200)
+  kiesSignaalgrens(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('termijn') termijn: unknown,
+    @Body() body: unknown,
+  ): Promise<Signaalgrensstand> {
+    const van = leesTermijn(termijn);
+    const keuze = lees(grenswensSchema.extend({ versie: versieSchema }).strict(), body);
+    return metHttpFout(() => this.grenzen.kies(gebruiker, van, keuze));
+  }
+
+  /** Hoeveel zaken er met deze grens op `let op` zouden staan, zonder haar vast te leggen. */
+  @Post('inrichting/signaalgrenzen/:termijn/gevolgen')
+  @HttpCode(200)
+  signaalgevolgen(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('termijn') termijn: unknown,
+    @Body() body: unknown,
+  ): Promise<Signaalgevolgen> {
+    const van = leesTermijn(termijn);
+    const wens = lees(grenswensSchema, body);
+    return metHttpFout(() => this.grenzen.gevolgen(gebruiker, van, wens));
+  }
+
+  @Post('inrichting/signaalgrenzen/:termijn/intrekken')
+  @HttpCode(200)
+  trekSignaalgrensIn(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('termijn') termijn: unknown,
+    @Body() body: unknown,
+  ): Promise<Signaalgrensstand> {
+    const van = leesTermijn(termijn);
+    const gepland = lees(ingangsdagSchema.extend({ versie: versieSchema }).strict(), body);
+    return metHttpFout(() => this.grenzen.trekIn(gebruiker, van, gepland));
   }
 
   @Get('teams')

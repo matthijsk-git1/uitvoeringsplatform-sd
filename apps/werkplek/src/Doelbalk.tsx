@@ -220,6 +220,17 @@ export const DOELEN = {
       'Dat je de verdeelregel en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
       'die de API weigert.',
   },
+  // Vanaf hoeveel dagen een termijn op `let op` staat (`/beheer/inrichting/signaalgrenzen`, R-077, ADR-0052): `raadplegen` en `geschiedenis raadplegen`
+  // per grens, `raadplegen` bij het nakijken, `toevoegen` bij elke wijziging, en `<handeling> geweigerd` of `bezet`.
+  beheerSignaalgrenzen: {
+    code: 'inrichting beheren',
+    uitleg:
+      'Je beheert vanaf hoeveel dagen een termijn op “Let op” staat (R-077). Je ziet ook welke collega dat het laatst ' +
+      'wijzigde, en geen meldingen of aanvragen, alleen hoeveel er zijn.',
+    audit:
+      'Dat je de signaalgrenzen en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
+      'die de API weigert.',
+  },
   // Besluit voorbereiden (W6), `/meldingen/:id/besluit`: `GET /meldingen/:id/beschikking`, het concept opslaan en
   // aanbieden schrijven `besluit voorbereiden` (beschikking-voorbereiden.ts), een aanvraag registreren ook
   // (aanvraag-registreren.ts); elk ook bij een weigering. Nagekeken op 2026-12-10. De grondslag volgt doel.ts: B-001

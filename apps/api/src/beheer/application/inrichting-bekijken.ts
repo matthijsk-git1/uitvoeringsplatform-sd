@@ -22,7 +22,8 @@ import type {
 
 // R-050 De inrichting bekijken (AUD-014; ADR-0035 en ADR-0051, aanvulling 2026-12-25). Alleen de rol `beheerder` met het doel
 // `inrichting beheren`; zonder die rol 403 zonder auditregel, zoals bij de teams. Alleen lezen: de ondertekening
-// wijzigt de beheerder in `ondertekening-beheren.ts` (R-074) het aanbod in `aanbod-beheren.ts` (R-075) en de verdeelregels in `verdeelregel-beheren.ts` (R-076), de rest doet de beheerrol van de database.
+// wijzigt de beheerder in `ondertekening-beheren.ts` (R-074), het aanbod in `aanbod-beheren.ts`
+// (R-075), de verdeelregels in `verdeelregel-beheren.ts` (R-076) en de signaalgrenzen in `signaalgrenzen-beheren.ts` (R-077); de rest doet de beheerrol van de database.
 // Elke keer kijken geeft een auditregel op de inrichting. Een verdeelregel op wijk noemt collega's, en geeft er daarom een op het team bij.
 
 const DOEL: Doel = 'inrichting beheren';
@@ -53,18 +54,21 @@ export const INRICHTING_VELDEN = {
     'bewaartermijnen',
     'inkomensbedragen',
     'verdeelregels',
+    'signaalgrenzen',
     'laatstGewijzigd',
   ],
   instelling: ['toets', 'voorbereiderMagVaststellen', 'ondertekening', 'meldenNamensAnder', 'gemeentecode'],
   inkomensbedrag: ['naam', 'niveau', 'eenheid', 'waarde', 'geldtVan', 'geldtTotEnMet', 'bron'],
   verdeelregel: ['team', 'soort', 'versie', 'wijken'],
   wijk: ['wijkcode', 'consulent'],
+  signaalgrens: ['termijn', 'dagen'],
 } as const satisfies {
   readonly inrichting: readonly (keyof Inrichting)[];
   readonly instelling: readonly (keyof Instelling)[];
   readonly inkomensbedrag: readonly (keyof Inkomensbedrag)[];
   readonly verdeelregel: readonly (keyof Inrichting['verdeelregels'][number])[];
   readonly wijk: readonly (keyof Wijkregel)[];
+  readonly signaalgrens: readonly (keyof Inrichting['signaalgrenzen'][number])[];
 };
 
 interface VanEenDomein {
@@ -109,6 +113,7 @@ export class InrichtingBekijken {
           versie,
           wijken: [...wijken].sort((a, b) => a.wijkcode.localeCompare(b.wijkcode, 'nl')),
         })),
+        signaalgrenzen: rijen.signaalgrenzen,
         laatstGewijzigd: laatsteWijzigingen(wijzigingen),
       };
     });

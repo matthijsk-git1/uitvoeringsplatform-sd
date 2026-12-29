@@ -32,11 +32,13 @@ describe('wanneer een onderdeel van de inrichting voor het laatst veranderde (R-
       { tabel: 'jeugdproduct', veld: null, tijdstip: op('2026-11-04') },
       { tabel: 'verdeelregel_wijk', veld: null, tijdstip: op('2026-11-08') },
       { tabel: 'verdeelregel', veld: null, tijdstip: op('2026-11-07') },
+      { tabel: 'signaalgrens', veld: null, tijdstip: op('2026-11-09') },
     ]);
-    expect([datums.producten, datums.verdeelregels, datums.aanbieders]).toEqual([
+    expect([datums.producten, datums.verdeelregels, datums.aanbieders, datums.signaalgrenzen]).toEqual([
       op('2026-11-04'),
       op('2026-11-08'),
       null,
+      op('2026-11-09'),
     ]);
   });
 });

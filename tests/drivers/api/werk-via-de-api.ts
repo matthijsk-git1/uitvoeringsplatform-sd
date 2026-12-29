@@ -55,6 +55,7 @@ import {
   gemeenteVan,
   geplandeOndertekeningen,
   geplandeProducten,
+  gewijzigdeSignaalgrenzen,
   nieuweAanbieders,
   idUitSpecificatie,
   isVanDitScenario,
@@ -795,6 +796,35 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     return beheeruitkomst(await this.#vraag(`${pad}/intrekken`, 'POST', gepland), `POST ${pad}/intrekken`);
   }
 
+  async #signaalgrensVanHetOnderzoek(): Promise<Signaalgrensstand> {
+    const antwoord = await this.#vraag(SIGNAALGRENZEN);
+    if (antwoord.status !== 200) throw new Error(`GET ${SIGNAALGRENZEN}: ${antwoord.status}`);
+    const { signaalgrenzen } = (await antwoord.json()) as { signaalgrenzen: Signaalgrensstand[] };
+    const grens = signaalgrenzen.find((g) => g.termijn === 'wmo-onderzoek');
+    if (grens === undefined) throw new Error('Geen signaalgrens van het onderzoek');
+    return grens;
+  }
+
+  async signaalgrensVanHetOnderzoek(overDagen: number): Promise<number | null> {
+    const { nu, gepland } = await this.#signaalgrensVanHetOnderzoek();
+    return overDagen === 0 ? nu : (gepland.find((g) => g.ingangsdag === dagInNederland(overDagen))?.dagen ?? null);
+  }
+
+  async wijzigSignaalgrensVanHetOnderzoek(dagen: number, overDagen: number): Promise<UitkomstBeheer> {
+    const pad = `${SIGNAALGRENZEN}/wmo-onderzoek`;
+    const { versie } = await this.#signaalgrensVanHetOnderzoek();
+    gewijzigdeSignaalgrenzen.add(gemeenteVan(this.#consulent));
+    const wens = { dagen, ingangsdag: dagInNederland(overDagen), versie };
+    return beheeruitkomst(await this.#vraag(pad, 'POST', wens), `POST ${pad}`);
+  }
+
+  async trekSignaalgrensVanHetOnderzoekIn(overDagen: number): Promise<UitkomstBeheer> {
+    const pad = `${SIGNAALGRENZEN}/wmo-onderzoek/intrekken`;
+    const { versie } = await this.#signaalgrensVanHetOnderzoek();
+    const gepland = { ingangsdag: dagInNederland(overDagen), versie };
+    return beheeruitkomst(await this.#vraag(pad, 'POST', gepland), `POST ${pad}`);
+  }
+
   async verdelingVanEigenTeam(team: string): Promise<Verdeelwoord> {
     const antwoord = await this.#vraag('/mijn-teams');
     if (antwoord.status !== 200) throw new Error(`GET /mijn-teams: ${antwoord.status}`);
@@ -1186,6 +1216,15 @@ const VERDEELWOORD: Readonly<Record<Verdeling, Verdeelwoord>> = {
 interface Verdeeloverzicht {
   nu: Verdeling;
   gepland: { ingangsdag: string; soort: Verdeling }[];
+  versie: number;
+}
+
+const SIGNAALGRENZEN = '/beheer/inrichting/signaalgrenzen';
+/** Wat deze driver ervan leest (`SIGNAALGRENS_VELDEN` in apps/api/src/beheer/application/signaalgrenzen-beheren.ts). */
+interface Signaalgrensstand {
+  termijn: string;
+  nu: number;
+  gepland: { ingangsdag: string; dagen: number }[];
   versie: number;
 }
 

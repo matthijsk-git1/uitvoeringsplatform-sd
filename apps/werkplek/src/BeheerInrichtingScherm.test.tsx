@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 describe('de inrichting van de gemeente', () => {
-  it('de kop, het doel en de link in de navigatie; de ondertekening, het aanbod en de verdeelregels zijn te wijzigen, op een eigen scherm (R-074 t/m R-076)', async () => {
+  it('de kop, het doel en de link in de navigatie; de ondertekening, het aanbod, de verdeelregels en de signaalgrenzen zijn te wijzigen, op een eigen scherm (R-074 t/m R-077)', async () => {
     open();
     expect(await screen.findByRole('heading', { level: 1, name: 'Inrichting van de gemeente' })).toBeTruthy();
     expect(screen.getByText('Doel: inrichting beheren.', { exact: false })).toBeTruthy();
@@ -48,6 +48,7 @@ describe('de inrichting van de gemeente', () => {
       // Voorzieningen, producten en aanbieders.
       ...Array<string>(3).fill('/beheer/inrichting/aanbod'),
       ...['anker', 'noord', 'oost'].map((team) => `/beheer/inrichting/verdeelregel/${team}`),
+      '/beheer/inrichting/signaalgrenzen',
     ]);
     expect(screen.getAllByRole('button').map((knop) => knop.textContent)).toEqual(['Uitloggen', 'Meer over dit doel']);
   });
@@ -131,6 +132,16 @@ describe('de inrichting van de gemeente', () => {
     expect(screen.getByRole('link', { name: 'Verdeelregel van Team Oost wijzigen' }).getAttribute('href')).toBe(
       '/beheer/inrichting/verdeelregel/oost',
     );
+  });
+
+  it('per termijn vanaf hoeveel dagen ze op "Let op" staat', async () => {
+    open();
+    expect(await rijen('Signaalgrenzen')).toEqual([
+      ['Onderzoek bij de Wmo', '21 dagen of minder'],
+      ['Beslissen bij de Wmo', '5 dagen of minder'],
+      ['Beslissen bij Jeugd', '14 dagen of minder'],
+      ['Beslissen bij Inkomen', '14 dagen of minder'],
+    ]);
   });
 
   it('per onderdeel wanneer het voor het laatst veranderde, in Nederlandse tijd', async () => {

@@ -1,3 +1,4 @@
+import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
 import { sql, type Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
 import type { Schema } from '../../../database/schema.js';
@@ -293,6 +294,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     draagkrachtperioden: (persoon) => leesDraagkrachtperioden(trx, persoon),
     voegDraagkrachtverbruikToe: (verbruik) => schrijfDraagkrachtverbruik(trx, verbruik),
     ondertekening: () => leesOndertekening(trx, 'inkomen'),
+    signaalgrenzen: () => leesSignaalgrenzen(trx),
     besluitstukken: (aanvraag, volgnummer) => leesBesluitstukken(trx, aanvraag, volgnummer),
     voegBesluitconceptToe: (concept) => schrijfBesluitconcept(trx, concept),
     voegInkomensaanbiedingToe: (aanbieding) => schrijfInkomensaanbieding(trx, aanbieding),

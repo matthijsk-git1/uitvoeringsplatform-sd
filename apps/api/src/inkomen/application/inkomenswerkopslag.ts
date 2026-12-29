@@ -1,3 +1,4 @@
+import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { Betalingopslag } from './betalingopslag.js';
 import type { Vernietigingslijstopslag } from './vernietigingslijstopslag.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
@@ -263,6 +264,8 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag, V
   voegDraagkrachtverbruikToe(verbruik: Vastgelegd & NieuwDraagkrachtverbruik): Promise<void>;
   /** Namens wie de gemeente over bijstand besluit. */
   ondertekening(): Promise<Ondertekening>;
+  /** Wat de gemeente over haar signaalgrenzen vastlegde (R-077 van wmo-melding), voor de termijnstatus. */
+  signaalgrenzen(): Promise<Signaalgrensrij[]>;
   besluitstukken(aanvraag: string, volgnummer: number): Promise<Besluitstukken>;
   voegBesluitconceptToe(concept: Vastgelegd & Besluitconcept): Promise<void>;
   /** Hoort bij een versie die er al staat. */

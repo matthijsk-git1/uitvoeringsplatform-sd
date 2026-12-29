@@ -5,6 +5,8 @@ import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { RolInTeam } from '../../autorisatie/domain/teamrollen.js';
 import type { Ondertekening, Ondertekeningsrij } from '../../ondertekening/domain/ondertekening.js';
 import { hoogsteVersie, type Regelversie } from '../../wmo-melding/domain/verdeelregel.js';
+import type { Signaalgrensrij, Termijn } from '../../signaalgrens/domain/signaalgrens.js';
+import type { LopendeZaken } from '../domain/signaalgrens-wijzigen.js';
 import type { Bezetting, Onverdeeld } from '../domain/verdeelregel-wijzigen.js';
 import type { AangebodenAantal, Aanbodstand } from '../domain/aanbod-wijzigen.js';
 import type {
@@ -30,6 +32,7 @@ export const legeInrichting = (): Inrichtingstand => ({
   bewaartermijnen: [],
   parameters: [],
   verdeelregels: [],
+  signaalgrenzen: [],
   wijzigingen: [],
 });
 
@@ -74,6 +77,9 @@ export interface Stand {
   bezetting: Record<string, Bezetting>;
   /** Per team wat er nu zonder consulent ligt. */
   onverdeeld: Record<string, Onverdeeld>;
+  /** Wat er over de signaalgrenzen is vastgelegd (R-077), en van hoeveel zaken een termijn loopt. */
+  signaalgrenzen: (Signaalgrensrij & { actor: string | null; tijdstip: Date })[];
+  lopend: Partial<Record<Termijn, LopendeZaken[]>>;
   /** Het aanbod (R-075), en wat de triggers erover vastleggen, de oudste eerst. */
   aanbod: { -readonly [K in keyof Aanbodstand]: Aanbodstand[K] };
   aanbodgeschiedenis: Aanbodwijzigingsrij[];
@@ -106,6 +112,8 @@ export const legeStand = (): Stand => ({
   verdeelregels: [],
   bezetting: {},
   onverdeeld: {},
+  signaalgrenzen: [],
+  lopend: {},
   aanbod: { aanbieders: [], voorzieningen: [], producten: [], jeugd: false },
   aanbodgeschiedenis: [],
   aangebodenProducten: [],
@@ -278,6 +286,25 @@ export class GeheugenBeheeropslag implements Beheertransacties {
           actor,
           tijdstip: this.nu(),
         });
+      },
+      vergrendelSignaalgrens: (termijn) => vergrendel(`signaalgrens:${termijn}`),
+      signaalgrenzen: async () => s.signaalgrenzen,
+      signaalgrenswijzigingen: async (termijn, hoogstens) =>
+        s.signaalgrenzen
+          .filter((g) => g.termijn === termijn)
+          .reverse()
+          .slice(0, hoogstens)
+          .map(({ actor, tijdstip, geldtVan, dagen }) => ({
+            tijdstip,
+            door: actor === null ? null : wie(actor),
+            soort: dagen === null ? 'ingetrokken' : 'vastgelegd',
+            dagen,
+            ingangsdag: geldtVan,
+          })),
+      lopendeZaken: async (termijn) => s.lopend[termijn] ?? [],
+      voegSignaalgrensToe: async (rij) => {
+        eis(`signaalgrens:${rij.termijn}`);
+        s.signaalgrenzen.push({ ...rij, volgnummer: s.signaalgrenzen.length + 1, actor, tijdstip: this.nu() });
       },
       vergrendelAanbod: () => vergrendel('aanbod'),
       aanbod: async () => s.aanbod,

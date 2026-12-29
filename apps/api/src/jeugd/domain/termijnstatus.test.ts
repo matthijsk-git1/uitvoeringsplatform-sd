@@ -6,7 +6,7 @@ import { lopendeTermijn } from './termijnstatus.js';
 // R-038 De termijnstatus van een aanvraag jeugdhulp (docs/context/jeugd/regels.md): dezelfde grenzen als R-002 van wmo-melding.
 
 const einddatum = kalenderdatum('2027-04-05');
-const op = (peildatum: string) => lopendeTermijn({ einddatum, loopt: true }, kalenderdatum(peildatum));
+const op = (peildatum: string) => lopendeTermijn({ einddatum, loopt: true }, kalenderdatum(peildatum), []);
 
 describe('lopendeTermijn (R-038)', () => {
   it('GC-253: de grenzen bij 15, 14, 1, 0 en -1 resterende dagen', () => {
@@ -27,7 +27,7 @@ describe('lopendeTermijn (R-038)', () => {
 
   it('loopt er geen termijn, of is de datum onbekend, dan is er geen termijnstatus', () => {
     const peildatum = kalenderdatum('2027-04-06');
-    expect(lopendeTermijn({ einddatum, loopt: false }, peildatum)).toBeNull();
-    expect(lopendeTermijn({ einddatum: null, loopt: true }, peildatum)).toBeNull();
+    expect(lopendeTermijn({ einddatum, loopt: false }, peildatum, [])).toBeNull();
+    expect(lopendeTermijn({ einddatum: null, loopt: true }, peildatum, [])).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ import { lopendeTermijn, termijnNu } from './termijnstatus.js';
 
 const einddatum = kalenderdatum('2027-04-05');
 const op = (peildatum: string, meer: { staatStil?: boolean; loopt?: boolean } = {}) =>
-  lopendeTermijn({ einddatum, staatStil: false, loopt: true, ...meer }, kalenderdatum(peildatum));
+  lopendeTermijn({ einddatum, staatStil: false, loopt: true, ...meer }, kalenderdatum(peildatum), []);
 
 describe('lopendeTermijn (R-061)', () => {
   it('V-I30: de grenzen bij 15, 14, 1, 0 en -1 resterende dagen', () => {
@@ -32,8 +32,8 @@ describe('lopendeTermijn (R-061)', () => {
   it('is het besluit bekendgemaakt terwijl de gemeente nog op stukken wachtte, dan staat er niets meer stil', () => {
     const beslissing = { einddatum, uitleg: 'synthetisch', staatStil: true };
     const vandaag = kalenderdatum('2027-03-22');
-    expect(termijnNu(beslissing, true, vandaag)).toEqual({ beslissing, termijn: null });
-    expect(termijnNu(beslissing, false, vandaag)).toEqual({
+    expect(termijnNu(beslissing, true, vandaag, [])).toEqual({ beslissing, termijn: null });
+    expect(termijnNu(beslissing, false, vandaag, [])).toEqual({
       beslissing: { ...beslissing, staatStil: false },
       termijn: null,
     });

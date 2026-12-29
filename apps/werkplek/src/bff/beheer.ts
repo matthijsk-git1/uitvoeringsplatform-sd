@@ -108,7 +108,7 @@ export type Wijziging =
   | { soort: 'niet nagekeken' };
 
 /** Verstuurt een wijziging van de beheerder. */
-export const stuur = (methode: 'POST' | 'PUT', pad: string, lichaam: unknown): Promise<Response> =>
+const stuur = (methode: 'POST' | 'PUT', pad: string, lichaam: unknown): Promise<Response> =>
   haal(pad, {
     method: methode,
     headers: { ...CSRF, 'Content-Type': 'application/json' },
@@ -116,7 +116,7 @@ export const stuur = (methode: 'POST' | 'PUT', pad: string, lichaam: unknown): P
   });
 
 /** Wat het antwoord van de API betekent. */
-export async function uitkomstVan(antwoord: Response): Promise<Wijziging> {
+async function uitkomstVan(antwoord: Response): Promise<Wijziging> {
   if (antwoord.ok) return { soort: 'gelukt' };
   switch (antwoord.status) {
     case 400:
@@ -143,6 +143,22 @@ export async function wijzig(methode: 'POST' | 'PUT', pad: string, lichaam: unkn
     return await uitkomstVan(await stuur(methode, pad, lichaam));
   } catch {
     return { soort: 'onzeker' };
+  }
+}
+
+/** Wat een wijziging nu zou doen (`…/gevolgen`). De API legt niets vast, en weigert al wat niet kan; er is dus nooit twijfel of er iets veranderde. */
+export async function kijkNa<T>(
+  pad: string,
+  wens: unknown,
+  schema: z.ZodType<T>,
+): Promise<{ soort: 'gelukt'; gevolgen: T } | Exclude<Wijziging, { soort: 'gelukt' }>> {
+  try {
+    const antwoord = await stuur('POST', pad, wens);
+    const uitkomst = await uitkomstVan(antwoord);
+    if (uitkomst.soort === 'gelukt') return { soort: 'gelukt', gevolgen: await json(antwoord, schema) };
+    return uitkomst.soort === 'onzeker' ? { soort: 'niet nagekeken' } : uitkomst;
+  } catch {
+    return { soort: 'niet nagekeken' };
   }
 }
 

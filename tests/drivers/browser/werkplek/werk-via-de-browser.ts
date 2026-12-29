@@ -44,7 +44,7 @@ import {
   WerkMetHetPlatform,
   type Werkvoorraadregel,
 } from '../../../dsl/poorten.ts';
-import { gemeenteVan } from '../../context.ts';
+import { gemeenteVan, gewijzigdeSignaalgrenzen } from '../../context.ts';
 import * as afgerondscherm from './afgerond.ts';
 import * as afwezigheidscherm from './afwezigheid.ts';
 import * as beheerscherm from './beheer.ts';
@@ -308,6 +308,19 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   trekVerdelingIn(team: string, overDagen: number): Promise<UitkomstBeheer> {
     return inrichtingscherm.trekVerdelingIn(this.#ingelogd, team, overDagen);
+  }
+
+  signaalgrensVanHetOnderzoek(overDagen: number): Promise<number | null> {
+    return inrichtingscherm.signaalgrensVanHetOnderzoek(this.#ingelogd, overDagen);
+  }
+
+  wijzigSignaalgrensVanHetOnderzoek(dagen: number, overDagen: number): Promise<UitkomstBeheer> {
+    gewijzigdeSignaalgrenzen.add(gemeenteVan(this.#consulent));
+    return inrichtingscherm.wijzigSignaalgrensVanHetOnderzoek(this.#ingelogd, dagen, overDagen);
+  }
+
+  trekSignaalgrensVanHetOnderzoekIn(overDagen: number): Promise<UitkomstBeheer> {
+    return inrichtingscherm.trekSignaalgrensVanHetOnderzoekIn(this.#ingelogd, overDagen);
   }
 
   verdelingVanEigenTeam(team: string): Promise<Verdeelwoord> {

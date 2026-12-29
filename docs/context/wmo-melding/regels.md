@@ -86,7 +86,7 @@ Code verwijst naar het regel-ID.
     de werkvoorraad zolang de status `afgerond` niet bestaat [P] (besluit 9, Matthijs 2026-12-05; GC-124)
 - Dat de resterende dagen kalenderdagen zijn, staat er niet letterlijk; het volgt uit R-001
   [A].
-- De grenzen zijn een voorstel en worden later per gemeente configureerbaar binnen kaders.
+- De 14 dagen gelden als de gemeente niets instelde. De beheerder kan een ander getal kiezen (R-077).
 - Golden cases: GC-004 tot en met GC-008, en GC-010; GC-124
 - Code: `apps/api/src/wmo-melding/domain/termijnstatus.ts`; de regel per melding in `werkvoorraad-regel.ts`. Met een
   aanvraag loopt de beslistermijn en geldt R-027 (`docs/context/wmo-aanvraag/regels.md`)
@@ -191,7 +191,7 @@ Code verwijst naar het regel-ID.
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
       (R-015), `persoonlijk plan indienen` (R-020), `aanvraag doen` (R-025), van Jeugd `jeugdhulp aanvragen` en
       `jeugd zaak volgen` (R-037 en R-039 van jeugd; ADR-0042, optie 3A), en van Inkomen `bijstand aanvragen` en `bijstand zaak volgen` (R-060 en R-072 van inkomen)
-    - beheerder: `toegang inrichten` (R-023) en `inrichting beheren` (kiezen welk team nieuwe zaken krijgt, R-023; AUD-017; de inrichting bekijken, R-050; AUD-014; en wijzigen wie er ondertekent, R-074; welke aanbieder welke hulp levert, R-075; en hoe een team verdeelt, R-076)
+    - beheerder: `toegang inrichten` (R-023) en `inrichting beheren` (kiezen welk team nieuwe zaken krijgt, R-023; AUD-017; de inrichting bekijken, R-050; AUD-014; en wijzigen wie er ondertekent, R-074; welke aanbieder welke hulp levert, R-075; hoe een team verdeelt, R-076; en de signaalgrenzen, R-077)
     - systeemactor: `persoon koppelen`, `werk verdelen` (R-009), `kennisgeving sturen` (R-021) en `levering door aanbieder` (R-031 van wmo-aanvraag; ADR-0038, optie 1A), van Jeugd `jeugdhulp laten leveren` (R-044 van jeugd; ADR-0044), en van Inkomen `berekeningen narekenen` (R-067 van inkomen; ADR-0048) en `bijstand betalen` (R-069 van inkomen; ADR-0049)
     - beheerrol: `toegang inrichten`, `inrichting beheren` (R-050), `gegevens veiligstellen`, `bewaartermijn bewaken` (vernietigen als beheercommando, R-036 van archief; ADR-0041, optie 6A) en `bewaartermijn inkomen bewaken` (hetzelfde commando, R-073 van inkomen)
 
@@ -1318,3 +1318,41 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Code: migratie `0120-verdeelregel-met-ingangsdag.ts`; `apps/api/src/wmo-melding/domain/verdeelregel.ts` (wat er op een dag geldt);
   `apps/api/src/beheer/domain/verdeelregel-wijzigen.ts` en `application/verdeelregel-beheren.ts`; `domain/inrichtingsbestand.ts` in dezelfde map voor het commando;
   `apps/werkplek/src/BeheerVerdeelregelScherm.tsx` (`/beheer/inrichting/verdeelregel/<team>`).
+
+## R-077 De beheerder kiest vanaf hoeveel dagen een termijn op "let op" staat (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0052, aanvulling 2026-12-29, deel 2; akkoord van Matthijs op 2026-12-28; AUD-072). De wettelijke termijnen zelf staan in R-001,
+  R-026, R-038 van jeugd en R-061 van inkomen; die wijzigt de gemeente niet. Doel: `inrichting beheren` (R-005).
+- Geldig: vanaf 2026-12-29; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Een signaalgrens zegt vanaf hoeveel resterende dagen een termijn `let op` toont in plaats van `ruim`. De termijn, de volgorde van de lijst en de statussen
+    `vandaag` en `verstreken` veranderen er niet door.
+  - Er zijn vier signaalgrenzen, elk met een laagste en een hoogste aantal dagen [P]:
+
+    | Termijn | Zonder instelling | Laagste | Hoogste |
+    |---|---|---|---|
+    | `wmo-onderzoek` (R-002) | 14 | 7 | 28 |
+    | `wmo-beslissen` (R-027) | 5 | 3 | 10 |
+    | `jeugd-beslissen` (R-038 van jeugd) | 14 | 7 | 28 |
+    | `inkomen-beslissen` (R-061 van inkomen) | 14 | 7 | 28 |
+
+  - Buiten die grenzen weigert het systeem (`dagen buiten de grenzen`). Zo kan niemand het signaal uitzetten, en toont niet elke zaak vanaf de eerste dag `let op`.
+  - Elke wijziging heeft een ingangsdag: vandaag of later, in Nederlandse tijd (`dag in het verleden`). Voor dezelfde ingangsdag telt wat het laatst is vastgelegd.
+    Een lijst rekent met de grens die op haar peildatum geldt (GC-272).
+  - Wat nog moet ingaan, kan de beheerder intrekken (`geen geplande wijziging`). Een wijziging die niets verandert op haar ingangsdag, weigert het systeem
+    (`niets veranderd`). Wijzigde een ander deze grens intussen, dan ook (`intussen gewijzigd`), en laat het scherm de nieuwe stand zien.
+  - **Vooraf ziet de beheerder** hoeveel zaken er lopen, hoeveel daarvan vandaag op `let op` staan met de grens van nu, en hoeveel dat er met de nieuwe zouden zijn.
+    Alleen aantallen, geen zaken. Een zaak van bijzondere bijstand die op stukken wacht, telt niet mee: daar staat de termijn stil.
+  - De beheerder ziet per termijn de laatste twintig wijzigingen: wie, wanneer, de ingangsdag en het aantal dagen (GC-273).
+  - Een wijziging werkt direct, zonder goedkeuring van een tweede persoon.
+  - Van een domein dat uit staat, is er geen signaalgrens te zien of te wijzigen: 404.
+  - Elke wijziging staat in de geschiedenis van de inrichting en in de audit (R-050). Kijken geeft de auditregels `raadplegen` en `geschiedenis raadplegen` op de
+    signaalgrenzen. Een weigering heet `signaalgrens wijzigen geweigerd` of `geplande signaalgrens intrekken geweigerd`.
+  - Het commando `inrichten` vult een signaalgrens alleen als de gemeente er nog nooit een instelde. Koos de gemeente iets anders dan het bestand, dan blijft dat staan en
+    komt het verschil in het verslag. Alleen met de vlag voor een noodgeval wijzigt het commando het toch, vanaf vandaag (GC-274).
+- Open vragen:
+  - [Q] Passen de laagste en hoogste aantallen bij hoe consulenten en teamleiders werken? Er is geen bron voor; het kan mee in de toets met consulenten.
+- Golden cases: GC-272, GC-273 en GC-274. De specificatie: `tests/specificaties/inrichting.feature`.
+- Code: migratie `0121-signaalgrens.ts`; `apps/api/src/signaalgrens/domain/signaalgrens.ts` (wat er op een dag geldt);
+  `apps/api/src/beheer/domain/signaalgrens-wijzigen.ts` en `application/signaalgrenzen-beheren.ts`; `domain/inrichtingsbestand.ts` in dezelfde map voor het commando;
+  `apps/werkplek/src/BeheerSignaalgrenzenScherm.tsx` (`/beheer/inrichting/signaalgrenzen`).

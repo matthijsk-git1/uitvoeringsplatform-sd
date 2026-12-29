@@ -4,7 +4,7 @@ import { bepaalOnderzoekstermijn } from './onderzoekstermijn.js';
 import { bepaalTermijnstatus } from './termijnstatus.js';
 
 const status = (meldingsdatum: string, peildatum: string) =>
-  bepaalTermijnstatus(bepaalOnderzoekstermijn(kalenderdatum(meldingsdatum)).einddatum, kalenderdatum(peildatum));
+  bepaalTermijnstatus(bepaalOnderzoekstermijn(kalenderdatum(meldingsdatum)).einddatum, kalenderdatum(peildatum), 14);
 
 // M-14 (7 oktober 2026) eindigt op woensdag 18 november 2026.
 describe('R-002 termijnstatus', () => {
@@ -43,7 +43,7 @@ describe('R-002 termijnstatus', () => {
     const verstrekt = kalenderdatum('2026-11-09');
 
     it('na het verstrekken: onderzoek uitgevoerd, zonder resterende dagen, ook na het einde', () => {
-      expect(bepaalTermijnstatus(einde, kalenderdatum('2026-11-16'), verstrekt)).toEqual({
+      expect(bepaalTermijnstatus(einde, kalenderdatum('2026-11-16'), 14, verstrekt)).toEqual({
         regel: 'R-002',
         status: 'onderzoek uitgevoerd',
         resterendeDagen: null,
@@ -51,11 +51,13 @@ describe('R-002 termijnstatus', () => {
     });
 
     it('op de dag van het verstrekken telt het al', () => {
-      expect(bepaalTermijnstatus(einde, kalenderdatum('2026-11-09'), verstrekt).status).toBe('onderzoek uitgevoerd');
+      expect(bepaalTermijnstatus(einde, kalenderdatum('2026-11-09'), 14, verstrekt).status).toBe(
+        'onderzoek uitgevoerd',
+      );
     });
 
     it('vóór de dag van het verstrekken (peildatum in het verleden): de gewone status', () => {
-      expect(bepaalTermijnstatus(einde, kalenderdatum('2026-11-06'), verstrekt)).toEqual({
+      expect(bepaalTermijnstatus(einde, kalenderdatum('2026-11-06'), 14, verstrekt)).toEqual({
         regel: 'R-002',
         status: 'let op',
         resterendeDagen: 3,
@@ -63,7 +65,7 @@ describe('R-002 termijnstatus', () => {
     });
 
     it('nog niet verstrekt: de gewone status', () => {
-      expect(bepaalTermijnstatus(einde, kalenderdatum('2026-11-16'), null).status).toBe('verstreken');
+      expect(bepaalTermijnstatus(einde, kalenderdatum('2026-11-16'), 14, null).status).toBe('verstreken');
     });
   });
 });

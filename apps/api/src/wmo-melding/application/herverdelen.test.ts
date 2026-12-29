@@ -92,6 +92,7 @@ function inzienOp(
     }));
   return new MeldingInzien(
     {
+      signaalgrenzen: async () => [],
       toegewezenAan: async (_g, consulent) => gelezen().filter((m) => m.toegewezenAan === consulent),
       haal: async (_g, id) => gelezen().find((m) => m.id === id),
       bijTeams: async (_g, teams) => gelezen().filter((m) => teams.includes(m.team)),

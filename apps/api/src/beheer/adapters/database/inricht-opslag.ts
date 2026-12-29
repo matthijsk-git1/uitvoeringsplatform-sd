@@ -8,6 +8,7 @@ import { perTeam, regelversies } from '../../../wmo-melding/adapters/database/ve
 import { geldendeVersie, hoogsteVersie } from '../../../wmo-melding/domain/verdeelregel.js';
 import { DOMEINEN } from '../../../autorisatie/domain/doelomschrijving.js';
 import { ondertekeningsrijen } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
+import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
 import { leesParameters } from '../../../inkomen/adapters/database/parameters.js';
 import type { Inrichtopslag, Inrichttransactie } from '../../application/inrichten.js';
 import {
@@ -75,6 +76,7 @@ async function stand(trx: Transaction<Schema>, vandaag: Kalenderdatum): Promise<
     ],
     verdeelregels: await geldendeVerdeelregels(trx, vandaag),
     parameters: await leesParameters(trx),
+    signaalgrenzen: await leesSignaalgrenzen(trx),
     ondertekeningen,
   };
 }
@@ -103,9 +105,14 @@ export class InrichtOpslag implements Inrichtopslag {
         if (alleenLezen) await sql`set transaction isolation level repeatable read, read only`.execute(trx);
         // Wie leest gaat door; een beheerder die tegelijk een team wijzigt, wacht tot dit klaar is.
         else {
-          const tabellen = [...TABELLEN, 'verdeelregel', 'verdeelregel_wijk', 'parameter', 'ondertekening'].map((t) =>
-            sql.table(t),
-          );
+          const tabellen = [
+            ...TABELLEN,
+            'verdeelregel',
+            'verdeelregel_wijk',
+            'parameter',
+            'ondertekening',
+            'signaalgrens',
+          ].map((t) => sql.table(t));
           await sql`lock table ${sql.join(tabellen)} in share row exclusive mode`.execute(trx);
         }
         return werk({

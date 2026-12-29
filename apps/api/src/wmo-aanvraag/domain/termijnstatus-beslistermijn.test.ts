@@ -13,7 +13,7 @@ describe('R-027 termijnstatus van de beslistermijn', () => {
     ['2027-02-22', 'vandaag', 0],
     ['2027-02-23', 'verstreken', -1],
   ] as const)('GC-141: op peildatum %s is de status %s (%i dagen resterend)', (peildatum, status, resterendeDagen) => {
-    expect(bepaalTermijnstatusBeslistermijn(einde, kalenderdatum(peildatum))).toEqual({
+    expect(bepaalTermijnstatusBeslistermijn(einde, kalenderdatum(peildatum), 5)).toEqual({
       regel: 'R-027',
       status,
       resterendeDagen,
@@ -21,7 +21,7 @@ describe('R-027 termijnstatus van de beslistermijn', () => {
   });
 
   it('op de dag na de aanvraag is er 13 dagen ruim (GC-142)', () => {
-    expect(bepaalTermijnstatusBeslistermijn(einde, kalenderdatum('2027-02-09'))).toEqual({
+    expect(bepaalTermijnstatusBeslistermijn(einde, kalenderdatum('2027-02-09'), 5)).toEqual({
       regel: 'R-027',
       status: 'ruim',
       resterendeDagen: 13,
@@ -29,6 +29,6 @@ describe('R-027 termijnstatus van de beslistermijn', () => {
   });
 
   it('de dag na het einde blijft de termijn verstreken, ook lang daarna (GC-152)', () => {
-    expect(bepaalTermijnstatusBeslistermijn(einde, kalenderdatum('2027-04-01')).status).toBe('verstreken');
+    expect(bepaalTermijnstatusBeslistermijn(einde, kalenderdatum('2027-04-01'), 5).status).toBe('verstreken');
   });
 });

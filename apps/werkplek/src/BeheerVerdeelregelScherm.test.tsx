@@ -263,4 +263,15 @@ describe('een geplande keuze intrekken', () => {
     expect(posts(`${NOORD}/intrekken`)).toEqual([{ ingangsdag: '2027-01-01', versie: 5 }]);
     expect(screen.queryByRole('region', { name: 'Gepland' })).toBeNull();
   });
+
+  it('trok een collega haar al in (409), dan staat dat er, ook al is er niets meer gepland', async () => {
+    bff.routes[`POST ${NOORD}/intrekken`] = geweigerd(409, 'intussen gewijzigd');
+    open();
+    await kaart('Gepland');
+    klik('Wijziging van 1 januari 2027 intrekken');
+    metStand({ gepland: [], versie: 6 });
+    klik('Ja, intrekken');
+    expect((await screen.findByRole('alert')).textContent).toContain('Een collega wijzigde dit intussen.');
+    expect(screen.queryByRole('button', { name: 'Ja, intrekken' })).toBeNull();
+  });
 });

@@ -3,13 +3,16 @@
 # Aangevuld door Claude Code, 2026-12-28: wijzigen wie een besluit ondertekent (R-074, ADR-0052).
 # Aangevuld door Claude Code, 2026-12-28: beheren welke aanbieder welke hulp levert (R-075, ADR-0052, tweede aanvulling).
 # Aangevuld door Claude Code, 2026-12-29: kiezen hoe een team nieuwe meldingen verdeelt (R-076, ADR-0052, aanvulling 2026-12-29).
-# Bron: docs/context/wmo-melding/regels.md (R-005, R-050, R-074, R-075, R-076); ADR-0035 en ADR-0051, aanvullingen 2026-12-25; ADR-0052; besluiten van
+# Aangevuld door Claude Code, 2026-12-29: kiezen vanaf hoeveel dagen een termijn op "let op" staat (R-077, ADR-0052, aanvulling 2026-12-29, deel 2).
+# Bron: docs/context/wmo-melding/regels.md (R-005, R-050, R-074, R-075, R-076, R-077); ADR-0035 en ADR-0051, aanvullingen 2026-12-25; ADR-0052; besluiten van
 #   Matthijs, 2026-12-24 (AUD-014) en 2026-12-28. Eigen productregel [P], geen wettelijke regel.
 #   De code: apps/api/src/beheer/ (domain/inrichting.ts, application/inrichting-bekijken.ts), de route GET /beheer/inrichting,
 #   en het scherm apps/werkplek/src/BeheerInrichtingScherm.tsx (/beheer/inrichting). De ondertekening: domain/ondertekening-wijzigen.ts,
 #   application/ondertekening-beheren.ts en BeheerOndertekeningScherm.tsx (/beheer/inrichting/ondertekening/wmo). Het aanbod:
 #   domain/aanbod-wijzigen.ts, application/aanbod-beheren.ts en BeheerAanbodScherm.tsx (/beheer/inrichting/aanbod). De verdeelregel:
 #   domain/verdeelregel-wijzigen.ts, application/verdeelregel-beheren.ts en BeheerVerdeelregelScherm.tsx (/beheer/inrichting/verdeelregel/<team>).
+#   De signaalgrenzen: domain/signaalgrens-wijzigen.ts, application/signaalgrenzen-beheren.ts en BeheerSignaalgrenzenScherm.tsx
+#   (/beheer/inrichting/signaalgrenzen).
 # Een wijziging in deze scenario's gaat pas over een maand in, en wordt na afloop ingetrokken: een andere ondertekening van vandaag laat de
 #   aangeboden besluiten van andere scenario's vervallen. Wat er op de ingangsdag gebeurt: GC-257 en ondertekening.test.ts.
 # De scenario's kijken alleen naar de toets en de ondertekening van de Wmo. Die staan vast in de testgegevens (migratie 0029):
@@ -18,7 +21,8 @@
 
 Functionaliteit: De inrichting van de gemeente bekijken en beheren
   Als beheerder van een gemeente wil ik zien hoe mijn gemeente is ingericht en zelf wijzigen wie een besluit ondertekent, welke
-  aanbieder welke hulp levert en hoe een team nieuwe meldingen verdeelt, zodat het platform de afspraken van mijn gemeente volgt.
+  aanbieder welke hulp levert, hoe een team nieuwe meldingen verdeelt en wanneer een termijn op "let op" staat, zodat het platform de
+  afspraken van mijn gemeente volgt.
 
   Achtergrond:
     Gegeven gemeente "Vlietdorp" en gemeente "Heuvelstad"
@@ -123,3 +127,33 @@ Functionaliteit: De inrichting van de gemeente bekijken en beheren
     En "Tara" is teamleider van "Team Noord"
     Als "Bram" vastlegt dat "Team Noord" vanaf vandaag op aantal zaken verdeelt
     Dan ziet teamleider "Tara" dat "Team Noord" op aantal zaken verdeelt
+
+  # R-077, R-002; GC-272. De signaalgrens geldt voor de hele gemeente: na het scenario geldt weer wat er gold. API en browser.
+  Scenario: Een melding staat eerder op "let op" zodra de beheerder dat kiest
+    Gegeven consulent "Fatima" werkt voor gemeente "Vlietdorp"
+    En melding "M-1" van 22 dagen geleden is toegewezen aan "Fatima"
+    Als "Fatima" haar werkvoorraad bekijkt
+    Dan heeft melding "M-1" de termijnstatus "ruim"
+    Als "Bram" vastlegt dat het onderzoek vanaf vandaag bij 28 dagen op "let op" staat
+    En "Fatima" haar werkvoorraad bekijkt
+    Dan heeft melding "M-1" de termijnstatus "let op"
+
+  # R-077, R-005; GC-273. API en browser.
+  Scenario: Een beheerder legt vast dat het onderzoek over een maand eerder op "let op" staat
+    Als "Bram" vastlegt dat het onderzoek over 30 dagen bij 21 dagen op "let op" staat
+    Dan ziet "Bram" dat het onderzoek nu nog bij 14 dagen op "let op" staat
+    En ziet "Bram" dat het onderzoek over 30 dagen bij 21 dagen op "let op" staat
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Bram" de signaalgrens heeft vastgelegd, met doel "inrichting beheren"
+
+  # R-077; GC-273. API en browser.
+  Scenario: Een beheerder trekt een nieuwe signaalgrens in voordat ze ingaat
+    Gegeven "Bram" heeft vastgelegd dat het onderzoek over 30 dagen bij 21 dagen op "let op" staat
+    Als "Bram" de nieuwe signaalgrens van over 30 dagen intrekt
+    Dan ziet "Bram" dat er over 30 dagen niets verandert aan de signaalgrens van het onderzoek
+    En ziet "Bram" dat het onderzoek nu nog bij 14 dagen op "let op" staat
+
+  # R-077, R-005; GC-273. API en browser.
+  Scenario: Een andere signaalgrens gaat nooit in het verleden in
+    Als "Bram" probeert vast te leggen dat het onderzoek vanaf gisteren bij 21 dagen op "let op" staat
+    Dan wordt dat geweigerd, omdat een wijziging op zijn vroegst vandaag ingaat
+    En staat de geweigerde poging in de audittrail van gemeente "Vlietdorp"

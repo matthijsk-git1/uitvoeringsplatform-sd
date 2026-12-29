@@ -20,7 +20,7 @@ const M1: MeldingGegevens = {
   status: 'in behandeling',
   team: 'T-V1',
 };
-const GEEN = { eersteVerstrekking: null, aanvraagdatum: null };
+const GEEN = { eersteVerstrekking: null, aanvraagdatum: null, signaalgrenzen: [] };
 
 describe('de kop van de zaak', () => {
   it('neemt status, termijn, termijnstatus en resterende dagen over uit de werkvoorraadregel, en niets anders', () => {
@@ -28,7 +28,7 @@ describe('de kop van de zaak', () => {
     const kop = zaakkopVan(M1, GEEN, peildatum);
 
     expect(Object.keys(kop)).toEqual(ZAAKKOP_VELDEN);
-    expect(regelVoor({ ...M1, ...GEEN }, peildatum)).toMatchObject(kop);
+    expect(regelVoor({ ...M1, ...GEEN }, peildatum, [])).toMatchObject(kop);
     expect(kop).toMatchObject({ status: 'in behandeling', termijn: 'onderzoekstermijn' });
   });
 
@@ -40,11 +40,11 @@ describe('de kop van de zaak', () => {
       'beslistermijn',
     ],
   ] as const)('%s', (_, feiten, termijn) => {
-    expect(zaakkopVan(M1, feiten, kalenderdatum('2026-11-05')).termijn).toBe(termijn);
+    expect(zaakkopVan(M1, { ...feiten, signaalgrenzen: [] }, kalenderdatum('2026-11-05')).termijn).toBe(termijn);
   });
 
   it('na het verstrekken van het verslag is het onderzoek uitgevoerd', () => {
-    const feiten = { eersteVerstrekking: '2026-11-02T09:00:00.000Z', aanvraagdatum: null };
+    const feiten = { eersteVerstrekking: '2026-11-02T09:00:00.000Z', aanvraagdatum: null, signaalgrenzen: [] };
     expect(zaakkopVan(M1, feiten, kalenderdatum('2026-12-01')).termijnstatus).toBe('onderzoek uitgevoerd');
   });
 });

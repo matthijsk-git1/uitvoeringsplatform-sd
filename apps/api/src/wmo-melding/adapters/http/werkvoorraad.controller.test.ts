@@ -73,6 +73,7 @@ describe('werkvoorraad: zonder rol consulent 403 zonder auditregel (B1)', () => 
     const audit: unknown[] = [];
     const werkvoorraad = new WerkvoorraadBekijken(
       {
+        signaalgrenzen: async () => [],
         toegewezenAan: async (_gemeente, consulent) => {
           gelezen.push(consulent);
           return [];

@@ -1,6 +1,7 @@
 import type { TermijnstatusBeslistermijn } from '../../wmo-aanvraag/domain/termijnstatus-beslistermijn.js';
 import { binnenDeTabel, BuitenFeestdagentabel, uitlegBuitenDeTabel } from '../../kalender/domain/feestdagen.js';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import { bepaalLopendeTermijn, looptBeslistermijn, type NaamLopendeTermijn } from '../domain/lopende-termijn.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
@@ -54,7 +55,11 @@ export function eindeOnderzoekstermijn(meldingsdatum: Kalenderdatum): Kalenderda
   );
 }
 
-export function regelVoor(melding: MeldingGegevens, peildatum: Kalenderdatum): WerkvoorraadRegel {
+export function regelVoor(
+  melding: MeldingGegevens,
+  peildatum: Kalenderdatum,
+  grenzen: readonly Signaalgrensrij[],
+): WerkvoorraadRegel {
   const meldingsdatum = kalenderdatum(melding.meldingsdatum);
   // R-013: de dag van de eerste verstrekking in Nederlandse tijd, zoals de meldingsdatum (besluit B4).
   const onderzoekUitgevoerdOp =
@@ -71,7 +76,7 @@ export function regelVoor(melding: MeldingGegevens, peildatum: Kalenderdatum): W
   };
   const vast = { id: melding.id, zaaknummer: melding.zaaknummer, meldingsdatum, status: melding.status };
   try {
-    const lopend = bepaalLopendeTermijn(termijnen, peildatum);
+    const lopend = bepaalLopendeTermijn(termijnen, peildatum, grenzen);
     return {
       ...vast,
       termijn: lopend.termijn,

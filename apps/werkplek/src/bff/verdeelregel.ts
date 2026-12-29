@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { haal } from '../sessie';
 import { json } from './basis';
-import { stuur, uitkomstVan, wieSchema, type Wijziging, wijzig } from './beheer';
+import { kijkNa, wieSchema, wijzig } from './beheer';
 import { verdeelsoortSchema } from './verdeelsoort';
 
 // Hoe een team van de Wmo nieuwe meldingen verdeelt, met een ingangsdag (`/api/beheer/inrichting/verdeelregel/:team`; R-076, ADR-0052). Alleen met
@@ -40,7 +40,6 @@ export const verdeeloverzichtSchema = z
   })
   .strict();
 export type Verdeeloverzicht = z.infer<typeof verdeeloverzichtSchema>;
-export type GeplandeVerdeling = Verdeeloverzicht['gepland'][number];
 export type Verdeelwijziging = Verdeeloverzicht['wijzigingen'][number];
 
 export const verdeelgevolgenSchema = z
@@ -67,19 +66,8 @@ export async function haalVerdeelregel(team: string): Promise<Verdeeloverzicht> 
 }
 
 /** Wat de keuze zou doen met de meldingen die er nu liggen. De API legt niets vast, en weigert al wat niet kan. */
-export async function kijkVerdelingNa(
-  team: string,
-  wens: Verdeelwens,
-): Promise<{ soort: 'gelukt'; gevolgen: Verdeelgevolgen } | Exclude<Wijziging, { soort: 'gelukt' }>> {
-  try {
-    const antwoord = await stuur('POST', `${pad(team)}/gevolgen`, wens);
-    const uitkomst = await uitkomstVan(antwoord);
-    if (uitkomst.soort === 'gelukt') return { soort: 'gelukt', gevolgen: await json(antwoord, verdeelgevolgenSchema) };
-    return uitkomst.soort === 'onzeker' ? { soort: 'niet nagekeken' } : uitkomst;
-  } catch {
-    return { soort: 'niet nagekeken' };
-  }
-}
+export const kijkVerdelingNa = (team: string, wens: Verdeelwens) =>
+  kijkNa(`${pad(team)}/gevolgen`, wens, verdeelgevolgenSchema);
 
 export const kiesVerdeling = (team: string, wens: Verdeelwens, versie: number) =>
   wijzig('POST', pad(team), { ...wens, versie });

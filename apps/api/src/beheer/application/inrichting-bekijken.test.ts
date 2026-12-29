@@ -83,6 +83,10 @@ describe('de inrichting bekijken (R-050)', () => {
         },
         { team: { id: 'anker', naam: 'Anker' }, soort: 'caseload', versie: 1, wijken: [] },
       ],
+      signaalgrenzen: [
+        { termijn: 'wmo-onderzoek', dagen: 21 },
+        { termijn: 'wmo-beslissen', dagen: 5 },
+      ],
       wijzigingen: [
         { tabel: 'gemeente_instelling', veld: 'toets', tijdstip: new Date('2026-11-02T10:00:00Z') },
         { tabel: 'gemeente_instelling', veld: 'mandaatbesluit', tijdstip: new Date('2026-12-01T10:00:00Z') },
@@ -129,6 +133,10 @@ describe('de inrichting bekijken (R-050)', () => {
     expect(dag(inrichting.laatstGewijzigd.toets)).toBe('2026-11-02');
     expect(dag(inrichting.laatstGewijzigd.ondertekening)).toBe('2026-12-01');
     expect(dag(inrichting.laatstGewijzigd.voorzieningen)).toBeNull();
+    expect(inrichting.signaalgrenzen).toEqual([
+      { termijn: 'wmo-onderzoek', dagen: 21 },
+      { termijn: 'wmo-beslissen', dagen: 5 },
+    ]);
     // Een verdeelregel op wijk noemt collega's; daarom ook een regel op het team.
     expect(audit()).toEqual([
       regel('raadplegen', 'inrichting', 'vlietdorp', 'inrichting beheren'),
@@ -168,8 +176,10 @@ describe('de inrichting bekijken (R-050)', () => {
           wijken: [{ wijkcode: 'W-1', consulent: { id: 'u-daan', naam: null } }],
         },
       ],
+      signaalgrenzen: [{ termijn: 'wmo-onderzoek', dagen: 14 }],
     };
     const inrichting = await bekijken.inrichting(BRAM);
+    expect(Object.keys(inrichting.signaalgrenzen[0] ?? {})).toEqual(INRICHTING_VELDEN.signaalgrens);
     expect(Object.keys(inrichting).sort()).toEqual([...INRICHTING_VELDEN.inrichting].sort());
     expect(Object.keys(inrichting.inkomensbedragen[0] ?? {}).sort()).toEqual(
       [...INRICHTING_VELDEN.inkomensbedrag].sort(),

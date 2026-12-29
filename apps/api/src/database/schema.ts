@@ -47,6 +47,8 @@ export interface Schema {
   ondertekening: OndertekeningTabel;
   ondertekening_wijziging: OndertekeningWijzigingView;
   aangeboden_ondertekening: AangebodenOndertekeningView;
+  signaalgrens: SignaalgrensTabel;
+  signaalgrens_wijziging: SignaalgrensWijzigingView;
   voorziening: VoorzieningTabel;
   aanvraag: AanvraagTabel;
   conceptbeschikking: ConceptbeschikkingTabel;
@@ -1449,6 +1451,30 @@ export interface AangebodenOndertekeningView {
   functie: ColumnType<string | null, never, never>;
   mandaatbesluit: ColumnType<string | null, never, never>;
   aantal: ColumnType<number, never, never>;
+}
+
+/** Vanaf hoeveel dagen een termijn op `let op` staat, met een ingangsdag (R-077, migratie 0121). Alleen toevoegen. */
+export interface SignaalgrensTabel {
+  /** bigint identity; geen invoer. De volgorde van vastleggen. */
+  id: ColumnType<string, never, never>;
+  termijn: ColumnType<string, string, never>;
+  /** Kalenderdatum JJJJ-MM-DD in Nederlandse tijd; zonder waarde vandaag. */
+  geldt_van: ColumnType<string, string | undefined, never>;
+  /** Leeg haalt weg wat er op die dag zou ingaan. */
+  dagen: ColumnType<number | null, number | null, never>;
+  vastgelegd_op: ColumnType<Date, never, never>;
+}
+
+/** Een signaalgrens met wie haar vastlegde (migratie 0121). Alleen voor het beheer. */
+export interface SignaalgrensWijzigingView {
+  id: ColumnType<string, never, never>;
+  termijn: ColumnType<string, never, never>;
+  geldt_van: ColumnType<string, never, never>;
+  dagen: ColumnType<number | null, never, never>;
+  /** Altijd gevuld: elke rij is er na migratie 0121 bij gekomen, dus een beginstand is er niet. */
+  tijdstip: ColumnType<Date, never, never>;
+  actor: ColumnType<string, never, never>;
+  actortype: ColumnType<string, never, never>;
 }
 
 /** De lijst met voorzieningen van de gemeente (R-025, R-028; PL3). De beheerder voegt toe en verbetert een naam (R-075 van wmo-melding). */

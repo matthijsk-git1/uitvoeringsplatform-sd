@@ -54,17 +54,24 @@ export const LegVast = (consulent: string, gemeente: string) =>
     BeheerTestgegevens.as(actor).consulentWerktVoor(consulent, gemeente),
   );
 
+const dagenGeledenAlsDag = (dagen: number): string => {
+  const vandaag = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(new Date());
+  return new Date(Date.parse(`${vandaag}T00:00:00Z`) - dagen * 86_400_000).toISOString().slice(0, 10);
+};
+
 export const WijsMeldingToe = (
   melding: string,
   consulent: string,
-  opties: { gemeente?: string; meldingsdatum?: string } = {},
+  opties: { gemeente?: string; meldingsdatum?: string; dagenGeleden?: number } = {},
 ) =>
   Interaction.where(`#actor wijst ${melding} toe aan ${consulent}`, async (actor) => {
     const beheer = BeheerTestgegevens.as(actor);
     await beheer.wijsMeldingToe(
       opties.gemeente ?? beheer.gemeenteVan(consulent),
       melding,
-      opties.meldingsdatum ?? STANDAARD_MELDINGSDATUM,
+      opties.dagenGeleden === undefined
+        ? (opties.meldingsdatum ?? STANDAARD_MELDINGSDATUM)
+        : dagenGeledenAlsDag(opties.dagenGeleden),
       consulent,
     );
   });

@@ -1,3 +1,4 @@
+import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
 import { sql, type Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
 import type { Schema } from '../../../database/schema.js';
@@ -140,6 +141,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
       const rij = await aanvragen(trx).where('a.id', '=', id).executeTakeFirst();
       return rij && aanvraagUit(rij);
     },
+    signaalgrenzen: () => leesSignaalgrenzen(trx),
     voorzieningen: () => trx.selectFrom('voorziening').select(['id', 'naam']).orderBy('naam').orderBy('id').execute(),
     instelling: () => gemeenteinstelling(trx),
     conceptversies: async (aanvraag) => {

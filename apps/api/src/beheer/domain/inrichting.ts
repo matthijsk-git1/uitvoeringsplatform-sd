@@ -11,6 +11,7 @@ export const ONDERDELEN = [
   'bewaartermijnen',
   'inkomensbedragen',
   'verdeelregels',
+  'signaalgrenzen',
 ] as const;
 
 export type Onderdeel = (typeof ONDERDELEN)[number];
@@ -42,6 +43,7 @@ const PLEK: Readonly<Record<Onderdeel, readonly string[]>> = {
   bewaartermijnen: ['bewaarcategorie'],
   inkomensbedragen: ['parameter'],
   verdeelregels: ['verdeelregel', 'verdeelregel_wijk'],
+  signaalgrenzen: ['signaalgrens'],
 };
 
 /** Per onderdeel de laatste wijziging, of null als er sinds het begin van de geschiedenis niets veranderde. */

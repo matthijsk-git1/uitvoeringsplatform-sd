@@ -239,7 +239,7 @@ describe('R-025 aanvragen in het portaal', () => {
       onderzoekUitgevoerdOp: kalenderdatum('2027-03-02'),
       aanvraagdatum: kalenderdatum('2027-02-23'),
     };
-    expect(bepaalLopendeTermijn(metVerslag, kalenderdatum('2027-03-03'))).toMatchObject({
+    expect(bepaalLopendeTermijn(metVerslag, kalenderdatum('2027-03-03'), [])).toMatchObject({
       termijn: 'beslistermijn',
       einddatum: '2027-03-09',
     });
@@ -255,7 +255,7 @@ describe('R-025 aanvragen in het portaal', () => {
       onderzoekUitgevoerdOp: kalenderdatum('2027-02-01'),
       aanvraagdatum: null,
     };
-    expect(bepaalLopendeTermijn(zonderAanvraag, kalenderdatum('2027-03-08')).status).toBe('onderzoek uitgevoerd');
+    expect(bepaalLopendeTermijn(zonderAanvraag, kalenderdatum('2027-03-08'), []).status).toBe('onderzoek uitgevoerd');
 
     const { bevestiging } = await doen.aanvragen(KEES, 'M-1', { voorziening: 'begeleiding' });
 

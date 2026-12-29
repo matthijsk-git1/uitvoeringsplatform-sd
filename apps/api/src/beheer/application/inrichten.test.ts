@@ -36,6 +36,7 @@ const zonderAanbieder = (): Stand => ({
   rijen: { ...rijenUit(BESTAND), aanbieder: [] },
   producten: [],
   verdeelregels: [],
+  signaalgrenzen: [],
   parameters: [],
   ondertekeningen: [],
 });

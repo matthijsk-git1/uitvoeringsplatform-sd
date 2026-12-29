@@ -37,7 +37,6 @@ export const ondertekeningsoverzichtSchema = z
   .strict();
 
 export type Ondertekeningsoverzicht = z.infer<typeof ondertekeningsoverzichtSchema>;
-export type GeplandeOndertekening = Ondertekeningsoverzicht['gepland'][number];
 export type Ondertekeningswijziging = Ondertekeningsoverzicht['wijzigingen'][number];
 
 export interface NieuweOndertekening {

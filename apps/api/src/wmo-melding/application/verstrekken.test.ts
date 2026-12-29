@@ -56,6 +56,7 @@ function opzet(onderwerpen: readonly Onderwerp[] = LETTERS.map(vol), nu = '2026-
 function inzien(opslag: GeheugenVerslagopslag) {
   return new MeldingInzien(
     {
+      signaalgrenzen: async () => [],
       toegewezenAan: async () => opslag.meldingen,
       haal: async (_g, id) => opslag.meldingen.find((m) => m.id === id),
       bijTeams: async () => opslag.meldingen,

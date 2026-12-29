@@ -221,7 +221,7 @@ export async function zaakdeelVan(
     datumVanOntvangst: aanvraag.datumVanOntvangst,
     voorziening: JEUGDVOORZIENINGEN.find((v) => v.id === aanvraag.voorziening)?.naam ?? aanvraag.voorziening,
     beslissing: beslissingVoor(aanvraag.datumVanOntvangst),
-    termijn: termijnVan(aanvraag, besluit, vandaag),
+    termijn: termijnVan(aanvraag, besluit, vandaag, await opslag.signaalgrenzen()),
     stand: standVan(aanvraag.toewijzing, geslotenOp),
     besluit,
     wachtOp: voortgang.wachtOp,

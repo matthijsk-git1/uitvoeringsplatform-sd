@@ -38,6 +38,7 @@ function opzet() {
   const gelezenInhoud: string[] = [];
   const inzien = new MeldingInzien(
     {
+      signaalgrenzen: async () => [],
       toegewezenAan: async (_g, consulent) => meldingen.filter((m) => m.toegewezenAan === consulent),
       haal: async (_g, id) => meldingen.find((m) => m.id === id),
       bijTeams: async (_g, teams) => meldingen.filter((m) => teams.includes(m.team)),

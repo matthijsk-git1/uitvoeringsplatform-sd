@@ -1,3 +1,4 @@
+import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { Rol } from '../../autorisatie/domain/rol-doel.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
@@ -189,6 +190,8 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   aanvraag(id: string): Promise<OpgeslagenAanvraag | undefined>;
   /** De lijst met voorzieningen van de gemeente (PL3), op naam. */
   voorzieningen(): Promise<Voorziening[]>;
+  /** Wat de gemeente over haar signaalgrenzen vastlegde (R-077 van wmo-melding), voor de kop van de zaak. */
+  signaalgrenzen(): Promise<Signaalgrensrij[]>;
   /** Undefined als de gemeente niet is ingesteld; dan kan er niets worden aangeboden of getoetst. */
   instelling(): Promise<Instelling | undefined>;
   /** Alle versies van het concept bij de aanvraag, de oudste eerst. */

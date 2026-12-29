@@ -1,3 +1,4 @@
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import 'reflect-metadata';
 import { type INestApplication, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -21,6 +22,7 @@ import { AanbodBeheren } from '../../application/aanbod-beheren.js';
 import { InrichtingBekijken } from '../../application/inrichting-bekijken.js';
 import { OndertekeningBeheren } from '../../application/ondertekening-beheren.js';
 import { TeamsBeheren } from '../../application/teams-beheren.js';
+import { SignaalgrenzenBeheren } from '../../application/signaalgrenzen-beheren.js';
 import { VerdeelregelBeheren } from '../../application/verdeelregel-beheren.js';
 import { BeheerController } from './beheer.controller.js';
 
@@ -49,6 +51,10 @@ const transacties: Beheertransacties = {
       useValue: new OndertekeningBeheren(transacties, () => '2027-02-15T10:00:00.000Z'),
     },
     { provide: VerdeelregelBeheren, useValue: new VerdeelregelBeheren(transacties, () => '2027-02-15T10:00:00.000Z') },
+    {
+      provide: SignaalgrenzenBeheren,
+      useValue: new SignaalgrenzenBeheren(transacties, () => '2027-02-15T10:00:00.000Z'),
+    },
     {
       provide: AanbodBeheren,
       useValue: new AanbodBeheren(
@@ -115,6 +121,8 @@ const vraag = async (methode: string, pad: string, token?: string, body?: unknow
 
 const NIEUWE_AANBIEDER = { soort: 'aanbieder toevoegen', naam: 'Aanbieder Noord (synthetisch)', agbCode: '00000077' };
 const VERDEELREGEL = '/beheer/inrichting/verdeelregel/noord';
+const SIGNAALGRENS = '/beheer/inrichting/signaalgrenzen/wmo-onderzoek';
+const DRIE_WEKEN = { dagen: 21, ingangsdag: '2027-03-01' };
 const OP_AANTAL = { soort: 'caseload', ingangsdag: '2027-03-01' };
 
 const ROUTES: [string, string, unknown?][] = [
@@ -133,6 +141,10 @@ const ROUTES: [string, string, unknown?][] = [
   ['POST', '/beheer/inrichting/verdeelregel/noord', { ...OP_AANTAL, versie: 0 }],
   ['POST', '/beheer/inrichting/verdeelregel/noord/gevolgen', OP_AANTAL],
   ['POST', '/beheer/inrichting/verdeelregel/noord/intrekken', { ingangsdag: '2027-03-01', versie: 1 }],
+  ['GET', '/beheer/inrichting/signaalgrenzen'],
+  ['POST', SIGNAALGRENS, { ...DRIE_WEKEN, versie: 0 }],
+  ['POST', `${SIGNAALGRENS}/gevolgen`, DRIE_WEKEN],
+  ['POST', `${SIGNAALGRENS}/intrekken`, { ingangsdag: '2027-03-01', versie: 1 }],
   ['GET', '/beheer/inrichting/aanbod'],
   ['POST', '/beheer/inrichting/aanbod', NIEUWE_AANBIEDER],
   ['POST', '/beheer/inrichting/aanbod/gevolgen', NIEUWE_AANBIEDER],
@@ -287,6 +299,39 @@ describe('de beheerder', () => {
     expect([zelfde.status, await zelfde.json()]).toMatchObject([422, { reden: 'niets veranderd' }]);
   });
 
+  it('de signaalgrenzen: de gevolgen, vastleggen, bekijken en intrekken, alleen in de eigen gemeente (R-077)', async () => {
+    const token = await tokenVan(['beheerder']);
+    opslag.stand(vlietdorp).lopend['wmo-onderzoek'] = [
+      { begindag: kalenderdatum('2027-01-21'), aanvulling: null, aantal: 2 },
+    ];
+    const gevolgen = await vraag('POST', `${SIGNAALGRENS}/gevolgen`, token, DRIE_WEKEN);
+    expect([gevolgen.status, await gevolgen.json()]).toEqual([200, { lopend: 2, letOpNu: 0, letOpStraks: 2 }]);
+    const gekozen = await vraag('POST', SIGNAALGRENS, token, { ...DRIE_WEKEN, versie: 0 });
+    expect([gekozen.status, await gekozen.json()]).toEqual([
+      200,
+      { termijn: 'wmo-onderzoek', nu: 14, gepland: [DRIE_WEKEN], versie: 1 },
+    ]);
+    const versies = async (gemeente: string) => {
+      const antwoord = await vraag('GET', '/beheer/inrichting/signaalgrenzen', await tokenVan(['beheerder'], gemeente));
+      const { signaalgrenzen } = (await antwoord.json()) as { signaalgrenzen: { versie: number }[] };
+      return signaalgrenzen.map((g) => g.versie);
+    };
+    expect([await versies('vlietdorp'), await versies('heuvelstad')]).toEqual([
+      [1, 0],
+      [0, 0],
+    ]);
+
+    const oud = await vraag('POST', SIGNAALGRENS, token, { dagen: 10, ingangsdag: '2027-02-15', versie: 0 });
+    expect([oud.status, await oud.json()]).toMatchObject([409, { reden: 'intussen gewijzigd' }]);
+    const teVeel = await vraag('POST', SIGNAALGRENS, token, { ...DRIE_WEKEN, dagen: 29, versie: 1 });
+    expect([teVeel.status, await teVeel.json()]).toMatchObject([422, { reden: 'dagen buiten de grenzen' }]);
+    const jeugd = '/beheer/inrichting/signaalgrenzen/jeugd-beslissen';
+    expect((await vraag('POST', jeugd, token, { ...DRIE_WEKEN, versie: 0 })).status).toBe(404);
+
+    const weg = await vraag('POST', `${SIGNAALGRENS}/intrekken`, token, { ingangsdag: '2027-03-01', versie: 1 });
+    expect([weg.status, await weg.json()]).toMatchObject([200, { gepland: [], versie: 2 }]);
+  });
+
   it('de ondertekening: vastleggen, bekijken en intrekken, alleen in de eigen gemeente (R-074)', async () => {
     const pad = '/beheer/inrichting/ondertekening/wmo';
     const token = await tokenVan(['beheerder']);
@@ -430,6 +475,9 @@ describe('de beheerder', () => {
     ['een verdeelregel zonder ingangsdag', 'POST', VERDEELREGEL, { soort: 'caseload', versie: 0 }],
     ['een onbekend veld bij de gevolgen', 'POST', `${VERDEELREGEL}/gevolgen`, { ...OP_AANTAL, versie: 0 }],
     ['intrekken zonder versie', 'POST', `${VERDEELREGEL}/intrekken`, { ingangsdag: '2027-03-01' }],
+    ['een onbekende termijn', 'POST', '/beheer/inrichting/signaalgrenzen/wmo', { ...DRIE_WEKEN, versie: 0 }],
+    ['een signaalgrens zonder de versie van het scherm', 'POST', SIGNAALGRENS, DRIE_WEKEN],
+    ['een halve dag', 'POST', SIGNAALGRENS, { ...DRIE_WEKEN, dagen: 7.5, versie: 0 }],
     ['geen dag om in te trekken', 'POST', '/beheer/inrichting/ondertekening/wmo/intrekken', {}],
     [
       'een onbekende wijziging',

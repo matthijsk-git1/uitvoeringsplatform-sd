@@ -20,6 +20,7 @@ insert into verdeelregel (id, versie, team, soort) values ('$m-R', 1, '$m-T', 'w
 insert into verdeelregel_wijk (regel, versie, wijkcode, consulent) values ('$m-R', 1, 'WK051801', '$m-U1');
 insert into gemeente_instelling (toets, wmo_team) values ('altijd', '$m-T');
 insert into ondertekening (domein, functie) values ('wmo', '$m-functie');
+insert into signaalgrens (termijn, dagen) values ('wmo-onderzoek', 21);
 insert into nagebootste_gezagsbron_aanwijzing (kind, antwoord, gezagsdragers) values ('Lg01_1', 'niet te bepalen', '{$m-X}');
 SQL
 }

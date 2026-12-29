@@ -34,6 +34,7 @@ describe('werkvoorraad bekijken: het doel (R-005)', () => {
     const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
     const gelezen: string[] = [];
     const lezer = {
+      signaalgrenzen: async () => [],
       toegewezenAan: async (_gemeente: GemeenteId, consulent: string) => {
         gelezen.push(consulent);
         return [M1];

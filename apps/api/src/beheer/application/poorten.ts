@@ -9,6 +9,8 @@ import type { Regelversie, Verdeelsoort } from '../../wmo-melding/domain/verdeel
 import type { AangebodenAantal, Aanbodstand, Vastlegging } from '../domain/aanbod-wijzigen.js';
 import type { SoortTeamwijziging } from '../domain/beheer.js';
 import type { Inrichtingswijziging } from '../domain/inrichting.js';
+import type { Signaalgrensrij, Termijn } from '../../signaalgrens/domain/signaalgrens.js';
+import type { LopendeZaken } from '../domain/signaalgrens-wijzigen.js';
 import type { Bezetting, Onverdeeld, Verdeelkeuze } from '../domain/verdeelregel-wijzigen.js';
 
 /** Wie beheert: het interne ID uit het token, de gemeente uit de issuer en de rollen (ADR-0014). */
@@ -112,6 +114,17 @@ export interface Verdeelregelwijziging {
   readonly ingangsdag: Kalenderdatum | null;
 }
 
+/** Eén vastlegging van een signaalgrens (R-077), zoals de beheerder haar terugziet. */
+export interface Signaalgrenswijziging {
+  readonly tijdstip: Date;
+  /** De beheerder die het deed, of null als het buiten de werkplek om gebeurde. */
+  readonly door: Wie | null;
+  readonly soort: 'vastgelegd' | 'ingetrokken';
+  /** null als de wijziging voor deze dag is ingetrokken. */
+  readonly dagen: number | null;
+  readonly ingangsdag: Kalenderdatum;
+}
+
 /** De instelling van de gemeente (R-007, R-029 en R-030; R-043 van jeugd). Welk team nieuwe zaken krijgt, staat bij de teams. */
 export interface Instelling {
   /** Of een collega een besluit van de Wmo toetst voordat het wordt vastgesteld (R-029). */
@@ -171,6 +184,8 @@ export interface Inrichtingsrijen {
   /** Alle bedragen en percentages van Inkomen, ook wat voorbij of gecorrigeerd is (ADR-0048). */
   readonly parameters: readonly Parameterrij[];
   readonly verdeelregels: readonly VerdeelregelRij[];
+  /** Vanaf hoeveel dagen een termijn vandaag op `let op` staat, van de domeinen die de gemeente gebruikt (R-077). */
+  readonly signaalgrenzen: readonly { readonly termijn: Termijn; readonly dagen: number }[];
   /** De laatste wijziging per tabel, en bij de instelling per veld (migratie 0078). */
   readonly wijzigingen: readonly Inrichtingswijziging[];
 }
@@ -244,6 +259,16 @@ export interface Beheeropslag {
     team: string,
     versie: { readonly soort: Verdeelkeuze; readonly geldtVan: Kalenderdatum; readonly ingetrokken: boolean },
   ): Promise<void>;
+  /** Een lock per termijn: twee beheerders leggen niet tegelijk iets anders vast (LES-0015). */
+  vergrendelSignaalgrens(termijn: Termijn): Promise<void>;
+  /** Alles wat er over de signaalgrenzen is vastgelegd (R-077); wat er geldt, volgt daaruit. */
+  signaalgrenzen(): Promise<Signaalgrensrij[]>;
+  /** De nieuwste vastleggingen van deze grens, de laatste eerst, hoogstens `hoogstens` (migratie 0121). */
+  signaalgrenswijzigingen(termijn: Termijn, hoogstens: number): Promise<Signaalgrenswijziging[]>;
+  /** Van hoeveel zaken deze termijn loopt, per begindag; geen zaken (migratie 0121). */
+  lopendeZaken(termijn: Termijn): Promise<LopendeZaken[]>;
+  /** Een nieuwe rij; zonder aantal dagen trekt ze in wat er op die dag zou ingaan. De trigger legt haar vast, met het doel `inrichting beheren`. */
+  voegSignaalgrensToe(rij: Omit<Signaalgrensrij, 'volgnummer'>): Promise<void>;
   /** De inrichting van de gemeente, alleen om te lezen (AUD-014). */
   inrichting(): Promise<Inrichtingsrijen>;
   schrijfAudit(regel: AuditRegel): Promise<void>;

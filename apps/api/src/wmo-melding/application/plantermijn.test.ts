@@ -144,6 +144,7 @@ describe('de plantermijn en het ontvangsttijdstip (golden cases GC-027 t/m GC-03
     const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
     const inzien = new MeldingInzien(
       {
+        signaalgrenzen: async () => [],
         toegewezenAan: async (_g, consulent) => gelezen().filter((m) => m.toegewezenAan === consulent),
         haal: async (_g, id) => gelezen().find((m) => m.id === id),
         bijTeams: async (_g, teams) => gelezen().filter((m) => teams.includes(m.team)),

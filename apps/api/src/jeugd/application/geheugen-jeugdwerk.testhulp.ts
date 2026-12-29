@@ -71,6 +71,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   aanbieders: AanbiederMetProduct[] = [
     { id: 'aanbieder-a', naam: 'Aanbieder A (synthetisch)', eersteDag: null, laatsteDag: null },
   ];
+  signaalgrenzen: Awaited<ReturnType<Jeugdwerkopslag['signaalgrenzen']>> = [];
   ondertekening: Awaited<ReturnType<Jeugdwerkopslag['ondertekening']>> = {
     functie: 'teammanager',
     mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)',
@@ -285,6 +286,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         return product && { ...product, eersteDag, laatsteDag };
       },
       ondertekening: async () => this.ondertekening,
+      signaalgrenzen: async () => this.signaalgrenzen,
       besluitstukken: async (aanvraag) => {
         const concepten = this.concepten.filter((c) => c.aanvraag === aanvraag);
         const aanbiedingen = this.aanbiedingen.filter((a) => a.aanvraag === aanvraag);

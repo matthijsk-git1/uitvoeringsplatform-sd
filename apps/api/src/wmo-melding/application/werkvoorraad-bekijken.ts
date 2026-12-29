@@ -55,11 +55,12 @@ export class WerkvoorraadBekijken {
       throw new GeenConsulent();
     }
     const meldingen = await this.lezer.toegewezenAan(consulent.gemeente, consulent.id);
+    const grenzen = await this.lezer.signaalgrenzen(consulent.gemeente);
     const regels = sorteer(
       meldingen
         .filter((melding) => inWerkvoorraad(melding.status))
         .map((melding) => ({
-          ...regelVoor(melding, peildatum),
+          ...regelVoor(melding, peildatum, grenzen),
           wachtOp: wachtOpBij(melding),
           taken: melding.openTaken ?? [],
         })),

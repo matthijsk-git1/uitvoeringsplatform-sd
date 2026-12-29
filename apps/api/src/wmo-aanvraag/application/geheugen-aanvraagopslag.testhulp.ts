@@ -1,3 +1,4 @@
+import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
@@ -56,6 +57,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   instemmingen = new Set<string>();
   /** Wat er na het aanvragen bij kwam, zoals in de tabel. */
   latereInstemmingen: { persoon: string; tijdstip: string; herkomst: string }[] = [];
+  signaalgrenzen: Signaalgrensrij[] = [];
   voorzieningen: Voorziening[] = [
     { id: 'hulp-bij-het-huishouden', naam: 'hulp bij het huishouden' },
     { id: 'begeleiding', naam: 'begeleiding' },
@@ -254,6 +256,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       aantalOpenCorrectieverzoeken: async (melding) => this.openCorrectieverzoeken.get(melding) ?? 0,
       verslagauteurs: async (melding) => this.verslagauteurs.get(melding) ?? [],
       aanvraag: async (id) => this.aanvragen.find((a) => a.id === id),
+      signaalgrenzen: async () => this.signaalgrenzen,
       voorzieningen: async () => [...this.voorzieningen].sort((a, b) => a.naam.localeCompare(b.naam, 'nl')),
       instelling: async () => this.instelling,
       conceptversies: async (aanvraag) =>

@@ -8,12 +8,12 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
+import { GeplandeWijzigingen } from './GeplandeWijzigingen';
 import { Datumveld, GEEN_DAG } from './Invoervelden';
 import { Schermkop } from './Schermkop';
 import { BffFout } from './bff/basis';
 import type { Domein } from './bff/beheer';
 import {
-  type GeplandeOndertekening,
   haalOndertekening,
   type NieuweOndertekening,
   type Ondertekeningsoverzicht,
@@ -121,7 +121,7 @@ function Onderdelen(props: Standprops) {
           <Paragraph>Zonder functie en mandaatbesluit kan niemand een besluit {VAN[domein]} vaststellen.</Paragraph>
         )}
       </Kaart>
-      {props.gepland.length > 0 && <Gepland {...props} />}
+      <Gepland {...props} />
       <Wijzigen {...props} id={formulier} invoer={invoer} zetInvoer={zetInvoer} />
       <Wijzigingen
         {...props}
@@ -134,73 +134,14 @@ function Onderdelen(props: Standprops) {
   );
 }
 
-function Gepland({ domein, gepland, bezig, fout, voerUit }: Standprops) {
-  const id = useId();
-  const focusNa = useFocusNa();
-  const [teStoppen, zetTeStoppen] = useState<GeplandeOndertekening>();
-  const knopVan = (g: GeplandeOndertekening) => `${id}-${g.ingangsdag}`;
-
-  async function trekIn({ ingangsdag }: GeplandeOndertekening) {
-    await voerUit(
-      () => trekOndertekeningIn(domein, ingangsdag),
-      `De wijziging van ${datum(ingangsdag)} gaat niet door.`,
-      { plek: id, vormfout: 'Vernieuw de pagina.' },
-    );
-    zetTeStoppen(undefined);
-  }
-
-  return (
-    <Kaart titel="Gepland">
-      <Tabel
-        variant="overzicht"
-        bijschrift="Gepland"
-        bijschriftVerborgen
-        kolommen={[
-          { kop: 'Gaat in op', smal: 'vrij' },
-          { kop: 'Functie onder het besluit' },
-          { kop: 'Mandaatbesluit' },
-          { kop: 'Wijzigen', verborgen: true, smal: 'acties' },
-        ]}
-        rijen={gepland.map((g) => ({
-          sleutel: g.ingangsdag,
-          cellen: [
-            datum(g.ingangsdag),
-            g.functie ?? NIET_INGESTELD,
-            g.mandaatbesluit ?? NIET_INGESTELD,
-            <Button
-              key="intrekken"
-              id={knopVan(g)}
-              purpose="secondary"
-              disabled={bezig}
-              aria-label={`Wijziging van ${datum(g.ingangsdag)} intrekken`}
-              onClick={bezig ? undefined : () => zetTeStoppen(g)}
-            >
-              Intrekken
-            </Button>,
-          ],
-        }))}
-      />
-      {teStoppen && (
-        <Bevestiging
-          key={teStoppen.ingangsdag}
-          kop={`Wijziging van ${datum(teStoppen.ingangsdag)} intrekken?`}
-          niveau={3}
-          ja="Ja, intrekken"
-          bezig={bezig}
-          onJa={() => void trekIn(teStoppen)}
-          onAnnuleren={() => {
-            zetTeStoppen(undefined);
-            focusNa(knopVan(teStoppen));
-          }}
-        >
-          Op die dag verandert er dan niets. Wat er daarvoor geldt, blijft gelden. Je kunt de wijziging later opnieuw
-          vastleggen.
-        </Bevestiging>
-      )}
-      <Foutmelding plek={id} fout={fout} />
-    </Kaart>
-  );
-}
+const Gepland = ({ domein, ...props }: Standprops) => (
+  <GeplandeWijzigingen
+    {...props}
+    kolommen={['Functie onder het besluit', 'Mandaatbesluit']}
+    cellen={(g) => [g.functie ?? NIET_INGESTELD, g.mandaatbesluit ?? NIET_INGESTELD]}
+    trekIn={(ingangsdag) => trekOndertekeningIn(domein, ingangsdag)}
+  />
+);
 
 type Veldnaam = keyof NieuweOndertekening;
 const LEEGFOUT: Record<Veldnaam, string> = {

@@ -193,6 +193,12 @@ export const ingericht: Inrichting = {
     },
     { team: { id: 'oost', naam: 'Team Oost' }, soort: 'geen', versie: null, wijken: [] },
   ],
+  signaalgrenzen: [
+    { termijn: 'wmo-onderzoek', dagen: 21 },
+    { termijn: 'wmo-beslissen', dagen: 5 },
+    { termijn: 'jeugd-beslissen', dagen: 14 },
+    { termijn: 'inkomen-beslissen', dagen: 14 },
+  ],
   laatstGewijzigd: {
     toets: '2026-11-02T10:00:00Z',
     ondertekening: '2026-11-12T13:30:00Z',
@@ -203,6 +209,7 @@ export const ingericht: Inrichting = {
     bewaartermijnen: null,
     inkomensbedragen: '2026-12-20T09:00:00Z',
     verdeelregels: '2026-11-09T14:45:00Z',
+    signaalgrenzen: '2026-11-10T08:30:00Z',
   },
 };
 
@@ -225,6 +232,10 @@ export const deelsIngericht: Inrichting = {
   bewaartermijnen: [],
   inkomensbedragen: [],
   verdeelregels: [{ team: { id: 'west', naam: 'Team West' }, soort: 'geen', versie: null, wijken: [] }],
+  signaalgrenzen: [
+    { termijn: 'wmo-onderzoek', dagen: 14 },
+    { termijn: 'wmo-beslissen', dagen: 5 },
+  ],
   laatstGewijzigd: {
     toets: null,
     ondertekening: null,
@@ -235,6 +246,7 @@ export const deelsIngericht: Inrichting = {
     bewaartermijnen: null,
     inkomensbedragen: null,
     verdeelregels: null,
+    signaalgrenzen: null,
   },
 };
 

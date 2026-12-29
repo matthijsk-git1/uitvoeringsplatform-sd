@@ -8,6 +8,8 @@ import { vandaagInNederland } from '../../../klok.js';
 import { perTeam, regelversies } from '../../../wmo-melding/adapters/database/verdeelregel-lezen.js';
 import { geldendeVersie } from '../../../wmo-melding/domain/verdeelregel.js';
 import { leesOndertekening } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
+import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
+import { grensOp, KADERS, TERMIJNEN } from '../../../signaalgrens/domain/signaalgrens.js';
 import type { Inrichtingsrijen, Instelling, VerdeelregelRij } from '../../application/poorten.js';
 import { type Aanbodstand, periodenVan, type Productvan } from '../../domain/aanbod-wijzigen.js';
 import { aanbodopslag } from './aanbod-opslag.js';
@@ -62,6 +64,20 @@ async function verdeelregels(trx: Transaction<Schema>): Promise<VerdeelregelRij[
   });
 }
 
+/** Van de domeinen die de gemeente gebruikt: een domein zonder team voor nieuwe zaken staat uit (AUD-017). */
+async function signaalgrenzen(trx: Transaction<Schema>): Promise<Inrichtingsrijen['signaalgrenzen']> {
+  const teams = await trx
+    .selectFrom('gemeente_instelling')
+    .select(['wmo_team as wmo', 'jeugdteam as jeugd', 'inkomensteam as inkomen'])
+    .executeTakeFirst();
+  const rijen = await leesSignaalgrenzen(trx);
+  const vandaag = vandaagInNederland();
+  return TERMIJNEN.filter((t) => (teams?.[KADERS[t].domein] ?? null) !== null).map((termijn) => ({
+    termijn,
+    dagen: grensOp(rijen, termijn, vandaag),
+  }));
+}
+
 /** De producten voor hulp die vandaag ingaat; wat later ingaat, staat bij het aanbod (R-075). */
 function productenVanVandaag(aanbod: Aanbodstand): Inrichtingsrijen['producten'] {
   const vandaag = vandaagInNederland();
@@ -108,6 +124,7 @@ export async function leesInrichting(trx: Transaction<Schema>): Promise<Inrichti
     })),
     parameters: await leesParameters(trx),
     verdeelregels: await verdeelregels(trx),
+    signaalgrenzen: await signaalgrenzen(trx),
     wijzigingen: await trx.selectFrom('inrichting_laatst_gewijzigd').select(['tabel', 'veld', 'tijdstip']).execute(),
   };
 }

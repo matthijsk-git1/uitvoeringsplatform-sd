@@ -511,10 +511,14 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
     it('een eigen drempelbedrag boven het landelijke is een fout, en dan verandert er niets (J7)', () => {
       const eigen = (waarde: number) =>
         metBeleid([...BELEID, { ...eerste(BELEID), naam: 'eigen drempelbedrag', waarde }]);
-      expect(vergelijk(stand(), eigen(18_100), VANDAAG).fouten).toEqual([]);
-      expect(vergelijk(stand(), eigen(18_101), VANDAAG).fouten).toEqual([
-        'eigen drempelbedrag vanaf 2027-01-01: hoger dan het landelijke bedrag van die periode',
-      ]);
+      const fout = ['eigen drempelbedrag vanaf 2027-01-01: hoger dan het landelijke bedrag van die periode'];
+      const nieuweGemeente = { ...stand(), parameters: VLIETDORP.filter((r) => !BELEIDSRIJEN.includes(r)) };
+      expect(vergelijk(nieuweGemeente, eigen(18_100), VANDAAG).fouten).toEqual([]);
+      expect(vergelijk(nieuweGemeente, eigen(18_101), VANDAAG).fouten).toEqual(fout);
+
+      // Heeft de gemeente al beleid, dan doet dat van het bestand niet mee, en houdt het de rest van de inrichting ook niet tegen (R-080).
+      expect(vergelijk(stand(), eigen(18_101), VANDAAG)).toMatchObject({ fouten: [], wijzigingen: [] });
+      expect(vergelijk(stand(), eigen(18_101), { ...VANDAAG, ookVanDeGemeente: true }).fouten).toEqual(fout);
     });
   });
 

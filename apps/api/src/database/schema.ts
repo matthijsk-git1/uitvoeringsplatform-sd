@@ -1472,9 +1472,10 @@ export interface SignaalgrensWijzigingView {
   termijn: ColumnType<string, never, never>;
   geldt_van: ColumnType<string, never, never>;
   dagen: ColumnType<number | null, never, never>;
-  tijdstip: ColumnType<Date | null, never, never>;
-  actor: ColumnType<string | null, never, never>;
-  actortype: ColumnType<string | null, never, never>;
+  /** Altijd gevuld: elke rij is er na migratie 0121 bij gekomen, dus een beginstand is er niet. */
+  tijdstip: ColumnType<Date, never, never>;
+  actor: ColumnType<string, never, never>;
+  actortype: ColumnType<string, never, never>;
 }
 
 /** Hoeveel zaken er per termijn en begindag lopen, zonder zaken (migratie 0121). Alleen voor het beheer. */

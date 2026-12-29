@@ -76,6 +76,7 @@ const BESTAND: Inrichtingsbestand = {
     categorie('inkomen', '8.4.1', { weken: 6, resultaat: 'afgebroken' }),
   ],
   verdeelregels: [{ team: 'standaard', soort: 'caseload' }],
+  signaalgrenzen: [],
 };
 
 const VANDAAG = { vandaag: kalenderdatum('2027-02-15'), ookVanDeGemeente: false };
@@ -92,6 +93,7 @@ const LEEG: Stand = {
   rijen: Object.fromEntries(TABELLEN.map((t) => [t, []])) as unknown as Stand['rijen'],
   producten: [],
   verdeelregels: [],
+  signaalgrenzen: [],
   parameters: [],
   ondertekeningen: [],
 };
@@ -129,6 +131,7 @@ const stand = (bestand = BESTAND, verdeelregels?: readonly GeldendeVerdeelregel[
   rijen: rijenUit(bestand),
   producten: productenUit(bestand),
   verdeelregels: verdeelregels ?? [verdeling('caseload')],
+  signaalgrenzen: [],
   parameters: VLIETDORP,
   ondertekeningen: DOMEINEN.flatMap((domein) => {
     const instelling = bestand.instelling[domein];
@@ -221,6 +224,21 @@ describe('het bestand vooraf controleren (R-050, AUD-050)', () => {
       'een verdeelregel voor een Jeugdteam',
       { verdeelregels: [{ team: 'jeugd', soort: 'caseload' }] },
       'verdeelregels: team jeugd is geen team van wmo',
+    ],
+    [
+      'een signaalgrens die er twee keer in staat',
+      {
+        signaalgrenzen: [
+          { termijn: 'wmo-onderzoek', dagen: 14 },
+          { termijn: 'wmo-onderzoek', dagen: 21 },
+        ],
+      },
+      'signaalgrens wmo-onderzoek staat er twee keer in',
+    ],
+    [
+      'een signaalgrens boven de hoogste',
+      { signaalgrenzen: [{ termijn: 'wmo-beslissen', dagen: 11 }] },
+      'signaalgrens wmo-beslissen: van 3 tot en met 10 dagen',
     ],
     [
       'twee verdeelregels voor een team',
@@ -507,6 +525,52 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
       { id: 'verdeelregel-standaard', versie: 5, team: 'standaard', soort: 'caseload', geldt_van: '2027-02-15' },
       eerste,
     ]);
+  });
+
+  it('GC-274: het bestand laat staan wat de gemeente koos, en vult een signaalgrens alleen als er nog geen is', () => {
+    const bestand = met({
+      signaalgrenzen: [
+        { termijn: 'wmo-onderzoek', dagen: 14 },
+        { termijn: 'wmo-beslissen', dagen: 7 },
+        { termijn: 'jeugd-beslissen', dagen: 14 },
+      ],
+    });
+    const gekozen = {
+      volgnummer: 1,
+      termijn: 'wmo-onderzoek',
+      geldtVan: kalenderdatum('2027-02-01'),
+      dagen: 21,
+    } as const;
+    const nu = { ...stand(bestand), signaalgrenzen: [gekozen] };
+
+    const { wijzigingen, vanDeGemeente } = vergelijk(nu, bestand, VANDAAG);
+    expect(vanDeGemeente.map((a) => [a.object, String(a.nu['dagen']), String(a.bestand['dagen'])])).toEqual([
+      ['wmo-onderzoek', '21', '14'],
+    ]);
+    const beslissen = { termijn: 'wmo-beslissen', geldt_van: '2027-02-15', dagen: 7 };
+    expect(wijzigingen.map((w) => w.waarden)).toEqual([beslissen]);
+
+    // De vlag `--ook-wat-de-gemeente-beheert`, voor een noodgeval.
+    const nood = vergelijk(nu, bestand, { ...VANDAAG, ookVanDeGemeente: true });
+    expect(nood.vanDeGemeente).toEqual([]);
+    expect(nood.wijzigingen.map((w) => w.waarden)).toEqual([
+      { termijn: 'wmo-onderzoek', geldt_van: '2027-02-15', dagen: 14 },
+      beslissen,
+    ]);
+  });
+
+  it('een signaalgrens die niet in het bestand staat, blijft; wat al geldt of nog moet ingaan, telt als ingesteld', () => {
+    const rij = (volgnummer: number, dag: string, dagen: number | null) =>
+      ({ volgnummer, termijn: 'wmo-onderzoek', geldtVan: kalenderdatum(dag), dagen }) as const;
+    const gepland = { ...stand(), signaalgrenzen: [rij(1, '2027-03-01', 21)] };
+    const verschil = (dagen: number) =>
+      vergelijk(gepland, met({ signaalgrenzen: [{ termijn: 'wmo-onderzoek', dagen }] }), VANDAAG);
+    expect(vergelijk(gepland, BESTAND, VANDAAG).blijft).toContainEqual({
+      tabel: 'signaalgrens',
+      object: 'wmo-onderzoek',
+    });
+    expect([verschil(14).wijzigingen, verschil(14).vanDeGemeente]).toEqual([[], []]);
+    expect([verschil(20).wijzigingen, verschil(20).vanDeGemeente.length]).toEqual([[], 1]);
   });
 
   it('stoppen met verdelen kiest de gemeente zelf; staat er in het bestand geen en is er geen regel, dan is dat gelijk', () => {

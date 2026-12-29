@@ -23,6 +23,7 @@ import type {
 } from '../../application/poorten.js';
 import { SOORTEN_TEAMWIJZIGING } from '../../domain/beheer.js';
 import { hoogsteVersie, parseVerdeelsoort } from '../../../wmo-melding/domain/verdeelregel.js';
+import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
 import { regelversies } from '../../../wmo-melding/adapters/database/verdeelregel-lezen.js';
 import { aanbodopslag } from './aanbod-opslag.js';
 import { leesInrichting } from './inrichting-lezen.js';
@@ -303,6 +304,45 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
         trx.insertInto('verdeelregel').values({ id, versie, team, soort, geldt_van: geldtVan, ingetrokken }).execute(),
       );
     },
+    vergrendelSignaalgrens: async (termijn) => {
+      await sql`select pg_advisory_xact_lock(hashtextextended(${`signaalgrens:${termijn}`}, 0))`.execute(trx);
+    },
+    signaalgrenzen: () => leesSignaalgrenzen(trx),
+    // Alleen de views van migratie 0121: geen geschiedenis en geen zaken.
+    signaalgrenswijzigingen: async (termijn, hoogstens) => {
+      const rijen = await trx
+        .selectFrom('signaalgrens_wijziging as w')
+        .leftJoin('medewerker as m', 'm.id', 'w.actor')
+        .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.dagen', 'w.geldt_van', 'm.weergavenaam'])
+        .where('w.termijn', '=', termijn)
+        .orderBy('w.id', 'desc')
+        .limit(hoogstens)
+        .execute();
+      return rijen.map((r) => ({
+        tijdstip: r.tijdstip,
+        door: r.actortype === 'medewerker' ? { id: r.actor, naam: r.weergavenaam } : null,
+        soort: r.dagen === null ? 'ingetrokken' : 'vastgelegd',
+        dagen: r.dagen,
+        ingangsdag: kalenderdatum(r.geldt_van),
+      }));
+    },
+    lopendeZaken: async (termijn) => {
+      const rijen = await trx.selectFrom('lopende_termijn').selectAll().where('termijn', '=', termijn).execute();
+      return rijen.map((r) => ({
+        begindag: kalenderdatum(r.begindag),
+        aanvulling:
+          r.gevraagd_op === null || r.uiterlijk === null
+            ? null
+            : {
+                gevraagdOp: kalenderdatum(r.gevraagd_op),
+                uiterlijk: kalenderdatum(r.uiterlijk),
+                aangevuldOp: r.aangevuld_op === null ? null : kalenderdatum(r.aangevuld_op),
+              },
+        aantal: r.aantal,
+      }));
+    },
+    voegSignaalgrensToe: ({ termijn, geldtVan, dagen }) =>
+      alsInrichting(() => trx.insertInto('signaalgrens').values({ termijn, geldt_van: geldtVan, dagen }).execute()),
     ...aanbod,
     legAanbodVast: (vastleggingen) => alsInrichting(() => aanbod.legAanbodVast(vastleggingen)),
     inrichting: () => leesInrichting(trx),

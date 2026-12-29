@@ -10,6 +10,14 @@ import {
 import { INKOMENSRESULTATEN, type Inkomensresultaat } from '../../inkomen/domain/bewaring.js';
 import { PARAMETERS, type Parameterrij } from '../../inkomen/domain/parameters.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import {
+  grensOp,
+  KADERS,
+  laatsteNummer,
+  type Signaalgrensrij,
+  TERMIJNEN,
+  type Termijn,
+} from '../../signaalgrens/domain/signaalgrens.js';
 import type { Verdeelsoort } from '../../wmo-melding/domain/verdeelregel.js';
 import { zoekvorm } from './aanbod-wijzigen.js';
 import { geldendOp, isZelfdeOndertekening, type Ondertekeningsrij } from '../../ondertekening/domain/ondertekening.js';
@@ -17,7 +25,7 @@ import { geldendOp, isZelfdeOndertekening, type Ondertekeningsrij } from '../../
 // R-050 Een gemeente inrichten uit een bestand (docs/context/wmo-melding/regels.md; ADR-0051, aanvulling 2026-12-25, AUD-050; akkoord van
 // Matthijs op 2026-12-25). Eigen productregel [P]. Hier staat wat er aan het bestand niet klopt (`fouten`) en wat er zou veranderen
 // (`vergelijk`). Er gaat nooit iets weg: wat niet in het bestand staat, blijft staan en komt in het verslag. Wat de gemeente zelf beheert, vult het
-// bestand alleen als er nog niets staat: de ondertekening (R-074), het aanbod (R-075), hoe een team verdeelt (R-076), de naam van een team en het team
+// bestand alleen als er nog niets staat: de ondertekening (R-074), het aanbod (R-075), hoe een team verdeelt (R-076), de signaalgrenzen (R-077), de naam van een team en het team
 // voor nieuwe zaken (R-023); ADR-0052.
 
 /** Wie voor een domein nieuwe zaken krijgt en wie er ondertekent. */
@@ -77,6 +85,8 @@ export interface Inrichtingsbestand {
     readonly resultaat: Inkomensresultaat;
   }[];
   readonly verdeelregels: readonly Verdeelregel[];
+  /** Vanaf hoeveel dagen een termijn op `let op` staat (R-077). Voor een termijn die er niet in staat, geldt het vaste aantal. */
+  readonly signaalgrenzen: readonly { readonly termijn: Termijn; readonly dagen: number }[];
 }
 
 export type Waarde = string | number | boolean | null;
@@ -146,13 +156,15 @@ export interface Stand {
   readonly verdeelregels: readonly GeldendeVerdeelregel[];
   /** De bedragen en percentages van Inkomen, ook de landelijke (ADR-0048). */
   readonly parameters: readonly Parameterrij[];
+  /** Alles wat er over de signaalgrenzen is vastgelegd, ook wat nog moet ingaan (R-077). */
+  readonly signaalgrenzen: readonly Signaalgrensrij[];
   /** Alles wat er over de ondertekening is vastgelegd, ook wat nog moet ingaan (R-074). */
   readonly ondertekeningen: readonly (Ondertekeningsrij & { readonly domein: Domein })[];
 }
 
 export interface Wijziging {
   readonly soort: 'toevoegen' | 'wijzigen';
-  readonly tabel: Tabel | 'verdeelregel' | 'verdeelregel_wijk' | 'parameter' | 'ondertekening';
+  readonly tabel: Tabel | 'verdeelregel' | 'verdeelregel_wijk' | 'parameter' | 'ondertekening' | 'signaalgrens';
   /** De sleutel zoals in de geschiedenis (migratie 0065): de kolommen met een `/` ertussen. */
   readonly object: string;
   /** Bij toevoegen de hele rij, bij wijzigen alleen de kolommen die anders worden. */
@@ -241,7 +253,16 @@ const dubbel = (waarden: readonly string[]): string[] => [
 
 /** Wat er in het bestand zelf niet klopt of ontbreekt. Leeg: het bestand is te gebruiken. */
 export function fouten(bestand: Inrichtingsbestand): string[] {
-  const { teams, aanbieders, voorzieningen, jeugdproducten, bewaarcategorieen, verdeelregels, instelling } = bestand;
+  const {
+    teams,
+    aanbieders,
+    voorzieningen,
+    jeugdproducten,
+    bewaarcategorieen,
+    verdeelregels,
+    signaalgrenzen,
+    instelling,
+  } = bestand;
   const uit: string[] = [];
   const uniek = (wat: string, waarden: readonly string[]) => {
     for (const w of dubbel(waarden)) uit.push(`${wat} ${w} staat er twee keer in`);
@@ -274,6 +295,17 @@ export function fouten(bestand: Inrichtingsbestand): string[] {
     'verdeelregel voor team',
     verdeelregels.map((r) => r.team),
   );
+  uniek(
+    'signaalgrens',
+    signaalgrenzen.map((g) => g.termijn),
+  );
+  for (const { termijn, dagen } of signaalgrenzen) {
+    const { domein, laagste, hoogste } = KADERS[termijn];
+    if (dagen < laagste || dagen > hoogste)
+      uit.push(`signaalgrens ${termijn}: van ${laagste} tot en met ${hoogste} dagen`);
+    if (instelling[domein] === null)
+      uit.push(`signaalgrens ${termijn}: deze gemeente heeft geen instelling voor ${domein}`);
+  }
   for (const r of verdeelregels) {
     uniek(
       `team ${r.team}: wijk`,
@@ -592,6 +624,37 @@ function verdeelregelverschil(
   return { wijzigingen, ongewijzigd, blijft, vanDeGemeente };
 }
 
+/** R-077: het bestand vult een signaalgrens alleen als de gemeente er nog nooit een instelde, en alleen als het iets anders is dan het vaste aantal. */
+function signaalgrensverschil(
+  { signaalgrenzen: rijen }: Stand,
+  bestand: Inrichtingsbestand,
+  { vandaag, ookVanDeGemeente }: Uitgangspunt,
+): Deel {
+  const wijzigingen: Wijziging[] = [];
+  const blijft: { tabel: string; object: string }[] = [];
+  const vanDeGemeente: Afwijking[] = [];
+  let ongewijzigd = 0;
+  for (const termijn of TERMIJNEN) {
+    const gewenst = bestand.signaalgrenzen.find((g) => g.termijn === termijn);
+    const ingesteld = laatsteNummer(rijen, termijn) > 0;
+    const nu = grensOp(rijen, termijn, vandaag);
+    if (gewenst === undefined) {
+      if (ingesteld) blijft.push({ tabel: 'signaalgrens', object: termijn });
+    } else if (gewenst.dagen === nu) ongewijzigd += 1;
+    else if (!ingesteld || ookVanDeGemeente) {
+      wijzigingen.push(toevoegen('signaalgrens', termijn, { termijn, geldt_van: vandaag, dagen: gewenst.dagen }));
+    } else {
+      vanDeGemeente.push({
+        tabel: 'signaalgrens',
+        object: termijn,
+        nu: { dagen: nu },
+        bestand: { dagen: gewenst.dagen },
+      });
+    }
+  }
+  return { wijzigingen, ongewijzigd, blijft, vanDeGemeente };
+}
+
 /** Wat er zou veranderen als dit bestand wordt uitgevoerd. */
 export function vergelijk(stand: Stand, bestand: Inrichtingsbestand, uitgangspunt: Uitgangspunt): Verschil {
   const wijzigingen: Wijziging[] = [];
@@ -621,12 +684,15 @@ export function vergelijk(stand: Stand, bestand: Inrichtingsbestand, uitgangspun
   ongewijzigd += beleid.length - nieuwBeleid.length;
   const eigen = stand.parameters.filter((p) => PARAMETERS[p.naam].niveau === 'gemeente');
   for (const p of blijftGelden(eigen, beleid)) blijft.push({ tabel: 'parameter', object: `${p.naam}/${p.geldtVan}` });
-  const ondertekening = ondertekeningsverschil(stand, bestand, uitgangspunt);
+  const overig = [
+    signaalgrensverschil(stand, bestand, uitgangspunt),
+    ondertekeningsverschil(stand, bestand, uitgangspunt),
+  ];
   return {
-    wijzigingen: [...wijzigingen, ...ondertekening.wijzigingen],
-    ongewijzigd: ongewijzigd + ondertekening.ongewijzigd,
-    blijft: [...blijft, ...ondertekening.blijft],
-    vanDeGemeente: [...vanDeGemeente, ...ondertekening.vanDeGemeente],
+    wijzigingen: [...wijzigingen, ...overig.flatMap((d) => d.wijzigingen)],
+    ongewijzigd: overig.reduce((som, d) => som + d.ongewijzigd, ongewijzigd),
+    blijft: [...blijft, ...overig.flatMap((d) => d.blijft)],
+    vanDeGemeente: [...vanDeGemeente, ...overig.flatMap((d) => d.vanDeGemeente)],
     fouten,
   };
 }

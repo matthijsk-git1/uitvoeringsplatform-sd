@@ -61,6 +61,20 @@ export function aanvulfout(
 const vroegste = (dagen: readonly Kalenderdatum[]): Kalenderdatum | null =>
   dagen.reduce<Kalenderdatum | null>((a, b) => (a === null || b < a ? b : a), null);
 
+/**
+ * Tot wanneer de beslistermijn stilstond en hoeveel dagen, als je weet wanneer het laatste stuk er was. De signaalgrens telt hiermee zonder de stukken zelf
+ * te kennen (R-077 van wmo-melding).
+ */
+export function stilstandVan(
+  { gevraagdOp, uiterlijk }: Pick<Aanvulverzoek, 'gevraagdOp' | 'uiterlijk'>,
+  /** De dag waarop alles er was; null als er nog iets ontbreekt. */
+  aangevuldOp: Kalenderdatum | null,
+  vandaag: Kalenderdatum,
+): Pick<StandVanDeAanvulling, 'einde' | 'dagen'> {
+  const einde = aangevuldOp !== null && aangevuldOp <= uiterlijk ? aangevuldOp : vandaag > uiterlijk ? uiterlijk : null;
+  return { einde, dagen: dagenTussen(gevraagdOp, einde ?? vandaag) };
+}
+
 export function standVanDeAanvulling({ verzoek, ontvangen }: Aanvulling, vandaag: Kalenderdatum): StandVanDeAanvulling {
   const { gevraagdOp, uiterlijk } = verzoek;
   const erna = ontvangen.filter((o) => o.vastgelegdOp >= verzoek.tijdstip && o.ontvangenOp <= vandaag);
@@ -71,12 +85,10 @@ export function standVanDeAanvulling({ verzoek, ontvangen }: Aanvulling, vandaag
   const dagen = stukken.flatMap((s) => s.ontvangenOp ?? []);
   const compleet = dagen.length === stukken.length;
   const laatste = dagen.reduce((a, b) => (b > a ? b : a), gevraagdOp);
-  const einde = compleet && laatste <= uiterlijk ? laatste : vandaag > uiterlijk ? uiterlijk : null;
   return {
     stand: compleet ? 'compleet' : vandaag > uiterlijk ? 'termijn verstreken' : 'wacht',
     stukken,
-    einde,
-    dagen: dagenTussen(gevraagdOp, einde ?? vandaag),
+    ...stilstandVan(verzoek, compleet ? laatste : null, vandaag),
   };
 }
 

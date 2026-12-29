@@ -3,6 +3,7 @@ import { DOMEINEN } from '../../../autorisatie/domain/doelomschrijving.js';
 import { INKOMENSRESULTATEN } from '../../../inkomen/domain/bewaring.js';
 import { parameterinvoerSchema } from '../../../inkomen/adapters/bestand/parameterinvoer-lezen.js';
 import { JEUGDVOORZIENINGEN } from '../../../jeugd/domain/voorziening.js';
+import { TERMIJNEN } from '../../../signaalgrens/domain/signaalgrens.js';
 import { fouten, type Inrichtingsbestand } from '../../domain/inrichtingsbestand.js';
 
 // Het inrichtingsbestand van een gemeente lezen en controleren, vóór er iets naar de database gaat (R-050, AUD-050). De vorm van elk veld is die
@@ -63,6 +64,7 @@ const bestandSchema = z.strictObject({
       }),
     ]),
   ),
+  signaalgrenzen: z.array(z.strictObject({ termijn: z.enum(TERMIJNEN), dagen: z.int() })),
 });
 
 export type Gelezen = { readonly bestand: Inrichtingsbestand } | { readonly fouten: readonly string[] };

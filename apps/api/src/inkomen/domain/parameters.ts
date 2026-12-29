@@ -110,7 +110,10 @@ export function kiesParameters(rijen: readonly Parameterrij[], aangevraagdOp: Ka
   return { soort: 'compleet', dag, parameters };
 }
 
-function zonderVervalt(rij: Parameterrij | null): GeldendeRij | null {
+/** Ook voor de rijen van een bewaarde berekening: die moet precies zo terugkomen (V-I7). */
+export function zonderVervalt(rij: Parameterrij): GeldendeRij;
+export function zonderVervalt(rij: Parameterrij | null): GeldendeRij | null;
+export function zonderVervalt(rij: Parameterrij | null): GeldendeRij | null {
   if (rij === null) return null;
   const { id, naam, waarde, geldtVan, geldtTotEnMet, bron, geregistreerdOp } = rij;
   return { id, naam, waarde, geldtVan, geldtTotEnMet, bron, geregistreerdOp };

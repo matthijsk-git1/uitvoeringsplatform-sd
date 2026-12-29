@@ -547,8 +547,9 @@ Akkoord van Matthijs op het ophogen van de digest in een eigen pull request, 202
   van de eigenaar.
 - [F] Niet getoetst in de cloudsessie: het bouwen van de images en de scan met Trivy. Daar is geen Docker. De
   jobs `images` en `cluster` in CI zijn de toets.
-- [A] Dependabot kwam niet met deze digest door het weekschema met een wachttijd van zeven dagen (ADR-0009):
-  dat is precies de termijn van de controle. [Q] Moet de wachttijd voor `/infra/images` korter, of de termijn
+- ~~[A]~~ Dependabot kwam niet met deze digest door het weekschema met een wachttijd van zeven dagen (ADR-0009):
+  dat is precies de termijn van de controle. (Dat klopt niet; de oorzaak en het antwoord op de vraag hierna staan in
+  de aanvulling van 2026-12-29.) ~~[Q]~~ Moet de wachttijd voor `/infra/images` korter, of de termijn
   van de controle langer, zodat `main` niet rood wordt voordat Dependabot kan komen?
 - Omkeerbaarheid: hoog. Terug is de oude digest op de twee regels; dan faalt de controle op de Node-versie weer.
 
@@ -732,3 +733,62 @@ hand ophogen van postgres, Mailpit en SeaweedFS binnen de wachttijd van Dependab
 - [Q] De 26 oudere uitzonderingen voor `pkg:golang/stdlib` hebben nog steeds geen versie in de purl (vraag van 2026-12-17).
 - Omkeerbaarheid: hoog. Terug zijn de oude digest van postgres, de oude tag en digest van SeaweedFS en de vervallen
   uitzonderingen.
+
+## Aanvulling (2026-12-29, Dependabot en distroless; Trivy 0.77.0; #473)
+
+- Status: voorstel tot de merge. Aanleiding: drift-check #473, punt 2 en 3. De andere punten: 1 en 4 waren al opgelost
+  (aanvullingen van 2026-12-17 en 2026-12-28), 5 staat in `docs/dreigingsmodel/cluster.md`.
+
+### Waarom Dependabot niet met een nieuwe digest kwam
+
+- [F] De wachttijd was de oorzaak niet. Van `gcr.io` kent Dependabot geen publicatiedatum en dan slaat hij de wachttijd
+  over: "No verified registry publication date source for gcr.io; skipping cooldown" (log van elke bekeken run voor
+  `/infra/images`, en de waarschuwing in #167).
+- [F] De oorzaak is een gesloten pull request. Op 2026-11-27, 2026-12-04 en 2026-12-11 zag Dependabot een nieuwe digest, maar
+  meldde: "Pull request #167 already exists for distroless/nodejs24-debian13 with latest version nonroot" (runs 46014062264,
+  47351608694 en 48799979776). #167 is op 2026-11-12 door Dependabot zelf gesloten, zonder merge, omdat de digest toen met de hand
+  was opgehoogd. Hij staat nog in de lijst `existing-pull-requests` die Dependabot meekrijgt.
+- [F] Bij een gewoon image is dat geen probleem: een nieuwe versie heeft een andere naam. Bij distroless is de versie altijd
+  `nonroot`, dus houdt één gesloten pull request elke volgende digest tegen. Sinds #167 kwam er dan ook geen meer.
+- [F] Distroless zelf is snel. Van de nieuwe digests van de tag `nonroot` sinds augustus 2026 is de Node-versie uit de laag gelezen,
+  met de uploaddatum van de registry (2026-12-29): v24.22.1 (release 2026-10-20) op 2026-10-21, v24.22.3 (2026-11-10) op
+  2026-11-11 en v24.24.0 (2026-12-07) op 2026-12-09.
+
+### Besluit
+
+- [P] Distroless krijgt in `.github/dependabot.yml` een eigen groep. Voor een groep krijgt Dependabot een andere lijst mee,
+  `existing-group-pull-requests`. [F] Daarin staat bij `images-van-anderen` alleen de open pull request (#475) en niet de gesloten
+  #287 (run 51797854259 van 2026-12-25). [A] Een groep werkt ook als alleen de digest verandert: dat is hier nog niet gezien.
+  De eerstvolgende digest van distroless na de merge is de toets.
+- [P] Dependabot kijkt voor `/infra/images` elke werkdag in plaats van elke week. Een release, hoogstens twee dagen
+  distroless en een weekend blijven zo binnen de zeven dagen van de controle; met een week ertussen niet.
+- De termijn van zeven dagen (akkoord 2026-12-05) en de wachttijd voor node en nginx (ADR-0009) blijven zoals ze zijn.
+- [F] Nadeel: vaker een pull request. Van 2026-08-03 tot en met 2026-12-09 kwamen er op 21 dagen nieuwe digests, dus ongeveer vijf
+  per maand; de meeste zonder nieuwe Node.
+- Vangnet [F]: blijft Dependabot toch weg, dan faalt de controle op de Node-versie na zeven dagen, zoals op 2026-12-15. De melding zegt
+  nu ook hoe het met de hand gaat.
+
+Andere opties:
+
+1. Alleen de groep, en 14 in plaats van 7 dagen ruimte. Voor: geen extra pull requests. Tegen: een lek in Node mag een week
+   langer blijven staan. [P]
+2. Niets veranderen en ophogen als `main` rood is. Tegen: elke pull request die images bouwt, wacht dan mee. [P]
+3. Een kortere wachttijd, het voorstel uit #473. Lost niets op: voor distroless geldt ze niet. [F]
+
+### Trivy 0.77.0 nagekeken
+
+- [F] De [A] uit de aanvulling van 2026-11-12 vraagt bij een nieuwe Trivy het gedrag van de uitzonderingen na te kijken. Dependabot
+  bracht 0.77.0 op 2026-12-08 (#412), en dat was niet gebeurd. Nagegaan op 2026-12-29 in de modules
+  `github.com/aquasecurity/trivy@v0.76.2` en `@v0.77.0` van de Go-proxy:
+  - `pkg/result` leest er een soort bij, `crypto`; het filteren van `vulnerabilities` is gelijk, met `statement`, `expired_at` en
+    purls. `pkg/purl` is gelijk;
+  - een te lange regel geeft nu een fout, maar alleen in een plat `.trivyignore`, dat de repository niet heeft;
+  - `docs/guide/configuration/filtering.md` beschrijft alleen `crypto` erbij.
+- [F] In de praktijk al gezien met 0.77.0: purls met en zonder versie laten hun bevinding wegvallen (aanvullingen van 2026-12-17, 2026-12-22
+  en 2026-12-28).
+- [P] De opmerking in `scripts/ci/trivy/compose.yml` was een geheugensteun en werkte niet. Daar staat nu een regel
+  `# nagekeken: 0.77.0`, en `scripts/ci/controleer-uitzonderingen-images.mjs` faalt als het image een andere versie heeft
+  (`scripts/ci/test-controles.sh`). Een pull request van Dependabot voor Trivy blijft dus rood tot iemand `pkg/result`, `pkg/purl` en
+  `filtering.md` tussen de twee versies heeft vergeleken en de regel bijwerkt. Nadeel: ook een kleine update van Trivy vraagt zo
+  een paar minuten werk.
+- Omkeerbaarheid: hoog. Terug is het oude blok in `dependabot.yml` en de controle eruit.

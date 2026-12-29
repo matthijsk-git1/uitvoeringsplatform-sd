@@ -12,7 +12,8 @@ cd "$(dirname "$0")/../.."
 . scripts/ci/proefzaken.sh
 . scripts/cluster/herstelzaken.sh
 
-UITGEZONDERD="betaalafhandeling|Alleen bij een geweigerde betaling, en die van de proef is uitgevoerd; test-herstel-schema.sh, geval 8
+UITGEZONDERD="adreswijk|De wijken en adressen uit het bestand van het CBS (R-081), zonder merkteken van de proef; hangt niet aan een zaak; hieronder apart vergeleken
+betaalafhandeling|Alleen bij een geweigerde betaling, en die van de proef is uitgevoerd; test-herstel-schema.sh, geval 8
 betaalhervatting|Hoort bij een herstel, niet bij een zaak; test-herstel-schema.sh, geval 8
 betaallijst|Hoort bij een herstel, niet bij een zaak; test-herstel-schema.sh, geval 8
 betaalstop|Hoort bij een herstel, niet bij een zaak; test-herstel-schema.sh, geval 8
@@ -28,7 +29,9 @@ parameter|Inrichting uit een bestand (ADR-0048); hangt niet aan een zaak
 signaalgrens|Inrichting, zonder tekst voor het merkteken van de proef; hangt niet aan een zaak; hieronder apart vergeleken
 te_vernietigen_object|Het herstel bewaart de stand van ervoor; test-herstel-schema.sh, geval 7
 vernietigingsoordeel|Het herstel bewaart de stand van ervoor; test-herstel-schema.sh, geval 7
-vernietigingsverklaring|Het herstel bewaart de stand van ervoor; test-herstel-schema.sh, geval 7"
+vernietigingsverklaring|Het herstel bewaart de stand van ervoor; test-herstel-schema.sh, geval 7
+wijk|De wijken en adressen uit het bestand van het CBS (R-081), zonder merkteken van de proef; hangt niet aan een zaak; hieronder apart vergeleken
+wijktabel|De wijken en adressen uit het bestand van het CBS (R-081), zonder merkteken van de proef; hangt niet aan een zaak; hieronder apart vergeleken"
 
 [ -f apps/api/dist/database/herstel-cli.js ] || proef_fout "geen apps/api/dist/database/herstel-cli.js; eerst pnpm build"
 # Altijd een eigen wegwerp-postgres, ook als DB_HOST gezet is.
@@ -79,6 +82,9 @@ geval "de signaalgrens van de gemeente geldt na het herstel nog (R-077)" \
   "$(sql_proef "select string_agg(termijn || ' ' || dagen, ',') from signaalgrens")" "wmo-onderzoek 21"
 geval "de controle van de gemeente staat na het herstel nog aan (R-078)" \
   "$(sql_proef "select string_agg(controle || ' ' || aan, ',') from controle")" "toets true"
+geval "de wijk bij een adres staat er na het herstel nog (R-081)" \
+  "$(sql_proef "select a.postcode || ' ' || a.huisnummer || ' ' || w.naam || ' ' || t.peildatum from adreswijk a join wijk w on w.code = a.wijkcode, wijktabel t")" \
+  "9998ZX 1 Proefwijk 2026-08-01"
 geval "elke tabel heeft na het herstel dezelfde rijen, met dezelfde inhoud" "$(diff <(echo "$voor") <(echo "$na") || true)" ""
 geval "de app-rol leest de Jeugdzaak na het herstel" \
   "$(pg psql -X -q -t -A -U "app_$proef_gemeente" -d "gemeente_$proef_gemeente" \

@@ -91,6 +91,8 @@ export const GEEN_ZAAK = [
   'voorstel',
   // De bedragen van Inkomen (migratie 0088): inrichting, niets van een inwoner.
   'parameter',
+  // Het commando `wijken` leest de tabel met wijken en adressen in (R-081); er staat geen zaak in.
+  'wijktabel',
   'verdeelregel_wijk',
   // De beheerder die de inrichting bekijkt (AUD-014).
   'inrichting',

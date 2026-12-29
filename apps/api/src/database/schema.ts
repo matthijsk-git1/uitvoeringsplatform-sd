@@ -8,6 +8,9 @@ export interface Schema {
   teamlid: TeamlidTabel;
   medewerker: MedewerkerTabel;
   ooit_ingelogd: OoitIngelogdTabel;
+  wijk: WijkTabel;
+  adreswijk: AdreswijkTabel;
+  wijktabel: WijktabelTabel;
   team_geschiedenis: TeamGeschiedenisTabel;
   teamlid_geschiedenis: TeamlidGeschiedenisTabel;
   medewerker_geschiedenis: MedewerkerGeschiedenisTabel;
@@ -187,10 +190,39 @@ export interface MeldingTabel {
   team: string;
   /** Synthetische vrije tekst; kan gezondheidsgegevens bevatten (V13). Nooit loggen. */
   hulpvraag: ColumnType<string | null, string | null | undefined, string | null>;
-  /** Wijkcode die de gemeente beheert (R-009, C-R01); null als die onbekend is. */
-  wijkcode: ColumnType<string | null, string | null | undefined, never>;
+  /** De wijk van het adres van de cliënt bij ontvangst (R-081); null als die onbekend is. */
+  wijkcode: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Wat het opzoeken van de wijk opleverde (R-081; migratie 0125); null zolang er nog niet is gezocht. */
+  wijkuitkomst: ColumnType<string | null, string | null | undefined, string>;
   /** De sleutel van de inzending uit het portaal (ADR-0046; migratie 0063); uniek, of null. Zegt niets over de inwoner. */
   inzending: ColumnType<string | null, string | null | undefined, never>;
+}
+
+/** Een wijk van deze gemeente uit de tabel van het CBS (R-081, B-108; migratie 0125). Alleen de beheerrol schrijft. */
+export interface WijkTabel {
+  /** Zes tekens; de eerste vier zijn de gemeentecode. */
+  code: string;
+  naam: string;
+  /** Staat niet meer in de laatst ingelezen tabel. */
+  vervallen: ColumnType<boolean, boolean | undefined, boolean>;
+}
+
+/** Een postcode met huisnummer en de wijk en buurt waar die ligt (R-081). Openbaar; zegt niets over wie er woont. */
+export interface AdreswijkTabel {
+  postcode: string;
+  huisnummer: number;
+  wijkcode: string;
+  buurtcode: string;
+}
+
+/** Elke keer dat de tabel van het CBS is ingelezen (R-081); groeit alleen. */
+export interface WijktabelTabel {
+  id: ColumnType<string, never, never>;
+  /** Kalenderdatum JJJJ-MM-DD waarop het CBS de adressen telde. */
+  peildatum: ColumnType<string, string, never>;
+  adressen: ColumnType<number, number, never>;
+  ingelezen_op: ColumnType<Date, never, never>;
+  ingelezen_door: ColumnType<string, never, never>;
 }
 
 /** Waar een persoonsgegeven vandaan komt (ADR-0024 P2); zonder kopie van het BSN. */

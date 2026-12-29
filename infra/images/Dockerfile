@@ -39,7 +39,8 @@ RUN pnpm --filter @uitvoeringsplatform/api deploy --prod /uit/api \
 
 # Distroless: alleen Node, geen shell of pakketbeheer; draait als nonroot (uid 65532).
 # Trivy ziet de Node-runtime hierin niet als pakket; een nieuwe Node 24 komt mee met de
-# digest die Dependabot bijwerkt.
+# digest. Dependabot werkt die bij, in de groep distroless (ADR-0022, aanvulling 2026-12-29);
+# scripts/ci/controleer-node-versie.mjs faalt als een beveiligingsrelease na zeven dagen nog mist.
 FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe AS api
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000

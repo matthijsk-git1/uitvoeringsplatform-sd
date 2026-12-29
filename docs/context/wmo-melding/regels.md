@@ -370,6 +370,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Geldig: vanaf 2026-10-22; productregel, geen wettelijke ingangsdatum.
 - Regel:
   - Een nieuwe melding komt binnen bij het team dat de beheerder daarvoor koos (R-023), altijd één team tegelijk (AUD-017).
+  - Vóór het verdelen zoekt het systeem de wijk bij het adres van de cliënt op (R-081).
   - Elk team kan één verdeelregel hebben, met oplopende versies. Welke versie er op een dag geldt, volgt uit de ingangsdagen (R-076). Bij elke
     automatische toewijzing staan regel en versie vastgelegd (C-R04). De beheerder kiest de regel (R-076).
   - **Een versie die is gebruikt, ligt vast** [P] (AUD-097, akkoord van Matthijs op 2026-12-25; ADR-0027, aanvulling 2026-12-25). Gebruikt is: er staat een
@@ -417,11 +418,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Open vragen:
   - [Q] De grondslag van `werk verdelen`; gebouwd met de grondslag als [Q], de toetsing door de
     privacy officer loopt (punt 8).
-  - [Q] Hoe de wijkcode op de melding komt. Uit het adres is een raadpleging met doel `werk
-    verdelen` en een eigen case (punt 1).
   - [Q] Wie het signaal opent en met welke audit; teams met meer of geen teamleiders (`twijfels-briefing-c.md`).
   - [Q] Hoe lang een afwezigheid die voorbij is, bewaard blijft (privacy officer). Nu gooit niets haar weg; ze is alleen niet meer te zien.
-  - [Q] Een team kiezen op wijk of postcode van de inwoner. Daar is geen bron voor, en de wijkcode ontbreekt nog (zie hierboven).
+  - Een team kiezen op de wijk van de inwoner: akkoord van Matthijs op 2026-12-29, nog niet gebouwd. De wijk komt sinds R-081 uit het adres. Een regel op wijk, met één
+    consulent per wijk, verdwijnt dan.
 - Golden cases: GC-038 t/m GC-043; GC-102; GC-228 (nog nooit ingelogd); GC-235 (alsnog verdelen); GC-269 (welke regel op een dag geldt); GC-240 en GC-241 (afwezigheid vastleggen, ook in
   `tests/specificaties/afwezigheid.feature`); GC-040 en GC-042 en een afwezige consulent ook in
   `tests/specificaties/toewijzen-en-verdelen.feature` (goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
@@ -1458,3 +1458,35 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Golden cases: GC-281, GC-282 en GC-283. De specificatie: `tests/specificaties/inrichting-goedkeuren.feature`.
 - Code: migratie `0124-beleid-voorstellen.ts`; `apps/api/src/inkomen/domain/beleid.ts`; `apps/api/src/beheer/domain/voorstel.ts` en `inrichtingsbestand.ts` (`beleidsverschil`),
   `application/beleid-beheren.ts` en `application/voorstellen-goedkeuren.ts`; `apps/werkplek/src/BeheerBeleidScherm.tsx` (`/beheer/inrichting/beleid`) en `GoedkeurenScherm.tsx`.
+
+## R-081 De wijk bij het adres van een nieuwe melding (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0027, aanvulling 2026-12-29 over de wijk bij het adres; akkoord van Matthijs op 2026-12-29). Dat het CBS per postcode en huisnummer een wijk
+  en een buurt geeft, en dat gemeenten die indeling in principe vaststellen: B-108 en B-109 [F]. Dat de BRP geen wijkcode bij een adres heeft: B-110 [F]. Doel: `werk verdelen`
+  (R-005) voor het opzoeken, en `inrichting beheren` voor het inlezen van de tabel.
+- Geldig: vanaf 2026-12-29; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - **De wijk volgt uit de postcode en het huisnummer** van de cliënt. Een letter of toevoeging telt niet mee: die staat niet in de tabel. Een postcode alleen is niet genoeg, want
+    een postcode kan in twee wijken liggen (GC-284).
+  - Het gaat om het adres van de cliënt, ook als iemand anders de melding deed.
+  - Het systeem zoekt één keer per melding, vóór het verdelen (R-009) en ook bij een team zonder verdeelregel. Het gebruikt het adres dat al bij de persoon staat, en vraagt niets
+    aan de BRP of aan een dienst buiten het platform.
+  - Vindt het geen wijk, dan staat er op de melding waarom: `geen adres`, `adres niet in de tabel` of `geen wijktabel`. De melding gaat gewoon door.
+  - Opzoeken geeft één auditregel `wijk opzoeken` op de melding, ook als er geen wijk bij hoort. Zonder tabel leest het systeem het adres niet; dan is er ook geen auditregel (GC-285).
+  - Wat op een melding staat, verandert niet meer: niet als er een nieuwe tabel komt, en niet als de cliënt verhuist. Meldingen van vóór deze regel krijgen geen wijk
+    (`niet bepaald`).
+  - **De tabel** komt van het CBS en verschijnt één keer per jaar. De leverancier leest haar per gemeente in met het commando `wijken`, dat alleen de adressen van die gemeente
+    bewaart. Een nieuwe tabel vervangt de vorige als geheel; een oudere weigert het. Een wijk die er niet meer in staat, vervalt en blijft bekend (GC-286).
+  - De buurt van elk adres staat ook in de tabel. Het systeem gebruikt haar nog niet: in een gemeente met weinig wijken kan de buurt later de grens van een team worden.
+  - Alleen voor de Wmo. Jeugd en Inkomen verdelen niet op wijk.
+- Gevolgen om te kennen:
+  - Een adres van na de peildatum van de tabel, zoals nieuwbouw, staat er pas een jaar later in.
+  - De indeling van het CBS kan anders zijn dan hoe een gemeente haar teams indeelt.
+  - Het adres van een persoon die het systeem al kende, werkt het niet bij (ADR-0024). Is die persoon verhuisd, dan hoort de wijk bij het oude adres.
+- Open vragen:
+  - [Q] Voor de privacyfunctionaris: mag de gemeente het adres gebruiken om werk te verdelen? Dit is dezelfde vraag als de grondslag van `werk verdelen` bij R-009.
+  - [Q] Voor de privacyfunctionaris: bij een geheim adres laat de wijk iets zien over waar iemand woont. Nu ziet geen scherm de wijk van een melding.
+  - [Q] Voor de gemeente: moet het adres van een bekende persoon eerst opnieuw uit de BRP komen? Dat vraagt een bevraging bij elke melding, met een eigen doel.
+- Golden cases: GC-284, GC-285 en GC-286. Geen specificatie: er is nog geen scherm dat de wijk toont.
+- Code: migratie `0125-wijk-bij-adres.ts`; `apps/api/src/wijk/` (`domain/wijk.ts`, `domain/cbs-bestand.ts`, `domain/wijktabel.ts`, `application/wijktabel-inlezen.ts`,
+  `wijken-cli.ts`); `apps/api/src/wmo-melding/application/melding-verdelen.ts`.

@@ -27,6 +27,9 @@ insert into voorstel (controle, soort, geldt_van, waarom, versie) values ('ander
 set uitvoeringsplatform.actor = '';
 insert into voorstel_afhandeling (voorstel, uitkomst, reden) select id, 'afgewezen', '$m-reden' from voorstel where waarom = '$m-waarom';
 insert into signaalgrens (termijn, dagen) values ('wmo-onderzoek', 21);
+insert into wijk (code, naam) values ('051801', 'Proefwijk');
+insert into adreswijk (postcode, huisnummer, wijkcode, buurtcode) values ('9998ZX', 1, '051801', '05180101');
+insert into wijktabel (peildatum, adressen) values ('2026-08-01', 1);
 insert into nagebootste_gezagsbron_aanwijzing (kind, antwoord, gezagsdragers) values ('Lg01_1', 'niet te bepalen', '{$m-X}');
 SQL
 }

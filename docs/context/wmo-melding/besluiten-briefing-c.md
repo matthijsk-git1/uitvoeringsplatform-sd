@@ -143,6 +143,8 @@ Besloten door Matthijs op 2026-10-28 (herstel- en bewijsplan, stap 2.2).
 - **Gevolg:** ADR-0027 spreekt over "de wijkcode uit het adres". Komt dat er, dan is het nieuw productgedrag met
   een eigen plan, een aanvulling op ADR-0027 en een B-bron. Een tabel van postcode naar wijk per gemeente is dan
   de eerste optie om te onderzoeken.
+- **Vervangen op 2026-12-29:** dat plan is er, met akkoord van Matthijs. De wijk komt uit een tabel van het CBS (B-108), op postcode en huisnummer: R-081 en ADR-0027, aanvulling
+  2026-12-29.
 
 ## 14. Aanvulling 2026-10-28: verdelen in de demo
 

@@ -13,7 +13,8 @@
 #   8. iets wat nooit verandert, of een fout van de database halverwege: uitgang 1, en niets veranderd;
 #   9. een schema dat achterloopt, een onbekende gemeente en een bestand dat er niet is: uitgang 1 of 2, en niets veranderd;
 #  10. de landelijke bedragen van Inkomen met het commando `normen` (ADR-0048): een proef, uitvoeren, nog een keer, en een correctie;
-#  11. het commando `narekenen` (ADR-0048) met de rol van Inkomen: het leest en schrijft wat het nodig heeft; een argument weigert het.
+#  11. het commando `narekenen` (ADR-0048) met de rol van Inkomen: het leest en schrijft wat het nodig heeft; een argument weigert het;
+#  12. het commando `wijken` met `infra/wijken/` (R-081): een proef, uitvoeren, nog een keer, een nieuwe tabel, een oudere, en een fout bestand.
 # Altijd een eigen wegwerp-postgres. Vereist de gebouwde API (pnpm build) en de programma's van postgres
 # (scripts/ci/herstel-proef.sh).
 set -euo pipefail
@@ -250,6 +251,44 @@ geval "de ronde heeft een auditregel" "$(sql_proef "select actor || ' ' || doel 
 uitgang=0
 node apps/api/dist/inkomen/narekenen-cli.js polderveen >"$map/narekenen.txt" 2>&1 || uitgang=$?
 geval "narekenen met een argument: uitgang" "$uitgang" 2
+
+echo "De wijken en adressen van het CBS:"
+wijken() { # verwachte uitgang, argumenten; zet $uitvoer
+  local verwacht="$1" uitgang=0
+  shift
+  uitvoer=$(node apps/api/dist/wijk/wijken-cli.js "$@" 2>&1) || uitgang=$?
+  geval "wijken ${*#"$map/"}: uitgang" "$uitgang" "$verwacht"
+}
+adressen=infra/wijken/voorbeeld-adressen.csv
+namen=infra/wijken/voorbeeld-wijken.csv
+# Hierboven kreeg de gemeente een andere code; het voorbeeld met adressen gebruikt die van het inrichtingsbestand.
+richt_in 0 polderveen "$voorbeeld" --voer-uit
+inhoud() { sql_proef "select (select count(*) from adreswijk) || ' ' || (select string_agg(code || case when vervallen then ' vervallen' else '' end, ', ' order by code) from wijk) || ' ' || (select count(*) from wijktabel)"; }
+daarna=$(alles)
+wijken 0 polderveen "$adressen" "$namen" 2026-08-01
+bevat "de proef leest alleen de adressen van de eigen gemeente" "klaar: zou inlezen 3 adressen in 2 wijken, peildatum 2026-08-01"
+wijken 2 polderveen "$adressen" "$namen" 2026-02-30 --voer-uit
+wijken 2 polderveen "$adressen" "$namen" 2026-08-01 --voeruit
+wijken 2 polderveen "$namen" "$adressen" 2026-08-01 --voer-uit
+wijken 2 polderveen "$map/geen.csv" "$namen" 2026-08-01 --voer-uit
+wijken 2 elders "$adressen" "$namen" 2026-08-01 --voer-uit
+geval "na de proef en vijf geweigerde opdrachten is niets veranderd" "$(alles)" "$daarna"
+geval "en er staat geen tabel" "$(sql_proef "select count(*) from wijktabel")" 0
+wijken 0 polderveen "$adressen" "$namen" 2026-08-01 --voer-uit
+geval "de tabel staat er" "$(inhoud)" "3 999801, 999802 1"
+wijken 0 polderveen "$adressen" "$namen" 2026-08-01 --voer-uit
+bevat "nog een keer: niets te doen" "klaar: stond er al 3 adressen in 2 wijken"
+sed '/;999802;/d; s/2026/2027/g' "$adressen" >"$map/adressen.csv"
+sed '/^999802;/d; s/2026/2027/g' "$namen" >"$map/wijken.csv"
+wijken 0 polderveen "$map/adressen.csv" "$map/wijken.csv" 2027-08-01 --voer-uit
+bevat "een wijk die er niet meer in staat, vervalt, met een waarschuwing" "let op: wijk 999802 (Dijk) staat er niet meer in en vervalt"
+geval "de nieuwe tabel vervangt de vorige; de vervallen wijk blijft bekend" "$(inhoud)" "2 999801, 999802 vervallen 2"
+wijken 2 polderveen "$adressen" "$namen" 2026-08-01 --voer-uit
+bevat "een oudere tabel weigert het" "die is nieuwer; er is niets veranderd"
+geval "niets veranderd" "$(inhoud)" "2 999801, 999802 vervallen 2"
+geval "elke keer inlezen heeft één auditregel, van de beheerrol" \
+  "$(sql_proef "select string_agg(handeling || ' ' || object_id || ' ' || actortype || ' ' || doel, ', ' order by id) from audit where objecttype = 'wijktabel'")" \
+  "inlezen 2026-08-01 beheer inrichting beheren, inlezen 2027-08-01 beheer inrichting beheren"
 
 if [ "$fouten" -gt 0 ]; then
   echo "FOUT: $fouten van de gevallen klopt niet" >&2

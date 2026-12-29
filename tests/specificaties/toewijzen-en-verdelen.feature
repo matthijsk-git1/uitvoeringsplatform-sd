@@ -121,9 +121,8 @@ Functionaliteit: Toewijzen en verdelen
     En staat in de audittrail van gemeente "Vlietdorp" dat "Tara" melding "M-3" heeft herverdeeld, met doel "werk verdelen" en tijdstip
 
 # Niet opgenomen
-# - Toewijzen op wijk naar een consulent (GC-038): een melding uit het portaal heeft geen wijkcode, en de wijkcode is na
-#   het aanmaken niet te zetten (schema.ts: ColumnType met never voor update; 0008-verdelen.ts). Verdelen gebeurt alleen
-#   direct na POST /portaal/meldingen. De weg is er dus niet; hoe de wijkcode op de melding komt is een [Q] in R-009.
+# - Toewijzen op wijk naar een consulent (GC-038): de wijkcode komt uit het adres (R-081), met een tabel die er in de
+#   testomgeving niet staat. Deze regel verdwijnt als een wijk bij een team hoort (R-009); daar komt dan een scenario voor.
 #   De uitkomst zonder wijkcode (GC-041) staat al in melden-in-het-portaal.feature.
 # - De termijn bij de toewijzing door de verdeelregel (GC-043): de systeemactor verdeelt direct na het melden, op de dag
 #   van de melding. Rekenen vanaf de meldingsdatum en vanaf de toewijzing geeft dan dezelfde datum; een scenario kan de

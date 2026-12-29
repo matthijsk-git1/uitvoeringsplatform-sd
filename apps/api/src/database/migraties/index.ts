@@ -123,6 +123,7 @@ import * as m0121 from './0121-signaalgrens.js';
 import * as m0122 from './0122-controle.js';
 import * as m0123 from './0123-voorstel.js';
 import * as m0124 from './0124-beleid-voorstellen.js';
+import * as m0125 from './0125-wijk-bij-adres.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -250,6 +251,7 @@ const alle: Record<string, Migration> = {
   '0122-controle': m0122,
   '0123-voorstel': m0123,
   '0124-beleid-voorstellen': m0124,
+  '0125-wijk-bij-adres': m0125,
 };
 
 export const migraties: MigrationProvider = {

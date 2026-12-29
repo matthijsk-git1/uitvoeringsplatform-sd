@@ -301,7 +301,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   1, voor art. 2.3.5 [A: dezelfde lezing als bij `besluit voorbereiden`].
 - Geldig: zie boven.
 - Regel:
-  - Elke gemeente heeft één instelling voor de toets: `altijd` of `nooit`. Vlietdorp `altijd`, Heuvelstad `nooit`.
+  - Elke gemeente heeft één instelling voor de toets: `altijd` of `nooit`. Vlietdorp `altijd`, Heuvelstad `nooit`. De instelling heeft een ingangsdag, en de beheerder zet de
+    toets zelf aan (R-078 van wmo-melding).
   - Bij `altijd` gaat een aangeboden conceptbeschikking naar de toets, en kan ze pas worden vastgesteld nadat ze is
     goedgekeurd (R-030). Bij `nooit` gaat ze na het aanbieden meteen naar de besluitvormer; toetsen wordt daar
     geweigerd met `422`.
@@ -379,7 +380,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - **Wie voorbereidde, stelt niet vast** [P] (AUD-032, akkoord van Matthijs op 2026-12-24; dit vervangt PL5 op dit punt). "Voorbereidde" is hier:
     wie een versie van het verslag verstrekte, wie het concept van het verslag het laatst opsloeg, en wie een versie van de
     conceptbeschikking opsloeg of aanbood. Anders `422` met `eigen zaak` (GC-223). Geen openbare bron eist dit bij een eerste besluit. Een
-    gemeente mag het daarom uitdrukkelijk toestaan, met een instelling die standaard uit staat; Vlietdorp en Heuvelstad hebben haar uit.
+    gemeente mag het daarom uitdrukkelijk toestaan. Zonder die keuze mag het niet; in Vlietdorp en Heuvelstad ook niet. De beheerder verbiedt het zelf weer, met een
+    ingangsdag (R-078 van wmo-melding).
     [A] Wie eerder in het concept van het verslag schreef en het daarna overdroeg, telt niet mee: het verslag bewaart alleen wie het
     het laatst opsloeg.
   - De toetser mag dezelfde beschikking vaststellen (PL5).

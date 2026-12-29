@@ -449,8 +449,13 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['een toets verwijderen', sql`delete from toets`],
     ['een beschikking wijzigen (R-030)', sql`update beschikking set dagtekening = '2027-01-01'`],
     ['een beschikking verwijderen', sql`delete from beschikking`],
-    ['de toets van de gemeente uitzetten (R-029)', sql`update gemeente_instelling set toets = 'nooit'`],
-    ['een instelling van de gemeente toevoegen', sql`insert into gemeente_instelling (toets) values ('nooit')`],
+    [
+      'de toets van de gemeente uitzetten (R-029, R-078)',
+      sql`insert into controle (controle, aan) values ('toets', false)`,
+    ],
+    ['een controle wijzigen (R-078)', sql`update controle set aan = false`],
+    ['een controle verwijderen (R-078)', sql`delete from controle`],
+    ['een instelling van de gemeente toevoegen', sql`insert into gemeente_instelling (enig) values (true)`],
     ['een voorziening toevoegen', sql`insert into voorziening (id, naam) values ('indringer', 'Indringer')`],
     ['een voorziening hernoemen', sql`update voorziening set naam = 'x'`],
     // ADR-0038, migratie 0032: de toewijzing en de wachtrij groeien alleen; de XML leest alleen de verzender, en

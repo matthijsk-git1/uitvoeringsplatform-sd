@@ -74,9 +74,9 @@ const alsBeheer = async (trx: Transaction<Schema>) => {
 describe('migratie 0117: de ondertekening met een ingangsdag', () => {
   it('neemt over wat er stond, met een beginstand; up en down mogen twee keer', async () => {
     await inTransactie(async (trx) => {
-      // Migratie 0117 kent de tabel van migratie 0121 niet, ook niet in de geschiedenis. Die groeit alleen; deze test gaat altijd terug.
+      // Migratie 0117 kent de tabellen van migratie 0121 en 0122 niet, ook niet in de geschiedenis. Die groeit alleen; deze test gaat altijd terug.
       await sql`set local session_replication_role = replica`.execute(trx);
-      await sql`delete from inrichting_geschiedenis where tabel = 'signaalgrens'`.execute(trx);
+      await sql`delete from inrichting_geschiedenis where tabel in ('signaalgrens', 'controle')`.execute(trx);
       await sql`set local session_replication_role = origin`.execute(trx);
       await m0117.down(trx);
       await m0117.down(trx);

@@ -15,8 +15,8 @@ import { ofMinder, TERMIJN } from './signaalwoorden';
 
 // Hoe de gemeente is ingericht (`/beheer/inrichting`; R-050, AUD-014). Dit scherm zelf is om te lezen; wat de beheerder al kan wijzigen, heeft een
 // eigen scherm met een link hiervandaan: wie een besluit ondertekent (`BeheerOndertekeningScherm.tsx`, R-074), welke aanbieder welke hulp levert
-// (`BeheerAanbodScherm.tsx`, R-075) hoe een team nieuwe meldingen verdeelt (`BeheerVerdeelregelScherm.tsx`, R-076) en vanaf hoeveel dagen een
-// termijn op `let op` staat (`BeheerSignaalgrenzenScherm.tsx`, R-077). Wat volgt, staat in ADR-0052. Per onderdeel staat wanneer het voor het laatst
+// (`BeheerAanbodScherm.tsx`, R-075) hoe een team nieuwe meldingen verdeelt (`BeheerVerdeelregelScherm.tsx`, R-076), vanaf hoeveel dagen een
+// termijn op `let op` staat (`BeheerSignaalgrenzenScherm.tsx`, R-077) en welke controles er aan staan (`BeheerControlesScherm.tsx`, R-078). Wat volgt, staat in ADR-0052. Per onderdeel staat wanneer het voor het laatst
 // veranderde. Welk team nieuwe zaken krijgt, staat bij de teams (`BeheerScherm.tsx`).
 
 type Gegevens = { soort: 'laden' } | { soort: 'binnen'; inrichting: Inrichting } | { soort: 'geweigerd' | 'fout' };
@@ -44,7 +44,8 @@ export function BeheerInrichtingScherm() {
       <Paragraph>
         Hier zie je hoe je gemeente vandaag is ingericht. Wie een besluit ondertekent, welke aanbieder welke hulp
         levert, hoe een team van de Wmo nieuwe meldingen verdeelt en wanneer een termijn op “Let op” staat, wijzig je
-        zelf. Klopt er iets anders niet, geef dat dan door aan de leverancier.
+        zelf. Een controle die uit staat, zet je zelf aan. Klopt er iets anders niet, geef dat dan door aan de
+        leverancier.
       </Paragraph>
       {gegevens.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {waaromNiet !== undefined && (
@@ -104,6 +105,13 @@ const NaarHetAanbod = ({ wat }: { wat: string }) => (
   </Paragraph>
 );
 
+/** De controles staan op één scherm: twee bij het toetsen en vaststellen, een bij het melden. */
+const NaarDeControles = ({ wat }: { wat: string }) => (
+  <Paragraph>
+    <Link href="/beheer/inrichting/controles">{wat}</Link>
+  </Paragraph>
+);
+
 type Tabelprops = ComponentProps<typeof Tabel>;
 
 /** Een lijst als tabel, of een zin als er niets in staat. De naam van de tabel is die van het onderdeel. */
@@ -159,6 +167,7 @@ function Onderdelen({
           Bij Jeugd en Inkomen is er geen toets, en stelt altijd een ander het besluit vast dan wie het voorbereidde.
           Dat is voor elke gemeente gelijk.
         </Paragraph>
+        <NaarDeControles wat="Controles op een besluit bekijken of aanzetten" />
       </Onderdeel>
       <Onderdeel titel="Ondertekening" gewijzigd={gewijzigd.ondertekening}>
         {(instelling?.ondertekening ?? [null]).some((o) => o?.functie == null || o.mandaatbesluit === null) && (
@@ -193,6 +202,7 @@ function Onderdelen({
             <dd>{instelling.gemeentecode ?? NIET_INGESTELD}</dd>
           </dl>
         )}
+        <NaarDeControles wat="Controle op melden voor iemand anders bekijken of aanzetten" />
       </Onderdeel>
       <Onderdeel titel="Voorzieningen" gewijzigd={gewijzigd.voorzieningen}>
         <Paragraph>De voorzieningen van Jeugd zijn voor elke gemeente gelijk.</Paragraph>

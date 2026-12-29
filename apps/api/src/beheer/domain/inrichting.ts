@@ -16,17 +16,22 @@ export const ONDERDELEN = [
 
 export type Onderdeel = (typeof ONDERDELEN)[number];
 
-/** Een wijziging uit de geschiedenis van de inrichting (ADR-0051): in welke tabel, bij de instelling van de gemeente ook welk veld. */
+/** Een wijziging uit de geschiedenis van de inrichting (ADR-0051): in welke tabel, bij de instelling van de gemeente ook welk veld, en bij een controle welke. */
 export interface Inrichtingswijziging {
   readonly tabel: string;
   readonly veld: string | null;
   readonly tijdstip: Date;
 }
 
-/** Waar elk onderdeel in de geschiedenis staat: een tabel, of een veld van de instelling van de gemeente. */
+/** Waar elk onderdeel in de geschiedenis staat: een tabel, een veld van de instelling van de gemeente, of een van de controles. */
 const PLEK: Readonly<Record<Onderdeel, readonly string[]>> = {
-  toets: ['gemeente_instelling.toets', 'gemeente_instelling.voorbereider_mag_vaststellen'],
-  // Sinds migratie 0117 een eigen tabel; de velden ervoor tellen mee voor wat er toen veranderde.
+  // Sinds migratie 0117 (de ondertekening) en 0122 (de controles) een eigen tabel; de velden ervoor tellen mee voor wat er toen veranderde.
+  toets: [
+    'controle.toets',
+    'controle.andere-vaststeller',
+    'gemeente_instelling.toets',
+    'gemeente_instelling.voorbereider_mag_vaststellen',
+  ],
   ondertekening: [
     'ondertekening',
     'gemeente_instelling.functie',
@@ -36,7 +41,11 @@ const PLEK: Readonly<Record<Onderdeel, readonly string[]>> = {
     'gemeente_instelling.inkomen_functie',
     'gemeente_instelling.inkomen_mandaatbesluit',
   ],
-  melden: ['gemeente_instelling.melden_namens_ander', 'gemeente_instelling.gemeentecode'],
+  melden: [
+    'controle.alleen-voor-jezelf',
+    'gemeente_instelling.melden_namens_ander',
+    'gemeente_instelling.gemeentecode',
+  ],
   voorzieningen: ['voorziening'],
   producten: ['voorziening_product', 'jeugdproduct'],
   aanbieders: ['aanbieder'],

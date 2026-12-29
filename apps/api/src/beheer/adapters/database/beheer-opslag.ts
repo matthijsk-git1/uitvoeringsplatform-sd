@@ -23,6 +23,7 @@ import type {
 } from '../../application/poorten.js';
 import { SOORTEN_TEAMWIJZIGING } from '../../domain/beheer.js';
 import { hoogsteVersie, parseVerdeelsoort } from '../../../wmo-melding/domain/verdeelregel.js';
+import { leesControles } from '../../../controle/adapters/database/controle-lezen.js';
 import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
 import { regelversies } from '../../../wmo-melding/adapters/database/verdeelregel-lezen.js';
 import { aanbodopslag } from './aanbod-opslag.js';
@@ -349,6 +350,34 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     },
     voegSignaalgrensToe: ({ termijn, geldtVan, dagen }) =>
       alsInrichting(() => trx.insertInto('signaalgrens').values({ termijn, geldt_van: geldtVan, dagen }).execute()),
+    vergrendelControle: async (controle) => {
+      await sql`select pg_advisory_xact_lock(hashtextextended(${`controle:${controle}`}, 0))`.execute(trx);
+    },
+    controles: () => leesControles(trx),
+    // Alleen de view en de functie van migratie 0122: geen geschiedenis en geen zaken.
+    controlewijzigingen: async (controle, hoogstens) => {
+      const rijen = await trx
+        .selectFrom('controle_wijziging as w')
+        .leftJoin('medewerker as m', 'm.id', 'w.actor')
+        .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.aan', 'w.geldt_van', 'm.weergavenaam'])
+        .where('w.controle', '=', controle)
+        .orderBy('w.id', 'desc')
+        .limit(hoogstens)
+        .execute();
+      return rijen.map((r) => ({
+        tijdstip: r.tijdstip,
+        door: r.actor !== null && r.actortype === 'medewerker' ? { id: r.actor, naam: r.weergavenaam } : null,
+        soort: r.tijdstip === null ? 'beginstand' : r.aan === null ? 'ingetrokken' : 'vastgelegd',
+        aan: r.aan,
+        ingangsdag: kalenderdatum(r.geldt_van),
+      }));
+    },
+    aangebodenPerToets: async () => {
+      const { rows } = await sql<{ toets: string; aantal: number }>`select * from aangeboden_per_toets()`.execute(trx);
+      return rows.map(({ toets, aantal }) => ({ metToets: toets === 'altijd', aantal }));
+    },
+    zetControleAan: (controle, geldtVan) =>
+      alsInrichting(() => trx.insertInto('controle').values({ controle, geldt_van: geldtVan, aan: true }).execute()),
     ...aanbod,
     legAanbodVast: (vastleggingen) => alsInrichting(() => aanbod.legAanbodVast(vastleggingen)),
     inrichting: () => leesInrichting(trx),

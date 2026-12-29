@@ -2084,6 +2084,24 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![De signaalgrenzen van de gemeente, Geweigerd (409): een collega wijzigde de grens terwijl dit scherm openstond](werkplek/beheer-signaalgrenzen--intussen-gewijzigd.png)
 
+### De controles van de gemeente
+
+#### Per controle of ze aan staat, wat er gepland staat en, als ze uit staat, het formulier; onderaan de laatste wijzigingen
+
+![De controles van de gemeente, Per controle of ze aan staat, wat er gepland staat en, als ze uit staat, het formulier; onderaan de laatste wijzigingen](werkplek/beheer-controles--controles.png)
+
+#### Een gemeente waar elke controle aan staat: er is niets aan te zetten
+
+![De controles van de gemeente, Een gemeente waar elke controle aan staat: er is niets aan te zetten](werkplek/beheer-controles--alles-aan.png)
+
+#### De vraag vooraf: hoeveel aangeboden besluiten er vervallen als de toets aangaat
+
+![De controles van de gemeente, De vraag vooraf: hoeveel aangeboden besluiten er vervallen als de toets aangaat](werkplek/beheer-controles--aanzetten-vraag.png)
+
+#### Geweigerd (409): een collega wijzigde de controle terwijl dit scherm openstond
+
+![De controles van de gemeente, Geweigerd (409): een collega wijzigde de controle terwijl dit scherm openstond](werkplek/beheer-controles--intussen-gewijzigd.png)
+
 ## Portaal
 
 ### Startscherm

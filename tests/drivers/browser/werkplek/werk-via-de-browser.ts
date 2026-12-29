@@ -16,6 +16,7 @@ import {
   type InrichtingVanDeGemeente,
   type Teamwijziging,
   type TeamVoorDeBeheerder,
+  type Controlewoord,
   type UitkomstBeheer,
   type Verdeelwoord,
   type NieuwContactmoment,
@@ -44,7 +45,7 @@ import {
   WerkMetHetPlatform,
   type Werkvoorraadregel,
 } from '../../../dsl/poorten.ts';
-import { gemeenteVan, gewijzigdeSignaalgrenzen } from '../../context.ts';
+import { dagInNederland, gemeenteVan, gewijzigdeControles, gewijzigdeSignaalgrenzen } from '../../context.ts';
 import * as afgerondscherm from './afgerond.ts';
 import * as afwezigheidscherm from './afwezigheid.ts';
 import * as beheerscherm from './beheer.ts';
@@ -321,6 +322,17 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   trekSignaalgrensVanHetOnderzoekIn(overDagen: number): Promise<UitkomstBeheer> {
     return inrichtingscherm.trekSignaalgrensVanHetOnderzoekIn(this.#ingelogd, overDagen);
+  }
+
+  controleStaatAan(controle: Controlewoord, overDagen: number): Promise<boolean | null> {
+    return inrichtingscherm.controleStaatAan(this.#ingelogd, controle, overDagen);
+  }
+
+  async zetControleAan(controle: Controlewoord, overDagen: number): Promise<UitkomstBeheer> {
+    const uitkomst = await inrichtingscherm.zetControleAan(this.#ingelogd, controle, overDagen);
+    if (uitkomst === 'gelukt')
+      gewijzigdeControles.push({ gemeente: gemeenteVan(this.#consulent), controle, dag: dagInNederland(overDagen) });
+    return uitkomst;
   }
 
   verdelingVanEigenTeam(team: string): Promise<Verdeelwoord> {

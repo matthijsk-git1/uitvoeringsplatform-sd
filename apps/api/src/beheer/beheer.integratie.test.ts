@@ -17,6 +17,7 @@ import type { Beheerder } from './application/poorten.js';
 import { BeheerGeweigerd, NietGevonden } from './application/beheerhandeling.js';
 import { OndertekeningBeheren } from './application/ondertekening-beheren.js';
 import { TeamsBeheren } from './application/teams-beheren.js';
+import { ControlesBeheren } from './application/controles-beheren.js';
 import { SignaalgrenzenBeheren } from './application/signaalgrenzen-beheren.js';
 import { VerdeelregelBeheren } from './application/verdeelregel-beheren.js';
 
@@ -752,6 +753,85 @@ describe('de signaalgrenzen, als teambeheer_<gemeente> (R-077, ADR-0052)', () =>
     const gekozen = await grenzen().kies(BRAM, 'wmo-onderzoek', { ...wens, versie });
     expect(await grens(LOTTE)).toEqual(buren);
     await grenzen().trekIn(BRAM, 'wmo-onderzoek', { ingangsdag: wens.ingangsdag, versie: gekozen.versie });
+  });
+});
+
+describe('de controles, als teambeheer_<gemeente> (R-078, ADR-0052)', () => {
+  const controles = () => new ControlesBeheren(new BeheerOpslag(databases), () => new Date().toISOString());
+  /** Ver weg, en per run een andere dag: wat deze tests vastleggen, gaat nooit in. */
+  const straks = () => dagInNederland(new Date(Date.now() + (3000 + randomInt(100_000)) * 86_400_000).toISOString());
+  // In Vlietdorp uit: een inwoner mag er ook voor een ander melden.
+  const CONTROLE = 'alleen-voor-jezelf';
+  const controle = async (wie: Beheerder) => {
+    const van = (await controles().bekijken(wie)).controles.find((c) => c.controle === CONTROLE);
+    if (van === undefined) throw new Error(`Geen controle ${CONTROLE}`);
+    return van;
+  };
+  /** De beheerder trekt een geplande controle niet zelf in; de beheerrol wel. */
+  const ruimOp = (ingangsdag: string) =>
+    vd.insertInto('controle').values({ controle: CONTROLE, geldt_van: ingangsdag, aan: null }).execute();
+
+  it('van de gevolgen tot aanzetten; de geschiedenis en de audit noemen de beheerder', async () => {
+    const wie: Beheerder = { ...BRAM, id: id('u-controle') };
+    const { aan, versie } = await controle(BRAM);
+    const ingangsdag = straks();
+    expect(await controles().gevolgen(wie, CONTROLE, ingangsdag)).toEqual({ vervalt: 0 });
+    const gezet = await controles().zetAan(wie, CONTROLE, { ingangsdag, versie });
+    try {
+      expect([aan, gezet.aan]).toEqual([false, false]);
+      expect(gezet.gepland).toContainEqual({ ingangsdag, aan: true });
+      await expect(controles().zetAan(wie, CONTROLE, { ingangsdag, versie })).rejects.toEqual(
+        new BeheerGeweigerd('intussen gewijzigd'),
+      );
+      expect((await controle(wie)).wijzigingen[0]).toEqual({
+        soort: 'vastgelegd',
+        aan: true,
+        ingangsdag,
+        tijdstip: expect.any(Date) as Date,
+        door: { id: wie.id, naam: null },
+      });
+    } finally {
+      await ruimOp(ingangsdag);
+    }
+    const audit = await vd
+      .selectFrom('audit')
+      .select(['handeling', 'object_id', 'doel'])
+      .where('actor', '=', wie.id)
+      .where('object_id', 'like', `${CONTROLE}%`)
+      .orderBy('id')
+      .execute();
+    const doel = 'inrichting beheren';
+    const kijken = { handeling: 'raadplegen', object_id: CONTROLE, doel };
+    expect(audit).toEqual([
+      kijken,
+      { handeling: 'toevoegen', object_id: `${CONTROLE}/${gezet.versie}`, doel },
+      { ...kijken, handeling: 'controle aanzetten geweigerd' },
+      kijken,
+      { ...kijken, handeling: 'geschiedenis raadplegen' },
+    ]);
+  });
+
+  it('twee beheerders tegelijk: één keuze telt, de ander hoort dat er iets veranderd is (LES-0015)', async () => {
+    const { versie } = await controle(BRAM);
+    const ingangsdag = straks();
+    const uitkomsten = await Promise.allSettled(
+      ['u-een', 'u-twee'].map((naam) =>
+        controles().zetAan({ ...BRAM, id: id(naam) }, CONTROLE, { ingangsdag, versie }),
+      ),
+    );
+    await ruimOp(ingangsdag);
+    expect(uitkomsten.flatMap((u) => (u.status === 'rejected' ? [u.reason as unknown] : []))).toEqual([
+      new BeheerGeweigerd('intussen gewijzigd'),
+    ]);
+  });
+
+  it('Heuvelstad ziet en verandert niets van Vlietdorp (BE-S2)', async () => {
+    const buren = await controle(LOTTE);
+    const { versie } = await controle(BRAM);
+    const ingangsdag = straks();
+    await controles().zetAan(BRAM, CONTROLE, { ingangsdag, versie });
+    await ruimOp(ingangsdag);
+    expect(await controle(LOTTE)).toEqual(buren);
   });
 });
 

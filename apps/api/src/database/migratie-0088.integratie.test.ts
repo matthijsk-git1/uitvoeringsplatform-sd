@@ -189,10 +189,12 @@ describe('migratie 0088: de bedragen van Inkomen', () => {
 
   it('nog een keer uitvoeren verandert niets; terug laat de geschiedenis staan, en daarna kan het opnieuw', async () => {
     await inTransactie(async (trx) => {
-      // Migratie 0088 kent de tabellen van migratie 0117 en 0121 niet, ook niet in de geschiedenis. Die groeit alleen; deze test gaat altijd terug.
+      // Migratie 0088 kent de tabellen van migratie 0117, 0121 en 0122 niet, ook niet in de geschiedenis. Die groeit alleen; deze test gaat altijd terug.
       await m0117.down(trx);
       await sql`set local session_replication_role = replica`.execute(trx);
-      await sql`delete from inrichting_geschiedenis where tabel in ('ondertekening', 'signaalgrens')`.execute(trx);
+      await sql`delete from inrichting_geschiedenis where tabel in ('ondertekening', 'signaalgrens', 'controle')`.execute(
+        trx,
+      );
       await sql`set local session_replication_role = origin`.execute(trx);
       await m0088.up(trx);
       const { id } = await voegToe(trx);

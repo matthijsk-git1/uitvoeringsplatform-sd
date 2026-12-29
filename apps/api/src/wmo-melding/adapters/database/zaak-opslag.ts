@@ -1,5 +1,6 @@
 import type { Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
+import { controlesVandaag } from '../../../controle/adapters/database/controle-lezen.js';
 import { STANDAARDTEAM } from '../../../database/migraties/0004-team.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
@@ -99,9 +100,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Zaakopslag {
     heeftInstemming: async (persoon) =>
       (await trx.selectFrom('instemming_portaal').select('id').where('persoon', '=', persoon).executeTakeFirst()) !==
       undefined,
-    magNamensEenAnder: async () =>
-      (await trx.selectFrom('gemeente_instelling').select('melden_namens_ander').executeTakeFirst())
-        ?.melden_namens_ander ?? false,
+    magNamensEenAnder: async () => !(await controlesVandaag(trx))('alleen-voor-jezelf'),
     // Zonder instelling het team van migratie 0004: een melding komt altijd ergens binnen.
     ontvangendTeam: async () =>
       (await trx.selectFrom('gemeente_instelling').select('wmo_team').executeTakeFirst())?.wmo_team ?? STANDAARDTEAM,

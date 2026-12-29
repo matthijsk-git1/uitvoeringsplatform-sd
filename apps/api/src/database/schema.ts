@@ -49,6 +49,8 @@ export interface Schema {
   aangeboden_ondertekening: AangebodenOndertekeningView;
   signaalgrens: SignaalgrensTabel;
   signaalgrens_wijziging: SignaalgrensWijzigingView;
+  controle: ControleTabel;
+  controle_wijziging: ControleWijzigingView;
   voorziening: VoorzieningTabel;
   aanvraag: AanvraagTabel;
   conceptbeschikking: ConceptbeschikkingTabel;
@@ -1392,13 +1394,11 @@ export interface KennisgevingOpnieuwInstellenTabel {
 }
 
 /**
- * De instelling van de gemeente voor het besluit (ADR-0037, optie 4A; migratie 0029): precies één rij. Alleen de
- * beheerrol schrijft; de app-rol leest.
+ * De instelling van de gemeente (ADR-0037, optie 4A; migratie 0029): precies één rij. Alleen de beheerrol schrijft, behalve welk team nieuwe zaken
+ * krijgt; de app-rol leest. De controles staan sinds migratie 0122 in `controle`.
  */
 export interface GemeenteInstellingTabel {
   enig: Generated<boolean>;
-  /** altijd | nooit (R-029) */
-  toets: string;
   /** De afzender in een bericht aan de keten, vier cijfers (R-031; migratie 0032); synthetisch. */
   gemeentecode: string | null;
   /** Het Jeugdteam waar een aanvraag jeugdhulp terechtkomt (R-037 van jeugd; migratie 0045); null als er geen is. */
@@ -1407,10 +1407,6 @@ export interface GemeenteInstellingTabel {
   inkomensteam: ColumnType<string | null, string | null | undefined, string | null>;
   /** Het team van de Wmo waar nieuwe meldingen terechtkomen (R-023; migratie 0075); nooit leeg. */
   wmo_team: ColumnType<string, string | undefined, string>;
-  /** Mag wie het verslag of het concept schreef, vaststellen (R-030; migratie 0067)? Standaard niet. */
-  voorbereider_mag_vaststellen: Generated<boolean>;
-  /** Mag een inwoner melden namens een ander (R-007; migratie 0067)? Standaard niet. */
-  melden_namens_ander: Generated<boolean>;
 }
 
 /**
@@ -1475,6 +1471,30 @@ export interface SignaalgrensWijzigingView {
   tijdstip: ColumnType<Date, never, never>;
   actor: ColumnType<string, never, never>;
   actortype: ColumnType<string, never, never>;
+}
+
+/** Welke controle er aan staat, met een ingangsdag (R-078, migratie 0122). Alleen toevoegen; `teambeheer_<gemeente>` alleen met `aan` true. */
+export interface ControleTabel {
+  /** bigint identity; geen invoer. De volgorde van vastleggen. */
+  id: ColumnType<string, never, never>;
+  controle: ColumnType<string, string, never>;
+  /** Kalenderdatum JJJJ-MM-DD in Nederlandse tijd; zonder waarde vandaag. */
+  geldt_van: ColumnType<string, string | undefined, never>;
+  /** Leeg haalt weg wat er op die dag zou ingaan. */
+  aan: ColumnType<boolean | null, boolean | null, never>;
+  vastgelegd_op: ColumnType<Date, never, never>;
+}
+
+/** Een vastlegging van een controle met wie haar deed (migratie 0122). Alleen voor het beheer. */
+export interface ControleWijzigingView {
+  id: ColumnType<string, never, never>;
+  controle: ColumnType<string, never, never>;
+  geldt_van: ColumnType<string, never, never>;
+  aan: ColumnType<boolean | null, never, never>;
+  /** Leeg bij wat er al stond toen het platform dit ging bijhouden. */
+  tijdstip: ColumnType<Date | null, never, never>;
+  actor: ColumnType<string | null, never, never>;
+  actortype: ColumnType<string | null, never, never>;
 }
 
 /** De lijst met voorzieningen van de gemeente (R-025, R-028; PL3). De beheerder voegt toe en verbetert een naam (R-075 van wmo-melding). */

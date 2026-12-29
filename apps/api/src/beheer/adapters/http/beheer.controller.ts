@@ -45,6 +45,9 @@ import {
   SignaalgrenzenBeheren,
   type Signaalgrensstand,
 } from '../../application/signaalgrenzen-beheren.js';
+import { type Controles, ControlesBeheren, type Controlestand } from '../../application/controles-beheren.js';
+import { type Controle, CONTROLES } from '../../../controle/domain/controle.js';
+import type { Controlegevolgen } from '../../domain/controle-wijzigen.js';
 import { TERMIJNEN, type Termijn } from '../../../signaalgrens/domain/signaalgrens.js';
 import type { Signaalgevolgen } from '../../domain/signaalgrens-wijzigen.js';
 import { VERDEELKEUZES, type Verdeelgevolgen } from '../../domain/verdeelregel-wijzigen.js';
@@ -78,6 +81,7 @@ const verdeelwensSchema = z.object({ soort: z.enum(VERDEELKEUZES), ingangsdag: d
 // Een heel aantal; of het tussen de laagste en de hoogste ligt, toetst de use case (422).
 const grenswensSchema = z.object({ dagen: z.int(), ingangsdag: dagSchema }).strict();
 const termijnSchema = z.enum(TERMIJNEN);
+const controleSchema = z.enum(CONTROLES);
 // De laatste versie die de beheerder zag: anders overschrijft de een de ander.
 const versieSchema = z.int().min(0);
 const productvanSchema = z.discriminatedUnion('domein', [
@@ -109,6 +113,8 @@ const aanbodwijzigingSchema = z.discriminatedUnion('soort', [
 ]) satisfies z.ZodType<Aanbodwijziging>;
 const leesDomein = (waarde: unknown): Domein => lees(domeinSchema, waarde, 'Onbekend domein');
 const leesTermijn = (waarde: unknown): Termijn => lees(termijnSchema, waarde, 'Onbekende termijn');
+
+const leesControle = (waarde: unknown): Controle => lees(controleSchema, waarde, 'Onbekende controle');
 
 function lees<T>(schema: z.ZodType<T>, waarde: unknown, melding = 'Ongeldig verzoek'): T {
   const uitkomst = schema.safeParse(waarde ?? {});
@@ -145,6 +151,7 @@ export class BeheerController {
     @Inject(AanbodBeheren) private readonly aanbodbeheer: AanbodBeheren,
     @Inject(VerdeelregelBeheren) private readonly verdeelregels: VerdeelregelBeheren,
     @Inject(SignaalgrenzenBeheren) private readonly grenzen: SignaalgrenzenBeheren,
+    @Inject(ControlesBeheren) private readonly controlebeheer: ControlesBeheren,
   ) {}
 
   /** Hoe de gemeente is ingericht, alleen om te lezen (R-050, AUD-014). */
@@ -293,6 +300,38 @@ export class BeheerController {
     const van = leesTermijn(termijn);
     const gepland = lees(ingangsdagSchema.extend({ versie: versieSchema }).strict(), body);
     return metHttpFout(() => this.grenzen.trekIn(gebruiker, van, gepland));
+  }
+
+  /** Welke controles er aan staan: nu, gepland en wat er veranderde (R-078). */
+  @Get('inrichting/controles')
+  controles(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Controles> {
+    return metHttpFout(() => this.controlebeheer.bekijken(gebruiker));
+  }
+
+  /** Alleen aan: uitzetten vraagt een tweede persoon (ADR-0052), en heeft hier geen route. */
+  @Post('inrichting/controles/:controle/aanzetten')
+  @HttpCode(200)
+  zetControleAan(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('controle') controle: unknown,
+    @Body() body: unknown,
+  ): Promise<Controlestand> {
+    const van = leesControle(controle);
+    const wens = lees(ingangsdagSchema.extend({ versie: versieSchema }).strict(), body);
+    return metHttpFout(() => this.controlebeheer.zetAan(gebruiker, van, wens));
+  }
+
+  /** Hoeveel aangeboden besluiten er vervallen als deze controle aangaat, zonder haar aan te zetten. */
+  @Post('inrichting/controles/:controle/gevolgen')
+  @HttpCode(200)
+  controlegevolgen(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('controle') controle: unknown,
+    @Body() body: unknown,
+  ): Promise<Controlegevolgen> {
+    const van = leesControle(controle);
+    const { ingangsdag } = lees(ingangsdagSchema, body);
+    return metHttpFout(() => this.controlebeheer.gevolgen(gebruiker, van, ingangsdag));
   }
 
   @Get('teams')

@@ -4,7 +4,8 @@
 # Aangevuld door Claude Code, 2026-12-28: beheren welke aanbieder welke hulp levert (R-075, ADR-0052, tweede aanvulling).
 # Aangevuld door Claude Code, 2026-12-29: kiezen hoe een team nieuwe meldingen verdeelt (R-076, ADR-0052, aanvulling 2026-12-29).
 # Aangevuld door Claude Code, 2026-12-29: kiezen vanaf hoeveel dagen een termijn op "let op" staat (R-077, ADR-0052, aanvulling 2026-12-29, deel 2).
-# Bron: docs/context/wmo-melding/regels.md (R-005, R-050, R-074, R-075, R-076, R-077); ADR-0035 en ADR-0051, aanvullingen 2026-12-25; ADR-0052; besluiten van
+# Aangevuld door Claude Code, 2026-12-29: een controle aanzetten (R-078, ADR-0052, aanvulling 2026-12-29, deel 3).
+# Bron: docs/context/wmo-melding/regels.md (R-005, R-007, R-050, R-074 t/m R-078); ADR-0035 en ADR-0051, aanvullingen 2026-12-25; ADR-0052; besluiten van
 #   Matthijs, 2026-12-24 (AUD-014) en 2026-12-28. Eigen productregel [P], geen wettelijke regel.
 #   De code: apps/api/src/beheer/ (domain/inrichting.ts, application/inrichting-bekijken.ts), de route GET /beheer/inrichting,
 #   en het scherm apps/werkplek/src/BeheerInrichtingScherm.tsx (/beheer/inrichting). De ondertekening: domain/ondertekening-wijzigen.ts,
@@ -12,7 +13,8 @@
 #   domain/aanbod-wijzigen.ts, application/aanbod-beheren.ts en BeheerAanbodScherm.tsx (/beheer/inrichting/aanbod). De verdeelregel:
 #   domain/verdeelregel-wijzigen.ts, application/verdeelregel-beheren.ts en BeheerVerdeelregelScherm.tsx (/beheer/inrichting/verdeelregel/<team>).
 #   De signaalgrenzen: domain/signaalgrens-wijzigen.ts, application/signaalgrenzen-beheren.ts en BeheerSignaalgrenzenScherm.tsx
-#   (/beheer/inrichting/signaalgrenzen).
+#   (/beheer/inrichting/signaalgrenzen). De controles: controle/domain/controle.ts, domain/controle-wijzigen.ts,
+#   application/controles-beheren.ts en BeheerControlesScherm.tsx (/beheer/inrichting/controles).
 # Een wijziging in deze scenario's gaat pas over een maand in, en wordt na afloop ingetrokken: een andere ondertekening van vandaag laat de
 #   aangeboden besluiten van andere scenario's vervallen. Wat er op de ingangsdag gebeurt: GC-257 en ondertekening.test.ts.
 # De scenario's kijken alleen naar de toets en de ondertekening van de Wmo. Die staan vast in de testgegevens (migratie 0029):
@@ -21,8 +23,8 @@
 
 Functionaliteit: De inrichting van de gemeente bekijken en beheren
   Als beheerder van een gemeente wil ik zien hoe mijn gemeente is ingericht en zelf wijzigen wie een besluit ondertekent, welke
-  aanbieder welke hulp levert, hoe een team nieuwe meldingen verdeelt en wanneer een termijn op "let op" staat, zodat het platform de
-  afspraken van mijn gemeente volgt.
+  aanbieder welke hulp levert, hoe een team nieuwe meldingen verdeelt en wanneer een termijn op "let op" staat, en een controle
+  aanzetten, zodat het platform de afspraken van mijn gemeente volgt.
 
   Achtergrond:
     Gegeven gemeente "Vlietdorp" en gemeente "Heuvelstad"
@@ -157,3 +159,26 @@ Functionaliteit: De inrichting van de gemeente bekijken en beheren
     Als "Bram" probeert vast te leggen dat het onderzoek vanaf gisteren bij 21 dagen op "let op" staat
     Dan wordt dat geweigerd, omdat een wijziging op zijn vroegst vandaag ingaat
     En staat de geweigerde poging in de audittrail van gemeente "Vlietdorp"
+
+  # R-078, R-005; GC-276. Heuvelstad toetst nu niet. API en browser.
+  Scenario: Een beheerder zet de toets over een maand aan
+    Als "Lotte" vastlegt dat een collega over 30 dagen elk besluit van de Wmo toetst
+    Dan ziet "Lotte" dat een collega nu nog geen besluit van de Wmo toetst
+    En ziet "Lotte" dat een collega over 30 dagen elk besluit van de Wmo toetst
+    En staat in de audittrail van gemeente "Heuvelstad" dat "Lotte" de controle heeft aangezet, met doel "inrichting beheren"
+
+  # R-078, R-005; GC-276. API en browser.
+  Scenario: Een controle gaat nooit in het verleden aan
+    Als "Lotte" probeert vast te leggen dat een collega vanaf gisteren elk besluit van de Wmo toetst
+    Dan wordt dat geweigerd, omdat een wijziging op zijn vroegst vandaag ingaat
+    En staat de geweigerde poging in de audittrail van gemeente "Heuvelstad"
+
+  # R-078, R-007; GC-275. Vlietdorp staat melden voor een ander toe; na het scenario weer. Alleen via de API: het portaal biedt melden voor een ander
+  # niet aan.
+  Scenario: Een inwoner meldt niet meer voor een ander zodra de beheerder die controle aanzet
+    Gegeven inwoner "Kees" woont in gemeente "Vlietdorp"
+    En inwoner "Marieke" woont in gemeente "Vlietdorp"
+    Als "Bram" vastlegt dat een inwoner vanaf vandaag alleen voor zichzelf mag melden
+    En "Marieke" probeert zich te melden namens "Kees"
+    Dan wordt dat geweigerd
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Marieke" probeerde te melden namens een ander, met doel "melden"

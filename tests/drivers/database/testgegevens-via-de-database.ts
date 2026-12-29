@@ -45,6 +45,7 @@ import {
   gemeenteVan,
   geplandeOndertekeningen,
   geplandeProducten,
+  gewijzigdeControles,
   gewijzigdeSignaalgrenzen,
   nieuweAanbieders,
   gemeenteVanTeam,
@@ -1080,6 +1081,21 @@ async function zetDeSignaalgrensTerug(): Promise<void> {
   gewijzigdeSignaalgrenzen.clear();
 }
 
+/**
+ * De controles (R-078): wat gepland staat, gaat niet door, en vandaag geldt weer wat er vóór het scenario gold. Weghalen kan niet; het is een nieuwe rij,
+ * als beheerrol, want een beheerder zet een controle niet uit. Dat kan ook een rij van vandaag zijn: van migratie 0122 of van een eerder scenario.
+ */
+async function zetDeControlesTerug(): Promise<void> {
+  for (const { gemeente, controle, dag } of gewijzigdeControles.splice(0).reverse()) {
+    const ervoor = sql`coalesce((select aan from controle where controle = ${controle} and geldt_van <= ${dag}::date and aan is not null
+      order by geldt_van desc, id desc offset 1 limit 1), true)`;
+    await sql`insert into controle (controle, geldt_van, aan)
+      values (${controle}, ${dag}::date, ${dag > vandaagInNederland() ? sql`null` : ervoor})`.execute(
+      alsBeheerder(gemeente),
+    );
+  }
+}
+
 /** Wat dit scenario met het aanbod deed (R-075): wat gepland staat gaat niet door, en een aanbieder zonder product gaat weer weg. */
 async function herstelHetAanbod(): Promise<void> {
   for (const { gemeente, voorziening, dag } of geplandeProducten.splice(0)) {
@@ -1491,6 +1507,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       await trekDeGeplandeOndertekeningenIn();
       await trekDeGeplandeVerdeelregelsIn();
       await zetDeSignaalgrensTerug();
+      await zetDeControlesTerug();
       await herstelHetAanbod();
       await herstelDeAanbieders();
     } finally {

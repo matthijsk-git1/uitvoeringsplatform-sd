@@ -8,6 +8,7 @@ import { vandaagInNederland } from '../../../klok.js';
 import { perTeam, regelversies } from '../../../wmo-melding/adapters/database/verdeelregel-lezen.js';
 import { geldendeVersie } from '../../../wmo-melding/domain/verdeelregel.js';
 import { leesOndertekening } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
+import { controlesVandaag } from '../../../controle/adapters/database/controle-lezen.js';
 import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
 import { grensOp, KADERS, TERMIJNEN } from '../../../signaalgrens/domain/signaalgrens.js';
 import type { Inrichtingsrijen, Instelling, VerdeelregelRij } from '../../application/poorten.js';
@@ -24,19 +25,16 @@ function domeinUit(waarde: string): Domein {
 }
 
 async function instelling(trx: Transaction<Schema>): Promise<Instelling | null> {
-  const rij = await trx
-    .selectFrom('gemeente_instelling')
-    .select(['toets', 'voorbereider_mag_vaststellen', 'melden_namens_ander', 'gemeentecode'])
-    .executeTakeFirst();
+  const rij = await trx.selectFrom('gemeente_instelling').select('gemeentecode').executeTakeFirst();
   if (rij === undefined) return null;
-  if (rij.toets !== 'altijd' && rij.toets !== 'nooit') throw new Error(`Onbekende toets: ${JSON.stringify(rij.toets)}`);
+  const staatAan = await controlesVandaag(trx);
   const ondertekening = [];
   for (const domein of DOMEINEN) ondertekening.push({ domein, ...(await leesOndertekening(trx, domein)) });
   return {
-    toets: rij.toets,
-    voorbereiderMagVaststellen: rij.voorbereider_mag_vaststellen,
+    toets: staatAan('toets') ? 'altijd' : 'nooit',
+    voorbereiderMagVaststellen: !staatAan('andere-vaststeller'),
     ondertekening,
-    meldenNamensAnder: rij.melden_namens_ander,
+    meldenNamensAnder: !staatAan('alleen-voor-jezelf'),
     gemeentecode: rij.gemeentecode,
   };
 }

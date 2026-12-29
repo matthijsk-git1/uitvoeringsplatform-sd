@@ -92,11 +92,7 @@ export const trekOndertekeningVanDeWmoIn: Handeling<'trekOndertekeningVanDeWmoIn
   return uitkomst(pagina, /gaat niet door\.$/);
 };
 
-export const VERDEELWOORDEN = [
-  'op aantal zaken',
-  'niet automatisch',
-  'op wijk',
-] as const satisfies readonly Verdeelwoord[];
+export const VERDEELWOORDEN = ['op aantal zaken', 'niet automatisch'] as const satisfies readonly Verdeelwoord[];
 
 function verdeelwoord(tekst: string): Verdeelwoord {
   const woord = VERDEELWOORDEN.find((w) => tekst.trim().toLowerCase().startsWith(w));

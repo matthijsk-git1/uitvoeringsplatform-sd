@@ -2054,10 +2054,6 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Hoe een team nieuwe meldingen verdeelt, Wat er nu geldt, wat er gepland staat, het formulier en de laatste wijzigingen](werkplek/beheer-verdeelregel--team.png)
 
-#### Een team op wijk: dat is niet te kiezen, en alleen de leverancier zet het terug
-
-![Hoe een team nieuwe meldingen verdeelt, Een team op wijk: dat is niet te kiezen, en alleen de leverancier zet het terug](werkplek/beheer-verdeelregel--op-wijk.png)
-
 #### De vraag vooraf: wie er meedoet, en wat er met de nieuwe meldingen gebeurt
 
 ![Hoe een team nieuwe meldingen verdeelt, De vraag vooraf: wie er meedoet, en wat er met de nieuwe meldingen gebeurt](werkplek/beheer-verdeelregel--wijzigen-vraag.png)

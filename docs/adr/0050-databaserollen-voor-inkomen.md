@@ -84,6 +84,7 @@ Voor gedeeld werk krijgen drie bestaande rollen iets kleins erbij, met een test 
 
 - `kennisgever_`: wie en wanneer bij een bericht van Inkomen, zonder inhoud. De mail zegt niet waar het over gaat. Gebouwd op 2026-12-26 met de view `inkomensbericht_voor_kennisgeving` (migratie 0091). [F]
 - `teambeheer_`: of een medewerker nog werk heeft in een inkomensteam. Het antwoord is ja of nee (ADR-0042, optie 4A). Gebouwd op 2026-12-26 met de view `inkomen_open_werk` (migratie 0092). [F]
+  Sinds 2026-12-28 ziet ze van Inkomen ook aantallen; zie de aanvulling van 2026-12-29 onderaan.
 - `vernietiger_`: of Inkomen een persoon nog kent. Een inkomenszaak vernietigen is een later besluit (genomen op 2026-12-27, zie onderaan).
 
 ### Vrijgeven door een derde persoon
@@ -206,3 +207,16 @@ Akkoord van Matthijs op 2026-12-27, op het voorstel met zes keuzes (ADR-0041, aa
 - Draagkracht verwijdert ze niet zelf. Dat doet de functie `draagkracht_zonder_dossier`, met de rechten van de beheerrol; alleen de vernietiger mag haar aanroepen, en alleen na een verklaring.
 - Afgewezen: een eigen rol per domein. Eén rol kan nu in twee domeinen verwijderen, dat is het nadeel. Een tweede rol geeft per gemeente nog een wachtwoord en nog een commando, terwijl dezelfde beheerder ze start.
 - Er komt geen verbinding bij: het commando gebruikt er één, en draait alleen als iemand het start.
+
+## Aanvulling 2026-12-29: het teambeheer ziet van Inkomen ook aantallen (#653)
+
+ADR-0052 liet de gemeente haar inrichting zelf beheren, en de beheerder ziet vooraf wat een wijziging raakt. Daardoor leest `teambeheer_<gemeente>` van Inkomen meer dan "ja of nee". Dit ADR
+noemde dat nog niet; aan de rechten verandert niets.
+
+- [F] `aangeboden_ondertekening` (migratie 0117): hoeveel aangeboden besluiten op een antwoord wachten, per functie en mandaatbesluit. De beheerder ziet dat aantal op het scherm met de ondertekening.
+- [F] `lopende_termijnen('inkomen-beslissen')` (migratie 0121): hoeveel aanvragen er lopen, per dag van ontvangst en per vraag om stukken. De API geeft de beheerder daarvan drie totalen.
+- [F] `parameter`: de bedragen en het beleid lezen (migratie 0111), en beleid toevoegen dat is goedgekeurd (migratie 0124). Daar staat niets van een inwoner in.
+- [F] Er staat nergens een zaak, een persoon of een bedrag van een inwoner in. Elke keer kijken geeft een auditregel.
+- **We houden de aantallen** [P]. Zonder aantal weet de beheerder niet of een nieuwe ondertekening lopende besluiten raakt. Nadeel: is het er één, dan weet hij dat er op dat moment één inwoner op een
+  besluit over bijstand wacht, niet wie. Alleen "wel of geen" tonen lost dat niet op, want ook dan ziet hij dat er iets wacht.
+- [Q] P6, privacyfunctionaris: mag een beheerder dit zien, ook als het er één is? Zo nee, dan toont het scherm bij Inkomen bijvoorbeeld pas een aantal vanaf vijf.

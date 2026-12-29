@@ -1,18 +1,4 @@
-import {
-  BadRequestException,
-  Body,
-  ConflictException,
-  Controller,
-  ForbiddenException,
-  Get,
-  HttpCode,
-  Inject,
-  NotFoundException,
-  Param,
-  Post,
-  Put,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
 import { z } from 'zod';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
@@ -20,7 +6,6 @@ import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { DOMEINEN, type Domein } from '../../../autorisatie/domain/doelomschrijving.js';
 import { ROLLEN_IN_EEN_TEAM } from '../../../autorisatie/domain/teamrollen.js';
 import { AanbodBeheren, type Aanbodoverzicht, type Gewijzigd } from '../../application/aanbod-beheren.js';
-import { BeheerGeweigerd, GeenBeheerder, NietGevonden } from '../../application/beheerhandeling.js';
 import { type Inrichting, InrichtingBekijken } from '../../application/inrichting-bekijken.js';
 import {
   OndertekeningBeheren,
@@ -48,6 +33,8 @@ import {
 import { type Controles, ControlesBeheren, type Controlestand } from '../../application/controles-beheren.js';
 import { type Controle, CONTROLES } from '../../../controle/domain/controle.js';
 import type { Controlegevolgen } from '../../domain/controle-wijzigen.js';
+import { SOORTEN_VOORSTEL, type Voorstelgevolgen } from '../../domain/voorstel.js';
+import { lees, leesNummer, metHttpFout, redenSchema } from './http.js';
 import { TERMIJNEN, type Termijn } from '../../../signaalgrens/domain/signaalgrens.js';
 import type { Signaalgevolgen } from '../../domain/signaalgrens-wijzigen.js';
 import { VERDEELKEUZES, type Verdeelgevolgen } from '../../domain/verdeelregel-wijzigen.js';
@@ -82,6 +69,7 @@ const verdeelwensSchema = z.object({ soort: z.enum(VERDEELKEUZES), ingangsdag: d
 const grenswensSchema = z.object({ dagen: z.int(), ingangsdag: dagSchema }).strict();
 const termijnSchema = z.enum(TERMIJNEN);
 const controleSchema = z.enum(CONTROLES);
+const voorstelwensSchema = z.object({ soort: z.enum(SOORTEN_VOORSTEL), ingangsdag: dagSchema }).strict();
 // De laatste versie die de beheerder zag: anders overschrijft de een de ander.
 const versieSchema = z.int().min(0);
 const productvanSchema = z.discriminatedUnion('domein', [
@@ -115,31 +103,6 @@ const leesDomein = (waarde: unknown): Domein => lees(domeinSchema, waarde, 'Onbe
 const leesTermijn = (waarde: unknown): Termijn => lees(termijnSchema, waarde, 'Onbekende termijn');
 
 const leesControle = (waarde: unknown): Controle => lees(controleSchema, waarde, 'Onbekende controle');
-
-function lees<T>(schema: z.ZodType<T>, waarde: unknown, melding = 'Ongeldig verzoek'): T {
-  const uitkomst = schema.safeParse(waarde ?? {});
-  if (!uitkomst.success) throw new BadRequestException(melding);
-  return uitkomst.data;
-}
-
-/** Weigeringen naar HTTP: 403 zonder rol, 404 onbekend, 422 met de reden als vaste waarde (ADR-0028); 409 als een ander eerder was (R-076). */
-function alsHttpFout(fout: unknown): unknown {
-  if (fout instanceof GeenBeheerder) return new ForbiddenException();
-  if (fout instanceof NietGevonden) return new NotFoundException();
-  if (fout instanceof BeheerGeweigerd) {
-    const Fout = fout.reden === 'intussen gewijzigd' ? ConflictException : UnprocessableEntityException;
-    return new Fout({ ...(new Fout(fout.message).getResponse() as object), reden: fout.reden });
-  }
-  return fout;
-}
-
-async function metHttpFout<T>(werk: () => Promise<T>): Promise<T> {
-  try {
-    return await werk();
-  } catch (fout) {
-    throw alsHttpFout(fout);
-  }
-}
 
 @Controller('beheer')
 @Rollen('beheerder')
@@ -308,7 +271,7 @@ export class BeheerController {
     return metHttpFout(() => this.controlebeheer.bekijken(gebruiker));
   }
 
-  /** Alleen aan: uitzetten vraagt een tweede persoon (ADR-0052), en heeft hier geen route. */
+  /** Alleen aan: uitzetten vraagt een tweede persoon (R-079), en gaat met een voorstel. */
   @Post('inrichting/controles/:controle/aanzetten')
   @HttpCode(200)
   zetControleAan(
@@ -332,6 +295,53 @@ export class BeheerController {
     const van = leesControle(controle);
     const { ingangsdag } = lees(ingangsdagSchema, body);
     return metHttpFout(() => this.controlebeheer.gevolgen(gebruiker, van, ingangsdag));
+  }
+
+  /** Een geplande "uit" weghalen; dan blijft de controle aan (R-079). */
+  @Post('inrichting/controles/:controle/intrekken')
+  @HttpCode(200)
+  trekControleIn(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('controle') controle: unknown,
+    @Body() body: unknown,
+  ): Promise<Controlestand> {
+    const van = leesControle(controle);
+    const gepland = lees(ingangsdagSchema.extend({ versie: versieSchema }).strict(), body);
+    return metHttpFout(() => this.controlebeheer.trekIn(gebruiker, van, gepland));
+  }
+
+  /** Voorstellen om een controle uit te zetten; er verandert pas iets als een goedkeurder het goedkeurt (R-079). */
+  @Post('inrichting/controles/:controle/voorstellen')
+  @HttpCode(201)
+  stelVoor(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('controle') controle: unknown,
+    @Body() body: unknown,
+  ): Promise<Controlestand> {
+    const van = leesControle(controle);
+    const wens = lees(voorstelwensSchema.extend({ versie: versieSchema, waarom: redenSchema }).strict(), body);
+    return metHttpFout(() => this.controlebeheer.stelVoor(gebruiker, { controle: van, ...wens }));
+  }
+
+  /** Wat er gebeurt als dit voorstel doorgaat, zonder het te doen. */
+  @Post('inrichting/controles/:controle/voorstellen/gevolgen')
+  @HttpCode(200)
+  voorstelgevolgen(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('controle') controle: unknown,
+    @Body() body: unknown,
+  ): Promise<Voorstelgevolgen> {
+    const van = leesControle(controle);
+    const wens = lees(voorstelwensSchema, body);
+    return metHttpFout(() => this.controlebeheer.voorstelgevolgen(gebruiker, { controle: van, ...wens }));
+  }
+
+  /** Een open voorstel, ook dat van een collega. */
+  @Post('voorstellen/:nummer/intrekken')
+  @HttpCode(200)
+  trekVoorstelIn(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('nummer') nummer: unknown): Promise<Controlestand> {
+    const van = leesNummer(nummer);
+    return metHttpFout(() => this.controlebeheer.trekVoorstelIn(gebruiker, van));
   }
 
   @Get('teams')

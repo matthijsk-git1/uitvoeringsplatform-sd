@@ -8,6 +8,7 @@ import { GemeenteDatabases, maakPool, maakPostgresDatabase } from '../gemeente/g
 import { log } from '../log/log.js';
 import { MeldingBezet } from '../bezet/melding-bezet.js';
 import { dagInNederland } from '../kalender/domain/dag-in-nederland.js';
+import type { Kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
 import { BeheerOpslag } from './adapters/database/beheer-opslag.js';
 import type { Productvan } from './domain/aanbod-wijzigen.js';
@@ -18,6 +19,7 @@ import { BeheerGeweigerd, NietGevonden } from './application/beheerhandeling.js'
 import { OndertekeningBeheren } from './application/ondertekening-beheren.js';
 import { TeamsBeheren } from './application/teams-beheren.js';
 import { ControlesBeheren } from './application/controles-beheren.js';
+import { VoorstellenGoedkeuren } from './application/voorstellen-goedkeuren.js';
 import { SignaalgrenzenBeheren } from './application/signaalgrenzen-beheren.js';
 import { VerdeelregelBeheren } from './application/verdeelregel-beheren.js';
 
@@ -767,7 +769,7 @@ describe('de controles, als teambeheer_<gemeente> (R-078, ADR-0052)', () => {
     if (van === undefined) throw new Error(`Geen controle ${CONTROLE}`);
     return van;
   };
-  /** De beheerder trekt een geplande controle niet zelf in; de beheerrol wel. */
+  /** Een geplande "aan" intrekken vraagt een tweede persoon; de beheerrol kan het zonder. */
   const ruimOp = (ingangsdag: string) =>
     vd.insertInto('controle').values({ controle: CONTROLE, geldt_van: ingangsdag, aan: null }).execute();
 
@@ -779,7 +781,7 @@ describe('de controles, als teambeheer_<gemeente> (R-078, ADR-0052)', () => {
     const gezet = await controles().zetAan(wie, CONTROLE, { ingangsdag, versie });
     try {
       expect([aan, gezet.aan]).toEqual([false, false]);
-      expect(gezet.gepland).toContainEqual({ ingangsdag, aan: true });
+      expect(gezet.gepland).toContainEqual({ ingangsdag, aan: true, intrekken: 'voorstel' });
       await expect(controles().zetAan(wie, CONTROLE, { ingangsdag, versie })).rejects.toEqual(
         new BeheerGeweigerd('intussen gewijzigd'),
       );
@@ -789,6 +791,7 @@ describe('de controles, als teambeheer_<gemeente> (R-078, ADR-0052)', () => {
         ingangsdag,
         tijdstip: expect.any(Date) as Date,
         door: { id: wie.id, naam: null },
+        voorstel: null,
       });
     } finally {
       await ruimOp(ingangsdag);
@@ -832,6 +835,105 @@ describe('de controles, als teambeheer_<gemeente> (R-078, ADR-0052)', () => {
     await controles().zetAan(BRAM, CONTROLE, { ingangsdag, versie });
     await ruimOp(ingangsdag);
     expect(await controle(LOTTE)).toEqual(buren);
+  });
+});
+
+describe('voorstellen en goedkeuren, als teambeheer_<gemeente> (R-079, ADR-0052)', () => {
+  const nu = () => new Date().toISOString();
+  const controles = () => new ControlesBeheren(new BeheerOpslag(databases), nu);
+  const goedkeuren = () => new VoorstellenGoedkeuren(new BeheerOpslag(databases), nu);
+  const straks = () => dagInNederland(new Date(Date.now() + (3000 + randomInt(100_000)) * 86_400_000).toISOString());
+  // In Vlietdorp aan, en geen scenario zet haar uit.
+  const CONTROLE = 'andere-vaststeller';
+  const GIJS: Beheerder = { ...BRAM, id: id('u-gijs'), rollen: ['goedkeurder'] };
+  const WAAROM = 'Synthetisch: een proef.';
+  const stand = async () => {
+    const van = (await controles().bekijken(BRAM)).controles.find((c) => c.controle === CONTROLE);
+    if (van === undefined) throw new Error(`Geen controle ${CONTROLE}`);
+    return van;
+  };
+  const stelVoor = async (wie: Beheerder, ingangsdag: Kalenderdatum) => {
+    const { versie } = await stand();
+    const { voorstel } = await controles().stelVoor(wie, {
+      controle: CONTROLE,
+      soort: 'uitzetten',
+      ingangsdag,
+      versie,
+      waarom: WAAROM,
+    });
+    if (voorstel === null) throw new Error('Geen voorstel');
+    return voorstel.nummer;
+  };
+
+  it('van voorstel tot intrekken: na goedkeuren staat de "uit" gepland, met beide namen in de geschiedenis en de audit', async () => {
+    const wie: Beheerder = { ...BRAM, id: id('u-voorsteller') };
+    const ingangsdag = straks();
+    const nummer = await stelVoor(wie, ingangsdag);
+    expect((await stand()).gepland).toEqual([]);
+    const { open } = await goedkeuren().bekijken(GIJS);
+    expect(open.find((v) => v.nummer === nummer)).toMatchObject({ waarom: WAAROM, door: { id: wie.id }, eigen: false });
+    await expect(goedkeuren().keurGoed({ ...wie, rollen: ['beheerder', 'goedkeurder'] }, nummer)).rejects.toEqual(
+      new BeheerGeweigerd('eigen voorstel'),
+    );
+    const beslist = await goedkeuren().keurGoed(GIJS, nummer);
+    expect(beslist).toMatchObject({ status: 'goedgekeurd', afgehandeld: { door: { id: GIJS.id, naam: null } } });
+    const daarna = await stand();
+    expect(daarna.gepland).toEqual([{ ingangsdag, aan: false, intrekken: 'direct' }]);
+    expect(daarna.wijzigingen[0]).toMatchObject({
+      aan: false,
+      door: { id: GIJS.id },
+      voorstel: { door: { id: wie.id, naam: null }, waarom: WAAROM },
+    });
+    const weg = await controles().trekIn(wie, CONTROLE, { ingangsdag, versie: daarna.versie });
+    expect([weg.aan, weg.gepland]).toEqual([true, []]);
+
+    const audit = await vd
+      .selectFrom('audit')
+      .select(['actor', 'handeling', 'objecttype', 'doel'])
+      .where('actor', 'in', [wie.id, GIJS.id])
+      .where((eb) => eb.or([eb('object_id', '=', String(nummer)), eb('handeling', '=', 'toevoegen')]))
+      .orderBy('id')
+      .execute();
+    expect(audit.map((r) => [r.actor === wie.id ? 'wie' : 'gijs', r.handeling, r.objecttype, r.doel])).toEqual([
+      ['wie', 'voorstellen', 'voorstel', 'inrichting beheren'],
+      ['gijs', 'raadplegen', 'voorstel', 'inrichting goedkeuren'],
+      ['wie', 'goedkeuren geweigerd', 'voorstel', 'inrichting goedkeuren'],
+      ['gijs', 'goedkeuren', 'voorstel', 'inrichting goedkeuren'],
+      ['gijs', 'toevoegen', 'controle', 'inrichting goedkeuren'],
+      ['wie', 'toevoegen', 'controle', 'inrichting beheren'],
+    ]);
+  });
+
+  it('twee goedkeurders tegelijk: één oordeel telt (LES-0015)', async () => {
+    const nummer = await stelVoor(BRAM, straks());
+    const uitkomsten = await Promise.allSettled([
+      goedkeuren().wijsAf(GIJS, nummer, 'Synthetisch'),
+      goedkeuren().wijsAf({ ...GIJS, id: id('u-greet') }, nummer, 'Synthetisch'),
+    ]);
+    expect(uitkomsten.flatMap((u) => (u.status === 'rejected' ? [u.reason as unknown] : []))).toEqual([
+      new BeheerGeweigerd('al afgehandeld'),
+    ]);
+  });
+
+  it('twee beheerders tegelijk: hoogstens één open voorstel per controle', async () => {
+    const { versie } = await stand();
+    const wens = { controle: CONTROLE, soort: 'uitzetten', ingangsdag: straks(), versie, waarom: WAAROM } as const;
+    const uitkomsten = await Promise.allSettled(
+      ['u-een', 'u-twee'].map((naam) => controles().stelVoor({ ...BRAM, id: id(naam) }, wens)),
+    );
+    expect(uitkomsten.flatMap((u) => (u.status === 'rejected' ? [u.reason as unknown] : []))).toEqual([
+      new BeheerGeweigerd('al een voorstel'),
+    ]);
+    const nummer = (await stand()).voorstel?.nummer ?? 0;
+    expect((await controles().trekVoorstelIn(BRAM, nummer)).voorstel?.status).toBe('ingetrokken');
+  });
+
+  it('Heuvelstad ziet en beoordeelt niets van Vlietdorp (BE-S2)', async () => {
+    const nummer = await stelVoor(BRAM, straks());
+    const buur: Beheerder = { ...GIJS, gemeente: LOTTE.gemeente };
+    const { open } = await goedkeuren().bekijken(buur);
+    expect(open.filter((v) => v.door.id === BRAM.id)).toEqual([]);
+    await controles().trekVoorstelIn(BRAM, nummer);
   });
 });
 

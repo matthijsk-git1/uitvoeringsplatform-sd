@@ -23,6 +23,8 @@ import { InrichtingBekijken } from '../../application/inrichting-bekijken.js';
 import { OndertekeningBeheren } from '../../application/ondertekening-beheren.js';
 import { TeamsBeheren } from '../../application/teams-beheren.js';
 import { ControlesBeheren } from '../../application/controles-beheren.js';
+import { VoorstellenGoedkeuren } from '../../application/voorstellen-goedkeuren.js';
+import { GoedkeurenController } from './goedkeuren.controller.js';
 import { SignaalgrenzenBeheren } from '../../application/signaalgrenzen-beheren.js';
 import { VerdeelregelBeheren } from '../../application/verdeelregel-beheren.js';
 import { BeheerController } from './beheer.controller.js';
@@ -43,7 +45,7 @@ const transacties: Beheertransacties = {
 };
 
 @Module({
-  controllers: [BeheerController],
+  controllers: [BeheerController, GoedkeurenController],
   providers: [
     { provide: TeamsBeheren, useValue: new TeamsBeheren(transacties, () => 'nieuw-team') },
     { provide: InrichtingBekijken, useValue: new InrichtingBekijken(transacties, () => '2027-02-15T10:00:00.000Z') },
@@ -55,6 +57,10 @@ const transacties: Beheertransacties = {
     {
       provide: SignaalgrenzenBeheren,
       useValue: new SignaalgrenzenBeheren(transacties, () => '2027-02-15T10:00:00.000Z'),
+    },
+    {
+      provide: VoorstellenGoedkeuren,
+      useValue: new VoorstellenGoedkeuren(transacties, () => '2027-02-15T10:00:00.000Z'),
     },
     { provide: ControlesBeheren, useValue: new ControlesBeheren(transacties, () => '2027-02-15T10:00:00.000Z') },
     {
@@ -102,7 +108,7 @@ beforeEach(() => {
   opslag.stand(heuvelstad).teams.push({ id: 'west', naam: 'Team West', domein: 'wmo' });
 });
 
-const tokenVan = (rollen: string[], realm = 'vlietdorp', extra: { verlooptOver?: string } = {}) =>
+const tokenVan = (rollen: string[], realm = 'vlietdorp', extra: { verlooptOver?: string; sub?: string } = {}) =>
   maakToken(sleutels, {
     realm,
     rollen,
@@ -126,6 +132,8 @@ const VERDEELREGEL = '/beheer/inrichting/verdeelregel/noord';
 const SIGNAALGRENS = '/beheer/inrichting/signaalgrenzen/wmo-onderzoek';
 const TOETS = '/beheer/inrichting/controles/toets';
 const VANAF_MAART = { ingangsdag: '2027-03-01' };
+const UITZETTEN = { soort: 'uitzetten', ...VANAF_MAART };
+const VOORSTEL = { ...UITZETTEN, versie: 0, waarom: 'Synthetisch: de proef is afgelopen.' };
 const DRIE_WEKEN = { dagen: 21, ingangsdag: '2027-03-01' };
 const OP_AANTAL = { soort: 'caseload', ingangsdag: '2027-03-01' };
 
@@ -152,6 +160,10 @@ const ROUTES: [string, string, unknown?][] = [
   ['GET', '/beheer/inrichting/controles'],
   ['POST', `${TOETS}/aanzetten`, { ...VANAF_MAART, versie: 0 }],
   ['POST', `${TOETS}/gevolgen`, VANAF_MAART],
+  ['POST', `${TOETS}/intrekken`, { ...VANAF_MAART, versie: 1 }],
+  ['POST', `${TOETS}/voorstellen`, VOORSTEL],
+  ['POST', `${TOETS}/voorstellen/gevolgen`, UITZETTEN],
+  ['POST', '/beheer/voorstellen/1/intrekken', {}],
   ['GET', '/beheer/inrichting/aanbod'],
   ['POST', '/beheer/inrichting/aanbod', NIEUWE_AANBIEDER],
   ['POST', '/beheer/inrichting/aanbod/gevolgen', NIEUWE_AANBIEDER],
@@ -164,8 +176,15 @@ const ROUTES: [string, string, unknown?][] = [
   ['PUT', `/beheer/medewerkers/${FATIMA}/naam`, { naam: 'Fatma Synthetisch' }],
 ];
 
+/** De routes van de goedkeurder (R-079). */
+const GOEDKEURROUTES: [string, string, unknown?][] = [
+  ['GET', '/beheer/voorstellen'],
+  ['POST', '/beheer/voorstellen/1/goedkeuren', {}],
+  ['POST', '/beheer/voorstellen/1/afwijzen', { reden: 'Synthetisch' }],
+];
+
 describe('wie mag (BE-S1, BE-S3)', () => {
-  it.each(ROUTES)('%s %s zonder token: 401, niets gelezen', async (methode, pad, body) => {
+  it.each([...ROUTES, ...GOEDKEURROUTES])('%s %s zonder token: 401, niets gelezen', async (methode, pad, body) => {
     expect((await vraag(methode, pad, undefined, body)).status).toBe(401);
     expect(opslag.actoren).toEqual([]);
   });
@@ -180,13 +199,22 @@ describe('wie mag (BE-S1, BE-S3)', () => {
     ['een consulent', ['consulent']],
     ['een teamleider', ['teamleider']],
     ['een inwoner', ['inwoner']],
+    ['een goedkeurder, behalve bij het goedkeuren', ['goedkeurder']],
   ])('%s: 403 op elke route, geen auditregel, niets gelezen', async (_omschrijving, rollen) => {
     const token = await tokenVan(rollen);
-    for (const [methode, pad, body] of ROUTES) {
+    for (const [methode, pad, body] of rollen.includes('goedkeurder') ? ROUTES : [...ROUTES, ...GOEDKEURROUTES]) {
       expect((await vraag(methode, pad, token, body)).status, `${methode} ${pad}`).toBe(403);
     }
     expect(opslag.actoren).toEqual([]);
     expect(opslag.audit).toEqual([]);
+  });
+
+  it('een beheerder zonder de rol goedkeurder: 403 bij het goedkeuren, niets gelezen (R-079)', async () => {
+    const token = await tokenVan(['beheerder']);
+    for (const [methode, pad, body] of GOEDKEURROUTES) {
+      expect((await vraag(methode, pad, token, body)).status, `${methode} ${pad}`).toBe(403);
+    }
+    expect([opslag.actoren, opslag.audit]).toEqual([[], []]);
   });
 
   it.each([['consulent'], ['teamleider']])('een beheerder die ook %s is: 401 (BH2)', async (rol) => {
@@ -339,7 +367,7 @@ describe('de beheerder', () => {
     expect([weg.status, await weg.json()]).toMatchObject([200, { gepland: [], versie: 2 }]);
   });
 
-  it('de controles: de gevolgen, aanzetten en bekijken, alleen in de eigen gemeente; uitzetten heeft geen route (R-078)', async () => {
+  it('de controles: de gevolgen, aanzetten en bekijken, alleen in de eigen gemeente; uitzetten zonder voorstel heeft geen route (R-078)', async () => {
     const token = await tokenVan(['beheerder']);
     const geldtVan = kalenderdatum('2027-01-04');
     for (const gemeente of [vlietdorp, heuvelstad]) {
@@ -351,7 +379,13 @@ describe('de beheerder', () => {
     const aangezet = await vraag('POST', `${TOETS}/aanzetten`, token, { ...VANAF_MAART, versie: 1 });
     expect([aangezet.status, await aangezet.json()]).toEqual([
       200,
-      { controle: 'toets', aan: false, gepland: [{ ...VANAF_MAART, aan: true }], versie: 2 },
+      {
+        controle: 'toets',
+        aan: false,
+        gepland: [{ ...VANAF_MAART, aan: true, intrekken: 'voorstel' }],
+        versie: 2,
+        voorstel: null,
+      },
     ]);
     const versies = async (gemeente: string) => {
       const antwoord = await vraag('GET', '/beheer/inrichting/controles', await tokenVan(['beheerder'], gemeente));
@@ -367,9 +401,53 @@ describe('de beheerder', () => {
     expect([oud.status, await oud.json()]).toMatchObject([409, { reden: 'intussen gewijzigd' }]);
     const alZo = await vraag('POST', `${TOETS}/aanzetten`, token, { ...VANAF_MAART, versie: 2 });
     expect([alZo.status, await alZo.json()]).toMatchObject([422, { reden: 'niets veranderd' }]);
-    for (const pad of [TOETS, `${TOETS}/uitzetten`, `${TOETS}/intrekken`]) {
+    for (const pad of [TOETS, `${TOETS}/uitzetten`]) {
       expect((await vraag('POST', pad, token, { ...VANAF_MAART, versie: 2 })).status).toBe(404);
     }
+    const weg = await vraag('POST', `${TOETS}/intrekken`, token, { ...VANAF_MAART, versie: 2 });
+    expect([weg.status, await weg.json()]).toMatchObject([422, { reden: 'goedkeuring nodig' }]);
+  });
+
+  it('een voorstel: de gevolgen, voorstellen, en goedkeuren door een ander in dezelfde gemeente (R-079)', async () => {
+    const bram = await tokenVan(['beheerder']);
+    const gijs = await tokenVan(['goedkeurder'], 'vlietdorp', { sub: 'u-gijs' });
+    opslag.stand(vlietdorp).aangebodenPerToets.push({ metToets: true, aantal: 2 });
+    const gevolgen = await vraag('POST', `${TOETS}/voorstellen/gevolgen`, bram, UITZETTEN);
+    expect([gevolgen.status, await gevolgen.json()]).toEqual([200, { vervalt: 2, eenPersoon: false, weerAan: null }]);
+    const voorgesteld = await vraag('POST', `${TOETS}/voorstellen`, bram, VOORSTEL);
+    expect([voorgesteld.status, await voorgesteld.json()]).toMatchObject([
+      201,
+      { controle: 'toets', aan: true, gepland: [], versie: 0, voorstel: { nummer: 1, status: 'open' } },
+    ]);
+    const nogEen = await vraag('POST', `${TOETS}/voorstellen`, bram, VOORSTEL);
+    expect([nogEen.status, await nogEen.json()]).toMatchObject([422, { reden: 'al een voorstel' }]);
+
+    const buur = await tokenVan(['goedkeurder'], 'heuvelstad', { sub: 'u-greet' });
+    expect((await vraag('POST', '/beheer/voorstellen/1/goedkeuren', buur, {})).status).toBe(404);
+    const beide = await tokenVan(['beheerder', 'goedkeurder']);
+    const eigen = await vraag('POST', '/beheer/voorstellen/1/goedkeuren', beide, {});
+    expect([eigen.status, await eigen.json()]).toMatchObject([422, { reden: 'eigen voorstel' }]);
+
+    const lijst = await vraag('GET', '/beheer/voorstellen', gijs);
+    expect(lijst.headers.get('cache-control')).toBe('no-store');
+    expect(await lijst.json()).toMatchObject({ open: [{ nummer: 1, waarom: VOORSTEL.waarom }], eerder: [] });
+    const goed = await vraag('POST', '/beheer/voorstellen/1/goedkeuren', gijs, {});
+    expect([goed.status, await goed.json()]).toMatchObject([200, { nummer: 1, status: 'goedgekeurd' }]);
+    const teLaat = await vraag('POST', '/beheer/voorstellen/1/afwijzen', gijs, { reden: 'Synthetisch' });
+    expect([teLaat.status, await teLaat.json()]).toMatchObject([422, { reden: 'al afgehandeld' }]);
+    const weg = await vraag('POST', `${TOETS}/intrekken`, bram, { ...VANAF_MAART, versie: 1 });
+    expect([weg.status, await weg.json()]).toMatchObject([200, { gepland: [], versie: 2 }]);
+  });
+
+  it('een voorstel intrekken, en de reden bij het afwijzen is verplicht (R-079)', async () => {
+    const bram = await tokenVan(['beheerder']);
+    const gijs = await tokenVan(['goedkeurder'], 'vlietdorp', { sub: 'u-gijs' });
+    await vraag('POST', `${TOETS}/voorstellen`, bram, VOORSTEL);
+    const zonder = await vraag('POST', '/beheer/voorstellen/1/afwijzen', gijs, { reden: ' ' });
+    expect([zonder.status, await zonder.json()]).toMatchObject([422, { reden: 'reden ongeldig' }]);
+    const weg = await vraag('POST', '/beheer/voorstellen/1/intrekken', bram, {});
+    expect([weg.status, await weg.json()]).toMatchObject([200, { voorstel: { nummer: 1, status: 'ingetrokken' } }]);
+    expect((await vraag('POST', '/beheer/voorstellen/2/intrekken', bram, {})).status).toBe(404);
   });
 
   it('de ondertekening: vastleggen, bekijken en intrekken, alleen in de eigen gemeente (R-074)', async () => {
@@ -526,6 +604,9 @@ describe('de beheerder', () => {
       `${TOETS}/aanzetten`,
       { ...VANAF_MAART, versie: 0, aan: false },
     ],
+    ['aanzetten met een voorstel', 'POST', `${TOETS}/voorstellen`, { ...VOORSTEL, soort: 'aanzetten' }],
+    ['een voorstel zonder waarom', 'POST', `${TOETS}/voorstellen`, { ...UITZETTEN, versie: 0 }],
+    ['een nummer dat geen nummer is', 'POST', '/beheer/voorstellen/1e3/intrekken', {}],
     ['geen dag om in te trekken', 'POST', '/beheer/inrichting/ondertekening/wmo/intrekken', {}],
     [
       'een onbekende wijziging',
@@ -550,5 +631,16 @@ describe('de beheerder', () => {
     expect((await vraag(methode, pad, await tokenVan(['beheerder']), body)).status).toBe(400);
     expect(opslag.actoren).toEqual([]);
     expect(opslag.audit).toEqual([]);
+  });
+});
+
+describe('de goedkeurder (R-079)', () => {
+  it.each([
+    ['een nummer met een voorloopnul', '/beheer/voorstellen/01/goedkeuren', {}],
+    ['goedkeuren met een andere dag', '/beheer/voorstellen/1/goedkeuren', VANAF_MAART],
+    ['afwijzen zonder veld reden', '/beheer/voorstellen/1/afwijzen', {}],
+  ])('%s: 400 zonder auditregel', async (_omschrijving, pad, body) => {
+    expect((await vraag('POST', pad, await tokenVan(['goedkeurder']), body)).status).toBe(400);
+    expect([opslag.actoren, opslag.audit]).toEqual([[], []]);
   });
 });

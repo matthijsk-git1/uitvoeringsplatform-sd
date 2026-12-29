@@ -28,6 +28,7 @@ import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/sign
 import { regelversies } from '../../../wmo-melding/adapters/database/verdeelregel-lezen.js';
 import { aanbodopslag } from './aanbod-opslag.js';
 import { leesInrichting } from './inrichting-lezen.js';
+import { voorstelopslag } from './voorstel-opslag.js';
 
 // De opslag van het beheer (R-023, ADR-0035). `databases` verbindt als teambeheer_<gemeente> (migratie 0027,
 // `leesTeambeheerConfiguratie`), niet als de app-rol: die mag teams alleen lezen. Elke transactie zet eerst de
@@ -110,11 +111,14 @@ async function zetDoel(trx: Transaction<Schema>, doel: Doel): Promise<void> {
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag {
   /** De triggers van de inrichting (migratie 0065) nemen dit doel over, in plaats van dat van de teams. */
-  const alsInrichting = async (werk: () => Promise<unknown>): Promise<void> => {
-    await zetDoel(trx, 'inrichting beheren');
-    await werk();
-    await zetDoel(trx, 'toegang inrichten');
-  };
+  const metDoel =
+    (doel: Doel) =>
+    async (werk: () => Promise<unknown>): Promise<void> => {
+      await zetDoel(trx, doel);
+      await werk();
+      await zetDoel(trx, 'toegang inrichten');
+    };
+  const alsInrichting = metDoel('inrichting beheren');
   const voegToe = (rij: InsertObject<Schema, 'ondertekening'>) =>
     alsInrichting(() => trx.insertInto('ondertekening').values(rij).execute());
   const aanbod = aanbodopslag(trx);
@@ -359,7 +363,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
       const rijen = await trx
         .selectFrom('controle_wijziging as w')
         .leftJoin('medewerker as m', 'm.id', 'w.actor')
+        .leftJoin('voorstel as v', 'v.id', 'w.voorstel')
+        .leftJoin('medewerker as n', 'n.id', 'v.actor')
         .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.aan', 'w.geldt_van', 'm.weergavenaam'])
+        .select(['v.actor as voorgesteld_door', 'v.waarom', 'n.weergavenaam as naam_voorgesteld'])
         .where('w.controle', '=', controle)
         .orderBy('w.id', 'desc')
         .limit(hoogstens)
@@ -370,6 +377,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
         soort: r.tijdstip === null ? 'beginstand' : r.aan === null ? 'ingetrokken' : 'vastgelegd',
         aan: r.aan,
         ingangsdag: kalenderdatum(r.geldt_van),
+        voorstel:
+          r.voorgesteld_door === null || r.waarom === null
+            ? null
+            : { door: { id: r.voorgesteld_door, naam: r.naam_voorgesteld }, waarom: r.waarom },
       }));
     },
     aangebodenPerToets: async () => {
@@ -378,6 +389,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     },
     zetControleAan: (controle, geldtVan) =>
       alsInrichting(() => trx.insertInto('controle').values({ controle, geldt_van: geldtVan, aan: true }).execute()),
+    trekControleIn: (controle, geldtVan) =>
+      alsInrichting(() => trx.insertInto('controle').values({ controle, geldt_van: geldtVan, aan: null }).execute()),
+    ...voorstelopslag(trx, alsInrichting, metDoel('inrichting goedkeuren')),
     ...aanbod,
     legAanbodVast: (vastleggingen) => alsInrichting(() => aanbod.legAanbodVast(vastleggingen)),
     inrichting: () => leesInrichting(trx),

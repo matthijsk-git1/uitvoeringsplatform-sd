@@ -3564,6 +3564,16 @@ Laptop:
 
 ![Wie zag mijn gegevens, Bij meer dan één melding kan de inwoner er een kiezen (laptop)](portaal/raadplegingen--twee-meldingen--laptop.png)
 
+#### Een aanvraag voor bijzondere bijstand naast een melding (R-072 van inkomen, V-I36)
+
+Telefoon:
+
+![Wie zag mijn gegevens, Een aanvraag voor bijzondere bijstand naast een melding (R-072 van inkomen, V-I36) (telefoon)](portaal/raadplegingen--met-bijstand--telefoon.png)
+
+Laptop:
+
+![Wie zag mijn gegevens, Een aanvraag voor bijzondere bijstand naast een melding (R-072 van inkomen, V-I36) (laptop)](portaal/raadplegingen--met-bijstand--laptop.png)
+
 #### Nog niets in de lijst
 
 Telefoon:

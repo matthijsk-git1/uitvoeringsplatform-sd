@@ -413,7 +413,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Wie in twee domeinen werkt, ziet ze nooit op één scherm, en heeft per domein een eigen toewijzing nodig. Is dezelfde inwoner in beide bekend, dan waarschuwt het systeem niet, want dat verraadt
     dat er een zaak is. De controle is achteraf, met de audit [P] (P3).
   - Elke raadpleging en wijziging schrijft een auditregel met het doel. Bedragen, het rekeningnummer en het juridische probleem komen nooit in de audit of in een log.
-  - De inwoner heeft recht op de datums en de doelen van die raadplegingen (B-019 dictum 1 en 2, B-020 art. 15 lid 1) [F], maar "wie zag mijn gegevens" (R-024 van wmo-melding) toont ze nog niet [Q] (P7). Het scherm zegt dat aan iedereen, ook aan wie niets aanvroeg [P].
+  - De inwoner heeft recht op de datums en de doelen van die raadplegingen (B-019 dictum 1 en 2, B-020 art. 15 lid 1) [F]. Ze staan in "wie zag mijn gegevens" (R-024 van wmo-melding), in dezelfde
+    lijst als die van de Wmo [P] (akkoord van Matthijs op 2026-12-29; P7):
+    - Per dag de rol, "bekeken" of "vastgelegd", het doel, het aantal keer en de dag van ontvangst van de aanvraag. Geen naam, nummer, bedrag, rekeningnummer of tijdstip.
+    - Een proefberekening staat er als "bekeken", want ze legt niets vast. Een geweigerde toegang staat er niet, zoals bij de Wmo. Dat het financiële systeem een betaling weigert, staat er wel.
+    - Het narekenen van alle berekeningen (R-067) heeft geen auditregel per inwoner. Het scherm zegt dat in een vaste zin, aan iedereen. Geeft een berekening iets anders, dan staat dat wel in de lijst.
+    - Is er iets te tonen, dan schrijft elke opvraging één eigen auditregel, met objecttype `inkomensraadplegingen` en doel `bijstand zaak volgen`. De Wmo en Jeugd zien die niet.
+    - Zijn de regels van Inkomen niet te lezen, dan komt er een foutmelding en geen lijst, want een lijst waarin stil iets ontbreekt misleidt.
   - Verdelen gaat zoals bij de Wmo (R-010 van wmo-melding) en Jeugd [P]: de teamleider van het team wijst toe, en geeft bij herverdelen een reden. De vorige consulent kan er meteen niet meer bij. De
     nieuwe pakt de aanvraag zelf op; dat is de stand `in behandeling`.
   - De teamleider ziet per aanvraag het nummer, de data met de termijnstatus (R-061), de stand, de consulent en op wie de aanvraag wacht. Niet de inwoner, het inkomen, het vermogen, het rekeningnummer of waarom de aanvraag buiten de route valt [P].
@@ -425,8 +431,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Elk scherm van een aanvraag begint voor de consulent met dezelfde kop: het nummer, de naam van de inwoner, de stand en de termijn (AUD-060). De kop zegt nooit iets over geld of over de rechtszaak [P].
   - Buiten de route (R-062) biedt het scherm geen berekening of besluit aan, tenzij er al een concept ligt: dan kan de consulent dat nog lezen [P].
   - Het besluit van de Raad kan iets zeggen over de rechtszaak. Alleen de consulent en de besluitvormer van die zaak kunnen het openen.
-- Open vragen: P2, P3, P7.
-- Concept-cases: V-I14, V-I22, V-I30.
+- Open vragen: P2, P3, P7, P8.
+- Concept-cases: V-I14, V-I22, V-I30, V-I36.
 
 ## R-073 Een dossier vernietigen
 

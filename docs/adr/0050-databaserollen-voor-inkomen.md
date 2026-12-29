@@ -220,3 +220,12 @@ noemde dat nog niet; aan de rechten verandert niets.
 - **We houden de aantallen** [P]. Zonder aantal weet de beheerder niet of een nieuwe ondertekening lopende besluiten raakt. Nadeel: is het er één, dan weet hij dat er op dat moment één inwoner op een
   besluit over bijstand wacht, niet wie. Alleen "wel of geen" tonen lost dat niet op, want ook dan ziet hij dat er iets wacht.
 - [Q] P6, privacyfunctionaris: mag een beheerder dit zien, ook als het er één is? Zo nee, dan toont het scherm bij Inkomen bijvoorbeeld pas een aantal vanaf vijf.
+
+## Aanvulling 2026-12-29: de inwoner leest de eigen auditregels van Inkomen
+
+Akkoord van Matthijs op 2026-12-29, op het plan voor "wie zag mijn gegevens" (P7; ADR-0036, aanvulling van die dag).
+
+- [F] `inkomen_<gemeente>` las al alle regels van de audit, en `app_<gemeente>` geen enkele met een objecttype dat met `inkomen` begint (migratie 0086). Er komt geen recht en geen migratie bij.
+- Inkomen zoekt de regels zelf op, met de nummers van de eigen aanvragen, documenten, berichten en betalingen van de inwoner. Het gedeelde deel krijgt alleen de rol, de handeling, het doel, het moment en de dag van de aanvraag. [P]
+- De auditregel over het kijken heet `inkomensraadplegingen`. Zo ziet de rol van de Wmo ook niet dat iemand zijn regels over bijstand bekeek. [P]
+- Nadeel: code van de API die de regels samenvoegt, ziet nu regels van twee domeinen in één verzoek. Dat kan alleen voor de inwoner zelf; er is geen route voor een medewerker. [P]

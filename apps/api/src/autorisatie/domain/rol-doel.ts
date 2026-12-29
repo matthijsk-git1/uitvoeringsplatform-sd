@@ -28,6 +28,7 @@ export const ROLLEN = [
   'uitkeringsadministrateur',
   'inwoner',
   'beheerder',
+  'goedkeurder',
   'systeem',
   'beheer',
 ] as const;
@@ -66,6 +67,8 @@ export const DOELEN_PER_ROL = {
   ],
   // Teams, medewerkers en lidmaatschappen inrichten, en kiezen welk team nieuwe zaken krijgt (R-023, ADR-0035).
   beheerder: ['toegang inrichten', 'inrichting beheren'],
+  // Beoordelen wat een beheerder voorstelt, en verder niets (R-079; ADR-0052, aanvulling 2026-12-29, deel 4).
+  goedkeurder: ['inrichting goedkeuren'],
   // De beheerrol: teams als testgegevens (lokaal.sh, de testdrivers), en back-up en herstel (ADR-0035, BH7), en het
   // vernietigen als beheercommando (ADR-0041, optie 6A; R-036 in docs/context/archief/regels.md).
   beheer: [

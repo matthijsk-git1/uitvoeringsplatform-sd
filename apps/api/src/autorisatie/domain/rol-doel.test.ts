@@ -13,7 +13,7 @@ function doelenPerRolUitRegels(): Record<string, string[]> {
   const r005 = /^## R-005 [\s\S]*?(?=^## )/m.exec(tekst)?.[0] ?? '';
   const lijst: Record<string, string[]> = {};
   for (const [, rol, rest] of r005.matchAll(
-    /^ {4}- (consulent|teamleider|toetser|besluitvormer|jeugdconsulent|jeugdteamleider|jeugdbesluitvormer|inkomensconsulent|inkomensteamleider|inkomensbesluitvormer|uitkeringsadministrateur|inwoner|beheerder|systeemactor|beheerrol): ([\s\S]*?)(?=\n {4}- |\n\n)/gm,
+    /^ {4}- (consulent|teamleider|toetser|besluitvormer|jeugdconsulent|jeugdteamleider|jeugdbesluitvormer|inkomensconsulent|inkomensteamleider|inkomensbesluitvormer|uitkeringsadministrateur|inwoner|beheerder|goedkeurder|systeemactor|beheerrol): ([\s\S]*?)(?=\n {4}- |\n\n)/gm,
   )) {
     const code = { systeemactor: 'systeem', beheerrol: 'beheer' }[rol ?? ''] ?? rol ?? '';
     lijst[code] = [...(rest ?? '').matchAll(/`([^`]+)`/g)].map((m) => m[1] ?? '').sort();
@@ -67,6 +67,8 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['beheerder', 'toegang inrichten'],
     // Kiezen welk team nieuwe zaken krijgt (R-023, AUD-017), en de inrichting bekijken (R-050, AUD-014).
     ['beheerder', 'inrichting beheren'],
+    // Een voorstel van een beheerder beoordelen (R-079, ADR-0052).
+    ['goedkeurder', 'inrichting goedkeuren'],
     ['beheer', 'toegang inrichten'],
     ['beheer', 'gegevens veiligstellen'],
     // ADR-0051: al het andere van de inrichting wijzigt alleen de beheerrol van de database.
@@ -99,6 +101,12 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['beheerder', 'werk verdelen'],
     ['beheerder', 'termijnen bewaken'],
     ['beheerder', 'gegevens veiligstellen'],
+    // Wie voorstelt keurt niet goed, en wie goedkeurt wijzigt niets (R-079).
+    ['beheerder', 'inrichting goedkeuren'],
+    ['goedkeurder', 'inrichting beheren'],
+    ['goedkeurder', 'toegang inrichten'],
+    ['goedkeurder', 'onderzoek'],
+    ['beheer', 'inrichting goedkeuren'],
     ['teamleider', 'inrichting beheren'],
     ['systeem', 'inrichting beheren'],
     ['beheer', 'onderzoek'],

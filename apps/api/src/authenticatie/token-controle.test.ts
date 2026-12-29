@@ -101,21 +101,31 @@ describe('TokenControle', () => {
     [['beheerder', 'jeugdconsulent']],
     [['beheerder', 'jeugdteamleider']],
     [['beheerder', 'jeugdbesluitvormer']],
-  ])('weigert een token met de rol beheerder en een andere rol (%j)', async (rollen) => {
+    // Wie goedkeurt ook niet; alleen samen met beheerder mag (R-079).
+    [['goedkeurder', 'consulent']],
+    [['goedkeurder', 'teamleider']],
+    [['goedkeurder', 'besluitvormer']],
+    [['goedkeurder', 'uitkeringsadministrateur']],
+    [['goedkeurder', 'inwoner']],
+    [['beheerder', 'goedkeurder', 'toetser']],
+  ])('weigert een token met de rol beheerder of goedkeurder en een andere rol (%j)', async (rollen) => {
     const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen, bsn: TESTBSN_A });
 
     await expect(controle.controleer(bearer(token))).rejects.toBeInstanceOf(NietGeauthenticeerd);
   });
 
-  it('een beheerder krijgt de rol, zonder BSN (ADR-0035)', async () => {
-    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['beheerder'], bsn: TESTBSN_A });
+  it.each([[['beheerder']], [['goedkeurder']], [['beheerder', 'goedkeurder']]])(
+    'wie beheert of goedkeurt, krijgt de rollen %j, zonder BSN (ADR-0035; R-079)',
+    async (rollen) => {
+      const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen, bsn: TESTBSN_A });
 
-    expect(await controle.controleer(bearer(token))).toEqual({
-      id: expect.any(String),
-      gemeente: 'vlietdorp',
-      rollen: ['beheerder'],
-    });
-  });
+      expect(await controle.controleer(bearer(token))).toEqual({
+        id: expect.any(String),
+        gemeente: 'vlietdorp',
+        rollen,
+      });
+    },
+  );
 
   // Toetser en besluitvormer zijn rollen per gemeente, los van het team; samen met teamleider of consulent mag
   // (besluit 5 en 7, PL5; ADR-0037, optie 3A).

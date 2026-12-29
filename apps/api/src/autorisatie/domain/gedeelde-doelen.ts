@@ -48,6 +48,13 @@ export const GEDEELDE_DOELEN = [
       'De inrichting van de gemeente bekijken en wijzigen: toets en ondertekening, voorzieningen, producten, aanbieders, bewaartermijnen en verdeelregels.',
   },
   {
+    code: 'inrichting goedkeuren',
+    domein: null,
+    // [Q] Voorstel: dezelfde als bij `inrichting beheren`; de privacy officer toetst, met BE-A2 in docs/dreigingsmodel/beheer.md.
+    grondslag: 'Eigen productregel (R-079; ADR-0052)',
+    omschrijving: 'Een voorstel van een beheerder voor de inrichting bekijken, goedkeuren of afwijzen.',
+  },
+  {
     code: 'gegevens veiligstellen',
     domein: null,
     // [Q] Voorstel: B-020 (AVG) art. 32 lid 1 onder c; de privacy officer toetst (ADR-0035, BH7; actie BE-A2).

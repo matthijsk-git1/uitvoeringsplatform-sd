@@ -1,13 +1,14 @@
 import type { Locator, Page } from 'playwright';
 import type { Controlewoord, InrichtingVanDeGemeente, UitkomstBeheer, Verdeelwoord } from '../../../dsl/poorten.ts';
-import { dagInNederland, geplandeOndertekeningen, idVanTeamOfPortaalteam } from '../../context.ts';
+import { NAAM_VAN_DE_PROEFWIJK } from '../../../../apps/api/src/testhulp/wijk.testhulp.ts';
+import { dagInNederland, geplandeOndertekeningen, idVanTeam, idVanTeamOfPortaalteam } from '../../context.ts';
 import { kalenderdatum } from '../datum.ts';
 import { uitkomst } from './beheer.ts';
 import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
 
 // De inrichting van de gemeente (R-050; `/beheer/inrichting`, BeheerInrichtingScherm.tsx), wie een besluit ondertekent (R-074;
 // `/beheer/inrichting/ondertekening/:domein`, BeheerOndertekeningScherm.tsx), hoe een team verdeelt (R-076;
-// `/beheer/inrichting/verdeelregel/:team`, BeheerVerdeelregelScherm.tsx), vanaf hoeveel dagen een termijn op "let op" staat (R-077;
+// `/beheer/inrichting/verdeelregel/:team`, BeheerVerdeelregelScherm.tsx), welk team een wijk heeft (R-082; `/beheer/inrichting/wijken`, BeheerWijkenScherm.tsx), vanaf hoeveel dagen een termijn op "let op" staat (R-077;
 // `/beheer/inrichting/signaalgrenzen`, BeheerSignaalgrenzenScherm.tsx) en welke controles er aan staan (R-078; `/beheer/inrichting/controles`,
 // BeheerControlesScherm.tsx). Zoeken op rol en toegankelijke naam (testen.md).
 
@@ -138,6 +139,21 @@ export const trekVerdelingIn: Handeling<'trekVerdelingIn'> = async (ingelogd, te
   await rij.getByRole('button', { name: /intrekken$/ }).click();
   await pagina.getByRole('button', { name: 'Ja, intrekken' }).click();
   return uitkomst(pagina, /gaat niet door\.$/);
+};
+
+/** De wijk van de scenario's, op haar naam; het scherm opent via de link op de inrichting. */
+export const koppelWijkAanTeam: Handeling<'koppelWijkAanTeam'> = async (ingelogd, team, overDagen) => {
+  const pagina = await ingelogd();
+  await pagina.goto(werkplek('/beheer/inrichting'));
+  await pagina.getByRole('link', { name: 'Wijken bekijken of aan een team koppelen' }).click();
+  const naam = `Team van ${NAAM_VAN_DE_PROEFWIJK} wijzigen`;
+  await pagina.getByRole('button', { name: naam }).click();
+  const formulier = pagina.getByRole('form', { name: naam });
+  await formulier.getByRole('combobox', { name: 'Team' }).selectOption(`team:${idVanTeam(team)}`);
+  await formulier.getByLabel('Gaat in op').fill(dagInNederland(overDagen));
+  await formulier.getByRole('button', { name: 'Wijziging nakijken' }).click();
+  await pagina.getByRole('button', { name: 'Ja, wijzigen' }).click();
+  return uitkomst(pagina, /^Vastgelegd: nieuwe meldingen uit .* gaan vanaf .* naar /);
 };
 
 /** Het scherm van de signaalgrenzen, via de link op de inrichting. */

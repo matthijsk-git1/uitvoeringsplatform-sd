@@ -5,7 +5,8 @@
 # Aangevuld door Claude Code, 2026-12-29: kiezen hoe een team nieuwe meldingen verdeelt (R-076, ADR-0052, aanvulling 2026-12-29).
 # Aangevuld door Claude Code, 2026-12-29: kiezen vanaf hoeveel dagen een termijn op "let op" staat (R-077, ADR-0052, aanvulling 2026-12-29, deel 2).
 # Aangevuld door Claude Code, 2026-12-29: een controle aanzetten (R-078, ADR-0052, aanvulling 2026-12-29, deel 3).
-# Bron: docs/context/wmo-melding/regels.md (R-005, R-007, R-050, R-074 t/m R-078); ADR-0035 en ADR-0051, aanvullingen 2026-12-25; ADR-0052; besluiten van
+# Aangevuld door Claude Code, 2026-12-29: een wijk aan een team koppelen (R-082, ADR-0027, aanvulling 2026-12-29, vierde).
+# Bron: docs/context/wmo-melding/regels.md (R-005, R-007, R-050, R-074 t/m R-078 en R-082); ADR-0035 en ADR-0051, aanvullingen 2026-12-25; ADR-0052; besluiten van
 #   Matthijs, 2026-12-24 (AUD-014) en 2026-12-28. Eigen productregel [P], geen wettelijke regel.
 #   De code: apps/api/src/beheer/ (domain/inrichting.ts, application/inrichting-bekijken.ts), de route GET /beheer/inrichting,
 #   en het scherm apps/werkplek/src/BeheerInrichtingScherm.tsx (/beheer/inrichting). De ondertekening: domain/ondertekening-wijzigen.ts,
@@ -14,7 +15,8 @@
 #   domain/verdeelregel-wijzigen.ts, application/verdeelregel-beheren.ts en BeheerVerdeelregelScherm.tsx (/beheer/inrichting/verdeelregel/<team>).
 #   De signaalgrenzen: domain/signaalgrens-wijzigen.ts, application/signaalgrenzen-beheren.ts en BeheerSignaalgrenzenScherm.tsx
 #   (/beheer/inrichting/signaalgrenzen). De controles: controle/domain/controle.ts, domain/controle-wijzigen.ts,
-#   application/controles-beheren.ts en BeheerControlesScherm.tsx (/beheer/inrichting/controles).
+#   application/controles-beheren.ts en BeheerControlesScherm.tsx (/beheer/inrichting/controles). De wijken: domain/wijkteam-wijzigen.ts,
+#   application/wijken-beheren.ts en BeheerWijkenScherm.tsx (/beheer/inrichting/wijken).
 # Een wijziging in deze scenario's gaat pas over een maand in, en wordt na afloop ingetrokken: een andere ondertekening van vandaag laat de
 #   aangeboden besluiten van andere scenario's vervallen. Wat er op de ingangsdag gebeurt: GC-257 en ondertekening.test.ts.
 # De scenario's kijken alleen naar de toets en de ondertekening van de Wmo. Die staan vast in de testgegevens (migratie 0029):
@@ -23,7 +25,7 @@
 
 Functionaliteit: De inrichting van de gemeente bekijken en beheren
   Als beheerder van een gemeente wil ik zien hoe mijn gemeente is ingericht en zelf wijzigen wie een besluit ondertekent, welke
-  aanbieder welke hulp levert, hoe een team nieuwe meldingen verdeelt en wanneer een termijn op "let op" staat, en een controle
+  aanbieder welke hulp levert, hoe een team nieuwe meldingen verdeelt, welk team een wijk heeft en wanneer een termijn op "let op" staat, en een controle
   aanzetten, zodat het platform de afspraken van mijn gemeente volgt.
 
   Achtergrond:
@@ -129,6 +131,30 @@ Functionaliteit: De inrichting van de gemeente bekijken en beheren
     En "Tara" is teamleider van "Team Noord"
     Als "Bram" vastlegt dat "Team Noord" vanaf vandaag op aantal zaken verdeelt
     Dan ziet teamleider "Tara" dat "Team Noord" op aantal zaken verdeelt
+
+  # R-082; GC-038 en GC-290. De wijk en haar tabel zijn testgegevens; na het scenario hoort ze bij geen team. API en browser.
+  Scenario: Een melding komt bij het team dat de beheerder aan de wijk koppelt
+    Gegeven inwoner "Kees" woont in gemeente "Vlietdorp"
+    En teamleider "Tara" werkt voor gemeente "Vlietdorp"
+    En "Team Noord" is een team van gemeente "Vlietdorp"
+    En "Tara" is teamleider van "Team Noord"
+    En de wijk waar "Kees" woont hoort bij geen team
+    Als "Bram" de wijk waar "Kees" woont vanaf vandaag aan "Team Noord" koppelt
+    En "Kees" zich meldt voor zichzelf
+    Dan ligt de melding zonder consulent bij "Team Noord"
+    En ziet "Tara" dat de melding door de wijk bij het team ligt
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Bram" het team van de wijk heeft vastgelegd, met doel "inrichting beheren"
+
+  # R-082, R-005; GC-289. API en browser.
+  Scenario: Een wijk gaat nooit in het verleden naar een ander team
+    Gegeven inwoner "Kees" woont in gemeente "Vlietdorp"
+    En teamleider "Tara" werkt voor gemeente "Vlietdorp"
+    En "Team Noord" is een team van gemeente "Vlietdorp"
+    En "Tara" is teamleider van "Team Noord"
+    En de wijk waar "Kees" woont hoort bij geen team
+    Als "Bram" probeert de wijk waar "Kees" woont vanaf gisteren aan "Team Noord" te koppelen
+    Dan wordt dat geweigerd, omdat een wijziging op zijn vroegst vandaag ingaat
+    En staat de geweigerde poging in de audittrail van gemeente "Vlietdorp"
 
   # R-077, R-002; GC-272. De signaalgrens geldt voor de hele gemeente: na het scenario geldt weer wat er gold. API en browser.
   Scenario: Een melding staat eerder op "let op" zodra de beheerder dat kiest

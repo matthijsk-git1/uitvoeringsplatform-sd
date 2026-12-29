@@ -115,6 +115,8 @@ export const bekendeGebruikers = (): readonly string[] => [...werktVoor.keys()];
 
 /** Het team dat de meldingen uit het portaal krijgt: het standaardteam uit migratie 0004 (ADR-0020). */
 export const STANDAARDTEAM = 'standaard';
+/** Een verzonnen wijk van Vlietdorp, alleen voor de scenario's: elke inwoner over wie een scenario dat zegt, woont daar (R-081). De naam staat in `wijk.testhulp.ts`. */
+export const SCENARIOWIJK = '0518Z4';
 /** Null is "dat team" in de specificatie: het team dat de meldingen uit het portaal krijgt. */
 export const idVanTeamOfPortaalteam = (team: string | null): string =>
   team === null ? STANDAARDTEAM : idVanTeam(team);

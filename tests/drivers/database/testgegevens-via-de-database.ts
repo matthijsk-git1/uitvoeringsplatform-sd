@@ -55,6 +55,7 @@ import {
   idVanTeam,
   isVanDitScenario,
   legTeamVast,
+  SCENARIOWIJK,
   STANDAARDTEAM,
   teamnaam,
   teamsVanHetScenario,
@@ -994,9 +995,6 @@ const tijdelijk = {
   /** Bij welke aanbieder een voorziening hoorde vóór dit scenario (R-031). */
   aanbieders: [] as { gemeente: string; voorziening: string; was: string }[],
 };
-
-/** Een verzonnen wijk van Vlietdorp, alleen voor de scenario's. */
-const SCENARIOWIJK = '0518Z4';
 
 async function ruimDeTeamledenOp(): Promise<void> {
   for (const { gemeente, team, medewerker } of tijdelijk.teamleden.splice(0)) {

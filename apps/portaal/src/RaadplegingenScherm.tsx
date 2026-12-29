@@ -13,7 +13,8 @@ import './raadplegingen.css';
 // P5 Wie zag mijn gegevens (R-024, ADR-0036; docs/ontwerp/plan-wie-zag-mijn-gegevens.md, WZ1 tot en met WZ12). Per dag:
 // datum, de rol (geen naam, geen team), bekeken of vastgelegd, het aantal keer en het doel in gewone taal (WZ9), en de
 // melding als de regel daarbij hoort. Bij een verstrekking aan de aanbieder ook diens naam (R-031 van wmo-aanvraag, K6). De API beslist wat er staat; het scherm toont het. Een lijst, geen tabel (besluit
-// Matthijs, 2026-12-06). Onderaan wat er niet staat (WZ1, WZ5, WZ7 B).
+// Matthijs, 2026-12-06). Onderaan wat er niet staat (WZ1, WZ5, WZ7 B), ook van Jeugd (AUD-035)
+// en Inkomen (vraag P7 van inkomen). Die zin staat er voor iedereen, en zegt dus niets over wie er een aanvraag heeft.
 
 const ROL: Record<Raadpleging['rol'], string> = {
   consulent: 'Consulent Wmo',
@@ -81,7 +82,7 @@ export function RaadplegingenScherm() {
       {stand.soort === 'geladen' && stand.regels.length > 0 && <Lijst regels={stand.regels} />}
       <Mededeling soort="info">
         <p>Namen van medewerkers staan hier niet. Wat u zelf in het portaal deed, staat hier ook niet.</p>
-        <p>Wie een aanvraag voor jeugdhulp bekeek of behandelde, staat niet in deze lijst.</p>
+        <p>Wie een aanvraag voor jeugdhulp of bijzondere bijstand bekeek of behandelde, staat niet in deze lijst.</p>
         <p>De gemeente maakt reservekopieën van alle gegevens; die staan ook niet in deze lijst.</p>
         <p>Klopt er iets niet? Neem contact op met de gemeente.</p>
       </Mededeling>

@@ -136,13 +136,15 @@ describe('wie zag mijn gegevens (P5, R-024)', () => {
     expect(screen.getByText('Klopt er iets niet? Neem contact op met de gemeente.')).toBeTruthy();
   });
 
-  it('zegt ronduit dat jeugdhulp er niet in staat, ook bij een lege lijst (AUD-035)', async () => {
+  it('zegt ronduit dat jeugdhulp en bijzondere bijstand er niet in staan, ook bij een lege lijst (AUD-035; #624)', async () => {
     bff.routes[LIJST] = () => ({ status: 200, lichaam: [] });
     opRaadplegingen();
 
     await screen.findByText('Er staat nog niets in de lijst.');
     expect(
-      screen.getByText('Wie een aanvraag voor jeugdhulp bekeek of behandelde, staat niet in deze lijst.'),
+      screen.getByText(
+        'Wie een aanvraag voor jeugdhulp of bijzondere bijstand bekeek of behandelde, staat niet in deze lijst.',
+      ),
     ).toBeTruthy();
     expect(screen.queryByText(/nog niet volledig/)).toBeNull();
   });

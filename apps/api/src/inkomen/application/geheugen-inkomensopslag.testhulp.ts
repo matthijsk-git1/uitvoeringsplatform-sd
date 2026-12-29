@@ -26,6 +26,7 @@ export const VERMOGENSGRENS_2027: Parameterrij = {
   id: '1',
   naam: 'vermogensgrens alleenstaande',
   waarde: 826_500,
+  vervalt: false,
   geldtVan: kalenderdatum('2027-01-01'),
   geldtTotEnMet: kalenderdatum('2027-06-30'),
   bron: 'B-076',

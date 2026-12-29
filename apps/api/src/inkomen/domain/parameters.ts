@@ -41,6 +41,8 @@ export interface Parameterrij {
   readonly naam: Parameternaam;
   /** Een geheel getal in de eenheid van de naam; bij `ja of nee` is 1 ja en 0 nee. */
   readonly waarde: number;
+  /** In deze periode is er geen waarde meer; alleen bij een naam die mag ontbreken (R-080 van wmo-melding). `waarde` is dan 0. */
+  readonly vervalt: boolean;
   readonly geldtVan: Kalenderdatum;
   /** De laatste dag waarop ze geldt. */
   readonly geldtTotEnMet: Kalenderdatum;
@@ -144,6 +146,7 @@ function laatsteRij(rijen: readonly Parameterrij[], naam: Parameternaam, dag: Ka
       `Twee rijen voor ${naam} op ${dag} hebben hetzelfde tijdstip van registratie: ${laatste.id} en ${vorige.id}`,
     );
   }
+  if (laatste.vervalt) return null;
   const fout = parameterfout(naam, laatste.waarde);
   if (fout !== null) throw new Error(`Parameterrij ${laatste.id}: ${fout}`);
   return laatste;

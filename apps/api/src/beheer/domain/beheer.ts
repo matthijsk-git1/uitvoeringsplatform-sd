@@ -52,6 +52,10 @@ export const BEHEERFOUTEN = [
   'al afgehandeld',
   'eigen voorstel',
   'voorstel verlopen',
+  'periode ongeldig',
+  'beleid ongeldig',
+  'bron ongeldig',
+  'eigen drempelbedrag te hoog',
 ] as const;
 
 export type Beheerfout = (typeof BEHEERFOUTEN)[number];

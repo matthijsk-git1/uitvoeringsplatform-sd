@@ -23,6 +23,7 @@ const invoer = (naam: Parameternaam, waarde: number, van = '2027-01-01', tot = '
 const staand = (i: Parameterinvoer, id: string, geregistreerdOp = '2026-12-20T09:00:00Z'): Parameterrij => ({
   ...i,
   id,
+  vervalt: false,
   geregistreerdOp: new Date(geregistreerdOp),
 });
 

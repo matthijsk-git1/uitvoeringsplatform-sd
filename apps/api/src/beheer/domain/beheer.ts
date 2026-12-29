@@ -16,7 +16,7 @@ export const NAAM_MAX = 200;
 export const MEDEWERKER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
- * De vaste redenen van een weigering met 422, en met 409 bij `intussen gewijzigd` (R-023, R-074 tot en met R-077; ADR-0028, aanvulling 2026-12-04: de reden als vaste waarde naast
+ * De vaste redenen van een weigering met 422, en met 409 bij `intussen gewijzigd` (R-023, R-074 tot en met R-079; ADR-0028, aanvulling 2026-12-04: de reden als vaste waarde naast
  * de zin). Geen meldingen, aantallen of namen: alleen de reden (BE-I1).
  */
 export const BEHEERFOUTEN = [
@@ -45,6 +45,13 @@ export const BEHEERFOUTEN = [
   'aanbieder gestopt',
   'intussen gewijzigd',
   'dagen buiten de grenzen',
+  'reden ongeldig',
+  'goedkeuring nodig',
+  'geen goedkeuring nodig',
+  'al een voorstel',
+  'al afgehandeld',
+  'eigen voorstel',
+  'voorstel verlopen',
 ] as const;
 
 export type Beheerfout = (typeof BEHEERFOUTEN)[number];

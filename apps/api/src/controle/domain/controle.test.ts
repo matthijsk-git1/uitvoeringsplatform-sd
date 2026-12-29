@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
+  blijftGelijk,
   type Controle,
   type Controlerij,
   geplandeControles,
   laatsteNummer,
+  metVastlegging,
   parseControle,
   staatAan,
+  wordtLosser,
 } from './controle.js';
 
 // R-078 Welke controle er op een dag aan staat. Synthetisch.
@@ -62,5 +65,34 @@ describe('welke controle op een dag aan staat (R-078)', () => {
   it('een onbekende controle in de database is een fout', () => {
     expect(parseControle('toets')).toBe('toets');
     expect(() => parseControle('vier ogen')).toThrow('Onbekende controle: "vier ogen"');
+  });
+});
+
+describe('wanneer een wijziging een controle losser maakt (R-079)', () => {
+  const VANDAAG = kalenderdatum('2027-02-15');
+  const GEPLAND = [rij(1, '2027-03-01', false), rij(2, '2027-04-01', true)];
+  const vergelijk = (dag: string, aan: boolean | null, rijen: readonly Controlerij[] = GEPLAND) => {
+    const na = metVastlegging(rijen, { controle: 'toets', geldtVan: kalenderdatum(dag), aan });
+    return [wordtLosser(rijen, na, 'toets', VANDAAG), blijftGelijk(rijen, na, 'toets', VANDAAG)];
+  };
+
+  it('GC-278: per dag vergeleken, dus ook een geplande "aan" intrekken maakt haar losser', () => {
+    expect(staatAan(GEPLAND, 'toets', VANDAAG)).toBe(true);
+    const LOSSER = [true, false];
+    const GELIJK = [false, true];
+    const STRENGER = [false, false];
+    expect(vergelijk('2027-05-01', false)).toEqual(LOSSER);
+    expect(vergelijk('2027-03-15', false)).toEqual(GELIJK);
+    expect(vergelijk('2027-04-01', null)).toEqual(LOSSER);
+    expect(vergelijk('2027-03-01', null)).toEqual(STRENGER);
+    expect(vergelijk('2027-03-10', true)).toEqual(STRENGER);
+  });
+
+  it('wat al voorbij is en wat over een andere controle gaat, telt niet', () => {
+    const uit = [rij(1, '2027-02-01', false)];
+    expect(vergelijk('2027-02-10', false, uit)).toEqual([false, true]);
+    const na = metVastlegging(uit, { controle: 'andere-vaststeller', geldtVan: VANDAAG, aan: false });
+    expect(wordtLosser(uit, na, 'toets', VANDAAG)).toBe(false);
+    expect(wordtLosser(uit, na, 'andere-vaststeller', VANDAAG)).toBe(true);
   });
 });

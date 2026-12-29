@@ -11,11 +11,13 @@ import { BffFout } from './bff/basis';
 import { haalInrichting, type Inrichting } from './bff/inrichting';
 import { datum, tijdstip } from './opmaak';
 import { procent } from './opmaak-bijstand';
+import { ofMinder, TERMIJN } from './signaalwoorden';
 
 // Hoe de gemeente is ingericht (`/beheer/inrichting`; R-050, AUD-014). Dit scherm zelf is om te lezen; wat de beheerder al kan wijzigen, heeft een
 // eigen scherm met een link hiervandaan: wie een besluit ondertekent (`BeheerOndertekeningScherm.tsx`, R-074), welke aanbieder welke hulp levert
-// (`BeheerAanbodScherm.tsx`, R-075) en hoe een team nieuwe meldingen verdeelt (`BeheerVerdeelregelScherm.tsx`, R-076). Wat volgt, staat in ADR-0052. Per onderdeel staat wanneer het voor het laatst veranderde. Welk team nieuwe
-// zaken krijgt, staat bij de teams (`BeheerScherm.tsx`).
+// (`BeheerAanbodScherm.tsx`, R-075) hoe een team nieuwe meldingen verdeelt (`BeheerVerdeelregelScherm.tsx`, R-076) en vanaf hoeveel dagen een
+// termijn op `let op` staat (`BeheerSignaalgrenzenScherm.tsx`, R-077). Wat volgt, staat in ADR-0052. Per onderdeel staat wanneer het voor het laatst
+// veranderde. Welk team nieuwe zaken krijgt, staat bij de teams (`BeheerScherm.tsx`).
 
 type Gegevens = { soort: 'laden' } | { soort: 'binnen'; inrichting: Inrichting } | { soort: 'geweigerd' | 'fout' };
 
@@ -40,9 +42,9 @@ export function BeheerInrichtingScherm() {
     <>
       <Schermkop titel="Inrichting van de gemeente" />
       <Paragraph>
-        Hier zie je hoe je gemeente vandaag is ingericht. Wie een besluit ondertekent, welke aanbieder welke hulp levert
-        en hoe een team van de Wmo nieuwe meldingen verdeelt, wijzig je zelf. Klopt er iets anders niet, geef dat dan
-        door aan de leverancier.
+        Hier zie je hoe je gemeente vandaag is ingericht. Wie een besluit ondertekent, welke aanbieder welke hulp
+        levert, hoe een team van de Wmo nieuwe meldingen verdeelt en wanneer een termijn op “Let op” staat, wijzig je
+        zelf. Klopt er iets anders niet, geef dat dan door aan de leverancier.
       </Paragraph>
       {gegevens.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {waaromNiet !== undefined && (
@@ -137,6 +139,7 @@ function Onderdelen({
   bewaartermijnen,
   inkomensbedragen,
   verdeelregels,
+  signaalgrenzen,
   laatstGewijzigd: gewijzigd,
 }: Inrichting) {
   return (
@@ -300,6 +303,18 @@ function Onderdelen({
               Wijzigen
             </Link>,
           ])}
+        />
+      </Onderdeel>
+      <Onderdeel titel="Signaalgrenzen" gewijzigd={gewijzigd.signaalgrenzen}>
+        <Paragraph>Bij zoveel dagen over staat een termijn in de werkvoorraad op “Let op”.</Paragraph>
+        <Paragraph>
+          <Link href="/beheer/inrichting/signaalgrenzen">Signaalgrenzen wijzigen</Link>
+        </Paragraph>
+        <Lijst
+          naam="Signaalgrenzen"
+          leeg="Er zijn nog geen signaalgrenzen."
+          kolommen={['Termijn', '“Let op” bij']}
+          rijen={signaalgrenzen.map(({ termijn, dagen }) => [TERMIJN[termijn].titel, ofMinder(dagen)])}
         />
       </Onderdeel>
     </>

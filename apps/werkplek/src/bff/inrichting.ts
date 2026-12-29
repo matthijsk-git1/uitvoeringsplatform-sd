@@ -3,6 +3,7 @@ import { haal } from '../sessie';
 import { verdeelsoortSchema } from './verdeelsoort';
 import { json } from './basis';
 import { beheerTeamSchema } from './beheer';
+import { termijnSchema } from './signaalgrenzen';
 
 // Hoe de gemeente is ingericht (`GET /api/beheer/inrichting`; R-050, AUD-014). Alleen met de rol `beheerder`, en alleen om te lezen. De
 // schema's volgen precies de vaste velden van de API (`INRICHTING_VELDEN` in apps/api/src/beheer/application/inrichting-bekijken.ts).
@@ -87,6 +88,8 @@ export const inrichtingSchema = z
         })
         .strict(),
     ),
+    /** Vanaf hoeveel dagen een termijn vandaag op `let op` staat, van de domeinen die de gemeente gebruikt (R-077). */
+    signaalgrenzen: z.array(z.object({ termijn: termijnSchema, dagen: z.number() }).strict()),
     /** Per onderdeel de laatste wijziging; null als er niets veranderde sinds het platform dat bijhoudt. */
     laatstGewijzigd: z
       .object({
@@ -99,6 +102,7 @@ export const inrichtingSchema = z
         bewaartermijnen: tijdstip,
         inkomensbedragen: tijdstip,
         verdeelregels: tijdstip,
+        signaalgrenzen: tijdstip,
       })
       .strict(),
   })

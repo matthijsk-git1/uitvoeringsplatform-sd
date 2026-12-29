@@ -8,11 +8,11 @@ import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
+import { GeplandeWijzigingen } from './GeplandeWijzigingen';
 import { Datumveld, GEEN_DAG } from './Invoervelden';
 import { Schermkop } from './Schermkop';
 import { BffFout } from './bff/basis';
 import {
-  type GeplandeVerdeling,
   haalVerdeelregel,
   kiesVerdeling,
   kijkVerdelingNa,
@@ -99,7 +99,7 @@ export function BeheerVerdeelregelScherm({ team }: { team: string }) {
               {metHoofdletter(VERDELING[gegevens.stand.nu])}. {VERDELING_UITLEG[gegevens.stand.nu]}
             </Paragraph>
           </Kaart>
-          {gegevens.stand.gepland.length > 0 && <Gepland {...gegevens.stand} {...handel} />}
+          <Gepland {...gegevens.stand} {...handel} />
           <Wijzigen {...gegevens.stand} {...handel} />
           <Wijzigingen {...gegevens.stand} />
         </>
@@ -110,71 +110,14 @@ export function BeheerVerdeelregelScherm({ team }: { team: string }) {
 
 type Standprops = Verdeeloverzicht & Handelprops;
 
-function Gepland({ team, gepland, versie, bezig, fout, voerUit }: Standprops) {
-  const id = useId();
-  const focusNa = useFocusNa();
-  const [teStoppen, zetTeStoppen] = useState<GeplandeVerdeling>();
-  const knopVan = (g: GeplandeVerdeling) => `${id}-${g.ingangsdag}`;
-
-  async function trekIn({ ingangsdag }: GeplandeVerdeling) {
-    await voerUit(
-      () => trekVerdelingIn(team.id, ingangsdag, versie),
-      `De wijziging van ${datum(ingangsdag)} gaat niet door.`,
-      { plek: id, vormfout: 'Vernieuw de pagina.' },
-    );
-    zetTeStoppen(undefined);
-  }
-
-  return (
-    <Kaart titel="Gepland">
-      <Tabel
-        variant="overzicht"
-        bijschrift="Gepland"
-        bijschriftVerborgen
-        kolommen={[
-          { kop: 'Gaat in op', smal: 'vrij' },
-          { kop: 'Verdelen' },
-          { kop: 'Wijzigen', verborgen: true, smal: 'acties' },
-        ]}
-        rijen={gepland.map((g) => ({
-          sleutel: g.ingangsdag,
-          cellen: [
-            datum(g.ingangsdag),
-            metHoofdletter(VERDELING[g.soort]),
-            <Button
-              key="intrekken"
-              id={knopVan(g)}
-              purpose="secondary"
-              disabled={bezig}
-              aria-label={`Wijziging van ${datum(g.ingangsdag)} intrekken`}
-              onClick={bezig ? undefined : () => zetTeStoppen(g)}
-            >
-              Intrekken
-            </Button>,
-          ],
-        }))}
-      />
-      {teStoppen && (
-        <Bevestiging
-          key={teStoppen.ingangsdag}
-          kop={`Wijziging van ${datum(teStoppen.ingangsdag)} intrekken?`}
-          niveau={3}
-          ja="Ja, intrekken"
-          bezig={bezig}
-          onJa={() => void trekIn(teStoppen)}
-          onAnnuleren={() => {
-            zetTeStoppen(undefined);
-            focusNa(knopVan(teStoppen));
-          }}
-        >
-          Op die dag verandert er dan niets. Wat er daarvoor geldt, blijft gelden. Je kunt de wijziging later opnieuw
-          vastleggen.
-        </Bevestiging>
-      )}
-      <Foutmelding plek={id} fout={fout} />
-    </Kaart>
-  );
-}
+const Gepland = ({ team, versie, ...props }: Standprops) => (
+  <GeplandeWijzigingen
+    {...props}
+    kolommen={['Verdelen']}
+    cellen={(g) => [metHoofdletter(VERDELING[g.soort])]}
+    trekIn={(ingangsdag) => trekVerdelingIn(team.id, ingangsdag, versie)}
+  />
+);
 
 /** Op wijk is niet te kiezen; dan is er nog niets gekozen. */
 const alsKeuze = (soort: Verdeeloverzicht['nu']): Verdeelkeuze | undefined => VERDEELKEUZES.find((k) => k === soort);

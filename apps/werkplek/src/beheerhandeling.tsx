@@ -73,6 +73,7 @@ export const WOORDEN_BIJ_REDEN: Record<string, string> = {
   'geen product': 'Vandaag geldt hier geen product, dus er is niets om te stoppen. Vernieuw de pagina.',
   'wijziging eerder gepland':
     'Er staat een wijziging gepland die op die dag al is ingegaan. Kies een eerdere dag, of trek die wijziging eerst in.',
+  'dagen buiten de grenzen': 'Kies een aantal dagen uit de lijst.',
   'aanbieder gestopt': 'Deze aanbieder is op die dag al gestopt. Kies een andere aanbieder of een eerdere dag.',
 };
 

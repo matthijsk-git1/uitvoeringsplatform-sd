@@ -1,11 +1,12 @@
 # Stand van de bevindingen uit de platformaudit
 
-- **Datum:** 2026-12-25. Bijgewerkt op 2026-12-26: wat gebouwd was, staat nu op `main` (#599 tot en met #606)
+- **Datum:** 2026-12-25. Bijgewerkt op 2026-12-26: wat gebouwd was, staat nu op `main` (#599 tot en met #606).
+  Bijgewerkt op 2026-12-29 na de bouw van bijzondere bijstand en het beheer van de inrichting: AUD-099 tot en met AUD-106, en de reden bij AUD-053, AUD-072, AUD-091 en AUD-098
 - **Bron:** de platformaudit van Wmo en Jeugd op `4ae466f`, 106 bevindingen (AUD-001 tot en met AUD-106). Het rapport
   staat in de projectbestanden, niet in de repository.
 - **Opgesteld door:** Claude Code. De standen zijn een voorstel [P]; de merge door Matthijs is het besluit.
 
-**Kort:** elke bevinding heeft één van drie standen (AUD-077): 69 oppakken, 35 uitgesteld en 2 afgewezen. Alles
+**Kort:** elke bevinding heeft één van drie standen (AUD-077): 75 oppakken, 29 uitgesteld en 2 afgewezen. Alles
 wat is opgepakt, is gebouwd of wacht op een antwoord van buiten. Het werklog in de projectbestanden houdt de voortgang per
 bevinding bij; dit document verandert alleen als een besluit verandert.
 
@@ -81,7 +82,13 @@ bevinding bij; dit document verandert alleen als een besluit verandert.
 | AUD-094 | Het portaal kan niet omgaan met een verkeerd adres | Klaar: #586 |
 | AUD-096 | Kleine afwerkingsfouten die het beeld onrustig maken | Klaar: #586 |
 | AUD-097 | Een gebruikte versie van de verdeelregel is nog te wijzigen | Klaar: #606 |
-| AUD-102 | Er is geen bronbasis voor Werk en Inkomen | Deels klaar: bronnen en ontwerp in #567 en #569. Bouwen is een apart besluit |
+| AUD-099 | Herstel uit een back-up kan een betaalopdracht opnieuw laten uitgaan | Klaar voor bijzondere bijstand: het betaalproces (#632), en betalen dat na een herstel stil ligt tot een mens het nagaat (#633). ADR-0049. Het financiële systeem is nagebootst |
+| AUD-100 | Zaak en besluit kennen één uitkomst en één eind, geen reeks over perioden | Klaar voor bijzondere bijstand: een reeks besluiten op één aanvraag (#630 en #634). ADR-0047. De Wmo en Jeugd houden hun eigen vorm van besluit |
+| AUD-101 | Bedragen, normversies en herhaalbare berekening ontbreken | Klaar voor bijzondere bijstand: de rekenkern (#610), de bedragen als gegevens (#615) en een bewaarde berekening die is na te rekenen (#626 en #631). ADR-0048 |
+| AUD-102 | Er is geen bronbasis voor Werk en Inkomen | Deels klaar: bronnen en ontwerp in #567 en #569, en gebouwd na het besluit van 2026-12-26 (#610 tot en met #637). Het nalezen door een jurist en een uitkeringsadministrateur moet nog |
+| AUD-104 | Elk domein heeft precies één behandelrol en één leidrol | Klaar: #614. Bijzondere bijstand heeft vier rollen (ADR-0042, aanvulling 2026-12-26) |
+| AUD-105 | Een nieuw proces met een eigen databaserol kost veel infrastructuur | Klaar: #612 en #613. ADR-0050 |
+| AUD-106 | Er is geen rol om een inrichtingswijziging goed te keuren | Klaar: de rol `goedkeurder` (#656 en #657). Alleen een controle uitzetten en nieuw beleid voor bijzondere bijstand vragen een tweede persoon (ADR-0052) |
 
 ## Uitgesteld
 
@@ -95,7 +102,7 @@ bevinding bij; dit document verandert alleen als een besluit verandert.
 | AUD-036 | Er is geen route om gegevens te wissen op verzoek van de inwoner | Tot het antwoord van de jurist over wissen naast de bewaarplicht. Samen met AUD-084 |
 | AUD-041 | Audit, contactmomenten en medewerkergegevens hebben geen bewaartermijn | Tot het antwoord van de archivaris over de termijnen |
 | AUD-042 | Een nieuwe bewaartermijn werkt met terugwerkende kracht | Tot het antwoord van de archivaris: welke selectielijst geldt over een jaargrens |
-| AUD-053 | Het contract tussen API en schermen is overgetypt | Tot een derde domein. Vraagt een ADR |
+| AUD-053 | Het contract tussen API en schermen is overgetypt | Was: tot een derde domein. Dat domein is er sinds #637, dus deze reden is voorbij. [Q] Oppakken of verder uitstellen: bij de maandelijkse blik. Vraagt een ADR |
 | AUD-055 | Navigatie, titels en gesloten lijsten gaan uit van twee domeinen | De kop en de titel van de werkplek zijn klaar voor meer domeinen (2026-12-26); de rest bij het derde domein |
 | AUD-059 | Het eerste beeld bestaat uit uitleg en filters, niet uit werk | Klaar (2026-12-26): de doelbalk is één regel, de filters staan op één regel en de uitleg bij de termijnen staat achter één knop. Op 1280 bij 720 staan er minstens vijf zaken in beeld |
 | AUD-060 | Uitzonderingen zien er hetzelfde uit als gewone gegevens | Klaar (2026-12-26): wat tegenhoudt, aandacht vraagt of goed is om te weten staat bij Wmo en Jeugd in één blok "Eerst nodig", met een eigen woord en pictogram en de knop erbij |
@@ -104,7 +111,7 @@ bevinding bij; dit document verandert alleen als een besluit verandert.
 | AUD-065 | De lijst zegt niet wie aan zet is, en afgerond werk is onvindbaar | Klaar (2026-12-26): elke werkvoorraad van Wmo en Jeugd zegt op wie een zaak wacht, ook voor de teamleider, en de Wmo-consulent vindt een afgeronde zaak nog zes weken in de lijst Afgerond |
 | AUD-068 | Wmo en Jeugd gedragen zich verschillend zonder functionele reden | De lijsten werken gelijk en Jeugd heeft de termijnkleuren van de Wmo (2026-12-26); de zaakkop, het intrekken en de open taken in de lijst zijn gelijk (2026-12-26). Ook de schermen waar je iets invult, toetst of vaststelt hebben één indeling (2026-12-26). Het zaakverloop bij Jeugd is niet gebouwd |
 | AUD-070 | De productinrichting is te smal voor een echte gemeente | Tot het besluit of tarieven en facturatie bij het platform horen |
-| AUD-072 | Gemeentenaam, teksten, signaalgrenzen en afzender zijn voor elke gemeente gelijk of afgeleid | Tot een gemeente aansluit, zoals eerder besloten bij issue #487 |
+| AUD-072 | Gemeentenaam, teksten, signaalgrenzen en afzender zijn voor elke gemeente gelijk of afgeleid | De signaalgrenzen beheert de gemeente zelf (#654), en haar naam kan ze alleen lezen (ADR-0052). De teksten en de afzender: tot een gemeente aansluit, zoals eerder besloten bij issue #487 |
 | AUD-078 | Twee ontwerpstijlen in één taak, en een schil die niet uitlijnt | Variant A is voorlopig de standaard (ADR-0007, aanvulling 2026-12-26). De werkplek en het portaal zijn om. De proef met gebruikers moet nog |
 | AUD-079 | De status van een Wmo-melding is nergens een voorwaarde | Geen gevolg voor een besluit gevonden, de telling van nieuwe zaken klopt alleen minder goed. Mee met een wijziging in de Wmo-route |
 | AUD-080 | De BRP wordt bevraagd terwijl de zaak is vergrendeld | Tot een echte koppeling met de BRP, zoals eerder besloten bij issue #484 |
@@ -112,16 +119,10 @@ bevinding bij; dit document verandert alleen als een besluit verandert.
 | AUD-082 | Valt het gezag kort weg, dan komt de mail over het besluit niet meer | Zeldzaam, en het besluit staat wel in het portaal. Mee met een wijziging in de kennisgever |
 | AUD-083 | Documenten zonder databaserij blijven in de opslag, terwijl de verklaring "compleet" zegt | Tot de eerste echte vernietiging. Geen route geeft toegang tot zo'n document |
 | AUD-084 | De Object Lock is korter dan de bewaartermijn van Jeugd | Eén besluit met AUD-036, want langer vastzetten en wissen op verzoek trekken in tegengestelde richting. Het gevolg begint pas na vijftien jaar |
-| AUD-091 | Kleine technische kopieën en losse sleutels | Tot een derde domein |
+| AUD-091 | Kleine technische kopieën en losse sleutels | Was: tot een derde domein. Dat domein is er sinds #637, dus deze reden is voorbij. [Q] Oppakken of verder uitstellen: bij de maandelijkse blik |
 | AUD-095 | Laden, fouten en herstellen zijn per scherm opnieuw geschreven | Mee met een scherm dat toch open gaat |
-| AUD-098 | Termijnregels hebben geen versie | Tot de eerste wijziging van een termijn, of tot de bouw van Werk en Inkomen |
-| AUD-099 | Herstel uit een back-up kan een betaalopdracht opnieuw laten uitgaan | Ontwerp in ADR-0049. Tot het besluit om Werk en Inkomen te bouwen |
-| AUD-100 | Zaak en besluit kennen één uitkomst en één eind, geen reeks over perioden | Ontwerp in ADR-0047. Tot het besluit om Werk en Inkomen te bouwen |
-| AUD-101 | Bedragen, normversies en herhaalbare berekening ontbreken | Ontwerp in ADR-0048. Tot het besluit om Werk en Inkomen te bouwen |
-| AUD-103 | Huishouden en actuele persoonsgegevens ontbreken, en de audit kent geen betrokkenheid per periode | Tot het besluit om Werk en Inkomen te bouwen |
-| AUD-104 | Elk domein heeft precies één behandelrol en één leidrol | Tot de bouw van Werk en Inkomen begint; het eerste deel zit in AUD-054 |
-| AUD-105 | Een nieuw proces met een eigen databaserol kost veel infrastructuur | Ontwerp in ADR-0050. Tot het besluit om Werk en Inkomen te bouwen |
-| AUD-106 | Er is geen rol om een inrichtingswijziging goed te keuren | Tot het besluit om Werk en Inkomen te bouwen |
+| AUD-098 | Termijnregels hebben geen versie | Was: tot de eerste wijziging van een termijn, of tot de bouw van Werk en Inkomen. Dat domein is er sinds #637, dus deze reden is voorbij. [Q] Oppakken of verder uitstellen: bij de maandelijkse blik |
+| AUD-103 | Huishouden en actuele persoonsgegevens ontbreken, en de audit kent geen betrokkenheid per periode | Tot een route met een partner of een gezin. Bijzondere bijstand is er nu alleen voor alleenstaanden (IB2) |
 
 ## Afgewezen
 

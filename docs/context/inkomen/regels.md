@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. De nummers R-050 tot en met R-059 zijn
 vrijgelaten voor het lopende werk aan Wmo en Jeugd.
 
-Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen, terugzien en de bevestiging in het postvak werken in het portaal (R-060 tot en met R-062, stap I4); verdelen, oppakken, beoordelen, feiten vastleggen, om aanvulling vragen en rekenen kan in de werkplek (R-063 tot en met R-067 en R-072, stap I5). De inwoner ziet de vraag om stukken wel in het portaal, en stuurt ze daar. Eén draagkracht voor meer aanvragen in een periode, en die draagkracht op verzoek verlagen, werkt sinds stap I6, net als besluiten en bekendmaken (R-068), in de werkplek en het portaal. Een aanvraag niet behandelen omdat gevraagde stukken uitbleven (R-063) kan ook sinds stap I6. Een bekendgemaakte toekenning staat sinds stap I7 klaar om te betalen, en een derde persoon geeft haar vrij via de API (R-069). Een eigen proces biedt haar daarna aan een nagebootst financieel systeem aan, en een mens kan besluiten dat nog een keer te laten doen; er gaat geen geld ergens heen. Een vervangende opdracht, en het betalen stilleggen en weer aanzetten na een herstel, werken in de API, ook als de hele database weg was. De schermen volgen nog. De rest is nog niet gebouwd. De keuzes met [P]
+Stand 2026-12-29: **gebouwd, niet nagelezen door een jurist of uitkeringsadministrateur.** R-060 tot en met R-073 werken in de API, het portaal en de werkplek. Het financiële systeem is nagebootst: er gaat geen geld ergens heen. Wat bewezen is en wat niet, staat in het [bewijsrapport](../../reviews/2026-12-27-bewijsrapport-bijzondere-bijstand.md). De keuzes met [P]
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
@@ -413,6 +413,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Wie in twee domeinen werkt, ziet ze nooit op één scherm, en heeft per domein een eigen toewijzing nodig. Is dezelfde inwoner in beide bekend, dan waarschuwt het systeem niet, want dat verraadt
     dat er een zaak is. De controle is achteraf, met de audit [P] (P3).
   - Elke raadpleging en wijziging schrijft een auditregel met het doel. Bedragen, het rekeningnummer en het juridische probleem komen nooit in de audit of in een log.
+  - De inwoner heeft recht op de datums en de doelen van die raadplegingen (B-019 dictum 1 en 2, B-020 art. 15 lid 1) [F], maar "wie zag mijn gegevens" (R-024 van wmo-melding) toont ze nog niet [Q] (P7).
   - Verdelen gaat zoals bij de Wmo (R-010 van wmo-melding) en Jeugd [P]: de teamleider van het team wijst toe, en geeft bij herverdelen een reden. De vorige consulent kan er meteen niet meer bij. De
     nieuwe pakt de aanvraag zelf op; dat is de stand `in behandeling`.
   - De teamleider ziet per aanvraag het nummer, de data met de termijnstatus (R-061), de stand, de consulent en op wie de aanvraag wacht. Niet de inwoner, het inkomen, het vermogen, het rekeningnummer of waarom de aanvraag buiten de route valt [P].
@@ -424,7 +425,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Elk scherm van een aanvraag begint voor de consulent met dezelfde kop: het nummer, de naam van de inwoner, de stand en de termijn (AUD-060). De kop zegt nooit iets over geld of over de rechtszaak [P].
   - Buiten de route (R-062) biedt het scherm geen berekening of besluit aan, tenzij er al een concept ligt: dan kan de consulent dat nog lezen [P].
   - Het besluit van de Raad kan iets zeggen over de rechtszaak. Alleen de consulent en de besluitvormer van die zaak kunnen het openen.
-- Open vragen: P2, P3.
+- Open vragen: P2, P3, P7.
 - Concept-cases: V-I14, V-I22, V-I30.
 
 ## R-073 Een dossier vernietigen

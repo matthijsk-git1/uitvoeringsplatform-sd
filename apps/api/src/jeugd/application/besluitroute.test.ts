@@ -1064,8 +1064,8 @@ describe('R-043 en R-044: een ander product van dezelfde aanbieder (ADR-0052, aa
 });
 
 describe('R-043: een aanbieder die stopt (AUD-071)', () => {
-  const A = { id: 'aanbieder-a', naam: 'Aanbieder A (synthetisch)' };
-  const B = { id: 'aanbieder-b', naam: 'Aanbieder B (synthetisch)', laatsteDag: null };
+  const A = { id: 'aanbieder-a', naam: 'Aanbieder A (synthetisch)', eersteDag: null };
+  const B = { id: 'aanbieder-b', naam: 'Aanbieder B (synthetisch)', eersteDag: null, laatsteDag: null };
   const stopt = (laatsteDag: string | null) => {
     opslag.aanbieders = [{ ...A, laatsteDag: laatsteDag === null ? null : kalenderdatum(laatsteDag) }, B];
   };
@@ -1118,6 +1118,19 @@ describe('R-043: een aanbieder die stopt (AUD-071)', () => {
     expect(await weigering(voorbereiden.slaOp(JASMIJN, 'JA-1', 2, { ...CONCEPT, aanbieder: 'aanbieder-a' }))).toBe(
       'onbekende aanbieder',
     );
+  });
+
+  it('een product dat later ingaat dan de hulp: te kiezen met de dag erbij, en aanbieden geweigerd', async () => {
+    opslag.aanbieders = [{ ...A, eersteDag: kalenderdatum('2027-06-01'), laatsteDag: null }, B];
+    await beoordelen.slaOp(JASMIJN, 'JA-1', 0, BEOORDELING);
+    await woonplaats.legVast(JASMIJN, 'JA-1', { uitkomst: 'in deze gemeente', grond: 'woonadres' });
+    await voorbereiden.slaOp(JASMIJN, 'JA-1', 0, CONCEPT);
+    expect((await voorbereiden.inzien(JASMIJN, 'JA-1')).aanbieders).toMatchObject([
+      { id: 'aanbieder-a', eersteDag: '2027-06-01' },
+      { id: 'aanbieder-b', eersteDag: null },
+    ]);
+    expect(await weigering(voorbereiden.biedAan(JASMIJN, 'JA-1', 1))).toBe('product nog niet ingegaan');
+    expect(opslag.aanbiedingen).toEqual([]);
   });
 
   it('wie al in het concept staat, blijft te kiezen: de ingangsdatum kan vóór de laatste dag liggen', async () => {

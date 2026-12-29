@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 describe('de inrichting van de gemeente', () => {
-  it('de kop, het doel en de link in de navigatie; alleen de ondertekening is te wijzigen, op een eigen scherm (R-074)', async () => {
+  it('de kop, het doel en de link in de navigatie; de ondertekening en het aanbod zijn te wijzigen, op een eigen scherm (R-074, R-075)', async () => {
     open();
     expect(await screen.findByRole('heading', { level: 1, name: 'Inrichting van de gemeente' })).toBeTruthy();
     expect(screen.getByText('Doel: inrichting beheren.', { exact: false })).toBeTruthy();
@@ -45,6 +45,8 @@ describe('de inrichting van de gemeente', () => {
       '/beheer/inrichting/ondertekening/wmo',
       '/beheer/inrichting/ondertekening/jeugd',
       '/beheer/inrichting/ondertekening/inkomen',
+      // Voorzieningen, producten en aanbieders.
+      ...Array<string>(3).fill('/beheer/inrichting/aanbod'),
     ]);
     expect(screen.getAllByRole('button').map((knop) => knop.textContent)).toEqual(['Uitloggen', 'Meer over dit doel']);
   });

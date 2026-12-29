@@ -26,6 +26,7 @@ import * as m0112 from './migraties/0112-betaling-buiten-het-systeem.js';
 import * as m0115 from './migraties/0115-verzenddag-verbeteren.js';
 import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
 import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
+import * as m0119 from './migraties/0119-aanbod-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0065 (R-050; ADR-0051, AUD-015): elke wijziging in de inrichting geeft een rij in de geschiedenis, met de waarden ervoor en erna,
@@ -123,25 +124,6 @@ const TABELLEN = [
     object: id,
   },
   {
-    tabel: 'voorziening_product',
-    zetNeer: [
-      `insert into aanbieder (id, naam, agb_code) values ('${id}', 'Proefaanbieder', '00000099')`,
-      `insert into voorziening (id, naam) values ('${id}', 'Proefvoorziening')`,
-      `insert into voorziening_product (voorziening, aanbieder, categorie, code) values ('${id}', '${id}', '01', 'PR1')`,
-    ],
-    wijzig: `update voorziening_product set code = 'PR2' where voorziening = '${id}'`,
-    object: id,
-  },
-  {
-    tabel: 'jeugdproduct',
-    zetNeer: [
-      `insert into aanbieder (id, naam, agb_code) values ('${id}', 'Proefaanbieder', '00000099')`,
-      `insert into jeugdproduct (voorziening, aanbieder, categorie, code) values ('jeugdhulp-ambulant', '${id}', '45', 'PR1')`,
-    ],
-    wijzig: `update jeugdproduct set code = 'PR2' where aanbieder = '${id}'`,
-    object: `jeugdhulp-ambulant/${id}`,
-  },
-  {
     tabel: 'bewaarcategorie',
     zetNeer: [],
     wijzig: `update bewaarcategorie set bewaartermijn_jaren = 77 where nummer = '8.1.1'`,
@@ -176,9 +158,15 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
       from pg_trigger t join pg_class c on c.oid = t.tgrelid
       where t.tgname like 'inrichting_%' and c.relname <> 'inrichting_geschiedenis' group by 1 order by 1`.execute(db);
     expect(rows).toEqual(
-      // `parameter` en `ondertekening` laten geen wijziging toe, alleen een nieuwe rij: `migratie-0088.integratie.test.ts` en
-      // `migratie-0117.integratie.test.ts`.
-      [...TABELLEN.map(({ tabel }) => tabel as string), 'ondertekening', 'parameter']
+      // `parameter`, `ondertekening` en de producten laten geen wijziging toe, alleen een nieuwe rij: `migratie-0088.integratie.test.ts`,
+      // `migratie-0117.integratie.test.ts` en `migratie-0119.integratie.test.ts`.
+      [
+        ...TABELLEN.map(({ tabel }) => tabel as string),
+        'jeugdproduct',
+        'ondertekening',
+        'parameter',
+        'voorziening_product',
+      ]
         .map((tabel) => ({
           tabel,
           triggers: 'inrichting_niet_legen inrichting_vastleggen inrichting_vastleggen_wijzigen',
@@ -318,6 +306,7 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
       // De view van migratie 0077 leest deze geschiedenis; terug gaat altijd in omgekeerde volgorde.
       // Terug van achteren naar voren: een berekening wijst naar haar parameters (migratie 0094).
       await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
+      await m0119.down(trx);
       await m0117.down(trx);
       await m0116.down(trx);
       await m0115.down(trx);

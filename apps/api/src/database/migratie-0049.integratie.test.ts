@@ -16,6 +16,7 @@ import * as m0071 from './migraties/0071-jeugdtoewijzing-zelf-afronden.js';
 import * as m0072 from './migraties/0072-verzendpoging-zonder-uitkomst.js';
 import * as m0073 from './migraties/0073-jeugdbesluit-terugsturen.js';
 import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
+import * as m0119 from './migraties/0119-aanbod-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migraties 0049 en 0050 (R-037, R-043 en R-047 in docs/context/jeugd/regels.md; ADR-0031, aanvulling 2026-12-22): de rechten
@@ -290,6 +291,7 @@ describe('migraties 0049 en 0050: het besluit, het bericht en de kennisgeving', 
       // Alles van na 0049 eerst weg: 0052 verwijst naar deze tabellen.
       await maakJeugdLeeg(trx);
       await geefPogingenEenUitkomst(trx);
+      await m0119.down(trx);
       await m0117.down(trx);
       await m0073.down(trx);
       await m0072.down(trx);

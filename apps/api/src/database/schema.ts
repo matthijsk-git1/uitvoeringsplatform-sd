@@ -54,7 +54,10 @@ export interface Schema {
   beschikking_verzending: BeschikkingVerzendingTabel;
   aanvraagintrekking: AanvraagintrekkingTabel;
   aanbieder: AanbiederTabel;
-  voorziening_product: VoorzieningProductTabel;
+  voorziening_product: ProductTabel;
+  aanbod_wijziging: AanbodWijzigingView;
+  aangeboden_product: AangebodenProductView;
+  aanvraag_per_voorziening: AanvraagPerVoorzieningView;
   toewijzing_aanbieder: ToewijzingAanbiederTabel;
   uitgaand_bericht: UitgaandBerichtTabel;
   verzendpoging: VerzendpogingTabel;
@@ -133,7 +136,7 @@ export interface Schema {
   jeugddocument: JeugddocumentTabel;
   jeugddocumentvrijgave: JeugddocumentvrijgaveTabel;
   jeugdwoonplaats: JeugdwoonplaatsTabel;
-  jeugdproduct: JeugdproductTabel;
+  jeugdproduct: ProductTabel;
   jeugdbesluitconcept: JeugdbesluitconceptTabel;
   jeugdaanbieding: JeugdaanbiedingTabel;
   jeugdterugsturing: JeugdterugsturingTabel;
@@ -1416,7 +1419,7 @@ export interface AangebodenOndertekeningView {
   aantal: ColumnType<number, never, never>;
 }
 
-/** De lijst met voorzieningen van de gemeente (R-025, R-028; PL3). Alleen de beheerrol schrijft. */
+/** De lijst met voorzieningen van de gemeente (R-025, R-028; PL3). De beheerder voegt toe en verbetert een naam (R-075 van wmo-melding). */
 export interface VoorzieningTabel {
   id: string;
   naam: string;
@@ -1536,7 +1539,7 @@ export interface BeschikkingVerzendingTabel {
   tijdstip: ColumnType<Date, string, never>;
 }
 
-/** De nagebootste aanbieder van de gemeente (R-031, K8; migratie 0032). Alleen de beheerrol schrijft. */
+/** De nagebootste aanbieder van de gemeente (R-031, K8; migratie 0032). De beheerder voegt toe, en wijzigt de naam en de laatste dag (R-075). */
 export interface AanbiederTabel {
   id: string;
   naam: string;
@@ -1546,16 +1549,71 @@ export interface AanbiederTabel {
   laatste_dag: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
-/** Per voorziening de aanbieder en het product voor het toewijzingsbericht (R-031). Alleen de beheerrol schrijft. */
-export interface VoorzieningProductTabel {
-  voorziening: string;
-  aanbieder: string;
+/**
+ * Eén vastlegging van een product: bij de Wmo van een voorziening (`voorziening_product`, R-031), bij Jeugd van een aanbieder (`jeugdproduct`, R-044).
+ * Een rij verandert nooit; wat er op een dag geldt, volgt uit de rijen (R-075 van wmo-melding; migratie 0119).
+ */
+export interface ProductTabel {
+  /** Een getal van de database; pg levert bigint als string. */
+  id: ColumnType<string, never, never>;
+  voorziening: ColumnType<string, string, never>;
+  aanbieder: ColumnType<string, string, never>;
   /** De productcategorie van de standaard, twee cijfers. */
-  categorie: string;
+  categorie: ColumnType<string, string, never>;
   /** De eigen productcode van de gemeente, hoogstens vijf posities. */
-  code: string;
+  code: ColumnType<string, string, never>;
+  /** JJJJ-MM-DD, nooit vóór de dag van vastleggen; null geldt vanaf het begin. */
+  geldt_van: ColumnType<string | null, string | null | undefined, never>;
   /** De laatste dag waarop hulp met dit product nog kan ingaan (migratie 0083); JJJJ-MM-DD, null zonder einde. */
-  laatste_dag: ColumnType<string | null, string | null | undefined, string | null>;
+  laatste_dag: ColumnType<string | null, string | null | undefined, never>;
+  /** Haalt weg wat er op die dag zou ingaan. */
+  ingetrokken: ColumnType<boolean, boolean | undefined, never>;
+  vastgelegd_op: ColumnType<Date, never, never>;
+}
+
+/** Een wijziging van het aanbod uit de geschiedenis van de inrichting (migratie 0119). Alleen voor het beheer. */
+export interface AanbodWijzigingView {
+  id: ColumnType<string, never, never>;
+  /** Null bij wat er al stond toen de geschiedenis begon. */
+  tijdstip: ColumnType<Date | null, never, never>;
+  actor: ColumnType<string | null, never, never>;
+  actortype: ColumnType<string | null, never, never>;
+  /** beginstand | toevoegen | wijzigen | verwijderen */
+  soort: ColumnType<string, never, never>;
+  /** aanbieder | voorziening | voorziening_product | jeugdproduct */
+  tabel: ColumnType<string, never, never>;
+  voorziening: ColumnType<string | null, never, never>;
+  aanbieder: ColumnType<string | null, never, never>;
+  naam: ColumnType<string | null, never, never>;
+  agb_code: ColumnType<string | null, never, never>;
+  categorie: ColumnType<string | null, never, never>;
+  code: ColumnType<string | null, never, never>;
+  geldt_van: ColumnType<string | null, never, never>;
+  laatste_dag: ColumnType<string | null, never, never>;
+  ingetrokken: ColumnType<boolean, never, never>;
+  naam_oud: ColumnType<string | null, never, never>;
+  laatste_dag_oud: ColumnType<string | null, never, never>;
+}
+
+/** Hoeveel aangeboden besluiten op een antwoord wachten, per product en ingangsdatum van de hulp (migratie 0119). Alleen voor het beheer. */
+export interface AangebodenProductView {
+  /** wmo | jeugd */
+  domein: ColumnType<string, never, never>;
+  voorziening: ColumnType<string, never, never>;
+  /** Bij de Wmo null bij een aanbieding van vóór migratie 0118; categorie en code ook bij Jeugd. */
+  aanbieder: ColumnType<string | null, never, never>;
+  categorie: ColumnType<string | null, never, never>;
+  code: ColumnType<string | null, never, never>;
+  ingangsdatum: ColumnType<string | null, never, never>;
+  aantal: ColumnType<number, never, never>;
+}
+
+/** Hoeveel aanvragen er per voorziening zijn, en hoeveel zonder besluit of intrekking (migratie 0119). Alleen voor het beheer. */
+export interface AanvraagPerVoorzieningView {
+  domein: ColumnType<string, never, never>;
+  voorziening: ColumnType<string, never, never>;
+  aantal: ColumnType<number, never, never>;
+  zonder_besluit: ColumnType<number, never, never>;
 }
 
 /**
@@ -1864,17 +1922,6 @@ export interface JeugdwoonplaatsTabel {
   grond: string;
   actor: string;
   tijdstip: ColumnType<Date, string, never>;
-}
-
-/** Welke aanbieder een voorziening van Jeugd levert (migratie 0049). Alleen de beheerrol schrijft; codes synthetisch. */
-export interface JeugdproductTabel {
-  voorziening: string;
-  aanbieder: string;
-  /** Productcategorie van iJw, twee cijfers. */
-  categorie: string;
-  code: string;
-  /** De laatste dag waarop hulp met dit product nog kan ingaan (migratie 0083); JJJJ-MM-DD, null zonder einde. */
-  laatste_dag: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** Een versie van het conceptbesluit bij een aanvraag jeugdhulp (R-043 van jeugd; migratie 0049); leeg mag. */

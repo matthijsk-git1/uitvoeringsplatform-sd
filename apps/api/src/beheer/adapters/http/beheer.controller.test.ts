@@ -17,6 +17,7 @@ import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
 import { GeheugenBeheeropslag } from '../../application/geheugen-beheeropslag.testhulp.js';
 import type { Beheertransacties } from '../../application/poorten.js';
+import { AanbodBeheren } from '../../application/aanbod-beheren.js';
 import { InrichtingBekijken } from '../../application/inrichting-bekijken.js';
 import { OndertekeningBeheren } from '../../application/ondertekening-beheren.js';
 import { TeamsBeheren } from '../../application/teams-beheren.js';
@@ -45,6 +46,14 @@ const transacties: Beheertransacties = {
     {
       provide: OndertekeningBeheren,
       useValue: new OndertekeningBeheren(transacties, () => '2027-02-15T10:00:00.000Z'),
+    },
+    {
+      provide: AanbodBeheren,
+      useValue: new AanbodBeheren(
+        transacties,
+        () => '2027-02-15T10:00:00.000Z',
+        () => 'nieuw',
+      ),
     },
   ],
 })
@@ -102,6 +111,8 @@ const vraag = async (methode: string, pad: string, token?: string, body?: unknow
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 
+const NIEUWE_AANBIEDER = { soort: 'aanbieder toevoegen', naam: 'Aanbieder Noord (synthetisch)', agbCode: '00000077' };
+
 const ROUTES: [string, string, unknown?][] = [
   ['GET', '/beheer/teams'],
   ['GET', '/beheer/teams/noord'],
@@ -114,6 +125,9 @@ const ROUTES: [string, string, unknown?][] = [
     { functie: 'teammanager Wmo', mandaatbesluit: 'Mandaatbesluit 2027', ingangsdag: '2027-03-01' },
   ],
   ['POST', '/beheer/inrichting/ondertekening/wmo/intrekken', { ingangsdag: '2027-03-01' }],
+  ['GET', '/beheer/inrichting/aanbod'],
+  ['POST', '/beheer/inrichting/aanbod', NIEUWE_AANBIEDER],
+  ['POST', '/beheer/inrichting/aanbod/gevolgen', NIEUWE_AANBIEDER],
   ['POST', '/beheer/teams', { naam: 'Team Oost' }],
   ['PUT', '/beheer/teams/noord/naam', { naam: 'Team N' }],
   ['POST', '/beheer/teams/noord/nieuwe-zaken', {}],
@@ -253,6 +267,45 @@ describe('de beheerder', () => {
     expect(await nogEens.json()).toMatchObject({ reden: 'geen geplande wijziging' });
   });
 
+  it('het aanbod: vastleggen, vooruitkijken en bekijken, alleen in de eigen gemeente (R-075)', async () => {
+    const pad = '/beheer/inrichting/aanbod';
+    const token = await tokenVan(['beheerder']);
+    const vastgelegd = await vraag('POST', pad, token, NIEUWE_AANBIEDER);
+    expect(vastgelegd.status).toBe(200);
+    expect(await vastgelegd.json()).toEqual({ id: 'aanbieder-nieuw' });
+    const voorziening = {
+      soort: 'voorziening toevoegen',
+      naam: 'dagbesteding',
+      aanbieder: 'aanbieder-nieuw',
+      categorie: '07',
+      code: 'NG07',
+      ingangsdag: '2027-03-01',
+    };
+    const gevolgen = await vraag('POST', `${pad}/gevolgen`, token, voorziening);
+    expect(gevolgen.status).toBe(200);
+    expect(await gevolgen.json()).toEqual({ vervallen: 0, zonderBesluit: 0 });
+    expect((await vraag('POST', pad, token, voorziening)).status).toBe(200);
+
+    const bekeken = await vraag('GET', pad, token);
+    expect(bekeken.headers.get('cache-control')).toBe('no-store');
+    expect(await bekeken.json()).toMatchObject({
+      aanbieders: [{ id: 'aanbieder-nieuw', agbCode: '00000077', laatsteDag: null }],
+      voorzieningen: [{ naam: 'dagbesteding', nu: null, gepland: [{ ingangsdag: '2027-03-01', code: 'NG07' }] }],
+      jeugdproducten: null,
+      wijzigingen: [{ onderdeel: 'product' }, { onderdeel: 'voorziening' }, { onderdeel: 'aanbieder' }],
+      meer: false,
+    });
+    const buren = await vraag('GET', pad, await tokenVan(['beheerder'], 'heuvelstad'));
+    expect(await buren.json()).toMatchObject({ aanbieders: [], voorzieningen: [], wijzigingen: [] });
+
+    const nogEens = await vraag('POST', pad, token, NIEUWE_AANBIEDER);
+    expect(nogEens.status).toBe(422);
+    expect(await nogEens.json()).toMatchObject({ reden: 'agb-code bestaat al' });
+    const van = { domein: 'wmo', voorziening: 'onbekend' };
+    const onbekend = await vraag('POST', pad, token, { soort: 'laatste dag product', van, laatsteDag: null });
+    expect(onbekend.status).toBe(404);
+  });
+
   it('de beheerder van Heuvelstad ziet alleen Heuvelstad (BE-S2)', async () => {
     const antwoord = await vraag('GET', '/beheer/teams', await tokenVan(['beheerder'], 'heuvelstad'));
     expect(await antwoord.json()).toEqual({
@@ -327,6 +380,19 @@ describe('de beheerder', () => {
     ['geen naam', 'POST', '/beheer/teams', {}],
     ['een onbekend domein', 'GET', '/beheer/inrichting/ondertekening/schulden', undefined],
     ['geen dag om in te trekken', 'POST', '/beheer/inrichting/ondertekening/wmo/intrekken', {}],
+    [
+      'een onbekende wijziging',
+      'POST',
+      '/beheer/inrichting/aanbod',
+      { soort: 'aanbieder verwijderen', aanbieder: 'a' },
+    ],
+    ['een eigen ID voor een aanbieder', 'POST', '/beheer/inrichting/aanbod', { ...NIEUWE_AANBIEDER, id: 'eigen-id' }],
+    [
+      'een laatste dag die ontbreekt',
+      'POST',
+      '/beheer/inrichting/aanbod/gevolgen',
+      { soort: 'laatste dag aanbieder', aanbieder: 'aanbieder-a' },
+    ],
     [
       'een ingangsdag die niet bestaat',
       'POST',

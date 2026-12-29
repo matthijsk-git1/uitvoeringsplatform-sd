@@ -4,6 +4,7 @@ import {
   type GeldendeVerdeelregel,
   type Inrichtingsbestand,
   KOLOMMEN,
+  type Product,
   rijenUit,
   type Rij,
   type Stand,
@@ -89,13 +90,32 @@ const ondertekening = (domein: Domein, wie: { functie: string; mandaatbesluit: s
 
 const LEEG: Stand = {
   rijen: Object.fromEntries(TABELLEN.map((t) => [t, []])) as unknown as Stand['rijen'],
+  producten: [],
   verdeelregels: [],
   parameters: [],
   ondertekeningen: [],
 };
+type Vastlegging = Stand['producten'][number];
+const vastlegging = (tabel: Vastlegging['tabel'], object: string, p: Product, anders?: Partial<Vastlegging>) => ({
+  tabel,
+  object,
+  volgnummer: 1,
+  aanbieder: p.aanbieder,
+  categorie: p.categorie,
+  code: p.code,
+  geldtVan: null,
+  laatsteDag: p.laatsteDag === null ? null : kalenderdatum(p.laatsteDag),
+  ingetrokken: false,
+  ...anders,
+});
+const productenUit = (bestand: Inrichtingsbestand): Vastlegging[] => [
+  ...bestand.voorzieningen.map((v) => vastlegging('voorziening_product', v.id, v.product)),
+  ...bestand.jeugdproducten.map((p) => vastlegging('jeugdproduct', `${p.voorziening}/${p.aanbieder}`, p)),
+];
 /** De stand nadat dit bestand is uitgevoerd. */
 const stand = (bestand = BESTAND, verdeelregels?: readonly GeldendeVerdeelregel[]): Stand => ({
   rijen: rijenUit(bestand),
+  producten: productenUit(bestand),
   verdeelregels: verdeelregels ?? [{ team: 'standaard', versie: 1, soort: 'caseload', wijken: [] }],
   parameters: VLIETDORP,
   ondertekeningen: DOMEINEN.flatMap((domein) => {
@@ -318,7 +338,7 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
     });
   });
 
-  // Peildatum 2026-12-28. De naam van aanbieder een wijzigt, aanbieder twee komt erbij, en aanbieder drie staat alleen in de database.
+  // Peildatum 2026-12-28. De toets wijzigt, aanbieder twee komt erbij, en aanbieder drie staat alleen in de database.
   it('GC-251: het bestand voegt toe en wijzigt, en haalt niets weg', () => {
     const aanbieder = (id: string, naam: string, agbCode: string) => ({ id, naam, agbCode, laatsteDag: null });
     const eerst = met({
@@ -329,20 +349,13 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
     });
     const daarna = met({
       aanbieders: [
-        aanbieder('aanbieder-een', 'Aanbieder Een en Partners', '00000011'),
+        aanbieder('aanbieder-een', 'Aanbieder Een', '00000011'),
         aanbieder('aanbieder-twee', 'Aanbieder Twee', '00000012'),
       ],
+      instelling: { ...BESTAND.instelling, toets: 'nooit' },
     });
     const verschil = vergelijk(stand(eerst), daarna, VANDAAG);
     expect(verschil.wijzigingen).toEqual([
-      {
-        soort: 'wijzigen',
-        tabel: 'aanbieder',
-        object: 'aanbieder-een',
-        was: { naam: 'Aanbieder Een' },
-        sleutel: { id: 'aanbieder-een' },
-        waarden: { naam: 'Aanbieder Een en Partners' },
-      },
       {
         soort: 'toevoegen',
         tabel: 'aanbieder',
@@ -350,6 +363,14 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
         was: {},
         sleutel: {},
         waarden: { id: 'aanbieder-twee', naam: 'Aanbieder Twee', agb_code: '00000012', laatste_dag: null },
+      },
+      {
+        soort: 'wijzigen',
+        tabel: 'gemeente_instelling',
+        object: 'gemeente_instelling',
+        was: { toets: 'altijd' },
+        sleutel: {},
+        waarden: { toets: 'nooit' },
       },
     ]);
     expect(verschil.blijft).toEqual([{ tabel: 'aanbieder', object: 'aanbieder-drie' }]);
@@ -507,6 +528,175 @@ describe('wat de gemeente zelf beheert (R-074, ADR-0052)', () => {
       ['toevoegen ondertekening wmo', 'teammanager Wmo'],
       ['toevoegen ondertekening inkomen', 'teammanager Inkomen'],
     ]);
+  });
+
+  describe('het aanbod, de naam van een team en het team voor nieuwe zaken (R-075, R-023)', () => {
+    const begeleiding = eerste(BESTAND.voorzieningen);
+    const vandaag = (rij: Partial<Vastlegging>) =>
+      vastlegging('voorziening_product', 'begeleiding', begeleiding.product, { volgnummer: 2, ...rij });
+    const nood = { ...VANDAAG, ookVanDeGemeente: true };
+
+    it('GC-265: het bestand laat staan wat de gemeente zelf instelde, en vult wat er nog niet is', () => {
+      const bestand = met({
+        teams: BESTAND.teams.map((t) => (t.id === 'standaard' ? { ...t, naam: 'Team Wmo Polderveen' } : t)),
+        voorzieningen: [begeleiding, { ...begeleiding, id: 'dagbesteding', naam: 'dagbesteding' }],
+      });
+      const eerder = stand(met({ teams: bestand.teams }));
+      const anders = (tabel: 'team' | 'gemeente_instelling', wijziging: Rij) =>
+        eerder.rijen[tabel].map((rij, i) => (i === 0 ? { ...rij, ...wijziging } : rij));
+      const nu: Stand = {
+        ...eerder,
+        rijen: {
+          ...eerder.rijen,
+          team: [...anders('team', { naam: 'Team Zorg' }), { id: 'wijkteam', naam: 'Wijkteam', domein: 'wmo' }],
+          gemeente_instelling: anders('gemeente_instelling', { wmo_team: 'wijkteam' }),
+        },
+        producten: [...eerder.producten, vandaag({ code: 'PB02', geldtVan: VANDAAG.vandaag })],
+      };
+
+      const { wijzigingen, vanDeGemeente } = vergelijk(nu, bestand, VANDAAG);
+      expect(vanDeGemeente).toEqual([
+        {
+          tabel: 'team',
+          object: 'standaard',
+          nu: { naam: 'Team Zorg' },
+          bestand: { naam: 'Team Wmo Polderveen' },
+        },
+        { tabel: 'voorziening_product', object: 'begeleiding', nu: { code: 'PB02' }, bestand: { code: 'PB01' } },
+        {
+          tabel: 'gemeente_instelling',
+          object: 'gemeente_instelling',
+          nu: { wmo_team: 'wijkteam' },
+          bestand: { wmo_team: 'standaard' },
+        },
+      ]);
+      expect(wijzigingen.map((w) => [kort(w), w.waarden['geldt_van']])).toEqual([
+        ['toevoegen voorziening dagbesteding', undefined],
+        ['toevoegen voorziening_product dagbesteding', null],
+      ]);
+
+      const met_vlag = vergelijk(nu, bestand, nood);
+      expect(met_vlag.vanDeGemeente).toEqual([]);
+      expect(met_vlag.wijzigingen.map((w) => [kort(w), w.waarden])).toEqual([
+        ['wijzigen team standaard', { naam: 'Team Wmo Polderveen' }],
+        ['toevoegen voorziening dagbesteding', { id: 'dagbesteding', naam: 'dagbesteding' }],
+        [
+          'toevoegen voorziening_product begeleiding',
+          {
+            voorziening: 'begeleiding',
+            aanbieder: 'aanbieder-een',
+            categorie: '02',
+            code: 'PB01',
+            geldt_van: '2027-02-15',
+            laatste_dag: null,
+          },
+        ],
+        ['toevoegen voorziening_product dagbesteding', expect.objectContaining({ code: 'PB01', geldt_van: null })],
+        ['wijzigen gemeente_instelling gemeente_instelling', { wmo_team: 'standaard' }],
+      ]);
+    });
+
+    it('een aanbieder en een voorziening: de naam en de laatste dag blijven staan, een verkeerde AGB-code verbetert het bestand', () => {
+      const basis = stand();
+      const nu: Stand = {
+        ...basis,
+        rijen: {
+          ...basis.rijen,
+          aanbieder: [{ id: 'aanbieder-een', naam: 'Zorg Een', agb_code: '00000019', laatste_dag: '2027-06-30' }],
+          voorziening: [{ id: 'begeleiding', naam: 'hulp thuis' }],
+        },
+      };
+      const { wijzigingen, vanDeGemeente } = vergelijk(nu, BESTAND, VANDAAG);
+      expect(wijzigingen.map((w) => [kort(w), w.waarden])).toEqual([
+        ['wijzigen aanbieder aanbieder-een', { agb_code: '00000011' }],
+      ]);
+      expect(vanDeGemeente).toEqual([
+        {
+          tabel: 'aanbieder',
+          object: 'aanbieder-een',
+          nu: { naam: 'Zorg Een', laatste_dag: '2027-06-30' },
+          bestand: { naam: 'Aanbieder Een', laatste_dag: null },
+        },
+        {
+          tabel: 'voorziening',
+          object: 'begeleiding',
+          nu: { naam: 'hulp thuis' },
+          bestand: { naam: 'begeleiding' },
+        },
+      ]);
+    });
+
+    it('een nieuwe gemeente heeft nog niets ingesteld: dan krijgt ook het standaardteam zijn naam', () => {
+      const nieuw: Stand = {
+        ...LEEG,
+        rijen: { ...LEEG.rijen, team: [{ id: 'standaard', naam: 'Standaardteam', domein: 'wmo' }] },
+      };
+      const { wijzigingen, vanDeGemeente } = vergelijk(nieuw, BESTAND, VANDAAG);
+      expect(vanDeGemeente).toEqual([]);
+      expect(eerste(wijzigingen)).toMatchObject({
+        soort: 'wijzigen',
+        object: 'standaard',
+        waarden: { naam: 'Team Wmo' },
+      });
+    });
+
+    it('Jeugd of Inkomen aanzetten of uitzetten hoort niet bij wat de gemeente zelf beheert', () => {
+      const zonderJeugd = met({ instelling: { ...BESTAND.instelling, jeugd: null }, jeugdproducten: [] });
+      expect(
+        vergelijk(stand(zonderJeugd), BESTAND, VANDAAG).wijzigingen.map((w) => [kort(w), w.waarden]),
+      ).toContainEqual(['wijzigen gemeente_instelling gemeente_instelling', { jeugdteam: 'jeugd' }]);
+      expect(vergelijk(stand(), zonderJeugd, VANDAAG).wijzigingen.map((w) => w.waarden)).toEqual([{ jeugdteam: null }]);
+    });
+
+    it('een product telt zoals het vandaag geldt; wat nog moet ingaan of is ingetrokken niet', () => {
+      const later = { geldtVan: kalenderdatum('2027-03-01'), code: 'PB09' };
+      const met_plan = { ...stand(), producten: [...stand().producten, vandaag(later)] };
+      expect(vergelijk(met_plan, BESTAND, VANDAAG)).toMatchObject({ wijzigingen: [], vanDeGemeente: [], blijft: [] });
+      // De voorziening is van de gemeente, en haar product gaat pas later in: vandaag geldt er niets.
+      const alleen_later = {
+        ...stand(),
+        producten: stand().producten.map((p) => (p.object === 'begeleiding' ? { ...p, ...later } : p)),
+      };
+      expect(vergelijk(alleen_later, BESTAND, VANDAAG).vanDeGemeente).toEqual([
+        {
+          tabel: 'voorziening_product',
+          object: 'begeleiding',
+          nu: { aanbieder: null, categorie: null, code: null },
+          bestand: { aanbieder: 'aanbieder-een', categorie: '02', code: 'PB01' },
+        },
+      ]);
+    });
+
+    it('een product dat niet in het bestand staat, blijft één keer in het verslag, ook na drie wijzigingen', () => {
+      const eigen = [1, 2, 3].map((volgnummer) =>
+        vastlegging('voorziening_product', 'voorziening-eigen', begeleiding.product, { volgnummer }),
+      );
+      expect(vergelijk({ ...stand(), producten: [...stand().producten, ...eigen] }, BESTAND, VANDAAG).blijft).toEqual([
+        { tabel: 'voorziening_product', object: 'voorziening-eigen' },
+      ]);
+    });
+
+    it('wat de gemeente al onder een ander nummer heeft, is een fout, en dan verandert er niets', () => {
+      const basis = stand();
+      const eigen: Stand = {
+        ...basis,
+        rijen: { ...basis.rijen, voorziening: [{ id: 'voorziening-eigen', naam: 'Begeleiding' }] },
+      };
+      expect(vergelijk(eigen, BESTAND, VANDAAG).fouten).toEqual([
+        'voorziening begeleiding: de naam begeleiding hoort al bij voorziening voorziening-eigen',
+      ]);
+    });
+
+    it('een noodgeval legt geen product vast dat vandaag al is gestopt', () => {
+      const gestopt = met({
+        voorzieningen: [{ ...begeleiding, product: { ...begeleiding.product, laatsteDag: '2027-02-14' } }],
+      });
+      expect(vergelijk(stand(), gestopt, VANDAAG).fouten).toEqual([]);
+      expect(vergelijk(stand(), gestopt, nood).fouten).toEqual([
+        'voorziening_product begeleiding: de laatste dag 2027-02-14 is voorbij, en het product zou vandaag ingaan',
+      ]);
+      expect(vergelijk(LEEG, gestopt, nood).fouten).toEqual([]);
+    });
   });
 
   it('wat er vandaag geldt telt, niet wat nog moet ingaan', () => {

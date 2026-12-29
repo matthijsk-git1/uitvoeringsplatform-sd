@@ -10,6 +10,8 @@ import { MeldingBezet } from '../bezet/melding-bezet.js';
 import { dagInNederland } from '../kalender/domain/dag-in-nederland.js';
 import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
 import { BeheerOpslag } from './adapters/database/beheer-opslag.js';
+import type { Productvan } from './domain/aanbod-wijzigen.js';
+import { AanbodBeheren } from './application/aanbod-beheren.js';
 import { InrichtingBekijken } from './application/inrichting-bekijken.js';
 import type { Beheerder } from './application/poorten.js';
 import { BeheerGeweigerd, NietGevonden } from './application/beheerhandeling.js';
@@ -78,8 +80,8 @@ afterAll(async () => {
 
 const beheren = (d: GemeenteDatabases = databases) => new TeamsBeheren(new BeheerOpslag(d), () => id(`T-${++teller}`));
 
-async function nieuwTeam(naam = 'Team Proef'): Promise<string> {
-  const team = await beheren().maakTeam(BRAM, { naam });
+async function nieuwTeam(naam = 'Team Proef', domein?: 'jeugd'): Promise<string> {
+  const team = await beheren().maakTeam(BRAM, { naam, ...(domein && { domein }) });
   teams.push(team.id);
   return team.id;
 }
@@ -562,5 +564,154 @@ describe('wie een besluit ondertekent, als teambeheer_<gemeente> (R-074, ADR-005
       new BeheerGeweigerd('geen geplande wijziging'),
     );
     await ondertekening().trekIn(BRAM, 'jeugd', dag);
+  });
+});
+
+describe('het aanbod, als teambeheer_<gemeente> (R-075, ADR-0052)', () => {
+  const aanbod = (d: GemeenteDatabases = databases) =>
+    new AanbodBeheren(new BeheerOpslag(d), () => new Date().toISOString(), randomUUID);
+  const overDagen = (dagen: number) => dagInNederland(new Date(Date.now() + dagen * 86_400_000).toISOString());
+  const straks = () => overDagen(3000 + randomInt(100_000));
+  const auditVan = (actor: string) =>
+    vd
+      .selectFrom('audit')
+      .select(['handeling', 'objecttype', 'object_id'])
+      .where('actor', '=', actor)
+      .where('doel', '=', 'inrichting beheren')
+      .orderBy('id')
+      .execute();
+  const eenBeheerder = (naam: string): Beheerder => ({ ...BRAM, id: id(naam) });
+  const agbCode = () => String(randomInt(10_000_000, 99_999_999));
+  const nieuweAanbieder = async (wie: Beheerder) => {
+    const naam = `Aanbieder ${randomUUID().slice(0, 8)} (synthetisch)`;
+    const uit = await aanbod().wijzig(wie, { soort: 'aanbieder toevoegen', naam, agbCode: agbCode() });
+    return { naam, ...uit };
+  };
+
+  it('een aanbieder en een voorziening met een product, van toevoegen tot intrekken; de geschiedenis en de audit noemen de beheerder', async () => {
+    const wie = eenBeheerder('u-aanbod');
+    const aanbieder = await nieuweAanbieder(wie);
+    const [dag, naam] = [straks(), `proefvoorziening ${run}`];
+    const product = { aanbieder: aanbieder.id, categorie: '07', code: 'PR07' };
+    const voorziening = await aanbod().wijzig(wie, {
+      soort: 'voorziening toevoegen',
+      naam,
+      ...product,
+      ingangsdag: dag,
+    });
+    const van: Productvan = { domein: 'wmo', voorziening: voorziening.id };
+    await aanbod().wijzig(wie, {
+      soort: 'product wijzigen',
+      voorziening: voorziening.id,
+      ...product,
+      ingangsdag: overDagen(0),
+    });
+    await aanbod().wijzig(wie, { soort: 'laatste dag product', van, laatsteDag: overDagen(30) });
+    await aanbod().wijzig(wie, { soort: 'geplande wijziging intrekken', van, ingangsdag: dag });
+
+    const { aanbieders, voorzieningen, wijzigingen } = await aanbod().bekijken(wie);
+    expect(aanbieders.find((a) => a.id === aanbieder.id)).toMatchObject({ naam: aanbieder.naam, laatsteDag: null });
+    expect(voorzieningen.find((v) => v.id === voorziening.id)).toEqual({
+      id: voorziening.id,
+      naam,
+      aangevraagd: false,
+      nu: { ...product, laatsteDag: overDagen(30) },
+      gepland: [],
+    });
+    const rij = { onderdeel: 'product', voorziening: voorziening.id, aanbieder: aanbieder.id, door: { id: wie.id } };
+    expect(wijzigingen.slice(0, 6)).toMatchObject([
+      { ...rij, soort: 'ingetrokken', ingangsdag: dag },
+      { ...rij, soort: 'toegevoegd', ingangsdag: overDagen(0), laatsteDag: overDagen(30) },
+      { ...rij, soort: 'toegevoegd', ingangsdag: overDagen(0), laatsteDag: null },
+      { ...rij, soort: 'toegevoegd', ingangsdag: dag, code: 'PR07' },
+      { onderdeel: 'voorziening', soort: 'toegevoegd', naam },
+      { onderdeel: 'aanbieder', soort: 'toegevoegd', naam: aanbieder.naam },
+    ]);
+    const nummer = expect.stringMatching(new RegExp(`^${voorziening.id}/\\d+$`)) as string;
+    const vastgelegd = { handeling: 'toevoegen', objecttype: 'voorziening_product', object_id: nummer };
+    expect(await auditVan(wie.id)).toEqual([
+      { handeling: 'toevoegen', objecttype: 'aanbieder', object_id: aanbieder.id },
+      { handeling: 'toevoegen', objecttype: 'voorziening', object_id: voorziening.id },
+      ...[1, 2, 3, 4].map(() => vastgelegd),
+      { handeling: 'raadplegen', objecttype: 'aanbod', object_id: 'aanbod' },
+      { handeling: 'geschiedenis raadplegen', objecttype: 'aanbod', object_id: 'aanbod' },
+    ]);
+  });
+
+  it('een aanbieder krijgt een andere naam en een laatste dag, en die gaat weer weg', async () => {
+    const wie = eenBeheerder('u-aanbieder');
+    const { id: aanbieder } = await nieuweAanbieder(wie);
+    const stand = async () => (await aanbod().bekijken(wie)).aanbieders.find((a) => a.id === aanbieder);
+    await aanbod().wijzig(wie, { soort: 'aanbieder hernoemen', aanbieder, naam: 'Aanbieder Hernoemd (synthetisch)' });
+    await aanbod().wijzig(wie, { soort: 'laatste dag aanbieder', aanbieder, laatsteDag: overDagen(0) });
+    expect(await stand()).toMatchObject({ naam: 'Aanbieder Hernoemd (synthetisch)', laatsteDag: overDagen(0) });
+    await aanbod().wijzig(wie, { soort: 'laatste dag aanbieder', aanbieder, laatsteDag: null });
+    expect(await stand()).toMatchObject({ laatsteDag: null });
+  });
+
+  it('Jeugd: een nieuw product met een ingangsdag; vooruitkijken legt niets vast', async () => {
+    const wie = eenBeheerder('u-jeugdproduct');
+    const { id: aanbieder } = await nieuweAanbieder(wie);
+    const ingangsdag = straks();
+    const wijziging = { soort: 'jeugdproduct wijzigen', aanbieder, code: 'PJ45', ingangsdag } as const;
+    const stand = async () => (await aanbod().bekijken(wie)).jeugdproducten?.find((p) => p.aanbieder === aanbieder);
+    // Jeugd staat uit in de testgegevens: dan kan het niet. Daarna krijgt Jeugd een team, en weer wat er stond.
+    const team = await nieuwTeam('Team Jeugdproduct', 'jeugd');
+    const { jeugdteam: was } = await vd.selectFrom('gemeente_instelling').select('jeugdteam').executeTakeFirstOrThrow();
+    const zetTeam = (jeugdteam: string | null) => vd.updateTable('gemeente_instelling').set({ jeugdteam }).execute();
+    await zetTeam(null);
+    await expect(aanbod().wijzig(wie, wijziging)).rejects.toEqual(new BeheerGeweigerd('domein staat uit'));
+    await zetTeam(team);
+    try {
+      expect(await aanbod().gevolgen(wie, wijziging)).toEqual({ vervallen: 0, zonderBesluit: null });
+      expect(await stand()).toBeUndefined();
+      await aanbod().wijzig(wie, wijziging);
+      expect(await stand()).toMatchObject({ nu: null, gepland: [{ ingangsdag, categorie: '45', code: 'PJ45' }] });
+      await aanbod().wijzig(wie, {
+        soort: 'geplande wijziging intrekken',
+        van: { domein: 'jeugd', aanbieder },
+        ingangsdag,
+      });
+      expect(await stand()).toMatchObject({ nu: null, gepland: [] });
+    } finally {
+      await zetTeam(was);
+    }
+  });
+
+  it('een weigering geeft een auditregel, en er komt niets bij', async () => {
+    const wie = eenBeheerder('u-geweigerd');
+    const wijziging = {
+      soort: 'product wijzigen',
+      voorziening: 'begeleiding',
+      aanbieder: 'aanbieder-vlietdorp',
+      categorie: '02',
+      code: 'PROEF',
+      ingangsdag: overDagen(-1),
+    } as const;
+    await expect(aanbod().wijzig(wie, wijziging)).rejects.toEqual(new BeheerGeweigerd('dag in het verleden'));
+    expect(await auditVan(wie.id)).toEqual([
+      { handeling: 'product wijzigen geweigerd', objecttype: 'aanbod', object_id: 'begeleiding' },
+    ]);
+  });
+
+  it('twee keer dezelfde AGB-code tegelijk: één aanbieder, de ander hoort waarom niet (LES-0015)', async () => {
+    const wie = eenBeheerder('u-dubbel');
+    const wijziging = {
+      soort: 'aanbieder toevoegen',
+      naam: 'Aanbieder Dubbel (synthetisch)',
+      agbCode: agbCode(),
+    } as const;
+    const uitkomsten = await Promise.allSettled([1, 2].map(() => aanbod().wijzig(wie, wijziging)));
+    expect(uitkomsten.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+    expect(uitkomsten.flatMap((u) => (u.status === 'rejected' ? [u.reason as unknown] : []))).toEqual([
+      new BeheerGeweigerd('agb-code bestaat al'),
+    ]);
+  });
+
+  it('Heuvelstad ziet en verandert niets van Vlietdorp (BE-S2)', async () => {
+    const { id: aanbieder, naam } = await nieuweAanbieder(BRAM);
+    expect(JSON.stringify(await aanbod().bekijken(LOTTE))).not.toContain(naam);
+    const wijziging = { soort: 'aanbieder hernoemen', aanbieder, naam: 'Overgenomen' } as const;
+    await expect(aanbod().wijzig(LOTTE, wijziging)).rejects.toBeInstanceOf(NietGevonden);
   });
 });

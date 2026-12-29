@@ -2026,6 +2026,28 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Wie een besluit ondertekent, De vraag voor het intrekken van een geplande wijziging](werkplek/beheer-ondertekening--intrekken-vraag.png)
 
+### Welke aanbieder welke hulp levert
+
+#### De voorzieningen, de aanbieders voor Jeugd, de aanbieders zelf en de laatste wijzigingen
+
+![Welke aanbieder welke hulp levert, De voorzieningen, de aanbieders voor Jeugd, de aanbieders zelf en de laatste wijzigingen](werkplek/beheer-aanbod--aanbod.png)
+
+#### Een gemeente die nog niets instelde: eerst een aanbieder
+
+![Welke aanbieder welke hulp levert, Een gemeente die nog niets instelde: eerst een aanbieder](werkplek/beheer-aanbod--nog-niets.png)
+
+#### De vraag vooraf: wat er verandert, en hoeveel aangeboden besluiten er vervallen
+
+![Welke aanbieder welke hulp levert, De vraag vooraf: wat er verandert, en hoeveel aangeboden besluiten er vervallen](werkplek/beheer-aanbod--wijzigen-vraag.png)
+
+#### Een nieuwe voorziening, met een fout per leeg veld
+
+![Welke aanbieder welke hulp levert, Een nieuwe voorziening, met een fout per leeg veld](werkplek/beheer-aanbod--voorziening-toevoegen.png)
+
+#### Geweigerd bij het nakijken (422): een AGB-code komt één keer voor
+
+![Welke aanbieder welke hulp levert, Geweigerd bij het nakijken (422): een AGB-code komt één keer voor](werkplek/beheer-aanbod--agb-code-bestaat-al.png)
+
 ## Portaal
 
 ### Startscherm

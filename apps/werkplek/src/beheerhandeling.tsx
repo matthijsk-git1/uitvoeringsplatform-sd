@@ -62,6 +62,16 @@ export const WOORDEN_BIJ_REDEN: Record<string, string> = {
   'dag in het verleden': 'Kies vandaag of een latere dag.',
   'niets veranderd': 'Dit is al wat er op die dag geldt.',
   'geen geplande wijziging': 'Deze wijziging staat niet (meer) gepland. Vernieuw de pagina.',
+  'agb-code ongeldig': 'Vul een AGB-code in van acht cijfers.',
+  'agb-code bestaat al': 'Er is al een aanbieder met deze AGB-code.',
+  'naam bestaat al': 'Er is al een voorziening met deze naam.',
+  'voorziening al aangevraagd': 'Iemand vroeg deze voorziening al aan. Haar naam ligt daarom vast.',
+  'productcategorie ongeldig': 'Kies een productcategorie.',
+  'productcode ongeldig': 'Vul een productcode in van 1 tot 5 letters en cijfers.',
+  'geen product': 'Vandaag geldt hier geen product, dus er is niets om te stoppen. Vernieuw de pagina.',
+  'wijziging eerder gepland':
+    'Er staat een wijziging gepland die op die dag al is ingegaan. Kies een eerdere dag, of trek die wijziging eerst in.',
+  'aanbieder gestopt': 'Deze aanbieder is op die dag al gestopt. Kies een andere aanbieder of een eerdere dag.',
 };
 
 /** Wat niet lukte: bij welk formulier (`plek`), en bij welk veld als het aan een veld ligt. */
@@ -84,12 +94,11 @@ export const doorWie = (door: { id: string; naam: string | null } | null): React
 
 export const naamVan = (naam: string | null): string => naam ?? '(geen naam)';
 
+type Mislukt = Exclude<Wijziging, { soort: 'gelukt' }>;
+const isGelukt = <T extends { soort: 'gelukt' }>(uitkomst: T | Mislukt): uitkomst is T => uitkomst.soort === 'gelukt';
+
 /** Wat een wijziging die niet lukte, betekent, in woorden. */
-function foutBij(
-  wijziging: Exclude<Wijziging, { soort: 'gelukt' }>,
-  vormfout: string,
-  onderwerp: Onderwerp,
-): ReactNode {
+function foutBij(wijziging: Mislukt, vormfout: string, onderwerp: Onderwerp): ReactNode {
   switch (wijziging.soort) {
     case 'geen beheerder':
       return onderwerp.geenBeheerder;
@@ -117,6 +126,8 @@ function foutBij(
     }
     case 'onzeker':
       return 'Het is niet zeker of de wijziging is gelukt: er kwam geen duidelijk antwoord. Vernieuw de pagina en kijk wat er nu staat, voordat je het opnieuw probeert.';
+    case 'niet nagekeken':
+      return 'Nakijken lukte niet. Er is niets veranderd; probeer het opnieuw.';
   }
 }
 
@@ -124,6 +135,11 @@ export interface Handelprops {
   bezig: boolean;
   fout: Fout;
   voerUit: (werk: () => Promise<Wijziging>, bevestiging: string, waar: Plek) => Promise<boolean>;
+  /** Kijkt een wijziging na zonder iets vast te leggen; undefined als dat niet kon, met de fout bij het formulier. */
+  kijkNa: <T extends { soort: 'gelukt' }>(
+    werk: () => Promise<T | Exclude<Wijziging, { soort: 'gelukt' }>>,
+    waar: Plek,
+  ) => Promise<T | undefined>;
 }
 
 const foutplek = (plek: string): string => `${plek}-melding`;
@@ -159,32 +175,44 @@ export function useBeheerhandeling(haal: () => Promise<void>, onderwerp: Onderwe
   const uitkomstplek = useId();
   const focusNa = useFocusNa();
 
-  /**
-   * Voert een wijziging uit; gelukt: de bevestiging bovenaan en alles opnieuw ophalen. Anders de fout bij het formulier.
-   * De focus gaat mee (WCAG 2.4.3). Geeft terug of het lukte.
-   */
-  async function voerUit(werk: () => Promise<Wijziging>, bevestiging: string, waar: Plek): Promise<boolean> {
-    if (bezig) return false;
+  /** Doet het werk, en daarna `gelukt`; anders staat de fout bij het formulier, met de focus erop (WCAG 2.4.3). */
+  async function probeer<T extends { soort: 'gelukt' }>(
+    werk: () => Promise<T | Mislukt>,
+    waar: Plek,
+    mislukt: Mislukt,
+    daarna?: () => Promise<void>,
+  ): Promise<T | undefined> {
+    if (bezig) return undefined;
     zetBezig(true);
     zetGelukt(undefined);
     zetFout(undefined);
-    const wijziging = await werk().catch((): Wijziging => ({ soort: 'onzeker' }));
-    if (wijziging.soort === 'gelukt') {
+    const uitkomst = await werk().catch(() => mislukt);
+    if (isGelukt(uitkomst)) {
+      await daarna?.();
+      zetBezig(false);
+      return uitkomst;
+    }
+    const inhoud = foutBij(uitkomst, waar.vormfout, onderwerp);
+    const reden = uitkomst.soort === 'ongeldig' ? uitkomst.reden : uitkomst.soort === 'vormfout' ? VORMFOUT : undefined;
+    const veld = reden === undefined ? undefined : waar.veldBij?.(reden);
+    const veldfout = (reden === VORMFOUT ? undefined : WOORDEN_BIJ_REDEN[reden ?? '']) ?? waar.vormfout;
+    zetFout({ plek: waar.plek, inhoud, veld, veldfout });
+    focusNa(veld ?? foutplek(waar.plek));
+    zetBezig(false);
+    return undefined;
+  }
+
+  /** Voert een wijziging uit; gelukt: de bevestiging bovenaan, met de focus, en alles opnieuw ophalen. Geeft terug of het lukte. */
+  async function voerUit(werk: () => Promise<Wijziging>, bevestiging: string, waar: Plek): Promise<boolean> {
+    const uitkomst = await probeer(werk, waar, { soort: 'onzeker' }, async () => {
       await haal();
       zetGelukt(bevestiging);
       focusNa(uitkomstplek);
-    } else {
-      const inhoud = foutBij(wijziging, waar.vormfout, onderwerp);
-      const reden =
-        wijziging.soort === 'ongeldig' ? wijziging.reden : wijziging.soort === 'vormfout' ? VORMFOUT : undefined;
-      const veld = reden === undefined ? undefined : waar.veldBij?.(reden);
-      const veldfout = (reden === VORMFOUT ? undefined : WOORDEN_BIJ_REDEN[reden ?? '']) ?? waar.vormfout;
-      zetFout({ plek: waar.plek, inhoud, veld, veldfout });
-      focusNa(veld ?? foutplek(waar.plek));
-    }
-    zetBezig(false);
-    return wijziging.soort === 'gelukt';
+    });
+    return uitkomst !== undefined;
   }
+
+  const kijkNa: Handelprops['kijkNa'] = (werk, waar) => probeer(werk, waar, { soort: 'niet nagekeken' });
 
   /** De vaste plek bovenaan voor wat er lukte. */
   const bevestiging = (
@@ -192,5 +220,5 @@ export function useBeheerhandeling(haal: () => Promise<void>, onderwerp: Onderwe
       <div role="status">{gelukt !== undefined && <Mededeling soort="info">{gelukt}</Mededeling>}</div>
     </div>
   );
-  return { bevestiging, handel: { bezig, fout, voerUit } satisfies Handelprops };
+  return { bevestiging, handel: { bezig, fout, voerUit, kijkNa } satisfies Handelprops };
 }

@@ -2,6 +2,7 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beheerdatabase, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
 import * as m0118 from './migraties/0118-aanbieding-op-aanbod.js';
+import * as m0119 from './migraties/0119-aanbod-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0118 (R-028 van wmo-aanvraag en R-043 van jeugd; ADR-0052, aanvulling 2026-12-28): welke aanbieder en welk product er bij het aanbieden
@@ -68,6 +69,7 @@ const jeugd = (trx: Transaction<Schema>) =>
 describe('migratie 0118: een aanbieding legt vast wie de hulp levert, met welk product', () => {
   it('een rij van vóór de migratie blijft staan en krijgt niets ingevuld; up kan nog een keer en verandert niets', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      await m0119.down(trx);
       await m0118.down(trx);
       await m0118.down(trx);
       await aangebodenZonderAanbod(trx);

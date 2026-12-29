@@ -158,7 +158,7 @@ export interface Aanbieding {
 export interface AanbiedingMetUitkomst extends Aanbieding {
   /** Uit de aangeboden versie van het concept. */
   readonly ingangsdatum: Kalenderdatum | null;
-  /** Dezelfde aanbieder met het product dat de gemeente nu heeft, of null. */
+  /** Dezelfde aanbieder met het product dat geldt als de hulp ingaat, zoals de gemeente het nu heeft vastgelegd, of null (R-075 van wmo-melding). */
   readonly huidigAanbod: Aanbod | null;
   /** De laatste dag waarop hulp van die aanbieder nog kan ingaan, zoals de gemeente het nu heeft vastgelegd; null zonder einde. */
   readonly laatsteDag: Kalenderdatum | null;
@@ -216,6 +216,8 @@ export interface VastgelegdeIntrekking {
 export interface AanbiederMetProduct {
   readonly id: string;
   readonly naam: string;
+  /** Niet null: het product van deze aanbieder gaat pas op deze dag in (R-075 van wmo-melding). */
+  readonly eersteDag: Kalenderdatum | null;
   /** De laatste dag waarop hulp van deze aanbieder nog kan ingaan, of null. */
   readonly laatsteDag: Kalenderdatum | null;
 }

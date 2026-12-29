@@ -170,6 +170,10 @@ const VELDFOUTEN: Readonly<Record<string, { veld: Veldnaam; tekst: string }>> = 
     veld: 'ingangsdatum',
     tekst: 'De aanbieder of het product stopt vóór deze dag. Kies een eerdere ingangsdatum of een andere aanbieder.',
   },
+  'product nog niet ingegaan': {
+    veld: 'ingangsdatum',
+    tekst: 'Het product van deze aanbieder gaat pas later in. Kies een latere ingangsdatum of een andere aanbieder.',
+  },
   'einddatum voor de ingangsdatum': { veld: 'einddatum', tekst: 'De einddatum ligt voor de ingangsdatum.' },
   'volume is geen positief geheel getal': { veld: 'volume', tekst: 'Vul een heel getal in van 1 tot en met 9999.' },
   'eenheid staat niet in de lijst': { veld: 'eenheid', tekst: 'Kies een eenheid uit de lijst.' },
@@ -441,7 +445,13 @@ function Voorbereiden({
                 'Kies een aanbieder',
                 besluit.aanbieders.map((a) => ({
                   waarde: a.id,
-                  label: a.laatsteDag === null ? a.naam : `${a.naam}, tot en met ${datum(a.laatsteDag)}`,
+                  label: [
+                    a.naam,
+                    a.eersteDag && `vanaf ${datum(a.eersteDag)}`,
+                    a.laatsteDag && `tot en met ${datum(a.laatsteDag)}`,
+                  ]
+                    .filter(Boolean)
+                    .join(', '),
                 })),
               ),
             )}

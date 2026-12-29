@@ -119,8 +119,8 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
 - `PUT /beheer/medewerkers/:medewerker/naam`
 - `GET /beheer/inrichting` (alleen lezen: `instelling`, leeg als ze ontbreekt, `voorzieningen`, `producten`, `aanbieders`, `bewaartermijnen`,
   `inkomensbedragen` (elk een heel getal in zijn `eenheid`; wat nu geldt en wat nog komt), `verdeelregels`, en `laatstGewijzigd` per onderdeel; doel `inrichting beheren`; een auditregel `raadplegen` op de inrichting en op elk team met een
-  verdeelregel op wijk; R-050, AUD-014). Een product en een aanbieder dragen `laatsteDag`, `null` zonder einde (AUD-071). `instelling.ondertekening` is
-  die van vandaag
+  verdeelregel op wijk; R-050, AUD-014). Een product en een aanbieder dragen `laatsteDag`, `null` zonder einde (AUD-071). `instelling.ondertekening` en
+  `producten` zijn die van vandaag
 - `GET /beheer/inrichting/ondertekening/:domein` (`wmo`, `jeugd` of `inkomen`; wie een besluit ondertekent: `nu`, `gepland` (elk met `ingangsdag`),
   `aangeboden`: hoeveel aangeboden besluiten de ondertekening van nu hebben, `wijzigingen`: hoogstens twintig, de laatste eerst, met `soort`
   (`beginstand`, `vastgelegd` of `ingetrokken`), `tijdstip` en `door`, en `meer`; doel `inrichting beheren`; auditregels `raadplegen` en
@@ -128,6 +128,14 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
 - `POST /beheer/inrichting/ondertekening/:domein` (`functie`, `mandaatbesluit`, `ingangsdag`; 200 met `domein`, `nu` en `gepland`; 422 `functie ongeldig`,
   `mandaatbesluit ongeldig`, `dag in het verleden` of `niets veranderd`; 503 als een ander net hetzelfde doet; R-074)
 - `POST /beheer/inrichting/ondertekening/:domein/intrekken` (`ingangsdag`; haalt weg wat er op die dag zou ingaan; 422 `geen geplande wijziging`; R-074)
+- `GET /beheer/inrichting/aanbod` (welke aanbieder welke hulp levert: `aanbieders`, `voorzieningen` van de Wmo en `jeugdproducten` (`null` als Jeugd uit
+  staat), de laatste twee met `nu` en `gepland` (elk met `ingangsdag`), `categorieen` om uit te kiezen, `wijzigingen`: hoogstens twintig, de laatste eerst,
+  en `meer`; doel `inrichting beheren`; auditregels `raadplegen` en `geschiedenis raadplegen` op het aanbod; R-075, ADR-0052)
+- `POST /beheer/inrichting/aanbod` (één wijziging; `soort` zegt welke en welke velden erbij horen: `aanbieder toevoegen`, `aanbieder hernoemen`, `laatste dag aanbieder`,
+  `voorziening toevoegen`, `voorziening hernoemen`, `product wijzigen`, `jeugdproduct wijzigen`, `laatste dag product` of `geplande wijziging intrekken`; 200 met het `id` waar ze
+  over ging; 422 met een reden uit R-075; 503 als een ander net het aanbod wijzigt)
+- `POST /beheer/inrichting/aanbod/gevolgen` (dezelfde invoer en dezelfde weigeringen, zonder iets vast te leggen; `vervallen`: hoeveel aangeboden besluiten er
+  door de wijziging vervallen, en `zonderBesluit`: hoeveel aanvragen om deze voorzieningen nog geen besluit hebben, `null` buiten de Wmo; auditregel `raadplegen`)
 
 Zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404 en een fout in de inhoud 422 met `reden`, beide
 met een auditregel `<handeling> geweigerd`; elke wijziging schrijft via de trigger van migratie 0026 of 0065 de geschiedenis

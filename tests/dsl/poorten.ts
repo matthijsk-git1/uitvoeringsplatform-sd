@@ -531,6 +531,15 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract wijzigOndertekeningVanDeWmo(functie: string, overDagen: number): Promise<UitkomstBeheer>;
   /** Trekt in wat er over zoveel dagen zou ingaan. */
   abstract trekOndertekeningVanDeWmoIn(overDagen: number): Promise<UitkomstBeheer>;
+  /** Als beheerder: de namen van de aanbieders in het aanbod van de eigen gemeente (R-075). */
+  abstract aanbiedersInHetAanbod(): Promise<readonly string[]>;
+  abstract voegAanbiederToe(naam: string, agbCode: string): Promise<UitkomstBeheer>;
+  /** De productcode die nu (0 dagen) voor deze voorziening geldt, of die precies op die dag ingaat; null als er dan niets ingaat. */
+  abstract productcodeVan(voorziening: string, overDagen: number): Promise<string | null>;
+  /** Een andere productcode voor deze voorziening, over zoveel dagen; de aanbieder en de categorie blijven gelijk. */
+  abstract wijzigProductcode(voorziening: string, code: string, overDagen: number): Promise<UitkomstBeheer>;
+  /** Trekt in wat er over zoveel dagen voor deze voorziening zou ingaan. */
+  abstract trekProductwijzigingIn(voorziening: string, overDagen: number): Promise<UitkomstBeheer>;
   /** Een team aanmaken; het ID maakt het systeem (BH1). Een lege naam is "zonder naam". */
   abstract maakTeam(team: string): Promise<UitkomstBeheer>;
   abstract hernoemTeam(team: string, nieuweNaam: string): Promise<UitkomstBeheer>;

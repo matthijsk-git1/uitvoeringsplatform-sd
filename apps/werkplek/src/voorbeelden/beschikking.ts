@@ -76,6 +76,7 @@ export const zonderConcept: BeschikkingMetAanvraag = {
     code: 'VH01',
   },
   laatsteDag: null,
+  eersteDag: null,
   vast,
   concept: null,
   kanaal: 'portaal',
@@ -157,6 +158,9 @@ export const vervallenDoorProduct: BeschikkingMetAanvraag = {
   vervallenDoor: 'product beëindigd',
   laatsteDag: '2026-11-30',
 };
+
+/** Het product van de voorziening gaat pas in na de ingangsdatum van het concept (R-028, R-075 van wmo-melding). */
+export const productNogNietIngegaan: BeschikkingMetAanvraag = { ...conceptVolledig, eersteDag: '2027-01-01' };
 
 /** Een gemeente zonder toets vooraf: na het aanbieden wacht de beschikking meteen op vaststellen. */
 export const zonderToets: BeschikkingMetAanvraag = { ...conceptVolledig, toets: 'nooit' };

@@ -394,7 +394,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
       vaststellen `409` met dezelfde reden, gaat het van de lijst van de jeugdbesluitvormer en krijgt de consulent de taak `besluit opnieuw
       aanbieden`.
     - Een vastgesteld besluit verandert niet, ook niet als het nog op de post moet. Jeugdhulp die al is toegekend, loopt door.
-    - Een product dat een concept of een toewijzing gebruikt, gaat niet weg. De database weigert dat, ook voor de beheerrol.
+    - Een product gaat nooit weg. De database weigert dat, ook voor de beheerrol (R-075 van wmo-melding).
+  - Welk product van de aanbieder geldt, hangt af van de dag waarop de jeugdhulp ingaat (besloten door Matthijs op 2026-12-28; ADR-0052, tweede aanvulling
+    2026-12-28; R-075 van wmo-melding). Een wijziging die de gemeente plant, raakt dus meteen een aangeboden besluit waarvan de hulp op of na die dag ingaat.
+    Een aanbieder van wie het product nog moet ingaan, staat al in de lijst, met die dag erbij. Gaat de hulp eerder in, dan geeft aanbieden `422` met
+    `product nog niet ingegaan`.
   - Is er na het bekendmaken gezamenlijk gezag, dan krijgt de consulent de taak `bekendmaking aan de andere ouder` (R-040). Hij sluit haar
     zelf af; wat hij besloot, legt het systeem niet vast.
   - Eén e-mailadres en één keuze per persoon, voor beide domeinen; de instemming per aanvraag (ADR-0031, aanvulling 2026-12-22, optie 3A).

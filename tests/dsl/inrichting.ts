@@ -1,12 +1,19 @@
+import { randomInt } from 'node:crypto';
 import { Interaction, Question } from '@serenity-js/core';
 import { legVast, moetLukken } from './beheer.ts';
 import { type InrichtingVanDeGemeente, WerkMetHetPlatform } from './poorten.ts';
 
-// De inrichting van de gemeente bekijken (R-050; AUD-014) en wijzigen wie een besluit ondertekent (R-074), in domeintaal (screenplay). Geen HTTP- of browserdetails.
+// De inrichting van de gemeente bekijken (R-050; AUD-014) en wijzigen wie een besluit ondertekent (R-074) en welke aanbieder welke
+// hulp levert (R-075), in domeintaal (screenplay). Geen HTTP- of browserdetails.
 
 /** Per scenario: wat elke beheerder zag. */
 const gezien = new Map<string, InrichtingVanDeGemeente>();
-export const nieuwScenario = (): void => gezien.clear();
+/** De naam van de aanbieder die in dit scenario is toegevoegd. */
+let nieuweAanbieder: string | undefined;
+export const nieuwScenario = (): void => {
+  gezien.clear();
+  nieuweAanbieder = undefined;
+};
 
 export const BekijkDeInrichting = () =>
   Interaction.where('#actor bekijkt de inrichting van de gemeente', async (actor) => {
@@ -49,4 +56,56 @@ export const TrekDeGeplandeOndertekeningIn = (overDagen: number) =>
 export const DeOndertekenaarVanDeWmo = (overDagen: number) =>
   Question.about(`wie over ${overDagen} dagen een besluit van de Wmo ondertekent`, (actor) =>
     WerkMetHetPlatform.as(actor).ondertekenaarVanDeWmo(overDagen),
+  );
+
+// --- Welke aanbieder welke hulp levert (R-075) ---
+
+/** Een verzonnen AGB-code die alleen in dit scenario voorkomt (LES-0011), met 00 vooraan zoals de andere synthetische aanbieders. */
+const verzonnenAgbCode = (): string => `00${String(randomInt(1_000_000)).padStart(6, '0')}`;
+
+export const VoegEenAanbiederToe = () =>
+  Interaction.where('#actor voegt een aanbieder toe', async (actor) => {
+    const agbCode = verzonnenAgbCode();
+    nieuweAanbieder = `Aanbieder ${agbCode} (synthetisch)`;
+    moetLukken(
+      actor,
+      'een aanbieder toevoegen',
+      await WerkMetHetPlatform.as(actor).voegAanbiederToe(nieuweAanbieder, agbCode),
+    );
+  });
+
+export const DieAanbiederInHetAanbod = () =>
+  Question.about('of die aanbieder in het aanbod staat', async (actor) => {
+    if (nieuweAanbieder === undefined) throw new Error('Er is in dit scenario geen aanbieder toegevoegd');
+    return (await WerkMetHetPlatform.as(actor).aanbiedersInHetAanbod()).includes(nieuweAanbieder);
+  });
+
+export const LegDeProductcodeVast = (voorziening: string, code: string, overDagen: number) =>
+  Interaction.where(`#actor geeft ${voorziening} over ${overDagen} dagen productcode ${code}`, async (actor) =>
+    moetLukken(
+      actor,
+      'de productcode vastleggen',
+      await WerkMetHetPlatform.as(actor).wijzigProductcode(voorziening, code, overDagen),
+    ),
+  );
+
+export const ProbeerDeProductcodeVastTeLeggen = (voorziening: string, code: string, overDagen: number) =>
+  Interaction.where(
+    `#actor probeert ${voorziening} over ${overDagen} dagen productcode ${code} te geven`,
+    async (actor) => legVast(actor, await WerkMetHetPlatform.as(actor).wijzigProductcode(voorziening, code, overDagen)),
+  );
+
+export const TrekDeProductwijzigingIn = (voorziening: string, overDagen: number) =>
+  Interaction.where(`#actor trekt de wijziging van ${voorziening} van over ${overDagen} dagen in`, async (actor) =>
+    moetLukken(
+      actor,
+      'de geplande wijziging intrekken',
+      await WerkMetHetPlatform.as(actor).trekProductwijzigingIn(voorziening, overDagen),
+    ),
+  );
+
+/** De productcode van nu (0), of die precies op die dag ingaat; null als er dan niets ingaat. */
+export const DeProductcodeVan = (voorziening: string, overDagen: number) =>
+  Question.about(`de productcode van ${voorziening} over ${overDagen} dagen`, (actor) =>
+    WerkMetHetPlatform.as(actor).productcodeVan(voorziening, overDagen),
   );

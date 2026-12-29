@@ -23,6 +23,8 @@ import { vorigeConsulent } from '../../domain/herverdelen.js';
 import { alsRetourtaak, alsTaaksoort, TAAKSOORTEN, type Taaksoort } from '../../domain/taak.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { besluitenBijEenAnder } from '../../../wmo-aanvraag/adapters/database/aangeboden-lezen.js';
+import { productenInPerioden, type ProductInPeriode } from '../../../wmo-aanvraag/adapters/database/producten-lezen.js';
+import { vandaagInNederland } from '../../../klok.js';
 import { wieIsCliënt } from './client-lezen.js';
 import { heeftOpenTaak, nietVervallen } from './open-taak.js';
 import { toewijzingenVan } from './toewijzingen-lezen.js';
@@ -127,9 +129,24 @@ function teruggestuurd(db: Kysely<Schema>) {
 
 // R-028 van wmo-aanvraag: de laatste aanbieding ging uit van een andere toets of ondertekening dan de gemeente nu heeft
 // (`isOpHuidigeInrichting`), van een andere aanbieder of een ander product (`isOpHuidigAanbod`), of de hulp gaat in als het product al is
-// gestopt (`isGestopt`). Een aanbieding zonder toets is van vóór migratie 0066, en een zonder aanbieder van vóór migratie 0118. Daarvan is niet
+// gestopt (`isGestopt`). Welk product geldt, hangt af van de dag waarop de hulp ingaat (`geldendOp`; R-075). Een aanbieding zonder toets is van vóór migratie 0066, en een zonder aanbieder van vóór migratie 0118. Daarvan is niet
 // bekend wat er gold, en dat deel telt dan niet mee. De ondertekening is die van vandaag (`leesOndertekening`).
-function opnieuwAanTeBieden(db: Kysely<Schema>, { functie, mandaatbesluit }: Ondertekening) {
+interface Inrichtingstand extends Ondertekening {
+  readonly producten: readonly ProductInPeriode[];
+  readonly vandaag: Kalenderdatum;
+}
+const inrichtingstand = async (db: Kysely<Schema>): Promise<Inrichtingstand> => ({
+  ...(await leesOndertekening(db, 'wmo')),
+  producten: await productenInPerioden(db),
+  vandaag: vandaagInNederland(),
+});
+
+function opnieuwAanTeBieden(db: Kysely<Schema>, { functie, mandaatbesluit, producten, vandaag }: Inrichtingstand) {
+  // De perioden zijn al uitgerekend door het domein; de database zoekt alleen de goede erbij.
+  const product = sql<ProductInPeriode>`jsonb_to_recordset(${JSON.stringify(producten)}::jsonb)`.as<'p'>(
+    sql`p(voorziening text, aanbieder text, categorie text, code text, van date, tot_en_met date, laatste_dag date)`,
+  );
+  const ingang = sql<string>`coalesce(c.ingangsdatum, ${vandaag}::date)`;
   return db
     .selectFrom('aanvraag as a')
     .innerJoin('aanbieding as ab', 'ab.aanvraag', 'a.id')
@@ -137,8 +154,12 @@ function opnieuwAanTeBieden(db: Kysely<Schema>, { functie, mandaatbesluit }: Ond
     .innerJoin('conceptbeschikking as c', (j) =>
       j.onRef('c.aanvraag', '=', 'ab.aanvraag').onRef('c.volgnummer', '=', 'ab.volgnummer'),
     )
-    .leftJoin('voorziening_product as p', 'p.voorziening', 'a.voorziening')
-    .leftJoin('aanbieder as l', 'l.id', 'p.aanbieder')
+    .leftJoin(product, (j) =>
+      j
+        .onRef('p.voorziening', '=', 'a.voorziening')
+        .on((eb) => eb.or([eb('p.van', 'is', null), eb('p.van', '<=', ingang)]))
+        .on((eb) => eb.or([eb('p.tot_en_met', 'is', null), eb('p.tot_en_met', '>=', ingang)])),
+    )
     .select(['a.melding', 'ab.volgnummer', 'ab.aangeboden_op'])
     .where((eb) =>
       eb.or([
@@ -150,12 +171,15 @@ function opnieuwAanTeBieden(db: Kysely<Schema>, { functie, mandaatbesluit }: Ond
             eb('ab.mandaatbesluit', 'is distinct from', mandaatbesluit),
           ]),
         ]),
-        // Een vergelijking met null is nooit waar: zonder vastgelegd aanbod telt ze niet mee.
-        eb('ab.aanbieder', '<>', eb.ref('p.aanbieder')),
-        eb('ab.categorie', '<>', eb.ref('p.categorie')),
-        eb('ab.code', '<>', eb.ref('p.code')),
+        eb.and([
+          eb('ab.aanbieder', 'is not', null),
+          eb.or([
+            eb('ab.aanbieder', 'is distinct from', eb.ref('p.aanbieder')),
+            eb('ab.categorie', 'is distinct from', eb.ref('p.categorie')),
+            eb('ab.code', 'is distinct from', eb.ref('p.code')),
+          ]),
+        ]),
         eb('c.ingangsdatum', '>', eb.ref('p.laatste_dag')),
-        eb('c.ingangsdatum', '>', eb.ref('l.laatste_dag')),
       ]),
     )
     .where(({ not, exists, selectFrom }) =>
@@ -292,7 +316,7 @@ export class MeldingOpslag
       .where('verslag.melding', '=', id)
       .execute();
     const terug = await teruggestuurd(db).where('a.melding', '=', id).executeTakeFirst();
-    const opnieuw = await opnieuwAanTeBieden(db, await leesOndertekening(db, 'wmo'))
+    const opnieuw = await opnieuwAanTeBieden(db, await inrichtingstand(db))
       .where('a.melding', '=', id)
       .executeTakeFirst();
     const versturen = await teVersturen(db).where('a.melding', '=', id).executeTakeFirst();
@@ -358,7 +382,7 @@ export class MeldingOpslag
       .select('melding.zaaknummer')
       .where('melding.toegewezen_aan', '=', consulentId)
       .execute();
-    const opnieuw = await opnieuwAanTeBieden(db, await leesOndertekening(db, 'wmo'))
+    const opnieuw = await opnieuwAanTeBieden(db, await inrichtingstand(db))
       .innerJoin('melding', 'melding.id', 'a.melding')
       .select('melding.zaaknummer')
       .where('melding.toegewezen_aan', '=', consulentId)

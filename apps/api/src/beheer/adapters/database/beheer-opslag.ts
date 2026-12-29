@@ -21,6 +21,7 @@ import type {
   TeamRij,
 } from '../../application/poorten.js';
 import { SOORTEN_TEAMWIJZIGING } from '../../domain/beheer.js';
+import { aanbodopslag } from './aanbod-opslag.js';
 import { leesInrichting } from './inrichting-lezen.js';
 
 // De opslag van het beheer (R-023, ADR-0035). `databases` verbindt als teambeheer_<gemeente> (migratie 0027,
@@ -97,11 +98,15 @@ async function zetDoel(trx: Transaction<Schema>, doel: Doel): Promise<void> {
 }
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag {
-  const voegToe = async (rij: InsertObject<Schema, 'ondertekening'>) => {
+  /** De triggers van de inrichting (migratie 0065) nemen dit doel over, in plaats van dat van de teams. */
+  const alsInrichting = async (werk: () => Promise<unknown>): Promise<void> => {
     await zetDoel(trx, 'inrichting beheren');
-    await trx.insertInto('ondertekening').values(rij).execute();
+    await werk();
     await zetDoel(trx, 'toegang inrichten');
   };
+  const voegToe = (rij: InsertObject<Schema, 'ondertekening'>) =>
+    alsInrichting(() => trx.insertInto('ondertekening').values(rij).execute());
+  const aanbod = aanbodopslag(trx);
   return {
     // Dezelfde sleutel als verdelen, herverdelen en overdragen (`verdeel-opslag.ts`): ze wachten op elkaar (BE-T3).
     vergrendelTeam: async (team) => {
@@ -179,14 +184,13 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
         .executeTakeFirst();
       return rij?.[ONTVANGEND_TEAM[domein]] ?? null;
     },
-    kiesOntvangendTeam: async (domein, team) => {
-      await zetDoel(trx, 'inrichting beheren');
-      await trx
-        .updateTable('gemeente_instelling')
-        .set({ [ONTVANGEND_TEAM[domein]]: team })
-        .execute();
-      await zetDoel(trx, 'toegang inrichten');
-    },
+    kiesOntvangendTeam: (domein, team) =>
+      alsInrichting(() =>
+        trx
+          .updateTable('gemeente_instelling')
+          .set({ [ONTVANGEND_TEAM[domein]]: team })
+          .execute(),
+      ),
     maakTeam: async (team) => {
       await trx.insertInto('team').values(team).execute();
     },
@@ -247,6 +251,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     voegOndertekeningToe: (domein, { geldtVan, functie, mandaatbesluit }) =>
       voegToe({ domein, geldt_van: geldtVan, functie, mandaatbesluit }),
     trekOndertekeningIn: (domein, geldtVan) => voegToe({ domein, geldt_van: geldtVan, ingetrokken: true }),
+    ...aanbod,
+    legAanbodVast: (vastleggingen) => alsInrichting(() => aanbod.legAanbodVast(vastleggingen)),
     inrichting: () => leesInrichting(trx),
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();

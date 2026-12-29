@@ -83,12 +83,16 @@ export const UITGEVOERD: readonly string[] = [
   'Een contactmoment wordt maar één keer een melding',
   'Een anoniem contactmoment kan geen melding worden',
   'Een teamleider kan geen contactmoment vastleggen',
-  // inrichting.feature (R-050, R-074; AUD-014)
+  // inrichting.feature (R-050, R-074, R-075; AUD-014)
   'Een beheerder ziet hoe de gemeente is ingericht',
   'Een beheerder ziet de inrichting van de eigen gemeente en niet die van een andere',
   'Een beheerder legt vast wie over een maand een besluit ondertekent',
   'Een beheerder trekt een wijziging van de ondertekening in voordat ze ingaat',
   'Een andere ondertekening gaat nooit in het verleden in',
+  'Een beheerder voegt een aanbieder toe',
+  'Een beheerder geeft een voorziening over een maand een andere productcode',
+  'Een beheerder trekt een wijziging van een product in voordat ze ingaat',
+  'Een ander product gaat nooit in het verleden in',
   // beheer.feature (R-023, ADR-0035; goedgekeurd door Matthijs op 2026-12-07)
   'Een beheerder ziet de teams van de eigen gemeente met de leden op naam en rol',
   'Een beheerder maakt een team',

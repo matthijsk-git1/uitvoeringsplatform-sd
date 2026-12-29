@@ -9,6 +9,7 @@ import { leesPad, leesPeildatum, metPeildatum, type Padparameters } from './adre
 import { haalIk, type Ik, logUit } from './bff/ik';
 import { AfgerondScherm } from './AfgerondScherm';
 import { AfwezigheidScherm } from './AfwezigheidScherm';
+import { BeheerAanbodScherm } from './BeheerAanbodScherm';
 import { BeheerInrichtingScherm } from './BeheerInrichtingScherm';
 import { BeheerOndertekeningScherm } from './BeheerOndertekeningScherm';
 import { BeheerScherm } from './BeheerScherm';
@@ -268,6 +269,13 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/', 'beheerder', DOELEN.beheer, () => <BeheerScherm />, '/beheer'),
   scherm('/beheer', 'beheerder', DOELEN.beheer, () => <BeheerScherm />),
   scherm('/beheer/inrichting', 'beheerder', DOELEN.beheerInrichting, () => <BeheerInrichtingScherm />),
+  scherm(
+    '/beheer/inrichting/aanbod',
+    'beheerder',
+    DOELEN.beheerAanbod,
+    () => <BeheerAanbodScherm />,
+    '/beheer/inrichting',
+  ),
   scherm(
     '/beheer/inrichting/ondertekening/:domein',
     'beheerder',

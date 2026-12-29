@@ -18,8 +18,8 @@ export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
   versie: 0,
   opgeslagenOp: null,
   aanbieders: [
-    { id: 'jeugdhulp-de-vlinder', naam: 'Jeugdhulp De Vlinder (synthetisch)', laatsteDag: null },
-    { id: 'jeugdhulp-het-kompas', naam: 'Jeugdhulp Het Kompas (synthetisch)', laatsteDag: null },
+    { id: 'jeugdhulp-de-vlinder', naam: 'Jeugdhulp De Vlinder (synthetisch)', laatsteDag: null, eersteDag: null },
+    { id: 'jeugdhulp-het-kompas', naam: 'Jeugdhulp Het Kompas (synthetisch)', laatsteDag: null, eersteDag: null },
   ],
   aanbieder: null,
   motivering: null,
@@ -75,8 +75,13 @@ export const gestopteAanbiederJeugdbesluit: JeugdbesluitVoorbereiden = {
   ...conceptJeugdbesluit,
   productBeeindigd: true,
   aanbieders: [
-    { id: 'jeugdhulp-de-vlinder', naam: 'Jeugdhulp De Vlinder (synthetisch)', laatsteDag: '2027-02-28' },
-    { id: 'jeugdhulp-het-kompas', naam: 'Jeugdhulp Het Kompas (synthetisch)', laatsteDag: null },
+    {
+      id: 'jeugdhulp-de-vlinder',
+      naam: 'Jeugdhulp De Vlinder (synthetisch)',
+      laatsteDag: '2027-02-28',
+      eersteDag: null,
+    },
+    { id: 'jeugdhulp-het-kompas', naam: 'Jeugdhulp Het Kompas (synthetisch)', laatsteDag: null, eersteDag: null },
   ],
 };
 

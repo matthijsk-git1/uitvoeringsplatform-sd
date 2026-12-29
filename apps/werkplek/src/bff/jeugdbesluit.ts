@@ -101,7 +101,17 @@ export const jeugdbesluitVoorbereidenSchema = z
     versie: z.number().int().nonnegative(),
     opgeslagenOp: z.string().nullable(),
     /** Met de laatste dag waarop hulp van deze aanbieder nog kan ingaan, of null. */
-    aanbieders: z.array(z.object({ id: z.string(), naam: z.string(), laatsteDag: z.string().nullable() }).strict()),
+    aanbieders: z.array(
+      z
+        .object({
+          id: z.string(),
+          naam: z.string(),
+          laatsteDag: z.string().nullable(),
+          /** Niet null: het product van deze aanbieder gaat pas op deze dag in. */
+          eersteDag: z.string().nullable(),
+        })
+        .strict(),
+    ),
     ...inhoud,
     /** Alleen voor het bericht aan de aanbieder; de besluitvormer ziet het niet. */
     telefoonOuder: z.string().nullable(),

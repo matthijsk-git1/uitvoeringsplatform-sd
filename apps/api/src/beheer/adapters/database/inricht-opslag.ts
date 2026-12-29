@@ -1,4 +1,5 @@
 import { type Kysely, sql, type Transaction } from 'kysely';
+import { PRODUCTKOLOMMEN, productrijUit } from '../../../berichtenverkeer/adapters/database/productrijen.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
@@ -9,6 +10,7 @@ import type { Inrichtopslag, Inrichttransactie } from '../../application/inricht
 import {
   type GeldendeVerdeelregel,
   KOLOMMEN,
+  type Producttabel,
   type Rij,
   type Stand,
   type Tabel,
@@ -44,19 +46,30 @@ async function geldendeVerdeelregels(trx: Transaction<Schema>): Promise<Geldende
 }
 
 async function stand(trx: Transaction<Schema>): Promise<Stand> {
-  const rijen = {} as Record<Tabel, readonly Rij[]>;
+  const rijen = {} as Record<Exclude<Tabel, Producttabel>, readonly Rij[]>;
   for (const tabel of TABELLEN) {
+    if (tabel === 'voorziening_product' || tabel === 'jeugdproduct') continue;
     rijen[tabel] = await los(trx)
       .selectFrom(tabel)
       .select([...KOLOMMEN[tabel]])
       .execute();
   }
+  const wmo = await trx.selectFrom('voorziening_product').select(PRODUCTKOLOMMEN).execute();
+  const jeugd = await trx.selectFrom('jeugdproduct').select(PRODUCTKOLOMMEN).execute();
   const ondertekeningen = [];
   for (const domein of DOMEINEN) {
     for (const rij of await ondertekeningsrijen(trx, domein)) ondertekeningen.push({ domein, ...rij });
   }
   return {
     rijen,
+    producten: [
+      ...wmo.map((p) => ({ tabel: 'voorziening_product' as const, object: p.voorziening, ...productrijUit(p) })),
+      ...jeugd.map((p) => ({
+        tabel: 'jeugdproduct' as const,
+        object: `${p.voorziening}/${p.aanbieder}`,
+        ...productrijUit(p),
+      })),
+    ],
     verdeelregels: await geldendeVerdeelregels(trx),
     parameters: await leesParameters(trx),
     ondertekeningen,

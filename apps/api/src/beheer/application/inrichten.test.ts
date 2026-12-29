@@ -34,6 +34,7 @@ class Geheugen implements Inrichtopslag {
 }
 const zonderAanbieder = (): Stand => ({
   rijen: { ...rijenUit(BESTAND), aanbieder: [] },
+  producten: [],
   verdeelregels: [],
   parameters: [],
   ondertekeningen: [],

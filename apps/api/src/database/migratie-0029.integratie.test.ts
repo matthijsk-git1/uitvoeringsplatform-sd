@@ -21,6 +21,7 @@ import * as m0072 from './migraties/0072-verzendpoging-zonder-uitkomst.js';
 import * as m0073 from './migraties/0073-jeugdbesluit-terugsturen.js';
 import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import * as m0118 from './migraties/0118-aanbieding-op-aanbod.js';
+import * as m0119 from './migraties/0119-aanbod-met-ingangsdag.js';
 import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
 import type { Schema } from './schema.js';
 
@@ -173,7 +174,11 @@ describe('migratie 0029: aanvraag en beschikking', () => {
         functie: 'teammanager Wmo',
         mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
       });
-      expect(await trx.selectFrom('voorziening').selectAll().orderBy('id').execute()).toEqual([
+      // Alleen de voorzieningen uit de inrichting: wat het beheer in een andere test toevoegde, blijft staan (R-075).
+      const ingericht = ['begeleiding', 'hulp-bij-het-huishouden'];
+      expect(
+        await trx.selectFrom('voorziening').selectAll().where('id', 'in', ingericht).orderBy('id').execute(),
+      ).toEqual([
         { id: 'begeleiding', naam: 'begeleiding' },
         { id: 'hulp-bij-het-huishouden', naam: 'hulp bij het huishouden' },
       ]);
@@ -183,6 +188,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
   it('de instelling is één rij, met de toets altijd of nooit; functie en mandaatbesluit mogen ontbreken (GC-146)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       // Sinds migratie 0117 staan de functie en het mandaatbesluit in `ondertekening`.
+      await m0119.down(trx);
       await m0118.down(trx);
       await m0117.down(trx);
       const fout = async (stap: () => Promise<unknown>) => String(await probeer(trx, stap));
@@ -424,6 +430,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
   it('up mag twee keer en laat de instelling staan; down mag twee keer; daarna weer up (LES-0014)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       // Migratie 0117 verving de functie en het mandaatbesluit die deze migratie neerzet.
+      await m0119.down(trx);
       await m0118.down(trx);
       await m0117.down(trx);
       await sql`update gemeente_instelling set gemeentecode = '0029'`.execute(trx);

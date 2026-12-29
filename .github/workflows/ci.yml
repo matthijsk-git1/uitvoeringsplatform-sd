@@ -310,12 +310,13 @@ jobs:
   # aanvulling 2026-12-21): samen duurden ze 19:56 bij een limiet van 20 minuten.
   # Slaat over op een pull request met alleen documentatie, en op main na de merge ervan: niets in deze job leest
   # docs/.
-  # timeout-minutes: de job duurt naar schatting elf minuten en groeit met elke specificatie.
+  # timeout-minutes: de job duurt 13 tot 17 minuten en groeit met elke specificatie. Op 2026-12-28 brak hij op een trage runner af op 20 minuten
+  # (pull request 650).
   omgeving:
     needs: wijzigingen
     if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.omgeving != 'nee') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

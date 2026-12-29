@@ -2,15 +2,18 @@ import type { Transaction } from 'kysely';
 import { parseControle } from '../../../controle/domain/controle.js';
 import type { Schema } from '../../../database/schema.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
-import type { Beheeropslag, Voorstelrij } from '../../application/poorten.js';
+import { beleidsrijen, type Beleidswens } from '../../../inkomen/domain/beleid.js';
+import { voegParametersToe } from '../../../inkomen/adapters/database/parameters.js';
+import type { Beheeropslag, NieuwVoorstel, Voorstelrij } from '../../application/poorten.js';
 import {
   SOORTEN_VOORSTEL,
   type SoortVoorstel,
   UITKOMSTEN_VOORSTEL,
   type UitkomstVoorstel,
+  type Voorstel,
 } from '../../domain/voorstel.js';
 
-// De voorstellen (R-079, migratie 0123), als teambeheer_<gemeente>. Wie het doet en wanneer, vult de database in uit de sessie; de triggers schrijven de
+// De voorstellen (R-079 en R-080, migraties 0123 en 0124), als teambeheer_<gemeente>. Wie het doet en wanneer, vult de database in uit de sessie; de triggers schrijven de
 // auditregels. Deze rol wijzigt en verwijdert niets.
 
 function soortUit(waarde: string): SoortVoorstel {
@@ -40,6 +43,14 @@ const alleVoorstellen = (trx: Transaction<Schema>) =>
       'v.versie',
       'v.actor',
       'v.vastgelegd_op',
+      'v.geldt_tot_en_met',
+      'v.bron',
+      'v.vrijgesteld_percentage',
+      'v.draagkrachtpercentage',
+      'v.draagkrachtperiode',
+      'v.drempelbedrag_toepassen',
+      'v.eigen_drempelbedrag',
+      'v.aanvraagtermijn',
       'm.weergavenaam',
       'a.uitkomst',
       'a.reden',
@@ -51,17 +62,64 @@ const alleVoorstellen = (trx: Transaction<Schema>) =>
 
 type Rij = Awaited<ReturnType<ReturnType<typeof alleVoorstellen>['execute']>>[number];
 
-const voorstelUit = (r: Rij): Voorstelrij => ({
-  voorstel: {
+/** Null als de rij over een controle gaat. Een check in de database houdt de twee uit elkaar. */
+function beleidUit(r: Rij): Beleidswens | null {
+  if (
+    r.geldt_tot_en_met === null ||
+    r.bron === null ||
+    r.vrijgesteld_percentage === null ||
+    r.draagkrachtpercentage === null ||
+    r.draagkrachtperiode === null ||
+    r.drempelbedrag_toepassen === null
+  ) {
+    return null;
+  }
+  return {
+    vrijgesteldPercentage: r.vrijgesteld_percentage,
+    draagkrachtpercentage: r.draagkrachtpercentage,
+    draagkrachtperiode: r.draagkrachtperiode,
+    drempelbedragToepassen: r.drempelbedrag_toepassen,
+    eigenDrempelbedrag: r.eigen_drempelbedrag,
+    aanvraagtermijn: r.aanvraagtermijn,
+    bron: r.bron,
+    ingangsdag: kalenderdatum(r.geldt_van),
+    laatsteDag: kalenderdatum(r.geldt_tot_en_met),
+  };
+}
+
+function inhoudUit(r: Rij): Voorstel {
+  const gegevens = {
     nummer: Number(r.id),
-    controle: parseControle(r.controle),
-    soort: soortUit(r.soort),
     ingangsdag: kalenderdatum(r.geldt_van),
     waarom: r.waarom,
     versie: Number(r.versie),
     door: r.actor,
     afhandeling: r.uitkomst === null ? null : uitkomstUit(r.uitkomst),
-  },
+  };
+  const beleid = beleidUit(r);
+  if (beleid !== null) return { ...gegevens, soort: 'beleid', beleid };
+  if (r.controle === null) throw new Error(`Voorstel ${r.id} gaat nergens over`);
+  return { ...gegevens, soort: soortUit(r.soort), controle: parseControle(r.controle) };
+}
+
+const kolommenVan = (v: NieuwVoorstel) =>
+  v.soort === 'beleid'
+    ? {
+        soort: v.soort,
+        geldt_van: v.beleid.ingangsdag,
+        geldt_tot_en_met: v.beleid.laatsteDag,
+        bron: v.beleid.bron,
+        vrijgesteld_percentage: v.beleid.vrijgesteldPercentage,
+        draagkrachtpercentage: v.beleid.draagkrachtpercentage,
+        draagkrachtperiode: v.beleid.draagkrachtperiode,
+        drempelbedrag_toepassen: v.beleid.drempelbedragToepassen,
+        eigen_drempelbedrag: v.beleid.eigenDrempelbedrag,
+        aanvraagtermijn: v.beleid.aanvraagtermijn,
+      }
+    : { soort: v.soort, controle: v.controle, geldt_van: v.ingangsdag };
+
+const voorstelUit = (r: Rij): Voorstelrij => ({
+  voorstel: inhoudUit(r),
   tijdstip: r.vastgelegd_op,
   door: { id: r.actor, naam: r.weergavenaam },
   afgehandeld:
@@ -102,24 +160,34 @@ export function voorstelopslag(
       .execute();
   return {
     voorstellen: async (hoogstens) => (await alleVoorstellen(trx).limit(hoogstens).execute()).map(voorstelUit),
-    laatsteVoorstel: (controle) => eerste(alleVoorstellen(trx).where('v.controle', '=', controle)),
+    laatsteVoorstel: (onderwerp) =>
+      eerste(
+        onderwerp === 'beleid'
+          ? alleVoorstellen(trx).where('v.soort', '=', 'beleid')
+          : alleVoorstellen(trx).where('v.controle', '=', onderwerp),
+      ),
     voorstel: (nummer) => eerste(alleVoorstellen(trx).where('v.id', '=', String(nummer))),
-    doeVoorstel: ({ controle, soort, ingangsdag, waarom, versie }) =>
+    doeVoorstel: (v) =>
       alsInrichting(() =>
-        trx.insertInto('voorstel').values({ controle, soort, geldt_van: ingangsdag, waarom, versie }).execute(),
+        trx
+          .insertInto('voorstel')
+          .values({ ...kolommenVan(v), waarom: v.waarom, versie: v.versie })
+          .execute(),
       ),
     trekVoorstelIn: (nummer) => alsInrichting(() => handelAf(nummer, 'ingetrokken')),
     wijsVoorstelAf: (nummer, reden) => alsGoedkeuring(() => handelAf(nummer, 'afgewezen', reden)),
-    keurVoorstelGoed: ({ nummer, controle, soort, ingangsdag }) =>
+    keurVoorstelGoed: (v) =>
       alsGoedkeuring(async () => {
-        await handelAf(nummer, 'goedgekeurd');
+        const voorstel = String(v.nummer);
+        await handelAf(v.nummer, 'goedgekeurd');
+        if (v.soort === 'beleid') return voegParametersToe(trx, beleidsrijen(v.beleid), voorstel);
         await trx
           .insertInto('controle')
           .values({
-            controle,
-            geldt_van: ingangsdag,
-            aan: soort === 'uitzetten' ? false : null,
-            voorstel: String(nummer),
+            controle: v.controle,
+            geldt_van: v.ingangsdag,
+            aan: v.soort === 'uitzetten' ? false : null,
+            voorstel,
           })
           .execute();
       }),

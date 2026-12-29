@@ -171,14 +171,25 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
   R-079)
 - `POST /beheer/inrichting/controles/:controle/voorstellen/gevolgen` (`soort` en `ingangsdag`, zonder iets vast te leggen; `vervalt`: hoeveel aangeboden besluiten er hoogstens
   vervallen, `eenPersoon`: of één persoon dan alleen een besluit van de Wmo voorbereidt en vaststelt, en `weerAan`: de dag waarop de controle al weer aangaat, of null; R-079)
-- `POST /beheer/voorstellen/:nummer/intrekken` (leeg object; ook een voorstel van een collega; 404 onbekend; 422 `al afgehandeld`; R-079)
+- `POST /beheer/voorstellen/:nummer/intrekken` (leeg object; ook een voorstel van een collega; 404 onbekend, of een voorstel over het beleid; 422 `al afgehandeld`; R-079)
+- `GET /beheer/inrichting/beleid` (het beleid voor bijzondere bijstand: `beleid`, null als de gemeente Inkomen niet gebruikt, en anders met `perioden` (elk `vanaf`, `totEnMet` en
+  `beleid` of null: `vrijgesteldPercentage` en `draagkrachtpercentage` in honderdste procenten, `draagkrachtperiode` in maanden, `drempelbedragToepassen`, `eigenDrempelbedrag` in
+  centen of null, `aanvraagtermijn` in maanden of null, en `bronnen`), `landelijkDrempelbedrag`, `versie`, `voorstel` (het laatste, of null), `wijzigingen`: hoogstens twintig, de
+  laatste eerst, en `meer`; doel `inrichting beheren`; auditregels `raadplegen` en `geschiedenis raadplegen`; R-080, ADR-0052)
+- `POST /beheer/inrichting/beleid/voorstellen` (`beleid`: dezelfde zes gegevens met `bron`, `ingangsdag` en `laatsteDag`; `waarom` en `versie`; 201 met het beleid en het voorstel; 409
+  `intussen gewijzigd`; 422 `periode ongeldig`, `dag in het verleden`, `beleid ongeldig`, `bron ongeldig`, `eigen drempelbedrag te hoog`, `niets veranderd`, `reden ongeldig`,
+  `al een voorstel` of `domein staat uit`; auditregel `voorstellen`; R-080)
+- `POST /beheer/inrichting/beleid/voorstellen/gevolgen` (het beleid, zonder iets vast te leggen; `nu`: wat er zonder het voorstel op de ingangsdag geldt, en `daarna`: wat er na de
+  laatste dag geldt, met `vanaf`; dezelfde 422 over het beleid; auditregel `raadplegen`; R-080)
+- `POST /beheer/inrichting/beleid/voorstellen/:nummer/intrekken` (leeg object; ook een voorstel van een collega; 404 onbekend, of een voorstel over een controle; 422
+  `al afgehandeld`; R-080)
 
-Goedkeuren (R-079, ADR-0052): rol `goedkeurder`, doel `inrichting goedkeuren`. Deze drie routes geven een beheerder zonder die rol 403.
+Goedkeuren (R-079 en R-080, ADR-0052): rol `goedkeurder`, doel `inrichting goedkeuren`. Deze drie routes geven een beheerder zonder die rol 403.
 
 - `GET /beheer/voorstellen` (`open`: elk met het voorstel (`nummer`, `controle`, `soort`, `ingangsdag`, `waarom`, `door`, `tijdstip`, `status`, `afgehandeld`), `aan`,
-  `gepland`, `gevolgen` en `eigen`; `eerder`: hoogstens twintig, de laatste eerst, en `meer`; een auditregel `raadplegen` op de lijst en op elk open voorstel)
+  `gepland`, `gevolgen` en `eigen`; is `soort` `beleid`, dan staat er `beleid` in plaats van `controle`, zonder `aan` en `gepland`, en heeft `gevolgen` `nu` en `daarna`; `eerder`: hoogstens twintig, de laatste eerst, en `meer`; een auditregel `raadplegen` op de lijst en op elk open voorstel)
 - `POST /beheer/voorstellen/:nummer/goedkeuren` (leeg object: wat er gebeurt, staat in het voorstel; 404 onbekend; 409 `intussen gewijzigd`; 422 `eigen voorstel`,
-  `al afgehandeld` of `voorstel verlopen`)
+  `al afgehandeld`, `voorstel verlopen` of, bij beleid, `eigen drempelbedrag te hoog`)
 - `POST /beheer/voorstellen/:nummer/afwijzen` (`reden`; 404 onbekend; 422 `reden ongeldig`, `eigen voorstel` of `al afgehandeld`)
 
 Zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404, een verouderde versie 409 en een fout in de inhoud 422 met `reden`, alle drie

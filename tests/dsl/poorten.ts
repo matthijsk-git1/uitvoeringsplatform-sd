@@ -435,6 +435,8 @@ export interface BesluitVoorDeToets {
 
 /** De controles die een scenario aanzet (R-078) of voorstelt uit te zetten (R-079). */
 export type Controlewoord = 'toets' | 'alleen-voor-jezelf';
+/** Waar een voorstel over gaat: een controle (R-079), of het hele beleid voor bijzondere bijstand (R-080). */
+export type Voorstelonderwerp = Controlewoord | 'beleid';
 
 /** Wat de beheerder over het laatste voorstel ziet; de reden alleen bij afwijzen (R-079). */
 export interface VoorstelVoorDeBeheerder {
@@ -572,12 +574,16 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract zetControleAan(controle: Controlewoord, overDagen: number): Promise<UitkomstBeheer>;
   /** Als beheerder: voorstellen om deze controle over zoveel dagen uit te zetten (R-079). */
   abstract stelUitzettenVoor(controle: Controlewoord, overDagen: number, waarom: string): Promise<UitkomstBeheer>;
-  abstract laatsteVoorstel(controle: Controlewoord): Promise<VoorstelVoorDeBeheerder | null>;
-  abstract trekVoorstelIn(controle: Controlewoord): Promise<UitkomstBeheer>;
-  /** Als goedkeurder: wat er over deze controle op een oordeel wacht, of null. */
-  abstract openVoorstel(controle: Controlewoord): Promise<OpenVoorstel | null>;
-  abstract keurVoorstelGoed(controle: Controlewoord): Promise<UitkomstBeheer>;
-  abstract wijsVoorstelAf(controle: Controlewoord, reden: string): Promise<UitkomstBeheer>;
+  /** Als beheerder: nieuw beleid voor bijzondere bijstand voorstellen met deze draagkracht in procenten, voor één maand (R-080). */
+  abstract stelBeleidVoor(draagkracht: number, overMaanden: number, waarom: string): Promise<UitkomstBeheer>;
+  /** De draagkracht in procenten die voor die maand is vastgelegd, of null als er geen beleid is. */
+  abstract draagkrachtInHetBeleid(overMaanden: number): Promise<number | null>;
+  abstract laatsteVoorstel(onderwerp: Voorstelonderwerp): Promise<VoorstelVoorDeBeheerder | null>;
+  abstract trekVoorstelIn(onderwerp: Voorstelonderwerp): Promise<UitkomstBeheer>;
+  /** Als goedkeurder: wat er hierover op een oordeel wacht, of null. */
+  abstract openVoorstel(onderwerp: Voorstelonderwerp): Promise<OpenVoorstel | null>;
+  abstract keurVoorstelGoed(onderwerp: Voorstelonderwerp): Promise<UitkomstBeheer>;
+  abstract wijsVoorstelAf(onderwerp: Voorstelonderwerp, reden: string): Promise<UitkomstBeheer>;
   /** Als teamleider: hoe dit eigen team vandaag verdeelt. */
   abstract verdelingVanEigenTeam(team: string): Promise<Verdeelwoord>;
   /** Een team aanmaken; het ID maakt het systeem (BH1). Een lege naam is "zonder naam". */

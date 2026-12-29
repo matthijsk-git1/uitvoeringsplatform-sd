@@ -1,91 +1,18 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
 import { type FormEvent, useId, useState } from 'react';
-import { type Controlestand, kijkVoorstelNa, stelVoor, trekVoorstelIn } from './bff/controles';
-import type { Voorstel, Voorstelgevolgen, Voorstelwens } from './bff/voorstellen';
-import { foutBijVeld, type Handelprops, wie } from './beheerhandeling';
+import { type Controlestand, kijkVoorstelNa, stelVoor } from './bff/controles';
+import type { Voorstelgevolgen, Voorstelwens } from './bff/voorstellen';
+import { foutBijVeld, type Handelprops } from './beheerhandeling';
 import { CONTROLE } from './controlewoorden';
 import { useFocusNa } from './focus-na';
 import { Datumveld, GEEN_DAG, GEEN_REDEN, Redenveld } from './Invoervelden';
-import { datum, tijdstip } from './opmaak';
-import { gevolgzinnen, STATUSWOORD, watWilHet } from './voorstelwoorden';
+import { datum } from './opmaak';
+import { gevolgzinnen, watWilHet } from './voorstelwoorden';
 
 // Voorstellen om een controle losser te maken (R-079, ADR-0052), in de kaart van een controle op `/beheer/inrichting/controles`. Er verandert pas iets als
 // een goedkeurder het goedkeurt. Weigeringen staan bij de kaart (`plek`), want het formulier kan intussen weg zijn.
-
-/** Wat er nu op goedkeuring wacht, of wat er met het laatste voorstel gebeurde. */
-export function Voorstelstand({
-  voorstel,
-  plek,
-  bezig,
-  voerUit,
-}: { voorstel: Voorstel; plek: string } & Pick<Handelprops, 'bezig' | 'voerUit'>) {
-  const [gevraagd, zetGevraagd] = useState(false);
-  const focusNa = useFocusNa();
-  const { titel } = CONTROLE[voorstel.controle];
-  const knop = `${plek}-voorstel-intrekken`;
-  const { afgehandeld } = voorstel;
-
-  async function trekIn() {
-    await voerUit(() => trekVoorstelIn(voorstel.nummer), `Het voorstel voor “${titel}” is ingetrokken.`, {
-      plek,
-      vormfout: 'Vernieuw de pagina.',
-    });
-    zetGevraagd(false);
-  }
-
-  return (
-    <>
-      <Paragraph>
-        <strong>{voorstel.status === 'open' ? 'Voorstel' : 'Laatste voorstel'}:</strong>{' '}
-        {watWilHet(voorstel).toLowerCase()}. {STATUSWOORD[voorstel.status]}
-        {afgehandeld && (
-          <>
-            {' '}
-            door {wie(afgehandeld.door)} op {tijdstip(afgehandeld.tijdstip)}
-          </>
-        )}
-        .
-        {afgehandeld?.reden != null && (
-          <>
-            <br />
-            Reden: {afgehandeld.reden}
-          </>
-        )}
-        <br />
-        Voorgesteld door {wie(voorstel.door)} op {tijdstip(voorstel.tijdstip)}: {voorstel.waarom}
-      </Paragraph>
-      {voorstel.status === 'open' && !gevraagd && (
-        <Button
-          id={knop}
-          purpose="secondary"
-          disabled={bezig}
-          aria-label={`Voorstel intrekken: ${titel}`}
-          onClick={bezig ? undefined : () => zetGevraagd(true)}
-        >
-          Voorstel intrekken
-        </Button>
-      )}
-      {voorstel.status === 'open' && gevraagd && (
-        <Bevestiging
-          kop={`Voorstel voor ${titel} intrekken?`}
-          niveau={3}
-          ja="Ja, intrekken"
-          bezig={bezig}
-          onJa={() => void trekIn()}
-          onAnnuleren={() => {
-            zetGevraagd(false);
-            focusNa(knop);
-          }}
-        >
-          Er verandert dan niets aan de controle. Je kunt later een nieuw voorstel doen.
-        </Bevestiging>
-      )}
-    </>
-  );
-}
 
 /** Het formulier voor een voorstel. Bij intrekken staat de dag vast. */
 export function Voorstelformulier({

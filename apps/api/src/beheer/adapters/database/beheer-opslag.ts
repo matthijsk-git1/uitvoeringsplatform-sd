@@ -5,6 +5,7 @@ import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { wmoOpenWerk } from '../../../wmo-melding/adapters/database/open-werk.js';
+import { leesParameters } from '../../../inkomen/adapters/database/parameters.js';
 import { inkomenOpenWerk } from '../../../inkomen/adapters/database/open-werk.js';
 import { jeugdOpenWerk } from '../../../jeugd/adapters/database/open-werk.js';
 import type { Doel } from '../../../autorisatie/domain/doel.js';
@@ -391,6 +392,34 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
       alsInrichting(() => trx.insertInto('controle').values({ controle, geldt_van: geldtVan, aan: true }).execute()),
     trekControleIn: (controle, geldtVan) =>
       alsInrichting(() => trx.insertInto('controle').values({ controle, geldt_van: geldtVan, aan: null }).execute()),
+    vergrendelBeleid: async () => {
+      await sql`select pg_advisory_xact_lock(hashtextextended('beleid', 0))`.execute(trx);
+    },
+    parameters: () => leesParameters(trx),
+    // Alleen de view van migratie 0124: één regel per vastlegging.
+    beleidswijzigingen: async (hoogstens) => {
+      const rijen = await trx
+        .selectFrom('beleid_wijziging as w')
+        .leftJoin('medewerker as m', 'm.id', 'w.actor')
+        .leftJoin('voorstel as v', 'v.id', 'w.voorstel')
+        .leftJoin('medewerker as n', 'n.id', 'v.actor')
+        .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.geldt_van', 'w.geldt_tot_en_met', 'w.bron'])
+        .select(['m.weergavenaam', 'v.actor as voorgesteld_door', 'v.waarom', 'n.weergavenaam as naam_voorgesteld'])
+        .orderBy('w.id', 'desc')
+        .limit(hoogstens)
+        .execute();
+      return rijen.map((r) => ({
+        tijdstip: r.tijdstip,
+        door: r.actortype === 'medewerker' ? { id: r.actor, naam: r.weergavenaam } : null,
+        ingangsdag: kalenderdatum(r.geldt_van),
+        laatsteDag: kalenderdatum(r.geldt_tot_en_met),
+        bron: r.bron,
+        voorstel:
+          r.voorgesteld_door === null || r.waarom === null
+            ? null
+            : { door: { id: r.voorgesteld_door, naam: r.naam_voorgesteld }, waarom: r.waarom },
+      }));
+    },
     ...voorstelopslag(trx, alsInrichting, metDoel('inrichting goedkeuren')),
     ...aanbod,
     legAanbodVast: (vastleggingen) => alsInrichting(() => aanbod.legAanbodVast(vastleggingen)),

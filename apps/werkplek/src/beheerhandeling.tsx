@@ -79,10 +79,16 @@ export const WOORDEN_BIJ_REDEN: Record<string, string> = {
   'reden ongeldig': 'Vul een reden in van 1 tot 1000 tekens.',
   'goedkeuring nodig': 'Dit kan alleen als een goedkeurder het goedkeurt. Doe een voorstel.',
   'geen goedkeuring nodig': 'Hier is geen goedkeuring voor nodig: dit kun je zelf intrekken.',
-  'al een voorstel': 'Er staat al een voorstel open voor deze controle. Op deze pagina staat het nu.',
+  'al een voorstel': 'Er staat al een voorstel open. Op deze pagina staat het nu.',
   'al afgehandeld': 'Een collega handelde dit voorstel intussen af. Op deze pagina staat nu wat ermee gebeurde.',
   'eigen voorstel': 'Je deed dit voorstel zelf. Een andere goedkeurder beoordeelt het.',
   'voorstel verlopen': 'De ingangsdag van dit voorstel is voorbij. Er is een nieuw voorstel nodig.',
+  'periode ongeldig':
+    'Nieuw beleid begint op de eerste dag van een maand en eindigt op de laatste dag van een maand, hoogstens vijf jaar later.',
+  'beleid ongeldig':
+    'Een waarde kan niet: de draagkracht is hoogstens 100%, het vrijgestelde inkomen hoogstens 1.000%, en een aantal maanden ligt tussen 1 en 60.',
+  'bron ongeldig': 'Vul een bron in van 1 tot 500 tekens.',
+  'eigen drempelbedrag te hoog': 'Een eigen drempelbedrag mag niet hoger zijn dan het landelijke.',
   'aanbieder gestopt': 'Deze aanbieder is op die dag al gestopt. Kies een andere aanbieder of een eerdere dag.',
 };
 
@@ -104,8 +110,19 @@ export const VORMFOUT = 'vormfout';
 /** Iemand bij een wijziging: de naam van nu, of het ID van het account als die er niet is. */
 export const wie = ({ id, naam }: { id: string; naam: string | null }): ReactNode => naam ?? <code>{id}</code>;
 /** Wie een wijziging deed, of null als het buiten de werkplek om gebeurde. */
-export const doorWie = (door: { id: string; naam: string | null } | null): ReactNode =>
+type Door = { id: string; naam: string | null } | null;
+export const doorWie = (door: Door): ReactNode =>
   door === null ? 'Technisch beheer, buiten de werkplek om' : wie(door);
+
+/** Met een voorstel zijn het er twee: wie het goedkeurde en wie het voorstelde (R-079 en R-080). */
+export const Wie = ({ door, voorstel }: { door: Door; voorstel: { door: NonNullable<Door> } | null }) =>
+  voorstel === null ? (
+    doorWie(door)
+  ) : (
+    <>
+      {doorWie(door)}, op voorstel van {doorWie(voorstel.door)}
+    </>
+  );
 
 export const naamVan = (naam: string | null): string => naam ?? '(geen naam)';
 

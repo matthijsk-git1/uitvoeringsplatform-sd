@@ -1,16 +1,19 @@
 import { Given, Then, When } from '@cucumber/cucumber';
-import { contain, Ensure, equals } from '@serenity-js/assertions';
+import { contain, Ensure, equals, not } from '@serenity-js/assertions';
 import { actorCalled } from '@serenity-js/core';
 import { RedenVanDeWeigering, ZorgDatHijBekendIs } from '../dsl/beheer.ts';
 import { MerkDeAudittrail, NieuweAuditregelsVan } from '../dsl/contactmoment.ts';
 import {
+  DeDraagkrachtInHetBeleid,
   DeRedenVanHetVoorstel,
   HetVoorstelOpDeLijst,
   HetVoorstelVolgensDeBeheerder,
   KeurHetVoorstelGoed,
   ProbeerHetVoorstelGoedTeKeuren,
+  StelNieuwBeleidVoor,
   StelVoorOmUitTeZetten,
   TrekHetVoorstelIn,
+  WaaroverHetVoorstelGaat,
   WijsHetVoorstelAf,
 } from '../dsl/goedkeuren.ts';
 import { OfDeControleAanStaat } from '../dsl/inrichting.ts';
@@ -19,7 +22,7 @@ import { LegVast } from '../dsl/werkvoorraad.ts';
 import { bekend, laatste } from './gedeeld.ts';
 import { TESTBEHEER } from './serenity.ts';
 
-// Stappen voor inrichting-goedkeuren.feature (R-079). Alleen de DSL; geen HTTP of database.
+// Stappen voor inrichting-goedkeuren.feature (R-079 en R-080). Alleen de DSL; geen HTTP of database.
 
 const werktVoor = (wie: string, gemeente: string) => actorCalled(TESTBEHEER).attemptsTo(LegVast(wie, gemeente));
 Given('goedkeurder {string} werkt voor gemeente {string}', werktVoor);
@@ -43,6 +46,14 @@ Given(
   stelVoor('alleen-voor-jezelf'),
 );
 
+Given(
+  '{string} heeft voorgesteld om de draagkracht voor bijzondere bijstand over {int} maanden op {int}% te zetten',
+  async (beheerder: string, overMaanden: number, draagkracht: number) => {
+    await actorCalled(TESTBEHEER).attemptsTo(ZorgDatHijBekendIs(beheerder));
+    await actorCalled(beheerder).attemptsTo(StelNieuwBeleidVoor(draagkracht, overMaanden));
+  },
+);
+
 When('{string} het voorstel intrekt', (beheerder: string) => actorCalled(beheerder).attemptsTo(TrekHetVoorstelIn()));
 
 When('{string} het voorstel goedkeurt', async (goedkeurder: string) => {
@@ -64,13 +75,37 @@ When('{string} probeert het eigen voorstel goed te keuren', async (wie: string) 
 
 Then('ziet {string} het voorstel van {string}, met de reden', async (goedkeurder: string, beheerder: string) => {
   const waarom = await actorCalled(goedkeurder).answer(DeRedenVanHetVoorstel());
+  const onderwerp = await actorCalled(goedkeurder).answer(WaaroverHetVoorstelGaat());
   await actorCalled(goedkeurder).attemptsTo(
-    Ensure.that(HetVoorstelOpDeLijst('toets'), equals<OpenVoorstel | null>({ door: beheerder, waarom })),
+    Ensure.that(HetVoorstelOpDeLijst(onderwerp), equals<OpenVoorstel | null>({ door: beheerder, waarom })),
   );
 });
 
 Then('ziet {string} dat er geen voorstel over de toets bij de Wmo wacht', (goedkeurder: string) =>
   actorCalled(goedkeurder).attemptsTo(Ensure.that(HetVoorstelOpDeLijst('toets'), equals<OpenVoorstel | null>(null))),
+);
+
+Then('ziet {string} dat er geen voorstel over bijzondere bijstand wacht', (goedkeurder: string) =>
+  actorCalled(goedkeurder).attemptsTo(Ensure.that(HetVoorstelOpDeLijst('beleid'), equals<OpenVoorstel | null>(null))),
+);
+
+/** Goedgekeurd beleid blijft staan (LES-0011): het scenario dat niets goedkeurt, noemt daarom een percentage dat geen ander scenario gebruikt. */
+const zietDeDraagkracht = (beheerder: string, overMaanden: number, verwacht: number, wel: boolean) =>
+  actorCalled(beheerder).attemptsTo(
+    Ensure.that(
+      DeDraagkrachtInHetBeleid(overMaanden),
+      wel ? equals<number | null>(verwacht) : not(equals<number | null>(verwacht)),
+    ),
+  );
+Then(
+  'ziet {string} dat de draagkracht over {int} maanden {int}% is',
+  (beheerder: string, overMaanden: number, draagkracht: number) =>
+    zietDeDraagkracht(beheerder, overMaanden, draagkracht, true),
+);
+Then(
+  'ziet {string} dat de draagkracht over {int} maanden geen {int}% wordt',
+  (beheerder: string, overMaanden: number, draagkracht: number) =>
+    zietDeDraagkracht(beheerder, overMaanden, draagkracht, false),
 );
 
 const zietVoorstel = (beheerder: string, verwacht: VoorstelVoorDeBeheerder) =>

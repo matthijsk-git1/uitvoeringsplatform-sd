@@ -3,6 +3,7 @@ import { geldendOp as productOp, periodenUit, type Productrij } from '../../beri
 import {
   blijftGelden,
   invoerfouten,
+  laatsteOver,
   nieuweRijen,
   type Parameterinvoer,
   teHoogDrempelbedrag,
@@ -413,7 +414,7 @@ const parametertoevoeging = (p: Parameterinvoer): Wijziging =>
   });
 
 /** Wat niet kan, omdat er al iets staat dat nooit verandert, niet weggaat of dezelfde naam heeft. */
-function botsingen(stand: Stand, bestand: Inrichtingsbestand): string[] {
+function botsingen(stand: Stand, bestand: Inrichtingsbestand, uitgangspunt: Uitgangspunt): string[] {
   const uit: string[] = [];
   for (const t of bestand.teams) {
     const nu = stand.rijen.team.find((r) => r.id === t.id);
@@ -443,7 +444,9 @@ function botsingen(stand: Stand, bestand: Inrichtingsbestand): string[] {
       );
     }
   }
-  for (const p of teHoogDrempelbedrag(stand.parameters, bestand.instelling.inkomen?.beleid ?? [])) {
+  // Beleid dat het bestand niet invult, houdt de rest niet tegen.
+  const beleid = vultBeleid(stand, uitgangspunt) ? (bestand.instelling.inkomen?.beleid ?? []) : [];
+  for (const p of teHoogDrempelbedrag(stand.parameters, beleid)) {
     uit.push(`eigen drempelbedrag vanaf ${p.geldtVan}: hoger dan het landelijke bedrag van die periode`);
   }
   return uit;
@@ -683,12 +686,39 @@ function signaalgrensverschil(
   return { wijzigingen, ongewijzigd, blijft, vanDeGemeente };
 }
 
+const beleidVan = ({ parameters }: Stand) => parameters.filter((p) => PARAMETERS[p.naam].niveau === 'gemeente');
+const vultBeleid = (stand: Stand, { ookVanDeGemeente }: Uitgangspunt): boolean =>
+  ookVanDeGemeente || beleidVan(stand).length === 0;
+
+/** R-080: het bestand vult het beleid van een nieuwe gemeente. Staat er al beleid, dan wijzigt de gemeente dat met een voorstel, ook voor een later jaar. */
+function beleidsverschil(stand: Stand, bestand: Inrichtingsbestand, uitgangspunt: Uitgangspunt): Deel {
+  const gewenst = bestand.instelling.inkomen?.beleid ?? [];
+  const eigen = beleidVan(stand);
+  const anders = nieuweRijen(eigen, gewenst);
+  const vult = vultBeleid(stand, uitgangspunt);
+  const alsRij = (p: Parameterinvoer | undefined): Rij =>
+    p === undefined ? {} : { waarde: p.waarde, geldt_van: p.geldtVan, geldt_tot_en_met: p.geldtTotEnMet, bron: p.bron };
+  return {
+    wijzigingen: vult ? anders.map(parametertoevoeging) : [],
+    ongewijzigd: gewenst.length - anders.length,
+    blijft: blijftGelden(eigen, gewenst).map((p) => ({ tabel: 'parameter', object: `${p.naam}/${p.geldtVan}` })),
+    vanDeGemeente: vult
+      ? []
+      : anders.map((p) => ({
+          tabel: 'parameter',
+          object: `${p.naam}/${p.geldtVan}`,
+          nu: alsRij(laatsteOver(eigen, p)),
+          bestand: alsRij(p),
+        })),
+  };
+}
+
 /** Wat er zou veranderen als dit bestand wordt uitgevoerd. */
 export function vergelijk(stand: Stand, bestand: Inrichtingsbestand, uitgangspunt: Uitgangspunt): Verschil {
   const wijzigingen: Wijziging[] = [];
   const blijft: { tabel: string; object: string }[] = [];
   const vanDeGemeente: Afwijking[] = [];
-  const fouten = botsingen(stand, bestand);
+  const fouten = botsingen(stand, bestand, uitgangspunt);
   let ongewijzigd = 0;
   const gewenst = rijenUit(bestand);
   for (const tabel of TABELLEN) {
@@ -706,13 +736,8 @@ export function vergelijk(stand: Stand, bestand: Inrichtingsbestand, uitgangspun
   blijft.push(...verdeling.blijft);
   vanDeGemeente.push(...verdeling.vanDeGemeente);
   ongewijzigd += verdeling.ongewijzigd;
-  const beleid = bestand.instelling.inkomen?.beleid ?? [];
-  const nieuwBeleid = nieuweRijen(stand.parameters, beleid);
-  wijzigingen.push(...nieuwBeleid.map(parametertoevoeging));
-  ongewijzigd += beleid.length - nieuwBeleid.length;
-  const eigen = stand.parameters.filter((p) => PARAMETERS[p.naam].niveau === 'gemeente');
-  for (const p of blijftGelden(eigen, beleid)) blijft.push({ tabel: 'parameter', object: `${p.naam}/${p.geldtVan}` });
   const overig = [
+    beleidsverschil(stand, bestand, uitgangspunt),
     controleverschil(stand, bestand, uitgangspunt),
     signaalgrensverschil(stand, bestand, uitgangspunt),
     ondertekeningsverschil(stand, bestand, uitgangspunt),

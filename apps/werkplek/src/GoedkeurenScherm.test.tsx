@@ -6,11 +6,12 @@ import { gebruikNepBff, ok } from './test/nep-bff';
 import { beheerder, beheerderEnGoedkeurder, goedkeurder } from './voorbeelden/ik';
 import { geenVoorstellen, voorstellen } from './voorbeelden/voorstellen';
 
-// Voorstellen beoordelen op `/beheer/goedkeuren` (R-079, ADR-0052). De API toetst alles; het scherm toont wat er is voorgesteld, met de gevolgen, en
+// Voorstellen beoordelen op `/beheer/goedkeuren` (R-079 en R-080, ADR-0052). De API toetst alles; het scherm toont wat er is voorgesteld, met de gevolgen, en
 // stuurt alleen het nummer en bij afwijzen de reden.
 
 const bff = gebruikNepBff();
 const PAD = '/api/beheer/voorstellen';
+const BELEID = 'Beleid bijzondere bijstand: nieuw beleid vanaf 1 maart 2027 tot en met 31 december 2027';
 const TITEL = 'Toets bij de Wmo: uitzetten vanaf 4 januari 2027';
 
 const open = (pad = '/beheer/goedkeuren') => {
@@ -60,6 +61,40 @@ describe('de voorstellen', () => {
     expect(tekst).toContain('één persoon kan dan in zijn eentje een besluit van de Wmo voorbereiden en vaststellen');
   });
 
+  it('nieuw beleid voor bijzondere bijstand: oud naast nieuw, met wat er anders wordt en wat er daarna geldt (R-080)', async () => {
+    open();
+    const van = within(await kaart(BELEID));
+    const rijen = (naam: string) =>
+      within(van.getByRole('table', { name: `${naam}: ${BELEID}` }))
+        .getAllByRole('row')
+        .slice(1)
+        .map((r) => within(r).getAllByRole('cell').map(celtekst));
+    expect(rijen('Oud en nieuw')).toEqual([
+      ['Vrijgesteld inkomen', '100% van de norm', '110% van de norm', 'Ja'],
+      ['Draagkracht', '35% van het inkomen daarboven', '25,5% van het inkomen daarboven', 'Ja'],
+      ['Draagkrachtperiode', '12 maanden', '12 maanden', 'Nee'],
+      ['Drempelbedrag', 'Het landelijke bedrag', '€\u00a0100,00, eigen bedrag', 'Ja'],
+      ['Aanvraagtermijn', '3 maanden', 'Geen', 'Ja'],
+      [
+        'Bron',
+        'Beleidsregels bijzondere bijstand 2027 (synthetisch)',
+        'Beleidsregels bijzondere bijstand maart 2027 (synthetisch)',
+        'Ja',
+      ],
+    ]);
+    expect(rijen('Voorstel')).toEqual([
+      ['Geldt', 'vanaf 1 maart 2027 tot en met 31 december 2027'],
+      ['Waarom', 'Het college stelde de nieuwe beleidsregels vast.'],
+      ['Voorgesteld door', 'Bram Synthetisch op 15 februari 2027 om 14:20'],
+    ]);
+    expect((await kaart(BELEID)).textContent).toContain('Let op: vanaf 1 januari 2028 is er geen beleid.');
+    bff.routes[`POST ${PAD}/9/goedkeuren`] = ok({});
+    klik(`Goedkeuren: ${BELEID}`);
+    klik('Ja, goedkeuren');
+    expect(await screen.findByText(`Goedgekeurd: ${BELEID}.`)).toBeTruthy();
+    expect(posts()).toEqual([[`${PAD}/9/goedkeuren`, {}]]);
+  });
+
   it('een eigen voorstel heeft geen knoppen', async () => {
     open();
     const eigen = await kaart('Alleen voor jezelf melden: niet meer aanzetten op 1 februari 2027');
@@ -80,6 +115,7 @@ describe('de voorstellen', () => {
       'Vervallen: de ingangsdag ging voorbij',
       'Goedgekeurd door Gijs Synthetisch op 20 september 2026 om 11:00',
       'Vervallen: de controle is intussen gewijzigd',
+      'Vervallen: het beleid is intussen gewijzigd',
     ]);
   });
 
@@ -149,7 +185,7 @@ describe('beoordelen', () => {
   });
 
   it.each([
-    [409, 'intussen gewijzigd', 'De controle is intussen gewijzigd, dus dit voorstel klopt niet meer.'],
+    [409, 'intussen gewijzigd', 'Een collega wijzigde intussen waar dit voorstel over gaat, dus het klopt niet meer.'],
     [422, 'al afgehandeld', 'Een collega handelde dit voorstel intussen af.'],
     [422, 'voorstel verlopen', 'De ingangsdag van dit voorstel is voorbij.'],
   ])(

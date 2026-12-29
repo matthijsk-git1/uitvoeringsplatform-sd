@@ -1,6 +1,8 @@
 import { type Voorstel, type Voorstellen, voorstellenSchema } from '../bff/voorstellen';
+import { zonderBeleidErna } from './beleidsgevolgen';
+import { beleidsvoorstel } from './beleidsvoorstel';
 
-// Voorbeelden van voorstellen, zoals de goedkeurder ze ziet (`GET /api/beheer/voorstellen`; R-079, ADR-0052). Alleen synthetische namen.
+// Voorbeelden van voorstellen, zoals de goedkeurder ze ziet (`GET /api/beheer/voorstellen`; R-079 en R-080, ADR-0052). Alleen synthetische namen.
 
 export const schema = voorstellenSchema;
 
@@ -19,7 +21,7 @@ const toetsUit = {
   afgehandeld: null,
 } as const satisfies Voorstel;
 
-/** Een voorstel van een collega, een van jezelf, en vier van eerder: een van elke uitkomst die niet open is. */
+/** Een voorstel van een collega over een controle, een van jezelf, een over het beleid, en van eerder een van elke uitkomst die niet open is. */
 export const voorstellen: Voorstellen = {
   open: [
     { ...toetsUit, aan: true, gepland: [], gevolgen: { vervalt: 3, eenPersoon: true, weerAan: null }, eigen: false },
@@ -36,6 +38,7 @@ export const voorstellen: Voorstellen = {
       gevolgen: { vervalt: 0, eenPersoon: false, weerAan: null },
       eigen: true,
     },
+    { ...beleidsvoorstel, gevolgen: zonderBeleidErna, eigen: false },
   ],
   eerder: [
     {
@@ -59,6 +62,7 @@ export const voorstellen: Voorstellen = {
       afgehandeld: { tijdstip: '2026-09-20T09:00:00Z', door: GIJS, reden: null },
     },
     { ...toetsUit, nummer: 3, status: 'achterhaald' },
+    { ...beleidsvoorstel, nummer: 2, status: 'achterhaald' },
   ],
   meer: false,
 };

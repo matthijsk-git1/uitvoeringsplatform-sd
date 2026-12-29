@@ -14,7 +14,7 @@ import {
 import { DOMEINEN, type Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { Controlerij } from '../../controle/domain/controle.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { PARAMETERS } from '../../inkomen/domain/parameters.js';
+import { PARAMETERS, parameterVoor } from '../../inkomen/domain/parameters.js';
 import { VLIETDORP } from '../../inkomen/domain/parameters.testhulp.js';
 
 // R-050: een gemeente inrichten uit een bestand (AUD-050). Alleen verzonnen gemeenten, teams en aanbieders.
@@ -425,10 +425,11 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
     const metBeleid = (beleid: typeof BELEID) =>
       met({ instelling: { ...BESTAND.instelling, inkomen: { ...INKOMEN, beleid } } });
 
-    it('een ander percentage is een nieuwe rij, nooit een wijziging', () => {
+    it('een ander percentage is een nieuwe rij, nooit een wijziging; alleen in een noodgeval (R-080)', () => {
       const [vrijgesteld, ...rest] = BELEID;
       if (vrijgesteld === undefined) throw new Error('geen beleid');
-      const verschil = vergelijk(stand(), metBeleid([{ ...vrijgesteld, waarde: 11_000 }, ...rest]), VANDAAG);
+      const noodgeval = { ...VANDAAG, ookVanDeGemeente: true };
+      const verschil = vergelijk(stand(), metBeleid([{ ...vrijgesteld, waarde: 11_000 }, ...rest]), noodgeval);
       expect(verschil.wijzigingen).toEqual([
         {
           soort: 'toevoegen',
@@ -450,6 +451,55 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
       expect(verschil.blijft).toEqual([]);
     });
 
+    it('GC-283: het bestand vult het beleid van een nieuwe gemeente, en laat daarna staan wat zij met een voorstel wijzigde', () => {
+      const [begin, einde] = [kalenderdatum('2027-01-01'), kalenderdatum('2027-12-31')];
+      const beleid = BELEID.map((b) => ({
+        ...b,
+        waarde: b.naam === 'draagkrachtpercentage' ? 4000 : b.waarde,
+        geldtVan: begin,
+        geldtTotEnMet: einde,
+      }));
+      const bestand = metBeleid(beleid);
+      const vanBeleid = (nu: Stand, uitgangspunt = VANDAAG) => {
+        const { wijzigingen, vanDeGemeente, ongewijzigd } = vergelijk(nu, bestand, uitgangspunt);
+        return {
+          wijzigingen: wijzigingen.filter((w) => w.tabel === 'parameter').map((w) => w.object),
+          vanDeGemeente: vanDeGemeente.filter((a) => a.tabel === 'parameter'),
+          ongewijzigd,
+        };
+      };
+      const alles = BELEID.map((b) => `${b.naam}/2027-01-01`);
+      expect(vanBeleid(LEEG)).toMatchObject({ wijzigingen: alles, vanDeGemeente: [] });
+
+      const staand = beleid.map((b, i) => ({
+        ...b,
+        id: String(i),
+        vervalt: false,
+        geregistreerdOp: new Date('2026-12-20'),
+      }));
+      const goedgekeurd = {
+        ...staand.find((r) => r.naam === 'draagkrachtpercentage')!,
+        id: '10',
+        waarde: 3000,
+        geldtVan: kalenderdatum('2027-03-01'),
+        geregistreerdOp: new Date('2027-02-15'),
+      };
+      const nu = { ...stand(bestand), parameters: [...staand, goedgekeurd] };
+      expect(vanBeleid(nu)).toMatchObject({
+        wijzigingen: [],
+        vanDeGemeente: [
+          { object: 'draagkrachtpercentage/2027-01-01', nu: { waarde: 3000 }, bestand: { waarde: 4000 } },
+        ],
+      });
+
+      const noodgeval = vanBeleid(nu, { ...VANDAAG, ookVanDeGemeente: true });
+      expect(noodgeval).toMatchObject({ wijzigingen: ['draagkrachtpercentage/2027-01-01'], vanDeGemeente: [] });
+      const hersteld = beleid.map((b) => ({ ...b, id: '11', vervalt: false, geregistreerdOp: new Date('2027-02-16') }));
+      const na = parameterVoor([...nu.parameters, ...hersteld], 'draagkrachtpercentage', kalenderdatum('2027-03-01'));
+      expect(na?.waarde).toBe(4000);
+      expect(einde).toBe('2027-12-31');
+    });
+
     it('beleid dat niet in het bestand staat, blijft; de landelijke bedragen horen hier niet bij', () => {
       const zonder = met({ instelling: { ...BESTAND.instelling, inkomen: null } });
       const { blijft } = vergelijk(stand(), zonder, VANDAAG);
@@ -461,10 +511,14 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
     it('een eigen drempelbedrag boven het landelijke is een fout, en dan verandert er niets (J7)', () => {
       const eigen = (waarde: number) =>
         metBeleid([...BELEID, { ...eerste(BELEID), naam: 'eigen drempelbedrag', waarde }]);
-      expect(vergelijk(stand(), eigen(18_100), VANDAAG).fouten).toEqual([]);
-      expect(vergelijk(stand(), eigen(18_101), VANDAAG).fouten).toEqual([
-        'eigen drempelbedrag vanaf 2027-01-01: hoger dan het landelijke bedrag van die periode',
-      ]);
+      const fout = ['eigen drempelbedrag vanaf 2027-01-01: hoger dan het landelijke bedrag van die periode'];
+      const nieuweGemeente = { ...stand(), parameters: VLIETDORP.filter((r) => !BELEIDSRIJEN.includes(r)) };
+      expect(vergelijk(nieuweGemeente, eigen(18_100), VANDAAG).fouten).toEqual([]);
+      expect(vergelijk(nieuweGemeente, eigen(18_101), VANDAAG).fouten).toEqual(fout);
+
+      // Heeft de gemeente al beleid, dan doet dat van het bestand niet mee, en houdt het de rest van de inrichting ook niet tegen (R-080).
+      expect(vergelijk(stand(), eigen(18_101), VANDAAG)).toMatchObject({ fouten: [], wijzigingen: [] });
+      expect(vergelijk(stand(), eigen(18_101), { ...VANDAAG, ookVanDeGemeente: true }).fouten).toEqual(fout);
     });
   });
 

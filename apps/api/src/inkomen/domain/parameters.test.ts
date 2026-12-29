@@ -23,6 +23,12 @@ describe('kiesParameters (R-065, ADR-0048)', () => {
     });
   });
 
+  it('een rij in een berekening heeft precies de velden die de API laat zien, zonder `vervalt`', () => {
+    const keuze = kiesParameters(VLIETDORP, FEBRUARI);
+    const velden = keuze.soort === 'compleet' ? Object.keys(keuze.parameters['norm alleenstaande']) : [];
+    expect(velden).toEqual(['id', 'naam', 'waarde', 'geldtVan', 'geldtTotEnMet', 'bron', 'geregistreerdOp']);
+  });
+
   it('een bedrag dat halverwege de maand ingaat, telt pas voor de maand erna', () => {
     const rijen = [
       ...VLIETDORP.filter((r) => r.naam !== 'norm alleenstaande'),

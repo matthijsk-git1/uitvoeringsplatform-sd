@@ -1132,7 +1132,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     niet.
   - De geschiedenis groeit alleen. Wat er al stond toen de geschiedenis begon, heet `beginstand`, zonder tijdstip en zonder naam.
   - De beheerder kiest zelf welk team nieuwe zaken krijgt (R-023, AUD-017), wie er ondertekent (R-074), welke aanbieder welke hulp levert (R-075) en hoe een team
-    nieuwe meldingen verdeelt (R-076), vanaf hoeveel dagen een termijn op `let op` staat (R-077) en of een controle aangaat (R-078). Al het andere wijzigt nu alleen de beheerrol van de database; wat de gemeente nog meer zelf gaat beheren, staat in ADR-0052.
+    nieuwe meldingen verdeelt (R-076), vanaf hoeveel dagen een termijn op `let op` staat (R-077) en of een controle aangaat (R-078). Een controle uitzetten (R-079) en nieuw beleid voor bijzondere bijstand (R-080) gaan met een voorstel. Al het andere wijzigt nu alleen de beheerrol van de database; wat de gemeente nog meer zelf gaat beheren, staat in ADR-0052.
   - **De beheerder ziet de inrichting van de eigen gemeente op één pagina, om te lezen** [P] (AUD-014, akkoord van Matthijs op 2026-12-24;
     ADR-0035 en ADR-0051, aanvulling 2026-12-25; GC-244).
     - Er staat: de toets en of de voorbereider mag vaststellen, wie ondertekent, melden voor een ander, de gemeentecode, de voorzieningen, de
@@ -1143,7 +1143,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     - Niet op deze pagina: welk team nieuwe zaken krijgt (dat staat bij de teams, R-023), en dat Jeugd aan of uit staat.
     - Elke keer dat iemand kijkt, geeft een auditregel `raadplegen` op de inrichting. Een team met een verdeelregel op wijk krijgt er ook een, want
       daar staan namen van collega's.
-    - Vanaf hier gaat de beheerder naar het wijzigen van de ondertekening (R-074), van het aanbod (R-075), van de verdeelregels (R-076), van de signaalgrenzen (R-077) en van de controles (R-078). De rest is alleen om te lezen.
+    - Vanaf hier gaat de beheerder naar het wijzigen van de ondertekening (R-074), van het aanbod (R-075), van de verdeelregels (R-076), van de signaalgrenzen (R-077), van de controles (R-078) en van het beleid voor bijzondere bijstand (R-080). De rest is alleen om te lezen.
   - **Een product of een aanbieder kan een laatste dag krijgen** [P] (AUD-071, akkoord van Matthijs op 2026-12-25; ADR-0051, aanvulling
     2026-12-25). De beheerder legt die vast (R-075). Hij ziet de dag bij het product en bij de aanbieder. Wat er dan met een
     besluit gebeurt, staat in R-028 van wmo-aanvraag en R-043 van jeugd.
@@ -1157,7 +1157,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     - Nog een keer hetzelfde bestand verandert niets.
     - Wat de gemeente zelf beheert, laat het staan (R-074 t/m R-078; GC-259, GC-265, GC-271, GC-274 en GC-277). Dat geldt ook voor de naam van een team en het team voor nieuwe
       zaken (R-023).
-    - Het beleid van Inkomen (R-065 van inkomen) staat ook in het bestand. Een ander percentage is een nieuwe rij naast de oude, nooit een wijziging.
+    - Het beleid van Inkomen (R-065 van inkomen) staat ook in het bestand. Het vult een nieuwe gemeente; daarna beheert de gemeente het zelf (R-080; GC-283). Een ander percentage is een
+      nieuwe rij naast de oude, nooit een wijziging.
   - Na een herstel staat de geschiedenis zoals in de back-up. De auditregels van na de back-up blijven.
 - Open vragen:
   - [Q] Hoelang de geschiedenis bewaard blijft (archivaris) en de grondslag van het doel (privacy officer).
@@ -1427,3 +1428,33 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Golden cases: GC-278, GC-279 en GC-280. De specificatie: `tests/specificaties/inrichting-goedkeuren.feature`.
 - Code: migratie `0123-voorstel.ts`; `apps/api/src/controle/domain/controle.ts` (`wordtLosser`); `apps/api/src/beheer/domain/voorstel.ts`, `application/controles-beheren.ts` en
   `application/voorstellen-goedkeuren.ts`; `apps/werkplek/src/BeheerControlesScherm.tsx` en `GoedkeurenScherm.tsx` (`/beheer/goedkeuren`).
+
+## R-080 Een tweede persoon keurt nieuw beleid voor bijzondere bijstand goed (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0052, aanvulling 2026-12-29, deel 5; akkoord van Matthijs op 2026-12-29; AUD-014). Dat de gemeente dit beleid kiest: B-073 art. 35 lid 1 en 2
+  [F]. Wat het beleid doet, staat in R-064, R-065 en R-066 van inkomen. Doelen: `inrichting beheren` voor wie voorstelt, en `inrichting goedkeuren` voor wie goedkeurt (R-005).
+- Geldig: vanaf 2026-12-29; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - **Het beleid is één geheel**: het vrijgesteld percentage, het draagkrachtpercentage, de draagkrachtperiode, of de gemeente het drempelbedrag toepast, een eigen drempelbedrag of
+    niet, een aanvraagtermijn of niet, en de bron. Een beheerder stelt altijd het hele beleid voor, ook als er één percentage verandert. Het scherm vult in wat er al geldt.
+  - **Elke wijziging vraagt een tweede persoon.** Het systeem beoordeelt niet of beleid ruimer of strenger is.
+  - Nieuw beleid begint op de eerste dag van een maand, want die dag bepaalt wat voor een aanvraag telt (R-065 van inkomen). Die dag is vandaag of later. Het eindigt op de laatste dag
+    van een maand, hoogstens vijf jaar na het begin. Zonder beleid rekent het systeem niet (ADR-0048); daarom moet iemand het op tijd verlengen.
+  - Een eigen drempelbedrag ligt nooit boven het landelijke van dezelfde periode (R-066 van inkomen), en kan alleen als de gemeente het drempelbedrag toepast.
+  - **De gevolgen vooraf**, voor beiden: oud en nieuw naast elkaar, en wat er na de laatste dag geldt. Dat is het beleid dat er al stond, of niets.
+  - Voorstellen, goedkeuren, afwijzen, intrekken en verlopen gaan zoals bij een controle (R-079). Er is hoogstens één open voorstel voor het beleid. Is het beleid intussen gewijzigd, dan
+    gaat het voorstel niet door.
+  - Bij goedkeuren kijkt het systeem opnieuw of het beleid kan. Kwam er na het voorstel een lager landelijk drempelbedrag, en ligt het eigen bedrag daar nu boven, dan gaat het niet door
+    (`eigen drempelbedrag te hoog`). Het voorstel blijft open: de goedkeurder wijst het af of de beheerder trekt het in.
+  - Voor een aanvraag uit een eerdere maand verandert er niets. Een fout in beleid dat al geldt, kan de gemeente niet met terugwerkende kracht herstellen; dat doet de leverancier.
+  - Goedgekeurd beleid dat nog moet ingaan, trekt niemand zelf in. Terug naar het oude is ook een voorstel, want het gaat over geld van inwoners.
+  - De landelijke bedragen wijzigt de gemeente niet (R-065 van inkomen).
+  - Het inrichtingsbestand vult het beleid van een nieuwe gemeente. Staat er al beleid, dan laat het dat staan, behalve met de vlag voor een noodgeval. Dan is er geen voorstel, en laat
+    de geschiedenis zien dat de beheerrol het deed.
+  - Een gemeente die het platform niet voor Inkomen gebruikt, heeft geen beleid.
+- Open vragen:
+  - [Q] Voor de jurist: moet het college of de gemeenteraad het beleid eerst vaststellen? Het systeem vraagt naar de bron en controleert die niet.
+  - [Q] Voor de CISO en de privacyfunctionaris: dezelfde vragen als bij R-079.
+- Golden cases: GC-281, GC-282 en GC-283. De specificatie: `tests/specificaties/inrichting-goedkeuren.feature`.
+- Code: migratie `0124-beleid-voorstellen.ts`; `apps/api/src/inkomen/domain/beleid.ts`; `apps/api/src/beheer/domain/voorstel.ts` en `inrichtingsbestand.ts` (`beleidsverschil`),
+  `application/beleid-beheren.ts` en `application/voorstellen-goedkeuren.ts`; `apps/werkplek/src/BeheerBeleidScherm.tsx` (`/beheer/inrichting/beleid`) en `GoedkeurenScherm.tsx`.

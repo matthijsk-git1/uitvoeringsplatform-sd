@@ -1,20 +1,30 @@
-import type { Voorstel, Voorstelgevolgen, Voorstelwens } from './bff/voorstellen';
+import type { Controlevoorstel, Voorstel, Voorstelgevolgen, Voorstelwens } from './bff/voorstellen';
+import { BELEIDSTITEL, periodeInWoorden } from './beleidwoorden';
 import { CONTROLE } from './controlewoorden';
 import { datum } from './opmaak';
 
-// Een voorstel in woorden (R-079, ADR-0052): voor de beheerder die het doet, en voor de goedkeurder die het beoordeelt.
+// Een voorstel in woorden (R-079 en R-080, ADR-0052): voor de beheerder die het doet, en voor de goedkeurder die het beoordeelt.
 
 export const watWilHet = ({ soort, ingangsdag }: Voorstelwens): string =>
   soort === 'uitzetten' ? `Uitzetten vanaf ${datum(ingangsdag)}` : `Niet meer aanzetten op ${datum(ingangsdag)}`;
 
-export const STATUSWOORD: Record<Voorstel['status'], string> = {
+/** Waar een voorstel over gaat, en wat het wil. */
+export const waarover = (v: Voorstel): string => (v.soort === 'beleid' ? BELEIDSTITEL : CONTROLE[v.controle].titel);
+export const watHetWil = (v: Voorstel): string =>
+  v.soort === 'beleid' ? `Nieuw beleid ${periodeInWoorden(v.beleid)}` : watWilHet(v);
+export const voorsteltitel = (v: Voorstel): string => `${waarover(v)}: ${watHetWil(v).toLowerCase()}`;
+
+const STATUSWOORD: Record<Exclude<Voorstel['status'], 'achterhaald'>, string> = {
   open: 'Wacht op goedkeuring',
   goedgekeurd: 'Goedgekeurd',
   afgewezen: 'Afgewezen',
   ingetrokken: 'Ingetrokken',
   verlopen: 'Vervallen: de ingangsdag ging voorbij',
-  achterhaald: 'Vervallen: de controle is intussen gewijzigd',
 };
+export const statusInWoorden = ({ status, soort }: Pick<Voorstel, 'status' | 'soort'>): string =>
+  status === 'achterhaald'
+    ? `Vervallen: ${soort === 'beleid' ? 'het beleid' : 'de controle'} is intussen gewijzigd`
+    : STATUSWOORD[status];
 
 /** Een aantal van vandaag; op de ingangsdag kan het anders zijn. */
 function watVervalt(vervalt: number): string {
@@ -26,7 +36,7 @@ function watVervalt(vervalt: number): string {
 
 /** Wat er gebeurt als het voorstel doorgaat, een zin per gevolg. */
 export function gevolgzinnen(
-  { controle, soort, ingangsdag }: Voorstelwens & Pick<Voorstel, 'controle'>,
+  { controle, soort, ingangsdag }: Voorstelwens & Pick<Controlevoorstel, 'controle'>,
   { vervalt, eenPersoon, weerAan }: Voorstelgevolgen,
 ): string[] {
   const { uit, bijUit } = CONTROLE[controle];

@@ -4,7 +4,7 @@ import { App } from './App';
 import type { Controlestand } from './bff/controles';
 import type { Controle } from './bff/voorstellen';
 import { celtekst } from './test/celtekst';
-import { gebruikNepBff, ok, type Route } from './test/nep-bff';
+import { geweigerd, gebruikNepBff, ok } from './test/nep-bff';
 import { controles, controlesAllesAan, controlesMetVoorstellen } from './voorbeelden/controles';
 import { beheerder, teamleider } from './voorbeelden/ik';
 
@@ -26,9 +26,6 @@ const klik = (naam: string) => fireEvent.click(screen.getByRole('button', { name
 const nakijken = (titel?: string) =>
   fireEvent.click(formulier(titel).getByRole('button', { name: 'Wijziging nakijken' }));
 const posts = (pad: string) => bff.verzoeken.filter((v) => v.methode === 'POST' && v.pad === pad).map((v) => v.body);
-const geweigerd =
-  (status: 409 | 422, reden: string): Route =>
-  () => ({ status, lichaam: { message: reden, error: 'Geweigerd', statusCode: status, reden } });
 const rijen = (naam: string) =>
   within(screen.getByRole('table', { name: naam }))
     .getAllByRole('row')

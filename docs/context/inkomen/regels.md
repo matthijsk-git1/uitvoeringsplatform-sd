@@ -146,6 +146,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De kosten ontstaan op de dag waarop de advocaat het besluit ontving. Is die dag niet bekend, dan telt de datum op het besluit [P] (J4).
   - Een aanvraag of eerdere melding (R-060) tot en met drie maanden na die dag telt als op tijd. Dit is beleid van de gemeente in het voordeel van de inwoner en geen uitleg van de
     wet. Het is een parameter per gemeente, `aanvraagtermijn` [P]. Later aanvragen beoordeelt een mens. Zonder die parameter zegt het systeem niets over op tijd, en beoordeelt de consulent het zelf.
+    De gemeente wijzigt haar met een voorstel (R-080 van wmo-melding).
 - Open vragen: J1, J4 (nalezen), J5 (blijft de verlaging in 2027 automatisch), U2.
 - Concept-cases: V-I1, V-I2, V-I13, V-I24, V-I25.
 
@@ -178,6 +179,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Daalt het inkomen, dan kan de draagkracht op verzoek omlaag voor aanvragen daarna. Ze gaat binnen een periode nooit omhoog [P] (J6). De consulent legt bij de volgende berekening vast waarom de
     inwoner het vraagt. De lagere draagkracht geldt vanaf het besluit dat daarop rust; wat al is verbruikt, blijft verbruikt.
   - De parameters staan per gemeente en per periode vast, met de bron erbij (ADR-0048). Ontbreekt er een voor de maand van aanvraag, dan wordt er niet gerekend.
+  - Het beleid van de gemeente wijzigt als één geheel: een beheerder stelt het voor en een goedkeurder keurt het goed (R-080 van wmo-melding).
   - Een bedrag of percentage verandert nooit. Een correctie is een nieuwe rij, en de laatst vastgelegde telt voor nieuwe berekeningen. De landelijke bedragen zijn in elke gemeente gelijk; een
     gemeente kan ze niet wijzigen. De landelijke bedragen van 2027 staan erin tot en met 30 juni: daarna moet iemand nakijken of ze veranderd zijn [P].
 
@@ -200,6 +202,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Weigeren kan alleen als de gemeente de drempel toepast, en de noodzakelijke kosten van twaalf maanden samen niet boven het drempelbedrag
     uitkomen. Precies op het drempelbedrag is dus nog weigeren.
   - Een gemeente kan een eigen bedrag kiezen dat lager is dan het landelijke, nooit hoger [P] (J7; ADR-0048, aanvulling 2026-12-26). Onze twee gemeenten doen dat niet.
+    Ook dit gaat met een voorstel (R-080 van wmo-melding).
   - De twaalf maanden lopen terug vanaf de dag van aanvraag, met de kosten van nu erbij. Eerdere noodzakelijke kosten tellen mee, ook zonder aanvraag, als de inwoner ze aannemelijk
     maakt [P] (J8). De consulent vraagt er alleen naar als de gemeente de drempel toepast en de kosten van nu er niet boven uitkomen.
   - De drempel is een bevoegdheid: het systeem stelt voor, een mens besluit.

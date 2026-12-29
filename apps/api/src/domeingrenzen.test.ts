@@ -219,6 +219,7 @@ const GEDEELDE_TABELLEN = [
   'signaalgrens_wijziging',
   'controle',
   'controle_wijziging',
+  'beleid_wijziging',
   'voorstel',
   'voorstel_afhandeling',
   'ondertekening_wijziging',

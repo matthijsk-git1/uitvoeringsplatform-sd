@@ -2128,6 +2128,32 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Voorstellen goedkeuren, Afwijzen vraagt een reden](werkplek/beheer-goedkeuren--afwijzen-zonder-reden.png)
 
+### Beleid voor bijzondere bijstand
+
+#### Wat er geldt en tot wanneer, met de bron; onderaan de laatste wijzigingen
+
+![Beleid voor bijzondere bijstand, Wat er geldt en tot wanneer, met de bron; onderaan de laatste wijzigingen](werkplek/beheer-beleid--beleid.png)
+
+#### Het formulier met wat er nu geldt, zonder ingangsdag en zonder reden
+
+![Beleid voor bijzondere bijstand, Het formulier met wat er nu geldt, zonder ingangsdag en zonder reden](werkplek/beheer-beleid--voorstellen-onvolledig.png)
+
+#### De vraag vóór een voorstel: oud naast nieuw, en wat er na de laatste dag geldt
+
+![Beleid voor bijzondere bijstand, De vraag vóór een voorstel: oud naast nieuw, en wat er na de laatste dag geldt](werkplek/beheer-beleid--voorstellen-vraag.png)
+
+#### Een voorstel dat op goedkeuring wacht: er kan er maar een open staan
+
+![Beleid voor bijzondere bijstand, Een voorstel dat op goedkeuring wacht: er kan er maar een open staan](werkplek/beheer-beleid--voorstel-open.png)
+
+#### Nieuw beleid dat is goedgekeurd en volgende maand ingaat, naast wat er nu nog geldt
+
+![Beleid voor bijzondere bijstand, Nieuw beleid dat is goedgekeurd en volgende maand ingaat, naast wat er nu nog geldt](werkplek/beheer-beleid--goedgekeurd.png)
+
+#### Een gemeente die op dit platform nog geen bijzondere bijstand behandelt
+
+![Beleid voor bijzondere bijstand, Een gemeente die op dit platform nog geen bijzondere bijstand behandelt](werkplek/beheer-beleid--zonder-bijzondere-bijstand.png)
+
 ## Portaal
 
 ### Startscherm

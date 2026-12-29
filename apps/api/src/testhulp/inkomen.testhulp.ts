@@ -280,11 +280,22 @@ export async function zetInkomensbesluit(
 }
 
 /**
+ * Alleen in een transactie die teruggaat, zonder aanvragen: migratie 0093 weigert terug te gaan zolang er een aanvraagtermijn is, en een andere test kan er een
+ * hebben laten goedkeuren (R-080 van wmo-melding).
+ */
+export async function haalAanvraagtermijnWeg(trx: Transaction<Schema>): Promise<void> {
+  await sql`alter table parameter disable trigger user`.execute(trx);
+  await sql`delete from parameter where naam = 'aanvraagtermijn'`.execute(trx);
+  await sql`alter table parameter enable trigger user`.execute(trx);
+}
+
+/**
  * Alleen in een transactie die teruggaat: een migratie onder die van Inkomen kan pas terug als er niets van Inkomen meer is, ook geen team en geen
  * auditregel.
  */
 export async function maakInkomenLeeg(trx: Transaction<Schema>): Promise<void> {
   await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
+  await haalAanvraagtermijnWeg(trx);
   await trx.updateTable('gemeente_instelling').set({ inkomensteam: null }).execute();
   await sql`delete from teamlid where team in (select id from team where domein = 'inkomen')`.execute(trx);
   await sql`delete from team where domein = 'inkomen'`.execute(trx);

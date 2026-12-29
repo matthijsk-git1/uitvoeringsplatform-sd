@@ -8,7 +8,7 @@ import {
   geplandSchema,
   type Voorstelwens,
   voorstelgevolgenSchema,
-  voorstelSchema,
+  controlevoorstelSchema,
 } from './voorstellen';
 
 // Welke controles er aan staan, er een aanzetten met een ingangsdag, en voorstellen er een uit te zetten (`/api/beheer/inrichting/controles`; R-078 en R-079, ADR-0052). Alleen met de rol
@@ -35,7 +35,7 @@ export const controlesSchema = z
           /** De laatste vastlegging; een wijziging stuurt haar mee. */
           versie: z.number(),
           /** Het laatste voorstel over deze controle, of null (R-079). */
-          voorstel: voorstelSchema.nullable(),
+          voorstel: controlevoorstelSchema.nullable(),
           /** De laatste eerst. */
           wijzigingen: z.array(
             z

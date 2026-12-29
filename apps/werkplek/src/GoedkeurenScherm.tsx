@@ -5,18 +5,27 @@ import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
-import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
+import { type ComponentProps, type FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import { BffFout } from './bff/basis';
-import { haalVoorstellen, keurGoed, type Voorstel, type Voorstellen, wijsAf } from './bff/voorstellen';
+import { Beleidsvergelijking } from './Beleidstabel';
+import { beleidszinnen, periodeInWoorden } from './beleidwoorden';
+import {
+  haalVoorstellen,
+  keurGoed,
+  type TeBeoordelen,
+  type Voorstel,
+  type Voorstellen,
+  wijsAf,
+} from './bff/voorstellen';
 import { foutBijVeld, Foutmelding, type Handelprops, type Onderwerp, useBeheerhandeling, wie } from './beheerhandeling';
-import { aanOfUit, CONTROLE } from './controlewoorden';
+import { aanOfUit } from './controlewoorden';
 import { useFocusNa } from './focus-na';
 import { GEEN_REDEN, Redenveld } from './Invoervelden';
 import { datum, tijdstip } from './opmaak';
 import { Schermkop } from './Schermkop';
-import { gevolgzinnen, STATUSWOORD, watWilHet } from './voorstelwoorden';
+import { gevolgzinnen, statusInWoorden, voorsteltitel, waarover, watHetWil } from './voorstelwoorden';
 
-// Voorstellen beoordelen (`/beheer/goedkeuren`; R-079, ADR-0052), voor de goedkeurder: wat er nu geldt, wat het wordt en vanaf wanneer, wie het voorstelt
+// Voorstellen beoordelen (`/beheer/goedkeuren`; R-079 en R-080, ADR-0052), voor de goedkeurder: wat er nu geldt, wat het wordt en vanaf wanneer, wie het voorstelt
 // en waarom, en de gevolgen van nu. Goedkeuren of afwijzen; wijzigen kan niet. Een eigen voorstel beoordeelt een ander: de API weigert het, en hier staan
 // er dan geen knoppen.
 
@@ -30,9 +39,9 @@ const WAAROM_NIET: Partial<Record<Gegevens['soort'], string>> = {
 const ONDERWERP: Onderwerp = {
   geenBeheerder: GEEN_GOEDKEURDER,
   nietGevonden: 'dit voorstel',
-  bezet: 'De controle',
+  bezet: 'Dit voorstel',
   intussenGewijzigd:
-    'De controle is intussen gewijzigd, dus dit voorstel klopt niet meer. Er is een nieuw voorstel nodig.',
+    'Een collega wijzigde intussen waar dit voorstel over gaat, dus het klopt niet meer. Er is een nieuw voorstel nodig.',
 };
 /** Eén plek voor wat niet lukte: het voorstel zelf kan intussen van de lijst zijn. */
 const PLEK = 'goedkeuren';
@@ -55,8 +64,9 @@ export function GoedkeurenScherm() {
     <>
       <Schermkop titel="Voorstellen goedkeuren" />
       <Paragraph>
-        Een beheerder kan een controle niet alleen uitzetten. Hier zie je wat er is voorgesteld. Keur je het goed, dan
-        gaat het in op de ingangsdag. Je kunt een voorstel niet wijzigen.
+        Een beheerder kan een controle niet alleen uitzetten, en het beleid voor bijzondere bijstand niet alleen
+        wijzigen. Hier zie je wat er is voorgesteld. Keur je het goed, dan gaat het in op de ingangsdag. Je kunt een
+        voorstel niet wijzigen.
       </Paragraph>
       {bevestiging}
       <Foutmelding plek={PLEK} fout={handel.fout} />
@@ -79,21 +89,64 @@ export function GoedkeurenScherm() {
   );
 }
 
-const kaarttitel = (v: Voorstel): string => `${CONTROLE[v.controle].titel}: ${watWilHet(v).toLowerCase()}`;
+/** Wat er nu geldt, wat het wordt en wat er dan gebeurt: per soort voorstel anders. */
+function Inhoud({ voorstel }: { voorstel: TeBeoordelen }) {
+  const titel = voorsteltitel(voorstel);
+  const wieEnWaarom = [
+    { sleutel: 'waarom', cellen: ['Waarom', voorstel.waarom] },
+    {
+      sleutel: 'door',
+      cellen: [
+        'Voorgesteld door',
+        <span key="door">
+          {wie(voorstel.door)} op {tijdstip(voorstel.tijdstip)}
+        </span>,
+      ],
+    },
+  ];
+  const tabel = (rijen: ComponentProps<typeof Tabel>['rijen']) => (
+    <Tabel
+      variant="overzicht"
+      bijschrift={`Voorstel: ${titel}`}
+      bijschriftVerborgen
+      kolommen={[{ kop: 'Wat', smal: 'vrij' }, { kop: 'Inhoud' }]}
+      rijen={rijen}
+    />
+  );
+  if (voorstel.soort === 'beleid') {
+    const { beleid, gevolgen } = voorstel;
+    return (
+      <>
+        {tabel([{ sleutel: 'periode', cellen: ['Geldt', periodeInWoorden(beleid)] }, ...wieEnWaarom])}
+        <Paragraph>{beleidszinnen(beleid, gevolgen).join(' ')}</Paragraph>
+        <Beleidsvergelijking naam={`Oud en nieuw: ${titel}`} wens={beleid} nu={gevolgen.nu} />
+      </>
+    );
+  }
+  return (
+    <>
+      {tabel([
+        { sleutel: 'nu', cellen: ['Staat nu', aanOfUit(voorstel.aan)] },
+        ...voorstel.gepland.map((g) => ({
+          sleutel: g.ingangsdag,
+          cellen: [`Al gepland op ${datum(g.ingangsdag)}`, aanOfUit(g.aan)],
+        })),
+        { sleutel: 'wordt', cellen: ['Voorstel', watHetWil(voorstel)] },
+        ...wieEnWaarom,
+      ])}
+      <Paragraph>{gevolgzinnen(voorstel, voorstel.gevolgen).join(' ')}</Paragraph>
+    </>
+  );
+}
 
-function OpenVoorstel({
-  voorstel,
-  bezig,
-  fout,
-  voerUit,
-}: { voorstel: Voorstellen['open'][number] } & Omit<Handelprops, 'kijkNa'>) {
-  const { aan, gepland, gevolgen, eigen, door, waarom, nummer } = voorstel;
+function OpenVoorstel({ voorstel, bezig, fout, voerUit }: { voorstel: TeBeoordelen } & Omit<Handelprops, 'kijkNa'>) {
+  const { eigen, door, nummer } = voorstel;
   const id = useId();
   const focusNa = useFocusNa();
   const [stap, zetStap] = useState<'goedkeuren' | 'afwijzen'>();
   const [reden, zetReden] = useState('');
   const [onvolledig, zetOnvolledig] = useState(false);
-  const titel = kaarttitel(voorstel);
+  const titel = voorsteltitel(voorstel);
   const redenveld = `${id}-reden`;
   const knopVan = (welke: 'goedkeuren' | 'afwijzen') => `${id}-${welke}`;
   const waar = {
@@ -116,31 +169,7 @@ function OpenVoorstel({
 
   return (
     <Kaart titel={titel}>
-      <Tabel
-        variant="overzicht"
-        bijschrift={`Voorstel: ${titel}`}
-        bijschriftVerborgen
-        kolommen={[{ kop: 'Wat', smal: 'vrij' }, { kop: 'Inhoud' }]}
-        rijen={[
-          { sleutel: 'nu', cellen: ['Staat nu', aanOfUit(aan)] },
-          ...gepland.map((g) => ({
-            sleutel: g.ingangsdag,
-            cellen: [`Al gepland op ${datum(g.ingangsdag)}`, aanOfUit(g.aan)],
-          })),
-          { sleutel: 'wordt', cellen: ['Voorstel', watWilHet(voorstel)] },
-          { sleutel: 'waarom', cellen: ['Waarom', waarom] },
-          {
-            sleutel: 'door',
-            cellen: [
-              'Voorgesteld door',
-              <span key="door">
-                {wie(door)} op {tijdstip(voorstel.tijdstip)}
-              </span>,
-            ],
-          },
-        ]}
-      />
-      <Paragraph>{gevolgzinnen(voorstel, gevolgen).join(' ')}</Paragraph>
+      <Inhoud voorstel={voorstel} />
       {eigen && <Paragraph>Je deed dit voorstel zelf. Een andere goedkeurder beoordeelt het.</Paragraph>}
       {!eigen && stap === undefined && (
         <>
@@ -204,10 +233,11 @@ function OpenVoorstel({
 }
 
 /** Wat ermee gebeurde: wie en wanneer, en bij afwijzen waarom. */
-function Uitkomst({ status, afgehandeld }: Voorstel) {
+function Uitkomst(voorstel: Voorstel) {
+  const { afgehandeld } = voorstel;
   return (
     <>
-      {STATUSWOORD[status]}
+      {statusInWoorden(voorstel)}
       {afgehandeld && (
         <>
           {' '}
@@ -230,7 +260,7 @@ function Eerder({ eerder, meer }: Pick<Voorstellen, 'eerder' | 'meer'>) {
           bijschrift="Eerdere voorstellen"
           bijschriftVerborgen
           kolommen={[
-            { kop: 'Controle', smal: 'vrij' },
+            { kop: 'Waarover', smal: 'vrij' },
             { kop: 'Voorstel' },
             { kop: 'Waarom' },
             { kop: 'Voorgesteld door' },
@@ -238,13 +268,7 @@ function Eerder({ eerder, meer }: Pick<Voorstellen, 'eerder' | 'meer'>) {
           ]}
           rijen={eerder.map((v) => ({
             sleutel: String(v.nummer),
-            cellen: [
-              CONTROLE[v.controle].titel,
-              watWilHet(v),
-              v.waarom,
-              wie(v.door),
-              <Uitkomst key="uitkomst" {...v} />,
-            ],
+            cellen: [waarover(v), watHetWil(v), v.waarom, wie(v.door), <Uitkomst key="uitkomst" {...v} />],
           }))}
         />
       )}

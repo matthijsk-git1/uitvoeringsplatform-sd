@@ -30,7 +30,7 @@ import {
 } from '../domain/voorstel.js';
 import { auditregel, eisBeheerder, type Voorwerp, wijzigAlsBeheerder } from './beheerhandeling.js';
 import type { Beheerder, Beheeropslag, Beheertransacties, Controlewijziging, Voorstelrij } from './poorten.js';
-import { type Voorstelbeeld, voorstelbeeld } from './voorstelbeeld.js';
+import { type Controlebeeld, isControlebeeld, voorstelbeeld } from './voorstelbeeld.js';
 import { vergrendeldVoorstel } from './voorstellen-goedkeuren.js';
 
 // R-078 De beheerder ziet welke controles er aan staan en zet er een aan, met een ingangsdag (ADR-0052, aanvulling 2026-12-29, deel 3 en 4). Alleen de rol
@@ -56,7 +56,7 @@ export interface Controlestand {
   /** Het nummer van de laatste vastlegging; een wijziging stuurt het mee, zodat niemand ongemerkt de keuze van een ander overschrijft. */
   readonly versie: number;
   /** Het laatste voorstel over deze controle en wat ermee gebeurde, of null (R-079). */
-  readonly voorstel: Voorstelbeeld | null;
+  readonly voorstel: Controlebeeld | null;
 }
 
 export interface Controleoverzicht extends Controlestand {
@@ -90,16 +90,19 @@ const alsStand = (
   rijen: readonly Controlerij[],
   laatste: Voorstelrij | null,
   vandaag: Kalenderdatum,
-): Controlestand => ({
-  controle,
-  aan: staatAan(rijen, controle, vandaag),
-  gepland: geplandeControles(rijen, controle, vandaag).map((g) => ({
-    ...g,
-    intrekken: hoeIntrekken(rijen, controle, g.ingangsdag, vandaag),
-  })),
-  versie: laatsteNummer(rijen, controle),
-  voorstel: laatste && voorstelbeeld(laatste, rijen, vandaag),
-});
+): Controlestand => {
+  const voorstel = laatste && voorstelbeeld(laatste, { controles: rijen, parameters: [] }, vandaag);
+  return {
+    controle,
+    aan: staatAan(rijen, controle, vandaag),
+    gepland: geplandeControles(rijen, controle, vandaag).map((g) => ({
+      ...g,
+      intrekken: hoeIntrekken(rijen, controle, g.ingangsdag, vandaag),
+    })),
+    versie: laatsteNummer(rijen, controle),
+    voorstel: voorstel !== null && isControlebeeld(voorstel) ? voorstel : null,
+  };
+};
 
 const standUit = async (opslag: Beheeropslag, controle: Controle, vandaag: Kalenderdatum): Promise<Controlestand> =>
   alsStand(controle, await opslag.controles(), await opslag.laatsteVoorstel(controle), vandaag);
@@ -206,12 +209,14 @@ export class ControlesBeheren {
     const object: Voorwerp = { objecttype: 'voorstel', objectId: String(nummer), doel: DOEL };
     return wijzigAlsBeheerder(this.transacties, beheerder, 'voorstel intrekken', object, async (opslag) => {
       const gevonden = await vergrendeldVoorstel(opslag, nummer);
-      if (gevonden === null) return { weigering: 'niet gevonden' };
+      // Een voorstel over het beleid trekt de beheerder in bij het beleid (`beleid-beheren.ts`).
+      if (gevonden === null || gevonden.voorstel.soort === 'beleid') return { weigering: 'niet gevonden' };
       const vandaag = this.vandaag();
-      const fout = magIntrekken(gevonden.voorstel, await opslag.controles(), vandaag);
+      const { controle } = gevonden.voorstel;
+      const fout = magIntrekken(gevonden.voorstel, laatsteNummer(await opslag.controles(), controle), vandaag);
       if (fout !== null) return { weigering: fout };
       await opslag.trekVoorstelIn(nummer);
-      return { klaar: await standUit(opslag, gevonden.voorstel.controle, vandaag) };
+      return { klaar: await standUit(opslag, controle, vandaag) };
     });
   }
 

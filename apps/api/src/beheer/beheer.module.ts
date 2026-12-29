@@ -4,8 +4,10 @@ import { leesTeambeheerConfiguratie } from '../gemeente/configuratie.js';
 import { databasesVanDeApi, type GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { BeheerOpslag } from './adapters/database/beheer-opslag.js';
 import { BeheerController } from './adapters/http/beheer.controller.js';
+import { BeleidController } from './adapters/http/beleid.controller.js';
 import { GoedkeurenController } from './adapters/http/goedkeuren.controller.js';
 import { AanbodBeheren } from './application/aanbod-beheren.js';
+import { BeleidBeheren } from './application/beleid-beheren.js';
 import { InrichtingBekijken } from './application/inrichting-bekijken.js';
 import { OndertekeningBeheren } from './application/ondertekening-beheren.js';
 import { ControlesBeheren } from './application/controles-beheren.js';
@@ -17,10 +19,10 @@ import { VoorstellenGoedkeuren } from './application/voorstellen-goedkeuren.js';
 /** De verbindingen als teambeheer_<gemeente> (migratie 0027); alleen voor de beheerroutes (ADR-0035). */
 export const TEAMBEHEER_DATABASES = Symbol('TEAMBEHEER_DATABASES');
 
-// Beheer van teams en medewerkers (R-023, ADR-0035) en van de inrichting (R-050 en R-074 t/m R-079, ADR-0052). Een eigen verbinding per gemeente met een eigen rol: de app-rol
+// Beheer van teams en medewerkers (R-023, ADR-0035) en van de inrichting (R-050 en R-074 t/m R-080, ADR-0052). Een eigen verbinding per gemeente met een eigen rol: de app-rol
 // blijft teams alleen lezen (T1 en T5 in verdelen.md).
 @Module({
-  controllers: [BeheerController, GoedkeurenController],
+  controllers: [BeheerController, BeleidController, GoedkeurenController],
   providers: [
     {
       provide: TEAMBEHEER_DATABASES,
@@ -60,6 +62,12 @@ export const TEAMBEHEER_DATABASES = Symbol('TEAMBEHEER_DATABASES');
       inject: [TEAMBEHEER_DATABASES],
       useFactory: (databases: GemeenteDatabases) =>
         new ControlesBeheren(new BeheerOpslag(databases), () => new Date().toISOString()),
+    },
+    {
+      provide: BeleidBeheren,
+      inject: [TEAMBEHEER_DATABASES],
+      useFactory: (databases: GemeenteDatabases) =>
+        new BeleidBeheren(new BeheerOpslag(databases), () => new Date().toISOString()),
     },
     {
       provide: VoorstellenGoedkeuren,

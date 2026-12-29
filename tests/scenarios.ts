@@ -111,6 +111,8 @@ export const UITGEVOERD: readonly string[] = [
   'Een goedkeurder wijst een voorstel af, en de beheerder leest waarom',
   'Een beheerder trekt een voorstel in voordat iemand het beoordeelt',
   'Wie een voorstel doet, keurt het niet zelf goed',
+  'Een goedkeurder keurt nieuw beleid voor bijzondere bijstand goed',
+  'Nieuw beleid dat niemand goedkeurt, gaat niet in',
   // beheer.feature (R-023, ADR-0035; goedgekeurd door Matthijs op 2026-12-07)
   'Een beheerder ziet de teams van de eigen gemeente met de leden op naam en rol',
   'Een beheerder maakt een team',
@@ -580,7 +582,7 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Melden namens een ander kan niet in een gemeente die dat niet aanzette': MELDEN_NAMENS_NIET_AANGEBODEN,
   // inrichting.feature. De andere scenario's van de controles lopen ook via de browser.
   'Een inwoner meldt niet meer voor een ander zodra de beheerder die controle aanzet': MELDEN_NAMENS_NIET_AANGEBODEN,
-  // inrichting-goedkeuren.feature. De andere vier lopen ook via de browser.
+  // inrichting-goedkeuren.feature. De andere lopen ook via de browser.
   'Wie een voorstel doet, keurt het niet zelf goed': EIGEN_VOORSTEL_NIET_AANGEBODEN,
   // overdragen.feature: de drie uit de kop van het bestand. Naar consulent biedt alleen de consulenten van het gekozen
   // team, de keuze van het team alleen de eigen teams, en zonder de rol teamleider staat Werk overdragen niet in de kop.

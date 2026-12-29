@@ -8,6 +8,7 @@ export function rij(naam: Parameternaam, waarde: number, over: Partial<Parameter
     id: `rij-${naam}`,
     naam,
     waarde,
+    vervalt: false,
     geldtVan: kalenderdatum('2027-01-01'),
     geldtTotEnMet: kalenderdatum('2027-06-30'),
     bron: 'B-076',

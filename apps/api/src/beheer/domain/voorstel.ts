@@ -8,6 +8,8 @@ import {
   staatAan,
   wordtLosser,
 } from '../../controle/domain/controle.js';
+import { beleidsfout, type Beleidswens, laatsteBeleidsnummer } from '../../inkomen/domain/beleid.js';
+import type { Parameterrij } from '../../inkomen/domain/parameters.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Beheerfout } from './beheer.js';
 import type { AangebodenBesluiten } from './controle-wijzigen.js';
@@ -15,6 +17,8 @@ import type { AangebodenBesluiten } from './controle-wijzigen.js';
 // R-079 Een tweede persoon keurt goed dat een controle uitgaat (docs/context/wmo-melding/regels.md; ADR-0052, aanvulling 2026-12-29, deel 4; akkoord van
 // Matthijs op 2026-12-29). Eigen productregel [P]. Een voorstel verandert nooit: wat ermee gebeurde, is een eigen vastlegging. Vandaag komt binnen als
 // parameter.
+//
+// R-080 Het beleid voor bijzondere bijstand gaat langs dezelfde weg: een voorstel gaat over één controle, of over het beleid (`beleid.ts` van inkomen).
 
 /** `uitzetten` vanaf een dag, of een dag `intrekken` waarop de controle weer aan zou gaan. */
 export const SOORTEN_VOORSTEL = ['uitzetten', 'intrekken'] as const;
@@ -32,15 +36,40 @@ export interface Voorstelwens {
   readonly ingangsdag: Kalenderdatum;
 }
 
-export interface Voorstel extends Voorstelwens {
+/** Waar een voorstel over gaat; per onderwerp is er hoogstens één open. */
+export type Onderwerp = Controle | 'beleid';
+
+interface Voorstelgegevens {
   readonly nummer: number;
   readonly waarom: string;
-  /** Het nummer van de laatste vastlegging die de beheerder zag. Is er een nieuwere, dan klopt het voorstel niet meer. */
+  /** Het nummer van de laatste vastlegging over dit onderwerp die de beheerder zag. Is er een nieuwere, dan klopt het voorstel niet meer. */
   readonly versie: number;
   /** Het interne ID van wie het voorstel deed. */
   readonly door: string;
   readonly afhandeling: UitkomstVoorstel | null;
 }
+
+export interface Controlevoorstel extends Voorstelwens, Voorstelgegevens {}
+
+export interface Beleidsvoorstel extends Voorstelgegevens {
+  readonly soort: 'beleid';
+  readonly ingangsdag: Kalenderdatum;
+  readonly beleid: Beleidswens;
+}
+
+export type Voorstel = Controlevoorstel | Beleidsvoorstel;
+
+export const onderwerpVan = (v: Voorstel): Onderwerp => (v.soort === 'beleid' ? 'beleid' : v.controle);
+
+/** Alles wat er is vastgelegd over waar een voorstel over kan gaan. */
+export interface Vastgelegd {
+  readonly controles: readonly Controlerij[];
+  readonly parameters: readonly Parameterrij[];
+}
+
+/** Het nummer van de laatste vastlegging over dit onderwerp. */
+export const standVan = ({ controles, parameters }: Vastgelegd, onderwerp: Onderwerp): number =>
+  onderwerp === 'beleid' ? laatsteBeleidsnummer(parameters) : laatsteNummer(controles, onderwerp);
 
 /** `verlopen` en `achterhaald` legt niemand vast: ze volgen uit de dag en de controle. */
 export type Voorstelstatus = 'open' | UitkomstVoorstel | 'verlopen' | 'achterhaald';
@@ -57,18 +86,15 @@ const alsVastlegging = ({ controle, soort, ingangsdag }: Voorstelwens): Omit<Con
   aan: soort === 'uitzetten' ? false : null,
 });
 
-/** Een dag die al is ingegaan, is niet meer in te trekken; uitzetten kan nog op de dag zelf. */
-const isVoorbij = ({ soort, ingangsdag }: Voorstelwens, vandaag: Kalenderdatum): boolean =>
-  soort === 'uitzetten' ? ingangsdag < vandaag : ingangsdag <= vandaag;
+/** Een dag die al is ingegaan, is niet meer in te trekken; uitzetten en nieuw beleid kan nog op de dag zelf. */
+const isVoorbij = ({ soort, ingangsdag }: Pick<Voorstel, 'soort' | 'ingangsdag'>, vandaag: Kalenderdatum): boolean =>
+  soort === 'intrekken' ? ingangsdag <= vandaag : ingangsdag < vandaag;
 
-export function voorstelstatus(
-  voorstel: Voorstel,
-  rijen: readonly Controlerij[],
-  vandaag: Kalenderdatum,
-): Voorstelstatus {
+/** `stand` is het nummer van de laatste vastlegging over het onderwerp van dit voorstel. */
+export function voorstelstatus(voorstel: Voorstel, stand: number, vandaag: Kalenderdatum): Voorstelstatus {
   if (voorstel.afhandeling !== null) return voorstel.afhandeling;
   if (isVoorbij(voorstel, vandaag)) return 'verlopen';
-  return laatsteNummer(rijen, voorstel.controle) === voorstel.versie ? 'open' : 'achterhaald';
+  return stand === voorstel.versie ? 'open' : 'achterhaald';
 }
 
 /** Of deze wijziging kan, en of ze goedkeuring vraagt (GC-278). */
@@ -87,6 +113,12 @@ export function vraagtGoedkeuring(
   return wordtLosser(rijen, na, controle, vandaag) ? null : 'geen goedkeuring nodig';
 }
 
+function magNogEen(laatste: Voorstel | null, stand: number, gezien: number, vandaag: Kalenderdatum): Beheerfout | null {
+  if (laatste !== null && voorstelstatus(laatste, stand, vandaag) === 'open') return 'al een voorstel';
+  return gezien === stand ? null : 'intussen gewijzigd';
+}
+const redenfout = (waarom: string): Beheerfout | null => (toetsReden(waarom) === null ? 'reden ongeldig' : null);
+
 /** `laatste` is het laatste voorstel over deze controle; `gezien` de laatste vastlegging op het scherm van de beheerder. */
 export function magVoorstellen(
   rijen: readonly Controlerij[],
@@ -96,10 +128,25 @@ export function magVoorstellen(
   gezien: number,
   vandaag: Kalenderdatum,
 ): Beheerfout | null {
-  if (laatste !== null && voorstelstatus(laatste, rijen, vandaag) === 'open') return 'al een voorstel';
-  if (gezien !== laatsteNummer(rijen, wens.controle)) return 'intussen gewijzigd';
-  return vraagtGoedkeuring(rijen, wens, vandaag) ?? (toetsReden(waarom) === null ? 'reden ongeldig' : null);
+  return (
+    magNogEen(laatste, laatsteNummer(rijen, wens.controle), gezien, vandaag) ??
+    vraagtGoedkeuring(rijen, wens, vandaag) ??
+    redenfout(waarom)
+  );
 }
+
+/** Hetzelfde voor het hele beleid (R-080): elke wijziging vraagt goedkeuring. */
+export const magBeleidVoorstellen = (
+  rijen: readonly Parameterrij[],
+  laatste: Voorstel | null,
+  wens: Beleidswens,
+  waarom: string,
+  gezien: number,
+  vandaag: Kalenderdatum,
+): Beheerfout | null =>
+  magNogEen(laatste, laatsteBeleidsnummer(rijen), gezien, vandaag) ??
+  beleidsfout(rijen, wens, vandaag) ??
+  redenfout(waarom);
 
 const NIET_MEER_OPEN = {
   goedgekeurd: 'al afgehandeld',
@@ -110,31 +157,36 @@ const NIET_MEER_OPEN = {
 } as const satisfies Readonly<Record<Exclude<Voorstelstatus, 'open'>, Beheerfout>>;
 
 /** Elke beheerder trekt een open voorstel in, ook dat van een collega. */
-export function magIntrekken(
-  voorstel: Voorstel,
-  rijen: readonly Controlerij[],
-  vandaag: Kalenderdatum,
-): Beheerfout | null {
-  const status = voorstelstatus(voorstel, rijen, vandaag);
+export function magIntrekken(voorstel: Voorstel, stand: number, vandaag: Kalenderdatum): Beheerfout | null {
+  const status = voorstelstatus(voorstel, stand, vandaag);
   return status === 'open' ? null : NIET_MEER_OPEN[status];
 }
 
 /** Goedkeuren doet nooit wie het voorstel deed, ook niet met de rol `goedkeurder` erbij. */
 export const magGoedkeuren = (
   voorstel: Voorstel,
-  rijen: readonly Controlerij[],
+  stand: number,
   wie: string,
   vandaag: Kalenderdatum,
-): Beheerfout | null => magIntrekken(voorstel, rijen, vandaag) ?? (voorstel.door === wie ? 'eigen voorstel' : null);
+): Beheerfout | null => magIntrekken(voorstel, stand, vandaag) ?? (voorstel.door === wie ? 'eigen voorstel' : null);
+
+/**
+ * Of het beleid in een open voorstel nog kan (R-080). Een nieuw landelijk drempelbedrag telt niet als een wijziging van het beleid, maar het eigen bedrag ligt er
+ * dan misschien boven, en dan zou niemand meer kunnen rekenen (R-066 van inkomen). Afwijzen en intrekken kan dan nog wel.
+ */
+export const inhoudsfout = (
+  voorstel: Voorstel,
+  { parameters }: Vastgelegd,
+  vandaag: Kalenderdatum,
+): Beheerfout | null => (voorstel.soort === 'beleid' ? beleidsfout(parameters, voorstel.beleid, vandaag) : null);
 
 export const magAfwijzen = (
   voorstel: Voorstel,
-  rijen: readonly Controlerij[],
+  stand: number,
   wie: string,
   reden: string,
   vandaag: Kalenderdatum,
-): Beheerfout | null =>
-  magGoedkeuren(voorstel, rijen, wie, vandaag) ?? (toetsReden(reden) === null ? 'reden ongeldig' : null);
+): Beheerfout | null => magGoedkeuren(voorstel, stand, wie, vandaag) ?? redenfout(reden);
 
 /** Hoe een geplande stand weggaat: `direct` door de beheerder, met een `voorstel`, of null als er niets te halen valt. */
 export function hoeIntrekken(

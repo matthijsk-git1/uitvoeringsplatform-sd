@@ -231,12 +231,22 @@ export const DOELEN = {
       'Dat je de controles en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging en elk voorstel ook, en ' +
       'een poging die de API weigert.',
   },
-  // Voorstellen beoordelen (`/beheer/goedkeuren`, R-079, ADR-0052): `raadplegen` op de lijst en op elk open voorstel, `goedkeuren` of `afwijzen`, en
+  // Het beleid voor bijzondere bijstand (`/beheer/inrichting/beleid`, R-080, ADR-0052): `raadplegen` en `geschiedenis raadplegen` op het beleid,
+  // `raadplegen` bij het nakijken, `voorstellen` en `voorstel intrekken`, en `<handeling> geweigerd` of `bezet` bij een weigering.
+  beheerBeleid: {
+    code: 'inrichting beheren',
+    uitleg:
+      'Je beheert het beleid voor bijzondere bijstand (R-080). Je ziet ook welke collega dat het laatst wijzigde, en geen aanvragen.',
+    audit:
+      'Dat je het beleid en de wijzigingen bekijkt, komt met dit doel in de audittrail, elk voorstel ook, en een poging die de ' +
+      'API weigert.',
+  },
+  // Voorstellen beoordelen (`/beheer/goedkeuren`, R-079 en R-080, ADR-0052): `raadplegen` op de lijst en op elk open voorstel, `goedkeuren` of `afwijzen`, en
   // `<handeling> geweigerd` of `bezet`. De grondslag is een open vraag, zoals die van `inrichting beheren`.
   beheerGoedkeuren: {
     code: 'inrichting goedkeuren',
     uitleg:
-      'Je beoordeelt wat een beheerder voorstelt (R-079). Je ziet wie het voorstelt en waarom, en geen meldingen of besluiten, ' +
+      'Je beoordeelt wat een beheerder voorstelt (R-079 en R-080). Je ziet wie het voorstelt en waarom, en geen meldingen of besluiten, ' +
       'alleen hoeveel er vervallen.',
     audit:
       'Dat je de voorstellen bekijkt, komt met dit doel in de audittrail, elk oordeel ook, en een poging die de API weigert.',

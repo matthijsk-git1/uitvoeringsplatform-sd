@@ -17,6 +17,7 @@ export async function leesParameters(trx: Transaction<Schema>): Promise<readonly
       id: r.id,
       naam: r.naam,
       waarde: r.waarde,
+      vervalt: r.vervalt,
       geldtVan: kalenderdatum(r.geldt_van),
       geldtTotEnMet: kalenderdatum(r.geldt_tot_en_met),
       bron: r.bron,
@@ -25,7 +26,12 @@ export async function leesParameters(trx: Transaction<Schema>): Promise<readonly
   });
 }
 
-export async function voegParametersToe(trx: Transaction<Schema>, rijen: readonly Parameterinvoer[]): Promise<void> {
+/** `voorstel`: het goedgekeurde voorstel waarmee dit beleid komt (R-080). */
+export async function voegParametersToe(
+  trx: Transaction<Schema>,
+  rijen: readonly (Parameterinvoer & Partial<Pick<Parameterrij, 'vervalt'>>)[],
+  voorstel?: string,
+): Promise<void> {
   for (const r of rijen) {
     await trx
       .insertInto('parameter')
@@ -37,6 +43,8 @@ export async function voegParametersToe(trx: Transaction<Schema>, rijen: readonl
         geldt_van: r.geldtVan,
         geldt_tot_en_met: r.geldtTotEnMet,
         bron: r.bron,
+        ...(r.vervalt !== undefined && { vervalt: r.vervalt }),
+        ...(voorstel !== undefined && { voorstel }),
       })
       .execute();
   }

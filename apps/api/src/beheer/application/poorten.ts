@@ -1,3 +1,4 @@
+import type { Beleidswens } from '../../inkomen/domain/beleid.js';
 import type { Parameterrij } from '../../inkomen/domain/parameters.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
@@ -14,7 +15,7 @@ import type { Signaalgrensrij, Termijn } from '../../signaalgrens/domain/signaal
 import type { AangebodenBesluiten } from '../domain/controle-wijzigen.js';
 import type { LopendeZaken } from '../domain/signaalgrens-wijzigen.js';
 import type { Bezetting, Onverdeeld, Verdeelkeuze } from '../domain/verdeelregel-wijzigen.js';
-import type { Voorstel } from '../domain/voorstel.js';
+import type { Onderwerp, Voorstel, Voorstelwens } from '../domain/voorstel.js';
 
 /** Wie beheert: het interne ID uit het token, de gemeente uit de issuer en de rollen (ADR-0014). */
 export interface Beheerder {
@@ -142,7 +143,24 @@ export interface Controlewijziging {
   readonly voorstel: { readonly door: Wie; readonly waarom: string } | null;
 }
 
-/** Een voorstel (R-079) met wie het deed en wat ermee gebeurde. */
+/** Eén vastlegging van het beleid voor bijzondere bijstand (R-080), zoals de beheerder haar terugziet. */
+export interface Beleidswijziging {
+  readonly tijdstip: Date;
+  /** Wie het goedkeurde, of null als het buiten de werkplek om gebeurde. */
+  readonly door: Wie | null;
+  readonly ingangsdag: Kalenderdatum;
+  readonly laatsteDag: Kalenderdatum;
+  readonly bron: string;
+  readonly voorstel: { readonly door: Wie; readonly waarom: string } | null;
+}
+
+/** Wat een beheerder voorstelt: over één controle, of over het hele beleid. */
+export type NieuwVoorstel = (Voorstelwens | { readonly soort: 'beleid'; readonly beleid: Beleidswens }) & {
+  readonly waarom: string;
+  readonly versie: number;
+};
+
+/** Een voorstel (R-079, R-080) met wie het deed en wat ermee gebeurde. */
 export interface Voorstelrij {
   readonly voorstel: Voorstel;
   readonly tijdstip: Date;
@@ -307,15 +325,21 @@ export interface Beheeropslag {
   zetControleAan(controle: Controle, geldtVan: Kalenderdatum): Promise<void>;
   /** Haalt een geplande "uit" weg. Een geplande "aan" weigert de database zonder voorstel (migratie 0123). */
   trekControleIn(controle: Controle, geldtVan: Kalenderdatum): Promise<void>;
+  /** Eén lock op het beleid voor bijzondere bijstand (LES-0015). */
+  vergrendelBeleid(): Promise<void>;
+  /** Alle bedragen en percentages van Inkomen, ook de landelijke (R-080); wat er geldt, volgt daaruit. */
+  parameters(): Promise<readonly Parameterrij[]>;
+  /** De nieuwste vastleggingen van het beleid, de laatste eerst, hoogstens `hoogstens` (migratie 0124). */
+  beleidswijzigingen(hoogstens: number): Promise<Beleidswijziging[]>;
   /** De nieuwste voorstellen, het laatste eerst, hoogstens `hoogstens` (migratie 0123). */
   voorstellen(hoogstens: number): Promise<Voorstelrij[]>;
-  laatsteVoorstel(controle: Controle): Promise<Voorstelrij | null>;
+  laatsteVoorstel(onderwerp: Onderwerp): Promise<Voorstelrij | null>;
   voorstel(nummer: number): Promise<Voorstelrij | null>;
   /** De trigger legt het vast, met wie het doet en het doel `inrichting beheren`. */
-  doeVoorstel(voorstel: Pick<Voorstel, 'controle' | 'soort' | 'ingangsdag' | 'waarom' | 'versie'>): Promise<void>;
+  doeVoorstel(voorstel: NieuwVoorstel): Promise<void>;
   /** Met het doel `inrichting beheren`. */
   trekVoorstelIn(nummer: number): Promise<void>;
-  /** Met het doel `inrichting goedkeuren`: de afhandeling, en de wijziging van de controle erbij. */
+  /** Met het doel `inrichting goedkeuren`: de afhandeling, en de wijziging van de controle of het beleid erbij. */
   keurVoorstelGoed(voorstel: Voorstel): Promise<void>;
   /** Met het doel `inrichting goedkeuren`. */
   wijsVoorstelAf(nummer: number, reden: string): Promise<void>;

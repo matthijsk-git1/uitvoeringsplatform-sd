@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 describe('de inrichting van de gemeente', () => {
-  it('de kop, het doel en de link in de navigatie; de ondertekening, het aanbod, de verdeelregels, de signaalgrenzen en de controles zijn te wijzigen, op een eigen scherm (R-074 t/m R-079)', async () => {
+  it('de kop, het doel en de link in de navigatie; de ondertekening, het aanbod, de verdeelregels, de signaalgrenzen, de controles en het beleid zijn te wijzigen, op een eigen scherm (R-074 t/m R-080)', async () => {
     open();
     expect(await screen.findByRole('heading', { level: 1, name: 'Inrichting van de gemeente' })).toBeTruthy();
     expect(screen.getByText('Doel: inrichting beheren.', { exact: false })).toBeTruthy();
@@ -49,6 +49,7 @@ describe('de inrichting van de gemeente', () => {
       '/beheer/inrichting/ondertekening/inkomen',
       // Voorzieningen, producten en aanbieders.
       ...Array<string>(3).fill('/beheer/inrichting/aanbod'),
+      '/beheer/inrichting/beleid',
       ...['anker', 'noord', 'oost'].map((team) => `/beheer/inrichting/verdeelregel/${team}`),
       '/beheer/inrichting/signaalgrenzen',
     ]);

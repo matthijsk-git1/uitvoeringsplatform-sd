@@ -198,7 +198,7 @@ describe('voorstellen en goedkeuren (R-079)', () => {
     }
     await stelVoor();
     const { open, eerder, meer } = await goedkeuren.bekijken(GIJS);
-    expect(open.map((v) => v.controle)).toEqual(['toets', 'andere-vaststeller']);
+    expect(open.map((v) => (v.soort === 'beleid' ? v.soort : v.controle))).toEqual(['toets', 'andere-vaststeller']);
     expect([eerder.length, eerder[0]?.nummer, meer]).toEqual([20, 22, true]);
   });
 
@@ -207,7 +207,7 @@ describe('voorstellen en goedkeuren (R-079)', () => {
     opslag.bezet = true;
     await expect(goedkeuren.keurGoed(GIJS, 1)).rejects.toBeInstanceOf(MeldingBezet);
     expect(opslag.audit.at(-1)?.regel.handeling).toBe('goedkeuren bezet');
-    expect(opslag.stand(vlietdorp).voorstellen[0]?.afhandeling).toBeNull();
+    expect(opslag.stand(vlietdorp).voorstellen[0]?.voorstel.afhandeling).toBeNull();
   });
 
   it('alleen de vaste velden (BE-I1)', async () => {

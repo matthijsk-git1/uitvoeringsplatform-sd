@@ -344,6 +344,6 @@ describe('in Vlietdorp hoort de wijk van Kees bij een ander team (R-082, GC-038)
     const { meldingen } = (await voorraad.json()) as {
       meldingen: { id: string; team: string; toegewezenAan: string | null }[];
     };
-    expect(meldingen.find((m) => m.id === melding)).toMatchObject({ team, toegewezenAan: null });
+    expect(meldingen.find((m) => m.id === melding)).toMatchObject({ team, toegewezenAan: null, waaromBijTeam: 'wijk' });
   });
 });

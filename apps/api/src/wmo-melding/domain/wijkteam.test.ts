@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { geldendWijkteam, geplandeWijkteams, laatsteWijknummer, teamOp, type Wijkteamrij } from './wijkteam.js';
+import {
+  geldendWijkteam,
+  geplandeWijkteams,
+  laatsteWijknummer,
+  teamOp,
+  waaromBijTeam,
+  type Wijkgegevens,
+  type Wijkteamrij,
+} from './wijkteam.js';
 
 // R-082. De wijkcodes zijn verzonnen.
 const rij = (id: number, dag: string, team: string | null, deel: Partial<Wijkteamrij> = {}): Wijkteamrij => ({
@@ -41,5 +49,21 @@ describe('welk team een wijk op een dag heeft (R-082)', () => {
     expect(geldendWijkteam([], '051801', op('2027-03-01'))).toBeUndefined();
     expect(geplandeWijkteams([], '051801', op('2027-03-01'))).toEqual([]);
     expect(laatsteWijknummer([], '051801')).toBe(0);
+  });
+});
+
+describe('waarom een melding bij dit team ligt (R-082)', () => {
+  const waarom = (deel: Partial<Wijkgegevens>) =>
+    waaromBijTeam({ wijkuitkomst: null, doorWijk: false, verplaatst: false, ...deel });
+
+  it('GC-290: door de wijk, zonder team bij de wijk, met een onbekende wijk, of door een teamleider', () => {
+    expect(waarom({ wijkuitkomst: 'gevonden', doorWijk: true })).toBe('wijk');
+    expect(waarom({ wijkuitkomst: 'gevonden' })).toBe('geen team bij de wijk');
+    expect(waarom({ wijkuitkomst: 'adres niet in de tabel' })).toBe('wijk onbekend');
+    expect(waarom({ wijkuitkomst: 'geen adres' })).toBe('wijk onbekend');
+    expect(waarom({ wijkuitkomst: 'gevonden', doorWijk: true, verplaatst: true })).toBe('ander team');
+    expect(waarom({ wijkuitkomst: 'geen wijktabel' })).toBeNull();
+    expect(waarom({ wijkuitkomst: 'niet bepaald' })).toBeNull();
+    expect(waarom({})).toBeNull();
   });
 });

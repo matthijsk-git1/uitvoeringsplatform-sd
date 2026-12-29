@@ -281,3 +281,46 @@ Optie B [P].
 - Negatief: de laagste en hoogste aantallen staan in de code en in de database. Een test houdt ze gelijk.
 - Na een herstel staan de signaalgrenzen zoals in de back-up, zoals elke inrichting (ADR-0051).
 - Omkeerbaarheid: goed. Down gooit de tabel weg, en dan gelden overal de getallen van nu. Het weigert als er bij een gemeente iets anders geldt of gepland staat.
+
+## Aanvulling 2026-12-29, deel 3: de controles krijgen een ingangsdag (stap 4, eerste deel; migratie 0122)
+
+Akkoord van Matthijs op 2026-12-29 op het plan voor stap 4, met de vier adviezen daarin. Stap 4 komt in drie delen: de controles met een ingangsdag (dit deel), voorstellen en
+goedkeuren door een tweede persoon, en het beleid voor bijzondere bijstand.
+
+### Context
+
+- [F] Drie keuzes maken een controle losser of strenger: de toets van de Wmo (R-029 van wmo-aanvraag), of een voorbereider mag vaststellen (R-030 van wmo-aanvraag), en of een
+  inwoner voor een ander mag melden (R-007). Ze stonden in drie kolommen van `gemeente_instelling`, zonder ingangsdag. Alleen de leverancier wijzigde ze.
+- [F] Losser maken vraagt een tweede persoon; strenger maken niet (het besluit hierboven).
+- [F] Een aangeboden besluit van de Wmo vervalt als de toets verandert (ADR-0037, aanvulling 2026-12-24).
+
+### Opties: hoe het systeem weet wat losser is
+
+A. Per kolom een ingangsdag, en per kolom een eigen regel voor wat losser is. De drie kolommen lopen niet gelijk: `nooit` is losser bij de ene, `ja` bij de andere twee.
+B. Eén tabel met per rij een controle, een ingangsdag en of ze aan staat. Aan is altijd de strenge kant, dus er is één regel voor alle drie.
+C. Een wijziging van wat er in de bestaande tabel staat, met een aparte lijst van wat er gepland is. Dan zijn er twee plekken die samen moeten zeggen wat er geldt.
+
+### Besluit
+
+Optie B [P].
+
+- Een nieuwe tabel `controle` die alleen groeit, zoals `signaalgrens`. Per ingangsdag telt de laatst vastgelegde rij; een rij zonder aan of uit haalt weg wat er op die dag zou
+  ingaan. **Zonder rij staat een controle aan**: ontbreekt er iets, dan is de gemeente te streng en nooit te los.
+- Migratie 0122 neemt over wat elke gemeente had, en haalt de drie kolommen weg. Wat een gemeente al toestond, blijft zo.
+- De regel voor wat er op een dag geldt, staat op één plek: `controle/domain/controle.ts`. De domeinen lezen haar daar.
+- De beheerder zet een controle zelf aan. Uitzetten en intrekken wat gepland staat, kan nog niet in de werkplek: dat komt met het goedkeuren. `teambeheer_<gemeente>` mag alleen
+  rijen toevoegen die een controle aanzetten; een trigger weigert de rest. Zo hangt de grens niet alleen aan de toepassing.
+- Het scherm zegt vooraf hoeveel aangeboden besluiten er vervallen als de toets aangaat. Een functie in de database geeft dat aantal, zonder nummers van zaken.
+- `inrichten` vult de controles van een nieuwe gemeente en laat ze daarna staan (R-078). Het bestand en `GET /beheer/inrichting` houden hun vorm.
+
+### Gevolgen
+
+- Positief: een gemeente maakt zichzelf strenger wanneer zij wil, zonder de leverancier.
+- Negatief: **wie een controle per ongeluk aanzet, draait dat niet zelf terug**, ook niet voordat ze ingaat. Tot het goedkeuren er is, moet de leverancier dat doen. Het scherm
+  zegt dat vooraf.
+- Negatief: een beheerder kan met één handeling alle aangeboden besluiten zonder toets laten vervallen. Dat kost werk, en geen rechten van een inwoner: de besluiten worden opnieuw
+  aangeboden. Het aantal staat er vooraf.
+- Negatief: de stand van een controle is niet meer één kolom. Wie rechtstreeks in de database kijkt, moet rekenen met de ingangsdag.
+- Na een herstel staan de controles zoals in de back-up, zoals elke inrichting (ADR-0051). Wat na de back-up is aangezet, staat dan weer uit. [Q] Of een herstel dat moet melden:
+  voor de CISO.
+- Omkeerbaarheid: goed. Down zet de drie kolommen terug met wat er vandaag geldt, en weigert als er iets gepland staat.

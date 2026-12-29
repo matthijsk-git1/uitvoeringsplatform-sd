@@ -155,6 +155,14 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
   `letOpNu` en `letOpStraks`: hoeveel daarvan vandaag op `let op` staan met de grens van nu en met de nieuwe; dezelfde 422; auditregel `raadplegen`; R-077)
 - `POST /beheer/inrichting/signaalgrenzen/:termijn/intrekken` (`ingangsdag` en `versie`; haalt weg wat er op die dag zou ingaan; 409 `intussen gewijzigd`, 422
   `geen geplande wijziging`; R-077)
+- `GET /beheer/inrichting/controles` (welke controles er aan staan: `controles`, elk met `controle` (`toets`, `andere-vaststeller` of `alleen-voor-jezelf`), `aan` (vandaag),
+  `gepland` (elk met `ingangsdag` en `aan`), `versie` (de laatst vastgelegde, 0 zonder), `wijzigingen`: hoogstens twintig, de laatste eerst, en `meer`; doel
+  `inrichting beheren`; per controle auditregels `raadplegen` en `geschiedenis raadplegen`; R-078, ADR-0052)
+- `POST /beheer/inrichting/controles/:controle/aanzetten` (`ingangsdag` en de `versie` die de beheerder zag; 200 met `controle`, `aan`, `gepland` en `versie`; 400 bij een
+  onbekende controle; 409 `intussen gewijzigd`; 422 `dag in het verleden` of `niets veranderd`; 503 als een ander net hetzelfde doet; er is geen route om een controle uit te
+  zetten of een geplande in te trekken; R-078)
+- `POST /beheer/inrichting/controles/:controle/gevolgen` (`ingangsdag`, zonder iets vast te leggen; `vervalt`: hoeveel aangeboden besluiten er hoogstens vervallen, bij de twee
+  andere controles dan de toets altijd 0; dezelfde 422; auditregel `raadplegen`; R-078)
 
 Zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404, een verouderde versie 409 en een fout in de inhoud 422 met `reden`, alle drie
 met een auditregel `<handeling> geweigerd`; elke wijziging schrijft via de trigger van migratie 0026 of 0065 de geschiedenis

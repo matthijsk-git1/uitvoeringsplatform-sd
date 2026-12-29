@@ -7,6 +7,7 @@ import { BeheerController } from './adapters/http/beheer.controller.js';
 import { AanbodBeheren } from './application/aanbod-beheren.js';
 import { InrichtingBekijken } from './application/inrichting-bekijken.js';
 import { OndertekeningBeheren } from './application/ondertekening-beheren.js';
+import { ControlesBeheren } from './application/controles-beheren.js';
 import { SignaalgrenzenBeheren } from './application/signaalgrenzen-beheren.js';
 import { TeamsBeheren } from './application/teams-beheren.js';
 import { VerdeelregelBeheren } from './application/verdeelregel-beheren.js';
@@ -51,6 +52,12 @@ export const TEAMBEHEER_DATABASES = Symbol('TEAMBEHEER_DATABASES');
       inject: [TEAMBEHEER_DATABASES],
       useFactory: (databases: GemeenteDatabases) =>
         new SignaalgrenzenBeheren(new BeheerOpslag(databases), () => new Date().toISOString()),
+    },
+    {
+      provide: ControlesBeheren,
+      inject: [TEAMBEHEER_DATABASES],
+      useFactory: (databases: GemeenteDatabases) =>
+        new ControlesBeheren(new BeheerOpslag(databases), () => new Date().toISOString()),
     },
     {
       provide: AanbodBeheren,

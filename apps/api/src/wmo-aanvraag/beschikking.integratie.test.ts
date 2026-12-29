@@ -878,8 +878,8 @@ describe('wie voorbereidde, stelt niet vast (R-030, AUD-032; migratie 0067)', ()
     expect(await beschikkingenBij(vd, aanvraag)).toEqual([]);
     expect((await auditOp(vd, aanvraag)).at(-1)).toMatchObject({ handeling: 'vaststellen en bekendmaken geweigerd' });
 
-    const sta = (voorbereider_mag_vaststellen: boolean) =>
-      vd.updateTable('gemeente_instelling').set({ voorbereider_mag_vaststellen }).execute();
+    const sta = (mag: boolean) =>
+      vd.insertInto('controle').values({ controle: 'andere-vaststeller', aan: !mag }).execute();
     await sta(true);
     try {
       await vaststellen().stelVast(TARA, aanvraag, V1);

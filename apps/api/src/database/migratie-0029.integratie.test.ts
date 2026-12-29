@@ -22,6 +22,8 @@ import * as m0073 from './migraties/0073-jeugdbesluit-terugsturen.js';
 import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import * as m0118 from './migraties/0118-aanbieding-op-aanbod.js';
 import * as m0119 from './migraties/0119-aanbod-met-ingangsdag.js';
+import * as m0122 from './migraties/0122-controle.js';
+import { controlesVandaag } from '../controle/adapters/database/controle-lezen.js';
 import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
 import type { Schema } from './schema.js';
 
@@ -166,9 +168,8 @@ describe('migratie 0029: aanvraag en beschikking', () => {
 
   it('Vlietdorp toetst altijd, met een synthetische functie en mandaatbesluit, en twee voorzieningen (GC-156)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      expect(await trx.selectFrom('gemeente_instelling').select(['enig', 'toets']).execute()).toEqual([
-        { enig: true, toets: 'altijd' },
-      ]);
+      // Sinds migratie 0122 staat de toets in `controle`.
+      expect((await controlesVandaag(trx))('toets')).toBe(true);
       // Sinds migratie 0117 staan de functie en het mandaatbesluit in `ondertekening`.
       expect(await leesOndertekening(trx, 'wmo')).toEqual({
         functie: 'teammanager Wmo',
@@ -187,7 +188,8 @@ describe('migratie 0029: aanvraag en beschikking', () => {
 
   it('de instelling is één rij, met de toets altijd of nooit; functie en mandaatbesluit mogen ontbreken (GC-146)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      // Sinds migratie 0117 staan de functie en het mandaatbesluit in `ondertekening`.
+      // Sinds migratie 0117 staan de functie en het mandaatbesluit in `ondertekening`, en sinds 0122 de toets in `controle`.
+      await m0122.down(trx);
       await m0119.down(trx);
       await m0118.down(trx);
       await m0117.down(trx);
@@ -429,7 +431,8 @@ describe('migratie 0029: aanvraag en beschikking', () => {
 
   it('up mag twee keer en laat de instelling staan; down mag twee keer; daarna weer up (LES-0014)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      // Migratie 0117 verving de functie en het mandaatbesluit die deze migratie neerzet.
+      // De migraties 0117 en 0122 vervingen de functie, het mandaatbesluit en de toets die deze migratie neerzet.
+      await m0122.down(trx);
       await m0119.down(trx);
       await m0118.down(trx);
       await m0117.down(trx);
@@ -438,7 +441,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
       await m0029.up(trx);
       await m0029.up(trx);
       // De inhoud blijft: geen tweede rij, geen overschreven instelling, de aanvraag staat er nog.
-      expect(await trx.selectFrom('gemeente_instelling').select(['toets', 'gemeentecode']).execute()).toEqual([
+      expect((await sql`select toets, gemeentecode from gemeente_instelling`.execute(trx)).rows).toEqual([
         { toets: 'altijd', gemeentecode: '0029' },
       ]);
       expect(await trx.selectFrom('aanvraag').select('id').where('id', '=', a).execute()).toHaveLength(1);
@@ -478,7 +481,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
         aanvraag: 'SI',
         voorziening: 'S',
       });
-      expect((await trx.selectFrom('gemeente_instelling').select('toets').execute())[0]?.toets).toBe('altijd');
+      expect((await sql`select toets from gemeente_instelling`.execute(trx)).rows).toEqual([{ toets: 'altijd' }]);
     });
   });
 });

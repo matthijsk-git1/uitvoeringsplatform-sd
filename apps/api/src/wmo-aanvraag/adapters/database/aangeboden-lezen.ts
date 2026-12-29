@@ -1,5 +1,6 @@
 import { type Kysely, sql } from 'kysely';
 import { type Aanbod, geldendOp, vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
+import { controlesVandaag } from '../../../controle/adapters/database/controle-lezen.js';
 import type { Schema } from '../../../database/schema.js';
 import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { vandaagInNederland } from '../../../klok.js';
@@ -51,16 +52,14 @@ export function alsUitkomst(waarde: string): Toetsuitkomst {
 export const datumOfNull = (waarde: string | null) => (waarde === null ? null : kalenderdatum(waarde));
 
 export async function gemeenteinstelling(db: Kysely<Schema>): Promise<Instelling | undefined> {
-  const rij = await db
-    .selectFrom('gemeente_instelling')
-    .select(['toets', 'gemeentecode', 'voorbereider_mag_vaststellen'])
-    .executeTakeFirst();
+  const rij = await db.selectFrom('gemeente_instelling').select('gemeentecode').executeTakeFirst();
   if (rij === undefined) return undefined;
+  const staatAan = await controlesVandaag(db);
   return {
-    toets: alsToetsinstelling(rij.toets),
+    toets: staatAan('toets') ? 'altijd' : 'nooit',
     ...(await leesOndertekening(db, 'wmo')),
     gemeentecode: rij.gemeentecode,
-    voorbereiderMagVaststellen: rij.voorbereider_mag_vaststellen,
+    voorbereiderMagVaststellen: !staatAan('andere-vaststeller'),
   };
 }
 

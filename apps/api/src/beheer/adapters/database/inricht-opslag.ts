@@ -8,6 +8,7 @@ import { perTeam, regelversies } from '../../../wmo-melding/adapters/database/ve
 import { geldendeVersie, hoogsteVersie } from '../../../wmo-melding/domain/verdeelregel.js';
 import { DOMEINEN } from '../../../autorisatie/domain/doelomschrijving.js';
 import { ondertekeningsrijen } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
+import { leesControles } from '../../../controle/adapters/database/controle-lezen.js';
 import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
 import { leesParameters } from '../../../inkomen/adapters/database/parameters.js';
 import type { Inrichtopslag, Inrichttransactie } from '../../application/inrichten.js';
@@ -77,6 +78,7 @@ async function stand(trx: Transaction<Schema>, vandaag: Kalenderdatum): Promise<
     verdeelregels: await geldendeVerdeelregels(trx, vandaag),
     parameters: await leesParameters(trx),
     signaalgrenzen: await leesSignaalgrenzen(trx),
+    controles: await leesControles(trx),
     ondertekeningen,
   };
 }
@@ -112,6 +114,7 @@ export class InrichtOpslag implements Inrichtopslag {
             'parameter',
             'ondertekening',
             'signaalgrens',
+            'controle',
           ].map((t) => sql.table(t));
           await sql`lock table ${sql.join(tabellen)} in share row exclusive mode`.execute(trx);
         }

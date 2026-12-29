@@ -301,7 +301,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   1, voor art. 2.3.5 [A: dezelfde lezing als bij `besluit voorbereiden`].
 - Geldig: zie boven.
 - Regel:
-  - Elke gemeente heeft één instelling voor de toets: `altijd` of `nooit`. Vlietdorp `altijd`, Heuvelstad `nooit`.
+  - Elke gemeente heeft één instelling voor de toets: `altijd` of `nooit`. Vlietdorp `altijd`, Heuvelstad `nooit`. De instelling heeft een ingangsdag, en de beheerder zet de
+    toets zelf aan (R-078 van wmo-melding).
   - Bij `altijd` gaat een aangeboden conceptbeschikking naar de toets, en kan ze pas worden vastgesteld nadat ze is
     goedgekeurd (R-030). Bij `nooit` gaat ze na het aanbieden meteen naar de besluitvormer; toetsen wordt daar
     geweigerd met `422`.

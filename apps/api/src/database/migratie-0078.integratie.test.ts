@@ -118,7 +118,7 @@ describe('migratie 0078: het beheer leest de inrichting', () => {
       await sql`savepoint proef`.execute(trx);
       await expect(sql`select 1 from inrichting_geschiedenis`.execute(trx)).rejects.toThrow(/permission denied/);
       await sql`rollback to savepoint proef`.execute(trx);
-      await expect(sql`update gemeente_instelling set toets = 'nooit'`.execute(trx)).rejects.toThrow(
+      await expect(sql`update gemeente_instelling set gemeentecode = '0078'`.execute(trx)).rejects.toThrow(
         /permission denied/,
       );
     });

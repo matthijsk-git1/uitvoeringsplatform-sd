@@ -12,6 +12,7 @@ import {
   vergelijk,
 } from './inrichtingsbestand.js';
 import { DOMEINEN, type Domein } from '../../autorisatie/domain/doelomschrijving.js';
+import type { Controlerij } from '../../controle/domain/controle.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { PARAMETERS } from '../../inkomen/domain/parameters.js';
 import { VLIETDORP } from '../../inkomen/domain/parameters.testhulp.js';
@@ -94,6 +95,7 @@ const LEEG: Stand = {
   producten: [],
   verdeelregels: [],
   signaalgrenzen: [],
+  controles: [],
   parameters: [],
   ondertekeningen: [],
 };
@@ -126,12 +128,21 @@ const verdeling = (
   wijken: [],
   ...over,
 });
+const controlesUit = ({ instelling }: Inrichtingsbestand): Controlerij[] => {
+  const geldtVan = kalenderdatum('2026-12-29');
+  return [
+    { volgnummer: 1, controle: 'toets', geldtVan, aan: instelling.toets === 'altijd' },
+    { volgnummer: 2, controle: 'andere-vaststeller', geldtVan, aan: !instelling.voorbereiderMagVaststellen },
+    { volgnummer: 3, controle: 'alleen-voor-jezelf', geldtVan, aan: !instelling.meldenNamensAnder },
+  ];
+};
 /** De stand nadat dit bestand is uitgevoerd. */
 const stand = (bestand = BESTAND, verdeelregels?: readonly GeldendeVerdeelregel[]): Stand => ({
   rijen: rijenUit(bestand),
   producten: productenUit(bestand),
   verdeelregels: verdeelregels ?? [verdeling('caseload')],
   signaalgrenzen: [],
+  controles: controlesUit(bestand),
   parameters: VLIETDORP,
   ondertekeningen: DOMEINEN.flatMap((domein) => {
     const instelling = bestand.instelling[domein];
@@ -346,6 +357,9 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
       'toevoegen parameter draagkrachtpercentage/2027-01-01',
       'toevoegen parameter draagkrachtperiode/2027-01-01',
       'toevoegen parameter drempelbedrag toepassen/2027-01-01',
+      'toevoegen controle toets',
+      'toevoegen controle andere-vaststeller',
+      'toevoegen controle alleen-voor-jezelf',
       'toevoegen ondertekening wmo',
       'toevoegen ondertekening jeugd',
       'toevoegen ondertekening inkomen',
@@ -361,7 +375,7 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
   it('hetzelfde bestand nog een keer verandert niets', () => {
     expect(vergelijk(stand(), BESTAND, VANDAAG)).toEqual({
       wijzigingen: [],
-      ongewijzigd: 21,
+      ongewijzigd: 24,
       blijft: [],
       vanDeGemeente: [],
       fouten: [],
@@ -382,7 +396,7 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
         aanbieder('aanbieder-een', 'Aanbieder Een', '00000011'),
         aanbieder('aanbieder-twee', 'Aanbieder Twee', '00000012'),
       ],
-      instelling: { ...BESTAND.instelling, toets: 'nooit' },
+      instelling: { ...BESTAND.instelling, gemeentecode: '9997' },
     });
     const verschil = vergelijk(stand(eerst), daarna, VANDAAG);
     expect(verschil.wijzigingen).toEqual([
@@ -398,9 +412,9 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
         soort: 'wijzigen',
         tabel: 'gemeente_instelling',
         object: 'gemeente_instelling',
-        was: { toets: 'altijd' },
+        was: { gemeentecode: '9998' },
         sleutel: {},
-        waarden: { toets: 'nooit' },
+        waarden: { gemeentecode: '9997' },
       },
     ]);
     expect(verschil.blijft).toEqual([{ tabel: 'aanbieder', object: 'aanbieder-drie' }]);
@@ -455,15 +469,15 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
   });
 
   it('de instelling: alleen wat anders is, met wat er stond', () => {
-    const anders = met({ instelling: { ...BESTAND.instelling, toets: 'nooit', gemeentecode: '9997' } });
+    const anders = met({ instelling: { ...BESTAND.instelling, gemeentecode: '9997' } });
     expect(vergelijk(stand(), anders, VANDAAG).wijzigingen).toEqual([
       {
         soort: 'wijzigen',
         tabel: 'gemeente_instelling',
         object: 'gemeente_instelling',
-        was: { gemeentecode: '9998', toets: 'altijd' },
+        was: { gemeentecode: '9998' },
         sleutel: {},
-        waarden: { gemeentecode: '9997', toets: 'nooit' },
+        waarden: { gemeentecode: '9997' },
       },
     ]);
   });
@@ -557,6 +571,37 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
       { termijn: 'wmo-onderzoek', geldt_van: '2027-02-15', dagen: 14 },
       beslissen,
     ]);
+  });
+
+  it('GC-277: een nieuwe gemeente krijgt elke controle uit het bestand; daarna laat het bestand staan wat er geldt', () => {
+    const bestand = met({ instelling: { ...BESTAND.instelling, toets: 'nooit', meldenNamensAnder: false } });
+    const controles = (nu: Stand, uitgangspunt = VANDAAG) => {
+      const { wijzigingen, vanDeGemeente } = vergelijk(nu, bestand, uitgangspunt);
+      return {
+        wijzigingen: wijzigingen.filter((w) => w.tabel === 'controle').map((w) => w.waarden),
+        vanDeGemeente: vanDeGemeente.map((a) => [a.object, String(a.nu['aan']), String(a.bestand['aan'])]),
+      };
+    };
+    const uit = { controle: 'toets', geldt_van: '2027-02-15', aan: false };
+    expect(controles(LEEG)).toEqual({
+      wijzigingen: [
+        uit,
+        { controle: 'andere-vaststeller', geldt_van: '2027-02-15', aan: true },
+        { controle: 'alleen-voor-jezelf', geldt_van: '2027-02-15', aan: true },
+      ],
+      vanDeGemeente: [],
+    });
+
+    const aangezet = {
+      volgnummer: 4,
+      controle: 'toets',
+      geldtVan: kalenderdatum('2027-02-01'),
+      aan: true,
+    } as const;
+    const nu = { ...stand(bestand), controles: [...controlesUit(bestand), aangezet] };
+    expect(controles(nu)).toEqual({ wijzigingen: [], vanDeGemeente: [['toets', 'true', 'false']] });
+    // De vlag `--ook-wat-de-gemeente-beheert`, voor een noodgeval.
+    expect(controles(nu, { ...VANDAAG, ookVanDeGemeente: true })).toEqual({ wijzigingen: [uit], vanDeGemeente: [] });
   });
 
   it('een signaalgrens die niet in het bestand staat, blijft; wat al geldt of nog moet ingaan, telt als ingesteld', () => {
@@ -812,7 +857,7 @@ describe('wat de gemeente zelf beheert (R-074, ADR-0052)', () => {
       geldtVan: kalenderdatum('2027-03-01'),
     };
     const nu = { ...stand(), ondertekeningen: [...stand().ondertekeningen, gepland] };
-    expect(vergelijk(nu, BESTAND, VANDAAG)).toMatchObject({ wijzigingen: [], vanDeGemeente: [], ongewijzigd: 21 });
+    expect(vergelijk(nu, BESTAND, VANDAAG)).toMatchObject({ wijzigingen: [], vanDeGemeente: [], ongewijzigd: 24 });
   });
 
   it('een domein dat de gemeente niet gebruikt, blijft staan en komt in het verslag', () => {

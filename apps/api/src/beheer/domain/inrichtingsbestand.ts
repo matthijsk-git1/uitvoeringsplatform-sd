@@ -9,6 +9,13 @@ import {
 } from '../../inkomen/domain/parameterinvoer.js';
 import { INKOMENSRESULTATEN, type Inkomensresultaat } from '../../inkomen/domain/bewaring.js';
 import { PARAMETERS, type Parameterrij } from '../../inkomen/domain/parameters.js';
+import {
+  type Controle,
+  type Controlerij,
+  CONTROLES,
+  laatsteNummer as laatsteControlenummer,
+  staatAan,
+} from '../../controle/domain/controle.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
   grensOp,
@@ -25,8 +32,8 @@ import { geldendOp, isZelfdeOndertekening, type Ondertekeningsrij } from '../../
 // R-050 Een gemeente inrichten uit een bestand (docs/context/wmo-melding/regels.md; ADR-0051, aanvulling 2026-12-25, AUD-050; akkoord van
 // Matthijs op 2026-12-25). Eigen productregel [P]. Hier staat wat er aan het bestand niet klopt (`fouten`) en wat er zou veranderen
 // (`vergelijk`). Er gaat nooit iets weg: wat niet in het bestand staat, blijft staan en komt in het verslag. Wat de gemeente zelf beheert, vult het
-// bestand alleen als er nog niets staat: de ondertekening (R-074), het aanbod (R-075), hoe een team verdeelt (R-076), de signaalgrenzen (R-077), de naam van een team en het team
-// voor nieuwe zaken (R-023); ADR-0052.
+// bestand alleen als er nog niets staat: de ondertekening (R-074), het aanbod (R-075), hoe een team verdeelt (R-076), de signaalgrenzen (R-077), de controles (R-078),
+// de naam van een team en het team voor nieuwe zaken (R-023); ADR-0052.
 
 /** Wie voor een domein nieuwe zaken krijgt en wie er ondertekent. */
 export interface Domeininstelling {
@@ -117,15 +124,7 @@ export const KOLOMMEN: Readonly<Record<Tabel, readonly string[]>> = {
   voorziening: ['id', 'naam'],
   voorziening_product: ['voorziening', 'aanbieder', 'categorie', 'code', 'geldt_van', 'laatste_dag'],
   jeugdproduct: ['voorziening', 'aanbieder', 'categorie', 'code', 'geldt_van', 'laatste_dag'],
-  gemeente_instelling: [
-    'gemeentecode',
-    'toets',
-    'voorbereider_mag_vaststellen',
-    'melden_namens_ander',
-    'wmo_team',
-    'jeugdteam',
-    'inkomensteam',
-  ],
+  gemeente_instelling: ['gemeentecode', 'wmo_team', 'jeugdteam', 'inkomensteam'],
   bewaarcategorie: [
     'nummer',
     'domein',
@@ -158,13 +157,16 @@ export interface Stand {
   readonly parameters: readonly Parameterrij[];
   /** Alles wat er over de signaalgrenzen is vastgelegd, ook wat nog moet ingaan (R-077). */
   readonly signaalgrenzen: readonly Signaalgrensrij[];
+  /** Alles wat er over de controles is vastgelegd, ook wat nog moet ingaan (R-078). */
+  readonly controles: readonly Controlerij[];
   /** Alles wat er over de ondertekening is vastgelegd, ook wat nog moet ingaan (R-074). */
   readonly ondertekeningen: readonly (Ondertekeningsrij & { readonly domein: Domein })[];
 }
 
 export interface Wijziging {
   readonly soort: 'toevoegen' | 'wijzigen';
-  readonly tabel: Tabel | 'verdeelregel' | 'verdeelregel_wijk' | 'parameter' | 'ondertekening' | 'signaalgrens';
+  readonly tabel:
+    Tabel | 'verdeelregel' | 'verdeelregel_wijk' | 'parameter' | 'ondertekening' | 'signaalgrens' | 'controle';
   /** De sleutel zoals in de geschiedenis (migratie 0065): de kolommen met een `/` ertussen. */
   readonly object: string;
   /** Bij toevoegen de hele rij, bij wijzigen alleen de kolommen die anders worden. */
@@ -227,9 +229,6 @@ export function rijenUit(bestand: Inrichtingsbestand): Readonly<Record<Tabel, re
     gemeente_instelling: [
       {
         gemeentecode: instelling.gemeentecode,
-        toets: instelling.toets,
-        voorbereider_mag_vaststellen: instelling.voorbereiderMagVaststellen,
-        melden_namens_ander: instelling.meldenNamensAnder,
         wmo_team: instelling.wmo.team,
         jeugdteam: instelling.jeugd?.team ?? null,
         inkomensteam: instelling.inkomen?.team ?? null,
@@ -624,6 +623,35 @@ function verdeelregelverschil(
   return { wijzigingen, ongewijzigd, blijft, vanDeGemeente };
 }
 
+/** Of een controle volgens het bestand aan staat. */
+const controlesUit = (instelling: Inrichtingsbestand['instelling']): Readonly<Record<Controle, boolean>> => ({
+  toets: instelling.toets === 'altijd',
+  'andere-vaststeller': !instelling.voorbereiderMagVaststellen,
+  'alleen-voor-jezelf': !instelling.meldenNamensAnder,
+});
+
+/** R-078: bij een nieuwe gemeente legt het bestand elke controle vast, ook een die aan staat: zo zet een later bestand haar niet ongemerkt uit. */
+function controleverschil(
+  { controles: rijen }: Stand,
+  bestand: Inrichtingsbestand,
+  { vandaag, ookVanDeGemeente }: Uitgangspunt,
+): Deel {
+  const wijzigingen: Wijziging[] = [];
+  const vanDeGemeente: Afwijking[] = [];
+  let ongewijzigd = 0;
+  const gewenst = controlesUit(bestand.instelling);
+  for (const controle of CONTROLES) {
+    const vastgelegd = laatsteControlenummer(rijen, controle) > 0;
+    const nu = staatAan(rijen, controle, vandaag);
+    const aan = gewenst[controle];
+    if (vastgelegd && nu === aan) ongewijzigd += 1;
+    else if (!vastgelegd || ookVanDeGemeente) {
+      wijzigingen.push(toevoegen('controle', controle, { controle, geldt_van: vandaag, aan }));
+    } else vanDeGemeente.push({ tabel: 'controle', object: controle, nu: { aan: nu }, bestand: { aan } });
+  }
+  return { wijzigingen, ongewijzigd, blijft: [], vanDeGemeente };
+}
+
 /** R-077: het bestand vult een signaalgrens alleen als de gemeente er nog nooit een instelde, en alleen als het iets anders is dan het vaste aantal. */
 function signaalgrensverschil(
   { signaalgrenzen: rijen }: Stand,
@@ -685,6 +713,7 @@ export function vergelijk(stand: Stand, bestand: Inrichtingsbestand, uitgangspun
   const eigen = stand.parameters.filter((p) => PARAMETERS[p.naam].niveau === 'gemeente');
   for (const p of blijftGelden(eigen, beleid)) blijft.push({ tabel: 'parameter', object: `${p.naam}/${p.geldtVan}` });
   const overig = [
+    controleverschil(stand, bestand, uitgangspunt),
     signaalgrensverschil(stand, bestand, uitgangspunt),
     ondertekeningsverschil(stand, bestand, uitgangspunt),
   ];

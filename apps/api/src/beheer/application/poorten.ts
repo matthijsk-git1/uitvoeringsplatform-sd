@@ -9,7 +9,9 @@ import type { Regelversie, Verdeelsoort } from '../../wmo-melding/domain/verdeel
 import type { AangebodenAantal, Aanbodstand, Vastlegging } from '../domain/aanbod-wijzigen.js';
 import type { SoortTeamwijziging } from '../domain/beheer.js';
 import type { Inrichtingswijziging } from '../domain/inrichting.js';
+import type { Controle, Controlerij } from '../../controle/domain/controle.js';
 import type { Signaalgrensrij, Termijn } from '../../signaalgrens/domain/signaalgrens.js';
+import type { AangebodenBesluiten } from '../domain/controle-wijzigen.js';
 import type { LopendeZaken } from '../domain/signaalgrens-wijzigen.js';
 import type { Bezetting, Onverdeeld, Verdeelkeuze } from '../domain/verdeelregel-wijzigen.js';
 
@@ -122,6 +124,18 @@ export interface Signaalgrenswijziging {
   readonly soort: 'vastgelegd' | 'ingetrokken';
   /** null als de wijziging voor deze dag is ingetrokken. */
   readonly dagen: number | null;
+  readonly ingangsdag: Kalenderdatum;
+}
+
+/** Eén vastlegging van een controle (R-078), zoals de beheerder haar terugziet. */
+export interface Controlewijziging {
+  /** null bij wat er al stond toen het platform dit ging bijhouden. */
+  readonly tijdstip: Date | null;
+  /** De beheerder die het deed, of null als het buiten de werkplek om gebeurde of er al stond. */
+  readonly door: Wie | null;
+  readonly soort: 'beginstand' | 'vastgelegd' | 'ingetrokken';
+  /** null als de wijziging voor deze dag is ingetrokken. */
+  readonly aan: boolean | null;
   readonly ingangsdag: Kalenderdatum;
 }
 
@@ -269,6 +283,16 @@ export interface Beheeropslag {
   lopendeZaken(termijn: Termijn): Promise<LopendeZaken[]>;
   /** Een nieuwe rij; zonder aantal dagen trekt ze in wat er op die dag zou ingaan. De trigger legt haar vast, met het doel `inrichting beheren`. */
   voegSignaalgrensToe(rij: Omit<Signaalgrensrij, 'volgnummer'>): Promise<void>;
+  /** Een lock per controle: twee beheerders leggen niet tegelijk iets anders vast (LES-0015). */
+  vergrendelControle(controle: Controle): Promise<void>;
+  /** Alles wat er over de controles is vastgelegd (R-078); wat er geldt, volgt daaruit. */
+  controles(): Promise<readonly Controlerij[]>;
+  /** De nieuwste vastleggingen van deze controle, de laatste eerst, hoogstens `hoogstens` (migratie 0122). */
+  controlewijzigingen(controle: Controle, hoogstens: number): Promise<Controlewijziging[]>;
+  /** Hoeveel aangeboden besluiten van de Wmo op een antwoord wachten, met en zonder toets; geen zaken (migratie 0122). */
+  aangebodenPerToets(): Promise<readonly AangebodenBesluiten[]>;
+  /** Een nieuwe rij. De trigger legt haar vast, met het doel `inrichting beheren`. Uitzetten kan deze rol niet. */
+  zetControleAan(controle: Controle, geldtVan: Kalenderdatum): Promise<void>;
   /** De inrichting van de gemeente, alleen om te lezen (AUD-014). */
   inrichting(): Promise<Inrichtingsrijen>;
   schrijfAudit(regel: AuditRegel): Promise<void>;

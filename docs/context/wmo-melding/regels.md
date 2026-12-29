@@ -191,7 +191,7 @@ Code verwijst naar het regel-ID.
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
       (R-015), `persoonlijk plan indienen` (R-020), `aanvraag doen` (R-025), van Jeugd `jeugdhulp aanvragen` en
       `jeugd zaak volgen` (R-037 en R-039 van jeugd; ADR-0042, optie 3A), en van Inkomen `bijstand aanvragen` en `bijstand zaak volgen` (R-060 en R-072 van inkomen)
-    - beheerder: `toegang inrichten` (R-023) en `inrichting beheren` (kiezen welk team nieuwe zaken krijgt, R-023; AUD-017; de inrichting bekijken, R-050; AUD-014; en wijzigen wie er ondertekent, R-074; welke aanbieder welke hulp levert, R-075; hoe een team verdeelt, R-076; en de signaalgrenzen, R-077)
+    - beheerder: `toegang inrichten` (R-023) en `inrichting beheren` (kiezen welk team nieuwe zaken krijgt, R-023; AUD-017; de inrichting bekijken, R-050; AUD-014; en wijzigen wie er ondertekent, R-074; welke aanbieder welke hulp levert, R-075; hoe een team verdeelt, R-076; de signaalgrenzen, R-077; en een controle aanzetten, R-078)
     - systeemactor: `persoon koppelen`, `werk verdelen` (R-009), `kennisgeving sturen` (R-021) en `levering door aanbieder` (R-031 van wmo-aanvraag; ADR-0038, optie 1A), van Jeugd `jeugdhulp laten leveren` (R-044 van jeugd; ADR-0044), en van Inkomen `berekeningen narekenen` (R-067 van inkomen; ADR-0048) en `bijstand betalen` (R-069 van inkomen; ADR-0049)
     - beheerrol: `toegang inrichten`, `inrichting beheren` (R-050), `gegevens veiligstellen`, `bewaartermijn bewaken` (vernietigen als beheercommando, R-036 van archief; ADR-0041, optie 6A) en `bewaartermijn inkomen bewaken` (hetzelfde commando, R-073 van inkomen)
 
@@ -290,7 +290,7 @@ namens` en de ander met de rol `cliënt` (P3). Precies één cliënt per melding
   - **Melden namens een ander staat uit, tenzij de gemeente het aanzet** [P] (AUD-031, akkoord van Matthijs op 2026-12-24; ADR-0024). Het
     systeem toetst nog niet of iemand namens een ander mag melden, ook niet of een ouder gezag heeft. Staat het uit, dan volgt `422` met de
     reden `melden namens een ander kan niet in deze gemeente` en een auditregel `melding indienen geweigerd`, voordat het BSN wordt
-    opgezocht: een bekend en een onbekend BSN geven hetzelfde antwoord (GC-222). Vlietdorp heeft het aan, Heuvelstad niet.
+    opgezocht: een bekend en een onbekend BSN geven hetzelfde antwoord (GC-222). Vlietdorp heeft het aan, Heuvelstad niet. De beheerder zet het zelf uit (R-078).
   - De melding krijgt status `nieuw` en als meldingsdatum de dag van ontvangst (R-001, B4). De
     hulpvraag hoort bij de melding, niet bij de persoon (P2).
   - De auditregel heeft handeling `melding indienen`, objecttype `melding`, de melder als actor en
@@ -1122,7 +1122,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   gemeente moet kunnen aantonen dat zij de beginselen naleeft. Doel: `inrichting beheren` (R-005).
 - Geldig: vanaf 2026-12-24; productregel, geen wettelijke ingangsdatum.
 - Regel:
-  - De inrichting is: de instelling van de gemeente (toets, gemeentecode, Jeugdteam), wie er ondertekent (R-074), de
+  - De inrichting is: de instelling van de gemeente (gemeentecode, Jeugdteam), de controles (R-078), wie er ondertekent (R-074), de signaalgrenzen (R-077), de
     voorzieningen, de aanbieders, de producten van de Wmo en van Jeugd, de bewaarcategorieën, de bedragen en percentages voor bijzondere bijstand en de verdeelregels met hun wijken. Teams en
     medewerkers vallen onder R-023.
   - Elke toevoeging, wijziging of verwijdering geeft één regel in de geschiedenis: wie, wanneer, welke tabel, en de waarden ervoor en erna. En
@@ -1130,7 +1130,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     niet.
   - De geschiedenis groeit alleen. Wat er al stond toen de geschiedenis begon, heet `beginstand`, zonder tijdstip en zonder naam.
   - De beheerder kiest zelf welk team nieuwe zaken krijgt (R-023, AUD-017), wie er ondertekent (R-074), welke aanbieder welke hulp levert (R-075) en hoe een team
-    nieuwe meldingen verdeelt (R-076). Al het andere wijzigt nu alleen de beheerrol van de database; wat de gemeente nog meer zelf gaat beheren, staat in ADR-0052.
+    nieuwe meldingen verdeelt (R-076), vanaf hoeveel dagen een termijn op `let op` staat (R-077) en of een controle aangaat (R-078). Al het andere wijzigt nu alleen de beheerrol van de database; wat de gemeente nog meer zelf gaat beheren, staat in ADR-0052.
   - **De beheerder ziet de inrichting van de eigen gemeente op één pagina, om te lezen** [P] (AUD-014, akkoord van Matthijs op 2026-12-24;
     ADR-0035 en ADR-0051, aanvulling 2026-12-25; GC-244).
     - Er staat: de toets en of de voorbereider mag vaststellen, wie ondertekent, melden voor een ander, de gemeentecode, de voorzieningen, de
@@ -1141,7 +1141,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     - Niet op deze pagina: welk team nieuwe zaken krijgt (dat staat bij de teams, R-023), en dat Jeugd aan of uit staat.
     - Elke keer dat iemand kijkt, geeft een auditregel `raadplegen` op de inrichting. Een team met een verdeelregel op wijk krijgt er ook een, want
       daar staan namen van collega's.
-    - Vanaf hier gaat de beheerder naar het wijzigen van de ondertekening (R-074), van het aanbod (R-075) en van de verdeelregels (R-076). De rest is alleen om te lezen.
+    - Vanaf hier gaat de beheerder naar het wijzigen van de ondertekening (R-074), van het aanbod (R-075), van de verdeelregels (R-076), van de signaalgrenzen (R-077) en van de controles (R-078). De rest is alleen om te lezen.
   - **Een product of een aanbieder kan een laatste dag krijgen** [P] (AUD-071, akkoord van Matthijs op 2026-12-25; ADR-0051, aanvulling
     2026-12-25). De beheerder legt die vast (R-075). Hij ziet de dag bij het product en bij de aanbieder. Wat er dan met een
     besluit gebeurt, staat in R-028 van wmo-aanvraag en R-043 van jeugd.
@@ -1153,7 +1153,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     - Wat nooit verandert, houdt alles tegen: het domein van een team, de AGB-code van een andere aanbieder, en een andere bewaarcategorie voor een
       domein en resultaat waar er al een voor is.
     - Nog een keer hetzelfde bestand verandert niets.
-    - Wat de gemeente zelf beheert, laat het staan (R-074, R-075 en R-076; GC-259, GC-265 en GC-271). Dat geldt ook voor de naam van een team en het team voor nieuwe
+    - Wat de gemeente zelf beheert, laat het staan (R-074 t/m R-078; GC-259, GC-265, GC-271, GC-274 en GC-277). Dat geldt ook voor de naam van een team en het team voor nieuwe
       zaken (R-023).
     - Het beleid van Inkomen (R-065 van inkomen) staat ook in het bestand. Een ander percentage is een nieuwe rij naast de oude, nooit een wijziging.
   - Na een herstel staat de geschiedenis zoals in de back-up. De auditregels van na de back-up blijven.
@@ -1356,3 +1356,39 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Code: migratie `0121-signaalgrens.ts`; `apps/api/src/signaalgrens/domain/signaalgrens.ts` (wat er op een dag geldt);
   `apps/api/src/beheer/domain/signaalgrens-wijzigen.ts` en `application/signaalgrenzen-beheren.ts`; `domain/inrichtingsbestand.ts` in dezelfde map voor het commando;
   `apps/werkplek/src/BeheerSignaalgrenzenScherm.tsx` (`/beheer/inrichting/signaalgrenzen`).
+
+## R-078 De beheerder zet een controle aan (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0052, aanvulling 2026-12-29, deel 3; akkoord van Matthijs op 2026-12-29; AUD-014). Wat elke controle doet, staat bij de regel zelf: de toets
+  in R-029 van wmo-aanvraag, wie er vaststelt in R-030 van wmo-aanvraag, en melden voor een ander in R-007. Achtergrond: B-107 5.03.01 en 8.32.01. Doel:
+  `inrichting beheren` (R-005).
+- Geldig: vanaf 2026-12-29; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Er zijn drie controles. Elke controle staat bij een gemeente aan of uit:
+
+    | Controle | Aan | Uit |
+    |---|---|---|
+    | `toets` (R-029 van wmo-aanvraag) | een collega toetst elk besluit van de Wmo | een besluit gaat na het aanbieden meteen naar de besluitvormer |
+    | `andere-vaststeller` (R-030 van wmo-aanvraag) | wie een besluit van de Wmo voorbereidde, stelt het niet vast | dat mag wel |
+    | `alleen-voor-jezelf` (R-007) | een inwoner meldt alleen voor zichzelf | een inwoner mag ook voor een ander melden |
+
+  - Een controle waarover niets is vastgelegd, staat aan [P].
+  - Elke wijziging heeft een ingangsdag: vandaag of later, in Nederlandse tijd (`dag in het verleden`). Voor dezelfde ingangsdag telt wat het laatst is vastgelegd. Het systeem
+    rekent met de stand van vandaag (GC-275).
+  - **De beheerder zet een controle zelf aan**, zonder goedkeuring van een tweede persoon: de gemeente wordt er strenger van. Staat de controle op die dag al aan, dan weigert
+    het systeem (`niets veranderd`). Wijzigde een ander deze controle intussen, dan ook (`intussen gewijzigd`), en laat het scherm de nieuwe stand zien (GC-276).
+  - **Uitzetten vraagt een tweede persoon.** Dat voorstellen en goedkeuren kan nog niet in de werkplek. Tot het er is, zet alleen de leverancier een controle uit. Ook intrekken
+    wat gepland staat, kan nog niet: dat komt op hetzelfde neer. De database weigert beide voor de beheerder.
+  - **Vooraf ziet de beheerder** bij de toets hoeveel besluiten er zonder toets zijn aangeboden en nog op vaststellen wachten. Die vervallen op de ingangsdag en moeten opnieuw
+    worden aangeboden (R-028 van wmo-aanvraag). Het is een aantal, geen lijst met zaken, en hoogstens: een besluit kan al om een andere reden zijn vervallen.
+  - De beheerder ziet per controle de laatste twintig wijzigingen: wie, wanneer, de ingangsdag en of de controle aan of uit ging.
+  - Elke wijziging staat in de geschiedenis van de inrichting en in de audit (R-050). Kijken geeft per controle de auditregels `raadplegen` en `geschiedenis raadplegen`. Een
+    weigering heet `controle aanzetten geweigerd`.
+  - Het commando `inrichten` vult de controles van een nieuwe gemeente uit het bestand, en laat ze daarna staan. Een verschil komt in het verslag. Alleen met de vlag voor een
+    noodgeval wijzigt het commando een controle toch, vanaf vandaag (GC-277).
+- Open vragen:
+  - [Q] Voor de CISO van een gemeente: vraagt B-107 bij deze drie controles een tweede persoon, en ook bij het aanzetten?
+- Golden cases: GC-275, GC-276 en GC-277. De specificatie: `tests/specificaties/inrichting.feature`.
+- Code: migratie `0122-controle.ts`; `apps/api/src/controle/domain/controle.ts` (wat er op een dag geldt); `apps/api/src/beheer/domain/controle-wijzigen.ts` en
+  `application/controles-beheren.ts`; `domain/inrichtingsbestand.ts` in dezelfde map voor het commando; `apps/werkplek/src/BeheerControlesScherm.tsx`
+  (`/beheer/inrichting/controles`).

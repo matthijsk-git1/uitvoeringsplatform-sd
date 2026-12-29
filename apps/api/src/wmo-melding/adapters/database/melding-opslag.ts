@@ -1,3 +1,4 @@
+import { controlesVandaag } from '../../../controle/adapters/database/controle-lezen.js';
 import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
 import type { Signaalgrensrij } from '../../../signaalgrens/domain/signaalgrens.js';
 import { type Kysely, type Selectable, sql } from 'kysely';
@@ -27,6 +28,7 @@ import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { besluitenBijEenAnder } from '../../../wmo-aanvraag/adapters/database/aangeboden-lezen.js';
 import { productenInPerioden, type ProductInPeriode } from '../../../wmo-aanvraag/adapters/database/producten-lezen.js';
 import { vandaagInNederland } from '../../../klok.js';
+import type { Toetsinstelling } from '../../../wmo-aanvraag/domain/conceptbeschikking.js';
 import { wieIsCliënt } from './client-lezen.js';
 import { heeftOpenTaak, nietVervallen } from './open-taak.js';
 import { toewijzingenVan } from './toewijzingen-lezen.js';
@@ -132,18 +134,23 @@ function teruggestuurd(db: Kysely<Schema>) {
 // R-028 van wmo-aanvraag: de laatste aanbieding ging uit van een andere toets of ondertekening dan de gemeente nu heeft
 // (`isOpHuidigeInrichting`), van een andere aanbieder of een ander product (`isOpHuidigAanbod`), of de hulp gaat in als het product al is
 // gestopt (`isGestopt`). Welk product geldt, hangt af van de dag waarop de hulp ingaat (`geldendOp`; R-075). Een aanbieding zonder toets is van vóór migratie 0066, en een zonder aanbieder van vóór migratie 0118. Daarvan is niet
-// bekend wat er gold, en dat deel telt dan niet mee. De ondertekening is die van vandaag (`leesOndertekening`).
+// bekend wat er gold, en dat deel telt dan niet mee. De toets en de ondertekening zijn die van vandaag (`controlesVandaag` en `leesOndertekening`).
 interface Inrichtingstand extends Ondertekening {
+  readonly toets: Toetsinstelling;
   readonly producten: readonly ProductInPeriode[];
   readonly vandaag: Kalenderdatum;
 }
 const inrichtingstand = async (db: Kysely<Schema>): Promise<Inrichtingstand> => ({
   ...(await leesOndertekening(db, 'wmo')),
+  toets: (await controlesVandaag(db))('toets') ? 'altijd' : 'nooit',
   producten: await productenInPerioden(db),
   vandaag: vandaagInNederland(),
 });
 
-function opnieuwAanTeBieden(db: Kysely<Schema>, { functie, mandaatbesluit, producten, vandaag }: Inrichtingstand) {
+function opnieuwAanTeBieden(
+  db: Kysely<Schema>,
+  { toets, functie, mandaatbesluit, producten, vandaag }: Inrichtingstand,
+) {
   // De perioden zijn al uitgerekend door het domein; de database zoekt alleen de goede erbij.
   const product = sql<ProductInPeriode>`jsonb_to_recordset(${JSON.stringify(producten)}::jsonb)`.as<'p'>(
     sql`p(voorziening text, aanbieder text, categorie text, code text, van date, tot_en_met date, laatste_dag date)`,
@@ -152,7 +159,6 @@ function opnieuwAanTeBieden(db: Kysely<Schema>, { functie, mandaatbesluit, produ
   return db
     .selectFrom('aanvraag as a')
     .innerJoin('aanbieding as ab', 'ab.aanvraag', 'a.id')
-    .innerJoin('gemeente_instelling as i', (j) => j.onTrue())
     .innerJoin('conceptbeschikking as c', (j) =>
       j.onRef('c.aanvraag', '=', 'ab.aanvraag').onRef('c.volgnummer', '=', 'ab.volgnummer'),
     )
@@ -168,7 +174,7 @@ function opnieuwAanTeBieden(db: Kysely<Schema>, { functie, mandaatbesluit, produ
         eb.and([
           eb('ab.toets', 'is not', null),
           eb.or([
-            eb('ab.toets', 'is distinct from', eb.ref('i.toets')),
+            eb('ab.toets', 'is distinct from', toets),
             eb('ab.functie', 'is distinct from', functie),
             eb('ab.mandaatbesluit', 'is distinct from', mandaatbesluit),
           ]),

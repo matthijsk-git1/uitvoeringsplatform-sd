@@ -22,6 +22,7 @@ import { AanbodBeheren } from '../../application/aanbod-beheren.js';
 import { InrichtingBekijken } from '../../application/inrichting-bekijken.js';
 import { OndertekeningBeheren } from '../../application/ondertekening-beheren.js';
 import { TeamsBeheren } from '../../application/teams-beheren.js';
+import { ControlesBeheren } from '../../application/controles-beheren.js';
 import { SignaalgrenzenBeheren } from '../../application/signaalgrenzen-beheren.js';
 import { VerdeelregelBeheren } from '../../application/verdeelregel-beheren.js';
 import { BeheerController } from './beheer.controller.js';
@@ -55,6 +56,7 @@ const transacties: Beheertransacties = {
       provide: SignaalgrenzenBeheren,
       useValue: new SignaalgrenzenBeheren(transacties, () => '2027-02-15T10:00:00.000Z'),
     },
+    { provide: ControlesBeheren, useValue: new ControlesBeheren(transacties, () => '2027-02-15T10:00:00.000Z') },
     {
       provide: AanbodBeheren,
       useValue: new AanbodBeheren(
@@ -122,6 +124,8 @@ const vraag = async (methode: string, pad: string, token?: string, body?: unknow
 const NIEUWE_AANBIEDER = { soort: 'aanbieder toevoegen', naam: 'Aanbieder Noord (synthetisch)', agbCode: '00000077' };
 const VERDEELREGEL = '/beheer/inrichting/verdeelregel/noord';
 const SIGNAALGRENS = '/beheer/inrichting/signaalgrenzen/wmo-onderzoek';
+const TOETS = '/beheer/inrichting/controles/toets';
+const VANAF_MAART = { ingangsdag: '2027-03-01' };
 const DRIE_WEKEN = { dagen: 21, ingangsdag: '2027-03-01' };
 const OP_AANTAL = { soort: 'caseload', ingangsdag: '2027-03-01' };
 
@@ -145,6 +149,9 @@ const ROUTES: [string, string, unknown?][] = [
   ['POST', SIGNAALGRENS, { ...DRIE_WEKEN, versie: 0 }],
   ['POST', `${SIGNAALGRENS}/gevolgen`, DRIE_WEKEN],
   ['POST', `${SIGNAALGRENS}/intrekken`, { ingangsdag: '2027-03-01', versie: 1 }],
+  ['GET', '/beheer/inrichting/controles'],
+  ['POST', `${TOETS}/aanzetten`, { ...VANAF_MAART, versie: 0 }],
+  ['POST', `${TOETS}/gevolgen`, VANAF_MAART],
   ['GET', '/beheer/inrichting/aanbod'],
   ['POST', '/beheer/inrichting/aanbod', NIEUWE_AANBIEDER],
   ['POST', '/beheer/inrichting/aanbod/gevolgen', NIEUWE_AANBIEDER],
@@ -332,6 +339,39 @@ describe('de beheerder', () => {
     expect([weg.status, await weg.json()]).toMatchObject([200, { gepland: [], versie: 2 }]);
   });
 
+  it('de controles: de gevolgen, aanzetten en bekijken, alleen in de eigen gemeente; uitzetten heeft geen route (R-078)', async () => {
+    const token = await tokenVan(['beheerder']);
+    const geldtVan = kalenderdatum('2027-01-04');
+    for (const gemeente of [vlietdorp, heuvelstad]) {
+      opslag.stand(gemeente).controles.push({ volgnummer: 1, controle: 'toets', geldtVan, aan: false });
+    }
+    opslag.stand(vlietdorp).aangebodenPerToets.push({ metToets: false, aantal: 3 });
+    const gevolgen = await vraag('POST', `${TOETS}/gevolgen`, token, VANAF_MAART);
+    expect([gevolgen.status, await gevolgen.json()]).toEqual([200, { vervalt: 3 }]);
+    const aangezet = await vraag('POST', `${TOETS}/aanzetten`, token, { ...VANAF_MAART, versie: 1 });
+    expect([aangezet.status, await aangezet.json()]).toEqual([
+      200,
+      { controle: 'toets', aan: false, gepland: [{ ...VANAF_MAART, aan: true }], versie: 2 },
+    ]);
+    const versies = async (gemeente: string) => {
+      const antwoord = await vraag('GET', '/beheer/inrichting/controles', await tokenVan(['beheerder'], gemeente));
+      const { controles } = (await antwoord.json()) as { controles: { versie: number }[] };
+      return controles.map((c) => c.versie);
+    };
+    expect([await versies('vlietdorp'), await versies('heuvelstad')]).toEqual([
+      [2, 0, 0],
+      [1, 0, 0],
+    ]);
+
+    const oud = await vraag('POST', `${TOETS}/aanzetten`, token, { ingangsdag: '2027-02-15', versie: 1 });
+    expect([oud.status, await oud.json()]).toMatchObject([409, { reden: 'intussen gewijzigd' }]);
+    const alZo = await vraag('POST', `${TOETS}/aanzetten`, token, { ...VANAF_MAART, versie: 2 });
+    expect([alZo.status, await alZo.json()]).toMatchObject([422, { reden: 'niets veranderd' }]);
+    for (const pad of [TOETS, `${TOETS}/uitzetten`, `${TOETS}/intrekken`]) {
+      expect((await vraag('POST', pad, token, { ...VANAF_MAART, versie: 2 })).status).toBe(404);
+    }
+  });
+
   it('de ondertekening: vastleggen, bekijken en intrekken, alleen in de eigen gemeente (R-074)', async () => {
     const pad = '/beheer/inrichting/ondertekening/wmo';
     const token = await tokenVan(['beheerder']);
@@ -478,6 +518,14 @@ describe('de beheerder', () => {
     ['een onbekende termijn', 'POST', '/beheer/inrichting/signaalgrenzen/wmo', { ...DRIE_WEKEN, versie: 0 }],
     ['een signaalgrens zonder de versie van het scherm', 'POST', SIGNAALGRENS, DRIE_WEKEN],
     ['een halve dag', 'POST', SIGNAALGRENS, { ...DRIE_WEKEN, dagen: 7.5, versie: 0 }],
+    ['een onbekende controle', 'POST', '/beheer/inrichting/controles/vier-ogen/gevolgen', VANAF_MAART],
+    ['een controle zonder de versie van het scherm', 'POST', `${TOETS}/aanzetten`, VANAF_MAART],
+    [
+      'een controle uitzetten langs het aanzetten',
+      'POST',
+      `${TOETS}/aanzetten`,
+      { ...VANAF_MAART, versie: 0, aan: false },
+    ],
     ['geen dag om in te trekken', 'POST', '/beheer/inrichting/ondertekening/wmo/intrekken', {}],
     [
       'een onbekende wijziging',

@@ -38,6 +38,22 @@ export const Bedragveld = ({ id, label, uitleg, fout, waarde, onWijzig }: Parame
   </Veld>
 );
 
+/** Een percentage met hoogstens twee cijfers achter de komma, of een heel getal. */
+export const Getalveld = ({ id, label, uitleg, fout, waarde, onWijzig }: Parameters<typeof Datumveld>[0]) => (
+  <Veld id={id} label={label} uitleg={uitleg} fout={fout}>
+    {(koppeling) => (
+      <input
+        {...koppeling}
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        value={waarde}
+        onChange={(e) => onWijzig(e.target.value)}
+      />
+    )}
+  </Veld>
+);
+
 export const GEEN_BEDRAG = 'Vul een bedrag in, bijvoorbeeld 1.448,05.';
 export const GEEN_DAG = 'Vul een bestaande dag in.';
 

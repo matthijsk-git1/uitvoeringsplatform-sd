@@ -16,7 +16,8 @@ import { ofMinder, TERMIJN } from './signaalwoorden';
 // Hoe de gemeente is ingericht (`/beheer/inrichting`; R-050, AUD-014). Dit scherm zelf is om te lezen; wat de beheerder al kan wijzigen, heeft een
 // eigen scherm met een link hiervandaan: wie een besluit ondertekent (`BeheerOndertekeningScherm.tsx`, R-074), welke aanbieder welke hulp levert
 // (`BeheerAanbodScherm.tsx`, R-075) hoe een team nieuwe meldingen verdeelt (`BeheerVerdeelregelScherm.tsx`, R-076), vanaf hoeveel dagen een
-// termijn op `let op` staat (`BeheerSignaalgrenzenScherm.tsx`, R-077) en welke controles er aan staan (`BeheerControlesScherm.tsx`, R-078). Wat volgt, staat in ADR-0052. Per onderdeel staat wanneer het voor het laatst
+// termijn op `let op` staat (`BeheerSignaalgrenzenScherm.tsx`, R-077) en welke controles er aan staan (`BeheerControlesScherm.tsx`, R-078)
+// en het beleid voor bijzondere bijstand (`BeheerBeleidScherm.tsx`, R-080). Per onderdeel staat wanneer het voor het laatst
 // veranderde. Welk team nieuwe zaken krijgt, staat bij de teams (`BeheerScherm.tsx`).
 
 type Gegevens = { soort: 'laden' } | { soort: 'binnen'; inrichting: Inrichting } | { soort: 'geweigerd' | 'fout' };
@@ -44,8 +45,8 @@ export function BeheerInrichtingScherm() {
       <Paragraph>
         Hier zie je hoe je gemeente vandaag is ingericht. Wie een besluit ondertekent, welke aanbieder welke hulp
         levert, hoe een team van de Wmo nieuwe meldingen verdeelt en wanneer een termijn op “Let op” staat, wijzig je
-        zelf. Een controle zet je zelf aan; uitzetten gaat met een voorstel aan een goedkeurder. Klopt er iets anders
-        niet, geef dat dan door aan de leverancier.
+        zelf. Een controle zet je zelf aan; uitzetten gaat met een voorstel aan een goedkeurder, en nieuw beleid voor
+        bijzondere bijstand ook. Klopt er iets anders niet, geef dat dan door aan de leverancier.
       </Paragraph>
       {gegevens.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {waaromNiet !== undefined && (
@@ -262,6 +263,9 @@ function Onderdelen({
         <Paragraph>
           Hier staat wat nu geldt en wat nog komt. Voor een aanvraag telt wat geldt op de eerste dag van die maand.
           Ontbreekt er een bedrag, dan kan de consulent niet rekenen.
+        </Paragraph>
+        <Paragraph>
+          <Link href="/beheer/inrichting/beleid">Beleid voor bijzondere bijstand bekijken of wijzigen</Link>
         </Paragraph>
         <Lijst
           naam="Bedragen voor bijzondere bijstand"

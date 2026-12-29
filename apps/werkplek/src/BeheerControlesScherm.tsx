@@ -16,20 +16,15 @@ import {
   haalControles,
   kijkControleNa,
   trekControleIn,
+  trekVoorstelIn,
   zetControleAan,
 } from './bff/controles';
-import {
-  doorWie,
-  foutBijVeld,
-  Foutmelding,
-  type Handelprops,
-  type Onderwerp,
-  useBeheerhandeling,
-} from './beheerhandeling';
-import { Voorstelformulier, Voorstelstand } from './Controlevoorstel';
+import { foutBijVeld, Foutmelding, type Handelprops, type Onderwerp, useBeheerhandeling, Wie } from './beheerhandeling';
+import { Voorstelformulier } from './Controlevoorstel';
 import { aanOfUit, CONTROLE } from './controlewoorden';
 import { useFocusNa } from './focus-na';
 import { datum, tijdstip } from './opmaak';
+import { Voorstelstand } from './Voorstelstand';
 
 // Welke controles er aan staan (`/beheer/inrichting/controles`; R-078, ADR-0052): per controle wat er nu geldt en wat er gepland staat, en onderaan wat
 // er veranderde. De beheerder zet een controle zelf aan, en trekt een geplande "uit" zelf in. Wat een controle losser maakt, gaat met een voorstel dat een
@@ -180,7 +175,7 @@ function Controlekaart(props: Controleprops) {
           nieuw voorstel nodig.
         </Bevestiging>
       )}
-      {voorstel && <Voorstelstand voorstel={voorstel} plek={id} bezig={bezig} voerUit={voerUit} />}
+      {voorstel && <Voorstelstand {...{ voorstel, bezig, voerUit }} plek={id} trekIn={trekVoorstelIn} />}
       <Foutmelding plek={id} fout={fout} />
       {/* Staat de controle vanaf vandaag altijd aan, dan valt er niets aan te zetten. */}
       {(!aan || gepland.some((g) => !g.aan)) && <Aanzetten {...props} />}
@@ -314,16 +309,6 @@ function watVervalt({ vervalt }: Controlegevolgen): string {
     ? 'Er wacht nu hoogstens 1 besluit op vaststellen dat zonder toets is aangeboden. Is het op die dag niet vastgesteld, dan vervalt het aanbod en moet het opnieuw worden aangeboden.'
     : `Er wachten nu hoogstens ${vervalt} besluiten op vaststellen die zonder toets zijn aangeboden. Wat op die dag niet is vastgesteld, vervalt en moet opnieuw worden aangeboden.`;
 }
-
-/** Met een voorstel zijn het er twee: wie het goedkeurde en wie het voorstelde. */
-const Wie = ({ door, voorstel }: Pick<Controlestand['wijzigingen'][number], 'door' | 'voorstel'>) =>
-  voorstel === null ? (
-    doorWie(door)
-  ) : (
-    <>
-      {doorWie(door)}, op voorstel van {doorWie(voorstel.door)}
-    </>
-  );
 
 /** Wat er al stond toen het platform dit ging bijhouden, is het oudst. */
 const wanneer = ({ tijdstip: t }: Controlestand['wijzigingen'][number]): number => (t === null ? 0 : Date.parse(t));

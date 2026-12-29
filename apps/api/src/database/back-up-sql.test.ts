@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DATABASEROLLEN } from '../gemeente/configuratie.js';
 import { parseGemeente } from '../gemeente/gemeente.js';
 import { opdrachtenUit } from './back-up-sql.js';
 import { HerstelGeweigerd } from './herstel-gedeeld.js';
@@ -140,6 +141,16 @@ describe('opdrachtenUit: alleen de eigen gemeente (#281)', () => {
       /andere gemeente/,
     );
   });
+
+  it.each(DATABASEROLLEN)(
+    'kent de rol %s: die van de eigen gemeente mag, die van een andere niet (#416)',
+    async (rol) => {
+      expect(await lees(grants(`${rol}_vlietdorp`))).toHaveLength(2);
+      await expect(lees(grants(`${rol}_heuvelstad`))).rejects.toThrow(
+        `andere gemeente: een grant aan ${rol}_heuvelstad`,
+      );
+    },
+  );
 
   it('ziet een gemeente met een langere of kortere naam als een andere', async () => {
     const vliet = parseGemeente('vliet', ['vlietdorp', 'vliet']);

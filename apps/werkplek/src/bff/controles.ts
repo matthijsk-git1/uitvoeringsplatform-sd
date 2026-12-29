@@ -26,10 +26,11 @@ export const controlesSchema = z
           wijzigingen: z.array(
             z
               .object({
-                tijdstip: z.string(),
-                /** Wie het deed, of null als het buiten de werkplek om gebeurde. */
+                /** null bij wat er al stond toen het platform dit ging bijhouden. */
+                tijdstip: z.string().nullable(),
+                /** Wie het deed, of null als het buiten de werkplek om gebeurde of er al stond. */
                 door: wieSchema.nullable(),
-                soort: z.enum(['vastgelegd', 'ingetrokken']),
+                soort: z.enum(['beginstand', 'vastgelegd', 'ingetrokken']),
                 /** null bij wat is ingetrokken. */
                 aan: z.boolean().nullable(),
                 ingangsdag: z.string(),

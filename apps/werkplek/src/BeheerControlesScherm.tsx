@@ -221,11 +221,14 @@ function watVervalt({ vervalt }: Controlegevolgen): string {
     : `Er wachten nu hoogstens ${vervalt} besluiten op vaststellen die zonder toets zijn aangeboden. Wat op die dag niet is vastgesteld, vervalt en moet opnieuw worden aangeboden.`;
 }
 
+/** Wat er al stond toen het platform dit ging bijhouden, is het oudst. */
+const wanneer = ({ tijdstip: t }: Controlestand['wijzigingen'][number]): number => (t === null ? 0 : Date.parse(t));
+
 /** De wijzigingen van alle controles samen, de laatste eerst. */
 function Wijzigingen({ controles }: { controles: readonly Controlestand[] }) {
   const wijzigingen = controles
     .flatMap(({ controle, wijzigingen: van }) => van.map((w) => ({ ...w, controle })))
-    .sort((a, b) => Date.parse(b.tijdstip) - Date.parse(a.tijdstip));
+    .sort((a, b) => wanneer(b) - wanneer(a));
   const perControle = Math.max(0, ...controles.filter((c) => c.meer).map((c) => c.wijzigingen.length));
   return (
     <Kaart titel="Laatste wijzigingen">
@@ -249,9 +252,9 @@ function Wijzigingen({ controles }: { controles: readonly Controlestand[] }) {
             cellen: [
               CONTROLE[w.controle].titel,
               w.aan === null ? 'Geplande wijziging ingetrokken' : aanOfUit(w.aan),
-              datum(w.ingangsdag),
-              tijdstip(w.tijdstip),
-              doorWie(w.door),
+              w.tijdstip === null ? 'Stond er al' : datum(w.ingangsdag),
+              w.tijdstip === null ? 'Voordat het platform dit bijhield' : tijdstip(w.tijdstip),
+              w.tijdstip === null ? 'Niet bekend' : doorWie(w.door),
             ],
           }))}
         />

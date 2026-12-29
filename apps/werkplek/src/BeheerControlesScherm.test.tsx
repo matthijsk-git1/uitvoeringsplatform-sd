@@ -98,7 +98,8 @@ describe('de controles', () => {
     expect(rijen('Laatste wijzigingen')).toEqual([
       [ANDER, 'Aan', '1 januari 2027', '13 november 2026 om 15:20', 'Lotte Synthetisch'],
       [ANDER, 'Geplande wijziging ingetrokken', '1 december 2026', '12 november 2026 om 11:00', TECHNISCH],
-      ['Toets bij de Wmo', 'Uit', '10 november 2026', '10 november 2026 om 09:30', TECHNISCH],
+      [ANDER, 'Uit', '10 november 2026', '10 november 2026 om 09:30', TECHNISCH],
+      ['Toets bij de Wmo', 'Uit', 'Stond er al', 'Voordat het platform dit bijhield', 'Niet bekend'],
     ]);
     expect(screen.queryByText(/Oudere staan hier niet/)).toBeNull();
   });
@@ -107,7 +108,7 @@ describe('de controles', () => {
     metStand('andere-vaststeller', { meer: true });
     open();
     expect(
-      await screen.findByText('Per controle staan hier de laatste 2 wijzigingen. Oudere staan hier niet.'),
+      await screen.findByText('Per controle staan hier de laatste 3 wijzigingen. Oudere staan hier niet.'),
     ).toBeTruthy();
   });
 

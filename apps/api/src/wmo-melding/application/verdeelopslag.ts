@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Teamoverdrachtreden } from '../../herverdeling/domain/reden.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Afwezigheid } from '../domain/afwezigheid.js';
 import type { Herverdeelreden } from '../domain/herverdelen.js';
 import type { Status } from '../domain/status.js';
@@ -79,8 +80,8 @@ export interface Verdeelopslag {
   haalMelding(id: string): Promise<TeVerdelenMelding | undefined>;
   /** Staat er al een regel in de geschiedenis van toewijzingen, ook een zonder consulent? */
   isVerdeeld(melding: string): Promise<boolean>;
-  /** De hoogste versie van de verdeelregel van het team, of undefined als het team er geen heeft. */
-  verdeelregelVan(team: string): Promise<Verdeelregel | undefined>;
+  /** De verdeelregel die op deze dag voor het team geldt (R-076), of undefined als het team dan niet automatisch verdeelt. */
+  verdeelregelVan(team: string, dag: Kalenderdatum): Promise<Verdeelregel | undefined>;
   /** De medewerkers met de rol consulent in het team. */
   consulentenIn(team: string): Promise<string[]>;
   afwezighedenVan(medewerkers: readonly string[]): Promise<Afwezigheid[]>;

@@ -5,9 +5,11 @@ import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Ondertekening, Ondertekeningsrij } from '../../ondertekening/domain/ondertekening.js';
 import type { RolInTeam } from '../../autorisatie/domain/teamrollen.js';
+import type { Regelversie, Verdeelsoort } from '../../wmo-melding/domain/verdeelregel.js';
 import type { AangebodenAantal, Aanbodstand, Vastlegging } from '../domain/aanbod-wijzigen.js';
 import type { SoortTeamwijziging } from '../domain/beheer.js';
 import type { Inrichtingswijziging } from '../domain/inrichting.js';
+import type { Bezetting, Onverdeeld, Verdeelkeuze } from '../domain/verdeelregel-wijzigen.js';
 
 /** Wie beheert: het interne ID uit het token, de gemeente uit de issuer en de rollen (ADR-0014). */
 export interface Beheerder {
@@ -98,6 +100,18 @@ export interface Aanbodwijzigingsrij {
   readonly laatsteDagOud: Kalenderdatum | null;
 }
 
+/** Eén vastlegging van hoe een team verdeelt (R-076), zoals de beheerder haar terugziet. */
+export interface Verdeelregelwijziging {
+  /** null bij wat er al stond toen het platform dit ging bijhouden. */
+  readonly tijdstip: Date | null;
+  /** De beheerder die het deed, of null als het buiten de werkplek om gebeurde of er al stond. */
+  readonly door: Wie | null;
+  readonly soort: 'beginstand' | 'vastgelegd' | 'ingetrokken' | 'verwijderd';
+  readonly verdeling: Verdeelsoort;
+  /** null: het geldt vanaf het begin. */
+  readonly ingangsdag: Kalenderdatum | null;
+}
+
 /** De instelling van de gemeente (R-007, R-029 en R-030; R-043 van jeugd). Welk team nieuwe zaken krijgt, staat bij de teams. */
 export interface Instelling {
   /** Of een collega een besluit van de Wmo toetst voordat het wordt vastgesteld (R-029). */
@@ -116,12 +130,12 @@ export interface Wijkregel {
   readonly consulent: Wie;
 }
 
-/** De verdeelregel van een team, in de versie die nu geldt (R-009). */
+/** Hoe een team van de Wmo vandaag verdeelt (R-009 en R-076). Elk team staat erin, ook als het niet automatisch verdeelt. */
 export interface VerdeelregelRij {
-  readonly id: string;
   readonly team: { readonly id: string; readonly naam: string };
-  readonly soort: 'wijk' | 'caseload';
-  readonly versie: number;
+  readonly soort: Verdeelsoort;
+  /** De versie die nu geldt; null als er voor dit team nog niets geldt. */
+  readonly versie: number | null;
   /** Alleen bij een regel op wijk. */
   readonly wijken: readonly Wijkregel[];
 }
@@ -217,6 +231,19 @@ export interface Beheeropslag {
   aangebodenProducten(): Promise<readonly AangebodenAantal[]>;
   /** De triggers leggen het vast, met het doel `inrichting beheren`. */
   legAanbodVast(vastleggingen: readonly Vastlegging[]): Promise<void>;
+  /** Alles wat er over de verdeelregel van dit team is vastgelegd (R-076); wat er geldt, volgt daaruit. */
+  verdeelregelversies(team: string): Promise<Regelversie[]>;
+  /** De nieuwste vastleggingen, de laatste eerst, hoogstens `hoogstens` (migratie 0120). */
+  verdeelregelwijzigingen(team: string, hoogstens: number): Promise<Verdeelregelwijziging[]>;
+  /** Hoeveel consulenten van dit team er op deze dag meedoen. Alleen aantallen: wie er afwezig is, ziet het beheer niet (BE-I1). */
+  verdeelbezetting(team: string, dag: Kalenderdatum): Promise<Bezetting>;
+  /** Hoeveel nieuwe meldingen er in dit team nu zonder consulent liggen; geen zaken. */
+  onverdeeld(team: string): Promise<Onverdeeld>;
+  /** Een nieuwe versie, boven de hoogste. De trigger legt haar vast, met het doel `inrichting beheren`. */
+  voegVerdeelregelToe(
+    team: string,
+    versie: { readonly soort: Verdeelkeuze; readonly geldtVan: Kalenderdatum; readonly ingetrokken: boolean },
+  ): Promise<void>;
   /** De inrichting van de gemeente, alleen om te lezen (AUD-014). */
   inrichting(): Promise<Inrichtingsrijen>;
   schrijfAudit(regel: AuditRegel): Promise<void>;

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import type { Teamrol } from '../domain/team.js';
+import type { Regelversie } from '../domain/verdeelregel.js';
+import { regelversie } from '../domain/verdeelregel.testhulp.js';
 import { MIJN_TEAMS_VELDEN, MijnTeamsBekijken } from './mijn-teams-bekijken.js';
 import type { MijnTeamsopslag, MijnTeamstransacties } from './poorten.js';
 import { GeenTeamleider } from './teamwerkvoorraad-bekijken.js';
@@ -16,6 +18,7 @@ interface Gemeentedata {
   teams: { id: string; naam: string }[];
   leden: { team: string; medewerker: string; rol: Teamrol }[];
   namen: Record<string, string>;
+  regels?: Record<string, Regelversie[]>;
 }
 
 function opzet(data: Partial<Record<string, Gemeentedata>>) {
@@ -27,6 +30,7 @@ function opzet(data: Partial<Record<string, Gemeentedata>>) {
       lidmaatschappenVan: async (medewerker) =>
         d.leden.filter((l) => l.medewerker === medewerker).map(({ team, rol }) => ({ team, rol })),
       teams: async (ids) => d.teams.filter((t) => ids.includes(t.id)),
+      verdeelregels: async (team) => d.regels?.[team] ?? [],
       teamsMetTeamleider: async () =>
         d.teams.filter((t) => d.leden.some((l) => l.team === t.id && l.rol === 'teamleider')),
       ledenVan: async (teams) =>
@@ -49,7 +53,7 @@ function opzet(data: Partial<Record<string, Gemeentedata>>) {
       }
     },
   };
-  return { audit, transacties, mijnTeams: new MijnTeamsBekijken(transactie) };
+  return { audit, transacties, mijnTeams: new MijnTeamsBekijken(transactie, () => '2026-11-16T09:00:00.000Z') };
 }
 
 const tara = { id: 'u-tara', gemeente: vlietdorp, rollen: ['teamleider'] };
@@ -99,10 +103,17 @@ describe('mijn teams bekijken (ADR-0034)', () => {
 
     expect(await mijnTeams.voor(tara)).toEqual({
       teams: [
-        { id: 'anker', naam: 'Team Anker', consulenten: [], andereTeams: [{ id: 'noord', naam: 'Team Noord' }] },
+        {
+          id: 'anker',
+          naam: 'Team Anker',
+          verdeling: 'geen',
+          consulenten: [],
+          andereTeams: [{ id: 'noord', naam: 'Team Noord' }],
+        },
         {
           id: 'noord',
           naam: 'Team Noord',
+          verdeling: 'geen',
           consulenten: [
             { id: 'u-daan', naam: 'Daan Synthetisch' },
             { id: 'u-fatima', naam: 'Fatima Synthetisch' },
@@ -112,6 +123,19 @@ describe('mijn teams bekijken (ADR-0034)', () => {
         },
       ],
     });
+  });
+
+  it('per team hoe het vandaag verdeelt, niet wat nog moet ingaan (R-076)', async () => {
+    const regels = {
+      noord: [regelversie(1, 'caseload', '2026-11-16'), regelversie(2, 'geen', '2026-11-17')],
+      anker: [regelversie(1, 'caseload', '2026-11-17')],
+    };
+    const { mijnTeams } = opzet({ vlietdorp: { ...VLIETDORP, regels } });
+
+    expect((await mijnTeams.voor(tara)).teams.map((t) => [t.id, t.verdeling])).toEqual([
+      ['anker', 'geen'],
+      ['noord', 'caseload'],
+    ]);
   });
 
   it('Zuid niet: daar is tara alleen consulent (R-022, T5)', async () => {
@@ -165,7 +189,7 @@ describe('mijn teams bekijken (ADR-0034)', () => {
   it('de vaste velden zelf: een veld erbij laat deze test falen (zoals T4)', () => {
     expect(MIJN_TEAMS_VELDEN).toEqual({
       antwoord: ['teams'],
-      team: ['id', 'naam', 'consulenten', 'andereTeams'],
+      team: ['id', 'naam', 'verdeling', 'consulenten', 'andereTeams'],
       consulent: ['id', 'naam'],
       anderTeam: ['id', 'naam'],
     });
@@ -199,6 +223,7 @@ describe('mijn teams bekijken (ADR-0034)', () => {
         {
           id: 'noord',
           naam: 'Team Noord (Heuvelstad)',
+          verdeling: 'geen',
           consulenten: [{ id: 'u-iris', naam: 'Iris Synthetisch' }],
           andereTeams: [],
         },

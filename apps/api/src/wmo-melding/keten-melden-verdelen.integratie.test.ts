@@ -13,7 +13,7 @@ import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { vandaagInNederland } from '../klok.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
-import { type GeldendeRegel, geldendeRegel, zetRegelTerug } from '../testhulp/verdeelregel.testhulp.js';
+import { type GeldendeRegel, geldendeRegel, legRegelVast, zetRegelTerug } from '../testhulp/verdeelregel.testhulp.js';
 
 // De keten melden → verdelen → werkvoorraad, tegen de echte AppModule, Keycloak en database (job omgeving;
 // R-009, ADR-0027, audit T-02). De koppeling tussen melden en verdelen wordt niet vervangen: juist die moet
@@ -170,14 +170,11 @@ const signalenVan = (gemeente: GemeenteId, melding: string) =>
  */
 async function zetRegel(gemeente: GemeenteId, soort: 'wijk' | 'caseload'): Promise<{ id: string; versie: number }> {
   const was = await geldendeRegel(beheerder(gemeente), STANDAARDTEAM);
-  const regel = { id: id(`VR-${soort}`), versie: (was?.versie ?? 0) + 1 };
-  await beheerder(gemeente)
-    .insertInto('verdeelregel')
-    .values({ ...regel, team: STANDAARDTEAM, soort })
-    .execute();
+  const regel = { id: id(`VR-${soort}`), soort };
+  const versie = await legRegelVast(beheerder(gemeente), STANDAARDTEAM, regel);
   // Alleen wat er vóór de eerste regel van deze test gold, komt terug.
   if (!tijdelijk.regels.some((r) => r.gemeente === gemeente)) tijdelijk.regels.push({ gemeente, was });
-  return regel;
+  return { id: regel.id, versie };
 }
 
 /** Lid van het standaardteam, alleen als dat nog niet zo was; alleen dan ruimt afterAll het op. */

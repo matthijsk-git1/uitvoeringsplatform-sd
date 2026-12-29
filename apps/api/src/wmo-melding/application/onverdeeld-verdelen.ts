@@ -1,4 +1,6 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type MisluktBericht, perBericht } from '../../wachtrij/per-bericht.js';
 import type { MeldingVerdelen } from './melding-verdelen.js';
 
@@ -21,12 +23,13 @@ export interface Onverdeeld {
 
 export interface OnverdeeldLezer {
   /**
-   * De meldingen met status `nieuw`, ontvangen vóór dit tijdstip (ISO), zonder consulent en zonder toewijzing, bij een team met een
-   * verdeelregel. Oudste eerst, hoogstens zoveel, en met `na` alleen wat in die volgorde na die melding komt.
+   * De meldingen met status `nieuw`, ontvangen vóór dit tijdstip (ISO), zonder consulent en zonder toewijzing, bij een team dat op
+   * `dag` automatisch verdeelt (R-076). Oudste eerst, hoogstens zoveel, en met `na` alleen wat in die volgorde na die melding komt.
    */
   onverdeeld(
     gemeente: GemeenteId,
     ontvangenVoor: string,
+    dag: Kalenderdatum,
     hoogstens: number,
     na?: Onverdeeld,
   ): Promise<readonly Onverdeeld[]>;
@@ -52,9 +55,16 @@ export class OnverdeeldVerdelen {
 
   /** Eén ronde voor één gemeente. Een fout bij één melding houdt de andere niet tegen (LES-0033). */
   async ronde(gemeente: GemeenteId): Promise<Rondeverslag> {
-    const voor = new Date(Date.parse(this.nu()) - OPNIEUW_NA_MS).toISOString();
+    const nu = this.nu();
+    const voor = new Date(Date.parse(nu) - OPNIEUW_NA_MS).toISOString();
     const verdeeld: string[] = [];
-    const meldingen = await this.lezer.onverdeeld(gemeente, voor, PER_RONDE, this.#tot.get(gemeente));
+    const meldingen = await this.lezer.onverdeeld(
+      gemeente,
+      voor,
+      dagInNederland(nu),
+      PER_RONDE,
+      this.#tot.get(gemeente),
+    );
     const mislukt = await perBericht(
       meldingen,
       async ({ id }) => {

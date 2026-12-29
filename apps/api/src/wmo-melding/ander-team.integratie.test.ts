@@ -185,7 +185,9 @@ describe('een melding naar een ander team (R-010, AUD-017)', () => {
   });
 
   it('de teamleider ziet alleen teams van de Wmo met een teamleider, niet het eigen', async () => {
-    const { teams } = await new MijnTeamsBekijken(new MijnTeamsOpslag(databases)).voor(wie('tara', 'teamleider'));
+    const { teams } = await new MijnTeamsBekijken(new MijnTeamsOpslag(databases), () => new Date().toISOString()).voor(
+      wie('tara', 'teamleider'),
+    );
     const andere = teams[0]?.andereTeams.filter((t) => t.id.endsWith(run));
     expect(andere).toEqual([{ id: id('oost'), naam: 'Team Oost' }]);
   });

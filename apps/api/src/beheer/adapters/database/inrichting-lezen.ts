@@ -5,6 +5,8 @@ import { DOMEINEN, type Domein } from '../../../autorisatie/domain/doelomschrijv
 import { geldendOp } from '../../../berichtenverkeer/domain/aanbod.js';
 import { JEUGDVOORZIENINGEN } from '../../../jeugd/domain/voorziening.js';
 import { vandaagInNederland } from '../../../klok.js';
+import { perTeam, regelversies } from '../../../wmo-melding/adapters/database/verdeelregel-lezen.js';
+import { geldendeVersie } from '../../../wmo-melding/domain/verdeelregel.js';
 import { leesOndertekening } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
 import type { Inrichtingsrijen, Instelling, VerdeelregelRij } from '../../application/poorten.js';
 import { type Aanbodstand, periodenVan, type Productvan } from '../../domain/aanbod-wijzigen.js';
@@ -37,31 +39,24 @@ async function instelling(trx: Transaction<Schema>): Promise<Instelling | null> 
   };
 }
 
-/** Per team de hoogste versie: dezelfde die het verdelen gebruikt (`verdeelregelVan` in `verdeel-opslag.ts`). Een team dat stopte, heeft er geen. */
+/** Elk team van de Wmo, met de regel die het verdelen vandaag gebruikt. Zonder regel verdeelt het niet automatisch. */
 async function verdeelregels(trx: Transaction<Schema>): Promise<VerdeelregelRij[]> {
-  const regels = await trx
-    .selectFrom('verdeelregel as r')
-    .innerJoin('team as t', 't.id', 'r.team')
-    .distinctOn('r.team')
-    .select(['r.id', 'r.versie', 'r.soort', 't.id as team', 't.naam'])
-    .orderBy('r.team')
-    .orderBy('r.versie', 'desc')
-    .execute();
+  const teams = await trx.selectFrom('team').select(['id', 'naam']).where('domein', '=', 'wmo').execute();
+  const versies = perTeam(await regelversies(trx));
   const wijken = await trx
     .selectFrom('verdeelregel_wijk as w')
     .leftJoin('medewerker as m', 'm.id', 'w.consulent')
     .select(['w.regel', 'w.versie', 'w.wijkcode', 'w.consulent', 'm.weergavenaam'])
     .execute();
-  const geldend = regels.filter(({ soort }) => soort !== 'geen');
-  return geldend.map(({ id, versie, soort, team, naam }) => {
-    if (soort !== 'wijk' && soort !== 'caseload') throw new Error(`Onbekende verdeelregel: ${JSON.stringify(soort)}`);
+  const vandaag = vandaagInNederland();
+  return teams.map((team) => {
+    const regel = geldendeVersie(versies.get(team.id) ?? [], vandaag);
     return {
-      id,
-      team: { id: team, naam },
-      soort,
-      versie,
+      team,
+      soort: regel?.soort ?? 'geen',
+      versie: regel?.versie ?? null,
       wijken: wijken
-        .filter((w) => w.regel === id && w.versie === versie)
+        .filter((w) => w.regel === regel?.id && w.versie === regel.versie)
         .map((w) => ({ wijkcode: w.wijkcode, consulent: { id: w.consulent, naam: w.weergavenaam } })),
     };
   });

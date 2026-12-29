@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { celtekst } from './test/celtekst';
@@ -58,6 +58,16 @@ beforeEach(() => {
 });
 
 describe('de pagina van een team', () => {
+  it('een team van de Wmo heeft een link naar de verdeelregel; een ander team verdeelt zelf (R-076)', async () => {
+    open('noord');
+    const link = await screen.findByRole('link', { name: 'Verdeelregel van Team Noord bekijken of wijzigen' });
+    expect(link.getAttribute('href')).toBe('/beheer/inrichting/verdeelregel/noord');
+    cleanup();
+    open('jeugd');
+    await screen.findByRole('region', { name: 'Leden' });
+    expect(screen.queryByRole('link', { name: /^Verdeelregel/ })).toBeNull();
+  });
+
   it('de naam van het team als kop, met de weg terug; de kop van de werkplek wijst Teams en medewerkers aan', async () => {
     open('noord');
 

@@ -73,7 +73,6 @@ describe('de inrichting bekijken (R-050)', () => {
       parameters: [rij('drempelbedrag', 18_100), rij('vrijgesteld percentage', 11_000)],
       verdeelregels: [
         {
-          id: 'VR-2',
           team: { id: 'noord', naam: 'Team Noord' },
           soort: 'wijk',
           versie: 3,
@@ -82,7 +81,7 @@ describe('de inrichting bekijken (R-050)', () => {
             { wijkcode: 'W-NOORD', consulent: { id: 'u-fatima', naam: 'Fatima Synthetisch' } },
           ],
         },
-        { id: 'VR-1', team: { id: 'anker', naam: 'Anker' }, soort: 'caseload', versie: 1, wijken: [] },
+        { team: { id: 'anker', naam: 'Anker' }, soort: 'caseload', versie: 1, wijken: [] },
       ],
       wijzigingen: [
         { tabel: 'gemeente_instelling', veld: 'toets', tijdstip: new Date('2026-11-02T10:00:00Z') },
@@ -163,7 +162,6 @@ describe('de inrichting bekijken (R-050)', () => {
       parameters: [rij('drempelbedrag', 18_100)],
       verdeelregels: [
         {
-          id: 'VR-1',
           team: { id: 'noord', naam: 'Team Noord' },
           soort: 'wijk',
           versie: 1,

@@ -22,7 +22,7 @@ import type {
 
 // R-050 De inrichting bekijken (AUD-014; ADR-0035 en ADR-0051, aanvulling 2026-12-25). Alleen de rol `beheerder` met het doel
 // `inrichting beheren`; zonder die rol 403 zonder auditregel, zoals bij de teams. Alleen lezen: de ondertekening
-// wijzigt de beheerder in `ondertekening-beheren.ts` (R-074) en het aanbod in `aanbod-beheren.ts` (R-075), de rest doet de beheerrol van de database.
+// wijzigt de beheerder in `ondertekening-beheren.ts` (R-074) het aanbod in `aanbod-beheren.ts` (R-075) en de verdeelregels in `verdeelregel-beheren.ts` (R-076), de rest doet de beheerrol van de database.
 // Elke keer kijken geeft een auditregel op de inrichting. Een verdeelregel op wijk noemt collega's, en geeft er daarom een op het team bij.
 
 const DOEL: Doel = 'inrichting beheren';
@@ -30,8 +30,8 @@ const DOEL: Doel = 'inrichting beheren';
 export interface Inrichting extends Omit<Inrichtingsrijen, 'parameters' | 'verdeelregels' | 'wijzigingen'> {
   /** De bedragen en percentages voor bijzondere bijstand die nu gelden of nog komen (R-065 en R-066 van inkomen). */
   readonly inkomensbedragen: readonly Inkomensbedrag[];
-  /** Per team de versie die nu geldt. */
-  readonly verdeelregels: readonly Omit<VerdeelregelRij, 'id'>[];
+  /** Per team van de Wmo hoe het vandaag verdeelt. */
+  readonly verdeelregels: readonly VerdeelregelRij[];
   /** Per onderdeel de laatste wijziging, of null als er sinds het begin van de geschiedenis niets veranderde. */
   readonly laatstGewijzigd: Readonly<Record<Onderdeel, Date | null>>;
 }

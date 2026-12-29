@@ -4,6 +4,8 @@ import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { RolInTeam } from '../../autorisatie/domain/teamrollen.js';
 import type { Ondertekening, Ondertekeningsrij } from '../../ondertekening/domain/ondertekening.js';
+import { hoogsteVersie, type Regelversie } from '../../wmo-melding/domain/verdeelregel.js';
+import type { Bezetting, Onverdeeld } from '../domain/verdeelregel-wijzigen.js';
 import type { AangebodenAantal, Aanbodstand } from '../domain/aanbod-wijzigen.js';
 import type {
   Aanbodwijzigingsrij,
@@ -66,6 +68,12 @@ export interface Stand {
   ondertekeningen: (Ondertekeningsrij & { domein: Domein; actor?: string; tijdstip?: Date })[];
   /** De aangeboden besluiten die op een antwoord wachten, per domein en ondertekening. */
   aangeboden: (Ondertekening & { domein: Domein; aantal: number })[];
+  /** Wat er per team over de verdeelregel is vastgelegd (R-076); zonder actor stond het er al. */
+  verdeelregels: (Regelversie & { team: string; actor?: string; tijdstip?: Date })[];
+  /** Per team en dag (`team|dag`) de bezetting; zonder rij doet er niemand mee. */
+  bezetting: Record<string, Bezetting>;
+  /** Per team wat er nu zonder consulent ligt. */
+  onverdeeld: Record<string, Onverdeeld>;
   /** Het aanbod (R-075), en wat de triggers erover vastleggen, de oudste eerst. */
   aanbod: { -readonly [K in keyof Aanbodstand]: Aanbodstand[K] };
   aanbodgeschiedenis: Aanbodwijzigingsrij[];
@@ -95,6 +103,9 @@ export const legeStand = (): Stand => ({
   geschiedenis: [],
   ondertekeningen: [],
   aangeboden: [],
+  verdeelregels: [],
+  bezetting: {},
+  onverdeeld: {},
   aanbod: { aanbieders: [], voorzieningen: [], producten: [], jeugd: false },
   aanbodgeschiedenis: [],
   aangebodenProducten: [],
@@ -240,6 +251,34 @@ export class GeheugenBeheeropslag implements Beheertransacties {
       voegOndertekeningToe: async (domein, rij) => tekenOp(domein, { ...rij, ingetrokken: false }),
       trekOndertekeningIn: async (domein, geldtVan) =>
         tekenOp(domein, { geldtVan, functie: null, mandaatbesluit: null, ingetrokken: true }),
+      verdeelregelversies: async (team) => s.verdeelregels.filter((v) => v.team === team),
+      verdeelregelwijzigingen: async (team, hoogstens) =>
+        s.verdeelregels
+          .filter((v) => v.team === team)
+          .reverse()
+          .slice(0, hoogstens)
+          .map(({ actor, tijdstip, geldtVan, soort, ingetrokken }) => ({
+            tijdstip: tijdstip ?? null,
+            door: actor === undefined ? null : wie(actor),
+            soort: tijdstip === undefined ? 'beginstand' : ingetrokken ? 'ingetrokken' : 'vastgelegd',
+            verdeling: soort,
+            ingangsdag: geldtVan,
+          })),
+      verdeelbezetting: async (team, dag) =>
+        s.bezetting[`${team}|${dag}`] ?? { doenMee: 0, afwezig: 0, nooitIngelogd: 0 },
+      onverdeeld: async (team) => s.onverdeeld[team] ?? { teVerdelen: 0, voorTeamleider: 0 },
+      voegVerdeelregelToe: async (team, versie) => {
+        eis(`team:${team}`);
+        const nummer = hoogsteVersie(s.verdeelregels.filter((v) => v.team === team)) + 1;
+        s.verdeelregels.push({
+          id: `verdeelregel-${team}`,
+          team,
+          versie: nummer,
+          ...versie,
+          actor,
+          tijdstip: this.nu(),
+        });
+      },
       vergrendelAanbod: () => vergrendel('aanbod'),
       aanbod: async () => s.aanbod,
       aanbodwijzigingen: async (hoogstens) => [...s.aanbodgeschiedenis].reverse().slice(0, hoogstens),

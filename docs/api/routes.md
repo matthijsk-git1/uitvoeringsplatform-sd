@@ -90,8 +90,8 @@ ADR-0020), behalve voor een inwoner: 403.
   `toelichting`; 200 met `melding` en `team`; 404, 409 en 422 met een auditregel, zoals bij herverdelen; R-010, AUD-017)
 - `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; 200 met `team`, `consulent` en van elke melding het ID en het zaaknummer; zonder rol teamleider 403, 422 als `van` gelijk is aan
   `naar`, ADR-0027)
-- `GET /mijn-teams` (teamleider): de eigen teams met hun consulenten op naam, en in `andereTeams` waar een melding heen kan; een auditregel per
-  eigen team (ADR-0034)
+- `GET /mijn-teams` (teamleider): de eigen teams met hun consulenten op naam, in `andereTeams` waar een melding heen kan, en in `verdeling` hoe het team vandaag
+  nieuwe meldingen verdeelt (`caseload`, `wijk` of `geen`; R-076); een auditregel per eigen team (ADR-0034)
 - `GET /teams/:team/afwezigheid` (teamleider van het team): de consulenten van het team en hun afwezigheid die nu loopt of nog komt; één auditregel
   op het team (R-009, AUD-069)
 - `POST /teams/:team/afwezigheid` (`medewerker`, `van`, optioneel `totEnMet`; 201), `POST .../:id/einddatum` (`totEnMet`, `null` als de laatste dag
@@ -136,8 +136,17 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
   over ging; 422 met een reden uit R-075; 503 als een ander net het aanbod wijzigt)
 - `POST /beheer/inrichting/aanbod/gevolgen` (dezelfde invoer en dezelfde weigeringen, zonder iets vast te leggen; `vervallen`: hoeveel aangeboden besluiten er
   door de wijziging vervallen, en `zonderBesluit`: hoeveel aanvragen om deze voorzieningen nog geen besluit hebben, `null` buiten de Wmo; auditregel `raadplegen`)
+- `GET /beheer/inrichting/verdeelregel/:team` (hoe een team van de Wmo nieuwe meldingen verdeelt: `team`, `nu` (`caseload`, `wijk` of `geen`), `gepland` (elk met
+  `ingangsdag` en `soort`), `versie` (de laatst vastgelegde, 0 zonder), `wijzigingen`: hoogstens twintig, de laatste eerst, en `meer`; doel `inrichting beheren`;
+  auditregels `raadplegen` en `geschiedenis raadplegen` op de verdeelregel van het team; 404 bij een ander team dan een van de Wmo; R-076, ADR-0052)
+- `POST /beheer/inrichting/verdeelregel/:team` (`soort`: `caseload` of `geen`, `ingangsdag` en de `versie` die de beheerder zag; 200 met `team`, `nu`, `gepland` en
+  `versie`; 409 `intussen gewijzigd` als een ander dit team eerder wijzigde; 422 `dag in het verleden` of `niets veranderd`; 503 als een ander net het team wijzigt)
+- `POST /beheer/inrichting/verdeelregel/:team/gevolgen` (`soort` en `ingangsdag`, zonder iets vast te leggen; `consulenten` met `doenMee`, `afwezig` en
+  `nooitIngelogd` op de ingangsdag, `null` bij `geen`; `meldingen` met `krijgenConsulent` en `blijvenLiggen`; dezelfde 422; auditregel `raadplegen`)
+- `POST /beheer/inrichting/verdeelregel/:team/intrekken` (`ingangsdag` en `versie`; haalt weg wat er op die dag zou ingaan; 409 `intussen gewijzigd`, 422
+  `geen geplande wijziging`; R-076)
 
-Zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404 en een fout in de inhoud 422 met `reden`, beide
+Zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404, een verouderde versie 409 en een fout in de inhoud 422 met `reden`, alle drie
 met een auditregel `<handeling> geweigerd`; elke wijziging schrijft via de trigger van migratie 0026 of 0065 de geschiedenis
 en de auditregel met de beheerder als actor.
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { haal } from '../sessie';
+import { verdeelsoortSchema } from './verdeelsoort';
 import { json } from './basis';
 import { beheerTeamSchema } from './beheer';
 
@@ -67,12 +68,14 @@ export const inrichtingSchema = z
         })
         .strict(),
     ),
+    /** Elk team van de Wmo, ook als het niet automatisch verdeelt (R-076). */
     verdeelregels: z.array(
       z
         .object({
           team: z.object({ id: z.string(), naam: z.string() }).strict(),
-          soort: z.enum(['wijk', 'caseload']),
-          versie: z.number(),
+          soort: verdeelsoortSchema,
+          /** null als er voor dit team nog niets is vastgelegd. */
+          versie: z.number().nullable(),
           wijken: z.array(
             z
               .object({

@@ -94,7 +94,7 @@ export type Wijziging =
   | { soort: 'geen beheerder' }
   /** Een onbekend team of een onbekende medewerker (404, met een auditregel). */
   | { soort: 'niet gevonden' }
-  /** Een fout in de inhoud (422, met een auditregel); `reden` als vaste waarde, of leeg. */
+  /** Een fout in de inhoud (422), of een collega was eerder (409, R-076); met een auditregel. `reden` als vaste waarde, of leeg. */
   | { soort: 'ongeldig'; reden: string }
   /** Een verzoek zonder de goede vorm (400, zonder auditregel), zoals een ID dat geen account-ID is. */
   | { soort: 'vormfout' }
@@ -127,6 +127,7 @@ export async function uitkomstVan(antwoord: Response): Promise<Wijziging> {
       return { soort: 'geen beheerder' };
     case 404:
       return { soort: 'niet gevonden' };
+    case 409:
     case 422:
       return { soort: 'ongeldig', reden: await redenVan422(antwoord) };
     case 503:

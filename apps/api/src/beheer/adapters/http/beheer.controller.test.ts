@@ -21,6 +21,7 @@ import { AanbodBeheren } from '../../application/aanbod-beheren.js';
 import { InrichtingBekijken } from '../../application/inrichting-bekijken.js';
 import { OndertekeningBeheren } from '../../application/ondertekening-beheren.js';
 import { TeamsBeheren } from '../../application/teams-beheren.js';
+import { VerdeelregelBeheren } from '../../application/verdeelregel-beheren.js';
 import { BeheerController } from './beheer.controller.js';
 
 // De routes van het beheer over HTTP (R-023, ADR-0035), met de echte guards en tokencontrole en een opslag in het
@@ -47,6 +48,7 @@ const transacties: Beheertransacties = {
       provide: OndertekeningBeheren,
       useValue: new OndertekeningBeheren(transacties, () => '2027-02-15T10:00:00.000Z'),
     },
+    { provide: VerdeelregelBeheren, useValue: new VerdeelregelBeheren(transacties, () => '2027-02-15T10:00:00.000Z') },
     {
       provide: AanbodBeheren,
       useValue: new AanbodBeheren(
@@ -112,6 +114,8 @@ const vraag = async (methode: string, pad: string, token?: string, body?: unknow
   });
 
 const NIEUWE_AANBIEDER = { soort: 'aanbieder toevoegen', naam: 'Aanbieder Noord (synthetisch)', agbCode: '00000077' };
+const VERDEELREGEL = '/beheer/inrichting/verdeelregel/noord';
+const OP_AANTAL = { soort: 'caseload', ingangsdag: '2027-03-01' };
 
 const ROUTES: [string, string, unknown?][] = [
   ['GET', '/beheer/teams'],
@@ -125,6 +129,10 @@ const ROUTES: [string, string, unknown?][] = [
     { functie: 'teammanager Wmo', mandaatbesluit: 'Mandaatbesluit 2027', ingangsdag: '2027-03-01' },
   ],
   ['POST', '/beheer/inrichting/ondertekening/wmo/intrekken', { ingangsdag: '2027-03-01' }],
+  ['GET', '/beheer/inrichting/verdeelregel/noord'],
+  ['POST', '/beheer/inrichting/verdeelregel/noord', { ...OP_AANTAL, versie: 0 }],
+  ['POST', '/beheer/inrichting/verdeelregel/noord/gevolgen', OP_AANTAL],
+  ['POST', '/beheer/inrichting/verdeelregel/noord/intrekken', { ingangsdag: '2027-03-01', versie: 1 }],
   ['GET', '/beheer/inrichting/aanbod'],
   ['POST', '/beheer/inrichting/aanbod', NIEUWE_AANBIEDER],
   ['POST', '/beheer/inrichting/aanbod/gevolgen', NIEUWE_AANBIEDER],
@@ -239,6 +247,44 @@ describe('de beheerder', () => {
     ]);
     const buren = await vraag('GET', '/beheer/inrichting', await tokenVan(['beheerder'], 'heuvelstad'));
     expect(await buren.json()).toMatchObject({ aanbieders: [] });
+  });
+
+  it('de verdeelregel: de gevolgen, vastleggen, bekijken en intrekken, alleen in de eigen gemeente (R-076)', async () => {
+    const token = await tokenVan(['beheerder']);
+    const s = opslag.stand(vlietdorp);
+    s.bezetting['noord|2027-03-01'] = { doenMee: 1, afwezig: 0, nooitIngelogd: 1 };
+    s.onverdeeld['noord'] = { teVerdelen: 2, voorTeamleider: 1 };
+
+    const gevolgen = await vraag('POST', `${VERDEELREGEL}/gevolgen`, token, OP_AANTAL);
+    expect([gevolgen.status, await gevolgen.json()]).toEqual([
+      200,
+      {
+        consulenten: { doenMee: 1, afwezig: 0, nooitIngelogd: 1 },
+        meldingen: { krijgenConsulent: 2, blijvenLiggen: 1 },
+      },
+    ]);
+    const gekozen = await vraag('POST', VERDEELREGEL, token, { ...OP_AANTAL, versie: 0 });
+    const team = { id: 'noord', naam: 'Team Noord' };
+    expect([gekozen.status, await gekozen.json()]).toEqual([
+      200,
+      { team, nu: 'geen', gepland: [OP_AANTAL], versie: 1 },
+    ]);
+    expect(await (await vraag('GET', VERDEELREGEL, token)).json()).toMatchObject({ versie: 1, meer: false });
+
+    const buren = await vraag('GET', VERDEELREGEL, await tokenVan(['beheerder'], 'heuvelstad'));
+    expect(buren.status).toBe(404);
+
+    const weg = await vraag('POST', `${VERDEELREGEL}/intrekken`, token, { ingangsdag: '2027-03-01', versie: 1 });
+    expect([weg.status, await weg.json()]).toMatchObject([200, { gepland: [], versie: 2 }]);
+  });
+
+  it('wie intussen een ander voor liet gaan, krijgt 409 met de reden; een andere weigering is 422 (R-076)', async () => {
+    const token = await tokenVan(['beheerder']);
+    await vraag('POST', VERDEELREGEL, token, { ...OP_AANTAL, versie: 0 });
+    const oud = await vraag('POST', VERDEELREGEL, token, { soort: 'geen', ingangsdag: '2027-02-15', versie: 0 });
+    expect([oud.status, await oud.json()]).toMatchObject([409, { reden: 'intussen gewijzigd' }]);
+    const zelfde = await vraag('POST', VERDEELREGEL, token, { ...OP_AANTAL, versie: 1 });
+    expect([zelfde.status, await zelfde.json()]).toMatchObject([422, { reden: 'niets veranderd' }]);
   });
 
   it('de ondertekening: vastleggen, bekijken en intrekken, alleen in de eigen gemeente (R-074)', async () => {
@@ -379,6 +425,11 @@ describe('de beheerder', () => {
     ['een extra veld', 'POST', '/beheer/teams', { naam: 'X', id: 'eigen-id' }],
     ['geen naam', 'POST', '/beheer/teams', {}],
     ['een onbekend domein', 'GET', '/beheer/inrichting/ondertekening/schulden', undefined],
+    ['een verdeelregel op wijk', 'POST', VERDEELREGEL, { ...OP_AANTAL, soort: 'wijk', versie: 0 }],
+    ['een verdeelregel zonder de versie van het scherm', 'POST', VERDEELREGEL, OP_AANTAL],
+    ['een verdeelregel zonder ingangsdag', 'POST', VERDEELREGEL, { soort: 'caseload', versie: 0 }],
+    ['een onbekend veld bij de gevolgen', 'POST', `${VERDEELREGEL}/gevolgen`, { ...OP_AANTAL, versie: 0 }],
+    ['intrekken zonder versie', 'POST', `${VERDEELREGEL}/intrekken`, { ingangsdag: '2027-03-01' }],
     ['geen dag om in te trekken', 'POST', '/beheer/inrichting/ondertekening/wmo/intrekken', {}],
     [
       'een onbekende wijziging',

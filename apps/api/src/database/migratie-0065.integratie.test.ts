@@ -27,6 +27,7 @@ import * as m0115 from './migraties/0115-verzenddag-verbeteren.js';
 import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
 import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import * as m0119 from './migraties/0119-aanbod-met-ingangsdag.js';
+import * as m0120 from './migraties/0120-verdeelregel-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0065 (R-050; ADR-0051, AUD-015): elke wijziging in de inrichting geeft een rij in de geschiedenis, met de waarden ervoor en erna,
@@ -306,6 +307,9 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
       // De view van migratie 0077 leest deze geschiedenis; terug gaat altijd in omgekeerde volgorde.
       // Terug van achteren naar voren: een berekening wijst naar haar parameters (migratie 0094).
       await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
+      // Een andere test kan voor zijn eigen team iets hebben gepland (LES-0011).
+      await sql`delete from verdeelregel where geldt_van > now()`.execute(trx);
+      await m0120.down(trx);
       await m0119.down(trx);
       await m0117.down(trx);
       await m0116.down(trx);

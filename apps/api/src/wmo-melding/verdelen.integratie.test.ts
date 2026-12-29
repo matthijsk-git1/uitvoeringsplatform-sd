@@ -5,6 +5,7 @@ import type { Schema } from '../database/schema.js';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import { VerdeelOpslag } from './adapters/database/verdeel-opslag.js';
 import { MeldingHerverdelen } from './application/melding-herverdelen.js';
 import { MeldingVerdelen } from './application/melding-verdelen.js';
@@ -203,7 +204,7 @@ describe('verdelen in de database (R-009, ADR-0027)', () => {
     await verdelen().verdeel(vlietdorp, id('O-besloten'));
     const lezer = new VerdeelOpslag(databases);
     const zoek = (hoogstens: number, na?: Onverdeeld) =>
-      lezer.onverdeeld(vlietdorp, '2098-11-17T08:55:00.000Z', hoogstens, na);
+      lezer.onverdeeld(vlietdorp, '2098-11-17T08:55:00.000Z', kalenderdatum('2098-11-17'), hoogstens, na);
     const vanDezeRun = async (na?: Onverdeeld) =>
       (await zoek(1000, na)).map((m) => m.id).filter((m) => m.endsWith(`-${run}`));
 
@@ -268,8 +269,8 @@ describe('verdelen in de database (R-009, ADR-0027)', () => {
       uitkomst: 'geen verdeelregel',
     });
     const lezer = new VerdeelOpslag(databases);
-    const onverdeeld = async () =>
-      (await lezer.onverdeeld(vlietdorp, '2098-11-17T08:55:00.000Z', 1000)).map((m) => m.id);
+    const onverdeeld = async (dag = '2098-11-17') =>
+      (await lezer.onverdeeld(vlietdorp, '2098-11-17T08:55:00.000Z', kalenderdatum(dag), 1000)).map((m) => m.id);
     expect(await onverdeeld()).not.toContain(id('S-1'));
 
     // Begint het team weer, met een nieuwe versie, dan doet de melding weer mee.
@@ -278,6 +279,21 @@ describe('verdelen in de database (R-009, ADR-0027)', () => {
       .values({ id: id('VR-S'), versie: 3, team, soort: 'caseload' })
       .execute();
     expect(await onverdeeld()).toContain(id('S-1'));
+
+    // Stopt het later weer, dan geldt dat pas op de ingangsdag (R-076).
+    await beheerder
+      .insertInto('verdeelregel')
+      .values({ id: id('VR-S'), versie: 4, team, soort: 'geen', geldt_van: '2098-11-18' })
+      .execute();
+    expect(await onverdeeld()).toContain(id('S-1'));
+    expect(await onverdeeld('2098-11-18')).not.toContain(id('S-1'));
+    const op = (tijdstip: string) => new MeldingVerdelen(new VerdeelOpslag(databases), () => tijdstip);
+    expect((await op('2098-11-18T09:00:00.000Z').verdeel(vlietdorp, id('S-1'))).uitkomst).toBe('geen verdeelregel');
+    // Dit team heeft geen consulenten: de regel van versie 3 werkt, en vindt niemand.
+    expect(await op('2098-11-17T09:00:00.000Z').verdeel(vlietdorp, id('S-1'))).toMatchObject({
+      uitkomst: 'verdeeld',
+      beslissing: { verdeelregel: { versie: 3 }, uitkomst: { reden: 'niemand beschikbaar' } },
+    });
   });
 
   it('opnieuw verdelen van een toegewezen melding verandert niets en schrijft geen auditregel', async () => {

@@ -112,11 +112,23 @@ const productenUit = (bestand: Inrichtingsbestand): Vastlegging[] => [
   ...bestand.voorzieningen.map((v) => vastlegging('voorziening_product', v.id, v.product)),
   ...bestand.jeugdproducten.map((p) => vastlegging('jeugdproduct', `${p.voorziening}/${p.aanbieder}`, p)),
 ];
+/** Hoe team standaard vandaag verdeelt; zonder ingangsdag, zoals het bestand de eerste regel vastlegt. */
+const verdeling = (
+  soort: GeldendeVerdeelregel['soort'],
+  over: Partial<GeldendeVerdeelregel> = {},
+): GeldendeVerdeelregel => ({
+  team: 'standaard',
+  soort,
+  hoogsteVersie: 1,
+  metIngangsdag: false,
+  wijken: [],
+  ...over,
+});
 /** De stand nadat dit bestand is uitgevoerd. */
 const stand = (bestand = BESTAND, verdeelregels?: readonly GeldendeVerdeelregel[]): Stand => ({
   rijen: rijenUit(bestand),
   producten: productenUit(bestand),
-  verdeelregels: verdeelregels ?? [{ team: 'standaard', versie: 1, soort: 'caseload', wijken: [] }],
+  verdeelregels: verdeelregels ?? [verdeling('caseload')],
   parameters: VLIETDORP,
   ondertekeningen: DOMEINEN.flatMap((domein) => {
     const instelling = bestand.instelling[domein];
@@ -438,23 +450,26 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
     ]);
   });
 
-  it('een andere verdeelregel is een nieuwe versie, met haar wijken (AUD-097); de volgorde van de wijken telt niet', () => {
+  it('andere wijken zijn een nieuwe versie (AUD-097), ook zonder de vlag; de volgorde van de wijken telt niet', () => {
     const wijken = [
       { wijkcode: 'W-ZUID', consulent: 'c-2' },
       { wijkcode: 'W-NOORD', consulent: 'c-1' },
     ];
     const bestand = met({ verdeelregels: [{ team: 'standaard', soort: 'wijk', wijken }] });
-    const nu = (over: Partial<GeldendeVerdeelregel>) => [
-      { team: 'standaard', versie: 3, soort: 'wijk', wijken: [...wijken].reverse(), ...over },
-    ];
-    expect(vergelijk(stand(bestand, nu({})), bestand, VANDAAG).wijzigingen).toEqual([]);
-    for (const over of [{ soort: 'caseload', wijken: [] }, { wijken: wijken.slice(1) }]) {
-      expect(
-        vergelijk(stand(bestand, nu(over)), bestand, VANDAAG).wijzigingen.map((w) => [kort(w), w.waarden]),
-      ).toEqual([
+    const nu = { hoogsteVersie: 3, wijken: [...wijken].reverse() };
+    expect(vergelijk(stand(bestand, [verdeling('wijk', nu)]), bestand, VANDAAG).wijzigingen).toEqual([]);
+    // Legde iemand ooit een ingangsdag vast, dan geldt een versie zonder dag niet meer vanzelf.
+    for (const [metIngangsdag, geldtVan] of [
+      [false, null],
+      [true, '2027-02-15'],
+    ] as const) {
+      const anders = verdeling('wijk', { ...nu, metIngangsdag, wijken: wijken.slice(1) });
+      const { wijzigingen, vanDeGemeente } = vergelijk(stand(bestand, [anders]), bestand, VANDAAG);
+      expect(vanDeGemeente).toEqual([]);
+      expect(wijzigingen.map((w) => [kort(w), w.waarden])).toEqual([
         [
           'toevoegen verdeelregel verdeelregel-standaard/4',
-          { id: 'verdeelregel-standaard', versie: 4, team: 'standaard', soort: 'wijk' },
+          { id: 'verdeelregel-standaard', versie: 4, team: 'standaard', soort: 'wijk', geldt_van: geldtVan },
         ],
         [
           'toevoegen verdeelregel_wijk verdeelregel-standaard/4/W-ZUID',
@@ -468,19 +483,46 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
     }
   });
 
-  it('stoppen met een verdeelregel: een versie geen, en niets als er al geen regel is', () => {
-    const bestand = met({ verdeelregels: [{ team: 'standaard', soort: 'geen' }] });
-    expect(vergelijk(stand(), bestand, VANDAAG).wijzigingen.map(kort)).toEqual([
-      'toevoegen verdeelregel verdeelregel-standaard/2',
+  it('GC-271: het bestand laat staan hoe een team verdeelt, en geeft een team zijn eerste verdeelregel', () => {
+    const bestand = met({
+      teams: [...BESTAND.teams, { id: 'oost', naam: 'Team Oost', domein: 'wmo' }],
+      verdeelregels: [
+        { team: 'standaard', soort: 'caseload' },
+        { team: 'oost', soort: 'caseload' },
+      ],
+    });
+    const nu = stand(bestand, [verdeling('geen', { hoogsteVersie: 4, metIngangsdag: true })]);
+
+    const { wijzigingen, vanDeGemeente } = vergelijk(nu, bestand, VANDAAG);
+    expect(vanDeGemeente).toEqual([
+      { tabel: 'verdeelregel', object: 'team standaard', nu: { soort: 'geen' }, bestand: { soort: 'caseload' } },
     ]);
-    expect(vergelijk(stand(BESTAND, []), bestand, VANDAAG).wijzigingen).toEqual([]);
+    const eerste = { id: 'verdeelregel-oost', versie: 1, team: 'oost', soort: 'caseload', geldt_van: null };
+    expect(wijzigingen.map((w) => w.waarden)).toEqual([eerste]);
+
+    // De vlag `--ook-wat-de-gemeente-beheert`, voor een noodgeval.
+    const nood = vergelijk(nu, bestand, { ...VANDAAG, ookVanDeGemeente: true });
+    expect(nood.vanDeGemeente).toEqual([]);
+    expect(nood.wijzigingen.map((w) => w.waarden)).toEqual([
+      { id: 'verdeelregel-standaard', versie: 5, team: 'standaard', soort: 'caseload', geldt_van: '2027-02-15' },
+      eerste,
+    ]);
+  });
+
+  it('stoppen met verdelen kiest de gemeente zelf; staat er in het bestand geen en is er geen regel, dan is dat gelijk', () => {
+    const bestand = met({ verdeelregels: [{ team: 'standaard', soort: 'geen' }] });
+    const { wijzigingen, vanDeGemeente } = vergelijk(stand(), bestand, VANDAAG);
+    expect([wijzigingen, vanDeGemeente.map((a) => [a.nu, a.bestand])]).toEqual([
+      [],
+      [[{ soort: 'caseload' }, { soort: 'geen' }]],
+    ]);
+    expect(vergelijk(stand(BESTAND, []), bestand, VANDAAG)).toMatchObject({ wijzigingen: [], vanDeGemeente: [] });
   });
 
   it('een geldende verdeelregel die niet in het bestand staat, blijft; een gestopte telt niet', () => {
     const zonder = met({ verdeelregels: [] });
     expect(vergelijk(stand(), zonder, VANDAAG).blijft).toEqual([{ tabel: 'verdeelregel', object: 'team standaard' }]);
-    const gestopt = [{ team: 'standaard', versie: 2, soort: 'geen', wijken: [] }];
-    expect(vergelijk(stand(BESTAND, gestopt), zonder, VANDAAG).blijft).toEqual([]);
+    expect(vergelijk(stand(BESTAND, [verdeling('geen')]), zonder, VANDAAG).blijft).toEqual([]);
   });
 
   it('wat nooit verandert of niet weggaat, is een fout: het domein van een team, een AGB-code en een categorie van een ander', () => {

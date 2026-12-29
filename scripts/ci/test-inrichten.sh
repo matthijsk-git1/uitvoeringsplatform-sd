@@ -122,8 +122,8 @@ bevat "alles is toegevoegd; het standaardteam bestond al" "klaar: toegevoegd 24,
 ontbreekt=""
 for tabel in $(tabellen); do
   for kolom in $(sql_proef "select attname from pg_attribute where attrelid = '$tabel'::regclass and attnum > 0 and not attisdropped"); do
-    # Een product uit het bestand geldt vanaf het begin: het heeft nooit een ingangsdag (R-075).
-    case "$tabel.$kolom" in voorziening_product.geldt_van | jeugdproduct.geldt_van) continue ;; esac
+    # Een product en een eerste verdeelregel uit het bestand gelden vanaf het begin: ze hebben geen ingangsdag (R-075 en R-076).
+    case "$tabel.$kolom" in voorziening_product.geldt_van | jeugdproduct.geldt_van | verdeelregel.geldt_van) continue ;; esac
     if [ "$(sql_proef "select count(\"$kolom\") > 0 from $tabel")" != t ]; then ontbreekt="$ontbreekt $tabel.$kolom"; fi
   done
 done
@@ -143,10 +143,13 @@ echo "Een gewijzigd bestand:"
 richt_in 0 polderveen "$(bestand_met later "b.instelling.toets = 'nooit'; b.voorzieningen.pop(); b.verdeelregels = [{ team: 'standaard', soort: 'caseload' }];
   b.aanbieders.push({ id: 'aanbieder-twee', naam: 'Aanbieder Twee (synthetisch)', agbCode: '00000004' })")" --voer-uit
 bevat "wijzigt de toets" 'gewijzigd gemeente_instelling gemeente_instelling: toets van "altijd" naar "nooit"'
-bevat "een andere verdeelregel is een nieuwe versie" 'toegevoegd verdeelregel verdeelregel-standaard/2: '
+bevat "hoe een team verdeelt, kiest de gemeente" 'blijft staan: verdeelregel team standaard: soort "wijk", in het bestand "caseload"'
 bevat "een voorziening die er niet meer in staat, blijft" "staat niet in het bestand en blijft staan: voorziening begeleiding"
 geval "de voorziening staat er nog, met haar product" \
   "$(sql_proef "select count(*) from voorziening v join voorziening_product p on p.voorziening = v.id where v.id = 'begeleiding'")" 1
+geval "de verdeelregel bleef zoals hij was" "$(sql_proef "select count(*) from verdeelregel where team = 'standaard'")" 1
+richt_in 0 polderveen "$(bestand_met wijken "b.instelling.toets = 'nooit'; b.verdeelregels[0].wijken.push({ ...b.verdeelregels[0].wijken[0], wijkcode: 'W-NIEUW' })")" --voer-uit
+bevat "een andere wijk is een nieuwe versie" 'toegevoegd verdeelregel verdeelregel-standaard/2: '
 geval "de eerste versie van de verdeelregel staat er nog" "$(sql_proef "select count(*) from verdeelregel where team = 'standaard'")" 2
 
 echo "Wat de gemeente zelf beheert:"
@@ -170,7 +173,8 @@ bevat "het verslag noemt het product" 'blijft staan: voorziening_product hulp-bi
 bevat "het verslag noemt de aanbieder" 'blijft staan: aanbieder aanbieder-polderveen: naam "Zorg Polderveen", in het bestand "'
 bevat "het verslag noemt het team" 'blijft staan: team standaard: naam "Team Zorg", in het bestand "Team Wmo Polderveen"'
 bevat "het verslag noemt het team voor nieuwe zaken" 'blijft staan: gemeente_instelling gemeente_instelling: wmo_team "wijkteam", in het bestand "standaard"'
-bevat "vijf verschillen" "van de gemeente zelf 5"
+bevat "het verslag noemt de verdeelregel" 'blijft staan: verdeelregel team standaard: soort "wijk", in het bestand "caseload"'
+bevat "zes verschillen" "van de gemeente zelf 6"
 geval "wat de gemeente zelf beheert, blijft staan" "$(alles)" "$daarna"
 richt_in 0 polderveen "$map/later.json" --ook-wat-de-gemeente-beheert
 bevat "de proef met de vlag voor een noodgeval" "zou toevoegen ondertekening wmo: "
@@ -181,6 +185,8 @@ geval "met de vlag tekent de functie uit het bestand; wat er stond, staat er nog
   "$(node -p "JSON.parse(require('node:fs').readFileSync('$voorbeeld', 'utf8')).instelling.wmo.functie") 3"
 geval "met de vlag gelden het aanbod en de teams uit het bestand; de twee eerdere producten staan er nog" "$(aanbod)" \
   "PH01 false 3 Aanbieder Polderveen (synthetisch), Team Wmo Polderveen, standaard"
+geval "met de vlag verdeelt het team vanaf vandaag zoals in het bestand" \
+  "$(sql_proef "select soort || ' ' || versie || ' ' || (geldt_van = (now() at time zone 'Europe/Amsterdam')::date) from verdeelregel where team = 'standaard' order by versie desc limit 1")" "caseload 3 true"
 richt_in 0 polderveen "$map/later.json" --voer-uit
 bevat "daarna is er geen verschil meer" "van de gemeente zelf 0"
 
@@ -193,7 +199,7 @@ geval "niets veranderd" "$(alles)" "$daarna"
 # Een fout van de database bij de voorlaatste wijziging: ook de eerste wijziging gaat terug.
 sql_proef "create function proef_weigert() returns trigger language plpgsql as 'begin raise exception ''proef''; end'"
 sql_proef "create trigger proef before insert on verdeelregel for each row execute function proef_weigert()"
-richt_in 1 polderveen "$voorbeeld" --voer-uit
+richt_in 1 polderveen "$voorbeeld" --voer-uit --ook-wat-de-gemeente-beheert
 bevat "een fout van de database halverwege" "inrichten afgebroken; er is niets veranderd"
 geval "alles of niets" "$(alles)" "$daarna"
 

@@ -8,19 +8,25 @@ import {
   DeInrichtingDieDeBeheerderZag,
   DeOndertekenaarVanDeWmo,
   DeProductcodeVan,
+  DeVerdelingVan,
+  DeVerdelingVanHetEigenTeam,
   DieAanbiederInHetAanbod,
+  LaatOpAantalZakenVerdelen,
   LegDeOndertekeningVast,
   LegDeProductcodeVast,
   ProbeerDeOndertekeningVastTeLeggen,
   ProbeerDeProductcodeVastTeLeggen,
+  ProbeerOpAantalZakenTeLatenVerdelen,
   TrekDeGeplandeOndertekeningIn,
+  TrekDeNieuweVerdeelregelIn,
   TrekDeProductwijzigingIn,
   VoegEenAanbiederToe,
 } from '../dsl/inrichting.ts';
+import type { Verdeelwoord } from '../dsl/poorten.ts';
 import { bekend, laatste } from './gedeeld.ts';
 import { TESTBEHEER } from './serenity.ts';
 
-// Stappen voor inrichting.feature (R-050, R-074, R-075; AUD-014). Alleen de DSL; geen HTTP of database.
+// Stappen voor inrichting.feature (R-050, R-074 t/m R-076; AUD-014). Alleen de DSL; geen HTTP of database.
 
 When('{string} de inrichting van de gemeente bekijkt', async (beheerder: string) => {
   laatste.consulent = beheerder;
@@ -157,4 +163,65 @@ Then('ziet {string} dat {string} over {int} dagen productcode {string} krijgt', 
 Then(
   'ziet {string} dat er over {int} dagen niets verandert aan {string}',
   (wie: string, dagen: number, voorziening: string) => zietProductcode(wie, voorziening, dagen, null),
+);
+
+// --- Hoe een team nieuwe meldingen verdeelt (R-076) ---
+
+async function laatVerdelen(beheerder: string, team: string | null, dagen: number): Promise<void> {
+  await merkDeAudittrail(beheerder);
+  await actorCalled(beheerder).attemptsTo(LaatOpAantalZakenVerdelen(team, dagen));
+}
+Given('{string} heeft vastgelegd dat {string} over {int} dagen op aantal zaken verdeelt', laatVerdelen);
+When('{string} vastlegt dat {string} over {int} dagen op aantal zaken verdeelt', laatVerdelen);
+When('{string} vastlegt dat {string} vanaf vandaag op aantal zaken verdeelt', (beheerder: string, team: string) =>
+  laatVerdelen(beheerder, team, 0),
+);
+// "Dat team" is het team dat de meldingen uit het portaal krijgt.
+When('{string} vastlegt dat dat team vanaf vandaag op aantal zaken verdeelt', (beheerder: string) =>
+  laatVerdelen(beheerder, null, 0),
+);
+
+When(
+  '{string} de nieuwe verdeelregel van {string} van over {int} dagen intrekt',
+  (beheerder: string, team: string, dagen: number) =>
+    actorCalled(beheerder).attemptsTo(TrekDeNieuweVerdeelregelIn(team, dagen)),
+);
+
+When(
+  '{string} probeert vast te leggen dat {string} vanaf gisteren op aantal zaken verdeelt',
+  async (beheerder: string, team: string) => {
+    await merkDeAudittrail(beheerder);
+    laatste.poging = 'beheer';
+    laatste.beheerhandeling = 'verdeelregel wijzigen';
+    laatste.beheerdoel = 'inrichting beheren';
+    await actorCalled(beheerder).attemptsTo(ProbeerOpAantalZakenTeLatenVerdelen(team, -1));
+  },
+);
+
+const zietVerdeling = (beheerder: string, team: string, dagen: number, verdeling: Verdeelwoord | null) =>
+  actorCalled(beheerder).attemptsTo(Ensure.that(DeVerdelingVan(team, dagen), equals<Verdeelwoord | null>(verdeling)));
+Then('ziet {string} dat {string} nu nog niet automatisch verdeelt', (beheerder: string, team: string) =>
+  zietVerdeling(beheerder, team, 0, 'niet automatisch'),
+);
+Then(
+  'ziet {string} dat {string} over {int} dagen op aantal zaken verdeelt',
+  (beheerder: string, team: string, dagen: number) => zietVerdeling(beheerder, team, dagen, 'op aantal zaken'),
+);
+Then(
+  'ziet {string} dat er over {int} dagen niets verandert aan het verdelen door {string}',
+  (beheerder: string, dagen: number, team: string) => zietVerdeling(beheerder, team, dagen, null),
+);
+
+Then('ziet teamleider {string} dat {string} op aantal zaken verdeelt', (teamleider: string, team: string) =>
+  actorCalled(teamleider).attemptsTo(
+    Ensure.that(DeVerdelingVanHetEigenTeam(team), equals<Verdeelwoord>('op aantal zaken')),
+  ),
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} de verdeelregel heeft vastgelegd, met doel {string}',
+  (gemeente: string, beheerder: string, doel: string) =>
+    actorCalled(TESTBEHEER).attemptsTo(
+      Ensure.that(NieuweAuditregelsVan(gemeente, beheerder), contain({ handeling: 'toevoegen', doel })),
+    ),
 );

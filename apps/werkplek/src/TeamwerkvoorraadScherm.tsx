@@ -7,7 +7,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Schermkop } from './Schermkop';
-import { haalMijnTeams, type MijnTeams } from './bff/mijn-teams';
+import { haalMijnTeams, type MijnWmoTeams } from './bff/mijn-teams';
 import { herverdeel, naarAnderTeam } from './bff/herverdelen';
 import { haalTeamwerkvoorraad, type Teamwerkvoorraad, type Teamwerkvoorraadregel } from './bff/teamwerkvoorraad';
 import { WACHT_OP } from './bff/werkvoorraad';
@@ -22,6 +22,7 @@ import { useTeamlijst } from './teamlijst';
 import { teamnamen, zonderNamen } from './teamnamen';
 import { TermijnBadge } from './Termijn';
 import { useFocusNa } from './focus-na';
+import { VERDELING, VERDELING_UITLEG } from './verdeelwoorden';
 import './werkvoorraad.css';
 import './teamwerkvoorraad.css';
 
@@ -57,7 +58,7 @@ const TERMIJNEN = [
 ];
 
 /** De eigen teams: nog niet binnen, binnen, of niet op te halen. */
-type Teams = { soort: 'laden' } | { soort: 'binnen'; teams: MijnTeams } | { soort: 'fout' };
+type Teams = { soort: 'laden' } | { soort: 'binnen'; teams: MijnWmoTeams } | { soort: 'fout' };
 
 /** Het ID van de knop van een regel, voor de focus na het formulier. */
 const knopId = (melding: string) => `herverdelen-${melding}`;
@@ -81,6 +82,23 @@ const alsTeamregel = (melding: Teamwerkvoorraadregel) => ({
   ...melding,
   termijnkeuze: melding.status === 'afgerond' ? 'afgerond' : (melding.termijnstatus ?? 'onbekend'),
 });
+
+/** Hoe elk eigen team vandaag verdeelt (R-076), zodat een teamleider weet of er iets toe te wijzen blijft. Alleen de beheerder wijzigt dat. */
+function Verdeelregels({ teams }: MijnWmoTeams) {
+  if (teams.length === 0) return null;
+  return (
+    <Paragraph>
+      {teams.map(({ id, naam, verdeling }, i) => (
+        <Fragment key={id}>
+          {i > 0 && <br />}
+          <span>
+            {naam} verdeelt nieuwe meldingen {VERDELING[verdeling]}. {VERDELING_UITLEG[verdeling]}
+          </span>
+        </Fragment>
+      ))}
+    </Paragraph>
+  );
+}
 
 export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | undefined }) {
   const [teamwerkvoorraad, zetTeamwerkvoorraad] = useState<Teamwerkvoorraad | undefined>();
@@ -164,6 +182,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
         <Schermkop titel="Teamwerkvoorraad" />
         {teamwerkvoorraad && <span>Peildatum {datum(teamwerkvoorraad.peildatum)}.</span>}
       </div>
+      {teams.soort === 'binnen' && <Verdeelregels {...teams.teams} />}
       {!teamwerkvoorraad && !fout && <p role="status">Teamwerkvoorraad ophalen…</p>}
       <Emailsignaal zaken={teamwerkvoorraad?.emailNietVerstuurd ?? []} woord="melding" />
       {regels.length > 0 && (

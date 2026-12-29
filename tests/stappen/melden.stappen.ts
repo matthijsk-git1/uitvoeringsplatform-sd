@@ -146,6 +146,10 @@ Given(
   (gemeente: string, soort: Verdeling) => actorCalled(TESTBEHEER).attemptsTo(VerdeelPortaalmeldingen(gemeente, soort)),
 );
 
+Given('meldingen uit het portaal in gemeente {string} worden niet automatisch verdeeld', (gemeente: string) =>
+  actorCalled(TESTBEHEER).attemptsTo(VerdeelPortaalmeldingen(gemeente, 'geen')),
+);
+
 Given('{string} heeft in dat team de minste openstaande meldingen', (consulent: string) =>
   actorCalled(TESTBEHEER).attemptsTo(GeefDeMinsteOpenstaandeMeldingen(consulent)),
 );

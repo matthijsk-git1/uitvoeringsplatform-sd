@@ -6,6 +6,7 @@ import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js'
 import { teamsMetTeamleider } from '../../../herverdeling/adapters/database/teams-van-domein.js';
 import type { MijnTeamsopslag, MijnTeamstransacties, TeamsLezer } from '../../application/poorten.js';
 import { isTeamrol, type Lidmaatschap, parseTeamrol } from '../../domain/team.js';
+import { regelversies } from './verdeelregel-lezen.js';
 
 /** Teams en lidmaatschappen, alleen lezen; elke aanroep is gebonden aan één gemeente (ADR-0012, ADR-0020). */
 export class TeamOpslag implements TeamsLezer {
@@ -40,6 +41,7 @@ function mijnTeamsIn(trx: Transaction<Schema>, gemeente: GemeenteId): MijnTeamso
       if (ids.length === 0) return [];
       return trx.selectFrom('team').select(['id', 'naam']).where('id', 'in', ids).execute();
     },
+    verdeelregels: (team) => regelversies(trx, team),
     teamsMetTeamleider: () => teamsMetTeamleider(trx, 'wmo'),
     ledenVan: async (teams) => {
       if (teams.length === 0) return [];

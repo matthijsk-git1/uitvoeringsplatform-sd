@@ -12,6 +12,7 @@ import type {
 import {
   type GeldendeRegel,
   geldendeRegel,
+  legRegelVast,
   zetRegelTerug,
 } from '../../../apps/api/src/testhulp/verdeelregel.testhulp.ts';
 import {
@@ -1048,6 +1049,17 @@ async function trekDeGeplandeOndertekeningenIn(): Promise<void> {
   }
 }
 
+/** Een verdeelregel die dit scenario voor een latere dag vastlegde, gaat niet door (R-076). Het team zelf blijft staan. */
+async function trekDeGeplandeVerdeelregelsIn(): Promise<void> {
+  for (const { gemeente, id } of teamsVanHetScenario()) {
+    await sql`insert into verdeelregel (id, versie, team, soort, geldt_van, ingetrokken)
+      select r.id, (select max(versie) from verdeelregel where team = r.team) + row_number() over (order by r.geldt_van),
+        r.team, 'geen', r.geldt_van, true
+      from (select distinct on (geldt_van) * from verdeelregel where team = ${id} order by geldt_van, versie desc) r
+      where r.geldt_van > ${vandaagInNederland()}::date and not r.ingetrokken`.execute(alsBeheerder(gemeente));
+  }
+}
+
 /** Wat dit scenario met het aanbod deed (R-075): wat gepland staat gaat niet door, en een aanbieder zonder product gaat weer weg. */
 async function herstelHetAanbod(): Promise<void> {
   for (const { gemeente, voorziening, dag } of geplandeProducten.splice(0)) {
@@ -1457,6 +1469,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       await ruimDeTeamledenOp();
       await ruimDeTeamsVanHetScenarioOp();
       await trekDeGeplandeOndertekeningenIn();
+      await trekDeGeplandeVerdeelregelsIn();
       await herstelHetAanbod();
       await herstelDeAanbieders();
     } finally {
@@ -1676,17 +1689,14 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     const code = gemeentecode(gemeente);
     const db = alsBeheerder(code);
     const was = await geldendeRegel(db, STANDAARDTEAM);
-    const regel = { id: uniekId(`VR-${soort}`), versie: (was?.versie ?? 0) + 1 };
-    await db
-      .insertInto('verdeelregel')
-      .values({ ...regel, team: STANDAARDTEAM, soort })
-      .execute();
+    const regel = { id: uniekId(`VR-${soort}`), soort };
+    const versie = await legRegelVast(db, STANDAARDTEAM, regel);
     if (!tijdelijk.regels.some((r) => r.gemeente === code)) tijdelijk.regels.push({ gemeente: code, was });
     // Een wijk met een synthetische consulent; een melding uit het portaal heeft geen wijkcode (GC-041).
     if (soort === 'wijk') {
       await db
         .insertInto('verdeelregel_wijk')
-        .values({ regel: regel.id, versie: regel.versie, wijkcode: uniekId('W-NOORD'), consulent: uniekId('C-15') })
+        .values({ regel: regel.id, versie, wijkcode: uniekId('W-NOORD'), consulent: uniekId('C-15') })
         .execute();
     }
   }

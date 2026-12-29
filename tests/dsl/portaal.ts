@@ -98,7 +98,7 @@ export const ProbeerDeMeldingTeBekijkenVan = (inwoner: string) =>
   });
 
 export const VerdeelPortaalmeldingen = (gemeente: string, soort: Verdeling) =>
-  Interaction.where(`#actor laat meldingen uit het portaal in ${gemeente} verdelen op ${soort}`, (actor) =>
+  Interaction.where(`#actor laat meldingen uit het portaal in ${gemeente} verdelen: ${soort}`, (actor) =>
     BeheerTestgegevens.as(actor).verdeelPortaalmeldingen(gemeente, soort),
   );
 

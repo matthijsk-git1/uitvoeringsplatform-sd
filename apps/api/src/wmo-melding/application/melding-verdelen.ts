@@ -18,7 +18,7 @@ const DOEL: Doel = 'werk verdelen';
 
 export type Verdeeld =
   | { readonly melding: string; readonly uitkomst: 'verdeeld'; readonly beslissing: Verdeelbeslissing }
-  /** Het team heeft geen verdeelregel: er gebeurt niets, ook geen auditregel (ADR-0027). */
+  /** Het team heeft op deze dag geen verdeelregel (R-076): er gebeurt niets, ook geen auditregel (ADR-0027). */
   | { readonly melding: string; readonly uitkomst: 'geen verdeelregel' }
   /** Al toegewezen, bijvoorbeeld door een gelijktijdige verdeling: niets veranderd. */
   | { readonly melding: string; readonly uitkomst: 'al toegewezen' }
@@ -57,7 +57,7 @@ export class MeldingVerdelen {
 
       if (melding.status !== 'nieuw' || (await opslag.isVerdeeld(id))) return { melding: id, uitkomst: 'al verdeeld' };
 
-      const regel = await opslag.verdeelregelVan(melding.team);
+      const regel = await opslag.verdeelregelVan(melding.team, peildatum);
       if (regel === undefined) return { melding: id, uitkomst: 'geen verdeelregel' };
 
       const consulenten = await opslag.consulentenIn(melding.team);

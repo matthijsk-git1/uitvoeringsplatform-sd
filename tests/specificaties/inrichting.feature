@@ -2,12 +2,14 @@
 # Opgesteld door Claude Code, 2026-12-25; de merge is de goedkeuring (ADR-0006, aanvulling 2026-12-22).
 # Aangevuld door Claude Code, 2026-12-28: wijzigen wie een besluit ondertekent (R-074, ADR-0052).
 # Aangevuld door Claude Code, 2026-12-28: beheren welke aanbieder welke hulp levert (R-075, ADR-0052, tweede aanvulling).
-# Bron: docs/context/wmo-melding/regels.md (R-005, R-050, R-074, R-075); ADR-0035 en ADR-0051, aanvullingen 2026-12-25; ADR-0052; besluiten van
+# Aangevuld door Claude Code, 2026-12-29: kiezen hoe een team nieuwe meldingen verdeelt (R-076, ADR-0052, aanvulling 2026-12-29).
+# Bron: docs/context/wmo-melding/regels.md (R-005, R-050, R-074, R-075, R-076); ADR-0035 en ADR-0051, aanvullingen 2026-12-25; ADR-0052; besluiten van
 #   Matthijs, 2026-12-24 (AUD-014) en 2026-12-28. Eigen productregel [P], geen wettelijke regel.
 #   De code: apps/api/src/beheer/ (domain/inrichting.ts, application/inrichting-bekijken.ts), de route GET /beheer/inrichting,
 #   en het scherm apps/werkplek/src/BeheerInrichtingScherm.tsx (/beheer/inrichting). De ondertekening: domain/ondertekening-wijzigen.ts,
 #   application/ondertekening-beheren.ts en BeheerOndertekeningScherm.tsx (/beheer/inrichting/ondertekening/wmo). Het aanbod:
-#   domain/aanbod-wijzigen.ts, application/aanbod-beheren.ts en BeheerAanbodScherm.tsx (/beheer/inrichting/aanbod).
+#   domain/aanbod-wijzigen.ts, application/aanbod-beheren.ts en BeheerAanbodScherm.tsx (/beheer/inrichting/aanbod). De verdeelregel:
+#   domain/verdeelregel-wijzigen.ts, application/verdeelregel-beheren.ts en BeheerVerdeelregelScherm.tsx (/beheer/inrichting/verdeelregel/<team>).
 # Een wijziging in deze scenario's gaat pas over een maand in, en wordt na afloop ingetrokken: een andere ondertekening van vandaag laat de
 #   aangeboden besluiten van andere scenario's vervallen. Wat er op de ingangsdag gebeurt: GC-257 en ondertekening.test.ts.
 # De scenario's kijken alleen naar de toets en de ondertekening van de Wmo. Die staan vast in de testgegevens (migratie 0029):
@@ -15,8 +17,8 @@
 #   de laatste wijziging: GC-244 en beheer.integratie.test.ts.
 
 Functionaliteit: De inrichting van de gemeente bekijken en beheren
-  Als beheerder van een gemeente wil ik zien hoe mijn gemeente is ingericht en zelf wijzigen wie een besluit ondertekent en welke
-  aanbieder welke hulp levert, zodat het platform de afspraken van mijn gemeente volgt.
+  Als beheerder van een gemeente wil ik zien hoe mijn gemeente is ingericht en zelf wijzigen wie een besluit ondertekent, welke
+  aanbieder welke hulp levert en hoe een team nieuwe meldingen verdeelt, zodat het platform de afspraken van mijn gemeente volgt.
 
   Achtergrond:
     Gegeven gemeente "Vlietdorp" en gemeente "Heuvelstad"
@@ -79,3 +81,45 @@ Functionaliteit: De inrichting van de gemeente bekijken en beheren
     Als "Bram" probeert vast te leggen dat "begeleiding" vanaf gisteren productcode "VB09" krijgt
     Dan wordt dat geweigerd, omdat een wijziging op zijn vroegst vandaag ingaat
     En staat de geweigerde poging in de audittrail van gemeente "Vlietdorp"
+
+  # R-076, R-009; GC-269 en GC-270. Het team dat de meldingen uit het portaal krijgt, is van de hele gemeente: na het scenario geldt weer
+  # wat er gold. API en browser.
+  Scenario: Een nieuwe melding krijgt vanzelf een consulent zodra de beheerder het team laat verdelen
+    Gegeven inwoner "Kees" woont in gemeente "Vlietdorp"
+    En consulent "Fatima" werkt voor gemeente "Vlietdorp"
+    En meldingen uit het portaal in gemeente "Vlietdorp" worden niet automatisch verdeeld
+    En "Fatima" heeft in dat team de minste openstaande meldingen
+    Als "Bram" vastlegt dat dat team vanaf vandaag op aantal zaken verdeelt
+    En "Kees" zich meldt voor zichzelf
+    Dan staat de melding in de werkvoorraad van "Fatima"
+
+  # R-076, R-005; GC-270. API en browser.
+  Scenario: Een beheerder legt vast dat een team over een maand op aantal zaken verdeelt
+    Gegeven "Team Noord" is een team van gemeente "Vlietdorp"
+    Als "Bram" vastlegt dat "Team Noord" over 30 dagen op aantal zaken verdeelt
+    Dan ziet "Bram" dat "Team Noord" nu nog niet automatisch verdeelt
+    En ziet "Bram" dat "Team Noord" over 30 dagen op aantal zaken verdeelt
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Bram" de verdeelregel heeft vastgelegd, met doel "inrichting beheren"
+
+  # R-076; GC-270. API en browser.
+  Scenario: Een beheerder trekt een nieuwe verdeelregel in voordat ze ingaat
+    Gegeven "Team Noord" is een team van gemeente "Vlietdorp"
+    En "Bram" heeft vastgelegd dat "Team Noord" over 30 dagen op aantal zaken verdeelt
+    Als "Bram" de nieuwe verdeelregel van "Team Noord" van over 30 dagen intrekt
+    Dan ziet "Bram" dat er over 30 dagen niets verandert aan het verdelen door "Team Noord"
+    En ziet "Bram" dat "Team Noord" nu nog niet automatisch verdeelt
+
+  # R-076, R-005; GC-270. API en browser.
+  Scenario: Een andere verdeelregel gaat nooit in het verleden in
+    Gegeven "Team Noord" is een team van gemeente "Vlietdorp"
+    Als "Bram" probeert vast te leggen dat "Team Noord" vanaf gisteren op aantal zaken verdeelt
+    Dan wordt dat geweigerd, omdat een wijziging op zijn vroegst vandaag ingaat
+    En staat de geweigerde poging in de audittrail van gemeente "Vlietdorp"
+
+  # R-076; GC-096. API en browser.
+  Scenario: Een teamleider ziet hoe het eigen team vandaag verdeelt
+    Gegeven teamleider "Tara" werkt voor gemeente "Vlietdorp"
+    En "Team Noord" is een team van gemeente "Vlietdorp"
+    En "Tara" is teamleider van "Team Noord"
+    Als "Bram" vastlegt dat "Team Noord" vanaf vandaag op aantal zaken verdeelt
+    Dan ziet teamleider "Tara" dat "Team Noord" op aantal zaken verdeelt

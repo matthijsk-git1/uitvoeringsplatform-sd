@@ -40,7 +40,7 @@ Optie 3 en optie B [P].
 ### Wat de gemeente zelf beheert
 
 - **Direct, door de beheerder:** de ondertekening per domein; de voorzieningen, producten en aanbieders, met een laatste dag; en de signaalgrenzen, binnen
-  vaste grenzen. De teamleider beheert de verdeelregel van het eigen team.
+  vaste grenzen. De teamleider beheert de verdeelregel van het eigen team. (Gewijzigd: dat doet de beheerder; zie de aanvulling van 2026-12-29.)
 - **Met goedkeuring van een tweede persoon:** de toets van de Wmo uitzetten, toestaan dat een voorbereider vaststelt, toestaan dat een inwoner voor een
   ander meldt, en het beleid voor bijzondere bijstand. Een controle weer aanzetten kan direct. De tweede persoon krijgt een eigen rol, `goedkeurder`, en is nooit wie de
   wijziging voorstelde.
@@ -188,3 +188,57 @@ Optie B [P].
 - [Q] Een aanbieder die failliet gaat, stopt hier op zijn vroegst vandaag. Wat er dan met lopende hulp gebeurt, valt buiten deze stap.
 - [Q] De vraag voor de jurist uit het eerste deel blijft staan: mag hulp naar een andere aanbieder gaan dan de cliënt verwachtte?
 - Omkeerbaarheid: redelijk. Down houdt per product de vastlegging van vandaag over, en weigert zolang er iets gepland staat.
+
+## Aanvulling 2026-12-29: de beheerder kiest hoe een team verdeelt (stap 3, eerste deel; migratie 0120)
+
+Akkoord van Matthijs op 2026-12-28 op het plan voor stap 3, met de drie geadviseerde keuzes. Daarna wijzigde hij één punt: de beheerder beheert de verdeelregel,
+niet de teamleider.
+
+### Context
+
+- [F] Een team van de Wmo kan nieuwe meldingen zelf verdelen: op wijk of op aantal zaken (R-009, ADR-0027). Welke regel er geldt, legt alleen de leverancier vast. Een
+  nieuwe versie werkt direct.
+- [F] Een melding uit het portaal heeft geen wijkcode. Bij een regel op wijk krijgt zo'n melding dus nooit een consulent.
+- [F] Gaat een regel in, dan verdeelt het systeem binnen vijf minuten ook wat er nog zonder consulent lag (ADR-0027, aanvulling AUD-045).
+- [F] De beheerder ziet niet wie er afwezig is (BE-I1). Dat is een gegeven over een collega, en de teamleider houdt het bij.
+
+### Opties: wie kiest
+
+1. De teamleider, voor het eigen team. Die kent het werk, maar elke teamleider kan dan een ander beleid voeren, en de rechten op de inrichting gaan naar een tweede rol.
+2. De beheerder, voor elk team. Eén plek en één rol voor de hele inrichting. De teamleider vraagt een wijziging aan de beheerder.
+
+### Opties: het datamodel
+
+A. Een ingangsdag bij elke versie van `verdeelregel`. De regel verandert niet van plek, en een toewijzing blijft verwijzen naar regel en versie.
+B. Een nieuwe tabel die alleen groeit, zoals `ondertekening`. Dan verwijzen de toewijzingen van vroeger naar een andere tabel dan die van nu.
+
+### Besluit
+
+Optie 2 en optie A [P].
+
+- `verdeelregel` krijgt een ingangsdag, `ingetrokken` en het tijdstip van vastleggen. Per ingangsdag telt de hoogste versie; een versie `ingetrokken` haalt weg wat er
+  op die dag zou ingaan. Een versie zonder ingangsdag geldt vanaf het begin.
+- De regel wat er op een dag geldt, staat op één plek: `wmo-melding/domain/verdeelregel.ts`. Het verdelen, de lijst met wat nog te verdelen is, de inrichting en het commando
+  gebruiken hem, met de dag van de toepassing.
+- De beheerder kiest tussen `caseload` en `geen`. De database weigert `wijk` voor `teambeheer_<gemeente>`, en een versie zonder ingangsdag ook.
+- `teambeheer_<gemeente>` voegt versies toe en wijzigt niets. De app-rol leest alleen. In de toepassing mag alleen de rol `beheerder` dit, met het doel `inrichting beheren`.
+  Geen nieuwe rol en geen nieuw doel.
+- **De gevolgen vooraf** komen uit een functie in de database die alleen aantallen geeft: hoeveel consulenten meedoen, afwezig zijn of nooit inlogden. `teambeheer_<gemeente>`
+  krijgt geen rechten op `afwezigheid`.
+- **Twee beheerders tegelijk**: het scherm stuurt mee welke versie het laatst zag. Is er intussen een nieuwere, dan weigert het systeem. Bij de ondertekening en het aanbod
+  gebeurt dat nog niet.
+- De teamleider ziet op de teamwerkvoorraad welke regel er geldt.
+- `inrichten` laat staan wat de gemeente koos. Een team dat nog nooit een regel had, krijgt die uit het bestand. De wijken van een regel op wijk neemt het commando wel over:
+  die kan de gemeente niet zelf wijzigen.
+
+### Gevolgen
+
+- Positief: een gemeente zet het verdelen zelf aan of uit, op een dag die zij kiest, en ziet vooraf hoeveel werk er dan verdeeld wordt.
+- Negatief: de teamleider, die de drukte ziet, moet een wijziging aan de beheerder vragen.
+- Negatief: gaat een regel in, dan krijgen consulenten in één ronde alles wat er nog lag. Het scherm zegt vooraf hoeveel dat er nu zijn; op de ingangsdag kan dat aantal
+  anders zijn.
+- Negatief: wie van op wijk overstapt, kan zonder de leverancier niet terug naar op wijk. Het scherm zegt dat erbij.
+- Negatief: bij een team met weinig consulenten is uit een aantal soms af te leiden wie er afwezig is. De beheerder ziet geen reden, want die bewaart het systeem niet.
+- Na een herstel staat de verdeelregel zoals in de back-up, zoals elke inrichting (ADR-0051).
+- [Q] Een wijk aan een team koppelen in plaats van aan één consulent (Matthijs, 2026-12-28). Eerst moet de wijkcode uit het adres komen (R-009).
+- Omkeerbaarheid: redelijk. Down laat gelden wat er vandaag geldt, en weigert zolang er iets gepland staat.

@@ -14,6 +14,7 @@ import { BeheerInrichtingScherm } from './BeheerInrichtingScherm';
 import { BeheerOndertekeningScherm } from './BeheerOndertekeningScherm';
 import { BeheerScherm } from './BeheerScherm';
 import { BeheerTeamScherm } from './BeheerTeamScherm';
+import { BeheerVerdeelregelScherm } from './BeheerVerdeelregelScherm';
 import { BesluitenScherm, BesluitScherm } from './BesluitenScherm';
 import { BesluitVoorbereidenScherm } from './BesluitVoorbereidenScherm';
 import { BijstandbeoordelingScherm } from './BijstandbeoordelingScherm';
@@ -281,6 +282,13 @@ const SCHERMEN: readonly Scherm[] = [
     'beheerder',
     DOELEN.beheerOndertekening,
     ({ parameters }) => <BeheerOndertekeningScherm domein={parameters.domein} />,
+    '/beheer/inrichting',
+  ),
+  scherm(
+    '/beheer/inrichting/verdeelregel/:team',
+    'beheerder',
+    DOELEN.beheerVerdeelregel,
+    ({ parameters }) => <BeheerVerdeelregelScherm team={parameters.team} />,
     '/beheer/inrichting',
   ),
   scherm(

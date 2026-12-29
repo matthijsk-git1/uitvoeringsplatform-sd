@@ -68,6 +68,8 @@ export const WOORDEN_BIJ_REDEN: Record<string, string> = {
   'voorziening al aangevraagd': 'Iemand vroeg deze voorziening al aan. Haar naam ligt daarom vast.',
   'productcategorie ongeldig': 'Kies een productcategorie.',
   'productcode ongeldig': 'Vul een productcode in van 1 tot 5 letters en cijfers.',
+  'intussen gewijzigd':
+    'Een collega wijzigde dit intussen. Op deze pagina staat nu wat er geldt. Kijk of je wijziging nog klopt, en leg haar dan opnieuw vast.',
   'geen product': 'Vandaag geldt hier geen product, dus er is niets om te stoppen. Vernieuw de pagina.',
   'wijziging eerder gepland':
     'Er staat een wijziging gepland die op die dag al is ingegaan. Kies een eerdere dag, of trek die wijziging eerst in.',
@@ -194,6 +196,8 @@ export function useBeheerhandeling(haal: () => Promise<void>, onderwerp: Onderwe
     }
     const inhoud = foutBij(uitkomst, waar.vormfout, onderwerp);
     const reden = uitkomst.soort === 'ongeldig' ? uitkomst.reden : uitkomst.soort === 'vormfout' ? VORMFOUT : undefined;
+    // Een collega was eerder (R-076): eerst de nieuwe stand, dan pas de fout.
+    if (reden === 'intussen gewijzigd') await haal();
     const veld = reden === undefined ? undefined : waar.veldBij?.(reden);
     const veldfout = (reden === VORMFOUT ? undefined : WOORDEN_BIJ_REDEN[reden ?? '']) ?? waar.vormfout;
     zetFout({ plek: waar.plek, inhoud, veld, veldfout });

@@ -1,12 +1,13 @@
 import type { Locator, Page } from 'playwright';
-import type { InrichtingVanDeGemeente, UitkomstBeheer } from '../../../dsl/poorten.ts';
-import { dagInNederland, geplandeOndertekeningen } from '../../context.ts';
+import type { InrichtingVanDeGemeente, UitkomstBeheer, Verdeelwoord } from '../../../dsl/poorten.ts';
+import { dagInNederland, geplandeOndertekeningen, idVanTeamOfPortaalteam } from '../../context.ts';
 import { kalenderdatum } from '../datum.ts';
 import { uitkomst } from './beheer.ts';
 import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
 
-// De inrichting van de gemeente (R-050; `/beheer/inrichting`, BeheerInrichtingScherm.tsx) en wie een besluit ondertekent (R-074;
-// `/beheer/inrichting/ondertekening/:domein`, BeheerOndertekeningScherm.tsx). Zoeken op rol en toegankelijke naam (testen.md).
+// De inrichting van de gemeente (R-050; `/beheer/inrichting`, BeheerInrichtingScherm.tsx), wie een besluit ondertekent (R-074;
+// `/beheer/inrichting/ondertekening/:domein`, BeheerOndertekeningScherm.tsx) en hoe een team verdeelt (R-076;
+// `/beheer/inrichting/verdeelregel/:team`, BeheerVerdeelregelScherm.tsx). Zoeken op rol en toegankelijke naam (testen.md).
 
 const TOETS: Readonly<Record<string, InrichtingVanDeGemeente['toets']>> = {
   'Ja, altijd': 'altijd',
@@ -80,6 +81,58 @@ export const trekOndertekeningVanDeWmoIn: Handeling<'trekOndertekeningVanDeWmoIn
   const pagina = await ondertekeningscherm(ingelogd);
   const rij = await geplandOp(pagina, overDagen);
   if (rij === undefined) throw new Error(`Over ${overDagen} dagen staat er niets gepland`);
+  await rij.getByRole('button', { name: /intrekken$/ }).click();
+  await pagina.getByRole('button', { name: 'Ja, intrekken' }).click();
+  return uitkomst(pagina, /gaat niet door\.$/);
+};
+
+export const VERDEELWOORDEN = [
+  'op aantal zaken',
+  'niet automatisch',
+  'op wijk',
+] as const satisfies readonly Verdeelwoord[];
+
+function verdeelwoord(tekst: string): Verdeelwoord {
+  const woord = VERDEELWOORDEN.find((w) => tekst.trim().toLowerCase().startsWith(w));
+  if (woord === undefined) throw new Error(`Een onbekende verdeling: ${tekst}`);
+  return woord;
+}
+
+/** Het scherm van de verdeelregel van dit team, rechtstreeks op het adres; null is het team dat de meldingen uit het portaal krijgt. */
+async function verdeelregelscherm(ingelogd: IngelogdePagina, team: string | null): Promise<Page> {
+  const pagina = await ingelogd();
+  const id = encodeURIComponent(idVanTeamOfPortaalteam(team));
+  await pagina.goto(werkplek(`/beheer/inrichting/verdeelregel/${id}`));
+  await pagina.getByRole('form', { name: /^Verdeelregel van .* wijzigen$/ }).waitFor();
+  return pagina;
+}
+
+export const verdelingVan: Handeling<'verdelingVan'> = async (ingelogd, team, overDagen) => {
+  const pagina = await verdeelregelscherm(ingelogd, team);
+  const verdeling =
+    overDagen === 0
+      ? pagina.getByRole('region', { name: 'Geldt nu' }).getByRole('paragraph').first()
+      : (await geplandOp(pagina, overDagen))?.getByRole('cell').nth(1);
+  return verdeling === undefined ? null : verdeelwoord(await verdeling.innerText());
+};
+
+export const verdeelOpAantalZaken: Handeling<'verdeelOpAantalZaken'> = async (ingelogd, team, overDagen) => {
+  const pagina = await verdeelregelscherm(ingelogd, team);
+  const formulier = pagina.getByRole('form', { name: /^Verdeelregel van .* wijzigen$/ });
+  await formulier.getByRole('radio', { name: /^Op aantal zaken/ }).check();
+  await formulier.getByLabel('Gaat in op').fill(dagInNederland(overDagen));
+  await formulier.getByRole('button', { name: 'Wijziging nakijken' }).click();
+  // Wat niet kan, weigert de API al bij het nakijken.
+  const ja = pagina.getByRole('button', { name: 'Ja, wijzigen' });
+  await ja.or(pagina.getByRole('alert')).first().waitFor();
+  if (await ja.isVisible()) await ja.click();
+  return uitkomst(pagina, /^Vastgelegd: .* verdeelt vanaf .* op aantal zaken\.$/);
+};
+
+export const trekVerdelingIn: Handeling<'trekVerdelingIn'> = async (ingelogd, team, overDagen) => {
+  const pagina = await verdeelregelscherm(ingelogd, team);
+  const rij = await geplandOp(pagina, overDagen);
+  if (rij === undefined) throw new Error(`Over ${overDagen} dagen staat er niets gepland voor ${team}`);
   await rij.getByRole('button', { name: /intrekken$/ }).click();
   await pagina.getByRole('button', { name: 'Ja, intrekken' }).click();
   return uitkomst(pagina, /gaat niet door\.$/);

@@ -11,6 +11,7 @@ import { BeleidBeheren } from './application/beleid-beheren.js';
 import { InrichtingBekijken } from './application/inrichting-bekijken.js';
 import { OndertekeningBeheren } from './application/ondertekening-beheren.js';
 import { ControlesBeheren } from './application/controles-beheren.js';
+import { WijkenBeheren } from './application/wijken-beheren.js';
 import { SignaalgrenzenBeheren } from './application/signaalgrenzen-beheren.js';
 import { TeamsBeheren } from './application/teams-beheren.js';
 import { VerdeelregelBeheren } from './application/verdeelregel-beheren.js';
@@ -50,6 +51,12 @@ export const TEAMBEHEER_DATABASES = Symbol('TEAMBEHEER_DATABASES');
       inject: [TEAMBEHEER_DATABASES],
       useFactory: (databases: GemeenteDatabases) =>
         new VerdeelregelBeheren(new BeheerOpslag(databases), () => new Date().toISOString()),
+    },
+    {
+      provide: WijkenBeheren,
+      inject: [TEAMBEHEER_DATABASES],
+      useFactory: (databases: GemeenteDatabases) =>
+        new WijkenBeheren(new BeheerOpslag(databases), () => new Date().toISOString()),
     },
     {
       provide: SignaalgrenzenBeheren,

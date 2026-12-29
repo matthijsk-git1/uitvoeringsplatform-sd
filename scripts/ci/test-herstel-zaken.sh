@@ -85,6 +85,8 @@ geval "de controle van de gemeente staat na het herstel nog aan (R-078)" \
 geval "de wijk bij een adres staat er na het herstel nog (R-081)" \
   "$(sql_proef "select a.postcode || ' ' || a.huisnummer || ' ' || w.naam || ' ' || t.peildatum from adreswijk a join wijk w on w.code = a.wijkcode, wijktabel t")" \
   "9998ZX 1 Proefwijk 2026-08-01"
+geval "de wijk hoort na het herstel nog bij haar team (R-082)" \
+  "$(sql_proef "select string_agg(wijkcode || ' ' || team, ',') from wijkteam")" "051801 $m-T"
 geval "elke tabel heeft na het herstel dezelfde rijen, met dezelfde inhoud" "$(diff <(echo "$voor") <(echo "$na") || true)" ""
 geval "de app-rol leest de Jeugdzaak na het herstel" \
   "$(pg psql -X -q -t -A -U "app_$proef_gemeente" -d "gemeente_$proef_gemeente" \

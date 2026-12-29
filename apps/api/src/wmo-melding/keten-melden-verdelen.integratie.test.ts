@@ -13,6 +13,7 @@ import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { vandaagInNederland } from '../klok.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
+import { koppelWijk, zetAdresInWijk } from '../testhulp/wijk.testhulp.js';
 import { type GeldendeRegel, geldendeRegel, legRegelVast, zetRegelTerug } from '../testhulp/verdeelregel.testhulp.js';
 
 // De keten melden → verdelen → werkvoorraad, tegen de echte AppModule, Keycloak en database (job omgeving;
@@ -21,10 +22,8 @@ import { type GeldendeRegel, geldendeRegel, legRegelVast, zetRegelTerug } from '
 // deze test een verdeelregel en lidmaatschappen, als beheerrol, en afterAll haalt ze weer weg, ook na een
 // fout (LES-0011). De integratiebestanden draaien na elkaar (fileParallelism: false).
 // - Heuvelstad verdeelt op caseload (C-R02): de consulent met de minste open meldingen in het team.
-// - Vlietdorp verdeelt op wijk (C-R01). Een portaalmelding heeft nog geen wijkcode (0008-verdelen.ts,
-//   GC-038); dat geeft `wijk onbekend`: geen toewijzing, een signaal voor het team (GC-041, ADR-0027).
-//   Het signaal lezen is nog niet gebouwd (ADR-0027: "Lezen valt buiten deze stap"); via de applicatie ziet
-//   een teamleider van het team de melding, niet toegewezen, in de teamwerkvoorraad (T4).
+// - In Vlietdorp hoort de wijk van Kees bij een ander team (R-082, GC-038): de melding gaat van het standaardteam daarheen.
+//   Dat team heeft geen verdeelregel; de teamleider ziet de melding, niet toegewezen, in de teamwerkvoorraad (T4).
 // - Zonder verdeelregel gebeurt er niets, ook geen auditregel (ADR-0027).
 const run = randomUUID().slice(0, 8);
 const id = (naam: string) => `${naam}-${run}`;
@@ -67,6 +66,8 @@ const tijdelijk = {
   regels: [] as { gemeente: GemeenteId; was: GeldendeRegel | undefined }[],
   leden: [] as { gemeente: GemeenteId; medewerker: string }[],
   hulpmeldingen: [] as { gemeente: GemeenteId; id: string }[],
+  /** Wat verder terug moet, zoals de wijk bij een adres. */
+  terug: [] as (() => Promise<unknown>)[],
 };
 
 beforeAll(async () => {
@@ -90,6 +91,7 @@ afterAll(async () => {
   // andere tests kan raken: geen verdeelregel die nog geldt, geen lidmaatschap, geen hulpmelding.
   const resten: string[] = [];
   try {
+    for (const zetTerug of tijdelijk.terug) await zetTerug();
     for (const { gemeente, was } of tijdelijk.regels) {
       const db = beheerder(gemeente);
       await zetRegelTerug(db, STANDAARDTEAM, was);
@@ -168,7 +170,7 @@ const signalenVan = (gemeente: GemeenteId, melding: string) =>
  * Een verdeelregel op het standaardteam met een versie boven de hoogste die er al is. Die geldt dan (ADR-0027), ook
  * als er al een regel staat, zoals in de demo van pnpm lokaal; na het opruimen geldt die weer, als nieuwe versie.
  */
-async function zetRegel(gemeente: GemeenteId, soort: 'wijk' | 'caseload'): Promise<{ id: string; versie: number }> {
+async function zetRegel(gemeente: GemeenteId, soort: 'caseload'): Promise<{ id: string; versie: number }> {
   const was = await geldendeRegel(beheerder(gemeente), STANDAARDTEAM);
   const regel = { id: id(`VR-${soort}`), soort };
   const versie = await legRegelVast(beheerder(gemeente), STANDAARDTEAM, regel);
@@ -294,50 +296,54 @@ describe('Heuvelstad verdeelt een portaalmelding op caseload (C-R02)', () => {
   });
 });
 
-describe('Vlietdorp verdeelt op wijk; een portaalmelding heeft geen wijkcode (C-R01, GC-041)', () => {
-  let regel: { id: string; versie: number };
+describe('in Vlietdorp hoort de wijk van Kees bij een ander team (R-082, GC-038)', () => {
+  const team = id('wijkteam');
+  // Het adres van Kees in de testomgeving van de BRP; de wijk is verzonnen.
+  const adres = { postcode: '2515LR', huisnummer: 135, wijkcode: '0518Z1' };
 
   beforeAll(async () => {
-    regel = await zetRegel(vlietdorp, 'wijk');
-    await beheerder(vlietdorp)
-      .insertInto('verdeelregel_wijk')
-      .values({ regel: regel.id, versie: regel.versie, wijkcode: id('W-NOORD'), consulent: id('C-15') })
+    const db = beheerder(vlietdorp);
+    await db.insertInto('team').values({ id: team, naam: 'Proefteam wijk' }).execute();
+    await db
+      .insertInto('teamlid')
+      .values({ team, medewerker: sub('tara'), rol: 'teamleider' })
       .execute();
-    await maakLid(vlietdorp, sub('tara'), 'teamleider');
+    tijdelijk.terug.push(
+      () => koppelWijk(db, adres.wijkcode, null),
+      () => db.deleteFrom('teamlid').where('team', '=', team).execute(),
+      await zetAdresInWijk(db, adres),
+    );
   });
 
-  it('Kees meldt: geen toewijzing, toewijzen zonder consulent en een signaal wijk onbekend voor het standaardteam', async () => {
+  it('Kees meldt: de melding gaat naar het team van zijn wijk, met welke vastlegging dat koos, en Tara ziet haar daar', async () => {
+    const wijkteam = await koppelWijk(beheerder(vlietdorp), adres.wijkcode, team);
     const melding = await meld('kees');
 
-    expect(await meldingIn(vlietdorp, melding)).toEqual({ team: STANDAARDTEAM, toegewezen_aan: null });
-    expect(await toewijzingenVan(vlietdorp, melding)).toEqual([
-      {
-        soort: 'verdeelregel',
-        consulent: null,
-        verdeelregel: regel.id,
-        verdeelregel_versie: regel.versie,
-        geen_consulent_reden: 'wijk onbekend',
-        actor: 'verdelen',
-      },
-    ]);
-    expect(await verdeelauditVan(vlietdorp, melding)).toEqual([
-      {
+    expect(await meldingIn(vlietdorp, melding)).toEqual({ team, toegewezen_aan: null });
+    expect(
+      await databases
+        .voor(vlietdorp)
+        .selectFrom('melding')
+        .select(['wijkcode', 'wijkuitkomst', 'wijkteam'])
+        .where('id', '=', melding)
+        .executeTakeFirst(),
+    ).toEqual({ wijkcode: adres.wijkcode, wijkuitkomst: 'gevonden', wijkteam: String(wijkteam) });
+    expect(await toewijzingenVan(vlietdorp, melding)).toEqual([]);
+    expect(await verdeelauditVan(vlietdorp, melding)).toEqual(
+      ['wijk opzoeken', 'team van de wijk'].map((handeling) => ({
         actor: 'verdelen',
         actortype: 'systeem',
-        handeling: 'toewijzen zonder consulent',
+        handeling,
         objecttype: 'melding',
         doel: 'werk verdelen',
-      },
-    ]);
-    // Het signaal staat in de database; lezen via de applicatie is nog niet gebouwd (ADR-0027).
-    expect(await signalenVan(vlietdorp, melding)).toEqual([{ team: STANDAARDTEAM, reden: 'wijk onbekend' }]);
+      })),
+    );
 
-    // Via de applicatie: Tara, teamleider van het standaardteam, ziet de melding, aan niemand toegewezen (T4).
-    const team = await vraag('/teamwerkvoorraad', 'tara');
-    expect(team.status).toBe(200);
-    const { meldingen } = (await team.json()) as {
+    const voorraad = await vraag('/teamwerkvoorraad', 'tara');
+    expect(voorraad.status).toBe(200);
+    const { meldingen } = (await voorraad.json()) as {
       meldingen: { id: string; team: string; toegewezenAan: string | null }[];
     };
-    expect(meldingen.find((m) => m.id === melding)).toMatchObject({ team: STANDAARDTEAM, toegewezenAan: null });
+    expect(meldingen.find((m) => m.id === melding)).toMatchObject({ team, toegewezenAan: null });
   });
 });

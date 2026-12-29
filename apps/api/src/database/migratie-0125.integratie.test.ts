@@ -3,6 +3,7 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0125 from './migraties/0125-wijk-bij-adres.js';
+import { wijkteamTerug } from '../testhulp/wijkteam-terug.testhulp.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0125 (R-081; ADR-0027, aanvulling 2026-12-29): de wijk bij een adres. Als beheerrol in een transactie die altijd teruggaat (LES-0011).
@@ -58,13 +59,20 @@ const uitkomstVan = async (trx: Transaction<Schema>, melding: string) =>
     .wijkuitkomst;
 
 describe('migratie 0125: de wijk bij een adres', () => {
-  it('alleen de app-rol leest de tabel, en geen enkele rol schrijft erin', async () => {
+  it('de app-rol leest de tabel, het beheer alleen de wijken, en geen enkele rol schrijft erin', async () => {
     const { rows } = await sql<{ recht: string }>`
       select r || ' ' || t || ' ' || p as recht from unnest(${sql.val(ROLLEN)}::text[]) r,
         unnest(array['wijk', 'adreswijk', 'wijktabel']) t,
         unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p
       where has_table_privilege(r || '_vlietdorp', t, p) order by 1`.execute(db);
-    expect(rows.map((r) => r.recht)).toEqual(['app adreswijk SELECT', 'app wijk SELECT', 'app wijktabel SELECT']);
+    // De beheerder leest sinds migratie 0126 de wijken en de peildatum, geen adressen.
+    expect(rows.map((r) => r.recht)).toEqual([
+      'app adreswijk SELECT',
+      'app wijk SELECT',
+      'app wijktabel SELECT',
+      'teambeheer wijk SELECT',
+      'teambeheer wijktabel SELECT',
+    ]);
   });
 
   it('alleen de app-rol zet de wijk op een melding', async () => {
@@ -124,6 +132,7 @@ describe('migratie 0125: de wijk bij een adres', () => {
     await inTransactie(async (trx) => {
       const met = await zetMelding(trx, 'W-NOORD', null);
       const zonder = await zetMelding(trx, null, null);
+      await wijkteamTerug(trx);
       for (let i = 0; i < 2; i += 1) {
         await m0125.down(trx);
         await m0125.down(trx);

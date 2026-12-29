@@ -5,7 +5,6 @@ import type { Beheerfout } from './beheer.js';
 // R-076 De beheerder kiest hoe een team nieuwe meldingen verdeelt (docs/context/wmo-melding/regels.md; ADR-0052, aanvulling 2026-12-29; akkoord van
 // Matthijs op 2026-12-28). Eigen productregel [P]. Vandaag komt binnen als parameter.
 
-/** Op wijk is nog niet te kiezen: een melding uit het portaal heeft geen wijkcode (R-009). */
 export const VERDEELKEUZES = ['caseload', 'geen'] as const;
 export type Verdeelkeuze = (typeof VERDEELKEUZES)[number];
 

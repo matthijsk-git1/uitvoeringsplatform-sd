@@ -45,6 +45,7 @@ export const BEHEERFOUTEN = [
   'aanbieder gestopt',
   'intussen gewijzigd',
   'dagen buiten de grenzen',
+  'wijk vervallen',
   'reden ongeldig',
   'goedkeuring nodig',
   'geen goedkeuring nodig',

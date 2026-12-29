@@ -74,14 +74,10 @@ describe('de inrichting bekijken (R-050)', () => {
       verdeelregels: [
         {
           team: { id: 'noord', naam: 'Team Noord' },
-          soort: 'wijk',
+          soort: 'geen',
           versie: 3,
-          wijken: [
-            { wijkcode: 'W-ZUID', consulent: { id: 'u-daan', naam: null } },
-            { wijkcode: 'W-NOORD', consulent: { id: 'u-fatima', naam: 'Fatima Synthetisch' } },
-          ],
         },
-        { team: { id: 'anker', naam: 'Anker' }, soort: 'caseload', versie: 1, wijken: [] },
+        { team: { id: 'anker', naam: 'Anker' }, soort: 'caseload', versie: 1 },
       ],
       signaalgrenzen: [
         { termijn: 'wmo-onderzoek', dagen: 21 },
@@ -118,15 +114,11 @@ describe('de inrichting bekijken (R-050)', () => {
       ['vrijgesteld percentage', 'gemeente', 'honderdste procent', 11_000],
     ]);
     expect(inrichting.verdeelregels).toEqual([
-      { team: { id: 'anker', naam: 'Anker' }, soort: 'caseload', versie: 1, wijken: [] },
+      { team: { id: 'anker', naam: 'Anker' }, soort: 'caseload', versie: 1 },
       {
         team: { id: 'noord', naam: 'Team Noord' },
-        soort: 'wijk',
+        soort: 'geen',
         versie: 3,
-        wijken: [
-          { wijkcode: 'W-NOORD', consulent: { id: 'u-fatima', naam: 'Fatima Synthetisch' } },
-          { wijkcode: 'W-ZUID', consulent: { id: 'u-daan', naam: null } },
-        ],
       },
     ]);
     const dag = (d: Date | null) => d?.toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' }) ?? null;
@@ -137,11 +129,7 @@ describe('de inrichting bekijken (R-050)', () => {
       { termijn: 'wmo-onderzoek', dagen: 21 },
       { termijn: 'wmo-beslissen', dagen: 5 },
     ]);
-    // Een verdeelregel op wijk noemt collega's; daarom ook een regel op het team.
-    expect(audit()).toEqual([
-      regel('raadplegen', 'inrichting', 'vlietdorp', 'inrichting beheren'),
-      regel('raadplegen', 'team', 'noord', 'inrichting beheren'),
-    ]);
+    expect(audit()).toEqual([regel('raadplegen', 'inrichting', 'vlietdorp', 'inrichting beheren')]);
   });
 
   it('een gemeente zonder inrichting ziet dat er niets is, en niet die van een andere gemeente', async () => {
@@ -171,9 +159,8 @@ describe('de inrichting bekijken (R-050)', () => {
       verdeelregels: [
         {
           team: { id: 'noord', naam: 'Team Noord' },
-          soort: 'wijk',
+          soort: 'caseload',
           versie: 1,
-          wijken: [{ wijkcode: 'W-1', consulent: { id: 'u-daan', naam: null } }],
         },
       ],
       signaalgrenzen: [{ termijn: 'wmo-onderzoek', dagen: 14 }],
@@ -185,8 +172,5 @@ describe('de inrichting bekijken (R-050)', () => {
       [...INRICHTING_VELDEN.inkomensbedrag].sort(),
     );
     expect(Object.keys(inrichting.verdeelregels[0] ?? {}).sort()).toEqual([...INRICHTING_VELDEN.verdeelregel].sort());
-    expect(Object.keys(inrichting.verdeelregels[0]?.wijken[0] ?? {}).sort()).toEqual(
-      [...INRICHTING_VELDEN.wijk].sort(),
-    );
   });
 });

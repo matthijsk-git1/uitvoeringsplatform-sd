@@ -11,20 +11,13 @@ import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { opNaamDanId } from '../../volgorde.js';
 import { laatsteWijzigingen, type Onderdeel } from '../domain/inrichting.js';
 import { auditregel, eisBeheerder } from './beheerhandeling.js';
-import type {
-  Beheerder,
-  Beheertransacties,
-  Inrichtingsrijen,
-  Instelling,
-  VerdeelregelRij,
-  Wijkregel,
-} from './poorten.js';
+import type { Beheerder, Beheertransacties, Inrichtingsrijen, Instelling, VerdeelregelRij } from './poorten.js';
 
 // R-050 De inrichting bekijken (AUD-014; ADR-0035 en ADR-0051, aanvulling 2026-12-25). Alleen de rol `beheerder` met het doel
 // `inrichting beheren`; zonder die rol 403 zonder auditregel, zoals bij de teams. Alleen lezen: de ondertekening
 // wijzigt de beheerder in `ondertekening-beheren.ts` (R-074), het aanbod in `aanbod-beheren.ts`
 // (R-075), de verdeelregels in `verdeelregel-beheren.ts` (R-076) en de signaalgrenzen in `signaalgrenzen-beheren.ts` (R-077); de rest doet de beheerrol van de database.
-// Elke keer kijken geeft een auditregel op de inrichting. Een verdeelregel op wijk noemt collega's, en geeft er daarom een op het team bij.
+// Elke keer kijken geeft een auditregel op de inrichting.
 
 const DOEL: Doel = 'inrichting beheren';
 
@@ -59,15 +52,13 @@ export const INRICHTING_VELDEN = {
   ],
   instelling: ['toets', 'voorbereiderMagVaststellen', 'ondertekening', 'meldenNamensAnder', 'gemeentecode'],
   inkomensbedrag: ['naam', 'niveau', 'eenheid', 'waarde', 'geldtVan', 'geldtTotEnMet', 'bron'],
-  verdeelregel: ['team', 'soort', 'versie', 'wijken'],
-  wijk: ['wijkcode', 'consulent'],
+  verdeelregel: ['team', 'soort', 'versie'],
   signaalgrens: ['termijn', 'dagen'],
 } as const satisfies {
   readonly inrichting: readonly (keyof Inrichting)[];
   readonly instelling: readonly (keyof Instelling)[];
   readonly inkomensbedrag: readonly (keyof Inkomensbedrag)[];
   readonly verdeelregel: readonly (keyof Inrichting['verdeelregels'][number])[];
-  readonly wijk: readonly (keyof Wijkregel)[];
   readonly signaalgrens: readonly (keyof Inrichting['signaalgrenzen'][number])[];
 };
 
@@ -93,10 +84,8 @@ export class InrichtingBekijken {
     return this.transacties.binnen(beheerder.gemeente, beheerder.id, async (opslag) => {
       const { wijzigingen, ...rijen } = await opslag.inrichting();
       const verdeelregels = [...rijen.verdeelregels].sort((a, b) => opNaamDanId(a.team, b.team));
-      const raadplegen = (objecttype: string, objectId: string) =>
-        opslag.schrijfAudit(auditregel(beheerder, 'raadplegen', { objecttype, objectId, doel: DOEL }));
-      await raadplegen('inrichting', beheerder.gemeente);
-      for (const { team, wijken } of verdeelregels) if (wijken.length > 0) await raadplegen('team', team.id);
+      const inrichting = { objecttype: 'inrichting', objectId: beheerder.gemeente, doel: DOEL };
+      await opslag.schrijfAudit(auditregel(beheerder, 'raadplegen', inrichting));
       return {
         instelling: rijen.instelling && {
           ...rijen.instelling,
@@ -107,12 +96,7 @@ export class InrichtingBekijken {
         aanbieders: [...rijen.aanbieders].sort((a, b) => a.naam.localeCompare(b.naam, 'nl')),
         bewaartermijnen: [...rijen.bewaartermijnen].sort(perDomein((b) => b.nummer)),
         inkomensbedragen: geldendeEnKomendeParameters(rijen.parameters, dagInNederland(this.nu())).map(toonBedrag),
-        verdeelregels: verdeelregels.map(({ team, soort, versie, wijken }) => ({
-          team,
-          soort,
-          versie,
-          wijken: [...wijken].sort((a, b) => a.wijkcode.localeCompare(b.wijkcode, 'nl')),
-        })),
+        verdeelregels,
         signaalgrenzen: rijen.signaalgrenzen,
         laatstGewijzigd: laatsteWijzigingen(wijzigingen),
       };

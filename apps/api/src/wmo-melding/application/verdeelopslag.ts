@@ -16,7 +16,6 @@ import type { GeenConsulentReden, Verdeelregel } from '../domain/verdelen.js';
 export interface TeVerdelenMelding {
   readonly id: string;
   readonly team: string;
-  readonly wijkcode: string | null;
   /** Is de wijk al eens opgezocht, met welke uitkomst ook (R-081)? */
   readonly wijkBepaald: boolean;
   readonly toegewezenAan: string | null;
@@ -86,7 +85,10 @@ export interface Verdeelopslag {
   /** Het adres van de cliënt bij de melding; null als er geen cliënt bekend is. */
   adresVanCliënt(melding: string): Promise<Adres | null>;
   wijkBij(adres: Zoekadres): Promise<Gevonden>;
-  legWijkVast(melding: string, wijk: Gevonden): Promise<void>;
+  /** Welk team op deze dag de meldingen uit de wijk krijgt (R-082), en het nummer van die vastlegging; undefined als dat er geen is. */
+  wijkteamOp(wijkcode: string, dag: Kalenderdatum): Promise<{ readonly id: number; readonly team: string } | undefined>;
+  /** `wijkteam`: het nummer van de vastlegging die het team koos, of null. */
+  legWijkVast(melding: string, wijk: Gevonden, wijkteam: number | null): Promise<void>;
   /** Staat er al een regel in de geschiedenis van toewijzingen, ook een zonder consulent? */
   isVerdeeld(melding: string): Promise<boolean>;
   /** De verdeelregel die op deze dag voor het team geldt (R-076), of undefined als het team dan niet automatisch verdeelt. */

@@ -397,6 +397,8 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     // R-081, migratie 0125: de tabel van het CBS komt er alleen met de beheerrol in.
     ['een adres in een andere wijk leggen', sql`update adreswijk set wijkcode = 'x'`],
     ['een wijk toevoegen', sql`insert into wijk (code, naam) values ('051899', 'Indringer')`],
+    // R-082, migratie 0126: alleen de beheerder kiest het team van een wijk.
+    ['een wijk aan een team koppelen', sql`insert into wijkteam (wijkcode, team) values ('051899', 'standaard')`],
     ['een ingelezen wijktabel aanmaken', sql`insert into wijktabel (peildatum, adressen) values ('2026-08-01', 1)`],
     // Sinds migratie 0076 legt de teamleider afwezigheid vast (AUD-069); van wie ze is en wanneer ze begint, wijzigt niemand.
     ['een afwezigheid van een ander maken', sql`update afwezigheid set medewerker = 'x'`],

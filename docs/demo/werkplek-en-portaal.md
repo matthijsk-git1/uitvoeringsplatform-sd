@@ -63,7 +63,8 @@ staat (R-051, ADR-0024). Na `pnpm infra:down` en een nieuwe start lopen ze in Vl
 adres van de zaak.
 
 De verdeelregel op het standaardteam in Vlietdorp is op wijk. Een melding uit het portaal heeft geen wijk, dus
-komt ze bij het team te liggen, aan niemand toegewezen (R-009, C-R01). Dat is het begin van het verhaal.
+komt ze bij het team te liggen, aan niemand toegewezen (R-009, C-R01). Dat is het begin van het verhaal. Een beheerder kan dat onder
+**Inrichting van de gemeente** wijzigen in op aantal zaken (R-076). Doe dat pas na het verhaal: "op wijk" is daar niet terug te kiezen.
 
 Zulke meldingen blijven staan tot iemand ze toewijst, ook na een nieuwe `pnpm lokaal`, en de audit groeit met elke
 weergave. `lokaal.sh` gooit ze niet weg, maar meldt het aan het eind als de teamwerkvoorraad gegroeid is (#275). Een

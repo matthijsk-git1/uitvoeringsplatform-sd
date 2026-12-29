@@ -41,6 +41,14 @@ beforeEach(() => {
     { team: 'jeugd', medewerker: 'tl-3', rol: 'jeugdteamleider' },
   );
   s.ontvangend.wmo = 'zuid';
+  s.verdeelregels.push({
+    id: 'r-1',
+    versie: 1,
+    team: 'noord',
+    soort: 'caseload',
+    geldtVan: null,
+    ingetrokken: false,
+  });
   s.wijktabel = {
     peildatum: kalenderdatum('2026-08-01'),
     wijken: [
@@ -66,7 +74,14 @@ describe('de wijken beheren (R-082)', () => {
       ['Duin', null],
       ['Kreek', null],
     ]);
-    expect([eerst.teams, eerst.zonderWijk, eerst.peildatum]).toEqual([[NOORD, ZUID], ZUID, '2026-08-01']);
+    expect([eerst.teams, eerst.zonderWijk, eerst.peildatum]).toEqual([
+      [
+        { ...NOORD, verdeling: 'caseload' },
+        { ...ZUID, verdeling: 'geen' },
+      ],
+      ZUID,
+      '2026-08-01',
+    ]);
     expect(eerst.teams.map((t) => t.naam)).toEqual(['Team Noord', 'Team Zuid']);
 
     const vandaag = { team: 'noord', ingangsdag: kalenderdatum('2027-02-15') };
@@ -123,6 +138,18 @@ describe('de wijken beheren (R-082)', () => {
     expect(await wijk('051899')).toBeUndefined();
   });
 
+  it('een tabel van vijftien maanden oud of ouder heet verouderd; zonder tabel niet', async () => {
+    const verouderd = async (peildatum: string | null, nu: string) => {
+      const s = opslag.stand(vlietdorp);
+      s.wijktabel = { ...s.wijktabel, peildatum: peildatum === null ? null : kalenderdatum(peildatum) };
+      opslag.nu = () => new Date(nu);
+      return (await beheer.bekijken(BRAM)).verouderd;
+    };
+    expect(await verouderd('2026-08-01', '2027-10-31T12:00:00Z')).toBe(false);
+    expect(await verouderd('2026-08-01', '2027-11-01T12:00:00Z')).toBe(true);
+    expect(await verouderd(null, '2027-11-01T12:00:00Z')).toBe(false);
+  });
+
   it('elke keer kijken en elke weigering geeft een auditregel, met het doel inrichting beheren', async () => {
     await beheer.bekijken(BRAM);
     expect(handelingen()).toEqual(['raadplegen', 'geschiedenis raadplegen']);
@@ -167,6 +194,7 @@ describe('de wijken beheren (R-082)', () => {
     await beheer.koppel(BRAM, KREEK, { team: 'noord', ingangsdag: MAART, versie: 0 });
     const overzicht = await beheer.bekijken(BRAM);
     expect(Object.keys(overzicht).sort()).toEqual([...WIJKEN_VELDEN.overzicht].sort());
+    expect(Object.keys(overzicht.teams[0] ?? {}).sort()).toEqual([...WIJKEN_VELDEN.team].sort());
     expect(Object.keys(overzicht.wijken[0] ?? {}).sort()).toEqual([...WIJKEN_VELDEN.wijk].sort());
     expect(Object.keys(overzicht.wijzigingen[0] ?? {}).sort()).toEqual([...WIJKEN_VELDEN.wijziging].sort());
   });

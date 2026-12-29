@@ -11,6 +11,12 @@ export const WIJKUITKOMSTEN = [
 ] as const;
 export type Wijkuitkomst = (typeof WIJKUITKOMSTEN)[number];
 
+export function parseWijkuitkomst(waarde: string): Wijkuitkomst {
+  const uitkomst = WIJKUITKOMSTEN.find((u) => u === waarde);
+  if (uitkomst === undefined) throw new Error(`Onbekende wijkuitkomst: ${waarde}`);
+  return uitkomst;
+}
+
 /** Een adres zoals het bij een persoon staat, met een letter of toevoeging in het huisnummer. */
 export interface Adres {
   readonly postcode: string | null;

@@ -3,6 +3,8 @@ import { leidt } from '../../autorisatie/domain/teamrollen.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { opNaamDanId } from '../../volgorde.js';
+import { soortOp, type Verdeelsoort } from '../../wmo-melding/domain/verdeelregel.js';
+import { isVerouderd } from '../../wijk/domain/wijktabel.js';
 import { geplandeWijkteams, laatsteWijknummer, teamOp, type Wijkteamrij } from '../../wmo-melding/domain/wijkteam.js';
 import { type Beheerfout, LAATSTE_WIJZIGINGEN } from '../domain/beheer.js';
 import { magWijkIntrekken, magWijkKoppelen, type Wijkstand, type Wijkwens } from '../domain/wijkteam-wijzigen.js';
@@ -21,6 +23,11 @@ export interface Teamnaam {
   readonly naam: string;
 }
 
+/** Een team waar een wijk bij kan horen, met hoe het vandaag verdeelt: zonder verdeelregel wijst de teamleider elke melding toe (R-009). */
+export interface Kiesbaarteam extends Teamnaam {
+  readonly verdeling: Verdeelsoort;
+}
+
 export interface Wijkkoppeling {
   readonly wijkcode: string;
   readonly naam: string;
@@ -37,11 +44,13 @@ export interface Wijkkoppeling {
 export interface Wijkoverzicht {
   /** De peildatum van de tabel met wijken en adressen (R-081); null als de leverancier haar nog niet inlas. */
   readonly peildatum: Kalenderdatum | null;
+  /** De tabel is zo oud dat er een nieuwere is; nooit als er geen tabel is. */
+  readonly verouderd: boolean;
   /** Het team dat een melding krijgt waarvan de wijk onbekend is of geen team heeft (R-023); null als de Wmo uit staat. */
   readonly zonderWijk: Teamnaam | null;
   readonly wijken: readonly Wijkkoppeling[];
   /** De teams waar een wijk bij kan horen: van de Wmo, met een teamleider. */
-  readonly teams: readonly Teamnaam[];
+  readonly teams: readonly Kiesbaarteam[];
   /** De laatste eerst. */
   readonly wijzigingen: readonly Wijkteamwijziging[];
   /** Of er oudere wijzigingen zijn dan deze. */
@@ -50,11 +59,13 @@ export interface Wijkoverzicht {
 
 /** Vaste velden van het antwoord (BE-I1): geen meldingen, aantallen of adressen. */
 export const WIJKEN_VELDEN = {
-  overzicht: ['peildatum', 'zonderWijk', 'wijken', 'teams', 'wijzigingen', 'meer'],
+  overzicht: ['peildatum', 'verouderd', 'zonderWijk', 'wijken', 'teams', 'wijzigingen', 'meer'],
+  team: ['id', 'naam', 'verdeling'],
   wijk: ['wijkcode', 'naam', 'vervallen', 'team', 'gepland', 'versie'],
   wijziging: ['tijdstip', 'door', 'soort', 'wijkcode', 'team', 'ingangsdag'],
 } as const satisfies {
   readonly overzicht: readonly (keyof Wijkoverzicht)[];
+  readonly team: readonly (keyof Kiesbaarteam)[];
   readonly wijk: readonly (keyof Wijkkoppeling)[];
   readonly wijziging: readonly (keyof Wijkteamwijziging)[];
 };
@@ -100,17 +111,21 @@ export class WijkenBeheren {
       const ontvangend = await opslag.ontvangendTeam('wmo');
       const wijzigingen = await opslag.wijkteamwijzigingen(LAATSTE_WIJZIGINGEN + 1);
       const { peildatum, wijken } = await opslag.wijken();
+      const kiesbaar: Kiesbaarteam[] = [];
+      for (const team of teams.filter((t) => geleid.has(t.id)))
+        kiesbaar.push({ ...team, verdeling: soortOp(await opslag.verdeelregelversies(team.id), vandaag) });
       const alle = voorwerp(beheerder.gemeente);
       await opslag.schrijfAudit(auditregel(beheerder, 'raadplegen', alle));
       await opslag.schrijfAudit(auditregel(beheerder, 'geschiedenis raadplegen', alle));
       return {
         peildatum,
+        verouderd: peildatum !== null && isVerouderd(peildatum, vandaag),
         zonderWijk: ontvangend === null ? null : (opId.get(ontvangend) ?? null),
         wijken: wijken
           .map((w) => koppelingUit(w, rijen, opId, vandaag))
           .filter((w) => !w.vervallen || w.team !== null || w.gepland.length > 0)
           .sort((a, b) => opNaamDanId({ id: a.wijkcode, naam: a.naam }, { id: b.wijkcode, naam: b.naam })),
-        teams: teams.filter((t) => geleid.has(t.id)).sort(opNaamDanId),
+        teams: kiesbaar.sort(opNaamDanId),
         wijzigingen: wijzigingen.slice(0, LAATSTE_WIJZIGINGEN),
         meer: wijzigingen.length > LAATSTE_WIJZIGINGEN,
       };

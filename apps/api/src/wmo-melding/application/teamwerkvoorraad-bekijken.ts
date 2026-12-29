@@ -8,6 +8,7 @@ import { inTeamwerkvoorraad } from '../domain/status.js';
 import { teamsAlsTeamleider } from '../domain/team.js';
 import type { AuditSchrijver, MeldingenLezer, MeldingGegevens, Medewerker, TeamsLezer } from './poorten.js';
 import type { WachtOp } from '../domain/wacht-op.js';
+import type { WaaromBijTeam } from '../domain/wijkteam.js';
 import { regelVoor, sorteer, wachtOpBij, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
 
 /** Een melding zoals de teamleider hem ziet: de regel van de consulent, plus team en toewijzing. */
@@ -17,6 +18,8 @@ export interface TeamwerkvoorraadRegel extends WerkvoorraadRegel {
   readonly toegewezenAan: string | null;
   /** Wie aan zet is (R-004, AUD-065); zegt niets over de inhoud van de zaak. */
   readonly wachtOp: WachtOp;
+  /** Waarom de melding bij dit team ligt (R-082); null als de wijk geen rol speelde. Noemt de wijk zelf niet. */
+  readonly waaromBijTeam: WaaromBijTeam | null;
 }
 
 /**
@@ -36,6 +39,7 @@ export const TEAMWERKVOORRAAD_VELDEN = [
   'team',
   'toegewezenAan',
   'wachtOp',
+  'waaromBijTeam',
 ] as const satisfies readonly (keyof TeamwerkvoorraadRegel)[];
 
 export interface Teamwerkvoorraad {
@@ -119,6 +123,7 @@ export class TeamwerkvoorraadBekijken {
         team: melding.team,
         toegewezenAan: melding.toegewezenAan,
         wachtOp: wachtOpBij(melding),
+        waaromBijTeam: melding.waaromBijTeam ?? null,
       })),
     );
 

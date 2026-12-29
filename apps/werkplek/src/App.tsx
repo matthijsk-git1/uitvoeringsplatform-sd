@@ -18,6 +18,7 @@ import { BeheerScherm } from './BeheerScherm';
 import { BeheerSignaalgrenzenScherm } from './BeheerSignaalgrenzenScherm';
 import { BeheerTeamScherm } from './BeheerTeamScherm';
 import { BeheerVerdeelregelScherm } from './BeheerVerdeelregelScherm';
+import { BeheerWijkenScherm } from './BeheerWijkenScherm';
 import { BesluitenScherm, BesluitScherm } from './BesluitenScherm';
 import { BesluitVoorbereidenScherm } from './BesluitVoorbereidenScherm';
 import { BijstandbeoordelingScherm } from './BijstandbeoordelingScherm';
@@ -314,6 +315,13 @@ const SCHERMEN: readonly Scherm[] = [
     'beheerder',
     DOELEN.beheerVerdeelregel,
     ({ parameters }) => <BeheerVerdeelregelScherm team={parameters.team} />,
+    '/beheer/inrichting',
+  ),
+  scherm(
+    '/beheer/inrichting/wijken',
+    'beheerder',
+    DOELEN.beheerWijken,
+    () => <BeheerWijkenScherm />,
     '/beheer/inrichting',
   ),
   // Wie alleen goedkeurt, begint bij de voorstellen; wie ook beheert, bij de teams (R-079, ADR-0052).

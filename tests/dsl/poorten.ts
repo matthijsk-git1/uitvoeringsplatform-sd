@@ -458,6 +458,8 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract afgerondeZaken(): Promise<readonly AfgerondeZaak[]>;
   /** De teamwerkvoorraad van een teamleider (ADR-0020). */
   abstract teamwerkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]>;
+  /** Als teamleider: of het scherm bij deze melding zegt dat ze door de wijk bij dit team ligt (R-082). */
+  abstract ligtDoorDeWijkBijHetTeam(melding: string): Promise<boolean>;
   abstract bekijkMelding(melding: string): Promise<UitkomstInzien>;
   /** De zaak van één melding (R-011, R-013), of geweigerd (ADR-0020); optioneel met een peildatum (ADR-0015). */
   abstract zaak(melding: string, peildatum: string | undefined): Promise<ZaakVoorDeConsulent | 'geweigerd'>;
@@ -564,6 +566,8 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract verdeelOpAantalZaken(team: string | null, overDagen: number): Promise<UitkomstBeheer>;
   /** Trekt in wat er over zoveel dagen voor dit team zou ingaan. */
   abstract trekVerdelingIn(team: string, overDagen: number): Promise<UitkomstBeheer>;
+  /** Als beheerder: de wijk van de scenario's hoort over zoveel dagen bij dit team (R-082). */
+  abstract koppelWijkAanTeam(team: string, overDagen: number): Promise<UitkomstBeheer>;
   /** Als beheerder: vanaf hoeveel dagen het onderzoek nu (0 dagen) op "let op" staat, of wat er precies op die dag ingaat; anders null (R-077). */
   abstract signaalgrensVanHetOnderzoek(overDagen: number): Promise<number | null>;
   abstract wijzigSignaalgrensVanHetOnderzoek(dagen: number, overDagen: number): Promise<UitkomstBeheer>;

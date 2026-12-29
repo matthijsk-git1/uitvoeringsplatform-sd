@@ -33,6 +33,7 @@ import {
   MeldingenInDeWerkvoorraad,
 } from '../dsl/werkvoorraad.ts';
 import { LigtZonderConsulentBij } from '../dsl/herverdelen.ts';
+import { LigtDoorDeWijkBijHetTeam } from '../dsl/inrichting.ts';
 import { achtergrond, bekend, laatste } from './gedeeld.ts';
 import { TESTBEHEER } from './serenity.ts';
 
@@ -197,6 +198,10 @@ Then('ziet {string} de melding in de teamwerkvoorraad', (teamleider: string) =>
     BekijkDeTeamwerkvoorraad(),
     Ensure.that(MeldingenInDeWerkvoorraad(), contain(meldingVan(inwoner()))),
   ),
+);
+
+Then('ziet {string} dat de melding door de wijk bij het team ligt', (teamleider: string) =>
+  actorCalled(teamleider).attemptsTo(Ensure.that(LigtDoorDeWijkBijHetTeam(meldingVan(inwoner())), isTrue())),
 );
 
 // --- Weigeren (ADR-0003, ADR-0012, ADR-0026) ---

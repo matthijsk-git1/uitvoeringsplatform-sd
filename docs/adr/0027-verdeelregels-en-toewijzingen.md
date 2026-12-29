@@ -75,7 +75,7 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
 ## Besluit
 
 - **Verdeelregels** zijn gegevens met een versie, per team, in de gemeentedatabase (optie A). Twee
-  soorten: `wijk` (een wijkcode naar precies één consulent) en `caseload`. Bij elke automatische
+  soorten: `wijk` (een wijkcode naar precies één consulent; vervallen op 2026-12-29, zie de derde aanvulling van die dag) en `caseload`. Bij elke automatische
   toewijzing staan regel en versie vastgelegd. De app-rol mag verdeelregels alleen lezen.
 - **De geschiedenis** staat in een tabel `toewijzing` waaraan alleen wordt toegevoegd (optie A):
   melding, consulent of geen, tijdstip, soort (`verdeelregel`, `herverdelen`, `overdragen`), regel en
@@ -294,8 +294,38 @@ ADR-0052, aanvulling 2026-12-29. Niet meer de hoogste versie geldt, maar de vers
 - Negatief: de leverancier moet elk jaar een bestand van ongeveer 250 MB ophalen en per gemeente inlezen. Vergeet ze dat, dan meldt niets dat de tabel oud is; het overzicht daarvan
   komt bij het scherm in het derde deel. [P]
 - [Q] De grondslag voor het gebruik van het adres, en een geheim adres: voor de privacyfunctionaris (R-081).
-- Hierna: een wijk hoort bij een team (deel 2), en de regel `wijk` met één consulent per wijk verdwijnt. Daarna het scherm voor de beheerder (deel 3).
+- Hierna: een wijk hoort bij een team (deel 2, de aanvulling hieronder). Daarna het scherm voor de beheerder (deel 3).
 - **Omkeerbaarheid**: hoog. `down` haalt de tabellen en `wijkuitkomst` weg; een gevonden `wijkcode` op een melding blijft staan. [F]
+
+## Aanvulling (2026-12-29, derde): een wijk hoort bij een team (migratie 0126)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-29 op hetzelfde plan. Dit is het tweede van drie delen.
+- Aanleiding [F]: de regel op wijk koppelde een wijk aan precies één consulent. Is die wijk te druk, of is die consulent er niet, dan helpt de regel niet. Matthijs wil dat een
+  team een wijk samen kan doen.
+- **Hoe een wijk bij collega's komt.** Opties:
+  - A: een wijk hoort bij een team. Een nieuwe melding gaat naar dat team en wordt daar verdeeld zoals het team dat altijd doet.
+  - B: een wijk hoort bij meer consulenten binnen één team, met een tweede regel om tussen hen te kiezen. Dat houdt één groot team, maar elke wisseling van personeel vraagt een nieuwe
+    versie van de regel, en de teamleider ziet de werkvoorraad van alle wijken door elkaar.
+  - C: niets doen, en de teamleider laten herverdelen.
+- **Besluit**: optie A [P]. Wie bij een wijk hoort, volgt dan uit het team, en dat houdt de beheerder al bij.
+- **De regel met één consulent per wijk vervalt** (keuze van Matthijs). Een team voor een wijk dekt haar ook: een team met één consulent doet hetzelfde. Oude versies blijven staan, want
+  toewijzingen verwijzen ernaar (AUD-097). Een team dat bij de overgang op wijk verdeelde, krijgt een versie `geen`. Een trigger weigert elke nieuwe versie op wijk, ook van de beheerrol.
+- **Het model**: `wijkteam` met een rij per vastlegging, een ingangsdag en `ingetrokken`, die alleen groeit. Dat is hetzelfde patroon als bij de ondertekening en de signaalgrenzen
+  (ADR-0052). Wat er op een dag geldt, staat op één plek: `wmo-melding/domain/wijkteam.ts`.
+- **De volgorde bij een nieuwe melding**: eerst in één transactie de wijk opzoeken en het team kiezen, dan in een tweede transactie verdelen in dat team. Elke transactie houdt zo maar één
+  team vast (ADR-0033). Stopt het systeem ertussen, dan verdeelt de volgende ronde alsnog.
+- **De terugval**: bij een onbekende wijk, een wijk zonder team of een team zonder teamleider blijft de melding bij het team dat de nieuwe zaken krijgt. Zo raakt geen melding zoek.
+- **Op de melding** staat `wijkteam`: de vastlegging die het team koos. Ze ligt vast, net als de wijk. In `toewijzing` komt geen rij, want er is niets toegewezen.
+- **Wat er al ligt, blijft liggen** als de indeling verandert of de cliënt verhuist [P]. Een zaak wisselt anders halverwege van consulent. De teamleider kan haar zelf naar een ander team brengen
+  (AUD-017).
+- **Wie**: de beheerder, met het doel `inrichting beheren`, zonder goedkeuring van een tweede persoon (ADR-0052). `teambeheer_<gemeente>` voegt rijen toe en wijzigt niets. De app-rol leest.
+- Negatief: een team dat op wijk verdeelde, wijst na de overgang met de hand toe, zonder signaal, tot de beheerder een andere regel kiest. [F]
+- Negatief: heeft het team van de wijk geen verdeelregel, dan ligt de melding daar tot de teamleider haar ziet. Er komt geen signaal. [F]
+- Negatief: is het in de ene wijk drukker dan in de andere, dan verschilt de werklast per team, en het systeem verdeelt niet tussen teams. [P]
+- [Q] De vragen voor de privacyfunctionaris bij R-081 gelden ook hier: uit het team is de wijk van een cliënt af te leiden (R-082).
+- Hierna: het scherm voor de beheerder, en bij de melding waarom ze bij dit team kwam (deel 3). Tot dan koppelt een beheerder alleen via de API of het inrichtingsbestand.
+- **Omkeerbaarheid**: redelijk. `down` weigert zolang een wijk een team heeft of een melding zo haar team kreeg. De versies `geen` blijven staan; de regel op wijk komt niet
+  vanzelf terug. [F]
 
 ## Gevolgen
 
@@ -303,9 +333,10 @@ ADR-0052, aanvulling 2026-12-29. Niet meer de hoogste versie geldt, maar de vers
   regel verschilt per gemeente zonder code per gemeente; toegang blijft op één plek rusten.
 - Positief: geen nieuwe dependency; migraties, use cases en routes.
 - Negatief: zolang de wijkcode niet uit het adres komt, krijgt in Vlietdorp elke melding uit het
-  portaal een signaal `wijk onbekend`. [F] Sinds 2026-12-29 komt ze uit het adres, als de tabel van het CBS is ingelezen.
+  portaal een signaal `wijk onbekend`. [F] Vervallen op 2026-12-29: de wijk komt uit het adres, en een
+  melding met een onbekende wijk wordt gewoon verdeeld (derde aanvulling).
 - Negatief: verdeelregels en wijkcodes zijn alleen via testgegevens of de beheerrol te
-  wijzigen; een beheerfunctie komt later. [P] Sinds 2026-12-29 is die er voor de keuze per team; voor de wijken nog niet.
+  wijzigen; een beheerfunctie komt later. [P] Sinds 2026-12-29 is die er voor de keuze per team en, zonder scherm, voor de wijken.
 - Negatief: nieuwe tabellen met een foreign key naar `melding` (`toewijzing`, `signaal`) moet de
   hersteloefening `oefen-herstel.sh` kennen, anders faalt die zodra er gegevens in staan
   (LES-0010). [F]

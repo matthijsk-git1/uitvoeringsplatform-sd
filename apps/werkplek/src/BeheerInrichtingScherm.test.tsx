@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 describe('de inrichting van de gemeente', () => {
-  it('de kop, het doel en de link in de navigatie; de ondertekening en het aanbod zijn te wijzigen, op een eigen scherm (R-074, R-075)', async () => {
+  it('de kop, het doel en de link in de navigatie; de ondertekening, het aanbod en de verdeelregels zijn te wijzigen, op een eigen scherm (R-074 t/m R-076)', async () => {
     open();
     expect(await screen.findByRole('heading', { level: 1, name: 'Inrichting van de gemeente' })).toBeTruthy();
     expect(screen.getByText('Doel: inrichting beheren.', { exact: false })).toBeTruthy();
@@ -47,6 +47,7 @@ describe('de inrichting van de gemeente', () => {
       '/beheer/inrichting/ondertekening/inkomen',
       // Voorzieningen, producten en aanbieders.
       ...Array<string>(3).fill('/beheer/inrichting/aanbod'),
+      ...['anker', 'noord', 'oost'].map((team) => `/beheer/inrichting/verdeelregel/${team}`),
     ]);
     expect(screen.getAllByRole('button').map((knop) => knop.textContent)).toEqual(['Uitloggen', 'Meer over dit doel']);
   });
@@ -117,14 +118,19 @@ describe('de inrichting van de gemeente', () => {
   it('per team de verdeelregel, bij een regel op wijk met de consulent; zonder naam het ID', async () => {
     open();
     expect(await rijen('Verdeelregels')).toEqual([
-      ['Anker', 'De consulent met de minste open meldingen', '1'],
+      ['Anker', 'De consulent met de minste open meldingen', '1', 'Wijzigen'],
       [
         'Team Noord',
         'De consulent van de wijkW-NOORD: Fatima SynthetischW-ZUID: 1a2b3c4d-0000-4000-8000-000000000004',
         '2',
+        'Wijzigen',
       ],
+      ['Team Oost', 'De teamleider wijst elke melding toe', 'Geen', 'Wijzigen'],
     ]);
     expect(screen.getByRole('link', { name: 'Team Noord' }).getAttribute('href')).toBe('/beheer/teams/noord');
+    expect(screen.getByRole('link', { name: 'Verdeelregel van Team Oost wijzigen' }).getAttribute('href')).toBe(
+      '/beheer/inrichting/verdeelregel/oost',
+    );
   });
 
   it('per onderdeel wanneer het voor het laatst veranderde, in Nederlandse tijd', async () => {
@@ -152,9 +158,9 @@ describe('de inrichting van de gemeente', () => {
       'Zonder functie en mandaatbesluit kan niemand een besluit van dat domein vaststellen.',
     );
     expect((await kaart('Producten')).textContent).toContain('Er zijn nog geen producten.');
-    expect((await kaart('Verdeelregels')).textContent).toContain(
-      'Geen team heeft een verdeelregel. De teamleider wijst elke melding zelf toe.',
-    );
+    expect(await rijen('Verdeelregels')).toEqual([
+      ['Team West', 'De teamleider wijst elke melding toe', 'Geen', 'Wijzigen'],
+    ]);
   });
 
   it('een gemeente zonder instellingen', async () => {

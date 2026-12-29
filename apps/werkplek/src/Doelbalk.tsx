@@ -209,6 +209,17 @@ export const DOELEN = {
       'Dat je het aanbod en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
       'die de API weigert.',
   },
+  // Hoe een team verdeelt (`/beheer/inrichting/verdeelregel/:team`, R-076, ADR-0052): `raadplegen` en `geschiedenis raadplegen` op de verdeelregel
+  // van dit team, `raadplegen` bij het nakijken, `toevoegen` bij elke wijziging, en `<handeling> geweigerd` of `bezet`.
+  beheerVerdeelregel: {
+    code: 'inrichting beheren',
+    uitleg:
+      'Je beheert hoe dit team nieuwe meldingen verdeelt (R-076). Je ziet ook welke collega dat het laatst wijzigde, en geen ' +
+      'meldingen, alleen hoeveel er zijn.',
+    audit:
+      'Dat je de verdeelregel en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
+      'die de API weigert.',
+  },
   // Besluit voorbereiden (W6), `/meldingen/:id/besluit`: `GET /meldingen/:id/beschikking`, het concept opslaan en
   // aanbieden schrijven `besluit voorbereiden` (beschikking-voorbereiden.ts), een aanvraag registreren ook
   // (aanvraag-registreren.ts); elk ook bij een weigering. Nagekeken op 2026-12-10. De grondslag volgt doel.ts: B-001

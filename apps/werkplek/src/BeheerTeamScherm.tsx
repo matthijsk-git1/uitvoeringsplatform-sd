@@ -111,6 +111,7 @@ export function BeheerTeamScherm({ id }: { id: string }) {
         <>
           <Leden team={gegevens.stand.team} medewerkers={medewerkers} {...handel} />
           <NieuweZaken team={gegevens.stand.team} {...handel} />
+          {gegevens.stand.team.domein === 'wmo' && <Verdelen team={gegevens.stand.team} />}
           <Naam team={gegevens.stand.team} {...handel} />
           <Wijzigingen {...gegevens.stand} />
         </>
@@ -305,6 +306,20 @@ function NieuweZaken({ team, bezig, fout, voerUit }: Teamprops) {
           <Foutmelding plek={id} fout={fout} />
         </>
       )}
+    </Kaart>
+  );
+}
+
+/** Alleen een team van de Wmo verdeelt met een regel (R-009, R-076). */
+function Verdelen({ team }: { team: BeheerTeam }) {
+  return (
+    <Kaart titel="Meldingen verdelen">
+      <Paragraph>
+        Het team kan nieuwe meldingen automatisch verdelen.{' '}
+        <Link href={`/beheer/inrichting/verdeelregel/${encodeURIComponent(team.id)}`}>
+          Verdeelregel van {team.naam} bekijken of wijzigen
+        </Link>
+      </Paragraph>
     </Kaart>
   );
 }

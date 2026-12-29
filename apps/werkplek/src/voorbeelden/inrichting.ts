@@ -4,7 +4,7 @@ import { type Inrichting, inrichtingSchema } from '../bff/inrichting';
 
 export const schema = inrichtingSchema;
 
-/** Een gemeente met de Wmo en Jeugd, en drie teams met een verdeelregel: twee op caseload en een op wijk. */
+/** Een gemeente met de Wmo en Jeugd, en drie teams van de Wmo: op aantal zaken, op wijk en niet automatisch. */
 export const ingericht: Inrichting = {
   instelling: {
     toets: 'altijd',
@@ -191,6 +191,7 @@ export const ingericht: Inrichting = {
         { wijkcode: 'W-ZUID', consulent: { id: '1a2b3c4d-0000-4000-8000-000000000004', naam: null } },
       ],
     },
+    { team: { id: 'oost', naam: 'Team Oost' }, soort: 'geen', versie: null, wijken: [] },
   ],
   laatstGewijzigd: {
     toets: '2026-11-02T10:00:00Z',
@@ -205,7 +206,7 @@ export const ingericht: Inrichting = {
   },
 };
 
-/** Een gemeente die nog bijna niets instelde: geen mandaat voor Jeugd, geen producten en geen verdeelregel. */
+/** Een gemeente die nog bijna niets instelde: geen mandaat voor Jeugd, geen producten en geen team dat automatisch verdeelt. */
 export const deelsIngericht: Inrichting = {
   ...ingericht,
   instelling: {
@@ -223,7 +224,7 @@ export const deelsIngericht: Inrichting = {
   aanbieders: [],
   bewaartermijnen: [],
   inkomensbedragen: [],
-  verdeelregels: [],
+  verdeelregels: [{ team: { id: 'west', naam: 'Team West' }, soort: 'geen', versie: null, wijken: [] }],
   laatstGewijzigd: {
     toets: null,
     ondertekening: null,

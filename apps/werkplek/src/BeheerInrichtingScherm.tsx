@@ -13,8 +13,8 @@ import { datum, tijdstip } from './opmaak';
 import { procent } from './opmaak-bijstand';
 
 // Hoe de gemeente is ingericht (`/beheer/inrichting`; R-050, AUD-014). Dit scherm zelf is om te lezen; wat de beheerder al kan wijzigen, heeft een
-// eigen scherm met een link hiervandaan: wie een besluit ondertekent (`BeheerOndertekeningScherm.tsx`, R-074) en welke aanbieder welke hulp levert
-// (`BeheerAanbodScherm.tsx`, R-075). Wat volgt, staat in ADR-0052. Per onderdeel staat wanneer het voor het laatst veranderde. Welk team nieuwe
+// eigen scherm met een link hiervandaan: wie een besluit ondertekent (`BeheerOndertekeningScherm.tsx`, R-074), welke aanbieder welke hulp levert
+// (`BeheerAanbodScherm.tsx`, R-075) en hoe een team nieuwe meldingen verdeelt (`BeheerVerdeelregelScherm.tsx`, R-076). Wat volgt, staat in ADR-0052. Per onderdeel staat wanneer het voor het laatst veranderde. Welk team nieuwe
 // zaken krijgt, staat bij de teams (`BeheerScherm.tsx`).
 
 type Gegevens = { soort: 'laden' } | { soort: 'binnen'; inrichting: Inrichting } | { soort: 'geweigerd' | 'fout' };
@@ -40,8 +40,9 @@ export function BeheerInrichtingScherm() {
     <>
       <Schermkop titel="Inrichting van de gemeente" />
       <Paragraph>
-        Hier zie je hoe je gemeente vandaag is ingericht. Wie een besluit ondertekent en welke aanbieder welke hulp
-        levert, wijzig je zelf. Klopt er iets anders niet, geef dat dan door aan de leverancier.
+        Hier zie je hoe je gemeente vandaag is ingericht. Wie een besluit ondertekent, welke aanbieder welke hulp levert
+        en hoe een team van de Wmo nieuwe meldingen verdeelt, wijzig je zelf. Klopt er iets anders niet, geef dat dan
+        door aan de leverancier.
       </Paragraph>
       {gegevens.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {waaromNiet !== undefined && (
@@ -54,6 +55,10 @@ export function BeheerInrichtingScherm() {
   );
 }
 
+const VERDEELT = {
+  caseload: 'De consulent met de minste open meldingen',
+  geen: 'De teamleider wijst elke melding toe',
+} as const;
 const NIET_INGESTELD = 'Nog niet ingesteld';
 const jaNee = (ja: boolean): string => (ja ? 'Ja' : 'Nee');
 const laatsteDagInWoorden = (dag: string | null): string => (dag === null ? 'Geen' : datum(dag));
@@ -261,19 +266,19 @@ function Onderdelen({
       </Onderdeel>
       <Onderdeel titel="Verdeelregels" gewijzigd={gewijzigd.verdeelregels}>
         <Paragraph>
-          Met een verdeelregel krijgt een nieuwe melding van de Wmo vanzelf een consulent. In een team zonder
-          verdeelregel wijst de teamleider haar toe.
+          Zo krijgt een nieuwe melding van de Wmo een consulent. Vindt het systeem niemand, dan wijst de teamleider haar
+          toe.
         </Paragraph>
         <Lijst
           naam="Verdeelregels"
-          leeg="Geen team heeft een verdeelregel. De teamleider wijst elke melding zelf toe."
-          kolommen={['Team', 'Wie krijgt een nieuwe melding', 'Versie']}
+          leeg="Er is nog geen team van de Wmo."
+          kolommen={['Team', 'Wie krijgt een nieuwe melding', 'Versie', 'Wijzigen']}
           rijen={verdeelregels.map(({ team, soort, versie, wijken }) => [
             <Link key="team" href={`/beheer/teams/${encodeURIComponent(team.id)}`}>
               {team.naam}
             </Link>,
-            soort === 'caseload' ? (
-              'De consulent met de minste open meldingen'
+            soort !== 'wijk' ? (
+              VERDEELT[soort]
             ) : (
               <>
                 De consulent van de wijk
@@ -286,7 +291,14 @@ function Onderdelen({
                 </ul>
               </>
             ),
-            versie,
+            versie ?? 'Geen',
+            <Link
+              key="wijzigen"
+              href={`/beheer/inrichting/verdeelregel/${encodeURIComponent(team.id)}`}
+              aria-label={`Verdeelregel van ${team.naam} wijzigen`}
+            >
+              Wijzigen
+            </Link>,
           ])}
         />
       </Onderdeel>

@@ -1,6 +1,7 @@
 import type { Kysely, Transaction } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
 import type { Personenopslag } from '../../application/personenopslag.js';
+import type { Adres } from '../../../wijk/domain/wijk.js';
 import type { BestaandePersoon, Bsn } from '../../domain/koppelen.js';
 
 // De tabellen `persoon` en `herkomst` (migratie 0005). Alleen deze adapter leest en schrijft ze; een
@@ -28,6 +29,11 @@ const bestaand = (rij: {
   achternaam: rij.achternaam,
   geboortedatum: rij.geboortedatum,
 });
+
+/** Het adres dat bij de persoon staat, om er de wijk bij te zoeken (R-081); null als de persoon er niet is. De aanroeper schrijft de audit. */
+export const adresVan = async (db: Transaction<Schema> | Kysely<Schema>, persoon: string): Promise<Adres | null> =>
+  (await db.selectFrom('persoon').select(['postcode', 'huisnummer']).where('id', '=', persoon).executeTakeFirst()) ??
+  null;
 
 /** De personen in de database van één gemeente, binnen de transactie (of verbinding) die de aanroeper meegeeft. */
 export function personenopslagIn(db: Transaction<Schema> | Kysely<Schema>): Personenopslag {

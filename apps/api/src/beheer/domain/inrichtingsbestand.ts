@@ -3,6 +3,7 @@ import { geldendOp as productOp, periodenUit, type Productrij } from '../../beri
 import {
   blijftGelden,
   invoerfouten,
+  laatsteOver,
   nieuweRijen,
   type Parameterinvoer,
   teHoogDrempelbedrag,
@@ -683,6 +684,29 @@ function signaalgrensverschil(
   return { wijzigingen, ongewijzigd, blijft, vanDeGemeente };
 }
 
+/** R-080: het bestand vult het beleid van een nieuwe gemeente. Staat er al beleid, dan wijzigt de gemeente dat met een voorstel, ook voor een later jaar. */
+function beleidsverschil({ parameters }: Stand, bestand: Inrichtingsbestand, { ookVanDeGemeente }: Uitgangspunt): Deel {
+  const gewenst = bestand.instelling.inkomen?.beleid ?? [];
+  const eigen = parameters.filter((p) => PARAMETERS[p.naam].niveau === 'gemeente');
+  const anders = nieuweRijen(eigen, gewenst);
+  const vult = eigen.length === 0 || ookVanDeGemeente;
+  const alsRij = (p: Parameterinvoer | undefined): Rij =>
+    p === undefined ? {} : { waarde: p.waarde, geldt_van: p.geldtVan, geldt_tot_en_met: p.geldtTotEnMet, bron: p.bron };
+  return {
+    wijzigingen: vult ? anders.map(parametertoevoeging) : [],
+    ongewijzigd: gewenst.length - anders.length,
+    blijft: blijftGelden(eigen, gewenst).map((p) => ({ tabel: 'parameter', object: `${p.naam}/${p.geldtVan}` })),
+    vanDeGemeente: vult
+      ? []
+      : anders.map((p) => ({
+          tabel: 'parameter',
+          object: `${p.naam}/${p.geldtVan}`,
+          nu: alsRij(laatsteOver(eigen, p)),
+          bestand: alsRij(p),
+        })),
+  };
+}
+
 /** Wat er zou veranderen als dit bestand wordt uitgevoerd. */
 export function vergelijk(stand: Stand, bestand: Inrichtingsbestand, uitgangspunt: Uitgangspunt): Verschil {
   const wijzigingen: Wijziging[] = [];
@@ -706,13 +730,8 @@ export function vergelijk(stand: Stand, bestand: Inrichtingsbestand, uitgangspun
   blijft.push(...verdeling.blijft);
   vanDeGemeente.push(...verdeling.vanDeGemeente);
   ongewijzigd += verdeling.ongewijzigd;
-  const beleid = bestand.instelling.inkomen?.beleid ?? [];
-  const nieuwBeleid = nieuweRijen(stand.parameters, beleid);
-  wijzigingen.push(...nieuwBeleid.map(parametertoevoeging));
-  ongewijzigd += beleid.length - nieuwBeleid.length;
-  const eigen = stand.parameters.filter((p) => PARAMETERS[p.naam].niveau === 'gemeente');
-  for (const p of blijftGelden(eigen, beleid)) blijft.push({ tabel: 'parameter', object: `${p.naam}/${p.geldtVan}` });
   const overig = [
+    beleidsverschil(stand, bestand, uitgangspunt),
     controleverschil(stand, bestand, uitgangspunt),
     signaalgrensverschil(stand, bestand, uitgangspunt),
     ondertekeningsverschil(stand, bestand, uitgangspunt),

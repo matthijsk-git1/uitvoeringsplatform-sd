@@ -2,6 +2,7 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { plusDagen } from '../kalender/domain/kalenderdatum.js';
 import { vandaagInNederland } from '../klok.js';
+import { beleidsvoorstellenTerug } from '../testhulp/beleid.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0123 from './migraties/0123-voorstel.js';
 import type { Schema } from './schema.js';
@@ -92,6 +93,7 @@ const zet = (trx: Transaction<Schema>, aan: boolean | null, geldt_van: string, v
 describe('migratie 0123: voorstellen en goedkeuren', () => {
   it('terug en op mogen twee keer; na terug weigert de database elke "uit" van de gemeente weer', async () => {
     await inTransactie(async (trx) => {
+      await beleidsvoorstellenTerug(trx);
       await m0123.down(trx);
       await m0123.down(trx);
       await alsBram(trx);
@@ -279,10 +281,19 @@ describe('migratie 0123: voorstellen en goedkeuren', () => {
       where c.table_schema = 'public' and c.table_name in ('voorstel', 'voorstel_afhandeling')
         and has_column_privilege(r || '_vlietdorp', c.table_name, c.column_name, 'INSERT') order by 1`.execute(db);
     expect(kolommen.rows.map((r) => r.recht)).toEqual([
+      // Sinds migratie 0124 ook het beleid.
+      'teambeheer voorstel.aanvraagtermijn',
+      'teambeheer voorstel.bron',
       'teambeheer voorstel.controle',
+      'teambeheer voorstel.draagkrachtpercentage',
+      'teambeheer voorstel.draagkrachtperiode',
+      'teambeheer voorstel.drempelbedrag_toepassen',
+      'teambeheer voorstel.eigen_drempelbedrag',
+      'teambeheer voorstel.geldt_tot_en_met',
       'teambeheer voorstel.geldt_van',
       'teambeheer voorstel.soort',
       'teambeheer voorstel.versie',
+      'teambeheer voorstel.vrijgesteld_percentage',
       'teambeheer voorstel.waarom',
       'teambeheer voorstel_afhandeling.reden',
       'teambeheer voorstel_afhandeling.uitkomst',

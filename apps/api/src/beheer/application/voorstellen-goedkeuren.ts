@@ -1,41 +1,51 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
-import {
-  type Controlerij,
-  CONTROLES,
-  type GeplandeControle,
-  geplandeControles,
-  staatAan,
-} from '../../controle/domain/controle.js';
+import { CONTROLES, type GeplandeControle, geplandeControles, staatAan } from '../../controle/domain/controle.js';
+import { type Beleidsgevolgen, beleidsgevolgen } from '../../inkomen/domain/beleid.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Beheerfout, LAATSTE_WIJZIGINGEN } from '../domain/beheer.js';
 import {
   magAfwijzen,
   magGoedkeuren,
+  type Onderwerp,
+  onderwerpVan,
+  standVan,
   toetsReden,
+  type Vastgelegd,
   type Voorstel,
   type Voorstelgevolgen,
   voorstelgevolgen,
 } from '../domain/voorstel.js';
 import { auditregel, eisBeheerder, type Voorwerp, wijzigAlsBeheerder } from './beheerhandeling.js';
 import type { Beheerder, Beheeropslag, Beheertransacties, Voorstelrij } from './poorten.js';
-import { type Voorstelbeeld, voorstelbeeld } from './voorstelbeeld.js';
+import { type Beleidsbeeld, type Controlebeeld, type Voorstelbeeld, voorstelbeeld } from './voorstelbeeld.js';
 
-// R-079 De goedkeurder ziet wat een beheerder voorstelt, met de gevolgen van nu, en keurt het goed of wijst het af (ADR-0052, aanvulling 2026-12-29,
+// R-079 en R-080 De goedkeurder ziet wat een beheerder voorstelt, met de gevolgen van nu, en keurt het goed of wijst het af (ADR-0052, aanvulling 2026-12-29,
 // deel 4). Alleen de rol `goedkeurder` met het doel `inrichting goedkeuren`; zonder die rol 403 zonder auditregel. Een voorstel wijzigen kan niet. Na
 // goedkeuren staat de wijziging er meteen, met de ingangsdag van het voorstel. De database toetst het ook: een ander dan wie het voorstel deed, en
 // precies de inhoud van het voorstel (migratie 0123).
 
 const DOEL: Doel = 'inrichting goedkeuren';
+const ONDERWERPEN = [...CONTROLES, 'beleid'] as const satisfies readonly Onderwerp[];
 
-export interface TeBeoordelen extends Voorstelbeeld {
+interface Eigen {
+  /** Of de goedkeurder dit zelf voorstelde: dan beoordeelt een ander het. */
+  readonly eigen: boolean;
+}
+
+export interface ControleTeBeoordelen extends Controlebeeld, Eigen {
   /** Of de controle vandaag aan staat, en wat er nu gepland staat. */
   readonly aan: boolean;
   readonly gepland: readonly GeplandeControle[];
   readonly gevolgen: Voorstelgevolgen;
-  /** Of de goedkeurder dit zelf voorstelde: dan beoordeelt een ander het. */
-  readonly eigen: boolean;
 }
+
+export interface BeleidTeBeoordelen extends Beleidsbeeld, Eigen {
+  /** Wat er nu geldt vanaf de ingangsdag, en wat er na de laatste dag geldt (R-080). */
+  readonly gevolgen: Beleidsgevolgen;
+}
+
+export type TeBeoordelen = ControleTeBeoordelen | BeleidTeBeoordelen;
 
 export interface Voorstellen {
   /** Wat op een oordeel wacht, wat het eerst ingaat bovenaan. */
@@ -52,7 +62,7 @@ export const BEOORDEELVELDEN = [
   'gepland',
   'gevolgen',
   'eigen',
-] as const satisfies readonly (keyof TeBeoordelen)[];
+] as const satisfies readonly (keyof ControleTeBeoordelen)[];
 
 const voorwerp = (nummer: number | 'overzicht'): Voorwerp => ({
   objecttype: 'voorstel',
@@ -72,27 +82,33 @@ export class VoorstellenGoedkeuren {
     eisBeheerder(goedkeurder, DOEL);
     return this.transacties.binnen(goedkeurder.gemeente, goedkeurder.id, async (opslag) => {
       const vandaag = this.vandaag();
-      const rijen = await opslag.controles();
+      const vastgelegd = await leesVastgelegd(opslag);
       const aangeboden = await opslag.aangebodenPerToets();
       await opslag.schrijfAudit(auditregel(goedkeurder, 'raadplegen', voorwerp('overzicht')));
       const open: TeBeoordelen[] = [];
-      // Alleen het laatste voorstel van een controle kan nog open zijn.
-      for (const controle of CONTROLES) {
-        const laatste = await opslag.laatsteVoorstel(controle);
+      // Alleen het laatste voorstel over een onderwerp kan nog open zijn.
+      for (const onderwerp of ONDERWERPEN) {
+        const laatste = await opslag.laatsteVoorstel(onderwerp);
         if (laatste === null) continue;
-        const beeld = voorstelbeeld(laatste, rijen, vandaag);
+        const beeld = voorstelbeeld(laatste, vastgelegd, vandaag);
         if (beeld.status !== 'open') continue;
         await opslag.schrijfAudit(auditregel(goedkeurder, 'raadplegen', voorwerp(beeld.nummer)));
+        const eigen = laatste.voorstel.door === goedkeurder.id;
+        if (beeld.soort === 'beleid') {
+          open.push({ ...beeld, gevolgen: beleidsgevolgen(vastgelegd.parameters, beeld.beleid), eigen });
+          continue;
+        }
+        const { controles } = vastgelegd;
         open.push({
           ...beeld,
-          aan: staatAan(rijen, controle, vandaag),
-          gepland: geplandeControles(rijen, controle, vandaag),
-          gevolgen: voorstelgevolgen(rijen, laatste.voorstel, aangeboden),
-          eigen: laatste.voorstel.door === goedkeurder.id,
+          aan: staatAan(controles, beeld.controle, vandaag),
+          gepland: geplandeControles(controles, beeld.controle, vandaag),
+          gevolgen: voorstelgevolgen(controles, beeld, aangeboden),
+          eigen,
         });
       }
-      const eerder = (await opslag.voorstellen(LAATSTE_WIJZIGINGEN + CONTROLES.length + 1))
-        .map((rij) => voorstelbeeld(rij, rijen, vandaag))
+      const eerder = (await opslag.voorstellen(LAATSTE_WIJZIGINGEN + ONDERWERPEN.length + 1))
+        .map((rij) => voorstelbeeld(rij, vastgelegd, vandaag))
         .filter(({ status }) => status !== 'open');
       return {
         open: open.sort((x, y) => x.ingangsdag.localeCompare(y.ingangsdag)),
@@ -107,7 +123,7 @@ export class VoorstellenGoedkeuren {
       goedkeurder,
       nummer,
       'goedkeuren',
-      (voorstel, rijen, vandaag) => magGoedkeuren(voorstel, rijen, goedkeurder.id, vandaag),
+      (voorstel, stand, vandaag) => magGoedkeuren(voorstel, stand, goedkeurder.id, vandaag),
       (opslag, voorstel) => opslag.keurVoorstelGoed(voorstel),
     );
   }
@@ -117,28 +133,29 @@ export class VoorstellenGoedkeuren {
       goedkeurder,
       nummer,
       'afwijzen',
-      (voorstel, rijen, vandaag) => magAfwijzen(voorstel, rijen, goedkeurder.id, reden, vandaag),
+      (voorstel, stand, vandaag) => magAfwijzen(voorstel, stand, goedkeurder.id, reden, vandaag),
       (opslag) => opslag.wijsVoorstelAf(nummer, toetsReden(reden) ?? reden),
     );
   }
 
-  /** Eerst de lock op de controle, dan lezen en toetsen: zo telt één oordeel, en wijzigt niemand de controle ertussen (LES-0015). */
+  /** Eerst de lock op het onderwerp, dan lezen en toetsen: zo telt één oordeel, en wijzigt niemand er iets aan ertussen (LES-0015). */
   private beoordeel(
     goedkeurder: Beheerder,
     nummer: number,
     handeling: string,
-    mag: (voorstel: Voorstel, rijen: readonly Controlerij[], vandaag: Kalenderdatum) => Beheerfout | null,
+    mag: (voorstel: Voorstel, stand: number, vandaag: Kalenderdatum) => Beheerfout | null,
     werk: (opslag: Beheeropslag, voorstel: Voorstel) => Promise<void>,
   ): Promise<Voorstelbeeld> {
     return wijzigAlsBeheerder(this.transacties, goedkeurder, handeling, voorwerp(nummer), async (opslag) => {
       const gevonden = await vergrendeldVoorstel(opslag, nummer);
       if (gevonden === null) return { weigering: 'niet gevonden' };
       const vandaag = this.vandaag();
-      const fout = mag(gevonden.voorstel, await opslag.controles(), vandaag);
+      const stand = standVan(await leesVastgelegd(opslag), onderwerpVan(gevonden.voorstel));
+      const fout = mag(gevonden.voorstel, stand, vandaag);
       if (fout !== null) return { weigering: fout };
       await werk(opslag, gevonden.voorstel);
       const daarna = (await opslag.voorstel(nummer)) ?? gevonden;
-      return { klaar: voorstelbeeld(daarna, await opslag.controles(), vandaag) };
+      return { klaar: voorstelbeeld(daarna, await leesVastgelegd(opslag), vandaag) };
     });
   }
 
@@ -147,10 +164,16 @@ export class VoorstellenGoedkeuren {
   }
 }
 
-/** Over welke controle een voorstel gaat, verandert nooit. Of het is afgehandeld wel: dat leest de tweede keer, met de lock. */
+const leesVastgelegd = async (opslag: Beheeropslag): Promise<Vastgelegd> => ({
+  controles: await opslag.controles(),
+  parameters: await opslag.parameters(),
+});
+
+/** Waar een voorstel over gaat, verandert nooit. Of het is afgehandeld wel: dat leest de tweede keer, met de lock. */
 export async function vergrendeldVoorstel(opslag: Beheeropslag, nummer: number): Promise<Voorstelrij | null> {
   const gevonden = await opslag.voorstel(nummer);
   if (gevonden === null) return null;
-  await opslag.vergrendelControle(gevonden.voorstel.controle);
+  const onderwerp = onderwerpVan(gevonden.voorstel);
+  await (onderwerp === 'beleid' ? opslag.vergrendelBeleid() : opslag.vergrendelControle(onderwerp));
   return opslag.voorstel(nummer);
 }

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DATABASEROLLEN } from '../gemeente/configuratie.js';
 import { parameterfout, PARAMETERNAMEN, PARAMETERS, type Parameternaam } from '../inkomen/domain/parameters.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
+import { beleidsvoorstellenTerug } from '../testhulp/beleid.testhulp.js';
 import * as m0088 from './migraties/0088-parameter.js';
 import * as m0094 from './migraties/0094-inkomen-berekenen.js';
 import * as m0096 from './migraties/0096-inkomensbesluit-voorbereiden.js';
@@ -190,6 +191,7 @@ describe('migratie 0088: de bedragen van Inkomen', () => {
   it('nog een keer uitvoeren verandert niets; terug laat de geschiedenis staan, en daarna kan het opnieuw', async () => {
     await inTransactie(async (trx) => {
       // Migratie 0088 kent de tabellen van migratie 0117, 0121 en 0122 niet, ook niet in de geschiedenis. Die groeit alleen; deze test gaat altijd terug.
+      await beleidsvoorstellenTerug(trx);
       await m0117.down(trx);
       await sql`set local session_replication_role = replica`.execute(trx);
       await sql`delete from inrichting_geschiedenis where tabel in ('ondertekening', 'signaalgrens', 'controle')`.execute(

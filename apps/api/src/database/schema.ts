@@ -52,6 +52,7 @@ export interface Schema {
   controle: ControleTabel;
   controle_wijziging: ControleWijzigingView;
   voorstel: VoorstelTabel;
+  beleid_wijziging: BeleidWijzigingView;
   voorstel_afhandeling: VoorstelAfhandelingTabel;
   voorziening: VoorzieningTabel;
   aanvraag: AanvraagTabel;
@@ -413,12 +414,16 @@ export interface ParameterTabel {
   niveau: ColumnType<string, string, never>;
   eenheid: ColumnType<string, string, never>;
   waarde: ColumnType<number, number, never>;
+  /** In deze periode is er geen waarde meer (R-080, migratie 0124); `waarde` is dan 0. */
+  vervalt: ColumnType<boolean, boolean | undefined, never>;
   /** JJJJ-MM-DD */
   geldt_van: ColumnType<string, string, never>;
   /** De laatste dag waarop de rij geldt; JJJJ-MM-DD. */
   geldt_tot_en_met: ColumnType<string, string, never>;
   bron: ColumnType<string, string, never>;
   geregistreerd_op: ColumnType<Date, never, never>;
+  /** Het goedgekeurde voorstel waarmee de rij kwam, of null (R-080). */
+  voorstel: ColumnType<string | null, string | undefined, never>;
 }
 
 /**
@@ -1506,15 +1511,38 @@ export interface ControleWijzigingView {
 export interface VoorstelTabel {
   /** bigint identity; geen invoer. */
   id: ColumnType<string, never, never>;
-  controle: ColumnType<string, string, never>;
-  /** `uitzetten` of `intrekken`. */
+  /** Null bij `beleid` (R-080, migratie 0124). */
+  controle: ColumnType<string | null, string | undefined, never>;
+  /** `uitzetten`, `intrekken` of `beleid`. */
   soort: ColumnType<string, string, never>;
   geldt_van: ColumnType<string, string, never>;
   waarom: ColumnType<string, string, never>;
-  /** De laatste vastlegging van de controle die de beheerder zag; 0 zonder. */
+  /** Alleen bij `beleid`, met de rest hieronder. Percentages in honderdste procenten, bedragen in centen. */
+  geldt_tot_en_met: ColumnType<string | null, string | undefined, never>;
+  bron: ColumnType<string | null, string | undefined, never>;
+  vrijgesteld_percentage: ColumnType<number | null, number | undefined, never>;
+  draagkrachtpercentage: ColumnType<number | null, number | undefined, never>;
+  draagkrachtperiode: ColumnType<number | null, number | undefined, never>;
+  drempelbedrag_toepassen: ColumnType<boolean | null, boolean | undefined, never>;
+  /** Ook bij `beleid` null, als de gemeente er geen heeft. */
+  eigen_drempelbedrag: ColumnType<number | null, number | null | undefined, never>;
+  aanvraagtermijn: ColumnType<number | null, number | null | undefined, never>;
+  /** De laatste vastlegging van de controle of het beleid die de beheerder zag; 0 zonder. */
   versie: ColumnType<string, string | number, never>;
   actor: ColumnType<string, never, never>;
   vastgelegd_op: ColumnType<Date, never, never>;
+}
+
+/** Wanneer iemand beleid voor bijzondere bijstand vastlegde (R-080, migratie 0124); een view, zonder de waarden. */
+export interface BeleidWijzigingView {
+  id: ColumnType<string, never, never>;
+  geldt_van: ColumnType<string, never, never>;
+  geldt_tot_en_met: ColumnType<string, never, never>;
+  bron: ColumnType<string, never, never>;
+  voorstel: ColumnType<string | null, never, never>;
+  tijdstip: ColumnType<Date, never, never>;
+  actor: ColumnType<string, never, never>;
+  actortype: ColumnType<string, never, never>;
 }
 
 /** Wat er met een voorstel gebeurde (R-079, migratie 0123), hoogstens één keer. Alleen toevoegen. */

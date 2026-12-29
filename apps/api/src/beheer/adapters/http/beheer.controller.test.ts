@@ -22,8 +22,10 @@ import { AanbodBeheren } from '../../application/aanbod-beheren.js';
 import { InrichtingBekijken } from '../../application/inrichting-bekijken.js';
 import { OndertekeningBeheren } from '../../application/ondertekening-beheren.js';
 import { TeamsBeheren } from '../../application/teams-beheren.js';
+import { BeleidBeheren } from '../../application/beleid-beheren.js';
 import { ControlesBeheren } from '../../application/controles-beheren.js';
 import { VoorstellenGoedkeuren } from '../../application/voorstellen-goedkeuren.js';
+import { BeleidController } from './beleid.controller.js';
 import { GoedkeurenController } from './goedkeuren.controller.js';
 import { SignaalgrenzenBeheren } from '../../application/signaalgrenzen-beheren.js';
 import { VerdeelregelBeheren } from '../../application/verdeelregel-beheren.js';
@@ -45,7 +47,7 @@ const transacties: Beheertransacties = {
 };
 
 @Module({
-  controllers: [BeheerController, GoedkeurenController],
+  controllers: [BeheerController, BeleidController, GoedkeurenController],
   providers: [
     { provide: TeamsBeheren, useValue: new TeamsBeheren(transacties, () => 'nieuw-team') },
     { provide: InrichtingBekijken, useValue: new InrichtingBekijken(transacties, () => '2027-02-15T10:00:00.000Z') },
@@ -62,6 +64,7 @@ const transacties: Beheertransacties = {
       provide: VoorstellenGoedkeuren,
       useValue: new VoorstellenGoedkeuren(transacties, () => '2027-02-15T10:00:00.000Z'),
     },
+    { provide: BeleidBeheren, useValue: new BeleidBeheren(transacties, () => '2027-02-15T10:00:00.000Z') },
     { provide: ControlesBeheren, useValue: new ControlesBeheren(transacties, () => '2027-02-15T10:00:00.000Z') },
     {
       provide: AanbodBeheren,
@@ -131,6 +134,19 @@ const NIEUWE_AANBIEDER = { soort: 'aanbieder toevoegen', naam: 'Aanbieder Noord 
 const VERDEELREGEL = '/beheer/inrichting/verdeelregel/noord';
 const SIGNAALGRENS = '/beheer/inrichting/signaalgrenzen/wmo-onderzoek';
 const TOETS = '/beheer/inrichting/controles/toets';
+const BELEID = '/beheer/inrichting/beleid';
+const NIEUW_BELEID = {
+  vrijgesteldPercentage: 12_000,
+  draagkrachtpercentage: 4000,
+  draagkrachtperiode: 12,
+  drempelbedragToepassen: false,
+  eigenDrempelbedrag: null,
+  aanvraagtermijn: 3,
+  bron: 'Collegebesluit (synthetisch)',
+  ingangsdag: '2027-03-01',
+  laatsteDag: '2027-12-31',
+};
+const BELEIDSVOORSTEL = { beleid: NIEUW_BELEID, versie: 0, waarom: 'Synthetisch: nieuw beleid.' };
 const VANAF_MAART = { ingangsdag: '2027-03-01' };
 const UITZETTEN = { soort: 'uitzetten', ...VANAF_MAART };
 const VOORSTEL = { ...UITZETTEN, versie: 0, waarom: 'Synthetisch: de proef is afgelopen.' };
@@ -164,6 +180,10 @@ const ROUTES: [string, string, unknown?][] = [
   ['POST', `${TOETS}/voorstellen`, VOORSTEL],
   ['POST', `${TOETS}/voorstellen/gevolgen`, UITZETTEN],
   ['POST', '/beheer/voorstellen/1/intrekken', {}],
+  ['GET', BELEID],
+  ['POST', `${BELEID}/voorstellen`, BELEIDSVOORSTEL],
+  ['POST', `${BELEID}/voorstellen/gevolgen`, NIEUW_BELEID],
+  ['POST', `${BELEID}/voorstellen/1/intrekken`, {}],
   ['GET', '/beheer/inrichting/aanbod'],
   ['POST', '/beheer/inrichting/aanbod', NIEUWE_AANBIEDER],
   ['POST', '/beheer/inrichting/aanbod/gevolgen', NIEUWE_AANBIEDER],
@@ -437,6 +457,50 @@ describe('de beheerder', () => {
     expect([teLaat.status, await teLaat.json()]).toMatchObject([422, { reden: 'al afgehandeld' }]);
     const weg = await vraag('POST', `${TOETS}/intrekken`, bram, { ...VANAF_MAART, versie: 1 });
     expect([weg.status, await weg.json()]).toMatchObject([200, { gepland: [], versie: 2 }]);
+  });
+
+  it('nieuw beleid: de gevolgen, voorstellen, intrekken, en goedkeuren door een ander (R-080)', async () => {
+    const bram = await tokenVan(['beheerder']);
+    const gijs = await tokenVan(['goedkeurder'], 'vlietdorp', { sub: 'u-gijs' });
+    const s = opslag.stand(vlietdorp);
+    s.ontvangend = { ...s.ontvangend, inkomen: 'inkomen' };
+    const gevolgen = await vraag('POST', `${BELEID}/voorstellen/gevolgen`, bram, NIEUW_BELEID);
+    expect([gevolgen.status, await gevolgen.json()]).toEqual([
+      200,
+      { nu: null, daarna: { vanaf: '2028-01-01', beleid: null } },
+    ]);
+    const voorgesteld = await vraag('POST', `${BELEID}/voorstellen`, bram, BELEIDSVOORSTEL);
+    expect([voorgesteld.status, await voorgesteld.json()]).toMatchObject([
+      201,
+      { perioden: [], versie: 0, voorstel: { nummer: 1, soort: 'beleid', beleid: NIEUW_BELEID, status: 'open' } },
+    ]);
+    const weg = await vraag('POST', `${BELEID}/voorstellen/1/intrekken`, bram, {});
+    expect([weg.status, await weg.json()]).toMatchObject([200, { voorstel: { status: 'ingetrokken' } }]);
+    await vraag('POST', `${BELEID}/voorstellen`, bram, BELEIDSVOORSTEL);
+    const goed = await vraag('POST', '/beheer/voorstellen/2/goedkeuren', gijs, {});
+    expect([goed.status, await goed.json()]).toMatchObject([
+      200,
+      { nummer: 2, soort: 'beleid', status: 'goedgekeurd' },
+    ]);
+    const nu = await vraag('GET', BELEID, bram);
+    expect(nu.headers.get('cache-control')).toBe('no-store');
+    expect(await nu.json()).toMatchObject({
+      beleid: { perioden: [{ vanaf: '2027-03-01', totEnMet: '2027-12-31', beleid: { draagkrachtpercentage: 4000 } }] },
+    });
+    const buur = await vraag('GET', BELEID, await tokenVan(['beheerder'], 'heuvelstad'));
+    expect(await buur.json()).toEqual({ beleid: null });
+  });
+
+  it.each([
+    ['een half percent van een percent', { ...NIEUW_BELEID, draagkrachtpercentage: 0.5 }],
+    ['een onbekend veld', { ...NIEUW_BELEID, normAlleenstaande: 1 }],
+    ['een dag die niet bestaat', { ...NIEUW_BELEID, laatsteDag: '2027-02-30' }],
+    ['zonder bron', { ...NIEUW_BELEID, bron: undefined }],
+  ])('beleid met %s: 400, zonder auditregel', async (_wat, beleid) => {
+    const token = await tokenVan(['beheerder']);
+    expect((await vraag('POST', `${BELEID}/voorstellen/gevolgen`, token, beleid)).status).toBe(400);
+    expect((await vraag('POST', `${BELEID}/voorstellen`, token, { ...BELEIDSVOORSTEL, beleid })).status).toBe(400);
+    expect(opslag.audit).toEqual([]);
   });
 
   it('een voorstel intrekken, en de reden bij het afwijzen is verplicht (R-079)', async () => {

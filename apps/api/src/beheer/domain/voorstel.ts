@@ -61,6 +61,16 @@ export type Voorstel = Controlevoorstel | Beleidsvoorstel;
 
 export const onderwerpVan = (v: Voorstel): Onderwerp => (v.soort === 'beleid' ? 'beleid' : v.controle);
 
+/** Alles wat er is vastgelegd over waar een voorstel over kan gaan. */
+export interface Vastgelegd {
+  readonly controles: readonly Controlerij[];
+  readonly parameters: readonly Parameterrij[];
+}
+
+/** Het nummer van de laatste vastlegging over dit onderwerp. */
+export const standVan = ({ controles, parameters }: Vastgelegd, onderwerp: Onderwerp): number =>
+  onderwerp === 'beleid' ? laatsteBeleidsnummer(parameters) : laatsteNummer(controles, onderwerp);
+
 /** `verlopen` en `achterhaald` legt niemand vast: ze volgen uit de dag en de controle. */
 export type Voorstelstatus = 'open' | UitkomstVoorstel | 'verlopen' | 'achterhaald';
 

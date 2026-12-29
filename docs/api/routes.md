@@ -118,7 +118,7 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
 - `POST /beheer/medewerkers` (`id` in de vorm van een UUID, `naam`)
 - `PUT /beheer/medewerkers/:medewerker/naam`
 - `GET /beheer/inrichting` (alleen lezen: `instelling`, leeg als ze ontbreekt, `voorzieningen`, `producten`, `aanbieders`, `bewaartermijnen`,
-  `inkomensbedragen` (elk een heel getal in zijn `eenheid`; wat nu geldt en wat nog komt), `verdeelregels`, en `laatstGewijzigd` per onderdeel; doel `inrichting beheren`; een auditregel `raadplegen` op de inrichting en op elk team met een
+  `inkomensbedragen` (elk een heel getal in zijn `eenheid`; wat nu geldt en wat nog komt), `verdeelregels`, `signaalgrenzen` (per `termijn` de `dagen` van vandaag), en `laatstGewijzigd` per onderdeel; doel `inrichting beheren`; een auditregel `raadplegen` op de inrichting en op elk team met een
   verdeelregel op wijk; R-050, AUD-014). Een product en een aanbieder dragen `laatsteDag`, `null` zonder einde (AUD-071). `instelling.ondertekening` en
   `producten` zijn die van vandaag
 - `GET /beheer/inrichting/ondertekening/:domein` (`wmo`, `jeugd` of `inkomen`; wie een besluit ondertekent: `nu`, `gepland` (elk met `ingangsdag`),
@@ -145,6 +145,16 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
   `nooitIngelogd` op de ingangsdag, `null` bij `geen`; `meldingen` met `krijgenConsulent` en `blijvenLiggen`; dezelfde 422; auditregel `raadplegen`)
 - `POST /beheer/inrichting/verdeelregel/:team/intrekken` (`ingangsdag` en `versie`; haalt weg wat er op die dag zou ingaan; 409 `intussen gewijzigd`, 422
   `geen geplande wijziging`; R-076)
+- `GET /beheer/inrichting/signaalgrenzen` (vanaf hoeveel dagen een termijn op `let op` staat: `signaalgrenzen`, van de domeinen die de gemeente gebruikt, elk met
+  `termijn` (`wmo-onderzoek`, `wmo-beslissen`, `jeugd-beslissen` of `inkomen-beslissen`), `nu`, `gepland` (elk met `ingangsdag` en `dagen`), `versie` (de laatst
+  vastgelegde, 0 zonder), `laagste`, `hoogste`, `wijzigingen`: hoogstens twintig, de laatste eerst, en `meer`; doel `inrichting beheren`; per grens auditregels
+  `raadplegen` en `geschiedenis raadplegen`; R-077, ADR-0052)
+- `POST /beheer/inrichting/signaalgrenzen/:termijn` (`dagen`, `ingangsdag` en de `versie` die de beheerder zag; 200 met `termijn`, `nu`, `gepland` en `versie`; 404 als
+  het domein uit staat; 409 `intussen gewijzigd`; 422 `dagen buiten de grenzen`, `dag in het verleden` of `niets veranderd`; 503 als een ander net hetzelfde doet; R-077)
+- `POST /beheer/inrichting/signaalgrenzen/:termijn/gevolgen` (`dagen` en `ingangsdag`, zonder iets vast te leggen; `lopend`: van hoeveel zaken deze termijn nu loopt,
+  `letOpNu` en `letOpStraks`: hoeveel daarvan vandaag op `let op` staan met de grens van nu en met de nieuwe; dezelfde 422; auditregel `raadplegen`; R-077)
+- `POST /beheer/inrichting/signaalgrenzen/:termijn/intrekken` (`ingangsdag` en `versie`; haalt weg wat er op die dag zou ingaan; 409 `intussen gewijzigd`, 422
+  `geen geplande wijziging`; R-077)
 
 Zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404, een verouderde versie 409 en een fout in de inhoud 422 met `reden`, alle drie
 met een auditregel `<handeling> geweigerd`; elke wijziging schrijft via de trigger van migratie 0026 of 0065 de geschiedenis

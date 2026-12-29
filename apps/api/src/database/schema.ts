@@ -21,6 +21,8 @@ export interface Schema {
   verslag: VerslagTabel;
   verdeelregel: VerdeelregelTabel;
   verdeelregel_wijk: VerdeelregelWijkTabel;
+  verdeelregel_wijziging: VerdeelregelWijzigingView;
+  onverdeelde_melding: OnverdeeldeMeldingView;
   afwezigheid: AfwezigheidTabel;
   toewijzing: ToewijzingTabel;
   signaal: SignaalTabel;
@@ -1128,8 +1130,38 @@ export interface VerdeelregelTabel {
   id: string;
   versie: number;
   team: string;
-  /** wijk | caseload, met een check in de database. */
+  /** wijk | caseload | geen, met een check in de database. */
   soort: string;
+  /** De ingangsdag, JJJJ-MM-DD (migratie 0120); null geldt vanaf het begin. Per dag telt de hoogste versie. */
+  geldt_van: ColumnType<string | null, string | null | undefined, never>;
+  /** Deze versie haalt weg wat er op `geldt_van` zou ingaan. */
+  ingetrokken: ColumnType<boolean, boolean | undefined, never>;
+  vastgelegd_op: ColumnType<Date, never, never>;
+}
+
+/** Wat er aan de verdeelregels is vastgelegd, met wie en wanneer (migratie 0120). Alleen voor het beheer. */
+export interface VerdeelregelWijzigingView {
+  id: ColumnType<string, never, never>;
+  /** Null bij wat er al stond toen de geschiedenis begon. */
+  tijdstip: ColumnType<Date | null, never, never>;
+  actor: ColumnType<string | null, never, never>;
+  actortype: ColumnType<string | null, never, never>;
+  /** beginstand | toevoegen | wijzigen | verwijderen */
+  soort: ColumnType<string, never, never>;
+  team: ColumnType<string, never, never>;
+  /** wijk | caseload | geen */
+  verdeling: ColumnType<string, never, never>;
+  geldt_van: ColumnType<string | null, never, never>;
+  ingetrokken: ColumnType<boolean, never, never>;
+}
+
+/** Hoeveel nieuwe meldingen er per team zonder consulent liggen (migratie 0120); geen zaken. Alleen voor het beheer. */
+export interface OnverdeeldeMeldingView {
+  team: ColumnType<string, never, never>;
+  /** Een regel die op aantal zaken verdeelt, wijst deze toe. */
+  te_verdelen: ColumnType<number, never, never>;
+  /** Deze wijst de teamleider zelf toe. */
+  voor_teamleider: ColumnType<number, never, never>;
 }
 
 /** Bij een regel op wijk: welke consulent bij welke wijk hoort; alleen-lezen voor de app-rol. */

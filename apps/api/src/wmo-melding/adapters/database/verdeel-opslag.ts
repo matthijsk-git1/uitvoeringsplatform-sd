@@ -6,12 +6,13 @@ import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js'
 import { teamVanDomein } from '../../../herverdeling/adapters/database/teams-van-domein.js';
 import type { Onverdeeld, OnverdeeldLezer } from '../../application/onverdeeld-verdelen.js';
 import type { Verdeelopslag, Verdeeltransacties } from '../../application/verdeelopslag.js';
-import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { parseStatus } from '../../domain/status.js';
 import { parseTeamrol } from '../../domain/team.js';
-import type { Verdeelregel } from '../../domain/verdelen.js';
+import { geldendeVersie, soortOp } from '../../domain/verdeelregel.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { heeftOpenTaak } from './open-taak.js';
+import { perTeam, regelversies } from './verdeelregel-lezen.js';
 
 // Verdelen, herverdelen en overdragen in één transactie per gemeente (R-009, R-010; ADR-0027). De lock op het team is een advisory lock
 // voor de duur van de transactie: `select ... for update` op `team` vraagt UPDATE-rechten, en de
@@ -41,18 +42,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
     isVerdeeld: async (melding) =>
       (await trx.selectFrom('toewijzing').select('id').where('melding', '=', melding).limit(1).executeTakeFirst()) !==
       undefined,
-    verdeelregelVan: async (team) => {
-      const regel = await trx
-        .selectFrom('verdeelregel')
-        .select(['id', 'versie', 'soort'])
-        .where('team', '=', team)
-        .orderBy('versie', 'desc')
-        .limit(1)
-        .executeTakeFirst();
-      // `geen`: het team stopte met zijn regel (migratie 0085).
+    verdeelregelVan: async (team, dag) => {
+      const regel = geldendeVersie(await regelversies(trx, team), dag);
       if (regel === undefined || regel.soort === 'geen') return undefined;
       if (regel.soort === 'caseload') return { id: regel.id, versie: regel.versie, soort: 'caseload' };
-      if (regel.soort !== 'wijk') throw new Error(`Onbekende soort verdeelregel: ${JSON.stringify(regel.soort)}`);
       const wijken = await trx
         .selectFrom('verdeelregel_wijk')
         .select(['wijkcode', 'consulent'])
@@ -64,7 +57,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
         versie: regel.versie,
         soort: 'wijk',
         wijken: new Map(wijken.map((w) => [w.wijkcode, w.consulent])),
-      } satisfies Verdeelregel;
+      };
     },
     consulentenIn: async (team) =>
       (
@@ -230,11 +223,16 @@ export class VerdeelOpslag implements Verdeeltransacties, OnverdeeldLezer {
   async onverdeeld(
     gemeente: GemeenteId,
     ontvangenVoor: string,
+    dag: Kalenderdatum,
     hoogstens: number,
     na?: Onverdeeld,
   ): Promise<Onverdeeld[]> {
-    const rijen = await this.#databases
-      .voor(gemeente)
+    const db = this.#databases.voor(gemeente);
+    const teams = [...perTeam(await regelversies(db))].flatMap(([team, versies]) =>
+      soortOp(versies, dag) === 'geen' ? [] : [team],
+    );
+    if (teams.length === 0) return [];
+    const rijen = await db
       .selectFrom('melding as m')
       .select(['m.id', 'm.ontvangen_op'])
       .where('m.status', '=', 'nieuw')
@@ -243,25 +241,7 @@ export class VerdeelOpslag implements Verdeeltransacties, OnverdeeldLezer {
       .where(({ exists, not, selectFrom }) =>
         not(exists(selectFrom('toewijzing as t').select('t.id').whereRef('t.melding', '=', 'm.id'))),
       )
-      .where(({ exists, selectFrom }) =>
-        exists(
-          selectFrom('verdeelregel as r')
-            .select('r.id')
-            .whereRef('r.team', '=', 'm.team')
-            .where('r.soort', '<>', 'geen')
-            .where((eb) =>
-              eb.not(
-                eb.exists(
-                  eb
-                    .selectFrom('verdeelregel as nieuwer')
-                    .select('nieuwer.id')
-                    .whereRef('nieuwer.team', '=', 'r.team')
-                    .whereRef('nieuwer.versie', '>', 'r.versie'),
-                ),
-              ),
-            ),
-        ),
-      )
+      .where('m.team', 'in', teams)
       .where((eb) =>
         na === undefined
           ? eb.lit(true)

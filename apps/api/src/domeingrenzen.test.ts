@@ -128,6 +128,8 @@ const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
     'verslag',
     'verdeelregel',
     'verdeelregel_wijk',
+    'verdeelregel_wijziging',
+    'onverdeelde_melding',
     'toewijzing',
     'signaal',
     'verslagconcept',

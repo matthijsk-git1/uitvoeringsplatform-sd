@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { DatabaseOnbereikbaar } from '../../gemeente/gemeente-databases.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
-import { type Geheugenmelding, GeheugenVerdeelopslag } from './geheugen-verdeelopslag.testhulp.js';
+import { soortOp } from '../domain/verdeelregel.js';
+import { alsVersie, type Geheugenmelding, GeheugenVerdeelopslag } from './geheugen-verdeelopslag.testhulp.js';
 import { MeldingVerdelen } from './melding-verdelen.js';
 import { type Onverdeeld, type OnverdeeldLezer, OnverdeeldVerdelen } from './onverdeeld-verdelen.js';
 
@@ -18,7 +19,7 @@ let verdelen: MeldingVerdelen;
 const plek = (m: Onverdeeld) => `${m.ontvangenOp} ${m.id}`;
 /** Zoals de query in `VerdeelOpslag`; die heeft haar eigen integratietest. */
 const lezer: OnverdeeldLezer = {
-  onverdeeld: async (_gemeente, voor, hoogstens, na) =>
+  onverdeeld: async (_gemeente, voor, dag, hoogstens, na) =>
     opslag.meldingen
       .filter(
         (m) =>
@@ -26,7 +27,7 @@ const lezer: OnverdeeldLezer = {
           m.toegewezenAan === null &&
           (ontvangen[m.id] ?? '') < voor &&
           !opslag.toewijzingen.some((t) => t.melding === m.id) &&
-          opslag.regels.some((r) => r.team === m.team),
+          soortOp(opslag.regels.filter((r) => r.team === m.team).map(alsVersie), dag) !== 'geen',
       )
       .map((m) => ({ id: m.id, ontvangenOp: ontvangen[m.id] ?? '' }))
       .sort((a, b) => plek(a).localeCompare(plek(b)))

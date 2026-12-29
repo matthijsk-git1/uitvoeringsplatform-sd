@@ -7,6 +7,7 @@ import type { EerderToegewezen, VorigeConsulent } from '../domain/herverdelen.js
 import type { Status } from '../domain/status.js';
 import type { OpgeslagenTaak, Retourtaak, Taaksoort } from '../domain/taak.js';
 import type { LidMetNaam, Lidmaatschap } from '../domain/team.js';
+import type { Regelversie } from '../domain/verdeelregel.js';
 
 // Poorten van de applicatielaag (ADR-0001). De adapters in ../adapters implementeren ze.
 
@@ -104,6 +105,8 @@ export interface MijnTeamsopslag {
   lidmaatschappenVan(medewerker: string): Promise<Lidmaatschap[]>;
   /** ID en naam van deze teams. */
   teams(ids: readonly string[]): Promise<{ readonly id: string; readonly naam: string }[]>;
+  /** Alles wat er over de verdeelregel van dit team is vastgelegd (R-076). */
+  verdeelregels(team: string): Promise<Regelversie[]>;
   /** Alle teams van de Wmo met een teamleider: daar kan een melding heen (R-010, AUD-017). */
   teamsMetTeamleider(): Promise<{ readonly id: string; readonly naam: string }[]>;
   /** Alle lidmaatschappen in deze teams, met de weergavenaam van het lid (of null als die er niet is). */

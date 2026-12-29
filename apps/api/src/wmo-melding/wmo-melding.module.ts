@@ -195,7 +195,8 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
     },
     {
       provide: MijnTeamsBekijken,
-      useFactory: (databases: GemeenteDatabases) => new MijnTeamsBekijken(new MijnTeamsOpslag(databases)),
+      useFactory: (databases: GemeenteDatabases) =>
+        new MijnTeamsBekijken(new MijnTeamsOpslag(databases), () => nuAlsTijdstip()),
       inject: [GemeenteDatabases],
     },
     {

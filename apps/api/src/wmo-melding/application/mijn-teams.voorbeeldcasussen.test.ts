@@ -6,6 +6,8 @@ import { ROLLEN } from '../../authenticatie/decorators.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { MijnTeamsController } from '../adapters/http/mijn-teams.controller.js';
 import type { Teamrol } from '../domain/team.js';
+import type { Regelversie } from '../domain/verdeelregel.js';
+import { regelversie } from '../domain/verdeelregel.testhulp.js';
 import { MIJN_TEAMS_VELDEN, MijnTeamsBekijken } from './mijn-teams-bekijken.js';
 import type { MijnTeamsopslag, MijnTeamstransacties } from './poorten.js';
 
@@ -19,6 +21,7 @@ interface Gemeentedata {
   teams: { id: string; naam: string }[];
   leden: { team: string; medewerker: string; rol: Teamrol }[];
   namen: Record<string, string>;
+  regels?: Record<string, Regelversie[]>;
 }
 
 function opzet(data: Partial<Record<string, Gemeentedata>>) {
@@ -30,6 +33,7 @@ function opzet(data: Partial<Record<string, Gemeentedata>>) {
       lidmaatschappenVan: async (medewerker) =>
         d.leden.filter((l) => l.medewerker === medewerker).map(({ team, rol }) => ({ team, rol })),
       teams: async (ids) => d.teams.filter((t) => ids.includes(t.id)),
+      verdeelregels: async (team) => d.regels?.[team] ?? [],
       teamsMetTeamleider: async () =>
         d.teams.filter((t) => d.leden.some((l) => l.team === t.id && l.rol === 'teamleider')),
       ledenVan: async (teams) =>
@@ -43,7 +47,7 @@ function opzet(data: Partial<Record<string, Gemeentedata>>) {
       return werk(opslagVoor(gemeente));
     },
   };
-  return { audit, transacties, mijnTeams: new MijnTeamsBekijken(transactie) };
+  return { audit, transacties, mijnTeams: new MijnTeamsBekijken(transactie, () => '2026-11-16T09:00:00.000Z') };
 }
 
 describe('mijn teams: golden cases (R-022, ADR-0034)', () => {
@@ -63,6 +67,7 @@ describe('mijn teams: golden cases (R-022, ADR-0034)', () => {
           { team: 'T-V2', medewerker: 'C-25', rol: 'consulent' },
         ],
         namen: { 'TL-1': 'Tara', 'C-15': 'Fatima', 'C-20': 'Daan', 'C-25': 'Bram' },
+        regels: { 'T-V1': [regelversie(1, 'caseload', null)] },
       },
     });
 
@@ -73,6 +78,7 @@ describe('mijn teams: golden cases (R-022, ADR-0034)', () => {
         {
           id: 'T-V1',
           naam: 'Team Noord',
+          verdeling: 'caseload',
           consulenten: [
             { id: 'C-20', naam: 'Daan' },
             { id: 'C-15', naam: 'Fatima' },
@@ -153,7 +159,15 @@ describe('mijn teams: golden cases (R-022, ADR-0034)', () => {
     const antwoord = await mijnTeams.voor({ id: 'TL-2', gemeente: heuvelstad, rollen: ['teamleider'] });
 
     expect(antwoord).toEqual({
-      teams: [{ id: 'T-H1', naam: 'Team West', consulenten: [{ id: 'C-30', naam: 'Iris' }], andereTeams: [] }],
+      teams: [
+        {
+          id: 'T-H1',
+          naam: 'Team West',
+          verdeling: 'geen',
+          consulenten: [{ id: 'C-30', naam: 'Iris' }],
+          andereTeams: [],
+        },
+      ],
     });
     expect(antwoord.teams.map((t) => t.id)).not.toContain('T-V1');
     expect(transacties).toEqual(['heuvelstad']);

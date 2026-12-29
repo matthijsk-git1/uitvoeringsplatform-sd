@@ -12,6 +12,7 @@ import type {
 import {
   type GeldendeRegel,
   geldendeRegel,
+  legRegelVast,
   zetRegelTerug,
 } from '../../../apps/api/src/testhulp/verdeelregel.testhulp.ts';
 import {
@@ -1676,17 +1677,14 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     const code = gemeentecode(gemeente);
     const db = alsBeheerder(code);
     const was = await geldendeRegel(db, STANDAARDTEAM);
-    const regel = { id: uniekId(`VR-${soort}`), versie: (was?.versie ?? 0) + 1 };
-    await db
-      .insertInto('verdeelregel')
-      .values({ ...regel, team: STANDAARDTEAM, soort })
-      .execute();
+    const regel = { id: uniekId(`VR-${soort}`), soort };
+    const versie = await legRegelVast(db, STANDAARDTEAM, regel);
     if (!tijdelijk.regels.some((r) => r.gemeente === code)) tijdelijk.regels.push({ gemeente: code, was });
     // Een wijk met een synthetische consulent; een melding uit het portaal heeft geen wijkcode (GC-041).
     if (soort === 'wijk') {
       await db
         .insertInto('verdeelregel_wijk')
-        .values({ regel: regel.id, versie: regel.versie, wijkcode: uniekId('W-NOORD'), consulent: uniekId('C-15') })
+        .values({ regel: regel.id, versie, wijkcode: uniekId('W-NOORD'), consulent: uniekId('C-15') })
         .execute();
     }
   }

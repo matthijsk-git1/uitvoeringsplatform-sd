@@ -4,6 +4,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Afwezigheid } from '../domain/afwezigheid.js';
 import type { Status } from '../domain/status.js';
 import type { Teamrol } from '../domain/team.js';
+import { geldendeVersie, type Regelversie } from '../domain/verdeelregel.js';
 import type { Verdeelregel } from '../domain/verdelen.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
@@ -27,13 +28,24 @@ export interface Geheugenmelding {
   readonly openTaak?: boolean;
 }
 
+/** Een versie van een verdeelregel; zonder ingangsdag geldt ze vanaf het begin (R-076). */
+export type Geheugenregel = (Verdeelregel | { readonly id: string; readonly versie: number; readonly soort: 'geen' }) &
+  Partial<Pick<Regelversie, 'geldtVan' | 'ingetrokken'>> & { readonly team: string };
+
+/** Alle velden van een versie, zoals de database ze geeft. */
+export const alsVersie = <T extends Geheugenregel>(r: T) => ({
+  ...r,
+  geldtVan: r.geldtVan ?? null,
+  ingetrokken: r.ingetrokken ?? false,
+});
+
 /**
  * Verdeelopslag in het geheugen, met alles-of-niets per transactie. Voor de unittests van verdelen; de
  * echte transactie en de lock zitten in de integratietest van de adapter.
  */
 export class GeheugenVerdeelopslag implements Verdeeltransacties {
   meldingen: Geheugenmelding[] = [];
-  regels: (Verdeelregel & { readonly team: string })[] = [];
+  regels: Geheugenregel[] = [];
   teamleden: { readonly team: string; readonly medewerker: string; readonly rol: Teamrol }[] = [];
   /** Alleen nodig bij overdragen aan een ander team. */
   teams: { readonly id: string; readonly naam: string; readonly domein: Domein }[] = [];
@@ -71,8 +83,10 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
         return m && { id: m.id, team: m.team, wijkcode: m.wijkcode, toegewezenAan: m.toegewezenAan, status: m.status };
       },
       isVerdeeld: async (melding) => this.toewijzingen.some((t) => t.melding === melding),
-      verdeelregelVan: async (team) =>
-        this.regels.filter((r) => r.team === team).sort((a, b) => b.versie - a.versie)[0],
+      verdeelregelVan: async (team, dag) => {
+        const regel = geldendeVersie(this.regels.filter((r) => r.team === team).map(alsVersie), dag);
+        return regel === undefined || regel.soort === 'geen' ? undefined : regel;
+      },
       consulentenIn: async (team) =>
         this.teamleden.filter((l) => l.team === team && l.rol === 'consulent').map((l) => l.medewerker),
       afwezighedenVan: async (medewerkers) => this.afwezigheden.filter((a) => medewerkers.includes(a.medewerker)),

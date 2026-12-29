@@ -142,7 +142,7 @@ done
 # consulent van het standaardteam (plan herverdelen en overdragen, besluit E), zodat Tara zo'n melding aan een van hen
 # kan geven; de regel blijft op wijk, dus de melding zelf blijft eerst niet toegewezen. Ook dit gaat er bij elke
 # start af en weer op. De verdeelregel blijft staan: een gebruikte versie ligt vast (ADR-0027, aanvulling 2026-12-25).
-# Geldt er iets anders, dan komt er een versie boven de hoogste op het team bij, zodat de regel van de demo altijd geldt.
+# Geldt er iets anders, dan komt er een versie boven de hoogste op het team bij. Koos een beheerder op het scherm een regel (R-076), dan blijft die staan.
 demomelding() { # id, dagen geleden, ID van de consulent (gecontroleerd hierboven) of leeg, status, team
   local toewijzing="null"
   [ -n "$3" ] && toewijzing="'$3'"
@@ -164,7 +164,7 @@ standaardteam() { # soort verdeelregel, dan per lid: ID van de medewerker (gecon
     insert into verdeelregel (id, versie, team, soort)
       select 'demo-standaard', coalesce(max(versie), 0) + 1, 'standaard', '$soort' from verdeelregel where team = 'standaard'
       having (select id || ' ' || soort from verdeelregel where team = 'standaard' order by versie desc limit 1)
-        is distinct from 'demo-standaard $soort';"
+        is distinct from 'demo-standaard $soort' and not coalesce(bool_or(geldt_van is not null), false);"
 }
 # Het Jeugdteam waar een aanvraag jeugdhulp uit het portaal terechtkomt (R-037 en R-041 van jeugd, ADR-0042). Het blijft
 # staan als het er al is: aanvragen verwijzen ernaar, en het domein van een team verandert nooit (migratie 0044). De

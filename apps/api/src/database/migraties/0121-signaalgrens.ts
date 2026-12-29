@@ -9,8 +9,9 @@ import { type Kysely, sql } from 'kysely';
 // - Een ingangsdag ligt nooit vóór de dag van vastleggen, in Nederlandse tijd.
 // - Elke rij geeft een regel in de geschiedenis van de inrichting en in de audit (ADR-0051), met de beheerder als actor.
 // - `teambeheer_<gemeente>` leest en voegt toe, en kiest het nummer en het tijdstip niet zelf. De rol van de toepassing en die van Inkomen lezen alleen.
-// - Voor de beheerder, zonder zaken en zonder namen: de view `signaalgrens_wijziging` (wie, wanneer en wat) en de view `lopende_termijn` (van elke termijn
-//   die loopt de begindag, met een aantal). De database rekent geen einddatum uit; dat doet het domein.
+// - Voor de beheerder, zonder zaken en zonder namen: de view `signaalgrens_wijziging` (wie, wanneer en wat) en de functie `lopende_termijnen` (van elke
+//   zaak waarvan die termijn loopt de begindag, met een aantal). Ze telt met de rechten van de eigenaar, zoals `verdeelbezetting` (migratie 0120):
+//   `teambeheer_<gemeente>` mag de zaken zelf niet lezen (BE-I1). De database rekent geen einddatum uit; dat doet het domein.
 //
 // Terug laat overal het vaste aantal gelden; geldt er iets anders of staat er iets gepland, dan weigert Down.
 //
@@ -123,43 +124,53 @@ const WIJZIGING = `create or replace view signaalgrens_wijziging with (security_
 // Dezelfde grens als de lijsten van de domeinen: een onderzoek zonder verstrekt verslag en zonder aanvraag (R-002 en R-013), een aanvraag Wmo tot de
 // melding is afgerond (R-027), en bij Jeugd en Inkomen tot het besluit bekend is of het dossier dicht (R-038 en R-061). Bij Inkomen ook de vraag om
 // stukken: wanneer, tot wanneer, en de dag waarop alles er was (`standVanDeAanvulling` in inkomen/domain/aanvulling.ts).
-const LOPEND = `create or replace view lopende_termijn with (security_barrier = true) as
+const LOPEND = [
+  `create or replace function lopende_termijnen(_termijn text)
+     returns table (begindag date, gevraagd_op date, uiterlijk date, aangevuld_op date, aantal integer)
+   language sql
+   stable
+   security definer
+   set search_path = pg_catalog, public
+   as $$
   with stuk as (
-    select d.aanvraag, d.soort, (d.toegevoegd_op at time zone 'Europe/Amsterdam')::date as dag, d.toegevoegd_op as tijdstip from inkomensdocument d
+    select d.aanvraag, d.soort, (d.toegevoegd_op at time zone 'Europe/Amsterdam')::date as dag, d.toegevoegd_op as tijdstip from public.inkomensdocument d
     union all
-    select o.aanvraag, o.soort, o.ontvangen_op, o.tijdstip from inkomensontvangst o
+    select o.aanvraag, o.soort, o.ontvangen_op, o.tijdstip from public.inkomensontvangst o
     union all
-    select f.aanvraag, 'besluit van de Raad', f.bekend_op, f.vastgelegd_op from inkomensfeit f where f.soort = 'eigen bijdrage'
+    select f.aanvraag, 'besluit van de Raad', f.bekend_op, f.vastgelegd_op from public.inkomensfeit f where f.soort = 'eigen bijdrage'
   ), aanvulling as (
     select v.aanvraag, v.gevraagd_op, v.uiterlijk,
       (select case when count(*) = count(e.dag) then greatest(max(e.dag), v.gevraagd_op) end
         from unnest(v.stukken) as nodig(soort)
         cross join lateral (select min(s.dag) as dag from stuk s where s.aanvraag = v.aanvraag and s.soort = nodig.soort
           and s.tijdstip >= v.tijdstip and s.dag <= ${VANDAAG}) e) as aangevuld_op
-    from inkomensaanvulling v
+    from public.inkomensaanvulling v
   ), lopend as (
     select 'wmo-onderzoek' as termijn, m.meldingsdatum as begindag, null::date as gevraagd_op, null::date as uiterlijk, null::date as aangevuld_op
-    from melding m
-    where m.status <> 'afgerond' and not exists (select 1 from aanvraag a where a.melding = m.id)
-      and not exists (select 1 from verslagversie vv join verslag v on v.id = vv.verslag where v.melding = m.id)
+    from public.melding m
+    where m.status <> 'afgerond' and not exists (select 1 from public.aanvraag a where a.melding = m.id)
+      and not exists (select 1 from public.verslagversie vv join public.verslag v on v.id = vv.verslag where v.melding = m.id)
     union all
     select 'wmo-beslissen', a.aanvraagdatum, null, null, null
-    from aanvraag a join melding m on m.id = a.melding
+    from public.aanvraag a join public.melding m on m.id = a.melding
     where m.status <> 'afgerond'
     union all
     select 'jeugd-beslissen', a.datum_van_ontvangst, null, null, null
-    from jeugdaanvraag a
-    where not exists (select 1 from jeugdsluiting s where s.aanvraag = a.id)
-      and not exists (select 1 from jeugdbesluit b left join jeugdbesluit_verzending z on z.aanvraag = b.aanvraag
+    from public.jeugdaanvraag a
+    where not exists (select 1 from public.jeugdsluiting s where s.aanvraag = a.id)
+      and not exists (select 1 from public.jeugdbesluit b left join public.jeugdbesluit_verzending z on z.aanvraag = b.aanvraag
         where b.aanvraag = a.id and (b.kanaal <> 'post' or z.verzonden_op is not null))
     union all
     select 'inkomen-beslissen', a.datum_van_ontvangst, v.gevraagd_op, v.uiterlijk, v.aangevuld_op
-    from inkomensaanvraag a left join aanvulling v on v.aanvraag = a.id
-    where not exists (select 1 from gesloten_inkomensdossier d where d.aanvraag = a.id)
-      and not exists (select 1 from inkomensbekendmaking k where k.aanvraag = a.id)
+    from public.inkomensaanvraag a left join aanvulling v on v.aanvraag = a.id
+    where not exists (select 1 from public.gesloten_inkomensdossier d where d.aanvraag = a.id)
+      and not exists (select 1 from public.inkomensbekendmaking k where k.aanvraag = a.id)
   )
-  select termijn, begindag, gevraagd_op, uiterlijk, aangevuld_op, count(*)::int as aantal
-  from lopend group by termijn, begindag, gevraagd_op, uiterlijk, aangevuld_op`;
+  select l.begindag, l.gevraagd_op, l.uiterlijk, l.aangevuld_op, count(*)::int
+  from lopend l where l.termijn = _termijn group by l.begindag, l.gevraagd_op, l.uiterlijk, l.aangevuld_op
+   $$`,
+  `revoke all on function lopende_termijnen(text) from public`,
+];
 
 const RECHTEN = `do $$
    declare
@@ -168,7 +179,8 @@ const RECHTEN = `do $$
      execute format('grant select on signaalgrens to %I, %I, %I',
        'app_' || gemeente, 'inkomen_' || gemeente, 'teambeheer_' || gemeente);
      execute format('grant insert (termijn, geldt_van, dagen) on signaalgrens to %I', 'teambeheer_' || gemeente);
-     execute format('grant select on signaalgrens_wijziging, lopende_termijn to %I', 'teambeheer_' || gemeente);
+     execute format('grant select on signaalgrens_wijziging to %I', 'teambeheer_' || gemeente);
+     execute format('grant execute on function lopende_termijnen(text) to %I', 'teambeheer_' || gemeente);
    end
    $$`;
 
@@ -179,7 +191,7 @@ const OP = [
   GROEIT_ALLEEN,
   ...TRIGGERS,
   WIJZIGING,
-  LOPEND,
+  ...LOPEND,
   RECHTEN,
 ];
 
@@ -203,7 +215,8 @@ const NIETS_KWIJT = `do $$
 
 const AF = [
   NIETS_KWIJT,
-  'drop view if exists lopende_termijn, signaalgrens_wijziging',
+  'drop function if exists lopende_termijnen(text)',
+  'drop view if exists signaalgrens_wijziging',
   'drop table if exists signaalgrens',
   'drop function if exists signaalgrens_groeit_alleen()',
   ...geschiedenis(INRICHTING, false),

@@ -49,7 +49,6 @@ export interface Schema {
   aangeboden_ondertekening: AangebodenOndertekeningView;
   signaalgrens: SignaalgrensTabel;
   signaalgrens_wijziging: SignaalgrensWijzigingView;
-  lopende_termijn: LopendeTermijnView;
   voorziening: VoorzieningTabel;
   aanvraag: AanvraagTabel;
   conceptbeschikking: ConceptbeschikkingTabel;
@@ -1476,19 +1475,6 @@ export interface SignaalgrensWijzigingView {
   tijdstip: ColumnType<Date, never, never>;
   actor: ColumnType<string, never, never>;
   actortype: ColumnType<string, never, never>;
-}
-
-/** Hoeveel zaken er per termijn en begindag lopen, zonder zaken (migratie 0121). Alleen voor het beheer. */
-export interface LopendeTermijnView {
-  termijn: ColumnType<string, never, never>;
-  /** Kalenderdatum: de meldingsdatum, de aanvraagdatum of de datum van ontvangst. */
-  begindag: ColumnType<string, never, never>;
-  /** Alleen bij Inkomen, als de gemeente om stukken vroeg. */
-  gevraagd_op: ColumnType<string | null, never, never>;
-  uiterlijk: ColumnType<string | null, never, never>;
-  /** De dag waarop alles er was; leeg als er nog iets ontbreekt. */
-  aangevuld_op: ColumnType<string | null, never, never>;
-  aantal: ColumnType<number, never, never>;
 }
 
 /** De lijst met voorzieningen van de gemeente (R-025, R-028; PL3). De beheerder voegt toe en verbetert een naam (R-075 van wmo-melding). */

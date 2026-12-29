@@ -270,7 +270,7 @@ Optie B [P].
   krijgt de grens daarvandaan. De database bewaakt de laagste en hoogste aantallen ook.
 - `teambeheer_<gemeente>` leest en voegt toe. De rol van de toepassing en die van Inkomen lezen alleen. In de toepassing mag alleen de rol `beheerder` dit, met het doel
   `inrichting beheren`. Geen nieuwe rol en geen nieuw doel.
-- De view `lopende_termijn` geeft `teambeheer_<gemeente>` per termijn en begindag een aantal, zonder nummers van zaken of namen.
+- De functie `lopende_termijnen` geeft `teambeheer_<gemeente>` per termijn en begindag een aantal, zonder nummers van zaken of namen.
 - `inrichten` laat staan wat de gemeente koos, en vult alleen wat ze nooit instelde.
 
 ### Gevolgen

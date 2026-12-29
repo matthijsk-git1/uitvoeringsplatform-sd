@@ -189,6 +189,7 @@ describe('migratie 0086: de audit per domein', () => {
       'parameter SELECT',
       'persoon INSERT',
       'persoon SELECT',
+      'signaalgrens SELECT',
       'team SELECT',
       'teamlid SELECT',
     ]);

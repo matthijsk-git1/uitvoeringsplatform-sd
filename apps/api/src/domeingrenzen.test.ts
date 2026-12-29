@@ -216,7 +216,6 @@ const GEDEELDE_TABELLEN = [
   'ondertekening',
   'signaalgrens',
   'signaalgrens_wijziging',
-  'lopende_termijn',
   'ondertekening_wijziging',
   'aangeboden_ondertekening',
   'aanbod_wijziging',

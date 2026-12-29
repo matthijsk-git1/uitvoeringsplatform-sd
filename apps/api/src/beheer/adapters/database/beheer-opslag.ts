@@ -308,7 +308,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
       await sql`select pg_advisory_xact_lock(hashtextextended(${`signaalgrens:${termijn}`}, 0))`.execute(trx);
     },
     signaalgrenzen: () => leesSignaalgrenzen(trx),
-    // Alleen de views van migratie 0121: geen geschiedenis en geen zaken.
+    // Alleen de view en de functie van migratie 0121: geen geschiedenis en geen zaken.
     signaalgrenswijzigingen: async (termijn, hoogstens) => {
       const rijen = await trx
         .selectFrom('signaalgrens_wijziging as w')
@@ -327,8 +327,14 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
       }));
     },
     lopendeZaken: async (termijn) => {
-      const rijen = await trx.selectFrom('lopende_termijn').selectAll().where('termijn', '=', termijn).execute();
-      return rijen.map((r) => ({
+      const { rows } = await sql<{
+        begindag: string;
+        gevraagd_op: string | null;
+        uiterlijk: string | null;
+        aangevuld_op: string | null;
+        aantal: number;
+      }>`select * from lopende_termijnen(${termijn})`.execute(trx);
+      return rows.map((r) => ({
         begindag: kalenderdatum(r.begindag),
         aanvulling:
           r.gevraagd_op === null || r.uiterlijk === null

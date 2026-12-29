@@ -17,6 +17,7 @@ import type { Beheerder } from './application/poorten.js';
 import { BeheerGeweigerd, NietGevonden } from './application/beheerhandeling.js';
 import { OndertekeningBeheren } from './application/ondertekening-beheren.js';
 import { TeamsBeheren } from './application/teams-beheren.js';
+import { SignaalgrenzenBeheren } from './application/signaalgrenzen-beheren.js';
 import { VerdeelregelBeheren } from './application/verdeelregel-beheren.js';
 
 // Het beheer tegen de echte database (R-023, ADR-0035), als teambeheer_<gemeente> (migratie 0027): elke wijziging laat
@@ -661,6 +662,96 @@ describe('de verdeelregel van een team, als teambeheer_<gemeente> (R-076, ADR-00
     const wens = { soort: 'caseload', ingangsdag: overDagen(0), versie: 0 } as const;
     await expect(verdeelregel().kies(LOTTE, team, wens)).rejects.toBeInstanceOf(NietGevonden);
     expect(await hs.selectFrom('verdeelregel').select('id').where('team', '=', team).execute()).toEqual([]);
+  });
+});
+
+describe('de signaalgrenzen, als teambeheer_<gemeente> (R-077, ADR-0052)', () => {
+  const grenzen = () => new SignaalgrenzenBeheren(new BeheerOpslag(databases), () => new Date().toISOString());
+  /** Ver weg, en per run een andere dag: wat deze tests vastleggen, gaat nooit in. */
+  const straks = () => dagInNederland(new Date(Date.now() + (3000 + randomInt(100_000)) * 86_400_000).toISOString());
+  const eenBeheerder = (naam: string): Beheerder => ({ ...BRAM, id: id(naam) });
+  const grens = async (wie: Beheerder) => {
+    const van = (await grenzen().bekijken(wie)).signaalgrenzen.find((g) => g.termijn === 'wmo-onderzoek');
+    if (van === undefined) throw new Error('Geen signaalgrens voor het onderzoek');
+    return van;
+  };
+
+  it('van de gevolgen tot intrekken; de geschiedenis en de audit noemen de beheerder', async () => {
+    const wie = eenBeheerder('u-signaalgrens');
+    const { nu, versie } = await grens(BRAM);
+    const wens = { dagen: nu === 28 ? 27 : 28, ingangsdag: straks() };
+    const voor = await grenzen().gevolgen(wie, 'wmo-onderzoek', wens);
+    const vandaag = dagInNederland(new Date().toISOString());
+    await vd
+      .insertInto('melding')
+      .values({ id: id('M-signaalgrens'), meldingsdatum: vandaag, status: 'nieuw', team: 'standaard' })
+      .execute();
+    // De melding van vandaag loopt, en heeft nog ruim tijd. Een andere test kan er tegelijk een bij zetten.
+    const na = await grenzen().gevolgen(wie, 'wmo-onderzoek', wens);
+    expect(na.lopend).toBeGreaterThan(voor.lopend);
+    await vd.updateTable('melding').set({ status: 'afgerond' }).where('id', '=', id('M-signaalgrens')).execute();
+
+    const gekozen = await grenzen().kies(wie, 'wmo-onderzoek', { ...wens, versie });
+    expect(gekozen).toMatchObject({ termijn: 'wmo-onderzoek', nu });
+    expect(gekozen.gepland).toContainEqual(wens);
+    await expect(grenzen().kies(wie, 'wmo-onderzoek', { ...wens, dagen: 20, versie })).rejects.toEqual(
+      new BeheerGeweigerd('intussen gewijzigd'),
+    );
+    const terug = await grenzen().trekIn(wie, 'wmo-onderzoek', {
+      ingangsdag: wens.ingangsdag,
+      versie: gekozen.versie,
+    });
+    expect([terug.nu, terug.gepland.map((g) => g.ingangsdag)]).toEqual([
+      nu,
+      expect.not.arrayContaining([wens.ingangsdag]),
+    ]);
+
+    expect((await grens(wie)).wijzigingen.slice(0, 2)).toEqual(
+      [
+        { soort: 'ingetrokken', dagen: null, ingangsdag: wens.ingangsdag },
+        { soort: 'vastgelegd', ...wens },
+      ].map((w) => ({ ...w, tijdstip: expect.any(Date) as Date, door: { id: wie.id, naam: null } })),
+    );
+    const audit = await vd
+      .selectFrom('audit')
+      .select(['handeling', 'object_id', 'doel'])
+      .where('actor', '=', wie.id)
+      .where('object_id', 'like', 'wmo-onderzoek%')
+      .orderBy('id')
+      .execute();
+    const doel = 'inrichting beheren';
+    const kijken = { handeling: 'raadplegen', object_id: 'wmo-onderzoek', doel };
+    expect(audit).toEqual([
+      kijken,
+      kijken,
+      { handeling: 'toevoegen', object_id: `wmo-onderzoek/${gekozen.versie}`, doel },
+      { ...kijken, handeling: 'signaalgrens wijzigen geweigerd' },
+      { handeling: 'toevoegen', object_id: `wmo-onderzoek/${terug.versie}`, doel },
+      kijken,
+      { ...kijken, handeling: 'geschiedenis raadplegen' },
+    ]);
+  });
+
+  it('twee beheerders tegelijk: één keuze telt, de ander hoort dat er iets veranderd is (LES-0015)', async () => {
+    const { nu, versie } = await grens(BRAM);
+    const wens = { dagen: nu === 28 ? 27 : 28, ingangsdag: straks() };
+    const uitkomsten = await Promise.allSettled(
+      ['u-een', 'u-twee'].map((naam) => grenzen().kies(eenBeheerder(naam), 'wmo-onderzoek', { ...wens, versie })),
+    );
+    expect(uitkomsten.flatMap((u) => (u.status === 'rejected' ? [u.reason as unknown] : []))).toEqual([
+      new BeheerGeweigerd('intussen gewijzigd'),
+    ]);
+    const stand = await grens(BRAM);
+    await grenzen().trekIn(BRAM, 'wmo-onderzoek', { ingangsdag: wens.ingangsdag, versie: stand.versie });
+  });
+
+  it('Heuvelstad ziet en verandert niets van Vlietdorp (BE-S2)', async () => {
+    const buren = await grens(LOTTE);
+    const { nu, versie } = await grens(BRAM);
+    const wens = { dagen: nu === 28 ? 27 : 28, ingangsdag: straks() };
+    const gekozen = await grenzen().kies(BRAM, 'wmo-onderzoek', { ...wens, versie });
+    expect(await grens(LOTTE)).toEqual(buren);
+    await grenzen().trekIn(BRAM, 'wmo-onderzoek', { ingangsdag: wens.ingangsdag, versie: gekozen.versie });
   });
 });
 

@@ -1,7 +1,7 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Adresregel, Wijk } from './wijktabel.js';
 
-// De twee bestanden van het CBS (B-108): per postcode en huisnummer de buurt, de wijk en de gemeente, en per wijkcode de naam. Ze gelden voor heel
+// De twee bestanden van het CBS (R-081, B-108): per postcode en huisnummer de buurt, de wijk en de gemeente, en per wijkcode de naam. Ze gelden voor heel
 // Nederland; alleen de regels van de eigen gemeente tellen mee. Een regel van de eigen gemeente die niet klopt, is een fout en geen overgeslagen regel.
 
 const KOP_ADRESSEN = /^PC6;Huisnummer;Buurt(\d{4});Wijk\1;Gemeente\1$/;

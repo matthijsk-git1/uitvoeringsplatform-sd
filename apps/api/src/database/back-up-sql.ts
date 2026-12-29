@@ -1,4 +1,5 @@
 import { StringDecoder } from 'node:string_decoder';
+import { DATABASEROLLEN } from '../gemeente/configuratie.js';
 import type { GemeenteId } from '../gemeente/gemeente.js';
 import { HerstelGeweigerd } from './herstel-gedeeld.js';
 
@@ -16,10 +17,11 @@ import { HerstelGeweigerd } from './herstel-gedeeld.js';
 const KOP = '-- PostgreSQL database dump';
 const SLOT = '-- PostgreSQL database dump complete';
 const RESTRICT = /^\\(un)?restrict [A-Za-z0-9]+$/;
-// Een grant (of revoke) aan een rol van een gemeente: app_<gemeente> of kennisgever_<gemeente> (ADR-0012). pg_dump
-// schrijft per rol een eigen opdracht.
-const ROL_VAN_GEMEENTE =
-  /^(?:GRANT|REVOKE)\b.*\b(?:TO|FROM)\s+"?((?:app|kennisgever)_[A-Za-z0-9_]+)"?\s*(?:WITH GRANT OPTION)?$/;
+// Een grant (of revoke) aan een rol van een gemeente: `<rol>_<gemeente>`, voor elke rol uit DATABASEROLLEN (ADR-0012, ADR-0050). Die lijst,
+// en geen eigen: een nieuwe rol valt anders ongemerkt buiten deze controle (#416, LES-0037). pg_dump schrijft per rol een eigen opdracht.
+const ROL_VAN_GEMEENTE = new RegExp(
+  `^(?:GRANT|REVOKE)\\b.*\\b(?:TO|FROM)\\s+"?((?:${DATABASEROLLEN.join('|')})_[A-Za-z0-9_]+)"?\\s*(?:WITH GRANT OPTION)?$`,
+);
 
 // pg_dump schrijft deze nooit. Na een COMMIT zou een fout, ook een slot dat ontbreekt, niet meer alles terugdraaien.
 const TRANSACTIE = /^(?:BEGIN|START|COMMIT|END|ROLLBACK|ABORT|PREPARE\s+TRANSACTION)\b/i;
@@ -184,7 +186,7 @@ class Knipper {
  */
 function eisEigenGemeente(opdracht: string, gemeente: GemeenteId): void {
   const rol = ROL_VAN_GEMEENTE.exec(opdracht)?.[1];
-  if (rol !== undefined && rol !== `app_${gemeente}` && rol !== `kennisgever_${gemeente}`) {
+  if (rol !== undefined && !DATABASEROLLEN.some((r) => rol === `${r}_${gemeente}`)) {
     throw new HerstelGeweigerd(`de back-up is van een andere gemeente: een grant aan ${rol}`);
   }
 }

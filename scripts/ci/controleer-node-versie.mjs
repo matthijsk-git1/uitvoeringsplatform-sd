@@ -8,7 +8,8 @@
 // CONTROLE_VANDAAG (jjjj-mm-dd) zet de datum van vandaag vast (de test).
 //
 // [P] Een beveiligingsrelease geeft eerst 7 dagen een waarschuwing: zo lang heeft distroless om opnieuw te bouwen en
-// Dependabot om de digest bij te werken. Daarna faalt de controle, zoals Trivy op een HIGH met een fix.
+// Dependabot om de digest bij te werken. Daarna faalt de controle, zoals Trivy op een HIGH met een fix. Gemeten: distroless
+// had de laatste drie beveiligingsreleases van Node 24 binnen twee dagen (ADR-0022, aanvulling 2026-12-29).
 
 const RELEASES = 'https://nodejs.org/dist/index.json';
 const RUIMTE_DAGEN = 7;
@@ -76,7 +77,7 @@ for (const { naam, versie, delen } of images) {
   const tekst = `${naam}: Node ${versie} mist beveiligingsrelease ${oudste.versie} van ${oudste.datum}${meer}`;
   if (dagen > RUIMTE_DAGEN) {
     fout(
-      `${tekst} (${dagen} dagen geleden); werk de digest van distroless bij (Dependabot) of wacht er niet langer op`,
+      `${tekst} (${dagen} dagen geleden); merge de pull request van Dependabot voor distroless, of zet de digest van de tag nonroot met de hand in infra/images/Dockerfile`,
     );
   } else {
     console.log(`let op: ${tekst}; nog ${RUIMTE_DAGEN - dagen} dag(en) voor distroless en Dependabot, dan faalt dit`);

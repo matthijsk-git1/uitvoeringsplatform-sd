@@ -305,3 +305,15 @@ en krijgen hetzelfde doel.
 BH2 A zei: wie de rol `beheerder` heeft, heeft geen andere rol. Sinds ADR-0052, aanvulling 2026-12-29, deel 4, is daar één uitzondering op: de rol `goedkeurder` (R-079 van
 wmo-melding). Twee beheerders kunnen zo elkaars voorstellen beoordelen, en nooit het eigen. Met een rol van een medewerker of `inwoner` blijft een token met `beheerder` ongeldig, en
 met `goedkeurder` ook. Akkoord van Matthijs op 2026-12-29 op het plan voor stap 4.
+
+## Aanvulling 2026-12-29: beheer op rol en doel, zonder toewijzing (#416)
+
+- `.claude/rules/security.md` eist "rol en toewijzing en doel", en zonder toewijzing alleen waar een ADR dat besluit. Dit ADR besloot het met BH9 A, maar noemde het
+  niet als afwijking. Er verandert niets aan wie wat mag.
+- [F] De routes onder `/beheer/` toetsen de rol (`beheerder`, of `goedkeurder` bij het beoordelen van een voorstel) en het doel (`eisBeheerder` in `beheerhandeling.ts`). Een
+  toewijzing is er niet: beheer gaat over teams, medewerkers en de inrichting, en die wijst niemand toe. Het doel ligt vast per route, dus in de praktijk beslist de rol, zoals bij het
+  contactmoment (ADR-0032).
+- [F] De reikwijdte is de gemeente uit het token: een beheerder ziet en wijzigt alle teams van de eigen gemeente, en niets van een andere.
+- Wat ertegenover staat: de rol geeft geen toegang tot zaken, gaat niet samen met een rol van een medewerker (BH2), en elke wijziging staat met de beheerder in de geschiedenis en in
+  de audit.
+- [Q] Hoort een beheerder alleen bij bepaalde teams of afdelingen zodra een gemeente er meer heeft? Nu niet [P]; de vraag staat als BE-A7 in `docs/dreigingsmodel/beheer.md`.

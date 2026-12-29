@@ -88,6 +88,7 @@ export const GEEN_ZAAK = [
   'verdeelregel',
   'signaalgrens',
   'controle',
+  'voorstel',
   // De bedragen van Inkomen (migratie 0088): inrichting, niets van een inwoner.
   'parameter',
   'verdeelregel_wijk',

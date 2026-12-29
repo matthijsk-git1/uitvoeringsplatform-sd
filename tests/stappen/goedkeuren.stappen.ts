@@ -1,7 +1,7 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import { contain, Ensure, equals } from '@serenity-js/assertions';
 import { actorCalled } from '@serenity-js/core';
-import { RedenVanDeWeigering } from '../dsl/beheer.ts';
+import { RedenVanDeWeigering, ZorgDatHijBekendIs } from '../dsl/beheer.ts';
 import { MerkDeAudittrail, NieuweAuditregelsVan } from '../dsl/contactmoment.ts';
 import {
   DeRedenVanHetVoorstel,
@@ -31,8 +31,11 @@ const merkDeAudittrail = (wie: string) => {
   return actorCalled(TESTBEHEER).attemptsTo(MerkDeAudittrail((beheer) => beheer.gemeenteVan(wie)));
 };
 
-const stelVoor = (controle: Controlewoord) => (beheerder: string, overDagen: number) =>
-  actorCalled(beheerder).attemptsTo(StelVoorOmUitTeZetten(controle, overDagen));
+/** De goedkeurder ziet de beheerder op naam, dus die naam moet de gemeente kennen. */
+const stelVoor = (controle: Controlewoord) => async (beheerder: string, overDagen: number) => {
+  await actorCalled(TESTBEHEER).attemptsTo(ZorgDatHijBekendIs(beheerder));
+  await actorCalled(beheerder).attemptsTo(StelVoorOmUitTeZetten(controle, overDagen));
+};
 Given('{string} heeft voorgesteld om over {int} dagen te stoppen met de toets bij de Wmo', stelVoor('toets'));
 When('{string} voorstelt om over {int} dagen te stoppen met de toets bij de Wmo', stelVoor('toets'));
 Given(

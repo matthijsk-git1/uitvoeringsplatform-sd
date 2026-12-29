@@ -27,6 +27,7 @@ export type Gebruiker =
   | 'teamleider'
   | 'consulent en teamleider'
   | 'beheerder'
+  | 'goedkeurder'
   | 'jeugdconsulent'
   | 'jeugdteamleider'
   | 'jeugdbesluitvormer'
@@ -52,6 +53,8 @@ export const TESTGEBRUIKERS = {
   'consulent en teamleider': { naam: 'Hanna', gemeente: 'Heuvelstad', ookConsulent: true },
   // De testbeheerder van Vlietdorp, met alleen de rol beheerder (R-023, ADR-0035).
   beheerder: { naam: 'Bram', gemeente: 'Vlietdorp' },
+  // Beoordeelt wat Bram voorstelt (R-079, ADR-0052).
+  goedkeurder: { naam: 'Gijs', gemeente: 'Vlietdorp' },
   // De medewerkers van Jeugd in Vlietdorp, elk met alleen de eigen rol (R-041 van jeugd, ADR-0042).
   jeugdconsulent: { naam: 'Jasmijn', gemeente: 'Vlietdorp' },
   jeugdteamleider: { naam: 'Joost', gemeente: 'Vlietdorp' },

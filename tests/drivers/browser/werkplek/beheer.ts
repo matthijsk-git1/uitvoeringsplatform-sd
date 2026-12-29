@@ -32,6 +32,7 @@ const WEIGERINGEN: readonly (readonly [string, Beheerweigering])[] = [
   ['Dit team heeft geen teamleider,', 'team zonder teamleider'],
   ['Kies vandaag of een latere dag.', 'dag in het verleden'],
   ['Niet gevonden: het team of de medewerker bestaat niet (meer).', 'niet gevonden'],
+  ['Je deed dit voorstel zelf.', 'eigen voorstel'],
   ['Alleen een beheerder kan teams en medewerkers beheren.', 'geen beheerder'],
 ];
 

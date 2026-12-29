@@ -17,6 +17,8 @@ import {
   type Teamwijziging,
   type TeamVoorDeBeheerder,
   type Controlewoord,
+  type OpenVoorstel,
+  type VoorstelVoorDeBeheerder,
   type UitkomstBeheer,
   type Verdeelwoord,
   type Verdeling,
@@ -56,6 +58,7 @@ import {
   gemeenteVan,
   geplandeOndertekeningen,
   geplandeProducten,
+  gedaneVoorstellen,
   gewijzigdeControles,
   gewijzigdeSignaalgrenzen,
   nieuweAanbieders,
@@ -851,6 +854,55 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     return uitkomst;
   }
 
+  async stelUitzettenVoor(controle: Controlewoord, overDagen: number, waarom: string): Promise<UitkomstBeheer> {
+    const pad = `${CONTROLES}/${controle}/voorstellen`;
+    const { versie } = await this.#controle(controle);
+    const wens = { soort: 'uitzetten', ingangsdag: dagInNederland(overDagen), waarom, versie };
+    const uitkomst = await beheeruitkomst(await this.#vraag(pad, 'POST', wens), `POST ${pad}`);
+    if (uitkomst === 'gelukt')
+      gedaneVoorstellen.push({ gemeente: gemeenteVan(this.#consulent), controle, dag: wens.ingangsdag });
+    return uitkomst;
+  }
+
+  async laatsteVoorstel(controle: Controlewoord): Promise<VoorstelVoorDeBeheerder | null> {
+    const { voorstel } = await this.#controle(controle);
+    return voorstel && { status: voorstel.status, reden: voorstel.afgehandeld?.reden ?? null };
+  }
+
+  async trekVoorstelIn(controle: Controlewoord): Promise<UitkomstBeheer> {
+    const { voorstel } = await this.#controle(controle);
+    if (voorstel === null) throw new Error(`Geen voorstel voor ${controle}`);
+    const pad = `${VOORSTELLEN}/${voorstel.nummer}/intrekken`;
+    return beheeruitkomst(await this.#vraag(pad, 'POST', {}), `POST ${pad}`);
+  }
+
+  async #voorstelOpDeLijst(controle: Controlewoord): Promise<Voorstelregel | undefined> {
+    const antwoord = await this.#vraag(VOORSTELLEN);
+    if (antwoord.status !== 200) throw new Error(`GET ${VOORSTELLEN}: ${antwoord.status}`);
+    const { open } = (await antwoord.json()) as { open: Voorstelregel[] };
+    return open.find((v) => v.controle === controle);
+  }
+
+  async openVoorstel(controle: Controlewoord): Promise<OpenVoorstel | null> {
+    const voorstel = await this.#voorstelOpDeLijst(controle);
+    return voorstel ? { door: voorstel.door?.naam?.split(' ')[0] ?? '', waarom: voorstel.waarom } : null;
+  }
+
+  async #beoordeel(controle: Controlewoord, oordeel: string, lichaam: object): Promise<UitkomstBeheer> {
+    const voorstel = await this.#voorstelOpDeLijst(controle);
+    if (voorstel === undefined) throw new Error(`Er wacht geen voorstel voor ${controle}`);
+    const pad = `${VOORSTELLEN}/${voorstel.nummer}/${oordeel}`;
+    return beheeruitkomst(await this.#vraag(pad, 'POST', lichaam), `POST ${pad}`);
+  }
+
+  keurVoorstelGoed(controle: Controlewoord): Promise<UitkomstBeheer> {
+    return this.#beoordeel(controle, 'goedkeuren', {});
+  }
+
+  wijsVoorstelAf(controle: Controlewoord, reden: string): Promise<UitkomstBeheer> {
+    return this.#beoordeel(controle, 'afwijzen', { reden });
+  }
+
   async verdelingVanEigenTeam(team: string): Promise<Verdeelwoord> {
     const antwoord = await this.#vraag('/mijn-teams');
     if (antwoord.status !== 200) throw new Error(`GET /mijn-teams: ${antwoord.status}`);
@@ -1261,6 +1313,20 @@ interface Controlestand {
   aan: boolean;
   gepland: { ingangsdag: string; aan: boolean }[];
   versie: number;
+  voorstel: {
+    nummer: number;
+    status: VoorstelVoorDeBeheerder['status'];
+    afgehandeld: { reden: string | null } | null;
+  } | null;
+}
+
+const VOORSTELLEN = '/beheer/voorstellen';
+/** Wat deze driver leest van een voorstel op de lijst van de goedkeurder (`VOORSTELVELDEN` in apps/api/src/beheer/application/voorstelbeeld.ts). */
+interface Voorstelregel {
+  nummer: number;
+  controle: string;
+  waarom: string;
+  door: { naam: string | null } | null;
 }
 
 const AANBOD = '/beheer/inrichting/aanbod';
@@ -1285,6 +1351,7 @@ const BEHEERFOUTEN: readonly Beheerweigering[] = [
   'laatste teamleider',
   'team zonder teamleider',
   'dag in het verleden',
+  'eigen voorstel',
 ];
 
 /** 200 of 201 is gelukt; anders de weigering (R-023, BE-R2). */

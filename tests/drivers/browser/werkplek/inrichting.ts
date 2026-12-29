@@ -196,19 +196,22 @@ export const trekSignaalgrensVanHetOnderzoekIn: Handeling<'trekSignaalgrensVanHe
   return uitkomst(pagina, /gaat niet door\.$/);
 };
 
-const CONTROLETITEL: Record<Controlewoord, string> = {
+export const CONTROLETITEL: Record<Controlewoord, string> = {
   toets: 'Toets bij de Wmo',
   'alleen-voor-jezelf': 'Alleen voor jezelf melden',
 };
 
 /** Het scherm van de controles, via de link op de inrichting. */
-async function controlesscherm(ingelogd: IngelogdePagina): Promise<Page> {
+export async function controlesscherm(ingelogd: IngelogdePagina): Promise<Page> {
   const pagina = await ingelogd();
   await pagina.goto(werkplek('/beheer/inrichting'));
-  await pagina.getByRole('link', { name: 'Controles op een besluit bekijken of aanzetten' }).click();
+  await pagina.getByRole('link', { name: 'Controles op een besluit bekijken of wijzigen' }).click();
   await pagina.getByRole('region', { name: 'Laatste wijzigingen' }).waitFor();
   return pagina;
 }
+
+export const controlekaart = (pagina: Page, controle: Controlewoord): Locator =>
+  pagina.getByRole('region', { name: CONTROLETITEL[controle], exact: true });
 
 export const controleStaatAan: Handeling<'controleStaatAan'> = async (ingelogd, controle, overDagen) => {
   const pagina = await controlesscherm(ingelogd);
@@ -217,8 +220,7 @@ export const controleStaatAan: Handeling<'controleStaatAan'> = async (ingelogd, 
     const rij = await geplandOp(pagina, overDagen, `Gepland: ${titel}`);
     return rij === undefined ? null : (await rij.getByRole('cell').nth(1).innerText()).trim() === 'Aan';
   }
-  const tekst = await pagina
-    .getByRole('region', { name: titel })
+  const tekst = await controlekaart(pagina, controle)
     .getByText(/^Staat nu /)
     .innerText();
   return tekst.startsWith('Staat nu aan.');

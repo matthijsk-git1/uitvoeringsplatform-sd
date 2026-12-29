@@ -197,6 +197,7 @@ export type Beheerweigering =
   | 'team zonder teamleider'
   | 'dag in het verleden'
   | 'niet gevonden'
+  | 'eigen voorstel'
   | 'geen beheerder';
 
 export type UitkomstBeheer = 'gelukt' | { readonly geweigerd: Beheerweigering };
@@ -432,8 +433,20 @@ export interface BesluitVoorDeToets {
   readonly tekst: string;
 }
 
-/** De controles die een scenario aanzet (R-078). */
+/** De controles die een scenario aanzet (R-078) of voorstelt uit te zetten (R-079). */
 export type Controlewoord = 'toets' | 'alleen-voor-jezelf';
+
+/** Wat de beheerder over het laatste voorstel ziet; de reden alleen bij afwijzen (R-079). */
+export interface VoorstelVoorDeBeheerder {
+  readonly status: 'open' | 'goedgekeurd' | 'afgewezen' | 'ingetrokken';
+  readonly reden: string | null;
+}
+
+/** Een voorstel op de lijst van de goedkeurder: wie het doet (de voornaam) en waarom. */
+export interface OpenVoorstel {
+  readonly door: string;
+  readonly waarom: string;
+}
 
 export abstract class WerkMetHetPlatform extends Ability {
   /** Aanmelden, zoals de medewerker de werkplek opent (in de browser: inloggen; de werkvoorraad is het startscherm). */
@@ -557,6 +570,14 @@ export abstract class WerkMetHetPlatform extends Ability {
   /** Als beheerder: of deze controle nu (0 dagen) aan staat, of precies op die dag aan of uit gaat; anders null (R-078). */
   abstract controleStaatAan(controle: Controlewoord, overDagen: number): Promise<boolean | null>;
   abstract zetControleAan(controle: Controlewoord, overDagen: number): Promise<UitkomstBeheer>;
+  /** Als beheerder: voorstellen om deze controle over zoveel dagen uit te zetten (R-079). */
+  abstract stelUitzettenVoor(controle: Controlewoord, overDagen: number, waarom: string): Promise<UitkomstBeheer>;
+  abstract laatsteVoorstel(controle: Controlewoord): Promise<VoorstelVoorDeBeheerder | null>;
+  abstract trekVoorstelIn(controle: Controlewoord): Promise<UitkomstBeheer>;
+  /** Als goedkeurder: wat er over deze controle op een oordeel wacht, of null. */
+  abstract openVoorstel(controle: Controlewoord): Promise<OpenVoorstel | null>;
+  abstract keurVoorstelGoed(controle: Controlewoord): Promise<UitkomstBeheer>;
+  abstract wijsVoorstelAf(controle: Controlewoord, reden: string): Promise<UitkomstBeheer>;
   /** Als teamleider: hoe dit eigen team vandaag verdeelt. */
   abstract verdelingVanEigenTeam(team: string): Promise<Verdeelwoord>;
   /** Een team aanmaken; het ID maakt het systeem (BH1). Een lege naam is "zonder naam". */

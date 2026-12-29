@@ -193,6 +193,39 @@ describe('wijzigingen als teambeheer_<gemeente>, met de beheerder als actor', ()
     ]);
   });
 
+  it('de naam uit de inlog staat bij de wijziging, en de beheerder komt niet bij de medewerkers (migratie 0127)', async () => {
+    const sanne: Beheerder = { ...BRAM, id: id('u-sanne'), naam: 'Sanne Synthetisch' };
+    const team = await beheren().maakTeam(sanne, { naam: 'Team Naam' });
+    teams.push(team.id);
+    // Vijf keer tegelijk met een nieuwe naam: geen fout, en overal de naam van nu.
+    const anders = { ...sanne, naam: 'Sanne Voorbeeld' };
+    await Promise.all(
+      ['A', 'B', 'C', 'D', 'E'].map((l) => beheren().hernoemTeam(anders, team.id, { naam: `Team ${l}` })),
+    );
+
+    const { wijzigingen } = await beheren().team(sanne, team.id);
+    expect(wijzigingen.map((w) => w.door)).toEqual(Array(6).fill({ id: sanne.id, naam: 'Sanne Voorbeeld' }));
+    expect((await beheren().medewerkers(BRAM)).medewerkers.map((m) => m.id)).not.toContain(sanne.id);
+    expect(await hs.selectFrom('beheerdernaam').selectAll().where('id', '=', sanne.id).execute()).toEqual([]);
+    expect((await auditOver(vd, sanne.id))[0]).toEqual({
+      actor: sanne.id,
+      actortype: 'medewerker',
+      handeling: 'naam uit de inlog vastleggen',
+      objecttype: 'beheerdernaam',
+      doel: 'toegang inrichten',
+    });
+  });
+
+  it('zonder naam uit de inlog telt de naam die een beheerder bij de medewerkers invulde', async () => {
+    const noor: Beheerder = { ...BRAM, id: id('u-noor') };
+    const team = await beheren().maakTeam(noor, { naam: 'Team Naam' });
+    teams.push(team.id);
+    const naam = async () => (await beheren().team(BRAM, team.id)).wijzigingen[0]?.door?.naam;
+    expect(await naam()).toBeNull();
+    await beheren().voegMedewerkerToe(BRAM, { id: noor.id, naam: 'Noor Synthetisch' });
+    expect(await naam()).toBe('Noor Synthetisch');
+  });
+
   // Het tijdstip is dat van de transactie, dus alles wat de beheerrol in één keer wijzigt heeft hetzelfde.
   it('wijzigingen uit één transactie staan op volgorde: eerst het team, dan de leden op nummer (AUD-075)', async () => {
     const team = id('T-tegelijk');

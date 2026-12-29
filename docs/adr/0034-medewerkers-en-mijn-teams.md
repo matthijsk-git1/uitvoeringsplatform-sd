@@ -97,3 +97,39 @@ productkeuze. [F]
 - `GET /mijn-teams` geeft per team één veld meer: `andereTeams`, de andere teams van de Wmo met een teamleider, elk met `id` en `naam`. Daar kan een
   melding heen (ADR-0027, aanvulling 2026-12-25). `GET /jeugd/teams` geeft hetzelfde voor Jeugd.
 - Hun leden en hun werk staan er niet bij. De naam van een team is geen persoonsgegeven, dus er komt geen auditregel bij voor die teams.
+
+## Aanvulling (2026-12-29): de naam van een beheerder komt uit de inlog
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-29: "Ja, in een eigen lijst".
+
+Aanleiding:
+
+- [F] Bij de laatste wijzigingen van de inrichting staat het ID van het account als niemand de beheerder als medewerker toevoegde. Een beheerder zit in geen
+  enkel team (ADR-0035, BH2), dus dat is de gewone situatie.
+- [F] De naam zit al in het token: nagemeten op Keycloak 26.8.4 met de realm van Vlietdorp, voor een beheerder en een goedkeurder. Hij komt uit de
+  standaardscope `profile`. Aan Keycloak en de BFF verandert niets.
+
+Opties:
+
+1. De naam uit de inlog, in een eigen tabel. Geen verwarring met medewerkers; wel een tabel met namen erbij.
+2. De naam uit de inlog, in `medewerker`. Geen nieuwe tabel. Maar het beheeraccount is dan als teamlid te kiezen, onder dezelfde naam als het gewone account
+   van die persoon, en het staat er als "Nog nooit" ingelogd.
+3. De beheerder vult zelf zijn naam in. Geen wijziging aan de opslag, maar wie het overslaat, blijft een code.
+
+Besluit: optie 1. Voor een beheerder en een goedkeurder wijkt dit af van het besluit hierboven, dat namen niet uit het token haalt. De bezwaren van toen
+gelden hier niet: er is geen schrijfactie bij elk verzoek, de app-rol krijgt geen rechten, en niemand hoeft een beheerder te kiezen voordat hij inlogde.
+
+- **De tabel** `beheerdernaam` (`id`, `weergavenaam`; migratie 0127). Alleen `teambeheer_<gemeente>` leest, voegt toe en wijzigt de naam.
+- **Wanneer**: bij een wijziging of een poging daartoe, in dezelfde transactie, en alleen als de naam nieuw of anders is. Kijken bewaart niets [P].
+- **Welke naam telt**: die uit de inlog; daarna die uit `medewerker`; anders toont het scherm het ID [P].
+- **De tokencontrole** neemt de claim `name` alleen over bij de rol `beheerder` of `goedkeurder`. `GET /ik` geeft hem niet terug.
+- **De audit**: `naam uit de inlog vastleggen` op `beheerdernaam`, met het ID en zonder de naam, en met het doel van de wijziging.
+
+Gevolgen:
+
+- Positief: bij elke nieuwe wijziging staat een naam, en die volgt de inlogdienst. Een oudere wijziging krijgt de naam zodra die beheerder weer iets wijzigt.
+- Negatief: wie niets meer wijzigt, blijft een ID, tot een beheerder die naam bij de medewerkers invult.
+- Negatief: een inlogdienst zonder de claim `name` geeft nog steeds ID's. Bij het aansluiten van een andere inlogdienst hoort dat op de lijst.
+- Negatief: van een naam blijft alleen de laatste staan. Wie wat deed, volgt uit het ID in de geschiedenis en de audit.
+- [Q] Hoelang de naam blijft nadat iemand stopt als beheerder: archivaris en privacyfunctionaris, samen met BE-A2 en BE-A5 in `docs/dreigingsmodel/beheer.md`.
+- Omkeerbaarheid: hoog. Down haalt de tabel weg, en het scherm valt terug op de naam uit `medewerker` of het ID.

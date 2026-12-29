@@ -132,6 +132,25 @@ describe('TokenControle', () => {
     },
   );
 
+  // De naam bij een wijziging van de inrichting (R-023; ADR-0034, aanvulling 2026-12-29).
+  it.each([
+    [['beheerder'], undefined, 'Bram Synthetisch', { naam: 'Bram Synthetisch' }],
+    [['goedkeurder'], undefined, 'Gijs Synthetisch', { naam: 'Gijs Synthetisch' }],
+    [['beheerder'], undefined, undefined, {}],
+    [['beheerder'], undefined, { voor: 'Bram' }, {}],
+    [['consulent'], undefined, 'Fatima Synthetisch', {}],
+    [['inwoner'], TESTBSN_A, 'Kees Synthetisch', { bsn: TESTBSN_A }],
+  ])('neemt van %j de naam alleen over bij wie beheert of goedkeurt', async (rollen, bsn, naam, verwacht) => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen, bsn, naam });
+
+    expect(await controle.controleer(bearer(token))).toStrictEqual({
+      id: 'gebruiker-vlietdorp',
+      gemeente: 'vlietdorp',
+      rollen,
+      ...verwacht,
+    });
+  });
+
   // Toetser en besluitvormer zijn rollen per gemeente, los van het team; samen met teamleider of consulent mag
   // (besluit 5 en 7, PL5; ADR-0037, optie 3A).
   it.each([

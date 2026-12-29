@@ -993,7 +993,12 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     const antwoord = await this.#vraag(pad);
     if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
     const { wijzigingen } = (await antwoord.json()) as {
-      wijzigingen: { soort: string; door: { id: string } | null; lid: { id: string } | null; rol: string | null }[];
+      wijzigingen: {
+        soort: string;
+        door: { id: string; naam: string | null } | null;
+        lid: { id: string } | null;
+        rol: string | null;
+      }[];
     };
     const gemeente = gemeenteVan(this.#consulent);
     return Promise.all(
@@ -1002,6 +1007,7 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
         lid: lid && (await wieIs(lid.id, gemeente)),
         rol,
         door: door === null ? 'het beheer' : await wieIs(door.id, gemeente),
+        opNaam: typeof door?.naam === 'string',
       })),
     );
   }

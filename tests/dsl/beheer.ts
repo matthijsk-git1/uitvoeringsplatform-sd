@@ -167,12 +167,24 @@ export const LedenZoalsDeBeheerderZeZag = (team: string) =>
       .sort((a, b) => (a.wie ?? '').localeCompare(b.wie ?? ''));
   });
 
+const laatsteVan = (actor: Wie): Teamwijziging => {
+  const laatste = gelezen.get(actor.name)?.[0];
+  if (!laatste) throw new Error(`${actor.name} zag geen wijzigingen`);
+  return laatste;
+};
+
 /** De bovenste van de wijzigingen die de beheerder zag. */
 export const LaatsteWijziging = () =>
-  Question.about('de laatste wijziging van het team', (actor): Teamwijziging => {
-    const laatste = gelezen.get(actor.name)?.[0];
-    if (!laatste) throw new Error(`${actor.name} zag geen wijzigingen`);
-    return laatste;
+  Question.about('de laatste wijziging van het team', (actor): Omit<Teamwijziging, 'opNaam'> => {
+    const { wat, lid, rol, door } = laatsteVan(actor);
+    return { wat, lid, rol, door };
+  });
+
+/** Wie de bovenste wijziging deed, als er een naam bij staat; anders null. */
+export const NaamBijDeLaatsteWijziging = () =>
+  Question.about('de naam bij de laatste wijziging', (actor): string | null => {
+    const { door, opNaam } = laatsteVan(actor);
+    return opNaam ? door : null;
   });
 
 /** De consulenten op naam (voornaam, op volgorde) van een eigen team van de teamleider (ADR-0034). */

@@ -29,6 +29,7 @@ import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/sign
 import { regelversies, wijkteams } from '../../../wmo-melding/adapters/database/verdeelregel-lezen.js';
 import { aanbodopslag } from './aanbod-opslag.js';
 import { leesInrichting } from './inrichting-lezen.js';
+import { namenBijWijziging } from './naam-bij-wijziging.js';
 import { voorstelopslag } from './voorstel-opslag.js';
 
 // De opslag van het beheer (R-023, ADR-0035). `databases` verbindt als teambeheer_<gemeente> (migratie 0027,
@@ -163,7 +164,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     wijzigingen: async (team, hoogstens) => {
       const rijen = await trx
         .selectFrom('teamwijziging as w')
-        .leftJoin('medewerker as a', 'a.id', 'w.actor')
+        .leftJoin(namenBijWijziging(trx, 'a'), 'a.id', 'w.actor')
         .leftJoin('medewerker as m', 'm.id', 'w.medewerker')
         .select(['w.tijdstip', 'w.soort', 'w.actor', 'w.actortype', 'w.naam', 'w.naam_oud', 'w.medewerker', 'w.rol'])
         .select(['a.weergavenaam as naam_actor', 'm.weergavenaam as naam_lid'])
@@ -234,6 +235,18 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
         .where('id', '=', medewerker.id)
         .execute();
     },
+    beheerdernaam: async (id) => {
+      const rij = await trx.selectFrom('beheerdernaam').select('weergavenaam').where('id', '=', id).executeTakeFirst();
+      return rij?.weergavenaam ?? null;
+    },
+    // Twee eerste wijzigingen tegelijk van dezelfde beheerder: de tweede wacht op de eerste en schrijft dezelfde naam.
+    bewaarBeheerdernaam: async (id, weergavenaam) => {
+      await trx
+        .insertInto('beheerdernaam')
+        .values({ id, weergavenaam })
+        .onConflict((oc) => oc.column('id').doUpdateSet({ weergavenaam }))
+        .execute();
+    },
     vergrendelOndertekening: async (domein) => {
       await sql`select pg_advisory_xact_lock(hashtextextended(${`ondertekening:${domein}`}, 0))`.execute(trx);
     },
@@ -242,7 +255,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     ondertekeningswijzigingen: async (domein, hoogstens) => {
       const rijen = await trx
         .selectFrom('ondertekening_wijziging as w')
-        .leftJoin('medewerker as m', 'm.id', 'w.actor')
+        .leftJoin(namenBijWijziging(trx, 'm'), 'm.id', 'w.actor')
         .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.ingetrokken', 'w.geldt_van', 'w.functie'])
         .select(['w.mandaatbesluit', 'm.weergavenaam'])
         .where('w.domein', '=', domein)
@@ -272,7 +285,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     verdeelregelwijzigingen: async (team, hoogstens) => {
       const rijen = await trx
         .selectFrom('verdeelregel_wijziging as w')
-        .leftJoin('medewerker as m', 'm.id', 'w.actor')
+        .leftJoin(namenBijWijziging(trx, 'm'), 'm.id', 'w.actor')
         .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.soort', 'w.verdeling', 'w.geldt_van', 'w.ingetrokken'])
         .select('m.weergavenaam')
         .where('w.team', '=', team)
@@ -318,7 +331,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     signaalgrenswijzigingen: async (termijn, hoogstens) => {
       const rijen = await trx
         .selectFrom('signaalgrens_wijziging as w')
-        .leftJoin('medewerker as m', 'm.id', 'w.actor')
+        .leftJoin(namenBijWijziging(trx, 'm'), 'm.id', 'w.actor')
         .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.dagen', 'w.geldt_van', 'm.weergavenaam'])
         .where('w.termijn', '=', termijn)
         .orderBy('w.id', 'desc')
@@ -375,7 +388,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     wijkteamwijzigingen: async (hoogstens) => {
       const rijen = await trx
         .selectFrom('wijkteam_wijziging as w')
-        .leftJoin('medewerker as m', 'm.id', 'w.actor')
+        .leftJoin(namenBijWijziging(trx, 'm'), 'm.id', 'w.actor')
         .leftJoin('team as t', 't.id', 'w.team')
         .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.wijkcode', 'w.geldt_van', 'w.ingetrokken', 'w.team'])
         .select(['m.weergavenaam', 't.naam'])
@@ -403,9 +416,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     controlewijzigingen: async (controle, hoogstens) => {
       const rijen = await trx
         .selectFrom('controle_wijziging as w')
-        .leftJoin('medewerker as m', 'm.id', 'w.actor')
+        .leftJoin(namenBijWijziging(trx, 'm'), 'm.id', 'w.actor')
         .leftJoin('voorstel as v', 'v.id', 'w.voorstel')
-        .leftJoin('medewerker as n', 'n.id', 'v.actor')
+        .leftJoin(namenBijWijziging(trx, 'n'), 'n.id', 'v.actor')
         .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.aan', 'w.geldt_van', 'm.weergavenaam'])
         .select(['v.actor as voorgesteld_door', 'v.waarom', 'n.weergavenaam as naam_voorgesteld'])
         .where('w.controle', '=', controle)
@@ -440,9 +453,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     beleidswijzigingen: async (hoogstens) => {
       const rijen = await trx
         .selectFrom('beleid_wijziging as w')
-        .leftJoin('medewerker as m', 'm.id', 'w.actor')
+        .leftJoin(namenBijWijziging(trx, 'm'), 'm.id', 'w.actor')
         .leftJoin('voorstel as v', 'v.id', 'w.voorstel')
-        .leftJoin('medewerker as n', 'n.id', 'v.actor')
+        .leftJoin(namenBijWijziging(trx, 'n'), 'n.id', 'v.actor')
         .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.geldt_van', 'w.geldt_tot_en_met', 'w.bron'])
         .select(['m.weergavenaam', 'v.actor as voorgesteld_door', 'v.waarom', 'n.weergavenaam as naam_voorgesteld'])
         .orderBy('w.id', 'desc')

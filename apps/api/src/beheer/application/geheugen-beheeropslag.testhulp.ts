@@ -71,6 +71,8 @@ export interface Stand {
   ontvangend: Record<Domein, string | null>;
   leden: { team: string; medewerker: string; rol: RolInTeam }[];
   medewerkers: Pick<MedewerkerRij, 'id' | 'naam'>[];
+  /** Per ID de naam uit de inlog van wie beheert of goedkeurt (migratie 0127). */
+  beheerdernamen: Record<string, string>;
   /** De ID's van wie ooit inlogde (AUD-018). */
   ingelogd: string[];
   /** Per `team|medewerker` het aantal meldingen dat niet is afgerond. */
@@ -131,6 +133,7 @@ export const legeStand = (): Stand => ({
   ontvangend: { wmo: 'standaard', jeugd: null, inkomen: null },
   leden: [],
   medewerkers: [],
+  beheerdernamen: {},
   ingelogd: [],
   open: {},
   geschiedenis: [],
@@ -198,7 +201,9 @@ export class GeheugenBeheeropslag implements Beheertransacties {
     });
     const legVast = (team: string, soort: Vastgelegd['soort'], rest: Partial<Vastgelegd> = {}) =>
       void s.geschiedenis.push({ team, soort, tijdstip: this.nu(), actor, ...rest });
-    const wie = (id: string) => ({ id, naam: s.medewerkers.find((m) => m.id === id)?.naam ?? null });
+    const medewerkernaam = (id: string) => s.medewerkers.find((m) => m.id === id)?.naam ?? null;
+    /** Wie een wijziging deed: de naam uit de inlog gaat voor, zoals in `naam-bij-wijziging.ts`. */
+    const wie = (id: string) => ({ id, naam: s.beheerdernamen[id] ?? medewerkernaam(id) });
     const tekenOp = (domein: Domein, rij: Omit<Ondertekeningsrij, 'volgnummer'>) => {
       eis(`ondertekening:${domein}`);
       const volgnummer = s.ondertekeningen.length + 1;
@@ -252,7 +257,7 @@ export class GeheugenBeheeropslag implements Beheertransacties {
           .filter((l) => teams.includes(l.team))
           .map((l) => ({
             ...l,
-            naam: s.medewerkers.find((m) => m.id === l.medewerker)?.naam ?? null,
+            naam: medewerkernaam(l.medewerker),
             ingelogd: s.ingelogd.includes(l.medewerker),
           })),
       wijzigingen: async (team, hoogstens) =>
@@ -266,7 +271,7 @@ export class GeheugenBeheeropslag implements Beheertransacties {
             door: wie(g.actor),
             naam: g.naam ?? null,
             naamOud: g.naamOud ?? null,
-            lid: g.medewerker === undefined ? null : wie(g.medewerker),
+            lid: g.medewerker === undefined ? null : { id: g.medewerker, naam: medewerkernaam(g.medewerker) },
             rol: g.rol ?? null,
           })),
       medewerkers: async () => s.medewerkers.map(metInlog),
@@ -303,6 +308,8 @@ export class GeheugenBeheeropslag implements Beheertransacties {
         eis(`medewerker:${m.id}`);
         s.medewerkers = s.medewerkers.map((x) => (x.id === m.id ? { ...m } : x));
       },
+      beheerdernaam: async (id) => s.beheerdernamen[id] ?? null,
+      bewaarBeheerdernaam: async (id, naam) => void (s.beheerdernamen[id] = naam),
       vergrendelOndertekening: (domein) => vergrendel(`ondertekening:${domein}`),
       ondertekeningen: async (domein) => s.ondertekeningen.filter((o) => o.domein === domein),
       ondertekeningswijzigingen: async (domein, hoogstens) =>

@@ -17,6 +17,7 @@ import {
   MerkDeAudittrailBij,
   NaamVanHetTeam,
   type Merkplek,
+  NaamBijDeLaatsteWijziging,
   NaamVanDieMedewerker,
   NaamswijzigingenVanDieMedewerker,
   ProbeerEenTeamZonderNaamAanTeMaken,
@@ -295,6 +296,10 @@ Then(
     actorCalled(kijker).attemptsTo(
       Ensure.that(LaatsteWijziging(), equals({ wat: 'lidmaatschap beëindigd' as const, lid, rol, door })),
     ),
+);
+
+Then('ziet {string} bij de laatste wijziging de naam van {string}', (kijker: string, door: string) =>
+  actorCalled(kijker).attemptsTo(Ensure.that(NaamBijDeLaatsteWijziging(), equals(door))),
 );
 
 // --- De audittrail (R-005, BH6) ---

@@ -100,6 +100,14 @@ Functionaliteit: Teams en medewerkers beheren
     Dan ziet "Bram" als laatste wijziging dat "Bram" het lidmaatschap van "Daan" als consulent heeft beëindigd
     En staat in de audittrail van gemeente "Vlietdorp" dat "Bram" de geschiedenis van team "Team Noord" heeft geraadpleegd, met doel "toegang inrichten" en tijdstip
 
+  # R-023 (2026-12-29): bij een wijziging staat de naam uit de inlog van de beheerder, ook als niemand hem als medewerker
+  # toevoegde. GC-291 toetst ook een nieuwe naam en een inlogdienst zonder naam. API en browser.
+  Scenario: Een beheerder die in geen team zit, staat met zijn naam bij een wijziging
+    Gegeven "Daan" is consulent in "Team Noord"
+    En "Bram" het lidmaatschap van "Daan" als consulent in "Team Noord" beëindigt
+    Als "Bram" de laatste wijzigingen van "Team Noord" bekijkt
+    Dan ziet "Bram" bij de laatste wijziging de naam van "Bram"
+
   # R-023, BH8 A: niet met meldingen in dat team die niet zijn afgerond; eerst overdragen (R-010). Een afgeronde melding
   # telt niet. De weigering noemt geen melding (BE-I1 in beheer.md). [Q] Geen golden case. Voorstel: API en browser.
   Scenario: Een consulent met open werk in het team blijft lid

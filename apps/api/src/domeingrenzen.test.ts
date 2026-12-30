@@ -4,6 +4,7 @@ import { DOMEINEN, type Domein } from './autorisatie/domain/doelomschrijving.js'
 import { DOELEN_PER_ROL, ROLLEN } from './autorisatie/domain/rol-doel.js';
 import { TEAMROLLEN_PER_DOMEIN } from './autorisatie/domain/teamrollen.js';
 import { type Bestand, doelVan, lees, verwijzingen } from './testhulp/grenzen.testhulp.js';
+import { WMO_TABELLEN } from './testhulp/wmo-tabellen.testhulp.js';
 
 // De grens tussen de domeinen (ADR-0042, optie 1A; dreigingsmodel `jeugd.md` JG-I6): code van het ene domein importeert
 // niets van het andere en noemt geen tabel van het andere. Beide kanten. Een gedeelde module kent geen enkel domein: een domein
@@ -128,46 +129,8 @@ const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
     'gevonden_betaling',
     'gevonden_betaling_uitkomst',
   ],
-  wmo: [
-    'melding',
-    'betrokkenheid',
-    'taak',
-    'verslag',
-    'verdeelregel',
-    'verdeelregel_wijk',
-    'verdeelregel_wijziging',
-    'onverdeelde_melding',
-    'toewijzing',
-    'signaal',
-    'verslagconcept',
-    'conceptonderwerp',
-    'verslagversie',
-    'versieonderwerp',
-    'reactie',
-    'correctieverzoek',
-    'correctieafhandeling',
-    'taakafhandeling',
-    'document',
-    'documentvrijgave',
-    'contactmoment',
-    'contactmomentmelding',
-    'bericht',
-    'kennisgevingverzending',
-    'voorziening',
-    'aanvraag',
-    'aanvraagintrekking',
-    'conceptbeschikking',
-    'aanbieding',
-    'toets',
-    'beschikking',
-    'beschikking_verzending',
-    'voorziening_product',
-    'toewijzing_aanbieder',
-    'uitgaand_bericht',
-    'verzendpoging',
-    'retourbericht',
-    'nagebootste_keten_aanwijzing',
-  ],
+  // Wie van de twee modules welke tabel bezit, en wat ze van elkaar mogen lezen: `wmo-aanvraag/grenzen.test.ts`.
+  wmo: Object.values(WMO_TABELLEN).flat(),
   jeugd: [
     'jeugdaanvraag',
     'jeugdintrekking',

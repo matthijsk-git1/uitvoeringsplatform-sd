@@ -108,7 +108,11 @@ export const overzichtVan = <S extends string, W extends string>(
       wachtOp,
       peildatum,
     );
-    const aanwezig = new Set(plekken.map((p) => p.stap));
+    // Ook een stap waar nu niets ligt maar die een duur heeft: de dagen tellen mee in het geheel.
+    const aanwezig = new Set([
+      ...plekken.map((p) => p.stap),
+      ...[...duurden].flatMap(([stap, duur]) => (duur === null ? [] : [stap])),
+    ]);
     return {
       id,
       naam,

@@ -35,6 +35,19 @@ describe('dagenPerStap', () => {
       ['b', 1],
     ]);
   });
+
+  it('wat er na het einde gebeurde, telt niet mee', () => {
+    const verloop = [
+      { stap: 'a', sinds: d('2027-03-01') },
+      { stap: 'b', sinds: d('2027-03-15') },
+      { stap: 'b', sinds: d('2027-03-30') },
+      { stap: 'a', sinds: d('2027-04-02') },
+    ] as const;
+    expect([...dagenPerStap(verloop, d('2027-03-20'))]).toEqual([
+      ['a', 14],
+      ['b', 5],
+    ]);
+  });
 });
 
 describe('duurVan', () => {

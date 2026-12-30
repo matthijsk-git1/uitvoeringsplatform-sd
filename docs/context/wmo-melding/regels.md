@@ -1595,7 +1595,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     peildatum (GC-301).
   - **Een zaak is klaar** op de dag waarop haar besluit bekend werd: in het portaal meteen, per post op de dag van verzending (R-031 van wmo-aanvraag). Zaken zonder besluit
     tellen niet mee, ook geen ingetrokken aanvragen.
-  - Een stap loopt tot de dag waarop de volgende begint. **Kwam een stap terug, dan tellen de rondes bij elkaar op** (GC-298, GC-299).
+  - Een stap loopt tot de dag waarop de volgende begint. **Kwam een stap terug, dan tellen de rondes bij elkaar op** (GC-298, GC-299). Gaat een zaak na de bekendmaking naar een andere
+    consulent of een ander team, dan verandert dat de dagen niet.
+  - Toetst de gemeente niet meer, dan blijft de stap Toetsen staan zolang er een duur voor is.
   - Per stap staat er hoelang ze meestal duurde: de middelste zaak van kort naar lang. Daarnaast binnen hoeveel dagen negen van de tien zaken klaar waren (GC-301).
   - Bovenaan staat hetzelfde voor de hele doorlooptijd, van de ontvangst tot de bekendmaking, gesplitst in de tijd bij de gemeente en de tijd bij de inwoner.
   - **Bij minder dan vijf zaken staat er geen getal**, ook niet hoeveel het er waren.

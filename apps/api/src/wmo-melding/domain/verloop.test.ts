@@ -79,6 +79,14 @@ describe('trajectTotBesluit (R-086)', () => {
     expect(dagen(zaak)).toEqual({ toewijzen: 2, onderzoek: 35, voorbereiden: 10, vaststellen: 6 });
   });
 
+  it('een andere consulent of een ander team na de bekendmaking telt niet mee', () => {
+    const later = [
+      { op: d('2027-05-03'), metConsulent: false },
+      { op: d('2027-05-10'), metConsulent: true },
+    ];
+    expect(dagen({ ...gewoon, wissels: [...gewoon.wissels, ...later] })).toEqual(dagen(gewoon));
+  });
+
   it('een nieuwe versie van het verslag verandert het wachten op de aanvraag niet', () => {
     expect(dagen({ ...gewoon, verslagen: [d('2027-03-01'), d('2027-03-05')] }).aanvraag).toBe(9);
   });

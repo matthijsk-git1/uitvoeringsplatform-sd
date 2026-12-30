@@ -18,16 +18,28 @@ export interface AfgerondeAanvraag {
   readonly bekendOp: Kalenderdatum;
 }
 
+/**
+ * Legt het wachten op stukken over het voorbereiden. De consulent kan om stukken vragen na het terugsturen, en een besluit aanbieden terwijl de vraag nog
+ * loopt. Een aangeboden besluit ligt bij de besluitvormer, ook als de vraag dan nog loopt: zo telt de stand van nu ook. `verloop` staat op volgorde van tijd.
+ */
+function metStukken(
+  verloop: readonly Begin<Inkomensstap>[],
+  stukken: AfgerondeAanvraag['stukken'],
+): Begin<Inkomensstap>[] {
+  if (stukken === null) return [...verloop];
+  const { gevraagdOp, einde } = stukken;
+  const dagen = [...new Set([...verloop.map((b) => b.sinds), gevraagdOp, einde])].sort();
+  return dagen.map((sinds) => {
+    const stap = verloop.findLast((b) => b.sinds <= sinds)?.stap ?? 'voorbereiden';
+    const wacht = stap === 'voorbereiden' && gevraagdOp <= sinds && sinds < einde;
+    return { stap: wacht ? 'stukken' : stap, sinds };
+  });
+}
+
 /** Van de ontvangst tot het besluit bekend was. */
 export function trajectTotBesluit(zaak: AfgerondeAanvraag): Traject<Inkomensstap> {
   const verloop: Begin<Inkomensstap>[] = [
     { stap: 'voorbereiden', sinds: zaak.ontvangenOp },
-    ...(zaak.stukken === null
-      ? []
-      : ([
-          { stap: 'stukken', sinds: zaak.stukken.gevraagdOp },
-          { stap: 'voorbereiden', sinds: zaak.stukken.einde },
-        ] as const)),
     ...naAanbieden<Inkomensstap>(
       zaak.aanbiedingen.map((a) => ({ ...a, daarna: [{ stap: 'vaststellen', sinds: a.op }] })),
       'voorbereiden',
@@ -35,7 +47,8 @@ export function trajectTotBesluit(zaak: AfgerondeAanvraag): Traject<Inkomensstap
     ...(zaak.bekendOp > zaak.vastgesteldOp ? [{ stap: 'versturen', sinds: zaak.vastgesteldOp } as const] : []),
   ];
   const wissels = zaak.eersteConsulentOp === null ? [] : [{ op: zaak.eersteConsulentOp, metConsulent: true }];
-  return { klaarOp: zaak.bekendOp, dagen: dagenPerStap(metWissels(verloop, wissels, 'toewijzen'), zaak.bekendOp) };
+  const metAlles = metWissels(metStukken(verloop, zaak.stukken), wissels, 'toewijzen');
+  return { klaarOp: zaak.bekendOp, dagen: dagenPerStap(metAlles, zaak.bekendOp) };
 }
 
 /** Van de bekendmaking tot de betaling was uitgevoerd, ook als die eerst werd geweigerd. */

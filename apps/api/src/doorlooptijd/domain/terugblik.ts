@@ -10,14 +10,15 @@ export const MINSTE_AANTAL = 5;
 
 /**
  * De dagen per stap van een zaak die op `tot` klaar was. Het verloop staat op volgorde van tijd. Kwam een zaak vaker in dezelfde stap, dan tellen de
- * rondes bij elkaar op.
+ * rondes bij elkaar op. Wat er na `tot` nog gebeurde, zoals een ander team, hoort er niet meer bij.
  */
 export function dagenPerStap<S extends string>(verloop: readonly Begin<S>[], tot: Kalenderdatum): Map<S, number> {
   const uit = new Map<S, number>();
   let begin = verloop[0]?.sinds ?? tot;
-  verloop.forEach(({ stap }, i) => {
+  const totEinde = verloop.filter(({ sinds }, i) => i === 0 || sinds <= tot);
+  totEinde.forEach(({ stap }, i) => {
     // Nooit terug in de tijd: een dag die later is vastgelegd dan hij gold, telt niet dubbel.
-    const einde = laatsteDag(begin, verloop[i + 1]?.sinds ?? tot);
+    const einde = laatsteDag(begin, totEinde[i + 1]?.sinds ?? tot);
     uit.set(stap, (uit.get(stap) ?? 0) + dagenTussen(begin, einde));
     begin = einde;
   });

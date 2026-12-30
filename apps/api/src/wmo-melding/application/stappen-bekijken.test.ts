@@ -171,6 +171,23 @@ describe('waar ligt het werk (R-083)', () => {
     expect(teWeinig.duurde.get('voorbereiden')).toBeNull();
   });
 
+  it('toetst de gemeente niet meer, dan blijft de stap staan zolang de terugblik er een duur voor heeft', async () => {
+    const getoetst = (dag: string) => ({
+      ...klaarNa('noord', '2027-03-20'),
+      aanbiedingen: [{ op: d('2027-03-10'), toetsen: true, toets: { op: d(dag), goedgekeurd: true } }],
+    });
+    const besluiten = ['2027-03-11', '2027-03-12', '2027-03-13', '2027-03-14', '2027-03-15'].map(getoetst);
+    const toetsen = async (afgerond: AfgerondeZaken) => {
+      const { bekijken } = opzet(ZAKEN, { toetst: false, afgerond });
+      return (await bekijken.overzicht(tara)).teams[0]?.stappen.find((s) => s.stap === 'toetsen');
+    };
+    expect(await toetsen({ besluiten, antwoorden: [] })).toMatchObject({
+      aantal: 0,
+      duurde: { aantal: 5, meestal: 3, negenVanTien: 5 },
+    });
+    expect(await toetsen({ besluiten: besluiten.slice(1), antwoorden: [] })).toBeUndefined();
+  });
+
   it('de aantallen: één auditregel per team; een stap: één per getoonde zaak, en geen bij een lege stap', async () => {
     const { bekijken, audit } = opzet();
     await bekijken.overzicht(tara);

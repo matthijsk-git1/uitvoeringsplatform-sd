@@ -504,6 +504,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De aantallen geven één auditregel `stappen raadplegen` per team, een geopende stap één auditregel `raadplegen` per getoonde aanvraag.
   - Hoelang de stappen duurden in de laatste drie maanden, telt zoals bij de Wmo (R-086 van wmo-melding; V-I38). Alleen toekenningen en afwijzingen tellen mee: een aanvraag die niet
     in behandeling is genomen, kan na zes weken al vernietigd zijn (R-071), en dan klopt een terugblik van drie maanden niet. "Stukken aanleveren" is de tijd bij de inwoner.
+    Ligt er intussen een aangeboden besluit, dan telt die tijd als vaststellen, net als in de stand van nu.
     Betalen telt vanaf de bekendmaking tot de betaling is uitgevoerd, en niet in de hele doorlooptijd. Kwam het geld terug, dan telt die betaling niet mee.
 - Gevolgen om te kennen:
   - De dagen zeggen niet of er iemand aan de zaak werkt.

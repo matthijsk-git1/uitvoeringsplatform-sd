@@ -8,9 +8,8 @@
 # Het gezag is een testgegeven: de nagebootste gezagsbron zegt per scenario wat het scenario noemt (ADR-0043). Er gaat
 #   niets echt naar buiten: ook de keten is nagebootst (ADR-0044).
 # Een aanvraag toewijzen aan Jasmijn is een testgegeven; toewijzen en herverdelen zelf toetst het laatste scenario.
-# Via de browser (ADR-0006): "Een ouder met gezag vraagt jeugdhulp aan", "Een ouder zonder gezag ziet niets", "Het gezag
-#   eindigt terwijl de ouder is ingelogd", "Een toekenning van jeugdhulp vaststellen en bekendmaken" en
-#   "Het jeugddossier sluiten". De andere alleen via de API; de redenen per scenario staan in tests/scenarios.ts.
+# Via de browser (ADR-0006, aanvulling 2026-12-30): elke handeling met een scherm in minstens één scenario. Welke scenario's alleen via de API
+#   lopen, met de reden, staat in tests/scenarios.ts.
 # De testgebruikers zijn gedeeld (LES-0011): elk scenario toetst alleen bij zijn eigen aanvraag.
 # Gewijzigd ten opzichte van het concept van 2026-12-22 (stap J1):
 # - De verzonnen namen zijn testinwoners geworden.

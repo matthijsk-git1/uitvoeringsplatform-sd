@@ -16,6 +16,8 @@ paths:
 - Geselecteerde kernhandelingen moeten via de browser- en de API-driver werken.
   Heeft de API-driver meerdere aanroepen of rekenwerk nodig voor wat de werkplek in een
   klik doet, dan zit er logica in de frontend: maak er een use case in de backend van.
+- Heeft een handeling een scherm, dan loopt minstens één scenario met die handeling via de browser (ADR-0006, aanvulling 2026-12-30). Een scenario
+  in `ALLEEN_VIA_DE_API` krijgt een reden die klopt: het loopt al (noem waar), het scherm biedt het niet aan, of er is geen scherm.
 - Browserdrivers lokaliseren op rol en toegankelijke naam. Test-id's alleen als laatste
   redmiddel.
 - Een browserdriver wacht op iets dat er tijdens het laden niet kan staan. Toont het scherm de tekst van "niets gevonden"

@@ -10,7 +10,12 @@ import {
 } from '../../dsl/poorten-jeugd.ts';
 import { gebruikerId } from '../api/aanmelden.ts';
 import { gebruikersnaam, gemeentecode, gemeenteVan, legVast } from '../context.ts';
-import { alsBeheerder, medewerkerId, stelJeugdteamInAlsTestgegeven } from './testgegevens-via-de-database.ts';
+import {
+  alsBeheerder,
+  geefMedewerkerEenNaamAlsTestgegeven,
+  medewerkerId,
+  stelJeugdteamInAlsTestgegeven,
+} from './testgegevens-via-de-database.ts';
 
 // Testgegevens van Jeugd (ADR-0016; jeugdhulp-aanvragen.feature), als beheerrol, zoals de testgegevens van de Wmo. Wat een
 // scenario verandert aan iets dat alle scenario's delen (wat de gezagsbron zegt, een geboortedatum, de laatste dag van een product, de
@@ -42,6 +47,8 @@ const geefLaatsteDag = (gemeente: string, van: { voorziening: string; aanbieder:
 
 async function lidVanHetJeugdteam(gemeente: string, naam: string, rol: 'jeugdteamleider' | 'jeugdconsulent') {
   legVast(naam, gemeente);
+  // De teamleider kiest een consulent op naam.
+  await geefMedewerkerEenNaamAlsTestgegeven(naam, `${naam} Synthetisch`);
   const medewerker = await medewerkerId(naam);
   // Wie al lid is (`pnpm lokaal`), blijft het ook na het scenario.
   const nieuw = await alsBeheerder(gemeente)

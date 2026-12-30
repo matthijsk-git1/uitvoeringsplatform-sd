@@ -1,9 +1,13 @@
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import type {
+  AndereOuderUitkomst,
   Geweigerd,
   JeugdaanvraagBevestigd,
   JeugdbesluitVoorDeOuder,
   JeugddossierVoorDeConsulent,
+  JeugdhulpAfronding,
+  JeugdintrekkingVoorDeOuder,
+  JeugdzaakVoorDeConsulent,
 } from '../../dsl/poorten-jeugd.ts';
 import { TEKSTEN } from '../../dsl/poorten-jeugd.ts';
 import { VraagJeugdhulpInHetPortaalViaDeApi, WerkMetJeugdViaDeApi } from '../api/jeugd-via-de-api.ts';
@@ -12,11 +16,41 @@ import { pad, sessieVan, waardeBij } from './sessie.ts';
 import { logIn, logInInHetPortaal } from './werk-via-de-browser.ts';
 import { nummerOpHetScherm } from './werkplek/browser.ts';
 
-// Browserdriver van Jeugd (ADR-0006). Wat de vijf scenario's via de browser toetsen, gaat over het scherm: aanvragen, de
-// eigen aanvraag en het besluit lezen, vaststellen en het dossier sluiten. Wat een scenario alleen klaarzet (de beoordeling,
-// het concept, aanbieden), gaat met dezelfde verzoeken als in de API-driver, maar door de BFF heen en met de sessie van
-// de ingelogde browser: zo werkt het ook tegen het cluster, waar de API niet van buiten te bereiken is. De schermen
-// daarvoor toetsen axe (`tests/toegankelijkheid/werkplek/70-jeugd.ts`), de componenttests en het schermenboek.
+// Browserdriver van Jeugd (ADR-0006). Elke handeling met een scherm waar een scenario over gaat, loopt hier over dat scherm
+// (ADR-0006, aanvulling 2026-12-30): in het portaal aanvragen, alsnog instemmen en lezen wat er bij de eigen aanvraag en in de berichten staat; in
+// de werkplek de andere ouder vastleggen, vaststellen, terugsturen, per post versturen, intrekken, de toewijzing opnieuw versturen of zelf
+// afronden, herverdelen en het dossier sluiten. Wat een scenario alleen klaarzet (oppakken, de beoordeling, het concept, aanbieden), gaat met
+// dezelfde verzoeken als in de API-driver, maar door de BFF heen en met de sessie van de ingelogde browser: zo werkt het ook tegen het
+// cluster, waar de API niet van buiten te bereiken is. De schermen daarvoor toetsen axe (`tests/toegankelijkheid/werkplek/70-jeugd.ts`), de
+// componenttests en het schermenboek.
+
+/** De waarde bij een term die er niet altijd staat. */
+async function waardeAlsErStaat(binnen: Page | Locator, term: string): Promise<string | null> {
+  const aantal = await binnen
+    .getByRole('term')
+    .filter({ hasText: new RegExp(`^${term}$`) })
+    .count();
+  return aantal === 0 ? null : waardeBij(binnen, term);
+}
+const datumAlsErStaat = async (binnen: Page | Locator, term: string): Promise<string | null> => {
+  const waarde = await waardeAlsErStaat(binnen, term);
+  return waarde === null ? null : kalenderdatum(waarde);
+};
+
+const metHoofdletter = (tekst: string): string => tekst.charAt(0).toUpperCase() + tekst.slice(1);
+const metKleineLetter = (tekst: string): string => tekst.charAt(0).toLowerCase() + tekst.slice(1);
+
+/** Wat er in het blok "Eerst nodig" kan staan zonder dat het een taak is. */
+const GEEN_TAAK = ['woonplaats van het kind', 'gezag in onderzoek', 'ouder geblokkeerd', 'kind wordt twaalf'];
+/** De taken die op het scherm anders heten dan in de specificatie. Een andere naam blijft zoals hij er staat. */
+const TAKEN: Readonly<Record<string, string>> = {
+  'toewijzing wacht op het gezag': 'toewijzing: gezagsdrager veranderd',
+};
+
+/** De reden van een weigering zoals de specificatie haar noemt. Een andere zin blijft zoals hij er staat. */
+const REDENEN: Readonly<Record<string, string>> = {
+  'De andere ouder met gezag heeft bezwaar.': 'bezwaar van de andere ouder',
+};
 
 export class VraagJeugdhulpInHetPortaalViaDeBrowser extends VraagJeugdhulpInHetPortaalViaDeApi {
   readonly #sessie: ReturnType<typeof sessieVan>;
@@ -87,8 +121,7 @@ export class VraagJeugdhulpInHetPortaalViaDeBrowser extends VraagJeugdhulpInHetP
   }
 
   override async besluitBij(aanvraag: string): Promise<JeugdbesluitVoorDeOuder | null> {
-    const pagina = await this.#open(pad('/jeugd/aanvragen', aanvraag));
-    await pagina.getByRole('heading', { level: 1, name: /^Jeugdhulp voor/ }).waitFor();
+    const pagina = await this.#aanvraag(aanvraag);
     const link = pagina.getByRole('link', { name: 'Lees het besluit' });
     if ((await link.count()) === 0) return null;
     await link.click();
@@ -100,6 +133,63 @@ export class VraagJeugdhulpInHetPortaalViaDeBrowser extends VraagJeugdhulpInHetP
       bezwaarTot: kalenderdatum(bezwaar.replace(/^Bezwaar maken kan tot en met /, '').replace(/\.$/, '')),
     };
   }
+
+  /** De eigen aanvraag, als het portaal haar toont. */
+  async #aanvraag(aanvraag: string): Promise<Page> {
+    const pagina = await this.#open(pad('/jeugd/aanvragen', aanvraag));
+    await pagina.getByRole('heading', { level: 1, name: /^Jeugdhulp voor/ }).waitFor();
+    return pagina;
+  }
+
+  override async stemAlsnogIn(aanvraag: string): Promise<void> {
+    const pagina = await this.#aanvraag(aanvraag);
+    await pagina.getByRole('button', { name: 'Ik wil berichten in dit portaal krijgen', exact: true }).click();
+    await pagina
+      .getByRole('status')
+      .getByText(/^Uw keuze is opgeslagen\./)
+      .waitFor();
+  }
+
+  override async besluitVerstuurdOp(aanvraag: string): Promise<string | null> {
+    return datumAlsErStaat(await this.#aanvraag(aanvraag), 'Per post verstuurd op');
+  }
+
+  override async ingetrokkenOp(aanvraag: string): Promise<string | null> {
+    return datumAlsErStaat(await this.#aanvraag(aanvraag), 'Ingetrokken op');
+  }
+
+  override async intrekkingBij(aanvraag: string): Promise<JeugdintrekkingVoorDeOuder | null> {
+    const pagina = await this.#aanvraag(aanvraag);
+    const link = pagina.getByRole('link', { name: 'Lees de bevestiging' });
+    if ((await link.count()) === 0) return null;
+    await link.click();
+    await pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag voor jeugdhulp is ingetrokken' }).waitFor();
+    return {
+      kind: await waardeBij(pagina, 'Voor'),
+      ingetrokkenOp: kalenderdatum(await waardeBij(pagina, 'Ingetrokken op')),
+    };
+  }
+}
+
+/** De stand van de toewijzing, van de zin op het scherm. Een andere zin blijft zoals hij er staat. */
+const STANDEN: Readonly<Record<string, string>> = {
+  'De aanbieder heeft de toewijzing geaccepteerd.': 'geaccepteerd',
+  'Het bericht is ingetrokken en gaat niet meer naar de aanbieder.': 'ingetrokken',
+};
+
+/** Hoe het met de hulp verder ging, uit de kaart met de toewijzing; de nieuwste eerst. */
+async function afrondingenOp(kaart: Locator): Promise<JeugdhulpAfronding[]> {
+  const bij = (term: string) =>
+    kaart
+      .getByRole('term')
+      .filter({ hasText: new RegExp(`^${term}$`) })
+      .locator('xpath=following-sibling::dd[1]')
+      .allInnerTexts();
+  const toelichtingen = await bij('Toelichting');
+  return (await bij('Hoe het verder ging')).map((tekst, i) => ({
+    uitkomst: metKleineLetter(tekst.trim().replace(/, vastgelegd op .+$/, '')),
+    toelichting: toelichtingen[i]?.trim() ?? '',
+  }));
 }
 
 export class WerkMetJeugdViaDeBrowser extends WerkMetJeugdViaDeApi {
@@ -125,18 +215,164 @@ export class WerkMetJeugdViaDeBrowser extends WerkMetJeugdViaDeApi {
     return { pagina, kaart };
   }
 
-  /** Van de lijst met besluiten naar het besluit, en dan pas vaststellen. */
-  override async stelVast(aanvraag: string): Promise<{ readonly bezwaarTot: string } | Geweigerd> {
+  /** Wacht tot het scherm van de aanvraag zegt dat de handeling klaar is. */
+  async #klaar(pagina: Page, bevestiging: RegExp): Promise<void> {
+    await pagina.getByRole('status').getByText(bevestiging).waitFor();
+  }
+
+  /** De taken uit het blok "Eerst nodig", en wat er bij de toewijzing staat. */
+  override async zaak(aanvraag: string): Promise<JeugdzaakVoorDeConsulent> {
+    const { pagina } = await this.#overzicht(aanvraag);
+    const punten = await pagina
+      .getByRole('region', { name: 'Eerst nodig', exact: true })
+      .getByRole('listitem')
+      .allInnerTexts();
+    const taken = punten.flatMap((punt) => {
+      const naam = /^[^:]+: ([^.]+)\./.exec(punt.trim())?.[1] ?? punt;
+      // Is er nog niets vastgelegd, dan staat de andere ouder er zonder dat er een taak is (R-040).
+      const nietVastgelegd = naam === 'andere ouder' && punt.includes('Er is nog niets vastgelegd');
+      return GEEN_TAAK.includes(naam) || nietVastgelegd ? [] : [TAKEN[naam] ?? naam];
+    });
+    const kaart = pagina.getByRole('region', { name: 'Toewijzing aan de aanbieder', exact: true });
+    if ((await kaart.count()) === 0) return { taken, toewijzing: null, afrondingen: [] };
+    const stand = (await kaart.getByRole('paragraph').first().innerText()).trim();
+    return { taken, toewijzing: STANDEN[stand] ?? stand, afrondingen: await afrondingenOp(kaart) };
+  }
+
+  override async legUitkomstAndereOuderVast(
+    aanvraag: string,
+    uitkomst: AndereOuderUitkomst,
+    dag: string,
+  ): Promise<void> {
+    const { pagina } = await this.#overzicht(aanvraag);
+    await pagina.getByRole('button', { name: 'Uitkomst over de andere ouder vastleggen', exact: true }).click();
+    const formulier = pagina.getByRole('form', { name: 'Uitkomst over de andere ouder', exact: true });
+    await formulier.getByRole('radio', { name: metHoofdletter(uitkomst), exact: true }).check();
+    await formulier.getByLabel('Dag van het contact', { exact: true }).fill(dag);
+    await formulier.getByRole('radio', { name: 'Telefoon', exact: true }).check();
+    await formulier.getByRole('button', { name: 'Vastleggen', exact: true }).click();
+    await this.#klaar(pagina, /^De uitkomst over de andere ouder is vastgelegd\./);
+  }
+
+  /** Van de lijst met besluiten naar het besluit. */
+  async #besluitTerVaststelling(aanvraag: string): Promise<Page> {
     const pagina = await this.#open('/jeugd/besluiten');
     await pagina.getByRole('link', { name: await nummerOpHetScherm(pagina, aanvraag), exact: true }).click();
-    await pagina.getByRole('button', { name: 'Vaststellen en bekendmaken', exact: true }).click();
-    await pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken', exact: true }).click();
-    const gelukt = pagina.getByRole('status').getByText(/^Het besluit is vastgesteld en bekendgemaakt/);
+    return pagina;
+  }
+
+  /** Houdt er iets tegen, dan staat er waarom, en is er geen knop. Gaat het besluit per post, dan is het nog niet bekendgemaakt. */
+  override async stelVast(aanvraag: string): Promise<{ readonly bezwaarTot: string | null } | Geweigerd> {
+    const pagina = await this.#besluitTerVaststelling(aanvraag);
+    const knop = pagina.getByRole('button', { name: /^Vaststellen( en bekendmaken)?$/ });
+    const kanNiet = pagina.getByText(/^Vaststellen kan nu niet\. /);
+    await knop.or(kanNiet).waitFor();
+    if (await kanNiet.isVisible()) {
+      const zin = (await kanNiet.innerText()).trim().replace(/^Vaststellen kan nu niet\. /, '');
+      return { geweigerd: REDENEN[zin] ?? zin };
+    }
+    await knop.click();
+    await pagina.getByRole('button', { name: /^Ja, vaststellen( en bekendmaken)?$/ }).click();
+    const gelukt = pagina.getByRole('status').getByText(/^Het besluit is vastgesteld/);
     const geweigerd = pagina.getByRole('alert');
     await gelukt.or(geweigerd).waitFor();
     if (await geweigerd.isVisible()) return { geweigerd: (await geweigerd.innerText()).trim() };
-    const tekst = await gelukt.innerText();
-    return { bezwaarTot: kalenderdatum(/Bezwaar kan tot en met (.+)\.$/.exec(tekst.trim())?.[1] ?? '') };
+    const tekst = (await gelukt.innerText()).trim();
+    if (tekst.includes('De consulent verstuurt het per post')) return { bezwaarTot: null };
+    return { bezwaarTot: kalenderdatum(/Bezwaar kan tot en met (.+)\.$/.exec(tekst)?.[1] ?? '') };
+  }
+
+  override async stuurBesluitTerug(aanvraag: string, reden: string): Promise<void> {
+    const pagina = await this.#besluitTerVaststelling(aanvraag);
+    await pagina.getByRole('button', { name: 'Terugsturen', exact: true }).click();
+    await pagina.getByRole('textbox', { name: 'Reden van het terugsturen' }).fill(reden);
+    await pagina.getByRole('button', { name: 'Terugsturen naar de consulent', exact: true }).click();
+    await this.#klaar(pagina, /^Het besluit is teruggestuurd naar de consulent\./);
+  }
+
+  /** Van de taak naar het scherm van het besluit; daar staat de reden, en daar gaat de brief de deur uit. */
+  async #naarHetBesluit(aanvraag: string): Promise<Page> {
+    const { pagina } = await this.#overzicht(aanvraag);
+    await pagina.getByRole('link', { name: 'Naar het besluit', exact: true }).click();
+    return pagina;
+  }
+
+  override async redenVanHetTerugsturen(aanvraag: string): Promise<string | null> {
+    const pagina = await this.#naarHetBesluit(aanvraag);
+    await pagina.getByRole('form', { name: 'Besluit', exact: true }).waitFor();
+    const punten = await pagina
+      .getByRole('region', { name: 'Eerst nodig', exact: true })
+      .getByRole('listitem')
+      .allInnerTexts();
+    const punt = punten.find((tekst) => /^[^:]+: teruggestuurd op /.test(tekst.trim()));
+    if (punt === undefined) return null;
+    return (
+      /: teruggestuurd op [^.]+\.\s+([\s\S]+?)\s+Pas het concept aan en bied het opnieuw aan\./.exec(punt)?.[1] ?? punt
+    );
+  }
+
+  override async verstuurBesluitPerPost(aanvraag: string, dag: string): Promise<{ readonly brief: string }> {
+    const pagina = await this.#naarHetBesluit(aanvraag);
+    await pagina.getByRole('button', { name: 'Brief openen', exact: true }).click();
+    const brief = await pagina
+      .getByRole('article', { name: 'Besluit op uw aanvraag voor jeugdhulp', exact: true })
+      .innerText();
+    const formulier = pagina.getByRole('form', { name: 'Verzending', exact: true });
+    await formulier.getByLabel('Dag waarop de brief is verstuurd', { exact: true }).fill(dag);
+    await formulier.getByRole('button', { name: 'Verzending vastleggen', exact: true }).click();
+    await pagina.getByRole('button', { name: 'Ja, het besluit is verstuurd', exact: true }).click();
+    await this.#klaar(pagina, /^Vastgelegd: het besluit is verstuurd op /);
+    return { brief };
+  }
+
+  override async legIntrekkenVast(aanvraag: string, dag: string): Promise<'ingetrokken' | Geweigerd> {
+    const { pagina } = await this.#overzicht(aanvraag);
+    const kaart = pagina.getByRole('region', { name: 'Minder vaak nodig', exact: true });
+    await kaart.locator('summary').filter({ hasText: 'Aanvraag intrekken' }).click();
+    await kaart.getByLabel('Dag waarop de ouder dit liet weten', { exact: true }).fill(dag);
+    await kaart.getByRole('radio', { name: 'Per telefoon', exact: true }).check();
+    await kaart.getByRole('button', { name: 'Intrekken vastleggen', exact: true }).click();
+    await kaart.getByRole('button', { name: 'Ja, de aanvraag is ingetrokken', exact: true }).click();
+    const gelukt = pagina.getByRole('status').getByText(/^Vastgelegd: de aanvraag is ingetrokken op /);
+    const geweigerd = pagina.getByText(/^Het intrekken is niet vastgelegd/);
+    await gelukt.or(geweigerd).waitFor();
+    return (await gelukt.isVisible()) ? 'ingetrokken' : { geweigerd: (await geweigerd.innerText()).trim() };
+  }
+
+  override async verstuurToewijzingOpnieuw(aanvraag: string): Promise<void> {
+    const { pagina } = await this.#overzicht(aanvraag);
+    await pagina.getByRole('button', { name: 'Toewijzing opnieuw versturen', exact: true }).click();
+    await pagina
+      .getByRole('form', { name: 'Toewijzing opnieuw versturen', exact: true })
+      .getByRole('button', { name: 'Nieuw bericht klaarzetten', exact: true })
+      .click();
+    await this.#klaar(pagina, /^Er staat een nieuw bericht voor de aanbieder klaar/);
+  }
+
+  override async rondToewijzingZelfAf(aanvraag: string, { uitkomst, toelichting }: JeugdhulpAfronding): Promise<void> {
+    const { pagina } = await this.#overzicht(aanvraag);
+    await pagina.getByRole('button', { name: 'Toewijzing zelf afronden', exact: true }).click();
+    const formulier = pagina.getByRole('form', { name: 'Toewijzing zelf afronden', exact: true });
+    await formulier.getByRole('radio', { name: metHoofdletter(uitkomst), exact: true }).check();
+    await formulier.getByRole('textbox', { name: 'Toelichting', exact: true }).fill(toelichting);
+    await formulier.getByRole('button', { name: 'Ja, zelf afronden', exact: true }).click();
+    await this.#klaar(pagina, /^De toewijzing is afgerond\./);
+  }
+
+  /** Op de teamwerkvoorraad van Jeugd; de consulenten op hun synthetische naam, zoals de teamleider ze ziet. */
+  override async herverdeel(aanvraag: string, van: string, naar: string): Promise<void> {
+    const pagina = await this.#open('/jeugd/team');
+    const nummer = await nummerOpHetScherm(pagina, aanvraag);
+    await pagina.getByRole('searchbox', { name: 'Zoek op zaaknummer' }).fill(nummer);
+    await pagina.getByRole('button', { name: `Herverdelen aanvraag ${nummer}`, exact: true }).click();
+    const formulier = pagina.getByRole('form', { name: `Aanvraag ${nummer} herverdelen`, exact: true });
+    await formulier.getByText(`Nu bij ${van} Synthetisch.`, { exact: true }).waitFor();
+    await formulier
+      .getByRole('combobox', { name: 'Consulent', exact: true })
+      .selectOption({ label: `${naar} Synthetisch` });
+    await formulier.getByRole('combobox', { name: 'Reden', exact: true }).selectOption({ label: 'Afwezig' });
+    await formulier.getByRole('button', { name: 'Bevestigen', exact: true }).click();
+    await this.#klaar(pagina, new RegExp(`^Aanvraag ${nummer} is toegewezen aan ${naar} Synthetisch\\.`));
   }
 
   override async dossier(aanvraag: string): Promise<JeugddossierVoorDeConsulent> {
@@ -144,21 +380,12 @@ export class WerkMetJeugdViaDeBrowser extends WerkMetJeugdViaDeApi {
     // Deze kaart is er pas als het dossier dicht is.
     const dossier = pagina.getByRole('region', { name: 'Dossier en bewaren' });
     const gesloten = await dossier.getByText(/^Het dossier is gesloten op /).isVisible();
-    const heeft = async (kaart: typeof dossier, term: string) =>
-      (await kaart
-        .getByRole('term')
-        .filter({ hasText: new RegExp(`^${term}$`) })
-        .count()) > 0;
-    // Na het sluiten staat de laatste dag voor bezwaar bij het dossier, ervoor bij de aanvraag.
-    const metBezwaar = gesloten ? dossier : overDeAanvraag;
+    const jaren = await waardeAlsErStaat(dossier, 'Bewaartermijn');
     return {
       gesloten,
-      bewaartermijnJaren: (await heeft(dossier, 'Bewaartermijn'))
-        ? Number.parseInt(await waardeBij(dossier, 'Bewaartermijn'))
-        : null,
-      bezwaarTot: (await heeft(metBezwaar, 'Bezwaar kan tot en met'))
-        ? kalenderdatum(await waardeBij(metBezwaar, 'Bezwaar kan tot en met'))
-        : null,
+      bewaartermijnJaren: jaren === null ? null : Number.parseInt(jaren),
+      // Na het sluiten staat de laatste dag voor bezwaar bij het dossier, ervoor bij de aanvraag.
+      bezwaarTot: await datumAlsErStaat(gesloten ? dossier : overDeAanvraag, 'Bezwaar kan tot en met'),
     };
   }
 

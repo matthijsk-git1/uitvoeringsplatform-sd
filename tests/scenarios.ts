@@ -452,8 +452,9 @@ const VERNIETIGEN_IS_EEN_COMMANDO =
 // jeugdhulp-aanvragen.feature: de redenen uit de kop van de specificatie.
 const JEUGD_NIET_AANGEBODEN =
   'het scherm biedt dit niet aan; de weigering van de API toetst alleen de API-run (R-039, R-041 en R-046 van jeugd)';
-const JEUGD_SCHERM_ELDERS =
-  'het scherm toetsen de componenttest, axe en het schermenboek; een scenario met de hele voorgeschiedenis kost de job omgeving-browser te veel (R-040, R-043, R-045 en R-049 van jeugd, ADR-0021)';
+/** Elke handeling met een scherm loopt minstens één keer via de browser (ADR-0006, aanvulling 2026-12-30); een tweede keer hoeft niet. */
+const jeugdLooptAl = (handeling: string, scenario: string, regels: string): string =>
+  `${handeling} loopt via de browser in "${scenario}"; wat hier anders is, toetsen de API-run, de componenttest en het schermenboek (${regels} van jeugd)`;
 const JEUGD_ZONDER_SCHERM =
   'de e-mail en het bericht voor de aanbieder hebben geen scherm in werkplek of portaal (R-043 en R-044 van jeugd)';
 /** Waar ligt het werk (ADR-0053) is in elk domein hetzelfde scherm. */
@@ -461,30 +462,46 @@ const STAPPEN_VIA_DE_WMO =
   'hetzelfde scherm loopt al via de browser in waar-ligt-het-werk.feature; wat er bij dit domein anders is, toetsen de componenttest, axe en het schermenboek (R-084 van jeugd, R-085 van inkomen, ADR-0021)';
 
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
-  // jeugdhulp-aanvragen.feature. Via de browser lopen "Een ouder met gezag vraagt jeugdhulp aan", "Een ouder zonder gezag
-  // ziet niets", "Het gezag eindigt terwijl de ouder is ingelogd" (portaal), "Een toekenning van jeugdhulp vaststellen en
-  // bekendmaken" (werkplek en portaal) en "Het jeugddossier sluiten" (werkplek).
+  // jeugdhulp-aanvragen.feature. Elk scenario dat hier niet staat, loopt ook via de browser: in het portaal aanvragen, zien of juist niet zien, en
+  // alsnog instemmen; in de werkplek de andere ouder, vaststellen, terugsturen, per post versturen, intrekken, de toewijzing opnieuw versturen
+  // of zelf afronden, herverdelen en het dossier sluiten.
   'Het gezag is niet te bepalen': JEUGD_NIET_AANGEBODEN,
   'Het gezag eindigt voordat de ouder een document ophaalt': JEUGD_NIET_AANGEBODEN,
-  'Zonder uitkomst over de andere ouder komt er geen besluit': JEUGD_SCHERM_ELDERS,
-  'De andere ouder heeft bezwaar': JEUGD_SCHERM_ELDERS,
-  'Een besluit over jeugdhulp terugsturen naar de consulent': JEUGD_SCHERM_ELDERS,
-  'Een aanbieder van jeugdhulp stopt terwijl het besluit wacht': JEUGD_SCHERM_ELDERS,
+  'Zonder uitkomst over de andere ouder komt er geen besluit': jeugdLooptAl(
+    'vaststellen als de andere ouder het tegenhoudt',
+    'De andere ouder heeft bezwaar',
+    'R-040',
+  ),
+  'Een aanbieder van jeugdhulp stopt terwijl het besluit wacht': jeugdLooptAl(
+    'een besluit dat terugkomt bij de consulent',
+    'Een besluit over jeugdhulp terugsturen naar de consulent',
+    'R-043',
+  ),
   'De e-mail over het besluit noemt het kind en Jeugd niet': JEUGD_ZONDER_SCHERM,
-  'Een besluit over jeugdhulp dat nog op de post moet, is niet bekendgemaakt': JEUGD_SCHERM_ELDERS,
-  'Een besluit over jeugdhulp per post bekendmaken': JEUGD_SCHERM_ELDERS,
-  'Een ouder kiest alsnog voor het portaal voordat het besluit er is': JEUGD_SCHERM_ELDERS,
-  'Een kind wordt twaalf voordat het besluit over jeugdhulp er is': JEUGD_SCHERM_ELDERS,
-  'Een ouder trekt de aanvraag jeugdhulp in voordat het besluit er is': JEUGD_SCHERM_ELDERS,
-  'Een van twee ouders met gezag kan de aanvraag jeugdhulp niet alleen intrekken': JEUGD_SCHERM_ELDERS,
+  'Een besluit over jeugdhulp dat nog op de post moet, is niet bekendgemaakt': jeugdLooptAl(
+    'vaststellen en per post versturen',
+    'Een besluit over jeugdhulp per post bekendmaken',
+    'R-043',
+  ),
+  'Een kind wordt twaalf voordat het besluit over jeugdhulp er is': jeugdLooptAl(
+    'vaststellen en per post versturen',
+    'Een besluit over jeugdhulp per post bekendmaken',
+    'R-039 en R-043',
+  ),
+  'Een van twee ouders met gezag kan de aanvraag jeugdhulp niet alleen intrekken': jeugdLooptAl(
+    'intrekken',
+    'Een ouder trekt de aanvraag jeugdhulp in voordat het besluit er is',
+    'R-049',
+  ),
   'De aanbieder krijgt alleen wat nodig is': JEUGD_ZONDER_SCHERM,
-  'Een afgekeurde toewijzing van jeugdhulp herstellen': JEUGD_SCHERM_ELDERS,
-  'Een toewijzing van jeugdhulp zelf afronden als de ouder geen gezag meer heeft': JEUGD_SCHERM_ELDERS,
-  'Een taak over de toewijzing van jeugdhulp sluit niet zonder uitkomst': JEUGD_SCHERM_ELDERS,
+  'Een taak over de toewijzing van jeugdhulp sluit niet zonder uitkomst': jeugdLooptAl(
+    'het formulier met de uitkomst',
+    'Een toewijzing van jeugdhulp zelf afronden als de ouder geen gezag meer heeft',
+    'R-045',
+  ),
   'Een jeugddossier met een open taak sluiten kan niet': JEUGD_NIET_AANGEBODEN,
   'De Wmo ziet niets van Jeugd': JEUGD_NIET_AANGEBODEN,
   'Jeugd ziet niets van de Wmo': JEUGD_NIET_AANGEBODEN,
-  'Een aanvraag jeugdhulp herverdelen terwijl iemand eraan werkt': JEUGD_SCHERM_ELDERS,
   'De teamleider van Jeugd ziet in welke stap een aanvraag jeugdhulp ligt': STAPPEN_VIA_DE_WMO,
   'Een jeugdconsulent ziet niet waar het werk van het Jeugdteam ligt': JEUGD_NIET_AANGEBODEN,
   // bijzondere-bijstand-aanvragen.feature. Via de browser lopen "Een inwoner vraagt bijzondere bijstand aan" en "Het besluit van de Raad voor

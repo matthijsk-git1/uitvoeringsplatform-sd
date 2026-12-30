@@ -129,20 +129,31 @@ controleer_context() {
 in_postgres() { k -n "$NS" exec postgres-0 -c postgres -- "$@"; }
 in_postgres_invoer() { k -n "$NS" exec -i postgres-0 -c postgres -- "$@"; }
 
-# kubectl exec kan het einde van de uitvoer weglaten en toch met 0 eindigen (LES-0029). Daarom hoort bij elke overdracht van
-# gegevens een controle, en een nieuwe poging: hoogstens zo vaak.
+# kubectl exec kan het einde van de uitvoer weglaten, met of zonder fout, als het commando in de pod klaar is terwijl er nog gegevens
+# onderweg zijn (LES-0029). Daarom eindigt het commando hier pas als alles binnen is. Bij elke overdracht van gegevens hoort toch
+# een controle, en een nieuwe poging: hoogstens zo vaak.
 POGINGEN=3
+stroom_uit_postgres() { # pad in de pod, grootte in bytes: naar stdout; de aanroeper controleert of het compleet is
+  local map status=0
+  map=$(mktemp -d "${TMPDIR:-/tmp}/stroom.XXXXXX") || return 1
+  # De tweede cat in de pod wacht op het einde van stdin, en dat komt als head alle bytes heeft of als de verbinding wegvalt.
+  while [ ! -e "$map/klaar" ]; do sleep 0.1; done |
+    in_postgres_invoer sh -c 'cat "$1" && cat >/dev/null' _ "$1" |
+    { head -c "$2"; touch "$map/klaar"; } || status=$?
+  rm -rf "$map"
+  return "$status"
+}
 sha_van_stdin() { openssl dgst -sha256 -r | cut -d' ' -f1; }
 haal_uit_postgres() { # pad in de pod, bestand hier: met dezelfde SHA-256 als in de pod, anders faalt het en blijft er niets staan
-  local poging sha hier
+  local poging sha grootte
   sha=$(in_postgres sh -c 'sha256sum <"$1"' _ "$1" | cut -d' ' -f1) || return 1
   [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || { echo "LET OP: geen checksum uit de postgres-pod" >&2; return 1; }
+  grootte=$(in_postgres sh -c 'wc -c <"$1"' _ "$1" | tr -d ' ') || return 1
+  [[ "$grootte" =~ ^[0-9]+$ ]] || { echo "LET OP: geen grootte uit de postgres-pod" >&2; return 1; }
   for ((poging = 1; poging <= POGINGEN; poging++)); do
-    if in_postgres cat "$1" >"$2"; then
-      hier=$(sha_van_stdin <"$2")
-      [ "$hier" != "$sha" ] || return 0
-      echo "LET OP: poging $poging van $POGINGEN: niet compleet uit de postgres-pod ($(wc -c <"$2" | tr -d ' ') bytes); opnieuw" >&2
-    fi
+    stroom_uit_postgres "$1" "$grootte" >"$2" || true # de checksum beslist, niet de exitcode
+    [ "$(sha_van_stdin <"$2")" != "$sha" ] || return 0
+    echo "LET OP: poging $poging van $POGINGEN: niet compleet uit de postgres-pod ($(wc -c <"$2" | tr -d ' ') van $grootte bytes); opnieuw" >&2
   done
   rm -f "$2"
   return 1

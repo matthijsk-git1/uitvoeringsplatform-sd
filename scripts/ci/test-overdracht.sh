@@ -6,6 +6,8 @@
 #   - back-up: één keer afgekapt gaat goed bij de tweede poging; steeds afgekapt faalt en laat geen bestand achter;
 #   - herstel: één keer afgekapt gaat goed bij de tweede poging, in een nieuwe pod; steeds afgekapt faalt; een andere weigering van
 #     herstel-cli en een back-up die zelf geen slot heeft, geven één poging of geen;
+#   - eindigt het commando in de postgres-pod voordat alles hier is, dan gaat het einde verloren (de oorzaak in LES-0029): back-up en
+#     herstel zijn dan toch bij de eerste poging compleet, want het commando wacht op de ontvanger;
 #   - in de postgres-pod blijft geen back-up of SQL staan.
 # Vereist bash, jq en openssl.
 set -euo pipefail
@@ -48,6 +50,7 @@ esac
 EOF2
 # Nep-kubectl: config, get, exec en run. Een teller in $NEP_MAP/kap-exec of kap-run zegt hoeveel overdrachten nog afgekapt worden.
 # exec kapt alleen grote uitvoer af (de overdracht, geen stand of checksum), en eindigt altijd met 0, zoals kubernetes#124571.
+# Bestaat $NEP_MAP/einde-weg, dan verliest exec ook het einde als het commando al klaar is voordat de uitvoer is doorgegeven.
 cat >"$map/bin/kubectl" <<'EOF2'
 #!/bin/bash
 set -uo pipefail
@@ -74,16 +77,40 @@ case "$actie" in
       job*) echo '{"spec":{"template":{"spec":{"containers":[{"envFrom":[]}]}}}}' ;;
     esac ;;
   exec)
-    while [ "$1" != -- ]; do shift; done
+    invoer=nee
+    while [ "$1" != -- ]; do
+      if [ "$1" = -i ]; then invoer=ja; fi
+      shift
+    done
     shift
     uit=$(mktemp "$NEP_MAP/uit.XXXXXX")
     # /tmp van de pod is hier een eigen map.
     doel=()
     for a in "$@"; do case "$a" in /tmp/*) doel+=("$NEP_MAP/pod/${a#/tmp/}") ;; *) doel+=("$a") ;; esac; done
-    POSTGRES_USER=beheer PATH="$NEP_MAP/pod-bin:$PATH" "${doel[@]}" >"$uit"
-    status=$?
+    if [ "$invoer" = ja ]; then exec 3<&0; else exec 3</dev/null; fi
+    POSTGRES_USER=beheer PATH="$NEP_MAP/pod-bin:$PATH" "${doel[@]}" <&3 >"$uit" &
+    pid=$!
+    # Klaar, of wacht het commando met alle uitvoer op stdin? Dan verandert het bestand niet meer.
+    vorige=-1
+    while kill -0 "$pid" 2>/dev/null; do
+      grootte=$(wc -c <"$uit")
+      if [ "$grootte" -gt 10000 ] && [ "$grootte" = "$vorige" ]; then break; fi
+      vorige=$grootte
+      sleep 0.1
+    done
+    weg=0
+    if ! kill -0 "$pid" 2>/dev/null && [ -e "$NEP_MAP/einde-weg" ]; then weg=300; fi
     grootte=$(wc -c <"$uit")
-    if [ "$grootte" -gt 10000 ] && nog kap-exec; then head -c $((grootte - 300)) "$uit"; else cat "$uit"; fi
+    if [ "$grootte" -gt 10000 ] && nog kap-exec; then weg=300; fi
+    if [ "$grootte" -gt 10000 ] && [ "$weg" -gt 0 ]; then
+      head -c $((grootte - weg)) "$uit"
+      kill "$pid" 2>/dev/null # de verbinding is weg
+      rm -f "$uit"
+      exit 0
+    fi
+    cat "$uit"
+    wait "$pid"
+    status=$?
     rm -f "$uit"
     exit "$status" ;;
   run)
@@ -101,7 +128,7 @@ esac
 EOF2
 chmod +x "$map/bin/kubectl" "$map/pod-bin/"*
 
-schoon() { rm -rf "$map/pods" "$map/kap-exec" "$map/kap-run" "$map/weiger" "$map/staat/back-ups"; }
+schoon() { rm -rf "$map/pods" "$map/kap-exec" "$map/kap-run" "$map/weiger" "$map/einde-weg" "$map/staat/back-ups"; }
 in_de_pod() { find "$map/pod" -type f | wc -l | tr -d ' '; }
 
 back_up() { # hoe vaak afgekapt; zet $status
@@ -118,6 +145,13 @@ geval "back-up: één keer afgekapt, compleet bij de tweede poging" "$status $(h
 back_up 99
 geval "back-up: steeds afgekapt faalt" "$status $(grep -c 'FOUT: .*niet compleet' "$map/fout" || true)" "1 1"
 geval "back-up: steeds afgekapt laat geen bestand achter" "$(find "$map/staat/back-ups" -type f | wc -l | tr -d ' ')" 0
+schoon
+touch "$map/einde-weg"
+status=0
+bestand=$(bash scripts/cluster/back-up.sh vlietdorp 2>"$map/fout") || status=$?
+geval "back-up: het commando in de pod wacht op de ontvanger, dus compleet bij de eerste poging" \
+  "$status $(heel) $(grep -c 'opnieuw' "$map/fout" || true)" "0 heel 0"
+rm "$map/einde-weg"
 geval "back-up: niets blijft staan in de postgres-pod" "$(in_de_pod)" 0
 
 herstel() { # hoe vaak exec en run afkappen; zet $status
@@ -137,6 +171,10 @@ herstel 1 0
 geval "herstel: afgekapt uit de postgres-pod, goed bij de tweede poging in een nieuwe pod" "$status $pods" "0 2"
 geval "herstel: de melding zegt hoeveel er uit de postgres-pod kwam" \
   "$(grep -c "$(($(wc -c <"$map/sql") - 300)) van $(($(wc -c <"$map/sql"))) bytes" "$map/fout" || true)" 1
+touch "$map/einde-weg"
+herstel 0 0
+geval "herstel: het commando in de pod wacht op de ontvanger, dus compleet bij de eerste poging" "$status $pods" "0 1"
+rm "$map/einde-weg"
 herstel 0 1
 geval "herstel: afgekapt naar de herstelpod, goed bij de tweede poging in een nieuwe pod" "$status $pods" "0 2"
 herstel 0 99

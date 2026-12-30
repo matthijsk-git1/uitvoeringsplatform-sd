@@ -32,6 +32,7 @@ import { reagerenGeweigerdInDeAudit } from './reactie.stappen.ts';
 import { geweigerdOpHetVerslag } from './versies.stappen.ts';
 import { opnieuwVersturenGeweigerdInDeAudit } from './toewijzing.stappen.ts';
 import { TESTBEHEER } from './serenity.ts';
+import { stapBekijkenGeweigerdInDeAudit } from './waar-ligt-het-werk.stappen.ts';
 
 // Stappen voor werkvoorraad.feature, en de stappen die teamwerkvoorraad.feature daarmee deelt.
 // Alleen de DSL; geen HTTP of database.
@@ -147,6 +148,7 @@ Then('staat de geweigerde poging in de audittrail van gemeente {string}', (gemee
   if (laatste.poging === 'beheer') return beheerGeweigerdInDeAudit(gemeente);
   if (laatste.poging === 'overdragen') return overdragenGeweigerdInDeAudit(gemeente);
   if (laatste.poging === 'afwezigheid vastleggen') return afwezigheidGeweigerdInDeAudit(gemeente);
+  if (laatste.poging === 'stap bekijken') return stapBekijkenGeweigerdInDeAudit(gemeente);
   if (laatste.poging === 'reageren') return reagerenGeweigerdInDeAudit(gemeente);
   if (
     laatste.poging === 'verschillen' ||

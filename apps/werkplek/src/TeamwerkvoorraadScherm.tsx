@@ -22,6 +22,7 @@ import { type Bericht, berichtNaAfloop } from './herverdeelbericht';
 import './herverdelen.css';
 import { Bladeren, Lijstkaart, NummerMetTeam, telling, WachtOp } from './Lijstdelen';
 import { datum } from './opmaak';
+import { Teamtabs } from './Teamtabs';
 import { Teamfilters, TERMIJNKEUZES } from './Teamfilters';
 import { useTeamlijst } from './teamlijst';
 import { teamnamen, zonderNamen } from './teamnamen';
@@ -242,12 +243,10 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
           kan nu niet. Vernieuw de pagina om het opnieuw te proberen.
         </Mededeling>
       )}
-      {teamwerkvoorraad && teamwerkvoorraad.meldingen.length === 0 && (
-        <Paragraph>Er liggen geen meldingen bij jouw teams.</Paragraph>
-      )}
-      {teamwerkvoorraad && teamwerkvoorraad.meldingen.length > 0 && (
+      {(teamwerkvoorraad || fout) && (
         <Lijstkaart
           titel={keuze.termijn === 'afgerond' ? 'Afgerond met open taak' : 'Meldingen van mijn teams'}
+          tabbladen={<Teamtabs huidig="Meldingen" peildatum={peildatum} />}
           kop={
             selectie.length > 0
               ? `${telling(selectie.length, regels.length, 'melding')}, eerst wat het eerst af moet`
@@ -256,9 +255,11 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
           metUitleg={metUitleg}
           onUitleg={zetMetUitleg}
         >
-          {selectie.length === 0 ? (
+          {teamwerkvoorraad && regels.length === 0 && <Paragraph>Er liggen geen meldingen bij jouw teams.</Paragraph>}
+          {regels.length > 0 && selectie.length === 0 && (
             <p role="status">Geen meldingen met deze filters. Pas je selectie aan of wis de filters.</p>
-          ) : (
+          )}
+          {selectie.length > 0 && (
             <>
               <Tabel
                 variant="overzicht"

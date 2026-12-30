@@ -34,6 +34,8 @@ export const laatste: {
     | 'overdragen'
     // afwezigheid.feature: de weigering staat op het team (R-009, AUD-069).
     | 'afwezigheid vastleggen'
+    // waar-ligt-het-werk.feature: de weigering staat op het team (R-083).
+    | 'stap bekijken'
     // aanvragen-en-beschikken.feature: aanvragen staat op de melding, toetsen en vaststellen op de beschikking.
     | 'aanvragen'
     | 'toetsen'

@@ -49,7 +49,9 @@ import {
   type UitkomstVerstrekken,
   type VergelekenPersonen,
   WerkMetHetPlatform,
+  type StapVanHetTeam,
   type Werkvoorraadregel,
+  type ZaakInDeStap,
 } from '../../dsl/poorten.ts';
 import {
   apiId,
@@ -78,6 +80,8 @@ import {
 } from '../context.ts';
 import { randomUUID } from 'node:crypto';
 import { bsnBij } from '../bsn.ts';
+import { idsBij } from '../database/zaaknummers.ts';
+import { stapcode, stapnaam } from '../stapnamen.ts';
 import { gebruikerId, token, wieIs } from './aanmelden.ts';
 
 // API-driver (ADR-0016): alle HTTP-details staan hier, niet in de DSL.
@@ -166,6 +170,42 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
 
   async teamwerkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
     return this.#lijst('/teamwerkvoorraad', peildatum);
+  }
+
+  async stappenVanHetTeam(team: string, peildatum: string | undefined): Promise<readonly StapVanHetTeam[]> {
+    const pad = `/teamwerkvoorraad/stappen${peildatum ? `?peildatum=${peildatum}` : ''}`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    const { teams } = (await antwoord.json()) as { teams: { id: string; stappen: StapVanHetTeam[] }[] };
+    const gevonden = teams.find((t) => t.id === idVanTeam(team));
+    if (!gevonden) throw new Error(`${team} staat er niet bij`);
+    return gevonden.stappen.map(({ stap, aantal, langstWachtend }) => ({
+      stap: stapnaam(stap),
+      aantal,
+      langstWachtend,
+    }));
+  }
+
+  async zakenInDeStap(
+    team: string,
+    stap: string,
+    peildatum: string | undefined,
+  ): Promise<readonly ZaakInDeStap[] | 'geweigerd'> {
+    const pad = `/teams/${idVanTeam(team)}/stappen/${stapcode(stap)}${peildatum ? `?peildatum=${peildatum}` : ''}`;
+    const antwoord = await this.#vraag(pad);
+    // 403: geen teamleider. 404: niet de teamleider van dit team, of het team is van een andere gemeente (R-022, R-083).
+    if (antwoord.status === 403 || antwoord.status === 404) return 'geweigerd';
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    const { zaken } = (await antwoord.json()) as { zaken: { zaaknummer: string; dagen: number }[] };
+    const ids = await idsBij(
+      gemeenteVan(this.#consulent),
+      zaken.map((z) => z.zaaknummer),
+    );
+    return zaken.map((z) => ({
+      melding: idUitSpecificatie(ids.get(z.zaaknummer) ?? ''),
+      dagen: z.dagen,
+      tekst: JSON.stringify(z),
+    }));
   }
 
   async ligtDoorDeWijkBijHetTeam(melding: string): Promise<boolean> {

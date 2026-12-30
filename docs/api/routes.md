@@ -84,6 +84,10 @@ ADR-0020), behalve voor een inwoner: 403.
   `?peildatum=JJJJ-MM-DD`, ADR-0020); per melding ook `wachtOp`, wie nu aan zet is (R-004), ook de `teamleider` zelf, en `waaromBijTeam`
   (`wijk`, `geen team bij de wijk`, `wijk onbekend`, `ander team` of `null`; R-082); in `emailNietVerstuurd` het ID en het zaaknummer van de meldingen waarbij de e-mail na 48 uur nog niet weg is, met
   een eigen auditregel als de melding niet in de lijst staat (R-021)
+- `GET /teamwerkvoorraad/stappen` (teamleider; per eigen team en per stap het aantal zaken en de dagen van de langst wachtende, met één auditregel
+  `stappen raadplegen` per team; optioneel `?peildatum=JJJJ-MM-DD`; R-083, ADR-0053)
+- `GET /teams/:team/stappen/:stap` (teamleider van dat team; de zaken in de stap, de langst wachtende eerst, met `zaaknummer`, `dagen` en de termijn, nooit
+  wie de zaak heeft; audit per zaak; optioneel `?peildatum`; 404 met een auditregel op het team als je er geen teamleider van bent; R-083)
 - `POST /meldingen/:id/herverdelen` (teamleider van het team, met `van` (verplicht: bij wie de melding lag in de
   lijst, of null), `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, ook 422 als `naar` de huidige
   consulent is of als er een reden meekomt bij een melding zonder consulent, R-010; 409 met de reden `toewijzing veranderd` en een auditregel als de melding niet meer bij `van`

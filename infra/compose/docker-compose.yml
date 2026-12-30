@@ -37,7 +37,7 @@ services:
     ports:
       - '127.0.0.1:5432:5432'
     volumes:
-      # Vanaf postgres 18 één mount op /var/lib/postgresql; de data staat in 18/docker.
+      # Vanaf postgres 18 één mount op /var/lib/postgresql; de data staat in <hoofdversie>/docker.
       # Een mount op /var/lib/postgresql/data laat de container stoppen.
       - postgres-data:/var/lib/postgresql
       - ./init:/docker-entrypoint-initdb.d:ro

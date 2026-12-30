@@ -112,7 +112,7 @@ spec:
             capabilities:
               drop: [ALL]
           volumeMounts:
-            # Vanaf postgres 18 één mount op /var/lib/postgresql; de data staat in 18/docker.
+            # Vanaf postgres 18 één mount op /var/lib/postgresql; de data staat in <hoofdversie>/docker.
             - name: data
               mountPath: /var/lib/postgresql
             - name: init

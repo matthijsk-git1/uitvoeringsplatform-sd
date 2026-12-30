@@ -15,6 +15,7 @@ import { hoofdletter, Knoppen } from './Jeugdhandeling';
 import { datum, maand, plusMaanden } from './opmaak';
 import { isVastgesteld, LEEFVORMTEKST } from './opmaak-bijstand';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
+import { telt } from './gebruik';
 
 // Het inkomen, het vermogen en de leefvorm waar de beoordeling op rust (R-065 van inkomen). Ze tellen zoals ze waren op de dag van aanvraag. De consulent
 // verbetert een gegeven; wat er stond, blijft bewaard en leesbaar. De eigen bijdrage komt alleen uit het besluit van de Raad.
@@ -199,6 +200,7 @@ function Formulier({
 
   return (
     <form
+      {...telt('bijstandsfeit')}
       id={FORMULIER}
       tabIndex={-1}
       ref={formulier}

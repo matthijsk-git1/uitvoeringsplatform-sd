@@ -26,6 +26,7 @@ import { alsInvoer, isVastgesteld } from './opmaak-bijstand';
 import { Schrijfindeling } from './Schrijfscherm';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import { BijstandZaakkop } from './Zaakkop';
+import { telt } from './gebruik';
 import './zaak.css';
 import './bijstand.css';
 
@@ -237,6 +238,7 @@ function Rekenen({
         percentages van de gemeente. Je kunt zo vaak rekenen als je wilt; dat legt niets vast.
       </p>
       <form
+        {...telt('bijstandsberekening')}
         ref={formulier}
         noValidate
         onSubmit={(e) => void reken(e)}

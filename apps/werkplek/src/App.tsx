@@ -39,6 +39,7 @@ import { BijstandteamScherm } from './BijstandteamScherm';
 import { BijstandvernietigingslijstScherm } from './BijstandvernietigingslijstScherm';
 import { ContactmomentScherm } from './ContactmomentScherm';
 import { type Doel, Doelbalk, DOELEN } from './Doelbalk';
+import { TELROLLEN, useGebruik } from './gebruik';
 import { GoedkeurenScherm } from './GoedkeurenScherm';
 import { DocumentenScherm } from './DocumentenScherm';
 import { JeugdbeoordelingScherm } from './JeugdbeoordelingScherm';
@@ -479,9 +480,9 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
             zaakdoel={leesZaakdoel(pad)}
           />
         )}
-        {keuze && (
+        {stand.soort === 'ingelogd' && keuze && (
           <Foutgrens bijFout={VASTGELOPEN}>
-            <Ingelogd keuze={keuze} pad={pad} />
+            <Ingelogd ik={stand.ik} keuze={keuze} pad={pad} />
           </Foutgrens>
         )}
       </main>
@@ -503,8 +504,15 @@ function kies(ik: Ik, pad: string, peildatum: string | undefined): Keuze {
   return bestaat ? { soort: 'geen rol' } : { soort: 'onbekend' };
 }
 
+/** De naam waaronder een scherm telt (R-087): het pad, en bij een startscherm het pad in de kop. Alleen een scherm van een rol uit een team telt mee. */
+function schermnaam({ pad, kop, rol }: Scherm): string | undefined {
+  if (rol !== null && !TELROLLEN.includes(rol)) return undefined;
+  return pad === '/' ? kop : pad;
+}
+
 /** Het gekozen scherm met de doelbalk erboven; of waarom er geen scherm is. */
-function Ingelogd({ keuze, pad }: { keuze: Keuze; pad: string }) {
+function Ingelogd({ ik, keuze, pad }: { ik: Ik; keuze: Keuze; pad: string }) {
+  useGebruik(ik, keuze.soort === 'scherm' ? schermnaam(keuze.scherm) : undefined);
   if (keuze.soort === 'geen rol') {
     // Zonder rol voor het scherm vraagt de werkplek de API niets; de API zou weigeren (403). Zonder rol consulent of
     // teamleider is er geen startscherm.

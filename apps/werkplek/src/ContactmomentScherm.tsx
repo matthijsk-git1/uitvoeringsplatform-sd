@@ -22,6 +22,7 @@ import {
   type Vastgelegd,
 } from './bff/contactmoment';
 import { datum, tijdstip } from './opmaak';
+import { telt } from './gebruik';
 
 // Het contactmoment (W8; plan-werkplek-contactmoment.md): een vraag die geen melding is vastleggen, anoniem of aan
 // een inwoner die de gemeente al kent, en zo'n contactmoment als melding registreren (R-019, R-VB2, ADR-0032). Alleen
@@ -224,7 +225,7 @@ export function ContactmomentScherm() {
         van de vraag, niet het kanaal.
       </Paragraph>
 
-      <form ref={formulier} noValidate onSubmit={(e) => void vastleggen(e)}>
+      <form {...telt('contactmoment')} ref={formulier} noValidate onSubmit={(e) => void vastleggen(e)}>
         <Keuzegroep
           id="contactmoment-kanaal"
           legenda="Kanaal"

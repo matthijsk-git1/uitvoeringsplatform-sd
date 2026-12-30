@@ -29,6 +29,7 @@ import { BekendgemaaktJeugdbesluit, VasteDelen } from './Jeugdbesluitdelen';
 import { JeugdBesluitVersturen } from './JeugdBesluitVersturen';
 import { TELEFOON_FOUT, waaromNietVaststellen, watOntbreekt, weigering } from './jeugdeisen';
 import { datum, tijdstip } from './opmaak';
+import { telt } from './gebruik';
 
 // Het besluit voorbereiden (R-043 van jeugd): de jeugdconsulent vult het concept in, slaat het op en biedt het aan. Een ander
 // stelt het vast (`./JeugdVaststellenScherm.tsx`). Gaat het per post, dan verstuurt de consulent het (`./JeugdBesluitVersturen.tsx`). Een nieuwe versie trekt een eerdere aanbieding in. De API zegt wat ontbreekt
@@ -436,7 +437,7 @@ function Voorbereiden({
           <Paragraph>
             Deze proof of concept kent alleen toekennen, in natura. Je kunt opslaan als nog niet alles is ingevuld.
           </Paragraph>
-          <form noValidate onSubmit={opslaan} aria-label="Besluit">
+          <form {...telt('jeugdbesluit')} noValidate onSubmit={opslaan} aria-label="Besluit">
             {veld(
               'aanbieder',
               'Aanbieder',

@@ -1,6 +1,7 @@
 import { cleanup } from '@testing-library/react';
-import { afterEach, beforeEach, vi } from 'vitest';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
 import type { Ik } from '../bff/ik';
+import { plekVan } from '../gebruik';
 import { gemeenten } from '../voorbeelden/gemeenten';
 import { consulent } from '../voorbeelden/ik';
 import { kai } from '../voorbeelden/jeugdzaakkop';
@@ -26,6 +27,10 @@ export interface NepBff {
   routes: Record<string, Route>;
   /** Elk verzoek van deze test, in volgorde. */
   verzoeken: Verzoek[];
+  /** Of de gemeente telt welke schermen gebruikt worden (R-087); standaard niet. */
+  telt: boolean;
+  /** Wat de werkplek daarvoor stuurde, in volgorde; het staat niet bij `verzoeken`. */
+  geteld: unknown[];
   /** Er is een sessie: `GET /auth/ik` geeft deze gebruiker. */
   ingelogd(ik?: Ik): void;
 }
@@ -62,6 +67,8 @@ export function gebruikNepBff(): NepBff {
   const bff: NepBff = {
     routes: {},
     verzoeken: [],
+    telt: false,
+    geteld: [],
     ingelogd(ik = consulent) {
       bff.routes['GET /auth/ik'] = ok(ik);
     },
@@ -69,6 +76,8 @@ export function gebruikNepBff(): NepBff {
 
   beforeEach(() => {
     bff.verzoeken = [];
+    bff.telt = false;
+    bff.geteld = [];
     bff.routes = {
       'GET /auth/ik': () => ({ status: 401 }),
       'GET /auth/gemeenten': ok(gemeenten),
@@ -76,6 +85,11 @@ export function gebruikNepBff(): NepBff {
     vi.stubGlobal('fetch', async (pad: string, init?: RequestInit) => {
       const methode = init?.method ?? 'GET';
       const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
+      if (pad === '/api/gebruik') {
+        if (methode === 'GET') return Response.json({ tellen: bff.telt });
+        bff.geteld.push(body);
+        return new Response(null, { status: 204 });
+      }
       bff.verzoeken.push({
         methode,
         pad,
@@ -98,8 +112,14 @@ export function gebruikNepBff(): NepBff {
   });
 
   afterEach(() => {
+    // Een nieuw veld in een formulier dat meetelt, hoort ook in de lijst van `gebruik.ts` (R-087): anders weet niemand dat iemand daar stopte.
+    const velden = [...document.querySelectorAll('[data-formulier] :is(input, select, textarea)')];
+    const zonderOnderdeel = velden
+      .filter((veld) => plekVan(veld)?.onderdeel === undefined)
+      .map((veld) => veld.outerHTML);
     cleanup();
     vi.unstubAllGlobals();
+    expect(zonderOnderdeel).toEqual([]);
   });
 
   return bff;

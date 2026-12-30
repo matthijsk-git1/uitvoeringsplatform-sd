@@ -20,6 +20,7 @@ import { useFocusNa } from './focus-na';
 import { Opslagbalk, Schrijfindeling } from './Schrijfscherm';
 import { weigering } from './jeugdeisen';
 import { tijdstip } from './opmaak';
+import { telt } from './gebruik';
 
 // De beoordeling van een aanvraag voor jeugdhulp (R-042 van jeugd): zes onderdelen en onder wiens verantwoordelijkheid.
 // Opslaan is een knop: elke keer opslaan is een versie en een auditregel. Onvolledig mag; wat er nog ontbreekt, zegt de API.
@@ -188,7 +189,7 @@ function Formulier({
         }
       >
         <Kaart titel="Beoordeling">
-          <form noValidate onSubmit={(e) => void opslaan(e)} aria-label="Beoordeling">
+          <form {...telt('jeugdbeoordeling')} noValidate onSubmit={(e) => void opslaan(e)} aria-label="Beoordeling">
             {BEOORDELINGSDELEN.map((deel) => (
               <Veld
                 key={deel}

@@ -12,6 +12,7 @@ import { DocumentOpslag } from './adapters/database/document-opslag.js';
 import { MeldingOpslag } from './adapters/database/melding-opslag.js';
 import { PortaalOpslag } from './adapters/database/portaal-opslag.js';
 import { MijnTeamsOpslag, TeamOpslag } from './adapters/database/team-opslag.js';
+import { StappenOpslag } from './adapters/database/stappen-opslag.js';
 import { VerdeelOpslag } from './adapters/database/verdeel-opslag.js';
 import { VerslagOpslag } from './adapters/database/verslag-opslag.js';
 import { TaakOpslag } from './adapters/database/taak-opslag.js';
@@ -20,6 +21,7 @@ import { AfwezigheidController } from './adapters/http/afwezigheid.controller.js
 import { ContactmomentController } from './adapters/http/contactmoment.controller.js';
 import { DocumentenController } from './adapters/http/documenten.controller.js';
 import { MijnTeamsController } from './adapters/http/mijn-teams.controller.js';
+import { StappenController } from './adapters/http/stappen.controller.js';
 import { TakenController } from './adapters/http/taken.controller.js';
 import { PortaalController } from './adapters/http/portaal.controller.js';
 import { VerslagController } from './adapters/http/verslag.controller.js';
@@ -45,6 +47,7 @@ import { MeldingHerverdelen } from './application/melding-herverdelen.js';
 import { MeldingVerdelen } from './application/melding-verdelen.js';
 import { WerkOverdragen } from './application/werk-overdragen.js';
 import { PersoonKoppelen } from './application/persoon-koppelen.js';
+import { StappenBekijken } from './application/stappen-bekijken.js';
 import { TeamwerkvoorraadBekijken } from './application/teamwerkvoorraad-bekijken.js';
 import { CorrectieNietOvernemen, CorrectieVerwerken } from './application/correctie-afhandelen.js';
 import { CorrectieInzien, CorrectieVragen } from './application/correctie-vragen.js';
@@ -78,6 +81,7 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
     MijnTeamsController,
     AfwezigheidController,
     TakenController,
+    StappenController,
   ],
   providers: [
     {
@@ -192,6 +196,12 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
           () => nuAlsTijdstip(),
         ),
       inject: [TeamOpslag, MeldingOpslag, Audittrail],
+    },
+    {
+      provide: StappenBekijken,
+      useFactory: (databases: GemeenteDatabases, teams: TeamOpslag, opslag: MeldingOpslag, audit: Audittrail) =>
+        new StappenBekijken(teams, new StappenOpslag(databases, opslag), audit, () => vandaagInNederland()),
+      inject: [GemeenteDatabases, TeamOpslag, MeldingOpslag, Audittrail],
     },
     {
       provide: MijnTeamsBekijken,

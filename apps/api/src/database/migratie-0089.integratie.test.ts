@@ -3,6 +3,7 @@ import { type Insertable, type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DATABASEROLLEN } from '../gemeente/configuratie.js';
 import { LEEFVORMEN, REDENEN_BUITEN_DE_ROUTE } from '../inkomen/domain/route.js';
+import { haalAanvraagtermijnWeg } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0089 from './migraties/0089-inkomensaanvraag.js';
 import * as m0090 from './migraties/0090-inkomensdocument.js';
@@ -26,6 +27,9 @@ import * as m0108 from './migraties/0108-tweede-besluit-inkomen.js';
 import * as m0109 from './migraties/0109-inkomensdossier-sluiten.js';
 import * as m0110 from './migraties/0110-bewaartermijn-inkomen.js';
 import * as m0112 from './migraties/0112-betaling-buiten-het-systeem.js';
+import * as m0115 from './migraties/0115-verzenddag-verbeteren.js';
+import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
+import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import type { InkomensaanvraagTabel, InkomensfeitTabel, InkomensrekeningTabel, Schema } from './schema.js';
 
 // Migratie 0089 (R-060 en R-062 van inkomen; ADR-0047, ADR-0050): de aanvraag, de feiten en het rekeningnummer. Als beheerrol in een transactie
@@ -203,7 +207,7 @@ describe('migratie 0089: de aanvraag bijzondere bijstand', () => {
     });
   });
 
-  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt of verwijdert', async () => {
+  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt, alleen de vernietiger verwijdert', async () => {
     const { rows } = await sql<{ recht: string }>`
       select r || ' ' || t || ' ' || p as recht
       from unnest(${sql.val([...DATABASEROLLEN])}::text[]) r,
@@ -219,7 +223,12 @@ describe('migratie 0089: de aanvraag bijzondere bijstand', () => {
       'inkomen inkomensfeit SELECT',
       'inkomen inkomensrekening INSERT',
       'inkomen inkomensrekening SELECT',
+      'vernietiger inkomensaanvraag DELETE',
       'vernietiger inkomensaanvraag SELECT',
+      'vernietiger inkomensfeit DELETE',
+      'vernietiger inkomensfeit SELECT',
+      'vernietiger inkomensrekening DELETE',
+      'vernietiger inkomensrekening SELECT',
     ]);
     const kolommen = await sql<{ kolom: string }>`
       select c.relname || '.' || a.attname || ' ' || r as kolom
@@ -231,10 +240,12 @@ describe('migratie 0089: de aanvraag bijzondere bijstand', () => {
         and has_column_privilege(r, c.oid, a.attnum, 'SELECT')
       order by 1`.execute(db);
     expect(kolommen.rows.map((r) => r.kolom)).toEqual([
-      'gemeente_instelling.inkomen_functie inkomen_vlietdorp',
-      'gemeente_instelling.inkomen_mandaatbesluit inkomen_vlietdorp',
       'gemeente_instelling.inkomensteam inkomen_vlietdorp',
+      'inkomensaanvraag.id vernietiger_vlietdorp',
+      'inkomensaanvraag.koppelherkomst vernietiger_vlietdorp',
       'inkomensaanvraag.persoon vernietiger_vlietdorp',
+      'inkomensaanvraag.team vernietiger_vlietdorp',
+      'inkomensaanvraag.zaaknummer vernietiger_vlietdorp',
       'team.domein inkomen_vlietdorp',
       'team.id inkomen_vlietdorp',
       'team.naam inkomen_vlietdorp',
@@ -246,6 +257,10 @@ describe('migratie 0089: de aanvraag bijzondere bijstand', () => {
       await m0089.up(trx);
       expect(await fout(trx, () => m0089.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
+      await haalAanvraagtermijnWeg(trx);
+      await m0117.down(trx);
+      await m0116.down(trx);
+      await m0115.down(trx);
       await m0112.down(trx);
       await m0110.down(trx);
       await m0109.down(trx);

@@ -1,3 +1,5 @@
+import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
+import type { Aanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import type { Rol } from '../../autorisatie/domain/rol-doel.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
@@ -148,6 +150,8 @@ export interface Aanbieding {
   readonly beoordeling: number;
   /** Wie er toen ondertekende; null alleen bij een aanbieding van vóór migratie 0066. */
   readonly ondertekening: Ondertekening | null;
+  /** De aanbieder uit het concept met het product van toen; null alleen bij een aanbieding van vóór migratie 0118. */
+  readonly aanbod: Aanbod | null;
   /** ISO-tijdstip. */
   readonly tijdstip: string;
 }
@@ -155,6 +159,8 @@ export interface Aanbieding {
 export interface AanbiedingMetUitkomst extends Aanbieding {
   /** Uit de aangeboden versie van het concept. */
   readonly ingangsdatum: Kalenderdatum | null;
+  /** Dezelfde aanbieder met het product dat geldt als de hulp ingaat, zoals de gemeente het nu heeft vastgelegd, of null (R-075 van wmo-melding). */
+  readonly huidigAanbod: Aanbod | null;
   /** De laatste dag waarop hulp van die aanbieder nog kan ingaan, zoals de gemeente het nu heeft vastgelegd; null zonder einde. */
   readonly laatsteDag: Kalenderdatum | null;
   readonly teruggestuurd: Terugsturing | null;
@@ -211,6 +217,8 @@ export interface VastgelegdeIntrekking {
 export interface AanbiederMetProduct {
   readonly id: string;
   readonly naam: string;
+  /** Niet null: het product van deze aanbieder gaat pas op deze dag in (R-075 van wmo-melding). */
+  readonly eersteDag: Kalenderdatum | null;
   /** De laatste dag waarop hulp van deze aanbieder nog kan ingaan, of null. */
   readonly laatsteDag: Kalenderdatum | null;
 }
@@ -323,16 +331,19 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   aanbiedersVoor(voorziening: string): Promise<readonly AanbiederMetProduct[]>;
   /** Namens wie de gemeente over jeugdhulp besluit, los van de Wmo (B-007 art. 10:3 en 10:10; AUD-030); null wat niet is ingesteld. */
   ondertekening(): Promise<Ondertekening>;
+  /** Wat de gemeente over haar signaalgrenzen vastlegde (R-077 van wmo-melding), voor de termijnstatus. */
+  signaalgrenzen(): Promise<Signaalgrensrij[]>;
   besluitstukken(aanvraag: string): Promise<Besluitstukken>;
   /** Hoogstens één per aanvraag, en alleen zolang er geen besluit is vastgesteld. */
   voegIntrekkingToe(intrekking: NieuweJeugdintrekking): Promise<void>;
   /** De aanvragen die ooit zijn aangeboden en nog geen besluit hebben. */
   aanvragenMetAanbieding(): Promise<readonly JeugdaanvraagMetToewijzing[]>;
   voegBesluitconceptToe(concept: Besluitconcept & { readonly aanvraag: string; readonly actor: string }): Promise<void>;
-  /** Een nieuwe aanbieding legt altijd vast wie er dan ondertekent. */
+  /** Een nieuwe aanbieding legt altijd vast wie er dan ondertekent en welk product de aanbieder levert. */
   voegAanbiedingToe(
     aanbieding: Aanbieding & {
       readonly ondertekening: Ondertekening;
+      readonly aanbod: Aanbod;
       readonly aanvraag: string;
       readonly actor: string;
     },

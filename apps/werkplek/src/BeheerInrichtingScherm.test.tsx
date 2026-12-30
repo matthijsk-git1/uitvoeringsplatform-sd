@@ -6,7 +6,7 @@ import { gebruikNepBff, ok } from './test/nep-bff';
 import { beheerder, consulent } from './voorbeelden/ik';
 import { deelsIngericht, ingericht, nogNiets } from './voorbeelden/inrichting';
 
-// De inrichting op `/beheer/inrichting` (R-050, AUD-014): alleen om te lezen, met per onderdeel wanneer het voor het laatst veranderde.
+// De inrichting op `/beheer/inrichting` (R-050, AUD-014): dit scherm zelf is om te lezen, met een link naar wat de beheerder wijzigt (R-074), en per onderdeel wanneer het voor het laatst veranderde.
 
 const bff = gebruikNepBff();
 const PAD = 'GET /api/beheer/inrichting';
@@ -34,13 +34,29 @@ beforeEach(() => {
 });
 
 describe('de inrichting van de gemeente', () => {
-  it('de kop, het doel en de link in de navigatie; er is niets om te wijzigen', async () => {
+  it('de kop, het doel en de link in de navigatie; de ondertekening, het aanbod, de verdeelregels, de signaalgrenzen, de controles en het beleid zijn te wijzigen, op een eigen scherm (R-074 t/m R-080)', async () => {
     open();
     expect(await screen.findByRole('heading', { level: 1, name: 'Inrichting van de gemeente' })).toBeTruthy();
     expect(screen.getByText('Doel: inrichting beheren.', { exact: false })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Inrichting' }).getAttribute('aria-current')).toBe('page');
     await kaart('Verdeelregels');
     expect(screen.queryByRole('form')).toBeNull();
+    expect(
+      screen.getAllByRole('link', { name: /(?<!^Controle.*)wijzigen$/ }).map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/beheer/inrichting/ondertekening/wmo',
+      '/beheer/inrichting/ondertekening/jeugd',
+      '/beheer/inrichting/ondertekening/inkomen',
+      // Voorzieningen, producten en aanbieders.
+      ...Array<string>(3).fill('/beheer/inrichting/aanbod'),
+      '/beheer/inrichting/beleid',
+      ...['anker', 'noord', 'oost'].map((team) => `/beheer/inrichting/verdeelregel/${team}`),
+      '/beheer/inrichting/signaalgrenzen',
+    ]);
+    // Bij het toetsen en vaststellen, en bij het melden.
+    expect(screen.getAllByRole('link', { name: /^Controle.* wijzigen$/ }).map((l) => l.getAttribute('href'))).toEqual(
+      Array<string>(2).fill('/beheer/inrichting/controles'),
+    );
     expect(screen.getAllByRole('button').map((knop) => knop.textContent)).toEqual(['Uitloggen', 'Meer over dit doel']);
   });
 
@@ -53,9 +69,9 @@ describe('de inrichting van de gemeente', () => {
       await gegeven('Toetsen en vaststellen', 'Wie een besluit van de Wmo voorbereidde, mag het vaststellen'),
     ).toBe('Nee');
     expect(await rijen('Ondertekening')).toEqual([
-      ['Wmo', 'teammanager Wmo', 'Mandaatbesluit Vlietdorp 2026 (synthetisch)'],
-      ['Jeugd', 'teammanager Jeugd', 'Mandaatbesluit Jeugd Vlietdorp 2026 (synthetisch)'],
-      ['Inkomen', 'teammanager Inkomen', 'Mandaatbesluit Inkomen Vlietdorp 2027 (synthetisch)'],
+      ['Wmo', 'teammanager Wmo', 'Mandaatbesluit Vlietdorp 2026 (synthetisch)', 'Wijzigen'],
+      ['Jeugd', 'teammanager Jeugd', 'Mandaatbesluit Jeugd Vlietdorp 2026 (synthetisch)', 'Wijzigen'],
+      ['Inkomen', 'teammanager Inkomen', 'Mandaatbesluit Inkomen Vlietdorp 2027 (synthetisch)', 'Wijzigen'],
     ]);
     expect(await gegeven('Melden en berichten', 'Een inwoner mag melden voor iemand anders')).toBe('Ja');
     expect(await gegeven('Melden en berichten', 'Gemeentecode in berichten aan aanbieders')).toBe('0518');
@@ -107,17 +123,27 @@ describe('de inrichting van de gemeente', () => {
     ]);
   });
 
-  it('per team de verdeelregel, bij een regel op wijk met de consulent; zonder naam het ID', async () => {
+  it('per team de verdeelregel, ook als er nog niets is vastgelegd', async () => {
     open();
     expect(await rijen('Verdeelregels')).toEqual([
-      ['Anker', 'De consulent met de minste open meldingen', '1'],
-      [
-        'Team Noord',
-        'De consulent van de wijkW-NOORD: Fatima SynthetischW-ZUID: 1a2b3c4d-0000-4000-8000-000000000004',
-        '2',
-      ],
+      ['Anker', 'De consulent met de minste open meldingen', '1', 'Wijzigen'],
+      ['Team Noord', 'De teamleider wijst elke melding toe', '2', 'Wijzigen'],
+      ['Team Oost', 'De teamleider wijst elke melding toe', 'Geen', 'Wijzigen'],
     ]);
     expect(screen.getByRole('link', { name: 'Team Noord' }).getAttribute('href')).toBe('/beheer/teams/noord');
+    expect(screen.getByRole('link', { name: 'Verdeelregel van Team Oost wijzigen' }).getAttribute('href')).toBe(
+      '/beheer/inrichting/verdeelregel/oost',
+    );
+  });
+
+  it('per termijn vanaf hoeveel dagen ze op "Let op" staat', async () => {
+    open();
+    expect(await rijen('Signaalgrenzen')).toEqual([
+      ['Onderzoek bij de Wmo', '21 dagen of minder'],
+      ['Beslissen bij de Wmo', '5 dagen of minder'],
+      ['Beslissen bij Jeugd', '14 dagen of minder'],
+      ['Beslissen bij Inkomen', '14 dagen of minder'],
+    ]);
   });
 
   it('per onderdeel wanneer het voor het laatst veranderde, in Nederlandse tijd', async () => {
@@ -135,14 +161,19 @@ describe('de inrichting van de gemeente', () => {
     expect(
       await gegeven('Toetsen en vaststellen', 'Een collega toetst elk besluit van de Wmo vóór het vaststellen'),
     ).toBe('Nee, nooit');
-    expect((await rijen('Ondertekening'))[1]).toEqual(['Jeugd', 'Nog niet ingesteld', 'Nog niet ingesteld']);
+    expect((await rijen('Ondertekening'))[1]).toEqual([
+      'Jeugd',
+      'Nog niet ingesteld',
+      'Nog niet ingesteld',
+      'Wijzigen',
+    ]);
     expect((await kaart('Ondertekening')).textContent).toContain(
       'Zonder functie en mandaatbesluit kan niemand een besluit van dat domein vaststellen.',
     );
     expect((await kaart('Producten')).textContent).toContain('Er zijn nog geen producten.');
-    expect((await kaart('Verdeelregels')).textContent).toContain(
-      'Geen team heeft een verdeelregel. De teamleider wijst elke melding zelf toe.',
-    );
+    expect(await rijen('Verdeelregels')).toEqual([
+      ['Team West', 'De teamleider wijst elke melding toe', 'Geen', 'Wijzigen'],
+    ]);
   });
 
   it('een gemeente zonder instellingen', async () => {

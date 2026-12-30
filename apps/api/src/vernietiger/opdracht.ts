@@ -1,5 +1,5 @@
 import type { Objectenverslag } from '../archief/application/objecten-opruimen.js';
-import type { Rondeverslag } from '../archief/application/vernietigen.js';
+import type { Rondeverslag } from '../archief/application/vernietigronde.js';
 
 // Wat het beheercommando op de opdrachtregel leest en wat het op het scherm zet (R-036; ADR-0041, optie 6A). Alleen
 // nummers van zaken, redenen en aantallen: nooit iets uit een zaak (ADR-0003).

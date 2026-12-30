@@ -1,4 +1,4 @@
-import { type MijnTeams, mijnTeamsSchema } from '../bff/mijn-teams';
+import { type MijnWmoTeams, mijnTeamsSchema } from '../bff/mijn-teams';
 
 // Voorbeelden van de eigen teams met hun consulenten, zoals de BFF ze geeft (`GET /api/mijn-teams`, ADR-0034). Bij
 // de teams van `./teamwerkvoorraad.ts`: `noord` en `zuid`. Alleen synthetische namen. De componenttests en het
@@ -12,11 +12,12 @@ export const schema = mijnTeamsSchema;
  * melding M-1 in de teamwerkvoorraad is toegewezen, staat in geen van beide: die heeft het team verlaten. Een melding kan ook
  * naar Team Oost, waar een ander teamleider van is.
  */
-export const mijnTeams: MijnTeams = {
+export const mijnTeams: MijnWmoTeams = {
   teams: [
     {
       id: 'noord',
       naam: 'Team Noord',
+      verdeling: 'caseload',
       consulenten: [
         { id: 'C-15', naam: 'Fatima Synthetisch' },
         { id: 'C-20', naam: 'Daan Synthetisch' },
@@ -30,6 +31,7 @@ export const mijnTeams: MijnTeams = {
     {
       id: 'zuid',
       naam: 'Team Zuid',
+      verdeling: 'geen',
       consulenten: [{ id: 'C-41', naam: 'Ravi Synthetisch' }],
       andereTeams: [
         { id: 'noord', naam: 'Team Noord' },
@@ -40,24 +42,37 @@ export const mijnTeams: MijnTeams = {
 };
 
 /** Een gemeente met één team: een melding kan nergens anders heen. */
-export const eenTeam: MijnTeams = {
+export const eenTeam: MijnWmoTeams = {
   teams: [
-    { id: 'noord', naam: 'Team Noord', consulenten: [{ id: 'C-15', naam: 'Fatima Synthetisch' }], andereTeams: [] },
+    {
+      id: 'noord',
+      naam: 'Team Noord',
+      verdeling: 'caseload',
+      consulenten: [{ id: 'C-15', naam: 'Fatima Synthetisch' }],
+      andereTeams: [],
+    },
   ],
 };
 
 /** Teamleider van geen team: een lege lijst, zonder auditregel (T6). */
-export const geenTeams: MijnTeams = { teams: [] };
+export const geenTeams: MijnWmoTeams = { teams: [] };
 
 /** Het team dat een nieuwe gemeente krijgt, met een naam die als één woord in een smalle kolom moet passen (AUD-096). */
-export const teamsEchteLengte: MijnTeams = {
+export const teamsEchteLengte: MijnWmoTeams = {
   teams: [
     {
       id: 'standaard',
       naam: 'Standaardteam',
+      verdeling: 'geen',
       consulenten: [{ id: 'C-15', naam: 'Fatima Synthetisch' }],
       andereTeams: [],
     },
-    { id: 'zuid', naam: 'Team Zuid', consulenten: [{ id: 'C-41', naam: 'Ravi Synthetisch' }], andereTeams: [] },
+    {
+      id: 'zuid',
+      naam: 'Team Zuid',
+      verdeling: 'geen',
+      consulenten: [{ id: 'C-41', naam: 'Ravi Synthetisch' }],
+      andereTeams: [],
+    },
   ],
 };

@@ -127,6 +127,14 @@ realm '"users": [{"username": "proef", "realmRoles": ["beheerder"]}],' ""
 geval "beheerder zonder andere rol" ok "" node scripts/ci/controleer-realms.mjs
 realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "teamleider"]}],' ""
 geval "beheerder en teamleider" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "goedkeurder"]}],' ""
+geval "beheerder en goedkeurder" ok "" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["goedkeurder"]}],' ""
+geval "goedkeurder zonder andere rol" ok "" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["goedkeurder", "besluitvormer"]}],' ""
+geval "goedkeurder en besluitvormer" fout "proef is goedkeurder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner", "goedkeurder"]' '["111111111"]'
+geval "goedkeurder en inwoner" fout "proef is goedkeurder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
 realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "besluitvormer"]}],' ""
 geval "beheerder en besluitvormer" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
 realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "toetser"]}],' ""
@@ -249,7 +257,14 @@ printf 'kind: Namespace\n' | schrijf infra/k8s/base/basis/namespace.yaml
 geval "geen images in base/basis" fout "geen images gevonden in infra/k8s/base/basis" node scripts/ci/images-van-anderen.mjs lijst
 
 echo "== Uitzonderingen voor de images van anderen: reden en einddatum (ADR-0022)"
-uitzondering() { nieuw; printf '%b' "$1" | schrijf scripts/ci/trivy/uitzonderingen-images.yaml; } # inhoud, met \n
+trivy() { # versie van het image, nagekeken versie (leeg: geen regel)
+  printf "${2:+# nagekeken: $2\\n}services:\n  trivy:\n    image: aquasec/trivy:$1@sha256:aaaa\n" | schrijf scripts/ci/trivy/compose.yml
+}
+uitzondering() { # inhoud, met \n
+  nieuw
+  trivy 0.77.0 0.77.0
+  printf '%b' "$1" | schrijf scripts/ci/trivy/uitzonderingen-images.yaml
+}
 controle_uitz=(node scripts/ci/controleer-uitzonderingen-images.mjs)
 kop='# proef\nvulnerabilities:\n  - id: CVE-2026-0001\n    purls:\n      - pkg:deb/debian/libproef\n'
 reden='    statement: >-\n      Nog geen fix; de functie wordt niet gebruikt. Akkoord 2026-11-12.\n'
@@ -289,6 +304,17 @@ uitzondering "vulnerabilities:\n  - statement: reden\n    id: CVE-2026-0001\n   
 geval "uitzondering die niet met id begint" fout "begint niet met id" "${controle_uitz[@]}"
 nieuw
 geval "geen bestand" fout "scripts/ci/trivy/uitzonderingen-images.yaml ontbreekt" "${controle_uitz[@]}"
+
+echo "== Een nieuwe Trivy is nagekeken op de uitzonderingen (ADR-0022, aanvulling 2026-12-29)"
+uitzondering 'vulnerabilities: []\n'
+trivy 0.78.0 0.77.0
+geval "Trivy opgehoogd, niet nagekeken" fout "Trivy 0.78.0 is niet nagekeken (nagekeken: 0.77.0)" "${controle_uitz[@]}"
+trivy 0.77.0 ""
+geval "geen regel nagekeken" fout "Trivy 0.77.0 is niet nagekeken (nagekeken: geen)" "${controle_uitz[@]}"
+printf 'services: {}\n' | schrijf scripts/ci/trivy/compose.yml
+geval "geen versie van Trivy" fout "geen image aquasec/trivy met een versie" "${controle_uitz[@]}"
+rm "$map/scripts/ci/trivy/compose.yml"
+geval "geen compose-bestand van Trivy" fout "scripts/ci/trivy/compose.yml ontbreekt" "${controle_uitz[@]}"
 
 echo "== Uitslag van de scan van de images van anderen (ADR-0022)"
 uitslag() { # Trivy-JSON voor postgres (of leeg: geen uitslag)

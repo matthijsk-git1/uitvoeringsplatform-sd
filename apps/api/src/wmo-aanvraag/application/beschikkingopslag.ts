@@ -1,3 +1,4 @@
+import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { Rol } from '../../autorisatie/domain/rol-doel.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
@@ -7,6 +8,7 @@ import type { Bekendmakingskanaal, Beschikkingtekst } from '../domain/beschikkin
 import type { Besluitinrichting, Conceptinhoud, Toetsinstelling, Toetsuitkomst } from '../domain/conceptbeschikking.js';
 import type { BerichtVanToewijzing } from '../domain/opnieuw-versturen.js';
 import type { Intrekking } from '../../intrekking/domain/intrekking.js';
+import type { Aanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
 import type { Berichtstand } from '../../berichtenverkeer/domain/verzending.js';
 import type { Aanvraagopslag, OpgeslagenAanvraag } from './aanvraagopslag.js';
@@ -61,6 +63,8 @@ export interface Aanbieding {
   readonly verslagversie: number | null;
   /** De toets en de ondertekening die toen golden; null alleen bij een aanbieding van vóór migratie 0066. */
   readonly inrichting: Besluitinrichting | null;
+  /** De aanbieder en het product die toen golden; null alleen bij een aanbieding van vóór migratie 0118. */
+  readonly aanbod: Aanbod | null;
   readonly door: string;
   readonly op: string;
 }
@@ -133,16 +137,29 @@ export interface AangebodenAanvraag {
   readonly verslagversie: number | null;
   /** Zoals in `Aanbieding`. */
   readonly inrichting: Besluitinrichting | null;
+  /** Zoals in `Aanbieding`. */
+  readonly aanbod: Aanbod | null;
+  /** De aanbieder en het product die gelden als de hulp ingaat, zoals de gemeente het nu heeft vastgelegd, of null (R-075 van wmo-melding). */
+  readonly huidigAanbod: Aanbod | null;
   readonly ingangsdatum: Kalenderdatum | null;
   /** De laatste dag waarop deze voorziening nog kan ingaan, of null. */
   readonly laatsteDag: Kalenderdatum | null;
 }
 
-/** Een nieuwe aanbieding weet altijd op welke versie van het verslag en welke inrichting zij rust. */
+/** Een nieuwe aanbieding weet altijd op welke versie van het verslag, welke inrichting en welk aanbod zij rust. */
 export type NieuweAanbieding = Aanbieding & {
   readonly verslagversie: number;
   readonly inrichting: Besluitinrichting;
+  readonly aanbod: Aanbod;
 };
+
+/** Het product bij een voorziening voor hulp die op een dag ingaat, zoals de gemeente het nu heeft vastgelegd (R-075 van wmo-melding). */
+export interface IngesteldProduct extends ProductVanGemeente {
+  /** Niet null: het product gaat pas op deze dag in, en op de gevraagde dag geldt er nog niets. */
+  readonly eersteDag: Kalenderdatum | null;
+  /** De laatste dag waarop de hulp nog kan ingaan, van het product of de aanbieder; null zonder einde (AUD-071). */
+  readonly laatsteDag: Kalenderdatum | null;
+}
 
 /** Eén bericht van een toewijzing zoals de consulent het ziet (R-032, R-033): geen inhoud, geen kenmerk. */
 export interface BerichtInOverzicht {
@@ -173,6 +190,8 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   aanvraag(id: string): Promise<OpgeslagenAanvraag | undefined>;
   /** De lijst met voorzieningen van de gemeente (PL3), op naam. */
   voorzieningen(): Promise<Voorziening[]>;
+  /** Wat de gemeente over haar signaalgrenzen vastlegde (R-077 van wmo-melding), voor de kop van de zaak. */
+  signaalgrenzen(): Promise<Signaalgrensrij[]>;
   /** Undefined als de gemeente niet is ingesteld; dan kan er niets worden aangeboden of getoetst. */
   instelling(): Promise<Instelling | undefined>;
   /** Alle versies van het concept bij de aanvraag, de oudste eerst. */
@@ -198,8 +217,8 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   voegVerzendingToe(melding: string, aanvraag: string, verzending: Verzending): Promise<void>;
   /** Eén intrekking per aanvraag (primaire sleutel). */
   voegIntrekkingToe(melding: string, aanvraag: string, intrekking: VastgelegdeIntrekking): Promise<void>;
-  /** Het product en de aanbieder bij een voorziening uit de lijst van de gemeente (K8), of undefined. */
-  productBij(voorziening: string): Promise<ProductVanGemeente | undefined>;
+  /** Het product en de aanbieder bij een voorziening (K8), voor hulp die op deze dag ingaat; null is vandaag. Undefined zonder product. */
+  productBij(voorziening: string, ingangsdatum: Kalenderdatum | null): Promise<IngesteldProduct | undefined>;
   /** Het BSN van de persoon, of undefined als hij er geen heeft. Alleen voor de bevraging van de BRP: nooit loggen. */
   bsnVan(persoon: string): Promise<string | undefined>;
   /** Het volgende toewijzingsnummer van de gemeente (TR332): elk nummer wordt één keer uitgegeven. */

@@ -15,6 +15,7 @@ export const VERVOLGBELETTEN = [
   'vorig besluit nog niet bekendgemaakt',
   'betaling niet uitgevoerd',
   'niets terug te vorderen',
+  'stuk nog niet beoordeeld',
 ] as const;
 
 export const vervolgbesluitSchema = z
@@ -73,3 +74,11 @@ export const legVervolgverzendingVast = (
   dag: string,
 ): Promise<Handeling<Bijstandsvervolgbesluit>> =>
   stuurHandeling('POST', `${pad(aanvraag)}/verzending`, { volgnummer, dag }, vervolgbesluitSchema);
+
+/** Een andere dag van verzending van een besluit dat al bekend is (V-I33). */
+export const verbeterVervolgverzending = (
+  aanvraag: string,
+  volgnummer: number,
+  nieuw: { dag: string; reden: string },
+): Promise<Handeling<Bijstandsvervolgbesluit>> =>
+  stuurHandeling('POST', `${pad(aanvraag)}/verzending/verbeteren`, { volgnummer, ...nieuw }, vervolgbesluitSchema);

@@ -1,6 +1,8 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Teamoverdrachtreden } from '../../herverdeling/domain/reden.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Adres, Gevonden, Zoekadres } from '../../wijk/domain/wijk.js';
 import type { Afwezigheid } from '../domain/afwezigheid.js';
 import type { Herverdeelreden } from '../domain/herverdelen.js';
 import type { Status } from '../domain/status.js';
@@ -14,7 +16,8 @@ import type { GeenConsulentReden, Verdeelregel } from '../domain/verdelen.js';
 export interface TeVerdelenMelding {
   readonly id: string;
   readonly team: string;
-  readonly wijkcode: string | null;
+  /** Is de wijk al eens opgezocht, met welke uitkomst ook (R-081)? */
+  readonly wijkBepaald: boolean;
   readonly toegewezenAan: string | null;
   readonly status: Status;
 }
@@ -77,10 +80,19 @@ export interface Verdeelopslag {
   /** Houdt andere verdelingen in dit team tegen tot het einde van de transactie. */
   vergrendelTeam(team: string): Promise<void>;
   haalMelding(id: string): Promise<TeVerdelenMelding | undefined>;
+  /** Las de leverancier de tabel met adressen en wijken al eens in (R-081)? */
+  heeftWijktabel(): Promise<boolean>;
+  /** Het adres van de cliënt bij de melding; null als er geen cliënt bekend is. */
+  adresVanCliënt(melding: string): Promise<Adres | null>;
+  wijkBij(adres: Zoekadres): Promise<Gevonden>;
+  /** Welk team op deze dag de meldingen uit de wijk krijgt (R-082), en het nummer van die vastlegging; undefined als dat er geen is. */
+  wijkteamOp(wijkcode: string, dag: Kalenderdatum): Promise<{ readonly id: number; readonly team: string } | undefined>;
+  /** `wijkteam`: het nummer van de vastlegging die het team koos, of null. */
+  legWijkVast(melding: string, wijk: Gevonden, wijkteam: number | null): Promise<void>;
   /** Staat er al een regel in de geschiedenis van toewijzingen, ook een zonder consulent? */
   isVerdeeld(melding: string): Promise<boolean>;
-  /** De hoogste versie van de verdeelregel van het team, of undefined als het team er geen heeft. */
-  verdeelregelVan(team: string): Promise<Verdeelregel | undefined>;
+  /** De verdeelregel die op deze dag voor het team geldt (R-076), of undefined als het team dan niet automatisch verdeelt. */
+  verdeelregelVan(team: string, dag: Kalenderdatum): Promise<Verdeelregel | undefined>;
   /** De medewerkers met de rol consulent in het team. */
   consulentenIn(team: string): Promise<string[]>;
   afwezighedenVan(medewerkers: readonly string[]): Promise<Afwezigheid[]>;

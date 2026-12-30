@@ -5,8 +5,9 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { BsnBestaatAl, type Personenopslag } from '../../personen/application/personenopslag.js';
 import type { Koppelgrond } from '../../personen/domain/koppelen.js';
 import type { Mediatype } from '../../documentinhoud/domain/inhoud.js';
+import type { Auditspoor } from '../../raadplegingen/domain/raadpleging.js';
 import type { Aanvulling } from '../domain/aanvulling.js';
-import type { Bekendmaking } from '../domain/bekendmaking.js';
+import type { GeldendeBekendmaking } from '../domain/bekendmaking.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
 import type { VastgesteldBesluit } from '../domain/inkomensbesluit.js';
 import type { Inkomensfeit } from '../domain/inkomensfeit.js';
@@ -62,7 +63,7 @@ export interface Inkomensdocument {
   readonly objectversie: string;
   /** Het interne ID van wie het toevoegde, en of dat de inwoner zelf was. */
   readonly door: string;
-  readonly herkomst: 'inwoner';
+  readonly herkomst: 'inwoner' | 'medewerker';
   /** ISO-tijdstip. */
   readonly toegevoegdOp: string;
 }
@@ -74,7 +75,7 @@ export interface Aanvullingenlezer {
 }
 
 /** Een besluit zoals de inwoner het kreeg (R-068). */
-export interface BekendgemaaktBesluit extends VastgesteldBesluit, Bekendmaking {
+export interface BekendgemaaktBesluit extends VastgesteldBesluit, GeldendeBekendmaking {
   /** Het volgnummer in de reeks bij de aanvraag (ADR-0047). */
   readonly volgnummer: number;
 }
@@ -114,6 +115,8 @@ export interface Inkomensopslag extends Aanvullingenlezer {
   bericht(id: string): Promise<Inkomensbericht | undefined>;
   /** De berichten bij de aanvragen van deze persoon, nieuwste eerst. */
   berichtenVan(persoon: string): Promise<readonly Inkomensbericht[]>;
+  /** Elke auditregel van Inkomen over de aanvragen van deze persoon, in willekeurige volgorde (R-072; ADR-0036). */
+  sporenVan(persoon: string): Promise<readonly Auditspoor[]>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 

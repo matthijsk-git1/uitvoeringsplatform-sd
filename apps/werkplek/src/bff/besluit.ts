@@ -23,6 +23,13 @@ const aanvraagSchema = z.object({
   beslistermijn: z.object({ einddatum: z.string().nullable(), uitleg: z.string() }),
 });
 
+/**
+ * Wie de hulp levert, en met welk product (`AanbodInBeschikking` in de API; R-028, R-031). Null als de gemeente dat voor deze
+ * voorziening nog niet instelde.
+ */
+const aanbodSchema = z.object({ aanbieder: z.string(), naam: z.string(), categorie: z.string(), code: z.string() });
+export type Aanbod = z.infer<typeof aanbodSchema>;
+
 export const VERPLICHTE_DELEN = ['motivering', 'ingangsdatum', 'einddatum', 'omvang'] as const;
 const deelSchema = z.enum(VERPLICHTE_DELEN);
 export type VerplichtDeel = z.infer<typeof deelSchema>;
@@ -117,9 +124,14 @@ const metAanvraagSchema = z.object({
   /** Null zolang er geen concept is opgeslagen. */
   stand: standSchema.nullable(),
   /** Alleen in de stand `aanbieding vervallen`: wat er na het aanbieden veranderde. */
-  vervallenDoor: z.enum(['verslag veranderd', 'product beëindigd', 'inrichting veranderd']).nullable(),
+  vervallenDoor: z
+    .enum(['verslag veranderd', 'product beëindigd', 'aanbod veranderd', 'inrichting veranderd'])
+    .nullable(),
+  aanbod: aanbodSchema.nullable(),
   /** De laatste dag waarop de voorziening nog kan ingaan, omdat het product of de aanbieder stopt; null zonder einde (R-028). */
   laatsteDag: z.string().nullable(),
+  /** De eerste dag waarop de voorziening kan ingaan, als het concept een eerdere ingangsdatum heeft; anders null (R-075 van wmo-melding). */
+  eersteDag: z.string().nullable(),
   vast: vastSchema,
   concept: conceptSchema.nullable(),
   /**
@@ -253,9 +265,19 @@ export interface GezieneVersies {
   verslagversie: number | null;
 }
 
-/** De versies aanbieden die de consulent zag (`POST /api/meldingen/:id/beschikking/aanbieden`). */
-export function biedAan(melding: string, gezien: GezieneVersies): Promise<Uitkomst<Beschikking>> {
-  return uitkomst(post(`${vanMelding(melding)}/beschikking/aanbieden`, gezien), beschikkingSchema);
+/**
+ * De versies aanbieden die de consulent zag, met de aanbieder en het product die erbij stonden
+ * (`POST /api/meldingen/:id/beschikking/aanbieden`). Wijzigde de gemeente die intussen, dan weigert de API.
+ */
+export function biedAan(
+  melding: string,
+  { aanbod, ...versies }: GezieneVersies & { aanbod: Aanbod | null },
+): Promise<Uitkomst<Beschikking>> {
+  const gezien = aanbod && { aanbieder: aanbod.aanbieder, categorie: aanbod.categorie, code: aanbod.code };
+  return uitkomst(
+    post(`${vanMelding(melding)}/beschikking/aanbieden`, { ...versies, aanbod: gezien }),
+    beschikkingSchema,
+  );
 }
 
 /** Eén regel van de lijst Besluiten: vaste velden zonder inhoud (`BESLUIT_IN_DE_LIJST_VELDEN` in de API). */
@@ -276,6 +298,7 @@ export const besluitSchema = z.object({
   zaaknummer: z.string(),
   aanvraag: aanvraagSchema,
   stand: standSchema,
+  aanbod: aanbodSchema.nullable(),
   vast: vastSchema,
   concept: conceptSchema,
   verslag: z

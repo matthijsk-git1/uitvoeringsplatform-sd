@@ -249,3 +249,55 @@ het alleen wat het zou doen.
   tekst van de beschikking dan niet te lezen. Ligt er geen einddatum vast, dan staat de zaak op de lijst met "niet bekend" [P].
 - [P] De vroegste dag van vernietigen verandert niet. Bij Jeugd wel; [Q] welke van de twee juist is, weet de archiefcollega.
 - Niet gebouwd: vastleggen welke mens het commando startte. Dat hoort bij de vragen aan de archiefcollega.
+
+## Aanvulling 2026-12-27: dossiers bijzondere bijstand
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-27 ("Akkoord op alle zes adviezen"), op het voorstel met zes keuzes en hun nadelen. De regel is R-073 van inkomen; de rechten staan in ADR-0050,
+  aanvulling van dezelfde dag.
+- Aanleiding: een dossier bijzondere bijstand sluit en heeft een bewaartermijn (R-071 van inkomen), maar kon niet weg. Dit ADR gold tot nu alleen voor de Wmo.
+- Besluit: **dezelfde route als bij de Wmo** (1A, 3A, 4A, 5A en 6A). Een afgeleide lijst, een teamleider die akkoord geeft, en een commando dat een beheerder start en dat onder een lock alles opnieuw toetst.
+  Eerst de database, dan de objecten. Een herstel brengt een vernietigd dossier niet terug.
+
+| Keuze | Besluit | Nadeel |
+| --- | --- | --- |
+| 1. Wie geeft akkoord | De inkomensteamleider van het team, per dossier, met een eigen doel `bewaartermijn inkomen bewaken` | De teamleider ziet de inhoud niet |
+| 2. Loopt er bezwaar | De teamleider verklaart van niet; zonder die verklaring is er geen akkoord | Het systeem kan het niet nagaan ([Q] A4 van inkomen) |
+| 3. Er is teruggevorderd | Zo'n dossier is voorlopig niet te vernietigen | Het blijft misschien te lang ([Q] A2) |
+| 4. Een ander dossier gebruikt dezelfde draagkracht | Het dossier gaat weg. Alleen de bedragen en de periode van de draagkracht blijven, tot ook het andere dossier weg mag | Tijdelijk een klein spoor bij de inwoner ([Q] P4) |
+| 5. Welke databaserol | De bestaande `vernietiger_<gemeente>` | Eén rol kan in twee domeinen verwijderen |
+| 6. De betaling | Gaat mee, ook uit het betaaljournaal | Daarna is hier niet te zien dát er is betaald ([Q] A6) |
+
+- **Het akkoord hoort bij één sluiting.** Bij de Wmo hoort het bij de laatste wijziging. Een inkomensdossier heeft een sluiting met een tijdstip, en gaat vanzelf open als er iets bij komt (ADR-0047). Is er een
+  andere sluiting dan die de teamleider zag, dan geldt het akkoord niet.
+- **De oordelen krijgen een eigen tabel**, `inkomensvernietigingsoordeel` (migratie 0113). De app-rol leest `vernietigingsoordeel`, en de Wmo mag niet zien dat er een dossier van Inkomen is. De verklaring
+  blijft één tabel voor alle domeinen; die krijgt een domein, en een termijn in jaren of weken.
+- Wat blijft: de auditregels, de verklaring, de oordelen met hun reden, en de persoon als een ander domein of een ander dossier die kent.
+- Afgewezen: `vernietigingsoordeel` uitbreiden met een domein en de rijen per rol afschermen. Dan rust de scheiding op een filter in plaats van op een recht.
+- Het bestaande commando doet beide domeinen in één run, elk in een eigen ronde. Een fout in het ene domein houdt het andere niet tegen; het commando eindigt dan met een fout.
+- De draagkracht van keuze 4 verandert alleen via de databasefunctie `draagkracht_zonder_dossier` (migratie 0114). Die weigert zonder verklaring van vernietiging, en geeft geen bedrag terug.
+- Gebouwd in vier stappen: de lijst en het akkoord in de API (2026-12-27); het commando (2026-12-27); het herstel, het register en het cluster (2026-12-27); het scherm (2026-12-28).
+- Het scherm toont alleen vaste velden, zonder link naar het dossier: de teamleider ziet de inhoud niet (keuze 1). Bij een akkoord staat wat er weggaat, en het vakje over bezwaar en beroep staat nooit vooraf aan.
+- De specificatie `bijzondere-bijstand-vernietigen.feature` heeft vier scenario's; het akkoord loopt ook via de browser en in het cluster. Ze gebruikt een afwijzing van zes jaar geleden. Een toekenning
+  met een berekening en een betaling vernietigen de integratietests en `oefen-herstel.sh`.
+- Het herstel (optie 5A) bewaart ook `inkomensvernietigingsoordeel` en vernietigt per domein opnieuw: eerst de Wmo, dan Inkomen, met dezelfde opdrachten als het commando. Een dossier van Inkomen gaat dus weer
+  weg met zijn betaling, zijn persoon en zijn draagkracht. `test-herstel-schema.sh` (geval 7b), `test-herstel-register.sh` (deel 8) en `oefen-herstel.sh` toetsen het.
+- **Overzicht van uitgezonderde dossiers** (2026-12-28; akkoord van Matthijs op die dag, "Akkoord op alle zes adviezen"). Een uitgezonderd dossier was tot de einddatum nergens te zien. Onder de lijst staat nu
+  tot wanneer, waarom en wie het vastlegde, alleen van het eigen team en met een auditregel per dossier. Een andere einddatum is een nieuw oordeel met een eigen reden, dus geen nieuwe tabel. Het verzoek noemt
+  de uitzondering die op het scherm stond; is er intussen een ander oordeel, dan gaat het niet door. Nadeel: de reden is vrije tekst en kan iets over de inwoner zeggen ([Q] P5 van inkomen). Voor de Wmo: de
+  aanvulling van 2026-12-28 hieronder.
+- Omkeerbaarheid: het ontwerp is te veranderen; een uitgevoerde vernietiging niet. Voor gebruik met echte gegevens bevestigen een archivaris (A1, A2, A5, A6), een jurist (A4) en een privacyfunctionaris (P4).
+- Jeugd vernietigt nog niet.
+
+## Aanvulling 2026-12-28: het overzicht van uitgezonderde zaken bij de Wmo
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-28: "Ja graag" op het voorstel voor het overzicht, en "Ja, net als bij bijzondere bijstand" op de vraag of de
+  teamleider ook een andere laatste dag mag kiezen. De regel is R-035; GC-267 en GC-268.
+- Aanleiding: een uitgezonderde zaak was tot de einddatum nergens te zien, en een verkeerde einddatum was pas na die dag te herstellen.
+- Besluit: hetzelfde als bij bijzondere bijstand. Onder de lijst staat tot wanneer, waarom en wie het vastlegde, alleen van de eigen teams en met een auditregel per
+  zaak. Een andere einddatum is een nieuw oordeel met een eigen reden (optie 1A), en gaat alleen door als de uitzondering die op het scherm stond nog geldt.
+- Er is geen migratie en geen nieuw recht: de app-rol las `vernietigingsoordeel` en `medewerker` al.
+- Het overzicht volgt ook een peildatum, zoals de lijst (ADR-0015), en is dan alleen om te lezen.
+- Nadeel: de reden is vrije tekst en staat nu op een scherm. Wie eerder een reden schreef, kreeg niet de vraag om niets over de inwoner te schrijven; die staat er
+  nu bij. [Q] Mag de reden daar staan? Zie R-035.
+- Nadeel: met een latere einddatum blijft een zaak langer zonder dat ze eerst terugkomt op de lijst.
+- Omkeerbaarheid: hoog.

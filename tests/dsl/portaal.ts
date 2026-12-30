@@ -98,13 +98,23 @@ export const ProbeerDeMeldingTeBekijkenVan = (inwoner: string) =>
   });
 
 export const VerdeelPortaalmeldingen = (gemeente: string, soort: Verdeling) =>
-  Interaction.where(`#actor laat meldingen uit het portaal in ${gemeente} verdelen op ${soort}`, (actor) =>
+  Interaction.where(`#actor laat meldingen uit het portaal in ${gemeente} verdelen: ${soort}`, (actor) =>
     BeheerTestgegevens.as(actor).verdeelPortaalmeldingen(gemeente, soort),
+  );
+
+export const LegWijkBijTeam = (inwoner: string, team: string | null) =>
+  Interaction.where(`#actor koppelt de wijk van ${inwoner} aan ${team ?? 'geen team'}`, (actor) =>
+    BeheerTestgegevens.as(actor).legWijkBijTeam(inwoner, team),
   );
 
 export const MaakLidVanHetPortaalteam = (medewerker: string, rol: Teamrol) =>
   Interaction.where(`#actor maakt ${medewerker} ${rol} van het team dat de meldingen uit het portaal krijgt`, (actor) =>
     BeheerTestgegevens.as(actor).wordtLidVanHetPortaalteam(medewerker, rol),
+  );
+
+export const KiesEenAndereAanbieder = (gemeente: string, voorziening: string) =>
+  Interaction.where(`#actor laat ${gemeente} een andere aanbieder kiezen voor ${voorziening}`, (actor) =>
+    BeheerTestgegevens.as(actor).kiestAndereAanbieder(gemeente, voorziening),
   );
 
 export const GeefDeMinsteOpenstaandeMeldingen = (consulent: string) =>

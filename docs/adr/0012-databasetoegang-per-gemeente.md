@@ -41,7 +41,8 @@ Optie B.
 - Migraties staan in `apps/api/src/database/migraties/`, draaien per gemeente als beheerrol
   (`pnpm --filter @uitvoeringsplatform/api migreer`) en leiden de app-rol af uit
   `current_database()`.
-- De API verbindt altijd als `app_<naam>`, en alleen via `GemeenteDatabases.voor(gemeente)`.
+- De API verbindt als de rol van het domein of de taak, en alleen via `GemeenteDatabases.voor(gemeente)`: `app_<naam>`,
+  `inkomen_<naam>` voor Inkomen (ADR-0050) of `teambeheer_<naam>` voor de beheerroutes (ADR-0035). Nooit als beheerrol.
   Die heeft geen standaardgemeente en geen methode die alle databases teruggeeft. Een onbekende
   gemeente geeft een fout.
 - Driver: `pg`. Typen in `apps/api/src/database/schema.ts`, met de hand (ADR-0011).
@@ -66,9 +67,9 @@ Optie B.
 - Aanvulling (2026-12-07, ADR-0035, migratie 0027): per gemeente ook de rol `teambeheer_<naam>`, alleen voor de
   beheerroutes (R-023). Ze leest en wijzigt `team`, `teamlid` en `medewerker`, leest van een melding alleen ID, team,
   toewijzing en status, voegt auditregels toe en roept de schrijffunctie van de trigger van migratie 0026 aan; geen
-  rechten op de geschiedenis zelf of op andere tabellen. De app-rol blijft teams alleen lezen. Configuratie uit
-  `leesTeambeheerConfiguratie` (`TEAMBEHEER_<NAAM>_PASSWORD`); de API gebruikt die verbinding pas vanaf de
-  beheerroutes (stap 4 van het beheerplan). `01-gemeenten.sh` maakt de rol, in compose en in het cluster (Secret
+  rechten op de geschiedenis zelf of op andere tabellen (ruimer sinds de aanvulling van 2026-12-29). De app-rol blijft teams alleen lezen. Configuratie uit
+  `leesTeambeheerConfiguratie` (`TEAMBEHEER_<NAAM>_PASSWORD`); de API gebruikt die verbinding sinds de
+  beheerroutes (#401) en start niet zonder dat wachtwoord. `01-gemeenten.sh` maakt de rol, in compose en in het cluster (Secret
   `database-teambeheer`); migratie 0027 weigert zonder de rol, zoals 0017, dus een lokaal volume van daarvoor eerst
   weggooien (`pnpm infra:down`). `test-omgeving.sh` toetst dat `teambeheer_<naam>` geen verbinding krijgt met de
   database van een andere gemeente, `migratie-0027.integratie.test.ts` de grants. [F]
@@ -85,7 +86,7 @@ Optie B.
   taaksoort `retourbericht` (stap C5). De app-rol voegt toe aan `toewijzing_aanbieder` en `uitgaand_bericht`, neemt
   de nummers uit de twee reeksen en leest van een uitgaand bericht alles behalve de kolom met de XML; de pogingen en
   het retourbericht leest ze alleen. De configuratie (`aanbieder`, `voorziening_product`, de gemeentecode) schrijft
-  alleen de beheerrol, in de migratie. `01-gemeenten.sh` maakt de rol, in compose en in het cluster (Secret
+  alleen de beheerrol, in de migratie (sinds 2026-12-28 schrijft `teambeheer_<naam>` het aanbod; zie de aanvulling van 2026-12-29). `01-gemeenten.sh` maakt de rol, in compose en in het cluster (Secret
   `database-ketenverzender`, `KETENVERZENDER_<NAAM>_PASSWORD`); migratie 0032 weigert zonder de rol, zoals 0017 en
   0027, dus een lokaal volume van daarvoor eerst weggooien (`pnpm infra:down`). `test-omgeving.sh` toetst dat
   `ketenverzender_<naam>` geen verbinding krijgt met de database van een andere gemeente,
@@ -121,6 +122,21 @@ Optie B.
   functie `vergrendel_melding_voor_vernietigen` (`SECURITY DEFINER`, vast `search_path`, uitvoeren alleen voor
   deze rol). Op teams, medewerkers en de instellingen van de gemeente verwijdert ze niets.
   `migratie-0039.integratie.test.ts` toetst per tabel en per kolom wat ze mag en wat geweigerd wordt. [F]
+- Aanvulling (2026-12-27, ADR-0041 en ADR-0050, migratie 0114): `vernietiger_<naam>` mag ook de rijen van een dossier
+  bijzondere bijstand en van zijn betaling verwijderen, en leest daarvan alleen nummers, dagen en de soort van een besluit.
+  `migratie-0114.integratie.test.ts` toetst het. [F]
+- Aanvulling (2026-12-29, ADR-0035 en ADR-0052, #653): `teambeheer_<naam>` mag meer dan in de aanvulling van 2026-12-07 staat. Wat ze
+  schrijft en leest, bij elkaar; het waarom staat in de ADR's. [F]
+  - **Open werk**, alleen of het er is: van `taak` het ID, de melding, de soort en het moment, en van `taakafhandeling` de taak (migratie 0036 en 0081); bij Jeugd de aanvraag met haar
+    team, de toewijzing en de sluiting (0046 en 0053); bij Inkomen de view `inkomen_open_werk` (0092).
+  - **De inrichting**, sinds ADR-0052 door de gemeente zelf. Lezen: migratie 0078 en 0111. Toevoegen: `ondertekening` (0117), `voorziening`, `voorziening_product`,
+    `jeugdproduct` en `aanbieder` (0119), `verdeelregel` (0120), `signaalgrens` (0121), `controle` (0122), `voorstel` en `voorstel_afhandeling` (0123) en `parameter`
+    (0124). Een controle uitzetten en een rij in `parameter` kan alleen met een goedgekeurd voorstel.
+  - **Wijzigen** alleen de naam van een voorziening, de naam en de laatste dag van een aanbieder (0119), en welk team nieuwe zaken krijgt (0075 en 0087).
+  - **De gevolgen vooraf en de laatste wijzigingen** uit views en functies die geen zaak of inwoner noemen; de geschiedenis zelf blijft dicht. Van
+    een account leest ze of er ooit mee is ingelogd (0070).
+  - De zin van 2026-12-12 dat alleen de beheerrol de configuratie schrijft, geldt dus nog voor de gemeentecode, en niet meer voor `aanbieder` en `voorziening_product`.
+  - De tests `migratie-NNNN.integratie.test.ts` bij deze nummers toetsen de rechten.
 
 ## Gevolgen
 

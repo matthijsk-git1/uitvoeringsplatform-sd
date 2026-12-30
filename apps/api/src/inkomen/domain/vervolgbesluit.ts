@@ -25,7 +25,9 @@ export type Vervolgbelet =
   | 'vorig besluit nog niet bekendgemaakt'
   /** De inwoner heeft het geld van de toekenning nog niet, of niet meer (V-I23, punt 6). */
   | 'betaling niet uitgevoerd'
-  | 'niets terug te vorderen';
+  | 'niets terug te vorderen'
+  /** Er kwam een stuk binnen dat de consulent nog niet beoordeelde (V-I34). */
+  | 'stuk nog niet beoordeeld';
 
 /** Wat de consulent kiest: een bedrag, of null als de gemeente niets terugvordert. */
 export interface Vervolgkeuze {

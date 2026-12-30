@@ -9,12 +9,14 @@
 #   4. auditregels van de nieuwe database met een nummer dat ook in de back-up staat: beide blijven;
 #   5. een nieuwe database schrijft niet over een register dat meer verklaringen kent;
 #   6. is het register niet te schrijven, dan wordt er niets vernietigd;
-#   7. drie runs tegelijk: het register mist geen zaak.
+#   7. drie runs tegelijk: het register mist geen zaak;
+#   8. een dossier bijzondere bijstand komt ook niet terug, en zijn betaling evenmin.
 # Altijd een eigen wegwerp-postgres. Vereist de gebouwde API (pnpm build) en de programma's van postgres
 # (scripts/ci/herstel-proef.sh).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . scripts/ci/herstel-proef.sh
+. scripts/cluster/herstelzaken.sh
 
 [ -f apps/api/dist/database/herstel-cli.js ] || proef_fout "geen apps/api/dist/database/herstel-cli.js; eerst pnpm build"
 unset DB_HOST PG_COMMANDO
@@ -251,6 +253,31 @@ wait "${runs[@]}"
 geval "elke run lukt, en het register mist geen zaak" \
   "$(tail -qn 1 "$opslag"/run-* | sort | uniq -c | tr -s ' ') $(veld 'r.volledig + " " + r.verklaringen.map((v) => v.zaak)')" \
   " 3 status 0 true M-1,V-1,V-2,V-3,V-4,V-5"
+
+echo "== 8. Een dossier bijzondere bijstand (R-073 van inkomen; ADR-0041, aanvulling 2026-12-27)"
+# Het echte commando vernietigt I-1, met zijn betaling. Daarna is de database weg; de back-up van ervoor kent het dossier nog.
+# Een nieuwe database, want na een herstel staat het betalen stil (ADR-0049), en een nieuw register dat bij die database hoort.
+rm "$register"
+nieuwe_database
+sql_proef "$(bewaartermijn_inkomen_sql)" >/dev/null
+sql_proef "$(oud_inkomensdossier_sql I-1)" >/dev/null
+van_i() { sql_proef "$(rijen_per_tabel_sql I-1)" | grep -v ' 0 ' | cut -d' ' -f1 | tr '\n' ' '; }
+geval "vooraf heeft het dossier een betaling en een persoon" "$(van_i | grep -oE '(^| )(betaalopdracht|persoon) ' | wc -l | tr -d ' ')" 2
+bestand="$opslag/inkomen.dump"
+proef_back_up "$bestand"
+uitkomst=$(vernietig --voer-uit --zaak=I-1-IA)
+geval "het commando vernietigt het dossier" "$(grep -cE '^(vlietdorp: vernietigd I-1-IA|status 0)$' <<<"$uitkomst")" 2
+geval "het register kent het dossier, met het domein" \
+  "$(veld 'r.volledig + " " + r.verklaringen.filter((v) => v.domein === "inkomen").map((v) => v.zaak)')" "true I-1-IA"
+over=$(van_i)
+verklaringen_voor=$(verklaringen)
+nieuwe_database
+herstel gelukt
+geval "na het herstel in een lege database is er niets van het dossier terug, ook geen betaling en geen persoon" "$(van_i)" "$over"
+geval "de verklaring is gelijk aan die van vóór het verlies" "$(verklaringen)" "$verklaringen_voor"
+geval "de audit noemt het opnieuw vernietigen, met het doel van Inkomen" \
+  "$(sql_proef "select string_agg(objecttype || ' ' || doel, ',') from audit where object_id = 'I-1-IA' and handeling = 'opnieuw vernietigen na herstel'")" \
+  "inkomensaanvraag bewaartermijn inkomen bewaken"
 
 [ "$fouten" = 0 ] || { echo "$fouten fout(en)"; exit 1; }
 echo "Vernietigd blijft vernietigd, ook als de hele database weg is."

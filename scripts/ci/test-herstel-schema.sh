@@ -276,7 +276,9 @@ aanvraag_met_concept() { # melding en aanvraag met dit ID
     insert into aanbieding (aanvraag, volgnummer, verslagversie, aangeboden_door, aangeboden_op)
     values ('$1', 1, 2, 'proef', '2027-02-09T10:00:00Z')"
 }
-sql_proef "insert into gemeente_instelling (toets, functie) values ('altijd', 'proeffunctie');
+sql_proef "insert into gemeente_instelling (gemeentecode) values ('9991');
+  insert into controle (controle, aan) values ('toets', true);
+  insert into ondertekening (domein, functie) values ('wmo', 'proeffunctie');
   insert into voorziening (id, naam) values ('proefvoorziening', 'Proefvoorziening')"
 aanvraag_met_concept "$merkteken-A"
 # De reeksen van de toewijzing (ADR-0038, aanvulling C7; voor Jeugd ADR-0044): één nummer vóór de back-up, drie erna.
@@ -289,31 +291,33 @@ proef_back_up "$bestand"
 sql_proef "select $nummers from generate_series(1, 3)" >/dev/null
 sql_proef "update team set naam = 'Proefteam na de back-up' where id = '$merkteken';
   insert into team (id, naam) values ('$merkteken-NA', 'Proefteam van na de back-up');
-  update gemeente_instelling set toets = 'nooit'"
+  update gemeente_instelling set gemeentecode = '9992';
+  insert into controle (controle, aan) values ('toets', false);
+  insert into ondertekening (domein, functie) values ('wmo', 'van na de back-up')"
 aanvraag_met_concept "$merkteken-A-NA"
 # Het zaaknummer kent de inwoner (R-051): ook dat komt na het herstel niet bij een andere zaak terecht.
 volgnummer_van() { sql_proef "select substring(zaaknummer from 6)::int from melding where id = '$1'"; }
 volgnummer_na=$(volgnummer_van "$merkteken-A-NA")
 # Wat de geschiedenis van de inrichting en de audit over een tabel zeggen (R-050; ADR-0051, migratie 0065).
 inrichting_spoor() { # tabel
-  sql_proef "select (select string_agg(concat_ws(' ', g.soort, g.oud->>'toets', g.nieuw->>'toets'), ', ' order by g.id)
+  sql_proef "select (select string_agg(concat_ws(' ', g.soort, g.oud->>'gemeentecode', g.nieuw->>'gemeentecode'), ', ' order by g.id)
       from inrichting_geschiedenis g where g.tabel = '$1')
     || ' | ' || (select string_agg(a.handeling || ' ' || a.actortype || ' ' || a.doel, ', ' order by a.id)
       from audit a where a.objecttype = '$1')"
 }
-geval "GC-211: een gewijzigde toets laat een spoor na, met de waarde ervoor en erna, en een auditregel zonder de waarden" \
+geval "GC-211: een gewijzigde instelling laat een spoor na, met de waarde ervoor en erna, en een auditregel zonder de waarden" \
   "$(sql_proef "select (select count(*) from inrichting_geschiedenis where tabel = 'gemeente_instelling' and soort = 'wijzigen'
-      and oud->>'toets' = 'altijd' and nieuw->>'toets' = 'nooit' and actor is not null and tijdstip is not null)
+      and oud->>'gemeentecode' = '9991' and nieuw->>'gemeentecode' = '9992' and actor is not null and tijdstip is not null)
     || ' ' || (select count(*) from audit where objecttype = 'gemeente_instelling' and handeling = 'wijzigen'
-      and doel = 'inrichting beheren' and audit::text not like '%nooit%')")" "1 1"
+      and doel = 'inrichting beheren' and (to_jsonb(audit) - 'tijdstip')::text not like '%9992%')")" "1 1"
 geval "de geschiedenis en de audit noemen elke stap van de instelling" \
   "$(inrichting_spoor gemeente_instelling)" \
-  "toevoegen altijd, wijzigen altijd nooit | toevoegen beheer inrichting beheren, wijzigen beheer inrichting beheren"
+  "toevoegen 9991, wijzigen 9991 9992 | toevoegen beheer inrichting beheren, wijzigen beheer inrichting beheren"
 aantal_voor=$(sql_proef "select count(*) from audit")
 uitvoer=$(proef_herstel "$bestand") || { echo "$uitvoer"; geval "herstel lukt" mislukt gelukt; }
 geval "de geschiedenis van de inrichting staat zoals in de back-up; de auditregel van de wijziging erna blijft" \
   "$(inrichting_spoor gemeente_instelling)" \
-  "toevoegen altijd | toevoegen beheer inrichting beheren, wijzigen beheer inrichting beheren"
+  "toevoegen 9991 | toevoegen beheer inrichting beheren, wijzigen beheer inrichting beheren"
 geval "de geschiedenis staat zoals in de back-up" \
   "$(sql_proef "select string_agg(soort || ' ' || naam, ',' order by id) from team_geschiedenis where team = '$merkteken'")" \
   "toevoegen Proefteam"
@@ -329,8 +333,10 @@ geval "de aanvraag en haar conceptbeschikking uit de back-up staan er, die van n
     join conceptbeschikking c on c.aanvraag = a.id")" "$merkteken-A 1"
 geval "de aanbieding uit de back-up houdt haar versie van het verslag (ADR-0037, migratie 0054)" \
   "$(sql_proef "select string_agg(aanvraag || ' ' || verslagversie, ',') from aanbieding")" "$merkteken-A 2"
-geval "de instelling van de gemeente staat zoals in de back-up, als één rij" \
-  "$(sql_proef "select string_agg(toets || ' ' || functie, ',') from gemeente_instelling")" "altijd proeffunctie"
+geval "de instelling van de gemeente staat zoals in de back-up, als één rij, en de ondertekening en de controle ook (R-074 en R-078)" \
+  "$(sql_proef "select (select string_agg(gemeentecode, ',') from gemeente_instelling) || ' ' || (select string_agg(functie, ',') from ondertekening)
+    || ' ' || (select string_agg(controle || ' ' || aan, ',') from controle)")" \
+  "9991 proeffunctie toets true"
 geval "de app-rol voegt na het herstel toe aan aanvraag en leest de instelling, en schrijft die niet" \
   "$(pg psql -X -q -t -A -U "app_$proef_gemeente" -d "gemeente_$proef_gemeente" -c "select
     has_table_privilege('aanvraag', 'INSERT') and has_table_privilege('gemeente_instelling', 'SELECT')
@@ -343,9 +349,9 @@ geval "het zaaknummer van een zaak van na de back-up komt niet bij een andere za
 sql_proef "update team set naam = 'Proefteam na het herstel' where id = '$merkteken'"
 geval "de trigger werkt na het herstel" \
   "$(sql_proef "select count(*) from team_geschiedenis where team = '$merkteken' and naam = 'Proefteam na het herstel'")" 1
-sql_proef "update gemeente_instelling set functie = 'na het herstel'"
+sql_proef "insert into ondertekening (domein, functie) values ('wmo', 'na het herstel')"
 geval "de trigger op de inrichting werkt na het herstel" \
-  "$(sql_proef "select count(*) from inrichting_geschiedenis where soort = 'wijzigen' and nieuw->>'functie' = 'na het herstel'")" 1
+  "$(sql_proef "select count(*) from inrichting_geschiedenis where soort = 'toevoegen' and nieuw->>'functie' = 'na het herstel'")" 1
 proef_ruim_gemeente_op
 
 echo "== Geval 7: vernietigd blijft vernietigd (R-036, ST7; ADR-0041, optie 5A; GC-189)"
@@ -463,6 +469,49 @@ uitvoer=$(proef_herstel "$bestand") || { echo "$uitvoer"; geval "het tweede hers
 geval "een tweede herstel uit dezelfde back-up vernietigt de zaak opnieuw" \
   "$(echo "$uitvoer" | grep -c ': opnieuw vernietigd 1$') $(sql_proef "select count(*) from melding where id = 'M-1'")" \
   "1 0"
+proef_ruim_gemeente_op
+
+echo "== Geval 7b: hetzelfde voor een dossier bijzondere bijstand (R-073 van inkomen; ADR-0041, aanvulling 2026-12-27)"
+# Dossier W heeft een rij in elke tabel en wordt na de back-up vernietigd, met zijn betaling. Dossier X kreeg na de back-up alleen een oordeel.
+proef_maak_gemeente
+proef_migreer_tot "$laatste"
+merkteken="PROEF-$(proef_willekeurig)"
+sql_proef "$(inkomenszaak_sql "$merkteken-W")" >/dev/null
+sql_proef "$(inkomenszaak_sql "$merkteken-X")" >/dev/null
+proef_back_up "$bestand"
+sql_proef "insert into vernietigingsverklaring (zaak, domein, categorie, omschrijving, bewaartermijn_jaren, grondslag, laatste_wijziging, vroegste_dag,
+    aanleiding, akkoord_door, akkoord_op, vernietigd_op, systeem, versie, wijze, aantal_documenten)
+  values ('$merkteken-W-IA', 'inkomen', '8.1', 'Synthetisch', 10, 'Synthetisch', '2027-06-10', '2037-06-10', 'termijn verstreken', 'proef',
+    '2037-06-11T09:00:00Z', '2037-06-12T09:00:00Z', 'proef', '$laatste', 'verwijderd', 1);
+  insert into te_vernietigen_object (zaak, objectsleutel) values ('$merkteken-W-IA', '$merkteken-W-ID')"
+oordeel_van_w=$(sql_proef "select row_to_json(o)::text from inkomensvernietigingsoordeel o where aanvraag = '$merkteken-W-IA'")
+sql_proef "$(inkomenszaak_weg_sql "$merkteken-W")" >/dev/null
+# inkomenszaak_weg_sql ruimt ook het oordeel en het team op; bij vernietigen blijven die.
+sql_proef "insert into team (id, naam, domein) values ('$merkteken-W-IT', 'Proefteam Inkomen', 'inkomen');
+  insert into inkomensvernietigingsoordeel overriding system value
+    select * from json_populate_record(null::inkomensvernietigingsoordeel, '$oordeel_van_w'::json);
+  insert into inkomensvernietigingsoordeel (aanvraag, oordeel, gesloten_op, geen_bezwaar, actor, tijdstip)
+    values ('$merkteken-X-IA', 'akkoord', '2027-06-10T09:00:00Z', true, 'proef', '2037-06-12T10:00:00Z')"
+inkomensoordelen() { sql_proef "select string_agg(row_to_json(o)::text, E'\n' order by volgnummer) from inkomensvernietigingsoordeel o"; }
+inkomensoordelen_voor=$(inkomensoordelen)
+x_voor=$(sql_proef "$(rijen_per_tabel_sql "$merkteken-X" inkomensaanvraag)")
+uitvoer=$(proef_herstel "$bestand") || { echo "$uitvoer"; geval "het herstel met een vernietigd dossier van Inkomen lukt" mislukt gelukt; }
+geval "het herstel telt het dossier mee, en het oordeel van na de back-up" \
+  "$(echo "$uitvoer" | grep -E ': (oordelen bewaard|verklaringen bewaard|opnieuw vernietigd) ' | sed 's/^[^:]*: //' | tr '\n' ',')" \
+  "oordelen bewaard 1,verklaringen bewaard 1,opnieuw vernietigd 1,"
+geval "van het dossier van Inkomen is niets terug, ook geen betaling en geen persoon" \
+  "$(sql_proef "$(rijen_per_tabel_sql "$merkteken-W")" | grep -v ' 0 ' | cut -d' ' -f1 | tr '\n' ' ')" \
+  "audit inkomensvernietigingsoordeel te_vernietigen_object team team_geschiedenis vernietigingsverklaring "
+geval "de auditregel van het opnieuw vernietigen staat bij Inkomen, met het eigen doel" \
+  "$(sql_proef "select string_agg(actortype || ' ' || handeling || ' ' || objecttype || ' ' || doel, ',') from audit where object_id = '$merkteken-W-IA'")" \
+  "beheer opnieuw vernietigen na herstel inkomensaanvraag bewaartermijn inkomen bewaken"
+geval "de oordelen over dossiers van Inkomen staan er zoals vóór het herstel" "$(inkomensoordelen)" "$inkomensoordelen_voor"
+geval "het andere dossier van Inkomen staat er nog helemaal" \
+  "$(diff <(echo "$x_voor") <(sql_proef "$(rijen_per_tabel_sql "$merkteken-X" inkomensaanvraag)") || true)" ""
+sql_proef "insert into inkomensvernietigingsoordeel (aanvraag, oordeel, gesloten_op, geen_bezwaar, actor, tijdstip)
+  values ('$merkteken-X-IA', 'akkoord', '2027-06-10T09:00:00Z', true, 'proef', '2037-06-13T10:00:00Z')"
+geval "een nieuw oordeel bij Inkomen krijgt na het herstel een nieuw volgnummer" \
+  "$(sql_proef "select count(*) = count(distinct volgnummer) from inkomensvernietigingsoordeel")" t
 proef_ruim_gemeente_op
 
 echo "== Geval 8: geen betaling gaat twee keer weg (R-069 van inkomen; ADR-0049; V-I10, V-I21)"

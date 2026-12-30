@@ -2,6 +2,7 @@ import {
   type Beheerweigering,
   type BewaringVanDeZaak,
   type UitkomstOordeel,
+  type UitzonderingVanDeZaak,
   type ZaakOpDeVernietigingslijst,
   type AfgerondeZaak,
   type BesluitInDeLijst,
@@ -15,7 +16,13 @@ import {
   type InrichtingVanDeGemeente,
   type Teamwijziging,
   type TeamVoorDeBeheerder,
+  type Controlewoord,
+  type OpenVoorstel,
+  type Voorstelonderwerp,
+  type VoorstelVoorDeBeheerder,
   type UitkomstBeheer,
+  type Verdeelwoord,
+  type Verdeling,
   type Documentsoort,
   type Herkomst,
   type NieuwContactmoment,
@@ -50,13 +57,21 @@ import {
   dagUitSpecificatie,
   gebruikersnaam,
   gemeenteVan,
+  geplandeOndertekeningen,
+  geplandeProducten,
+  gedaneVoorstellen,
+  gewijzigdeControles,
+  gewijzigdeSignaalgrenzen,
+  nieuweAanbieders,
   idUitSpecificatie,
   isVanDitScenario,
   idVanTeam,
   idVanTeamOfPortaalteam,
   legIdVast,
+  maandInNederland,
   legTeamIdVast,
   omgeving,
+  SCENARIOWIJK,
   teamBijId,
   teamnaam,
   uniekId,
@@ -90,6 +105,14 @@ const bewaringUit = (b: BewaringVanDeApi): BewaringVanDeZaak => ({
   laatsteWijziging: b.laatsteWijziging,
   vroegsteDagVanVernietigen: b.vroegsteDagVanVernietigen,
 });
+
+/** Wat de driver leest van `GET /vernietigingslijst/uitgezonderd` (R-035, GC-267). */
+interface UitgezonderdeZaakVanDeApi {
+  zaak: string;
+  uitgezonderdTotEnMet: string;
+  reden: string;
+  uitzondering: number;
+}
 
 /** Wat de driver leest van `GET /meldingen/:id/beschikking` als er een aanvraag is. */
 interface BeschikkingVanDeApi {
@@ -143,6 +166,15 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
 
   async teamwerkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
     return this.#lijst('/teamwerkvoorraad', peildatum);
+  }
+
+  async ligtDoorDeWijkBijHetTeam(melding: string): Promise<boolean> {
+    const antwoord = await this.#vraag('/teamwerkvoorraad');
+    if (antwoord.status !== 200) throw new Error(`GET /teamwerkvoorraad: ${antwoord.status}`);
+    const { meldingen } = (await antwoord.json()) as { meldingen: { id: string; waaromBijTeam: string | null }[] };
+    const regel = meldingen.find((m) => m.id === apiId(melding));
+    if (regel === undefined) throw new Error(`${melding} staat niet in de teamwerkvoorraad`);
+    return regel.waaromBijTeam === 'wijk';
   }
 
   /** Een werkvoorraad of teamwerkvoorraad; alleen de meldingen van dit scenario. */
@@ -671,6 +703,279 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     };
   }
 
+  async #ondertekening(): Promise<Ondertekeningsoverzicht> {
+    const antwoord = await this.#vraag(ONDERTEKENING_WMO);
+    if (antwoord.status !== 200) throw new Error(`GET ${ONDERTEKENING_WMO}: ${antwoord.status}`);
+    return (await antwoord.json()) as Ondertekeningsoverzicht;
+  }
+
+  async ondertekenaarVanDeWmo(overDagen: number): Promise<string | null> {
+    const { nu, gepland } = await this.#ondertekening();
+    if (overDagen === 0) return nu.functie;
+    return gepland.find(({ ingangsdag }) => ingangsdag === dagInNederland(overDagen))?.functie ?? null;
+  }
+
+  async wijzigOndertekeningVanDeWmo(functie: string, overDagen: number): Promise<UitkomstBeheer> {
+    const { mandaatbesluit } = (await this.#ondertekening()).nu;
+    const ingangsdag = dagInNederland(overDagen);
+    geplandeOndertekeningen.push({ gemeente: gemeenteVan(this.#consulent), dag: ingangsdag });
+    return beheeruitkomst(
+      await this.#vraag(ONDERTEKENING_WMO, 'POST', { functie, mandaatbesluit, ingangsdag }),
+      `POST ${ONDERTEKENING_WMO}`,
+    );
+  }
+
+  async trekOndertekeningVanDeWmoIn(overDagen: number): Promise<UitkomstBeheer> {
+    const pad = `${ONDERTEKENING_WMO}/intrekken`;
+    return beheeruitkomst(await this.#vraag(pad, 'POST', { ingangsdag: dagInNederland(overDagen) }), `POST ${pad}`);
+  }
+
+  async #aanbod(): Promise<Aanbodoverzicht> {
+    const antwoord = await this.#vraag(AANBOD);
+    if (antwoord.status !== 200) throw new Error(`GET ${AANBOD}: ${antwoord.status}`);
+    return (await antwoord.json()) as Aanbodoverzicht;
+  }
+
+  async #voorziening(naam: string): Promise<Aanbodoverzicht['voorzieningen'][number]> {
+    const voorziening = (await this.#aanbod()).voorzieningen.find((v) => v.naam === naam);
+    if (voorziening === undefined) throw new Error(`Voorziening ${naam} staat niet in het aanbod`);
+    return voorziening;
+  }
+
+  async aanbiedersInHetAanbod(): Promise<readonly string[]> {
+    return (await this.#aanbod()).aanbieders.map((a) => a.naam);
+  }
+
+  async voegAanbiederToe(naam: string, agbCode: string): Promise<UitkomstBeheer> {
+    nieuweAanbieders.push({ gemeente: gemeenteVan(this.#consulent), agbCode });
+    return beheeruitkomst(
+      await this.#vraag(AANBOD, 'POST', { soort: 'aanbieder toevoegen', naam, agbCode }),
+      `POST ${AANBOD}`,
+    );
+  }
+
+  async productcodeVan(voorziening: string, overDagen: number): Promise<string | null> {
+    const { nu, gepland } = await this.#voorziening(voorziening);
+    if (overDagen === 0) return nu?.code ?? null;
+    return gepland.find(({ ingangsdag }) => ingangsdag === dagInNederland(overDagen))?.code ?? null;
+  }
+
+  async wijzigProductcode(voorziening: string, code: string, overDagen: number): Promise<UitkomstBeheer> {
+    const { id, nu } = await this.#voorziening(voorziening);
+    if (nu === null) throw new Error(`Voorziening ${voorziening} heeft nu geen product`);
+    const ingangsdag = dagInNederland(overDagen);
+    if (overDagen > 0) geplandeProducten.push({ gemeente: gemeenteVan(this.#consulent), voorziening, dag: ingangsdag });
+    const { aanbieder, categorie } = nu;
+    return beheeruitkomst(
+      await this.#vraag(AANBOD, 'POST', {
+        soort: 'product wijzigen',
+        voorziening: id,
+        aanbieder,
+        categorie,
+        code,
+        ingangsdag,
+      }),
+      `POST ${AANBOD}`,
+    );
+  }
+
+  async trekProductwijzigingIn(voorziening: string, overDagen: number): Promise<UitkomstBeheer> {
+    const van = { domein: 'wmo', voorziening: (await this.#voorziening(voorziening)).id };
+    const ingangsdag = dagInNederland(overDagen);
+    return beheeruitkomst(
+      await this.#vraag(AANBOD, 'POST', { soort: 'geplande wijziging intrekken', van, ingangsdag }),
+      `POST ${AANBOD}`,
+    );
+  }
+
+  async #verdeelregel(team: string | null): Promise<{ pad: string } & Verdeeloverzicht> {
+    const pad = `/beheer/inrichting/verdeelregel/${encodeURIComponent(idVanTeamOfPortaalteam(team))}`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    return { pad, ...((await antwoord.json()) as Verdeeloverzicht) };
+  }
+
+  async verdelingVan(team: string, overDagen: number): Promise<Verdeelwoord | null> {
+    const { nu, gepland } = await this.#verdeelregel(team);
+    const soort = overDagen === 0 ? nu : gepland.find((g) => g.ingangsdag === dagInNederland(overDagen))?.soort;
+    return soort === undefined ? null : VERDEELWOORD[soort];
+  }
+
+  async verdeelOpAantalZaken(team: string | null, overDagen: number): Promise<UitkomstBeheer> {
+    const { pad, versie } = await this.#verdeelregel(team);
+    const keuze = { soort: 'caseload', ingangsdag: dagInNederland(overDagen), versie };
+    return beheeruitkomst(await this.#vraag(pad, 'POST', keuze), `POST ${pad}`);
+  }
+
+  async trekVerdelingIn(team: string, overDagen: number): Promise<UitkomstBeheer> {
+    const { pad, versie } = await this.#verdeelregel(team);
+    const gepland = { ingangsdag: dagInNederland(overDagen), versie };
+    return beheeruitkomst(await this.#vraag(`${pad}/intrekken`, 'POST', gepland), `POST ${pad}/intrekken`);
+  }
+
+  async koppelWijkAanTeam(team: string, overDagen: number): Promise<UitkomstBeheer> {
+    const antwoord = await this.#vraag(WIJKEN);
+    if (antwoord.status !== 200) throw new Error(`GET ${WIJKEN}: ${antwoord.status}`);
+    const { wijken } = (await antwoord.json()) as { wijken: { wijkcode: string; versie: number }[] };
+    const wijk = wijken.find((w) => w.wijkcode === SCENARIOWIJK);
+    if (wijk === undefined) throw new Error('De wijk van het scenario staat niet in de tabel');
+    const keuze = { team: idVanTeam(team), ingangsdag: dagInNederland(overDagen), versie: wijk.versie };
+    const pad = `${WIJKEN}/${wijk.wijkcode}`;
+    return beheeruitkomst(await this.#vraag(pad, 'POST', keuze), `POST ${pad}`);
+  }
+
+  async #signaalgrensVanHetOnderzoek(): Promise<Signaalgrensstand> {
+    const antwoord = await this.#vraag(SIGNAALGRENZEN);
+    if (antwoord.status !== 200) throw new Error(`GET ${SIGNAALGRENZEN}: ${antwoord.status}`);
+    const { signaalgrenzen } = (await antwoord.json()) as { signaalgrenzen: Signaalgrensstand[] };
+    const grens = signaalgrenzen.find((g) => g.termijn === 'wmo-onderzoek');
+    if (grens === undefined) throw new Error('Geen signaalgrens van het onderzoek');
+    return grens;
+  }
+
+  async signaalgrensVanHetOnderzoek(overDagen: number): Promise<number | null> {
+    const { nu, gepland } = await this.#signaalgrensVanHetOnderzoek();
+    return overDagen === 0 ? nu : (gepland.find((g) => g.ingangsdag === dagInNederland(overDagen))?.dagen ?? null);
+  }
+
+  async wijzigSignaalgrensVanHetOnderzoek(dagen: number, overDagen: number): Promise<UitkomstBeheer> {
+    const pad = `${SIGNAALGRENZEN}/wmo-onderzoek`;
+    const { versie } = await this.#signaalgrensVanHetOnderzoek();
+    gewijzigdeSignaalgrenzen.add(gemeenteVan(this.#consulent));
+    const wens = { dagen, ingangsdag: dagInNederland(overDagen), versie };
+    return beheeruitkomst(await this.#vraag(pad, 'POST', wens), `POST ${pad}`);
+  }
+
+  async trekSignaalgrensVanHetOnderzoekIn(overDagen: number): Promise<UitkomstBeheer> {
+    const pad = `${SIGNAALGRENZEN}/wmo-onderzoek/intrekken`;
+    const { versie } = await this.#signaalgrensVanHetOnderzoek();
+    const gepland = { ingangsdag: dagInNederland(overDagen), versie };
+    return beheeruitkomst(await this.#vraag(pad, 'POST', gepland), `POST ${pad}`);
+  }
+
+  async #controle(controle: Controlewoord): Promise<Controlestand> {
+    const antwoord = await this.#vraag(CONTROLES);
+    if (antwoord.status !== 200) throw new Error(`GET ${CONTROLES}: ${antwoord.status}`);
+    const { controles } = (await antwoord.json()) as { controles: Controlestand[] };
+    const stand = controles.find((c) => c.controle === controle);
+    if (stand === undefined) throw new Error(`Geen controle ${controle}`);
+    return stand;
+  }
+
+  async controleStaatAan(controle: Controlewoord, overDagen: number): Promise<boolean | null> {
+    const { aan, gepland } = await this.#controle(controle);
+    return overDagen === 0 ? aan : (gepland.find((g) => g.ingangsdag === dagInNederland(overDagen))?.aan ?? null);
+  }
+
+  async zetControleAan(controle: Controlewoord, overDagen: number): Promise<UitkomstBeheer> {
+    const pad = `${CONTROLES}/${controle}/aanzetten`;
+    const { versie } = await this.#controle(controle);
+    const wens = { ingangsdag: dagInNederland(overDagen), versie };
+    const uitkomst = await beheeruitkomst(await this.#vraag(pad, 'POST', wens), `POST ${pad}`);
+    if (uitkomst === 'gelukt')
+      gewijzigdeControles.push({ gemeente: gemeenteVan(this.#consulent), controle, dag: wens.ingangsdag });
+    return uitkomst;
+  }
+
+  async stelUitzettenVoor(controle: Controlewoord, overDagen: number, waarom: string): Promise<UitkomstBeheer> {
+    const pad = `${CONTROLES}/${controle}/voorstellen`;
+    const { versie } = await this.#controle(controle);
+    const wens = { soort: 'uitzetten', ingangsdag: dagInNederland(overDagen), waarom, versie };
+    const uitkomst = await beheeruitkomst(await this.#vraag(pad, 'POST', wens), `POST ${pad}`);
+    if (uitkomst === 'gelukt')
+      gedaneVoorstellen.push({ gemeente: gemeenteVan(this.#consulent), controle, dag: wens.ingangsdag });
+    return uitkomst;
+  }
+
+  async #beleid(): Promise<Beleidsoverzicht> {
+    const antwoord = await this.#vraag(BELEID);
+    if (antwoord.status !== 200) throw new Error(`GET ${BELEID}: ${antwoord.status}`);
+    const { beleid } = (await antwoord.json()) as { beleid: Beleidsoverzicht | null };
+    if (beleid === null) throw new Error('Deze gemeente heeft geen team voor bijzondere bijstand');
+    return beleid;
+  }
+
+  async stelBeleidVoor(draagkracht: number, overMaanden: number, waarom: string): Promise<UitkomstBeheer> {
+    const { versie } = await this.#beleid();
+    const { eerste, laatste } = maandInNederland(overMaanden);
+    const beleid = {
+      vrijgesteldPercentage: 11_000,
+      draagkrachtpercentage: draagkracht * 100,
+      draagkrachtperiode: 12,
+      drempelbedragToepassen: false,
+      eigenDrempelbedrag: null,
+      aanvraagtermijn: 6,
+      // Een eigen bron per scenario: hetzelfde beleid nog een keer voorstellen weigert de API.
+      bron: uniekId('Beleidsregels (synthetisch)'),
+      ingangsdag: eerste,
+      laatsteDag: laatste,
+    };
+    const pad = `${BELEID}/voorstellen`;
+    const uitkomst = await beheeruitkomst(await this.#vraag(pad, 'POST', { beleid, versie, waarom }), `POST ${pad}`);
+    if (uitkomst === 'gelukt')
+      gedaneVoorstellen.push({ gemeente: gemeenteVan(this.#consulent), controle: null, dag: eerste });
+    return uitkomst;
+  }
+
+  async draagkrachtInHetBeleid(overMaanden: number): Promise<number | null> {
+    const { eerste } = maandInNederland(overMaanden);
+    const { perioden } = await this.#beleid();
+    const beleid = perioden.find((p) => p.vanaf <= eerste && eerste <= p.totEnMet)?.beleid;
+    return beleid ? beleid.draagkrachtpercentage / 100 : null;
+  }
+
+  async #voorstelVan(onderwerp: Voorstelonderwerp): Promise<Controlestand['voorstel']> {
+    return onderwerp === 'beleid' ? (await this.#beleid()).voorstel : (await this.#controle(onderwerp)).voorstel;
+  }
+
+  async laatsteVoorstel(onderwerp: Voorstelonderwerp): Promise<VoorstelVoorDeBeheerder | null> {
+    const voorstel = await this.#voorstelVan(onderwerp);
+    return voorstel && { status: voorstel.status, reden: voorstel.afgehandeld?.reden ?? null };
+  }
+
+  async trekVoorstelIn(onderwerp: Voorstelonderwerp): Promise<UitkomstBeheer> {
+    const voorstel = await this.#voorstelVan(onderwerp);
+    if (voorstel === null) throw new Error(`Geen voorstel voor ${onderwerp}`);
+    const pad = `${onderwerp === 'beleid' ? `${BELEID}/voorstellen` : VOORSTELLEN}/${voorstel.nummer}/intrekken`;
+    return beheeruitkomst(await this.#vraag(pad, 'POST', {}), `POST ${pad}`);
+  }
+
+  async #voorstelOpDeLijst(onderwerp: Voorstelonderwerp): Promise<Voorstelregel | undefined> {
+    const antwoord = await this.#vraag(VOORSTELLEN);
+    if (antwoord.status !== 200) throw new Error(`GET ${VOORSTELLEN}: ${antwoord.status}`);
+    const { open } = (await antwoord.json()) as { open: Voorstelregel[] };
+    return open.find((v) => (v.soort === 'beleid' ? 'beleid' : v.controle) === onderwerp);
+  }
+
+  async openVoorstel(onderwerp: Voorstelonderwerp): Promise<OpenVoorstel | null> {
+    const voorstel = await this.#voorstelOpDeLijst(onderwerp);
+    return voorstel ? { door: voorstel.door?.naam?.split(' ')[0] ?? '', waarom: voorstel.waarom } : null;
+  }
+
+  async #beoordeel(onderwerp: Voorstelonderwerp, oordeel: string, lichaam: object): Promise<UitkomstBeheer> {
+    const voorstel = await this.#voorstelOpDeLijst(onderwerp);
+    if (voorstel === undefined) throw new Error(`Er wacht geen voorstel voor ${onderwerp}`);
+    const pad = `${VOORSTELLEN}/${voorstel.nummer}/${oordeel}`;
+    return beheeruitkomst(await this.#vraag(pad, 'POST', lichaam), `POST ${pad}`);
+  }
+
+  keurVoorstelGoed(onderwerp: Voorstelonderwerp): Promise<UitkomstBeheer> {
+    return this.#beoordeel(onderwerp, 'goedkeuren', {});
+  }
+
+  wijsVoorstelAf(onderwerp: Voorstelonderwerp, reden: string): Promise<UitkomstBeheer> {
+    return this.#beoordeel(onderwerp, 'afwijzen', { reden });
+  }
+
+  async verdelingVanEigenTeam(team: string): Promise<Verdeelwoord> {
+    const antwoord = await this.#vraag('/mijn-teams');
+    if (antwoord.status !== 200) throw new Error(`GET /mijn-teams: ${antwoord.status}`);
+    const { teams } = (await antwoord.json()) as { teams: { id: string; verdeling: Verdeling }[] };
+    const eigen = teams.find((t) => t.id === idVanTeam(team));
+    if (eigen === undefined) throw new Error(`${team} is geen eigen team`);
+    return VERDEELWOORD[eigen.verdeling];
+  }
+
   async teamsVanDeGemeente(): Promise<readonly TeamVoorDeBeheerder[]> {
     const antwoord = await this.#vraag('/beheer/teams');
     if (antwoord.status !== 200) throw new Error(`GET /beheer/teams: ${antwoord.status}`);
@@ -688,7 +993,12 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     const antwoord = await this.#vraag(pad);
     if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
     const { wijzigingen } = (await antwoord.json()) as {
-      wijzigingen: { soort: string; door: { id: string } | null; lid: { id: string } | null; rol: string | null }[];
+      wijzigingen: {
+        soort: string;
+        door: { id: string; naam: string | null } | null;
+        lid: { id: string } | null;
+        rol: string | null;
+      }[];
     };
     const gemeente = gemeenteVan(this.#consulent);
     return Promise.all(
@@ -697,6 +1007,7 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
         lid: lid && (await wieIs(lid.id, gemeente)),
         rol,
         door: door === null ? 'het beheer' : await wieIs(door.id, gemeente),
+        opNaam: typeof door?.naam === 'string',
       })),
     );
   }
@@ -976,10 +1287,31 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     throw new Error(`POST /vernietigingslijst/:zaak/akkoord: onverwacht ${antwoord.status}`);
   }
 
-  async zonderUitVanVernietigen(zaak: string, reden: string | null, einddatum: string): Promise<UitkomstOordeel> {
+  zonderUitVanVernietigen(zaak: string, reden: string | null, einddatum: string): Promise<UitkomstOordeel> {
+    return this.#zonderUit(zaak, reden, einddatum);
+  }
+
+  async kiesAndereEinddatum(zaak: string, { totEnMet, reden }: UitzonderingVanDeZaak): Promise<UitkomstOordeel> {
+    return this.#zonderUit(zaak, reden, totEnMet, (await this.#uitgezonderd(zaak))?.uitzondering);
+  }
+
+  async uitzonderingVan(zaak: string): Promise<UitzonderingVanDeZaak | null> {
+    const uitgezonderd = await this.#uitgezonderd(zaak);
+    return uitgezonderd ? { totEnMet: uitgezonderd.uitgezonderdTotEnMet, reden: uitgezonderd.reden } : null;
+  }
+
+  async #uitgezonderd(zaak: string): Promise<UitgezonderdeZaakVanDeApi | undefined> {
+    const antwoord = await this.#vraag('/vernietigingslijst/uitgezonderd');
+    if (antwoord.status !== 200) throw new Error(`GET /vernietigingslijst/uitgezonderd: onverwacht ${antwoord.status}`);
+    const { zaken } = (await antwoord.json()) as { zaken: UitgezonderdeZaakVanDeApi[] };
+    return zaken.find((z) => z.zaak === zaak);
+  }
+
+  async #zonderUit(zaak: string, reden: string | null, einddatum: string, vervangt?: number): Promise<UitkomstOordeel> {
     const antwoord = await this.#vraag(`/vernietigingslijst/${encodeURIComponent(zaak)}/uitzonderen`, 'POST', {
       ...(reden === null ? {} : { reden }),
       einddatum,
+      ...(vervangt === undefined ? {} : { vervangt }),
     });
     if (antwoord.status === 200) return 'vastgelegd';
     // 422: zonder reden of zonder einddatum in de toekomst; verder zoals akkoord.
@@ -1016,6 +1348,79 @@ async function afhandeling(antwoord: Response): Promise<UitkomstAfhandelen> {
   throw new Error(`Een correctie afhandelen: onverwacht ${antwoord.status}`);
 }
 
+const ONDERTEKENING_WMO = '/beheer/inrichting/ondertekening/wmo';
+/** Wat deze driver ervan leest (`ONDERTEKENING_VELDEN` in apps/api/src/beheer/application/ondertekening-beheren.ts). */
+interface Ondertekeningsoverzicht {
+  nu: { functie: string | null; mandaatbesluit: string | null };
+  gepland: { ingangsdag: string; functie: string | null }[];
+}
+
+const VERDEELWOORD: Readonly<Record<Verdeling, Verdeelwoord>> = {
+  caseload: 'op aantal zaken',
+  geen: 'niet automatisch',
+};
+/** Wat deze driver ervan leest (`VERDEELREGEL_VELDEN` in apps/api/src/beheer/application/verdeelregel-beheren.ts). */
+interface Verdeeloverzicht {
+  nu: Verdeling;
+  gepland: { ingangsdag: string; soort: Verdeling }[];
+  versie: number;
+}
+
+const WIJKEN = '/beheer/inrichting/wijken';
+const SIGNAALGRENZEN = '/beheer/inrichting/signaalgrenzen';
+/** Wat deze driver ervan leest (`SIGNAALGRENS_VELDEN` in apps/api/src/beheer/application/signaalgrenzen-beheren.ts). */
+interface Signaalgrensstand {
+  termijn: string;
+  nu: number;
+  gepland: { ingangsdag: string; dagen: number }[];
+  versie: number;
+}
+
+const CONTROLES = '/beheer/inrichting/controles';
+/** Wat deze driver ervan leest (`CONTROLE_VELDEN` in apps/api/src/beheer/application/controles-beheren.ts). */
+interface Controlestand {
+  controle: string;
+  aan: boolean;
+  gepland: { ingangsdag: string; aan: boolean }[];
+  versie: number;
+  voorstel: {
+    nummer: number;
+    status: VoorstelVoorDeBeheerder['status'];
+    afgehandeld: { reden: string | null } | null;
+  } | null;
+}
+
+const VOORSTELLEN = '/beheer/voorstellen';
+/** Wat deze driver leest van een voorstel op de lijst van de goedkeurder (`VOORSTELVELDEN` in apps/api/src/beheer/application/voorstelbeeld.ts). */
+interface Voorstelregel {
+  nummer: number;
+  soort: string;
+  /** Alleen bij een voorstel over een controle. */
+  controle?: string;
+  waarom: string;
+  door: { naam: string | null } | null;
+}
+
+const BELEID = '/beheer/inrichting/beleid';
+/** Wat deze driver ervan leest (`BELEID_VELDEN` in apps/api/src/beheer/application/beleid-beheren.ts). */
+interface Beleidsoverzicht {
+  versie: number;
+  perioden: { vanaf: string; totEnMet: string; beleid: { draagkrachtpercentage: number } | null }[];
+  voorstel: Controlestand['voorstel'];
+}
+
+const AANBOD = '/beheer/inrichting/aanbod';
+/** Wat deze driver ervan leest (`AANBOD_VELDEN` in apps/api/src/beheer/application/aanbod-beheren.ts). */
+interface Aanbodoverzicht {
+  aanbieders: { naam: string }[];
+  voorzieningen: {
+    id: string;
+    naam: string;
+    nu: { aanbieder: string; categorie: string; code: string } | null;
+    gepland: { ingangsdag: string; code: string }[];
+  }[];
+}
+
 /** De vaste redenen van een 422 bij het beheer (`BEHEERFOUTEN` in apps/api/src/beheer/domain/beheer.ts). */
 const BEHEERFOUTEN: readonly Beheerweigering[] = [
   'naam ongeldig',
@@ -1025,6 +1430,8 @@ const BEHEERFOUTEN: readonly Beheerweigering[] = [
   'nog werk in dit team',
   'laatste teamleider',
   'team zonder teamleider',
+  'dag in het verleden',
+  'eigen voorstel',
 ];
 
 /** 200 of 201 is gelukt; anders de weigering (R-023, BE-R2). */

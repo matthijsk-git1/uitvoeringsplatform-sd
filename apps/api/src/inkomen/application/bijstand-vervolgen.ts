@@ -4,7 +4,7 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Centen } from '../domain/centen.js';
 import type { Feitwaarde } from '../domain/inkomensfeit.js';
 import type { Raadsbesluit } from '../domain/raadsbesluit.js';
-import { toelichtingsfout, type Vervolg, type Vervolgtaak } from '../domain/vervolg.js';
+import { isStuktaak, toelichtingsfout, type Vervolg, type Vervolgtaak } from '../domain/vervolg.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
 import { hoogste } from './beoordeling-lezen.js';
 import { FEIT, type Vastlegverzoek, voegFeitToe, voegRaadsbesluitToe } from './bijstand-beoordelen.js';
@@ -19,7 +19,13 @@ import {
 import { EERSTE_BESLUIT } from './inkomensbesluitstukken.js';
 import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
-import type { Inkomenswerkopslag, Inkomenswerktransacties, Vastgelegd } from './inkomenswerkopslag.js';
+import type {
+  Inkomenswerkopslag,
+  Inkomenswerktransacties,
+  NakomendStuk,
+  Stukafhandeling,
+  Vastgelegd,
+} from './inkomenswerkopslag.js';
 import { leesVervolg, toekenningUit, type Vervolgfeit, vervolgfeiten } from './vervolg-lezen.js';
 import { bijstandszaakkopVan, type MetBijstandszaakkop } from './zaakkop.js';
 
@@ -28,6 +34,7 @@ import { bijstandszaakkopVan, type MetBijstandszaakkop } from './zaakkop.js';
 // ze zijn; het systeem rekent alleen het verschil uit, en zegt wat er nog te doen is. Bedragen en vrije tekst staan nooit in de audit (R-072).
 
 const AFHANDELING = 'inkomensafhandeling';
+const STUKAFHANDELING = 'inkomensstukafhandeling';
 
 export interface VervolgVoorDeConsulent extends MetBijstandszaakkop {
   readonly aanvraag: string;
@@ -39,6 +46,8 @@ export interface VervolgVoorDeConsulent extends MetBijstandszaakkop {
   readonly vervolg: Vervolg | null;
   /** Op volgorde van vastleggen. */
   readonly feiten: readonly Vervolgfeit[];
+  /** De stukken van na de toekenning, van de inwoner of per post (V-I34). */
+  readonly stukken: readonly NakomendStuk[];
   readonly taken: readonly Vervolgtaak[];
 }
 
@@ -50,6 +59,7 @@ export const VERVOLG_VELDEN = [
   'gezien',
   'vervolg',
   'feiten',
+  'stukken',
   'taken',
 ] as const satisfies readonly (keyof VervolgVoorDeConsulent)[];
 
@@ -67,6 +77,8 @@ export type NieuwVervolg =
 
 export interface NieuwVervolgfeit extends Vastlegverzoek {
   readonly nieuw: NieuwVervolg;
+  /** Het stuk waar dit in staat; daarmee is het beoordeeld. Leeg als het feit niet uit een nieuw stuk komt. */
+  readonly uitStuk?: string | undefined;
 }
 
 export class BijstandVervolgen {
@@ -90,11 +102,43 @@ export class BijstandVervolgen {
       if (feit.vervangt !== null && feit.vervangt <= bijBesluit) {
         return new InkomensinvoerGeweigerd('feit hoort bij het besluit');
       }
-      const { nieuw } = feit;
-      if (nieuw.soort !== 'besluit van de Raad') return voegFeitToe(opslag, vastgelegd, feit, nieuw);
-      const besluit = { ...nieuw.besluit, ontvangenDoorAdvocaat: null };
-      const { eigenBijdrage } = nieuw;
-      return voegRaadsbesluitToe(opslag, vastgelegd, { ...feit, besluit, eigenBijdrage }, besluit.datum);
+      const { uitStuk } = feit;
+      if (uitStuk !== undefined && !(await wachtOpBeoordeling(opslag, id, uitStuk))) {
+        return new InkomensstandPastNiet('stuk al beoordeeld');
+      }
+      const gedaan = await this.#voegToe(opslag, vastgelegd, feit);
+      if (gedaan instanceof Error || uitStuk === undefined) return gedaan;
+      await opslag.voegStukafhandelingToe(vastgelegd, uitStuk, { toelichting: null, feit: feit.gezien + 1 });
+      await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'afhandelen', uitStuk, BEOORDELEN, STUKAFHANDELING));
+      return gedaan;
+    });
+  }
+
+  #voegToe(opslag: Inkomenswerkopslag, vastgelegd: Vastgelegd, feit: NieuwVervolgfeit): Promise<string | Error> {
+    const { nieuw } = feit;
+    if (nieuw.soort !== 'besluit van de Raad') return voegFeitToe(opslag, vastgelegd, feit, nieuw);
+    const besluit = { ...nieuw.besluit, ontvangenDoorAdvocaat: null };
+    const { eigenBijdrage } = nieuw;
+    return voegRaadsbesluitToe(opslag, vastgelegd, { ...feit, besluit, eigenBijdrage }, besluit.datum);
+  }
+
+  /**
+   * Een stuk van na de toekenning zonder nieuw feit; waarom, staat in de toelichting (V-I34). Dat kan altijd, ook als er iets terug te vorderen is: het besluit daarover
+   * wacht juist op dit stuk.
+   */
+  handelStukAf(
+    consulent: Inkomensmedewerker,
+    id: string,
+    stuk: string,
+    toelichting: string,
+  ): Promise<VervolgVoorDeConsulent> {
+    return this.#werk(consulent, id, 'afhandelen', STUKAFHANDELING, async (opslag, _, vastgelegd) => {
+      if (!(await wachtOpBeoordeling(opslag, id, stuk))) return new InkomensstandPastNiet('stuk al beoordeeld');
+      const fout = toelichtingsfout(toelichting);
+      if (fout !== null) return new InkomensinvoerGeweigerd(fout);
+      const afhandeling: Stukafhandeling = { toelichting: toelichting.trim(), feit: null };
+      await opslag.voegStukafhandelingToe(vastgelegd, stuk, afhandeling);
+      return stuk;
     });
   }
 
@@ -113,7 +157,8 @@ export class BijstandVervolgen {
       if (taken.some((t) => t.soort === 'terugvordering beoordelen')) {
         return new InkomensstandPastNiet('eerst een besluit');
       }
-      if (!taken.some((t) => t.feit === feit)) return new InkomensstandPastNiet('niets af te handelen');
+      if (!taken.some((t) => !isStuktaak(t) && t.feit === feit))
+        return new InkomensstandPastNiet('niets af te handelen');
       const fout = toelichtingsfout(toelichting);
       if (fout !== null) return new InkomensinvoerGeweigerd(fout);
       await opslag.voegAfhandelingToe(vastgelegd, feit, toelichting.trim());
@@ -148,6 +193,10 @@ export class BijstandVervolgen {
   }
 }
 
+/** Is dit een stuk van na het besluit bij deze aanvraag, waar nog niemand iets mee deed? */
+const wachtOpBeoordeling = async (opslag: Inkomenswerkopslag, aanvraag: string, stuk: string): Promise<boolean> =>
+  (await opslag.nakomendeStukken(aanvraag)).some((s) => s.id === stuk && s.afgehandeld === null);
+
 /** Neemt de lock, en geeft de aanvraag als ze van deze consulent is en er bijstand is toegekend. */
 export async function vergrendelToegekende(
   opslag: Inkomenswerkopslag,
@@ -163,16 +212,16 @@ export async function vergrendelToegekende(
   return { klaar: { aanvraag, bijBesluit: toegekend.feit } };
 }
 
-async function toonVervolg(
+export async function toonVervolg(
   opslag: Inkomenswerkopslag,
   { gemeente }: Inkomensmedewerker,
   aanvraag: EigenAanvraag,
   vandaag: Kalenderdatum,
 ): Promise<VervolgVoorDeConsulent> {
   const { id, zaaknummer } = aanvraag;
-  const { vervolg, taken, bijBesluit } = await leesVervolg(opslag, id, vandaag);
+  const { vervolg, taken, stukken, bijBesluit } = await leesVervolg(opslag, id, vandaag);
   const gezien = hoogste(await opslag.feiten(id));
   const feiten = await vervolgfeiten(opslag, id, bijBesluit);
   const zaakkop = await bijstandszaakkopVan(opslag, gemeente, aanvraag, vandaag);
-  return { zaakkop, aanvraag: id, zaaknummer, gezien, vervolg, feiten, taken };
+  return { zaakkop, aanvraag: id, zaaknummer, gezien, vervolg, feiten, stukken, taken };
 }

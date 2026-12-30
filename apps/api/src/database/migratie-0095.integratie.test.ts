@@ -80,7 +80,7 @@ describe('migratie 0095: om aanvulling vragen bij bijzondere bijstand', () => {
     });
   });
 
-  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt of verwijdert (ADR-0050)', async () => {
+  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt, alleen de vernietiger verwijdert (ADR-0050)', async () => {
     const { rows } = await sql<{ recht: string }>`
       select r || ' ' || t || ' ' || p as recht from unnest(${sql.val([...DATABASEROLLEN])}::text[]) r,
         unnest(array['inkomensaanvulling', 'inkomensontvangst']) t,
@@ -91,6 +91,8 @@ describe('migratie 0095: om aanvulling vragen bij bijzondere bijstand', () => {
       'inkomen inkomensaanvulling SELECT',
       'inkomen inkomensontvangst INSERT',
       'inkomen inkomensontvangst SELECT',
+      'vernietiger inkomensaanvulling DELETE',
+      'vernietiger inkomensontvangst DELETE',
     ]);
   });
 

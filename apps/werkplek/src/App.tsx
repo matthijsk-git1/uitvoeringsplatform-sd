@@ -9,9 +9,16 @@ import { leesPad, leesPeildatum, metPeildatum, type Padparameters } from './adre
 import { haalIk, type Ik, logUit } from './bff/ik';
 import { AfgerondScherm } from './AfgerondScherm';
 import { AfwezigheidScherm } from './AfwezigheidScherm';
+import { BeheerAanbodScherm } from './BeheerAanbodScherm';
+import { BeheerBeleidScherm } from './BeheerBeleidScherm';
+import { BeheerControlesScherm } from './BeheerControlesScherm';
 import { BeheerInrichtingScherm } from './BeheerInrichtingScherm';
+import { BeheerOndertekeningScherm } from './BeheerOndertekeningScherm';
 import { BeheerScherm } from './BeheerScherm';
+import { BeheerSignaalgrenzenScherm } from './BeheerSignaalgrenzenScherm';
 import { BeheerTeamScherm } from './BeheerTeamScherm';
+import { BeheerVerdeelregelScherm } from './BeheerVerdeelregelScherm';
+import { BeheerWijkenScherm } from './BeheerWijkenScherm';
 import { BesluitenScherm, BesluitScherm } from './BesluitenScherm';
 import { BesluitVoorbereidenScherm } from './BesluitVoorbereidenScherm';
 import { BijstandbeoordelingScherm } from './BijstandbeoordelingScherm';
@@ -29,8 +36,10 @@ import { BijstandberekeningScherm } from './BijstandberekeningScherm';
 import { BijstandswerkvoorraadScherm } from './BijstandswerkvoorraadScherm';
 import { BijstandszaakScherm } from './BijstandszaakScherm';
 import { BijstandteamScherm } from './BijstandteamScherm';
+import { BijstandvernietigingslijstScherm } from './BijstandvernietigingslijstScherm';
 import { ContactmomentScherm } from './ContactmomentScherm';
 import { type Doel, Doelbalk, DOELEN } from './Doelbalk';
+import { GoedkeurenScherm } from './GoedkeurenScherm';
 import { DocumentenScherm } from './DocumentenScherm';
 import { JeugdbeoordelingScherm } from './JeugdbeoordelingScherm';
 import { JeugdbesluitenScherm } from './JeugdbesluitenScherm';
@@ -198,6 +207,9 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/bijstand', 'inkomensconsulent', DOELEN.bijstandswerkvoorraad, () => <BijstandswerkvoorraadScherm />),
   scherm('/', 'inkomensteamleider', DOELEN.bijstandteam, () => <BijstandteamScherm />, '/bijstand/team'),
   scherm('/bijstand/team', 'inkomensteamleider', DOELEN.bijstandteam, () => <BijstandteamScherm />),
+  scherm('/bijstand/vernietigingslijst', 'inkomensteamleider', DOELEN.bijstandsvernietigingslijst, () => (
+    <BijstandvernietigingslijstScherm />
+  )),
   scherm('/bijstand/aanvragen/:id', null, DOELEN.bijstandszaak, ({ parameters }) => (
     <BijstandszaakScherm id={parameters.id} />
   )),
@@ -259,10 +271,62 @@ const SCHERMEN: readonly Scherm[] = [
     () => <BijstandbetaalstopScherm />,
     '/bijstand/betalingen',
   ),
-  // Met de rol beheerder (en nooit een andere, BH2) is Beheer het startscherm (R-023, ADR-0035).
+  // Met de rol beheerder (en nooit een andere dan goedkeurder, BH2 en R-079) is Beheer het startscherm (R-023, ADR-0035).
   scherm('/', 'beheerder', DOELEN.beheer, () => <BeheerScherm />, '/beheer'),
   scherm('/beheer', 'beheerder', DOELEN.beheer, () => <BeheerScherm />),
   scherm('/beheer/inrichting', 'beheerder', DOELEN.beheerInrichting, () => <BeheerInrichtingScherm />),
+  scherm(
+    '/beheer/inrichting/aanbod',
+    'beheerder',
+    DOELEN.beheerAanbod,
+    () => <BeheerAanbodScherm />,
+    '/beheer/inrichting',
+  ),
+  scherm(
+    '/beheer/inrichting/ondertekening/:domein',
+    'beheerder',
+    DOELEN.beheerOndertekening,
+    ({ parameters }) => <BeheerOndertekeningScherm domein={parameters.domein} />,
+    '/beheer/inrichting',
+  ),
+  scherm(
+    '/beheer/inrichting/beleid',
+    'beheerder',
+    DOELEN.beheerBeleid,
+    () => <BeheerBeleidScherm />,
+    '/beheer/inrichting',
+  ),
+  scherm(
+    '/beheer/inrichting/controles',
+    'beheerder',
+    DOELEN.beheerControles,
+    () => <BeheerControlesScherm />,
+    '/beheer/inrichting',
+  ),
+  scherm(
+    '/beheer/inrichting/signaalgrenzen',
+    'beheerder',
+    DOELEN.beheerSignaalgrenzen,
+    () => <BeheerSignaalgrenzenScherm />,
+    '/beheer/inrichting',
+  ),
+  scherm(
+    '/beheer/inrichting/verdeelregel/:team',
+    'beheerder',
+    DOELEN.beheerVerdeelregel,
+    ({ parameters }) => <BeheerVerdeelregelScherm team={parameters.team} />,
+    '/beheer/inrichting',
+  ),
+  scherm(
+    '/beheer/inrichting/wijken',
+    'beheerder',
+    DOELEN.beheerWijken,
+    () => <BeheerWijkenScherm />,
+    '/beheer/inrichting',
+  ),
+  // Wie alleen goedkeurt, begint bij de voorstellen; wie ook beheert, bij de teams (R-079, ADR-0052).
+  scherm('/', 'goedkeurder', DOELEN.beheerGoedkeuren, () => <GoedkeurenScherm />, '/beheer/goedkeuren'),
+  scherm('/beheer/goedkeuren', 'goedkeurder', DOELEN.beheerGoedkeuren, () => <GoedkeurenScherm />),
   scherm(
     '/beheer/teams/:team',
     'beheerder',

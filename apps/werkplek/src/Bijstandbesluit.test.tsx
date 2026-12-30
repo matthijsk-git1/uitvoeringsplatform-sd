@@ -6,6 +6,7 @@ import {
   besluitAangeboden,
   besluitAfwijzen,
   besluitBekendgemaakt,
+  besluitDagVerbeterd,
   besluitInConcept,
   besluitMetAfwijking,
   besluitMetDrempelkeuze,
@@ -287,11 +288,65 @@ describe('per post versturen (R-068; Awb 3:41)', () => {
     expect(await screen.findByText('Op die dag was het besluit nog niet vastgesteld.')).toBeTruthy();
   });
 
+  describe('de dag van verzending verbeteren (V-I33)', () => {
+    const DAG = 'Dag waarop de brief echt is verstuurd';
+    const VERBETEREN = `${VERZENDING}/verbeteren`;
+    const openFormulier = async () => {
+      await openMet(besluitVerstuurd);
+      klik('Dag van verzending verbeteren');
+      await waitFor(() => expect(document.activeElement?.id).toBe('verzenddag-formulier-1'));
+    };
+
+    it('vraagt een andere dag en waar die uit blijkt; pas na de uitleg over de termijn gaat het naar de API', async () => {
+      bff.routes[VERBETEREN] = ok(besluitDagVerbeterd);
+      await openFormulier();
+      klik('Dag verbeteren');
+      expect(await screen.findByText('Vul een bestaande dag in.')).toBeTruthy();
+      expect(screen.getByText('Schrijf waar dat uit blijkt.')).toBeTruthy();
+      vul(DAG, '2027-02-23');
+      vul('Waar blijkt dat uit?', ' Synthetisch: de verzendlijst. ');
+      klik('Dag verbeteren');
+      expect(await screen.findByText('Deze dag staat er al.')).toBeTruthy();
+
+      vul(DAG, '2027-02-22');
+      klik('Dag verbeteren');
+      expect(
+        await screen.findByText(/De inwoner heeft dus korter de tijd: de laatste dag was 6 april 2027/),
+      ).toBeTruthy();
+      expect(lichamen(VERBETEREN)).toEqual([]);
+      klik('Ja, verbeter de dag');
+      expect(await screen.findByText('Verbeterd: het besluit is verstuurd op 22 februari 2027.')).toBeTruthy();
+      expect(lichamen(VERBETEREN)).toEqual([{ dag: '2027-02-22', reden: 'Synthetisch: de verzendlijst.' }]);
+      expect(bij('Bekendgemaakt op')).toBe('22 februari 2027');
+      expect(bij('Bezwaar kan tot en met')).toBe('5 april 2027');
+      expect(bij('Eerder vastgelegd')).toMatch(
+        /^23 februari 2027, met bezwaar tot en met 6 april 2027\. Verbeterd op 1 maart 2027: Synthetisch: volgens/,
+      );
+      expect(screen.queryByRole('form', { name: 'Dag van verzending verbeteren' })).toBeNull();
+    });
+
+    it('een latere dag: de termijn schuift op; een dag die niet kan, staat bij het veld', async () => {
+      bff.routes[VERBETEREN] = geweigerd(422, 'verzenddag in de toekomst');
+      await openFormulier();
+      vul(DAG, '2027-02-26');
+      vul('Waar blijkt dat uit?', 'Synthetisch');
+      klik('Dag verbeteren');
+      expect(
+        await screen.findByText(/beginnen dan later\. De laatste dag was 6 april 2027, en die schuift op\./),
+      ).toBeTruthy();
+      klik('Ja, verbeter de dag');
+      expect(await screen.findByText(/^De dag ligt in de toekomst/)).toBeTruthy();
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(DAG)));
+      klik('Annuleren');
+      await waitFor(() => expect(document.activeElement?.id).toBe('verzenddag-verbeteren-1'));
+    });
+  });
+
   it('via het portaal bekendgemaakt: niets meer te doen', async () => {
     await openMet(besluitBekendgemaakt);
     expect(bij('Hoe')).toBe('als bericht in het portaal');
     expect(bij('Besluit')).toBe('Toekennen: € 49,96');
-    expect(screen.queryByRole('button', { name: /opslaan|aanbieden|vastleggen/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /opslaan|aanbieden|vastleggen|verbeteren/i })).toBeNull();
   });
 });
 

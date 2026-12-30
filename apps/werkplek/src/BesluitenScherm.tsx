@@ -11,7 +11,7 @@ import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Schermkop } from './Schermkop';
-import { Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
+import { Aanbodregels, Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
 import { Conceptinhoud } from './BesluitVoorbereidenScherm';
 import { BffFout } from './bff/basis';
 import {
@@ -164,6 +164,8 @@ function weigering(u: Geweigerd, handeling: 'goedgekeurd' | 'teruggestuurd' | 'v
       return `Het concept is intussen veranderd. ${niet} Vernieuw de pagina om de laatste versie te zien.`;
     if (u.reden === 'verslag veranderd')
       return `Er is een nieuwe versie van het verslag. ${niet} De consulent controleert het concept en biedt het opnieuw aan; daarna staat de zaak weer bij Besluiten.`;
+    if (u.reden === 'aanbod veranderd')
+      return `De gemeente wijzigde na het aanbieden de aanbieder of het product van deze voorziening. ${niet} De consulent controleert het concept en biedt het opnieuw aan; daarna staat de zaak weer bij Besluiten.`;
     if (u.reden === 'inrichting veranderd')
       return `De gemeente wijzigde na het aanbieden de toets of wie het besluit ondertekent. ${niet} De consulent biedt het concept opnieuw aan; daarna staat de zaak weer bij Besluiten.`;
     if (u.reden === 'product beëindigd')
@@ -345,6 +347,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
                   <dl className="uitvoeringsplatform-gegevens">
                     <dt>Voorziening</dt>
                     <dd>{besluit.aanvraag.voorziening.naam}</dd>
+                    <Aanbodregels aanbod={besluit.aanbod} />
                     <dt>Aanvraagdatum</dt>
                     <dd>{datum(besluit.aanvraag.aanvraagdatum)}</dd>
                     <dt>Uiterste beslisdatum</dt>

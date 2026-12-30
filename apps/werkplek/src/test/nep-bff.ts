@@ -40,6 +40,11 @@ function metZaakkop(methode: string, pad: string, lichaam: unknown): unknown {
   return kop && typeof lichaam === 'object' ? { zaakkop: kop, ...lichaam } : lichaam;
 }
 
+/** Een weigering met een vaste reden, zoals de API die geeft bij een 409 en een 422. */
+export const geweigerd =
+  (status: 409 | 422, reden: string): Route =>
+  () => ({ status, lichaam: { message: reden, error: 'Geweigerd', statusCode: status, reden } });
+
 /**
  * Een route die altijd 200 met dit lichaam geeft, bij elke aanroep een eigen kopie: een test die het antwoord
  * verandert, verandert het gedeelde voorbeeld niet.

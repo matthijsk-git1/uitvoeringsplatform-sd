@@ -24,6 +24,7 @@ const GEDEELD = [
   'authenticatie',
   'berichtenverkeer',
   'bezet',
+  'controle',
   'documentinhoud',
   'gemeente',
   'gezondheid',
@@ -38,12 +39,15 @@ const GEDEELD = [
   'log',
   'main.ts',
   'objectopslag',
+  'ondertekening',
   'personen',
   'programmaversie.ts',
-  'vernietiger',
+  'signaalgrens',
   'volgorde.ts',
   'zaakverwijzing.ts',
   'wachtrij',
+  // De wijk bij een adres (R-081): elk domein kan haar gebruiken.
+  'wijk',
 ];
 
 /** Wat de domeinen samenbrengt, en waarom dat mag. */
@@ -56,7 +60,9 @@ const SAMENSTELLING: Readonly<Record<string, string>> = {
   database: 'de migraties, het schema en het herstel',
   kennisgever: 'het proces dat de mail van elk domein verstuurt',
   ketenverzender: 'het proces dat de berichten van elk domein verstuurt',
+  raadplegingen: 'één lijst voor de inwoner, met een tekst per doel (ADR-0036)',
   testhulp: 'testgegevens',
+  vernietiger: 'het beheercommando dat in elk domein vernietigt (ADR-0041)',
 };
 
 /** De tabellen per domein. Een nieuwe tabel komt hier of bij de gedeelde. */
@@ -66,7 +72,9 @@ const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
     'inkomensaanvraag',
     'inkomensfeit',
     'inkomensafhandeling',
+    'inkomensstukafhandeling',
     'inkomenssluiting',
+    'inkomensvernietigingsoordeel',
     'gesloten_inkomensdossier',
     'inkomensrekening',
     'inkomensdocument',
@@ -94,6 +102,8 @@ const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
     'draagkrachtverbruik',
     'inkomensberekening_draagkracht',
     'inkomensbekendmaking',
+    'inkomensbekendmaking_verbetering',
+    'geldende_inkomensbekendmaking',
     'inkomensinstemming',
     'bekend_betaalkenmerk',
     'betaalafhandeling',
@@ -123,6 +133,8 @@ const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
     'verslag',
     'verdeelregel',
     'verdeelregel_wijk',
+    'verdeelregel_wijziging',
+    'onverdeelde_melding',
     'toewijzing',
     'signaal',
     'verslagconcept',
@@ -196,6 +208,7 @@ const GEDEELDE_TABELLEN = [
   'team',
   'teamlid',
   'medewerker',
+  'beheerdernaam',
   'ooit_ingelogd',
   'team_geschiedenis',
   'teamlid_geschiedenis',
@@ -205,6 +218,19 @@ const GEDEELDE_TABELLEN = [
   'persoon',
   'afwezigheid',
   'gemeente_instelling',
+  'ondertekening',
+  'signaalgrens',
+  'signaalgrens_wijziging',
+  'controle',
+  'controle_wijziging',
+  'beleid_wijziging',
+  'voorstel',
+  'voorstel_afhandeling',
+  'ondertekening_wijziging',
+  'aangeboden_ondertekening',
+  'aanbod_wijziging',
+  'aangeboden_product',
+  'aanvraag_per_voorziening',
   'inrichting_geschiedenis',
   'inrichting_laatst_gewijzigd',
   'aanbieder',
@@ -216,6 +242,11 @@ const GEDEELDE_TABELLEN = [
   'vernietigingsverklaring',
   'te_vernietigen_object',
   'nagebootste_gezagsbron_aanwijzing',
+  'wijk',
+  'adreswijk',
+  'wijktabel',
+  'wijkteam',
+  'wijkteam_wijziging',
 ];
 
 /** De rollen per domein. Een nieuwe rol komt hier of bij de gedeelde. */
@@ -226,7 +257,7 @@ const ROLLEN_PER_DOMEIN: Readonly<Record<Domein, readonly string[]>> = {
 };
 
 /** Rollen die bij geen domein horen: zij komen in elk domein, of juist in geen enkel. */
-const GEDEELDE_ROLLEN = ['inwoner', 'beheerder', 'systeem', 'beheer'];
+const GEDEELDE_ROLLEN = ['inwoner', 'beheerder', 'goedkeurder', 'systeem', 'beheer'];
 
 const hier = import.meta.dirname;
 const bestanden = lees(hier);

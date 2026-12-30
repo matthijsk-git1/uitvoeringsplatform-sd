@@ -41,6 +41,7 @@ function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>) {
     lidmaatschappenVan: async (_gemeente: GemeenteId, medewerker: string) => lidmaatschappen[medewerker] ?? [],
   };
   const lezer = {
+    signaalgrenzen: async () => [],
     toegewezenAan: async () => [m1],
     haal: async (_gemeente: GemeenteId, id: string) => (id === m1.id ? m1 : undefined),
     bijTeams: async (_gemeente: GemeenteId, gevraagd: readonly string[]) => (gevraagd.includes(m1.team) ? [m1] : []),
@@ -78,7 +79,8 @@ const rubenLeidtTeam1 = { 'MEDEWERKER-2': [{ team: 'TEAM-1', rol: 'teamleider' a
 describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)', () => {
   // Sinds R-027 (besluit 8 van briefing E) staat de naam van de lopende termijn erbij, als tiende veld `termijn`;
   // zonder aanvraag is dat `onderzoekstermijn`. GC-016 noemt de tien velden sinds 2026-12-20,
-  // als elfde het `zaaknummer` sinds 2026-12-25 (R-051) en als twaalfde `wachtOp` sinds 2026-12-26 (R-004).
+  // als elfde het `zaaknummer` sinds 2026-12-25 (R-051) als twaalfde `wachtOp` sinds 2026-12-26 (R-004), en
+  // als dertiende `waaromBijTeam` sinds 2026-12-29 (R-082).
   it('GC-016: de teamwerkvoorraad toont alleen de vaste velden, met één auditregel per melding', async () => {
     const { teamwerkvoorraad, audit } = opzet(rubenLeidtTeam1);
 
@@ -100,6 +102,7 @@ describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)'
         'team',
         'toegewezenAan',
         'wachtOp',
+        'waaromBijTeam',
       ].sort(),
     );
     expect([...TEAMWERKVOORRAAD_VELDEN].sort()).toEqual(Object.keys(regel ?? {}).sort());

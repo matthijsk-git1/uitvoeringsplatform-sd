@@ -206,10 +206,12 @@ function zetVastgesteldBesluitNeer(): void {
 
 const PDF = Buffer.from('%PDF-1.7 synthetisch').toString('base64');
 const EERSTE = { van: null, naar: 'u-jasmijn' };
+const OVERDRACHT = { van: 'u-jasmijn', naar: 'u-jelle', reden: 'afwezig' };
 const OP_EEN_AANVRAAG: [string, string, unknown?][] = [
   ['GET', ''],
   ['POST', '/oppakken'],
   ['POST', '/toewijzen', { van: 'u-jasmijn', naar: 'u-jelle', reden: 'afwezig' }],
+  ['POST', '/ander-team', { van: 'u-jasmijn', naar: 'jeugd-2', reden: 'anders', toelichting: 'Synthetisch' }],
   ['POST', '/andere-ouder', { uitkomst: 'bezwaar', dag: '2027-02-10', manier: 'telefoon' }],
   ['POST', '/blokkade', { reden: 'uitspraak nog niet in de bron' }],
   ['POST', '/blokkade/opheffen'],
@@ -235,6 +237,8 @@ const OP_EEN_AANVRAAG: [string, string, unknown?][] = [
 const ROUTES: [string, string, unknown?][] = [
   ['GET', '/werkvoorraad'],
   ['GET', '/teams'],
+  ['GET', '/mijn-teams'],
+  ['POST', '/teams/jeugd/overdragen', OVERDRACHT],
   ['GET', '/besluiten'],
   ['GET', '/besluiten/JA-1'],
   ['POST', '/besluiten/JA-1/vaststellen', { versie: 1, beoordelingsversie: 1 }],
@@ -260,6 +264,33 @@ describe('de route van de medewerkers van Jeugd', () => {
       status: 200,
       body: [{ id: 'jeugd', aanvragen: [{ id: 'JA-1', consulent: 'u-jasmijn' }] }],
     });
+  });
+
+  it('werk in één keer overdragen en een aanvraag naar een ander team: daarna kan Joost er niet meer bij', async () => {
+    const jeugd2 = { id: 'jeugd-2', naam: 'Team Jeugd 2', leiders: ['u-jorien'], consulenten: [] };
+    opslag.teams.push({ gemeente: 'vlietdorp', ...jeugd2 });
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    expect(await vraag('GET', '/mijn-teams', await joost())).toMatchObject({
+      status: 200,
+      body: [{ id: 'jeugd', consulenten: [{ id: 'u-jasmijn' }, { id: 'u-jelle' }] }],
+    });
+    expect(await vraag('POST', '/teams/jeugd/overdragen', await joost(), OVERDRACHT)).toMatchObject({
+      status: 200,
+      body: { team: 'jeugd', consulent: 'u-jelle', aanvragen: [{ id: 'JA-1' }] },
+    });
+    // Een teamleider van een ander team krijgt hetzelfde als bij een team dat niet bestaat.
+    const jorien = await token('u-jorien', ['jeugdteamleider']);
+    const bestaatNiet = await vraag('POST', '/teams/jeugd-9/overdragen', jorien, OVERDRACHT);
+    expect(await vraag('POST', '/teams/jeugd/overdragen', jorien, OVERDRACHT)).toMatchObject({
+      status: 404,
+      body: bestaatNiet.body,
+    });
+    const naar = { van: 'u-jelle', naar: 'jeugd-2', reden: 'te hoge belasting' };
+    expect(await vraag('POST', '/aanvragen/JA-1/ander-team', await joost(), naar)).toMatchObject({
+      status: 200,
+      body: { id: 'JA-1', team: 'jeugd-2' },
+    });
+    expect((await vraag('POST', '/aanvragen/JA-1/ander-team', await joost(), naar)).status).toBe(404);
   });
 
   it('een verouderde lijst 409 en een fout in de inhoud 422, elk met de reden', async () => {
@@ -598,10 +629,31 @@ describe('elke route met elke rol (V-J21, V-J23)', () => {
   const WMO = [['consulent'], ['teamleider'], ['toetser'], ['besluitvormer'], ['beheerder']];
 
   it.each(WMO)('met alleen de rol %s: de lijsten 403', async (rol) => {
-    for (const pad of ['/werkvoorraad', '/teams', '/besluiten']) {
+    for (const pad of ['/werkvoorraad', '/teams', '/mijn-teams', '/besluiten']) {
       expect((await vraag('GET', pad, await token('u-jasmijn', [rol]))).status).toBe(403);
     }
+    expect((await vraag('POST', '/teams/jeugd/overdragen', await token('u-joost', [rol]), OVERDRACHT)).status).toBe(
+      403,
+    );
     expect(opslag.audit).toEqual([]);
+  });
+
+  it('de lijsten in een andere gemeente zijn leeg, en overdragen geeft 404 met een auditregel daar', async () => {
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    const vanaf = opslag.audit.length;
+    for (const [pad, sub, rol] of [
+      ['/werkvoorraad', 'u-jasmijn', 'jeugdconsulent'],
+      ['/teams', 'u-joost', 'jeugdteamleider'],
+      ['/mijn-teams', 'u-joost', 'jeugdteamleider'],
+      ['/besluiten', 'u-jamila', 'jeugdbesluitvormer'],
+    ] as const) {
+      expect(await vraag('GET', pad, await token(sub, [rol], 'heuvelstad'))).toMatchObject({ status: 200, body: [] });
+    }
+    expect(opslag.audit).toHaveLength(vanaf);
+    const elders = await token('u-joost', ['jeugdteamleider'], 'heuvelstad');
+    expect((await vraag('POST', '/teams/jeugd/overdragen', elders, OVERDRACHT)).status).toBe(404);
+    expect(opslag.audit.slice(vanaf).map((a) => [a.gemeente, a.regel.objectId])).toEqual([['heuvelstad', 'jeugd']]);
+    expect(opslag.toewijzingen).toHaveLength(1);
   });
 
   it.each([
@@ -634,7 +686,9 @@ describe('elke route met elke rol (V-J21, V-J23)', () => {
     ['jeugdbesluitvormer', 'heuvelstad'],
   ])('%s in %s: een aangeboden besluit bestaat niet, met één auditregel per poging', async (rol, realm) => {
     const actor = 'u-jasmijn';
-    opslag.aanbiedingen = [{ aanvraag: 'JA-1', concept: 1, beoordeling: 1, ondertekening: null, actor, tijdstip: NU }];
+    opslag.aanbiedingen = [
+      { aanvraag: 'JA-1', concept: 1, beoordeling: 1, ondertekening: null, aanbod: null, actor, tijdstip: NU },
+    ];
     const wie = await token('u-ander', [rol ?? ''], realm);
     for (const [methode, pad, body] of [
       ['GET', '', undefined],

@@ -15,6 +15,7 @@ import { InkomensOpslag } from './adapters/database/inkomens-opslag.js';
 import { InkomenswerkOpslag } from './adapters/database/inkomenswerk-opslag.js';
 import { InkomenBetaalstopController } from './adapters/http/inkomen-betaalstop.controller.js';
 import { InkomenBetalingenController } from './adapters/http/inkomen-betalingen.controller.js';
+import { InkomenVernietigingController } from './adapters/http/inkomen-vernietiging.controller.js';
 import { InkomenPortaalController } from './adapters/http/inkomen-portaal.controller.js';
 import { InkomenWerkplekController } from './adapters/http/inkomen-werkplek.controller.js';
 import { InkomensdocumentToevoegen } from './application/inkomensdocument-toevoegen.js';
@@ -27,6 +28,8 @@ import { BetalenHervatten } from './application/betalen-hervatten.js';
 import { BijstandBetalen } from './application/bijstand-betalen.js';
 import { BijstandVervolgen } from './application/bijstand-vervolgen.js';
 import { InkomensdossierSluiten } from './application/dossier-sluiten.js';
+import { InkomensVernietigingslijst } from './application/vernietigingslijst.js';
+import { StukNaBesluitToevoegen } from './application/stuk-na-besluit-toevoegen.js';
 import { VervolgbesluitVoorbereiden } from './application/vervolgbesluit-voorbereiden.js';
 import { RekeningnummerWijzigen } from './application/rekeningnummer-wijzigen.js';
 import { BijstandInstemmen } from './application/bijstand-instemmen.js';
@@ -35,6 +38,7 @@ import { Bijstandsbesluiten } from './application/bijstandsbesluiten.js';
 import { BijstandsbesluitVoorbereiden } from './application/bijstandsbesluit-voorbereiden.js';
 import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
 import { Inkomensberichten } from './application/inkomensberichten.js';
+import { Inkomensraadplegingen } from './application/inkomensraadplegingen.js';
 import { InkomenswerkVerdelen } from './application/inkomenswerk-verdelen.js';
 
 /** De verbindingen als inkomen_<gemeente> (migratie 0086); alleen voor de code van Inkomen (ADR-0050, optie 1B). */
@@ -48,6 +52,7 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
     InkomenWerkplekController,
     InkomenBetalingenController,
     InkomenBetaalstopController,
+    InkomenVernietigingController,
   ],
   providers: [
     {
@@ -89,6 +94,11 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
     {
       provide: BijstandInstemmen,
       useFactory: (opslag: InkomensOpslag) => new BijstandInstemmen(opslag, () => nuAlsTijdstip()),
+      inject: [InkomensOpslag],
+    },
+    {
+      provide: Inkomensraadplegingen,
+      useFactory: (opslag: InkomensOpslag) => new Inkomensraadplegingen(opslag),
       inject: [InkomensOpslag],
     },
     {
@@ -137,9 +147,20 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
       inject: [InkomenswerkOpslag],
     },
     {
+      provide: InkomensVernietigingslijst,
+      useFactory: (opslag: InkomenswerkOpslag) => new InkomensVernietigingslijst(opslag, () => nuAlsTijdstip()),
+      inject: [InkomenswerkOpslag],
+    },
+    {
       provide: BijstandVervolgen,
       useFactory: (opslag: InkomenswerkOpslag) => new BijstandVervolgen(opslag, () => nuAlsTijdstip()),
       inject: [InkomenswerkOpslag],
+    },
+    {
+      provide: StukNaBesluitToevoegen,
+      useFactory: (opslag: InkomenswerkOpslag, inhoud: InkomensInhoudsopslag) =>
+        new StukNaBesluitToevoegen(opslag, inhoud, () => nuAlsTijdstip(), randomUUID),
+      inject: [InkomenswerkOpslag, InkomensInhoudsopslag],
     },
     {
       provide: VervolgbesluitVoorbereiden,
@@ -175,6 +196,6 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
       inject: [InkomenswerkOpslag, InkomensInhoudsopslag],
     },
   ],
-  exports: [Inkomensberichten],
+  exports: [Inkomensberichten, Inkomensraadplegingen],
 })
 export class InkomenModule {}

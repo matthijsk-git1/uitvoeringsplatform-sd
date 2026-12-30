@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { json } from './basis';
 import { haal } from '../sessie';
+import { verdeelkeuzeSchema } from './verdeelsoort';
 
 // De eigen teams met hun consulenten (ADR-0034; `GET /api/mijn-teams`): de teams waarvan je teamleider bent, met per
 // team de consulenten met hun interne ID en weergavenaam. Voor de keuzelijst bij herverdelen (R-010) en de naam in
@@ -18,6 +19,8 @@ export const mijnTeamSchema = z
   .object({
     id: z.string(),
     naam: z.string(),
+    /** Hoe het team vandaag nieuwe meldingen verdeelt; de beheerder kiest dat (R-076). */
+    verdeling: verdeelkeuzeSchema,
     consulenten: z.array(collegaSchema),
     andereTeams: z.array(anderTeamSchema),
   })
@@ -26,10 +29,17 @@ export const mijnTeamSchema = z
 export const mijnTeamsSchema = z.object({ teams: z.array(mijnTeamSchema) }).strict();
 
 export type Collega = z.infer<typeof collegaSchema>;
-export type MijnTeam = z.infer<typeof mijnTeamSchema>;
-export type MijnTeams = z.infer<typeof mijnTeamsSchema>;
+export type MijnWmoTeam = z.infer<typeof mijnTeamSchema>;
+export interface MijnWmoTeams {
+  teams: MijnWmoTeam[];
+}
+/** Wat een eigen team in elk domein heeft; alleen een team van de Wmo verdeelt met een regel. */
+export type MijnTeam = Omit<MijnWmoTeam, 'verdeling'>;
+export interface MijnTeams {
+  teams: MijnTeam[];
+}
 
 /** De eigen teams; een auditregel per team met het doel `werk verdelen` (ADR-0034). */
-export async function haalMijnTeams(): Promise<MijnTeams> {
+export async function haalMijnTeams(): Promise<MijnWmoTeams> {
   return json(await haal('/api/mijn-teams'), mijnTeamsSchema);
 }

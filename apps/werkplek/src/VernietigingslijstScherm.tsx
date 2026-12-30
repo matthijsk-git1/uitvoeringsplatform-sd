@@ -1,23 +1,25 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 // Een mededeling, zoals een fout; niet te verwarren met een Wmo-melding.
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
-import { Veld } from '@uitvoeringsplatform/design-system/veld';
-import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Schermkop } from './Schermkop';
 import {
   geefAkkoord,
+  haalUitgezonderdeZaken,
   haalVernietigingslijst,
   type Lijstregel,
   type Oordeeluitkomst,
-  REDEN_UITZONDERING_MAX,
+  type UitgezonderdeZaak,
   type Vernietigingslijst,
   zonderUit,
 } from './bff/vernietigingslijst';
+import { useFocusNa } from './focus-na';
 import { datum } from './opmaak';
+import { Uitgezonderd, type Uitzonderingswoorden } from './Uitgezonderd';
+import { isVeldfout, ZaakUitzonderen } from './ZaakUitzonderen';
 import './verslag.css';
 
 // De vernietigingslijst (R-035, ADR-0041): de afgeronde zaken van jouw teams die voorbij de vroegste dag van
@@ -26,7 +28,8 @@ import './verslag.css';
 // grondslag, de laatste wijziging, de vroegste dag, het einde van de toekenning en de stand van de controle; geen inhoud
 // en geen link naar de zaak, want het doel `bewaartermijn bewaken` geeft de teamleider geen toegang tot de zaak zelf. Per zaak geef je
 // akkoord, met één klik [P], of zonder je haar uit: dan vraagt een formulier onder de tabel om de reden en de
-// einddatum (beide verplicht). De werkplek vernietigt niets (R-036): dat doet beheer, alleen voor zaken met akkoord.
+// einddatum (beide verplicht). Eronder staat wat is uitgezonderd (`GET /api/vernietigingslijst/uitgezonderd`, GC-267), met een
+// andere einddatum als dat nodig is (GC-268). De werkplek vernietigt niets (R-036): dat doet beheer, alleen voor zaken met akkoord.
 // Een oordeel geldt altijd op de dag van vandaag; met een peildatum in het adres (ADR-0015) is de lijst daarom
 // alleen-lezen.
 
@@ -46,20 +49,29 @@ const STAND: Record<Lijstregel['stand'], string> = {
   akkoord: 'Akkoord',
 };
 
+const WOORDEN: Uitzonderingswoorden = {
+  kolom: 'Zaak',
+  fout: 'De uitgezonderde zaken konden niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.',
+  leeg: 'Er is geen zaak van jouw teams uitgezonderd.',
+  bijschrift: 'de zaken van jouw teams, eerst wat het eerst weer op de lijst komt',
+  knop: 'Andere einddatum',
+  knopBij: 'Andere einddatum kiezen voor zaak',
+};
+
+const STATUS_ID = 'vernietigingslijst-bericht';
+const uitzonderknop = (zaak: string) => `uitzonderen-${zaak}`;
+const einddatumknop = (zaak: string) => `andere-einddatum-${zaak}`;
+
 type Stand = { soort: 'laden' } | { soort: 'gevonden'; lijst: Vernietigingslijst } | { soort: 'fout' };
 
 export function VernietigingslijstScherm({ peildatum }: { peildatum: string | undefined }) {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
   const [bericht, zetBericht] = useState('');
   const [bezig, zetBezig] = useState<string | undefined>();
-  // De zaak waarvoor het formulier "uitzonderen" openstaat.
-  const [uitzonderen, zetUitzonderen] = useState<Lijstregel | undefined>();
-  const [reden, zetReden] = useState('');
-  const [einddatum, zetEinddatum] = useState('');
-  const [redenFout, zetRedenFout] = useState<string | undefined>();
-  const [einddatumFout, zetEinddatumFout] = useState<string | undefined>();
-  const redenveld = useRef<HTMLTextAreaElement>(null);
-  const einddatumveld = useRef<HTMLInputElement>(null);
+  const [uitgezonderd, zetUitgezonderd] = useState<readonly UitgezonderdeZaak[] | 'fout' | undefined>();
+  // De zaak waarvoor een formulier openstaat; met `huidig` krijgt een uitgezonderde zaak een andere einddatum.
+  const [open, zetOpen] = useState<{ zaak: string; zaaknummer: string; huidig?: UitgezonderdeZaak } | undefined>();
+  const focusNa = useFocusNa();
 
   const laad = useCallback(async () => {
     try {
@@ -69,26 +81,29 @@ export function VernietigingslijstScherm({ peildatum }: { peildatum: string | un
     }
   }, [peildatum]);
 
+  const laadUitgezonderd = useCallback(async () => {
+    try {
+      zetUitgezonderd((await haalUitgezonderdeZaken(peildatum)).zaken);
+    } catch {
+      zetUitgezonderd('fout');
+    }
+  }, [peildatum]);
+
   useEffect(() => {
     void laad();
-  }, [laad]);
-
-  // Het formulier verschijnt onder de tabel: de focus gaat naar het eerste veld, na een fout naar het veld met de fout.
-  useEffect(() => {
-    if (uitzonderen === undefined) return;
-    if (redenFout === undefined && einddatumFout !== undefined) einddatumveld.current?.focus();
-    else redenveld.current?.focus();
-  }, [uitzonderen, redenFout, einddatumFout]);
+    void laadUitgezonderd();
+  }, [laad, laadUitgezonderd]);
 
   // NL Design System schakelt een knop uit met aria-disabled: de klik komt nog binnen. Zolang een verzoek loopt,
   // doet een klik daarom niets; anders zou het antwoord van de ene zaak in het formulier van de andere landen.
-  function openUitzonderen(regel: Lijstregel) {
+  function openFormulier(zaak: NonNullable<typeof open>) {
     if (bezig !== undefined) return;
-    zetReden('');
-    zetEinddatum('');
-    zetRedenFout(undefined);
-    zetEinddatumFout(undefined);
-    zetUitzonderen(regel);
+    zetOpen(zaak);
+  }
+
+  function annuleer(knop: string) {
+    zetOpen(undefined);
+    focusNa(knop);
   }
 
   async function akkoord(regel: Lijstregel) {
@@ -100,29 +115,26 @@ export function VernietigingslijstScherm({ peildatum }: { peildatum: string | un
     zetBezig(undefined);
   }
 
-  async function zonderZaakUit(gebeurtenis: FormEvent) {
-    gebeurtenis.preventDefault();
-    const regel = uitzonderen;
-    if (regel === undefined || bezig !== undefined) return;
-    const fouten = { reden: redenfout(reden), einddatum: einddatum === '' ? EINDDATUM_ONTBREEKT : undefined };
-    zetRedenFout(fouten.reden);
-    zetEinddatumFout(fouten.einddatum);
-    if (fouten.reden !== undefined || fouten.einddatum !== undefined) return;
-    zetBezig(regel.zaak);
-    const uitkomst = await zonderUit(regel.zaak, reden, einddatum).catch(() => MISLUKT);
-    if (uitkomst.status === 422 && uitkomst.reden !== null && uitkomst.reden in FOUT_BIJ_VELD) {
-      // De API vond de reden of de einddatum niet goed: het formulier blijft open, met de fout bij het veld.
-      const fout = FOUT_BIJ_VELD[uitkomst.reden as keyof typeof FOUT_BIJ_VELD];
-      zetRedenFout(fout.veld === 'reden' ? fout.tekst : undefined);
-      zetEinddatumFout(fout.veld === 'einddatum' ? fout.tekst : undefined);
-      zetBezig(undefined);
-      return;
+  async function zonderZaakUit(
+    { zaak, zaaknummer, huidig }: NonNullable<typeof open>,
+    reden: string,
+    einddatum: string,
+  ): Promise<Oordeeluitkomst> {
+    zetBezig(zaak);
+    const uitkomst = await zonderUit(zaak, reden, einddatum, huidig?.uitzondering).catch(() => MISLUKT);
+    if (!isVeldfout(uitkomst)) {
+      zetBericht(berichtNaUitzonderen(zaaknummer, einddatum, uitkomst));
+      // Even bezet: het formulier blijft open met de invoer, zodat opnieuw proberen één klik is.
+      if (uitkomst.status !== 503) {
+        zetOpen(undefined);
+        focusNa(STATUS_ID);
+      }
+      // Na een andere einddatum is de lijst zelf niet veranderd; elke keer ophalen geeft een auditregel per zaak.
+      const lijstVeranderd = huidig === undefined || uitkomst.status !== 200;
+      await Promise.all([lijstVeranderd && laad(), laadUitgezonderd()]);
     }
-    zetBericht(berichtNaUitzonderen(regel.zaaknummer, einddatum, uitkomst));
-    // Even bezet: het formulier blijft open met de invoer, zodat opnieuw proberen één klik is.
-    if (uitkomst.status !== 503) zetUitzonderen(undefined);
-    await laad();
     zetBezig(undefined);
+    return uitkomst;
   }
 
   /** Wat je met de zaak kunt: akkoord geven zolang dat er niet is, en uitzonderen. Met een peildatum niets. */
@@ -141,10 +153,11 @@ export function VernietigingslijstScherm({ peildatum }: { peildatum: string | un
           </Button>
         )}
         <Button
+          id={uitzonderknop(regel.zaak)}
           purpose="secondary"
           aria-label={`Uitzonderen: zaak ${regel.zaaknummer} nog niet vernietigen`}
           disabled={bezig !== undefined}
-          onClick={() => openUitzonderen(regel)}
+          onClick={() => openFormulier({ zaak: regel.zaak, zaaknummer: regel.zaaknummer })}
         >
           Uitzonderen
         </Button>
@@ -165,7 +178,9 @@ export function VernietigingslijstScherm({ peildatum }: { peildatum: string | un
           Je ziet de lijst van {datum(peildatum)}. Een akkoord of een uitzondering geef je op de lijst van vandaag.
         </Paragraph>
       )}
-      <div role="status">{bericht && <Mededeling soort="info">{bericht}</Mededeling>}</div>
+      <div id={STATUS_ID} tabIndex={-1} role="status">
+        {bericht && <Mededeling soort="info">{bericht}</Mededeling>}
+      </div>
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'fout' && (
         <Mededeling soort="fout" rol="alert">
@@ -195,86 +210,53 @@ export function VernietigingslijstScherm({ peildatum }: { peildatum: string | un
           }))}
         />
       )}
-      {uitzonderen !== undefined && (
-        <form noValidate onSubmit={(e) => void zonderZaakUit(e)}>
-          <Heading level={2}>Zaak {uitzonderen.zaaknummer} uitzonderen van vernietigen</Heading>
-          <Paragraph>
-            Tot en met de einddatum staat de zaak niet op de lijst. Daarna komt ze terug en beoordeel je haar opnieuw.
-          </Paragraph>
-          <Veld
-            id="uitzonderen-reden"
-            label="Reden"
-            uitleg={`Waarom moet de zaak langer bewaard blijven? Hoogstens ${REDEN_UITZONDERING_MAX} tekens.`}
-            fout={redenFout}
-          >
-            {(koppeling) => (
-              <textarea
-                {...koppeling}
-                ref={redenveld}
-                rows={3}
-                required
-                value={reden}
-                onChange={(e) => zetReden(e.target.value)}
-              />
-            )}
-          </Veld>
-          <Veld
-            id="uitzonderen-einddatum"
-            label="Einddatum"
-            uitleg="De laatste dag van de uitzondering; een dag na vandaag."
-            fout={einddatumFout}
-          >
-            {(koppeling) => (
-              <input
-                {...koppeling}
-                ref={einddatumveld}
-                type="date"
-                className="uitvoeringsplatform-veld__kort"
-                required
-                value={einddatum}
-                onChange={(e) => zetEinddatum(e.target.value)}
-              />
-            )}
-          </Veld>
-          <div className="uitvoeringsplatform-verslag__knoppen">
-            <Button type="submit" purpose="primary" disabled={bezig !== undefined}>
-              Zaak uitzonderen
-            </Button>
-            <Button
-              type="button"
-              purpose="secondary"
-              disabled={bezig !== undefined}
-              onClick={() => zetUitzonderen(undefined)}
-            >
-              Annuleren
-            </Button>
-          </div>
-        </form>
+      {open !== undefined && open.huidig === undefined && (
+        <ZaakUitzonderen
+          key={open.zaak}
+          zaaknummer={open.zaaknummer}
+          bezig={bezig !== undefined}
+          onVerstuur={(reden, einddatum) => zonderZaakUit(open, reden, einddatum)}
+          onAnnuleren={() => annuleer(uitzonderknop(open.zaak))}
+        />
       )}
+      <Uitgezonderd
+        stand={uitgezonderd === 'fout' ? 'fout' : uitgezonderd?.map(alsRegel)}
+        woorden={WOORDEN}
+        open={open?.huidig && open.zaak}
+        geblokkeerd={bezig !== undefined}
+        knopId={einddatumknop}
+        onOpen={
+          peildatum === undefined
+            ? (zaak) => {
+                const huidig = uitgezonderd === 'fout' ? undefined : uitgezonderd?.find((z) => z.zaak === zaak);
+                if (huidig) openFormulier({ zaak, zaaknummer: huidig.zaaknummer, huidig });
+              }
+            : undefined
+        }
+        formulier={(zaak) =>
+          open?.huidig && (
+            <ZaakUitzonderen
+              key={open.huidig.uitzondering}
+              zaaknummer={open.zaaknummer}
+              huidig={open.huidig}
+              bezig={bezig !== undefined}
+              onVerstuur={(reden, einddatum) => zonderZaakUit(open, reden, einddatum)}
+              onAnnuleren={() => annuleer(einddatumknop(zaak))}
+            />
+          )
+        }
+      />
     </>
   );
 }
 
 const MISLUKT: Oordeeluitkomst = { status: 0, reden: null, opnieuwNa: null };
 
-const REDEN_ONTBREEKT = 'Vul een reden in.';
-const REDEN_TE_LANG = `De reden is te lang: hoogstens ${REDEN_UITZONDERING_MAX} tekens.`;
-const EINDDATUM_ONTBREEKT = 'Vul een einddatum in.';
-
-/** De redenen van een 422 van de API (R-035), elk bij het veld waar ze over gaan. */
-const FOUT_BIJ_VELD = {
-  'reden ontbreekt': { veld: 'reden', tekst: REDEN_ONTBREEKT },
-  'reden te lang': { veld: 'reden', tekst: REDEN_TE_LANG },
-  'einddatum ontbreekt': { veld: 'einddatum', tekst: EINDDATUM_ONTBREEKT },
-  'einddatum niet in de toekomst': { veld: 'einddatum', tekst: 'Kies een einddatum na vandaag.' },
-} as const;
-
-/** Wat er mis is met de reden, of undefined; de API toetst hetzelfde, en ook de einddatum tegen vandaag. */
-function redenfout(reden: string): string | undefined {
-  const schoon = reden.trim();
-  if (schoon === '') return REDEN_ONTBREEKT;
-  return schoon.length > REDEN_UITZONDERING_MAX ? REDEN_TE_LANG : undefined;
-}
+const alsRegel = ({ zaak, laatsteWijziging, ...rest }: UitgezonderdeZaak) => ({
+  ...rest,
+  id: zaak,
+  bijzonderheid: `Laatste wijziging ${datum(laatsteWijziging)}`,
+});
 
 /** Een weigering die voor akkoord en uitzonderen hetzelfde is, of undefined. */
 function weigering(zaak: string, u: Oordeeluitkomst): string | undefined {
@@ -301,5 +283,8 @@ function berichtNaAkkoord(zaak: string, u: Oordeeluitkomst): string {
 /** De zin in de statusregio na uitzonderen. */
 function berichtNaUitzonderen(zaak: string, einddatum: string, u: Oordeeluitkomst): string {
   if (u.status === 200) return `Zaak ${zaak} is uitgezonderd van vernietigen tot en met ${datum(einddatum)}.`;
+  if (u.status === 409 && u.reden === 'uitzondering geldt niet meer') {
+    return `De uitzondering van zaak ${zaak} is intussen gewijzigd of voorbij. Er is niets vastgelegd.`;
+  }
   return weigering(zaak, u) ?? `Uitzonderen van zaak ${zaak} is niet gelukt. Probeer het opnieuw.`;
 }

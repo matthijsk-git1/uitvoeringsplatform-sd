@@ -4,7 +4,7 @@ import { type Inrichting, inrichtingSchema } from '../bff/inrichting';
 
 export const schema = inrichtingSchema;
 
-/** Een gemeente met de Wmo en Jeugd, en drie teams met een verdeelregel: twee op caseload en een op wijk. */
+/** Een gemeente met de Wmo en Jeugd, en drie teams van de Wmo: op aantal zaken, niet automatisch, en nog niets gekozen. */
 export const ingericht: Inrichting = {
   instelling: {
     toets: 'altijd',
@@ -178,19 +178,15 @@ export const ingericht: Inrichting = {
     },
   ],
   verdeelregels: [
-    { team: { id: 'anker', naam: 'Anker' }, soort: 'caseload', versie: 1, wijken: [] },
-    {
-      team: { id: 'noord', naam: 'Team Noord' },
-      soort: 'wijk',
-      versie: 2,
-      wijken: [
-        {
-          wijkcode: 'W-NOORD',
-          consulent: { id: '1a2b3c4d-0000-4000-8000-000000000002', naam: 'Fatima Synthetisch' },
-        },
-        { wijkcode: 'W-ZUID', consulent: { id: '1a2b3c4d-0000-4000-8000-000000000004', naam: null } },
-      ],
-    },
+    { team: { id: 'anker', naam: 'Anker' }, soort: 'caseload', versie: 1 },
+    { team: { id: 'noord', naam: 'Team Noord' }, soort: 'geen', versie: 2 },
+    { team: { id: 'oost', naam: 'Team Oost' }, soort: 'geen', versie: null },
+  ],
+  signaalgrenzen: [
+    { termijn: 'wmo-onderzoek', dagen: 21 },
+    { termijn: 'wmo-beslissen', dagen: 5 },
+    { termijn: 'jeugd-beslissen', dagen: 14 },
+    { termijn: 'inkomen-beslissen', dagen: 14 },
   ],
   laatstGewijzigd: {
     toets: '2026-11-02T10:00:00Z',
@@ -202,10 +198,11 @@ export const ingericht: Inrichting = {
     bewaartermijnen: null,
     inkomensbedragen: '2026-12-20T09:00:00Z',
     verdeelregels: '2026-11-09T14:45:00Z',
+    signaalgrenzen: '2026-11-10T08:30:00Z',
   },
 };
 
-/** Een gemeente die nog bijna niets instelde: geen mandaat voor Jeugd, geen producten en geen verdeelregel. */
+/** Een gemeente die nog bijna niets instelde: geen mandaat voor Jeugd, geen producten en geen team dat automatisch verdeelt. */
 export const deelsIngericht: Inrichting = {
   ...ingericht,
   instelling: {
@@ -223,7 +220,11 @@ export const deelsIngericht: Inrichting = {
   aanbieders: [],
   bewaartermijnen: [],
   inkomensbedragen: [],
-  verdeelregels: [],
+  verdeelregels: [{ team: { id: 'west', naam: 'Team West' }, soort: 'geen', versie: null }],
+  signaalgrenzen: [
+    { termijn: 'wmo-onderzoek', dagen: 14 },
+    { termijn: 'wmo-beslissen', dagen: 5 },
+  ],
   laatstGewijzigd: {
     toets: null,
     ondertekening: null,
@@ -234,6 +235,7 @@ export const deelsIngericht: Inrichting = {
     bewaartermijnen: null,
     inkomensbedragen: null,
     verdeelregels: null,
+    signaalgrenzen: null,
   },
 };
 

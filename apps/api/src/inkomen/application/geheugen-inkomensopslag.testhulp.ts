@@ -6,6 +6,7 @@ import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../personen/application/personenopslag.js';
 import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
+import type { Auditspoor } from '../../raadplegingen/domain/raadpleging.js';
 import type { Aanvulverzoek } from '../domain/aanvulling.js';
 import type { Inkomensfeit } from '../domain/inkomensfeit.js';
 import type { Parameterrij } from '../domain/parameters.js';
@@ -26,6 +27,7 @@ export const VERMOGENSGRENS_2027: Parameterrij = {
   id: '1',
   naam: 'vermogensgrens alleenstaande',
   waarde: 826_500,
+  vervalt: false,
   geldtVan: kalenderdatum('2027-01-01'),
   geldtTotEnMet: kalenderdatum('2027-06-30'),
   bron: 'B-076',
@@ -50,6 +52,8 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
   /** Vastgesteld, en nog niet bekendgemaakt. */
   vastgesteld = new Set<string>();
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
+  /** De auditregels over de aanvragen van een persoon; hoe de database ze vindt, toetst raadplegingen.integratie.test.ts. */
+  sporen = new Map<string, readonly Auditspoor[]>();
   team: string | undefined = 'team-inkomen';
   normen: readonly Parameterrij[] = [VERMOGENSGRENS_2027];
   /** Een ander verzoek houdt een lock te lang vast. */
@@ -189,6 +193,7 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
           .map(metPersoon)
           .filter((b) => b.persoon === persoon)
           .reverse(),
+      sporenVan: async (persoon) => this.sporen.get(persoon) ?? [],
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };
   }

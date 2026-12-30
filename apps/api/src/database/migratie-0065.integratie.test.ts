@@ -23,6 +23,15 @@ import * as m0108 from './migraties/0108-tweede-besluit-inkomen.js';
 import * as m0109 from './migraties/0109-inkomensdossier-sluiten.js';
 import * as m0110 from './migraties/0110-bewaartermijn-inkomen.js';
 import * as m0112 from './migraties/0112-betaling-buiten-het-systeem.js';
+import * as m0115 from './migraties/0115-verzenddag-verbeteren.js';
+import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
+import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
+import * as m0119 from './migraties/0119-aanbod-met-ingangsdag.js';
+import * as m0120 from './migraties/0120-verdeelregel-met-ingangsdag.js';
+import * as m0121 from './migraties/0121-signaalgrens.js';
+import * as m0122 from './migraties/0122-controle.js';
+import { wijkteamTerug } from '../testhulp/wijkteam-terug.testhulp.js';
+import { beleidsvoorstellenTerug } from '../testhulp/beleid.testhulp.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0065 (R-050; ADR-0051, AUD-015): elke wijziging in de inrichting geeft een rij in de geschiedenis, met de waarden ervoor en erna,
@@ -104,7 +113,7 @@ const TABELLEN = [
   {
     tabel: 'gemeente_instelling',
     zetNeer: [],
-    wijzig: `update gemeente_instelling set functie = 'Andere functie ${run}'`,
+    wijzig: `update gemeente_instelling set gemeentecode = '0065'`,
     object: 'gemeente_instelling',
   },
   {
@@ -120,25 +129,6 @@ const TABELLEN = [
     object: id,
   },
   {
-    tabel: 'voorziening_product',
-    zetNeer: [
-      `insert into aanbieder (id, naam, agb_code) values ('${id}', 'Proefaanbieder', '00000099')`,
-      `insert into voorziening (id, naam) values ('${id}', 'Proefvoorziening')`,
-      `insert into voorziening_product (voorziening, aanbieder, categorie, code) values ('${id}', '${id}', '01', 'PR1')`,
-    ],
-    wijzig: `update voorziening_product set code = 'PR2' where voorziening = '${id}'`,
-    object: id,
-  },
-  {
-    tabel: 'jeugdproduct',
-    zetNeer: [
-      `insert into aanbieder (id, naam, agb_code) values ('${id}', 'Proefaanbieder', '00000099')`,
-      `insert into jeugdproduct (voorziening, aanbieder, categorie, code) values ('jeugdhulp-ambulant', '${id}', '45', 'PR1')`,
-    ],
-    wijzig: `update jeugdproduct set code = 'PR2' where aanbieder = '${id}'`,
-    object: `jeugdhulp-ambulant/${id}`,
-  },
-  {
     tabel: 'bewaarcategorie',
     zetNeer: [],
     wijzig: `update bewaarcategorie set bewaartermijn_jaren = 77 where nummer = '8.1.1'`,
@@ -146,14 +136,14 @@ const TABELLEN = [
   },
   {
     tabel: 'verdeelregel',
-    zetNeer: [`insert into verdeelregel (id, versie, team, soort) values ('${id}', 990001, 'standaard', 'wijk')`],
-    wijzig: `update verdeelregel set soort = 'caseload' where id = '${id}'`,
+    zetNeer: [`insert into verdeelregel (id, versie, team, soort) values ('${id}', 990001, 'standaard', 'caseload')`],
+    wijzig: `update verdeelregel set soort = 'geen' where id = '${id}'`,
     object: `${id}/990001`,
   },
   {
     tabel: 'verdeelregel_wijk',
     zetNeer: [
-      `insert into verdeelregel (id, versie, team, soort) values ('${id}', 990001, 'standaard', 'wijk')`,
+      `insert into verdeelregel (id, versie, team, soort) values ('${id}', 990001, 'standaard', 'caseload')`,
       `insert into verdeelregel_wijk (regel, versie, wijkcode, consulent) values ('${id}', 990001, 'WK051801', 'c-1')`,
     ],
     wijzig: `update verdeelregel_wijk set consulent = 'c-2' where regel = '${id}'`,
@@ -173,8 +163,18 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
       from pg_trigger t join pg_class c on c.oid = t.tgrelid
       where t.tgname like 'inrichting_%' and c.relname <> 'inrichting_geschiedenis' group by 1 order by 1`.execute(db);
     expect(rows).toEqual(
-      // `parameter` laat geen wijziging toe, alleen een nieuwe rij: `migratie-0088.integratie.test.ts`.
-      [...TABELLEN.map(({ tabel }) => tabel as string), 'parameter']
+      // `parameter`, `ondertekening`, `signaalgrens`, `controle` en de producten laten geen wijziging toe, alleen een nieuwe rij: `migratie-0088.integratie.test.ts`,
+      // `migratie-0117.integratie.test.ts`, `migratie-0119.integratie.test.ts` en `migratie-0121.integratie.test.ts`. Idem voor `wijkteam`: `migratie-0126.integratie.test.ts`.
+      [
+        ...TABELLEN.map(({ tabel }) => tabel as string),
+        'jeugdproduct',
+        'ondertekening',
+        'parameter',
+        'signaalgrens',
+        'controle',
+        'voorziening_product',
+        'wijkteam',
+      ]
         .map((tabel) => ({
           tabel,
           triggers: 'inrichting_niet_legen inrichting_vastleggen inrichting_vastleggen_wijzigen',
@@ -235,7 +235,7 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
   it('met actor en doel uit de transactie: de medewerker als actor; een ander doel weigert', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       await stelIn(trx, `bram-${run}`, 'inrichting beheren');
-      await trx.updateTable('gemeente_instelling').set({ functie: 'Anders' }).execute();
+      await trx.updateTable('gemeente_instelling').set({ gemeentecode: '0001' }).execute();
       expect(await geschiedenis(trx, 'gemeente_instelling')).toMatchObject([
         { actor: `bram-${run}`, actortype: 'medewerker' },
       ]);
@@ -244,7 +244,9 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
       ]);
       await stelIn(trx, `bram-${run}`, 'toegang inrichten');
       expect(
-        String(await probeer(trx, () => trx.updateTable('gemeente_instelling').set({ functie: 'Nog' }).execute())),
+        String(
+          await probeer(trx, () => trx.updateTable('gemeente_instelling').set({ gemeentecode: '0002' }).execute()),
+        ),
       ).toMatch(/ander doel dan inrichting beheren/);
     });
   });
@@ -312,6 +314,17 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
       // De view van migratie 0077 leest deze geschiedenis; terug gaat altijd in omgekeerde volgorde.
       // Terug van achteren naar voren: een berekening wijst naar haar parameters (migratie 0094).
       await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
+      // Een andere test kan voor zijn eigen team iets hebben gepland (LES-0011).
+      await sql`delete from verdeelregel where geldt_van > now()`.execute(trx);
+      await wijkteamTerug(trx);
+      await beleidsvoorstellenTerug(trx);
+      await m0122.down(trx);
+      await m0121.down(trx);
+      await m0120.down(trx);
+      await m0119.down(trx);
+      await m0117.down(trx);
+      await m0116.down(trx);
+      await m0115.down(trx);
       await m0112.down(trx);
       await m0110.down(trx);
       await m0109.down(trx);

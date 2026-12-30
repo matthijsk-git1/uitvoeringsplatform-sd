@@ -80,6 +80,24 @@ export abstract class BehandelBijstand extends Ability {
   /** Waarom de laatste versie terugkwam, of null. */
   abstract redenVanTerugsturen(aanvraag: string): Promise<string | null>;
   abstract legVerzendingVast(aanvraag: string, dag: string): Promise<void>;
+  /** Hoe dit dossier op de vernietigingslijst van het eigen team staat (R-073), of null als het er niet op staat. */
+  abstract opDeVernietigingslijst(aanvraag: string): Promise<'wacht op controle' | 'akkoord' | null>;
+  /** Alles wat er op de vernietigingslijst terugkomt, als tekst. */
+  abstract antwoordOpVernietigingslijst(): Promise<string>;
+  abstract zonderUitVanVernietigen(aanvraag: string, uitzondering: UitzonderingVanVernietigen): Promise<void>;
+  /** Voor een dossier dat al is uitgezonderd: een andere laatste dag, met een eigen reden. */
+  abstract kiesAndereLaatsteDag(aanvraag: string, uitzondering: UitzonderingVanVernietigen): Promise<void>;
+  /** Zoals het in het overzicht van uitgezonderde dossiers staat, of null als het er niet in staat. */
+  abstract uitzonderingVan(aanvraag: string): Promise<UitzonderingVanVernietigen | null>;
+  /** `nagegaan`: de teamleider verklaart dat er geen bezwaar of beroep loopt. */
+  abstract geefAkkoordOpVernietigen(aanvraag: string, nagegaan: boolean): Promise<'vastgelegd' | 'geweigerd'>;
+}
+
+/** Een uitzondering van vernietigen, zoals de teamleider haar ziet. */
+export interface UitzonderingVanVernietigen {
+  /** JJJJ-MM-DD. */
+  readonly totEnMet: string;
+  readonly reden: string;
 }
 
 export type Inkomensrol = 'inkomensteamleider' | 'inkomensconsulent';
@@ -92,6 +110,9 @@ export abstract class BeheerInkomenstestgegevens extends Ability {
   abstract maakLid(gemeente: string, leden: Readonly<Record<string, Inkomensrol>>): Promise<void>;
   /** De gemeente vroeg om een bewijs van inkomen, en gisteren was de laatste dag om het te sturen. */
   abstract laatTermijnVoorbijgaan(gemeente: string, aanvraag: string): Promise<void>;
+  /** Een afgewezen aanvraag van dit team, die zes jaar geleden is gesloten. Geeft het ID. */
+  abstract dossierVanZesJaarGeleden(gemeente: string): Promise<string>;
+  abstract bestaatDossier(gemeente: string, aanvraag: string): Promise<boolean>;
   /** De handelingen in de audittrail van deze gebruiker op deze aanvraag, met het doel. */
   abstract auditOver(
     gemeente: string,

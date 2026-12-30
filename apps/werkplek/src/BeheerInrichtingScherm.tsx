@@ -11,9 +11,14 @@ import { BffFout } from './bff/basis';
 import { haalInrichting, type Inrichting } from './bff/inrichting';
 import { datum, tijdstip } from './opmaak';
 import { procent } from './opmaak-bijstand';
+import { ofMinder, TERMIJN } from './signaalwoorden';
 
-// Hoe de gemeente is ingericht (`/beheer/inrichting`; R-050, AUD-014). Alleen om te lezen: wie een wijziging goedkeurt, is nog geen besluit.
-// Per onderdeel staat wanneer het voor het laatst veranderde. Welk team nieuwe zaken krijgt, staat bij de teams (`BeheerScherm.tsx`).
+// Hoe de gemeente is ingericht (`/beheer/inrichting`; R-050, AUD-014). Dit scherm zelf is om te lezen; wat de beheerder al kan wijzigen, heeft een
+// eigen scherm met een link hiervandaan: wie een besluit ondertekent (`BeheerOndertekeningScherm.tsx`, R-074), welke aanbieder welke hulp levert
+// (`BeheerAanbodScherm.tsx`, R-075) hoe een team nieuwe meldingen verdeelt (`BeheerVerdeelregelScherm.tsx`, R-076), vanaf hoeveel dagen een
+// termijn op `let op` staat (`BeheerSignaalgrenzenScherm.tsx`, R-077) en welke controles er aan staan (`BeheerControlesScherm.tsx`, R-078)
+// en het beleid voor bijzondere bijstand (`BeheerBeleidScherm.tsx`, R-080). Per onderdeel staat wanneer het voor het laatst
+// veranderde. Welk team nieuwe zaken krijgt, staat bij de teams (`BeheerScherm.tsx`).
 
 type Gegevens = { soort: 'laden' } | { soort: 'binnen'; inrichting: Inrichting } | { soort: 'geweigerd' | 'fout' };
 
@@ -38,8 +43,10 @@ export function BeheerInrichtingScherm() {
     <>
       <Schermkop titel="Inrichting van de gemeente" />
       <Paragraph>
-        Hier zie je hoe je gemeente is ingericht. Je kunt hier niets wijzigen. Klopt er iets niet, geef dat dan door aan
-        de leverancier.
+        Hier zie je hoe je gemeente vandaag is ingericht. Wie een besluit ondertekent, welke aanbieder welke hulp
+        levert, hoe een team van de Wmo nieuwe meldingen verdeelt en wanneer een termijn op “Let op” staat, wijzig je
+        zelf. Een controle zet je zelf aan; uitzetten gaat met een voorstel aan een goedkeurder, en nieuw beleid voor
+        bijzondere bijstand ook. Klopt er iets anders niet, geef dat dan door aan de leverancier.
       </Paragraph>
       {gegevens.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {waaromNiet !== undefined && (
@@ -52,6 +59,10 @@ export function BeheerInrichtingScherm() {
   );
 }
 
+const VERDEELT = {
+  caseload: 'De consulent met de minste open meldingen',
+  geen: 'De teamleider wijst elke melding toe',
+} as const;
 const NIET_INGESTELD = 'Nog niet ingesteld';
 const jaNee = (ja: boolean): string => (ja ? 'Ja' : 'Nee');
 const laatsteDagInWoorden = (dag: string | null): string => (dag === null ? 'Geen' : datum(dag));
@@ -88,6 +99,20 @@ function Onderdeel({ titel, gewijzigd, children }: { titel: string; gewijzigd: s
   );
 }
 
+/** De voorzieningen, de producten en de aanbieders wijzigt de beheerder op één scherm. */
+const NaarHetAanbod = ({ wat }: { wat: string }) => (
+  <Paragraph>
+    <Link href="/beheer/inrichting/aanbod">{wat} wijzigen</Link>
+  </Paragraph>
+);
+
+/** De controles staan op één scherm: twee bij het toetsen en vaststellen, een bij het melden. */
+const NaarDeControles = ({ wat }: { wat: string }) => (
+  <Paragraph>
+    <Link href="/beheer/inrichting/controles">{wat}</Link>
+  </Paragraph>
+);
+
 type Tabelprops = ComponentProps<typeof Tabel>;
 
 /** Een lijst als tabel, of een zin als er niets in staat. De naam van de tabel is die van het onderdeel. */
@@ -123,6 +148,7 @@ function Onderdelen({
   bewaartermijnen,
   inkomensbedragen,
   verdeelregels,
+  signaalgrenzen,
   laatstGewijzigd: gewijzigd,
 }: Inrichting) {
   return (
@@ -142,6 +168,7 @@ function Onderdelen({
           Bij Jeugd en Inkomen is er geen toets, en stelt altijd een ander het besluit vast dan wie het voorbereidde.
           Dat is voor elke gemeente gelijk.
         </Paragraph>
+        <NaarDeControles wat="Controles op een besluit bekijken of wijzigen" />
       </Onderdeel>
       <Onderdeel titel="Ondertekening" gewijzigd={gewijzigd.ondertekening}>
         {(instelling?.ondertekening ?? [null]).some((o) => o?.functie == null || o.mandaatbesluit === null) && (
@@ -150,11 +177,18 @@ function Onderdelen({
         <Lijst
           naam="Ondertekening"
           leeg={`${NIET_INGESTELD}.`}
-          kolommen={['Domein', 'Functie onder het besluit', 'Mandaatbesluit']}
+          kolommen={['Domein', 'Functie onder het besluit', 'Mandaatbesluit', 'Wijzigen']}
           rijen={(instelling?.ondertekening ?? []).map((o) => [
             DOMEINWOORD[o.domein],
             o.functie ?? NIET_INGESTELD,
             o.mandaatbesluit ?? NIET_INGESTELD,
+            <Link
+              key="wijzigen"
+              href={`/beheer/inrichting/ondertekening/${o.domein}`}
+              aria-label={`Ondertekening van ${DOMEINWOORD[o.domein]} wijzigen`}
+            >
+              Wijzigen
+            </Link>,
           ])}
         />
       </Onderdeel>
@@ -169,9 +203,11 @@ function Onderdelen({
             <dd>{instelling.gemeentecode ?? NIET_INGESTELD}</dd>
           </dl>
         )}
+        <NaarDeControles wat="Controle op melden voor iemand anders bekijken of wijzigen" />
       </Onderdeel>
       <Onderdeel titel="Voorzieningen" gewijzigd={gewijzigd.voorzieningen}>
         <Paragraph>De voorzieningen van Jeugd zijn voor elke gemeente gelijk.</Paragraph>
+        <NaarHetAanbod wat="Voorzieningen" />
         <Lijst
           naam="Voorzieningen"
           leeg="Er zijn nog geen voorzieningen."
@@ -184,6 +220,8 @@ function Onderdelen({
           Stopt een product of een aanbieder, dan staat de laatste dag erbij. Nieuwe hulp kan ingaan tot en met die dag.
           Hulp die al is toegekend, loopt door.
         </Paragraph>
+        <Paragraph>Een wijziging die later ingaat, staat bij het aanbod.</Paragraph>
+        <NaarHetAanbod wat="Producten" />
         <Lijst
           naam="Producten"
           leeg="Er zijn nog geen producten."
@@ -199,6 +237,7 @@ function Onderdelen({
         />
       </Onderdeel>
       <Onderdeel titel="Aanbieders" gewijzigd={gewijzigd.aanbieders}>
+        <NaarHetAanbod wat="Aanbieders" />
         <Lijst
           naam="Aanbieders"
           leeg="Er zijn nog geen aanbieders."
@@ -225,6 +264,9 @@ function Onderdelen({
           Hier staat wat nu geldt en wat nog komt. Voor een aanvraag telt wat geldt op de eerste dag van die maand.
           Ontbreekt er een bedrag, dan kan de consulent niet rekenen.
         </Paragraph>
+        <Paragraph>
+          <Link href="/beheer/inrichting/beleid">Beleid voor bijzondere bijstand bekijken of wijzigen</Link>
+        </Paragraph>
         <Lijst
           naam="Bedragen voor bijzondere bijstand"
           leeg="Er zijn nog geen bedragen."
@@ -241,33 +283,48 @@ function Onderdelen({
       </Onderdeel>
       <Onderdeel titel="Verdeelregels" gewijzigd={gewijzigd.verdeelregels}>
         <Paragraph>
-          Met een verdeelregel krijgt een nieuwe melding van de Wmo vanzelf een consulent. In een team zonder
-          verdeelregel wijst de teamleider haar toe.
+          Zo krijgt een nieuwe melding van de Wmo een consulent. Vindt het systeem niemand, dan wijst de teamleider haar
+          toe.
         </Paragraph>
         <Lijst
           naam="Verdeelregels"
-          leeg="Geen team heeft een verdeelregel. De teamleider wijst elke melding zelf toe."
-          kolommen={['Team', 'Wie krijgt een nieuwe melding', 'Versie']}
-          rijen={verdeelregels.map(({ team, soort, versie, wijken }) => [
+          leeg="Er is nog geen team van de Wmo."
+          kolommen={['Team', 'Wie krijgt een nieuwe melding', 'Versie', 'Wijzigen']}
+          rijen={verdeelregels.map(({ team, soort, versie }) => [
             <Link key="team" href={`/beheer/teams/${encodeURIComponent(team.id)}`}>
               {team.naam}
             </Link>,
-            soort === 'caseload' ? (
-              'De consulent met de minste open meldingen'
-            ) : (
-              <>
-                De consulent van de wijk
-                <ul>
-                  {wijken.map(({ wijkcode, consulent }) => (
-                    <li key={wijkcode}>
-                      {wijkcode}: {consulent.naam ?? <code>{consulent.id}</code>}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ),
-            versie,
+            VERDEELT[soort],
+            versie ?? 'Geen',
+            <Link
+              key="wijzigen"
+              href={`/beheer/inrichting/verdeelregel/${encodeURIComponent(team.id)}`}
+              aria-label={`Verdeelregel van ${team.naam} wijzigen`}
+            >
+              Wijzigen
+            </Link>,
           ])}
+        />
+      </Onderdeel>
+      <Kaart titel="Wijken">
+        <Paragraph>
+          Een melding van de Wmo gaat eerst naar het team van de wijk waar de inwoner woont, en daarna verdeelt dat team
+          haar.
+        </Paragraph>
+        <Paragraph>
+          <Link href="/beheer/inrichting/wijken">Wijken bekijken of aan een team koppelen</Link>
+        </Paragraph>
+      </Kaart>
+      <Onderdeel titel="Signaalgrenzen" gewijzigd={gewijzigd.signaalgrenzen}>
+        <Paragraph>Bij zoveel dagen over staat een termijn in de werkvoorraad op “Let op”.</Paragraph>
+        <Paragraph>
+          <Link href="/beheer/inrichting/signaalgrenzen">Signaalgrenzen wijzigen</Link>
+        </Paragraph>
+        <Lijst
+          naam="Signaalgrenzen"
+          leeg="Er zijn nog geen signaalgrenzen."
+          kolommen={['Termijn', '“Let op” bij']}
+          rijen={signaalgrenzen.map(({ termijn, dagen }) => [TERMIJN[termijn].titel, ofMinder(dagen)])}
         />
       </Onderdeel>
     </>

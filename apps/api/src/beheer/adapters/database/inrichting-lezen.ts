@@ -2,8 +2,18 @@ import { leesParameters } from '../../../inkomen/adapters/database/parameters.js
 import type { Transaction } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
 import { DOMEINEN, type Domein } from '../../../autorisatie/domain/doelomschrijving.js';
-import { JEUGDVOORZIENINGEN, jeugdvoorziening } from '../../../jeugd/domain/voorziening.js';
+import { geldendOp } from '../../../berichtenverkeer/domain/aanbod.js';
+import { JEUGDVOORZIENINGEN } from '../../../jeugd/domain/voorziening.js';
+import { vandaagInNederland } from '../../../klok.js';
+import { perTeam, regelversies } from '../../../wmo-melding/adapters/database/verdeelregel-lezen.js';
+import { geldendeVersie } from '../../../wmo-melding/domain/verdeelregel.js';
+import { leesOndertekening } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
+import { controlesVandaag } from '../../../controle/adapters/database/controle-lezen.js';
+import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
+import { grensOp, KADERS, TERMIJNEN } from '../../../signaalgrens/domain/signaalgrens.js';
 import type { Inrichtingsrijen, Instelling, VerdeelregelRij } from '../../application/poorten.js';
+import { type Aanbodstand, periodenVan, type Productvan } from '../../domain/aanbod-wijzigen.js';
+import { aanbodopslag } from './aanbod-opslag.js';
 
 // De inrichting van een gemeente lezen (R-050, AUD-014), als teambeheer_<gemeente> (migratie 0078). Alleen lezen. De voorzieningen van
 // Jeugd staan niet in de database: ze zijn voor elke gemeente gelijk (R-037 van jeugd).
@@ -15,75 +25,71 @@ function domeinUit(waarde: string): Domein {
 }
 
 async function instelling(trx: Transaction<Schema>): Promise<Instelling | null> {
-  const rij = await trx
-    .selectFrom('gemeente_instelling')
-    .select(['toets', 'voorbereider_mag_vaststellen', 'functie', 'mandaatbesluit', 'jeugd_functie'])
-    .select([
-      'jeugd_mandaatbesluit',
-      'inkomen_functie',
-      'inkomen_mandaatbesluit',
-      'melden_namens_ander',
-      'gemeentecode',
-    ])
-    .executeTakeFirst();
+  const rij = await trx.selectFrom('gemeente_instelling').select('gemeentecode').executeTakeFirst();
   if (rij === undefined) return null;
-  if (rij.toets !== 'altijd' && rij.toets !== 'nooit') throw new Error(`Onbekende toets: ${JSON.stringify(rij.toets)}`);
+  const staatAan = await controlesVandaag(trx);
+  const ondertekening = [];
+  for (const domein of DOMEINEN) ondertekening.push({ domein, ...(await leesOndertekening(trx, domein)) });
   return {
-    toets: rij.toets,
-    voorbereiderMagVaststellen: rij.voorbereider_mag_vaststellen,
-    ondertekening: [
-      { domein: 'wmo', functie: rij.functie, mandaatbesluit: rij.mandaatbesluit },
-      { domein: 'jeugd', functie: rij.jeugd_functie, mandaatbesluit: rij.jeugd_mandaatbesluit },
-      { domein: 'inkomen', functie: rij.inkomen_functie, mandaatbesluit: rij.inkomen_mandaatbesluit },
-    ],
-    meldenNamensAnder: rij.melden_namens_ander,
+    toets: staatAan('toets') ? 'altijd' : 'nooit',
+    voorbereiderMagVaststellen: !staatAan('andere-vaststeller'),
+    ondertekening,
+    meldenNamensAnder: !staatAan('alleen-voor-jezelf'),
     gemeentecode: rij.gemeentecode,
   };
 }
 
-/** Per team de hoogste versie: dezelfde die het verdelen gebruikt (`verdeelregelVan` in `verdeel-opslag.ts`). Een team dat stopte, heeft er geen. */
+/** Elk team van de Wmo, met de regel die het verdelen vandaag gebruikt. Zonder regel verdeelt het niet automatisch. */
 async function verdeelregels(trx: Transaction<Schema>): Promise<VerdeelregelRij[]> {
-  const regels = await trx
-    .selectFrom('verdeelregel as r')
-    .innerJoin('team as t', 't.id', 'r.team')
-    .distinctOn('r.team')
-    .select(['r.id', 'r.versie', 'r.soort', 't.id as team', 't.naam'])
-    .orderBy('r.team')
-    .orderBy('r.versie', 'desc')
-    .execute();
-  const wijken = await trx
-    .selectFrom('verdeelregel_wijk as w')
-    .leftJoin('medewerker as m', 'm.id', 'w.consulent')
-    .select(['w.regel', 'w.versie', 'w.wijkcode', 'w.consulent', 'm.weergavenaam'])
-    .execute();
-  const geldend = regels.filter(({ soort }) => soort !== 'geen');
-  return geldend.map(({ id, versie, soort, team, naam }) => {
-    if (soort !== 'wijk' && soort !== 'caseload') throw new Error(`Onbekende verdeelregel: ${JSON.stringify(soort)}`);
-    return {
-      id,
-      team: { id: team, naam },
-      soort,
-      versie,
-      wijken: wijken
-        .filter((w) => w.regel === id && w.versie === versie)
-        .map((w) => ({ wijkcode: w.wijkcode, consulent: { id: w.consulent, naam: w.weergavenaam } })),
-    };
+  const teams = await trx.selectFrom('team').select(['id', 'naam']).where('domein', '=', 'wmo').execute();
+  const versies = perTeam(await regelversies(trx));
+  const vandaag = vandaagInNederland();
+  return teams.map((team) => {
+    const regel = geldendeVersie(versies.get(team.id) ?? [], vandaag);
+    return { team, soort: regel?.soort ?? 'geen', versie: regel?.versie ?? null };
+  });
+}
+
+/** Van de domeinen die de gemeente gebruikt: een domein zonder team voor nieuwe zaken staat uit (AUD-017). */
+async function signaalgrenzen(trx: Transaction<Schema>): Promise<Inrichtingsrijen['signaalgrenzen']> {
+  const teams = await trx
+    .selectFrom('gemeente_instelling')
+    .select(['wmo_team as wmo', 'jeugdteam as jeugd', 'inkomensteam as inkomen'])
+    .executeTakeFirst();
+  const rijen = await leesSignaalgrenzen(trx);
+  const vandaag = vandaagInNederland();
+  return TERMIJNEN.filter((t) => (teams?.[KADERS[t].domein] ?? null) !== null).map((termijn) => ({
+    termijn,
+    dagen: grensOp(rijen, termijn, vandaag),
+  }));
+}
+
+/** De producten voor hulp die vandaag ingaat; wat later ingaat, staat bij het aanbod (R-075). */
+function productenVanVandaag(aanbod: Aanbodstand): Inrichtingsrijen['producten'] {
+  const vandaag = vandaagInNederland();
+  const naam = new Map([...aanbod.aanbieders, ...aanbod.voorzieningen].map((x) => [x.id, x.naam]));
+  const alle: { van: Productvan; voorziening: string }[] = [
+    ...aanbod.voorzieningen.map((v) => ({
+      van: { domein: 'wmo' as const, voorziening: v.id },
+      voorziening: v.naam,
+    })),
+    ...aanbod.aanbieders.map((a) => ({
+      van: { domein: 'jeugd' as const, aanbieder: a.id },
+      voorziening: JEUGDVOORZIENINGEN[0].naam,
+    })),
+  ];
+  return alle.flatMap(({ van, voorziening }) => {
+    const nu = geldendOp(periodenVan(aanbod, van), vandaag);
+    if (nu === undefined) return [];
+    const { aanbieder, categorie, code, laatsteDag } = nu;
+    return [
+      { domein: van.domein, voorziening, aanbieder: naam.get(aanbieder) ?? aanbieder, categorie, code, laatsteDag },
+    ];
   });
 }
 
 export async function leesInrichting(trx: Transaction<Schema>): Promise<Inrichtingsrijen> {
-  const wmoVoorzieningen = await trx.selectFrom('voorziening').select('naam').execute();
-  const wmoProducten = await trx
-    .selectFrom('voorziening_product as p')
-    .innerJoin('voorziening as v', 'v.id', 'p.voorziening')
-    .innerJoin('aanbieder as a', 'a.id', 'p.aanbieder')
-    .select(['v.naam as voorziening', 'a.naam as aanbieder', 'p.categorie', 'p.code', 'p.laatste_dag'])
-    .execute();
-  const jeugdproducten = await trx
-    .selectFrom('jeugdproduct as p')
-    .innerJoin('aanbieder as a', 'a.id', 'p.aanbieder')
-    .select(['p.voorziening', 'a.naam as aanbieder', 'p.categorie', 'p.code', 'p.laatste_dag'])
-    .execute();
+  const aanbod = await aanbodopslag(trx).aanbod();
   const categorieen = await trx
     .selectFrom('bewaarcategorie')
     .select(['domein', 'nummer', 'omschrijving', 'bewaartermijn_jaren', 'bewaartermijn_weken', 'grondslag'])
@@ -91,23 +97,11 @@ export async function leesInrichting(trx: Transaction<Schema>): Promise<Inrichti
   return {
     instelling: await instelling(trx),
     voorzieningen: [
-      ...wmoVoorzieningen.map(({ naam }) => ({ domein: 'wmo' as const, naam })),
+      ...aanbod.voorzieningen.map(({ naam }) => ({ domein: 'wmo' as const, naam })),
       ...JEUGDVOORZIENINGEN.map(({ naam }) => ({ domein: 'jeugd' as const, naam })),
     ],
-    producten: [
-      ...wmoProducten.map(({ laatste_dag: laatsteDag, ...p }) => ({ domein: 'wmo' as const, ...p, laatsteDag })),
-      ...jeugdproducten.map(({ laatste_dag: laatsteDag, ...p }) => ({
-        domein: 'jeugd' as const,
-        ...p,
-        laatsteDag,
-        voorziening: jeugdvoorziening(p.voorziening)?.naam ?? p.voorziening,
-      })),
-    ],
-    aanbieders: (await trx.selectFrom('aanbieder').select(['naam', 'agb_code', 'laatste_dag']).execute()).map((a) => ({
-      naam: a.naam,
-      agbCode: a.agb_code,
-      laatsteDag: a.laatste_dag,
-    })),
+    producten: productenVanVandaag(aanbod),
+    aanbieders: aanbod.aanbieders.map(({ naam, agbCode, laatsteDag }) => ({ naam, agbCode, laatsteDag })),
     bewaartermijnen: categorieen.map(({ domein, bewaartermijn_jaren: jaren, bewaartermijn_weken: weken, ...rest }) => ({
       domein: domeinUit(domein),
       jaren,
@@ -116,6 +110,7 @@ export async function leesInrichting(trx: Transaction<Schema>): Promise<Inrichti
     })),
     parameters: await leesParameters(trx),
     verdeelregels: await verdeelregels(trx),
+    signaalgrenzen: await signaalgrenzen(trx),
     wijzigingen: await trx.selectFrom('inrichting_laatst_gewijzigd').select(['tabel', 'veld', 'tijdstip']).execute(),
   };
 }

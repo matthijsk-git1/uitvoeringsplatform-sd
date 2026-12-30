@@ -26,17 +26,29 @@ describe('wanneer een onderdeel van de inrichting voor het laatst veranderde (R-
     ]);
   });
 
+  it('elke controle hoort bij haar eigen onderdeel, naast de velden van vóór migratie 0122 (R-078)', () => {
+    const datums = laatsteWijzigingen([
+      { tabel: 'gemeente_instelling', veld: 'toets', tijdstip: op('2026-11-02') },
+      { tabel: 'controle', veld: 'andere-vaststeller', tijdstip: op('2026-12-30') },
+      { tabel: 'controle', veld: 'toets', tijdstip: op('2026-12-29') },
+      { tabel: 'controle', veld: 'alleen-voor-jezelf', tijdstip: op('2026-12-31') },
+    ]);
+    expect([datums.toets, datums.melden]).toEqual([op('2026-12-30'), op('2026-12-31')]);
+  });
+
   it('een onderdeel uit twee tabellen heeft de laatste van de twee', () => {
     const datums = laatsteWijzigingen([
       { tabel: 'voorziening_product', veld: null, tijdstip: op('2026-11-02') },
       { tabel: 'jeugdproduct', veld: null, tijdstip: op('2026-11-04') },
       { tabel: 'verdeelregel_wijk', veld: null, tijdstip: op('2026-11-08') },
       { tabel: 'verdeelregel', veld: null, tijdstip: op('2026-11-07') },
+      { tabel: 'signaalgrens', veld: null, tijdstip: op('2026-11-09') },
     ]);
-    expect([datums.producten, datums.verdeelregels, datums.aanbieders]).toEqual([
+    expect([datums.producten, datums.verdeelregels, datums.aanbieders, datums.signaalgrenzen]).toEqual([
       op('2026-11-04'),
       op('2026-11-08'),
       null,
+      op('2026-11-09'),
     ]);
   });
 });

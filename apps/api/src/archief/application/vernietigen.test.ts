@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { datumInNederland } from '../../wmo-melding/domain/raadpleging.js';
+import { datumInNederland } from '../../raadplegingen/domain/raadpleging.js';
 import { type Bewaarcategorie, bewaringVanZaak, type Vastleggingsspoor } from '../domain/bewaartermijn.js';
 import type { Vernietigingsverklaring } from '../domain/vernietigen.js';
 import { plaatsOpDeLijst } from '../domain/vernietigingslijst.js';
@@ -207,9 +207,11 @@ describe('R-036 vernietigen', () => {
     expect(geheugen.verklaringen).toEqual([
       {
         zaak: 'M-1',
+        domein: 'wmo',
         categorie: '8.1.1',
         omschrijving: 'Wmo-voorziening verstrekt',
         bewaartermijnJaren: 15,
+        bewaartermijnWeken: null,
         grondslag: 'Wmo 2015 art. 5.3.4',
         laatsteWijziging: '2027-02-15',
         vroegsteDag: '2042-02-15',

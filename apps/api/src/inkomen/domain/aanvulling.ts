@@ -1,6 +1,6 @@
 import { type Kalenderdatum, dagenTussen, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalBeslistermijn, type Beslistermijn } from './beslistermijn.js';
-import type { Inkomensdocumentsoort } from './document.js';
+import type { Aanvulstuk, Inkomensdocumentsoort } from './document.js';
 
 // R-061 en R-063 Om aanvulling vragen (docs/context/inkomen/regels.md).
 // - B-007 art. 4:5 lid 1 [F]: de inwoner krijgt een termijn om de aanvraag aan te vullen. Art. 4:15 lid 1 onder a [F]: de beslistermijn staat stil
@@ -10,7 +10,7 @@ import type { Inkomensdocumentsoort } from './document.js';
 //   bekijkt [P]: zo wordt de termijn nooit te lang.
 
 export interface Aanvulverzoek {
-  readonly stukken: readonly Inkomensdocumentsoort[];
+  readonly stukken: readonly Aanvulstuk[];
   readonly gevraagdOp: Kalenderdatum;
   /** ISO-tijdstip: een stuk van eerder op dezelfde dag was niet genoeg. */
   readonly tijdstip: string;
@@ -35,7 +35,7 @@ export type Aanvulstand = 'wacht' | 'compleet' | 'termijn verstreken';
 
 export interface StandVanDeAanvulling {
   readonly stand: Aanvulstand;
-  readonly stukken: readonly { readonly soort: Inkomensdocumentsoort; readonly ontvangenOp: Kalenderdatum | null }[];
+  readonly stukken: readonly { readonly soort: Aanvulstuk; readonly ontvangenOp: Kalenderdatum | null }[];
   /** De dag waarop de beslistermijn weer ging lopen; null zolang ze stilstaat. */
   readonly einde: Kalenderdatum | null;
   /** Hoeveel dagen ze stilstond, tot en met vandaag. */
@@ -61,6 +61,20 @@ export function aanvulfout(
 const vroegste = (dagen: readonly Kalenderdatum[]): Kalenderdatum | null =>
   dagen.reduce<Kalenderdatum | null>((a, b) => (a === null || b < a ? b : a), null);
 
+/**
+ * Tot wanneer de beslistermijn stilstond en hoeveel dagen, als je weet wanneer het laatste stuk er was. De signaalgrens telt hiermee zonder de stukken zelf
+ * te kennen (R-077 van wmo-melding).
+ */
+export function stilstandVan(
+  { gevraagdOp, uiterlijk }: Pick<Aanvulverzoek, 'gevraagdOp' | 'uiterlijk'>,
+  /** De dag waarop alles er was; null als er nog iets ontbreekt. */
+  aangevuldOp: Kalenderdatum | null,
+  vandaag: Kalenderdatum,
+): Pick<StandVanDeAanvulling, 'einde' | 'dagen'> {
+  const einde = aangevuldOp !== null && aangevuldOp <= uiterlijk ? aangevuldOp : vandaag > uiterlijk ? uiterlijk : null;
+  return { einde, dagen: dagenTussen(gevraagdOp, einde ?? vandaag) };
+}
+
 export function standVanDeAanvulling({ verzoek, ontvangen }: Aanvulling, vandaag: Kalenderdatum): StandVanDeAanvulling {
   const { gevraagdOp, uiterlijk } = verzoek;
   const erna = ontvangen.filter((o) => o.vastgelegdOp >= verzoek.tijdstip && o.ontvangenOp <= vandaag);
@@ -71,19 +85,17 @@ export function standVanDeAanvulling({ verzoek, ontvangen }: Aanvulling, vandaag
   const dagen = stukken.flatMap((s) => s.ontvangenOp ?? []);
   const compleet = dagen.length === stukken.length;
   const laatste = dagen.reduce((a, b) => (b > a ? b : a), gevraagdOp);
-  const einde = compleet && laatste <= uiterlijk ? laatste : vandaag > uiterlijk ? uiterlijk : null;
   return {
     stand: compleet ? 'compleet' : vandaag > uiterlijk ? 'termijn verstreken' : 'wacht',
     stukken,
-    einde,
-    dagen: dagenTussen(gevraagdOp, einde ?? vandaag),
+    ...stilstandVan(verzoek, compleet ? laatste : null, vandaag),
   };
 }
 
 /** Waarom de gemeente kan besluiten de aanvraag niet te behandelen, en tot en met wanneer. */
 export interface NietBehandelen {
   /** De stukken waar ze om vroeg en die er niet zijn, zonder het besluit van de Raad. */
-  readonly stukken: readonly Inkomensdocumentsoort[];
+  readonly stukken: readonly Aanvulstuk[];
   readonly gevraagdOp: Kalenderdatum;
   /** De laatste dag om aan te vullen. */
   readonly uiterlijk: Kalenderdatum;

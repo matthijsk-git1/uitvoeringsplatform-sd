@@ -16,6 +16,7 @@ import type { Gezagsbron } from '../personen/application/gezagsbron.js';
 import { parseBsn } from '../personen/domain/koppelen.js';
 import { TESTINWONERS, TESTKINDEREN } from '../personen/adapters/testinwoners.js';
 import { vrijeTestnummers } from '../testhulp/bsn.testhulp.js';
+import { jeugdproducten } from '../testhulp/product.testhulp.js';
 import { beheerdatabase, laatGezagsbronZeggen, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
 import { KetenMetUitval } from '../testhulp/keten-uitval.testhulp.js';
 import { slotOpBericht } from './adapters/database/aanbiedertoewijzing-opslag.js';
@@ -44,6 +45,8 @@ import { ToewijzingOpnieuwVersturen, ToewijzingZelfAfronden } from './applicatio
 import { KinderenToetsen } from './application/kinderen-toetsen.js';
 import { Toewijzingsberichten } from './application/toewijzingsberichten.js';
 import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
+import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
+import { aantalAangeboden, zetOndertekening } from '../testhulp/ondertekening.testhulp.js';
 
 // Van besluit tot antwoord van de aanbieder op een echte database (R-044 en R-045 in docs/context/jeugd/regels.md; migratie 0052;
 // ADR-0044): de gemeente als app_<gemeente>, de verzender als ketenverzender_<gemeente>, met de nagebootste keten en de echte
@@ -575,6 +578,41 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     expect(await wachtOp()).toEqual(['consulent', []]);
   });
 
+  it('wijzigt de gemeente de productcode, dan ligt het besluit weer bij de consulent; de toewijzing krijgt de code van het vaststellen (R-043, R-044)', async () => {
+    await voorbereiden.slaOp(JASMIJN, aanvraag, 0, {
+      aanbieder: 'aanbieder-vlietdorp',
+      motivering: 'Synthetisch',
+      ingangsdatum: '2027-04-01',
+      einddatum: '2027-09-30',
+      omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+    });
+    await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
+    const { wijzig } = await jeugdproducten(beheer, 'aanbieder-vlietdorp');
+    try {
+      await wijzig({ code: 'PROEF' });
+      const eerste = { versie: 1, beoordelingsversie: 1 };
+      await expect(besluiten.stelVast(JAMILA, aanvraag, eerste)).rejects.toMatchObject({ reden: 'aanbod veranderd' });
+      expect((await zaken.inzien(JASMIJN, aanvraag)).taken).toEqual(['besluit opnieuw aanbieden']);
+      expect(await voorbereiden.inzien(JASMIJN, aanvraag)).toMatchObject({ stand: 'concept', aanbodVeranderd: true });
+
+      await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
+      expect(
+        await beheer
+          .selectFrom('jeugdaanbieding')
+          .select(['concept', 'code'])
+          .where('aanvraag', '=', aanvraag)
+          .orderBy('concept')
+          .execute(),
+      ).toMatchObject([{ concept: 1 }, { concept: 2, code: 'PROEF' }]);
+      await besluiten.stelVast(JAMILA, aanvraag, { versie: 2, beoordelingsversie: 1 });
+      expect(
+        await beheer.selectFrom('jeugdaanbiedertoewijzing').select('code').where('aanvraag', '=', aanvraag).execute(),
+      ).toEqual([{ code: 'PROEF' }]);
+    } finally {
+      await wijzig();
+    }
+  });
+
   it('AUD-071: stopt de aanbieder vóór de ingangsdatum, dan is het geen fout maar een reden, en ligt het besluit weer bij de consulent (R-043)', async () => {
     const invoer = {
       aanbieder: 'aanbieder-vlietdorp',
@@ -585,8 +623,8 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     };
     await voorbereiden.slaOp(JASMIJN, aanvraag, 0, invoer);
     await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
-    const stop = (laatste_dag: string | null) =>
-      beheer.updateTable('jeugdproduct').set({ laatste_dag }).where('aanbieder', '=', 'aanbieder-vlietdorp').execute();
+    const { wijzig } = await jeugdproducten(beheer, 'aanbieder-vlietdorp');
+    const stop = (laatste_dag: string | null) => wijzig({ laatste_dag });
     try {
       await stop('2027-03-31');
 
@@ -601,7 +639,7 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
       // Weghalen, zoals de gemeente eerst deed, kan niet meer: dan zou het besluit vastlopen op een fout.
       await expect(
         beheer.deleteFrom('jeugdproduct').where('aanbieder', '=', 'aanbieder-vlietdorp').execute(),
-      ).rejects.toThrow(/geef het een laatste dag/);
+      ).rejects.toThrow(/een product verandert nooit/);
       await voorbereiden.slaOp(JASMIJN, aanvraag, 1, { ...invoer, ingangsdatum: '2027-03-31' });
       await voorbereiden.biedAan(JASMIJN, aanvraag, 2);
       await besluiten.stelVast(JAMILA, aanvraag, { versie: 2, beoordelingsversie: 1 });
@@ -619,22 +657,19 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
       einddatum: '2027-09-30',
       omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
     });
+    const vooraf = await aantalAangeboden(beheer, 'jeugd');
     await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
-    const eerst = await beheer
-      .selectFrom('gemeente_instelling')
-      .select(['functie', 'mandaatbesluit', 'jeugd_functie', 'jeugd_mandaatbesluit'])
-      .executeTakeFirstOrThrow();
+    expect(await aantalAangeboden(beheer, 'jeugd')).toBe(vooraf + 1);
+    const eerst = await leesOndertekening(beheer, 'jeugd');
+    const eerstWmo = await leesOndertekening(beheer, 'wmo');
     try {
       // Een andere ondertekening voor de Wmo raakt Jeugd niet (AUD-030).
-      await beheer
-        .updateTable('gemeente_instelling')
-        .set({ functie: 'proeffunctie Wmo', mandaatbesluit: 'proefmandaat Wmo' })
-        .execute();
+      await zetOndertekening(beheer, 'wmo', { functie: 'proeffunctie Wmo', mandaatbesluit: 'proefmandaat Wmo' });
       expect(await voorbereiden.inzien(JASMIJN, aanvraag)).toMatchObject({
         stand: 'wacht op vaststellen',
         inrichtingVeranderd: false,
       });
-      await beheer.updateTable('gemeente_instelling').set({ jeugd_functie: 'afdelingshoofd (synthetisch)' }).execute();
+      await zetOndertekening(beheer, 'jeugd', { ...eerst, functie: 'afdelingshoofd (synthetisch)' });
       await expect(besluiten.stelVast(JAMILA, aanvraag, { versie: 1, beoordelingsversie: 1 })).rejects.toMatchObject({
         reden: 'inrichting veranderd',
       });
@@ -644,15 +679,18 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
         versie: 2,
         inrichtingVeranderd: false,
       });
+      expect(await aantalAangeboden(beheer, 'jeugd')).toBe(vooraf + 1);
       await besluiten.stelVast(JAMILA, aanvraag, { versie: 2, beoordelingsversie: 1 });
+      expect(await aantalAangeboden(beheer, 'jeugd')).toBe(vooraf);
     } finally {
-      await beheer.updateTable('gemeente_instelling').set(eerst).execute();
+      await zetOndertekening(beheer, 'wmo', eerstWmo);
+      await zetOndertekening(beheer, 'jeugd', eerst);
     }
     const { rows } = await sql<{ inhoud: unknown }>`
       select inhoud from jeugdbesluit where aanvraag = ${aanvraag}`.execute(beheer);
     const besluit = JSON.stringify(rows);
     expect(besluit).toContain('afdelingshoofd (synthetisch)');
-    expect(besluit).toContain(eerst.jeugd_mandaatbesluit);
+    expect(besluit).toContain(eerst.mandaatbesluit);
     expect(besluit).not.toMatch(/proeffunctie Wmo|proefmandaat Wmo/);
     expect((await zaken.inzien(JASMIJN, aanvraag)).taken).toEqual([]);
   });

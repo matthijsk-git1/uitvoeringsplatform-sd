@@ -118,6 +118,20 @@ it('per post versturen, en daarna staat het besluit er met de brief', async () =
   expect(screen.getByText('De brief met kenmerk B-2027-000019')).toBeTruthy();
 });
 
+it('V-I33: ook van een later besluit is de dag van verzending te verbeteren, met het nummer van dat besluit', async () => {
+  await open(vervolgbesluitBekend);
+  bff.routes[`POST ${API}/verzending/verbeteren`] = ok(vervolgbesluitBekend);
+  klik('Dag van verzending verbeteren');
+  fireEvent.change(screen.getByLabelText('Dag waarop de brief echt is verstuurd'), { target: { value: '2027-05-13' } });
+  fireEvent.change(screen.getByLabelText('Waar blijkt dat uit?'), { target: { value: 'Synthetisch' } });
+  klik('Dag verbeteren');
+  klik('Ja, verbeter de dag');
+  expect(await screen.findByText('Verbeterd: het besluit is verstuurd op 13 mei 2027.')).toBeTruthy();
+  expect(verstuurd(`POST ${API}/verzending/verbeteren`)).toEqual([
+    { volgnummer: 2, dag: '2027-05-13', reden: 'Synthetisch' },
+  ]);
+});
+
 it('een eerdere brief gaat niet mee op papier zolang er een nieuwe brief klaarstaat', async () => {
   const [eerder] = vervolgbesluitBekend.eerder;
   if (!eerder) throw new Error('Voorbeeld zonder eerder besluit');

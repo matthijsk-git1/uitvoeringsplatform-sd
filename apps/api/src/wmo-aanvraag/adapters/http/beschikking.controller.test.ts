@@ -231,6 +231,7 @@ describe('besluitmomenten in het zaakverloop', () => {
       volgnummer: 2,
       verslagversie: 1,
       inrichting: null,
+      aanbod: null,
       door: 'u-fatima',
       op: '2027-02-11T09:00:00Z',
     });
@@ -580,11 +581,14 @@ describe('de lijst Besluiten en de toets over HTTP (R-029, PL6)', () => {
 
     expect((await vraag('GET', '/besluiten/A-1', t)).status).toBe(404);
     expect((await vraag('POST', '/besluiten/A-1/goedkeuren', t, { versie: 1, verslagversie: 1 })).status).toBe(404);
+    const terug = { versie: 1, verslagversie: 1, reden: 'Synthetische reden' };
+    expect((await vraag('POST', '/besluiten/A-1/terugsturen', t, terug)).status).toBe(404);
 
     expect(opslag.toetsen).toEqual([]);
     expect(handelingen()).toEqual([
       'heuvelstad: u-x raadplegen geweigerd beschikking A-1',
       'heuvelstad: u-x toetsen geweigerd beschikking A-1',
+      'heuvelstad: u-x terugsturen geweigerd beschikking A-1',
     ]);
   });
 

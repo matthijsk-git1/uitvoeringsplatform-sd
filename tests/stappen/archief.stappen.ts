@@ -3,10 +3,12 @@ import { Ensure, contain, equals, includes, isFalse, isTrue, not } from '@sereni
 import { actorCalled } from '@serenity-js/core';
 import {
   AuditOverDeZaak,
+  DeUitzonderingVan,
   GeefAkkoordOpHetVernietigenVan,
   GelezenBewaartermijn,
   HetVernietigen,
   IdVanMedewerker,
+  KiesEenAndereEinddatum,
   LeesDeBewaartermijnBijDeZaakVan,
   LegEenZaakUitHetVerledenVast,
   OpDeVernietigingslijst,
@@ -17,6 +19,7 @@ import {
   VerklaringVanVernietiging,
   VoegEenOfferteToeAanDeZaak,
   VoerHetVernietigenUit,
+  ZonderUitTotEnMet,
   ZonderUitVanVernietigen,
   jarenLater,
   laatsteWijzigingVan,
@@ -246,6 +249,24 @@ When('{string} probeert zaak {string} uit te zonderen zonder reden', (teamleider
 When(
   '{string} zaak {string} uitzondert met een reden en een einddatum over een jaar',
   (teamleider: string, zaak: string) => actorCalled(teamleider).attemptsTo(ZonderUitVanVernietigen(zaak)),
+);
+
+When(
+  '{string} zaak {string} uitzondert van vernietigen tot en met {string} met de reden {string}',
+  (teamleider: string, zaak: string, totEnMet: string, reden: string) =>
+    actorCalled(teamleider).attemptsTo(ZonderUitTotEnMet(zaak, { totEnMet, reden })),
+);
+
+When(
+  '{string} voor de uitgezonderde zaak {string} {string} als einddatum kiest met de reden {string}',
+  (teamleider: string, zaak: string, totEnMet: string, reden: string) =>
+    actorCalled(teamleider).attemptsTo(KiesEenAndereEinddatum(zaak, { totEnMet, reden })),
+);
+
+Then(
+  'staat zaak {string} bij {string} als uitgezonderd tot en met {string} met de reden {string}',
+  (zaak: string, teamleider: string, totEnMet: string, reden: string) =>
+    actorCalled(teamleider).attemptsTo(Ensure.that(DeUitzonderingVan(zaak), equals({ totEnMet, reden }))),
 );
 
 const auditBevat = (gemeente: string, zaak: string, regel: { handeling: string; doel: string; actortype: string }) =>

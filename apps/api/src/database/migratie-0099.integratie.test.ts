@@ -17,6 +17,8 @@ import * as m0108 from './migraties/0108-tweede-besluit-inkomen.js';
 import * as m0109 from './migraties/0109-inkomensdossier-sluiten.js';
 import * as m0110 from './migraties/0110-bewaartermijn-inkomen.js';
 import * as m0112 from './migraties/0112-betaling-buiten-het-systeem.js';
+import * as m0115 from './migraties/0115-verzenddag-verbeteren.js';
+import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0099 (R-060 en R-068 van inkomen; ADR-0031): een besluit bekendmaken en later alsnog instemmen. Als beheerrol in een transactie die altijd
@@ -136,7 +138,7 @@ describe('migratie 0099: een besluit over bijzondere bijstand bekendmaken', () =
     });
   });
 
-  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt of verwijdert', async () => {
+  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt, alleen de vernietiger verwijdert', async () => {
     const { rows } = await sql<{ wie: string }>`
       select r.rolname || ' ' || t || ' ' || p as wie
       from pg_roles r, unnest(array['inkomensbekendmaking', 'inkomensinstemming']) t,
@@ -150,6 +152,8 @@ describe('migratie 0099: een besluit over bijzondere bijstand bekendmaken', () =
       'inkomen_vlietdorp inkomensbekendmaking SELECT',
       'inkomen_vlietdorp inkomensinstemming INSERT',
       'inkomen_vlietdorp inkomensinstemming SELECT',
+      'vernietiger_vlietdorp inkomensbekendmaking DELETE',
+      'vernietiger_vlietdorp inkomensinstemming DELETE',
     ]);
   });
 
@@ -163,6 +167,8 @@ describe('migratie 0099: een besluit over bijzondere bijstand bekendmaken', () =
       await maakBekend(trx, aanvraag);
       expect(await fout(trx, () => m0099.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`rollback to savepoint leeg`.execute(trx);
+      await m0116.down(trx);
+      await m0115.down(trx);
       await m0112.down(trx);
       await m0110.down(trx);
       await m0109.down(trx);

@@ -13,10 +13,12 @@ import {
   haalVervolgbesluit,
   legVervolgverzendingVast,
   slaVervolgbesluitOp,
+  verbeterVervolgverzending,
 } from './bff/bijstandsvervolgbesluit';
 import { bijstandsstand } from './bijstandeisen';
 import { BijstandBesluitVersturen } from './BijstandBesluitVersturen';
 import { Bekendgemaakt } from './BijstandbesluitScherm';
+import { BijstandVerzenddagVerbeteren } from './BijstandVerzenddagVerbeteren';
 import { useBijstandshandeling } from './Bijstandhandeling';
 import { Bijstandsbrief } from './Bijstandsbrief';
 import { Vervolgverschil } from './BijstandVervolgverschil';
@@ -120,7 +122,13 @@ export function BijstandvervolgbesluitScherm({ id }: { id: string }) {
               </Kaart>
             )}
             {besluit.eerder.map((eerder) => (
-              <Eerder key={eerder.volgnummer} besluit={besluit} eerder={eerder} terNaslag={versturen} />
+              <Eerder
+                key={eerder.volgnummer}
+                besluit={besluit}
+                eerder={eerder}
+                terNaslag={versturen}
+                onVerbeterd={vastgelegd}
+              />
             ))}
           </Schrijfindeling>
         </>
@@ -137,13 +145,15 @@ function geenBesluit({ belet, eerder }: Bijstandsvervolgbesluit): string {
 
 /** Een besluit dat al bekend is: wanneer, tot wanneer bezwaar kan, en de brief. */
 function Eerder({
-  besluit: { aan, zaaknummer },
+  besluit: { aanvraag, aan, zaaknummer },
   eerder: { volgnummer, tekst, bekendmaking },
   terNaslag,
+  onVerbeterd,
 }: {
   besluit: Bijstandsvervolgbesluit;
   eerder: Bijstandsvervolgbesluit['eerder'][number];
   terNaslag: boolean;
+  onVerbeterd: (besluit: Bijstandsvervolgbesluit, bericht: string) => void;
 }) {
   return (
     <Bekendgemaakt besluit={{ tekst, bekendmaking }}>
@@ -157,6 +167,14 @@ function Eerder({
           terNaslag={terNaslag}
         />
       </details>
+      {bekendmaking.kanaal === 'post' && (
+        <BijstandVerzenddagVerbeteren
+          volgnummer={volgnummer}
+          nu={bekendmaking}
+          verbeter={(nieuw) => verbeterVervolgverzending(aanvraag, volgnummer, nieuw)}
+          onVerbeterd={onVerbeterd}
+        />
+      )}
     </Bekendgemaakt>
   );
 }

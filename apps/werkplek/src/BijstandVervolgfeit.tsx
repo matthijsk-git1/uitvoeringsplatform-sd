@@ -1,5 +1,6 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
+import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { leesBedrag } from '@uitvoeringsplatform/design-system/bedrag';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
@@ -10,11 +11,13 @@ import {
   INTREKKINGSREDENEN,
   legVervolgfeitVast,
   MAX_STUK,
+  type NakomendStuk,
   type NieuwVervolg,
   TERUGBETALERS,
   type Vervolgfeit,
 } from './bff/bijstandsvervolg';
 import { useBijstandshandeling } from './Bijstandhandeling';
+import { ontvangst, Stuklink } from './BijstandNakomendeStukken';
 import { useFocusNa } from './focus-na';
 import { Bedragveld, Datumveld, GEEN_BEDRAG, GEEN_DAG } from './Invoervelden';
 import { hoofdletter, Knoppen } from './Jeugdhandeling';
@@ -23,27 +26,37 @@ import { Veldenrij } from './Schrijfscherm';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 
 // Vastleggen wat de gemeente na het besluit hoort (R-070 van inkomen; V-I8, V-I18, V-I26). Een verbetering wijst het gegeven aan dat niet klopte; het oude
-// blijft staan. De regels toetst de API. Niets over de rechtszaak.
+// blijft staan. Komt het uit een nieuw stuk, dan is dat stuk daarmee beoordeeld (V-I34). De regels toetst de API. Niets over de rechtszaak.
 
 interface Vervolgprops {
   vervolg: Bijstandsvervolg;
   onVastgelegd: (vervolg: Bijstandsvervolg, bericht: string) => void;
 }
 
-const KNOP = 'vervolgfeit-vastleggen';
-const FORMULIER = 'vervolgfeit-formulier';
+/** Een open formulier: het stuk waar het gegeven in staat, of null, en de knop waar het begon. */
+export interface Vastleggen {
+  stuk: string | null;
+  knop: string;
+}
 
-export function BijstandVervolgfeit({ vervolg, onVastgelegd }: Vervolgprops) {
-  const [open, zetOpen] = useState(false);
+const KNOP = 'vervolgfeit-vastleggen';
+export const VASTLEGFORMULIER = 'vervolgfeit-formulier';
+
+export function BijstandVervolgfeit({
+  vervolg,
+  open,
+  onOpen,
+  onVastgelegd,
+}: Vervolgprops & { open: Vastleggen | null; onOpen: (open: Vastleggen | null) => void }) {
   const focusNa = useFocusNa();
-  if (!open) {
+  if (open === null) {
     return (
       <Button
         id={KNOP}
         purpose="secondary"
         onClick={() => {
-          zetOpen(true);
-          focusNa(FORMULIER);
+          onOpen({ stuk: null, knop: KNOP });
+          focusNa(VASTLEGFORMULIER);
         }}
       >
         Iets vastleggen
@@ -52,18 +65,23 @@ export function BijstandVervolgfeit({ vervolg, onVastgelegd }: Vervolgprops) {
   }
   return (
     <Formulier
+      key={open.stuk ?? ''}
       vervolg={vervolg}
-      onVastgelegd={(nieuw, bericht) => {
-        zetOpen(false);
-        onVastgelegd(nieuw, bericht);
-      }}
+      stuk={vervolg.stukken.find((s) => s.id === open.stuk)}
+      onVastgelegd={onVastgelegd}
       onAnnuleren={() => {
-        zetOpen(false);
-        focusNa(KNOP);
+        onOpen(null);
+        focusNa(open.knop);
       }}
     />
   );
 }
+
+/** Wat er meestal in zo'n stuk staat; de consulent kan iets anders kiezen. */
+const VOORSTEL: Partial<Readonly<Record<NakomendStuk['soort'], NieuwVervolg['soort']>>> = {
+  'besluit van de Raad': 'besluit van de Raad',
+  'bewijs van teruggave': 'teruggave',
+};
 
 const WAT = [
   { waarde: 'besluit van de Raad', label: 'De Raad nam een nieuw besluit' },
@@ -104,9 +122,14 @@ const NIEUW = 'nieuw';
 const alsOpties = <W extends string>(waarden: readonly W[]) =>
   waarden.map((waarde) => ({ waarde, label: hoofdletter(waarde) }));
 
-function Formulier({ vervolg, onVastgelegd, onAnnuleren }: Vervolgprops & { onAnnuleren: () => void }) {
+function Formulier({
+  vervolg,
+  stuk: uitStuk,
+  onVastgelegd,
+  onAnnuleren,
+}: Vervolgprops & { stuk: NakomendStuk | undefined; onAnnuleren: () => void }) {
   const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling(VELDEN);
-  const [wat, zetWat] = useState<NieuwVervolg['soort']>();
+  const [wat, zetWat] = useState(uitStuk && VOORSTEL[uitStuk.soort]);
   const [vervangt, zetVervangt] = useState<string>();
   const [bedrag, zetBedrag] = useState('');
   const [soort, zetSoort] = useState<Raadsbesluit['soort']>();
@@ -163,7 +186,12 @@ function Formulier({ vervolg, onVastgelegd, onAnnuleren }: Vervolgprops & { onAn
       () => {
         if (!('nieuw' in gelezen)) throw new Error('Vastleggen zonder gegeven');
         const { nieuw } = gelezen;
-        return legVervolgfeitVast(vervolg, { bekendOp, vervangt: verbetering ? Number(vervangt) : null, nieuw });
+        return legVervolgfeitVast(vervolg, {
+          bekendOp,
+          vervangt: verbetering ? Number(vervangt) : null,
+          nieuw,
+          ...(uitStuk && { uitStuk: uitStuk.id }),
+        });
       },
       'Dit is niet vastgelegd',
       'fouten' in gelezen ? gelezen.fouten : {},
@@ -177,7 +205,7 @@ function Formulier({ vervolg, onVastgelegd, onAnnuleren }: Vervolgprops & { onAn
 
   return (
     <form
-      id={FORMULIER}
+      id={VASTLEGFORMULIER}
       tabIndex={-1}
       ref={formulier}
       noValidate
@@ -185,6 +213,12 @@ function Formulier({ vervolg, onVastgelegd, onAnnuleren }: Vervolgprops & { onAn
       aria-label="Vastleggen wat er veranderde"
       className="bijstand__rekenen"
     >
+      {uitStuk && (
+        <Paragraph>
+          Uit dit stuk: <Stuklink aanvraag={vervolg.aanvraag} stuk={uitStuk} />, {ontvangst(uitStuk)}. Met het
+          vastleggen is het stuk beoordeeld.
+        </Paragraph>
+      )}
       {melding}
       <div data-veld="wat">
         <Keuzegroep

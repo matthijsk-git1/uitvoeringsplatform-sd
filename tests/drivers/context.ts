@@ -16,6 +16,25 @@ export function nieuwScenario(): void {
   systeemId.clear();
 }
 
+/**
+ * De ondertekeningen die dit scenario voor een latere dag vastlegde (R-074), per gemeente. `ruimOp` trekt in wat er dan nog gepland staat, ook na
+ * een fout: anders ondertekent er over een maand een ander in een omgeving die blijft staan (LES-0011).
+ */
+export const geplandeOndertekeningen: { gemeente: string; dag: string }[] = [];
+
+/** De producten die dit scenario voor een latere dag vastlegde (R-075), en de aanbieders die het toevoegde. `ruimOp` haalt ze weer weg. */
+export const geplandeProducten: { gemeente: string; voorziening: string; dag: string }[] = [];
+/** De gemeenten waar dit scenario de signaalgrens van het onderzoek wijzigde (R-077). */
+export const gewijzigdeSignaalgrenzen = new Set<string>();
+/** De controles die dit scenario aanzette, met de ingangsdag (R-078). `ruimOp` zet terug wat er gold. */
+export const gewijzigdeControles: { gemeente: string; controle: string; dag: string }[] = [];
+/**
+ * De voorstellen die dit scenario deed (R-079 en R-080); `controle` is null bij het beleid. `ruimOp` handelt af wat nog openstaat, en laat een goedgekeurde
+ * controle niet doorgaan.
+ */
+export const gedaneVoorstellen: { gemeente: string; controle: string | null; dag: string }[] = [];
+export const nieuweAanbieders: { gemeente: string; agbCode: string }[] = [];
+
 export function legIdVast(id: string): void {
   gemeld.add(id);
 }
@@ -96,6 +115,8 @@ export const bekendeGebruikers = (): readonly string[] => [...werktVoor.keys()];
 
 /** Het team dat de meldingen uit het portaal krijgt: het standaardteam uit migratie 0004 (ADR-0020). */
 export const STANDAARDTEAM = 'standaard';
+/** Een verzonnen wijk van Vlietdorp, alleen voor de scenario's: elke inwoner over wie een scenario dat zegt, woont daar (R-081). De naam staat in `wijk.testhulp.ts`. */
+export const SCENARIOWIJK = '0518Z4';
 /** Null is "dat team" in de specificatie: het team dat de meldingen uit het portaal krijgt. */
 export const idVanTeamOfPortaalteam = (team: string | null): string =>
   team === null ? STANDAARDTEAM : idVanTeam(team);
@@ -106,6 +127,14 @@ export function dagInNederland(plusDagen = 0): string {
   const datum = new Date(`${dag}T00:00:00Z`);
   datum.setUTCDate(datum.getUTCDate() + plusDagen);
   return datum.toISOString().slice(0, 10);
+}
+
+/** De eerste en de laatste dag van de maand die zoveel maanden na deze begint. */
+export function maandInNederland(plusMaanden: number): { eerste: string; laatste: string } {
+  const [jaar = 0, maand = 1] = dagInNederland().split('-').map(Number);
+  const dag = (maanden: number, dagen: number) =>
+    new Date(Date.UTC(jaar, maand - 1 + maanden, dagen)).toISOString().slice(0, 10);
+  return { eerste: dag(plusMaanden, 1), laatste: dag(plusMaanden + 1, 0) };
 }
 
 export const dagUitSpecificatie = (dag: 'vandaag' | 'gisteren'): string => dagInNederland(dag === 'vandaag' ? 0 : -1);

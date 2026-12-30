@@ -178,6 +178,7 @@ insert into inkomensdocument (id, aanvraag, soort, mediatype, grootte, sha256, o
     toegevoegd_op, inzending) values
   ('$m-ID', '$m-IA', 'besluit van de Raad', 'application/pdf', 9, repeat('0', 64), '$m-ID', 'v1', 'inwoner', '$m-NORA',
     '2027-02-08T09:16:00Z', gen_random_uuid());
+insert into inkomensstukafhandeling (aanvraag, document, toelichting, actor, tijdstip) values ('$m-IA', '$m-ID', 'Synthetisch', '$m-U4', '2027-05-10T09:06:00Z');
 insert into inkomenstoewijzing (aanvraag, nummer, consulent, reden, actor, tijdstip) values
   ('$m-IA', 1, '$m-U4', null, '$m-U5', '2027-02-09T09:00:00Z'), ('$m-IA', 2, '$m-U5', 'afwezig', '$m-U5', '2027-02-10T09:00:00Z');
 insert into inkomensoppakking (aanvraag, nummer, tijdstip) values ('$m-IA', 2, '2027-02-10T09:15:00Z');
@@ -196,7 +197,9 @@ insert into inkomensbesluit (aanvraag, volgnummer, vorig, versie, soort, bedrag,
   'B-2027-' || lpad(nextval('inkomensbesluitkenmerk_reeks')::text, 6, '0'), '2027-05-10', '{"synthetisch": true}', '$m-U5', '2027-05-10T10:00:00Z',
   'proef', 'inkomensbesluitvormer';
 insert into inkomensbekendmaking (aanvraag, volgnummer, kanaal, bekendgemaakt_op, bezwaar_tot, actor, tijdstip) values
-  ('$m-IA', 2, 'portaal', '2027-05-10', '2027-06-21', '$m-U5', '2027-05-10T10:00:00Z');
+  ('$m-IA', 2, 'post', '2027-05-11', '2027-06-22', '$m-U4', '2027-05-11T10:00:00Z');
+insert into inkomensbekendmaking_verbetering (aanvraag, volgnummer, nummer, bekendgemaakt_op, bezwaar_tot, reden, actor, tijdstip) values
+  ('$m-IA', 2, 1, '2027-05-10', '2027-06-21', 'Synthetisch', '$m-U4', '2027-05-12T10:00:00Z');
 insert into betaalopdracht (kenmerk, aanvraag, besluit, bedrag, naam, actor, klaargezet_op) values
   (md5('$m'), '$m-IA', 1, 19600, '$m Synthetisch', '$m-U5', '2027-02-12T10:00:00Z');
 insert into betaalrekening (kenmerk, volgnummer, rekeningnummer, actor, tijdstip) values
@@ -214,11 +217,34 @@ insert into inkomensbericht (id, aanvraag, soort, besluit, inhoud, datum, toegan
   ('$m-IB2', '$m-IA', 'besluit', 1, '{"synthetisch": true}', '2027-02-12', '2027-02-12T10:00:00Z');
 insert into inkomenssluiting (aanvraag, volgnummer, feit, betaling, actor, tijdstip) values
   ('$m-IA', 1, 6, md5('$m'), '$m-U4', '2027-06-10T09:00:00Z');
+insert into inkomensvernietigingsoordeel (aanvraag, oordeel, gesloten_op, geen_bezwaar, reden, einddatum, actor, tijdstip) values
+  ('$m-IA', 'uitzondering', '2027-06-10T09:00:00Z', false, 'Synthetisch', '2037-12-31', '$m-U5', '2037-06-11T09:00:00Z');
 insert into kennisgevingvoorkeur (id, persoon, adres, wil_kennisgeving, tijdstip)
   values ('$m-IVK', '$m-NORA', 'proef-inkomen@example.org', true, '2027-02-08T09:15:00Z');
 insert into inkomenskennisgeving (bericht, tijdstip, uitkomst, voorkeur)
   values ('$m-IB', '2027-02-08T09:16:00Z', 'verstuurd', '$m-IVK');
 SQL
+}
+
+# Hetzelfde dossier zestien jaar eerder en zonder terugvordering, met een akkoord: het commando mag het vernietigen, en dat toetst op de echte klok. Zet eerst de
+# bewaartermijn klaar (bewaartermijn_inkomen_sql).
+oud_inkomensdossier_sql() { # merkteken
+  local tabel
+  # Alleen een datum: een merkteken kan zelf ook op 2027 eindigen (oefen-herstel.sh zet er de tijd in).
+  inkomenszaak_sql "$1" | sed -e 's/2037-\([01][0-9]-\)/2021-\1/g' -e 's/2028-\([01][0-9]-\)/2012-\1/g' -e 's/2027-\([01][0-9]-\)/2011-\1/g'
+  for tabel in inkomensbekendmaking_verbetering inkomensbekendmaking inkomensbesluit inkomensaanbieding inkomensbesluitconcept; do
+    echo "delete from $tabel where aanvraag = '$1-IA' and volgnummer = 2;"
+  done
+  echo "delete from inkomensvernietigingsoordeel where aanvraag = '$1-IA';
+    insert into inkomensvernietigingsoordeel (aanvraag, oordeel, gesloten_op, geen_bezwaar, reden, einddatum, actor, tijdstip) values
+      ('$1-IA', 'akkoord', '2011-06-10T09:00:00Z', true, null, null, '$1-U5', now());"
+}
+
+# De bewaartermijn van een verstrekte voorziening, als de gemeente haar nog niet heeft (B-052, 8.1). Geeft het nummer als de rij erbij kwam.
+bewaartermijn_inkomen_sql() {
+  echo "insert into bewaarcategorie (nummer, omschrijving, bewaartermijn_jaren, bewaartermijn_weken, grondslag, resultaat, domein)
+    select '8.1', 'Uitkering of inkomensvoorziening verstrekt', 10, null, 'Selectielijst gemeenten 2020, 8.1', 'verstrekt', 'inkomen'
+    where not exists (select 1 from bewaarcategorie where domein = 'inkomen' and resultaat = 'verstrekt') returning nummer"
 }
 
 # Haalt de zaak van Inkomen van dit merkteken weer weg, en verder niets.
@@ -227,7 +253,7 @@ inkomenszaak_weg_sql() { # merkteken
   echo "delete from betaalbeslissing where kenmerk = md5('$m'); delete from betaalantwoord where kenmerk = md5('$m');
     delete from betaalpoging where kenmerk = md5('$m'); delete from betaalvrijgave where kenmerk = md5('$m'); delete from betaalrekening where kenmerk = md5('$m');
     delete from betaalopdracht where kenmerk = md5('$m'); delete from inkomenskennisgeving where bericht = '$m-IB'; delete from inkomensbericht where aanvraag = '$m-IA';
-    delete from inkomensbekendmaking where aanvraag = '$m-IA'; delete from inkomensinstemming where aanvraag = '$m-IA';
+    delete from inkomensbekendmaking_verbetering where aanvraag = '$m-IA'; delete from inkomensbekendmaking where aanvraag = '$m-IA'; delete from inkomensinstemming where aanvraag = '$m-IA';
     delete from kennisgevingvoorkeur where id = '$m-IVK'; delete from inkomensrekening where aanvraag = '$m-IA';
     delete from inkomensberekening_draagkracht where aanvraag = '$m-IA'; delete from draagkrachtverbruik where aanvraag = '$m-IA';
     delete from draagkrachtvaststelling where aanvraag = '$m-IA'; delete from draagkrachtperiode where persoon = '$m-NORA';
@@ -237,7 +263,7 @@ inkomenszaak_weg_sql() { # merkteken
     delete from inkomensberekening_feit where aanvraag = '$m-IA'; delete from inkomensberekening where aanvraag = '$m-IA';
     delete from inkomensontvangst where aanvraag = '$m-IA'; delete from inkomensaanvulling where aanvraag = '$m-IA';
     delete from inkomensbeoordeling where aanvraag = '$m-IA'; delete from inkomensmelding where aanvraag = '$m-IA';
-    delete from inkomenssluiting where aanvraag = '$m-IA'; delete from inkomensafhandeling where aanvraag = '$m-IA';
+    delete from inkomensvernietigingsoordeel where aanvraag = '$m-IA'; delete from inkomenssluiting where aanvraag = '$m-IA'; delete from inkomensafhandeling where aanvraag = '$m-IA'; delete from inkomensstukafhandeling where aanvraag = '$m-IA';
     delete from inkomensraadsbesluit where aanvraag = '$m-IA'; delete from inkomensfeit where aanvraag = '$m-IA';
     delete from inkomensdocument where aanvraag = '$m-IA'; delete from inkomensoppakking where aanvraag = '$m-IA';
     delete from inkomenstoewijzing where aanvraag = '$m-IA';

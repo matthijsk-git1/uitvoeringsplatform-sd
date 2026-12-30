@@ -20,11 +20,13 @@ minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo
   (ADR-0012); leest `.env` (`DB_HOST`, `DB_PORT`, `GEMEENTEN`, `APP_<NAAM>_PASSWORD`,
   `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD`); richt daarna per gemeente drie buckets in (de documenten, het vernietigingsregister en de documenten van Inkomen) met
   versiebeheer en Object Lock, met de sleutel beheer (`OBJECTOPSLAG_URL`, `OBJECTOPSLAG_BEHEER_PASSWORD`,
-  ADR-0030)
+  ADR-0030). Na een nieuwe tabel of kolom ook
+  `bash scripts/ci/test-volume.sh 160` (ongeveer tien seconden): die proef draait op geen enkele PR (LES-0036)
 - `pnpm --filter @uitvoeringsplatform/api test:integratie`: integratietests tegen een
   draaiende database en Keycloak, met dezelfde variabelen plus `KEYCLOAK_URL`,
   `API_AUDIENCE`, `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD` en `OBJECTOPSLAG_INKOMEN_<NAAM>_PASSWORD`
-  in de omgeving, en voor de kennisgever `KENNISGEVER_<NAAM>_PASSWORD`, `SMTP_HOST`, `SMTP_PORT` en
+  in de omgeving, het wachtwoord van elke databaserol uit `infra/compose/init/rollen-per-gemeente.txt` (`<ROL>_<NAAM>_PASSWORD`,
+  dus ook `TEAMBEHEER_`, `KETENVERZENDER_` en `VERNIETIGER_`), en voor de mail `SMTP_HOST`, `SMTP_PORT` en
   `MAILPIT_URL` (de HTTP-API van Mailpit); vereist de testclient
 - `pnpm --filter @uitvoeringsplatform/api kennisgever`: de kennisgever na `pnpm build` (ADR-0031): elke
   `KENNISGEVER_INTERVAL_SECONDEN` (standaard 60) per gemeente de berichten die aan de beurt zijn, als de rol
@@ -66,7 +68,8 @@ minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo
   `pnpm build` en de migraties (R-050; ADR-0051, aanvulling 2026-12-25; geen route), als beheerrol. Het bestand bevat de hele inrichting en de
   teams (`infra/inrichting/polderveen.json` is het voorbeeld, met een verzonnen gemeente); een pad geldt vanaf de map waar je het typt. Eerst de
   controle van het bestand, dan het verschil met de database. Zonder `--voer-uit` een proef in een transactie die alleen leest. Voegt toe en
-  wijzigt in één transactie, en haalt nooit iets weg. Exit 2: de opdracht of het bestand klopt niet; exit 1: het kan niet of brak af. In
+  wijzigt in één transactie, en haalt nooit iets weg. Wat de gemeente zelf beheert (de ondertekening, het aanbod, de naam van een team en het team voor
+  nieuwe zaken; ADR-0052) vult het alleen als er nog niets staat; een verschil meldt het. In een noodgeval zet `--ook-wat-de-gemeente-beheert` het wel goed. Exit 2: de opdracht of het bestand klopt niet; exit 1: het kan niet of brak af. In
   beide gevallen is er niets veranderd. Nog niet in het cluster
 - `pnpm --filter @uitvoeringsplatform/api normen <bestand.json> [--voer-uit]`: zet de landelijke bedragen van Inkomen uit `infra/normen/inkomen.json`
   in elke gemeente van `GEMEENTEN`, na de migraties en als beheerrol (ADR-0048; geen route). Zonder `--voer-uit` een proef. Voegt alleen toe: een ander
@@ -74,6 +77,12 @@ minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo
   de gemeente, want zonder bedrag wordt er niet gerekend. Het beleid zelf staat in het inrichtingsbestand (`inrichten`). Een nieuw bedrag is een
   pull request met een bron uit het bronregister. Exit 1: bij minstens één gemeente mislukt, en daar is niets veranderd; exit 2: de opdracht of
   het bestand klopt niet. Nog niet in het cluster
+- `pnpm --filter @uitvoeringsplatform/api wijken <gemeente> <adressen.csv> <wijken.csv> <peildatum> [--voer-uit]`: leest de tabel van het CBS met per
+  postcode en huisnummer de wijk en de buurt (R-081, B-108; geen route) in de database van één gemeente, na de migraties en na `inrichten`, als beheerrol.
+  Haal de zip bij het CBS op en pak haar uit; `infra/wijken/` is een verzonnen voorbeeld. Alleen de adressen met de gemeentecode van de gemeente komen erin. De
+  peildatum staat bij het bestand op de site van het CBS, en het jaar moet kloppen met de kop. Zonder `--voer-uit` een proef. Een nieuwe tabel vervangt de vorige in één
+  transactie; een oudere weigert het. Geldt voor meldingen die daarna binnenkomen. Exit 2: de opdracht of een bestand klopt niet, of de tabel is ouder; exit 1: het kan niet
+  of brak af. In beide gevallen is er niets veranderd. Nog niet in het cluster
 - `pnpm --filter @uitvoeringsplatform/api narekenen`: rekent in elke gemeente van `GEMEENTEN` elke bewaarde berekening van bijzondere bijstand opnieuw
   uit en vergelijkt alles (R-067 van inkomen, ADR-0048; geen route), met de rol `inkomen_<gemeente>`. Verandert geen berekening. Toont aantallen, en bij een verschil
   het ID van de berekening, met een auditregel; nooit een bedrag. Draai het na een wijziging van de rekenregels en na een herstel. Exit 1: een verschil, of
@@ -97,5 +106,8 @@ minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo
   `--voer-uit` zonder die sleutel exit 2 en niets gedaan), dan het tijdstip en een auditregel `objecten vernietigen`;
   blijft er een object staan, dan exit 1 en maakt een volgende run het af (ADR-0030, aanvulling 2026-12-21). Vóór en
   na een echte run schrijft het commando het vernietigingsregister (`register-<gemeente>`; ADR-0041, aanvulling 2026-12-24):
-  lukt het vooraf niet, of kent het register zaken die de database niet kent, dan exit 1 en niets vernietigd. Nooit
+  lukt het vooraf niet, of kent het register zaken die de database niet kent, dan exit 1 en niets vernietigd. Dezelfde
+  run doet na de Wmo ook de dossiers bijzondere bijstand (R-073 van inkomen; migratie 0114; doel `bewaartermijn inkomen
+  bewaken`; de bucket van Inkomen); breekt één domein af, dan gaat het andere door en is het exit 1. Een nieuwe tabel onder
+  `inkomensaanvraag` hoort in `VERWIJDEREN` van een nieuwe migratie en in `vernietig-opslag.ts` van inkomen. Nooit
   tegen iets buiten de lokale omgeving

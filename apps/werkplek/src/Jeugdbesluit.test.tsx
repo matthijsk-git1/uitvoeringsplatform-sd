@@ -11,6 +11,7 @@ import {
   jeugdbesluitZonderOndertekening,
   leegJeugdbesluit,
   opnieuwAanTeBiedenJeugdbesluit,
+  andereProductcodeJeugdbesluit,
   perPostVerstuurdJeugdbesluit,
   gestopteAanbiederJeugdbesluit,
   teruggestuurdJeugdbesluit,
@@ -543,6 +544,17 @@ describe('het besluit voorbereiden (R-043)', () => {
     expect(screen.getByRole('button', { name: 'Aanbieden om vast te stellen' })).toBeTruthy();
   });
 
+  it('na een andere productcode van de aanbieder: waarom het weer hier ligt, en opnieuw aanbieden kan (GC-262)', async () => {
+    bff.routes[BESLUIT] = ok(andereProductcodeJeugdbesluit);
+    besluit();
+    expect(within(await eerstNodig()).getByText('Houdt het besluit tegen: aanbieding vervallen.')).toBeTruthy();
+    expect((await eerstNodig()).textContent).toContain(
+      'De gemeente wijzigde na het aanbieden het product van deze aanbieder.',
+    );
+    expect(screen.getByText(/^Het concept wacht niet meer op vaststellen\./)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Aanbieden om vast te stellen' })).toBeTruthy();
+  });
+
   it('een gestopte aanbieder: waarom het weer hier ligt, tot wanneer het nog kan, en de fout bij het aanbieden (GC-249)', async () => {
     bff.routes[BESLUIT] = ok(gestopteAanbiederJeugdbesluit);
     bff.routes[AANBIEDEN] = geweigerd(422, 'product beëindigd');
@@ -564,6 +576,27 @@ describe('het besluit voorbereiden (R-043)', () => {
     expect(veldfout).toBeTruthy();
     expect(screen.getByLabelText('Ingangsdatum').getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByRole('button', { name: 'Aanbieden om vast te stellen' })).toBeTruthy();
+  });
+
+  it('een aanbieder met een product dat later ingaat: de dag staat in de lijst, en de fout bij de ingangsdatum (GC-266)', async () => {
+    const [vlinder, kompas] = conceptJeugdbesluit.aanbieders;
+    if (vlinder === undefined || kompas === undefined) throw new Error('geen aanbieders');
+    bff.routes[BESLUIT] = ok({
+      ...conceptJeugdbesluit,
+      aanbieders: [{ ...vlinder, eersteDag: '2027-04-01', laatsteDag: '2027-12-31' }, kompas],
+    });
+    bff.routes[AANBIEDEN] = geweigerd(422, 'product nog niet ingegaan');
+    besluit();
+    expect(
+      await screen.findByRole('option', {
+        name: 'Jeugdhulp De Vlinder (synthetisch), vanaf 1 april 2027, tot en met 31 december 2027',
+      }),
+    ).toBeTruthy();
+    await klik('Aanbieden om vast te stellen');
+    expect((await screen.findAllByText(/^Het product van deze aanbieder gaat pas later in\./)).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getByLabelText('Ingangsdatum').getAttribute('aria-invalid')).toBe('true');
   });
 
   it('teruggestuurd: de reden staat er, ook na het opslaan, tot er opnieuw is aangeboden (GC-232)', async () => {
@@ -1044,6 +1077,20 @@ describe('vaststellen en bekendmaken (R-043)', () => {
     await klik(JA);
 
     expect(await alarm()).toMatch(/de gemeente heeft intussen gewijzigd wie het besluit ondertekent/);
+    expect(await screen.findByText(/^Dit besluit wacht niet meer op vaststellen/)).toBeTruthy();
+  });
+
+  it('de productcode intussen gewijzigd (409): niets vastgesteld, en de consulent is aan zet (GC-262)', async () => {
+    bff.routes[EEN] = ok(terVaststelling);
+    bff.routes[VASTSTELLEN] = () => {
+      bff.routes[EEN] = geweigerd(409, 'aanbod veranderd');
+      return { status: 409, lichaam: { message: 'x', statusCode: 409, reden: 'aanbod veranderd' } };
+    };
+    een();
+    await klik(VRAAG);
+    await klik(JA);
+
+    expect(await alarm()).toMatch(/de gemeente heeft intussen het product van de aanbieder gewijzigd/);
     expect(await screen.findByText(/^Dit besluit wacht niet meer op vaststellen/)).toBeTruthy();
   });
 

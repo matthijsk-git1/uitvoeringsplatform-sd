@@ -159,3 +159,9 @@ Gevolgen:
 - De derde gemeente doorloopt in CI geen melding tot en met beschikking. Dat kost elke volle run extra minuten, en is weggelaten in het voorstel.
 - [A] De proef geeft geen auditregel. Ze toont de inrichting en van een consulent alleen het ID, geen naam en niets van een inwoner.
 - Omkeerbaarheid: hoog. Er is geen migratie; zonder het commando blijft de inrichting zoals ze is.
+
+## Aanvulling (2026-12-28): de gemeente wijzigt zelf (ADR-0052)
+
+- Wie wat wijzigt, met een ingangsdag en waar een tweede persoon voor nodig is, staat sindsdien in ADR-0052. De ondertekening is het eerste onderdeel.
+  Haar tabel heeft dezelfde drie triggers, en staat in dezelfde geschiedenis.
+- Het commando `inrichten` laat staan wat de gemeente zelf beheert, en meldt het verschil.

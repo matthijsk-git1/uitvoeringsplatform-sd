@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DATABASEROLLEN } from '../gemeente/configuratie.js';
 import { parameterfout, PARAMETERNAMEN, PARAMETERS, type Parameternaam } from '../inkomen/domain/parameters.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
+import { beleidsvoorstellenTerug } from '../testhulp/beleid.testhulp.js';
 import * as m0088 from './migraties/0088-parameter.js';
 import * as m0094 from './migraties/0094-inkomen-berekenen.js';
 import * as m0096 from './migraties/0096-inkomensbesluit-voorbereiden.js';
@@ -21,6 +22,9 @@ import * as m0109 from './migraties/0109-inkomensdossier-sluiten.js';
 import * as m0110 from './migraties/0110-bewaartermijn-inkomen.js';
 import * as m0111 from './migraties/0111-inkomensbedragen-bekijken.js';
 import * as m0112 from './migraties/0112-betaling-buiten-het-systeem.js';
+import * as m0115 from './migraties/0115-verzenddag-verbeteren.js';
+import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
+import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0088 (R-065 en R-066 van inkomen; ADR-0048): bedragen en percentages die nooit veranderen. Als beheerrol in een transactie die
@@ -186,6 +190,14 @@ describe('migratie 0088: de bedragen van Inkomen', () => {
 
   it('nog een keer uitvoeren verandert niets; terug laat de geschiedenis staan, en daarna kan het opnieuw', async () => {
     await inTransactie(async (trx) => {
+      // Migratie 0088 kent de tabellen van migratie 0117, 0121, 0122 en 0126 niet, ook niet in de geschiedenis. Die groeit alleen; deze test gaat altijd terug.
+      await beleidsvoorstellenTerug(trx);
+      await m0117.down(trx);
+      await sql`set local session_replication_role = replica`.execute(trx);
+      await sql`delete from inrichting_geschiedenis where tabel in ('ondertekening', 'signaalgrens', 'controle', 'wijkteam')`.execute(
+        trx,
+      );
+      await sql`set local session_replication_role = origin`.execute(trx);
       await m0088.up(trx);
       const { id } = await voegToe(trx);
       await m0088.up(trx);
@@ -194,6 +206,8 @@ describe('migratie 0088: de bedragen van Inkomen', () => {
       ]);
       // Een berekening wijst naar haar parameters (migratie 0094).
       await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
+      await m0116.down(trx);
+      await m0115.down(trx);
       await m0112.down(trx);
       await m0111.down(trx);
       await m0110.down(trx);

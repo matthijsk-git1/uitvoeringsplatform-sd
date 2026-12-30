@@ -12,13 +12,14 @@ export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
   datumVanOntvangst: '2027-02-08',
   stand: 'geen concept',
   inrichtingVeranderd: false,
+  aanbodVeranderd: false,
   productBeeindigd: false,
   teruggestuurd: null,
   versie: 0,
   opgeslagenOp: null,
   aanbieders: [
-    { id: 'jeugdhulp-de-vlinder', naam: 'Jeugdhulp De Vlinder (synthetisch)', laatsteDag: null },
-    { id: 'jeugdhulp-het-kompas', naam: 'Jeugdhulp Het Kompas (synthetisch)', laatsteDag: null },
+    { id: 'jeugdhulp-de-vlinder', naam: 'Jeugdhulp De Vlinder (synthetisch)', laatsteDag: null, eersteDag: null },
+    { id: 'jeugdhulp-het-kompas', naam: 'Jeugdhulp Het Kompas (synthetisch)', laatsteDag: null, eersteDag: null },
   ],
   aanbieder: null,
   motivering: null,
@@ -63,13 +64,24 @@ export const opnieuwAanTeBiedenJeugdbesluit: JeugdbesluitVoorbereiden = {
   inrichtingVeranderd: true,
 };
 
+/** Aangeboden, en daarna wijzigde de gemeente de productcode van de gekozen aanbieder (R-043). */
+export const andereProductcodeJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...conceptJeugdbesluit,
+  aanbodVeranderd: true,
+};
+
 /** Aangeboden, en daarna legde de gemeente vast dat de gekozen aanbieder stopt vóór de ingangsdatum (R-043, AUD-071). */
 export const gestopteAanbiederJeugdbesluit: JeugdbesluitVoorbereiden = {
   ...conceptJeugdbesluit,
   productBeeindigd: true,
   aanbieders: [
-    { id: 'jeugdhulp-de-vlinder', naam: 'Jeugdhulp De Vlinder (synthetisch)', laatsteDag: '2027-02-28' },
-    { id: 'jeugdhulp-het-kompas', naam: 'Jeugdhulp Het Kompas (synthetisch)', laatsteDag: null },
+    {
+      id: 'jeugdhulp-de-vlinder',
+      naam: 'Jeugdhulp De Vlinder (synthetisch)',
+      laatsteDag: '2027-02-28',
+      eersteDag: null,
+    },
+    { id: 'jeugdhulp-het-kompas', naam: 'Jeugdhulp Het Kompas (synthetisch)', laatsteDag: null, eersteDag: null },
   ],
 };
 

@@ -53,6 +53,7 @@ function opzet(extra: MeldingGegevens[] = []) {
   const alle = [...meldingen, ...extra];
   const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   const lezer = {
+    signaalgrenzen: async () => [],
     toegewezenAan: async (_gemeente: GemeenteId, consulent: string) =>
       alle.filter((m) => m.toegewezenAan === consulent),
     haal: async (_gemeente: GemeenteId, id: string) => alle.find((m) => m.id === id),

@@ -15,7 +15,7 @@ import {
 // - Een eigen drempelbedrag boven het landelijke wordt hier geweigerd, en bij het rekenen nog eens (J7; `kiesParameters`).
 // - Dertig dagen vooruit is te zien wat er afloopt: zonder rij wordt er niet gerekend.
 
-export type Parameterinvoer = Omit<Parameterrij, 'id' | 'geregistreerdOp'>;
+export type Parameterinvoer = Omit<Parameterrij, 'id' | 'geregistreerdOp' | 'vervalt'>;
 
 type Periode = Pick<Parameterrij, 'naam' | 'geldtVan' | 'geldtTotEnMet'>;
 
@@ -73,7 +73,7 @@ export function nieuweRijen(
 ): readonly Parameterinvoer[] {
   return gewenst.filter((g) => {
     const nu = laatsteOver(staand, g);
-    return nu === undefined || !gelijk(nu, g);
+    return nu === undefined || nu.vervalt || !gelijk(nu, g);
   });
 }
 
@@ -83,7 +83,10 @@ export function blijftGelden(
   gewenst: readonly Parameterinvoer[],
 ): readonly Parameterrij[] {
   return staand.filter(
-    (r) => !gewenst.some((g) => overlapt(g, r)) && !staand.some((ander) => overlapt(ander, r) && later(ander, r)),
+    (r) =>
+      !r.vervalt &&
+      !gewenst.some((g) => overlapt(g, r)) &&
+      !staand.some((ander) => overlapt(ander, r) && later(ander, r)),
   );
 }
 

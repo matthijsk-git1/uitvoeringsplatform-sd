@@ -167,13 +167,16 @@ describe('guards', () => {
     expect(antwoord.status).toBe(200);
   });
 
-  it('een beheerder op GET /ik: 200, anders weigert de BFF van de werkplek het inloggen (R-023, ADR-0035)', async () => {
-    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['beheerder'], sub: 'u-bram' });
-    const antwoord = await vraag('/ik', token);
+  it.each(['beheerder', 'goedkeurder'])(
+    'een %s op GET /ik: 200, anders weigert de BFF van de werkplek het inloggen (R-023, ADR-0035; R-079)',
+    async (rol) => {
+      const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: [rol], sub: 'u-bram' });
+      const antwoord = await vraag('/ik', token);
 
-    expect(antwoord.status).toBe(200);
-    expect(await antwoord.json()).toEqual({ id: 'u-bram', gemeente: 'vlietdorp', rollen: ['beheerder'] });
-  });
+      expect(antwoord.status).toBe(200);
+      expect(await antwoord.json()).toEqual({ id: 'u-bram', gemeente: 'vlietdorp', rollen: [rol] });
+    },
+  );
 
   // De BFF toetst na het inloggen de rol via GET /ik en weigert bij een 403 (ADR-0026): een rol die een testgebruiker in
   // de realm heeft maar die /ik niet toelaat, kan niet inloggen. Dat zag geen test met een nagebootste BFF (LES-0019).

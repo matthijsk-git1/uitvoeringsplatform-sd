@@ -102,22 +102,25 @@ export const TekstDieDeInwonerKreeg = () =>
 /**
  * Of elke regel alleen de vaste velden heeft: datum, rol, wat, doel, aantal en meldingsdatum (R-024, BE: geen ID). Bij
  * een verstrekking aan de aanbieder hoort ook diens naam: een organisatie, geen medewerker (R-031 van wmo-aanvraag;
- * ADR-0036, aanvulling 2026-12-12). De inwoner is gedeeld tussen scenario's (LES-0011), dus zo'n regel kan er staan.
+ * ADR-0036, aanvulling 2026-12-12). Bij bijzondere bijstand hoort de datum van de aanvraag (R-072 van inkomen). De inwoner is
+ * gedeeld tussen scenario's (LES-0011), dus zulke regels kunnen er staan.
  */
 export const HeeftElkeRegelAlleenDeVasteVelden = () =>
   Question.about('of elke regel alleen de vaste velden heeft', (actor) =>
     zag(actor.name).regels.every((r) => {
-      const velden = Object.keys(r).sort().join(',');
-      return r.wat === 'verstrekt'
-        ? velden === 'aanbieder,aantal,datum,doel,meldingsdatum,rol,wat'
-        : velden === 'aantal,datum,doel,meldingsdatum,rol,wat';
+      const erbij = [
+        ...(r.wat === 'verstrekt' ? ['aanbieder'] : []),
+        ...(r.bijstandsaanvraagdatum === undefined ? [] : ['bijstandsaanvraagdatum']),
+      ];
+      const vast = ['aantal', 'datum', 'doel', 'meldingsdatum', 'rol', 'wat'];
+      return Object.keys(r).sort().join(',') === [...vast, ...erbij].sort().join(',');
     }),
   );
 
 /** De handelingen en doelen die de inwoner na het merkteken over zijn eigen raadplegingen in de audittrail zette. */
-export const AuditOverDeEigenRaadplegingen = (gemeente: string, inwoner: string) =>
+export const AuditOverDeEigenRaadplegingen = (gemeente: string, inwoner: string, domein: 'wmo' | 'inkomen' = 'wmo') =>
   Question.about(`de auditregels van ${inwoner} in ${gemeente} over de eigen raadplegingen`, (actor) => {
     const merkteken = merktekens.get(gemeente.toLowerCase());
     if (merkteken === undefined) throw new Error(`De audittrail van ${gemeente} is aan het begin niet gemerkt`);
-    return BeheerTestgegevens.as(actor).raadplegingenAuditSinds(gemeente, merkteken, inwoner);
+    return BeheerTestgegevens.as(actor).raadplegingenAuditSinds(gemeente, merkteken, inwoner, domein);
   });

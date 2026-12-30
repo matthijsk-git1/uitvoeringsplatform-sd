@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. De nummers R-050 tot en met R-059 zijn
 vrijgelaten voor het lopende werk aan Wmo en Jeugd.
 
-Stand 2026-12-24: **concept, niet nagelezen door een jurist of uitkeringsadministrateur.** R-065 tot en met R-067 staan als rekenregels in de code (stap I1 van het plan). Aanvragen, het besluit van de Raad toevoegen, terugzien en de bevestiging in het postvak werken in het portaal (R-060 tot en met R-062, stap I4); verdelen, oppakken, beoordelen, feiten vastleggen, om aanvulling vragen en rekenen kan in de werkplek (R-063 tot en met R-067 en R-072, stap I5). De inwoner ziet de vraag om stukken wel in het portaal, en stuurt ze daar. Eén draagkracht voor meer aanvragen in een periode, en die draagkracht op verzoek verlagen, werkt sinds stap I6, net als besluiten en bekendmaken (R-068), in de werkplek en het portaal. Een aanvraag niet behandelen omdat gevraagde stukken uitbleven (R-063) kan ook sinds stap I6. Een bekendgemaakte toekenning staat sinds stap I7 klaar om te betalen, en een derde persoon geeft haar vrij via de API (R-069). Een eigen proces biedt haar daarna aan een nagebootst financieel systeem aan, en een mens kan besluiten dat nog een keer te laten doen; er gaat geen geld ergens heen. Een vervangende opdracht, en het betalen stilleggen en weer aanzetten na een herstel, werken in de API, ook als de hele database weg was. De schermen volgen nog. De rest is nog niet gebouwd. De keuzes met [P]
+Stand 2026-12-29: **gebouwd, niet nagelezen door een jurist of uitkeringsadministrateur.** R-060 tot en met R-073 werken in de API, het portaal en de werkplek. Het financiële systeem is nagebootst: er gaat geen geld ergens heen. Wat bewezen is en wat niet, staat in het [bewijsrapport](../../reviews/2026-12-27-bewijsrapport-bijzondere-bijstand.md). De keuzes met [P]
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
@@ -43,7 +43,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Heeft de gemeente geen team van Inkomen, of is er voor die dag geen vermogensgrens bekend, dan kan aanvragen in het portaal niet [P].
   - Het besluit van de Raad kan met de aanvraag mee of later komen, en meer dan een keer, bijvoorbeeld als de eerste foto niet leesbaar was [P]. Een PDF, JPEG of PNG tot 5 MB, zoals bij de
     andere domeinen. Het systeem bewaart geen bestandsnaam: die kan zeggen waar de rechtszaak over gaat.
-  - Een ander stuk kan de inwoner alleen toevoegen als de consulent erom vroeg (R-063) [P]. Zo bewaart de gemeente niet meer dan nodig (B-020 art. 5 lid 1 onder c [F]).
+  - Een ander stuk kan de inwoner alleen toevoegen als de consulent erom vroeg (R-063) [P]. Zo bewaart de gemeente niet meer dan nodig (B-020 art. 5 lid 1 onder c [F]). Wat er na het besluit
+    nog bij kan, staat in R-070.
   - De consulent neemt vijf gegevens uit het besluit van de Raad over: de datum, het kenmerk, de soort toevoeging, de eigen bijdrage en of de verlaging is toegepast. Bij het
     uploaden staat dat de inwoner de omschrijving van de zaak mag weglakken [P] (P1).
   - De datum van ontvangst is de dag in Nederlandse tijd. De inwoner krijgt een ontvangstbevestiging met de uiterste beslisdatum (R-061).
@@ -69,7 +70,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Vraagt de consulent pas op of na de laatste dag, dan komt er niets bij [P].
   - Zolang de termijn stilstaat, is de laatste dag niet bekend. De inwoner leest dat, en geen datum [P]. De werkvoorraad sorteert op het einde als alles vandaag binnenkwam [P].
   - Een lijst toont hoe dringend het besluit is [P], met de grenzen van R-038 van jeugd: `ruim` bij meer dan 14 dagen, `let op` vanaf 14 dagen, `vandaag` en `verstreken`. Staat de termijn stil, of is het
-    besluit bekendgemaakt, dan is er geen aantal dagen.
+    besluit bekendgemaakt, dan is er geen aantal dagen. De 14 dagen gelden als de gemeente niets instelde; de beheerder kan een ander getal kiezen (R-077 van wmo-melding).
 - J2 is beantwoord met B-091. Het voorschot dat die uitspraak noemt (B-073 art. 52 lid 3 [F]), zit niet in de route.
 - Concept-cases: V-I1, V-I24, V-I25, V-I30.
 
@@ -145,6 +146,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De kosten ontstaan op de dag waarop de advocaat het besluit ontving. Is die dag niet bekend, dan telt de datum op het besluit [P] (J4).
   - Een aanvraag of eerdere melding (R-060) tot en met drie maanden na die dag telt als op tijd. Dit is beleid van de gemeente in het voordeel van de inwoner en geen uitleg van de
     wet. Het is een parameter per gemeente, `aanvraagtermijn` [P]. Later aanvragen beoordeelt een mens. Zonder die parameter zegt het systeem niets over op tijd, en beoordeelt de consulent het zelf.
+    De gemeente wijzigt haar met een voorstel (R-080 van wmo-melding).
 - Open vragen: J1, J4 (nalezen), J5 (blijft de verlaging in 2027 automatisch), U2.
 - Concept-cases: V-I1, V-I2, V-I13, V-I24, V-I25.
 
@@ -177,6 +179,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Daalt het inkomen, dan kan de draagkracht op verzoek omlaag voor aanvragen daarna. Ze gaat binnen een periode nooit omhoog [P] (J6). De consulent legt bij de volgende berekening vast waarom de
     inwoner het vraagt. De lagere draagkracht geldt vanaf het besluit dat daarop rust; wat al is verbruikt, blijft verbruikt.
   - De parameters staan per gemeente en per periode vast, met de bron erbij (ADR-0048). Ontbreekt er een voor de maand van aanvraag, dan wordt er niet gerekend.
+  - Het beleid van de gemeente wijzigt als één geheel: een beheerder stelt het voor en een goedkeurder keurt het goed (R-080 van wmo-melding).
   - Een bedrag of percentage verandert nooit. Een correctie is een nieuwe rij, en de laatst vastgelegde telt voor nieuwe berekeningen. De landelijke bedragen zijn in elke gemeente gelijk; een
     gemeente kan ze niet wijzigen. De landelijke bedragen van 2027 staan erin tot en met 30 juni: daarna moet iemand nakijken of ze veranderd zijn [P].
 
@@ -199,6 +202,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Weigeren kan alleen als de gemeente de drempel toepast, en de noodzakelijke kosten van twaalf maanden samen niet boven het drempelbedrag
     uitkomen. Precies op het drempelbedrag is dus nog weigeren.
   - Een gemeente kan een eigen bedrag kiezen dat lager is dan het landelijke, nooit hoger [P] (J7; ADR-0048, aanvulling 2026-12-26). Onze twee gemeenten doen dat niet.
+    Ook dit gaat met een voorstel (R-080 van wmo-melding).
   - De twaalf maanden lopen terug vanaf de dag van aanvraag, met de kosten van nu erbij. Eerdere noodzakelijke kosten tellen mee, ook zonder aanvraag, als de inwoner ze aannemelijk
     maakt [P] (J8). De consulent vraagt er alleen naar als de gemeente de drempel toepast en de kosten van nu er niet boven uitkomen.
   - De drempel is een bevoegdheid: het systeem stelt voor, een mens besluit.
@@ -265,13 +269,19 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Een besluit werkt pas als het is bekendgemaakt (B-007 art. 3:40 en 3:41 lid 1 [F]). De inwoner ziet het daarom pas dan, ook in het portaal.
   - Stemde de inwoner in met het portaal, dan maakt vaststellen het besluit meteen bekend, met een bericht en een e-mail (B-007 art. 2:8 [F]; ADR-0031).
   - Stemde hij niet in, dan verstuurt de consulent de brief en legt hij de dag vast waarop die op de post ging. Die dag is de bekendmaking [P]. Hij ligt niet vóór de dagtekening en niet in de
-    toekomst. Eén keer: een verkeerde dag verbeteren kan nog niet. Ligt hij bij `niet behandelen` na de vier weken, dan legt het systeem hem toch vast: het is een feit. Het scherm noemt de
+    toekomst. Ligt hij bij `niet behandelen` na de vier weken, dan legt het systeem hem toch vast: het is een feit. Het scherm noemt de
     laatste dag vooraf [P].
+  - Klopte die dag niet, dan verbetert de consulent van de aanvraag haar, met waar de juiste dag uit blijkt [P] (V-I33). Bezwaar loopt vanaf de toezending, niet vanaf wat iemand intypte (B-007 art. 3:41
+    lid 1 en 6:8 lid 1 [F]). De laatste verbetering geldt, met dezelfde eisen als aan de eerste dag, en elke eerdere dag blijft staan. De laatste dag voor bezwaar, de laatste dag om te betalen (R-069) en
+    de vroegste dag van vernietigen (R-073) volgen eruit. Een betaling die al klaarstaat, verandert niet, en een gesloten dossier gaat er niet van open.
+  - De inwoner ziet in het portaal de nieuwe en de oude dag, met de laatste dag voor bezwaar die erbij hoorde, en niet de reden. Hij krijgt er geen bericht van [P]. [Q] J20: mag hij afgaan op de eerste,
+    latere laatste dag?
+  - Een besluit via het portaal is bekend op de dag van vaststellen. Die dag is niet te verbeteren [P].
   - Het bezwaar loopt zes weken vanaf de dag na de bekendmaking (B-007 art. 6:7 en 6:8 lid 1 [F]). Het systeem noemt de laatste dag; valt die op een weekend of een feestdag, dan schuift hij door [A].
   - Ook een besluit dat per post kwam, staat daarna met de berekening bij de aanvraag in het portaal [P]. Het
     scherm vraagt dan geen stukken meer; wat de Raad later verandert, hoort bij het tweede besluit (R-070).
-- Open vragen: J9, J14 (is afzien een besluit met bezwaar), F1 (is een tweede persoon bij elk bedrag nodig).
-- Concept-cases: V-I1, V-I4, V-I11, V-I18, V-I28.
+- Open vragen: J9, J14 (is afzien een besluit met bezwaar), J20 (afgaan op een te late laatste dag), F1 (is een tweede persoon bij elk bedrag nodig).
+- Concept-cases: V-I1, V-I4, V-I11, V-I18, V-I28, V-I33.
 
 ## R-069 Betalen
 
@@ -330,6 +340,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - B-095 [F]: de Raad betaalt het verschil terug of verrekent het met een schuld. Wie de eigen bijdrage nooit betaalde, krijgt niets terug.
   - B-077 art. 33, 34a en 34g [F]: wanneer een toevoeging wordt ingetrokken of vervalt, en wanneer de inwoner de eigen bijdrage dan kan terugvragen.
   - B-073 art. 58 lid 8, na B-075 [F]: bij dringende redenen, waaronder onevenredige gevolgen, kan de gemeente er geheel of deels van afzien.
+  - B-073 art. 17 lid 1 [F]: de inwoner meldt uit eigen beweging en onverwijld wat van belang is voor het recht op bijstand.
+  - B-007 art. 3:2 [F]: de gemeente verzamelt de nodige kennis voordat ze besluit.
   - B-073 art. 58 lid 1, 54 lid 3, na B-075 [F]: is het bedrag te hoog doordat de inwoner iets niet meldde, dan is terugvorderen verplicht, met een grens van
     vijf jaar (soms twintig) en twee verplichte uitzonderingen. Dat geval zit niet in deze route.
 - Regel:
@@ -348,6 +360,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Het systeem noemt wat er te doen is, en volgt daarbij altijd de feiten [P]: `terugvordering beoordelen` (de inwoner kreeg geld terug), `teruggave nagaan` (de eigen bijdrage is lager, en van
     teruggekregen geld is nog niet alles bekend), `eigen bijdrage hoger`, `toevoeging ingetrokken` en `terugvordering te hoog` (de gemeente vorderde meer terug dan er nu terug te vorderen was; J19). De eerste gaat alleen weg met een besluit. De andere handelt de consulent af, met een toelichting die
     niemand later wijzigt. Dat kan alleen als er niets terug te vorderen is; anders komt er eerst een besluit, ook als de gemeente ervan afziet (akkoord van Matthijs op 2026-12-26). Komt er daarna een nieuw feit bij, dan kan er opnieuw iets te doen zijn.
+  - Na een toekenning kan er een stuk bij: een nieuw `besluit van de Raad` of een `bewijs van teruggave`. De inwoner stuurt het via het portaal; komt het per post, dan voegt de consulent van de aanvraag het toe
+    [P] (akkoord van Matthijs op 2026-12-28; V-I34). Na een afwijzing of niet behandelen kan het niet: stukken voor bezwaar horen niet in deze route.
+  - Zo'n stuk is een taak voor de consulent: `stuk beoordelen`. Hij legt vast wat erin staat en wijst daarbij het stuk aan, of zegt waarom er niets verandert. Dat laatste kan ook als er iets terug te vorderen
+    is. Zolang een stuk niet is beoordeeld, kan er geen later besluit worden aangeboden of vastgesteld. Er volgt nooit vanzelf een besluit [P].
+  - Een stuk is niet te verwijderen zolang het dossier er is [P].
   - Het eerste besluit, zijn berekening en de betaling blijven ongewijzigd staan. Het verschil is een eigen regel.
   - Heeft de inwoner de eigen bijdrage nooit betaald, dan is er geen teruggave en past deze grond niet. Het systeem biedt dan geen terugvordering aan; er komt een taak voor een mens [P].
   - Wordt de toevoeging ingetrokken, dan is dat een feit met twee data en een reden, en een taak voor een mens. Er volgt nooit vanzelf een terugvordering [P] (J12; ADR-0047, aanvulling
@@ -355,7 +372,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Innen, verrekenen en een betalingsregeling zitten niet in deze route. Verrekenen vraagt altijd een wettelijke grondslag (B-007 art. 4:93 [F]).
   - Wordt de eigen bijdrage hoger, dan is dat een nieuwe aanvraag [P]. Het bewijs is dan het besluit van de Raad na hercontrole (J11).
 - Open vragen: J10 (terugvordering zonder herziening), J11 (hogere eigen bijdrage), J12 (intrekken van de toevoeging), J14, J15, J17, J18 (eerst reageren), J19 (te veel teruggevorderd), U2, U6, U7.
-- Concept-cases: V-I8, V-I18, V-I26.
+- Concept-cases: V-I8, V-I18, V-I26, V-I34.
 
 ## R-071 Sluiten en bewaren
 
@@ -365,7 +382,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Sluiten kan pas als er geen taak openstaat, en elke betaalopdracht `uitgevoerd` is, is vervangen of door een mens is afgehandeld.
   - Sluiten doet de consulent van de aanvraag. Het kan pas als elk besluit is bekendgemaakt en de mail erover is afgehandeld. Zo niet, dan zegt het antwoord wat er nog openstaat [P] (V-I15).
   - Een lopende termijn voor bezwaar houdt het sluiten niet tegen, zoals bij Jeugd. Het systeem noemt de laatste dag [P].
-  - Heropenen is geen handeling (ADR-0047). Komt er na het sluiten een feit of een betaalopdracht bij, of komt de betaling terug, dan is het dossier vanzelf weer open. Het sluit opnieuw met een eigen rij.
+  - Heropenen is geen handeling (ADR-0047). Komt er na het sluiten een feit, een stuk (R-070) of een betaalopdracht bij, of komt de betaling terug, dan is het dossier vanzelf weer open. Het sluit opnieuw met een eigen rij.
   - Een gesloten dossier staat in geen enkele lijst met werk. De consulent bij wie het ligt en de teamleider van het team vinden het terug op zaaknummer [P]. De Raad kan de eigen bijdrage immers
     ook na het sluiten verlagen (R-070).
   - Weigert het financiële systeem een betaling om een andere reden dan het rekeningnummer, dan is ze niet te vervangen. Het dossier blijft open tot een uitkeringsadministrateur vastlegt dat er buiten het systeem is betaald (R-069) [P] (F8).
@@ -376,26 +393,33 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     opgeslagen, maar elke keer afgeleid, ook vóór het vernietigen [P] (A3).
   - Het dossier blijft in elk geval tot de termijn voor bezwaar tegen het laatste besluit voorbij is. Dat telt vooral bij de zes weken van een afgebroken aanvraag [P] (A4).
   - Na een `terugvordering` staat er dat een vordering het vernietigen tegenhoudt. Het systeem weet niet of de inwoner heeft betaald, want innen gebeurt in het financiële systeem [P] (A2).
-  - Het vernietigen zelf bestaat voor dit domein nog niet; dat is een later besluit (ADR-0050).
+  - Hoe een dossier na die dag weggaat, staat in R-073.
   - De termijn begint bij het sluiten, en na heropenen bij de laatste sluiting. Een terugvordering hoort bij de zaak [P] (A1, A2).
   - Staat er een maand na de laatste stap niets meer open, dan krijgt de consulent een taak om te sluiten [P] (A1). De laatste stap is de bekendmaking, de uitvoering van de betaling of het afhandelen
     van een taak, wat het laatst kwam.
   - De teksten van Wmo en Jeugd over bewaren gelden hier niet. Zonder categorie voor dit domein staat er `geen categorie`.
 - Open vragen: A1 (wanneer begint de termijn bij een eenmalige betaling), A2, A3, A4, A5, F8 (bewijs van een betaling buiten het systeem).
-- Concept-cases: V-I15, V-I29.
+- Concept-cases: V-I15, V-I29, V-I31, V-I34.
 
 ## R-072 Wie een zaak ziet
 
 - Bron: B-073 art. 65 [F]: geheimhouding met een korte lijst uitzonderingen; Wmo en Jeugd staan daar niet bij. B-020 art. 5 [F]. ADR-0042 als voorbeeld; eigen rollen en
   een eigen databaserol: eigen productregel [P] (IB3, O4).
 - Regel:
-  - Vier rollen, elk met één doel: `inkomensconsulent` (`bijstand beoordelen`) en `inkomensteamleider` (`inkomen werk verdelen`) in een team; `inkomensbesluitvormer` (`inkomensbesluit nemen`) en
+  - Vier rollen, met eigen doelen: `inkomensconsulent` (`bijstand beoordelen`) en `inkomensteamleider` (`inkomen werk verdelen`, en `bewaartermijn inkomen bewaken` van R-073) in een team; `inkomensbesluitvormer` (`inkomensbesluit nemen`) en
     `uitkeringsadministrateur` (`bijstand betalen`) voor de hele gemeente, buiten de teams (akkoord van Matthijs op 2026-12-26; ADR-0042, aanvulling 2026-12-26).
   - Het systeem zelf heeft één doel, `berekeningen narekenen` (R-067), en geen toegang tot andere handelingen (akkoord van Matthijs op 2026-12-26).
   - Een medewerker ziet een zaak alleen met een rol van dit domein en een toewijzing. Een Wmo- of Jeugdrol geeft geen toegang, ook geen teken dát er een zaak is.
   - Wie in twee domeinen werkt, ziet ze nooit op één scherm, en heeft per domein een eigen toewijzing nodig. Is dezelfde inwoner in beide bekend, dan waarschuwt het systeem niet, want dat verraadt
     dat er een zaak is. De controle is achteraf, met de audit [P] (P3).
   - Elke raadpleging en wijziging schrijft een auditregel met het doel. Bedragen, het rekeningnummer en het juridische probleem komen nooit in de audit of in een log.
+  - De inwoner heeft recht op de datums en de doelen van die raadplegingen (B-019 dictum 1 en 2, B-020 art. 15 lid 1) [F]. Ze staan in "wie zag mijn gegevens" (R-024 van wmo-melding), in dezelfde
+    lijst als die van de Wmo [P] (akkoord van Matthijs op 2026-12-29; P7):
+    - Per dag de rol, "bekeken" of "vastgelegd", het doel, het aantal keer en de dag van ontvangst van de aanvraag. Geen naam, nummer, bedrag, rekeningnummer of tijdstip.
+    - Een proefberekening staat er als "bekeken", want ze legt niets vast. Een geweigerde toegang staat er niet, zoals bij de Wmo. Dat het financiële systeem een betaling weigert, staat er wel.
+    - Het narekenen van alle berekeningen (R-067) heeft geen auditregel per inwoner. Het scherm zegt dat in een vaste zin, aan iedereen. Geeft een berekening iets anders, dan staat dat wel in de lijst.
+    - Is er iets te tonen, dan schrijft elke opvraging één eigen auditregel, met objecttype `inkomensraadplegingen` en doel `bijstand zaak volgen`. De Wmo en Jeugd zien die niet.
+    - Zijn de regels van Inkomen niet te lezen, dan komt er een foutmelding en geen lijst, want een lijst waarin stil iets ontbreekt misleidt.
   - Verdelen gaat zoals bij de Wmo (R-010 van wmo-melding) en Jeugd [P]: de teamleider van het team wijst toe, en geeft bij herverdelen een reden. De vorige consulent kan er meteen niet meer bij. De
     nieuwe pakt de aanvraag zelf op; dat is de stand `in behandeling`.
   - De teamleider ziet per aanvraag het nummer, de data met de termijnstatus (R-061), de stand, de consulent en op wie de aanvraag wacht. Niet de inwoner, het inkomen, het vermogen, het rekeningnummer of waarom de aanvraag buiten de route valt [P].
@@ -407,5 +431,46 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Elk scherm van een aanvraag begint voor de consulent met dezelfde kop: het nummer, de naam van de inwoner, de stand en de termijn (AUD-060). De kop zegt nooit iets over geld of over de rechtszaak [P].
   - Buiten de route (R-062) biedt het scherm geen berekening of besluit aan, tenzij er al een concept ligt: dan kan de consulent dat nog lezen [P].
   - Het besluit van de Raad kan iets zeggen over de rechtszaak. Alleen de consulent en de besluitvormer van die zaak kunnen het openen.
-- Open vragen: P2, P3.
-- Concept-cases: V-I14, V-I22, V-I30.
+- Open vragen: P2, P3, P7, P8.
+- Concept-cases: V-I14, V-I22, V-I30, V-I36.
+
+## R-073 Een dossier vernietigen
+
+- Bron: B-022 art. 5.3 [F]: vernietigen als de bewaartermijn voorbij is. B-038 art. 4.1 en 4.2 [F]: volgens een procesbeschrijving, en met een verklaring. B-052, resultaten 8.1, 8.2 en 8.4.1 [F].
+  B-020 art. 5 lid 1 onder e [F]: niet langer bewaren dan nodig. Wie controleert en hoe: eigen productregel [P], zoals R-035 en R-036 van archief; akkoord van Matthijs op 2026-12-27 (ADR-0041 en
+  ADR-0050, aanvulling van die dag).
+- Regel:
+  - Een gesloten dossier staat op de vernietigingslijst vanaf de dag na de vroegste dag van vernietigen (R-071). De lijst wordt elke keer afgeleid.
+  - De `inkomensteamleider` ziet de dossiers van het eigen team met vaste velden: het nummer, de categorie, de grondslag, de dag van sluiten, de vroegste dag en de stand (`wacht op controle` of
+    `akkoord`). Geen inwoner, consulent of bedrag. Elk getoond dossier geeft een auditregel, met het doel `bewaartermijn inkomen bewaken`.
+  - Per dossier geeft de teamleider **akkoord** of **zondert uit**.
+    - Akkoord kan alleen als de teamleider verklaart dat er geen bezwaar of beroep loopt. Het systeem weet dat zelf niet, want bezwaar zit niet in deze route [P] (A4).
+    - Uitzonderen vraagt een reden van hoogstens 500 tekens en een einddatum na vandaag. Tot en met die dag staat het dossier niet op de lijst; daarna wacht het weer op controle. Uitzonderen kan ook na een
+      akkoord, en trekt dat in.
+  - Onder de lijst staat een **overzicht van uitgezonderde dossiers** van het eigen team [P] (akkoord van Matthijs op 2026-12-28; V-I35): het nummer, de dag van sluiten, de laatste dag, de reden, wie het
+    vastlegde en wanneer. Geen inwoner of bedrag. Elk getoond dossier geeft een auditregel, met hetzelfde doel.
+    - De teamleider kan er een andere laatste dag kiezen, eerder of later. Dat is een nieuw oordeel met een eigen reden, en met dezelfde grenzen. Het gaat alleen door als de uitzondering die op het scherm
+      stond nog geldt (`uitzondering geldt niet meer`).
+    - De reden is vrije tekst en kan toch iets over de inwoner zeggen; het scherm vraagt om dat niet te doen [Q] (P5).
+  - Een akkoord hoort bij één sluiting. Gaat het dossier daarna open (R-071), dan is het vervallen, ook als het dossier weer sluit. Een akkoord van vóór de vroegste dag telt niet: dat kan als de gemeente
+    de termijn daarna verlengt [P].
+  - Vorderde de gemeente iets terug, dan staat het dossier nooit op de lijst [P] (A2).
+  - Een oordeel verandert niet meer; een ander oordeel is een nieuwe rij, en het laatste telt. Het blijft bewaard als het dossier weg is.
+  - Met een akkoord gaat er niets weg. Dat doet het commando van het beheer dat ook zaken van de Wmo vernietigt (R-036 van archief), met dezelfde regels: een mens start het, het toetst op de klok van nu en zonder
+    `--voer-uit` is het een proef.
+  - Het commando neemt eerst de lock op het dossier en op de betalingen ervan, en toetst dan opnieuw. Het weigert, met een auditregel, als er geen geldig akkoord is (`geen akkoord`), als het dossier open is of de
+    termijn nog loopt (`niet aan de beurt`) of als er is teruggevorderd (`terugvordering`).
+  - Weg gaat alles van het dossier: de aanvraag, de feiten, de beoordeling, de berekeningen, de besluiten, de brieven, de documenten met alle versies, het rekeningnummer en de betalingen, ook een betaling die na
+    een herstel is gevonden en aan het dossier is gekoppeld. De inwoner gaat mee als geen dossier en geen ander domein hem nog kent.
+  - Er blijft: de verklaring van vernietiging, de oordelen met hun reden, en de auditregels.
+  - Een herstel uit een oudere back-up brengt het dossier niet terug, en zijn betaling evenmin. Het herstel vernietigt het in dezelfde transactie opnieuw, met een auditregel. Is de hele database weg, dan
+    komen de verklaringen uit het vernietigingsregister (R-036 van archief; ADR-0041, optie 5A en de aanvulling van 2026-12-24).
+  - Gebruikt een ander dossier van de inwoner dezelfde draagkracht (R-065), dan blijven alleen de periode en de bedragen, zonder aanvraag, reden of medewerker [P] (P4). Wat het vernietigde dossier verbruikte, telt
+    als één bedrag mee, zodat een volgende berekening blijft kloppen. Is het laatste dossier van die periode weg, dan gaat ook dit weg.
+  - Een gevonden betaling die bij geen aanvraag hoort (ADR-0049), hoort bij geen dossier en gaat dus niet mee. [Q] Hoe lang die mag blijven, is vraag A7.
+- Open vragen: A2, A4, A5, A6 (mag een betaling uit het betaaljournaal), A7 (een gevonden betaling zonder aanvraag), P4 (draagkracht die een ander dossier nog gebruikt), P5 (de reden van een uitzondering).
+- Concept-cases: V-I31, V-I32, V-I35.
+- Code: `apps/api/src/inkomen/domain/vernietigingslijst.ts`, `application/vernietigingslijst.ts` en `adapters/http/inkomen-vernietiging.controller.ts`; de tabel `inkomensvernietigingsoordeel` (migratie 0113). Het commando:
+  `domain/vernietigen.ts`, `application/vernietigen.ts` en `adapters/database/vernietig-opslag.ts`, de ronde die elk domein gelijk doet in `apps/api/src/archief/application/vernietigronde.ts`, het commando zelf in
+  `apps/api/src/vernietiger/`, en migratie 0114. Het herstel: `apps/api/src/database/herstel.ts`. De schermen: `apps/werkplek/src/BijstandvernietigingslijstScherm.tsx` en `Uitgezonderd.tsx`.
+- Specificatie: `tests/specificaties/bijzondere-bijstand-vernietigen.feature`.

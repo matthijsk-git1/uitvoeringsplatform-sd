@@ -41,12 +41,12 @@ paths:
   geblokkeerd, een beëindigd lidmaatschap en een overgedragen zaak. Komt er een nieuwe manier om toegang in te trekken, dan hoort
   ze ook hier en in `apps/api/src/database/herstel-toegang.ts` (LES-0025; in `pnpm controle`, vereist de binaries van postgres)
 - `bash scripts/ci/test-herstel-register.sh`: vernietigt met het gebouwde commando, gooit de database weg en herstelt een oudere
-  back-up, met een volledig, een onvolledig en zonder vernietigingsregister (AUD-038; GC-215, GC-216). De objectopslag is nagebootst
+  back-up, met een volledig, een onvolledig en zonder vernietigingsregister (AUD-038; GC-215, GC-216), ook met een dossier bijzondere bijstand en zijn betaling. De objectopslag is nagebootst
   (`nep-objectopslag.mjs`); in `pnpm controle`, vereist de binaries van postgres
 - `bash scripts/ci/test-inrichten.sh`: richt met het gebouwde commando een derde, verzonnen gemeente in uit
   `infra/inrichting/polderveen.json` (AUD-050). Blijft een tabel met de geschiedenis van ADR-0051 of een kolom daarvan leeg, dan faalt hij: een
   migratie met een nieuwe tabel of kolom vult dus ook `inrichtingsbestand.ts` en het voorbeeld aan. Toetst daarna het commando `normen` met
-  `infra/normen/inkomen.json`, en `narekenen` met de rol van Inkomen (ADR-0048) (in `pnpm controle`, vereist de binaries
+  `infra/normen/inkomen.json`, `narekenen` met de rol van Inkomen (ADR-0048), en `wijken` met `infra/wijken/` (R-081) (in `pnpm controle`, vereist de binaries
   van postgres)
 - `bash scripts/ci/test-rollen.sh`: voegt met het gebouwde commando `rollen` een databaserol toe aan een gevulde gemeente (ADR-0050, AUD-105) en
   toetst dat gegevens en wachtwoorden blijven, dat een tweede keer niets verandert en dat de rol alleen bij de eigen gemeente komt (in
@@ -60,7 +60,8 @@ paths:
 - `bash scripts/ci/test-volume.sh [aantal]`: vult een wegwerpgemeente met 16.000 afgeronde zaken per domein en veel open werk, en toetst
   met de gebouwde API de lijsten, de vernietigingslijst, een back-up en herstel, en of de andere gemeente doorwerkt als deze uitvalt
   (AUD-051; ADR-0006). Niet in `pnpm controle` en niet op een PR, maar elke maandag in de workflow `volume`. Duurt ruim een minuut; met
-  `160` enkele seconden. Draai hem zelf na een wijziging aan een lijst. Vereist `pnpm build`, de XSD's, curl, jq en de binaries van postgres
+  `160` ongeveer tien seconden. Geen PR laat zien dat hij breekt: draai hem zelf na een nieuwe tabel of kolom, en na een wijziging aan een lijst of aan het
+  herstel (LES-0036). Vereist `pnpm build`, de XSD's, curl, jq en de binaries van postgres
 - `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
   `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel`, `cluster:oefen-uitval` en `cluster:af`; in CI met
   `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum).
@@ -121,7 +122,8 @@ paths:
 - `bash scripts/ci/images-van-anderen.sh`: SBOM en Trivy-scan van de images van anderen uit
   `infra/k8s/base/basis/` (postgres, Keycloak, SeaweedFS, Mailpit; niet het gereedschap voor het lokale
   cluster), met de uitzonderingen uit `scripts/ci/trivy/uitzonderingen-images.yaml` (elk met reden en
-  einddatum, hoogstens 30 dagen na vandaag, 14 onder de kop `# Eigen images`; `pnpm controle` toetst dat). Faalt op HIGH of CRITICAL met een fix (zonder fix alleen
+  einddatum, hoogstens 30 dagen na vandaag, 14 onder de kop `# Eigen images`; `pnpm controle` toetst dat, en ook of de Trivy uit `scripts/ci/trivy/compose.yml` is nagekeken: bij een nieuwe versie
+  eerst doen wat ADR-0022, aanvulling 2026-12-29 zegt, dan `# nagekeken:` bijwerken). Faalt op HIGH of CRITICAL met een fix (zonder fix alleen
   gemeld); met `RAPPORT=<bestand>` een rapport met alles en geen fout op een bevinding. Op een PR de job
   `images-van-anderen` in `ci.yml`: de job `wijzigingen` (`scripts/ci/images-van-anderen-nodig.sh`, bij twijfel ja)
   laat hem overslaan op een PR die `infra/compose/docker-compose.yml`, `infra/k8s/base/basis/` en de scan

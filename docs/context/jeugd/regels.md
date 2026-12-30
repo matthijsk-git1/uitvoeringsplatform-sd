@@ -67,7 +67,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Zonder ingesteld Jeugdteam kan niemand aanvragen: 422 met een reden, en er ontstaat niets. Welk Jeugdteam nieuwe aanvragen krijgt, kiest de
     beheerder (R-023 van wmo-melding; AUD-017); Jeugd aanzetten kan zo niet.
   - De instemming met berichten wordt vastgelegd bij de aanvraag. Zonder instemming staat de ontvangstbevestiging alleen op het scherm.
-  - "Wie zag mijn gegevens" (R-024) zegt dat jeugdhulp er nog niet volledig in staat.
+  - "Wie zag mijn gegevens" (R-024) zegt dat wie een aanvraag voor jeugdhulp bekeek of behandelde, er niet in staat (AUD-035).
 - Golden cases: GC-202 en GC-206. Concept-cases: V-J1, V-J5, V-J23.
 - Code: `apps/api/src/jeugd/application/kinderen-tonen.ts`, `jeugdhulp-aanvragen.ts` en `jeugd-instemmen.ts` (migratie `0060-alsnog-instemmen`),
   `jeugd/domain/voorziening.ts` en `ontvangstbevestiging.ts`, `jeugd/adapters/kindsleutel.ts`, migratie `0045-jeugdaanvraag`;
@@ -94,7 +94,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     zichtbaar.
   - De werkvoorraad, de teamlijst en de aanvraag tonen een **termijnstatus**, uit de resterende kalenderdagen tot de uiterste beslisdatum: `ruim`
     (meer dan 14), `let op` (1 tot en met 14), `vandaag` (0) of `verstreken` (minder dan 0). Dat zijn de grenzen van R-002 van wmo-melding. [P]
-    (AUD-068, akkoord 2026-12-26) Ze zijn een voorstel en worden later per gemeente instelbaar.
+    (AUD-068, akkoord 2026-12-26) De 14 dagen gelden als de gemeente niets instelde; de beheerder kan een ander getal kiezen (R-077 van wmo-melding).
   - Zonder lopende termijn is er geen termijnstatus: na het bekendmaken (R-043), na het intrekken (R-049), bij een gesloten dossier (R-046), en
     als de uiterste beslisdatum onbekend is. [P]
 - Open vragen:
@@ -382,6 +382,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Wijzigt de gemeente na het aanbieden wie er ondertekent of het mandaatbesluit, dan vervalt de aanbieding ook (besloten door Matthijs op
     2026-12-24; ADR-0037, aanvulling 2026-12-24; AUD-016). Vaststellen geeft `409`, `inrichting veranderd`. De consulent krijgt de taak
     `besluit opnieuw aanbieden`, die vanzelf verdwijnt. Dezelfde inhoud opnieuw aanbieden maakt een nieuwe versie van het concept.
+  - Wijzigt de gemeente na het aanbieden de productcategorie of de productcode, dan vervalt de aanbieding ook (besloten door Matthijs op 2026-12-28;
+    ADR-0052, aanvulling 2026-12-28). De aanbieder kiest de consulent zelf en staat al in het concept. Vaststellen geeft `409`, `aanbod veranderd`, en de
+    consulent krijgt dezelfde taak. Een vastgesteld besluit houdt het product waarmee het is vastgesteld, ook als het nog op de post moet. Een aanbieding
+    van vóór deze regel volgt het product van nu.
   - Een product of aanbieder stopt op een dag (besloten door Matthijs op 2026-12-25; ADR-0051, aanvulling 2026-12-25; AUD-071). De vroegste laatste
     dag van het product en de aanbieder telt; op die dag zelf kan jeugdhulp nog ingaan.
     - Na die dag staat de aanbieder niet meer in de lijst waaruit de consulent kiest. Staat hij al in het concept, dan blijft hij daar staan: de
@@ -390,7 +394,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
       vaststellen `409` met dezelfde reden, gaat het van de lijst van de jeugdbesluitvormer en krijgt de consulent de taak `besluit opnieuw
       aanbieden`.
     - Een vastgesteld besluit verandert niet, ook niet als het nog op de post moet. Jeugdhulp die al is toegekend, loopt door.
-    - Een product dat een concept of een toewijzing gebruikt, gaat niet weg. De database weigert dat, ook voor de beheerrol.
+    - Een product gaat nooit weg. De database weigert dat, ook voor de beheerrol (R-075 van wmo-melding).
+  - Welk product van de aanbieder geldt, hangt af van de dag waarop de jeugdhulp ingaat (besloten door Matthijs op 2026-12-28; ADR-0052, tweede aanvulling
+    2026-12-28; R-075 van wmo-melding). Een wijziging die de gemeente plant, raakt dus meteen een aangeboden besluit waarvan de hulp op of na die dag ingaat.
+    Een aanbieder van wie het product nog moet ingaan, staat al in de lijst, met die dag erbij. Gaat de hulp eerder in, dan geeft aanbieden `422` met
+    `product nog niet ingegaan`.
   - Is er na het bekendmaken gezamenlijk gezag, dan krijgt de consulent de taak `bekendmaking aan de andere ouder` (R-040). Hij sluit haar
     zelf af; wat hij besloot, legt het systeem niet vast.
   - Eén e-mailadres en één keuze per persoon, voor beide domeinen; de instemming per aanvraag (ADR-0031, aanvulling 2026-12-22, optie 3A).
@@ -399,7 +407,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     liggen, met een taak. Wat dan moet, is nog niet gebouwd (AUD-003).
   - Stond het besluit al in het portaal voordat het kind twaalf werd, en is de mail nog niet weg, dan gaat er geen mail meer: die wijst
     naar een bericht dat de ouder niet meer kan openen.
-- Golden cases: GC-198, GC-200, GC-214, GC-219, GC-224, GC-225, GC-232 en GC-249. Concept-cases: V-J10, V-J13, V-J14, V-J15.
+- Golden cases: GC-198, GC-200, GC-214, GC-219, GC-224, GC-225, GC-232, GC-249 en GC-262. Concept-cases: V-J10, V-J13, V-J14, V-J15.
 - Code: `apps/api/src/jeugd/domain/besluit.ts`, `application/besluit-voorbereiden.ts`, `jeugdbesluiten.ts`, `besluit-per-post.ts` en `jeugdkennisgeving.ts`,
   migraties `0049-jeugdbesluit`, `0050-jeugdkennisgeving`, `0058-jeugdbesluit-per-post`, `0068-ondertekening-per-domein`,
   `0073-jeugdbesluit-terugsturen` en `0084-versie-en-rol-bij-besluit`; de kennisgever voor alle domeinen in `apps/api/src/kennisgeving/`; in de
@@ -420,7 +428,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Geldig: zie boven.
 - Regel:
   - Een toekenning in natura geeft, zodra ze is bekendgemaakt, precies één toewijzing met één toewijzingsnummer uit de reeks van Jeugd, en één
-    JW301 in de wachtrij.
+    JW301 in de wachtrij. Het product is dat van het vaststellen (R-043). [P]
   - In het bericht staan het kind als cliënt, het product, de periode, de omvang en **de aanvrager als gezagsdrager**, met
     relatiesoort `ouder`. Meer niet: geen hulpvraag, beoordeling of motivering, en niets over de andere ouder.
   - Het adres van de gezagsdrager gaat alleen mee als het gelijk is aan dat van het kind. Anders gaat het bericht niet

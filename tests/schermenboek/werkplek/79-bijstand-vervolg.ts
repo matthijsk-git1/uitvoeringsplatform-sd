@@ -1,7 +1,10 @@
 import {
+  eerstHetStuk,
   ingetrokken,
   nogNietsVeranderd,
   nogTeVersturen,
+  stukBeoordelen,
+  stukkenBeoordeeld,
   terugvorderen,
   teruggaveNagaan,
 } from '../../../apps/werkplek/src/voorbeelden/bijstandsvervolg.ts';
@@ -31,6 +34,34 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [LEZEN]: ok({ ...nogNietsVeranderd, zaakkop: { ...nogNietsVeranderd.zaakkop, stand: 'toegewezen' } }) },
       klaar: (pagina) => pagina.getByText('Je hebt deze aanvraag nog niet opgepakt.'),
+    },
+    {
+      naam: 'stuk-beoordelen',
+      beschrijving: 'De inwoner stuurde na de toekenning een stuk: de consulent legt vast wat erin staat (V-I34)',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(stukBeoordelen) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Vastleggen wat erin staat' }).click(),
+      klaar: (pagina) => pagina.getByText(/^Uit dit stuk/),
+    },
+    {
+      naam: 'stuk-zonder-gevolg',
+      beschrijving:
+        'Eerst het stuk, dan pas een besluit over terugvorderen; de consulent schrijft waarom het niets verandert',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(eerstHetStuk) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Er verandert niets' }).click(),
+      klaar: (pagina) => pagina.getByLabel('Waarom verandert er niets?'),
+    },
+    {
+      naam: 'stuk-toevoegen',
+      beschrijving: 'Beoordeelde stukken, en een stuk van de post toevoegen zonder bestand of soort',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(stukkenBeoordeeld) },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: 'Stuk toevoegen' }).click();
+        await pagina.getByRole('button', { name: 'Toevoegen', exact: true }).click();
+      },
+      klaar: (pagina) => pagina.getByText('Kies een bestand.'),
     },
     {
       naam: 'raadsbesluit',

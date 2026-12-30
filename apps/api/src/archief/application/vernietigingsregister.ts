@@ -14,9 +14,11 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 /** Een verklaring met de namen van de kolommen, en elk tijdstip zoals postgres het schrijft: er gaat geen deel verloren. */
 export interface Registerverklaring {
   readonly zaak: string;
+  readonly domein: string;
   readonly categorie: string;
   readonly omschrijving: string;
-  readonly bewaartermijn_jaren: number;
+  readonly bewaartermijn_jaren: number | null;
+  readonly bewaartermijn_weken: number | null;
   readonly grondslag: string;
   readonly laatste_wijziging: string;
   readonly vroegste_dag: string;

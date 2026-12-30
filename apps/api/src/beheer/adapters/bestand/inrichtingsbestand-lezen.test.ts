@@ -60,8 +60,12 @@ describe('het inrichtingsbestand lezen (R-050, AUD-050)', () => {
     ['instelling.inkomen.beleid.0.waarde', 110.5],
     ['instelling.inkomen.beleid.0.naam', 'norm gehuwden'],
     ['voorzieningen', []],
-    ['verdeelregels.0.wijken', []],
-    ['verdeelregels.0.soort', 'caseload'],
+    ['verdeelregels.0.soort', 'wijk'],
+    ['wijkteams', undefined],
+    ['wijkteams.0.wijkcode', 'W-POLDER'],
+    ['signaalgrenzen', undefined],
+    ['signaalgrenzen.0.termijn', 'wmo'],
+    ['signaalgrenzen.0.dagen', 7.5],
   ])('%s met %j is een fout op die plek', (pad, waarde) => {
     const gevonden = foutenVan(met(pad, waarde));
     expect(gevonden).toHaveLength(1);

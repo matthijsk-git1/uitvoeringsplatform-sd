@@ -96,7 +96,6 @@ function portaal(inzien: EigenZaakInzien['inzien'], bewaring: Bewaringlezer): Po
     geen,
     geen,
     geen,
-    geen,
     bewaring,
   );
 }

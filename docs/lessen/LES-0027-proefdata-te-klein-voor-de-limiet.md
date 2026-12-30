@@ -34,3 +34,12 @@ limiet uit het manifest, zodat de toets meeverandert.
 - Gekozen borging: test of invariant.
 - Waar: `scripts/ci/test-herstel-geheugen.sh`, in `pnpm controle`, en de job `cluster` met 500.000 auditregels in de echte herstelpod.
 - Niet geborgd: andere processen met een limiet en groeiende invoer, zoals `vernietig-cli` en de verzenders.
+
+## Aanvulling (2026-12-28, gemeten zonder de limiet)
+
+De volumeproef deed hetzelfde herstel zonder limiet, mat het piekgebruik en vergeleek dat met de 256 MiB van de pod. Lokaal was dat 146 MiB, op de grotere
+en snellere runner van GitHub 278 MiB: rood, terwijl het herstel in de pod past. Zonder limiet ruimt Node later op en neemt het meer geheugen. Zo'n
+meting zegt dus iets over de machine en niet over het proces; ze kan ook ten onrechte groen zijn.
+
+Nu draait de proef het herstel onder dezelfde echte limiet als `test-herstel-geheugen.sh`. Beide gebruiken `proef_herstel_onder_limiet` uit
+`scripts/ci/herstel-proef.sh`. Gebruik die voor elke volgende toets op het geheugen van het herstel.

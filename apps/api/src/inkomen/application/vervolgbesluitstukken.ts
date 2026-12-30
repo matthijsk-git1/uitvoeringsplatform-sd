@@ -2,7 +2,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { betaalstandVan, isBetaald } from '../domain/betaling.js';
 import { type Besluittekst, isVervolgkern, type VastgesteldBesluit } from '../domain/inkomensbesluit.js';
-import type { Vervolg } from '../domain/vervolg.js';
+import { isStuktaak, type Vervolg } from '../domain/vervolg.js';
 import { schrijfVervolgbesluit, type Vervolgbelet } from '../domain/vervolgbesluit.js';
 import { hoogste } from './beoordeling-lezen.js';
 import { leesVervolg, type Vervolgstand } from './vervolg-lezen.js';
@@ -20,7 +20,7 @@ import type { BesluitInDeReeks, Inkomenswerkopslag } from './inkomenswerkopslag.
 
 // R-068 en R-070 Waar een besluit na de toekenning op rust, en wat er al over is vastgelegd (docs/context/inkomen/regels.md; ADR-0047; V-I8, V-I18). Voor de
 // consulent en de inkomensbesluitvormer dezelfde functie, zoals bij het eerste besluit.
-// Het rust op de berekening van het eerste besluit en op alle feiten van nu. Komt er een feit bij, komt de betaling terug of verandert het meeste dat terug te
+// Het rust op de berekening van het eerste besluit en op alle feiten van nu. Komt er een feit of een stuk bij, komt de betaling terug of verandert het meeste dat terug te
 // vorderen is, dan vervalt een aanbieding vanzelf: dat staat nergens, het volgt hieruit.
 
 export interface Vervolgbesluitoverzicht extends Besluitverloop {
@@ -41,10 +41,11 @@ export interface Vervolgbesluitoverzicht extends Besluitverloop {
 async function beletVan(
   opslag: Inkomenswerkopslag,
   aanvraag: string,
-  { vervolg, reeks }: Vervolgstand,
+  { vervolg, reeks, taken }: Vervolgstand,
 ): Promise<Vervolgbelet | null> {
   if (vervolg === null) return 'geen toekenning';
   if (reeks.at(-1)?.bekendmaking === undefined) return 'vorig besluit nog niet bekendgemaakt';
+  if (taken.some(isStuktaak)) return 'stuk nog niet beoordeeld';
   if (vervolg.hoogstens === 0) return 'niets terug te vorderen';
   const opdracht = await opslag.laatsteBetaalopdracht(aanvraag);
   return opdracht !== undefined && isBetaald(betaalstandVan(opdracht)) ? null : 'betaling niet uitgevoerd';

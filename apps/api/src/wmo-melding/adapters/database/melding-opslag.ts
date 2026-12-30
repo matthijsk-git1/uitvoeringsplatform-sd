@@ -1,3 +1,6 @@
+import { controlesVandaag } from '../../../controle/adapters/database/controle-lezen.js';
+import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
+import type { Signaalgrensrij } from '../../../signaalgrens/domain/signaalgrens.js';
 import { type Kysely, type Selectable, sql } from 'kysely';
 import { type AuditRegel, auditrij } from '../../../audit/audittrail.js';
 import type { MeldingTabel, Schema } from '../../../database/schema.js';
@@ -6,6 +9,8 @@ import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js'
 import type { OpenKennisgeving } from '../../../kennisgeving/domain/kennisgeving.js';
 import { dagInNederland } from '../../../kalender/domain/dag-in-nederland.js';
 import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { leesOndertekening } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
+import type { Ondertekening } from '../../../ondertekening/domain/ondertekening.js';
 import type { AfgerondeZaak, AfgerondeZakenLezer } from '../../application/afgerond-bekijken.js';
 import type { OpenKennisgevingenLezer } from '../../application/teamwerkvoorraad-bekijken.js';
 import type {
@@ -18,9 +23,14 @@ import type {
 } from '../../application/poorten.js';
 import { parseStatus, type Status } from '../../domain/status.js';
 import { vorigeConsulent } from '../../domain/herverdelen.js';
+import { type WaaromBijTeam, waaromBijTeam } from '../../domain/wijkteam.js';
+import { parseWijkuitkomst } from '../../../wijk/domain/wijk.js';
 import { alsRetourtaak, alsTaaksoort, TAAKSOORTEN, type Taaksoort } from '../../domain/taak.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { besluitenBijEenAnder } from '../../../wmo-aanvraag/adapters/database/aangeboden-lezen.js';
+import { productenInPerioden, type ProductInPeriode } from '../../../wmo-aanvraag/adapters/database/producten-lezen.js';
+import { vandaagInNederland } from '../../../klok.js';
+import type { Toetsinstelling } from '../../../wmo-aanvraag/domain/conceptbeschikking.js';
 import { wieIsCliënt } from './client-lezen.js';
 import { heeftOpenTaak, nietVervallen } from './open-taak.js';
 import { toewijzingenVan } from './toewijzingen-lezen.js';
@@ -124,31 +134,62 @@ function teruggestuurd(db: Kysely<Schema>) {
 }
 
 // R-028 van wmo-aanvraag: de laatste aanbieding ging uit van een andere toets of ondertekening dan de gemeente nu heeft
-// (`isOpHuidigeInrichting`), of de hulp gaat in als het product al is gestopt (`isGestopt`). Een aanbieding zonder toets is van vóór
-// migratie 0066; daarvan is niet bekend wat er gold, en telt alleen het product.
-function opnieuwAanTeBieden(db: Kysely<Schema>) {
+// (`isOpHuidigeInrichting`), van een andere aanbieder of een ander product (`isOpHuidigAanbod`), of de hulp gaat in als het product al is
+// gestopt (`isGestopt`). Welk product geldt, hangt af van de dag waarop de hulp ingaat (`geldendOp`; R-075). Een aanbieding zonder toets is van vóór migratie 0066, en een zonder aanbieder van vóór migratie 0118. Daarvan is niet
+// bekend wat er gold, en dat deel telt dan niet mee. De toets en de ondertekening zijn die van vandaag (`controlesVandaag` en `leesOndertekening`).
+interface Inrichtingstand extends Ondertekening {
+  readonly toets: Toetsinstelling;
+  readonly producten: readonly ProductInPeriode[];
+  readonly vandaag: Kalenderdatum;
+}
+const inrichtingstand = async (db: Kysely<Schema>): Promise<Inrichtingstand> => ({
+  ...(await leesOndertekening(db, 'wmo')),
+  toets: (await controlesVandaag(db))('toets') ? 'altijd' : 'nooit',
+  producten: await productenInPerioden(db),
+  vandaag: vandaagInNederland(),
+});
+
+function opnieuwAanTeBieden(
+  db: Kysely<Schema>,
+  { toets, functie, mandaatbesluit, producten, vandaag }: Inrichtingstand,
+) {
+  // De perioden zijn al uitgerekend door het domein; de database zoekt alleen de goede erbij.
+  const product = sql<ProductInPeriode>`jsonb_to_recordset(${JSON.stringify(producten)}::jsonb)`.as<'p'>(
+    sql`p(voorziening text, aanbieder text, categorie text, code text, van date, tot_en_met date, laatste_dag date)`,
+  );
+  const ingang = sql<string>`coalesce(c.ingangsdatum, ${vandaag}::date)`;
   return db
     .selectFrom('aanvraag as a')
     .innerJoin('aanbieding as ab', 'ab.aanvraag', 'a.id')
-    .innerJoin('gemeente_instelling as i', (j) => j.onTrue())
     .innerJoin('conceptbeschikking as c', (j) =>
       j.onRef('c.aanvraag', '=', 'ab.aanvraag').onRef('c.volgnummer', '=', 'ab.volgnummer'),
     )
-    .leftJoin('voorziening_product as p', 'p.voorziening', 'a.voorziening')
-    .leftJoin('aanbieder as l', 'l.id', 'p.aanbieder')
+    .leftJoin(product, (j) =>
+      j
+        .onRef('p.voorziening', '=', 'a.voorziening')
+        .on((eb) => eb.or([eb('p.van', 'is', null), eb('p.van', '<=', ingang)]))
+        .on((eb) => eb.or([eb('p.tot_en_met', 'is', null), eb('p.tot_en_met', '>=', ingang)])),
+    )
     .select(['a.melding', 'ab.volgnummer', 'ab.aangeboden_op'])
     .where((eb) =>
       eb.or([
         eb.and([
           eb('ab.toets', 'is not', null),
           eb.or([
-            eb('ab.toets', 'is distinct from', eb.ref('i.toets')),
-            eb('ab.functie', 'is distinct from', eb.ref('i.functie')),
-            eb('ab.mandaatbesluit', 'is distinct from', eb.ref('i.mandaatbesluit')),
+            eb('ab.toets', 'is distinct from', toets),
+            eb('ab.functie', 'is distinct from', functie),
+            eb('ab.mandaatbesluit', 'is distinct from', mandaatbesluit),
+          ]),
+        ]),
+        eb.and([
+          eb('ab.aanbieder', 'is not', null),
+          eb.or([
+            eb('ab.aanbieder', 'is distinct from', eb.ref('p.aanbieder')),
+            eb('ab.categorie', 'is distinct from', eb.ref('p.categorie')),
+            eb('ab.code', 'is distinct from', eb.ref('p.code')),
           ]),
         ]),
         eb('c.ingangsdatum', '>', eb.ref('p.laatste_dag')),
-        eb('c.ingangsdatum', '>', eb.ref('l.laatste_dag')),
       ]),
     )
     .where(({ not, exists, selectFrom }) =>
@@ -225,6 +266,10 @@ export class MeldingOpslag
     this.#databases = databases;
   }
 
+  signaalgrenzen(gemeente: GemeenteId): Promise<Signaalgrensrij[]> {
+    return leesSignaalgrenzen(this.#databases.voor(gemeente));
+  }
+
   /** Zonder status wordt een melding nieuw (R-004). */
   async opslaan(
     gemeente: GemeenteId,
@@ -285,7 +330,9 @@ export class MeldingOpslag
       .where('verslag.melding', '=', id)
       .execute();
     const terug = await teruggestuurd(db).where('a.melding', '=', id).executeTakeFirst();
-    const opnieuw = await opnieuwAanTeBieden(db).where('a.melding', '=', id).executeTakeFirst();
+    const opnieuw = await opnieuwAanTeBieden(db, await inrichtingstand(db))
+      .where('a.melding', '=', id)
+      .executeTakeFirst();
     const versturen = await teVersturen(db).where('a.melding', '=', id).executeTakeFirst();
     const taken = await db
       .selectFrom('taak')
@@ -349,7 +396,7 @@ export class MeldingOpslag
       .select('melding.zaaknummer')
       .where('melding.toegewezen_aan', '=', consulentId)
       .execute();
-    const opnieuw = await opnieuwAanTeBieden(db)
+    const opnieuw = await opnieuwAanTeBieden(db, await inrichtingstand(db))
       .innerJoin('melding', 'melding.id', 'a.melding')
       .select('melding.zaaknummer')
       .where('melding.toegewezen_aan', '=', consulentId)
@@ -477,10 +524,39 @@ export class MeldingOpslag
   }
 
   /** De meldingen die bij een van deze teams liggen, in de database van de eigen gemeente (ADR-0020). */
-  async bijTeams(gemeente: GemeenteId, teams: readonly string[]): Promise<MeldingRecord[]> {
+  async bijTeams(
+    gemeente: GemeenteId,
+    teams: readonly string[],
+  ): Promise<(MeldingRecord & { readonly waaromBijTeam: WaaromBijTeam | null })[]> {
     if (teams.length === 0) return [];
     const db = this.#databases.voor(gemeente);
-    return metBesluit(db, await meldingen(db).where('melding.team', 'in', teams).execute());
+    const rijen = await meldingen(db)
+      // Een teamleider bracht haar ooit naar een ander team (R-010): dan zegt de wijk niet meer waarom ze hier ligt (R-082).
+      .select((eb) =>
+        eb
+          .exists(
+            eb
+              .selectFrom('toewijzing')
+              .select('toewijzing.id')
+              .whereRef('toewijzing.melding', '=', 'melding.id')
+              .where('toewijzing.soort', '=', 'ander team'),
+          )
+          .as('verplaatst'),
+      )
+      .where('melding.team', 'in', teams)
+      .execute();
+    const records = await metBesluit(db, rijen);
+    return records.map((record, i) => {
+      const { wijkuitkomst = null, wijkteam = null, verplaatst } = rijen[i] ?? {};
+      return {
+        ...record,
+        waaromBijTeam: waaromBijTeam({
+          wijkuitkomst: wijkuitkomst === null ? null : parseWijkuitkomst(wijkuitkomst),
+          doorWijk: wijkteam !== null,
+          verplaatst: Boolean(verplaatst),
+        }),
+      };
+    });
   }
 
   /** Van een poging leest de app-rol alleen bericht en uitkomst (migratie 0074; R-021, AUD-045). */

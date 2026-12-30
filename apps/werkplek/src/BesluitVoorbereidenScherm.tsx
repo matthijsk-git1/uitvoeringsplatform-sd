@@ -36,7 +36,7 @@ import { EerstNodig, type Punt } from './EerstNodig';
 import { Opslagbalk, Schrijfindeling, Veldenrij } from './Schrijfscherm';
 import { AanvraagIntrekken, Intrekkingsbrief } from './AanvraagIntrekken';
 import { intrekwegInWoorden } from './Intrekformulier';
-import { Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
+import { Aanbodregels, Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
 import { BesluitVersturen } from './BesluitVersturen';
 import { datum, datumOfOnbekend, pogingZonderUitkomst, tijdstip } from './opmaak';
 import { Uitkomstplek } from './Uitkomstplek';
@@ -105,6 +105,8 @@ const CONCEPTFOUTEN: Record<string, string> = {
   'eenheid staat niet in de lijst': 'Kies een eenheid uit de lijst.',
   'frequentie staat niet in de lijst': 'Kies een frequentie uit de lijst.',
   'product beëindigd': 'De ingangsdatum ligt na de laatste dag van het product. Kies een eerdere ingangsdatum.',
+  'product nog niet ingegaan':
+    'De ingangsdatum ligt vóór de eerste dag waarop dit product kan ingaan. Kies een latere ingangsdatum.',
 };
 
 /** Bij welk veld een fout over een datum hoort: daar staat de uitleg ook, en daar gaat de focus heen. */
@@ -112,6 +114,7 @@ const DATUMVELDEN: Readonly<Record<string, 'ingangsdatum' | 'einddatum'>> = {
   'ingangsdatum is geen datum': 'ingangsdatum',
   'ingangsdatum voor 2015': 'ingangsdatum',
   'product beëindigd': 'ingangsdatum',
+  'product nog niet ingegaan': 'ingangsdatum',
   'einddatum is geen datum': 'einddatum',
   'einddatum voor 2015': 'einddatum',
   'einddatum voor de ingangsdatum': 'einddatum',
@@ -138,6 +141,8 @@ function conceptfout(
       return 'Het concept is intussen veranderd. Vernieuw de pagina om de laatste versie te zien; daarna kun je aanbieden.';
     if (u.reden === 'verslag veranderd')
       return `Er is een nieuwe versie van het verslag. ${niet} Vernieuw de pagina, lees het verslag en controleer het concept; daarna kun je aanbieden.`;
+    if (u.reden === 'aanbod veranderd')
+      return `De gemeente wijzigde intussen de aanbieder of het product van deze voorziening. ${niet} Vernieuw de pagina om te zien wie de hulp nu levert; daarna kun je aanbieden.`;
     return niet;
   }
   if (u.status === 422) {
@@ -444,9 +449,11 @@ function watEerstMoet(b: BeschikkingMetAanvraag, ga: (veld: string) => void): Pu
       naam: 'aanbieding vervallen',
       tekst: product
         ? `De gemeente legde na het aanbieden een laatste dag vast voor dit product: ${datumOfOnbekend(b.laatsteDag)}. De ingangsdatum ligt daarna. Pas de ingangsdatum aan, sla het concept op en bied het opnieuw aan. Kan dat niet, neem dan contact op met beheer.`
-        : b.vervallenDoor === 'inrichting veranderd'
-          ? 'Na het aanbieden wijzigde de gemeente de toets of wie het besluit ondertekent. Controleer het concept en bied het opnieuw aan.'
-          : 'Na het aanbieden is een nieuwe versie van het verslag verstrekt. Lees het verslag, controleer het concept en bied het opnieuw aan.',
+        : b.vervallenDoor === 'aanbod veranderd'
+          ? `Na het aanbieden wijzigde de gemeente de aanbieder of het product van deze voorziening. ${b.aanbod ? `De hulp komt nu van ${b.aanbod.naam}. ` : ''}Controleer het concept en bied het opnieuw aan.`
+          : b.vervallenDoor === 'inrichting veranderd'
+            ? 'Na het aanbieden wijzigde de gemeente de toets of wie het besluit ondertekent. Controleer het concept en bied het opnieuw aan.'
+            : 'Na het aanbieden is een nieuwe versie van het verslag verstrekt. Lees het verslag, controleer het concept en bied het opnieuw aan.',
       ...(product ? { actie: naar(INGANGSDATUM_VELD, 'Naar de ingangsdatum') } : {}),
     });
   }
@@ -460,6 +467,15 @@ function watEerstMoet(b: BeschikkingMetAanvraag, ga: (veld: string) => void): Pu
     });
   }
   return punten;
+}
+
+/** Vanaf en tot wanneer het product kan ingaan, als de gemeente daar een dag voor vastlegde (R-028; R-075 van wmo-melding). */
+function ingangsdatumuitleg({ eersteDag, laatsteDag }: Pick<BeschikkingMetAanvraag, 'eersteDag' | 'laatsteDag'>) {
+  const delen = [
+    eersteDag && `Op zijn vroegst ${datum(eersteDag)}. Dat is de eerste dag van dit product in deze gemeente.`,
+    laatsteDag && `Uiterlijk ${datum(laatsteDag)}. Dat is de laatste dag van dit product in deze gemeente.`,
+  ].filter(Boolean);
+  return delen.length === 0 ? undefined : delen.join(' ');
 }
 
 function Voorbereiden({
@@ -558,6 +574,7 @@ function Voorbereiden({
     const uitkomst = await biedAan(melding, {
       versie: b.concept.versie,
       verslagversie: b.vast.verslag?.versie ?? null,
+      aanbod: b.aanbod,
     });
     if ('gelukt' in uitkomst) {
       onVeranderd(uitkomst.gelukt);
@@ -606,6 +623,7 @@ function Voorbereiden({
         <dl className="uitvoeringsplatform-gegevens">
           <dt>Voorziening</dt>
           <dd>{b.aanvraag.voorziening.naam}</dd>
+          {!ingetrokken && <Aanbodregels aanbod={b.aanbod} />}
           <dt>Aanvraagdatum</dt>
           <dd>{datum(b.aanvraag.aanvraagdatum)}</dd>
           <dt>Binnengekomen</dt>
@@ -672,11 +690,7 @@ function Voorbereiden({
               <Veld
                 id={INGANGSDATUM_VELD}
                 label="Ingangsdatum"
-                {...(b.laatsteDag === null
-                  ? {}
-                  : {
-                      uitleg: `Uiterlijk ${datum(b.laatsteDag)}. Dat is de laatste dag van dit product in deze gemeente.`,
-                    })}
+                uitleg={ingangsdatumuitleg(b)}
                 fout={datumfout?.veld === 'ingangsdatum' ? datumfout.tekst : undefined}
               >
                 {(koppeling) => (

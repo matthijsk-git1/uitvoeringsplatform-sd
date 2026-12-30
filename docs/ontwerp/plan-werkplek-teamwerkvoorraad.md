@@ -64,7 +64,7 @@ Twaalf van de dertien gaan naar de browser.
 | --- | --- |
 | De acht scenario's die de lijst bekijken (eigen team, ander team, lid van een ander team, volgorde, signaal, audit, zonder team, andere gemeente) | `teamwerkvoorraad` |
 | Een teamleider blijft een melding zien nadat de toegewezen consulent het team heeft verlaten | `teamwerkvoorraad` |
-| In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent | `teamwerkvoorraad` |
+| In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent (vervangen op 2026-12-29, R-082) | `teamwerkvoorraad` |
 | Een teamleider van een andere gemeente kan een melding niet bekijken; een teamleider kan een melding van het eigen team niet inzien | `bekijkMelding`, via het adres van de zaak (besloten, keuze 6) |
 | Een teamleider kan een melding niet oppakken | **blijft alleen via de API** |
 

@@ -85,7 +85,8 @@ export function BijstandEerstNodig({ zaak }: { zaak: Bijstandszaak }) {
       sleutel: 'vervolg',
       soort: 'aandacht',
       naam: 'wijziging na het besluit',
-      tekst: 'De eigen bijdrage of de toevoeging veranderde na het besluit, of een later besluit moet nog op de post.',
+      tekst:
+        'De eigen bijdrage of de toevoeging veranderde na het besluit, er kwam een stuk binnen, of een later besluit moet nog op de post.',
       actie: <Link href={`${bijstandsaanvraagscherm(zaak.id)}/vervolg`}>Naar de wijziging</Link>,
     });
   }

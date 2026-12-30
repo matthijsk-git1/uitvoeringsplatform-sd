@@ -1,15 +1,18 @@
+import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { Betalingopslag } from './betalingopslag.js';
+import type { Vernietigingslijstopslag } from './vernietigingslijstopslag.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Herverdeelreden } from '../../herverdeling/domain/reden.js';
 import type { OpenKennisgeving } from '../../kennisgeving/domain/kennisgeving.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Aanvulverzoek, OntvangenStuk } from '../domain/aanvulling.js';
-import type { Bekendmaking } from '../domain/bekendmaking.js';
+import type { Bekendmaking, BekendmakingVoorDeConsulent } from '../domain/bekendmaking.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Inkomenscategorie } from '../domain/bewaring.js';
 import type { Bijstandsberekening, OpgegevenBedrag } from '../domain/bijstandsberekening.js';
 import type { Centen } from '../domain/centen.js';
+import type { Inkomensdocumentsoort } from '../domain/document.js';
 import type { Draagkrachtperiode, VastgesteldePeriode } from '../domain/draagkrachtperiode.js';
 import type { Besluitkern, Besluitkeuzes, Ondertekening, VastgesteldBesluit } from '../domain/inkomensbesluit.js';
 import type { Inkomensfeit, VastgelegdFeit } from '../domain/inkomensfeit.js';
@@ -108,6 +111,13 @@ export interface NieuweBekendmaking extends Bekendmaking {
   readonly volgnummer: number;
 }
 
+/** Een andere dag van verzending in de plaats van de vorige (V-I33). */
+export interface NieuweVerzendverbetering extends NieuweBekendmaking {
+  /** 1 bij de eerste verbetering. */
+  readonly nummer: number;
+  readonly reden: string;
+}
+
 /** Wat een vastgesteld besluit met de draagkracht van de inwoner doet (R-065): alles samen, in de transactie van het besluit. */
 export interface NieuwDraagkrachtverbruik {
   readonly persoon: string;
@@ -128,7 +138,7 @@ export interface BesluitInDeReeks {
   readonly volgnummer: number;
   readonly besluit: VastgesteldBesluit;
   /** Undefined zolang het nog verstuurd moet worden. */
-  readonly bekendmaking: Bekendmaking | undefined;
+  readonly bekendmaking: BekendmakingVoorDeConsulent | undefined;
 }
 
 export interface Besluitstukken {
@@ -142,7 +152,7 @@ export interface Besluitstukken {
   readonly terugsturing: (Inkomensterugsturing & { readonly tijdstip: string }) | undefined;
   readonly besluit: VastgesteldBesluit | undefined;
   /** Hoe en wanneer het besluit is bekendgemaakt; undefined zolang het nog verstuurd moet worden. */
-  readonly bekendmaking: Bekendmaking | undefined;
+  readonly bekendmaking: BekendmakingVoorDeConsulent | undefined;
   /** Wie beoordeelde, rekende, een feit vastlegde, een versie opsloeg of aanbood. */
   readonly voorbereiders: readonly string[];
 }
@@ -158,6 +168,21 @@ export interface Afhandeling {
   readonly toelichting: string;
   /** ISO-tijdstip. */
   readonly tijdstip: string;
+}
+
+/** Een stuk is beoordeeld: het gaf een nieuw feit, of de consulent zegt in vrije tekst waarom niet. Precies een van de twee. */
+export type Stukafhandeling =
+  { readonly toelichting: string; readonly feit: null } | { readonly toelichting: null; readonly feit: number };
+
+/** Een stuk dat na het eerste besluit binnenkwam (V-I34). */
+export interface NakomendStuk {
+  readonly id: string;
+  readonly soort: Inkomensdocumentsoort;
+  readonly herkomst: Inkomensdocument['herkomst'];
+  /** ISO-tijdstip. */
+  readonly toegevoegdOp: string;
+  /** Null zolang de consulent er nog naar moet kijken. */
+  readonly afgehandeld: (Stukafhandeling & { readonly tijdstip: string }) | null;
 }
 
 /** Het dossier gaat dicht, met wat er dan ligt: het laatste feit en de laatste betaalopdracht. Zijn die er later niet meer de laatste, dan is het weer open. */
@@ -186,7 +211,7 @@ export interface ConsulentVanEenTeam {
   readonly naam: string | null;
 }
 
-export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag {
+export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag, Vernietigingslijstopslag {
   /**
    * De lock op het team, dezelfde als die van het beheer: een lidmaatschap eindigt niet terwijl iemand toewijst (ADR-0033; R-023, BH8). Altijd
    * vóór de lock op een aanvraag.
@@ -239,6 +264,8 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag {
   voegDraagkrachtverbruikToe(verbruik: Vastgelegd & NieuwDraagkrachtverbruik): Promise<void>;
   /** Namens wie de gemeente over bijstand besluit. */
   ondertekening(): Promise<Ondertekening>;
+  /** Wat de gemeente over haar signaalgrenzen vastlegde (R-077 van wmo-melding), voor de termijnstatus. */
+  signaalgrenzen(): Promise<Signaalgrensrij[]>;
   besluitstukken(aanvraag: string, volgnummer: number): Promise<Besluitstukken>;
   voegBesluitconceptToe(concept: Vastgelegd & Besluitconcept): Promise<void>;
   /** Hoort bij een versie die er al staat. */
@@ -260,6 +287,7 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag {
   voegInkomensbesluitToe(besluit: Vastgelegd & NieuwInkomensbesluit): Promise<void>;
   /** Hoogstens één keer per besluit. */
   voegBekendmakingToe(bekendmaking: Vastgelegd & NieuweBekendmaking): Promise<void>;
+  voegVerzendverbeteringToe(verbetering: Vastgelegd & NieuweVerzendverbetering): Promise<void>;
   voegInkomensterugsturingToe(terugsturing: Vastgelegd & Inkomensterugsturing): Promise<void>;
   /** Hoogstens één keer per aanvraag. */
   voegAanvulverzoekToe(aanvraag: string, actor: string, verzoek: Aanvulverzoek): Promise<void>;
@@ -269,6 +297,11 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag {
   parameters(): Promise<readonly Parameterrij[]>;
   /** Op volgorde van toevoegen. */
   documenten(aanvraag: string): Promise<readonly Inkomensdocument[]>;
+  voegDocumentToe(document: Inkomensdocument): Promise<void>;
+  /** De stukken van na het eerste besluit, op volgorde van toevoegen; leeg zonder besluit. */
+  nakomendeStukken(aanvraag: string): Promise<readonly NakomendStuk[]>;
+  /** Hoogstens één keer per stuk. */
+  voegStukafhandelingToe(vastgelegd: Vastgelegd, stuk: string, afhandeling: Stukafhandeling): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 

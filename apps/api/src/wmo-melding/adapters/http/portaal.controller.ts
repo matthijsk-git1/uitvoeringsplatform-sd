@@ -57,8 +57,6 @@ import { GeenInwoner } from '../../../personen/application/inwoner.js';
 import { InzendingAlOntvangen } from '../../../inzending/inzending.js';
 import { MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { type Gereageerd, VerslagReageren } from '../../application/verslag-reageren.js';
-import { RaadplegingenBekijken } from '../../application/raadplegingen-bekijken.js';
-import type { Raadpleging } from '../../domain/raadpleging.js';
 import { alsBijlage, type DownloadAntwoord } from '../../../documentinhoud/adapters/http/bijlage.js';
 import { bsnInvoer } from './bsn-invoer.js';
 import { alsHttpFout } from './werkvoorraad.controller.js';
@@ -167,7 +165,6 @@ export class PortaalController {
     @Inject(DocumentenVoorDeInwoner) private readonly documenten: DocumentenVoorDeInwoner,
     @Inject(PersoonlijkPlanIndienen) private readonly plan: PersoonlijkPlanIndienen,
     @Inject(Berichten) private readonly berichten: Berichten,
-    @Inject(RaadplegingenBekijken) private readonly raadplegingen: RaadplegingenBekijken,
     @Inject(Bewaringlezer) private readonly bewaring: Bewaringlezer,
   ) {}
 
@@ -379,21 +376,6 @@ export class PortaalController {
       );
     } catch (fout) {
       throw alsHttpFout(fout);
-    }
-  }
-
-  /**
-   * Wie zag mijn gegevens (R-024, ADR-0036): de raadplegingen van de eigen gegevens, per dag samengevat, zonder naam,
-   * ID, team of tijdstip; één auditregel per opvraging.
-   */
-  @Get('raadplegingen')
-  @Rollen('inwoner')
-  async eigenRaadplegingen(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Raadpleging[]> {
-    try {
-      return await this.raadplegingen.bekijk(alsInwoner(gebruiker));
-    } catch (fout) {
-      if (fout instanceof GeenInwoner) throw new ForbiddenException();
-      throw fout;
     }
   }
 

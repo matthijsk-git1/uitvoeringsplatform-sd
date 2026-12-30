@@ -19,6 +19,7 @@ import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { BijstandAanvullen } from '../../application/bijstand-aanvullen.js';
 import { BijstandBehandelen } from '../../application/bijstand-behandelen.js';
 import { BijstandBeoordelen } from '../../application/bijstand-beoordelen.js';
+import { BetalenHervatten } from '../../application/betalen-hervatten.js';
 import { BijstandBetalen } from '../../application/bijstand-betalen.js';
 import { BijstandBerekenen } from '../../application/bijstand-berekenen.js';
 import { Bijstandsbesluiten } from '../../application/bijstandsbesluiten.js';
@@ -37,7 +38,14 @@ import { RekeningnummerWijzigen } from '../../application/rekeningnummer-wijzige
 import { InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { centen } from '../../domain/centen.js';
+import { AANVULSTUKKEN, STUKKEN_NA_BESLUIT } from '../../domain/document.js';
+import { TOEVOEGINGSOORTEN } from '../../domain/raadsbesluit.js';
+import { LEEFVORMEN } from '../../domain/route.js';
+import { StukNaBesluitToevoegen } from '../../application/stuk-na-besluit-toevoegen.js';
+import { InkomenBetaalstopController } from './inkomen-betaalstop.controller.js';
 import { InkomenBetalingenController } from './inkomen-betalingen.controller.js';
+import { InkomensVernietigingslijst } from '../../application/vernietigingslijst.js';
+import { InkomenVernietigingController } from './inkomen-vernietiging.controller.js';
 import { InkomenWerkplekController } from './inkomen-werkplek.controller.js';
 
 // De routes van Inkomen in de werkplek over HTTP (R-072 van inkomen), met de echte guards en tokencontrole en de opslag in het geheugen. De negatieve
@@ -48,21 +56,36 @@ const NU = '2027-02-22T10:00:00.000Z';
 const LATER = { volgnummer: 2, versie: 0, feit: 5, bedrag: null, motivering: 'Synthetisch', aanbieden: true };
 
 let opslag = new GeheugenInkomenswerk();
-const transacties: Inkomenswerktransacties = { binnen: (gemeente, werk) => opslag.binnen(gemeente, werk) };
+/** Elke gemeente heeft een eigen database (ADR-0003); een betaalstop en een betaling dragen daarom zelf geen gemeente. */
+let vanHeuvelstad = new GeheugenInkomenswerk();
+const transacties: Inkomenswerktransacties = {
+  binnen: (gemeente, werk) => (gemeente === 'heuvelstad' ? vanHeuvelstad : opslag).binnen(gemeente, werk),
+};
 const inhoud = new GeheugenInhoudsopslag();
 
 @Module({
-  controllers: [InkomenWerkplekController, InkomenBetalingenController],
+  controllers: [
+    InkomenWerkplekController,
+    InkomenBetalingenController,
+    InkomenBetaalstopController,
+    InkomenVernietigingController,
+  ],
   providers: [
     { provide: BijstandBehandelen, useValue: new BijstandBehandelen(transacties, inhoud, () => NU) },
     { provide: InkomenswerkVerdelen, useValue: new InkomenswerkVerdelen(transacties, () => NU) },
     { provide: BijstandBeoordelen, useValue: new BijstandBeoordelen(transacties, () => NU) },
     { provide: BijstandAanvullen, useValue: new BijstandAanvullen(transacties, () => NU, randomUUID) },
+    { provide: BetalenHervatten, useValue: new BetalenHervatten(transacties, () => NU) },
     { provide: BijstandBetalen, useValue: new BijstandBetalen(transacties, () => NU) },
     { provide: BijstandBerekenen, useValue: new BijstandBerekenen(transacties, () => NU) },
     { provide: BijstandsbesluitVoorbereiden, useValue: new BijstandsbesluitVoorbereiden(transacties, () => NU) },
     { provide: BijstandVervolgen, useValue: new BijstandVervolgen(transacties, () => NU) },
+    {
+      provide: StukNaBesluitToevoegen,
+      useValue: new StukNaBesluitToevoegen(transacties, inhoud, () => NU, randomUUID),
+    },
     { provide: InkomensdossierSluiten, useValue: new InkomensdossierSluiten(transacties, () => NU) },
+    { provide: InkomensVernietigingslijst, useValue: new InkomensVernietigingslijst(transacties, () => NU) },
     { provide: VervolgbesluitVoorbereiden, useValue: new VervolgbesluitVoorbereiden(transacties, () => NU) },
     { provide: RekeningnummerWijzigen, useValue: new RekeningnummerWijzigen(transacties, () => NU, randomUUID) },
     {
@@ -98,6 +121,7 @@ afterAll(async () => {
 });
 beforeEach(() => {
   opslag = new GeheugenInkomenswerk();
+  vanHeuvelstad = new GeheugenInkomenswerk();
   opslag.aanvragen = [{ gemeente: 'vlietdorp', aanvraag: bijstandsaanvraag('IA-1') }];
   opslag.teams = [
     { gemeente: 'vlietdorp', id: 'inkomen', naam: 'Team Inkomen', leiders: ['u-tessa'], consulenten: ['u-ivo'] },
@@ -122,6 +146,117 @@ async function vraag(pad: string, bearer: string | undefined, body?: unknown, me
   const json = antwoord.headers.get('content-type')?.includes('json') === true;
   return { status: antwoord.status, body: json ? (JSON.parse(tekst) as unknown) : tekst, kop: antwoord.headers };
 }
+
+const ANTWOORD = { antwoord: null };
+const RUST_OP = { beoordeling: 0, berekening: null, feit: 0 };
+const FEIT = { gezien: 0, bekendOp: '2027-02-22', vervangt: null };
+const RAADSBESLUIT = { datum: '2027-02-01', kenmerk: 'x', soort: TOEVOEGINGSOORTEN[0], verlaging: false };
+const DAG = { dag: '2027-02-22' };
+/** Elke route op één aanvraag, betaling of dossier, met een body die de vorm haalt; `?` is het nummer. */
+const OP_NUMMER: [string, string, unknown?][] = [
+  ['GET', '/aanvragen/?'],
+  ['GET', '/aanvragen/?/documenten/ID-1'],
+  ['POST', '/aanvragen/?/documenten', { soort: STUKKEN_NA_BESLUIT[0], inhoud: 'JVBERi0=' }],
+  ['POST', '/aanvragen/?/oppakken', {}],
+  ['POST', '/aanvragen/?/toewijzen', { van: null, naar: 'u-ivo' }],
+  ['GET', '/aanvragen/?/beoordeling'],
+  [
+    'PUT',
+    '/aanvragen/?/beoordeling',
+    { versie: 0, kosten: ANTWOORD, noodzaak: ANTWOORD, omstandigheden: ANTWOORD, uitzondering: ANTWOORD },
+  ],
+  [
+    'POST',
+    '/aanvragen/?/feiten',
+    { ...FEIT, geldtVanaf: '2027-01-01', waarde: { soort: 'leefvorm', leefvorm: LEEFVORMEN[0] } },
+  ],
+  [
+    'POST',
+    '/aanvragen/?/raadsbesluit',
+    { ...FEIT, eigenBijdrage: 100, besluit: { ...RAADSBESLUIT, ontvangenDoorAdvocaat: null } },
+  ],
+  ['POST', '/aanvragen/?/melding', { gemeldOp: '2027-02-01', reden: 'x' }],
+  ['POST', '/aanvragen/?/aanvulling', { stukken: [AANVULSTUKKEN[0]], uiterlijk: '2027-03-08' }],
+  ['POST', '/aanvragen/?/ontvangst', { soort: AANVULSTUKKEN[0], ontvangenOp: '2027-02-22' }],
+  ['GET', '/aanvragen/?/berekening'],
+  ['POST', '/aanvragen/?/proefberekening', {}],
+  ['POST', '/aanvragen/?/berekening', { gezien: 0, bijstand: 0 }],
+  ['GET', '/aanvragen/?/besluit'],
+  ['PUT', '/aanvragen/?/besluit', { versie: 0, rustOp: RUST_OP, aanbieden: false }],
+  ['POST', '/aanvragen/?/besluit/verzending', DAG],
+  ['POST', '/aanvragen/?/besluit/verzending/verbeteren', { ...DAG, reden: 'x' }],
+  ['GET', '/aanvragen/?/vervolg'],
+  [
+    'POST',
+    '/aanvragen/?/vervolg/feiten',
+    { ...FEIT, nieuw: { soort: 'besluit van de Raad', eigenBijdrage: 100, besluit: RAADSBESLUIT } },
+  ],
+  ['POST', '/aanvragen/?/vervolg/afhandeling', { feit: 1, toelichting: 'x' }],
+  ['POST', '/aanvragen/?/vervolg/stukken/ID-1/afhandeling', { toelichting: 'x' }],
+  ['GET', '/aanvragen/?/vervolgbesluit'],
+  ['PUT', '/aanvragen/?/vervolgbesluit', LATER],
+  ['POST', '/aanvragen/?/vervolgbesluit/verzending', { volgnummer: 2, ...DAG }],
+  ['POST', '/aanvragen/?/vervolgbesluit/verzending/verbeteren', { volgnummer: 2, ...DAG, reden: 'x' }],
+  ['GET', '/aanvragen/?/dossier'],
+  ['POST', '/aanvragen/?/sluiting', {}],
+  ['GET', '/aanvragen/?/betaling'],
+  ['POST', '/aanvragen/?/rekeningnummer', { gezien: 1, rekeningnummer: 'NL91ABNA0417164300' }],
+  ['POST', '/aanvragen/?/vervangende-betaling', { gezien: 1, rekeningnummer: 'NL91ABNA0417164300' }],
+  ['GET', '/besluiten/?'],
+  ['GET', '/besluiten/?/documenten/ID-1'],
+  ['POST', '/besluiten/?/vaststellen', { volgnummer: 1, versie: 1 }],
+  ['POST', '/besluiten/?/terugsturen', { volgnummer: 1, versie: 1, reden: 'x' }],
+  ['POST', '/vernietigingslijst/?/akkoord', {}],
+  ['POST', '/vernietigingslijst/?/uitzonderen', { reden: 'x', einddatum: '2028-01-01' }],
+  ['GET', '/gesloten-dossiers/?'],
+];
+const LIJSTEN: [string, string][] = [
+  ['/werkvoorraad', 'inkomensconsulent'],
+  ['/teams', 'inkomensteamleider'],
+  ['/besluiten', 'inkomensbesluitvormer'],
+  ['/betalingen', 'uitkeringsadministrateur'],
+  ['/betalingen/aansluiting', 'uitkeringsadministrateur'],
+  ['/vernietigingslijst', 'inkomensteamleider'],
+  ['/vernietigingslijst/uitgezonderd', 'inkomensteamleider'],
+];
+
+describe('wie er niet bij mag: elke route op een nummer (V-I14)', () => {
+  it.each(OP_NUMMER)('%s %s: precies het antwoord van een nummer dat niet bestaat', async (methode, pad, body) => {
+    await vraag('/aanvragen/IA-1/toewijzen', await tessa(), { van: null, naar: 'u-ivo' });
+    const vanaf = opslag.audit.length;
+    for (const [sub, rollen, realm] of [
+      ['u-fatima', ['consulent', 'teamleider', 'besluitvormer'], 'vlietdorp'],
+      ['u-ander', ['inkomensconsulent', 'inkomensteamleider'], 'vlietdorp'],
+      // Dezelfde mensen met een token van een andere gemeente.
+      ['u-ivo', ['inkomensconsulent'], 'heuvelstad'],
+      ['u-tessa', ['inkomensteamleider'], 'heuvelstad'],
+      ['u-ines', ['inkomensbesluitvormer'], 'heuvelstad'],
+    ] as const) {
+      const wie = await token(sub, [...rollen], realm);
+      const [bestaat, bestaatNiet] = [
+        await vraag(pad.replace('?', 'IA-1'), wie, body, methode),
+        await vraag(pad.replace('?', 'IA-9'), wie, body, methode),
+      ];
+      expect([sub, realm, bestaat.status]).toEqual([sub, realm, 404]);
+      expect(bestaat.body).toEqual(bestaatNiet.body);
+    }
+    expect(opslag.audit.slice(vanaf).every((a) => a.regel.handeling.endsWith('geweigerd'))).toBe(true);
+    expect(opslag.audit.every((a) => a.gemeente === 'vlietdorp')).toBe(true);
+    expect(vanHeuvelstad.audit.every((a) => a.gemeente === 'heuvelstad')).toBe(true);
+    expect(opslag.toewijzingen).toHaveLength(1);
+  });
+
+  it.each(LIJSTEN)('GET %s in een andere gemeente: niets van Vlietdorp', async (pad, rol) => {
+    await vraag('/aanvragen/IA-1/toewijzen', await tessa(), { van: null, naar: 'u-ivo' });
+    const vanaf = opslag.audit.length;
+    for (const sub of ['u-ivo', 'u-tessa']) {
+      const antwoord = await vraag(pad, await token(sub, [rol], 'heuvelstad'));
+      expect(antwoord.status).toBe(200);
+      expect(JSON.stringify(antwoord.body)).not.toMatch(/IA-1|inkomen/);
+    }
+    expect(opslag.audit).toHaveLength(vanaf);
+  });
+});
 
 describe('bijzondere bijstand in de werkplek, over HTTP', () => {
   it('toewijzen, de lijsten, openen en oppakken', async () => {
@@ -433,6 +568,41 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
     expect((await vraag(`/gesloten-dossiers/${zaaknummer}`, await token('u-wim', ['consulent']))).status).toBe(404);
   });
 
+  it('R-073: de vernietigingslijst en een oordeel; een verzoek dat niet klopt geeft 400, zonder de waarde', async () => {
+    const pad = '/vernietigingslijst';
+    expect(await vraag(pad, await tessa())).toMatchObject({ status: 200, body: [] });
+    expect(await vraag(`${pad}/uitgezonderd`, await tessa())).toMatchObject({ status: 200, body: [] });
+    for (const lijst of [pad, `${pad}/uitgezonderd`]) {
+      expect((await vraag(lijst, undefined)).status).toBe(401);
+      for (const rollen of [['teamleider'], ['inkomensconsulent'], ['uitkeringsadministrateur']]) {
+        expect((await vraag(lijst, await token('u-tessa', rollen))).status).toBe(403);
+      }
+    }
+    const uitzondering = { reden: 'Synthetisch', einddatum: '2027-12-31' };
+    for (const [oordeel, body] of [
+      ['akkoord', { geenBezwaar: true }],
+      ['uitzonderen', uitzondering],
+    ] as const) {
+      expect(await vraag(`${pad}/IA-1/${oordeel}`, await tessa(), body)).toMatchObject({
+        status: 409,
+        body: { reden: 'niet op de lijst' },
+      });
+      for (const bearer of [await ivo(), await token('u-tessa', ['teamleider'])]) {
+        expect((await vraag(`${pad}/IA-1/${oordeel}`, bearer, body)).status).toBe(404);
+      }
+      const fout = await vraag(`${pad}/IA-1/${oordeel}`, await tessa(), { ...body, opmerking: 'Belde' });
+      expect(fout.status).toBe(400);
+      expect(JSON.stringify(fout.body)).not.toContain('Belde');
+    }
+    expect(await vraag(`${pad}/IA-1/uitzonderen`, await tessa(), { ...uitzondering, vervangt: 1 })).toMatchObject({
+      status: 409,
+      body: { reden: 'uitzondering geldt niet meer' },
+    });
+    expect((await vraag(`${pad}/IA-1/uitzonderen`, await tessa(), { ...uitzondering, vervangt: 0 })).status).toBe(400);
+    const geenDag = { ...uitzondering, einddatum: '2027-02-30' };
+    expect((await vraag(`${pad}/IA-1/uitzonderen`, await tessa(), geenDag)).status).toBe(400);
+  });
+
   it.each([
     ['/proefberekening', 'POST', { andereKosten: [{ bedrag: 1448.05, herkomst: 'nota' }] }],
     ['/berekening', 'POST', { bijstand: 19_600 }],
@@ -448,6 +618,8 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
     ['/vervolg/feiten', 'POST', { nieuw: { soort: 'teruggave', bedrag: 1448.05, stuk: 'Belde' } }],
     ['/vervolg/feiten', 'POST', { nieuw: { soort: 'inkomen', bedrag: 19_600 } }],
     ['/vervolg/afhandeling', 'POST', { feit: 0, toelichting: 'Belde' }],
+    ['/vervolg/stukken/ID-1/afhandeling', 'POST', { feit: 5, toelichting: 'Belde' }],
+    ['/documenten', 'POST', { soort: 'bewijs van inkomen', inhoud: 'Belde' }],
     ['/vervolgbesluit', 'PUT', { ...LATER, volgnummer: 1 }],
     ['/vervolgbesluit', 'PUT', { ...LATER, bedrag: 1448.05 }],
     ['/vervolgbesluit', 'PUT', { ...LATER, hoogstens: 22_800 }],
@@ -482,6 +654,10 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       expect((await vraag('/aanvragen/IA-1/vervolg', bearer)).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/vervolg/feiten', bearer, { ...vast, nieuw })).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/vervolg/afhandeling', bearer, klaar)).status).toBe(404);
+      const stuk = '/aanvragen/IA-1/vervolg/stukken/ID-1/afhandeling';
+      expect((await vraag(stuk, bearer, { toelichting: 'Belde' })).status).toBe(404);
+      const post = { soort: 'bewijs van teruggave', inhoud: Buffer.from('%PDF-1.7').toString('base64') };
+      expect((await vraag('/aanvragen/IA-1/documenten', bearer, post)).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/vervolgbesluit', bearer)).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/dossier', bearer)).status).toBe(404);
       expect((await vraag('/aanvragen/IA-1/sluiting', bearer, {})).status).toBe(404);
@@ -544,6 +720,14 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       expect((await vraag(`/betalingen/aansluiting?${query}`, udo)).status).toBe(400);
     }
     expect((await vraag('/betalingen/aansluiting', await token('u-ivo', ['inkomensconsulent']))).status).toBe(403);
+    const elders = await token('u-udo', ['uitkeringsadministrateur'], 'heuvelstad');
+    for (const [wat, body] of [
+      ['vrijgeven', { rekening: 1 }],
+      ['opnieuw-aanbieden', { poging: 1 }],
+      ['buiten-het-systeem-betaald', { betaaldOp: '2027-02-22', toelichting: 'Synthetisch' }],
+    ] as const) {
+      expect((await vraag(`/betalingen/${kenmerk}/${wat}`, elders, body)).status, `${wat} in Heuvelstad`).toBe(404);
+    }
     const geefVrij = async (bearer: string, body: unknown) => vraag(`/betalingen/${kenmerk}/vrijgeven`, bearer, body);
     for (const body of [{}, { rekening: 0 }, { rekening: 1, bedrag: 19_600 }]) {
       expect((await geefVrij(udo, body)).status).toBe(400);
@@ -577,6 +761,90 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
     });
     expect(await buitenom(gedaan)).toMatchObject({ status: 200, body: { stand: 'buiten het systeem betaald' } });
     expect((await vraag('/betalingen', udo)).body).toEqual({ staatStil: false, betalingen: [] });
+  });
+
+  describe('R-069: de betaalstop na een herstel', () => {
+    const [zonderBesluit, gevonden] = ['a'.repeat(32), 'b'.repeat(32)];
+    const udo = (realm?: string) => token('u-udo', ['uitkeringsadministrateur'], realm);
+    const wijzigingen: [string, unknown][] = [
+      [`/betaalstop/BS-1/betalingen/${zonderBesluit}/nagegaan`, {}],
+      [`/betaalstop/BS-1/gevonden/${gevonden}`, { zaaknummer: null }],
+      ['/betaalstop/BS-1/hervatten', {}],
+    ];
+    const audit = (van: GeheugenInkomenswerk) => van.audit.map(({ gemeente, regel }) => [gemeente, regel.handeling]);
+    const stand = () => [opslag.nagegaan, opslag.gevonden, opslag.hervattingen, opslag.betaalstops];
+
+    /** Er is een betaling zonder besluit om na te gaan, en een die alleen het financiële systeem nog kent. */
+    beforeEach(() => {
+      const bij = { naam: 'Nora Synthetisch', rekeningnummer: REKENING_VAN_NORA, bedrag: centen(19_600) };
+      opslag.betaalstops = [{ id: 'BS-1', betalingenBekend: true, sinds: null, begonnenOp: NU }];
+      opslag.betaalopdrachten = [
+        { ...bij, kenmerk: zonderBesluit, aanvraag: 'IA-1', besluit: 1, vervangt: null, actor: 'u-ines', tijdstip: NU },
+      ];
+      const poging = { nummer: 1, tijdstip: NU, nietBekend: false };
+      opslag.betaalverloop = {
+        [zonderBesluit]: { pogingen: [poging], systeemstand: 'uitgevoerd', weigerreden: null },
+      };
+      opslag.gevonden = [{ ...bij, kenmerk: gevonden, ontvangenOp: NU, stand: 'uitgevoerd', uitkomst: null }];
+    });
+
+    it('de uitkeringsadministrateur gaat na, koppelt en zet het betalen weer aan', async () => {
+      expect(await vraag('/betaalstop', await udo())).toMatchObject({
+        status: 200,
+        body: { stil: { stop: 'BS-1', wachtOp: 'betalingen nog koppelen' } },
+      });
+      expect(await vraag('/betaalstop/BS-1/hervatten', await udo(), {})).toMatchObject({
+        status: 409,
+        body: { reden: 'betalingen nog koppelen' },
+      });
+      for (const [pad, body] of wijzigingen) expect((await vraag(pad, await udo(), body)).status, pad).toBe(204);
+      expect(await vraag('/betaalstop', await udo())).toMatchObject({ status: 200, body: { stil: null } });
+    });
+
+    it('zonder token 401; met een andere rol geen lijst (403), en verder 404 met een auditregel', async () => {
+      const voor = structuredClone(stand());
+      for (const [pad, body] of [['/betaalstop', undefined], ...wijzigingen] as [string, unknown][]) {
+        expect((await vraag(pad, undefined, body)).status, pad).toBe(401);
+      }
+      expect(opslag.audit).toEqual([]);
+      const rollen = ['inkomensconsulent', 'inkomensteamleider', 'inkomensbesluitvormer', 'consulent', 'beheerder'];
+      for (const rol of rollen) {
+        const bearer = await token('u-ander', [rol]);
+        expect((await vraag('/betaalstop', bearer)).status, rol).toBe(403);
+        opslag.audit = [];
+        for (const [pad, body] of wijzigingen) expect((await vraag(pad, bearer, body)).status, pad).toBe(404);
+        expect(audit(opslag)).toEqual([
+          ['vlietdorp', 'nagaan na een herstel geweigerd'],
+          ['vlietdorp', 'geen aanvraag na een herstel geweigerd'],
+          ['vlietdorp', 'betalen hervatten geweigerd'],
+        ]);
+      }
+      expect(stand()).toEqual(voor);
+    });
+
+    it('een andere gemeente ziet geen stop, en krijgt op haar nummer hetzelfde antwoord als op een dat niet bestaat', async () => {
+      const voor = structuredClone(stand());
+      const vanElders = await udo('heuvelstad');
+      expect(await vraag('/betaalstop', vanElders)).toMatchObject({ status: 200, body: { stil: null } });
+      for (const [pad, body] of wijzigingen) {
+        const antwoord = await vraag(pad, vanElders, body);
+        expect(antwoord, pad).toMatchObject({ status: 409, body: { reden: 'betalen staat niet stil' } });
+        expect(antwoord.body).toEqual((await vraag(pad.replace('BS-1', 'BS-9'), vanElders, body)).body);
+      }
+      expect(stand()).toEqual(voor);
+      expect(opslag.audit).toEqual([]);
+      expect(new Set(audit(vanHeuvelstad).map(([gemeente]) => gemeente))).toEqual(new Set(['heuvelstad']));
+      expect(vanHeuvelstad.audit).toHaveLength(6);
+    });
+
+    it('een verzoek dat niet klopt geeft 400, zonder de waarde', async () => {
+      for (const body of [{}, { zaaknummer: '' }, { zaaknummer: null, opmerking: 'Belde' }]) {
+        const antwoord = await vraag(`/betaalstop/BS-1/gevonden/${gevonden}`, await udo(), body);
+        expect(antwoord.status).toBe(400);
+        expect(JSON.stringify(antwoord.body)).not.toContain('Belde');
+      }
+      expect((await vraag('/betaalstop/BS%201/hervatten', await udo(), {})).status).toBe(400);
+    });
   });
 
   it('R-069: de consulent legt een ander rekeningnummer vast; geen antwoord en geen fout noemt een nummer', async () => {

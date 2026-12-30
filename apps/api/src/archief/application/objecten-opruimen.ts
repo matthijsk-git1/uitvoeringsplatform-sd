@@ -44,6 +44,17 @@ export interface Objectenverslag {
   readonly mislukt: readonly string[];
 }
 
+/** De verslagen van de domeinen als één verslag. */
+export function voegObjectenSamen(verslagen: readonly Objectenverslag[]): Objectenverslag {
+  return {
+    uitgevoerd: verslagen.every((v) => v.uitgevoerd),
+    zaken: verslagen.flatMap((v) => v.zaken),
+    objecten: verslagen.reduce((som, v) => som + v.objecten, 0),
+    versies: verslagen.reduce((som, v) => som + v.versies, 0),
+    mislukt: verslagen.flatMap((v) => v.mislukt),
+  };
+}
+
 export const HANDELING_OBJECTEN = 'objecten vernietigen';
 
 export class ObjectenOpruimen {

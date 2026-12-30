@@ -164,7 +164,10 @@ export class BijstandBerekenen {
     begin: Kalenderdatum,
   ): Promise<readonly EerderVerbruik[]> {
     const periode = (await opslag.draagkrachtperioden(persoon)).find((p) => p.begin === begin);
-    const andere = (periode?.verbruik ?? []).filter((v) => v.aanvraag !== id);
+    // Van een vernietigd dossier is alleen het bedrag over (R-073): dat telt mee in de berekening, en er valt niets bij te tonen.
+    const andere = (periode?.verbruik ?? []).flatMap(({ aanvraag, ...v }) =>
+      aanvraag === null || aanvraag === id ? [] : [{ aanvraag, ...v }],
+    );
     const gezien: EerderVerbruik[] = [];
     for (const nummer of new Set(andere.map((v) => v.aanvraag))) {
       const eigen = await eigenAanvraag(opslag, consulent, nummer);

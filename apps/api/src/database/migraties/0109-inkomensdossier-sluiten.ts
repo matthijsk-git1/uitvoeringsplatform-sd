@@ -18,9 +18,10 @@ const openWerk = (alleen: string) => `create or replace view inkomen_open_werk w
     join inkomenstoewijzing t on t.aanvraag = a.id
     where not exists (select 1 from inkomenstoewijzing l where l.aanvraag = t.aanvraag and l.nummer > t.nummer)${alleen}`;
 
-/** `ook` is een andere manier waarop de laatste betaalopdracht klaar is (migratie 0112). */
+/** `ook` is een andere manier waarop de laatste betaalopdracht klaar is (migratie 0112), `en` een eis die er later bij kwam (0116). */
 export const geslotenDossier = (
   ook: string,
+  en = '',
 ) => `create or replace view gesloten_inkomensdossier with (security_barrier = true) as
     select s.aanvraag, s.tijdstip as gesloten_op
     from inkomenssluiting s
@@ -29,7 +30,7 @@ export const geslotenDossier = (
       and not exists (select 1 from betaalopdracht o
         where o.aanvraag = s.aanvraag and o.kenmerk is distinct from s.betaling and ${NIET_VERVANGEN})
       and (s.betaling is null or coalesce((select a.soort from betaalantwoord a
-        where a.kenmerk = s.betaling and a.soort <> 'niet bekend' order by a.volgnummer desc limit 1) = 'uitgevoerd', false)${ook})`;
+        where a.kenmerk = s.betaling and a.soort <> 'niet bekend' order by a.volgnummer desc limit 1) = 'uitgevoerd', false)${ook})${en}`;
 
 const STAPPEN_UP = [
   `create table if not exists inkomenssluiting (

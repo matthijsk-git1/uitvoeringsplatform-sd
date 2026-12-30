@@ -5,7 +5,7 @@ import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
-import { datumInNederland } from '../../../wmo-melding/domain/raadpleging.js';
+import { datumInNederland } from '../../../raadplegingen/domain/raadpleging.js';
 import { parseTeamrol } from '../../../wmo-melding/domain/team.js';
 import type { Vernietigingsoordeel } from '../../domain/vernietigingslijst.js';
 import type { Vernietigingslijstopslag, Vernietigingslijsttransacties } from '../../application/vernietigingslijst.js';
@@ -81,6 +81,16 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Vernietigings
         perZaak.set(r.zaak, eerdere);
       }
       return perZaak;
+    },
+    uitzonderingen: async (volgnummers) => {
+      const rijen = await trx
+        .selectFrom('vernietigingsoordeel as o')
+        .leftJoin('medewerker as m', 'm.id', 'o.door')
+        .select(['o.volgnummer', 'o.reden', 'm.weergavenaam'])
+        .where(sql<boolean>`o.volgnummer = any(${volgnummers.map(String)}::bigint[])`)
+        .where('o.oordeel', '=', 'uitzondering')
+        .execute();
+      return new Map(rijen.map((r) => [Number(r.volgnummer), { reden: r.reden ?? '', door: r.weergavenaam }]));
     },
     voegOordeelToe: async (o) => {
       await trx

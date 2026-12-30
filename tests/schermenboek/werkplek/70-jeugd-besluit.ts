@@ -1,6 +1,7 @@
 import { jeugdconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import {
   aangebodenJeugdbesluit,
+  andereProductcodeJeugdbesluit,
   bekendgemaaktJeugdbesluit,
   conceptJeugdbesluit,
   gestopteAanbiederJeugdbesluit,
@@ -87,6 +88,13 @@ export const scherm: Scherm = {
       beschrijving: 'Na het aanbieden wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043)',
       adres: ADRES,
       bff: { [BESLUIT]: ok(jeugdbesluitMetKop(opnieuwAanTeBiedenJeugdbesluit)) },
+      klaar: (pagina) => pagina.getByText(/^Het concept wacht niet meer op vaststellen/),
+    },
+    {
+      naam: 'andere-productcode',
+      beschrijving: 'Na het aanbieden wijzigde de gemeente de productcode van de aanbieder: opnieuw aanbieden (R-043)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(andereProductcodeJeugdbesluit)) },
       klaar: (pagina) => pagina.getByText(/^Het concept wacht niet meer op vaststellen/),
     },
     {

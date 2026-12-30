@@ -26,6 +26,9 @@ import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from './application/dos
 import { OpnieuwVersturenKanNiet, ToewijzingOpnieuwVersturen } from './application/opnieuw-versturen.js';
 import { ToewijzingBijBekendmaken } from './application/toewijzing-bij-bekendmaken.js';
 import { BeschikkingVaststellen } from './application/vaststellen.js';
+import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
+import { wmoproduct } from '../testhulp/product.testhulp.js';
+import { aantalAangeboden, zetOndertekening } from '../testhulp/ondertekening.testhulp.js';
 
 // De conceptbeschikking en de toets (R-028, R-029; ADR-0037) tegen de echte database, met de app-rol: Vlietdorp
 // toetst altijd, Heuvelstad nooit (migratie 0029). De versies, de aanbieding en de toets als rijen; de stand
@@ -381,8 +384,8 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
         (t) => t.melding === melding,
       );
     const dag = CONCEPT.ingangsdatum;
-    const stopProduct = (laatste_dag: string | null) =>
-      vd.updateTable('voorziening_product').set({ laatste_dag }).where('voorziening', '=', 'begeleiding').execute();
+    const product = await wmoproduct(vd, 'begeleiding');
+    const stopProduct = (laatste_dag: string | null) => product.wijzig({ laatste_dag });
     const stopAanbieder = (laatste_dag: string | null) =>
       vd.updateTable('aanbieder').set({ laatste_dag }).where('id', '=', 'aanbieder-vlietdorp').execute();
 
@@ -423,20 +426,104 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
     }
   });
 
+  it('wijzigt de gemeente de aanbieder of het product, dan vervalt de aanbieding en krijgt de consulent een taak; na het vaststellen niet meer (R-028, R-031)', async () => {
+    const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    const { eerst, wijzig } = await wmoproduct(vd, 'begeleiding');
+    const taken = async () =>
+      (await new TakenBekijken(new MeldingOpslag(databases), new Audittrail(databases)).voor(FATIMA)).taken
+        .filter((t) => t.melding === melding)
+        .map((t) => t.soort);
+    const vastgelegd = () =>
+      vd
+        .selectFrom('aanbieding')
+        .select(['volgnummer', 'aanbieder', 'categorie', 'code'])
+        .where('aanvraag', '=', aanvraag)
+        .orderBy('volgnummer')
+        .execute();
+    const naam = 'Aanbieder Proef (synthetisch)';
+    // Een aanbieder met een product blijft staan (migratie 0119): een volgende run vindt hem al.
+    await vd
+      .insertInto('aanbieder')
+      .values({ id: 'aanbieder-proef', naam, agb_code: '00000097' })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+
+    try {
+      await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+      expect(await voorbereiden().aanbieden(FATIMA, melding, { ...V1, aanbod: eerst })).toMatchObject({
+        aanbod: { ...eerst, naam: 'Aanbieder Vlietdorp (synthetisch)' },
+      });
+      await besluiten().keurGoed(TARA, aanvraag, V1);
+      expect(await vastgelegd()).toEqual([{ volgnummer: 1, ...eerst }]);
+
+      await wijzig({ aanbieder: 'aanbieder-proef' });
+      expect(await fout(vaststellen().stelVast(TARA, aanvraag, V1))).toMatchObject({ reden: 'aanbod veranderd' });
+      expect(await inDeLijst(TARA, aanvraag)).toBeUndefined();
+      expect(await taken()).toEqual(['besluit opnieuw aanbieden']);
+      expect(await voorbereiden().inzien(FATIMA, melding)).toMatchObject({
+        stand: 'aanbieding vervallen',
+        vervallenDoor: 'aanbod veranderd',
+        aanbod: { aanbieder: 'aanbieder-proef', naam },
+      });
+
+      await wijzig();
+      expect((await inDeLijst(TARA, aanvraag))?.stand).toBe('wacht op vaststellen');
+      expect(await taken()).toEqual([]);
+
+      await wijzig({ code: 'PROEF' });
+      expect(await taken()).toEqual(['besluit opnieuw aanbieden']);
+      const V2 = { ...V1, versie: 2 };
+      await voorbereiden().aanbieden(FATIMA, melding, V1);
+      expect(await taken()).toEqual([]);
+      await besluiten().keurGoed(TARA, aanvraag, V2);
+      await vaststellen().stelVast(TARA, aanvraag, V2);
+
+      // Vastgesteld en nog niet verstuurd: een wijziging raakt het besluit niet meer.
+      await wijzig();
+      expect(await taken()).toEqual(['besluit versturen']);
+      expect(await voorbereiden().inzien(FATIMA, melding)).toMatchObject({ aanbod: { ...eerst, code: 'PROEF' } });
+      await perPost().legVerzendingVast(FATIMA, melding, '2027-02-16');
+      expect(await toewijzingenBij(vd, aanvraag)).toMatchObject([{ ...eerst, code: 'PROEF' }]);
+    } finally {
+      await wijzig();
+    }
+  });
+
+  it('een aanbieding van vóór migratie 0118 volgt het aanbod van nu, zonder taak (R-028)', async () => {
+    const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+    await voorbereiden().aanbieden(FATIMA, melding, V1);
+    await vd
+      .updateTable('aanbieding')
+      .set({ aanbieder: null, categorie: null, code: null })
+      .where('aanvraag', '=', aanvraag)
+      .execute();
+    const { wijzig } = await wmoproduct(vd, 'begeleiding');
+    try {
+      await wijzig({ code: 'PROEF' });
+      expect((await inDeLijst(TARA, aanvraag))?.stand).toBe('wacht op toets');
+      const { taken } = await new TakenBekijken(new MeldingOpslag(databases), new Audittrail(databases)).voor(FATIMA);
+      expect(taken.filter((t) => t.melding === melding)).toEqual([]);
+    } finally {
+      await wijzig();
+    }
+  });
+
   it('AUD-016: wijzigt de gemeente de ondertekening, dan vervalt de aanbieding en krijgt de consulent een taak; teruggezet geldt ze weer', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
     await stemIn(vd, persoon);
     await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+    const vooraf = await aantalAangeboden(vd, 'wmo');
     await voorbereiden().aanbieden(FATIMA, melding, V1);
+    expect(await aantalAangeboden(vd, 'wmo')).toBe(vooraf + 1);
     await besluiten().keurGoed(TARA, aanvraag, V1);
     const opslag = new MeldingOpslag(databases);
     const taken = async () =>
       (await new TakenBekijken(opslag, new Audittrail(databases)).voor(FATIMA)).taken.filter(
         (t) => t.melding === melding,
       );
-    const eerst = await vd.selectFrom('gemeente_instelling').select('mandaatbesluit').executeTakeFirstOrThrow();
-    const stelIn = (mandaatbesluit: string | null) =>
-      vd.updateTable('gemeente_instelling').set({ mandaatbesluit }).execute();
+    const eerst = await leesOndertekening(vd, 'wmo');
+    const stelIn = (mandaatbesluit: string | null) => zetOndertekening(vd, 'wmo', { ...eerst, mandaatbesluit });
     expect(await taken()).toEqual([]);
 
     try {
@@ -463,6 +550,8 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
         stand: 'wacht op toets',
         concept: { versie: 2 },
       });
+      // Alleen de laatste aanbieding wacht.
+      expect(await aantalAangeboden(vd, 'wmo')).toBe(vooraf + 1);
       expect(await taken()).toEqual([]);
     } finally {
       await stelIn(eerst.mandaatbesluit);
@@ -471,6 +560,7 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
     expect(await taken()).toMatchObject([{ soort: 'besluit opnieuw aanbieden' }]);
     await intrekken().trekIn(FATIMA, melding, INTREKKING);
     expect(await taken()).toEqual([]);
+    expect(await aantalAangeboden(vd, 'wmo')).toBe(vooraf);
   });
 
   it('AUD-020: de laatste aanbieding bepaalt de taak, ook bij opslaan en herverdelen', async () => {
@@ -788,8 +878,8 @@ describe('wie voorbereidde, stelt niet vast (R-030, AUD-032; migratie 0067)', ()
     expect(await beschikkingenBij(vd, aanvraag)).toEqual([]);
     expect((await auditOp(vd, aanvraag)).at(-1)).toMatchObject({ handeling: 'vaststellen en bekendmaken geweigerd' });
 
-    const sta = (voorbereider_mag_vaststellen: boolean) =>
-      vd.updateTable('gemeente_instelling').set({ voorbereider_mag_vaststellen }).execute();
+    const sta = (mag: boolean) =>
+      vd.insertInto('controle').values({ controle: 'andere-vaststeller', aan: !mag }).execute();
     await sta(true);
     try {
       await vaststellen().stelVast(TARA, aanvraag, V1);

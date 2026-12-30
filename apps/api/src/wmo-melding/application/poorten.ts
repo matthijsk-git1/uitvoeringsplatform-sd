@@ -1,3 +1,4 @@
+import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
@@ -7,6 +8,8 @@ import type { EerderToegewezen, VorigeConsulent } from '../domain/herverdelen.js
 import type { Status } from '../domain/status.js';
 import type { OpgeslagenTaak, Retourtaak, Taaksoort } from '../domain/taak.js';
 import type { LidMetNaam, Lidmaatschap } from '../domain/team.js';
+import type { Regelversie } from '../domain/verdeelregel.js';
+import type { WaaromBijTeam } from '../domain/wijkteam.js';
 
 // Poorten van de applicatielaag (ADR-0001). De adapters in ../adapters implementeren ze.
 
@@ -40,9 +43,13 @@ export interface MeldingGegevens {
   readonly openTaken?: readonly Taaksoort[];
   /** Ligt het aangeboden besluit bij de toetser of de besluitvormer (R-029)? Null of weggelaten: nee. De lijsten vullen het altijd. */
   readonly besluitWachtOp?: 'toetser' | 'besluitvormer' | null;
+  /** Waarom de melding bij dit team ligt (R-082). Alleen bij `bijTeams`; null of weggelaten: de wijk speelde geen rol. */
+  readonly waaromBijTeam?: WaaromBijTeam | null;
 }
 
 export interface MeldingenLezer {
+  /** Wat de gemeente over haar signaalgrenzen vastlegde (R-077), voor de termijnstatus. */
+  signaalgrenzen(gemeente: GemeenteId): Promise<Signaalgrensrij[]>;
   toegewezenAan(gemeente: GemeenteId, consulentId: string): Promise<MeldingGegevens[]>;
   haal(gemeente: GemeenteId, id: string): Promise<MeldingGegevens | undefined>;
   /** De meldingen die bij een van deze teams liggen, in de database van de eigen gemeente. */
@@ -104,6 +111,8 @@ export interface MijnTeamsopslag {
   lidmaatschappenVan(medewerker: string): Promise<Lidmaatschap[]>;
   /** ID en naam van deze teams. */
   teams(ids: readonly string[]): Promise<{ readonly id: string; readonly naam: string }[]>;
+  /** Alles wat er over de verdeelregel van dit team is vastgelegd (R-076). */
+  verdeelregels(team: string): Promise<Regelversie[]>;
   /** Alle teams van de Wmo met een teamleider: daar kan een melding heen (R-010, AUD-017). */
   teamsMetTeamleider(): Promise<{ readonly id: string; readonly naam: string }[]>;
   /** Alle lidmaatschappen in deze teams, met de weergavenaam van het lid (of null als die er niet is). */

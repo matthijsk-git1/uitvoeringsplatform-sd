@@ -2,6 +2,8 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beheerdatabase, maakJeugdLeeg, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
 import * as m0062 from './migraties/0062-jeugdaanvraag-intrekken.js';
+import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
+import * as m0119 from './migraties/0119-aanbod-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0062 (R-049 van jeugd; ADR-0045, aanvulling Jeugd): wie een intrekking ziet en schrijft, het bericht erbij, en dat up en down
@@ -108,6 +110,8 @@ describe('migratie 0062: een aanvraag jeugdhulp intrekken', () => {
       await m0062.up(trx);
       expect(await foutVan(trx, () => m0062.down(trx))).toContain('er is een aanvraag jeugdhulp ingetrokken');
       await trx.deleteFrom('jeugdintrekking').execute();
+      await m0119.down(trx);
+      await m0117.down(trx);
       await m0062.down(trx);
       await m0062.down(trx);
       expect(await bericht(trx, 'aanvraag ingetrokken', '2027-02-10')).toMatch(/soort_geldig/);

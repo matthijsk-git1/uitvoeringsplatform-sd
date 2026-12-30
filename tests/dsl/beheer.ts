@@ -38,12 +38,12 @@ const dieMedewerker = (): string => {
 /** De voornaam bij een weergavenaam ("Fatima Synthetisch" -> "Fatima"): zo heten de medewerkers in de specificatie. */
 export const voornaam = (naam: string | null): string | null => naam?.split(' ')[0] ?? null;
 
-const legVast = (actor: Wie, uitkomst: UitkomstBeheer): void => {
+export const legVast = (actor: Wie, uitkomst: UitkomstBeheer): void => {
   uitkomsten.set(actor.name, uitkomst);
   legPogingVast(actor, uitkomst === 'gelukt' ? 'getoond' : 'geweigerd');
 };
 
-const moetLukken = (actor: Wie, wat: string, uitkomst: UitkomstBeheer): void => {
+export const moetLukken = (actor: Wie, wat: string, uitkomst: UitkomstBeheer): void => {
   legVast(actor, uitkomst);
   if (uitkomst !== 'gelukt') throw new Error(`${actor.name} kon niet ${wat}: ${uitkomst.geweigerd}`);
 };
@@ -167,12 +167,24 @@ export const LedenZoalsDeBeheerderZeZag = (team: string) =>
       .sort((a, b) => (a.wie ?? '').localeCompare(b.wie ?? ''));
   });
 
+const laatsteVan = (actor: Wie): Teamwijziging => {
+  const laatste = gelezen.get(actor.name)?.[0];
+  if (!laatste) throw new Error(`${actor.name} zag geen wijzigingen`);
+  return laatste;
+};
+
 /** De bovenste van de wijzigingen die de beheerder zag. */
 export const LaatsteWijziging = () =>
-  Question.about('de laatste wijziging van het team', (actor): Teamwijziging => {
-    const laatste = gelezen.get(actor.name)?.[0];
-    if (!laatste) throw new Error(`${actor.name} zag geen wijzigingen`);
-    return laatste;
+  Question.about('de laatste wijziging van het team', (actor): Omit<Teamwijziging, 'opNaam'> => {
+    const { wat, lid, rol, door } = laatsteVan(actor);
+    return { wat, lid, rol, door };
+  });
+
+/** Wie de bovenste wijziging deed, als er een naam bij staat; anders null. */
+export const NaamBijDeLaatsteWijziging = () =>
+  Question.about('de naam bij de laatste wijziging', (actor): string | null => {
+    const { door, opNaam } = laatsteVan(actor);
+    return opNaam ? door : null;
   });
 
 /** De consulenten op naam (voornaam, op volgorde) van een eigen team van de teamleider (ADR-0034). */

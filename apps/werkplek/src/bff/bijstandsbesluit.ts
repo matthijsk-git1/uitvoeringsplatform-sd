@@ -9,7 +9,7 @@ import {
   bijstandszaakkopSchema,
   bijstandszaakSchema,
   centenSchema,
-  documentsoortSchema,
+  aanvulstukSchema,
 } from './inkomen';
 import { haal } from '../sessie';
 
@@ -37,7 +37,7 @@ export const MAX_TERUGSTUURREDEN = 2_000;
 const toekenning = { soort: z.literal('toekenning'), bedrag: centenSchema };
 const afwijzing = { soort: z.literal('afwijzing'), grond: z.enum(AFWIJZINGSGRONDEN) };
 /** Gevraagde stukken kwamen niet: de gemeente beslist niet op de aanvraag zelf (R-063; Awb 4:5). */
-const nietBehandelen = { soort: z.literal('niet behandelen'), stukken: z.array(documentsoortSchema) };
+const nietBehandelen = { soort: z.literal('niet behandelen'), stukken: z.array(aanvulstukSchema) };
 /** Na de toekenning: terugvorderen, of daarvan afzien (R-070). `hoogstens` is het meeste dat terug te vorderen was. */
 export const terugvordering = { soort: z.literal('terugvordering'), bedrag: centenSchema, hoogstens: centenSchema };
 export const afzien = { soort: z.literal('afzien van terugvordering'), hoogstens: centenSchema };
@@ -80,7 +80,17 @@ export const besluittekstSchema = z.object(tekst).strict();
 export const vastgesteldSchema = z.object({ ...tekst, kenmerk: z.string(), dagtekening: z.string() }).strict();
 
 export const bekendmakingSchema = z
-  .object({ kanaal: z.enum(BEKENDMAKINGSKANALEN), bekendgemaaktOp: z.string(), bezwaarTot: z.string() })
+  .object({
+    kanaal: z.enum(BEKENDMAKINGSKANALEN),
+    bekendgemaaktOp: z.string(),
+    bezwaarTot: z.string(),
+    /** De dagen van verzending die niet klopten, oudste eerst (V-I33); de dag erboven geldt. */
+    eerder: z.array(
+      z
+        .object({ bekendgemaaktOp: z.string(), bezwaarTot: z.string(), verbeterdOp: z.string(), reden: z.string() })
+        .strict(),
+    ),
+  })
   .strict();
 
 export const bijstandsbesluitSchema = z
@@ -102,7 +112,7 @@ export const bijstandsbesluitSchema = z
     /** Niet behandelen kan, want deze stukken kwamen niet; null als dat niet kan. */
     kanNietBehandelen: z
       .object({
-        stukken: z.array(documentsoortSchema),
+        stukken: z.array(aanvulstukSchema),
         gevraagdOp: z.string(),
         uiterlijk: z.string(),
         /** De laatste dag om zo'n besluit bekend te maken. */
@@ -136,6 +146,7 @@ export const bijstandsbesluitSchema = z
   })
   .strict();
 
+export type Bijstandsbekendmaking = z.infer<typeof bekendmakingSchema>;
 export type Bijstandsbesluit = z.infer<typeof bijstandsbesluitSchema>;
 export type Besluitvoorstel = Bijstandsbesluit['voorstel'];
 export type Bijstandsbesluittekst = NonNullable<Bijstandsbesluit['tekst']>;
@@ -165,6 +176,13 @@ export const slaBijstandsbesluitOp = (
 /** De dag waarop de brief op de post ging. Daarmee is het besluit bekendgemaakt; dit kan één keer. */
 export const legBijstandsverzendingVast = (aanvraag: string, dag: string): Promise<Handeling<Bijstandsbesluit>> =>
   stuurHandeling('POST', `${pad(aanvraag)}/verzending`, { dag }, bijstandsbesluitSchema);
+
+/** Een andere dag van verzending, met waar die uit blijkt (V-I33). De eerste dag blijft zichtbaar. */
+export const verbeterBijstandsverzending = (
+  aanvraag: string,
+  nieuw: { dag: string; reden: string },
+): Promise<Handeling<Bijstandsbesluit>> =>
+  stuurHandeling('POST', `${pad(aanvraag)}/verzending/verbeteren`, nieuw, bijstandsbesluitSchema);
 
 /** Een besluit dat op vaststellen wacht: zonder inwoner en zonder bedrag. */
 const inDeLijstSchema = bijstandszaakSchema.pick({ id: true, zaaknummer: true, datumVanOntvangst: true }).extend({

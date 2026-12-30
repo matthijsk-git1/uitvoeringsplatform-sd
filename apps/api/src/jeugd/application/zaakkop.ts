@@ -1,3 +1,4 @@
+import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { leeftijdOp } from '../../kalender/domain/leeftijd.js';
@@ -43,6 +44,7 @@ export const termijnVan = (
   aanvraag: Pick<EigenAanvraag, 'datumVanOntvangst' | 'geslotenOp'>,
   besluit: Besluitstand,
   vandaag: Kalenderdatum,
+  grenzen: readonly Signaalgrensrij[],
 ): LopendeTermijn | null =>
   lopendeTermijn(
     {
@@ -50,6 +52,7 @@ export const termijnVan = (
       loopt: besluit !== 'bekendgemaakt' && aanvraag.geslotenOp === null,
     },
     vandaag,
+    grenzen,
   );
 
 export async function jeugdzaakkopVan(
@@ -66,6 +69,6 @@ export async function jeugdzaakkopVan(
     },
     aanvrager: { naam: naamVan(await opslag.wieIs(aanvraag.aanvrager)) },
     stand: standVan(aanvraag.toewijzing, aanvraag.geslotenOp),
-    termijn: termijnVan(aanvraag, besluit, vandaag),
+    termijn: termijnVan(aanvraag, besluit, vandaag, await opslag.signaalgrenzen()),
   };
 }

@@ -37,6 +37,20 @@ const nummers = async () => (await eersteCel()).map((c) => c?.firstChild?.textCo
 const teams = async () => (await eersteCel()).map((c) => c?.lastChild?.textContent);
 
 describe('teamwerkvoorraad (ingelogd als teamleider)', () => {
+  it('per eigen team hoe het vandaag verdeelt; wijzigen kan alleen de beheerder (R-076)', async () => {
+    render(<App />);
+    expect(
+      await screen.findByText(
+        'Team Noord verdeelt nieuwe meldingen op aantal zaken. De consulent met de minste open meldingen krijgt een nieuwe melding.',
+      ),
+    ).toBeDefined();
+    expect(
+      screen.getByText(
+        'Team Zuid verdeelt nieuwe meldingen niet automatisch. De teamleider wijst elke nieuwe melding toe.',
+      ),
+    ).toBeDefined();
+  });
+
   beforeEach(() => {
     bff.ingelogd(teamleider);
     bff.routes['GET /api/teamwerkvoorraad'] = ok(teamwerkvoorraad);

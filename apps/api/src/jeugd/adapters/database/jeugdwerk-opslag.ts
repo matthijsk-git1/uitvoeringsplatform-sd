@@ -1,3 +1,4 @@
+import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
 import { type Selectable, sql, type Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
 import type { JeugdbesluitconceptTabel, Schema } from '../../../database/schema.js';
@@ -5,8 +6,10 @@ import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { teamsMetTeamleider, teamVanDomein } from '../../../herverdeling/adapters/database/teams-van-domein.js';
 import { INTREKWEGEN } from '../../../intrekking/domain/intrekking.js';
-import { vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
+import { type Aanbod, geldendOp, teKiezenOp, vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { vandaagInNederland } from '../../../klok.js';
+import { leesOndertekening } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
 import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { GEZAGSANTWOORDEN } from '../../../personen/domain/gezag.js';
 import type { Besluitconcept, Jeugdwerkopslag, Jeugdwerktransacties } from '../../application/jeugdwerkopslag.js';
@@ -26,6 +29,7 @@ import { AF_TE_SLUITEN_TAKEN, GETOETSTE_GEMEENTEHANDELINGEN } from '../../domain
 import { WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from '../../domain/woonplaats.js';
 import { aanbiedertoewijzingsopslagIn } from './aanbiedertoewijzing-opslag.js';
 import { jeugddossieropslagIn } from './jeugddossier-opslag.js';
+import { leesProductenPerAanbieder } from './producten-lezen.js';
 import {
   aanvraagUit,
   aanvragenVanJeugd,
@@ -112,8 +116,12 @@ const conceptUit = (rij: Selectable<JeugdbesluitconceptTabel>): Besluitconcept =
 });
 
 const datumOfNull = (waarde: string | null) => (waarde === null ? null : kalenderdatum(waarde));
-const laatsteDagUit = (rij: { readonly product_stopt: string | null; readonly aanbieder_stopt: string | null }) =>
-  vroegsteLaatsteDag(datumOfNull(rij.product_stopt), datumOfNull(rij.aanbieder_stopt));
+/** Een aanbieding van vóór migratie 0118 heeft geen product. */
+const aanbodUit = (aanbieder: string | null, categorie: string | null, code: string | null): Aanbod | null =>
+  aanbieder === null || categorie === null || code === null ? null : { aanbieder, categorie, code };
+
+const aanbodVan = (product: Aanbod | undefined): Aanbod | null =>
+  product === undefined ? null : aanbodUit(product.aanbieder, product.categorie, product.code);
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopslag {
   const vergrendel = async (sleutel: string) => {
@@ -404,24 +412,21 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
     voegWoonplaatsToe: async (rij) => {
       await trx.insertInto('jeugdwoonplaats').values(rij).execute();
     },
-    aanbiedersVoor: async (voorziening) =>
-      (
-        await trx
-          .selectFrom('jeugdproduct as p')
-          .innerJoin('aanbieder as b', 'b.id', 'p.aanbieder')
-          .select(['b.id', 'b.naam', 'p.laatste_dag as product_stopt', 'b.laatste_dag as aanbieder_stopt'])
-          .where('p.voorziening', '=', voorziening)
-          .orderBy('b.naam')
-          .execute()
-      ).map((rij) => ({ id: rij.id, naam: rij.naam, laatsteDag: laatsteDagUit(rij) })),
-    ondertekening: async () =>
-      (await trx
-        .selectFrom('gemeente_instelling')
-        .select(['jeugd_functie as functie', 'jeugd_mandaatbesluit as mandaatbesluit'])
-        .executeTakeFirst()) ?? {
-        functie: null,
-        mandaatbesluit: null,
-      },
+    aanbiedersVoor: async (voorziening) => {
+      const perioden = await leesProductenPerAanbieder(trx, voorziening);
+      const vandaag = vandaagInNederland();
+      const rijen = await trx.selectFrom('aanbieder').select(['id', 'naam', 'laatste_dag']).orderBy('naam').execute();
+      return rijen.flatMap(({ id, naam, laatste_dag }) => {
+        // Zonder ingangsdatum telt vandaag; wat later nog verandert, blijkt bij het aanbieden.
+        const gevonden = teKiezenOp(perioden.get(id) ?? [], vandaag);
+        if (gevonden === undefined) return [];
+        const { product, eersteDag } = gevonden;
+        const laatsteDag = vroegsteLaatsteDag(product.laatsteDag, datumOfNull(laatste_dag));
+        return [{ id, naam, eersteDag, laatsteDag }];
+      });
+    },
+    ondertekening: () => leesOndertekening(trx, 'jeugd'),
+    signaalgrenzen: () => leesSignaalgrenzen(trx),
     besluitstukken: async (aanvraag) => {
       const concepten = await trx
         .selectFrom('jeugdbesluitconcept')
@@ -435,9 +440,6 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .innerJoin('jeugdbesluitconcept as c', (join) =>
           join.onRef('c.aanvraag', '=', 'a.aanvraag').onRef('c.versie', '=', 'a.concept'),
         )
-        .leftJoin('jeugdproduct as p', (join) =>
-          join.onRef('p.voorziening', '=', 'j.voorziening').onRef('p.aanbieder', '=', 'c.aanbieder'),
-        )
         .leftJoin('aanbieder as b', 'b.id', 'c.aanbieder')
         .leftJoin('jeugdterugsturing as t', (join) =>
           join
@@ -447,12 +449,18 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         )
         .selectAll('a')
         .select(['t.reden', 't.tijdstip as teruggestuurd_op', 'c.ingangsdatum'])
-        .select(['p.laatste_dag as product_stopt', 'b.laatste_dag as aanbieder_stopt'])
+        .select(['c.aanbieder', 'j.voorziening', 'b.laatste_dag as aanbieder_stopt'])
         .where('a.aanvraag', '=', aanvraag)
         .orderBy('a.tijdstip')
         .orderBy('a.concept')
         .orderBy('a.beoordeling')
         .execute();
+      const voorziening = aanbiedingen[0]?.voorziening;
+      const perioden =
+        voorziening === undefined ? new Map<string, never>() : await leesProductenPerAanbieder(trx, voorziening);
+      /** Het product van deze aanbieder als de hulp ingaat, zoals de gemeente het nu heeft vastgelegd (R-075 van wmo-melding). */
+      const productVan = (a: { aanbieder: string | null; ingangsdatum: string | null }) =>
+        geldendOp(perioden.get(a.aanbieder ?? '') ?? [], datumOfNull(a.ingangsdatum) ?? vandaagInNederland());
       const beoordelaars = await trx
         .selectFrom('jeugdbeoordeling')
         .select('actor')
@@ -480,8 +488,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
           concept: a.concept,
           beoordeling: a.beoordeling,
           ondertekening: a.ondertekening_vastgelegd ? { functie: a.functie, mandaatbesluit: a.mandaatbesluit } : null,
+          aanbod: aanbodUit(a.aanbieder, a.categorie, a.code),
           ingangsdatum: datumOfNull(a.ingangsdatum),
-          laatsteDag: laatsteDagUit(a),
+          huidigAanbod: aanbodVan(productVan(a)),
+          laatsteDag: vroegsteLaatsteDag(productVan(a)?.laatsteDag ?? null, datumOfNull(a.aanbieder_stopt)),
           tijdstip: a.tijdstip.toISOString(),
           teruggestuurd:
             a.reden === null || a.teruggestuurd_op === null
@@ -539,10 +549,16 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         })
         .execute();
     },
-    voegAanbiedingToe: async ({ ondertekening, ...aanbieding }) => {
+    voegAanbiedingToe: async ({ ondertekening, aanbod, ...aanbieding }) => {
       await trx
         .insertInto('jeugdaanbieding')
-        .values({ ...aanbieding, ...ondertekening, ondertekening_vastgelegd: true })
+        .values({
+          ...aanbieding,
+          ...ondertekening,
+          ondertekening_vastgelegd: true,
+          categorie: aanbod.categorie,
+          code: aanbod.code,
+        })
         .execute();
     },
     voegTerugsturingToe: async (terugsturing) => {

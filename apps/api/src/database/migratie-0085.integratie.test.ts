@@ -3,6 +3,7 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0085 from './migraties/0085-gebruikte-verdeelregel-ligt-vast.js';
+import * as m0120 from './migraties/0120-verdeelregel-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0085 (R-009; ADR-0027, aanvulling 2026-12-25; AUD-097): een gebruikte versie van een verdeelregel ligt vast, ook voor de beheerrol. In
@@ -23,12 +24,12 @@ afterAll(async () => {
 
 class TerugDraaien extends Error {}
 
-/** Een team met versie 1 (gebruikt) en versie 2 (nog niet), allebei op wijk. */
+/** Een team met versie 1 (gebruikt) en versie 2 (nog niet), allebei met een wijk. Op wijk verdeelt niemand meer (R-082), maar oude versies hebben hun wijken nog. */
 async function zetKlaar(trx: Kysely<Schema>): Promise<void> {
   await trx.insertInto('team').values({ id: TEAM, naam: 'Proefteam verdeelregel' }).execute();
   await trx
     .insertInto('verdeelregel')
-    .values([1, 2].map((versie) => ({ id: REGEL, versie, team: TEAM, soort: 'wijk' })))
+    .values([1, 2].map((versie) => ({ id: REGEL, versie, team: TEAM, soort: 'caseload' })))
     .execute();
   await trx
     .insertInto('verdeelregel_wijk')
@@ -64,7 +65,7 @@ async function foutVan(trx: Transaction<Schema>, opdracht: () => Promise<unknown
 }
 
 const WIJZIGINGEN: readonly (readonly [string, (versie: number) => string])[] = [
-  ['de soort wijzigen', (v) => `update verdeelregel set soort = 'caseload' where id = '${REGEL}' and versie = ${v}`],
+  ['de soort wijzigen', (v) => `update verdeelregel set soort = 'wijk' where id = '${REGEL}' and versie = ${v}`],
   [
     'een ander versienummer',
     (v) => `update verdeelregel set versie = ${v + 10} where id = '${REGEL}' and versie = ${v}`,
@@ -162,6 +163,9 @@ describe('migratie 0085: een gebruikte versie ligt vast', () => {
 
   it('up mag twee keer; down weigert zolang een team is gestopt, en mag anders twee keer', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      // Een andere test kan voor zijn eigen team iets hebben gepland (LES-0011).
+      await sql`delete from verdeelregel where geldt_van > now()`.execute(trx);
+      await m0120.down(trx);
       await m0085.up(trx);
       await m0085.up(trx);
       // In een draaiende omgeving stopte het standaardteam misschien al met een regel (LES-0011); hier telt alleen het schema.

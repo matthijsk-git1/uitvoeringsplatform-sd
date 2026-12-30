@@ -1,7 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { type Kysely, sql, type Transaction } from 'kysely';
 import type { Schema } from '../database/schema.js';
+import type { Inkomensdocumentsoort } from '../inkomen/domain/document.js';
 import { PARAMETERS, type Parameternaam } from '../inkomen/domain/parameters.js';
+import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
+import type { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import type { GemeenteId } from '../gemeente/gemeente.js';
+import { NIET_IN_DE_LIJST } from '../inkomen/adapters/database/raadplegingen-opslag.js';
+import { InkomensOpslag } from '../inkomen/adapters/database/inkomens-opslag.js';
+import { isZelfdeOndertekening } from '../ondertekening/domain/ondertekening.js';
+import { zetOndertekening } from './ondertekening.testhulp.js';
 
 // Wat een integratietest van Inkomen als beheerrol klaarzet (R-060 van inkomen). Herhaalbaar: het team kan van een vorige run al bestaan.
 
@@ -14,14 +22,14 @@ export async function zetInkomensteam(beheer: Kysely<Schema>): Promise<void> {
     .values({ id: TESTTEAM_INKOMEN, naam: 'Team Inkomen', domein: 'inkomen' })
     .onConflict((c) => c.column('id').doNothing())
     .execute();
-  await beheer
-    .updateTable('gemeente_instelling')
-    .set({
-      inkomensteam: TESTTEAM_INKOMEN,
-      inkomen_functie: 'teammanager Inkomen',
-      inkomen_mandaatbesluit: 'Mandaatbesluit Inkomen 2027 (synthetisch)',
-    })
-    .execute();
+  await beheer.updateTable('gemeente_instelling').set({ inkomensteam: TESTTEAM_INKOMEN }).execute();
+  const ondertekening = {
+    functie: 'teammanager Inkomen',
+    mandaatbesluit: 'Mandaatbesluit Inkomen 2027 (synthetisch)',
+  };
+  if (!isZelfdeOndertekening(await leesOndertekening(beheer, 'inkomen'), ondertekening)) {
+    await zetOndertekening(beheer, 'inkomen', ondertekening);
+  }
 }
 
 /** De vermogensgrens van B-076 voor de eerste helft van 2027, als het commando `normen` nog niet draaide. */
@@ -276,11 +284,22 @@ export async function zetInkomensbesluit(
 }
 
 /**
+ * Alleen in een transactie die teruggaat, zonder aanvragen: migratie 0093 weigert terug te gaan zolang er een aanvraagtermijn is, en een andere test kan er een
+ * hebben laten goedkeuren (R-080 van wmo-melding).
+ */
+export async function haalAanvraagtermijnWeg(trx: Transaction<Schema>): Promise<void> {
+  await sql`alter table parameter disable trigger user`.execute(trx);
+  await sql`delete from parameter where naam = 'aanvraagtermijn'`.execute(trx);
+  await sql`alter table parameter enable trigger user`.execute(trx);
+}
+
+/**
  * Alleen in een transactie die teruggaat: een migratie onder die van Inkomen kan pas terug als er niets van Inkomen meer is, ook geen team en geen
  * auditregel.
  */
 export async function maakInkomenLeeg(trx: Transaction<Schema>): Promise<void> {
   await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
+  await haalAanvraagtermijnWeg(trx);
   await trx.updateTable('gemeente_instelling').set({ inkomensteam: null }).execute();
   await sql`delete from teamlid where team in (select id from team where domein = 'inkomen')`.execute(trx);
   await sql`delete from team where domein = 'inkomen'`.execute(trx);
@@ -374,7 +393,9 @@ export async function haalBetaalopdrachtWeg(trx: Transaction<Schema>, kenmerk: s
   await trx.deleteFrom('betaalopdracht').where('aanvraag', '=', aanvraag).execute();
   for (const tabel of [
     'inkomenssluiting',
+    'inkomensstukafhandeling',
     'inkomensafhandeling',
+    'inkomensbekendmaking_verbetering',
     'inkomensbekendmaking',
     'inkomensbesluit',
     'inkomensaanbieding',
@@ -388,6 +409,33 @@ export async function haalBetaalopdrachtWeg(trx: Transaction<Schema>, kenmerk: s
 }
 
 /** De drie bewaartermijnen van Inkomen, zoals in het voorbeeld van het inrichtingsbestand (R-071; B-052). Alleen in een transactie die teruggaat. */
+/** Een stuk van de inwoner; de inhoud staat nergens. Geeft het nummer. */
+export async function zetInkomensstuk(
+  trx: Transaction<Schema>,
+  aanvraag: string,
+  toegevoegdOp: string,
+  soort: Inkomensdocumentsoort = 'besluit van de Raad',
+): Promise<string> {
+  const id = `ID-${randomUUID()}`;
+  await trx
+    .insertInto('inkomensdocument')
+    .values({
+      id,
+      aanvraag,
+      soort,
+      mediatype: 'application/pdf',
+      grootte: 9,
+      sha256: '0'.repeat(64),
+      objectsleutel: id,
+      objectversie: 'v1',
+      herkomst: 'inwoner',
+      toegevoegd_door: 'p-nora',
+      toegevoegd_op: toegevoegdOp,
+    })
+    .execute();
+  return id;
+}
+
 export async function zetBewaartermijnen(trx: Transaction<Schema>): Promise<void> {
   const rij = (nummer: string, resultaat: string, jaren: number | null, weken: number | null) => ({
     nummer,
@@ -402,4 +450,36 @@ export async function zetBewaartermijnen(trx: Transaction<Schema>): Promise<void
     .insertInto('bewaarcategorie')
     .values([rij('8.1', 'verstrekt', 10, null), rij('8.2', 'afgewezen', 5, null), rij('8.4.1', 'afgebroken', null, 6)])
     .execute();
+}
+
+/**
+ * De auditregels die deze actoren schreven, of die over dit object gaan, en die "Wie zag mijn gegevens" bij geen van deze inwoners vindt (R-072, V-I36). Leeg als het
+ * klopt. Zo hoort bij elke handeling die een andere test doet ook de controle dat de inwoner haar ziet. Een geweigerde of bezette poging telt niet mee: die staat
+ * nooit in de lijst, en ze kan een nummer noemen dat niet bestaat.
+ */
+export async function nietInDeLijst(
+  beheer: Kysely<Schema>,
+  inkomen: GemeenteDatabases,
+  gemeente: GemeenteId,
+  personen: readonly string[],
+  wat: { readonly actoren: readonly string[] } | { readonly object: string },
+): Promise<string[]> {
+  const sleutel = (r: { actor: string; handeling: string; objecttype: string; tijdstip: string }) =>
+    `${r.tijdstip} ${r.actor} ${r.handeling} ${r.objecttype}`;
+  const rijen = await beheer
+    .selectFrom('audit')
+    .select(['actor', 'handeling', 'objecttype', 'tijdstip'])
+    .where('objecttype', 'like', 'inkomen%')
+    .where('objecttype', 'not in', Object.keys(NIET_IN_DE_LIJST))
+    .where((e) => ('object' in wat ? e('object_id', '=', wat.object) : e('actor', 'in', [...wat.actoren])))
+    .execute();
+  const gevonden = new Set<string>();
+  for (const persoon of new Set(personen)) {
+    const sporen = await new InkomensOpslag(inkomen).binnen(gemeente, (opslag) => opslag.sporenVan(persoon));
+    for (const spoor of sporen) gevonden.add(sleutel(spoor));
+  }
+  return rijen
+    .filter((r) => r.handeling === 'stand geweigerd' || !/ (geweigerd|bezet)$/.test(r.handeling))
+    .map((r) => sleutel({ ...r, tijdstip: new Date(r.tijdstip).toISOString() }))
+    .filter((regel) => !gevonden.has(regel));
 }

@@ -6,7 +6,7 @@ weigert een nummer dat in twee bestanden staat.
 
 Stand 2026-12-20: van R-034 zijn het domein en de afleiding gebouwd (stap B1 tot en met B4); R-035 en R-036 zijn niet gebouwd. De tekst volgt de besluiten in
 `docs/ontwerp/plan-stap-10.md` ("ST1" tot en met "ST8" en de aannames, akkoord van Matthijs op 2026-12-20). De golden
-cases GC-172 tot en met GC-191, GC-215, GC-216, GC-226, GC-227 en GC-252 staan in `golden-cases/`.
+cases GC-172 tot en met GC-191, GC-215, GC-216, GC-226, GC-227, GC-252, GC-267 en GC-268 staan in `golden-cases/`.
 Waar deze regels een bestaande regel veranderen (R-005, R-017, R-018, R-019 en R-024 in
 `wmo-melding`), verandert die tekst pas in de pull request van de bouwstap.
 
@@ -125,6 +125,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De teamleider geeft per zaak **akkoord** of **zondert uit**. Uitzonderen vraagt een reden en een einddatum in
     de toekomst; zonder een van beide wordt het geweigerd met `422`. Een uitgezonderde zaak staat niet op de lijst
     tot en met de einddatum en komt daarna terug, zonder akkoord.
+  - **Het overzicht van uitgezonderde zaken** [P] (akkoord 2026-12-28; GC-267). De teamleider ziet van de eigen teams welke zaken nu zijn uitgezonderd: het
+    nummer, de laatste wijziging, tot en met wanneer, de reden, wie het vastlegde en wanneer. Van de zaak zelf staat er niet meer dan op de lijst. Elke getoonde
+    zaak schrijft een auditregel.
+  - De teamleider kan een uitgezonderde zaak een **andere einddatum** geven, eerder of later [P] (akkoord 2026-12-28; GC-268). Dat is een nieuw oordeel met een eigen
+    reden en een dag na vandaag. Het verzoek noemt de uitzondering die de teamleider zag; geldt die niet meer, dan `409` met `uitzondering geldt niet meer`.
   - Een akkoord geldt voor de zaak zoals ze toen was. Komt er daarna een vastlegging bij de zaak, dan verschuift
     de vroegste dag (R-034), gaat de zaak van de lijst en **vervalt het akkoord**.
   - Een akkoord van tijdens de toekenning telt nooit, ook niet als de toekenning daarna afloopt [P]: de teamleider oordeelt dan opnieuw (AUD-085;
@@ -133,6 +138,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     nieuwe rij. Het laatste oordeel telt.
   - Wie geen teamleider van het team is, krijgt `404` met een auditregel; zonder de rol `teamleider` `403`.
   - Het systeem vernietigt nooit uit zichzelf, ook niet met akkoord (R-036).
+  - Bijzondere bijstand heeft een eigen lijst met dezelfde opzet, voor de inkomensteamleider (R-073 van inkomen). Een teamleider van de Wmo ziet daar niets van.
 - Open vragen:
   - [Q] Begint de termijn van de Wmo pas na de einddatum van de toekenning, zoals bij Jeugd (R-046 van jeugd), of vanaf de laatste
     wijziging (R-034)? Nu het laatste. Archiefcollega.
@@ -142,21 +148,24 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     ADR-0041; `termijnen bewaken` past niet.
   - [Q] Een zaak zonder team (de toewijzing is geëindigd, het team bestaat niet meer): wie controleert dan?
     ADR-0041.
+  - [Q] Mag de reden van een uitzondering in het overzicht van het team staan, en blijven als de zaak weg is? Nu wel, en het scherm vraagt om niets over de
+    inwoner te schrijven. Nadeel: het is vrije tekst, dus het systeem kan het niet tegenhouden. Dezelfde vraag als P5 van inkomen. Privacy officer.
   - [Q] Moet de procesbeschrijving van B-038 art. 4.1 een document van de gemeente zijn, naast wat het systeem
     afdwingt? Archiefcollega.
-- Golden cases: GC-180 tot en met GC-183, GC-185, GC-226 en GC-252.
+- Golden cases: GC-180 tot en met GC-183, GC-185, GC-226, GC-252, GC-267 en GC-268.
 - Code: `apps/api/src/archief/domain/vernietigingslijst.ts` (op de lijst of niet, de stand, de toets van een
   uitzondering), `application/vernietigingslijst.ts` (de lijst bekijken, akkoord geven en uitzonderen) en
-  `adapters/http/vernietigingslijst.controller.ts`: `GET /vernietigingslijst`, `POST /vernietigingslijst/:zaak/akkoord`
+  `adapters/http/vernietigingslijst.controller.ts`: `GET /vernietigingslijst`, `GET /vernietigingslijst/uitgezonderd`, `POST /vernietigingslijst/:zaak/akkoord`
   en `.../uitzonderen`. Het doel `bewaartermijn bewaken` staat in R-005; de tabel `vernietigingsoordeel` in migratie
   0038. Een auditregel met dat doel is geen vastlegging bij de zaak (R-034; ADR-0040, optie 2A).
   - [P] Een oordeel over een zaak die niet op de lijst staat, of een tweede akkoord: `409` met `reden`
-    (`niet op de lijst`, `al akkoord`) en een auditregel. Een uitgezonderde zaak staat niet op de lijst; de
-    uitzondering verlengen of intrekken kan dus pas na de einddatum. [Q] Is dat genoeg? Klantpanel.
+    (`niet op de lijst`, `al akkoord`) en een auditregel. Een uitgezonderde zaak staat niet op de lijst; haar einddatum wijzigt
+    vanuit het overzicht. Meteen intrekken kan niet: de vroegste nieuwe einddatum is morgen.
   - [P] De reden van een uitzondering is hoogstens 500 tekens.
   - Het scherm: `apps/werkplek/src/VernietigingslijstScherm.tsx` (`/vernietigingslijst`, rol `teamleider`), met de
     doelbalk `bewaartermijn bewaken`. [P] Akkoord met één klik, zonder vraag vooraf: een akkoord vernietigt niets en
-    vervalt als de zaak verandert. [P] Geen link naar de zaak: het doel geeft geen toegang tot de inhoud. [P] Met een
+    vervalt als de zaak verandert. Eronder staat het overzicht van uitgezonderde zaken (`Uitgezonderd.tsx`, gedeeld met bijzondere bijstand; het formulier in
+    `ZaakUitzonderen.tsx`). [P] Geen link naar de zaak: het doel geeft geen toegang tot de inhoud. [P] Met een
     peildatum in het adres is de lijst alleen-lezen, want een oordeel geldt op de dag van vandaag.
 
 ## R-036 Vernietigen en de verklaring
@@ -215,6 +224,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Mogen oude versies van het concept van het verslag en van de conceptbeschikking, en werkaantekeningen,
     eerder weg dan de zaak (B-052 par. 1.4 en 1.5: concepten hoeven niet bewaard, opschonen mag)? Nu niet: ze gaan
     met de zaak mee (R-017, `besluit.md` BS-I6, GC-069). Privacy officer en archiefcollega.
+- Bijzondere bijstand: hetzelfde commando vernietigt ook dossiers van Inkomen, na de zaken van de Wmo (R-073 van inkomen; ADR-0041, aanvulling 2026-12-27). De verklaring noemt het domein, en een termijn in jaren of in
+  weken. Een fout in het ene domein houdt het andere niet tegen.
 - Golden cases: GC-184, GC-186 tot en met GC-191, GC-215, GC-216, GC-227 en GC-252.
 - Code: `apps/api/src/archief/domain/vernietigen.ts` (het besluit per zaak en de verklaring),
   `application/vernietigen.ts` (de ronde: per zaak een transactie, eerst de lock, dan opnieuw toetsen),
@@ -263,6 +274,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [P] Het herstel schrijft per zaak die het opnieuw vernietigt een auditregel `opnieuw vernietigen na herstel`
     (actortype `beheer`, doel `bewaartermijn bewaken`), naast de regel van het herstel zelf. De verklaring van de
     eerste vernietiging blijft de verklaring; er komt geen tweede.
+  - [P] Een dossier bijzondere bijstand gaat op dezelfde manier opnieuw weg, met zijn betaling. Die auditregel heeft het doel `bewaartermijn inkomen bewaken` (R-073 van inkomen).
   - [P] De uitvoer van het herstel noemt het aantal zaken, niet hun nummers; die staan in de audit.
   - [P] De lijst van objecten die nog weg moeten, is na het herstel die van vóór het herstel: het herstel zet de
     objectopslag niet terug, dus wat daar al weg was, blijft weg.

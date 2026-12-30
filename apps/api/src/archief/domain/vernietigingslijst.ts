@@ -37,16 +37,26 @@ export type PlaatsOpDeLijst =
   | { readonly opDeLijst: false; readonly reden: NietOpDeLijst };
 
 /** Het laatste oordeel dat op de peildatum al bestond (ADR-0015), of null. */
-export function laatsteOordeel(
-  oordelen: readonly Vernietigingsoordeel[],
+export function laatsteOordeel<T extends Pick<Vernietigingsoordeel, 'volgnummer' | 'dag'>>(
+  oordelen: readonly T[],
   peildatum: Kalenderdatum,
-): Vernietigingsoordeel | null {
-  let laatste: Vernietigingsoordeel | null = null;
+): T | null {
+  let laatste: T | null = null;
   for (const oordeel of oordelen) {
     if (oordeel.dag > peildatum) continue;
     if (laatste === null || oordeel.volgnummer > laatste.volgnummer) laatste = oordeel;
   }
   return laatste;
+}
+
+/** De uitzondering die op de peildatum geldt: het laatste oordeel, tot en met haar einddatum. Anders null. */
+export function geldendeUitzondering(
+  oordelen: readonly Vernietigingsoordeel[],
+  peildatum: Kalenderdatum,
+): (Vernietigingsoordeel & { readonly einddatum: Kalenderdatum }) | null {
+  const oordeel = laatsteOordeel(oordelen, peildatum);
+  if (oordeel?.oordeel !== 'uitzondering' || oordeel.einddatum === null || peildatum > oordeel.einddatum) return null;
+  return { ...oordeel, einddatum: oordeel.einddatum };
 }
 
 /**
@@ -66,10 +76,8 @@ export function plaatsOpDeLijst(
   if (bewaring === GEEN_CATEGORIE) return { opDeLijst: false, reden: 'geen categorie' };
   if (bewaring.vroegsteDagVanVernietigen >= peildatum) return { opDeLijst: false, reden: 'termijn loopt nog' };
   if (toegekendTot !== null && toegekendTot >= peildatum) return { opDeLijst: false, reden: 'toekenning loopt nog' };
+  if (geldendeUitzondering(oordelen, peildatum) !== null) return { opDeLijst: false, reden: 'uitgezonderd' };
   const oordeel = laatsteOordeel(oordelen, peildatum);
-  if (oordeel?.oordeel === 'uitzondering' && oordeel.einddatum !== null && peildatum <= oordeel.einddatum) {
-    return { opDeLijst: false, reden: 'uitgezonderd' };
-  }
   const tijdensDeToekenning = oordeel !== null && toegekendTot !== null && oordeel.dag <= toegekendTot;
   if (
     oordeel?.oordeel === 'akkoord' &&

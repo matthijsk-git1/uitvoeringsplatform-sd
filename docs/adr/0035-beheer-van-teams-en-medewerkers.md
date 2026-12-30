@@ -257,7 +257,8 @@ en krijgen hetzelfde doel.
 - **Jeugd aanzetten kan niet via deze keuze** [P]. Een leeg `jeugdteam` betekent dat Jeugd uit staat; er hoort meer bij, zoals producten en een
   mandaat.
 - **Het doel** is `inrichting beheren` en niet `toegang inrichten`: de keuze zegt waar zaken binnenkomen, niet wie bij welke zaak mag. De rol
-  `beheerder` krijgt dat doel erbij, alleen voor deze handeling.
+  `beheerder` krijgt dat doel erbij, voor het team van nieuwe zaken en het bekijken van de inrichting (aanvulling 2026-12-25 hieronder). Sinds ADR-0052 ook voor
+  wat de gemeente zelf wijzigt.
 - **De rechten**: `teambeheer_<gemeente>` leest en wijzigt precies die twee kolommen van de instelling. De triggers van ADR-0051 leggen de
   wijziging vast; daarvoor mag de rol hun schrijffunctie uitvoeren, die alleen binnen een trigger werkt. De geschiedenis zelf blijft dicht.
 - **Na een herstel uit een back-up**:
@@ -293,9 +294,28 @@ en krijgen hetzelfde doel.
   aanbieders, de bewaartermijnen en de verdeelregels, met per onderdeel de datum van de laatste wijziging. Alleen om te lezen.
 - **De route**: `GET /beheer/inrichting`, met het doel `inrichting beheren`. De rol `beheerder` had dat doel al voor de keuze van het team (AUD-017).
 - **De audit**: één regel `raadplegen` op de inrichting, en één op elk team met een verdeelregel op wijk. Daar staat welke collega welke wijk heeft.
+  De tweede verviel op 2026-12-29: een wijk hoort nu bij een team, en de namen staan niet meer op deze pagina (R-082; ADR-0027).
 - **De rechten**: `teambeheer_<gemeente>` leest de acht tabellen met inrichting, en de view uit ADR-0051 (aanvulling van dezelfde dag). Wijzigen mag
   ze er nog steeds maar twee kolommen van (AUD-017). Het voorstel zei "Datamodel: Nee"; er komt geen tabel of kolom bij, maar wel migratie 0078
   voor de rechten en de view. [F]
 - **Wat er niet op staat** [P]: welk team nieuwe zaken krijgt (dat staat bij de teams), en of Jeugd aan staat.
 - **Zelf wijzigen** komt later. Dat vraagt eerst een besluit over wie een wijziging goedkeurt.
 - **Omkeerbaarheid**: hoog. Migratie 0078 terugdraaien haalt de view en de leesrechten weg. [F]
+
+## Aanvulling 2026-12-29: `beheerder` mag samen met `goedkeurder` (BH2)
+
+BH2 A zei: wie de rol `beheerder` heeft, heeft geen andere rol. Sinds ADR-0052, aanvulling 2026-12-29, deel 4, is daar één uitzondering op: de rol `goedkeurder` (R-079 van
+wmo-melding). Twee beheerders kunnen zo elkaars voorstellen beoordelen, en nooit het eigen. Met een rol van een medewerker of `inwoner` blijft een token met `beheerder` ongeldig, en
+met `goedkeurder` ook. Akkoord van Matthijs op 2026-12-29 op het plan voor stap 4.
+
+## Aanvulling 2026-12-29: beheer op rol en doel, zonder toewijzing (#416)
+
+- `.claude/rules/security.md` eist "rol en toewijzing en doel", en zonder toewijzing alleen waar een ADR dat besluit. Dit ADR besloot het met BH9 A, maar noemde het
+  niet als afwijking. Er verandert niets aan wie wat mag.
+- [F] De routes onder `/beheer/` toetsen de rol (`beheerder`, of `goedkeurder` bij het beoordelen van een voorstel) en het doel (`eisBeheerder` in `beheerhandeling.ts`). Een
+  toewijzing is er niet: beheer gaat over teams, medewerkers en de inrichting, en die wijst niemand toe. Het doel ligt vast per route, dus in de praktijk beslist de rol, zoals bij het
+  contactmoment (ADR-0032).
+- [F] De reikwijdte is de gemeente uit het token: een beheerder ziet en wijzigt alle teams van de eigen gemeente, en niets van een andere.
+- Wat ertegenover staat: de rol geeft geen toegang tot zaken, gaat niet samen met een rol van een medewerker (BH2), en elke wijziging staat met de beheerder in de geschiedenis en in
+  de audit.
+- [Q] Hoort een beheerder alleen bij bepaalde teams of afdelingen zodra een gemeente er meer heeft? Nu niet [P]; de vraag staat als BE-A7 in `docs/dreigingsmodel/beheer.md`.

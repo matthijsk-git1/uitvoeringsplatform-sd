@@ -480,9 +480,17 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, Na het aanbieden wijzigde de gemeente de toets of de ondertekening: opnieuw aanbieden (R-028)](werkplek/besluit-voorbereiden--aanbieding-vervallen-inrichting.png)
 
+#### Na het aanbieden koos de gemeente een andere aanbieder: opnieuw aanbieden (R-028)
+
+![Besluit voorbereiden, Na het aanbieden koos de gemeente een andere aanbieder: opnieuw aanbieden (R-028)](werkplek/besluit-voorbereiden--aanbieding-vervallen-aanbod.png)
+
 #### Na het aanbieden legde de gemeente een laatste dag vast, vóór de ingangsdatum: opnieuw aanbieden (R-028)
 
 ![Besluit voorbereiden, Na het aanbieden legde de gemeente een laatste dag vast, vóór de ingangsdatum: opnieuw aanbieden (R-028)](werkplek/besluit-voorbereiden--aanbieding-vervallen-product.png)
+
+#### Aanbieden terwijl de gemeente intussen een andere aanbieder of een ander product koos (409)
+
+![Besluit voorbereiden, Aanbieden terwijl de gemeente intussen een andere aanbieder of een ander product koos (409)](werkplek/besluit-voorbereiden--aanbieden-aanbod-veranderd.png)
 
 #### Aanbieden terwijl er intussen een nieuwe versie van het verslag is (409)
 
@@ -818,6 +826,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluiten, Vastgesteld, en nog niet bekendgemaakt: de brief moet nog op de post (R-030)](werkplek/besluiten--vastgesteld-voor-de-post.png)
 
+#### Vaststellen geweigerd (409): de gemeente koos intussen een andere aanbieder of een ander product (R-030)
+
+![Besluiten, Vaststellen geweigerd (409): de gemeente koos intussen een andere aanbieder of een ander product (R-030)](werkplek/besluiten--aanbod-veranderd.png)
+
+#### De gemeente koos nog geen aanbieder en product voor deze voorziening (R-031)
+
+![Besluiten, De gemeente koos nog geen aanbieder en product voor deze voorziening (R-031)](werkplek/besluiten--zonder-aanbieder.png)
+
 #### Een zaak zonder verstrekt verslag
 
 ![Besluiten, Een zaak zonder verstrekt verslag](werkplek/besluiten--zonder-verslag.png)
@@ -828,9 +844,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ### Vernietigingslijst
 
-#### Twee zaken voorbij de bewaartermijn, de vroegste eerst: één wacht op controle, één heeft akkoord
+#### Twee zaken voorbij de bewaartermijn, de vroegste eerst: één wacht op controle, één heeft akkoord. Eronder de zaken die zijn uitgezonderd, met tot wanneer, waarom en wie
 
-![Vernietigingslijst, Twee zaken voorbij de bewaartermijn, de vroegste eerst: één wacht op controle, één heeft akkoord](werkplek/vernietigingslijst--vol.png)
+![Vernietigingslijst, Twee zaken voorbij de bewaartermijn, de vroegste eerst: één wacht op controle, één heeft akkoord. Eronder de zaken die zijn uitgezonderd, met tot wanneer, waarom en wie](werkplek/vernietigingslijst--vol.png)
 
 #### Na een akkoord: de bevestiging, en de zaak heeft akkoord; vernietigen doet beheer
 
@@ -844,21 +860,25 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Vernietigingslijst, Uitzonderen zonder reden en zonder einddatum: de fout bij elk veld](werkplek/vernietigingslijst--uitzonderen-leeg.png)
 
-#### Na het uitzonderen: de bevestiging met de einddatum, en de zaak staat niet meer op de lijst
+#### Na het uitzonderen: de bevestiging met de einddatum, en de zaak staat niet meer op de lijst maar in het overzicht eronder
 
-![Vernietigingslijst, Na het uitzonderen: de bevestiging met de einddatum, en de zaak staat niet meer op de lijst](werkplek/vernietigingslijst--uitgezonderd.png)
+![Vernietigingslijst, Na het uitzonderen: de bevestiging met de einddatum, en de zaak staat niet meer op de lijst maar in het overzicht eronder](werkplek/vernietigingslijst--uitgezonderd.png)
 
-#### Met een peildatum in het adres: de lijst van die dag, zonder knoppen
+#### Een andere einddatum voor een uitgezonderde zaak, zonder reden: de fout bij het veld
 
-![Vernietigingslijst, Met een peildatum in het adres: de lijst van die dag, zonder knoppen](werkplek/vernietigingslijst--peildatum.png)
+![Vernietigingslijst, Een andere einddatum voor een uitgezonderde zaak, zonder reden: de fout bij het veld](werkplek/vernietigingslijst--andere-einddatum.png)
 
-#### Geen zaak voorbij de bewaartermijn
+#### Met een peildatum in het adres: de lijst en het overzicht van die dag, zonder knoppen
 
-![Vernietigingslijst, Geen zaak voorbij de bewaartermijn](werkplek/vernietigingslijst--leeg.png)
+![Vernietigingslijst, Met een peildatum in het adres: de lijst en het overzicht van die dag, zonder knoppen](werkplek/vernietigingslijst--peildatum.png)
 
-#### De lijst kon niet worden opgehaald
+#### Geen zaak voorbij de bewaartermijn, en geen uitgezonderd
 
-![Vernietigingslijst, De lijst kon niet worden opgehaald](werkplek/vernietigingslijst--fout.png)
+![Vernietigingslijst, Geen zaak voorbij de bewaartermijn, en geen uitgezonderd](werkplek/vernietigingslijst--leeg.png)
+
+#### De lijst en het overzicht konden niet worden opgehaald
+
+![Vernietigingslijst, De lijst en het overzicht konden niet worden opgehaald](werkplek/vernietigingslijst--fout.png)
 
 ### Onbekend adres
 
@@ -1195,6 +1215,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Na het aanbieden wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043)
 
 ![Besluit voorbereiden (jeugd), Na het aanbieden wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043)](werkplek/jeugd-besluit--opnieuw-aanbieden.png)
+
+#### Na het aanbieden wijzigde de gemeente de productcode van de aanbieder: opnieuw aanbieden (R-043)
+
+![Besluit voorbereiden (jeugd), Na het aanbieden wijzigde de gemeente de productcode van de aanbieder: opnieuw aanbieden (R-043)](werkplek/jeugd-besluit--andere-productcode.png)
 
 #### Na het aanbieden legde de gemeente een laatste dag vast voor de aanbieder, vóór de ingangsdatum (R-043)
 
@@ -1604,6 +1628,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit over bijzondere bijstand voorbereiden, Bekendgemaakt in het portaal, met de laatste dag voor bezwaar](werkplek/bijstand-besluit--bekendgemaakt.png)
 
+#### De dag van verzending klopte niet: vóór het opslaan staat er wat het voor de termijn voor bezwaar betekent
+
+![Besluit over bijzondere bijstand voorbereiden, De dag van verzending klopte niet: vóór het opslaan staat er wat het voor de termijn voor bezwaar betekent](werkplek/bijstand-besluit--verzenddag-verbeteren.png)
+
+#### De verbeterde dag geldt, en de eerste blijft zichtbaar met waaruit het bleek
+
+![Besluit over bijzondere bijstand voorbereiden, De verbeterde dag geldt, en de eerste blijft zichtbaar met waaruit het bleek](werkplek/bijstand-besluit--verzenddag-verbeterd.png)
+
 ### Besluiten bijzondere bijstand
 
 #### Wat op vaststellen wacht, met de uiterste datum van het besluit; geen naam en geen bedrag
@@ -1752,6 +1784,44 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit over bijzondere bijstand vaststellen, De besluitvormer werkte zelf aan de aanvraag: een ander stelt vast](werkplek/bijstand-vaststellen--eigen-zaak.png)
 
+### Vernietigingslijst bijzondere bijstand
+
+#### Drie dossiers voorbij de bewaartermijn, de vroegste eerst: één heeft akkoord, twee wachten op controle. Eronder de dossiers die zijn uitgezonderd, met tot wanneer, waarom en wie
+
+![Vernietigingslijst bijzondere bijstand, Drie dossiers voorbij de bewaartermijn, de vroegste eerst: één heeft akkoord, twee wachten op controle. Eronder de dossiers die zijn uitgezonderd, met tot wanneer, waarom en wie](werkplek/bijstand-vernietigingslijst--vol.png)
+
+#### Het formulier onder het dossier, met de verklaring dat er geen bezwaar of beroep loopt
+
+![Vernietigingslijst bijzondere bijstand, Het formulier onder het dossier, met de verklaring dat er geen bezwaar of beroep loopt](werkplek/bijstand-vernietigingslijst--akkoord.png)
+
+#### Akkoord zonder de verklaring: de fout bij het vakje, en er is niets vastgelegd
+
+![Vernietigingslijst bijzondere bijstand, Akkoord zonder de verklaring: de fout bij het vakje, en er is niets vastgelegd](werkplek/bijstand-vernietigingslijst--akkoord-zonder-verklaring.png)
+
+#### Na het akkoord: de bevestiging, en het dossier heeft akkoord; vernietigen doet beheer
+
+![Vernietigingslijst bijzondere bijstand, Na het akkoord: de bevestiging, en het dossier heeft akkoord; vernietigen doet beheer](werkplek/bijstand-vernietigingslijst--akkoord-vastgelegd.png)
+
+#### Uitzonderen zonder reden en zonder laatste dag: de fout bij elk veld
+
+![Vernietigingslijst bijzondere bijstand, Uitzonderen zonder reden en zonder laatste dag: de fout bij elk veld](werkplek/bijstand-vernietigingslijst--uitzonderen-leeg.png)
+
+#### Na het uitzonderen: tot wanneer het dossier blijft, en het staat niet meer op de lijst
+
+![Vernietigingslijst bijzondere bijstand, Na het uitzonderen: tot wanneer het dossier blijft, en het staat niet meer op de lijst](werkplek/bijstand-vernietigingslijst--uitgezonderd.png)
+
+#### Een andere laatste dag voor een uitgezonderd dossier, zonder reden: de fout bij het veld (V-I35)
+
+![Vernietigingslijst bijzondere bijstand, Een andere laatste dag voor een uitgezonderd dossier, zonder reden: de fout bij het veld (V-I35)](werkplek/bijstand-vernietigingslijst--andere-laatste-dag.png)
+
+#### Geen dossier voorbij de bewaartermijn, en geen uitgezonderd
+
+![Vernietigingslijst bijzondere bijstand, Geen dossier voorbij de bewaartermijn, en geen uitgezonderd](werkplek/bijstand-vernietigingslijst--leeg.png)
+
+#### De lijst en het overzicht konden niet worden opgehaald
+
+![Vernietigingslijst bijzondere bijstand, De lijst en het overzicht konden niet worden opgehaald](werkplek/bijstand-vernietigingslijst--fout.png)
+
 ### Bijzondere bijstand na het besluit
 
 #### Er is na de toekenning niets bekend geworden
@@ -1761,6 +1831,18 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De teamleider gaf het dossier aan een ander, en die pakte het nog niet op
 
 ![Bijzondere bijstand na het besluit, De teamleider gaf het dossier aan een ander, en die pakte het nog niet op](werkplek/bijstand-vervolg--eerst-oppakken.png)
+
+#### De inwoner stuurde na de toekenning een stuk: de consulent legt vast wat erin staat (V-I34)
+
+![Bijzondere bijstand na het besluit, De inwoner stuurde na de toekenning een stuk: de consulent legt vast wat erin staat (V-I34)](werkplek/bijstand-vervolg--stuk-beoordelen.png)
+
+#### Eerst het stuk, dan pas een besluit over terugvorderen; de consulent schrijft waarom het niets verandert
+
+![Bijzondere bijstand na het besluit, Eerst het stuk, dan pas een besluit over terugvorderen; de consulent schrijft waarom het niets verandert](werkplek/bijstand-vervolg--stuk-zonder-gevolg.png)
+
+#### Beoordeelde stukken, en een stuk van de post toevoegen zonder bestand of soort
+
+![Bijzondere bijstand na het besluit, Beoordeelde stukken, en een stuk van de post toevoegen zonder bestand of soort](werkplek/bijstand-vervolg--stuk-toevoegen.png)
 
 #### Een nieuw besluit van de Raad vastleggen: wat er ontbreekt staat bij de velden
 
@@ -1921,6 +2003,178 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De inrichting kon niet worden opgehaald
 
 ![De inrichting van de gemeente, De inrichting kon niet worden opgehaald](werkplek/beheer-inrichting--niet-opgehaald.png)
+
+### Wie een besluit ondertekent
+
+#### Wat er nu geldt, wat er gepland staat, het formulier en de laatste wijzigingen
+
+![Wie een besluit ondertekent, Wat er nu geldt, wat er gepland staat, het formulier en de laatste wijzigingen](werkplek/beheer-ondertekening--wmo.png)
+
+#### Een domein waar de gemeente nog niets voor instelde, met het gevolg
+
+![Wie een besluit ondertekent, Een domein waar de gemeente nog niets voor instelde, met het gevolg](werkplek/beheer-ondertekening--nog-niets.png)
+
+#### De vraag vooraf: wat er verandert, en hoeveel aangeboden besluiten nog wachten
+
+![Wie een besluit ondertekent, De vraag vooraf: wat er verandert, en hoeveel aangeboden besluiten nog wachten](werkplek/beheer-ondertekening--wijzigen-vraag.png)
+
+#### Geweigerd (422): een wijziging gaat op zijn vroegst vandaag in
+
+![Wie een besluit ondertekent, Geweigerd (422): een wijziging gaat op zijn vroegst vandaag in](werkplek/beheer-ondertekening--dag-in-het-verleden.png)
+
+#### De vraag voor het intrekken van een geplande wijziging
+
+![Wie een besluit ondertekent, De vraag voor het intrekken van een geplande wijziging](werkplek/beheer-ondertekening--intrekken-vraag.png)
+
+### Welke aanbieder welke hulp levert
+
+#### De voorzieningen, de aanbieders voor Jeugd, de aanbieders zelf en de laatste wijzigingen
+
+![Welke aanbieder welke hulp levert, De voorzieningen, de aanbieders voor Jeugd, de aanbieders zelf en de laatste wijzigingen](werkplek/beheer-aanbod--aanbod.png)
+
+#### Een gemeente die nog niets instelde: eerst een aanbieder
+
+![Welke aanbieder welke hulp levert, Een gemeente die nog niets instelde: eerst een aanbieder](werkplek/beheer-aanbod--nog-niets.png)
+
+#### De vraag vooraf: wat er verandert, en hoeveel aangeboden besluiten er vervallen
+
+![Welke aanbieder welke hulp levert, De vraag vooraf: wat er verandert, en hoeveel aangeboden besluiten er vervallen](werkplek/beheer-aanbod--wijzigen-vraag.png)
+
+#### Een nieuwe voorziening, met een fout per leeg veld
+
+![Welke aanbieder welke hulp levert, Een nieuwe voorziening, met een fout per leeg veld](werkplek/beheer-aanbod--voorziening-toevoegen.png)
+
+#### Geweigerd bij het nakijken (422): een AGB-code komt één keer voor
+
+![Welke aanbieder welke hulp levert, Geweigerd bij het nakijken (422): een AGB-code komt één keer voor](werkplek/beheer-aanbod--agb-code-bestaat-al.png)
+
+### Hoe een team nieuwe meldingen verdeelt
+
+#### Wat er nu geldt, wat er gepland staat, het formulier en de laatste wijzigingen
+
+![Hoe een team nieuwe meldingen verdeelt, Wat er nu geldt, wat er gepland staat, het formulier en de laatste wijzigingen](werkplek/beheer-verdeelregel--team.png)
+
+#### De vraag vooraf: wie er meedoet, en wat er met de nieuwe meldingen gebeurt
+
+![Hoe een team nieuwe meldingen verdeelt, De vraag vooraf: wie er meedoet, en wat er met de nieuwe meldingen gebeurt](werkplek/beheer-verdeelregel--wijzigen-vraag.png)
+
+#### Geweigerd (409): een collega wijzigde het team terwijl dit scherm openstond
+
+![Hoe een team nieuwe meldingen verdeelt, Geweigerd (409): een collega wijzigde het team terwijl dit scherm openstond](werkplek/beheer-verdeelregel--intussen-gewijzigd.png)
+
+### De signaalgrenzen van de gemeente
+
+#### Per termijn wat er nu geldt, wat er gepland staat en het formulier; onderaan de laatste wijzigingen
+
+![De signaalgrenzen van de gemeente, Per termijn wat er nu geldt, wat er gepland staat en het formulier; onderaan de laatste wijzigingen](werkplek/beheer-signaalgrenzen--grenzen.png)
+
+#### Een gemeente met alleen de Wmo, die nog niets koos: dan gelden de vaste aantallen
+
+![De signaalgrenzen van de gemeente, Een gemeente met alleen de Wmo, die nog niets koos: dan gelden de vaste aantallen](werkplek/beheer-signaalgrenzen--nog-niets-gekozen.png)
+
+#### De vraag vooraf: hoeveel zaken er nu en met de nieuwe grens op "Let op" staan
+
+![De signaalgrenzen van de gemeente, De vraag vooraf: hoeveel zaken er nu en met de nieuwe grens op "Let op" staan](werkplek/beheer-signaalgrenzen--wijzigen-vraag.png)
+
+#### Geweigerd (409): een collega wijzigde de grens terwijl dit scherm openstond
+
+![De signaalgrenzen van de gemeente, Geweigerd (409): een collega wijzigde de grens terwijl dit scherm openstond](werkplek/beheer-signaalgrenzen--intussen-gewijzigd.png)
+
+### De controles van de gemeente
+
+#### Per controle of ze aan staat, wat er gepland staat en, als ze uit staat, het formulier; onderaan de laatste wijzigingen
+
+![De controles van de gemeente, Per controle of ze aan staat, wat er gepland staat en, als ze uit staat, het formulier; onderaan de laatste wijzigingen](werkplek/beheer-controles--controles.png)
+
+#### Een gemeente waar elke controle aan staat: uitzetten kan alleen met een voorstel
+
+![De controles van de gemeente, Een gemeente waar elke controle aan staat: uitzetten kan alleen met een voorstel](werkplek/beheer-controles--alles-aan.png)
+
+#### De vraag vooraf: hoeveel aangeboden besluiten er vervallen als de toets aangaat
+
+![De controles van de gemeente, De vraag vooraf: hoeveel aangeboden besluiten er vervallen als de toets aangaat](werkplek/beheer-controles--aanzetten-vraag.png)
+
+#### Een voorstel dat op goedkeuring wacht, een dat is goedgekeurd en straks ingaat, en een dat is afgewezen
+
+![De controles van de gemeente, Een voorstel dat op goedkeuring wacht, een dat is goedgekeurd en straks ingaat, en een dat is afgewezen](werkplek/beheer-controles--voorstellen.png)
+
+#### De vraag vóór een voorstel: wat er geldt als een goedkeurder het goedkeurt
+
+![De controles van de gemeente, De vraag vóór een voorstel: wat er geldt als een goedkeurder het goedkeurt](werkplek/beheer-controles--uitzetten-vraag.png)
+
+#### Geweigerd (409): een collega wijzigde de controle terwijl dit scherm openstond
+
+![De controles van de gemeente, Geweigerd (409): een collega wijzigde de controle terwijl dit scherm openstond](werkplek/beheer-controles--intussen-gewijzigd.png)
+
+### Voorstellen goedkeuren
+
+#### Een voorstel van een collega, een eigen voorstel zonder knoppen, en wat er met eerdere voorstellen gebeurde
+
+![Voorstellen goedkeuren, Een voorstel van een collega, een eigen voorstel zonder knoppen, en wat er met eerdere voorstellen gebeurde](werkplek/beheer-goedkeuren--voorstellen.png)
+
+#### Er wacht niets op een oordeel
+
+![Voorstellen goedkeuren, Er wacht niets op een oordeel](werkplek/beheer-goedkeuren--geen-voorstellen.png)
+
+#### De vraag vóór het goedkeuren: vanaf wanneer het geldt
+
+![Voorstellen goedkeuren, De vraag vóór het goedkeuren: vanaf wanneer het geldt](werkplek/beheer-goedkeuren--goedkeuren-vraag.png)
+
+#### Afwijzen vraagt een reden
+
+![Voorstellen goedkeuren, Afwijzen vraagt een reden](werkplek/beheer-goedkeuren--afwijzen-zonder-reden.png)
+
+### Beleid voor bijzondere bijstand
+
+#### Wat er geldt en tot wanneer, met de bron; onderaan de laatste wijzigingen
+
+![Beleid voor bijzondere bijstand, Wat er geldt en tot wanneer, met de bron; onderaan de laatste wijzigingen](werkplek/beheer-beleid--beleid.png)
+
+#### Het formulier met wat er nu geldt, zonder ingangsdag en zonder reden
+
+![Beleid voor bijzondere bijstand, Het formulier met wat er nu geldt, zonder ingangsdag en zonder reden](werkplek/beheer-beleid--voorstellen-onvolledig.png)
+
+#### De vraag vóór een voorstel: oud naast nieuw, en wat er na de laatste dag geldt
+
+![Beleid voor bijzondere bijstand, De vraag vóór een voorstel: oud naast nieuw, en wat er na de laatste dag geldt](werkplek/beheer-beleid--voorstellen-vraag.png)
+
+#### Een voorstel dat op goedkeuring wacht: er kan er maar een open staan
+
+![Beleid voor bijzondere bijstand, Een voorstel dat op goedkeuring wacht: er kan er maar een open staan](werkplek/beheer-beleid--voorstel-open.png)
+
+#### Nieuw beleid dat is goedgekeurd en volgende maand ingaat, naast wat er nu nog geldt
+
+![Beleid voor bijzondere bijstand, Nieuw beleid dat is goedgekeurd en volgende maand ingaat, naast wat er nu nog geldt](werkplek/beheer-beleid--goedgekeurd.png)
+
+#### Een gemeente die op dit platform nog geen bijzondere bijstand behandelt
+
+![Beleid voor bijzondere bijstand, Een gemeente die op dit platform nog geen bijzondere bijstand behandelt](werkplek/beheer-beleid--zonder-bijzondere-bijstand.png)
+
+### De wijken en hun team
+
+#### Per wijk het team en wat er gepland staat: ook een wijk zonder team, en een die niet meer in de tabel staat; onderaan de laatste wijzigingen
+
+![De wijken en hun team, Per wijk het team en wat er gepland staat: ook een wijk zonder team, en een die niet meer in de tabel staat; onderaan de laatste wijzigingen](werkplek/beheer-wijken--wijken.png)
+
+#### De leverancier las de tabel van het CBS nog niet in: alle nieuwe meldingen gaan naar één team
+
+![De wijken en hun team, De leverancier las de tabel van het CBS nog niet in: alle nieuwe meldingen gaan naar één team](werkplek/beheer-wijken--nog-geen-tabel.png)
+
+#### De tabel is meer dan vijftien maanden oud, met wat de beheerder dan doet
+
+![De wijken en hun team, De tabel is meer dan vijftien maanden oud, met wat de beheerder dan doet](werkplek/beheer-wijken--oude-tabel.png)
+
+#### Het formulier onder een wijk waar al iets gepland staat, met intrekken
+
+![De wijken en hun team, Het formulier onder een wijk waar al iets gepland staat, met intrekken](werkplek/beheer-wijken--wijk-met-geplande-wijziging.png)
+
+#### De vraag vooraf: waar nieuwe meldingen heen gaan, dat de rest blijft liggen, en dat dit team niet automatisch verdeelt
+
+![De wijken en hun team, De vraag vooraf: waar nieuwe meldingen heen gaan, dat de rest blijft liggen, en dat dit team niet automatisch verdeelt](werkplek/beheer-wijken--wijzigen-vraag.png)
+
+#### Geweigerd (409): een collega wijzigde de wijk terwijl dit scherm openstond
+
+![De wijken en hun team, Geweigerd (409): een collega wijzigde de wijk terwijl dit scherm openstond](werkplek/beheer-wijken--intussen-gewijzigd.png)
 
 ## Portaal
 
@@ -3218,6 +3472,16 @@ Laptop:
 
 ![Aanvraag voor bijzondere bijstand, Het besluit is bekendgemaakt: het bedrag, de berekening en hoe bezwaar kan (R-068) (laptop)](portaal/bijstandsaanvraag--toegekend--laptop.png)
 
+#### Na de toekenning kwam er een bewijs dat de inwoner geld terugkreeg; een volgend stuk kan ook (V-I34)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Na de toekenning kwam er een bewijs dat de inwoner geld terugkreeg; een volgend stuk kan ook (V-I34) (telefoon)](portaal/bijstandsaanvraag--stuk-na-het-besluit--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Na de toekenning kwam er een bewijs dat de inwoner geld terugkreeg; een volgend stuk kan ook (V-I34) (laptop)](portaal/bijstandsaanvraag--stuk-na-het-besluit--laptop.png)
+
 #### Een afwijzing die per post kwam, ook hier te lezen (R-068)
 
 Telefoon:
@@ -3227,6 +3491,16 @@ Telefoon:
 Laptop:
 
 ![Aanvraag voor bijzondere bijstand, Een afwijzing die per post kwam, ook hier te lezen (R-068) (laptop)](portaal/bijstandsaanvraag--afgewezen-per-post--laptop.png)
+
+#### De dag van verzending klopte niet: de nieuwe laatste dag voor bezwaar, en wat er eerst stond (V-I33)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, De dag van verzending klopte niet: de nieuwe laatste dag voor bezwaar, en wat er eerst stond (V-I33) (telefoon)](portaal/bijstandsaanvraag--verzenddag-verbeterd--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, De dag van verzending klopte niet: de nieuwe laatste dag voor bezwaar, en wat er eerst stond (V-I33) (laptop)](portaal/bijstandsaanvraag--verzenddag-verbeterd--laptop.png)
 
 #### Geen eigen aanvraag, of een die niet bestaat: geen onderscheid (R-072)
 
@@ -3289,6 +3563,16 @@ Telefoon:
 Laptop:
 
 ![Wie zag mijn gegevens, Bij meer dan één melding kan de inwoner er een kiezen (laptop)](portaal/raadplegingen--twee-meldingen--laptop.png)
+
+#### Een aanvraag voor bijzondere bijstand naast een melding (R-072 van inkomen, V-I36)
+
+Telefoon:
+
+![Wie zag mijn gegevens, Een aanvraag voor bijzondere bijstand naast een melding (R-072 van inkomen, V-I36) (telefoon)](portaal/raadplegingen--met-bijstand--telefoon.png)
+
+Laptop:
+
+![Wie zag mijn gegevens, Een aanvraag voor bijzondere bijstand naast een melding (R-072 van inkomen, V-I36) (laptop)](portaal/raadplegingen--met-bijstand--laptop.png)
 
 #### Nog niets in de lijst
 

@@ -1,4 +1,5 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { MeldingGegevens } from './poorten.js';
 import { regelVoor, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
 
@@ -21,15 +22,22 @@ export interface MetZaakkop {
   readonly zaakkop: Zaakkop;
 }
 
-/** Wat de termijn nodig heeft naast de melding zelf: de eerste verstrekking (R-013) en de aanvraagdatum (R-025). */
+/** Wat de termijn nodig heeft naast de melding zelf: de eerste verstrekking (R-013) de aanvraagdatum (R-025) en de signaalgrenzen. */
 export interface Termijnfeiten {
   /** ISO-tijdstip, of null. */
   readonly eersteVerstrekking: string | null;
   /** JJJJ-MM-DD, of null. */
   readonly aanvraagdatum: string | null;
+  /** Wat de gemeente over haar signaalgrenzen vastlegde (R-077). */
+  readonly signaalgrenzen: readonly Signaalgrensrij[];
 }
 
 export function zaakkopVan(melding: MeldingGegevens, feiten: Termijnfeiten, peildatum: Kalenderdatum): Zaakkop {
-  const { status, termijn, termijnstatus, resterendeDagen } = regelVoor({ ...melding, ...feiten }, peildatum);
+  const { signaalgrenzen, ...data } = feiten;
+  const { status, termijn, termijnstatus, resterendeDagen } = regelVoor(
+    { ...melding, ...data },
+    peildatum,
+    signaalgrenzen,
+  );
   return { status, termijn, termijnstatus, resterendeDagen };
 }

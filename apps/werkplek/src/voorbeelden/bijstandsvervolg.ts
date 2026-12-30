@@ -26,7 +26,24 @@ export const nogNietsVeranderd: Bijstandsvervolg = {
     draagkrachtVrij: 0,
   },
   feiten: [],
+  stukken: [],
   taken: [],
+};
+
+/** V-I34: de inwoner stuurde een bewijs van een teruggave, en de consulent beoordeelde het nog niet. */
+export const stukBeoordelen: Bijstandsvervolg = {
+  ...nogNietsVeranderd,
+  zaakkop: wijziging,
+  stukken: [
+    {
+      id: 'ID-3',
+      soort: 'bewijs van teruggave',
+      herkomst: 'inwoner',
+      toegevoegdOp: '2027-05-10T10:00:00.000Z',
+      afgehandeld: null,
+    },
+  ],
+  taken: [{ soort: 'stuk beoordelen', stuk: 'ID-3' }],
 };
 
 /** Na een afwijzing volgt er niets. */
@@ -119,6 +136,38 @@ export const terugvorderen: Bijstandsvervolg = {
     },
   ],
   taken: [{ soort: 'terugvordering beoordelen', feit: 6 }],
+};
+
+/** V-I34, punt 5: het ene stuk gaf een gegeven, het andere veranderde niets. */
+export const stukkenBeoordeeld: Bijstandsvervolg = {
+  ...terugvorderen,
+  stukken: [
+    {
+      id: 'ID-3',
+      soort: 'bewijs van teruggave',
+      herkomst: 'inwoner',
+      toegevoegdOp: '2027-05-10T10:00:00.000Z',
+      afgehandeld: { toelichting: null, feit: 6, tijdstip: '2027-05-11T09:00:00.000Z' },
+    },
+    {
+      id: 'ID-4',
+      soort: 'besluit van de Raad',
+      herkomst: 'medewerker',
+      toegevoegdOp: '2027-05-11T10:00:00.000Z',
+      afgehandeld: {
+        toelichting: 'Synthetisch: hetzelfde besluit als in april.',
+        feit: null,
+        tijdstip: '2027-05-11T10:05:00.000Z',
+      },
+    },
+  ],
+};
+
+/** V-I34, punt 4: er is iets terug te vorderen, en er kwam nog een stuk binnen. */
+export const eerstHetStuk: Bijstandsvervolg = {
+  ...terugvorderen,
+  stukken: stukBeoordelen.stukken,
+  taken: [...stukBeoordelen.taken, ...terugvorderen.taken],
 };
 
 /** Daarna trok de Raad de toevoeging in; afhandelen kan pas na het besluit over terugvorderen. */

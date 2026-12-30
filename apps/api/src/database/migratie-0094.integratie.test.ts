@@ -20,6 +20,9 @@ import * as m0108 from './migraties/0108-tweede-besluit-inkomen.js';
 import * as m0109 from './migraties/0109-inkomensdossier-sluiten.js';
 import * as m0110 from './migraties/0110-bewaartermijn-inkomen.js';
 import * as m0112 from './migraties/0112-betaling-buiten-het-systeem.js';
+import * as m0115 from './migraties/0115-verzenddag-verbeteren.js';
+import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
+import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0094 (R-065 tot en met R-067 van inkomen; ADR-0048): rekenen. Als beheerrol in een transactie die altijd teruggaat (LES-0011).
@@ -129,16 +132,19 @@ describe('migratie 0094: rekenen bij bijzondere bijstand', () => {
     });
   });
 
-  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt of verwijdert (ADR-0050)', async () => {
+  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt, alleen de vernietiger verwijdert (ADR-0050)', async () => {
     const { rows } = await sql<{ recht: string }>`
       select r || ' ' || t || ' ' || p collate "C" as recht from unnest(${sql.val([...DATABASEROLLEN])}::text[]) r,
         unnest(array['inkomensberekening', 'inkomensberekening_feit', 'inkomensberekening_parameter', 'inkomensberekening_andere_kosten']) t,
         unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p
       where has_table_privilege(r || '_vlietdorp', t, p) order by 1`.execute(db);
     expect(rows.map((r) => r.recht)).toEqual(
-      ['', '_andere_kosten', '_feit', '_parameter'].flatMap((t) =>
-        ['INSERT', 'SELECT'].map((p) => `inkomen inkomensberekening${t} ${p}`),
-      ),
+      ['inkomen INSERT', 'inkomen SELECT', 'vernietiger DELETE']
+        .flatMap((r) => {
+          const [rol, recht] = r.split(' ');
+          return ['', '_andere_kosten', '_feit', '_parameter'].map((t) => `${rol} inkomensberekening${t} ${recht}`);
+        })
+        .sort(),
     );
   });
 
@@ -151,6 +157,9 @@ describe('migratie 0094: rekenen bij bijzondere bijstand', () => {
       expect(await fout(trx, () => m0094.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`truncate inkomensberekening cascade`.execute(trx);
       // Migratie 0096 wijst ernaar, en 0097 naar haar.
+      await m0117.down(trx);
+      await m0116.down(trx);
+      await m0115.down(trx);
       await m0112.down(trx);
       await m0110.down(trx);
       await m0109.down(trx);

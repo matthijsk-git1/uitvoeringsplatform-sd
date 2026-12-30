@@ -22,6 +22,7 @@ import {
   VernietigingslijstBekijken,
   type Vernietigingslijsttransacties,
 } from '../../application/vernietigingslijst.js';
+import type { Vernietigingsoordeel } from '../../domain/vernietigingslijst.js';
 import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
 import { VernietigingslijstController } from './vernietigingslijst.controller.js';
 import { zaaknummerBij } from '../../../testhulp/zaaknummer.testhulp.js';
@@ -37,6 +38,16 @@ const NU = '2042-02-17T09:00:00+01:00';
 const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
 const oordelen: (NieuwOordeel & { gemeente: GemeenteId })[] = [];
 const gelezen: GemeenteId[] = [];
+/** M-1 is uitgezonderd; uit bij het begin van elke test. */
+let uitgezonderd = false;
+const UITZONDERING: Vernietigingsoordeel = {
+  volgnummer: 7,
+  oordeel: 'uitzondering',
+  dag: kalenderdatum('2042-02-16'),
+  door: 'u-tara',
+  laatsteWijziging: kalenderdatum('2027-02-15'),
+  einddatum: kalenderdatum('2042-06-30'),
+};
 
 /** Vlietdorp heeft M-1 in team noord (teamleider u-tara); team zuid heeft u-tim. Heuvelstad heeft niets. */
 const transacties: Vernietigingslijsttransacties = {
@@ -85,7 +96,8 @@ const transacties: Vernietigingslijsttransacties = {
               ]
             : [],
         ),
-      oordelen: async () => new Map(),
+      oordelen: async () => new Map(uitgezonderd ? [['M-1', [UITZONDERING]]] : []),
+      uitzonderingen: async () => new Map([[7, { reden: 'Er loopt een klacht', door: 'Tara Synthetisch' }]]),
       voegOordeelToe: async (oordeel) => void oordelen.push({ ...oordeel, gemeente }),
       schrijfAudit: async (regel) => void audit.push({ gemeente, regel }),
     });
@@ -132,10 +144,12 @@ beforeEach(() => {
   audit.length = 0;
   oordelen.length = 0;
   gelezen.length = 0;
+  uitgezonderd = false;
 });
 
 const ROUTES = [
   ['GET', '/vernietigingslijst'],
+  ['GET', '/vernietigingslijst/uitgezonderd'],
   ['POST', '/vernietigingslijst/M-1/akkoord'],
   ['POST', '/vernietigingslijst/M-1/uitzonderen'],
 ] as const;
@@ -228,6 +242,60 @@ describe('de routes van de vernietigingslijst (R-035, ADR-0041)', () => {
     expect(audit.map((a) => a.regel.handeling)).toEqual(['uitzonderen van vernietigen']);
   });
 
+  it('GET /vernietigingslijst/uitgezonderd: M-1 met de reden en wie het vastlegde, met no-store en één auditregel', async () => {
+    const token = await tara();
+    const pad = '/vernietigingslijst/uitgezonderd';
+    expect(await (await vraag('GET', pad, token)).json()).toEqual({ peildatum: '2042-02-17', zaken: [] });
+    uitgezonderd = true;
+
+    const antwoord = await vraag('GET', pad, token);
+
+    expect(antwoord.status).toBe(200);
+    expect(antwoord.headers.get('cache-control')).toBe('no-store');
+    expect(await antwoord.json()).toEqual({
+      peildatum: '2042-02-17',
+      zaken: [
+        {
+          zaak: 'M-1',
+          zaaknummer: '2027-000001',
+          laatsteWijziging: '2027-02-15',
+          uitgezonderdTotEnMet: '2042-06-30',
+          reden: 'Er loopt een klacht',
+          door: 'Tara Synthetisch',
+          vastgelegdOp: '2042-02-16',
+          uitzondering: 7,
+        },
+      ],
+    });
+    expect(audit.map((a) => `${a.regel.handeling} ${a.regel.objectId}`)).toEqual(['raadplegen M-1']);
+    expect(await (await vraag('GET', `${pad}?peildatum=2042-07-01`, token)).json()).toMatchObject({ zaken: [] });
+    expect((await vraag('GET', `${pad}?peildatum=morgen`, token)).status).toBe(400);
+  });
+
+  it('POST uitzonderen met vervangt: een andere einddatum; 409 als die uitzondering niet meer geldt, 404 voor een ander team, 422 als de dag niet klopt', async () => {
+    const token = await tara();
+    uitgezonderd = true;
+    const wijzig = (vervangt: unknown, wie = token, einddatum = '2042-04-30') =>
+      vraag('POST', '/vernietigingslijst/M-1/uitzonderen', wie, {
+        reden: 'De klacht is bijna klaar',
+        einddatum,
+        vervangt,
+      });
+
+    const goed = await wijzig(7);
+    expect([goed.status, await goed.json()]).toEqual([200, { zaak: 'M-1', uitgezonderdTotEnMet: '2042-04-30' }]);
+    expect(oordelen).toMatchObject([{ oordeel: 'uitzondering', einddatum: '2042-04-30' }]);
+    const oud = await wijzig(6);
+    expect(oud.status).toBe(409);
+    expect(await oud.json()).toMatchObject({ reden: 'uitzondering geldt niet meer' });
+    const tim = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['teamleider'], sub: 'u-tim' });
+    expect((await wijzig(7, tim)).status).toBe(404);
+    expect((await wijzig(7, token, '2042-02-17')).status).toBe(422);
+    expect((await wijzig(0)).status).toBe(400);
+    expect((await wijzig('7')).status).toBe(400);
+    expect(oordelen).toHaveLength(1);
+  });
+
   it('POST uitzonderen met een vormfout: 400 zonder auditregel', async () => {
     const token = await tara();
     const pad = '/vernietigingslijst/M-1/uitzonderen';
@@ -255,16 +323,20 @@ describe('de routes van de vernietigingslijst (R-035, ADR-0041)', () => {
     ]);
   });
 
-  it('dezelfde teamleider met een token van Heuvelstad: alleen Heuvelstad gelezen, lege lijst en 404', async () => {
+  it('dezelfde teamleider met een token van Heuvelstad: alleen Heuvelstad gelezen, lege lijsten en 404', async () => {
     const token = await maakToken(sleutels, { realm: 'heuvelstad', rollen: ['teamleider'], sub: 'u-tara' });
 
     expect(await (await vraag('GET', '/vernietigingslijst', token)).json()).toEqual({
       peildatum: '2042-02-17',
       zaken: [],
     });
+    uitgezonderd = true;
+    expect(await (await vraag('GET', '/vernietigingslijst/uitgezonderd', token)).json()).toMatchObject({ zaken: [] });
     expect((await vraag('POST', '/vernietigingslijst/M-1/akkoord', token)).status).toBe(404);
+    const uitzondering = { reden: 'Synthetische reden', einddatum: '2043-02-16' };
+    expect((await vraag('POST', '/vernietigingslijst/M-1/uitzonderen', token, uitzondering)).status).toBe(404);
     expect(gelezen.every((g) => g === 'heuvelstad')).toBe(true);
-    expect(audit.map((a) => a.gemeente)).toEqual(['heuvelstad']);
+    expect(audit.map((a) => a.gemeente)).toEqual(['heuvelstad', 'heuvelstad']);
     expect(oordelen).toEqual([]);
   });
 

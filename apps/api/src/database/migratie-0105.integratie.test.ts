@@ -230,7 +230,7 @@ describe('migratie 0105: het betalen staat stil na een herstel', () => {
     });
   });
 
-  it('alleen de beheerrol legt stil, het betaalproces vergelijkt, en Inkomen gaat na en hervat; niemand wijzigt of verwijdert', async () => {
+  it('alleen de beheerrol legt stil, het betaalproces vergelijkt, en Inkomen gaat na en hervat; niemand wijzigt, alleen de vernietiger verwijdert', async () => {
     const { rows } = await sql<{ wie: string }>`
       select r.rolname || ' ' || t || ' ' || p as wie
       from pg_roles r, unnest(array['betaalstop', 'betaalvergelijking', 'betaling_nagegaan', 'betaalhervatting']) t,
@@ -247,6 +247,8 @@ describe('migratie 0105: het betalen staat stil na een herstel', () => {
       'inkomen_vlietdorp betaalvergelijking SELECT',
       'inkomen_vlietdorp betaling_nagegaan INSERT',
       'inkomen_vlietdorp betaling_nagegaan SELECT',
+      'vernietiger_vlietdorp betaalvergelijking DELETE',
+      'vernietiger_vlietdorp betaling_nagegaan DELETE',
     ]);
     await metOpdracht(async (trx, kenmerk) => {
       await stop(trx);

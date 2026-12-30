@@ -24,6 +24,7 @@ import type {
   Inkomenstransacties,
   Vastlegging,
 } from '../../application/inkomensopslag.js';
+import type { NakomendStuk, Stukafhandeling } from '../../application/inkomenswerkopslag.js';
 import { type Centen, centen } from '../../domain/centen.js';
 import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
 import {
@@ -38,6 +39,7 @@ import { LEEFVORMEN, REDENEN_BUITEN_DE_ROUTE } from '../../domain/route.js';
 import { leesAanvullingen } from './aanvulling-opslag.js';
 import { heeftBesluit, leesBekendgemaakteBesluiten } from './bekendmaking-opslag.js';
 import { leesParameters } from './parameters.js';
+import { leesSporen } from './raadplegingen-opslag.js';
 import { uitLijst } from './uit-lijst.js';
 
 // De tabellen van Inkomen (migraties 0089 tot en met 0091, 0095 en 0099; ADR-0047, ADR-0050) in één transactie per gemeente, met de rol inkomen_<gemeente>. Alleen lezen en
@@ -103,6 +105,8 @@ const documenten = (trx: Transaction<Schema>) =>
 
 type Documentrij = Awaited<ReturnType<ReturnType<typeof documenten>['execute']>>[number];
 
+const HERKOMSTEN = ['inwoner', 'medewerker'] as const;
+
 const documentUit = (rij: Documentrij): Inkomensdocument => ({
   id: rij.id,
   aanvraag: rij.aanvraag,
@@ -113,13 +117,69 @@ const documentUit = (rij: Documentrij): Inkomensdocument => ({
   objectsleutel: rij.objectsleutel,
   objectversie: rij.objectversie,
   door: rij.toegevoegd_door,
-  herkomst: uitLijst(['inwoner'], rij.herkomst),
+  herkomst: uitLijst(HERKOMSTEN, rij.herkomst),
   toegevoegdOp: rij.toegevoegd_op.toISOString(),
 });
 
 export async function leesDocumenten(trx: Transaction<Schema>, aanvraag: string): Promise<readonly Inkomensdocument[]> {
   const rijen = documenten(trx).where('aanvraag', '=', aanvraag).orderBy('toegevoegd_op').orderBy('id');
   return (await rijen.execute()).map(documentUit);
+}
+
+/** Op tijdstip: toevoegen, besluiten en afhandelen gaan allemaal onder de lock op de aanvraag. */
+export async function leesNakomendeStukken(
+  trx: Transaction<Schema>,
+  aanvraag: string,
+): Promise<readonly NakomendStuk[]> {
+  const rijen = await trx
+    .selectFrom('inkomensdocument as d')
+    .innerJoin('inkomensbesluit as b', (join) => join.onRef('b.aanvraag', '=', 'd.aanvraag').on('b.volgnummer', '=', 1))
+    .leftJoin('inkomensstukafhandeling as a', (join) =>
+      join.onRef('a.aanvraag', '=', 'd.aanvraag').onRef('a.document', '=', 'd.id'),
+    )
+    .select(['d.id', 'd.soort', 'd.herkomst', 'd.toegevoegd_op', 'a.toelichting', 'a.feit', 'a.tijdstip'])
+    .where('d.aanvraag', '=', aanvraag)
+    .whereRef('d.toegevoegd_op', '>', 'b.vastgesteld_op')
+    .orderBy('d.toegevoegd_op')
+    .orderBy('d.id')
+    .execute();
+  return rijen.map((r) => ({
+    id: r.id,
+    soort: uitLijst(INKOMENSDOCUMENTSOORTEN, r.soort),
+    herkomst: uitLijst(HERKOMSTEN, r.herkomst),
+    toegevoegdOp: r.toegevoegd_op.toISOString(),
+    afgehandeld: r.tijdstip && { ...afhandelingUit(r), tijdstip: r.tijdstip.toISOString() },
+  }));
+}
+
+/** De database bewaakt dat precies een van de twee is gevuld (migratie 0116). */
+function afhandelingUit({ toelichting, feit }: { toelichting: string | null; feit: number | null }): Stukafhandeling {
+  if (feit !== null) return { toelichting: null, feit };
+  if (toelichting === null) throw new Error('Een stuk is afgehandeld zonder feit en zonder toelichting');
+  return { toelichting, feit };
+}
+
+export async function schrijfDocument(
+  trx: Transaction<Schema>,
+  d: Inkomensdocument & { readonly inzending?: string | undefined },
+): Promise<void> {
+  await trx
+    .insertInto('inkomensdocument')
+    .values({
+      id: d.id,
+      aanvraag: d.aanvraag,
+      soort: d.soort,
+      mediatype: d.mediatype,
+      grootte: d.grootte,
+      sha256: d.sha256,
+      objectsleutel: d.objectsleutel,
+      objectversie: d.objectversie,
+      herkomst: d.herkomst,
+      toegevoegd_door: d.door,
+      toegevoegd_op: d.toegevoegdOp,
+      inzending: d.inzending ?? null,
+    })
+    .execute();
 }
 
 const berichten = (trx: Transaction<Schema>) =>
@@ -242,7 +302,7 @@ export async function leesFeiten(trx: Transaction<Schema>, aanvraag: string): Pr
     geldtVanaf: kalenderdatum(rij.geldt_vanaf),
     bekendOp: kalenderdatum(rij.bekend_op),
     vervangt: rij.vervangt,
-    herkomst: uitLijst(['inwoner', 'medewerker'], rij.herkomst),
+    herkomst: uitLijst(HERKOMSTEN, rij.herkomst),
     vastgelegdOp: rij.vastgelegd_op.toISOString(),
   }));
 }
@@ -332,25 +392,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopsla
         if (nummer === null) throw new Error('Een rekeningnummer in de database klopt niet');
         return nummer;
       }),
-    voegDocumentToe: async (d) => {
-      await trx
-        .insertInto('inkomensdocument')
-        .values({
-          id: d.id,
-          aanvraag: d.aanvraag,
-          soort: d.soort,
-          mediatype: d.mediatype,
-          grootte: d.grootte,
-          sha256: d.sha256,
-          objectsleutel: d.objectsleutel,
-          objectversie: d.objectversie,
-          herkomst: d.herkomst,
-          toegevoegd_door: d.door,
-          toegevoegd_op: d.toegevoegdOp,
-          inzending: d.inzending ?? null,
-        })
-        .execute();
-    },
+    voegDocumentToe: (document) => schrijfDocument(trx, document),
     documenten: (aanvraag) => leesDocumenten(trx, aanvraag),
     documentBijInzending: async (inzending) => {
       const rij = await documenten(trx).where('inzending', '=', inzending).executeTakeFirst();
@@ -370,6 +412,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopsla
           .orderBy('b.id')
           .execute()
       ).map(berichtUit),
+    sporenVan: (persoon) => leesSporen(trx, gemeente, persoon),
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
     },

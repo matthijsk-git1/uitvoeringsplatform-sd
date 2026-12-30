@@ -30,6 +30,7 @@ import {
 import {
   CONTROLEER_ID,
   DOMEINWOORD,
+  doorWie,
   foutBijVeld,
   Foutmelding,
   GEEN_BEHEERDER,
@@ -41,6 +42,7 @@ import {
   ROLWOORD,
   useBeheerhandeling,
   VORMFOUT,
+  wie,
   ZAKEN,
 } from './beheerhandeling';
 import { useFocusNa } from './focus-na';
@@ -109,6 +111,7 @@ export function BeheerTeamScherm({ id }: { id: string }) {
         <>
           <Leden team={gegevens.stand.team} medewerkers={medewerkers} {...handel} />
           <NieuweZaken team={gegevens.stand.team} {...handel} />
+          {gegevens.stand.team.domein === 'wmo' && <Verdelen team={gegevens.stand.team} />}
           <Naam team={gegevens.stand.team} {...handel} />
           <Wijzigingen {...gegevens.stand} />
         </>
@@ -132,12 +135,12 @@ function Leden({ team, medewerkers, bezig, fout, voerUit }: Teamprops & { medewe
 
   async function lidToevoegen(e: FormEvent) {
     e.preventDefault();
-    const wie = medewerkers.find((m) => m.id === medewerker);
+    const gekozen = medewerkers.find((m) => m.id === medewerker);
     // Zonder keuze gaat de lege waarde mee; de API weigert dat als vormfout (400), het scherm toetst niets zelf.
     const gekozenRol = rol as Teamrol;
     const gelukt = await voerUit(
       () => voegLidToe(team.id, medewerker, gekozenRol),
-      `${wie?.naam ?? 'De medewerker'} is ${ROLWOORD[gekozenRol] ?? rol} in ${team.naam}.`,
+      `${gekozen?.naam ?? 'De medewerker'} is ${ROLWOORD[gekozenRol] ?? rol} in ${team.naam}.`,
       {
         plek: plek.lid,
         vormfout: 'Kies een medewerker en een rol.',
@@ -307,6 +310,20 @@ function NieuweZaken({ team, bezig, fout, voerUit }: Teamprops) {
   );
 }
 
+/** Alleen een team van de Wmo verdeelt met een regel (R-009, R-076). */
+function Verdelen({ team }: { team: BeheerTeam }) {
+  return (
+    <Kaart titel="Meldingen verdelen">
+      <Paragraph>
+        Het team kan nieuwe meldingen automatisch verdelen.{' '}
+        <Link href={`/beheer/inrichting/verdeelregel/${encodeURIComponent(team.id)}`}>
+          Verdeelregel van {team.naam} bekijken of wijzigen
+        </Link>
+      </Paragraph>
+    </Kaart>
+  );
+}
+
 function Naam({ team, bezig, fout, voerUit }: Teamprops) {
   const id = useId();
   const [naam, zetNaam] = useState('');
@@ -335,9 +352,6 @@ function Naam({ team, bezig, fout, voerUit }: Teamprops) {
     </Kaart>
   );
 }
-
-/** Iemand bij een wijziging: de naam van nu, of het ID van het account als die er niet is. */
-const wie = ({ id, naam }: { id: string; naam: string | null }): ReactNode => naam ?? <code>{id}</code>;
 
 /** Wat er veranderde, in woorden (`SOORTEN_TEAMWIJZIGING` in apps/api/src/beheer/domain/beheer.ts). */
 function wat(w: Teamwijziging, zaken: string): ReactNode {
@@ -380,11 +394,7 @@ function Wijzigingen({ team, wijzigingen, meer }: BeheerTeamMetWijzigingen) {
           rijen={wijzigingen.map((w, i) => ({
             // De lijst is een momentopname en verandert als geheel: de plek is de sleutel.
             sleutel: String(i),
-            cellen: [
-              wat(w, ZAKEN[team.domein]),
-              tijdstip(w.tijdstip),
-              w.door === null ? 'Technisch beheer, buiten de werkplek om' : wie(w.door),
-            ],
+            cellen: [wat(w, ZAKEN[team.domein]), tijdstip(w.tijdstip), doorWie(w.door)],
           }))}
         />
       )}

@@ -7,7 +7,7 @@ import { type Centen, centen } from '../../domain/centen.js';
 import type { Bijstandsberekening } from '../../domain/bijstandsberekening.js';
 import { geldendeDraagkracht, nieuwePeriode } from '../../domain/draagkrachtperiode.js';
 import type { Feitsoort, VastgelegdFeit } from '../../domain/inkomensfeit.js';
-import type { Parameterrij, Parameterset } from '../../domain/parameters.js';
+import { type GeldendeRij, type Parameterrij, type Parameterset, zonderVervalt } from '../../domain/parameters.js';
 import type { Drempeluitkomst } from '../../domain/rekenregels.js';
 import { leesLopendeDraagkracht, schrijfLopendeDraagkracht } from './draagkracht-opslag.js';
 import { leesFeiten } from './inkomens-opslag.js';
@@ -158,10 +158,10 @@ function feitUit<S extends Feitsoort>(
 }
 
 function parametersetUit(rijen: readonly Parameterrij[]): Parameterset {
-  const rij = (naam: Parameterrij['naam']): Parameterrij => {
+  const rij = (naam: Parameterrij['naam']): GeldendeRij => {
     const gevonden = rijen.find((r) => r.naam === naam);
     if (gevonden === undefined) throw new Error(`Bij een berekening ontbreekt de parameter ${naam}`);
-    return gevonden;
+    return zonderVervalt(gevonden);
   };
   return {
     'norm alleenstaande': rij('norm alleenstaande'),
@@ -171,7 +171,7 @@ function parametersetUit(rijen: readonly Parameterrij[]): Parameterset {
     draagkrachtpercentage: rij('draagkrachtpercentage'),
     draagkrachtperiode: rij('draagkrachtperiode'),
     'drempelbedrag toepassen': rij('drempelbedrag toepassen'),
-    'eigen drempelbedrag': rijen.find((r) => r.naam === 'eigen drempelbedrag') ?? null,
+    'eigen drempelbedrag': zonderVervalt(rijen.find((r) => r.naam === 'eigen drempelbedrag') ?? null),
   };
 }
 

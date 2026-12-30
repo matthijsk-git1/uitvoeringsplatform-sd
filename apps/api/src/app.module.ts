@@ -9,6 +9,7 @@ import { InkomenModule } from './inkomen/inkomen.module.js';
 import { JeugdModule } from './jeugd/jeugd.module.js';
 import { LogModule } from './log/log.module.js';
 import { ObjectopslagModule } from './objectopslag/objectopslag.module.js';
+import { RaadplegingenModule } from './raadplegingen/raadplegingen.module.js';
 import { WmoAanvraagModule } from './wmo-aanvraag/wmo-aanvraag.module.js';
 import { WmoMeldingModule } from './wmo-melding/wmo-melding.module.js';
 
@@ -24,6 +25,7 @@ import { WmoMeldingModule } from './wmo-melding/wmo-melding.module.js';
     JeugdModule,
     LogModule,
     ObjectopslagModule,
+    RaadplegingenModule,
     WmoAanvraagModule,
     WmoMeldingModule,
   ],

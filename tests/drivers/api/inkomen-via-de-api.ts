@@ -6,6 +6,7 @@ import {
   type GelezenBesluit,
   type GevraagdeStukken,
   VraagBijstandInHetPortaal,
+  type UitzonderingVanVernietigen,
 } from '../../dsl/poorten-inkomen.ts';
 import { medewerkerId } from '../database/testgegevens-via-de-database.ts';
 import { alsTekst, gelukt, metToken, type Verzoek } from './verzoek.ts';
@@ -147,6 +148,13 @@ export class VraagBijstandInHetPortaalViaDeApi extends VraagBijstandInHetPortaal
   }
 }
 
+const VERNIETIGINGSLIJST = '/inkomen/vernietigingslijst';
+interface Uitgezonderd {
+  readonly id: string;
+  readonly uitgezonderdTotEnMet: string;
+  readonly reden: string;
+  readonly uitzondering: number;
+}
 const werkpad = (aanvraag: string, deel = ''): string => `/inkomen/aanvragen/${encodeURIComponent(aanvraag)}${deel}`;
 
 const besluitpad = (aanvraag: string, deel = ''): string => `/inkomen/besluiten/${encodeURIComponent(aanvraag)}${deel}`;
@@ -255,5 +263,53 @@ export class BehandelBijstandViaDeApi extends BehandelBijstand {
 
   async legVerzendingVast(aanvraag: string, dag: string): Promise<void> {
     await gelukt(this.#verzoek, 'POST', werkpad(aanvraag, '/besluit/verzending'), { dag });
+  }
+
+  async opDeVernietigingslijst(aanvraag: string): Promise<'wacht op controle' | 'akkoord' | null> {
+    const lijst = await gelukt<{ id: string; stand: 'wacht op controle' | 'akkoord' }[]>(
+      this.#verzoek,
+      'GET',
+      VERNIETIGINGSLIJST,
+    );
+    return lijst.find(({ id }) => id === aanvraag)?.stand ?? null;
+  }
+
+  async antwoordOpVernietigingslijst(): Promise<string> {
+    return alsTekst(await this.#verzoek('GET', VERNIETIGINGSLIJST));
+  }
+
+  zonderUitVanVernietigen(aanvraag: string, uitzondering: UitzonderingVanVernietigen): Promise<void> {
+    return this.#zonderUit(aanvraag, uitzondering);
+  }
+
+  async kiesAndereLaatsteDag(aanvraag: string, uitzondering: UitzonderingVanVernietigen): Promise<void> {
+    await this.#zonderUit(aanvraag, uitzondering, (await this.#uitgezonderd(aanvraag))?.uitzondering);
+  }
+
+  async uitzonderingVan(aanvraag: string): Promise<UitzonderingVanVernietigen | null> {
+    const dossier = await this.#uitgezonderd(aanvraag);
+    return dossier ? { totEnMet: dossier.uitgezonderdTotEnMet, reden: dossier.reden } : null;
+  }
+
+  async #uitgezonderd(aanvraag: string): Promise<Uitgezonderd | undefined> {
+    const lijst = await gelukt<Uitgezonderd[]>(this.#verzoek, 'GET', `${VERNIETIGINGSLIJST}/uitgezonderd`);
+    return lijst.find(({ id }) => id === aanvraag);
+  }
+
+  async #zonderUit(aanvraag: string, uitzondering: UitzonderingVanVernietigen, vervangt?: number): Promise<void> {
+    const { totEnMet: einddatum, reden } = uitzondering;
+    await gelukt(this.#verzoek, 'POST', `${VERNIETIGINGSLIJST}/${encodeURIComponent(aanvraag)}/uitzonderen`, {
+      reden,
+      einddatum,
+      ...(vervangt !== undefined && { vervangt }),
+    });
+  }
+
+  async geefAkkoordOpVernietigen(aanvraag: string, nagegaan: boolean): Promise<'vastgelegd' | 'geweigerd'> {
+    const pad = `${VERNIETIGINGSLIJST}/${encodeURIComponent(aanvraag)}/akkoord`;
+    const { status } = await this.#verzoek('POST', pad, { geenBezwaar: nagegaan });
+    if (status === 200 || status === 201) return 'vastgelegd';
+    if (status === 422) return 'geweigerd';
+    throw new Error(`POST ${pad}: onverwacht ${status}`);
   }
 }

@@ -1,3 +1,4 @@
+import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { kalenderdatum, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { leeftijdOp } from '../../kalender/domain/leeftijd.js';
@@ -68,6 +69,7 @@ export function regelVan(
   aanvulling: Aanvulling | undefined,
   voortgang: Voortgang,
   vandaag: Kalenderdatum,
+  grenzen: readonly Signaalgrensrij[],
 ): BijstandswerkRegel {
   const { leefvorm } = feitenVoorDeBeoordeling(feiten, aanvraag.datumVanOntvangst, vandaag);
   const beslissing = beslissingOver(aanvraag.datumVanOntvangst, aanvulling, vandaag);
@@ -76,7 +78,7 @@ export function regelVan(
     id: aanvraag.id,
     zaaknummer: aanvraag.zaaknummer,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
-    ...termijnNu(beslissing, loopt, vandaag),
+    ...termijnNu(beslissing, loopt, vandaag, grenzen),
     stand: standVan(aanvraag.toewijzing),
     buitenDeRoute: buitenDeRouteNu(aanvraag.buitenDeRoute, leefvorm?.leefvorm ?? null),
     ...voortgang,

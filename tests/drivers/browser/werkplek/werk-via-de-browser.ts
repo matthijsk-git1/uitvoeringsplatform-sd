@@ -8,6 +8,7 @@ import {
   type UitkomstAanvragen,
   type UitkomstBesluit,
   type UitkomstOordeel,
+  type UitzonderingVanDeZaak,
   type ZaakOpDeVernietigingslijst,
   type DocumentBijDeMelding,
   type EigenTeam,
@@ -15,7 +16,12 @@ import {
   type InrichtingVanDeGemeente,
   type Teamwijziging,
   type TeamVoorDeBeheerder,
+  type Controlewoord,
+  type OpenVoorstel,
+  type Voorstelonderwerp,
+  type VoorstelVoorDeBeheerder,
   type UitkomstBeheer,
+  type Verdeelwoord,
   type NieuwContactmoment,
   type NieuwDocument,
   type ReactieOpHetVerslag,
@@ -42,15 +48,24 @@ import {
   WerkMetHetPlatform,
   type Werkvoorraadregel,
 } from '../../../dsl/poorten.ts';
-import { gemeenteVan } from '../../context.ts';
+import {
+  dagInNederland,
+  gedaneVoorstellen,
+  gemeenteVan,
+  gewijzigdeControles,
+  gewijzigdeSignaalgrenzen,
+  maandInNederland,
+} from '../../context.ts';
 import * as afgerondscherm from './afgerond.ts';
 import * as afwezigheidscherm from './afwezigheid.ts';
 import * as beheerscherm from './beheer.ts';
+import * as aanbodscherm from './aanbod.ts';
 import * as inrichtingscherm from './inrichting.ts';
 import * as besluitscherm from './besluit.ts';
 import { logIn, nieuweContext } from './browser.ts';
 import * as contactmomentscherm from './contactmoment.ts';
 import * as documentenscherm from './documenten.ts';
+import * as goedkeurscherm from './goedkeuren.ts';
 import * as herverdelenscherm from './herverdelen.ts';
 import * as meldingscherm from './melding.ts';
 import * as overdragenscherm from './overdragen.ts';
@@ -261,6 +276,130 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return inrichtingscherm.inrichting(this.#ingelogd);
   }
 
+  ondertekenaarVanDeWmo(overDagen: number): Promise<string | null> {
+    return inrichtingscherm.ondertekenaarVanDeWmo(this.#ingelogd, overDagen);
+  }
+
+  wijzigOndertekeningVanDeWmo(functie: string, overDagen: number): Promise<UitkomstBeheer> {
+    const gemeente = gemeenteVan(this.#consulent);
+    return inrichtingscherm.wijzigOndertekeningVanDeWmo(this.#ingelogd, functie, overDagen, gemeente);
+  }
+
+  trekOndertekeningVanDeWmoIn(overDagen: number): Promise<UitkomstBeheer> {
+    return inrichtingscherm.trekOndertekeningVanDeWmoIn(this.#ingelogd, overDagen);
+  }
+
+  aanbiedersInHetAanbod(): Promise<readonly string[]> {
+    return aanbodscherm.aanbiedersInHetAanbod(this.#ingelogd);
+  }
+
+  voegAanbiederToe(naam: string, agbCode: string): Promise<UitkomstBeheer> {
+    return aanbodscherm.voegAanbiederToe(this.#ingelogd, naam, agbCode, gemeenteVan(this.#consulent));
+  }
+
+  productcodeVan(voorziening: string, overDagen: number): Promise<string | null> {
+    return aanbodscherm.productcodeVan(this.#ingelogd, voorziening, overDagen);
+  }
+
+  wijzigProductcode(voorziening: string, code: string, overDagen: number): Promise<UitkomstBeheer> {
+    const gemeente = gemeenteVan(this.#consulent);
+    return aanbodscherm.wijzigProductcode(this.#ingelogd, voorziening, code, overDagen, gemeente);
+  }
+
+  trekProductwijzigingIn(voorziening: string, overDagen: number): Promise<UitkomstBeheer> {
+    return aanbodscherm.trekProductwijzigingIn(this.#ingelogd, voorziening, overDagen);
+  }
+
+  verdelingVan(team: string, overDagen: number): Promise<Verdeelwoord | null> {
+    return inrichtingscherm.verdelingVan(this.#ingelogd, team, overDagen);
+  }
+
+  verdeelOpAantalZaken(team: string | null, overDagen: number): Promise<UitkomstBeheer> {
+    return inrichtingscherm.verdeelOpAantalZaken(this.#ingelogd, team, overDagen);
+  }
+
+  trekVerdelingIn(team: string, overDagen: number): Promise<UitkomstBeheer> {
+    return inrichtingscherm.trekVerdelingIn(this.#ingelogd, team, overDagen);
+  }
+
+  koppelWijkAanTeam(team: string, overDagen: number): Promise<UitkomstBeheer> {
+    return inrichtingscherm.koppelWijkAanTeam(this.#ingelogd, team, overDagen);
+  }
+
+  ligtDoorDeWijkBijHetTeam(melding: string): Promise<boolean> {
+    return herverdelenscherm.ligtDoorDeWijkBijHetTeam(this.#ingelogd, melding);
+  }
+
+  signaalgrensVanHetOnderzoek(overDagen: number): Promise<number | null> {
+    return inrichtingscherm.signaalgrensVanHetOnderzoek(this.#ingelogd, overDagen);
+  }
+
+  wijzigSignaalgrensVanHetOnderzoek(dagen: number, overDagen: number): Promise<UitkomstBeheer> {
+    gewijzigdeSignaalgrenzen.add(gemeenteVan(this.#consulent));
+    return inrichtingscherm.wijzigSignaalgrensVanHetOnderzoek(this.#ingelogd, dagen, overDagen);
+  }
+
+  trekSignaalgrensVanHetOnderzoekIn(overDagen: number): Promise<UitkomstBeheer> {
+    return inrichtingscherm.trekSignaalgrensVanHetOnderzoekIn(this.#ingelogd, overDagen);
+  }
+
+  controleStaatAan(controle: Controlewoord, overDagen: number): Promise<boolean | null> {
+    return inrichtingscherm.controleStaatAan(this.#ingelogd, controle, overDagen);
+  }
+
+  async zetControleAan(controle: Controlewoord, overDagen: number): Promise<UitkomstBeheer> {
+    const uitkomst = await inrichtingscherm.zetControleAan(this.#ingelogd, controle, overDagen);
+    if (uitkomst === 'gelukt')
+      gewijzigdeControles.push({ gemeente: gemeenteVan(this.#consulent), controle, dag: dagInNederland(overDagen) });
+    return uitkomst;
+  }
+
+  async stelUitzettenVoor(controle: Controlewoord, overDagen: number, waarom: string): Promise<UitkomstBeheer> {
+    const uitkomst = await goedkeurscherm.stelUitzettenVoor(this.#ingelogd, controle, overDagen, waarom);
+    if (uitkomst === 'gelukt')
+      gedaneVoorstellen.push({ gemeente: gemeenteVan(this.#consulent), controle, dag: dagInNederland(overDagen) });
+    return uitkomst;
+  }
+
+  async stelBeleidVoor(draagkracht: number, overMaanden: number, waarom: string): Promise<UitkomstBeheer> {
+    const uitkomst = await goedkeurscherm.stelBeleidVoor(this.#ingelogd, draagkracht, overMaanden, waarom);
+    if (uitkomst === 'gelukt')
+      gedaneVoorstellen.push({
+        gemeente: gemeenteVan(this.#consulent),
+        controle: null,
+        dag: maandInNederland(overMaanden).eerste,
+      });
+    return uitkomst;
+  }
+
+  draagkrachtInHetBeleid(overMaanden: number): Promise<number | null> {
+    return goedkeurscherm.draagkrachtInHetBeleid(this.#ingelogd, overMaanden);
+  }
+
+  laatsteVoorstel(onderwerp: Voorstelonderwerp): Promise<VoorstelVoorDeBeheerder | null> {
+    return goedkeurscherm.laatsteVoorstel(this.#ingelogd, onderwerp);
+  }
+
+  trekVoorstelIn(onderwerp: Voorstelonderwerp): Promise<UitkomstBeheer> {
+    return goedkeurscherm.trekVoorstelIn(this.#ingelogd, onderwerp);
+  }
+
+  openVoorstel(onderwerp: Voorstelonderwerp): Promise<OpenVoorstel | null> {
+    return goedkeurscherm.openVoorstel(this.#ingelogd, onderwerp);
+  }
+
+  keurVoorstelGoed(onderwerp: Voorstelonderwerp): Promise<UitkomstBeheer> {
+    return goedkeurscherm.keurVoorstelGoed(this.#ingelogd, onderwerp);
+  }
+
+  wijsVoorstelAf(onderwerp: Voorstelonderwerp, reden: string): Promise<UitkomstBeheer> {
+    return goedkeurscherm.wijsVoorstelAf(this.#ingelogd, onderwerp, reden);
+  }
+
+  verdelingVanEigenTeam(team: string): Promise<Verdeelwoord> {
+    return teamwerkvoorraadscherm.verdelingVanEigenTeam(this.#ingelogd, team);
+  }
+
   maakTeam(team: string): Promise<UitkomstBeheer> {
     return beheerscherm.maakTeam(this.#ingelogd, team, gemeenteVan(this.#consulent));
   }
@@ -353,9 +492,18 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return vernietigingslijstscherm.geefAkkoordOpVernietigen(this.#ingelogd, zaak);
   }
 
-  // Het scherm houdt een uitzondering zonder reden zelf tegen, zodat de weigering van de API niet in beeld komt. Het
+  // Het scherm houdt een uitzondering zonder reden zelf tegen, zodat de weigering van de API niet in beeld komt. Dat
   // scenario draait alleen via de API (ALLEEN_VIA_DE_API in tests/scenarios.ts).
-  zonderUitVanVernietigen(): Promise<UitkomstOordeel> {
-    return Promise.reject(new Error('Uitzonderen van vernietigen: alleen via de API'));
+  zonderUitVanVernietigen(zaak: string, reden: string | null, einddatum: string): Promise<UitkomstOordeel> {
+    if (reden === null) return Promise.reject(new Error('Uitzonderen zonder reden: alleen via de API'));
+    return vernietigingslijstscherm.zonderUitVanVernietigen(this.#ingelogd, zaak, reden, einddatum);
+  }
+
+  kiesAndereEinddatum(zaak: string, uitzondering: UitzonderingVanDeZaak): Promise<UitkomstOordeel> {
+    return vernietigingslijstscherm.kiesAndereEinddatum(this.#ingelogd, zaak, uitzondering);
+  }
+
+  uitzonderingVan(zaak: string): Promise<UitzonderingVanDeZaak | null> {
+    return vernietigingslijstscherm.uitzonderingVan(this.#ingelogd, zaak);
   }
 }

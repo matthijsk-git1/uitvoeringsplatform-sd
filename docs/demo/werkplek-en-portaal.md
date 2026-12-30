@@ -41,7 +41,7 @@ gegevens van echte mensen.
 
 | Gebruiker | Rol | Wat `lokaal.sh` zet |
 | --- | --- | --- |
-| `tara` | teamleider | Teamleider van Team Noord en van het standaardteam (waar portaalmeldingen komen). Geen rol consulent, dus haar startscherm is de teamwerkvoorraad. Ook toetser en besluitvormer (ADR-0037): **Besluiten** in de kop |
+| `tara` | teamleider | Teamleider van Team Noord, waar de meldingen uit de wijk Noord komen, en van het standaardteam, waar de andere portaalmeldingen komen. Geen rol consulent, dus haar startscherm is de teamwerkvoorraad. Ook toetser en besluitvormer (ADR-0037): **Besluiten** in de kop |
 | `fatima` | consulent | Consulent in Team Noord en het standaardteam; zes meldingen, `DEMO-VD-001` tot en met `006` |
 | `daan` | consulent | Consulent in Team Noord en het standaardteam; twee meldingen, `DEMO-VD-007` en `008` |
 | `joost` | jeugdteamleider | Teamleider van Team Jeugd, waar aanvragen voor jeugdhulp uit het portaal komen. Geen rol voor de Wmo |
@@ -62,8 +62,11 @@ staat (R-051, ADR-0024). Na `pnpm infra:down` en een nieuwe start lopen ze in Vl
 `000009`. Start je opnieuw zonder `infra:down`, dan krijgen de demomeldingen nieuwe, hogere nummers. De naam staat ook in het
 adres van de zaak.
 
-De verdeelregel op het standaardteam in Vlietdorp is op wijk. Een melding uit het portaal heeft geen wijk, dus
-komt ze bij het team te liggen, aan niemand toegewezen (R-009, C-R01). Dat is het begin van het verhaal.
+Een melding uit het portaal gaat naar het team van de wijk waar de inwoner woont (R-082). In Vlietdorp hoort alleen de wijk
+Noord bij een team: Team Noord. Daar woont Kees volgens de verzonnen tabel in `infra/wijken/`. Een melding uit een andere wijk
+komt bij het standaardteam. Beide teams verdelen niet automatisch, dus de melding komt bij het team te liggen, aan niemand
+toegewezen (R-009). Dat is het begin van het verhaal. Een beheerder kan dat onder
+**Inrichting van de gemeente** wijzigen in op aantal zaken (R-076). Doe dat pas na het verhaal, want `pnpm lokaal` zet het daarna niet terug.
 
 Zulke meldingen blijven staan tot iemand ze toewijst, ook na een nieuwe `pnpm lokaal`, en de audit groeit met elke
 weergave. `lokaal.sh` gooit ze niet weg, maar meldt het aan het eind als de teamwerkvoorraad gegroeid is (#275). Een
@@ -93,11 +96,11 @@ schone start: `pnpm infra:down` en dan opnieuw `pnpm lokaal`.
 ### 2. Tara wijst de melding toe (werkplek, browser A)
 
 1. Kies Vlietdorp en log in als `tara`. Het startscherm is de **teamwerkvoorraad**: de negen `DEMO-VD-*` van Team
-   Noord (`DEMO-VD-009` aan niemand toegewezen) en de melding van Kees in het standaardteam, "niet toegewezen". Haar
+   Noord (`DEMO-VD-009` aan niemand toegewezen) en de melding van Kees, ook bij Team Noord, "niet toegewezen". Haar
    zaaknummer is hetzelfde als op het scherm van Kees na het versturen. De doelbalk zegt "Doel: termijnen bewaken". In de kop: Teamwerkvoorraad en Werk
    overdragen.
-2. Bij de melding van Kees: **Toewijzen**. Onder de lijst komt het formulier: de consulenten van het standaardteam
-   op naam (Daan Synthetisch, Fatima Synthetisch). Een reden vraagt het scherm niet, want de melding ligt nog bij niemand (R-010).
+2. Bij de melding van Kees: **Toewijzen**. Onder de lijst komt het formulier. Bovenaan staat waarom ze bij dit team ligt: door de wijk waar de
+   inwoner woont (R-082). Welke wijk dat is, staat er niet. Daaronder de consulenten van Team Noord op naam (Daan Synthetisch, Fatima Synthetisch). Een reden vraagt het scherm niet, want de melding ligt nog bij niemand (R-010).
 3. Kies eerst niemand en dan **Bevestigen**: de API weigert (422, met een auditregel). Bovenaan het formulier
    staat "Toewijzen is niet gelukt. Kijk bij het veld wat er mist.", en bij het veld "Kies een consulent." Het scherm
    toetst niets zelf (beslispunt D in het plan voor herverdelen).
@@ -315,7 +318,8 @@ is nagebootst.
 
 Na het besluit verandert er iets:
 
-9. `ivo`, op dezelfde aanvraag: **Na het besluit**, **Iets vastleggen**. Eerst **De Raad nam een nieuw besluit**, met een eigen bijdrage van `148`. Daarna
+9. `kees` stuurt in het portaal, bij **Is er iets veranderd?**, een verzonnen PDF als nieuw besluit van de Raad. `ivo` ziet bij **Na het besluit** dat er een stuk
+   is te beoordelen, en kiest **Vastleggen wat erin staat**: een eigen bijdrage van `148`. Daarna **Iets vastleggen**,
    **De inwoner kreeg geld terug**: `48`, van de Raad. Het scherm rekent uit dat er hoogstens € 48,00 terug te vorderen is.
 10. **Besluit voorbereiden**, **De gemeente vordert terug**, `48`, een motivering, en aanbieden. `ines` stelt het vast. Kees ziet beide besluiten naast elkaar.
 11. `ivo`, tabblad **Dossier**: er staat niets meer open. Na **Dossier sluiten** staan er categorie 8.1, tien jaar en de vroegste dag van vernietigen. Er
@@ -327,7 +331,9 @@ Na het besluit verandert er iets:
 
 Log in als `fatima` (Wmo) en open het adres van de aanvraag: "niet gevonden". Elke poging staat in de audit.
 
-**Wat dit niet laat zien.** Of een inwoner een teruggevorderd bedrag betaalt. Een dossier bijzondere bijstand vernietigen kan nog niet. En de inhoud is
+**Wat dit niet laat zien.** Of een inwoner een teruggevorderd bedrag betaalt. De vernietigingslijst van
+`imke` is leeg: een dossier komt er pas op als de bewaartermijn voorbij is (R-073 van inkomen). Het overzicht van uitgezonderde dossiers eronder is dus ook leeg. Het scherm staat in het schermenboek
+(`docs/ontwerp/schermen/werkplek/bijstand-vernietigingslijst--*.png`), en `bijzondere-bijstand-vernietigen.feature` vernietigt een dossier dat de test zelf maakt. En de inhoud is
 nog niet bevestigd door een jurist en een uitkeringsadministrateur: dat moet vóór gebruik met echte gegevens. De punten staan in
 `docs/context/inkomen/open-vragen.md`.
 
@@ -373,12 +379,25 @@ vernietiging met de verklaring. Die vragen een zaak van vijftien jaar oud. De sc
    persoon die de gemeente al kent). Vastgelegd "aan een inwoner die de gemeente kent", zonder te zeggen wie.
 5. **Registreren als melding**: het nummer, de meldingsdatum (de dag van het contactmoment) en de zin dat de
    melding wordt verdeeld. Ze komt niet bij Fatima: in Vlietdorp ligt ze, net als die van stap 1, aan niemand
-   toegewezen bij het standaardteam (R-009). Tara ziet haar in de teamwerkvoorraad.
+   toegewezen bij Team Noord (R-009, R-082). Tara ziet haar in de teamwerkvoorraad.
 6. [F] Kees stemde in stap 1 in met berichten via het portaal. Daarom staat er nu bij Kees, onder **Berichten van de
    gemeente**, een tweede ontvangstbevestiging (besluit 10, #376). Zonder die instemming komt er geen bericht; post is
    een open vraag. De werkplek zegt er zelf niets over.
 7. [Q] Na het verlaten van het scherm kan het contactmoment niet meer worden geregistreerd: er is geen route die het
    teruggeeft (CM2).
+
+### Een wijk aan een team koppelen (werkplek)
+
+Doe dit na het verhaal hierboven: `pnpm lokaal` zet een keuze van de beheerder niet terug.
+
+1. Log in als `bram`, de beheerder. **Inrichting** in de kop, en bij Wijken: **Wijken bekijken of aan een team koppelen**.
+2. De tabel met wijken heeft een peildatum. De wijk Noord hoort bij Team Noord; Oost en Binnenstad hebben geen team, dus hun meldingen gaan naar het
+   standaardteam. Vanaf 1 november 2027 staat er een waarschuwing dat de tabel oud is (R-082).
+3. Bij Oost: **Wijzigen**, kies Team Noord en vandaag, en **Wijziging nakijken**. Het scherm zegt wat er verandert: nieuwe meldingen uit de wijk gaan naar
+   Team Noord, wat er al ligt blijft liggen, en de teamleider wijst ze daar zelf toe. Er staat geen naam of adres van een inwoner bij.
+4. **Ja, wijzigen**. De wijziging staat onder **Laatste wijzigingen**, met de naam van Bram: die komt uit zijn inlog.
+5. Marieke woont in Oost. Log in het portaal in als `marieke` en doe een melding: Tara ziet haar bij Team Noord, met de reden in het formulier onder **Toewijzen**.
+6. Log in als `lotte` (Heuvelstad): daar is nog geen tabel ingelezen, en het scherm zegt wat er dan nodig is.
 
 ### Werk overdragen (werkplek)
 

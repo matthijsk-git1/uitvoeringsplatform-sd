@@ -181,10 +181,11 @@ describe('GET /mijn-teams (ADR-0034)', () => {
     expect(teams.flatMap((t) => t.andereTeams.map((ander) => ander.id))).not.toContain(id('zuid'));
 
     expect(teams).toEqual([
-      { id: id('anker'), naam: 'Team Anker', consulenten: [], andereTeams },
+      { id: id('anker'), naam: 'Team Anker', verdeling: 'geen', consulenten: [], andereTeams },
       {
         id: id('noord'),
         naam: 'Team Noord',
+        verdeling: 'geen',
         consulenten: [
           { id: sub('daan'), naam: 'Daan Synthetisch' },
           { id: sub('fatima'), naam: 'Fatima Synthetisch' },
@@ -274,7 +275,7 @@ describe('GET /mijn-teams (ADR-0034)', () => {
 
   it('een teamleider zonder team (de use case met de echte database): leeg, geen auditregel', async () => {
     const nieuw = id('u-zonder-team');
-    const mijnTeams = new MijnTeamsBekijken(new MijnTeamsOpslag(databases));
+    const mijnTeams = new MijnTeamsBekijken(new MijnTeamsOpslag(databases), () => new Date().toISOString());
 
     expect(await mijnTeams.voor({ id: nieuw, gemeente: vlietdorp, rollen: ['teamleider'] })).toEqual({ teams: [] });
     const regels = await databases.voor(vlietdorp).selectFrom('audit').selectAll().where('actor', '=', nieuw).execute();

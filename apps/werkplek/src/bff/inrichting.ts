@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { haal } from '../sessie';
+import { verdeelkeuzeSchema } from './verdeelsoort';
 import { json } from './basis';
 import { beheerTeamSchema } from './beheer';
+import { termijnSchema } from './signaalgrenzen';
 
 // Hoe de gemeente is ingericht (`GET /api/beheer/inrichting`; R-050, AUD-014). Alleen met de rol `beheerder`, en alleen om te lezen. De
 // schema's volgen precies de vaste velden van de API (`INRICHTING_VELDEN` in apps/api/src/beheer/application/inrichting-bekijken.ts).
@@ -67,23 +69,19 @@ export const inrichtingSchema = z
         })
         .strict(),
     ),
+    /** Elk team van de Wmo, ook als het niet automatisch verdeelt (R-076). */
     verdeelregels: z.array(
       z
         .object({
           team: z.object({ id: z.string(), naam: z.string() }).strict(),
-          soort: z.enum(['wijk', 'caseload']),
-          versie: z.number(),
-          wijken: z.array(
-            z
-              .object({
-                wijkcode: z.string(),
-                consulent: z.object({ id: z.string(), naam: tekstOfNiets }).strict(),
-              })
-              .strict(),
-          ),
+          soort: verdeelkeuzeSchema,
+          /** null als er voor dit team nog niets is vastgelegd. */
+          versie: z.number().nullable(),
         })
         .strict(),
     ),
+    /** Vanaf hoeveel dagen een termijn vandaag op `let op` staat, van de domeinen die de gemeente gebruikt (R-077). */
+    signaalgrenzen: z.array(z.object({ termijn: termijnSchema, dagen: z.number() }).strict()),
     /** Per onderdeel de laatste wijziging; null als er niets veranderde sinds het platform dat bijhoudt. */
     laatstGewijzigd: z
       .object({
@@ -96,6 +94,7 @@ export const inrichtingSchema = z
         bewaartermijnen: tijdstip,
         inkomensbedragen: tijdstip,
         verdeelregels: tijdstip,
+        signaalgrenzen: tijdstip,
       })
       .strict(),
   })
@@ -103,7 +102,7 @@ export const inrichtingSchema = z
 
 export type Inrichting = z.infer<typeof inrichtingSchema>;
 
-/** De inrichting van de gemeente; een auditregel op de inrichting, en een op elk team met een verdeelregel op wijk. */
+/** De inrichting van de gemeente; een auditregel op de inrichting. */
 export async function haalInrichting(): Promise<Inrichting> {
   return json(await haal('/api/beheer/inrichting'), inrichtingSchema);
 }

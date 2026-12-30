@@ -56,6 +56,7 @@ const transacties: MijnTeamstransacties = {
       lidmaatschappenVan: async (medewerker) =>
         leden.filter((l) => l.medewerker === medewerker).map(({ team, rol }) => ({ team, rol })),
       teams: async (ids) => (TEAMS[gemeente] ?? []).filter((t) => ids.includes(t.id)),
+      verdeelregels: async () => [],
       teamsMetTeamleider: async () =>
         (TEAMS[gemeente] ?? []).filter((t) => leden.some((l) => l.team === t.id && l.rol === 'teamleider')),
       ledenVan: async (teams) => leden.filter((l) => teams.includes(l.team)),
@@ -66,7 +67,9 @@ const transacties: MijnTeamstransacties = {
 
 @Module({
   controllers: [MijnTeamsController],
-  providers: [{ provide: MijnTeamsBekijken, useValue: new MijnTeamsBekijken(transacties) }],
+  providers: [
+    { provide: MijnTeamsBekijken, useValue: new MijnTeamsBekijken(transacties, () => '2026-11-16T09:00:00.000Z') },
+  ],
 })
 class TestModule {}
 
@@ -115,6 +118,7 @@ describe('GET /mijn-teams (ADR-0034)', () => {
         {
           id: 'noord',
           naam: 'Team Noord',
+          verdeling: 'geen',
           consulenten: [{ id: 'u-fatima', naam: 'Fatima Synthetisch' }],
           andereTeams: [],
         },
@@ -142,7 +146,13 @@ describe('GET /mijn-teams (ADR-0034)', () => {
 
     expect(await antwoord.json()).toEqual({
       teams: [
-        { id: 'west', naam: 'Team West', consulenten: [{ id: 'u-iris', naam: 'Iris Synthetisch' }], andereTeams: [] },
+        {
+          id: 'west',
+          naam: 'Team West',
+          verdeling: 'geen',
+          consulenten: [{ id: 'u-iris', naam: 'Iris Synthetisch' }],
+          andereTeams: [],
+        },
       ],
     });
     expect(gelezen).toEqual(['heuvelstad']);

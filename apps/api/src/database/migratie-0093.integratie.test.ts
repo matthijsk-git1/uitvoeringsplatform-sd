@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DATABASEROLLEN } from '../gemeente/configuratie.js';
 import { ANTWOORDEN } from '../inkomen/domain/beoordeling.js';
 import { TOEVOEGINGSOORTEN } from '../inkomen/domain/raadsbesluit.js';
-import { zetBijstandsaanvraagKlaar } from '../testhulp/inkomen.testhulp.js';
+import { haalAanvraagtermijnWeg, zetBijstandsaanvraagKlaar } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0093 from './migraties/0093-inkomen-beoordelen.js';
 import * as m0096 from './migraties/0096-inkomensbesluit-voorbereiden.js';
@@ -22,6 +22,9 @@ import * as m0108 from './migraties/0108-tweede-besluit-inkomen.js';
 import * as m0109 from './migraties/0109-inkomensdossier-sluiten.js';
 import * as m0110 from './migraties/0110-bewaartermijn-inkomen.js';
 import * as m0112 from './migraties/0112-betaling-buiten-het-systeem.js';
+import * as m0115 from './migraties/0115-verzenddag-verbeteren.js';
+import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
+import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0093 (R-060, R-063 en R-064 van inkomen; ADR-0047, ADR-0048): beoordelen. Als beheerrol in een transactie die altijd teruggaat (LES-0011).
@@ -155,7 +158,7 @@ describe('migratie 0093: een aanvraag bijzondere bijstand beoordelen', () => {
     });
   });
 
-  it('alleen Inkomen leest en voegt toe; niemand wijzigt of verwijdert', async () => {
+  it('alleen Inkomen leest en voegt toe; niemand wijzigt, alleen de vernietiger verwijdert', async () => {
     const { rows } = await sql<{ recht: string }>`
       select r || ' ' || t || ' ' || p as recht
       from unnest(${sql.val([...DATABASEROLLEN])}::text[]) r,
@@ -171,6 +174,12 @@ describe('migratie 0093: een aanvraag bijzondere bijstand beoordelen', () => {
       'inkomen inkomensmelding SELECT',
       'inkomen inkomensraadsbesluit INSERT',
       'inkomen inkomensraadsbesluit SELECT',
+      'vernietiger inkomensbeoordeling DELETE',
+      'vernietiger inkomensbeoordeling SELECT',
+      'vernietiger inkomensmelding DELETE',
+      'vernietiger inkomensmelding SELECT',
+      'vernietiger inkomensraadsbesluit DELETE',
+      'vernietiger inkomensraadsbesluit SELECT',
     ]);
   });
 
@@ -190,6 +199,7 @@ describe('migratie 0093: een aanvraag bijzondere bijstand beoordelen', () => {
   it('up mag twee keer; down weigert zolang er iets is beoordeeld, en mag daarna twee keer', async () => {
     await inTransactie(async (trx) => {
       await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
+      await haalAanvraagtermijnWeg(trx);
       const { aanvraag } = await zetBijstandsaanvraagKlaar(trx, randomUUID());
       await m0093.up(trx);
       await m0093.up(trx);
@@ -197,6 +207,9 @@ describe('migratie 0093: een aanvraag bijzondere bijstand beoordelen', () => {
       expect(await fout(trx, () => m0093.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`truncate inkomensbeoordeling cascade`.execute(trx);
       // Migratie 0096 wijst ernaar, en 0097 naar haar.
+      await m0117.down(trx);
+      await m0116.down(trx);
+      await m0115.down(trx);
       await m0112.down(trx);
       await m0110.down(trx);
       await m0109.down(trx);

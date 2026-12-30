@@ -12,9 +12,10 @@ import { GEBRUIK, leesOpdracht, verslagregels } from './inrichten-opdracht.js';
 
 // Het beheercommando dat een gemeente inricht uit een bestand (R-050; ADR-0051, aanvulling 2026-12-25, AUD-050): één gemeente, met de beheerrol
 // van de database, zoals de migraties. Gebruik:
-//   node dist/beheer/inrichten-cli.js <gemeente> <bestand.json> [--voer-uit]
+//   node dist/beheer/inrichten-cli.js <gemeente> <bestand.json> [--voer-uit] [--ook-wat-de-gemeente-beheert]
 // Zonder `--voer-uit` verandert er niets: het commando toont wat het zou doen. Het voegt toe en wijzigt, en haalt nooit iets weg. Een voorbeeld
-// van een bestand staat in `infra/inrichting/polderveen.json`.
+// van een bestand staat in `infra/inrichting/polderveen.json`. Wat de gemeente zelf beheert, laat het staan en meldt het; alleen in een noodgeval zet
+// `--ook-wat-de-gemeente-beheert` ook dat goed (ADR-0052).
 //
 // Uitgang 0: gelukt, of een proef zonder fouten. 1: afgebroken, en er is niets veranderd. 2: de opdracht of het bestand klopt niet.
 
@@ -57,10 +58,11 @@ try {
     log.fout(gemeente, 'het schema is niet bij: draai eerst de migraties; er is niets veranderd');
     process.exitCode = 1;
   } else {
-    const verslag = await new Inrichten(new InrichtOpslag({ voor: () => db })).ronde(
+    const verslag = await new Inrichten(new InrichtOpslag({ voor: () => db }), () => new Date().toISOString()).ronde(
       gemeente,
       gelezen.bestand,
       opdracht.voerUit,
+      opdracht.ookVanDeGemeente,
     );
     for (const regel of verslagregels(verslag)) log.info(gemeente, regel);
     if (verslag.fouten.length > 0) process.exitCode = 1;

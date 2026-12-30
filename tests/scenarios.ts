@@ -35,7 +35,8 @@ export const UITGEVOERD: readonly string[] = [
   'Een inwoner ziet alleen de eigen meldingen',
   'Het melden staat in de audittrail, met doel en tijdstip',
   'In Heuvelstad komt een melding bij de consulent met de minste openstaande meldingen',
-  'In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent',
+  'Een melding komt bij het team van de wijk waar de inwoner woont',
+  'Een melding uit een wijk zonder team komt bij het team dat de nieuwe meldingen krijgt',
   'Een inwoner van een andere gemeente ziet een melding niet, ook niet met het nummer',
   'Een medewerker kan zich niet melden in het portaal',
   // verslag-en-correctie.feature (herstelplan 3.3)
@@ -83,9 +84,38 @@ export const UITGEVOERD: readonly string[] = [
   'Een contactmoment wordt maar één keer een melding',
   'Een anoniem contactmoment kan geen melding worden',
   'Een teamleider kan geen contactmoment vastleggen',
-  // inrichting.feature (R-050; AUD-014)
+  // inrichting.feature (R-050, R-074 t/m R-078; AUD-014)
   'Een beheerder ziet hoe de gemeente is ingericht',
   'Een beheerder ziet de inrichting van de eigen gemeente en niet die van een andere',
+  'Een beheerder legt vast wie over een maand een besluit ondertekent',
+  'Een beheerder trekt een wijziging van de ondertekening in voordat ze ingaat',
+  'Een andere ondertekening gaat nooit in het verleden in',
+  'Een beheerder voegt een aanbieder toe',
+  'Een beheerder geeft een voorziening over een maand een andere productcode',
+  'Een beheerder trekt een wijziging van een product in voordat ze ingaat',
+  'Een ander product gaat nooit in het verleden in',
+  'Een nieuwe melding krijgt vanzelf een consulent zodra de beheerder het team laat verdelen',
+  'Een beheerder legt vast dat een team over een maand op aantal zaken verdeelt',
+  'Een beheerder trekt een nieuwe verdeelregel in voordat ze ingaat',
+  'Een andere verdeelregel gaat nooit in het verleden in',
+  'Een teamleider ziet hoe het eigen team vandaag verdeelt',
+  'Een melding komt bij het team dat de beheerder aan de wijk koppelt',
+  'Een wijk gaat nooit in het verleden naar een ander team',
+  'Een melding staat eerder op "let op" zodra de beheerder dat kiest',
+  'Een beheerder legt vast dat het onderzoek over een maand eerder op "let op" staat',
+  'Een beheerder trekt een nieuwe signaalgrens in voordat ze ingaat',
+  'Een andere signaalgrens gaat nooit in het verleden in',
+  'Een beheerder zet de toets over een maand aan',
+  'Een controle gaat nooit in het verleden aan',
+  'Een inwoner meldt niet meer voor een ander zodra de beheerder die controle aanzet',
+  // inrichting-goedkeuren.feature (R-079)
+  'Een goedkeurder keurt goed dat de toets over een maand uitgaat',
+  'Zolang niemand het voorstel goedkeurt, blijft de toets aan',
+  'Een goedkeurder wijst een voorstel af, en de beheerder leest waarom',
+  'Een beheerder trekt een voorstel in voordat iemand het beoordeelt',
+  'Wie een voorstel doet, keurt het niet zelf goed',
+  'Een goedkeurder keurt nieuw beleid voor bijzondere bijstand goed',
+  'Nieuw beleid dat niemand goedkeurt, gaat niet in',
   // beheer.feature (R-023, ADR-0035; goedgekeurd door Matthijs op 2026-12-07)
   'Een beheerder ziet de teams van de eigen gemeente met de leden op naam en rol',
   'Een beheerder maakt een team',
@@ -93,6 +123,7 @@ export const UITGEVOERD: readonly string[] = [
   'Een beheerder maakt een consulent lid van een team',
   'Een beheerder beëindigt een lidmaatschap zonder open werk',
   'Een beheerder ziet wie een team het laatst heeft gewijzigd',
+  'Een beheerder die in geen team zit, staat met zijn naam bij een wijziging',
   'Een consulent met open werk in het team blijft lid',
   'De laatste teamleider van een team blijft lid',
   'Bij een team zonder teamleider kunnen geen nieuwe meldingen binnenkomen',
@@ -107,6 +138,10 @@ export const UITGEVOERD: readonly string[] = [
   'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet',
   'Een document en het verstrekte verslag staan er ook bij',
   'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet',
+  // Bijzondere bijstand in dezelfde lijst (R-072 van inkomen; ADR-0036, aanvulling 2026-12-29)
+  'De inwoner ziet ook wie zijn aanvraag voor bijzondere bijstand zag',
+  'Wat de inwoner zelf deed bij zijn aanvraag voor bijzondere bijstand, staat er niet bij',
+  'Een inwoner van een andere gemeente ziet niets van de aanvraag bijzondere bijstand van Kees',
   // mijn-teams.feature (R-022, ADR-0034; goedgekeurd door Matthijs op 2026-12-08)
   'Een teamleider ziet het eigen team met de consulenten op naam',
   'Een team waarin de teamleider alleen consulent is, hoort niet bij haar teams',
@@ -197,6 +232,7 @@ export const UITGEVOERD: readonly string[] = [
   'De inwoner trekt de aanvraag in voordat het besluit er is',
   'Een nieuwe versie van het verslag laat de goedkeuring vervallen',
   'Na een nieuwe versie van het verslag biedt de consulent opnieuw aan',
+  'Een andere aanbieder laat de goedkeuring vervallen',
   'Zonder de rol besluitvormer kan niemand een beschikking vaststellen',
   'Alleen de cliënt leest de beschikking',
   'De inwoner ziet dat een toetser en een besluitvormer zijn gegevens zagen',
@@ -224,6 +260,7 @@ export const UITGEVOERD: readonly string[] = [
   'Een consulent krijgt de vernietigingslijst niet',
   'De teamleider geeft akkoord',
   'Uitzonderen vraagt een reden en een einddatum',
+  'De teamleider ziet wat is uitgezonderd en kiest een andere einddatum',
   'Zonder akkoord wordt er niets vernietigd',
   'Een akkoord vervalt als de zaak daarna verandert',
   'Met akkoord gaat de zaak weg en blijft er een verklaring',
@@ -272,6 +309,12 @@ export const UITGEVOERD: readonly string[] = [
   'Een voorstel voor bijzondere bijstand terugsturen naar de consulent',
   'Een aanvraag voor bijzondere bijstand niet behandelen omdat een stuk uitbleef',
   'De consulent stelt het eigen voorstel voor bijzondere bijstand niet vast',
+  // bijzondere-bijstand-vernietigen.feature (R-073 van inkomen; ADR-0041)
+  'De teamleider van Inkomen geeft akkoord op het vernietigen van een dossier',
+  'Geen akkoord op het vernietigen zonder na te gaan of er bezwaar loopt',
+  'De teamleider van Inkomen zondert een dossier uit en kiest daarna een andere laatste dag',
+  'Een consulent van Inkomen krijgt de vernietigingslijst niet',
+  'Een dossier bijzondere bijstand gaat pas weg met een akkoord',
 ];
 
 export const UITGESTELD: Readonly<Record<string, string>> = {};
@@ -348,6 +391,8 @@ const KENNISGEVER_ALLEEN_NAAST_DE_API_RUN =
 // mijn-teams.feature: zonder de rol teamleider staat Werk overdragen niet in de kop (de kop van mijn-teams.feature).
 const TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT =
   'zonder de rol teamleider biedt de werkplek Werk overdragen niet aan; de weigering van de API toetst alleen de API-run (T6)';
+const EIGEN_VOORSTEL_NIET_AANGEBODEN =
+  'het scherm toont bij een eigen voorstel geen knoppen; de weigering van de API toetst alleen de API-run (R-079)';
 const MELDEN_NAMENS_NIET_AANGEBODEN =
   'het portaal biedt melden namens een ander niet aan; alleen de API-run (R-007, R-024)';
 // aanvragen-en-beschikken.feature: de redenen uit de kop van de specificatie.
@@ -357,6 +402,8 @@ const VASTSTELLEN_NIET_AANGEBODEN =
   'Besluiten toont de knop Vaststellen en bekendmaken dan niet; de weigering van de API toetst alleen de API-run (R-030)';
 const OPNIEUW_AANBIEDEN_IN_DE_COMPONENTTEST =
   'opnieuw aanbieden na een nieuwe versie van het verslag toetst de componenttest van Besluit voorbereiden; de weigering loopt via de browser in "Een nieuwe versie van het verslag laat de goedkeuring vervallen", en een tweede scenario met dezelfde voorgeschiedenis kost de job omgeving-browser een minuut (R-028, ADR-0021)';
+const ANDERE_AANBIEDER_IN_DE_COMPONENTTEST =
+  'de weigering, de reden en de aanbieder op het scherm toetsen de componenttests van Besluit voorbereiden en Besluiten; dezelfde voorgeschiedenis kost de job omgeving-browser een minuut (R-028, ADR-0021)';
 
 // toewijzing-naar-aanbieder.feature: de redenen uit de kop van de specificatie.
 const WACHTRIJ_ZONDER_SCHERM =
@@ -435,8 +482,17 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
     'de keuze en de brief toetsen de componenttesten, axe en het schermenboek (R-063 en R-068 van inkomen, ADR-0021)',
   'De consulent stelt het eigen voorstel voor bijzondere bijstand niet vast':
     'de werkplek biedt een consulent dat scherm niet aan; de weigering van de API toetst alleen de API-run (R-068 van inkomen)',
+  // bijzondere-bijstand-vernietigen.feature. Via de browser lopen "De teamleider van Inkomen geeft akkoord op het vernietigen van een dossier"
+  // en "De teamleider van Inkomen zondert een dossier uit en kiest daarna een andere laatste dag" (werkplek).
+  'Geen akkoord op het vernietigen zonder na te gaan of er bezwaar loopt':
+    'het scherm houdt het akkoord zelf al tegen, wat de componenttest, axe en het schermenboek toetsen; de weigering van de API toetst alleen de API-run (R-073 van inkomen)',
+  'Een consulent van Inkomen krijgt de vernietigingslijst niet':
+    'de werkplek biedt een consulent dat scherm niet aan; de weigering van de API toetst alleen de API-run (R-073 van inkomen)',
+  'Een dossier bijzondere bijstand gaat pas weg met een akkoord':
+    'vernietigen is een beheercommando zonder scherm; het akkoord loopt al via de browser (R-073 van inkomen, ADR-0041)',
   // bewaren-en-vernietigen.feature. Via de browser lopen "Een melding die nog loopt, heeft geen categorie" (werkplek),
-  // "De inwoner ziet hoe lang de gemeente bewaart" (portaal) en "De teamleider geeft akkoord" (werkplek).
+  // "De inwoner ziet hoe lang de gemeente bewaart" (portaal), "De teamleider geeft akkoord" en "De teamleider ziet wat is
+  // uitgezonderd en kiest een andere einddatum" (werkplek).
   'De consulent ziet bij de zaak hoe lang ze bewaard wordt': KAART_BEWAREN_IN_GEEN_CATEGORIE,
   'Vastleggen schuift de vroegste dag op, bekijken niet': KAART_BEWAREN_IN_GEEN_CATEGORIE,
   'Een document neemt de categorie en de dag van zijn zaak over': BEWARING_BIJ_EEN_DOCUMENT,
@@ -470,6 +526,7 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'In Vlietdorp kan een beschikking niet worden vastgesteld vóór de toets': VASTSTELLEN_NIET_AANGEBODEN,
   'Zonder de rol besluitvormer kan niemand een beschikking vaststellen': VASTSTELLEN_NIET_AANGEBODEN,
   'Na een nieuwe versie van het verslag biedt de consulent opnieuw aan': OPNIEUW_AANBIEDEN_IN_DE_COMPONENTTEST,
+  'Een andere aanbieder laat de goedkeuring vervallen': ANDERE_AANBIEDER_IN_DE_COMPONENTTEST,
   'Bij de beschikking krijgt de inwoner een e-mail zonder de voorziening of de uitkomst':
     KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,
   // teamwerkvoorraad.feature. De andere elf, en het scenario over Vlietdorp in melden-in-het-portaal.feature, lopen
@@ -501,10 +558,12 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een beheerder kan een team van een andere gemeente niet wijzigen': TEAM_VAN_EEN_ANDERE_GEMEENTE_NIET_AANGEBODEN,
   'Een teamleider kan geen lid aan een team toevoegen': BEHEER_ZONDER_DE_ROL_NIET_AANGEBODEN,
   'Een beheerder ziet geen meldingen': MELDING_NIET_AANGEBODEN_AAN_DE_BEHEERDER,
-  // wie-zag-mijn-gegevens.feature. De andere vier lopen ook via de browser: "Wie zag mijn gegevens" in het portaal.
+  // wie-zag-mijn-gegevens.feature. De andere zes lopen ook via de browser: "Wie zag mijn gegevens" in het portaal.
   'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet':
     MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN,
+  'Een inwoner van een andere gemeente ziet niets van de aanvraag bijzondere bijstand van Kees':
+    'in de browser logt Anita in bij haar eigen gemeente en kan zij de aanvraag van Kees niet kiezen; alleen de API-run (R-072 van inkomen)',
   // mijn-teams.feature. De andere vijf lopen ook via de browser: de eigen teams op Werk overdragen (ADR-0034).
   'Een consulent kan de teams niet bekijken': TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT,
   // reageren-op-het-verslag.feature. De andere zes lopen ook via de browser: het blok "Uw reactie" op het verslag en
@@ -531,6 +590,10 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Wie namens een ander meldde, leest het verslag niet; de cliënt wel': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Instemmen bij een melding namens een ander geldt niet voor de cliënt': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Melden namens een ander kan niet in een gemeente die dat niet aanzette': MELDEN_NAMENS_NIET_AANGEBODEN,
+  // inrichting.feature. De andere scenario's van de controles lopen ook via de browser.
+  'Een inwoner meldt niet meer voor een ander zodra de beheerder die controle aanzet': MELDEN_NAMENS_NIET_AANGEBODEN,
+  // inrichting-goedkeuren.feature. De andere lopen ook via de browser.
+  'Wie een voorstel doet, keurt het niet zelf goed': EIGEN_VOORSTEL_NIET_AANGEBODEN,
   // overdragen.feature: de drie uit de kop van het bestand. Naar consulent biedt alleen de consulenten van het gekozen
   // team, de keuze van het team alleen de eigen teams, en zonder de rol teamleider staat Werk overdragen niet in de kop.
   'Overdragen aan een consulent buiten het team kan niet': OVERDRAGEN_NIET_AANGEBODEN,
@@ -568,6 +631,8 @@ export const IN_HET_CLUSTER: readonly string[] = [
   'De gemeente vraagt om stukken die ontbreken',
   // bijzondere-bijstand-besluiten.feature: vaststellen en bekendmaken als de databaserol van Inkomen, met het besluit in het portaal.
   'Een besluit over bijzondere bijstand vaststellen en bekendmaken',
+  // bijzondere-bijstand-vernietigen.feature: de vernietigingslijst met een akkoord als de databaserol van Inkomen.
+  'De teamleider van Inkomen geeft akkoord op het vernietigen van een dossier',
   // afwezigheid.feature: de app-rol schrijft in een tabel waar ze tot migratie 0076 alleen in las.
   'Een consulent die de teamleider afwezig meldt, krijgt geen nieuwe melding',
   // ander-team.feature: de toewijzing gaat eraf en het team verandert, als de app-rol.
@@ -576,6 +641,10 @@ export const IN_HET_CLUSTER: readonly string[] = [
   'Een beheerder maakt een consulent lid van een team',
   // inrichting.feature: het beheer leest tabellen waar het tot migratie 0078 geen recht op had.
   'Een beheerder ziet hoe de gemeente is ingericht',
+  // inrichting.feature: vastleggen en intrekken als de rol teambeheer, met de rechten van migratie 0117.
+  'Een beheerder trekt een wijziging van de ondertekening in voordat ze ingaat',
+  // inrichting-goedkeuren.feature: twee personen na elkaar als de rol teambeheer, met de tabellen van migratie 0123.
+  'Een goedkeurder keurt goed dat de toets over een maand uitgaat',
   // berichten-en-kennisgeving.feature: een bericht lezen en de voorkeur voor de kennisgeving schrijven.
   'De inwoner opent de ontvangstbevestiging bij de berichten',
   'De inwoner geeft een e-mailadres op voor de kennisgeving',

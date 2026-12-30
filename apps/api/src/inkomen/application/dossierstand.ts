@@ -1,5 +1,6 @@
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { laatsteBezwaardag } from '../domain/bekendmaking.js';
 import { betaalstandVan } from '../domain/betaling.js';
 import {
   bewaringVanInkomensdossier,
@@ -45,7 +46,7 @@ export async function leesDossierstand(
   aanvraag: string,
   vandaag: Kalenderdatum,
 ): Promise<Dossierstand> {
-  const { taken, reeks } = await leesVervolg(opslag, aanvraag, vandaag);
+  const { taken, stukken, reeks } = await leesVervolg(opslag, aanvraag, vandaag);
   const opdracht = await opslag.laatsteBetaalopdracht(aanvraag);
   const bekend = reeks.flatMap((b) => b.bekendmaking ?? []);
   const openstaand = watNogOpenstaat({
@@ -55,10 +56,13 @@ export async function leesDossierstand(
     mailOpen: await opslag.heeftOpenMail(aanvraag),
     taakOpen: taken.length > 0,
   });
-  const bezwaarTot = bekend.at(-1)?.bezwaarTot ?? null;
+  const bezwaarTot = laatsteBezwaardag(bekend);
   if (openstaand.length > 0) return { openstaand, sluitenVanaf: null, bezwaarTot };
   const uitgevoerd = opdracht && (opdracht.afhandeling?.tijdstip ?? (await opslag.uitgevoerdOp(opdracht.kenmerk)));
-  const afgehandeld = [...(await opslag.afhandelingen(aanvraag)).values()].map((a) => a.tijdstip);
+  const afgehandeld = [
+    ...[...(await opslag.afhandelingen(aanvraag)).values()].map((a) => a.tijdstip),
+    ...stukken.flatMap((s) => s.afgehandeld?.tijdstip ?? []),
+  ];
   const stappen = [
     ...bekend.map((b) => b.bekendgemaaktOp),
     ...[...afgehandeld, ...(uitgevoerd === undefined ? [] : [uitgevoerd])].map(dagInNederland),

@@ -164,6 +164,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - `let op`: 1 tot en met 5 dagen
     - `vandaag`: 0 dagen
     - `verstreken`: minder dan 0 dagen
+  - De 5 dagen gelden als de gemeente niets instelde. De beheerder kan een ander getal kiezen (R-077 van wmo-melding).
   - Een overschreden onderzoekstermijn blijft zichtbaar in de zaak, niet in de lijst.
   - De sortering (R-003) gebruikt de einddatum van de lopende termijn. Een melding met een aanvraag komt dus weer
     omhoog uit de groep `onderzoek uitgevoerd`. Bij gelijke einddatum blijft de volgorde van R-003: meldingsdatum,
@@ -243,6 +244,20 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     veranderd, dan is de aanbieding vervallen, met de goedkeuring als die er was. Zet de gemeente de instelling terug voordat er opnieuw is
     aangeboden, dan geldt de aanbieding weer. De consulent krijgt de afgeleide taak `besluit opnieuw aanbieden`: de wijziging komt niet van hem.
     Veranderde ook het verslag, dan noemt het systeem dat.
+  - **Een aanbieding geldt ook voor de aanbieder en het product van dat moment.** [P] (eigen productregel, besloten door Matthijs op 2026-12-28,
+    ADR-0052, aanvulling 2026-12-28; geen openbare bron zegt wat er dan met een voorbereid besluit gebeurt.)
+    - Wie aanbiedt, toetst of vaststelt, ziet vooraf welke aanbieder de hulp levert, met welk product.
+    - Het systeem legt de aanbieder, de productcategorie en de productcode vast bij het aanbieden. Wijzigt de gemeente een daarvan, dan vervalt de
+      aanbieding, met de goedkeuring als die er was, en krijgt de consulent de taak `besluit opnieuw aanbieden`. De reden is `aanbod veranderd`. Zet de
+      gemeente het terug voordat er opnieuw is aangeboden, dan geldt de aanbieding weer.
+    - Zag de consulent bij het aanbieden een andere aanbieder of een ander product dan de gemeente nu heeft, dan weigert het systeem met `409` en dezelfde reden.
+    - Veranderde er meer, dan noemt het systeem het eerste uit deze rij: het verslag, een gestopt product, het aanbod, de inrichting.
+    - Een vastgesteld besluit houdt de aanbieder en het product waarmee het is vastgesteld, ook als het nog op de post moet (R-031).
+    - Van een aanbieding van vóór deze regel is niet bekend wat er gold. Die volgt het aanbod van nu, en vervalt er niet om.
+    - **Welk product geldt, hangt af van de dag waarop de hulp ingaat** [P] (besloten door Matthijs op 2026-12-28, ADR-0052, tweede aanvulling 2026-12-28; R-075 van
+      wmo-melding). Een wijziging die de gemeente plant, raakt dus meteen een aangeboden besluit waarvan de hulp op of na die dag ingaat, en een ander niet
+      (GC-266). Staat er nog geen ingangsdatum in het concept, dan ziet de consulent het product van vandaag.
+    - Gaat de hulp in vóór de eerste ingangsdag van het product, dan geeft aanbieden `422` met de reden `product nog niet ingegaan`.
   - **Een product of aanbieder stopt op een dag.** [P] (eigen productregel, besloten door Matthijs op 2026-12-25, ADR-0051; AUD-071.) De gemeente
     legt een laatste dag vast bij het product, bij de aanbieder of bij allebei; de vroegste telt. Op die dag zelf kan hulp nog ingaan, daarna niet
     meer.
@@ -254,7 +269,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - Een vastgesteld besluit verandert niet, ook niet als het nog op de post moet. Hulp die al is toegekend, loopt door.
     - De voorziening aanvragen kan een inwoner nog steeds: een contract dat stopt, zegt niets over wat hij nodig heeft. Een ander aanbod legt de
       gemeente vast door het product van de voorziening te wijzigen.
-    - Een product dat een aangeboden besluit of een toewijzing gebruikt, gaat niet weg. De database weigert dat, ook voor de beheerrol.
+    - Een product gaat nooit weg. De database weigert dat, ook voor de beheerrol (R-075 van wmo-melding).
   - De audit: `beschikking voorbereiden`, met de geweigerde variant, objecttype `beschikking` (besluit 11).
 - Open vragen:
   - [F] Besloten door Matthijs op 2026-12-10 (akkoord op ADR-0037): stap 8 kent alleen de aangevraagde voorziening
@@ -268,7 +283,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     juridische toets.
   - [Q] Het verslag is geen advies in de zin van B-007 art. 3:49 [A] (besluit 7).
   - [Q] Sjablonen per gemeente en per voorziening (I-013): een wens zonder bron.
-- Golden cases: GC-144, GC-145 en GC-146; GC-192, GC-194 en GC-195; GC-212, GC-213, GC-218, GC-220 en GC-248
+- Golden cases: GC-144, GC-145 en GC-146; GC-192, GC-194 en GC-195; GC-212, GC-213, GC-218, GC-220, GC-248 en GC-260
 - Code: het sjabloon, de vorm en wat ontbreekt in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; opslaan en
   aanbieden in `application/beschikking-voorbereiden.ts` (`GET /meldingen/:id/beschikking`,
   `PUT /meldingen/:id/beschikking/concept` en `POST /meldingen/:id/beschikking/aanbieden`, stap B6). Eenheid en
@@ -286,7 +301,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   1, voor art. 2.3.5 [A: dezelfde lezing als bij `besluit voorbereiden`].
 - Geldig: zie boven.
 - Regel:
-  - Elke gemeente heeft één instelling voor de toets: `altijd` of `nooit`. Vlietdorp `altijd`, Heuvelstad `nooit`.
+  - Elke gemeente heeft één instelling voor de toets: `altijd` of `nooit`. Vlietdorp `altijd`, Heuvelstad `nooit`. De instelling heeft een ingangsdag, en de beheerder zet de
+    toets zelf aan (R-078 van wmo-melding).
   - Bij `altijd` gaat een aangeboden conceptbeschikking naar de toets, en kan ze pas worden vastgesteld nadat ze is
     goedgekeurd (R-030). Bij `nooit` gaat ze na het aanbieden meteen naar de besluitvormer; toetsen wordt daar
     geweigerd met `422`.
@@ -307,8 +323,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     systeem met `409`, de reden `verslag veranderd` en een auditregel met `geweigerd`.
   - Wijzigt de gemeente na het aanbieden de toets of de ondertekening, dan gebeurt hetzelfde (R-028) [P], met de reden `inrichting veranderd`. Een
     besluit dat op de toets wachtte, gaat dus niet ongetoetst door als de gemeente de toets uitzet. Stopt het product vóór de ingangsdatum, dan is de
-    reden `product beëindigd` (R-028) [P].
-  - **Wat de toetser ziet:** de aanvraag, de laatst verstrekte versie van het verslag en de conceptbeschikking. Niet
+    reden `product beëindigd`; wijzigde de gemeente de aanbieder of het product, dan `aanbod veranderd` (R-028) [P].
+  - **Wat de toetser ziet:** de aanvraag, de laatst verstrekte versie van het verslag, de conceptbeschikking en welke aanbieder welk product levert. Niet
     de documenten en niet de werkaantekeningen. Elke raadpleging schrijft een auditregel met het doel `besluit
     toetsen`.
   - Ook ziet de toetser **hoeveel correctieverzoeken** van de cliënt bij het verslag nog openstaan (R-017), zonder de tekst [P] (GC-221; AUD-022,
@@ -364,7 +380,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - **Wie voorbereidde, stelt niet vast** [P] (AUD-032, akkoord van Matthijs op 2026-12-24; dit vervangt PL5 op dit punt). "Voorbereidde" is hier:
     wie een versie van het verslag verstrekte, wie het concept van het verslag het laatst opsloeg, en wie een versie van de
     conceptbeschikking opsloeg of aanbood. Anders `422` met `eigen zaak` (GC-223). Geen openbare bron eist dit bij een eerste besluit. Een
-    gemeente mag het daarom uitdrukkelijk toestaan, met een instelling die standaard uit staat; Vlietdorp en Heuvelstad hebben haar uit.
+    gemeente mag het daarom uitdrukkelijk toestaan. Zonder die keuze mag het niet; in Vlietdorp en Heuvelstad ook niet. De beheerder verbiedt het zelf weer, met een
+    ingangsdag (R-078 van wmo-melding).
     [A] Wie eerder in het concept van het verslag schreef en het daarna overdroeg, telt niet mee: het verslag bewaart alleen wie het
     het laatst opsloeg.
   - De toetser mag dezelfde beschikking vaststellen (PL5).
@@ -375,7 +392,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
        veranderd (R-029): anders `422`. Is de aanbieding vervallen door een nieuwe versie van het verslag, of zag
        de besluitvormer een andere versie dan die waarop is aangeboden, dan `409` met de reden `verslag veranderd`
        (R-028) [P]. Wijzigde de gemeente na het aanbieden de toets of de ondertekening, dan `409` met `inrichting veranderd`;
-       stopt het product of de aanbieder vóór de ingangsdatum, dan `409` met `product beëindigd`;
+       stopt het product of de aanbieder vóór de ingangsdatum, dan `409` met `product beëindigd`; wijzigde de gemeente de aanbieder of het product,
+       dan `409` met `aanbod veranderd`;
     3. niet de eigen zaak (hierboven): anders `422` met `eigen zaak`;
     4. elk verplicht deel is er (R-028): anders `422` met wat ontbreekt;
     5. de toewijzing voor de aanbieder kan worden gemaakt (R-031): anders `422`. Per post toetst het systeem dit bij het
@@ -468,6 +486,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     maakt de systeemactor in dezelfde transactie één toewijzing en zet één toewijzingsbericht (WMO301) in de uitgaande
     wachtrij van de gemeente. Vóór
     bekendmaking gaat er niets uit.
+  - **De toewijzing gaat naar de aanbieder en met het product waarmee het besluit is vastgesteld.** [P] (besloten door Matthijs op 2026-12-28, ADR-0052,
+    aanvulling 2026-12-28.) Per post kan de gemeente het aanbod nog wijzigen tussen het vaststellen en het versturen; dat verandert de toewijzing niet.
   - Het doel is `levering door aanbieder`; dat doel hoort vanaf deze stap bij de systeemactor (R-005; ADR-0038).
   - Eén toekenning heeft precies één toewijzing en één toewijzingsnummer: een getal van hoogstens negen cijfers, uniek
     binnen de gemeente. Opnieuw versturen verandert het nummer niet (R-033).
@@ -524,7 +544,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     (besluit van Matthijs, 2026-12-12; de naam van een partner komt niet in het contract).
     De testset kent het wel (B-030): Marieke Zaal en Paula Prins hebben er een ander naamgebruik, zonder dat het
     contract de naam van een partner geeft.
-- Golden cases: GC-158 tot en met GC-161; GC-170 en GC-220
+  - [Q] Jurist: mag een toekenning naar een andere aanbieder gaan dan de cliënt verwachtte, en moet de beschikking de aanbieder noemen? In de Wmo
+    noemt ze hem niet, bij Jeugd wel (R-043 van jeugd). [P] Tot dan staat hij alleen op het scherm van de medewerkers.
+  - [Q] Wat er gebeurt als een aanbieder failliet gaat tussen het vaststellen en het versturen. De toewijzing gaat dan naar hem.
+- Golden cases: GC-158 tot en met GC-161; GC-170, GC-220 en GC-261
 - Code: wat er in het bericht gaat in `apps/api/src/berichtenverkeer/domain/toewijzingsbericht.ts`; de poort
   `application/berichtenformaat.ts`; de WMO301 schrijven en tegen de XSD toetsen in
   `apps/api/src/berichtenverkeer/adapters/istandaard/`, met de codes en checksums van iWmo in `adapters/iwmo/xsd.ts` (stap C1, ADR-0039;

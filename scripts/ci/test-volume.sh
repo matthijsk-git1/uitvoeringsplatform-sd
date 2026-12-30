@@ -30,8 +30,6 @@ PEILDATUM=2026-12-31
 grens=$(sed -n 's/^export const TIMEOUT_MS = \([0-9_]*\);$/\1/p' apps/bff/src/api-proxy/api-proxy.controller.ts | tr -d _)
 [[ "$grens" =~ ^[0-9]+$ ]] || proef_fout "geen TIMEOUT_MS in apps/bff/src/api-proxy/api-proxy.controller.ts"
 grens=$((grens / 2))
-limiet=$(sed -n '/limits:/,/memory:/s/^ *memory: \([0-9]*\)Mi$/\1/p' infra/k8s/base/platform/migratie.yaml)
-[[ "$limiet" =~ ^[0-9]+$ ]] || proef_fout "geen geheugenlimiet in MiB in infra/k8s/base/platform/migratie.yaml"
 
 unset DB_HOST PG_COMMANDO
 proef_wegwerp_postgres
@@ -40,6 +38,7 @@ processen=()
 opruimen() {
   for pid in "${processen[@]}"; do kill "$pid" 2>/dev/null || true; done
   proef_wegwerp_stop
+  proef_limiet_weg
   rm -rf "$map"
 }
 trap opruimen EXIT
@@ -105,11 +104,14 @@ set session_replication_role = replica;
 do \$\$
 declare
   tabel record;
-  inrichting text[] := array['aanbieder', 'voorziening', 'voorziening_product', 'jeugdproduct', 'team', 'medewerker', 'teamlid',
-    'ooit_ingelogd', 'afwezigheid', 'verdeelregel', 'verdeelregel_wijk', 'gemeente_instelling', 'nagebootste_gezagsbron_aanwijzing'];
+  inrichting text[] := array['aanbieder', 'voorziening', 'voorziening_product', 'jeugdproduct', 'team', 'medewerker', 'beheerdernaam', 'teamlid',
+    'ooit_ingelogd', 'afwezigheid', 'verdeelregel', 'verdeelregel_wijk', 'gemeente_instelling', 'ondertekening', 'signaalgrens',
+    'controle', 'voorstel', 'voorstel_afhandeling', 'nagebootste_gezagsbron_aanwijzing', 'wijk', 'adreswijk', 'wijktabel', 'wijkteam'];
   tekst text;
   eigen text;
   blijft text;
+  kolommen text;
+  waarden text;
 begin
   -- Per rij: het merkteken en het jaar van de proefzaak worden die van zaak n.
   tekst := 'replace(replace(replace(replace(to_jsonb(t)::text, ''$1-'', ''$1'' || n || ''-''), ''"2028-02-29'', ''"'' || 2011 + n % 16 || ''-02-28''),
@@ -130,10 +132,14 @@ begin
         when a.attname = 'zaaknummer' then 'volgend_zaaknummer()'
         else format('((t.%I)::text::bigint * 100000 + n)::text', a.attname) end), ' '), '')
       into eigen from pg_attribute a where a.attrelid = tabel.oid and a.attnum > 0 and not a.attisdropped
-        and a.attname in ('id', 'inzending', 'toewijzingsnummer', 'identificatie', 'zaaknummer');
-    execute format('insert into %1\$I select r.* from %1\$I t cross join generate_series(1, $2) n
+        and a.attidentity <> 'a' and a.attname in ('id', 'inzending', 'toewijzingsnummer', 'identificatie', 'zaaknummer');
+    -- Een kolom die de database zelf vult (een berekende kolom of een vast volgnummer), weigert een waarde.
+    select string_agg(quote_ident(a.attname), ', ' order by a.attnum), string_agg('r.' || quote_ident(a.attname), ', ' order by a.attnum)
+      into kolommen, waarden from pg_attribute a where a.attrelid = tabel.oid and a.attnum > 0 and not a.attisdropped
+        and a.attgenerated = '' and a.attidentity <> 'a';
+    execute format('insert into %1\$I (%5\$s) select %6\$s from %1\$I t cross join generate_series(1, $2) n
       cross join lateral jsonb_populate_record(null::%1\$I, (%2\$s)::jsonb %3\$s) r
-      where strpos(t::text, %4\$L) > 0', tabel.relname, tekst, eigen, '$1-');
+      where strpos(t::text, %4\$L) > 0', tabel.relname, tekst, eigen, '$1-', kolommen, waarden);
   end loop;
 end \$\$;
 -- De afgeronde zaken liggen bij hetzelfde team als het open werk.
@@ -267,10 +273,11 @@ done
 geval "groot werkt weer zonder herstart van de API" "$status" 200
 
 stap "Back-up en herstel van groot"
-# Elke tabel met het aantal rijen en een vingerafdruk over de inhoud, behalve de audit, die bij een herstel alleen groeit.
+# Elke tabel met het aantal rijen en een vingerafdruk over de inhoud, behalve de audit, die bij een herstel alleen groeit, en
+# de betaalstop, die elk herstel zelf zet (ADR-0049).
 stand() {
   in_gemeente groot "select format('select %L || count(*) || '' '' || coalesce(sum(hashtextextended(t::text, 0)), 0) from public.%I t;', tablename || ' ', tablename)
-    from pg_tables where schemaname = 'public' and tablename <> 'audit' order by tablename" >"$map/stand.sql"
+    from pg_tables where schemaname = 'public' and tablename not in ('audit', 'betaalstop') order by tablename" >"$map/stand.sql"
   pg psql -X -q -t -A -v ON_ERROR_STOP=1 -d gemeente_groot -f - <"$map/stand.sql"
 }
 stand >"$map/voor"
@@ -281,12 +288,9 @@ proef_back_up "$map/groot.dump"
 echo "   back-up van $(($(wc -c <"$map/groot.dump") / 1048576)) MiB in $((SECONDS - begin)) s"
 # Elke persoon verandert, zodat een herstel dat niets terugzet opvalt.
 in_gemeente groot "update persoon set achternaam = 'Veranderd'" >/dev/null
-echo "process.on('exit', () => process.stdout.write('piek ' + process.resourceUsage().maxRSS + '\\n'));" >"$map/piek.mjs"
+proef_geheugenlimiet
 begin=$SECONDS
-(
-  export NODE_OPTIONS="--import=file://$map/piek.mjs"
-  proef_herstel "$map/groot.dump"
-) >"$map/herstel" 2>&1 &
+(pg pg_restore -f - <"$map/groot.dump" | proef_herstel_onder_limiet groot.dump) >"$map/herstel" 2>&1 &
 herstel=$!
 traagst=0
 keren=0
@@ -304,11 +308,12 @@ piek=$(sed -n 's/^piek //p' "$map/herstel")
 piek=$((${piek:-0} / 1024))
 geval "het herstel slaagt ($((SECONDS - begin)) s)" "$status" 0
 [ "$status" = 0 ] || tail -5 "$map/herstel" | cut -c1-300
-geval "het herstel past in het geheugen van de herstelpod ($piek van $limiet MiB)" "$([ "$piek" -gt 0 ] && [ "$piek" -lt "$limiet" ] && echo ja)" ja
+geval "het herstel past in het geheugen van de herstelpod ($piek van $proef_limiet MiB; afgedwongen: $proef_afdwingen)" "$([ "$piek" -gt 0 ] && [ "$piek" -lt "$proef_limiet" ] && echo ja)" ja
 geval "tijdens het herstel krijgt klein altijd antwoord ($keren keer)" "$mis" 0
 geval "tijdens het herstel wacht klein er niet op (hoogstens $traagst ms)" "$([ "$traagst" -lt 2000 ] && echo ja)" ja
 stand >"$map/na"
 geval "elke tabel heeft dezelfde inhoud als voor het herstel" "$(diff "$map/voor" "$map/na" | head -5)" ""
+geval "het herstel legt het betalen van groot één keer stil (ADR-0049)" "$(in_gemeente groot "select count(*) from betaalstop")" 1
 geval "elke auditregel van ervoor staat er nog" \
   "$(in_gemeente groot "select count(*) || ' ' || sum(hashtextextended(a::text, 0)) || ' ' || max(id) from audit a where id <= ${audit_voor##* }")" "$audit_voor"
 lijst "teamwerkvoorraad van de Wmo na het herstel" leider teamleider /teamwerkvoorraad '.meldingen | length' "$open" "$open"

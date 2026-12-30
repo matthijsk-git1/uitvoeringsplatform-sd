@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../gemeente/gemeente.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Brp } from '../../personen/application/brp.js';
 import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 import type { Besluitinrichting } from '../domain/conceptbeschikking.js';
+import { BeschikkingPerPost } from './beschikking-per-post.js';
 import { BeschikkingVoorbereiden } from './beschikking-voorbereiden.js';
+import type { Berichtenformaat } from './berichtenformaat.js';
 import { Besluiten } from './besluiten.js';
 import { BeschikkingGeweigerd, StandVeranderd } from './dossier.js';
 import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
@@ -13,7 +16,7 @@ import { BERICHT_PAST } from './vaststellen.testhulp.js';
 
 // GC-192 tot en met GC-195 (docs/context/wmo-aanvraag/golden-cases/; ADR-0037, aanvulling 2026-12-23; #533): een
 // aanbieding en haar goedkeuring gelden voor één versie van het verslag. GC-212 en GC-213 (aanvulling 2026-12-24; AUD-016): en voor de
-// toets en de ondertekening van dat moment. M-1 is van Kees (P-1), toegewezen aan C-15
+// toets en de ondertekening van dat moment. GC-260 en GC-261 (ADR-0052, aanvulling 2026-12-28): en voor de aanbieder en het product. M-1 is van Kees (P-1), toegewezen aan C-15
 // (Fatima); aanvraag A-1; T-2 toetst en T-1 stelt vast. De ID's zijn synthetisch [A].
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const FATIMA = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
@@ -69,6 +72,28 @@ function opzet(toets: 'altijd' | 'nooit', verslag: 'met verslag' | 'zonder versl
   if (verslag === 'met verslag') verstrek(1);
   const nu = () => '2027-02-15T10:00:00.000Z';
   let teller = 0;
+  const brp: Brp = {
+    bevraag: async () => ({
+      voornamen: 'Kees',
+      achternaam: 'de Hoop',
+      voorvoegsel: 'de',
+      geslachtsnaam: 'Hoop',
+      geslacht: 'man',
+      geboortedatum: '1967-04-19',
+      straat: 'Groenewegje',
+      huisnummer: '135',
+      huisnummerGetal: 135,
+      postcode: '2515LR',
+      woonplaats: "'s-Gravenhage",
+    }),
+  };
+  const formaat: Berichtenformaat = {
+    maakToewijzingsbericht: (bericht) => JSON.stringify(bericht),
+    leesRetourbericht: () => {
+      throw new Error('niet in deze test');
+    },
+  };
+  const nieuwId = () => `ID-${(teller += 1)}`;
   return {
     opslag,
     verstrek,
@@ -79,33 +104,8 @@ function opzet(toets: 'altijd' | 'nooit', verslag: 'met verslag' | 'zonder versl
     },
     voorbereiden: new BeschikkingVoorbereiden(opslag, nu, BERICHT_PAST),
     besluiten: new Besluiten(opslag, nu),
-    vaststellen: new BeschikkingVaststellen(
-      opslag,
-      nu,
-      () => `ID-${(teller += 1)}`,
-      'proefversie',
-      {
-        bevraag: async () => ({
-          voornamen: 'Kees',
-          achternaam: 'de Hoop',
-          voorvoegsel: 'de',
-          geslachtsnaam: 'Hoop',
-          geslacht: 'man',
-          geboortedatum: '1967-04-19',
-          straat: 'Groenewegje',
-          huisnummer: '135',
-          huisnummerGetal: 135,
-          postcode: '2515LR',
-          woonplaats: "'s-Gravenhage",
-        }),
-      },
-      {
-        maakToewijzingsbericht: (bericht) => JSON.stringify(bericht),
-        leesRetourbericht: () => {
-          throw new Error('niet in deze test');
-        },
-      },
-    ),
+    vaststellen: new BeschikkingVaststellen(opslag, nu, nieuwId, 'proefversie', brp, formaat),
+    perPost: new BeschikkingPerPost(opslag, nu, nieuwId, brp, formaat),
     audit: () => opslag.audit.map((a) => `${a.regel.actor}: ${a.regel.handeling} (${a.regel.doel})`),
     /** De auditregels als velden, voor de tests met een GC-nummer: die noemen elke verwachte waarde letterlijk. */
     regels: () => opslag.audit.map((a) => a.regel),
@@ -567,5 +567,199 @@ describe('een aanbieding van vóór migratie 0054', () => {
       stand: 'teruggestuurd',
       teruggestuurd: { reden: 'Synthetisch: te kort' },
     });
+  });
+});
+
+describe('een andere aanbieder of een ander product (R-028, R-031; ADR-0052, aanvulling 2026-12-28)', () => {
+  const HULP = 'hulp-bij-het-huishouden';
+  const VLIETDORP = {
+    aanbieder: 'aanbieder-vlietdorp',
+    naam: 'Aanbieder Vlietdorp (synthetisch)',
+    categorie: '01',
+    code: 'VH01',
+  };
+  const NOORD = { aanbieder: 'aanbieder-noord', naam: 'Aanbieder Noord (synthetisch)', categorie: '01', code: 'NH01' };
+  const VERANDERD = { reden: 'aanbod veranderd' };
+  /** De gemeente laat een andere aanbieder deze voorziening leveren. */
+  const naarNoord = (o: Opzet) => o.opslag.wijzigProduct(HULP, NOORD);
+  const perPost = async (o: Opzet) => {
+    o.opslag.instemmingen.clear();
+    await goedgekeurd(o);
+    await o.vaststellen.stelVast(BESLUITVORMER, 'A-1', V1);
+  };
+
+  it('GC-260: na de goedkeuring een andere aanbieder: vaststellen geweigerd zonder gevolgen, en opnieuw aanbieden met de nieuwe op het scherm', async () => {
+    const o = opzet('altijd');
+    await goedgekeurd(o);
+    expect(await o.besluiten.inzien(BESLUITVORMER, 'A-1')).toMatchObject({
+      aanbod: { naam: 'Aanbieder Vlietdorp (synthetisch)', code: 'VH01' },
+    });
+    naarNoord(o);
+    o.opslag.audit = [];
+
+    // 1.
+    const geweigerd = await fout(o.vaststellen.stelVast(BESLUITVORMER, 'A-1', V1));
+    expect(geweigerd).toBeInstanceOf(StandVeranderd);
+    expect(geweigerd).toMatchObject({ reden: 'aanbod veranderd' });
+    expect(o.gevolgen()).toEqual(NIETS);
+    expect(o.regels().map((r) => [r.actor, r.handeling, r.objectId])).toEqual([
+      ['T-1', 'vaststellen en bekendmaken geweigerd', 'A-1'],
+    ]);
+
+    // 2.
+    expect(await o.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({
+      stand: 'aanbieding vervallen',
+      vervallenDoor: 'aanbod veranderd',
+      aanbod: { naam: 'Aanbieder Noord (synthetisch)', code: 'NH01' },
+    });
+    expect((await o.besluiten.lijst(BESLUITVORMER)).besluiten).toEqual([]);
+
+    // 3. Het scherm stond nog open met de oude aanbieder.
+    const oudScherm = await fout(o.voorbereiden.aanbieden(FATIMA, 'M-1', { ...V1, aanbod: VLIETDORP }));
+    expect(oudScherm).toBeInstanceOf(StandVeranderd);
+    expect(oudScherm).toMatchObject(VERANDERD);
+    expect(o.opslag.aanbiedingen).toHaveLength(1);
+
+    // 4.
+    const opnieuw = await o.voorbereiden.aanbieden(FATIMA, 'M-1', { ...V1, aanbod: NOORD });
+    expect(opnieuw).toMatchObject({ stand: 'wacht op toets', concept: { versie: 2 } });
+    const V2 = { versie: 2, verslagversie: 1 };
+    expect(await o.besluiten.inzien(TOETSER, 'A-1')).toMatchObject({ aanbod: NOORD });
+    await o.besluiten.keurGoed(TOETSER, 'A-1', V2);
+    await o.vaststellen.stelVast(BESLUITVORMER, 'A-1', V2);
+    expect(o.gevolgen()).toEqual(BEKENDGEMAAKT);
+    expect(o.opslag.toewijzingen).toMatchObject([{ aanbieder: 'aanbieder-noord', code: 'NH01' }]);
+  });
+
+  it('GC-266: een geplande wijziging raakt alleen hulp die daarna ingaat, en intrekken herstelt het', async () => {
+    const [A1, A2] = [opzet('altijd'), opzet('altijd')];
+    const eersteDag = kalenderdatum('2027-03-01');
+    A2.opslag.aanvragen = A2.opslag.aanvragen.map((a) => ({ ...a, id: 'A-2' }));
+    await A1.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, ingangsdatum: '2027-02-22' }, null);
+    await A2.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, ingangsdatum: '2027-03-15' }, null);
+    for (const o of [A1, A2]) {
+      await o.voorbereiden.aanbieden(FATIMA, 'M-1', V1);
+      o.opslag.agbCodes.set('aanbieder-noord', '00000077');
+      o.opslag.wijzigProduct('hulp-bij-het-huishouden', { aanbieder: 'aanbieder-noord', code: 'NH01' }, eersteDag);
+    }
+    // 1.
+    expect(await A1.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({ stand: 'wacht op toets', vervallenDoor: null });
+    expect((await A1.besluiten.lijst(TOETSER)).besluiten).toMatchObject([{ aanvraag: 'A-1' }]);
+    // 2.
+    expect(await A2.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({
+      stand: 'aanbieding vervallen',
+      vervallenDoor: 'aanbod veranderd',
+      aanbod: { aanbieder: 'aanbieder-noord', code: 'NH01' },
+    });
+    expect((await A2.besluiten.lijst(TOETSER)).besluiten).toEqual([]);
+    // 3.
+    A2.opslag.trekProductIn('hulp-bij-het-huishouden', eersteDag);
+    expect(await A2.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({ stand: 'wacht op toets', vervallenDoor: null });
+    expect((await A2.besluiten.lijst(TOETSER)).besluiten).toMatchObject([{ aanvraag: 'A-2' }]);
+    // 4. Een voorziening waarvan het eerste product nog moet ingaan.
+    const nieuw = opzet('altijd');
+    nieuw.opslag.producten.set('hulp-bij-het-huishouden', [
+      {
+        volgnummer: 1,
+        aanbieder: 'aanbieder-vlietdorp',
+        categorie: '01',
+        code: 'VH01',
+        geldtVan: kalenderdatum('2027-04-01'),
+        laatsteDag: null,
+        ingetrokken: false,
+      },
+    ]);
+    const concept = await nieuw.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null);
+    expect(concept).toMatchObject({ eersteDag: '2027-04-01', aanbod: { code: 'VH01' } });
+    const geweigerd = await fout(nieuw.voorbereiden.aanbieden(FATIMA, 'M-1', V1));
+    expect(geweigerd).toBeInstanceOf(BeschikkingGeweigerd);
+    expect(geweigerd).toMatchObject({ reden: 'product nog niet ingegaan' });
+    expect(nieuw.opslag.aanbiedingen).toEqual([]);
+  });
+
+  it('GC-261: vastgesteld voor de post en daarna een andere aanbieder: de toewijzing gaat naar de aanbieder van het vaststellen', async () => {
+    const o = opzet('altijd');
+    await perPost(o);
+    naarNoord(o);
+
+    // 1.
+    expect(await o.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({
+      stand: 'vastgesteld, nog te versturen',
+      vervallenDoor: null,
+      aanbod: VLIETDORP,
+    });
+
+    // 2.
+    await o.perPost.legVerzendingVast(FATIMA, 'M-1', '2027-02-15');
+    expect(o.opslag.toewijzingen).toMatchObject([{ aanbieder: 'aanbieder-vlietdorp', categorie: '01', code: 'VH01' }]);
+    expect(o.opslag.uitgaand.map((b): unknown => JSON.parse(b.inhoud))).toMatchObject([
+      { ontvanger: '00000001', product: { code: 'VH01' } },
+    ]);
+    expect(await o.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({ stand: 'bekendgemaakt', aanbod: VLIETDORP });
+
+    // 3. Van vóór migratie 0118: niet bekend wat er gold.
+    const oud = opzet('altijd');
+    await perPost(oud);
+    oud.opslag.aanbiedingen = oud.opslag.aanbiedingen.map((a) => ({ ...a, aanbod: null }));
+    naarNoord(oud);
+    await oud.perPost.legVerzendingVast(FATIMA, 'M-1', '2027-02-15');
+    expect(oud.opslag.toewijzingen).toMatchObject([{ aanbieder: 'aanbieder-noord', code: 'NH01' }]);
+  });
+
+  it.each([
+    ['een andere aanbieder', { aanbieder: 'aanbieder-noord' }],
+    ['een andere productcategorie', { categorie: '02' }],
+    ['een andere productcode', { code: 'VH02' }],
+  ])('%s, terwijl het op de toets wacht: goedkeuren en terugsturen kunnen niet meer', async (_naam, anders) => {
+    const o = opzet('altijd');
+    await aangeboden(o);
+    o.opslag.wijzigProduct(HULP, anders);
+    expect(await fout(o.besluiten.keurGoed(TOETSER, 'A-1', V1))).toMatchObject(VERANDERD);
+    expect(await fout(o.besluiten.stuurTerug(TOETSER, 'A-1', { ...V1, reden: 'Synthetisch' }))).toMatchObject(
+      VERANDERD,
+    );
+    expect(o.opslag.toetsen).toEqual([]);
+  });
+
+  it('zet de gemeente het product terug voordat er opnieuw is aangeboden, dan geldt de aanbieding weer', async () => {
+    const o = opzet('altijd');
+    await goedgekeurd(o);
+    naarNoord(o);
+    o.opslag.wijzigProduct(HULP, VLIETDORP);
+    await o.vaststellen.stelVast(BESLUITVORMER, 'A-1', V1);
+    expect(o.gevolgen()).toEqual(BEKENDGEMAAKT);
+  });
+
+  it('een aanbieding van vóór migratie 0118 vervalt niet door een andere aanbieder, en volgt het aanbod van nu', async () => {
+    const o = opzet('altijd');
+    await goedgekeurd(o);
+    o.opslag.aanbiedingen = o.opslag.aanbiedingen.map((a) => ({ ...a, aanbod: null }));
+    naarNoord(o);
+    expect(await o.besluiten.inzien(BESLUITVORMER, 'A-1')).toMatchObject({ aanbod: NOORD });
+    await o.vaststellen.stelVast(BESLUITVORMER, 'A-1', V1);
+    expect(o.opslag.toewijzingen).toMatchObject([{ aanbieder: 'aanbieder-noord' }]);
+  });
+
+  it('een andere productcode die ook nog vóór de ingangsdatum stopt, heet een gestopt product', async () => {
+    const o = opzet('altijd');
+    await goedgekeurd(o);
+    naarNoord(o);
+    o.opslag.stopProduct(HULP, kalenderdatum('2027-02-28'));
+    expect(await fout(o.vaststellen.stelVast(BESLUITVORMER, 'A-1', V1))).toMatchObject({ reden: 'product beëindigd' });
+  });
+
+  it('ook de eerste keer aanbieden kan niet met een aanbieder die er niet meer is; zonder aanbod in de vraag wordt het niet vergeleken', async () => {
+    const o = opzet('altijd');
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', CONCEPT, null);
+    naarNoord(o);
+    expect(await fout(o.voorbereiden.aanbieden(FATIMA, 'M-1', { ...V1, aanbod: VLIETDORP }))).toMatchObject(VERANDERD);
+    expect(o.opslag.aanbiedingen).toEqual([]);
+    expect(await o.voorbereiden.aanbieden(FATIMA, 'M-1', V1)).toMatchObject({ stand: 'wacht op toets', aanbod: NOORD });
+  });
+
+  it('zonder product bij de voorziening is er geen aanbod om te tonen', async () => {
+    const o = opzet('altijd');
+    o.opslag.producten.clear();
+    expect(await o.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({ aanbod: null });
   });
 });

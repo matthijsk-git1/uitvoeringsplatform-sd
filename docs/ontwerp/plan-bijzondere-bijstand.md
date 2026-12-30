@@ -204,10 +204,10 @@ en het beleid op het beheerscherm Inrichting komen met I10 (deel 10a, gebouwd); 
 - I8 bestaat uit delen [P]: 8a wat de gemeente na de toekenning hoort, het verschil en wat er te doen is, in de API; 8b het tweede besluit, `terugvordering` of `afzien van terugvordering`, met
   het scherm waarop de besluitvormer het vaststelt (gebouwd). De schermen van de consulent komen met 7e.
 - I9 bestaat uit drie delen [P]: 9a het dossier sluiten, en vanzelf weer open bij iets nieuws, in de API (gebouwd); 9b de bewaartermijn van een gesloten dossier (gebouwd); 9c vastleggen dat een geweigerde betaling buiten het systeem is gedaan (gebouwd; F8). Het
-  vernietigen zelf zit er niet bij (ADR-0050). De schermen kwamen met 7e.
+  vernietigen zelf kwam er na I10 bij (gebouwd; ADR-0041, aanvulling 2026-12-27). De schermen kwamen met 7e.
 - 7e bestaat uit vijf delen [P]: eerst de werkvoorraad en het team in de nieuwe stijl, met hoe dringend het besluit is en op wie een aanvraag wacht (gebouwd); daarna de kop met tabbladen op elk scherm
   van een aanvraag, met wat eerst nodig is (gebouwd); de schermen van de uitkeringsadministrateur: de betalingen en het nagaan na een herstel (gebouwd), en de aansluiting per dag (gebouwd); het rekeningnummer (gebouwd), en wat er na het besluit verandert met het besluit over terugvorderen (gebouwd); en het dossier sluiten en terugvinden (gebouwd).
-- I10 bestaat uit twee delen [P]: 10a de bedragen en het beleid op het beheerscherm Inrichting (gebouwd); 10b de demo en het bewijs van de hele route (gebouwd, op het vernietigen na).
+- I10 bestaat uit twee delen [P]: 10a de bedragen en het beleid op het beheerscherm Inrichting (gebouwd); 10b de demo en het bewijs van de hele route (gebouwd).
 - De bouw rust op de voorstellen in [`open-vragen.md`](../context/inkomen/open-vragen.md). Ze gelden als keuze voor het ontwerp. Een jurist en een uitkeringsadministrateur
   hebben ze nog niet bevestigd; dat moet vóór gebruik met echte gegevens.
 - AUD-103 (huishouden) en AUD-106 (goedkeuren van de inrichting) zitten niet in deze stappen. De route kent alleen alleenstaanden, en de normen komen uit bestanden met een
@@ -224,7 +224,7 @@ De stand per punt staat in het [bewijsrapport](../reviews/2026-12-27-bewijsrappo
 5. Het tweede besluit laat het eerste staan, en het verschil is een eigen regel (V-I8).
 6. Een time-out geeft geen tweede betaling (V-I9), en een herstel ook niet (V-I10).
 7. Een Wmo-medewerker ziet niets van de zaak (V-I14).
-8. Het dossier is na de termijn te vernietigen, en eerder niet (V-I15).
+8. Het dossier is na de termijn te vernietigen, en eerder niet (V-I15, V-I31 en V-I32).
 
 ## Beslissingen voor Matthijs
 

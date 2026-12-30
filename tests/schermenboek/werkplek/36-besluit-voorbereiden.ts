@@ -13,6 +13,7 @@ import {
   perPostVerstuurd,
   teruggestuurd,
   vastgesteldTeVersturen,
+  vervallenDoorAanbod,
   vervallenDoorInrichting,
   vervallenDoorProduct,
   wachtOpToets,
@@ -216,12 +217,30 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByText(/^Aanbieding vervallen/),
     },
     {
+      naam: 'aanbieding-vervallen-aanbod',
+      beschrijving: 'Na het aanbieden koos de gemeente een andere aanbieder: opnieuw aanbieden (R-028)',
+      adres,
+      bff: { [BESCHIKKING]: ok(beschikkingMetKop(vervallenDoorAanbod)) },
+      klaar: (pagina) => pagina.getByText(/^Aanbieding vervallen/),
+    },
+    {
       naam: 'aanbieding-vervallen-product',
       beschrijving:
         'Na het aanbieden legde de gemeente een laatste dag vast, vóór de ingangsdatum: opnieuw aanbieden (R-028)',
       adres,
       bff: { [BESCHIKKING]: ok(beschikkingMetKop(vervallenDoorProduct)) },
       klaar: (pagina) => pagina.getByText(/^Aanbieding vervallen/),
+    },
+    {
+      naam: 'aanbieden-aanbod-veranderd',
+      beschrijving: 'Aanbieden terwijl de gemeente intussen een andere aanbieder of een ander product koos (409)',
+      adres,
+      bff: {
+        [BESCHIKKING]: ok(beschikkingMetKop(conceptVolledig)),
+        [AANBIEDEN]: { status: 409, lichaam: { reden: 'aanbod veranderd' } },
+      },
+      handeling: aanbieden,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^De gemeente wijzigde intussen de aanbieder/),
     },
     {
       naam: 'aanbieden-verslag-veranderd',

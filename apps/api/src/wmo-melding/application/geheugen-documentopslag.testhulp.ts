@@ -82,6 +82,7 @@ export class GeheugenDocumentopslag implements Documenttransacties, Inhoudsopsla
         return {
           eersteVerstrekking: melding?.eersteVerstrekking ?? null,
           aanvraagdatum: melding?.aanvraagdatum ?? null,
+          signaalgrenzen: [],
         };
       },
       rollenBij: async (melding, persoon) =>

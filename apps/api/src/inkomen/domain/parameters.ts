@@ -41,6 +41,8 @@ export interface Parameterrij {
   readonly naam: Parameternaam;
   /** Een geheel getal in de eenheid van de naam; bij `ja of nee` is 1 ja en 0 nee. */
   readonly waarde: number;
+  /** In deze periode is er geen waarde meer; alleen bij een naam die mag ontbreken (R-080 van wmo-melding). `waarde` is dan 0. */
+  readonly vervalt: boolean;
   readonly geldtVan: Kalenderdatum;
   /** De laatste dag waarop ze geldt. */
   readonly geldtTotEnMet: Kalenderdatum;
@@ -54,9 +56,12 @@ export type Rekenparameter = Exclude<Parameternaam, 'aanvraagtermijn'>;
 
 const REKENPARAMETERS = PARAMETERNAMEN.filter((naam): naam is Rekenparameter => naam !== 'aanvraagtermijn');
 
+/** Een rij die geldt. Dat ze niet vervalt, staat er niet bij: anders kwam het in elke berekening die de API laat zien. */
+export type GeldendeRij = Omit<Parameterrij, 'vervalt'>;
+
 /** De rijen die op één dag gelden, een per naam. */
 export type Parameterset = Readonly<
-  Record<Exclude<Rekenparameter, 'eigen drempelbedrag'>, Parameterrij> & { 'eigen drempelbedrag': Parameterrij | null }
+  Record<Exclude<Rekenparameter, 'eigen drempelbedrag'>, GeldendeRij> & { 'eigen drempelbedrag': GeldendeRij | null }
 >;
 
 export type Parameterkeuze =
@@ -93,7 +98,7 @@ export function eersteDagVanDeMaand(datum: Kalenderdatum): Kalenderdatum {
  */
 export function kiesParameters(rijen: readonly Parameterrij[], aangevraagdOp: Kalenderdatum): Parameterkeuze {
   const dag = eersteDagVanDeMaand(aangevraagdOp);
-  const gekozen = new Map(REKENPARAMETERS.map((naam) => [naam, laatsteRij(rijen, naam, dag)]));
+  const gekozen = new Map(REKENPARAMETERS.map((naam) => [naam, zonderVervalt(laatsteRij(rijen, naam, dag))]));
   const namen = REKENPARAMETERS.filter((naam) => gekozen.get(naam) === null && !PARAMETERS[naam].magOntbreken);
   if (namen.length > 0) return { soort: 'ontbreekt', dag, namen };
 
@@ -103,6 +108,15 @@ export function kiesParameters(rijen: readonly Parameterrij[], aangevraagdOp: Ka
     return { soort: 'eigen drempelbedrag te hoog', dag };
   }
   return { soort: 'compleet', dag, parameters };
+}
+
+/** Ook voor de rijen van een bewaarde berekening: die moet precies zo terugkomen (V-I7). */
+export function zonderVervalt(rij: Parameterrij): GeldendeRij;
+export function zonderVervalt(rij: Parameterrij | null): GeldendeRij | null;
+export function zonderVervalt(rij: Parameterrij | null): GeldendeRij | null {
+  if (rij === null) return null;
+  const { id, naam, waarde, geldtVan, geldtTotEnMet, bron, geregistreerdOp } = rij;
+  return { id, naam, waarde, geldtVan, geldtTotEnMet, bron, geregistreerdOp };
 }
 
 /** Eén parameter voor een aanvraag van deze dag, ook als er andere ontbreken; null als ze er niet is. */
@@ -144,6 +158,7 @@ function laatsteRij(rijen: readonly Parameterrij[], naam: Parameternaam, dag: Ka
       `Twee rijen voor ${naam} op ${dag} hebben hetzelfde tijdstip van registratie: ${laatste.id} en ${vorige.id}`,
     );
   }
+  if (laatste.vervalt) return null;
   const fout = parameterfout(naam, laatste.waarde);
   if (fout !== null) throw new Error(`Parameterrij ${laatste.id}: ${fout}`);
   return laatste;

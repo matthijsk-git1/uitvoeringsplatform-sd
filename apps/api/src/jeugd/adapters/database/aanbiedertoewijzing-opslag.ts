@@ -1,13 +1,16 @@
 import { sql, type Transaction } from 'kysely';
 import { neemSlot } from '../../../berichtenverkeer/adapters/database/slot.js';
+import { voorHulpOp, vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
 import { UITKOMSTEN_RETOUR } from '../../../berichtenverkeer/domain/verzending.js';
 import type { Schema } from '../../../database/schema.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { vandaagInNederland } from '../../../klok.js';
 import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import type { Aanbiedertoewijzingsopslag, Berichtaanleiding } from '../../application/aanbiedertoewijzingsopslag.js';
 import { type BerichtMetVerloop, TOEWIJZINGSREDENEN, type Toewijzingstaak } from '../../domain/aanbiedertoewijzing.js';
 import { EENHEDEN, FREQUENTIES } from '../../domain/besluit.js';
 import { uitLijst } from './jeugd-opslag.js';
+import { leesProductenPerAanbieder } from './producten-lezen.js';
 
 // De toewijzing aan de aanbieder en de uitgaande wachtrij van Jeugd (R-044 en R-045; migratie 0052; ADR-0044, optie 2A). De app-rol
 // schrijft een bericht en leest het niet terug; alleen de verzender leest de XML.
@@ -98,16 +101,23 @@ export function aanbiedertoewijzingsopslagIn(trx: Transaction<Schema>): Aanbiede
   return {
     gemeentecode: async () =>
       (await trx.selectFrom('gemeente_instelling').select('gemeentecode').executeTakeFirst())?.gemeentecode ?? null,
-    jeugdproduct: async (voorziening, aanbieder) => {
+    jeugdproduct: async (voorziening, aanbieder, ingangsdatum) => {
+      const perioden = (await leesProductenPerAanbieder(trx, voorziening)).get(aanbieder) ?? [];
+      const gevonden = voorHulpOp(perioden, ingangsdatum ?? vandaagInNederland());
+      if (gevonden === undefined) return undefined;
+      const { product, eersteDag } = gevonden;
       const rij = await trx
-        .selectFrom('jeugdproduct as p')
-        .innerJoin('aanbieder as b', 'b.id', 'p.aanbieder')
-        .select(['b.id', 'b.agb_code', 'p.categorie', 'p.code'])
-        .where('p.voorziening', '=', voorziening)
-        .where('p.aanbieder', '=', aanbieder)
-        .executeTakeFirst();
-      return rij && { aanbieder: rij.id, agbCode: rij.agb_code, categorie: rij.categorie, code: rij.code };
+        .selectFrom('aanbieder')
+        .select(['agb_code', 'laatste_dag'])
+        .where('id', '=', aanbieder)
+        .executeTakeFirstOrThrow();
+      const stopt = rij.laatste_dag === null ? null : kalenderdatum(rij.laatste_dag);
+      const { categorie, code } = product;
+      const laatsteDag = vroegsteLaatsteDag(product.laatsteDag, stopt);
+      return { aanbieder, agbCode: rij.agb_code, categorie, code, eersteDag, laatsteDag };
     },
+    agbCodeVan: async (aanbieder) =>
+      (await trx.selectFrom('aanbieder').select('agb_code').where('id', '=', aanbieder).executeTakeFirst())?.agb_code,
     bsnVan: (persoon) => personenopslagIn(trx).bsnVan(persoon),
     volgendToewijzingsnummer: async () => {
       const { rows } = await sql<{ nummer: string }>`select nextval('jeugdtoewijzingsnummer_reeks') as nummer`.execute(

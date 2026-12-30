@@ -12,8 +12,10 @@ import type {
 import {
   type GeldendeRegel,
   geldendeRegel,
+  legRegelVast,
   zetRegelTerug,
 } from '../../../apps/api/src/testhulp/verdeelregel.testhulp.ts';
+import { koppelWijk, zetAdresInWijk } from '../../../apps/api/src/testhulp/wijk.testhulp.ts';
 import {
   type Auditregel,
   type AuditregelOverDeToewijzing,
@@ -42,11 +44,18 @@ import {
   gebruikersnaam,
   gemeentecode,
   gemeenteVan,
+  geplandeOndertekeningen,
+  geplandeProducten,
+  gedaneVoorstellen,
+  gewijzigdeControles,
+  gewijzigdeSignaalgrenzen,
+  nieuweAanbieders,
   gemeenteVanTeam,
   idUitSpecificatie,
   idVanTeam,
   isVanDitScenario,
   legTeamVast,
+  SCENARIOWIJK,
   STANDAARDTEAM,
   teamnaam,
   teamsVanHetScenario,
@@ -85,15 +94,20 @@ interface Schema {
   contactmoment: { id: string; persoon: string | null; vastgelegd_door: string };
   contactmomentmelding: { contactmoment: string; melding: string };
   verdeelregel: { id: string; versie: number; team: string; soort: string };
-  verdeelregel_wijk: { regel: string; versie: number; wijkcode: string; consulent: string };
   /** Zonder domein is een team van de Wmo (migratie 0044, ADR-0042). */
   team: { id: string; naam: string; domein?: string };
   gemeente_instelling: {
     jeugdteam: string | null;
     inkomensteam: string | null;
-    /** Wie besluiten van Inkomen ondertekent (R-068 van inkomen, migratie 0096). */
-    inkomen_functie: string | null;
-    inkomen_mandaatbesluit: string | null;
+  };
+  /** Wie een besluit ondertekent, per domein en ingangsdag (R-074, migratie 0117). Groeit alleen. */
+  ondertekening: {
+    id: Generated<number>;
+    domein: string;
+    geldt_van: Generated<string>;
+    functie: string | null;
+    mandaatbesluit: string | null;
+    ingetrokken: Generated<boolean>;
   };
   /** De bedragen van Inkomen (ADR-0048, migratie 0088). */
   parameter: {
@@ -214,6 +228,10 @@ interface Schema {
     koppelherkomst: string;
   };
   verslagconcept: { verslag: string; bijgewerkt: string; bijgewerkt_door: string };
+  /** Wie een voorziening levert, en met welk product (R-031; migratie 0032). */
+  voorziening: { id: string; naam: string };
+  aanbieder: { id: string; naam: string; agb_code: string };
+  voorziening_product: { id: number; voorziening: string; aanbieder: string; geldt_van: string | null };
   conceptonderwerp: {
     verslag: string;
     letter: string;
@@ -972,6 +990,10 @@ const tijdelijk = {
   /** Wie voor dit scenario nog nooit inlogde, en daarna weer wel (AUD-018). */
   nooitIngelogd: [] as { gemeente: string; medewerker: string }[],
   teamleden: [] as { gemeente: string; team: string; medewerker: string }[],
+  /** Wat de wijk van een inwoner weer terugzet (R-081 en R-082). */
+  wijken: [] as (() => Promise<void>)[],
+  /** Bij welke aanbieder een voorziening hoorde vóór dit scenario (R-031). */
+  aanbieders: [] as { gemeente: string; voorziening: string; was: string }[],
 };
 
 async function ruimDeTeamledenOp(): Promise<void> {
@@ -992,6 +1014,144 @@ async function ruimDeTeamledenOp(): Promise<void> {
 async function ruimDeTeamsVanHetScenarioOp(): Promise<void> {
   for (const { gemeente, id } of teamsVanHetScenario()) {
     await alsBeheerder(gemeente).deleteFrom('teamlid').where('team', '=', id).execute();
+  }
+}
+
+/** De aanbieder die een scenario kiest. Hij blijft staan: een aanbieder met een product gaat niet weg (migratie 0119). */
+const ANDERE_AANBIEDER = { id: 'aanbieder-scenario', naam: 'Aanbieder Scenario (synthetisch)', agb_code: '00000098' };
+
+/** Een product verandert nooit: dit is een nieuwe rij met hetzelfde product bij een andere aanbieder, en de laatste telt (migratie 0119). */
+const geefVoorzieningAan = (db: Kysely<Schema>, voorziening: string, aanbieder: string) =>
+  sql`insert into voorziening_product (voorziening, aanbieder, categorie, code, laatste_dag)
+    select voorziening, ${aanbieder}, categorie, code, laatste_dag from voorziening_product
+    where voorziening = ${voorziening} and geldt_van is null order by id desc limit 1`.execute(db);
+
+/** Zet elke voorziening terug bij de aanbieder die ze vóór het scenario had. */
+async function herstelDeAanbieders(): Promise<void> {
+  for (const { gemeente, voorziening, was } of tijdelijk.aanbieders.splice(0).reverse()) {
+    await geefVoorzieningAan(alsBeheerder(gemeente), voorziening, was);
+  }
+}
+
+/** Wat dit scenario voor een latere dag vastlegde en nog gepland staat, gaat niet door (R-074). Weghalen kan niet: de tabel groeit alleen. */
+async function trekDeGeplandeOndertekeningenIn(): Promise<void> {
+  for (const { gemeente, dag } of geplandeOndertekeningen.splice(0)) {
+    // Wat al inging, is niet in te trekken: een geweigerde poging voor gisteren kan rond middernacht een rij van een ander scenario treffen.
+    if (dag <= vandaagInNederland()) continue;
+    const db = alsBeheerder(gemeente);
+    const laatste = await db
+      .selectFrom('ondertekening')
+      .select('ingetrokken')
+      .where('domein', '=', 'wmo')
+      .where('geldt_van', '=', dag)
+      .orderBy('id', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    if (laatste === undefined || laatste.ingetrokken) continue;
+    await db
+      .insertInto('ondertekening')
+      .values({ domein: 'wmo', geldt_van: dag, functie: null, mandaatbesluit: null, ingetrokken: true })
+      .execute();
+  }
+}
+
+/** Een verdeelregel die dit scenario voor een latere dag vastlegde, gaat niet door (R-076). Het team zelf blijft staan. */
+async function trekDeGeplandeVerdeelregelsIn(): Promise<void> {
+  for (const { gemeente, id } of teamsVanHetScenario()) {
+    await sql`insert into verdeelregel (id, versie, team, soort, geldt_van, ingetrokken)
+      select r.id, (select max(versie) from verdeelregel where team = r.team) + row_number() over (order by r.geldt_van),
+        r.team, 'geen', r.geldt_van, true
+      from (select distinct on (geldt_van) * from verdeelregel where team = ${id} order by geldt_van, versie desc) r
+      where r.geldt_van > ${vandaagInNederland()}::date and not r.ingetrokken`.execute(alsBeheerder(gemeente));
+  }
+}
+
+/**
+ * De signaalgrens van het onderzoek (R-077): wat gepland staat, gaat niet door, en vandaag geldt weer wat er vóór vandaag gold. Weghalen kan niet; het
+ * is een nieuwe rij. Zonder eerdere rij zijn het de 14 dagen uit `signaalgrens/domain/signaalgrens.ts`.
+ */
+async function zetDeSignaalgrensTerug(): Promise<void> {
+  for (const gemeente of gewijzigdeSignaalgrenzen) {
+    const vandaag = sql`${vandaagInNederland()}::date`;
+    await sql`with laatste as (select distinct on (geldt_van) * from signaalgrens where termijn = 'wmo-onderzoek' order by geldt_van, id desc),
+      eerder as (select coalesce(
+        (select dagen from laatste where geldt_van < ${vandaag} and dagen is not null order by geldt_van desc limit 1), 14) as dagen)
+      insert into signaalgrens (termijn, geldt_van, dagen)
+      select 'wmo-onderzoek', l.geldt_van, case when l.geldt_van = ${vandaag} then e.dagen end from laatste l, eerder e
+      where l.dagen is not null and (l.geldt_van > ${vandaag} or l.geldt_van = ${vandaag} and l.dagen <> e.dagen)`.execute(
+      alsBeheerder(gemeente),
+    );
+  }
+  gewijzigdeSignaalgrenzen.clear();
+}
+
+/**
+ * De controles (R-078): wat gepland staat, gaat niet door, en vandaag geldt weer wat er vóór het scenario gold. Weghalen kan niet; het is een nieuwe rij,
+ * als beheerrol, want een beheerder zet een controle niet uit. Dat kan ook een rij van vandaag zijn: van migratie 0122 of van een eerder scenario.
+ */
+async function zetDeControlesTerug(): Promise<void> {
+  for (const { gemeente, controle, dag } of gewijzigdeControles.splice(0).reverse()) {
+    const ervoor = sql`coalesce((select aan from controle where controle = ${controle} and geldt_van <= ${dag}::date and aan is not null
+      order by geldt_van desc, id desc offset 1 limit 1), true)`;
+    await sql`insert into controle (controle, geldt_van, aan)
+      values (${controle}, ${dag}::date, ${dag > vandaagInNederland() ? sql`null` : ervoor})`.execute(
+      alsBeheerder(gemeente),
+    );
+  }
+}
+
+/**
+ * De voorstellen (R-079 en R-080), als beheerrol: wat nog openstaat, is ingetrokken, en een controle die is goedgekeurd maar nog niet geldt, gaat niet door.
+ * Weghalen kan niet. Goedgekeurd beleid blijft dus staan: het geldt voor één maand die nog komt, en geen ander scenario rekent daarmee.
+ */
+async function handelDeVoorstellenAf(): Promise<void> {
+  for (const { gemeente, controle, dag } of gedaneVoorstellen.splice(0)) {
+    const db = alsBeheerder(gemeente);
+    await sql`insert into voorstel_afhandeling (voorstel, uitkomst)
+      select v.id, 'ingetrokken' from voorstel v left join voorstel_afhandeling a on a.voorstel = v.id
+      where v.controle is not distinct from ${controle}::text and v.geldt_van = ${dag}::date and a.voorstel is null`.execute(
+      db,
+    );
+    if (controle === null) continue;
+    await sql`insert into controle (controle, geldt_van, aan)
+      select l.controle, l.geldt_van, null from (select * from controle where controle = ${controle} and geldt_van = ${dag}::date order by id desc limit 1) l
+      where l.voorstel is not null and l.geldt_van > ${vandaagInNederland()}::date`.execute(db);
+  }
+}
+
+/**
+ * Een open voorstel van deze beheerder om een controle uit te zetten, voor de toegankelijkheidscheck van de goedkeurder (R-079). Staat er al een open,
+ * dan blijft dat staan (LES-0011).
+ */
+export async function doeVoorstelAlsTestgegeven(beheerder: string, controle: string, dag: string): Promise<void> {
+  const gemeente = gemeenteVan(beheerder);
+  const actor = await gebruikerId(gemeente, gebruikersnaam(beheerder));
+  await alsBeheerder(gemeente)
+    .transaction()
+    .execute(async (trx) => {
+      await sql`select set_config('uitvoeringsplatform.actor', ${actor}, true),
+        set_config('uitvoeringsplatform.doel', 'inrichting beheren', true)`.execute(trx);
+      await sql`insert into voorstel (controle, soort, geldt_van, waarom, versie)
+        select ${controle}, 'uitzetten', ${dag}::date, 'De afspraak hierover verandert (synthetisch).',
+          (select coalesce(max(id), 0) from controle where controle = ${controle})
+        where not exists (select 1 from voorstel v left join voorstel_afhandeling a on a.voorstel = v.id
+          where v.controle = ${controle} and a.voorstel is null)`.execute(trx);
+    });
+  gedaneVoorstellen.push({ gemeente, controle, dag });
+}
+
+/** Wat dit scenario met het aanbod deed (R-075): wat gepland staat gaat niet door, en een aanbieder zonder product gaat weer weg. */
+async function herstelHetAanbod(): Promise<void> {
+  for (const { gemeente, voorziening, dag } of geplandeProducten.splice(0)) {
+    // Alleen als de laatste vastlegging voor die dag nog staat: het scenario kan haar zelf al hebben ingetrokken.
+    await sql`insert into voorziening_product (voorziening, aanbieder, categorie, code, geldt_van, ingetrokken)
+      select voorziening, aanbieder, categorie, code, geldt_van, true from (
+        select p.* from voorziening_product p join voorziening v on v.id = p.voorziening
+        where v.naam = ${voorziening} and p.geldt_van = ${dag}::date order by p.id desc limit 1) laatste
+      where not ingetrokken`.execute(alsBeheerder(gemeente));
+  }
+  for (const { gemeente, agbCode } of nieuweAanbieders.splice(0)) {
+    await alsBeheerder(gemeente).deleteFrom('aanbieder').where('agb_code', '=', agbCode).execute();
   }
 }
 
@@ -1027,6 +1187,7 @@ async function gemeenteVanMedewerkerId(id: string): Promise<string> {
 }
 
 async function ruimHetPortaalteamOp(): Promise<void> {
+  for (const zetTerug of tijdelijk.wijken.splice(0).reverse()) await zetTerug();
   // Een regel die een melding toewees, gaat niet meer weg (AUD-097). Wat ervoor gold, komt terug als nieuwe versie.
   for (const { gemeente, was } of tijdelijk.regels.splice(0)) {
     await zetRegelTerug(alsBeheerder(gemeente), STANDAARDTEAM, was);
@@ -1388,6 +1549,13 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       await ruimHetPortaalteamOp();
       await ruimDeTeamledenOp();
       await ruimDeTeamsVanHetScenarioOp();
+      await trekDeGeplandeOndertekeningenIn();
+      await trekDeGeplandeVerdeelregelsIn();
+      await zetDeSignaalgrensTerug();
+      await handelDeVoorstellenAf();
+      await zetDeControlesTerug();
+      await herstelHetAanbod();
+      await herstelDeAanbieders();
     } finally {
       await herstelRollen();
     }
@@ -1397,6 +1565,26 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
 
   async isBekendAlsMedewerker(medewerker: string): Promise<void> {
     await geefMedewerkerEenNaamAlsTestgegeven(medewerker, `${medewerker} Synthetisch`);
+  }
+
+  async kiestAndereAanbieder(bij: string, naam: string): Promise<void> {
+    const gemeente = gemeentecode(bij);
+    const db = alsBeheerder(gemeente);
+    const { voorziening, was } = await db
+      .selectFrom('voorziening_product as p')
+      .innerJoin('voorziening as v', 'v.id', 'p.voorziening')
+      .select(['p.voorziening', 'p.aanbieder as was'])
+      .where('v.naam', '=', naam)
+      .where('p.geldt_van', 'is', null)
+      .orderBy('p.id', 'desc')
+      .executeTakeFirstOrThrow();
+    tijdelijk.aanbieders.push({ gemeente, voorziening, was });
+    await db
+      .insertInto('aanbieder')
+      .values(ANDERE_AANBIEDER)
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    await geefVoorzieningAan(db, voorziening, ANDERE_AANBIEDER.id);
   }
 
   gemeenteVanTeam(team: string): string {
@@ -1585,19 +1773,19 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     const code = gemeentecode(gemeente);
     const db = alsBeheerder(code);
     const was = await geldendeRegel(db, STANDAARDTEAM);
-    const regel = { id: uniekId(`VR-${soort}`), versie: (was?.versie ?? 0) + 1 };
-    await db
-      .insertInto('verdeelregel')
-      .values({ ...regel, team: STANDAARDTEAM, soort })
-      .execute();
+    const regel = { id: uniekId(`VR-${soort}`), soort };
+    await legRegelVast(db, STANDAARDTEAM, regel);
     if (!tijdelijk.regels.some((r) => r.gemeente === code)) tijdelijk.regels.push({ gemeente: code, was });
-    // Een wijk met een synthetische consulent; een melding uit het portaal heeft geen wijkcode (GC-041).
-    if (soort === 'wijk') {
-      await db
-        .insertInto('verdeelregel_wijk')
-        .values({ regel: regel.id, versie: regel.versie, wijkcode: uniekId('W-NOORD'), consulent: uniekId('C-15') })
-        .execute();
-    }
+  }
+
+  async legWijkBijTeam(inwoner: string, team: string | null): Promise<void> {
+    const db = alsBeheerder(gemeenteVan(inwoner));
+    const { postcode, huisnummer } = brpGegevensBij(bsnVan(inwoner));
+    tijdelijk.wijken.push(
+      await zetAdresInWijk(db, { postcode, huisnummer: Number.parseInt(huisnummer, 10), wijkcode: SCENARIOWIJK }),
+    );
+    await koppelWijk(db, SCENARIOWIJK, team === null ? null : idVanTeam(team));
+    tijdelijk.wijken.push(async () => void (await koppelWijk(db, SCENARIOWIJK, null)));
   }
 
   async wordtLidVanHetPortaalteam(medewerker: string, rol: Teamrol): Promise<void> {
@@ -1810,8 +1998,11 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     gemeente: string,
     merkteken: string,
     inwoner: string,
+    domein: 'wmo' | 'inkomen',
   ): Promise<readonly { handeling: string; doel: string }[]> {
-    const db = database(gemeentecode(gemeente));
+    // De regel van Inkomen alleen als beheerrol: de app-rol ziet hem niet (row level security, ADR-0050).
+    const code = gemeentecode(gemeente);
+    const db = domein === 'inkomen' ? alsBeheerder(code) : database(code);
     const personen = (await db.selectFrom('persoon').select('id').where('bsn', '=', bsnVan(inwoner)).execute()).map(
       (p) => p.id,
     );
@@ -1820,7 +2011,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .selectFrom('audit')
       .select(['handeling', 'doel'])
       .where('actor', 'in', personen)
-      .where('objecttype', '=', 'raadplegingen')
+      .where('objecttype', '=', domein === 'inkomen' ? 'inkomensraadplegingen' : 'raadplegingen')
       .where('id', '>', merkteken)
       .orderBy('id')
       .execute();
@@ -2230,6 +2421,19 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
         tijdstip: r.tijdstip,
       }));
   }
+}
+
+/** De zaak uit het verleden is uitgezonderd van vernietigen tot en met deze dag (GC-267), zonder dat een teamleider dat deed. */
+export async function zetUitzonderingVanDeZaakKlaarAlsTestgegeven(
+  gemeente: string,
+  zaak: string,
+  einddatum: string,
+): Promise<void> {
+  await sql`
+    insert into vernietigingsoordeel (zaak, oordeel, reden, einddatum, door, tijdstip, laatste_wijziging)
+    select m.id, 'uitzondering', 'Er loopt een klacht', ${einddatum}::date, 'u-testgegeven', now(), max(b.dagtekening)
+    from melding m join aanvraag a on a.melding = m.id join beschikking b on b.aanvraag = a.id
+    where m.id = ${zaak} group by m.id`.execute(alsBeheerder(gemeentecode(gemeente)));
 }
 
 /** Het gebouwde beheercommando dat vernietigt (ADR-0041, optie 6A): `pnpm build` gaat eraan vooraf. */

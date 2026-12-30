@@ -116,7 +116,7 @@ describe('migratie 0092: een aanvraag bijzondere bijstand toewijzen en oppakken'
     });
   });
 
-  it('Inkomen leest en voegt toe, het teambeheer ziet alleen bij wie nog werk ligt; niemand wijzigt of verwijdert', async () => {
+  it('Inkomen leest en voegt toe, het teambeheer ziet alleen bij wie nog werk ligt; niemand wijzigt, alleen de vernietiger verwijdert', async () => {
     const { rows } = await sql<{ recht: string }>`
       select r || ' ' || t || ' ' || p as recht
       from unnest(${sql.val([...DATABASEROLLEN])}::text[]) r,
@@ -131,6 +131,10 @@ describe('migratie 0092: een aanvraag bijzondere bijstand toewijzen en oppakken'
       'inkomen inkomenstoewijzing INSERT',
       'inkomen inkomenstoewijzing SELECT',
       'teambeheer inkomen_open_werk SELECT',
+      'vernietiger inkomensoppakking DELETE',
+      'vernietiger inkomensoppakking SELECT',
+      'vernietiger inkomenstoewijzing DELETE',
+      'vernietiger inkomenstoewijzing SELECT',
     ]);
     const { rows: kolommen } = await sql<{ kolom: string }>`
       select r || ' ' || c.table_name || '.' || c.column_name as kolom

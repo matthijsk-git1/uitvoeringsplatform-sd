@@ -35,7 +35,7 @@ export const beheerTeamSchema = z
   })
   .strict();
 export const beheerTeamsSchema = z.object({ teams: z.array(beheerTeamSchema) }).strict();
-const wieSchema = z.object({ id: z.string(), naam: z.string().nullable() }).strict();
+export const wieSchema = z.object({ id: z.string(), naam: z.string().nullable() }).strict();
 /** Eén wijziging van een team (AUD-075); wat niet bij de soort hoort, is null. */
 export const teamwijzigingSchema = z
   .object({
@@ -94,7 +94,7 @@ export type Wijziging =
   | { soort: 'geen beheerder' }
   /** Een onbekend team of een onbekende medewerker (404, met een auditregel). */
   | { soort: 'niet gevonden' }
-  /** Een fout in de inhoud (422, met een auditregel); `reden` als vaste waarde, of leeg. */
+  /** Een fout in de inhoud (422), of een collega was eerder (409, R-076); met een auditregel. `reden` als vaste waarde, of leeg. */
   | { soort: 'ongeldig'; reden: string }
   /** Een verzoek zonder de goede vorm (400, zonder auditregel), zoals een ID dat geen account-ID is. */
   | { soort: 'vormfout' }
@@ -103,19 +103,20 @@ export type Wijziging =
   /** Het team of de medewerker is even bezet (503, ADR-0033): niets veranderd. */
   | { soort: 'bezet'; opnieuwNa: number | null }
   /** Geen duidelijk antwoord (502, 504, de verbinding viel weg): de wijziging kan wel gelukt zijn. */
-  | { soort: 'onzeker' };
+  | { soort: 'onzeker' }
+  /** Hetzelfde bij het nakijken vooraf, dat niets vastlegt: er is zeker niets veranderd. */
+  | { soort: 'niet nagekeken' };
 
-async function wijzig(methode: 'POST' | 'PUT', pad: string, lichaam: unknown): Promise<Wijziging> {
-  let antwoord: Response;
-  try {
-    antwoord = await haal(pad, {
-      method: methode,
-      headers: { ...CSRF, 'Content-Type': 'application/json' },
-      body: JSON.stringify(lichaam),
-    });
-  } catch {
-    return { soort: 'onzeker' };
-  }
+/** Verstuurt een wijziging van de beheerder. */
+const stuur = (methode: 'POST' | 'PUT', pad: string, lichaam: unknown): Promise<Response> =>
+  haal(pad, {
+    method: methode,
+    headers: { ...CSRF, 'Content-Type': 'application/json' },
+    body: JSON.stringify(lichaam),
+  });
+
+/** Wat het antwoord van de API betekent. */
+async function uitkomstVan(antwoord: Response): Promise<Wijziging> {
   if (antwoord.ok) return { soort: 'gelukt' };
   switch (antwoord.status) {
     case 400:
@@ -126,12 +127,38 @@ async function wijzig(methode: 'POST' | 'PUT', pad: string, lichaam: unknown): P
       return { soort: 'geen beheerder' };
     case 404:
       return { soort: 'niet gevonden' };
+    case 409:
     case 422:
       return { soort: 'ongeldig', reden: await redenVan422(antwoord) };
     case 503:
       return { soort: 'bezet', opnieuwNa: opnieuwNa(antwoord) };
     default:
       return { soort: 'onzeker' };
+  }
+}
+
+/** Een wijziging door de beheerder. Het antwoord van de API blijft liggen: het scherm haalt daarna opnieuw op wat er staat. */
+export async function wijzig(methode: 'POST' | 'PUT', pad: string, lichaam: unknown): Promise<Wijziging> {
+  try {
+    return await uitkomstVan(await stuur(methode, pad, lichaam));
+  } catch {
+    return { soort: 'onzeker' };
+  }
+}
+
+/** Wat een wijziging nu zou doen (`…/gevolgen`). De API legt niets vast, en weigert al wat niet kan; er is dus nooit twijfel of er iets veranderde. */
+export async function kijkNa<T>(
+  pad: string,
+  wens: unknown,
+  schema: z.ZodType<T>,
+): Promise<{ soort: 'gelukt'; gevolgen: T } | Exclude<Wijziging, { soort: 'gelukt' }>> {
+  try {
+    const antwoord = await stuur('POST', pad, wens);
+    const uitkomst = await uitkomstVan(antwoord);
+    if (uitkomst.soort === 'gelukt') return { soort: 'gelukt', gevolgen: await json(antwoord, schema) };
+    return uitkomst.soort === 'onzeker' ? { soort: 'niet nagekeken' } : uitkomst;
+  } catch {
+    return { soort: 'niet nagekeken' };
   }
 }
 

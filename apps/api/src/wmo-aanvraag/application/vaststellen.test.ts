@@ -378,7 +378,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
       onderzoekUitgevoerdOp: kalenderdatum('2027-02-01'),
       aanvraagdatum: kalenderdatum('2027-02-08'),
     };
-    expect(bepaalLopendeTermijn(m1, kalenderdatum('2027-02-23'))).toMatchObject({
+    expect(bepaalLopendeTermijn(m1, kalenderdatum('2027-02-23'), [])).toMatchObject({
       termijn: 'beslistermijn',
       einddatum: '2027-02-22',
       status: 'verstreken',
@@ -423,7 +423,12 @@ describe('R-030 vaststellen en bekendmaken', () => {
   it.each([
     ['cliënt zonder BSN', (o: ReturnType<typeof opzet>) => o.opslag.bsns.clear()],
     ['cliënt niet in de BRP', (o: ReturnType<typeof opzet>) => void (o.brp.personen = {})],
-    ['gemeente niet ingesteld', (o: ReturnType<typeof opzet>) => o.opslag.producten.clear()],
+    [
+      'gemeente niet ingesteld',
+      (o: ReturnType<typeof opzet>) => {
+        if (o.opslag.instelling) o.opslag.instelling = { ...o.opslag.instelling, gemeentecode: null };
+      },
+    ],
   ])('per post: %s blijkt bij het vaststellen, vóór er een brief de deur uit gaat', async (reden, maakStuk) => {
     const o = opzet();
     await klaarVoorVaststellen(o);
@@ -432,6 +437,18 @@ describe('R-030 vaststellen en bekendmaken', () => {
 
     expect(await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 }))).toMatchObject({ reden });
     expect(o.opslag.beschikkingen).toEqual([]);
+    expect(o.audit()).toEqual(['T-1: vaststellen en bekendmaken geweigerd beschikking A-1 (besluit nemen)']);
+  });
+
+  it('trok de gemeente het product na het aanbieden in, dan is de aanbieding vervallen: niets vastgesteld', async () => {
+    const o = opzet();
+    await klaarVoorVaststellen(o);
+    o.opslag.producten.clear();
+    const antwoord = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 }));
+    expect(antwoord).toBeInstanceOf(StandVeranderd);
+    expect(antwoord).toMatchObject({ reden: 'aanbod veranderd' });
+    expect(o.opslag.beschikkingen).toEqual([]);
+    expect(o.opslag.toewijzingen).toEqual([]);
     expect(o.audit()).toEqual(['T-1: vaststellen en bekendmaken geweigerd beschikking A-1 (besluit nemen)']);
   });
 
@@ -810,11 +827,6 @@ describe('R-031 de toewijzing bij het bekendmaken', () => {
       (o: ReturnType<typeof opzet>) => {
         if (o.opslag.instelling) o.opslag.instelling = { ...o.opslag.instelling, gemeentecode: null };
       },
-      'gemeente niet ingesteld',
-    ],
-    [
-      'de voorziening heeft geen product',
-      (o: ReturnType<typeof opzet>) => o.opslag.producten.clear(),
       'gemeente niet ingesteld',
     ],
     ['de cliënt heeft geen BSN', (o: ReturnType<typeof opzet>) => o.opslag.bsns.clear(), 'cliënt zonder BSN'],

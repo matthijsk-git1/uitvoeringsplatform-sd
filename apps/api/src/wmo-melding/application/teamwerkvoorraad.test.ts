@@ -75,6 +75,7 @@ function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>, berichten: Beric
     lidmaatschappenVan: async (_gemeente: GemeenteId, medewerker: string) => lidmaatschappen[medewerker] ?? [],
   };
   const lezer = {
+    signaalgrenzen: async () => [],
     toegewezenAan: async () => [],
     haal: async () => undefined,
     bijTeams: async (_gemeente: GemeenteId, gevraagd: readonly string[]) => {

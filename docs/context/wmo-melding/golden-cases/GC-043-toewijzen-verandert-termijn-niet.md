@@ -1,19 +1,19 @@
 # GC-043: Toewijzen verandert de onderzoekstermijn niet
 
-- Regel: R-001 (besluiten B1 en B2); C-R01 voor de toewijzing zelf
+- Regel: R-001 (besluiten B1 en B2); C-R02 voor de toewijzing zelf
 - Bron: B-001, Wmo 2015 art. 2.3.2 lid 1 [F]: na een melding voert het college zo
   spoedig mogelijk, maar uiterlijk binnen zes weken, een onderzoek uit. Gelezen in de
   versie geldend van 2026-01-01 t/m 2026-06-30; volgens het wijzigingenoverzicht is
   het artikel sinds 2020-01-01 niet gewijzigd. R-001, besluit B1 [F]: einde = 42
   kalenderdagen na de meldingsdatum, meldingsdatum is dag 0. R-001, besluit B2 en
-  B-006 art. 1 lid 1 [F]: weekend- en feestdagverschuiving. C-R01 is eigen
+  B-006 art. 1 lid 1 [F]: weekend- en feestdagverschuiving. C-R02 is eigen
   productregel [P].
 - Peildatum: 2026-11-16 (maandag)
 - Gegeven: [A] gemeente Vlietdorp, team `T-V1`. Melding `M-1` van persoon `P-1`
-  bereikte Vlietdorp op 2026-11-02 (maandag) en ligt bij `T-V1`, met status `nieuw`,
-  wijkcode `W-NOORD` en nog geen consulent. Het einde van de onderzoekstermijn staat
-  op 2026-12-14 (maandag). Verdeelregel `VR-V1`, versie 1, koppelt `W-NOORD` aan
-  `C-15`; `C-15` is lid van `T-V1` en beschikbaar. Op 2026-11-16 (maandag) voert het
+  bereikte Vlietdorp op 2026-11-02 (maandag) en ligt bij `T-V1`, met status `nieuw`
+  en nog geen consulent. Het einde van de onderzoekstermijn staat
+  op 2026-12-14 (maandag). Verdeelregel `VR-V1`, versie 1, verdeelt op aantal
+  zaken; `C-15` is de enige consulent van `T-V1` en beschikbaar. Op 2026-11-16 (maandag) voert het
   systeem `VR-V1` één keer uit voor `M-1`.
 - Verwacht:
   - `M-1` is toegewezen aan `C-15`;
@@ -31,4 +31,4 @@
     dag 0 is besluit B1, geen letterlijke wettekst.
   - Deze case toetst alleen de termijn. De auditregel van de toewijzing staat in GC-038;
     die hier herhalen maakt de test breekbaar zonder iets toe te voegen.
-- Opgesteld door / datum: Matthijs / 2026-10-29
+- Opgesteld door / datum: Matthijs / 2026-10-29; de verdeelregel aangepast door Claude Code / 2026-12-29 (op wijk bestaat niet meer, R-082)

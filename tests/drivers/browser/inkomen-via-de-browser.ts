@@ -5,6 +5,7 @@ import type {
   Bijstandsstuk,
   GelezenBesluit,
   GevraagdeStukken,
+  UitzonderingVanVernietigen,
 } from '../../dsl/poorten-inkomen.ts';
 import {
   BehandelBijstandViaDeApi,
@@ -12,12 +13,14 @@ import {
   INGEVULD,
   VraagBijstandInHetPortaalViaDeApi,
 } from '../api/inkomen-via-de-api.ts';
+import { gemeenteVan } from '../context.ts';
+import { zaaknummerVan } from '../database/zaaknummers.ts';
 import { kalenderdatum } from './datum.ts';
 import { pad, sessieVan, waardeBij } from './sessie.ts';
 import { logIn, logInInHetPortaal } from './werk-via-de-browser.ts';
 
 // Browserdriver van Inkomen (ADR-0006): aanvragen, het besluit van de Raad toevoegen, en de eigen aanvraag en de berichten lezen in het portaal; om stukken
-// vragen, een afwijzing aanbieden en een besluit vaststellen in de werkplek. Wat een scenario alleen klaarzet (toewijzen, oppakken), gaat door de BFF heen met de sessie van de browser, zoals bij Jeugd.
+// vragen, een afwijzing aanbieden, een besluit vaststellen akkoord geven op vernietigen en een dossier uitzonderen in de werkplek. Wat een scenario alleen klaarzet (toewijzen, oppakken), gaat door de BFF heen met de sessie van de browser, zoals bij Jeugd.
 
 const EIGEN_AANVRAAG = '/bijstand/aanvragen';
 const datums = async (pagina: Page) => ({
@@ -173,11 +176,13 @@ const STUK: Readonly<Record<Bijstandsstuk, string>> = {
 
 export class BehandelBijstandViaDeBrowser extends BehandelBijstandViaDeApi {
   readonly #sessie: ReturnType<typeof sessieVan>;
+  readonly #medewerker: string;
 
   constructor(medewerker: string) {
     const sessie = sessieVan('WERKPLEK_URL', (context) => logIn(context, medewerker));
     super(medewerker, sessie.verzoek);
     this.#sessie = sessie;
+    this.#medewerker = medewerker;
   }
 
   override async vraagOmStukken(aanvraag: string, stukken: readonly Bijstandsstuk[], uiterlijk: string): Promise<void> {
@@ -219,5 +224,87 @@ export class BehandelBijstandViaDeBrowser extends BehandelBijstandViaDeApi {
       .getByRole('status')
       .getByText(/^Het besluit is vastgesteld en bekendgemaakt op /)
       .waitFor();
+  }
+
+  /** De regel van dit dossier op de vernietigingslijst, of null zonder regel. */
+  async #dossierregel(
+    aanvraag: string,
+  ): Promise<{ readonly pagina: Page; readonly nummer: string; readonly tekst: string | null }> {
+    const nummer = await zaaknummerVan(gemeenteVan(this.#medewerker), aanvraag);
+    const pagina = await this.#sessie.pagina();
+    await pagina.goto(this.#sessie.url('/bijstand/vernietigingslijst'));
+    const leeg = pagina.getByText('Er staan geen dossiers van jouw team op de vernietigingslijst.');
+    const zoekveld = pagina.getByRole('searchbox', { name: 'Zoek op zaaknummer' });
+    await zoekveld.or(leeg).waitFor();
+    if (await leeg.isVisible()) return { pagina, nummer, tekst: null };
+    await zoekveld.fill(nummer);
+    // Eronder staat het overzicht van uitgezonderde dossiers, met een eigen tabel.
+    const rij = pagina
+      .getByRole('table', { name: /^Vernietigingslijst/ })
+      .getByRole('row')
+      .filter({ hasText: nummer });
+    await rij.or(pagina.getByText('Geen dossiers met deze filters.', { exact: false })).waitFor();
+    return { pagina, nummer, tekst: (await rij.count()) > 0 ? await rij.innerText() : null };
+  }
+
+  override async opDeVernietigingslijst(aanvraag: string): Promise<'wacht op controle' | 'akkoord' | null> {
+    const { tekst } = await this.#dossierregel(aanvraag);
+    if (tekst === null) return null;
+    return tekst.includes('Wacht op controle') ? 'wacht op controle' : 'akkoord';
+  }
+
+  override async geefAkkoordOpVernietigen(aanvraag: string, nagegaan: boolean): Promise<'vastgelegd' | 'geweigerd'> {
+    const { pagina, nummer } = await this.#dossierregel(aanvraag);
+    await pagina.getByRole('button', { name: `Akkoord geven op het vernietigen van dossier ${nummer}` }).click();
+    await pagina
+      .getByRole('checkbox', { name: 'Ik heb nagegaan dat er geen bezwaar of beroep loopt' })
+      .setChecked(nagegaan);
+    await pagina.getByRole('button', { name: 'Akkoord vastleggen' }).click();
+    const vastgelegd = pagina
+      .getByRole('status')
+      .getByText(new RegExp(`^Akkoord op het vernietigen van dossier ${nummer} is vastgelegd`));
+    const geweigerd = pagina.getByText('Ga dit eerst na, en vink het dan aan.', { exact: true });
+    await vastgelegd.or(geweigerd).waitFor();
+    return (await vastgelegd.isVisible()) ? 'vastgelegd' : 'geweigerd';
+  }
+
+  override async zonderUitVanVernietigen(aanvraag: string, uitzondering: UitzonderingVanVernietigen): Promise<void> {
+    const { pagina, nummer } = await this.#dossierregel(aanvraag);
+    await pagina.getByRole('button', { name: `Uitzonderen: dossier ${nummer} nog niet vernietigen` }).click();
+    await this.#legUitzonderingVast(pagina, nummer, uitzondering, 'Dossier uitzonderen');
+  }
+
+  override async kiesAndereLaatsteDag(aanvraag: string, uitzondering: UitzonderingVanVernietigen): Promise<void> {
+    const { pagina, nummer } = await this.#dossierregel(aanvraag);
+    await pagina.getByRole('button', { name: `Andere laatste dag kiezen voor dossier ${nummer}` }).click();
+    await this.#legUitzonderingVast(pagina, nummer, uitzondering, 'Laatste dag wijzigen');
+  }
+
+  async #legUitzonderingVast(
+    pagina: Page,
+    nummer: string,
+    { totEnMet, reden }: UitzonderingVanVernietigen,
+    knop: string,
+  ): Promise<void> {
+    await pagina.getByRole('textbox', { name: 'Reden' }).fill(reden);
+    await pagina.getByLabel('Laatste dag', { exact: true }).fill(totEnMet);
+    await pagina.getByRole('button', { name: knop, exact: true }).click();
+    await pagina
+      .getByRole('status')
+      .getByText(new RegExp(`^Dossier ${nummer} blijft tot en met`))
+      .waitFor();
+  }
+
+  override async uitzonderingVan(aanvraag: string): Promise<UitzonderingVanVernietigen | null> {
+    const { pagina, nummer } = await this.#dossierregel(aanvraag);
+    const overzicht = pagina.getByRole('table', { name: /^Uitgezonderd van vernietigen/ });
+    await overzicht.or(pagina.getByText('Er is nu geen dossier van jouw team uitgezonderd.')).waitFor();
+    const rij = overzicht.getByRole('row').filter({ hasText: nummer });
+    if ((await rij.count()) === 0) return null;
+    const cellen = rij.getByRole('cell');
+    return {
+      totEnMet: (await cellen.nth(1).locator('time').getAttribute('datetime')) ?? '',
+      reden: (await cellen.nth(2).innerText()).trim(),
+    };
   }
 }

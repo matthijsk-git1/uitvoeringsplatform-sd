@@ -24,3 +24,8 @@ main > .uitvoeringsplatform-tabelruimte {
 #root > :first-child + main {
   padding-block-start: 2.5rem;
 }
+
+/* Een naam in een tabel naast een kolom met veel tekst: de kolom wordt nooit smaller dan het langste woord. */
+.uitvoeringsplatform-hele-woorden {
+  overflow-wrap: break-word;
+}

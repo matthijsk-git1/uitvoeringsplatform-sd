@@ -115,15 +115,16 @@ export const DOELEN = {
       'De lijst komt per team met dit doel in de audittrail, elke wijziging bij de consulent ook, en een poging die de ' +
       'API inhoudelijk weigert.',
   },
-  // De vernietigingslijst (R-035, ADR-0041), `/vernietigingslijst`: `GET /vernietigingslijst` schrijft per getoonde
+  // De vernietigingslijst (R-035, ADR-0041), `/vernietigingslijst`: `GET /vernietigingslijst` en `.../uitgezonderd` schrijven per getoonde
   // zaak `raadplegen` met het doel `bewaartermijn bewaken`, een akkoord `akkoord op vernietigen` en een uitzondering
   // `uitzonderen van vernietigen`, en een weigering om de inhoud ook (apps/api/src/archief/application/
-  // vernietigingslijst.ts; nagekeken op 2026-12-21). De grondslag van het doel is een eigen lezing (doel.ts, [A]).
+  // vernietigingslijst.ts; nagekeken op 2026-12-28). De grondslag van het doel is een eigen lezing (doel.ts, [A]).
   vernietigingslijst: {
     code: 'bewaartermijn bewaken',
     uitleg:
       'Je ziet van de afgeronde zaken van jouw teams de categorie, de laatste wijziging, vanaf wanneer ze vernietigd ' +
-      'mogen worden en tot en met wanneer de voorziening was toegekend, niet de inhoud (Archiefwet 2026, art. 5.3; Wmo 2015, art. 5.3.4).',
+      'mogen worden en tot en met wanneer de voorziening was toegekend, en van uitgezonderde zaken waarom ze langer ' +
+      'blijven; niet de inhoud (Archiefwet 2026, art. 5.3; Wmo 2015, art. 5.3.4).',
     audit:
       'Elke zaak in de lijst komt met dit doel in de audittrail; een akkoord, een uitzondering en een poging die de ' +
       'API inhoudelijk weigert ook.',
@@ -177,14 +178,98 @@ export const DOELEN = {
       'elke wijziging, en een poging die de API weigert. Kies je dat nieuwe meldingen of aanvragen hier binnenkomen, dan is het ' +
       'doel inrichting beheren.',
   },
-  // De inrichting van de gemeente (`/beheer/inrichting`, R-050, AUD-014): `raadplegen` op de inrichting, en op elk team met een verdeelregel
-  // op wijk, want daar staan collega's in. De grondslag van `inrichting beheren` is een open vraag, zoals die van `toegang inrichten`.
+  // De inrichting van de gemeente (`/beheer/inrichting`, R-050, AUD-014): `raadplegen` op de inrichting.
+  // De grondslag van `inrichting beheren` is een open vraag, zoals die van `toegang inrichten`.
   beheerInrichting: {
     code: 'inrichting beheren',
+    uitleg: 'Je bekijkt hoe de gemeente is ingericht (R-050), geen meldingen.',
+    audit: 'Dat je dit bekijkt, komt met dit doel in de audittrail.',
+  },
+  // Wie een besluit ondertekent (`/beheer/inrichting/ondertekening/:domein`, R-074, ADR-0052): `raadplegen` en `geschiedenis raadplegen` op de
+  // ondertekening van dit domein, `toevoegen` bij elke wijziging, en `<handeling> geweigerd` of `bezet` bij een weigering.
+  beheerOndertekening: {
+    code: 'inrichting beheren',
     uitleg:
-      'Je bekijkt hoe de gemeente is ingericht (R-050). Bij een verdeelregel op wijk zie je de namen van collega’s, geen ' +
-      'meldingen.',
-    audit: 'Dat je dit bekijkt, komt met dit doel in de audittrail, en ook bij elk team met een verdeelregel op wijk.',
+      'Je beheert wie de besluiten van dit domein ondertekent (R-074). Je ziet ook welke collega dat het laatst wijzigde, en ' +
+      'geen meldingen of aanvragen.',
+    audit:
+      'Dat je de ondertekening en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
+      'die de API weigert.',
+  },
+  // Welke aanbieder welke hulp levert (`/beheer/inrichting/aanbod`, R-075, ADR-0052): `raadplegen` en `geschiedenis raadplegen` op het aanbod, een
+  // auditregel per wijziging van een aanbieder, voorziening of product, `raadplegen` bij het nakijken, en `<handeling> geweigerd` of `bezet`.
+  beheerAanbod: {
+    code: 'inrichting beheren',
+    uitleg:
+      'Je beheert welke aanbieder welke hulp levert (R-075). Je ziet ook welke collega dat het laatst wijzigde, en geen ' +
+      'meldingen of aanvragen, alleen hoeveel er zijn.',
+    audit:
+      'Dat je het aanbod en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
+      'die de API weigert.',
+  },
+  // Hoe een team verdeelt (`/beheer/inrichting/verdeelregel/:team`, R-076, ADR-0052): `raadplegen` en `geschiedenis raadplegen` op de verdeelregel
+  // van dit team, `raadplegen` bij het nakijken, `toevoegen` bij elke wijziging, en `<handeling> geweigerd` of `bezet`.
+  beheerVerdeelregel: {
+    code: 'inrichting beheren',
+    uitleg:
+      'Je beheert hoe dit team nieuwe meldingen verdeelt (R-076). Je ziet ook welke collega dat het laatst wijzigde, en geen ' +
+      'meldingen, alleen hoeveel er zijn.',
+    audit:
+      'Dat je de verdeelregel en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
+      'die de API weigert.',
+  },
+  // Welk team een wijk heeft (`/beheer/inrichting/wijken`, R-082, ADR-0027): `raadplegen` en `geschiedenis raadplegen` op de wijken van de gemeente,
+  // `toevoegen` bij elke wijziging, en `<handeling> geweigerd` of `bezet`.
+  beheerWijken: {
+    code: 'inrichting beheren',
+    uitleg:
+      'Je beheert welk team de nieuwe meldingen uit een wijk krijgt (R-082). Je ziet ook welke collega dat het laatst wijzigde, en ' +
+      'geen meldingen, namen of adressen van inwoners.',
+    audit:
+      'Dat je de wijken en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging ook, en een poging die de ' +
+      'API weigert.',
+  },
+  // Welke controles er aan staan (`/beheer/inrichting/controles`, R-078 en R-079, ADR-0052): `raadplegen` en `geschiedenis raadplegen` per controle,
+  // `raadplegen` bij het nakijken, `toevoegen` bij aanzetten en intrekken, `voorstellen` en `voorstel intrekken`, en `<handeling> geweigerd` of `bezet`.
+  beheerControles: {
+    code: 'inrichting beheren',
+    uitleg:
+      'Je beheert welke controles er aan staan (R-078 en R-079). Je ziet ook welke collega dat het laatst wijzigde, en geen meldingen of ' +
+      'besluiten, alleen hoeveel er vervallen.',
+    audit:
+      'Dat je de controles en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging en elk voorstel ook, en ' +
+      'een poging die de API weigert.',
+  },
+  // Het beleid voor bijzondere bijstand (`/beheer/inrichting/beleid`, R-080, ADR-0052): `raadplegen` en `geschiedenis raadplegen` op het beleid,
+  // `raadplegen` bij het nakijken, `voorstellen` en `voorstel intrekken`, en `<handeling> geweigerd` of `bezet` bij een weigering.
+  beheerBeleid: {
+    code: 'inrichting beheren',
+    uitleg:
+      'Je beheert het beleid voor bijzondere bijstand (R-080). Je ziet ook welke collega dat het laatst wijzigde, en geen aanvragen.',
+    audit:
+      'Dat je het beleid en de wijzigingen bekijkt, komt met dit doel in de audittrail, elk voorstel ook, en een poging die de ' +
+      'API weigert.',
+  },
+  // Voorstellen beoordelen (`/beheer/goedkeuren`, R-079 en R-080, ADR-0052): `raadplegen` op de lijst en op elk open voorstel, `goedkeuren` of `afwijzen`, en
+  // `<handeling> geweigerd` of `bezet`. De grondslag is een open vraag, zoals die van `inrichting beheren`.
+  beheerGoedkeuren: {
+    code: 'inrichting goedkeuren',
+    uitleg:
+      'Je beoordeelt wat een beheerder voorstelt (R-079 en R-080). Je ziet wie het voorstelt en waarom, en geen meldingen of besluiten, ' +
+      'alleen hoeveel er vervallen.',
+    audit:
+      'Dat je de voorstellen bekijkt, komt met dit doel in de audittrail, elk oordeel ook, en een poging die de API weigert.',
+  },
+  // Vanaf hoeveel dagen een termijn op `let op` staat (`/beheer/inrichting/signaalgrenzen`, R-077, ADR-0052): `raadplegen` en `geschiedenis raadplegen`
+  // per grens, `raadplegen` bij het nakijken, `toevoegen` bij elke wijziging, en `<handeling> geweigerd` of `bezet`.
+  beheerSignaalgrenzen: {
+    code: 'inrichting beheren',
+    uitleg:
+      'Je beheert vanaf hoeveel dagen een termijn op “Let op” staat (R-077). Je ziet ook welke collega dat het laatst ' +
+      'wijzigde, en geen meldingen of aanvragen, alleen hoeveel er zijn.',
+    audit:
+      'Dat je de signaalgrenzen en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
+      'die de API weigert.',
   },
   // Besluit voorbereiden (W6), `/meldingen/:id/besluit`: `GET /meldingen/:id/beschikking`, het concept opslaan en
   // aanbieden schrijven `besluit voorbereiden` (beschikking-voorbereiden.ts), een aanvraag registreren ook
@@ -306,6 +391,15 @@ export const DOELEN = {
       'Je ziet van de aanvragen van jouw teams de termijn, de stand en aan wie ze zijn toegewezen, niet van wie ze zijn ' +
       'of wat erin staat (R-072 van inkomen).',
     audit: 'Elk team en elke aanvraag in de lijst komt met dit doel in de audittrail; elke toewijzing ook.',
+  },
+  // `GET /inkomen/vernietigingslijst`, akkoord geven en uitzonderen (vernietigingslijst.ts van inkomen, R-073). Nagekeken op 2026-12-27.
+  bijstandsvernietigingslijst: {
+    code: 'bewaartermijn inkomen bewaken',
+    uitleg:
+      'Je ziet van de gesloten dossiers van jouw team de categorie, wanneer ze gesloten zijn en vanaf wanneer ze vernietigd mogen worden, niet van wie ze ' +
+      'zijn of wat erin staat (Archiefwet 2026, art. 5.3; R-073 van inkomen).',
+    audit:
+      'Elk dossier in de lijst komt met dit doel in de audittrail; een akkoord, een uitzondering en een weigering ook.',
   },
   // Jeugd (R-041 van jeugd): `GET /jeugd/werkvoorraad`, `GET /jeugd/aanvragen/:id` en oppakken schrijven `jeugdhulp
   // beoordelen` (jeugdzaken-behandelen.ts); `GET /jeugd/teams` en toewijzen `jeugd werk verdelen` (jeugdwerk-verdelen.ts).

@@ -1,24 +1,36 @@
-import { sql, type Transaction } from 'kysely';
+import { type InsertObject, sql, type Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { wmoOpenWerk } from '../../../wmo-melding/adapters/database/open-werk.js';
+import { leesParameters } from '../../../inkomen/adapters/database/parameters.js';
 import { inkomenOpenWerk } from '../../../inkomen/adapters/database/open-werk.js';
 import { jeugdOpenWerk } from '../../../jeugd/adapters/database/open-werk.js';
 import type { Doel } from '../../../autorisatie/domain/doel.js';
 import { DOMEINEN, type Domein } from '../../../autorisatie/domain/doelomschrijving.js';
 import { parseRolInTeam } from '../../../autorisatie/domain/teamrollen.js';
+import { ondertekeningsrijen } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import type {
   Beheeropslag,
   Beheertransacties,
   MedewerkerRij,
+  Ondertekeningswijziging,
   Teamwijziging,
   TeamRij,
+  Verdeelregelwijziging,
 } from '../../application/poorten.js';
 import { SOORTEN_TEAMWIJZIGING } from '../../domain/beheer.js';
+import { hoogsteVersie, parseVerdeelsoort } from '../../../wmo-melding/domain/verdeelregel.js';
+import { leesControles } from '../../../controle/adapters/database/controle-lezen.js';
+import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
+import { regelversies, wijkteams } from '../../../wmo-melding/adapters/database/verdeelregel-lezen.js';
+import { aanbodopslag } from './aanbod-opslag.js';
 import { leesInrichting } from './inrichting-lezen.js';
+import { namenBijWijziging } from './naam-bij-wijziging.js';
+import { voorstelopslag } from './voorstel-opslag.js';
 
 // De opslag van het beheer (R-023, ADR-0035). `databases` verbindt als teambeheer_<gemeente> (migratie 0027,
 // `leesTeambeheerConfiguratie`), niet als de app-rol: die mag teams alleen lezen. Elke transactie zet eerst de
@@ -83,12 +95,35 @@ function soortUit(waarde: string): Teamwijziging['soort'] {
   return soort;
 }
 
+function soortVastlegging(rij: { tijdstip: Date | null; ingetrokken: boolean }): Ondertekeningswijziging['soort'] {
+  if (rij.tijdstip === null) return 'beginstand';
+  return rij.ingetrokken ? 'ingetrokken' : 'vastgelegd';
+}
+
+function soortRegelwijziging(rij: { soort: string; ingetrokken: boolean }): Verdeelregelwijziging['soort'] {
+  if (rij.soort === 'beginstand') return 'beginstand';
+  if (rij.soort === 'verwijderen') return 'verwijderd';
+  return rij.ingetrokken ? 'ingetrokken' : 'vastgelegd';
+}
+
 /** Het doel waarmee de triggers vastleggen: teams en leden (migratie 0026) een ander dan de inrichting (migratie 0065). */
 async function zetDoel(trx: Transaction<Schema>, doel: Doel): Promise<void> {
   await sql`select set_config('uitvoeringsplatform.doel', ${doel}, true)`.execute(trx);
 }
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag {
+  /** De triggers van de inrichting (migratie 0065) nemen dit doel over, in plaats van dat van de teams. */
+  const metDoel =
+    (doel: Doel) =>
+    async (werk: () => Promise<unknown>): Promise<void> => {
+      await zetDoel(trx, doel);
+      await werk();
+      await zetDoel(trx, 'toegang inrichten');
+    };
+  const alsInrichting = metDoel('inrichting beheren');
+  const voegToe = (rij: InsertObject<Schema, 'ondertekening'>) =>
+    alsInrichting(() => trx.insertInto('ondertekening').values(rij).execute());
+  const aanbod = aanbodopslag(trx);
   return {
     // Dezelfde sleutel als verdelen, herverdelen en overdragen (`verdeel-opslag.ts`): ze wachten op elkaar (BE-T3).
     vergrendelTeam: async (team) => {
@@ -129,7 +164,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     wijzigingen: async (team, hoogstens) => {
       const rijen = await trx
         .selectFrom('teamwijziging as w')
-        .leftJoin('medewerker as a', 'a.id', 'w.actor')
+        .leftJoin(namenBijWijziging(trx, 'a'), 'a.id', 'w.actor')
         .leftJoin('medewerker as m', 'm.id', 'w.medewerker')
         .select(['w.tijdstip', 'w.soort', 'w.actor', 'w.actortype', 'w.naam', 'w.naam_oud', 'w.medewerker', 'w.rol'])
         .select(['a.weergavenaam as naam_actor', 'm.weergavenaam as naam_lid'])
@@ -166,14 +201,13 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
         .executeTakeFirst();
       return rij?.[ONTVANGEND_TEAM[domein]] ?? null;
     },
-    kiesOntvangendTeam: async (domein, team) => {
-      await zetDoel(trx, 'inrichting beheren');
-      await trx
-        .updateTable('gemeente_instelling')
-        .set({ [ONTVANGEND_TEAM[domein]]: team })
-        .execute();
-      await zetDoel(trx, 'toegang inrichten');
-    },
+    kiesOntvangendTeam: (domein, team) =>
+      alsInrichting(() =>
+        trx
+          .updateTable('gemeente_instelling')
+          .set({ [ONTVANGEND_TEAM[domein]]: team })
+          .execute(),
+      ),
     maakTeam: async (team) => {
       await trx.insertInto('team').values(team).execute();
     },
@@ -201,6 +235,247 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
         .where('id', '=', medewerker.id)
         .execute();
     },
+    beheerdernaam: async (id) => {
+      const rij = await trx.selectFrom('beheerdernaam').select('weergavenaam').where('id', '=', id).executeTakeFirst();
+      return rij?.weergavenaam ?? null;
+    },
+    // Twee eerste wijzigingen tegelijk van dezelfde beheerder: de tweede wacht op de eerste en schrijft dezelfde naam.
+    bewaarBeheerdernaam: async (id, weergavenaam) => {
+      await trx
+        .insertInto('beheerdernaam')
+        .values({ id, weergavenaam })
+        .onConflict((oc) => oc.column('id').doUpdateSet({ weergavenaam }))
+        .execute();
+    },
+    vergrendelOndertekening: async (domein) => {
+      await sql`select pg_advisory_xact_lock(hashtextextended(${`ondertekening:${domein}`}, 0))`.execute(trx);
+    },
+    ondertekeningen: (domein) => ondertekeningsrijen(trx, domein),
+    // Alleen de view van migratie 0117, zoals bij een team.
+    ondertekeningswijzigingen: async (domein, hoogstens) => {
+      const rijen = await trx
+        .selectFrom('ondertekening_wijziging as w')
+        .leftJoin(namenBijWijziging(trx, 'm'), 'm.id', 'w.actor')
+        .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.ingetrokken', 'w.geldt_van', 'w.functie'])
+        .select(['w.mandaatbesluit', 'm.weergavenaam'])
+        .where('w.domein', '=', domein)
+        .orderBy('w.id', 'desc')
+        .limit(hoogstens)
+        .execute();
+      return rijen.map((r) => ({
+        tijdstip: r.tijdstip,
+        door: r.actor !== null && r.actortype === 'medewerker' ? { id: r.actor, naam: r.weergavenaam } : null,
+        soort: soortVastlegging(r),
+        ingangsdag: kalenderdatum(r.geldt_van),
+        functie: r.functie,
+        mandaatbesluit: r.mandaatbesluit,
+      }));
+    },
+    aangebodenOndertekeningen: (domein) =>
+      trx
+        .selectFrom('aangeboden_ondertekening')
+        .select(['functie', 'mandaatbesluit', 'aantal'])
+        .where('domein', '=', domein)
+        .execute(),
+    voegOndertekeningToe: (domein, { geldtVan, functie, mandaatbesluit }) =>
+      voegToe({ domein, geldt_van: geldtVan, functie, mandaatbesluit }),
+    trekOndertekeningIn: (domein, geldtVan) => voegToe({ domein, geldt_van: geldtVan, ingetrokken: true }),
+    verdeelregelversies: (team) => regelversies(trx, team),
+    // Alleen de views en de functie van migratie 0120: geen geschiedenis, geen meldingen en geen afwezigheid.
+    verdeelregelwijzigingen: async (team, hoogstens) => {
+      const rijen = await trx
+        .selectFrom('verdeelregel_wijziging as w')
+        .leftJoin(namenBijWijziging(trx, 'm'), 'm.id', 'w.actor')
+        .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.soort', 'w.verdeling', 'w.geldt_van', 'w.ingetrokken'])
+        .select('m.weergavenaam')
+        .where('w.team', '=', team)
+        .orderBy('w.id', 'desc')
+        .limit(hoogstens)
+        .execute();
+      return rijen.map((r) => ({
+        tijdstip: r.tijdstip,
+        door: r.actor !== null && r.actortype === 'medewerker' ? { id: r.actor, naam: r.weergavenaam } : null,
+        soort: soortRegelwijziging(r),
+        verdeling: parseVerdeelsoort(r.verdeling),
+        ingangsdag: r.geldt_van === null ? null : kalenderdatum(r.geldt_van),
+      }));
+    },
+    verdeelbezetting: async (team, dag) => {
+      const { rows } = await sql<{ doenMee: number; afwezig: number; nooitIngelogd: number }>`
+        select doen_mee as "doenMee", afwezig, nooit_ingelogd as "nooitIngelogd" from verdeelbezetting(${team}, ${dag}::date)`.execute(
+        trx,
+      );
+      return rows[0] ?? { doenMee: 0, afwezig: 0, nooitIngelogd: 0 };
+    },
+    onverdeeld: async (team) => {
+      const rij = await trx
+        .selectFrom('onverdeelde_melding')
+        .select(['te_verdelen', 'voor_teamleider'])
+        .where('team', '=', team)
+        .executeTakeFirst();
+      return { teVerdelen: rij?.te_verdelen ?? 0, voorTeamleider: rij?.voor_teamleider ?? 0 };
+    },
+    voegVerdeelregelToe: async (team, { soort, geldtVan, ingetrokken }) => {
+      const versies = await regelversies(trx, team);
+      const versie = hoogsteVersie(versies) + 1;
+      const id = versies.find((v) => v.versie === versie - 1)?.id ?? `verdeelregel-${team}`;
+      await alsInrichting(() =>
+        trx.insertInto('verdeelregel').values({ id, versie, team, soort, geldt_van: geldtVan, ingetrokken }).execute(),
+      );
+    },
+    vergrendelSignaalgrens: async (termijn) => {
+      await sql`select pg_advisory_xact_lock(hashtextextended(${`signaalgrens:${termijn}`}, 0))`.execute(trx);
+    },
+    signaalgrenzen: () => leesSignaalgrenzen(trx),
+    // Alleen de view en de functie van migratie 0121: geen geschiedenis en geen zaken.
+    signaalgrenswijzigingen: async (termijn, hoogstens) => {
+      const rijen = await trx
+        .selectFrom('signaalgrens_wijziging as w')
+        .leftJoin(namenBijWijziging(trx, 'm'), 'm.id', 'w.actor')
+        .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.dagen', 'w.geldt_van', 'm.weergavenaam'])
+        .where('w.termijn', '=', termijn)
+        .orderBy('w.id', 'desc')
+        .limit(hoogstens)
+        .execute();
+      return rijen.map((r) => ({
+        tijdstip: r.tijdstip,
+        door: r.actortype === 'medewerker' ? { id: r.actor, naam: r.weergavenaam } : null,
+        soort: r.dagen === null ? 'ingetrokken' : 'vastgelegd',
+        dagen: r.dagen,
+        ingangsdag: kalenderdatum(r.geldt_van),
+      }));
+    },
+    lopendeZaken: async (termijn) => {
+      const { rows } = await sql<{
+        begindag: string;
+        gevraagd_op: string | null;
+        uiterlijk: string | null;
+        aangevuld_op: string | null;
+        aantal: number;
+      }>`select * from lopende_termijnen(${termijn})`.execute(trx);
+      return rows.map((r) => ({
+        begindag: kalenderdatum(r.begindag),
+        aanvulling:
+          r.gevraagd_op === null || r.uiterlijk === null
+            ? null
+            : {
+                gevraagdOp: kalenderdatum(r.gevraagd_op),
+                uiterlijk: kalenderdatum(r.uiterlijk),
+                aangevuldOp: r.aangevuld_op === null ? null : kalenderdatum(r.aangevuld_op),
+              },
+        aantal: r.aantal,
+      }));
+    },
+    voegSignaalgrensToe: ({ termijn, geldtVan, dagen }) =>
+      alsInrichting(() => trx.insertInto('signaalgrens').values({ termijn, geldt_van: geldtVan, dagen }).execute()),
+    vergrendelWijk: async (wijkcode) => {
+      await sql`select pg_advisory_xact_lock(hashtextextended(${`wijkteam:${wijkcode}`}, 0))`.execute(trx);
+    },
+    wijken: async () => {
+      const laatste = await trx
+        .selectFrom('wijktabel')
+        .select('peildatum')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return {
+        peildatum: laatste === undefined ? null : kalenderdatum(laatste.peildatum),
+        wijken: await trx.selectFrom('wijk').select(['code', 'naam', 'vervallen']).execute(),
+      };
+    },
+    wijkteams: () => wijkteams(trx),
+    // Alleen de view van migratie 0126: geen geschiedenis van andere tabellen.
+    wijkteamwijzigingen: async (hoogstens) => {
+      const rijen = await trx
+        .selectFrom('wijkteam_wijziging as w')
+        .leftJoin(namenBijWijziging(trx, 'm'), 'm.id', 'w.actor')
+        .leftJoin('team as t', 't.id', 'w.team')
+        .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.wijkcode', 'w.geldt_van', 'w.ingetrokken', 'w.team'])
+        .select(['m.weergavenaam', 't.naam'])
+        .orderBy('w.id', 'desc')
+        .limit(hoogstens)
+        .execute();
+      return rijen.map((r) => ({
+        tijdstip: r.tijdstip,
+        door: r.actortype === 'medewerker' ? { id: r.actor, naam: r.weergavenaam } : null,
+        soort: r.ingetrokken ? 'ingetrokken' : 'vastgelegd',
+        wijkcode: r.wijkcode,
+        team: r.team === null ? null : { id: r.team, naam: r.naam ?? r.team },
+        ingangsdag: kalenderdatum(r.geldt_van),
+      }));
+    },
+    voegWijkteamToe: ({ wijkcode, geldtVan, team, ingetrokken }) =>
+      alsInrichting(() =>
+        trx.insertInto('wijkteam').values({ wijkcode, geldt_van: geldtVan, team, ingetrokken }).execute(),
+      ),
+    vergrendelControle: async (controle) => {
+      await sql`select pg_advisory_xact_lock(hashtextextended(${`controle:${controle}`}, 0))`.execute(trx);
+    },
+    controles: () => leesControles(trx),
+    // Alleen de view en de functie van migratie 0122: geen geschiedenis en geen zaken.
+    controlewijzigingen: async (controle, hoogstens) => {
+      const rijen = await trx
+        .selectFrom('controle_wijziging as w')
+        .leftJoin(namenBijWijziging(trx, 'm'), 'm.id', 'w.actor')
+        .leftJoin('voorstel as v', 'v.id', 'w.voorstel')
+        .leftJoin(namenBijWijziging(trx, 'n'), 'n.id', 'v.actor')
+        .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.aan', 'w.geldt_van', 'm.weergavenaam'])
+        .select(['v.actor as voorgesteld_door', 'v.waarom', 'n.weergavenaam as naam_voorgesteld'])
+        .where('w.controle', '=', controle)
+        .orderBy('w.id', 'desc')
+        .limit(hoogstens)
+        .execute();
+      return rijen.map((r) => ({
+        tijdstip: r.tijdstip,
+        door: r.actor !== null && r.actortype === 'medewerker' ? { id: r.actor, naam: r.weergavenaam } : null,
+        soort: r.tijdstip === null ? 'beginstand' : r.aan === null ? 'ingetrokken' : 'vastgelegd',
+        aan: r.aan,
+        ingangsdag: kalenderdatum(r.geldt_van),
+        voorstel:
+          r.voorgesteld_door === null || r.waarom === null
+            ? null
+            : { door: { id: r.voorgesteld_door, naam: r.naam_voorgesteld }, waarom: r.waarom },
+      }));
+    },
+    aangebodenPerToets: async () => {
+      const { rows } = await sql<{ toets: string; aantal: number }>`select * from aangeboden_per_toets()`.execute(trx);
+      return rows.map(({ toets, aantal }) => ({ metToets: toets === 'altijd', aantal }));
+    },
+    zetControleAan: (controle, geldtVan) =>
+      alsInrichting(() => trx.insertInto('controle').values({ controle, geldt_van: geldtVan, aan: true }).execute()),
+    trekControleIn: (controle, geldtVan) =>
+      alsInrichting(() => trx.insertInto('controle').values({ controle, geldt_van: geldtVan, aan: null }).execute()),
+    vergrendelBeleid: async () => {
+      await sql`select pg_advisory_xact_lock(hashtextextended('beleid', 0))`.execute(trx);
+    },
+    parameters: () => leesParameters(trx),
+    // Alleen de view van migratie 0124: één regel per vastlegging.
+    beleidswijzigingen: async (hoogstens) => {
+      const rijen = await trx
+        .selectFrom('beleid_wijziging as w')
+        .leftJoin(namenBijWijziging(trx, 'm'), 'm.id', 'w.actor')
+        .leftJoin('voorstel as v', 'v.id', 'w.voorstel')
+        .leftJoin(namenBijWijziging(trx, 'n'), 'n.id', 'v.actor')
+        .select(['w.tijdstip', 'w.actor', 'w.actortype', 'w.geldt_van', 'w.geldt_tot_en_met', 'w.bron'])
+        .select(['m.weergavenaam', 'v.actor as voorgesteld_door', 'v.waarom', 'n.weergavenaam as naam_voorgesteld'])
+        .orderBy('w.id', 'desc')
+        .limit(hoogstens)
+        .execute();
+      return rijen.map((r) => ({
+        tijdstip: r.tijdstip,
+        door: r.actortype === 'medewerker' ? { id: r.actor, naam: r.weergavenaam } : null,
+        ingangsdag: kalenderdatum(r.geldt_van),
+        laatsteDag: kalenderdatum(r.geldt_tot_en_met),
+        bron: r.bron,
+        voorstel:
+          r.voorgesteld_door === null || r.waarom === null
+            ? null
+            : { door: { id: r.voorgesteld_door, naam: r.naam_voorgesteld }, waarom: r.waarom },
+      }));
+    },
+    ...voorstelopslag(trx, alsInrichting, metDoel('inrichting goedkeuren')),
+    ...aanbod,
+    legAanbodVast: (vastleggingen) => alsInrichting(() => aanbod.legAanbodVast(vastleggingen)),
     inrichting: () => leesInrichting(trx),
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();

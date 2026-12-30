@@ -23,7 +23,16 @@ export const REDENEN_BUITEN_DE_ROUTE = [
   'leeftijd niet te bepalen',
 ] as const;
 export const LEEFVORMEN = ['alleen', 'met partner', 'met kind', 'met anderen'] as const;
-export const DOCUMENTSOORTEN = ['besluit van de Raad', 'bewijs van inkomen', 'nota van de advocaat'] as const;
+/** Waar de consulent vóór het besluit om kan vragen (R-063). */
+export const AANVULSTUKKEN = ['besluit van de Raad', 'bewijs van inkomen', 'nota van de advocaat'] as const;
+/** Wat er na een toekenning nog bij kan (V-I34). */
+export const STUKKEN_NA_BESLUIT = ['besluit van de Raad', 'bewijs van teruggave'] as const;
+export const DOCUMENTSOORTEN = [
+  'besluit van de Raad',
+  'bewijs van inkomen',
+  'nota van de advocaat',
+  'bewijs van teruggave',
+] as const;
 export const AANVULSTANDEN = ['wacht', 'compleet', 'termijn verstreken'] as const;
 export const BESLUITSTANDEN = [
   'geen concept',
@@ -44,7 +53,8 @@ export const BIJSTAND_WACHT_OP = [
 ] as const;
 
 const standSchema = z.enum(BIJSTANDSSTANDEN);
-export const documentsoortSchema = z.enum(DOCUMENTSOORTEN);
+const documentsoortSchema = z.enum(DOCUMENTSOORTEN);
+export const aanvulstukSchema = z.enum(AANVULSTUKKEN);
 export const centenSchema = z.number().int();
 
 const werkregelSchema = z
@@ -81,7 +91,7 @@ export const aanvullingSchema = z
     gevraagdOp: z.string(),
     uiterlijk: z.string(),
     stand: z.enum(AANVULSTANDEN),
-    stukken: z.array(z.object({ soort: documentsoortSchema, ontvangenOp: z.string().nullable() }).strict()),
+    stukken: z.array(z.object({ soort: aanvulstukSchema, ontvangenOp: z.string().nullable() }).strict()),
     /** Staat de brief in het portaal, of stuurt de consulent haar per post? */
     viaPortaal: z.boolean(),
     brief: z
@@ -89,7 +99,7 @@ export const aanvullingSchema = z
         regel: z.string(),
         gevraagdOp: z.string(),
         uiterlijk: z.string(),
-        stukken: z.array(z.object({ soort: documentsoortSchema, uitleg: z.string() }).strict()),
+        stukken: z.array(z.object({ soort: aanvulstukSchema, uitleg: z.string() }).strict()),
         uitleg: z.array(z.string()),
         bronnen: z.array(z.string()),
       })
@@ -176,6 +186,8 @@ export type Bijstandszaak = z.infer<typeof bijstandszaakSchema>;
 export type Bijstandszaakkop = z.infer<typeof bijstandszaakkopSchema>;
 export type Bijstandsdocument = Bijstandszaak['documenten'][number];
 export type Documentsoort = Bijstandsdocument['soort'];
+export type Aanvulstuk = (typeof AANVULSTUKKEN)[number];
+export type StukNaBesluit = (typeof STUKKEN_NA_BESLUIT)[number];
 export type Beslissing = Bijstandszaak['beslissing'];
 export type Aanvulling = z.infer<typeof aanvullingSchema>;
 export type Inkomensteams = z.infer<typeof inkomensteamsSchema>;

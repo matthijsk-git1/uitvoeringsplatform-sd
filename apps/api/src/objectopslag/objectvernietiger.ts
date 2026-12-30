@@ -28,10 +28,11 @@ export class Objectvernietiger {
   readonly #gemeente: GemeenteId;
   readonly #bucket: string;
 
-  constructor(beheer: ObjectopslagBeheer, gemeente: GemeenteId) {
+  /** `bucket` is die van de Wmo, of voor Inkomen `inkomensbucketVan` (ADR-0050, optie 3A). */
+  constructor(beheer: ObjectopslagBeheer, gemeente: GemeenteId, bucket: (gemeente: GemeenteId) => string = bucketVan) {
     this.#client = maakS3Client(beheer.url, beheer.sleutel, beheer.geheim);
     this.#gemeente = gemeente;
-    this.#bucket = bucketVan(gemeente);
+    this.#bucket = bucket(gemeente);
   }
 
   /** Elke versie en elke delete-marker met precies deze sleutel; de lijst werkt op een voorvoegsel. */

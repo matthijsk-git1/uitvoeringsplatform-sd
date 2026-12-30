@@ -7,6 +7,7 @@ import {
   besluitMetCorrectieverzoek,
   besluitWachtOpToets,
   besluitWachtOpVaststellen,
+  besluitZonderAanbod,
   besluitZonderInstemming,
   besluitZonderVerslag,
   vaststellenMetCorrectieverzoek,
@@ -200,6 +201,27 @@ export const scherm: Scherm = {
         await pagina.getByRole('button', { name: 'Ja, vaststellen' }).click();
       },
       klaar: (pagina) => pagina.getByRole('region', { name: 'Vastgesteld', exact: true }),
+    },
+    {
+      naam: 'aanbod-veranderd',
+      beschrijving:
+        'Vaststellen geweigerd (409): de gemeente koos intussen een andere aanbieder of een ander product (R-030)',
+      wie: besluitvormer,
+      adres: zaak,
+      bff: {
+        [ZAAK]: ok(besluitWachtOpVaststellen),
+        [VASTSTELLEN]: { status: 409, lichaam: { reden: 'aanbod veranderd' } },
+      },
+      handeling: stelVast,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^De gemeente wijzigde na het aanbieden de aanbieder/),
+    },
+    {
+      naam: 'zonder-aanbieder',
+      beschrijving: 'De gemeente koos nog geen aanbieder en product voor deze voorziening (R-031)',
+      wie: besluitvormer,
+      adres: zaak,
+      bff: { [ZAAK]: ok(besluitZonderAanbod) },
+      klaar: (pagina) => pagina.getByText(/nog geen aanbieder en product/),
     },
     {
       naam: 'zonder-verslag',

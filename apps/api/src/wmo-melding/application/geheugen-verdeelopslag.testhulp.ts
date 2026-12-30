@@ -1,9 +1,12 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { type Adres, type Wijkuitkomst, wijkOfNiets } from '../../wijk/domain/wijk.js';
 import type { Afwezigheid } from '../domain/afwezigheid.js';
 import type { Status } from '../domain/status.js';
 import type { Teamrol } from '../domain/team.js';
+import { geldendeVersie, type Regelversie } from '../domain/verdeelregel.js';
+import { geldendWijkteam, type Wijkteamrij } from '../domain/wijkteam.js';
 import type { Verdeelregel } from '../domain/verdelen.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
@@ -20,12 +23,27 @@ export interface Geheugenmelding {
   readonly id: string;
   readonly meldingsdatum: string;
   team: string;
-  readonly wijkcode: string | null;
+  wijkcode: string | null;
+  /** Weglaten is: al opgezocht. De meeste tests gaan niet over het opzoeken (R-081). */
+  wijkuitkomst?: Wijkuitkomst | null;
+  /** Het nummer van de vastlegging die het team koos (R-082). */
+  wijkteam?: number | null;
   toegewezenAan: string | null;
   readonly status: Status;
   /** Een afgeronde melding met een open taak gaat mee bij overdragen (ADR-0038, optie 6A). */
   readonly openTaak?: boolean;
 }
+
+/** Een versie van een verdeelregel; zonder ingangsdag geldt ze vanaf het begin (R-076). */
+export type Geheugenregel = (Verdeelregel | { readonly id: string; readonly versie: number; readonly soort: 'geen' }) &
+  Partial<Pick<Regelversie, 'geldtVan' | 'ingetrokken'>> & { readonly team: string };
+
+/** Alle velden van een versie, zoals de database ze geeft. */
+export const alsVersie = <T extends Geheugenregel>(r: T) => ({
+  ...r,
+  geldtVan: r.geldtVan ?? null,
+  ingetrokken: r.ingetrokken ?? false,
+});
 
 /**
  * Verdeelopslag in het geheugen, met alles-of-niets per transactie. Voor de unittests van verdelen; de
@@ -33,7 +51,7 @@ export interface Geheugenmelding {
  */
 export class GeheugenVerdeelopslag implements Verdeeltransacties {
   meldingen: Geheugenmelding[] = [];
-  regels: (Verdeelregel & { readonly team: string })[] = [];
+  regels: Geheugenregel[] = [];
   teamleden: { readonly team: string; readonly medewerker: string; readonly rol: Teamrol }[] = [];
   /** Alleen nodig bij overdragen aan een ander team. */
   teams: { readonly id: string; readonly naam: string; readonly domein: Domein }[] = [];
@@ -44,6 +62,12 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
   taken: NieuweOverdrachttaak[] = [];
   /** Wie nog nooit inlogde (AUD-018); standaard logde iedereen in. */
   nooitIngelogd: string[] = [];
+  /** Postcode en huisnummer naar wijkcode (R-081); undefined zolang niemand de tabel inlas. */
+  adreswijken: ReadonlyMap<string, string> | undefined;
+  /** Welk team welke wijk heeft (R-082). */
+  wijkteams: Wijkteamrij[] = [];
+  /** Het adres van de cliënt per melding. */
+  adressen = new Map<string, Adres>();
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   vergrendeld: string[] = [];
   /** Teams waarvan de lock bezet blijft: `vergrendelTeam` geeft dan `MeldingBezet`. */
@@ -68,11 +92,32 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
       },
       haalMelding: async (id) => {
         const m = this.meldingen.find((x) => x.id === id);
-        return m && { id: m.id, team: m.team, wijkcode: m.wijkcode, toegewezenAan: m.toegewezenAan, status: m.status };
+        return (
+          m && {
+            id: m.id,
+            team: m.team,
+            wijkBepaald: m.wijkuitkomst !== null,
+            toegewezenAan: m.toegewezenAan,
+            status: m.status,
+          }
+        );
+      },
+      heeftWijktabel: async () => this.adreswijken !== undefined,
+      adresVanCliënt: async (melding) => this.adressen.get(melding) ?? null,
+      wijkBij: async ({ postcode, huisnummer }) => wijkOfNiets(this.adreswijken?.get(`${postcode} ${huisnummer}`)),
+      wijkteamOp: async (wijkcode, dag) => {
+        const rij = geldendWijkteam(this.wijkteams, wijkcode, dag);
+        return rij === undefined || rij.team === null ? undefined : { id: rij.id, team: rij.team };
+      },
+      legWijkVast: async (melding, { wijkcode, uitkomst }, wijkteam) => {
+        const m = this.meldingen.find((x) => x.id === melding);
+        if (m) Object.assign(m, { wijkcode, wijkuitkomst: uitkomst, wijkteam });
       },
       isVerdeeld: async (melding) => this.toewijzingen.some((t) => t.melding === melding),
-      verdeelregelVan: async (team) =>
-        this.regels.filter((r) => r.team === team).sort((a, b) => b.versie - a.versie)[0],
+      verdeelregelVan: async (team, dag) => {
+        const regel = geldendeVersie(this.regels.filter((r) => r.team === team).map(alsVersie), dag);
+        return regel?.soort === 'caseload' ? regel : undefined;
+      },
       consulentenIn: async (team) =>
         this.teamleden.filter((l) => l.team === team && l.rol === 'consulent').map((l) => l.medewerker),
       afwezighedenVan: async (medewerkers) => this.afwezigheden.filter((a) => medewerkers.includes(a.medewerker)),

@@ -1,4 +1,5 @@
 import { type Kalenderdatum, dagenTussen } from '../../kalender/domain/kalenderdatum.js';
+import { type Dringendheid, dringendheid } from '../../signaalgrens/domain/signaalgrens.js';
 
 // R-002 Termijnrisico in de werkvoorraad (docs/context/wmo-melding/regels.md).
 // Eigen productregel [P], geen wettelijke regel. Resterende kalenderdagen tot de einddatum
@@ -6,7 +7,7 @@ import { type Kalenderdatum, dagenTussen } from '../../kalender/domain/kalenderd
 // Is het onderzoek op of vóór de peildatum uitgevoerd (R-013: de dag van de eerste verstrekking, in Nederlandse
 // tijd), dan `onderzoek uitgevoerd`, zonder resterende dagen [P] (besluit 9, Matthijs 2026-12-05; concept V-TS1).
 
-export type Termijnstatus = 'ruim' | 'let op' | 'vandaag' | 'verstreken' | 'onderzoek uitgevoerd';
+export type Termijnstatus = Dringendheid | 'onderzoek uitgevoerd';
 
 export interface TermijnstatusUitkomst {
   readonly regel: 'R-002';
@@ -30,11 +31,11 @@ export function uitgevoerdOpPeildatum(uitgevoerdOp: Kalenderdatum | null, peilda
 export function bepaalTermijnstatus(
   einddatum: Kalenderdatum,
   peildatum: Kalenderdatum,
+  /** De signaalgrens van de gemeente op de peildatum (R-077). */
+  letOpVanaf: number,
   uitgevoerdOp: Kalenderdatum | null = null,
 ): TermijnstatusUitkomst {
   if (uitgevoerdOpPeildatum(uitgevoerdOp, peildatum)) return ONDERZOEK_UITGEVOERD;
   const resterendeDagen = dagenTussen(peildatum, einddatum);
-  const status: Termijnstatus =
-    resterendeDagen > 14 ? 'ruim' : resterendeDagen >= 1 ? 'let op' : resterendeDagen === 0 ? 'vandaag' : 'verstreken';
-  return { regel: 'R-002', status, resterendeDagen };
+  return { regel: 'R-002', status: dringendheid(resterendeDagen, letOpVanaf), resterendeDagen };
 }

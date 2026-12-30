@@ -111,6 +111,21 @@ import * as m0109 from './0109-inkomensdossier-sluiten.js';
 import * as m0110 from './0110-bewaartermijn-inkomen.js';
 import * as m0111 from './0111-inkomensbedragen-bekijken.js';
 import * as m0112 from './0112-betaling-buiten-het-systeem.js';
+import * as m0113 from './0113-vernietigingslijst-inkomen.js';
+import * as m0114 from './0114-dossier-inkomen-vernietigen.js';
+import * as m0115 from './0115-verzenddag-verbeteren.js';
+import * as m0116 from './0116-stuk-na-het-besluit.js';
+import * as m0117 from './0117-ondertekening-met-ingangsdag.js';
+import * as m0118 from './0118-aanbieding-op-aanbod.js';
+import * as m0119 from './0119-aanbod-met-ingangsdag.js';
+import * as m0120 from './0120-verdeelregel-met-ingangsdag.js';
+import * as m0121 from './0121-signaalgrens.js';
+import * as m0122 from './0122-controle.js';
+import * as m0123 from './0123-voorstel.js';
+import * as m0124 from './0124-beleid-voorstellen.js';
+import * as m0125 from './0125-wijk-bij-adres.js';
+import * as m0126 from './0126-wijk-bij-team.js';
+import * as m0127 from './0127-naam-van-de-beheerder.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -226,6 +241,21 @@ const alle: Record<string, Migration> = {
   '0110-bewaartermijn-inkomen': m0110,
   '0111-inkomensbedragen-bekijken': m0111,
   '0112-betaling-buiten-het-systeem': m0112,
+  '0113-vernietigingslijst-inkomen': m0113,
+  '0114-dossier-inkomen-vernietigen': m0114,
+  '0115-verzenddag-verbeteren': m0115,
+  '0116-stuk-na-het-besluit': m0116,
+  '0117-ondertekening-met-ingangsdag': m0117,
+  '0118-aanbieding-op-aanbod': m0118,
+  '0119-aanbod-met-ingangsdag': m0119,
+  '0120-verdeelregel-met-ingangsdag': m0120,
+  '0121-signaalgrens': m0121,
+  '0122-controle': m0122,
+  '0123-voorstel': m0123,
+  '0124-beleid-voorstellen': m0124,
+  '0125-wijk-bij-adres': m0125,
+  '0126-wijk-bij-team': m0126,
+  '0127-naam-van-de-beheerder': m0127,
 };
 
 export const migraties: MigrationProvider = {

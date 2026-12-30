@@ -290,6 +290,11 @@ const raadplegingSchema = z.object({
     'teamleider',
     'toetser',
     'besluitvormer',
+    // Bijzondere bijstand (R-072 van inkomen).
+    'inkomensconsulent',
+    'inkomensteamleider',
+    'inkomensbesluitvormer',
+    'uitkeringsadministrateur',
     'automatisch',
     'beheer',
     'melder namens',
@@ -301,6 +306,8 @@ const raadplegingSchema = z.object({
   doel: z.string(),
   aantal: z.number().int().positive(),
   meldingsdatum: z.string().nullable(),
+  /** Alleen bij bijzondere bijstand: de datum van de aanvraag. */
+  bijstandsaanvraagdatum: z.string().optional(),
 });
 export const raadplegingenSchema = z.array(raadplegingSchema);
 export const eigenMeldingenSchema = z.array(eigenMeldingSchema);
@@ -417,7 +424,12 @@ const eigenBijstandsaanvraagSchema = bijstandsbevestigingSchema.extend({
   beslotenOp: z.string().nullable(),
 });
 export const eigenBijstandsaanvragenSchema = z.array(eigenBijstandsaanvraagSchema);
-const bijstandsdocumentsoortSchema = z.enum(['besluit van de Raad', 'bewijs van inkomen', 'nota van de advocaat']);
+const bijstandsdocumentsoortSchema = z.enum([
+  'besluit van de Raad',
+  'bewijs van inkomen',
+  'nota van de advocaat',
+  'bewijs van teruggave',
+]);
 /** Een document dat de inwoner toevoegde, zonder de inhoud. */
 export const bijstandsdocumentSchema = z.object({
   id: z.string(),
@@ -462,9 +474,16 @@ export const bijstandsaanvraagSchema = eigenBijstandsaanvraagSchema.extend({
       ),
     })
     .nullable(),
+  /** Wat de inwoner na het besluit nog kan sturen (V-I34): leeg na een ander besluit dan een toekenning, null zolang er geen besluit is. */
+  stukkenNaBesluit: z.array(z.enum(['besluit van de Raad', 'bewijs van teruggave'])).nullable(),
   /** De bekendgemaakte besluiten, op volgorde; ook als het per post kwam. */
   besluiten: z.array(
-    bijstandsbesluittekstSchema.extend({ kanaal: z.enum(['portaal', 'post']), bekendgemaaktOp: z.string() }),
+    bijstandsbesluittekstSchema.extend({
+      kanaal: z.enum(['portaal', 'post']),
+      bekendgemaaktOp: z.string(),
+      /** De dagen van verzending die niet klopten, oudste eerst (V-I33). */
+      eerder: z.array(z.object({ bekendgemaaktOp: z.string(), bezwaarTot: z.string(), verbeterdOp: z.string() })),
+    }),
   ),
 });
 const bijstandsberichtBasis = {

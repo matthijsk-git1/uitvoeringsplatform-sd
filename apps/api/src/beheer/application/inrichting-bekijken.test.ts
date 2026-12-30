@@ -4,7 +4,7 @@ import { rij } from '../../inkomen/domain/parameters.testhulp.js';
 import { GeheugenBeheeropslag, legeInrichting } from './geheugen-beheeropslag.testhulp.js';
 import { INRICHTING_VELDEN, InrichtingBekijken } from './inrichting-bekijken.js';
 import type { Beheerder } from './poorten.js';
-import { GeenBeheerder } from './teams-beheren.js';
+import { GeenBeheerder } from './beheerhandeling.js';
 
 // De beheerder ziet hoe de eigen gemeente is ingericht (R-050; AUD-014): alleen lezen, met per onderdeel de datum van de laatste
 // wijziging. Synthetisch.
@@ -73,16 +73,15 @@ describe('de inrichting bekijken (R-050)', () => {
       parameters: [rij('drempelbedrag', 18_100), rij('vrijgesteld percentage', 11_000)],
       verdeelregels: [
         {
-          id: 'VR-2',
           team: { id: 'noord', naam: 'Team Noord' },
-          soort: 'wijk',
+          soort: 'geen',
           versie: 3,
-          wijken: [
-            { wijkcode: 'W-ZUID', consulent: { id: 'u-daan', naam: null } },
-            { wijkcode: 'W-NOORD', consulent: { id: 'u-fatima', naam: 'Fatima Synthetisch' } },
-          ],
         },
-        { id: 'VR-1', team: { id: 'anker', naam: 'Anker' }, soort: 'caseload', versie: 1, wijken: [] },
+        { team: { id: 'anker', naam: 'Anker' }, soort: 'caseload', versie: 1 },
+      ],
+      signaalgrenzen: [
+        { termijn: 'wmo-onderzoek', dagen: 21 },
+        { termijn: 'wmo-beslissen', dagen: 5 },
       ],
       wijzigingen: [
         { tabel: 'gemeente_instelling', veld: 'toets', tijdstip: new Date('2026-11-02T10:00:00Z') },
@@ -115,26 +114,22 @@ describe('de inrichting bekijken (R-050)', () => {
       ['vrijgesteld percentage', 'gemeente', 'honderdste procent', 11_000],
     ]);
     expect(inrichting.verdeelregels).toEqual([
-      { team: { id: 'anker', naam: 'Anker' }, soort: 'caseload', versie: 1, wijken: [] },
+      { team: { id: 'anker', naam: 'Anker' }, soort: 'caseload', versie: 1 },
       {
         team: { id: 'noord', naam: 'Team Noord' },
-        soort: 'wijk',
+        soort: 'geen',
         versie: 3,
-        wijken: [
-          { wijkcode: 'W-NOORD', consulent: { id: 'u-fatima', naam: 'Fatima Synthetisch' } },
-          { wijkcode: 'W-ZUID', consulent: { id: 'u-daan', naam: null } },
-        ],
       },
     ]);
     const dag = (d: Date | null) => d?.toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' }) ?? null;
     expect(dag(inrichting.laatstGewijzigd.toets)).toBe('2026-11-02');
     expect(dag(inrichting.laatstGewijzigd.ondertekening)).toBe('2026-12-01');
     expect(dag(inrichting.laatstGewijzigd.voorzieningen)).toBeNull();
-    // Een verdeelregel op wijk noemt collega's; daarom ook een regel op het team.
-    expect(audit()).toEqual([
-      regel('raadplegen', 'inrichting', 'vlietdorp', 'inrichting beheren'),
-      regel('raadplegen', 'team', 'noord', 'inrichting beheren'),
+    expect(inrichting.signaalgrenzen).toEqual([
+      { termijn: 'wmo-onderzoek', dagen: 21 },
+      { termijn: 'wmo-beslissen', dagen: 5 },
     ]);
+    expect(audit()).toEqual([regel('raadplegen', 'inrichting', 'vlietdorp', 'inrichting beheren')]);
   });
 
   it('een gemeente zonder inrichting ziet dat er niets is, en niet die van een andere gemeente', async () => {
@@ -163,22 +158,19 @@ describe('de inrichting bekijken (R-050)', () => {
       parameters: [rij('drempelbedrag', 18_100)],
       verdeelregels: [
         {
-          id: 'VR-1',
           team: { id: 'noord', naam: 'Team Noord' },
-          soort: 'wijk',
+          soort: 'caseload',
           versie: 1,
-          wijken: [{ wijkcode: 'W-1', consulent: { id: 'u-daan', naam: null } }],
         },
       ],
+      signaalgrenzen: [{ termijn: 'wmo-onderzoek', dagen: 14 }],
     };
     const inrichting = await bekijken.inrichting(BRAM);
+    expect(Object.keys(inrichting.signaalgrenzen[0] ?? {})).toEqual(INRICHTING_VELDEN.signaalgrens);
     expect(Object.keys(inrichting).sort()).toEqual([...INRICHTING_VELDEN.inrichting].sort());
     expect(Object.keys(inrichting.inkomensbedragen[0] ?? {}).sort()).toEqual(
       [...INRICHTING_VELDEN.inkomensbedrag].sort(),
     );
     expect(Object.keys(inrichting.verdeelregels[0] ?? {}).sort()).toEqual([...INRICHTING_VELDEN.verdeelregel].sort());
-    expect(Object.keys(inrichting.verdeelregels[0]?.wijken[0] ?? {}).sort()).toEqual(
-      [...INRICHTING_VELDEN.wijk].sort(),
-    );
   });
 });

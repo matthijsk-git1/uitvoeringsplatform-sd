@@ -1,6 +1,6 @@
 # Woordenlijst: inkomen
 
-Voorstel bij de regels R-060 tot en met R-072. De namen in de kolom Code zijn een voorstel [P]; alleen de rekenregels zijn gebouwd. Een begrip uit de
+Voorstel bij de regels R-060 tot en met R-073. De namen in de kolom Code zijn het voorstel van vóór de bouw [P]; de meeste staan zo in de code, een paar niet. Een begrip uit de
 Wmo of Jeugd geldt hier niet vanzelf: een aanvraag bijzondere bijstand is geen melding en geen aanvraag om een voorziening.
 
 | Begrip | Code | Betekenis | Bron |

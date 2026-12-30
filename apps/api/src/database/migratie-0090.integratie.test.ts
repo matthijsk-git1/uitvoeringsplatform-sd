@@ -6,6 +6,7 @@ import { DATABASEROLLEN } from '../gemeente/configuratie.js';
 import { INKOMENSDOCUMENTSOORTEN } from '../inkomen/domain/document.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0090 from './migraties/0090-inkomensdocument.js';
+import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
 import type { InkomensdocumentTabel, Schema } from './schema.js';
 
 // Migratie 0090 (R-060 van inkomen; ADR-0030; ADR-0050, optie 3A): een document bij een aanvraag. Als beheerrol in een transactie die altijd
@@ -119,7 +120,7 @@ describe('migratie 0090: een document bij een aanvraag bijzondere bijstand', () 
     });
   });
 
-  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt of verwijdert', async () => {
+  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt, alleen de vernietiger verwijdert', async () => {
     const { rows } = await sql<{ recht: string }>`
       select r || ' ' || p as recht
       from unnest(${sql.val([...DATABASEROLLEN])}::text[]) r,
@@ -127,7 +128,12 @@ describe('migratie 0090: een document bij een aanvraag bijzondere bijstand', () 
       where has_table_privilege(r || '_vlietdorp', 'inkomensdocument', p)
         or (p in ('SELECT', 'INSERT', 'UPDATE') and has_any_column_privilege(r || '_vlietdorp', 'inkomensdocument', p))
       order by 1`.execute(db);
-    expect(rows.map((r) => r.recht)).toEqual(['inkomen INSERT', 'inkomen SELECT']);
+    expect(rows.map((r) => r.recht)).toEqual([
+      'inkomen INSERT',
+      'inkomen SELECT',
+      'vernietiger DELETE',
+      'vernietiger SELECT',
+    ]);
   });
 
   it('up mag twee keer; down weigert zolang er een document is', async () => {
@@ -135,7 +141,8 @@ describe('migratie 0090: een document bij een aanvraag bijzondere bijstand', () 
       await voegToe(trx, run);
       await m0090.up(trx);
       expect(await fout(trx, () => m0090.down(trx))).toContain('de tabel gaat niet weg');
-      await sql`truncate inkomensdocument`.execute(trx);
+      await sql`truncate inkomensdocument cascade`.execute(trx);
+      await m0116.down(trx);
       await m0090.down(trx);
       await m0090.down(trx);
       await m0090.up(trx);

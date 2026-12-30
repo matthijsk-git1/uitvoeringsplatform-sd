@@ -1,7 +1,10 @@
+import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
+import { type Aanbod, periodenUit, type Productrij, voorHulpOp } from '../../berichtenverkeer/domain/aanbod.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { vandaagInNederland } from '../../klok.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type {
   NieuwAanvraagbericht,
@@ -13,13 +16,14 @@ import type { MeldingGegevens } from '../../wmo-melding/application/poorten.js';
 import type { AanleidingRetourtaak } from '../../wmo-melding/domain/taak.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import { type Toetsinstelling } from '../domain/conceptbeschikking.js';
-import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
+import type { Toewijzing } from '../domain/toewijzing.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
 import type {
   Aanbieding,
   Beschikkingopslag,
   Beschikkingtransacties,
   Conceptversie,
+  IngesteldProduct,
   Instelling,
   NieuwUitgaandBericht,
   Toets,
@@ -28,6 +32,15 @@ import type {
   Vaststelling,
   Verzending,
 } from './beschikkingopslag.js';
+
+/** Zoals migratie 0032 voor Vlietdorp. */
+const VANAF_HET_BEGIN = {
+  volgnummer: 1,
+  aanbieder: 'aanbieder-vlietdorp',
+  geldtVan: null,
+  laatsteDag: null,
+  ingetrokken: false,
+};
 
 /**
  * De aanvraag in het geheugen, met alles-of-niets per transactie. Voor de unittests; de echte transactie, de unieke
@@ -44,6 +57,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   instemmingen = new Set<string>();
   /** Wat er na het aanvragen bij kwam, zoals in de tabel. */
   latereInstemmingen: { persoon: string; tijdstip: string; herkomst: string }[] = [];
+  signaalgrenzen: Signaalgrensrij[] = [];
   voorzieningen: Voorziening[] = [
     { id: 'hulp-bij-het-huishouden', naam: 'hulp bij het huishouden' },
     { id: 'begeleiding', naam: 'begeleiding' },
@@ -63,21 +77,43 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
     this.instelling = { ...this.instelling, ...anders };
   }
   /** Per voorziening het product en de aanbieder (K8); synthetisch, zoals migratie 0032 voor Vlietdorp. */
-  producten = new Map<string, ProductVanGemeente>([
-    [
-      'hulp-bij-het-huishouden',
-      { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '01', code: 'VH01', laatsteDag: null },
-    ],
-    [
-      'begeleiding',
-      { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '02', code: 'VB01', laatsteDag: null },
-    ],
+  producten = new Map<string, Productrij[]>([
+    ['hulp-bij-het-huishouden', [{ ...VANAF_HET_BEGIN, categorie: '01', code: 'VH01' }]],
+    ['begeleiding', [{ ...VANAF_HET_BEGIN, categorie: '02', code: 'VB01' }]],
   ]);
+  /** Een vastlegging erbij; de laatste telt (R-075 van wmo-melding). Zonder `geldtVan` geldt ze vanaf het begin. */
+  #legVast(voorziening: string, anders: Partial<Productrij>): void {
+    const rijen = this.producten.get(voorziening) ?? [];
+    const vorige = rijen.at(-1);
+    if (vorige === undefined) throw new Error(`Geen product bij ${voorziening}`);
+    const rij = { ...vorige, geldtVan: null, ingetrokken: false, ...anders, volgnummer: rijen.length + 1 };
+    if (!this.agbCodes.has(rij.aanbieder)) {
+      throw new Error('Een product van een onbekende aanbieder (foreign key in de database)');
+    }
+    this.producten.set(voorziening, [...rijen, rij]);
+  }
+  /** De gemeente kiest een andere aanbieder of een ander product voor deze voorziening, zo nodig pas vanaf een dag. */
+  wijzigProduct(voorziening: string, anders: Partial<Aanbod>, geldtVan: Kalenderdatum | null = null): void {
+    this.#legVast(voorziening, { ...anders, geldtVan });
+  }
+  /** Wat op deze dag zou ingaan, gaat niet door. */
+  trekProductIn(voorziening: string, geldtVan: Kalenderdatum): void {
+    this.#legVast(voorziening, { geldtVan, ingetrokken: true });
+  }
   /** De gemeente legt vast tot en met welke dag hulp met dit product nog kan ingaan. */
   stopProduct(voorziening: string, laatsteDag: Kalenderdatum | null): void {
-    const product = this.producten.get(voorziening);
-    if (product === undefined) throw new Error(`Geen product bij ${voorziening}`);
-    this.producten.set(voorziening, { ...product, laatsteDag });
+    this.#legVast(voorziening, { laatsteDag });
+  }
+  /** Het product voor hulp die op deze dag ingaat. */
+  productOp(voorziening: string, ingangsdatum: Kalenderdatum | null): IngesteldProduct | undefined {
+    const gevonden = voorHulpOp(
+      periodenUit(this.producten.get(voorziening) ?? []),
+      ingangsdatum ?? vandaagInNederland(),
+    );
+    if (gevonden === undefined) return undefined;
+    const { aanbieder, categorie, code, laatsteDag } = gevonden.product;
+    const agbCode = this.agbCodes.get(aanbieder) ?? '';
+    return { aanbieder, agbCode, categorie, code, laatsteDag, eersteDag: gevonden.eersteDag };
   }
   /** Persoon naar BSN; wie er niet in staat, heeft geen BSN. */
   bsns = new Map<string, string>();
@@ -104,7 +140,15 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
     readonly reden?: string;
   }[] = [];
   /** Aanbieder naar AGB-code (synthetisch). */
-  agbCodes = new Map<string, string>([['aanbieder-vlietdorp', '00000001']]);
+  agbCodes = new Map<string, string>([
+    ['aanbieder-vlietdorp', '00000001'],
+    ['aanbieder-noord', '00000002'],
+  ]);
+  /** Aanbieder naar naam (synthetisch). */
+  aanbiedernamen = new Map<string, string>([
+    ['aanbieder-vlietdorp', 'Aanbieder Vlietdorp (synthetisch)'],
+    ['aanbieder-noord', 'Aanbieder Noord (synthetisch)'],
+  ]);
   /** De reeksen: zoals in de database loopt een nummer niet terug als de transactie mislukt. */
   laatsteToewijzingsnummer = 0;
   laatsteBerichtidentificatie = 0;
@@ -212,6 +256,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       aantalOpenCorrectieverzoeken: async (melding) => this.openCorrectieverzoeken.get(melding) ?? 0,
       verslagauteurs: async (melding) => this.verslagauteurs.get(melding) ?? [],
       aanvraag: async (id) => this.aanvragen.find((a) => a.id === id),
+      signaalgrenzen: async () => this.signaalgrenzen,
       voorzieningen: async () => [...this.voorzieningen].sort((a, b) => a.naam.localeCompare(b.naam, 'nl')),
       instelling: async () => this.instelling,
       conceptversies: async (aanvraag) =>
@@ -260,6 +305,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
             return [];
           }
           const toets = this.toetsen.find((t) => t.aanvraag === a.id && t.volgnummer === laatste.volgnummer);
+          const product = this.productOp(a.voorziening.id, laatste.ingangsdatum);
           return [
             {
               aanvraag: a.id,
@@ -269,8 +315,10 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
               uitkomst: toets?.uitkomst ?? null,
               verslagversie: aanbieding.verslagversie,
               inrichting: aanbieding.inrichting,
+              aanbod: aanbieding.aanbod,
+              huidigAanbod: product === undefined || product.eersteDag !== null ? null : product,
               ingangsdatum: laatste.ingangsdatum,
-              laatsteDag: this.producten.get(a.voorziening.id)?.laatsteDag ?? null,
+              laatsteDag: product?.laatsteDag ?? null,
             },
           ];
         }),
@@ -320,7 +368,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
         }
         this.intrekkingen.push({ aanvraag, ...intrekking });
       },
-      productBij: async (voorziening) => this.producten.get(voorziening),
+      productBij: async (voorziening, ingangsdatum) => this.productOp(voorziening, ingangsdatum),
       bsnVan: async (persoon) => this.bsns.get(persoon),
       volgendToewijzingsnummer: async () => {
         this.laatsteToewijzingsnummer += 1;
@@ -360,8 +408,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
         this.uitgaand
           .filter((u) => u.toewijzing === toewijzing)
           .map((u) => ({ id: u.id, retour: this.retouren.get(u.id) ?? null })),
-      naamVanAanbieder: async (aanbieder) =>
-        this.agbCodes.has(aanbieder) ? 'Aanbieder Vlietdorp (synthetisch)' : undefined,
+      naamVanAanbieder: async (aanbieder) => this.aanbiedernamen.get(aanbieder),
       berichtstandenVan: async (toewijzing) =>
         this.uitgaand
           .filter((u) => u.toewijzing === toewijzing)

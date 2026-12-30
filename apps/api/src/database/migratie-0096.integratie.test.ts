@@ -19,6 +19,9 @@ import * as m0108 from './migraties/0108-tweede-besluit-inkomen.js';
 import * as m0109 from './migraties/0109-inkomensdossier-sluiten.js';
 import * as m0110 from './migraties/0110-bewaartermijn-inkomen.js';
 import * as m0112 from './migraties/0112-betaling-buiten-het-systeem.js';
+import * as m0115 from './migraties/0115-verzenddag-verbeteren.js';
+import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
+import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0096 (R-068 van inkomen; ADR-0047): een besluit voorbereiden en aanbieden. Als beheerrol in een transactie die altijd teruggaat (LES-0011).
@@ -173,15 +176,21 @@ describe('migratie 0096: een besluit over bijzondere bijstand voorbereiden', () 
 
   it('de functie en het mandaatbesluit zijn leeg of gevuld, nooit alleen spaties', async () => {
     await inTransactie(async (trx) => {
-      const zet = (waarden: { inkomen_functie?: string | null; inkomen_mandaatbesluit?: string | null }) =>
-        fout(trx, () => trx.updateTable('gemeente_instelling').set(waarden).execute());
-      expect(await zet({ inkomen_functie: null, inkomen_mandaatbesluit: null })).toBe('');
-      expect(await zet({ inkomen_functie: ' ' })).toContain('inkomen_functie_gevuld');
-      expect(await zet({ inkomen_mandaatbesluit: '' })).toContain('inkomen_mandaatbesluit_gevuld');
+      // Sinds migratie 0117 staan ze in `ondertekening`.
+      await m0117.down(trx);
+      const zet = (functie: string | null, mandaatbesluit: string | null) =>
+        fout(trx, () =>
+          sql`update gemeente_instelling set inkomen_functie = ${functie}, inkomen_mandaatbesluit = ${mandaatbesluit}`.execute(
+            trx,
+          ),
+        );
+      expect(await zet(null, null)).toBe('');
+      expect(await zet(' ', null)).toContain('inkomen_functie_gevuld');
+      expect(await zet(null, '')).toContain('inkomen_mandaatbesluit_gevuld');
     });
   });
 
-  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt of verwijdert (ADR-0050)', async () => {
+  it('alleen de rol van Inkomen leest en voegt toe; niemand wijzigt, alleen de vernietiger verwijdert (ADR-0050)', async () => {
     const { rows } = await sql<{ recht: string }>`
       select r || ' ' || t || ' ' || p as recht from unnest(${sql.val([...DATABASEROLLEN])}::text[]) r,
         unnest(array['inkomensbesluitconcept', 'inkomensaanbieding']) t,
@@ -192,6 +201,8 @@ describe('migratie 0096: een besluit over bijzondere bijstand voorbereiden', () 
       'inkomen inkomensaanbieding SELECT',
       'inkomen inkomensbesluitconcept INSERT',
       'inkomen inkomensbesluitconcept SELECT',
+      'vernietiger inkomensaanbieding DELETE',
+      'vernietiger inkomensbesluitconcept DELETE',
     ]);
   });
 
@@ -205,6 +216,9 @@ describe('migratie 0096: een besluit over bijzondere bijstand voorbereiden', () 
       expect(await fout(trx, () => m0096.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`truncate inkomensbesluitconcept cascade`.execute(trx);
       // Migratie 0097 wijst ernaar.
+      await m0117.down(trx);
+      await m0116.down(trx);
+      await m0115.down(trx);
       await m0112.down(trx);
       await m0110.down(trx);
       await m0109.down(trx);

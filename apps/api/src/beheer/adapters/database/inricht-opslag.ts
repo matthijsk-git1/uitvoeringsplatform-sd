@@ -1,12 +1,21 @@
 import { type Kysely, sql, type Transaction } from 'kysely';
+import { PRODUCTKOLOMMEN, productrijUit } from '../../../berichtenverkeer/adapters/database/productrijen.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
+import type { Kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { perTeam, regelversies, wijkteams } from '../../../wmo-melding/adapters/database/verdeelregel-lezen.js';
+import { geldendeVersie, hoogsteVersie } from '../../../wmo-melding/domain/verdeelregel.js';
+import { DOMEINEN } from '../../../autorisatie/domain/doelomschrijving.js';
+import { ondertekeningsrijen } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
+import { leesControles } from '../../../controle/adapters/database/controle-lezen.js';
+import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
 import { leesParameters } from '../../../inkomen/adapters/database/parameters.js';
 import type { Inrichtopslag, Inrichttransactie } from '../../application/inrichten.js';
 import {
   type GeldendeVerdeelregel,
   KOLOMMEN,
+  type Producttabel,
   type Rij,
   type Stand,
   type Tabel,
@@ -22,34 +31,53 @@ import {
 /** Dezelfde transactie, voor een tabel die pas bij het draaien bekend is; het schema kan de kolommen dan niet typen. */
 const los = (trx: Transaction<Schema>) => trx as unknown as Kysely<Record<string, Record<string, Waarde>>>;
 
-async function geldendeVerdeelregels(trx: Transaction<Schema>): Promise<GeldendeVerdeelregel[]> {
-  const regels = await trx
-    .selectFrom('verdeelregel')
-    .distinctOn('team')
-    .select(['id', 'versie', 'team', 'soort'])
-    .orderBy('team')
-    .orderBy('versie', 'desc')
-    .execute();
-  const wijken = await trx.selectFrom('verdeelregel_wijk').selectAll().execute();
-  return regels.map(({ id, versie, team, soort }) => ({
-    team,
-    versie,
-    soort,
-    wijken: wijken
-      .filter((w) => w.regel === id && w.versie === versie)
-      .map(({ wijkcode, consulent }) => ({ wijkcode, consulent })),
-  }));
+async function geldendeVerdeelregels(
+  trx: Transaction<Schema>,
+  vandaag: Kalenderdatum,
+): Promise<GeldendeVerdeelregel[]> {
+  return [...perTeam(await regelversies(trx))].map(([team, versies]) => {
+    const geldend = geldendeVersie(versies, vandaag);
+    return {
+      team,
+      soort: geldend?.soort ?? 'geen',
+      hoogsteVersie: hoogsteVersie(versies),
+      metIngangsdag: versies.some((v) => v.geldtVan !== null),
+    };
+  });
 }
 
-async function stand(trx: Transaction<Schema>): Promise<Stand> {
-  const rijen = {} as Record<Tabel, readonly Rij[]>;
+async function stand(trx: Transaction<Schema>, vandaag: Kalenderdatum): Promise<Stand> {
+  const rijen = {} as Record<Exclude<Tabel, Producttabel>, readonly Rij[]>;
   for (const tabel of TABELLEN) {
+    if (tabel === 'voorziening_product' || tabel === 'jeugdproduct') continue;
     rijen[tabel] = await los(trx)
       .selectFrom(tabel)
       .select([...KOLOMMEN[tabel]])
       .execute();
   }
-  return { rijen, verdeelregels: await geldendeVerdeelregels(trx), parameters: await leesParameters(trx) };
+  const wmo = await trx.selectFrom('voorziening_product').select(PRODUCTKOLOMMEN).execute();
+  const jeugd = await trx.selectFrom('jeugdproduct').select(PRODUCTKOLOMMEN).execute();
+  const ondertekeningen = [];
+  for (const domein of DOMEINEN) {
+    for (const rij of await ondertekeningsrijen(trx, domein)) ondertekeningen.push({ domein, ...rij });
+  }
+  return {
+    rijen,
+    producten: [
+      ...wmo.map((p) => ({ tabel: 'voorziening_product' as const, object: p.voorziening, ...productrijUit(p) })),
+      ...jeugd.map((p) => ({
+        tabel: 'jeugdproduct' as const,
+        object: `${p.voorziening}/${p.aanbieder}`,
+        ...productrijUit(p),
+      })),
+    ],
+    verdeelregels: await geldendeVerdeelregels(trx, vandaag),
+    parameters: await leesParameters(trx),
+    wijkteams: await wijkteams(trx),
+    signaalgrenzen: await leesSignaalgrenzen(trx),
+    controles: await leesControles(trx),
+    ondertekeningen,
+  };
 }
 
 async function schrijf(trx: Transaction<Schema>, wijziging: Wijziging): Promise<void> {
@@ -76,11 +104,19 @@ export class InrichtOpslag implements Inrichtopslag {
         if (alleenLezen) await sql`set transaction isolation level repeatable read, read only`.execute(trx);
         // Wie leest gaat door; een beheerder die tegelijk een team wijzigt, wacht tot dit klaar is.
         else {
-          const tabellen = [...TABELLEN, 'verdeelregel', 'verdeelregel_wijk', 'parameter'].map((t) => sql.table(t));
+          const tabellen = [
+            ...TABELLEN,
+            'verdeelregel',
+            'wijkteam',
+            'parameter',
+            'ondertekening',
+            'signaalgrens',
+            'controle',
+          ].map((t) => sql.table(t));
           await sql`lock table ${sql.join(tabellen)} in share row exclusive mode`.execute(trx);
         }
         return werk({
-          stand: () => stand(trx),
+          stand: (vandaag) => stand(trx, vandaag),
           schrijf: async (wijzigingen) => {
             for (const wijziging of wijzigingen) await schrijf(trx, wijziging);
           },

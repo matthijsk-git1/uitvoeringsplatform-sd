@@ -34,6 +34,7 @@ const BEDRAGEN = Object.entries({
   geldtVan: kalenderdatum('2027-01-01'),
   geldtTotEnMet: kalenderdatum('2027-06-30'),
   bron: 'synthetisch',
+  vervalt: false,
   geregistreerdOp: new Date('2026-12-20T09:00:00Z'),
 }));
 
@@ -82,6 +83,7 @@ function besluit(kern: Eerstekern, gerekend: Bijstandsberekening | null, motiver
     namens,
     mandaatbesluit: ondertekening.mandaatbesluit,
     ...maakBekend('portaal', BESLOTEN_OP),
+    eerder: [],
   };
 }
 
@@ -100,4 +102,11 @@ export const bijstandAfgewezen: Besluit = {
     'Synthetische motivering: de Raad voor Rechtsbijstand legde u geen eigen bijdrage op.',
   ),
   ...maakBekend('post', kalenderdatum('2027-02-24')),
+};
+
+/** V-I33: de gemeente verbeterde de dag van verzending. */
+export const bijstandDagVerbeterd: Besluit = {
+  ...bijstandAfgewezen,
+  ...maakBekend('post', BESLOTEN_OP),
+  eerder: [{ bekendgemaaktOp: '2027-02-24', bezwaarTot: '2027-04-07', verbeterdOp: '2027-03-01' }],
 };

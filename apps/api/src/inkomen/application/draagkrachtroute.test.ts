@@ -156,6 +156,17 @@ describe('V-I22: twee aanvragen in één draagkrachtperiode', () => {
     });
   });
 
+  it('R-073: is de andere aanvraag vernietigd, dan telt haar verbruik mee en valt er niets van te tonen', async () => {
+    await besluit(EEN, 0);
+    opslag.vernietigd.add(EEN);
+    opslag.audit = [];
+    expect(await legVast(TWEE, 15_496)).toMatchObject({
+      berekening: { lopend: { verbruikt: 10_500 }, draagkrachtNogOver: 26_904 },
+      eerderVerbruik: [],
+    });
+    expect(JSON.stringify(opslag.audit)).not.toContain(EEN);
+  });
+
   it('R-072: ligt de andere aanvraag niet bij hem, dan ziet Ivo alleen het totaal', async () => {
     await besluit(EEN, 0);
     opslag.toewijzingen.push({ ...opslag.toewijzingen[0]!, nummer: 2, consulent: 'u-imre' });

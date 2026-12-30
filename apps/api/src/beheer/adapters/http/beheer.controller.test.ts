@@ -28,6 +28,7 @@ import { VoorstellenGoedkeuren } from '../../application/voorstellen-goedkeuren.
 import { BeleidController } from './beleid.controller.js';
 import { GoedkeurenController } from './goedkeuren.controller.js';
 import { SignaalgrenzenBeheren } from '../../application/signaalgrenzen-beheren.js';
+import { GebruikBeheren } from '../../application/gebruik-beheren.js';
 import { WijkenBeheren } from '../../application/wijken-beheren.js';
 import { VerdeelregelBeheren } from '../../application/verdeelregel-beheren.js';
 import { BeheerController } from './beheer.controller.js';
@@ -56,6 +57,7 @@ const transacties: Beheertransacties = {
       provide: WijkenBeheren,
       useValue: new WijkenBeheren(transacties, () => '2027-02-15T10:00:00.000Z'),
     },
+    { provide: GebruikBeheren, useValue: new GebruikBeheren(transacties) },
     {
       provide: OndertekeningBeheren,
       useValue: new OndertekeningBeheren(transacties, () => '2027-02-15T10:00:00.000Z'),
@@ -187,6 +189,8 @@ const ROUTES: [string, string, unknown?][] = [
   ['GET', '/beheer/inrichting/wijken'],
   ['POST', WIJK, { ...BIJ_NOORD, versie: 0 }],
   ['POST', `${WIJK}/intrekken`, { ingangsdag: '2027-03-01', versie: 1 }],
+  ['GET', '/beheer/inrichting/gebruik'],
+  ['POST', '/beheer/inrichting/gebruik', { tellen: true }],
   ['GET', '/beheer/inrichting/controles'],
   ['POST', `${TOETS}/aanzetten`, { ...VANAF_MAART, versie: 0 }],
   ['POST', `${TOETS}/gevolgen`, VANAF_MAART],
@@ -454,6 +458,20 @@ describe('de beheerder', () => {
 
     const weg = await vraag('POST', `${WIJK}/intrekken`, token, { ingangsdag: '2027-03-01', versie: 1 });
     expect([weg.status, await weg.json()]).toMatchObject([200, { gepland: [], versie: 2 }]);
+  });
+
+  it('het gebruik van schermen: aanzetten en bekijken, alleen in de eigen gemeente (R-087)', async () => {
+    const GEBRUIK = '/beheer/inrichting/gebruik';
+    const token = await tokenVan(['beheerder']);
+    const aan = await vraag('POST', GEBRUIK, token, { tellen: true });
+    expect([aan.status, await aan.json()]).toMatchObject([200, { tellen: true, minstens: 5, maanden: [] }]);
+    const nogEens = await vraag('POST', GEBRUIK, token, { tellen: true });
+    expect([nogEens.status, await nogEens.json()]).toMatchObject([409, { reden: 'intussen gewijzigd' }]);
+    expect((await vraag('POST', GEBRUIK, token, { tellen: 'ja' })).status).toBe(400);
+    const stand = async (gemeente: string) =>
+      ((await (await vraag('GET', GEBRUIK, await tokenVan(['beheerder'], gemeente))).json()) as { tellen: boolean })
+        .tellen;
+    expect([await stand('vlietdorp'), await stand('heuvelstad')]).toEqual([true, false]);
   });
 
   it('de controles: de gevolgen, aanzetten en bekijken, alleen in de eigen gemeente; uitzetten zonder voorstel heeft geen route (R-078)', async () => {

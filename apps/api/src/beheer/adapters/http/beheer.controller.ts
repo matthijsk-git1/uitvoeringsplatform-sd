@@ -31,6 +31,7 @@ import {
   type Signaalgrensstand,
 } from '../../application/signaalgrenzen-beheren.js';
 import { type Wijkkoppeling, WijkenBeheren, type Wijkoverzicht } from '../../application/wijken-beheren.js';
+import { GebruikBeheren, type Gebruiksoverzicht } from '../../application/gebruik-beheren.js';
 import { type Controles, ControlesBeheren, type Controlestand } from '../../application/controles-beheren.js';
 import { type Controle, CONTROLES } from '../../../controle/domain/controle.js';
 import type { Controlegevolgen } from '../../domain/controle-wijzigen.js';
@@ -72,6 +73,7 @@ const grenswensSchema = z.object({ dagen: z.int(), ingangsdag: dagSchema }).stri
 const termijnSchema = z.enum(TERMIJNEN);
 const controleSchema = z.enum(CONTROLES);
 const voorstelwensSchema = z.object({ soort: z.enum(SOORTEN_VOORSTEL), ingangsdag: dagSchema }).strict();
+const tellenSchema = z.object({ tellen: z.boolean() }).strict();
 // De laatste versie die de beheerder zag: anders overschrijft de een de ander.
 const versieSchema = z.int().min(0);
 const productvanSchema = z.discriminatedUnion('domein', [
@@ -118,6 +120,7 @@ export class BeheerController {
     @Inject(SignaalgrenzenBeheren) private readonly grenzen: SignaalgrenzenBeheren,
     @Inject(ControlesBeheren) private readonly controlebeheer: ControlesBeheren,
     @Inject(WijkenBeheren) private readonly wijkbeheer: WijkenBeheren,
+    @Inject(GebruikBeheren) private readonly gebruikbeheer: GebruikBeheren,
   ) {}
 
   /** Hoe de gemeente is ingericht, alleen om te lezen (R-050, AUD-014). */
@@ -298,6 +301,20 @@ export class BeheerController {
     const van = lees(wijkcodeSchema, wijkcode);
     const gepland = lees(ingangsdagSchema.extend({ versie: versieSchema }).strict(), body);
     return metHttpFout(() => this.wijkbeheer.trekIn(gebruiker, van, gepland));
+  }
+
+  /** Of de gemeente telt welke schermen gebruikt worden, en de aantallen per maand (R-087). */
+  @Get('inrichting/gebruik')
+  gebruik(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Gebruiksoverzicht> {
+    return metHttpFout(() => this.gebruikbeheer.bekijken(gebruiker));
+  }
+
+  /** Aan of uit, meteen; uitzetten gooit de tellers weg. */
+  @Post('inrichting/gebruik')
+  @HttpCode(200)
+  zetGebruikTellen(@HuidigeGebruiker() gebruiker: Gebruiker, @Body() body: unknown): Promise<Gebruiksoverzicht> {
+    const { tellen } = lees(tellenSchema, body);
+    return metHttpFout(() => this.gebruikbeheer.zet(gebruiker, tellen));
   }
 
   /** Welke controles er aan staan: nu, gepland en wat er veranderde (R-078). */

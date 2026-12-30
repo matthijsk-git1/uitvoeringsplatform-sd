@@ -63,6 +63,7 @@ export const NIET_IN_DE_LIJST = {
   wijktabel: INRICHTING,
   wijkteam: INRICHTING,
   verdeelregel_wijk: INRICHTING,
+  gebruik: 'aantallen per scherm en formulier, zonder zaak of persoon',
   inrichting: INRICHTING,
 } as const;
 

@@ -24,6 +24,7 @@ import type {
 } from '../../application/poorten.js';
 import { SOORTEN_TEAMWIJZIGING } from '../../domain/beheer.js';
 import { hoogsteVersie, parseVerdeelsoort } from '../../../wmo-melding/domain/verdeelregel.js';
+import { parseSoort } from '../../../gebruik/domain/gebruik.js';
 import { leesControles } from '../../../controle/adapters/database/controle-lezen.js';
 import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
 import { regelversies, wijkteams } from '../../../wmo-melding/adapters/database/verdeelregel-lezen.js';
@@ -408,6 +409,28 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
       alsInrichting(() =>
         trx.insertInto('wijkteam').values({ wijkcode, geldt_van: geldtVan, team, ingetrokken }).execute(),
       ),
+    teltGebruik: async () =>
+      (await trx.selectFrom('gemeente_instelling').select('gebruik_tellen').executeTakeFirst())?.gebruik_tellen ??
+      false,
+    zetGebruikTellen: async (tellen) => {
+      let anders = false;
+      await alsInrichting(async () => {
+        const uitkomst = await trx
+          .updateTable('gemeente_instelling')
+          .set({ gebruik_tellen: tellen })
+          .where('gebruik_tellen', '!=', tellen)
+          .executeTakeFirst();
+        anders = uitkomst.numUpdatedRows > 0n;
+      });
+      return anders;
+    },
+    gebruikstellers: async () => {
+      const rijen = await trx.selectFrom('gebruiksteller').selectAll().execute();
+      return rijen.map((r) => ({ ...r, week: kalenderdatum(r.week), soort: parseSoort(r.soort) }));
+    },
+    wisGebruikstellers: async () => {
+      await trx.deleteFrom('gebruiksteller').execute();
+    },
     vergrendelControle: async (controle) => {
       await sql`select pg_advisory_xact_lock(hashtextextended(${`controle:${controle}`}, 0))`.execute(trx);
     },

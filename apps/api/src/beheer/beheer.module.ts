@@ -8,6 +8,7 @@ import { BeleidController } from './adapters/http/beleid.controller.js';
 import { GoedkeurenController } from './adapters/http/goedkeuren.controller.js';
 import { AanbodBeheren } from './application/aanbod-beheren.js';
 import { BeleidBeheren } from './application/beleid-beheren.js';
+import { GebruikBeheren } from './application/gebruik-beheren.js';
 import { InrichtingBekijken } from './application/inrichting-bekijken.js';
 import { OndertekeningBeheren } from './application/ondertekening-beheren.js';
 import { ControlesBeheren } from './application/controles-beheren.js';
@@ -20,7 +21,7 @@ import { VoorstellenGoedkeuren } from './application/voorstellen-goedkeuren.js';
 /** De verbindingen als teambeheer_<gemeente> (migratie 0027); alleen voor de beheerroutes (ADR-0035). */
 export const TEAMBEHEER_DATABASES = Symbol('TEAMBEHEER_DATABASES');
 
-// Beheer van teams en medewerkers (R-023, ADR-0035) en van de inrichting (R-050 en R-074 t/m R-080, ADR-0052). Een eigen verbinding per gemeente met een eigen rol: de app-rol
+// Beheer van teams en medewerkers (R-023, ADR-0035) en van de inrichting (R-050 en R-074 t/m R-080 en R-087, ADR-0052). Een eigen verbinding per gemeente met een eigen rol: de app-rol
 // blijft teams alleen lezen (T1 en T5 in verdelen.md).
 @Module({
   controllers: [BeheerController, BeleidController, GoedkeurenController],
@@ -81,6 +82,11 @@ export const TEAMBEHEER_DATABASES = Symbol('TEAMBEHEER_DATABASES');
       inject: [TEAMBEHEER_DATABASES],
       useFactory: (databases: GemeenteDatabases) =>
         new VoorstellenGoedkeuren(new BeheerOpslag(databases), () => new Date().toISOString()),
+    },
+    {
+      provide: GebruikBeheren,
+      inject: [TEAMBEHEER_DATABASES],
+      useFactory: (databases: GemeenteDatabases) => new GebruikBeheren(new BeheerOpslag(databases)),
     },
     {
       provide: AanbodBeheren,

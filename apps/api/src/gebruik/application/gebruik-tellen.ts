@@ -23,7 +23,7 @@ export interface Gebruiksopslag {
   staatAan(gemeente: GemeenteId): Promise<boolean>;
   /** Hoeveel medewerkers met deze rol in een team zitten en ooit inlogden; elke medewerker één keer. */
   medewerkersMet(gemeente: GemeenteId, rol: RolInTeam): Promise<number>;
-  /** Eén erbij in deze week, en weg met de tellers van vóór `bewaardVanaf`. */
+  /** Eén erbij in deze week, en weg met de tellers van vóór `bewaardVanaf`. Niets als de gemeente het tellen intussen uitzette. */
   telOp(gemeente: GemeenteId, teller: Teller, week: Kalenderdatum, bewaardVanaf: Kalenderdatum): Promise<void>;
 }
 

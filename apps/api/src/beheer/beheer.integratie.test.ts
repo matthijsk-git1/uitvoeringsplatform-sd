@@ -8,11 +8,12 @@ import { GemeenteDatabases, maakPool, maakPostgresDatabase } from '../gemeente/g
 import { log } from '../log/log.js';
 import { MeldingBezet } from '../bezet/melding-bezet.js';
 import { dagInNederland } from '../kalender/domain/dag-in-nederland.js';
-import type { Kalenderdatum } from '../kalender/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
 import { BeheerOpslag } from './adapters/database/beheer-opslag.js';
 import type { Productvan } from './domain/aanbod-wijzigen.js';
 import { AanbodBeheren } from './application/aanbod-beheren.js';
+import { GebruikOpslag } from '../gebruik/adapters/database/gebruik-opslag.js';
 import { GebruikBeheren } from './application/gebruik-beheren.js';
 import { InrichtingBekijken } from './application/inrichting-bekijken.js';
 import type { Beheerder } from './application/poorten.js';
@@ -614,6 +615,42 @@ describe('het gebruik van de schermen, als teambeheer_<gemeente> (R-087, ADR-005
       expect(await gebruik().bekijken(LOTTE)).toEqual(elders);
     } finally {
       await vd.updateTable('gemeente_instelling').set(vooraf).execute();
+      if (tellers.length > 0) await vd.insertInto('gebruiksteller').values(tellers).execute();
+    }
+  });
+
+  it('een telling die al onderweg is als de beheerder uitzet, laat geen teller achter', async () => {
+    const vooraf = await vd.selectFrom('gemeente_instelling').select('gebruik_tellen').executeTakeFirstOrThrow();
+    const tellers = await vd.selectFrom('gebruiksteller').selectAll().execute();
+    const toepassing = new GemeenteDatabases(configuratie);
+    const tel = () =>
+      new GebruikOpslag(toepassing).telOp(
+        vlietdorp,
+        { soort: 'begonnen', onderwerp: 'besluit', bij: '' },
+        kalenderdatum('2026-12-07'),
+        kalenderdatum('2025-12-01'),
+      );
+    const inTrx = (trx: Transaction<Schema>) =>
+      new GebruikBeheren(
+        new BeheerOpslag({
+          voor: () => ({ transaction: () => ({ execute: (werk: (t: typeof trx) => unknown) => werk(trx) }) }),
+        } as unknown as GemeenteDatabases),
+      );
+    try {
+      await vd.updateTable('gemeente_instelling').set({ gebruik_tellen: true }).execute();
+      await vd.deleteFrom('gebruiksteller').execute();
+      await tel();
+      expect(await vd.selectFrom('gebruiksteller').select('aantal').execute()).toEqual([{ aantal: 1 }]);
+
+      // De werkplek vroeg al of er geteld wordt, en kreeg ja. Het ophogen komt pas na het uitzetten.
+      const uitkomst = await terwijlDeEersteVasthoudt(async (trx) => void (await inTrx(trx).zet(BRAM, false)), tel);
+
+      expect(uitkomst.status).toBe('fulfilled');
+      expect(await vd.selectFrom('gebruiksteller').selectAll().execute()).toEqual([]);
+    } finally {
+      await toepassing.onModuleDestroy();
+      await vd.updateTable('gemeente_instelling').set(vooraf).execute();
+      await vd.deleteFrom('gebruiksteller').execute();
       if (tellers.length > 0) await vd.insertInto('gebruiksteller').values(tellers).execute();
     }
   });

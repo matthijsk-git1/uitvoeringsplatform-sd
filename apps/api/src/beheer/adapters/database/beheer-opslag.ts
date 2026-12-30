@@ -414,6 +414,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
       false,
     zetGebruikTellen: async (tellen) => {
       let anders = false;
+      // Hetzelfde slot als het tellen (`gebruik-opslag.ts`): een telling die onderweg is, komt hier vóór, of ziet straks de nieuwe stand.
+      await sql`select pg_advisory_xact_lock(hashtextextended('gebruik tellen', 0))`.execute(trx);
       await alsInrichting(async () => {
         const uitkomst = await trx
           .updateTable('gemeente_instelling')

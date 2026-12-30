@@ -1633,7 +1633,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Alleen de beheerder van de gemeente ziet de aantallen, per maand en per rol (GC-304). Een week telt bij de maand waarin haar donderdag valt. Elk scherm en elk formulier staat er,
     ook met nul: juist wat niemand gebruikt, is het antwoord.
   - "Niet opgeslagen" is begonnen min opgeslagen, nooit minder dan nul. Bij gelijke aantallen staat er bij "stopt het vaakst bij" de eerste op alfabet.
-  - Aanzetten en uitzetten doet de beheerder zelf en werkt meteen. **Uitzetten gooit alle tellers weg.** Bij aanzetten zegt het scherm dat de medewerkers het vooraf moeten weten en
+  - Aanzetten en uitzetten doet de beheerder zelf en werkt meteen. **Uitzetten gooit alle tellers weg**, ook een telling die op dat moment onderweg is. Bij aanzetten zegt het scherm dat de medewerkers het vooraf moeten weten en
     dat de ondernemingsraad misschien moet instemmen.
   - Telt de gemeente, dan staat dat bij "Meer over dit doel" boven elk scherm dat meetelt: wat er geteld wordt, wat niet, en wie het ziet.
 - Gevolgen om te kennen:

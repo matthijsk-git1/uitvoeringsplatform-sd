@@ -44,6 +44,12 @@ import {
 import { type BetalingVoorDeConsulent, RekeningnummerWijzigen } from '../../application/rekeningnummer-wijzigen.js';
 import { StukNaBesluitToevoegen } from '../../application/stuk-na-besluit-toevoegen.js';
 import { type InkomensteamMetWerk, InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
+import {
+  type Inkomensstappen,
+  InkomensstappenBekijken,
+  type InkomenszakenInStap,
+} from '../../application/inkomensstappen-bekijken.js';
+import { INKOMENSSTAPPEN } from '../../domain/stap.js';
 import { ANTWOORDEN } from '../../domain/beoordeling.js';
 import { centen, HOOGSTE_BEDRAG } from '../../domain/centen.js';
 import { AANVULSTUKKEN, STUKKEN_NA_BESLUIT } from '../../domain/document.js';
@@ -196,6 +202,7 @@ export class InkomenWerkplekController {
   constructor(
     @Inject(BijstandBehandelen) private readonly zaken: BijstandBehandelen,
     @Inject(InkomenswerkVerdelen) private readonly werk: InkomenswerkVerdelen,
+    @Inject(InkomensstappenBekijken) private readonly stappen: InkomensstappenBekijken,
     @Inject(BijstandBeoordelen) private readonly beoordelen: BijstandBeoordelen,
     @Inject(BijstandAanvullen) private readonly aanvullen: BijstandAanvullen,
     @Inject(BijstandBerekenen) private readonly berekenen: BijstandBerekenen,
@@ -219,6 +226,26 @@ export class InkomenWerkplekController {
   @Rollen('inkomensteamleider')
   teams(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<InkomensteamMetWerk[]> {
     return metHttpFout(() => this.werk.teams(gebruiker));
+  }
+
+  /** Waar het werk ligt (R-085, ADR-0053): per eigen team en per stap het aantal aanvragen en de langst wachtende; één auditregel per team. */
+  @Get('teams/stappen')
+  @Rollen('inkomensteamleider')
+  stappenPerTeam(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Inkomensstappen> {
+    return metHttpFout(() => this.stappen.overzicht(gebruiker));
+  }
+
+  /** De aanvragen in één stap, met een auditregel per aanvraag. Geen teamleider van dit team: 404 met een auditregel op het team. */
+  @Get('teams/:team/stappen/:stap')
+  @Rollen('inkomensteamleider')
+  zakenInStap(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('team') team: unknown,
+    @Param('stap') stap: unknown,
+  ): Promise<InkomenszakenInStap> {
+    const teamId = leesId(team);
+    const gekozen = lees(z.enum(INKOMENSSTAPPEN), stap);
+    return metHttpFout(() => this.stappen.zaken(gebruiker, teamId, gekozen));
   }
 
   /** Een gesloten dossier op zaaknummer, voor de consulent bij wie het ligt en voor de teamleider van het team (R-071). */

@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import { dagInNederland } from '../../drivers/context.ts';
+import { dagInNederland, teamnaam } from '../../drivers/context.ts';
 import { zetBijstandsaanvragenKlaarAlsTestgegeven } from '../../drivers/database/inkomenstestgegevens.ts';
 import { zaaknummerVan } from '../../drivers/database/zaaknummers.ts';
 import { type Scherm, TESTGEBRUIKERS, url, zoekZaak } from './scherm.ts';
@@ -71,6 +71,29 @@ export const scherm: Scherm = {
           .getByRole('status')
           .getByText(`Aanvraag ${nummer} is toegewezen aan ${inkomensconsulent.naam}`)
           .waitFor();
+      },
+    },
+    {
+      naam: 'bijstand: waar ligt het werk, de aantallen per stap',
+      async zet(pagina) {
+        await pagina.goto(url('/bijstand/team/waar-ligt-het-werk'));
+        const tabel = pagina.getByRole('table', { name: teamnaam(TEAM), exact: true });
+        await tabel.getByRole('link', { name: /^Besluit voorbereiden/ }).waitFor();
+        await pagina.getByText('Doel: inkomen werk verdelen.', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'bijstand: waar ligt het werk, de aanvragen in een stap',
+      async zet(pagina) {
+        await pagina
+          .getByRole('table', { name: teamnaam(TEAM), exact: true })
+          .getByRole('link', { name: /^Besluit voorbereiden/ })
+          .click();
+        await pagina
+          .getByRole('table', { name: /^Zaken in deze stap/ })
+          .getByText(nummer, { exact: true })
+          .waitFor();
+        await pagina.getByText('Doel: inkomen werk verdelen.', { exact: true }).waitFor();
       },
     },
     {

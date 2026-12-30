@@ -48,7 +48,8 @@ export interface ToewijzingVoorDeConsulent {
   }[];
 }
 
-const openTaakVan = (vastgelegd: VastgelegdeToewijzing, afgesloten: readonly Taakafsluiting[]) =>
+/** De taak over de toewijzing die nu openstaat, of null (R-044). */
+export const openTaakVan = (vastgelegd: VastgelegdeToewijzing, afgesloten: readonly Taakafsluiting[]) =>
   openToewijzingstaak(
     vastgelegd,
     afgesloten.flatMap((a) => a.toewijzingstaak ?? []),

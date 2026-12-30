@@ -1,4 +1,5 @@
-import { dagenTussen, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Begin } from '../../doorlooptijd/domain/stap.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { WachtOp } from './wacht-op.js';
 
 // R-083 Waar een melding ligt en hoelang (docs/context/wmo-melding/regels.md; ADR-0053). Eigen productregel [P], geen wettelijke eis. Afgeleid
@@ -56,14 +57,8 @@ export interface Stapgegevens {
   readonly wachtOpAanbiederSinds: Kalenderdatum | null;
 }
 
-export interface Plek {
-  readonly stap: Stap;
-  /** Kalenderdagen sinds het begin van de stap. */
-  readonly dagen: number;
-}
-
 /** De stap als er geen open taak zou zijn, en de dag waarop die begon. */
-function zonderTaak(zaak: Stapgegevens): { stap: Stap; sinds: Kalenderdatum } {
+function zonderTaak(zaak: Stapgegevens): Begin<Stap> {
   if (zaak.teVersturenSinds !== null) return { stap: 'versturen', sinds: zaak.teVersturenSinds };
   if (zaak.aanvraagOp !== null) {
     const wie = zaak.besluitWachtOp;
@@ -77,7 +72,8 @@ function zonderTaak(zaak: Stapgegevens): { stap: Stap; sinds: Kalenderdatum } {
   return { stap: 'onderzoek', sinds: zaak.eersteConsulentOp ?? zaak.ontvangenOp };
 }
 
-function stapSinds(zaak: Stapgegevens): { stap: Stap; sinds: Kalenderdatum } | null {
+/** Waar de zaak nu ligt en sinds wanneer, of null als er niets meer te doen is. */
+export function ligtIn(zaak: Stapgegevens): Begin<Stap> | null {
   if (zaak.afgerond && zaak.openTaakSinds === null) {
     return zaak.wachtOpAanbiederSinds === null ? null : { stap: 'antwoord', sinds: zaak.wachtOpAanbiederSinds };
   }
@@ -91,32 +87,6 @@ function stapSinds(zaak: Stapgegevens): { stap: Stap; sinds: Kalenderdatum } | n
   return zaak.openTaakSinds !== null && naarConsulent ? { stap: 'taak', sinds: zaak.openTaakSinds } : gewoon;
 }
 
-/** Waar de zaak nu ligt, of null als er niets meer te doen is. */
-export function ligtIn(zaak: Stapgegevens, peildatum: Kalenderdatum): Plek | null {
-  const plek = stapSinds(zaak);
-  return plek && { stap: plek.stap, dagen: Math.max(0, dagenTussen(plek.sinds, peildatum)) };
-}
-
-export interface Stapsamenvatting {
-  readonly stap: Stap;
-  readonly wachtOp: StapWachtOp;
-  readonly aantal: number;
-  /** In dagen; null als er niets ligt. */
-  readonly langstWachtend: number | null;
-}
-
-/** Elke stap op volgorde, ook een lege. `toetsen` alleen als de gemeente toetst of als er nog iets in ligt. */
-export function vatSamen(plekken: readonly Plek[], gemeenteToetst: boolean): Stapsamenvatting[] {
-  return STAPPEN.flatMap((stap) => {
-    const dagen = plekken.filter((p) => p.stap === stap).map((p) => p.dagen);
-    if (stap === 'toetsen' && !gemeenteToetst && dagen.length === 0) return [];
-    return [
-      {
-        stap,
-        wachtOp: WACHT_OP_PER_STAP[stap],
-        aantal: dagen.length,
-        langstWachtend: dagen.length === 0 ? null : Math.max(...dagen),
-      },
-    ];
-  });
-}
+/** Welke stappen er staan: `toetsen` alleen als de gemeente toetst of als er nog iets in ligt. */
+export const zichtbareStappen = (gemeenteToetst: boolean, aanwezig: ReadonlySet<Stap>): readonly Stap[] =>
+  STAPPEN.filter((stap) => stap !== 'toetsen' || gemeenteToetst || aanwezig.has(stap));

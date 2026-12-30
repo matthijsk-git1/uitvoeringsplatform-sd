@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. De nummers R-050 tot en met R-059 zijn
 vrijgelaten voor het lopende werk aan Wmo en Jeugd.
 
-Stand 2026-12-29: **gebouwd, niet nagelezen door een jurist of uitkeringsadministrateur.** R-060 tot en met R-073 werken in de API, het portaal en de werkplek. Het financiële systeem is nagebootst: er gaat geen geld ergens heen. Wat bewezen is en wat niet, staat in het [bewijsrapport](../../reviews/2026-12-27-bewijsrapport-bijzondere-bijstand.md). De keuzes met [P]
+Stand 2026-12-29: **gebouwd, niet nagelezen door een jurist of uitkeringsadministrateur.** R-060 tot en met R-073 en R-085 werken in de API, het portaal en de werkplek. Het financiële systeem is nagebootst: er gaat geen geld ergens heen. Wat bewezen is en wat niet, staat in het [bewijsrapport](../../reviews/2026-12-27-bewijsrapport-bijzondere-bijstand.md). De keuzes met [P]
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
@@ -474,3 +474,38 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   `domain/vernietigen.ts`, `application/vernietigen.ts` en `adapters/database/vernietig-opslag.ts`, de ronde die elk domein gelijk doet in `apps/api/src/archief/application/vernietigronde.ts`, het commando zelf in
   `apps/api/src/vernietiger/`, en migratie 0114. Het herstel: `apps/api/src/database/herstel.ts`. De schermen: `apps/werkplek/src/BijstandvernietigingslijstScherm.tsx` en `Uitgezonderd.tsx`.
 - Specificatie: `tests/specificaties/bijzondere-bijstand-vernietigen.feature`.
+
+## R-085 Waar ligt het werk (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0053; akkoord van Matthijs op 2026-12-30), zoals R-083 van wmo-melding. De wet noemt geen termijn per stap, alleen die voor het besluit
+  (R-061). Doel: `inkomen werk verdelen` (R-072).
+- Geldig: vanaf 2026-12-30; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Elke aanvraag ligt in hoogstens één stap. De stap volgt uit wat er al is vastgelegd, en past bij wie er aan zet is (R-072):
+
+| Stap | Wacht op | Telt vanaf |
+| --- | --- | --- |
+| Toewijzen | teamleider | de ontvangst |
+| Taak afhandelen | consulent | de dag waarop de oudste open taak na het besluit ontstond (R-069, R-070) |
+| Besluit voorbereiden | consulent | de eerste consulent; na terugsturen die dag; na een vraag om stukken de dag waarop de termijn weer ging lopen (R-063) |
+| Stukken aanleveren | inwoner | de vraag om stukken, zolang de termijn daarvoor stilstaat (R-063) |
+| Vaststellen | besluitvormer | het aanbieden |
+| Versturen per post | consulent | het vaststellen |
+| Betalen | uitkeringsadministrateur | de bekendmaking, of de opdracht die de vorige vervangt |
+
+  - Voor de telling geldt R-083: kalenderdagen, de eerste dag is nul, en een andere consulent zet de teller niet terug (V-I37).
+  - Een later besluit op dezelfde aanvraag (R-070) loopt door dezelfde stappen. Loopt er na het eerste besluit meer tegelijk, dan telt één stap, in deze volgorde: versturen, een taak,
+    vaststellen, betalen, en als laatste een terugvordering beoordelen.
+  - Een aanvraag die alleen nog gesloten moet worden (R-071), en een gesloten dossier, liggen in geen stap.
+  - Een aanvraag die buiten de route valt (R-062), blijft in Besluit voorbereiden liggen zolang er geen besluit is.
+  - De `inkomensteamleider` ziet per eigen team en per stap hoeveel aanvragen er liggen en hoelang de langst wachtende. Opent hij een stap, dan staan daar het zaaknummer, de dagen en de
+    termijn. **Nooit bij wie de zaak ligt, en geen inwoner of bedrag.** Geen cijfer per medewerker, geen filter op consulent en geen export.
+  - Zonder die rol: 403. Een team waarvan je geen teamleider bent, ook in een andere gemeente: 404, met een auditregel `stappen raadplegen geweigerd` op dat team.
+  - De aantallen geven één auditregel `stappen raadplegen` per team, een geopende stap één auditregel `raadplegen` per getoonde aanvraag.
+- Gevolgen om te kennen:
+  - De dagen zeggen niet of er iemand aan de zaak werkt.
+  - Vervalt een aangeboden besluit, dan is niet bekend op welke dag. De teller loopt dan vanaf het aanbieden.
+- Open vragen: die van R-083 gelden ook hier; P9.
+- Concept-case: V-I37. De specificatie: `tests/specificaties/bijzondere-bijstand-behandelen.feature`.
+- Code: `apps/api/src/inkomen/domain/stap.ts`, `application/inkomensstappen-bekijken.ts` en, gedeeld met de Wmo en Jeugd, `apps/api/src/doorlooptijd/`; `apps/werkplek/src/StappenScherm.tsx`
+  (`/bijstand/team/waar-ligt-het-werk`) en `ZakenInStapScherm.tsx`.

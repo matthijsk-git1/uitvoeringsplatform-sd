@@ -4,8 +4,17 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
-import { opNaamDanId } from '../../volgorde.js';
-import { ligtIn, type Plek, type Stap, type Stapsamenvatting, vatSamen } from '../domain/stap.js';
+import {
+  GEEN_TERMIJN,
+  type GeplaatsteZaak,
+  overzichtVan,
+  type Stappenoverzicht as Overzicht,
+  type Staptermijn,
+  type ZakenInStap as Zaken,
+  zakenIn,
+} from '../../doorlooptijd/application/stappen.js';
+import type { Begin } from '../../doorlooptijd/domain/stap.js';
+import { ligtIn, type Stap, type StapWachtOp, WACHT_OP_PER_STAP, zichtbareStappen } from '../domain/stap.js';
 import { teamsAlsTeamleider } from '../domain/team.js';
 import type { AuditSchrijver, MeldingGegevens, Medewerker, TeamsLezer } from './poorten.js';
 import { GeenTeamleider } from './teamwerkvoorraad-bekijken.js';
@@ -41,84 +50,50 @@ export interface StappenLezer {
   signaalgrenzen(gemeente: GemeenteId): Promise<Signaalgrensrij[]>;
 }
 
-export interface Teamstappen {
-  readonly id: string;
-  readonly naam: string;
-  readonly stappen: readonly Stapsamenvatting[];
-}
+export type Stappenoverzicht = Overzicht<Stap, StapWachtOp>;
 
-export interface Stappenoverzicht {
-  readonly peildatum: Kalenderdatum;
-  readonly teams: readonly Teamstappen[];
-}
-
-/** Een zaak in een stap. Bij een afgeronde zaak loopt er geen termijn meer. */
-export interface ZaakInStap {
-  readonly zaaknummer: string;
-  readonly dagen: number;
-  readonly termijn: WerkvoorraadRegel['termijn'] | null;
-  readonly einddatum: Kalenderdatum | null;
-  readonly termijnstatus: WerkvoorraadRegel['termijnstatus'];
-  readonly resterendeDagen: number | null;
-}
-
-export interface ZakenInStap {
-  readonly peildatum: Kalenderdatum;
-  readonly team: { readonly id: string; readonly naam: string };
-  readonly stap: Stap;
-  readonly zaken: readonly ZaakInStap[];
-}
-
-/** Vaste velden: een test bewaakt dat er geen veld bij komt, zodat er niet ongemerkt cijfers per medewerker ontstaan. */
-export const STAPPEN_VELDEN = {
-  overzicht: ['peildatum', 'teams'],
-  team: ['id', 'naam', 'stappen'],
-  stap: ['stap', 'wachtOp', 'aantal', 'langstWachtend'],
-  zaken: ['peildatum', 'team', 'stap', 'zaken'],
-  zaak: ['zaaknummer', 'dagen', 'termijn', 'einddatum', 'termijnstatus', 'resterendeDagen'],
-} as const satisfies {
-  readonly overzicht: readonly (keyof Stappenoverzicht)[];
-  readonly team: readonly (keyof Teamstappen)[];
-  readonly stap: readonly (keyof Stapsamenvatting)[];
-  readonly zaken: readonly (keyof ZakenInStap)[];
-  readonly zaak: readonly (keyof ZaakInStap)[];
-};
+type Termijnnaam = WerkvoorraadRegel['termijn'];
+type Status = NonNullable<WerkvoorraadRegel['termijnstatus']>;
+export type ZakenInStap = Zaken<Stap, Termijnnaam, Status>;
 
 const DOEL: Doel = 'termijnen bewaken';
 
 const dag = (tijdstip: string | null) => (tijdstip === null ? null : dagInNederland(tijdstip));
 
-function plekVan({ melding, momenten }: Zaakmomenten, peildatum: Kalenderdatum): Plek | null {
-  return ligtIn(
-    {
-      afgerond: melding.status === 'afgerond',
-      toegewezen: melding.toegewezenAan !== null,
-      ontvangenOp: kalenderdatum(melding.meldingsdatum),
-      eersteConsulentOp: dag(momenten.eersteConsulent),
-      zonderConsulentSinds: dag(momenten.zonderConsulentSinds),
-      verslagOp: dag(momenten.laatsteVerstrekking),
-      aanvraagOp: (melding.aanvraagdatum ?? null) === null ? null : kalenderdatum(melding.aanvraagdatum ?? ''),
-      besluitWachtOp: melding.besluitWachtOp ?? null,
-      aanbiedingOp: dag(momenten.aanbieding),
-      teVersturenSinds: dag(momenten.teVersturenSinds),
-      openTaakSinds: dag(momenten.openTaakSinds),
-      wachtOpAanbiederSinds: dag(momenten.wachtOpAanbiederSinds),
-    },
-    peildatum,
-  );
+function beginVan({ melding, momenten }: Zaakmomenten): Begin<Stap> | null {
+  return ligtIn({
+    afgerond: melding.status === 'afgerond',
+    toegewezen: melding.toegewezenAan !== null,
+    ontvangenOp: kalenderdatum(melding.meldingsdatum),
+    eersteConsulentOp: dag(momenten.eersteConsulent),
+    zonderConsulentSinds: dag(momenten.zonderConsulentSinds),
+    verslagOp: dag(momenten.laatsteVerstrekking),
+    aanvraagOp: (melding.aanvraagdatum ?? null) === null ? null : kalenderdatum(melding.aanvraagdatum ?? ''),
+    besluitWachtOp: melding.besluitWachtOp ?? null,
+    aanbiedingOp: dag(momenten.aanbieding),
+    teVersturenSinds: dag(momenten.teVersturenSinds),
+    openTaakSinds: dag(momenten.openTaakSinds),
+    wachtOpAanbiederSinds: dag(momenten.wachtOpAanbiederSinds),
+  });
 }
 
-const GEEN_TERMIJN = { termijn: null, einddatum: null, termijnstatus: null, resterendeDagen: null } as const;
+const geplaatst = (z: Zaakmomenten): GeplaatsteZaak<Stap> & Zaakmomenten => ({
+  ...z,
+  id: z.melding.id,
+  team: z.melding.team,
+  zaaknummer: z.melding.zaaknummer,
+  begin: beginVan(z),
+});
 
-function zaakInStap(
+/** Bij een afgeronde zaak loopt er geen termijn meer. */
+function termijnVan(
   melding: MeldingGegevens,
-  dagen: number,
   peildatum: Kalenderdatum,
   grenzen: readonly Signaalgrensrij[],
-): ZaakInStap {
-  if (melding.status === 'afgerond') return { zaaknummer: melding.zaaknummer, dagen, ...GEEN_TERMIJN };
+): Staptermijn<Termijnnaam, Status> {
+  if (melding.status === 'afgerond') return GEEN_TERMIJN;
   const { termijn, einddatum, termijnstatus, resterendeDagen } = regelVoor(melding, peildatum, grenzen);
-  return { zaaknummer: melding.zaaknummer, dagen, termijn, einddatum, termijnstatus, resterendeDagen };
+  return { termijn, einddatum, termijnstatus, resterendeDagen };
 }
 
 /**
@@ -139,13 +114,11 @@ export class StappenBekijken {
     const { gemeente } = teamleider;
     const zaken = await this.lezer.bijTeams(gemeente, eigen);
     const gemeenteToetst = await this.lezer.toetst(gemeente);
-    const namen = (await this.lezer.teamnamen(gemeente, eigen)).filter((t) => eigen.includes(t.id)).sort(opNaamDanId);
-    const teams = namen.map(({ id, naam }): Teamstappen => {
-      const plekken = zaken.filter((z) => z.melding.team === id).flatMap((z) => plekVan(z, peildatum) ?? []);
-      return { id, naam, stappen: vatSamen(plekken, gemeenteToetst) };
-    });
-    for (const { id } of teams) await this.#schrijf(teamleider, 'stappen raadplegen', 'team', id);
-    return { peildatum, teams };
+    const namen = (await this.lezer.teamnamen(gemeente, eigen)).filter((t) => eigen.includes(t.id));
+    const zichtbaar = (aanwezig: ReadonlySet<Stap>) => zichtbareStappen(gemeenteToetst, aanwezig);
+    const overzicht = overzichtVan(namen, zaken.map(geplaatst), zichtbaar, WACHT_OP_PER_STAP, peildatum);
+    for (const { id } of overzicht.teams) await this.#schrijf(teamleider, 'stappen raadplegen', 'team', id);
+    return overzicht;
   }
 
   /** De zaken die nu in deze stap liggen, de langst wachtende bovenaan. */
@@ -165,15 +138,10 @@ export class StappenBekijken {
       throw new TeamNietGevonden();
     }
     const grenzen = await this.lezer.signaalgrenzen(gemeente);
-    const gevonden = (await this.lezer.bijTeams(gemeente, [team]))
-      .filter((z) => z.melding.team === team)
-      .flatMap((z) => {
-        const plek = plekVan(z, peildatum);
-        return plek?.stap === stap
-          ? [{ id: z.melding.id, zaak: zaakInStap(z.melding, plek.dagen, peildatum, grenzen) }]
-          : [];
-      })
-      .sort((a, b) => b.zaak.dagen - a.zaak.dagen || a.zaak.zaaknummer.localeCompare(b.zaak.zaaknummer));
+    const vanHetTeam = (await this.lezer.bijTeams(gemeente, [team])).filter((z) => z.melding.team === team);
+    const gevonden = zakenIn(vanHetTeam.map(geplaatst), stap, peildatum, (z) =>
+      termijnVan(z.melding, peildatum, grenzen),
+    );
     for (const { id } of gevonden) await this.#schrijf(teamleider, 'raadplegen', 'melding', id);
     return { peildatum, team: { id: team, naam }, stap, zaken: gevonden.map((g) => g.zaak) };
   }

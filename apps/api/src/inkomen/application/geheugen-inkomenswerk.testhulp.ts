@@ -105,6 +105,8 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   stukafhandelingen: (Vastgelegd & { stuk: string; afhandeling: Stukafhandeling })[] = [];
   sluitingen: NieuweSluiting[] = [];
   bewaarcategorieen: Inkomenscategorie[] = [];
+  /** Per aanvraag wanneer een betaling voor het laatst werd geweigerd of terugkwam. */
+  nietBetaaldOp: Record<string, string> = {};
   /** Op volgorde van vastleggen. */
   vernietigingsoordelen: NieuwInkomensoordeel[] = [];
   meldingen: (EerdereMelding & { aanvraag: string; volgnummer: number })[] = [];
@@ -535,6 +537,37 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
           })),
       ooitAangeboden: async (aanvragen) =>
         new Set(this.aanbiedingen.filter((b) => aanvragen.includes(b.aanvraag)).map((b) => b.aanvraag)),
+      stapmomenten: async (ids) =>
+        new Map(
+          alles()
+            .filter((a) => ids.includes(a.id))
+            .map(({ id }) => {
+              const van = <T extends { readonly aanvraag: string }>(rijen: readonly T[]) =>
+                rijen.filter((r) => r.aanvraag === id);
+              const laatste = (tijden: readonly string[]) => [...tijden].sort().at(-1) ?? null;
+              const besluit = (rijen: readonly (Vastgelegd & { readonly volgnummer: number })[], later: boolean) =>
+                laatste(
+                  van(rijen)
+                    .filter((r) => r.volgnummer > 1 === later)
+                    .map((r) => r.tijdstip),
+                );
+              return [
+                id,
+                {
+                  eersteConsulent: van(this.toewijzingen)[0]?.tijdstip ?? null,
+                  aangeboden: besluit(this.aanbiedingen, false),
+                  teruggestuurd: besluit(this.terugsturingen, false),
+                  vastgesteld: besluit(this.besluiten, false),
+                  laterAangeboden: besluit(this.aanbiedingen, true),
+                  laterTeruggestuurd: besluit(this.terugsturingen, true),
+                  nietBetaald: this.nietBetaaldOp[id] ?? null,
+                  vervangendeOpdracht: laatste(
+                    van(this.betaalopdrachten).flatMap((o) => (o.vervangt ? [o.tijdstip] : [])),
+                  ),
+                },
+              ] as const;
+            }),
+        ),
       aanvragenMetAanbieding: async () =>
         alles().filter((a) =>
           this.aanbiedingen.some(

@@ -8,6 +8,7 @@ import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Schermkop } from './Schermkop';
 import type { Herverdeelinvoer, Herverdeling, Teamoverdracht } from './bff/herverdelen';
 import type { MijnTeam } from './bff/mijn-teams';
+import type { Stapdomein } from './bff/stappen';
 import type { Zaakverwijzing } from './bff/zaakverwijzing';
 import { Aanvraagtermijn, BesluitUiterlijk, type MetTermijn, termijnkeuze, type Termijnstand } from './Aanvraagtermijn';
 import { Emailsignaal } from './Emailsignaal';
@@ -16,6 +17,7 @@ import { type Bericht, berichtNaAfloop } from './herverdeelbericht';
 import { type Afloop, HerverdeelFormulier, handelingVoor } from './HerverdeelFormulier';
 import './herverdelen.css';
 import { Bladeren, Lijstkaart, NummerMetTeam, telling, WachtOp } from './Lijstdelen';
+import { Teamtabs } from './Teamtabs';
 import { Teamfilters, TERMIJNKEUZES } from './Teamfilters';
 import { useTeamlijst } from './teamlijst';
 import { type Teamnamen, teamnamen } from './teamnamen';
@@ -39,6 +41,8 @@ interface Aanvraagteam<A extends Teamaanvraag> extends MijnTeam {
 }
 
 export interface Teamdomein<A extends Teamaanvraag> {
+  /** Voor het tabblad "Waar ligt het werk" (ADR-0053). */
+  domein: Stapdomein;
   titel: string;
   /** Als de gebruiker van geen team teamleider is. */
   geenTeam: string;
@@ -200,13 +204,10 @@ export function AanvraagteamScherm<A extends Teamaanvraag>({ domein }: { domein:
           De teamwerkvoorraad kon niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.
         </Mededeling>
       )}
-      {teams?.length === 0 && <Paragraph>{domein.geenTeam}</Paragraph>}
-      {teams && teams.length > 0 && regels.length === 0 && (
-        <Paragraph>Er liggen geen aanvragen bij jouw teams.</Paragraph>
-      )}
-      {regels.length > 0 && (
+      {(teams || fout) && (
         <Lijstkaart
           titel="Aanvragen van mijn teams"
+          tabbladen={<Teamtabs domein={domein.domein} huidig="lijst" />}
           kop={
             selectie.length > 0
               ? `${telling(selectie.length, regels.length, 'aanvraag')}, eerst wat het eerst besloten moet zijn`
@@ -215,9 +216,14 @@ export function AanvraagteamScherm<A extends Teamaanvraag>({ domein }: { domein:
           metUitleg={metUitleg}
           onUitleg={zetMetUitleg}
         >
-          {selectie.length === 0 ? (
+          {teams?.length === 0 && <Paragraph>{domein.geenTeam}</Paragraph>}
+          {teams && teams.length > 0 && regels.length === 0 && (
+            <Paragraph>Er liggen geen aanvragen bij jouw teams.</Paragraph>
+          )}
+          {regels.length > 0 && selectie.length === 0 && (
             <p role="status">Geen aanvragen met deze filters. Pas je selectie aan of wis de filters.</p>
-          ) : (
+          )}
+          {selectie.length > 0 && (
             <>
               <Tabel
                 variant="overzicht"

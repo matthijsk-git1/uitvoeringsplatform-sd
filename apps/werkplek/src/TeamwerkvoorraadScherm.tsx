@@ -246,7 +246,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
       {(teamwerkvoorraad || fout) && (
         <Lijstkaart
           titel={keuze.termijn === 'afgerond' ? 'Afgerond met open taak' : 'Meldingen van mijn teams'}
-          tabbladen={<Teamtabs huidig="Meldingen" peildatum={peildatum} />}
+          tabbladen={<Teamtabs domein="Wmo" huidig="lijst" peildatum={peildatum} />}
           kop={
             selectie.length > 0
               ? `${telling(selectie.length, regels.length, 'melding')}, eerst wat het eerst af moet`

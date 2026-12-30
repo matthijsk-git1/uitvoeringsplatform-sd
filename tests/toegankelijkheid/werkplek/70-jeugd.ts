@@ -94,6 +94,29 @@ export const scherm: Scherm = {
       },
     },
     {
+      naam: 'jeugd: waar ligt het werk, de aantallen per stap',
+      async zet(pagina) {
+        await pagina.goto(url('/jeugd/team/waar-ligt-het-werk'));
+        const tabel = pagina.getByRole('table', { name: teamnaam(TEAM), exact: true });
+        await tabel.getByRole('link', { name: /^Besluit voorbereiden/ }).waitFor();
+        await pagina.getByText('Doel: jeugd werk verdelen.', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: waar ligt het werk, de aanvragen in een stap',
+      async zet(pagina) {
+        await pagina
+          .getByRole('table', { name: teamnaam(TEAM), exact: true })
+          .getByRole('link', { name: /^Besluit voorbereiden/ })
+          .click();
+        await pagina
+          .getByRole('table', { name: /^Zaken in deze stap/ })
+          .getByText(nummer, { exact: true })
+          .waitFor();
+        await pagina.getByText('Doel: jeugd werk verdelen.', { exact: true }).waitFor();
+      },
+    },
+    {
       naam: 'jeugd: de werkvoorraad van de consulent',
       wie: 'jeugdconsulent',
       async zet(pagina) {

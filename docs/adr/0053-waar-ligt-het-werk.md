@@ -36,7 +36,7 @@ C. De audittrail lezen. Die is er voor verantwoording en mag niet het geheugen v
 
 ## Besluit
 
-Optie A, optie 2, en tellen vanaf het begin van de stap [P]. De regel is R-083.
+Optie A, optie 2, en tellen vanaf het begin van de stap [P]. De regel is R-083, voor Jeugd R-084 en voor Inkomen R-085.
 
 - **Het gaat over de stap, nooit over een medewerker.** Er is geen naam, geen filter op consulent en geen export. De velden van beide antwoorden liggen
   vast; een test faalt als er een bij komt.
@@ -61,3 +61,14 @@ Optie A, optie 2, en tellen vanaf het begin van de stap [P]. De regel is R-083.
   is, beoordelen zij.
 - [Q] Teamleiders: welke van deze cijfers gebruiken zij echt?
 - Omkeerbaarheid: goed. Er is niets opgeslagen; het tabblad en de twee routes kunnen weg.
+
+## Aanvulling 2026-12-30: Jeugd en Inkomen
+
+Het tweede deel, volgens hetzelfde akkoord. Het besluit hierboven verandert niet.
+
+- Elk domein heeft eigen stappen, een eigen rol en een eigen doel: `jeugdteamleider` met `jeugd werk verdelen` en `inkomensteamleider` met `inkomen werk verdelen`. Er is geen
+  scherm of telling over domeinen heen (ADR-0042).
+- De telling zelf en het scherm zijn gedeeld: `apps/api/src/doorlooptijd/` weet niets van een domein.
+- Inkomen heeft twee stappen die de andere niet hebben. In "Stukken aanleveren" wacht de aanvraag op de inwoner en staat de termijn stil. In "Betalen" is het besluit al bekend.
+- Negatief: voor een aanvraag met een aangeboden besluit leest het systeem het hele verloop van dat besluit. In de volumeproef, met 600 open aanvragen, bleef dat bij Jeugd ruim
+  onder de grens. Voor Inkomen heeft die proef nog geen gegevens.

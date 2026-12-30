@@ -39,6 +39,7 @@ import { BijstandsbesluitVoorbereiden } from './application/bijstandsbesluit-voo
 import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
 import { Inkomensberichten } from './application/inkomensberichten.js';
 import { Inkomensraadplegingen } from './application/inkomensraadplegingen.js';
+import { InkomensstappenBekijken } from './application/inkomensstappen-bekijken.js';
 import { InkomenswerkVerdelen } from './application/inkomenswerk-verdelen.js';
 
 /** De verbindingen als inkomen_<gemeente> (migratie 0086); alleen voor de code van Inkomen (ADR-0050, optie 1B). */
@@ -110,6 +111,11 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
       provide: InkomenswerkOpslag,
       useFactory: (databases: GemeenteDatabases) => new InkomenswerkOpslag(databases),
       inject: [INKOMEN_DATABASES],
+    },
+    {
+      provide: InkomensstappenBekijken,
+      useFactory: (opslag: InkomenswerkOpslag) => new InkomensstappenBekijken(opslag, () => nuAlsTijdstip()),
+      inject: [InkomenswerkOpslag],
     },
     {
       provide: InkomenswerkVerdelen,

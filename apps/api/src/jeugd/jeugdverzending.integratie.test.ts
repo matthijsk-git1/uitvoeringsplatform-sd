@@ -44,6 +44,7 @@ import { JeugdaanvraagIntrekken } from './application/jeugdaanvraag-intrekken.js
 import { Jeugdbesluiten } from './application/jeugdbesluiten.js';
 import type { Jeugdmedewerker } from './application/jeugdmedewerker.js';
 import { Jeugdverzender } from './application/jeugdverzender.js';
+import { JeugdstappenBekijken } from './application/jeugdstappen-bekijken.js';
 import { JeugdwerkVerdelen } from './application/jeugdwerk-verdelen.js';
 import { JeugdzakenBehandelen } from './application/jeugdzaken-behandelen.js';
 import { ToewijzingOpnieuwVersturen, ToewijzingZelfAfronden } from './application/toewijzing-volgen.js';
@@ -740,6 +741,36 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     expect((await zaken.inzien(JASMIJN, aanvraag)).taken).toEqual([]);
     const over = (await auditOver(aanvraag)).filter((regel) => regel.includes('terugsturen'));
     expect(over).toEqual([`${JAMILA.id}: terugsturen (jeugdbesluit nemen)`]);
+  });
+
+  it('waar de aanvraag ligt (R-084): elke stap telt vanaf de dag waarop hij begon, tot de aanbieder antwoordt', async () => {
+    const JOOST: Jeugdmedewerker = { id: `u-joost-${run}`, gemeente: VLIETDORP, rollen: ['jeugdteamleider'] };
+    const ligt = async (dag: string) => {
+      const bekijken = new JeugdstappenBekijken(new JeugdwerkOpslag(databases), () => `${dag}T10:00:00.000Z`);
+      const { teams } = await bekijken.overzicht(JOOST);
+      return teams[0]?.stappen.filter((s) => s.aantal > 0).map((s) => [s.stap, s.langstWachtend]);
+    };
+    expect(await ligt('2027-03-16')).toEqual([['voorbereiden', 1]]);
+    await voorbereiden.slaOp(JASMIJN, aanvraag, 0, {
+      aanbieder: 'aanbieder-vlietdorp',
+      motivering: 'Synthetisch',
+      ingangsdatum: '2027-04-01',
+      einddatum: '2027-09-30',
+      omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+    });
+    nu = '2027-03-17T10:00:00.000Z';
+    await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
+    expect(await ligt('2027-03-18')).toEqual([['vaststellen', 1]]);
+    nu = '2027-03-19T10:00:00.000Z';
+    await besluiten.stuurTerug(JAMILA, aanvraag, { versie: 1, beoordelingsversie: 1 }, 'Synthetische reden');
+    expect(await ligt('2027-03-21')).toEqual([['voorbereiden', 2]]);
+    nu = '2027-03-22T10:00:00.000Z';
+    await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
+    await besluiten.stelVast(JAMILA, aanvraag, { versie: 2, beoordelingsversie: 1 });
+    // Bekendgemaakt in het portaal; nu is de aanbieder aan zet.
+    expect(await ligt('2027-03-25')).toEqual([['antwoord', 3]]);
+    await ronde('2027-03-25T10:01:00.000Z');
+    expect(await ligt('2027-03-26')).toEqual([]);
   });
 
   it('intrekken en vaststellen tegelijk (R-049): er is een besluit of een intrekking, nooit allebei', async () => {

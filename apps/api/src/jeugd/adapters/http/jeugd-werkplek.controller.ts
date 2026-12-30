@@ -23,6 +23,12 @@ import {
   JeugdaanvraagIntrekken,
   type Jeugdintrekkingsbrief,
 } from '../../application/jeugdaanvraag-intrekken.js';
+import {
+  type Jeugdstappen,
+  JeugdstappenBekijken,
+  type JeugdzakenInStap,
+} from '../../application/jeugdstappen-bekijken.js';
+import { JEUGDSTAPPEN } from '../../domain/stap.js';
 import { WoonplaatsVastleggen } from '../../application/woonplaats-vastleggen.js';
 import type { Jeugdstand } from '../../domain/toewijzen.js';
 import { lees, leesId, metHttpFout } from './werkplek-verzoek.js';
@@ -71,6 +77,7 @@ export class JeugdWerkplekController {
   constructor(
     @Inject(JeugdzakenBehandelen) private readonly zaken: JeugdzakenBehandelen,
     @Inject(JeugdwerkVerdelen) private readonly werk: JeugdwerkVerdelen,
+    @Inject(JeugdstappenBekijken) private readonly stappen: JeugdstappenBekijken,
     @Inject(GezagBehandelen) private readonly gezag: GezagBehandelen,
     @Inject(Beoordelen) private readonly beoordelen: Beoordelen,
     @Inject(WoonplaatsVastleggen) private readonly woonplaats: WoonplaatsVastleggen,
@@ -88,6 +95,26 @@ export class JeugdWerkplekController {
   @Rollen('jeugdteamleider')
   teams(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<JeugdteamMetWerk[]> {
     return metHttpFout(() => this.werk.teams(gebruiker));
+  }
+
+  /** Waar het werk ligt (R-084, ADR-0053): per eigen team en per stap het aantal aanvragen en de langst wachtende; één auditregel per team. */
+  @Get('teams/stappen')
+  @Rollen('jeugdteamleider')
+  stappenPerTeam(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Jeugdstappen> {
+    return metHttpFout(() => this.stappen.overzicht(gebruiker));
+  }
+
+  /** De aanvragen in één stap, met een auditregel per aanvraag. Geen teamleider van dit team: 404 met een auditregel op het team. */
+  @Get('teams/:team/stappen/:stap')
+  @Rollen('jeugdteamleider')
+  zakenInStap(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('team') team: unknown,
+    @Param('stap') stap: unknown,
+  ): Promise<JeugdzakenInStap> {
+    const teamId = leesId(team);
+    const gekozen = lees(z.enum(JEUGDSTAPPEN), stap);
+    return metHttpFout(() => this.stappen.zaken(gebruiker, teamId, gekozen));
   }
 
   /** De eigen teams met de consulenten op naam, zonder de aanvragen: voor werk overdragen. */

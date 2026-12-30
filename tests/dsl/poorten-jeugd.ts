@@ -43,6 +43,8 @@ export interface JeugddossierVoorDeConsulent {
 
 /** Wat een medewerker met Jeugd doet, en wat hij van het andere domein te zien krijgt. */
 export abstract class WerkMetJeugd extends Ability {
+  /** Als teamleider: wat er bij deze aanvraag staat in deze stap van het team, als tekst; null als ze er niet in ligt, `geweigerd` zonder de rol. */
+  abstract inDeStap(aanvraag: string, stap: string): Promise<string | null>;
   abstract pakOp(aanvraag: string): Promise<void>;
   /** Alles wat er op dit nummer terugkomt, als tekst: zo is het antwoord te vergelijken met dat op een ander nummer. */
   abstract antwoordOpAanvraag(aanvraag: string): Promise<string>;

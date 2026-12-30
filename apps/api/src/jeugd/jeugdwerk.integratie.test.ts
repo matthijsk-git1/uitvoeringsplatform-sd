@@ -20,6 +20,7 @@ import { JeugdtoewijzingVeranderd, JeugdwerkVerdelen } from './application/jeugd
 import { JeugddocumentenBehandelen } from './application/jeugddocumenten-consulent.js';
 import { JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './application/jeugdmedewerker.js';
 import type { Jeugdwerkopslag } from './application/jeugdwerkopslag.js';
+import { JeugdstappenBekijken } from './application/jeugdstappen-bekijken.js';
 import { JeugdzakenBehandelen } from './application/jeugdzaken-behandelen.js';
 
 // Behandelen en verdelen bij Jeugd op een echte database (R-041 in docs/context/jeugd/regels.md; migratie 0046), met de
@@ -283,6 +284,34 @@ describe('behandelen en verdelen op een echte database', () => {
     expect((await auditOver()).filter(([, h]) => h?.startsWith('aan ander team'))).toEqual([
       [JOOST.id, 'aan ander team overdragen'],
     ]);
+  });
+
+  it('waar de aanvraag ligt (R-084): een ander team zonder consulent telt vanaf het verplaatsen, verder verplaatsen niet', async () => {
+    const ligt = async (op: string) => {
+      const bekijken = new JeugdstappenBekijken(new JeugdwerkOpslag(databases), () => op);
+      return (await bekijken.overzicht(JOOST)).teams.flatMap((t) =>
+        t.stappen.filter((s) => s.aantal > 0).map((s) => [t.id, s.stap, s.aantal, s.langstWachtend]),
+      );
+    };
+    const oost = `jeugd-oost-${run}`;
+    await beheer.insertInto('team').values({ id: oost, naam: 'Jeugd Oost', domein: 'jeugd' }).execute();
+    await beheer.insertInto('teamlid').values({ team: oost, medewerker: JOOST.id, rol: 'jeugdteamleider' }).execute();
+    // Ontvangen op 8 februari.
+    expect(await ligt('2027-02-20T10:00:00.000Z')).toEqual([[team, 'toewijzen', 1, 12]]);
+    const opslag = new JeugdwerkOpslag(databases);
+    const op = (tijdstip: string) => new JeugdwerkVerdelen(opslag, () => tijdstip);
+    await op('2027-02-22T10:00:00.000Z').wijsToe(JOOST, aanvraag, { van: null, naar: JASMIJN.id });
+    await op('2027-02-24T10:00:00.000Z').wijsToe(JOOST, aanvraag, {
+      van: JASMIJN.id,
+      naar: JELLE.id,
+      reden: 'afwezig',
+    });
+    expect(await ligt('2027-02-26T10:00:00.000Z')).toEqual([[team, 'voorbereiden', 1, 4]]);
+    const verplaats = { reden: 'anders', toelichting: 'Synthetische toelichting' } as const;
+    await op('2027-03-01T10:00:00.000Z').naarAnderTeam(JOOST, aanvraag, { van: JELLE.id, naar: oost, ...verplaats });
+    expect(await ligt('2027-03-03T10:00:00.000Z')).toEqual([[oost, 'toewijzen', 1, 2]]);
+    await op('2027-03-04T10:00:00.000Z').naarAnderTeam(JOOST, aanvraag, { van: null, naar: team, ...verplaats });
+    expect(await ligt('2027-03-06T10:00:00.000Z')).toEqual([[team, 'toewijzen', 1, 5]]);
   });
 
   it('het werk van een consulent in één keer overdragen: wat intussen dichtging, gaat niet mee (AUD-069)', async () => {

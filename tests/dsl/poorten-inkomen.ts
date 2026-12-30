@@ -60,6 +60,8 @@ export interface GevraagdeStukken {
 
 /** Wat een teamleider, een consulent en een besluitvormer van Inkomen in de werkplek doen. */
 export abstract class BehandelBijstand extends Ability {
+  /** Als teamleider: wat er bij deze aanvraag staat in deze stap van het team, als tekst; null als ze er niet in ligt, `geweigerd` zonder de rol. */
+  abstract inDeStap(aanvraag: string, stap: string): Promise<string | null>;
   /** De aanvraag ligt nog bij niemand. */
   abstract geefAan(aanvraag: string, consulent: string): Promise<void>;
   abstract pakOp(aanvraag: string): Promise<void>;

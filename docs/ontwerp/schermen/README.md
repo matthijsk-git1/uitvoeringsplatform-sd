@@ -1124,6 +1124,16 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teamwerkvoorraad Jeugd, De lijst is niet op te halen](werkplek/jeugd-team--niet-opgehaald.png)
 
+### Teamwerkvoorraad Jeugd, waar ligt het werk
+
+#### Per stap wie aan zet is, hoeveel aanvragen er liggen en hoelang de langst wachtende
+
+![Teamwerkvoorraad Jeugd, waar ligt het werk, Per stap wie aan zet is, hoeveel aanvragen er liggen en hoelang de langst wachtende](werkplek/jeugd-waar-ligt-het-werk--vol.png)
+
+#### Twee aanvragen waarvan het besluit wordt voorbereid; van de tweede is de einddatum niet te berekenen
+
+![Teamwerkvoorraad Jeugd, waar ligt het werk, Twee aanvragen waarvan het besluit wordt voorbereid; van de tweede is de einddatum niet te berekenen](werkplek/jeugd-waar-ligt-het-werk--zaken-in-een-stap.png)
+
 ### Jeugd: werk overdragen
 
 #### Van Jasmijn naar Jelle, met de reden Afwezig, en wat er daarna met de aanvragen gebeurt
@@ -1459,6 +1469,16 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Van geen team van Inkomen teamleider
 
 ![Teamwerkvoorraad bijzondere bijstand, Van geen team van Inkomen teamleider](werkplek/bijstand-team--geen-team.png)
+
+### Teamwerkvoorraad bijzondere bijstand, waar ligt het werk
+
+#### Per stap wie aan zet is, hoeveel aanvragen er liggen en hoelang de langst wachtende
+
+![Teamwerkvoorraad bijzondere bijstand, waar ligt het werk, Per stap wie aan zet is, hoeveel aanvragen er liggen en hoelang de langst wachtende](werkplek/bijstand-waar-ligt-het-werk--vol.png)
+
+#### De inwoner levert nog stukken aan: de termijn staat stil en de laatste dag is nog niet bekend
+
+![Teamwerkvoorraad bijzondere bijstand, waar ligt het werk, De inwoner levert nog stukken aan: de termijn staat stil en de laatste dag is nog niet bekend](werkplek/bijstand-waar-ligt-het-werk--wacht-op-stukken.png)
 
 ### Aansluiting bijzondere bijstand
 

@@ -11,6 +11,7 @@ import { standVanJeugdwerk, termijnstandVanJeugd } from './opmaak';
 // Het werk van de eigen Jeugdteams (R-041 van jeugd), `GET /api/jeugd/teams`: geen kind, ouder, voorziening of hulpvraag.
 
 const JEUGD: Teamdomein<Jeugdteam['aanvragen'][number]> = {
+  domein: 'Jeugd',
   titel: 'Teamwerkvoorraad Jeugd',
   geenTeam: 'Je bent van geen enkel Jeugdteam teamleider.',
   wachtOp: JEUGD_WACHT_OP,

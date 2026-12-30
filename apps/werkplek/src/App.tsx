@@ -138,7 +138,7 @@ const SCHERMEN: readonly Scherm[] = [
     '/team/waar-ligt-het-werk',
     'teamleider',
     DOELEN.stappen,
-    ({ peildatum }) => <StappenScherm peildatum={peildatum} />,
+    ({ peildatum }) => <StappenScherm domein="Wmo" peildatum={peildatum} />,
     '/team',
   ),
   scherm(
@@ -146,7 +146,7 @@ const SCHERMEN: readonly Scherm[] = [
     'teamleider',
     DOELEN.zakenInStap,
     ({ parameters, peildatum }) => (
-      <ZakenInStapScherm team={parameters.team} stap={parameters.stap} peildatum={peildatum} />
+      <ZakenInStapScherm domein="Wmo" team={parameters.team} stap={parameters.stap} peildatum={peildatum} />
     ),
     '/team',
   ),
@@ -199,6 +199,20 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/jeugd', 'jeugdconsulent', DOELEN.jeugdwerkvoorraad, () => <JeugdwerkvoorraadScherm />),
   scherm('/', 'jeugdteamleider', DOELEN.jeugdteam, () => <JeugdteamScherm />, '/jeugd/team'),
   scherm('/jeugd/team', 'jeugdteamleider', DOELEN.jeugdteam, () => <JeugdteamScherm />),
+  scherm(
+    '/jeugd/team/waar-ligt-het-werk',
+    'jeugdteamleider',
+    DOELEN.jeugdstappen,
+    () => <StappenScherm domein="Jeugd" />,
+    '/jeugd/team',
+  ),
+  scherm(
+    '/jeugd/team/waar-ligt-het-werk/:team/:stap',
+    'jeugdteamleider',
+    DOELEN.jeugdzakenInStap,
+    ({ parameters }) => <ZakenInStapScherm domein="Jeugd" team={parameters.team} stap={parameters.stap} />,
+    '/jeugd/team',
+  ),
   scherm('/jeugd/team/overdragen', 'jeugdteamleider', DOELEN.jeugdOverdragen, ({ peildatum }) => (
     <OverdragenScherm domein="Jeugd" peildatum={peildatum} />
   )),
@@ -226,6 +240,22 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/bijstand', 'inkomensconsulent', DOELEN.bijstandswerkvoorraad, () => <BijstandswerkvoorraadScherm />),
   scherm('/', 'inkomensteamleider', DOELEN.bijstandteam, () => <BijstandteamScherm />, '/bijstand/team'),
   scherm('/bijstand/team', 'inkomensteamleider', DOELEN.bijstandteam, () => <BijstandteamScherm />),
+  scherm(
+    '/bijstand/team/waar-ligt-het-werk',
+    'inkomensteamleider',
+    DOELEN.bijstandsstappen,
+    () => <StappenScherm domein="Bijzondere bijstand" />,
+    '/bijstand/team',
+  ),
+  scherm(
+    '/bijstand/team/waar-ligt-het-werk/:team/:stap',
+    'inkomensteamleider',
+    DOELEN.bijstandszakenInStap,
+    ({ parameters }) => (
+      <ZakenInStapScherm domein="Bijzondere bijstand" team={parameters.team} stap={parameters.stap} />
+    ),
+    '/bijstand/team',
+  ),
   scherm('/bijstand/vernietigingslijst', 'inkomensteamleider', DOELEN.bijstandsvernietigingslijst, () => (
     <BijstandvernietigingslijstScherm />
   )),

@@ -7,6 +7,7 @@ import { termijnstandVanBijstand } from './opmaak-bijstand';
 // aanvraag buiten de route valt. Naar een ander team kan nog niet.
 
 const BIJSTAND: Teamdomein<Inkomensteam['aanvragen'][number]> = {
+  domein: 'Bijzondere bijstand',
   titel: 'Teamwerkvoorraad bijzondere bijstand',
   geenTeam: 'Je bent van geen enkel team van Inkomen teamleider.',
   wachtOp: BIJSTAND_WACHT_OP,

@@ -4,22 +4,40 @@ import { haal } from '../sessie';
 import { json } from './basis';
 import { WACHT_OP, werkvoorraadregelSchema } from './werkvoorraad';
 
-// Waar ligt het werk (R-083, ADR-0053): per team en per stap hoeveel zaken er liggen, en de zaken in één stap. Er staat nooit een medewerker bij.
+// Waar ligt het werk (R-083 van wmo-melding, R-084 van jeugd, R-085 van inkomen; ADR-0053), in elk domein in dezelfde vorm: per team en per stap hoeveel zaken er liggen, en de zaken in één stap. Er staat nooit een medewerker bij.
 
-/** `STAPPEN` in apps/api/src/wmo-melding/domain/stap.ts, op volgorde van het werk. */
-export const STAPPEN = [
-  'toewijzen',
-  'onderzoek',
-  'aanvraag',
-  'taak',
-  'voorbereiden',
-  'toetsen',
-  'vaststellen',
-  'versturen',
-  'antwoord',
-] as const;
-const stapSchema = z.enum(STAPPEN);
-export type Stap = (typeof STAPPEN)[number];
+/** Per domein de routes en de stappen, op volgorde van het werk: `domain/stap.ts` van wmo-melding, jeugd en inkomen in apps/api/src. */
+const DOMEINEN = {
+  Wmo: {
+    overzicht: '/api/teamwerkvoorraad/stappen',
+    teams: '/api/teams',
+    stappen: [
+      'toewijzen',
+      'onderzoek',
+      'aanvraag',
+      'taak',
+      'voorbereiden',
+      'toetsen',
+      'vaststellen',
+      'versturen',
+      'antwoord',
+    ],
+  },
+  Jeugd: {
+    overzicht: '/api/jeugd/teams/stappen',
+    teams: '/api/jeugd/teams',
+    stappen: ['toewijzen', 'taak', 'voorbereiden', 'vaststellen', 'versturen', 'antwoord'],
+  },
+  'Bijzondere bijstand': {
+    overzicht: '/api/inkomen/teams/stappen',
+    teams: '/api/inkomen/teams',
+    stappen: ['toewijzen', 'taak', 'voorbereiden', 'stukken', 'vaststellen', 'versturen', 'betalen'],
+  },
+} as const;
+export type Stapdomein = keyof typeof DOMEINEN;
+export type Stap = (typeof DOMEINEN)[Stapdomein]['stappen'][number];
+
+const stapSchema = z.enum([...DOMEINEN.Wmo.stappen, 'stukken', 'betalen']);
 
 // `strictObject`: komt er in de API een veld bij, zoals een naam, dan weigert het scherm het antwoord.
 export const stappenSchema = z.strictObject({
@@ -31,7 +49,7 @@ export const stappenSchema = z.strictObject({
       stappen: z.array(
         z.strictObject({
           stap: stapSchema,
-          wachtOp: z.enum([...WACHT_OP, 'aanbieder']),
+          wachtOp: z.enum([...WACHT_OP, 'aanbieder', 'uitkeringsadministrateur']),
           aantal: z.number().int(),
           /** In dagen; null als er niets ligt. */
           langstWachtend: z.number().int().nullable(),
@@ -52,7 +70,7 @@ export const zakenInStapSchema = z.strictObject({
     z.strictObject({
       zaaknummer: z.string(),
       dagen: z.number().int(),
-      /** Null bij een afgeronde zaak: dan loopt er geen termijn meer. */
+      /** Null als er geen termijn meer loopt: bij een afgeronde melding, of na het besluit op een aanvraag. */
       termijn: termijn.nullable(),
       einddatum,
       termijnstatus,
@@ -63,19 +81,21 @@ export const zakenInStapSchema = z.strictObject({
 export type ZakenInStap = z.infer<typeof zakenInStapSchema>;
 
 /** Een auditregel per eigen team. */
-export async function haalStappen(peildatum?: string): Promise<Stappenoverzicht> {
-  return json(await haal(metPeildatum('/api/teamwerkvoorraad/stappen', peildatum)), stappenSchema);
+export async function haalStappen(domein: Stapdomein, peildatum?: string): Promise<Stappenoverzicht> {
+  return json(await haal(metPeildatum(DOMEINEN[domein].overzicht, peildatum)), stappenSchema);
 }
 
 /** Een auditregel per zaak. Undefined bij een onbekende stap, of als je geen teamleider (meer) van dit team bent (404). */
 export async function haalZakenInStap(
+  domein: Stapdomein,
   team: string,
   stap: string,
   peildatum?: string,
 ): Promise<ZakenInStap | undefined> {
-  const gekozen = stapSchema.safeParse(stap);
-  if (!gekozen.success) return undefined;
-  const pad = `/api/teams/${encodeURIComponent(team)}/stappen/${gekozen.data}`;
+  const { teams, stappen } = DOMEINEN[domein];
+  const gekozen = stappen.find((s) => s === stap);
+  if (gekozen === undefined) return undefined;
+  const pad = `${teams}/${encodeURIComponent(team)}/stappen/${gekozen}`;
   const antwoord = await haal(metPeildatum(pad, peildatum));
   return antwoord.status === 404 ? undefined : json(antwoord, zakenInStapSchema);
 }

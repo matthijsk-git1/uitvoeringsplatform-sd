@@ -85,22 +85,23 @@ export function regelVan(
   };
 }
 
-/** Hoe het met het besluit en de betaling staat. Wie nog niets oppakte, bereidde ook niets voor; en pas na de bekendmaking is er een betaling. */
-export async function voortgangVan(
+/** Waar de voortgang uit volgt. Wie nog niets oppakte, bereidde ook niets voor; en pas na de bekendmaking is er een betaling. */
+export async function leesVoortgang(
   opslag: Inkomenswerkopslag,
   aanvraag: AanvraagMetToewijzing,
   aanvulling: Aanvulling | undefined,
   gemeente: GemeenteId,
   vandaag: Kalenderdatum,
-): Promise<Voortgang> {
+) {
   const stand = standVan(aanvraag.toewijzing);
   const besluit = stand === 'in behandeling' ? (await leesBesluit(opslag, aanvraag, vandaag)).stand : 'geen concept';
   const opdracht = besluit === 'bekendgemaakt' ? await opslag.laatsteBetaalopdracht(aanvraag.id) : undefined;
-  const { taken, reeks } = await leesVervolg(opslag, aanvraag.id, vandaag);
+  const { taken, stukken, reeks } = await leesVervolg(opslag, aanvraag.id, vandaag);
   const nogTeVersturen = reeks.some((b) => b.volgnummer > EERSTE_BESLUIT && b.bekendmaking === undefined);
   const rekeningnummerNodig = rekeningVervolg(opdracht) === 'vervangen';
   const terugvorderen = taken.some((t) => t.soort === 'terugvordering beoordelen');
   const laterBesluit = terugvorderen ? (await leesVervolgbesluit(opslag, aanvraag, gemeente, vandaag)).stand : null;
+  const betaling = opdracht === undefined ? null : betaalstandVan(opdracht);
   const voortgang = {
     besluit,
     rekeningnummerNodig,
@@ -111,9 +112,21 @@ export async function voortgangVan(
       besluit,
       taakOpen: rekeningnummerNodig || nogTeVersturen || taken.some((t) => t.soort !== 'terugvordering beoordelen'),
       laterBesluit,
-      betaling: opdracht === undefined ? null : betaalstandVan(opdracht),
+      betaling,
     }),
   };
+  return { voortgang, taken, stukken, reeks, laterBesluit, betaling };
+}
+
+/** Hoe het met het besluit en de betaling staat. */
+export async function voortgangVan(
+  opslag: Inkomenswerkopslag,
+  aanvraag: AanvraagMetToewijzing,
+  aanvulling: Aanvulling | undefined,
+  gemeente: GemeenteId,
+  vandaag: Kalenderdatum,
+): Promise<Voortgang> {
+  const { voortgang } = await leesVoortgang(opslag, aanvraag, aanvulling, gemeente, vandaag);
   if (aanvraag.geslotenOp !== null || !isKlaar(voortgang)) return { ...voortgang, sluitenNodig: false };
   const { sluitenVanaf } = await leesDossierstand(opslag, aanvraag.id, vandaag);
   return { ...voortgang, sluitenNodig: sluitenVanaf !== null && sluitenVanaf <= vandaag };

@@ -51,6 +51,7 @@ import { GEEN_KEUZES } from './domain/inkomensbesluit.js';
 import { geldendFeit } from './domain/inkomensfeit.js';
 import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import { VervolgbesluitVoorbereiden } from './application/vervolgbesluit-voorbereiden.js';
+import { InkomensstappenBekijken } from './application/inkomensstappen-bekijken.js';
 import { InkomenswerkVerdelen, ToewijzingVeranderd } from './application/inkomenswerk-verdelen.js';
 import { aantalAangeboden } from '../testhulp/ondertekening.testhulp.js';
 
@@ -149,6 +150,12 @@ afterEach(async () => {
 
 const geefAan = (naar: Inkomensmedewerker, van: Inkomensmedewerker | null = null) =>
   werk.wijsToe(TESSA, aanvraag, { van: van?.id ?? null, naar: naar.id, ...(van && { reden: 'afwezig' }) });
+/** In welke stap de aanvraag op die dag ligt (R-085) en hoeveel dagen al. */
+const ligt = async (dag: string) => {
+  const bekijken = new InkomensstappenBekijken(new InkomenswerkOpslag(databases), () => `${dag}T10:00:00.000Z`);
+  const eigen = (await bekijken.overzicht(TESSA)).teams.find((t) => t.id === team);
+  return eigen?.stappen.filter((s) => s.aantal > 0).map((s) => [s.stap, s.langstWachtend]);
+};
 const toewijzingen = () =>
   beheer
     .selectFrom('inkomenstoewijzing')
@@ -355,6 +362,21 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
       'opvragen geweigerd',
       'opvragen geweigerd',
     ]);
+  });
+
+  it('waar de aanvraag ligt (R-085): toewijzen vanaf ontvangst, stukken vanaf de vraag, en daarna telt het voorbereiden opnieuw', async () => {
+    expect(await ligt('2027-02-20')).toEqual([['toewijzen', 12]]);
+    await geefAan(IVO);
+    await zaken.pakOp(IVO, aanvraag);
+    expect(await ligt('2027-02-24')).toEqual([['voorbereiden', 2]]);
+    nu = '2027-02-25T10:00:00.000Z';
+    const uiterlijk = kalenderdatum('2027-03-08');
+    await aanvullen.vraag(IVO, aanvraag, { stukken: ['bewijs van inkomen'], uiterlijk });
+    expect(await ligt('2027-02-28')).toEqual([['stukken', 3]]);
+    nu = '2027-03-02T10:00:00.000Z';
+    const ontvangenOp = kalenderdatum('2027-03-01');
+    await aanvullen.legOntvangstVast(IVO, aanvraag, { soort: 'bewijs van inkomen', ontvangenOp });
+    expect(await ligt('2027-03-05')).toEqual([['voorbereiden', 4]]);
   });
 
   it('twee schermen tegelijk: één versie, en het andere hoort dat er iets veranderde', async () => {
@@ -904,6 +926,37 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         return kenmerk;
       }
 
+      it('waar de aanvraag ligt (R-085): vaststellen, versturen en betalen, tot het geld er is; komt het terug, dan bij de consulent', async () => {
+        await biedAan();
+        expect(await ligt('2027-02-23')).toEqual([['vaststellen', 1]]);
+        nu = '2027-02-24T10:00:00.000Z';
+        await besluiten.stelVast(INES, aanvraag, { volgnummer: 1, versie: 1 });
+        expect(await ligt('2027-02-27')).toEqual([['versturen', 3]]);
+        nu = '2027-03-01T10:00:00.000Z';
+        const versturen = new BijstandsbesluitVersturen(new InkomenswerkOpslag(databases), () => nu, randomUUID);
+        await versturen.legVerzendingVast(IVO, aanvraag, '2027-03-01');
+        expect(await ligt('2027-03-05')).toEqual([['betalen', 4]]);
+        const { kenmerk } = await beheer
+          .selectFrom('betaalopdracht')
+          .select('kenmerk')
+          .where('aanvraag', '=', aanvraag)
+          .executeTakeFirstOrThrow();
+        await beheer
+          .insertInto('betaalvrijgave')
+          .values({ kenmerk, rekening: 1, actor: 'u-udo', rol: 'uitkeringsadministrateur', tijdstip: nu })
+          .execute();
+        await beheer.insertInto('betaalpoging').values({ kenmerk, nummer: 1, rekening: 1, tijdstip: nu }).execute();
+        const antwoord = (volgnummer: number, soort: string, ontvangen_op: string) =>
+          beheer
+            .insertInto('betaalantwoord')
+            .values({ kenmerk, volgnummer, poging: null, soort, reden: null, ontvangen_op })
+            .execute();
+        await antwoord(1, 'uitgevoerd', '2027-03-06T10:00:00.000Z');
+        expect(await ligt('2027-03-07')).toEqual([]);
+        await antwoord(2, 'teruggeboekt', '2027-03-08T10:00:00.000Z');
+        expect(await ligt('2027-03-10')).toEqual([['taak', 2]]);
+      });
+
       it('V-I8, V-I18: het tweede besluit komt naast het eerste; twee keer tegelijk vaststellen is één keer', async () => {
         const kenmerk = await kenToeEnBetaal();
         const eerste = await voorbereiden.inzien(IVO, aanvraag);
@@ -1272,6 +1325,7 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         teruggestuurd: { reden: 'Synthetische reden', op: NU },
       });
       expect((await besluiten.lijst(INES)).map((b) => b.id)).not.toContain(aanvraag);
+      expect(await ligt('2027-02-25')).toEqual([['voorbereiden', 3]]);
       expect(await auditVanHetBesluit()).toEqual(['terugsturen IA/1']);
     });
   });

@@ -33,6 +33,22 @@ export interface AanvraagMetToewijzing extends Inkomensaanvraag {
   readonly geslotenOp: string | null;
 }
 
+/** Wanneer er iets met een aanvraag gebeurde waaruit volgt in welke stap ze ligt (R-085); ISO-tijdstippen, of null als het niet gebeurde. */
+export interface Stapmomenten {
+  readonly eersteConsulent: string | null;
+  /** De laatste keer dat het besluit op de aanvraag is aangeboden, ook als die aanbieding niet meer geldt. */
+  readonly aangeboden: string | null;
+  readonly teruggestuurd: string | null;
+  readonly vastgesteld: string | null;
+  /** Hetzelfde voor een later besluit (ADR-0047). */
+  readonly laterAangeboden: string | null;
+  readonly laterTeruggestuurd: string | null;
+  /** Wanneer het financiële systeem de laatste keer weigerde of een betaling terugkwam (R-069). */
+  readonly nietBetaald: string | null;
+  /** Wanneer er een vervangende opdracht kwam. */
+  readonly vervangendeOpdracht: string | null;
+}
+
 export interface NieuweToewijzing {
   readonly aanvraag: string;
   readonly nummer: number;
@@ -276,6 +292,8 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag, V
   aanvragenMetAanbieding(): Promise<readonly AanvraagMetToewijzing[]>;
   /** Welke van deze aanvragen een besluit hebben dat ooit is aangeboden, vastgesteld of niet. */
   ooitAangeboden(aanvragen: readonly string[]): Promise<ReadonlySet<string>>;
+  /** De momenten van deze aanvragen (R-085); in één keer voor een hele lijst. Elke aanvraag die bestaat, staat erin. */
+  stapmomenten(aanvragen: readonly string[]): Promise<ReadonlyMap<string, Stapmomenten>>;
   /** Het laatste feit waar het eerste besluit op rust, of undefined als er nog geen besluit is. Alles daarna is van na het besluit (R-070). */
   feitBijBesluit(aanvraag: string): Promise<number | undefined>;
   /** Per feit wat de consulent ermee deed (R-070). */

@@ -18,8 +18,53 @@ import type { Auditspoor } from '../../../raadplegingen/domain/raadpleging.js';
 // - `correctieverzoek`: het verzoek van de persoon, en via het verslag de melding;
 // - `bericht` en `contactmoment`: de persoon staat erbij; bij een bericht ook de melding en de rol van de persoon daarin
 //   (berichten gaan nu alleen naar de cliënt; de rol komt toch uit de betrokkenheid, zoals bij de andere soorten).
-// Regels op `team`, `inlog` en `database` gaan niet over één persoon en komen hier niet. Alleen de database van de eigen
-// gemeente; de persoon is een parameter, nooit samengevoegde tekst. Wat getoond wordt, beslist de domeinlaag.
+// Alleen de database van de eigen gemeente; de persoon is een parameter, nooit samengevoegde tekst. Wat getoond wordt, beslist
+// de domeinlaag. Een nieuw objecttype komt in IN_DE_LIJST, met een tak in de query, of in NIET_IN_DE_LIJST, met de reden.
+
+export const IN_DE_LIJST = [
+  'persoon',
+  'kennisgeving',
+  'melding',
+  'verslag',
+  'document',
+  'taak',
+  'aanvraag',
+  'beschikking',
+  'toewijzing',
+  'uitgaand bericht',
+  'correctieverzoek',
+  'bericht',
+  'contactmoment',
+] as const;
+
+const INRICHTING = 'inrichting van de gemeente, geen inwoner';
+
+/** Wat hier bewust niet komt, en waarom. Een test eist dat elk objecttype buiten Jeugd en Inkomen in één van de twee staat. */
+export const NIET_IN_DE_LIJST = {
+  raadplegingen: 'de inwoner bekeek deze lijst; wat hij zelf deed, staat er nooit in (WZ5 A)',
+  inlog: 'een inlog zonder persoon in deze gemeente: alleen wat die inwoner zelf deed (WZ5 A)',
+  database: 'een back-up of herstel van de hele gemeente, niet over één persoon',
+  team: 'een team van medewerkers, geen inwoner',
+  teamlid: 'een medewerker in een team, geen inwoner',
+  medewerker: 'een medewerker, geen inwoner',
+  beheerdernaam: 'de naam van wie beheert of goedkeurt, geen inwoner',
+  gemeente_instelling: INRICHTING,
+  ondertekening: INRICHTING,
+  aanbod: INRICHTING,
+  voorziening: INRICHTING,
+  aanbieder: INRICHTING,
+  voorziening_product: INRICHTING,
+  bewaarcategorie: INRICHTING,
+  verdeelregel: INRICHTING,
+  signaalgrens: INRICHTING,
+  controle: INRICHTING,
+  voorstel: INRICHTING,
+  parameter: INRICHTING,
+  wijktabel: INRICHTING,
+  wijkteam: INRICHTING,
+  verdeelregel_wijk: INRICHTING,
+  inrichting: INRICHTING,
+} as const;
 
 interface Rij {
   tijdstip: Date | string;

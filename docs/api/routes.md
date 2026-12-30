@@ -28,6 +28,10 @@ wijst een zaak aan met het ID, en er is geen route die op nummer zoekt.
 - `GET /ik`: voor elke rol uit de realms: elke medewerker, ook met alleen `toetser` of `besluitvormer` (ADR-0037) of een rol van
   Jeugd of Inkomen, een inwoner, zonder BSN (ADR-0026), de beheerder (ADR-0035) en de goedkeurder (ADR-0052). De eerste keer dat een
   medewerker hier komt, legt de API vast dat er met het account is ingelogd (AUD-018)
+- `GET /gebruik`: elke medewerkersrol; of de gemeente telt welke schermen gebruikt worden, voor een rol van deze gebruiker met minstens vijf medewerkers:
+  `{ tellen }` (R-087, ADR-0054). Geen auditregel
+- `POST /gebruik`: elke medewerkersrol; telt één gebeurtenis (`geopend` met `scherm`; `begonnen` of `opgeslagen` met `formulier`; `gestopt` of `tegengehouden` ook met
+  `bij`). 400 bij elk ander veld, anders altijd 204, ook als het tellen uit staat of de naam niet op de lijst staat. Geen auditregel, en niets over de gebruiker in de opslag
 
 ## Wmo: meldingen en verslag
 

@@ -42,6 +42,7 @@ import { datum, datumOfOnbekend, pogingZonderUitkomst, tijdstip } from './opmaak
 import { Uitkomstplek } from './Uitkomstplek';
 import './verslag.css';
 import { TOEWIJZINGFOUTEN } from './toewijzingfouten';
+import { telt } from './gebruik';
 
 // Besluit voorbereiden (W6; R-025 en R-028, ADR-0037): de consulent van de melding registreert een aanvraag die niet
 // via het portaal kwam, vult de conceptbeschikking in en biedt haar aan. Eén verzoek bij het openen
@@ -293,7 +294,7 @@ function AanvraagRegistreren({
             De gemeente heeft nog geen voorzieningen ingesteld. Een aanvraag registreren kan nu niet.
           </Paragraph>
         ) : (
-          <form noValidate onSubmit={(e) => void registreer(e)}>
+          <form {...telt('aanvraag registreren')} noValidate onSubmit={(e) => void registreer(e)}>
             <Keuzegroep
               id="aanvraag-voorziening"
               legenda="Voorziening"
@@ -670,7 +671,7 @@ function Voorbereiden({
         }
       >
         <Kaart titel="Wat je invult">
-          <form noValidate onSubmit={(e) => void opslaan(e)}>
+          <form {...telt('besluit')} noValidate onSubmit={(e) => void opslaan(e)}>
             <Veld
               id={MOTIVERING_VELD}
               label="Motivering"

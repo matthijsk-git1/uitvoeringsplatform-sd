@@ -272,6 +272,8 @@ function bffVoor(app: App, wie: Wie, toestand: Toestand): NagebootsteBff {
   return {
     'GET /auth/ik': wie === 'anoniem' ? { status: 401 } : { status: 200, lichaam: wie },
     'GET /auth/gemeenten': { status: 200, lichaam: app.gemeenten },
+    // Of de gemeente telt welke schermen gebruikt worden (R-087): standaard niet.
+    'GET /api/gebruik': { status: 200, lichaam: { tellen: false } },
     ...toestand.bff,
   };
 }

@@ -29,6 +29,7 @@ import { Veldenrij } from './Schrijfscherm';
 import { documentlinkId, type Vrijgeefafloop, Vrijgeeflijst } from './Vrijgeeflijst';
 import { useInzending } from './useInzending';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
+import { telt } from './gebruik';
 import './documenten.css';
 
 // De documenten bij een melding (W5; R-018, R-020; plan-werkplek-documenten.md): de lijst, ophalen, toevoegen en
@@ -367,7 +368,7 @@ function Toevoegen({ id, onToegevoegd, onOnzeker, onAlOntvangen, onNietGevonden,
 
   return (
     <Kaart titel="Document toevoegen">
-      <form ref={formulier} noValidate onSubmit={(e) => void verstuur(e)}>
+      <form {...telt('document')} ref={formulier} noValidate onSubmit={(e) => void verstuur(e)}>
         <div data-veld="bestand">
           <Veld
             id="document-bestand"

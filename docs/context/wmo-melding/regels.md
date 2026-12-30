@@ -1613,3 +1613,27 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Golden cases: GC-298, GC-299 en GC-301. De specificatie: `tests/specificaties/waar-ligt-het-werk.feature`.
 - Code: `apps/api/src/doorlooptijd/domain/terugblik.ts` en `verloop.ts` (gedeeld), `apps/api/src/wmo-melding/domain/verloop.ts` en
   `adapters/database/afgeronde-zaken-lezen.ts`; `apps/werkplek/src/StappenScherm.tsx`. De demo krijgt zaken met een verleden uit `infra/demo/afgeronde-zaken.sql`.
+
+## R-087 Tellen of schermen en formulieren gebruikt worden (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0054; akkoord van Matthijs op 2026-12-30). Voor de medewerkers: B-111 en B-114. Voor wat er in de browser gebeurt: B-112. Geldt ook
+  voor de schermen van Jeugd en Inkomen.
+- Geldig: vanaf 2026-12-30; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - De gemeente zet het tellen zelf aan. Standaard staat het uit, en dan stuurt de werkplek niets.
+  - Er zijn vijf soorten tellers: een scherm **geopend**, een formulier **begonnen**, **opgeslagen**, **gestopt** bij een veld, en opslaan **tegengehouden** om een reden (GC-302).
+  - Een formulier is begonnen als iemand er iets in verandert. Alleen openen telt niet als begin. Is het opgeslagen, dan begint een volgende wijziging opnieuw.
+  - Gestopt telt als het scherm dichtgaat terwijl er iets is ingevuld en niet opgeslagen. Er staat dan bij welk veld het laatst veranderde, nooit wat erin stond.
+    Wie annuleert en op hetzelfde scherm opnieuw begint, doet twee pogingen.
+  - De reden van tegenhouden is een vaste waarde. `niet compleet` betekent dat de werkplek zelf een leeg of fout veld aanwees. Een onbekende reden is `anders`.
+  - Alles telt per week, voor de hele gemeente. **Nooit wie het was, bij welk team, bij welke zaak of hoe laat.**
+  - **Hebben minder dan vijf medewerkers de rol van het scherm, dan telt er niets** (GC-303). Een medewerker telt één keer, en pas als die ooit inlogde.
+  - Alleen schermen van een rol uit een team tellen mee (R-010). Toetsen, besluiten, betalen en beheren doen niet mee.
+  - Een teller gaat na dertien maanden weg.
+- Gevolgen om te kennen:
+  - De cijfers zeggen wat er gebeurt en niet waarom. Eén medewerker kan een cijfer bepalen.
+  - Er is geen auditregel per telling: die zou juist vastleggen wie wat deed. Aan- en uitzetten staat wel in de audit.
+  - Een kort formulier van een paar velden telt niet mee. Welke dat zijn, staat met de reden in `apps/werkplek/src/gebruiklijst.test.ts`.
+- Open vragen: die van ADR-0054, voor de privacyfunctionaris, de ondernemingsraad, een jurist en de archivaris.
+- Golden cases: GC-302 en GC-303.
+- Code: `apps/api/src/gebruik/`, `apps/werkplek/src/gebruik.ts` en migratie 0128.

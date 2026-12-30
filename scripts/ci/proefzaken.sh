@@ -35,6 +35,7 @@ insert into signaalgrens (termijn, dagen) values ('wmo-onderzoek', 21);
 insert into wijk (code, naam) values ('051801', 'Proefwijk');
 insert into adreswijk (postcode, huisnummer, wijkcode, buurtcode) values ('9998ZX', 1, '051801', '05180101');
 insert into wijktabel (peildatum, adressen) values ('2026-08-01', 1);
+insert into gebruiksteller (week, soort, onderwerp, bij, aantal) values ('2027-01-04', 'begonnen', '$m-formulier', '', 3);
 insert into nagebootste_gezagsbron_aanwijzing (kind, antwoord, gezagsdragers) values ('Lg01_1', 'niet te bepalen', '{$m-X}');
 SQL
 }

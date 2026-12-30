@@ -30,6 +30,7 @@ import { alsInvoer } from './opmaak-bijstand';
 import { Opslagbalk, Schrijfindeling } from './Schrijfscherm';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import { BijstandZaakkop } from './Zaakkop';
+import { telt } from './gebruik';
 import './zaak.css';
 import './bijstand.css';
 
@@ -326,6 +327,7 @@ function Formulier({
 
   return (
     <form
+      {...telt('bijstandsvervolgbesluit')}
       ref={formulier}
       noValidate
       onSubmit={(e: FormEvent) => {

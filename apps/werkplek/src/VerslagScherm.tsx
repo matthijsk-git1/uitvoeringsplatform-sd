@@ -45,6 +45,7 @@ import {
   veldUitleg,
   verzoekenVan,
 } from './VerslagCorrecties';
+import { telt } from './gebruik';
 import './verslag.css';
 
 // Het verslag van het onderzoek (W4; R-012, R-014, ADR-0028): het concept lezen en opslaan, en delen met de inwoner
@@ -643,7 +644,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
             </>
           }
         >
-          <form onSubmit={(e) => void opslaan(e)} noValidate>
+          <form {...telt('verslag')} onSubmit={(e) => void opslaan(e)} noValidate>
             <Inleiding verslag={stand.verslag} opSlot={opSlot} />
             {stand.verslag.onderwerpen.map((o) => (
               <OnderwerpVelden

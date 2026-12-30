@@ -21,6 +21,7 @@ import { bestandInWoorden, bezet, dagVan, foutInBestand, onzeker } from './docum
 import { useFocusNa } from './focus-na';
 import { documentlinkId, Vrijgeeflijst } from './Vrijgeeflijst';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
+import { telt } from './gebruik';
 
 // De documenten bij een aanvraag voor jeugdhulp (R-042 van jeugd, ADR-0030): de lijst, ophalen, toevoegen en vrijgeven aan de
 // ouder die aanvroeg. De lijst en het vrijgeven zijn die van de Wmo (`./Vrijgeeflijst.tsx`). Een document heeft alleen een
@@ -238,7 +239,7 @@ function Toevoegen({
 
   return (
     <Kaart titel="Document toevoegen">
-      <form ref={formulier} noValidate onSubmit={(e) => void verstuur(e)}>
+      <form {...telt('jeugddocument')} ref={formulier} noValidate onSubmit={(e) => void verstuur(e)}>
         <div data-veld="bestand">
           <Veld
             id="jeugddocument-bestand"

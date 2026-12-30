@@ -26,6 +26,7 @@ import { hoofdletter } from './Jeugdhandeling';
 import { alsInvoer, besluitInWoorden, ontbrekend } from './opmaak-bijstand';
 import { Opslagbalk, Schrijfindeling } from './Schrijfscherm';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
+import { telt } from './gebruik';
 
 // Het besluit voorbereiden (R-066 en R-068 van inkomen). Soort en bedrag volgen uit de beoordeling en de berekening. De consulent motiveert, kiest of de
 // gemeente om het drempelbedrag weigert, en kan met een reden van het beleid afwijken (Awb 4:84). Kwamen gevraagde stukken niet, dan kan hij voorstellen de
@@ -267,6 +268,7 @@ function Formulier({
         </p>
       )}
       <form
+        {...telt('bijstandsbesluit')}
         ref={formulier}
         noValidate
         onSubmit={(e: FormEvent) => {
@@ -286,7 +288,12 @@ function Formulier({
               art. 4:5).
             </p>
             <label>
-              <input type="checkbox" checked={niet} onChange={(e) => wijzig(() => zetNiet(e.target.checked))} />
+              <input
+                id="niet-behandelen"
+                type="checkbox"
+                checked={niet}
+                onChange={(e) => wijzig(() => zetNiet(e.target.checked))}
+              />
               De gemeente behandelt deze aanvraag niet
             </label>
           </fieldset>
@@ -312,7 +319,12 @@ function Formulier({
               inwoner krijgt dan meer dan berekend, hoogstens {toonBedrag(afwijkenTot)}.
             </p>
             <label>
-              <input type="checkbox" checked={afwijken} onChange={(e) => wijzig(() => zetAfwijken(e.target.checked))} />
+              <input
+                id="afwijken"
+                type="checkbox"
+                checked={afwijken}
+                onChange={(e) => wijzig(() => zetAfwijken(e.target.checked))}
+              />
               De gemeente wijkt hier af en kent meer toe
             </label>
             {afwijken && (

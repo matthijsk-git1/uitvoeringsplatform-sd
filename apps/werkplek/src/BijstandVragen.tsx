@@ -24,6 +24,7 @@ import { useFocusNa } from './focus-na';
 import { tijdstip } from './opmaak';
 import { Opslagbalk } from './Schrijfscherm';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
+import { telt } from './gebruik';
 
 // De vragen van de beoordeling in hun vaste volgorde (R-063 van inkomen). Bij elke vraag staat de bron en welk stuk erbij hoort. Het systeem vult nooit een
 // antwoord in. Een vraag komt pas als alles ervoor ja is; wat iemand daar al schreef, blijft bewaard. Heeft een ander scherm intussen opgeslagen, dan
@@ -140,7 +141,13 @@ export function BijstandVragen({
         Je kunt opslaan als nog niet alles is ingevuld.
       </p>
       <Uitkomst uitkomst={uitkomst} aanvraag={aanvraag} />
-      <form ref={formulier} noValidate onSubmit={(e) => void opslaan(e)} aria-label="De vragen van de beoordeling">
+      <form
+        {...telt('bijstandsbeoordeling')}
+        ref={formulier}
+        noValidate
+        onSubmit={(e) => void opslaan(e)}
+        aria-label="De vragen van de beoordeling"
+      >
         {zichtbaar.map((vraag) => (
           <div key={vraag} data-veld={vraag}>
             <Keuzegroep

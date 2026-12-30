@@ -2,6 +2,7 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Begin, laatsteDag } from './stap.js';
 
 // Het verloop van een afgeronde zaak: welke stappen ze doorliep, en wanneer (R-086 van wmo-melding; ADR-0053). Voor elk domein gelijk.
+// Eigen productregel [P], geen wettelijke eis.
 
 /** Een zaak kreeg een consulent, of verloor hem doordat ze naar een ander team ging. */
 export interface Wissel {

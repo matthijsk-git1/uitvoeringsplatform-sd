@@ -1,4 +1,4 @@
-// R-067 Geld is een geheel aantal centen, nooit een getal met een komma (docs/context/inkomen/regels.md; ADR-0048).
+// R-067 Geld is een geheel aantal centen, nooit een getal met een komma (docs/context/inkomen/regels.md; ADR-0048). Eigen productregel [P].
 
 declare const merk: unique symbol;
 

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 // Elk bestand in een domeinlaag noemt het regel-ID van de regel die het uitvoert, en dat ID bestaat
 // (.claude/rules/domein.md; drift-check #134, punt 2). Een hulpbestand zonder eigen regel staat in
-// HULPBESTANDEN, met de reden.
+// HULPBESTANDEN, met de reden. Zo'n bestand noemt ook waar de regel op rust: een bron uit het bronregister of [P], een eigen
+// productregel (drift-check #580, punt 3). De test ziet niet of het de juiste bron is; de volledige bron staat in regels.md.
 const src = new URL('./', import.meta.url);
 const contexten = new URL('../../../docs/context/', import.meta.url);
 const context = new URL('wmo-melding/', contexten);
@@ -22,9 +23,16 @@ const REGELBESTANDEN = [
 const HULPBESTANDEN: Record<string, string> = {
   'kalender/domain/kalenderdatum.ts':
     'het type Kalenderdatum en rekenen met dagen; de regels staan bij wie het gebruikt',
+  'wmo-melding/domain/verdeelregel.testhulp.ts': 'testgegevens, geen regel',
 };
 
 const REGEL_ID = /\bR-(?:\d{3}|VB\d+)\b/g;
+const BRON_ID = /\b[BI]-\d{3}\b/g;
+
+/** Waar een regel op rust, volgens de tekst van een bestand: bron-ID's, en [P] voor een eigen productregel. */
+const grondslagen = (tekst: string): string[] => [
+  ...new Set([...(tekst.match(BRON_ID) ?? []), ...(tekst.includes('[P]') ? ['[P]'] : [])]),
+];
 
 const domeinbestanden = readdirSync(fileURLToPath(src), { recursive: true, encoding: 'utf8' })
   .map((pad) => pad.split('\\').join('/'))
@@ -76,6 +84,31 @@ describe('regel-ID in elk domeinbestand (.claude/rules/domein.md)', () => {
 
   it.each(domeinbestanden.filter((pad) => !(pad in HULPBESTANDEN)))('%s noemt een regel-ID', (pad) => {
     expect(readFileSync(new URL(pad, src), 'utf8').match(REGEL_ID) ?? []).not.toEqual([]);
+  });
+
+  it.each(domeinbestanden.filter((pad) => !(pad in HULPBESTANDEN)))('%s noemt een bron of [P]', (pad) => {
+    expect(grondslagen(readFileSync(new URL(pad, src), 'utf8'))).not.toEqual([]);
+  });
+
+  it('een besluit, een ADR of een regel-ID telt niet als bron', () => {
+    expect(grondslagen('// R-032 De taak (ADR-0038; besluit B4; AUD-023) [A]')).toEqual([]);
+    expect(grondslagen('// R-032 De taak (B-002 OP090, I-004); per aanleiding één [P]')).toEqual([
+      'B-002',
+      'I-004',
+      '[P]',
+    ]);
+  });
+
+  it('elke genoemde bron staat in het bronregister', () => {
+    const register = readFileSync(new URL('../bronnen/bronregister.md', contexten), 'utf8');
+    const bestaand = new Set([...register.matchAll(/^\| ([BI]-\d{3}) \|/gm)].map((m) => m[1] ?? ''));
+    expect(bestaand).toContain('B-001');
+    const onbekend = domeinbestanden.flatMap((pad) =>
+      grondslagen(readFileSync(new URL(pad, src), 'utf8'))
+        .filter((bron) => bron !== '[P]' && !bestaand.has(bron))
+        .map((bron) => `${pad}: ${bron}`),
+    );
+    expect(onbekend).toEqual([]);
   });
 
   it('elke context heeft regels', () => {

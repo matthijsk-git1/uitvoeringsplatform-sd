@@ -1,7 +1,8 @@
 import { type Kalenderdatum, kalenderdatum } from './kalenderdatum.js';
 
 // De kalenderdatum in Nederlandse tijd van een tijdstip (R-001, besluit B4; R-025; R-037 in docs/context/jeugd/regels.md):
-// zo wordt een ontvangst een dag, in elk domein.
+// zo wordt een ontvangst een dag, in elk domein. Het tijdstip van ontvangst vastleggen: B-007 art. 2:25. Dat de Nederlandse tijd telt: eigen
+// productregel [P].
 const NEDERLANDSE_DATUM = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Europe/Amsterdam',
   year: 'numeric',

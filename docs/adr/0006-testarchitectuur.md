@@ -84,6 +84,24 @@ Keuze van Matthijs op 2026-12-22: "Loslaten, met één grens". Vervangt de laats
 - Wanneer hij draait en wat dat kost, staat in ADR-0021.
 - Omkeerbaarheid: hoog.
 
+## Aanvulling (2026-12-30, Matthijs): welke scenario's van Jeugd via de browser lopen
+
+- Status: besloten. Keuze van Matthijs op 2026-12-30: "Eén per handeling met een scherm" (#580, punt 2).
+- [F] Bij Jeugd liepen vijf scenario's via de browser. Veertien andere sloegen de browserrun over met één reden: de voorgeschiedenis zou de
+  job te veel tijd kosten. Nagemeten klopt dat niet: een scenario van Jeugd duurt in CI 1 tot 4 seconden, van een run van ongeveer 12 minuten.
+- Besluit: elke handeling met een scherm waar een scenario van Jeugd over gaat, loopt in minstens één scenario over dat scherm. Een tweede
+  scenario met dezelfde handeling mag alleen via de API.
+- Een scenario slaat de browserrun over om een van drie redenen, en die staat erbij in `ALLEEN_VIA_DE_API`: dezelfde handeling loopt al via de
+  browser (met het scenario waarin), het scherm biedt de handeling niet aan, of er is geen scherm.
+- [F] Er kwamen acht scenario's bij: de andere ouder heeft bezwaar, een besluit terugsturen, een besluit per post, alsnog kiezen voor het portaal, een
+  aanvraag intrekken, een afgekeurde toewijzing opnieuw versturen, een toewijzing zelf afronden, en herverdelen. Lokaal duurt elk ongeveer
+  6 seconden.
+- Wat een scenario alleen klaarzet (oppakken, de beoordeling, het concept, aanbieden), gaat nog met verzoeken door de BFF. Die schermen toetsen
+  axe, de componenttests en het schermenboek.
+- [P] Voor een nieuw domein is dit ook de maat. De Wmo en Inkomen zijn er niet op nagelopen.
+- [F] Geen controle in de pipeline dwingt dit af: die ziet niet welke handeling een scenario doet. Ze eist wel een reden per scenario.
+- Omkeerbaarheid: hoog.
+
 ## Aanvulling (2026-10-27, Matthijs): de geselecteerde kernhandelingen
 
 Aanleiding: de drift-check van 2026-10-27 (#134, punt 3) en beslispunt 1 uit `docs/voortgang/review-week-5.md`. Het besluit noemt "geselecteerde kernhandelingen", maar niet welke. Vanaf het melden (R-007 t/m R-021) toetsten alleen integratietests het gedrag, en die schrijft de agent zelf; de waarborg dat de agent de lat niet kan verlagen, gold dus niet voor de walking skeleton.

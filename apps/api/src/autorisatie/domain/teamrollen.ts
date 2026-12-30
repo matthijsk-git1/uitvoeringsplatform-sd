@@ -4,7 +4,7 @@ import type { Domein } from './doelomschrijving.js';
 
 // De rollen in een team, per domein (R-022, R-023; ADR-0042). Een lid van een team heeft alleen een rol van het domein van dat
 // team; de database bewaakt dat ook (migratie 0087). Per domein één rol die behandelt en één die leidt: daar hangen de
-// regels van het beheer aan (BH8).
+// regels van het beheer aan (BH8). Eigen productregel [P]: hoe een gemeente het werk in teams organiseert, regelt geen bron.
 
 interface Teamrollen {
   readonly behandelt: string;

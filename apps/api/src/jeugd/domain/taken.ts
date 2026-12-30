@@ -5,7 +5,8 @@ import { type Bevoegdheidsuitkomst, type Bronantwoord, LEEFTIJDSGRENS } from './
 // R-039, R-040, R-043, R-044 en R-046 De taken van de jeugdconsulent (docs/context/jeugd/regels.md). Een taak volgt uit wat er is
 // vastgelegd en staat nergens opgeslagen (ADR-0029): hoogstens één per soort, ze horen vanzelf bij wie de zaak nu heeft
 // (V-J11), en ze verdwijnen zodra er is gedaan wat nodig was. Sommige taken vragen een oordeel dat het systeem niet kan
-// zien; die sluit de consulent zelf af, en alleen dat afsluiten is een rij.
+// zien; die sluit de consulent zelf af, en alleen dat afsluiten is een rij. Eigen productregel [P]. Dat de verzender zelf merkt dat een
+// retourbericht ontbreekt, staat in B-061 OP090.
 
 /** Wat de consulent zelf afsluit. */
 export const AF_TE_SLUITEN_TAKEN = [

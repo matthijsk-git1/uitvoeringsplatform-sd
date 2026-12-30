@@ -8,6 +8,7 @@ import type { MeldingVerdelen } from './melding-verdelen.js';
 // ontvangst, in een eigen transactie. Mislukt dat, dan bleef de melding liggen tot de teamleider haar zag. Deze ronde pakt haar
 // alsnog op: een nieuwe melding zonder consulent en zonder één regel in de geschiedenis van toewijzingen. Heeft de verdeelregel al
 // besloten, ook met "niemand gevonden", of wees iemand haar toe, dan is ze niet meer onverdeeld en blijft ze ongemoeid (GC-041).
+// Bij een team zonder verdeelregel zoekt de ronde alleen de wijk nog op (R-081).
 
 /** Pas vijf minuten na de ontvangst: eerst loopt het gewone verdelen. */
 const OPNIEUW_NA_MS = 5 * 60_000;
@@ -24,7 +25,7 @@ export interface Onverdeeld {
 export interface OnverdeeldLezer {
   /**
    * De meldingen met status `nieuw`, ontvangen vóór dit tijdstip (ISO), zonder consulent en zonder toewijzing, bij een team dat op
-   * `dag` automatisch verdeelt (R-076). Oudste eerst, hoogstens zoveel, en met `na` alleen wat in die volgorde na die melding komt.
+   * `dag` automatisch verdeelt (R-076) of waarvan de wijk nog niet is opgezocht (R-081). Oudste eerst, hoogstens zoveel, en met `na` alleen wat in die volgorde na die melding komt.
    */
   onverdeeld(
     gemeente: GemeenteId,

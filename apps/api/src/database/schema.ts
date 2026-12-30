@@ -7,7 +7,13 @@ export interface Schema {
   team: TeamTabel;
   teamlid: TeamlidTabel;
   medewerker: MedewerkerTabel;
+  beheerdernaam: BeheerdernaamTabel;
   ooit_ingelogd: OoitIngelogdTabel;
+  wijk: WijkTabel;
+  adreswijk: AdreswijkTabel;
+  wijktabel: WijktabelTabel;
+  wijkteam: WijkteamTabel;
+  wijkteam_wijziging: WijkteamWijzigingView;
   team_geschiedenis: TeamGeschiedenisTabel;
   teamlid_geschiedenis: TeamlidGeschiedenisTabel;
   medewerker_geschiedenis: MedewerkerGeschiedenisTabel;
@@ -187,10 +193,66 @@ export interface MeldingTabel {
   team: string;
   /** Synthetische vrije tekst; kan gezondheidsgegevens bevatten (V13). Nooit loggen. */
   hulpvraag: ColumnType<string | null, string | null | undefined, string | null>;
-  /** Wijkcode die de gemeente beheert (R-009, C-R01); null als die onbekend is. */
-  wijkcode: ColumnType<string | null, string | null | undefined, never>;
+  /** De wijk van het adres van de cliënt bij ontvangst (R-081); null als die onbekend is. */
+  wijkcode: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Wat het opzoeken van de wijk opleverde (R-081; migratie 0125); null zolang er nog niet is gezocht. */
+  wijkuitkomst: ColumnType<string | null, string | null | undefined, string>;
+  /** De vastlegging die het team koos (R-082; migratie 0126), of null als het team niet uit de wijk volgt. Een bigint. */
+  wijkteam: ColumnType<string | null, number | null | undefined, number | null>;
   /** De sleutel van de inzending uit het portaal (ADR-0046; migratie 0063); uniek, of null. Zegt niets over de inwoner. */
   inzending: ColumnType<string | null, string | null | undefined, never>;
+}
+
+/** Een wijk van deze gemeente uit de tabel van het CBS (R-081, B-108; migratie 0125). Alleen de beheerrol schrijft. */
+export interface WijkTabel {
+  /** Zes tekens; de eerste vier zijn de gemeentecode. */
+  code: string;
+  naam: string;
+  /** Staat niet meer in de laatst ingelezen tabel. */
+  vervallen: ColumnType<boolean, boolean | undefined, boolean>;
+}
+
+/** Een postcode met huisnummer en de wijk en buurt waar die ligt (R-081). Openbaar; zegt niets over wie er woont. */
+export interface AdreswijkTabel {
+  postcode: string;
+  huisnummer: number;
+  wijkcode: string;
+  buurtcode: string;
+}
+
+/** Welk team de nieuwe meldingen uit een wijk krijgt (R-082, migratie 0126); groeit alleen. */
+export interface WijkteamTabel {
+  id: ColumnType<string, never, never>;
+  wijkcode: ColumnType<string, string, never>;
+  /** De ingangsdag, JJJJ-MM-DD; zonder is dat vandaag. Per dag telt het hoogste nummer. */
+  geldt_van: ColumnType<string, string | undefined, never>;
+  /** Null: vanaf deze dag geen team. */
+  team: ColumnType<string | null, string | null, never>;
+  /** Deze rij haalt weg wat er op `geldt_van` zou ingaan. */
+  ingetrokken: ColumnType<boolean, boolean | undefined, never>;
+  vastgelegd_op: ColumnType<Date, never, never>;
+}
+
+/** Wat er over de teams van de wijken is vastgelegd, met wie en wanneer (migratie 0126). Alleen voor het beheer. */
+export interface WijkteamWijzigingView {
+  id: ColumnType<string, never, never>;
+  wijkcode: ColumnType<string, never, never>;
+  geldt_van: ColumnType<string, never, never>;
+  team: ColumnType<string | null, never, never>;
+  ingetrokken: ColumnType<boolean, never, never>;
+  tijdstip: ColumnType<Date, never, never>;
+  actor: ColumnType<string, never, never>;
+  actortype: ColumnType<string, never, never>;
+}
+
+/** Elke keer dat de tabel van het CBS is ingelezen (R-081); groeit alleen. */
+export interface WijktabelTabel {
+  id: ColumnType<string, never, never>;
+  /** Kalenderdatum JJJJ-MM-DD waarop het CBS de adressen telde. */
+  peildatum: ColumnType<string, string, never>;
+  adressen: ColumnType<number, number, never>;
+  ingelezen_op: ColumnType<Date, never, never>;
+  ingelezen_door: ColumnType<string, never, never>;
 }
 
 /** Waar een persoonsgegeven vandaan komt (ADR-0024 P2); zonder kopie van het BSN. */
@@ -316,6 +378,14 @@ export interface TeamlidTabel {
  * Een medewerker met een weergavenaam (ADR-0034, migratie 0020); alleen-lezen voor de app-rol. Geen foreign key
  * naar of van `teamlid`: een lid zonder rij hier heeft geen naam.
  */
+/** De naam uit de inlog van wie beheert of goedkeurt (migratie 0127); geen medewerker en geen teamlid. */
+export interface BeheerdernaamTabel {
+  /** Intern ID van het account (sub uit het token). */
+  id: string;
+  /** Een persoonsgegeven; alleen op het scherm, nooit in een log of auditregel. */
+  weergavenaam: string;
+}
+
 export interface MedewerkerTabel {
   /** Intern ID van de medewerker (sub uit het token). */
   id: string;
@@ -1141,7 +1211,7 @@ export interface VerdeelregelTabel {
   id: string;
   versie: number;
   team: string;
-  /** wijk | caseload | geen, met een check in de database. */
+  /** caseload | geen; `wijk` staat alleen nog in oude versies (migratie 0126). */
   soort: string;
   /** De ingangsdag, JJJJ-MM-DD (migratie 0120); null geldt vanaf het begin. Per dag telt de hoogste versie. */
   geldt_van: ColumnType<string | null, string | null | undefined, never>;

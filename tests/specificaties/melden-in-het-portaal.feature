@@ -75,12 +75,20 @@ Functionaliteit: Melden in het portaal
     Dan staat de melding in de werkvoorraad van "Iris"
     En staat in de audittrail van gemeente "Heuvelstad" dat het systeem de melding heeft toegewezen, met doel "werk verdelen"
 
-  # R-009, C-R01 en C-R03 (GC-041), ADR-0027. Een melding uit het portaal heeft nog geen wijkcode (herstelplan 2.2:
-  # nu niet). Het signaal "wijk onbekend" wordt geschreven, maar lezen is nog niet gebouwd; de ketentest toetst het
-  # in de database. Een scenario voor het signaal volgt als het lezen gebouwd is (Matthijs, 2026-10-28).
-  Scenario: In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent
-    Gegeven meldingen uit het portaal in gemeente "Vlietdorp" worden verdeeld op wijk
+  # R-081 en R-082 (GC-038), ADR-0027, aanvulling 2026-12-29. Het team heeft hier geen verdeelregel, dus de teamleider wijst toe.
+  Scenario: Een melding komt bij het team van de wijk waar de inwoner woont
+    Gegeven "Team Duin" is een team van gemeente "Vlietdorp"
+    En "Tara" is teamleider van "Team Duin"
+    En de wijk waar "Kees" woont hoort bij "Team Duin"
+    Als "Kees" zich meldt voor zichzelf
+    Dan ligt de melding zonder consulent bij "Team Duin"
+    En ziet "Tara" de melding in de teamwerkvoorraad
+
+  # R-082 (GC-041), ADR-0027, aanvulling 2026-12-29. Bij een onbekend adres gebeurt hetzelfde; dat toetsen de golden cases.
+  Scenario: Een melding uit een wijk zonder team komt bij het team dat de nieuwe meldingen krijgt
+    Gegeven meldingen uit het portaal in gemeente "Vlietdorp" worden niet automatisch verdeeld
     En "Tara" is teamleider van het team dat die meldingen krijgt
+    En de wijk waar "Kees" woont hoort bij geen team
     Als "Kees" zich meldt voor zichzelf
     Dan is de melding aan niemand toegewezen
     En ziet "Tara" de melding in de teamwerkvoorraad

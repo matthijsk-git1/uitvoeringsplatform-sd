@@ -2054,10 +2054,6 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Hoe een team nieuwe meldingen verdeelt, Wat er nu geldt, wat er gepland staat, het formulier en de laatste wijzigingen](werkplek/beheer-verdeelregel--team.png)
 
-#### Een team op wijk: dat is niet te kiezen, en alleen de leverancier zet het terug
-
-![Hoe een team nieuwe meldingen verdeelt, Een team op wijk: dat is niet te kiezen, en alleen de leverancier zet het terug](werkplek/beheer-verdeelregel--op-wijk.png)
-
 #### De vraag vooraf: wie er meedoet, en wat er met de nieuwe meldingen gebeurt
 
 ![Hoe een team nieuwe meldingen verdeelt, De vraag vooraf: wie er meedoet, en wat er met de nieuwe meldingen gebeurt](werkplek/beheer-verdeelregel--wijzigen-vraag.png)
@@ -2153,6 +2149,32 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Een gemeente die op dit platform nog geen bijzondere bijstand behandelt
 
 ![Beleid voor bijzondere bijstand, Een gemeente die op dit platform nog geen bijzondere bijstand behandelt](werkplek/beheer-beleid--zonder-bijzondere-bijstand.png)
+
+### De wijken en hun team
+
+#### Per wijk het team en wat er gepland staat: ook een wijk zonder team, en een die niet meer in de tabel staat; onderaan de laatste wijzigingen
+
+![De wijken en hun team, Per wijk het team en wat er gepland staat: ook een wijk zonder team, en een die niet meer in de tabel staat; onderaan de laatste wijzigingen](werkplek/beheer-wijken--wijken.png)
+
+#### De leverancier las de tabel van het CBS nog niet in: alle nieuwe meldingen gaan naar één team
+
+![De wijken en hun team, De leverancier las de tabel van het CBS nog niet in: alle nieuwe meldingen gaan naar één team](werkplek/beheer-wijken--nog-geen-tabel.png)
+
+#### De tabel is meer dan vijftien maanden oud, met wat de beheerder dan doet
+
+![De wijken en hun team, De tabel is meer dan vijftien maanden oud, met wat de beheerder dan doet](werkplek/beheer-wijken--oude-tabel.png)
+
+#### Het formulier onder een wijk waar al iets gepland staat, met intrekken
+
+![De wijken en hun team, Het formulier onder een wijk waar al iets gepland staat, met intrekken](werkplek/beheer-wijken--wijk-met-geplande-wijziging.png)
+
+#### De vraag vooraf: waar nieuwe meldingen heen gaan, dat de rest blijft liggen, en dat dit team niet automatisch verdeelt
+
+![De wijken en hun team, De vraag vooraf: waar nieuwe meldingen heen gaan, dat de rest blijft liggen, en dat dit team niet automatisch verdeelt](werkplek/beheer-wijken--wijzigen-vraag.png)
+
+#### Geweigerd (409): een collega wijzigde de wijk terwijl dit scherm openstond
+
+![De wijken en hun team, Geweigerd (409): een collega wijzigde de wijk terwijl dit scherm openstond](werkplek/beheer-wijken--intussen-gewijzigd.png)
 
 ## Portaal
 
@@ -3541,6 +3563,16 @@ Telefoon:
 Laptop:
 
 ![Wie zag mijn gegevens, Bij meer dan één melding kan de inwoner er een kiezen (laptop)](portaal/raadplegingen--twee-meldingen--laptop.png)
+
+#### Een aanvraag voor bijzondere bijstand naast een melding (R-072 van inkomen, V-I36)
+
+Telefoon:
+
+![Wie zag mijn gegevens, Een aanvraag voor bijzondere bijstand naast een melding (R-072 van inkomen, V-I36) (telefoon)](portaal/raadplegingen--met-bijstand--telefoon.png)
+
+Laptop:
+
+![Wie zag mijn gegevens, Een aanvraag voor bijzondere bijstand naast een melding (R-072 van inkomen, V-I36) (laptop)](portaal/raadplegingen--met-bijstand--laptop.png)
 
 #### Nog niets in de lijst
 

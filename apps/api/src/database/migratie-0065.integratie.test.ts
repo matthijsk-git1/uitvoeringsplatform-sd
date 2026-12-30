@@ -30,6 +30,7 @@ import * as m0119 from './migraties/0119-aanbod-met-ingangsdag.js';
 import * as m0120 from './migraties/0120-verdeelregel-met-ingangsdag.js';
 import * as m0121 from './migraties/0121-signaalgrens.js';
 import * as m0122 from './migraties/0122-controle.js';
+import { wijkteamTerug } from '../testhulp/wijkteam-terug.testhulp.js';
 import { beleidsvoorstellenTerug } from '../testhulp/beleid.testhulp.js';
 import type { Schema } from './schema.js';
 
@@ -135,14 +136,14 @@ const TABELLEN = [
   },
   {
     tabel: 'verdeelregel',
-    zetNeer: [`insert into verdeelregel (id, versie, team, soort) values ('${id}', 990001, 'standaard', 'wijk')`],
-    wijzig: `update verdeelregel set soort = 'caseload' where id = '${id}'`,
+    zetNeer: [`insert into verdeelregel (id, versie, team, soort) values ('${id}', 990001, 'standaard', 'caseload')`],
+    wijzig: `update verdeelregel set soort = 'geen' where id = '${id}'`,
     object: `${id}/990001`,
   },
   {
     tabel: 'verdeelregel_wijk',
     zetNeer: [
-      `insert into verdeelregel (id, versie, team, soort) values ('${id}', 990001, 'standaard', 'wijk')`,
+      `insert into verdeelregel (id, versie, team, soort) values ('${id}', 990001, 'standaard', 'caseload')`,
       `insert into verdeelregel_wijk (regel, versie, wijkcode, consulent) values ('${id}', 990001, 'WK051801', 'c-1')`,
     ],
     wijzig: `update verdeelregel_wijk set consulent = 'c-2' where regel = '${id}'`,
@@ -163,7 +164,7 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
       where t.tgname like 'inrichting_%' and c.relname <> 'inrichting_geschiedenis' group by 1 order by 1`.execute(db);
     expect(rows).toEqual(
       // `parameter`, `ondertekening`, `signaalgrens`, `controle` en de producten laten geen wijziging toe, alleen een nieuwe rij: `migratie-0088.integratie.test.ts`,
-      // `migratie-0117.integratie.test.ts`, `migratie-0119.integratie.test.ts` en `migratie-0121.integratie.test.ts`.
+      // `migratie-0117.integratie.test.ts`, `migratie-0119.integratie.test.ts` en `migratie-0121.integratie.test.ts`. Idem voor `wijkteam`: `migratie-0126.integratie.test.ts`.
       [
         ...TABELLEN.map(({ tabel }) => tabel as string),
         'jeugdproduct',
@@ -172,6 +173,7 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
         'signaalgrens',
         'controle',
         'voorziening_product',
+        'wijkteam',
       ]
         .map((tabel) => ({
           tabel,
@@ -314,6 +316,7 @@ describe('migratie 0065: de geschiedenis van de inrichting', () => {
       await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
       // Een andere test kan voor zijn eigen team iets hebben gepland (LES-0011).
       await sql`delete from verdeelregel where geldt_van > now()`.execute(trx);
+      await wijkteamTerug(trx);
       await beleidsvoorstellenTerug(trx);
       await m0122.down(trx);
       await m0121.down(trx);

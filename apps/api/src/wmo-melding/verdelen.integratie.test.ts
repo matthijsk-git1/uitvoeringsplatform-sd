@@ -46,15 +46,15 @@ beforeAll(async () => {
   await beheerder
     .insertInto('team')
     .values([
-      { id: id('wijk'), naam: 'Team op wijk' },
+      { id: id('een'), naam: 'Team met één consulent' },
       { id: id('caseload'), naam: 'Team op caseload' },
     ])
     .execute();
   await beheerder
     .insertInto('teamlid')
     .values([
-      { team: id('wijk'), medewerker: id('TL'), rol: 'teamleider' },
-      { team: id('wijk'), medewerker: id('C-15'), rol: 'consulent' },
+      { team: id('een'), medewerker: id('TL'), rol: 'teamleider' },
+      { team: id('een'), medewerker: id('C-15'), rol: 'consulent' },
       { team: id('caseload'), medewerker: id('C-10'), rol: 'consulent' },
       { team: id('caseload'), medewerker: id('C-15'), rol: 'consulent' },
       { team: id('caseload'), medewerker: id('C-20'), rol: 'consulent' },
@@ -68,24 +68,18 @@ beforeAll(async () => {
   await beheerder
     .insertInto('verdeelregel')
     .values([
-      { id: id('VR-W'), versie: 1, team: id('wijk'), soort: 'wijk' },
-      { id: id('VR-W'), versie: 2, team: id('wijk'), soort: 'wijk' },
+      { id: id('VR-W'), versie: 1, team: id('een'), soort: 'geen' },
+      { id: id('VR-W'), versie: 2, team: id('een'), soort: 'caseload' },
       { id: id('VR-C'), versie: 1, team: id('caseload'), soort: 'caseload' },
     ])
-    .execute();
-  // Versie 1 kende W-NOORD nog niet; de hoogste versie geldt.
-  await beheerder
-    .insertInto('verdeelregel_wijk')
-    .values([{ regel: id('VR-W'), versie: 2, wijkcode: 'W-NOORD', consulent: id('C-15') }])
     .execute();
   await beheerder
     .insertInto('melding')
     .values(
-      ['W-1', 'W-2', 'C-1', 'C-2'].map((m) => ({
+      ['W-1', 'C-1', 'C-2'].map((m) => ({
         id: id(m),
         meldingsdatum: '2026-11-02',
-        team: id(m.startsWith('W') ? 'wijk' : 'caseload'),
-        wijkcode: m === 'W-1' ? 'W-NOORD' : m === 'W-2' ? 'W-OOST' : null,
+        team: id(m.startsWith('W') ? 'een' : 'caseload'),
         toegewezen_aan: null,
       })),
     )
@@ -107,7 +101,7 @@ const auditVan = (melding: string) =>
     .execute();
 
 describe('verdelen in de database (R-009, ADR-0027)', () => {
-  it('op wijk, met de hoogste versie: toegewezen, met geschiedenis en één auditregel van de systeemactor', async () => {
+  it('met de hoogste versie van de regel: toegewezen, met geschiedenis en één auditregel van de systeemactor', async () => {
     await verdelen().verdeel(vlietdorp, id('W-1'));
 
     const melding = await databases
@@ -147,7 +141,17 @@ describe('verdelen in de database (R-009, ADR-0027)', () => {
     ]);
   });
 
-  it('onbekende wijk: geen consulent, een signaal zonder inhoud, toewijzen zonder consulent', async () => {
+  it('niemand beschikbaar: geen consulent, een signaal zonder inhoud, toewijzen zonder consulent', async () => {
+    const team = id('leeg');
+    await beheerder.insertInto('team').values({ id: team, naam: 'Team zonder consulent' }).execute();
+    await beheerder
+      .insertInto('verdeelregel')
+      .values({ id: id('VR-L'), versie: 1, team, soort: 'caseload' })
+      .execute();
+    await beheerder
+      .insertInto('melding')
+      .values({ id: id('W-2'), meldingsdatum: '2026-11-02', team, wijkuitkomst: 'geen adres' })
+      .execute();
     await verdelen().verdeel(vlietdorp, id('W-2'));
 
     const signalen = await databases
@@ -156,7 +160,7 @@ describe('verdelen in de database (R-009, ADR-0027)', () => {
       .selectAll()
       .where('melding', '=', id('W-2'))
       .execute();
-    expect(signalen).toMatchObject([{ melding: id('W-2'), team: id('wijk'), reden: 'wijk onbekend' }]);
+    expect(signalen).toMatchObject([{ melding: id('W-2'), team, reden: 'niemand beschikbaar' }]);
     expect(Object.keys(signalen[0] ?? {}).sort()).toEqual(['id', 'melding', 'reden', 'team', 'tijdstip']);
     expect((await auditVan(id('W-2'))).map((r) => r.handeling)).toEqual(['toewijzen zonder consulent']);
   });
@@ -178,8 +182,8 @@ describe('verdelen in de database (R-009, ADR-0027)', () => {
     const rij = (naam: string, deel: object = {}) => ({
       id: id(naam),
       meldingsdatum: '2098-11-17',
-      team: id('wijk'),
-      wijkcode: 'W-OOST',
+      team: id('een'),
+      wijkuitkomst: 'geen adres',
       toegewezen_aan: null as string | null,
       ontvangen_op: '2098-11-17T08:50:00Z' as string | null,
       ...deel,
@@ -216,9 +220,9 @@ describe('verdelen in de database (R-009, ADR-0027)', () => {
     expect(await vanDezeRun({ id: id('O-0'), ontvangenOp })).toEqual([id('O-1'), id('O-2')]);
     expect(await zoek(1)).toHaveLength(1);
 
-    // Twee processen tegelijk: de lock op het team laat er één beslissen, dus één signaal en één auditregel.
+    // Twee processen tegelijk: de lock op het team laat er één beslissen, dus één toewijzing en één auditregel.
     const uitkomsten = await Promise.all([1, 2].map(() => verdelen().verdeel(vlietdorp, id('O-1'))));
-    expect(uitkomsten.map((u) => u.uitkomst).sort()).toEqual(['al verdeeld', 'verdeeld']);
+    expect(uitkomsten.map((u) => u.uitkomst).sort()).toEqual(['al toegewezen', 'verdeeld']);
     expect(await auditVan(id('O-1'))).toHaveLength(1);
     expect(await vanDezeRun()).toEqual([id('O-2')]);
   });
@@ -227,7 +231,7 @@ describe('verdelen in de database (R-009, ADR-0027)', () => {
     // Zoals `herstel-toegang.ts` haar achterlaat: wie haar na de back-up kreeg, is niet meer bekend.
     await beheerder
       .insertInto('melding')
-      .values({ id: id('H-1'), meldingsdatum: '2026-11-02', team: id('wijk'), toegewezen_aan: null })
+      .values({ id: id('H-1'), meldingsdatum: '2026-11-02', team: id('een'), toegewezen_aan: null })
       .execute();
     await beheerder
       .insertInto('toewijzing')

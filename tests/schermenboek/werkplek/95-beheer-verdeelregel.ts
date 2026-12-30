@@ -1,16 +1,14 @@
 import type { Page } from 'playwright';
 import { beheerder } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
-import { verdelingNoord, verdelingOpWijk } from '../../../apps/werkplek/src/voorbeelden/verdeelregel.ts';
+import { verdelingNoord } from '../../../apps/werkplek/src/voorbeelden/verdeelregel.ts';
 import { ok, type Scherm } from '../scherm.ts';
 
 // Hoe een team nieuwe meldingen verdeelt (R-076, ADR-0052): wat er geldt en gepland staat, een wijziging met vooraf wie er meedoet, en de laatste
 // wijzigingen. De voorbeelden zijn die van de componenttests (`apps/werkplek/src/BeheerVerdeelregelScherm.test.tsx`).
 
 const NOORD = '/beheer/inrichting/verdeelregel/noord';
-const ZUID = '/beheer/inrichting/verdeelregel/zuid';
 const stand = {
   [`GET /api${NOORD}`]: ok(verdelingNoord),
-  [`GET /api${ZUID}`]: ok(verdelingOpWijk),
   [`POST /api${NOORD}/gevolgen`]: ok({
     consulenten: { doenMee: 2, afwezig: 1, nooitIngelogd: 1 },
     meldingen: { krijgenConsulent: 3, blijvenLiggen: 1 },
@@ -31,13 +29,6 @@ export const scherm: Scherm = {
       naam: 'team',
       beschrijving: 'Wat er nu geldt, wat er gepland staat, het formulier en de laatste wijzigingen',
       adres: NOORD,
-      bff: stand,
-      klaar: (pagina) => pagina.getByRole('table', { name: 'Laatste wijzigingen' }),
-    },
-    {
-      naam: 'op-wijk',
-      beschrijving: 'Een team op wijk: dat is niet te kiezen, en alleen de leverancier zet het terug',
-      adres: ZUID,
       bff: stand,
       klaar: (pagina) => pagina.getByRole('table', { name: 'Laatste wijzigingen' }),
     },

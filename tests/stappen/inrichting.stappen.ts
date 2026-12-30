@@ -12,6 +12,7 @@ import {
   DeVerdelingVan,
   DeVerdelingVanHetEigenTeam,
   DieAanbiederInHetAanbod,
+  KoppelDeWijkAanEenTeam,
   LaatOpAantalZakenVerdelen,
   LegDeOndertekeningVast,
   LegDeProductcodeVast,
@@ -21,6 +22,7 @@ import {
   ProbeerDeOndertekeningVastTeLeggen,
   ProbeerDeProductcodeVastTeLeggen,
   ProbeerDeSignaalgrensVastTeLeggen,
+  ProbeerDeWijkAanEenTeamTeKoppelen,
   ProbeerOpAantalZakenTeLatenVerdelen,
   TrekDeGeplandeOndertekeningIn,
   TrekDeNieuweSignaalgrensIn,
@@ -33,7 +35,7 @@ import type { Controlewoord, Verdeelwoord } from '../dsl/poorten.ts';
 import { bekend, laatste } from './gedeeld.ts';
 import { TESTBEHEER } from './serenity.ts';
 
-// Stappen voor inrichting.feature (R-050, R-074 t/m R-078; AUD-014). Alleen de DSL; geen HTTP of database.
+// Stappen voor inrichting.feature (R-050, R-074 t/m R-078 en R-082; AUD-014). Alleen de DSL; geen HTTP of database.
 
 When('{string} de inrichting van de gemeente bekijkt', async (beheerder: string) => {
   laatste.consulent = beheerder;
@@ -227,6 +229,35 @@ Then('ziet teamleider {string} dat {string} op aantal zaken verdeelt', (teamleid
 
 Then(
   'staat in de audittrail van gemeente {string} dat {string} de verdeelregel heeft vastgelegd, met doel {string}',
+  (gemeente: string, beheerder: string, doel: string) =>
+    actorCalled(TESTBEHEER).attemptsTo(
+      Ensure.that(NieuweAuditregelsVan(gemeente, beheerder), contain({ handeling: 'toevoegen', doel })),
+    ),
+);
+
+// --- Welk team een wijk heeft (R-082) ---
+
+When(
+  '{string} de wijk waar {string} woont vanaf vandaag aan {string} koppelt',
+  async (beheerder: string, inwoner: string, team: string) => {
+    await merkDeAudittrail(beheerder);
+    await actorCalled(beheerder).attemptsTo(KoppelDeWijkAanEenTeam(inwoner, team, 0));
+  },
+);
+
+When(
+  '{string} probeert de wijk waar {string} woont vanaf gisteren aan {string} te koppelen',
+  async (beheerder: string, inwoner: string, team: string) => {
+    await merkDeAudittrail(beheerder);
+    laatste.poging = 'beheer';
+    laatste.beheerhandeling = 'wijk aan team koppelen';
+    laatste.beheerdoel = 'inrichting beheren';
+    await actorCalled(beheerder).attemptsTo(ProbeerDeWijkAanEenTeamTeKoppelen(inwoner, team, -1));
+  },
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} het team van de wijk heeft vastgelegd, met doel {string}',
   (gemeente: string, beheerder: string, doel: string) =>
     actorCalled(TESTBEHEER).attemptsTo(
       Ensure.that(NieuweAuditregelsVan(gemeente, beheerder), contain({ handeling: 'toevoegen', doel })),

@@ -58,6 +58,9 @@ export const VoegBesluitVanDeRaadToe = () =>
     VraagBijstandInHetPortaal.as(actor).voegBesluitVanDeRaadToe(deAanvraag().aanvraag),
   );
 
+/** De dag van ontvangst van de aanvraag van dit scenario, zoals "Wie zag mijn gegevens" haar noemt (R-072). */
+export const datumVanDeBijstandsaanvraag = (): string => deAanvraag().ontvangenOp;
+
 export const OntvangstVanBijstandIsVandaag = () =>
   Question.about('of de bevestiging vandaag als dag van ontvangst noemt', () =>
     deAanvraag().dagen.includes(deAanvraag().ontvangenOp),

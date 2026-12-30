@@ -4,7 +4,7 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 // 2026-12-28). Eigen productregel [P]. Een team heeft versies met een ingangsdag; wat er geldt, volgt daaruit. Dit is de enige plek met deze regel:
 // het verdelen, de inrichting, het beheer en het commando `inrichten` gebruiken haar. De dag komt binnen als parameter.
 
-/** `geen`: het team verdeelt niet automatisch, net als een team zonder versies. */
+/** `geen`: het team verdeelt niet automatisch, net als een team zonder versies. `wijk` geldt nergens meer (migratie 0126), maar staat nog in oude versies. */
 export const VERDEELSOORTEN = ['wijk', 'caseload', 'geen'] as const;
 export type Verdeelsoort = (typeof VERDEELSOORTEN)[number];
 

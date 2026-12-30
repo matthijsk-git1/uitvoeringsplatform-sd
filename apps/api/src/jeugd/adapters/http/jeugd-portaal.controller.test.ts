@@ -278,6 +278,9 @@ describe('/portaal/jeugd', () => {
       const geweigerd = await haal(nummer, wie);
       expect([geweigerd.status, await geweigerd.json()]).toEqual([404, bestaatNiet]);
     }
+    for (const wie of [await ouder('karel'), await ouder('karolien', 'heuvelstad')]) {
+      expect(await vraag(`/aanvragen/${id}/documenten`, wie)).toMatchObject({ status: 404, body: bestaatNiet });
+    }
   });
 
   it.each([

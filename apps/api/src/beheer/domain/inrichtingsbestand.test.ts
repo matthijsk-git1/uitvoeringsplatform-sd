@@ -77,6 +77,7 @@ const BESTAND: Inrichtingsbestand = {
     categorie('inkomen', '8.4.1', { weken: 6, resultaat: 'afgebroken' }),
   ],
   verdeelregels: [{ team: 'standaard', soort: 'caseload' }],
+  wijkteams: [],
   signaalgrenzen: [],
 };
 
@@ -94,6 +95,7 @@ const LEEG: Stand = {
   rijen: Object.fromEntries(TABELLEN.map((t) => [t, []])) as unknown as Stand['rijen'],
   producten: [],
   verdeelregels: [],
+  wijkteams: [],
   signaalgrenzen: [],
   controles: [],
   parameters: [],
@@ -125,7 +127,6 @@ const verdeling = (
   soort,
   hoogsteVersie: 1,
   metIngangsdag: false,
-  wijken: [],
   ...over,
 });
 const controlesUit = ({ instelling }: Inrichtingsbestand): Controlerij[] => {
@@ -141,6 +142,12 @@ const stand = (bestand = BESTAND, verdeelregels?: readonly GeldendeVerdeelregel[
   rijen: rijenUit(bestand),
   producten: productenUit(bestand),
   verdeelregels: verdeelregels ?? [verdeling('caseload')],
+  wijkteams: bestand.wijkteams.map((w, i) => ({
+    ...w,
+    id: i + 1,
+    geldtVan: kalenderdatum('2027-01-04'),
+    ingetrokken: false,
+  })),
   signaalgrenzen: [],
   controles: controlesUit(bestand),
   parameters: VLIETDORP,
@@ -264,18 +271,22 @@ describe('het bestand vooraf controleren (R-050, AUD-050)', () => {
     [
       'een wijk twee keer',
       {
-        verdeelregels: [
-          {
-            team: 'standaard',
-            soort: 'wijk',
-            wijken: [
-              { wijkcode: 'W-1', consulent: 'c-1' },
-              { wijkcode: 'W-1', consulent: 'c-2' },
-            ],
-          },
+        wijkteams: [
+          { wijkcode: '999801', team: 'standaard' },
+          { wijkcode: '999801', team: 'standaard' },
         ],
       },
-      'team standaard: wijk W-1 staat er twee keer in',
+      'wijk 999801 staat er twee keer in',
+    ],
+    [
+      'een wijk bij een team van een ander domein',
+      { wijkteams: [{ wijkcode: '999801', team: 'jeugd' }] },
+      'wijkteams: 999801: team jeugd is geen team van wmo',
+    ],
+    [
+      'een wijk van een andere gemeente',
+      { wijkteams: [{ wijkcode: '051801', team: 'standaard' }] },
+      'wijkteams: wijk 051801 hoort niet bij gemeentecode 9998',
     ],
     [
       'geen bewaarcategorie voor de Wmo',
@@ -536,39 +547,6 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
     ]);
   });
 
-  it('andere wijken zijn een nieuwe versie (AUD-097), ook zonder de vlag; de volgorde van de wijken telt niet', () => {
-    const wijken = [
-      { wijkcode: 'W-ZUID', consulent: 'c-2' },
-      { wijkcode: 'W-NOORD', consulent: 'c-1' },
-    ];
-    const bestand = met({ verdeelregels: [{ team: 'standaard', soort: 'wijk', wijken }] });
-    const nu = { hoogsteVersie: 3, wijken: [...wijken].reverse() };
-    expect(vergelijk(stand(bestand, [verdeling('wijk', nu)]), bestand, VANDAAG).wijzigingen).toEqual([]);
-    // Legde iemand ooit een ingangsdag vast, dan geldt een versie zonder dag niet meer vanzelf.
-    for (const [metIngangsdag, geldtVan] of [
-      [false, null],
-      [true, '2027-02-15'],
-    ] as const) {
-      const anders = verdeling('wijk', { ...nu, metIngangsdag, wijken: wijken.slice(1) });
-      const { wijzigingen, vanDeGemeente } = vergelijk(stand(bestand, [anders]), bestand, VANDAAG);
-      expect(vanDeGemeente).toEqual([]);
-      expect(wijzigingen.map((w) => [kort(w), w.waarden])).toEqual([
-        [
-          'toevoegen verdeelregel verdeelregel-standaard/4',
-          { id: 'verdeelregel-standaard', versie: 4, team: 'standaard', soort: 'wijk', geldt_van: geldtVan },
-        ],
-        [
-          'toevoegen verdeelregel_wijk verdeelregel-standaard/4/W-ZUID',
-          { regel: 'verdeelregel-standaard', versie: 4, wijkcode: 'W-ZUID', consulent: 'c-2' },
-        ],
-        [
-          'toevoegen verdeelregel_wijk verdeelregel-standaard/4/W-NOORD',
-          { regel: 'verdeelregel-standaard', versie: 4, wijkcode: 'W-NOORD', consulent: 'c-1' },
-        ],
-      ]);
-    }
-  });
-
   it('GC-271: het bestand laat staan hoe een team verdeelt, en geeft een team zijn eerste verdeelregel', () => {
     const bestand = met({
       teams: [...BESTAND.teams, { id: 'oost', naam: 'Team Oost', domein: 'wmo' }],
@@ -593,6 +571,47 @@ describe('wat er zou veranderen (R-050, AUD-050)', () => {
       { id: 'verdeelregel-standaard', versie: 5, team: 'standaard', soort: 'caseload', geldt_van: '2027-02-15' },
       eerste,
     ]);
+  });
+
+  it('GC-289: het bestand laat het team van een wijk staan, en vult alleen een wijk waar nog nooit iets voor is vastgelegd', () => {
+    const bestand = met({
+      teams: [...BESTAND.teams, { id: 'oost', naam: 'Team Oost', domein: 'wmo' }],
+      wijkteams: [
+        { wijkcode: '999801', team: 'standaard' },
+        { wijkcode: '999802', team: 'standaard' },
+      ],
+    });
+    const gekozen = {
+      id: 1,
+      wijkcode: '999801',
+      geldtVan: kalenderdatum('2027-02-01'),
+      team: 'oost',
+      ingetrokken: false,
+    };
+    const nu = { ...stand(bestand), wijkteams: [gekozen] };
+
+    const { wijzigingen, vanDeGemeente } = vergelijk(nu, bestand, VANDAAG);
+    expect(vanDeGemeente).toEqual([
+      { tabel: 'wijkteam', object: '999801', nu: { team: 'oost' }, bestand: { team: 'standaard' } },
+    ]);
+    const tweede = { wijkcode: '999802', geldt_van: '2027-02-15', team: 'standaard' };
+    expect(wijzigingen.map((w) => w.waarden)).toEqual([tweede]);
+
+    // Ook geen team is een keuze van de gemeente.
+    const zonderTeam = { ...nu, wijkteams: [gekozen, { ...gekozen, id: 2, team: null }] };
+    expect(vergelijk(zonderTeam, bestand, VANDAAG).vanDeGemeente).toMatchObject([{ nu: { team: null } }]);
+
+    // De vlag `--ook-wat-de-gemeente-beheert`, voor een noodgeval.
+    const nood = vergelijk(nu, bestand, { ...VANDAAG, ookVanDeGemeente: true });
+    expect(nood.vanDeGemeente).toEqual([]);
+    expect(nood.wijzigingen.map((w) => w.waarden)).toEqual([
+      { wijkcode: '999801', geldt_van: '2027-02-15', team: 'standaard' },
+      tweede,
+    ]);
+
+    // Wat niet in het bestand staat, blijft en komt in het verslag.
+    const { blijft } = vergelijk(nu, met({ teams: bestand.teams }), VANDAAG);
+    expect(blijft).toContainEqual({ tabel: 'wijkteam', object: '999801' });
   });
 
   it('GC-274: het bestand laat staan wat de gemeente koos, en vult een signaalgrens alleen als er nog geen is', () => {

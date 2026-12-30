@@ -3,8 +3,8 @@ import { auditrij } from '../../../audit/audittrail.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
-import type { Raadplegingenopslag, Raadplegingtransacties } from '../../application/raadplegingen-bekijken.js';
-import type { Auditspoor } from '../../domain/raadpleging.js';
+import type { Raadplegingenopslag, Raadplegingtransacties } from '../../application/wmo-raadplegingen.js';
+import type { Auditspoor } from '../../../raadplegingen/domain/raadpleging.js';
 
 // Wie zag mijn gegevens (R-024; ADR-0036, optie A). De audit kent geen kolom voor de persoon; per objecttype volgt uit
 // een andere tabel over wie een regel gaat (de inventaris in docs/ontwerp/plan-wie-zag-mijn-gegevens.md):

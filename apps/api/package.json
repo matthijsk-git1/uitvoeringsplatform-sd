@@ -14,6 +14,7 @@
     "inrichten": "node --env-file-if-exists=../../.env dist/beheer/inrichten-cli.js",
     "rollen": "tsc -p tsconfig.build.json && node --env-file-if-exists=../../.env dist/database/rollen-cli.js",
     "normen": "tsc -p tsconfig.build.json && node --env-file-if-exists=../../.env dist/inkomen/normen-cli.js",
+    "wijken": "tsc -p tsconfig.build.json && node --env-file-if-exists=../../.env dist/wijk/wijken-cli.js",
     "narekenen": "tsc -p tsconfig.build.json && node --env-file-if-exists=../../.env dist/inkomen/narekenen-cli.js",
     "vernietig": "node --env-file-if-exists=../../.env dist/vernietiger/main.js",
     "migreer": "tsc -p tsconfig.build.json && node --env-file-if-exists=../../.env dist/database/migreer-cli.js",
@@ -22,12 +23,12 @@
     "test:integratie": "vitest run --config vitest.integratie.config.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1183.0",
-    "@nestjs/common": "^12.6.3",
-    "@nestjs/core": "^12.6.3",
-    "@nestjs/platform-express": "^12.6.3",
-    "jose": "^6.2.19",
-    "kysely": "^0.29.9",
+    "@aws-sdk/client-s3": "^3.1195.0",
+    "@nestjs/common": "^12.7.6",
+    "@nestjs/core": "^12.7.6",
+    "@nestjs/platform-express": "^12.7.6",
+    "jose": "^6.3.1",
+    "kysely": "^0.29.10",
     "libxml2-wasm": "0.7.2",
     "nodemailer": "^10.6.2",
     "pg": "^8.23.1",
@@ -36,7 +37,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@nestjs/testing": "^12.6.3",
+    "@nestjs/testing": "^12.7.6",
     "@types/pg": "^8.23.1"
   }
 }

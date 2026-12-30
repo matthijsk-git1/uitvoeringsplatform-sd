@@ -35,7 +35,8 @@ export const UITGEVOERD: readonly string[] = [
   'Een inwoner ziet alleen de eigen meldingen',
   'Het melden staat in de audittrail, met doel en tijdstip',
   'In Heuvelstad komt een melding bij de consulent met de minste openstaande meldingen',
-  'In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent',
+  'Een melding komt bij het team van de wijk waar de inwoner woont',
+  'Een melding uit een wijk zonder team komt bij het team dat de nieuwe meldingen krijgt',
   'Een inwoner van een andere gemeente ziet een melding niet, ook niet met het nummer',
   'Een medewerker kan zich niet melden in het portaal',
   // verslag-en-correctie.feature (herstelplan 3.3)
@@ -98,6 +99,8 @@ export const UITGEVOERD: readonly string[] = [
   'Een beheerder trekt een nieuwe verdeelregel in voordat ze ingaat',
   'Een andere verdeelregel gaat nooit in het verleden in',
   'Een teamleider ziet hoe het eigen team vandaag verdeelt',
+  'Een melding komt bij het team dat de beheerder aan de wijk koppelt',
+  'Een wijk gaat nooit in het verleden naar een ander team',
   'Een melding staat eerder op "let op" zodra de beheerder dat kiest',
   'Een beheerder legt vast dat het onderzoek over een maand eerder op "let op" staat',
   'Een beheerder trekt een nieuwe signaalgrens in voordat ze ingaat',
@@ -120,6 +123,7 @@ export const UITGEVOERD: readonly string[] = [
   'Een beheerder maakt een consulent lid van een team',
   'Een beheerder beëindigt een lidmaatschap zonder open werk',
   'Een beheerder ziet wie een team het laatst heeft gewijzigd',
+  'Een beheerder die in geen team zit, staat met zijn naam bij een wijziging',
   'Een consulent met open werk in het team blijft lid',
   'De laatste teamleider van een team blijft lid',
   'Bij een team zonder teamleider kunnen geen nieuwe meldingen binnenkomen',
@@ -134,6 +138,10 @@ export const UITGEVOERD: readonly string[] = [
   'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet',
   'Een document en het verstrekte verslag staan er ook bij',
   'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet',
+  // Bijzondere bijstand in dezelfde lijst (R-072 van inkomen; ADR-0036, aanvulling 2026-12-29)
+  'De inwoner ziet ook wie zijn aanvraag voor bijzondere bijstand zag',
+  'Wat de inwoner zelf deed bij zijn aanvraag voor bijzondere bijstand, staat er niet bij',
+  'Een inwoner van een andere gemeente ziet niets van de aanvraag bijzondere bijstand van Kees',
   // mijn-teams.feature (R-022, ADR-0034; goedgekeurd door Matthijs op 2026-12-08)
   'Een teamleider ziet het eigen team met de consulenten op naam',
   'Een team waarin de teamleider alleen consulent is, hoort niet bij haar teams',
@@ -550,10 +558,12 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een beheerder kan een team van een andere gemeente niet wijzigen': TEAM_VAN_EEN_ANDERE_GEMEENTE_NIET_AANGEBODEN,
   'Een teamleider kan geen lid aan een team toevoegen': BEHEER_ZONDER_DE_ROL_NIET_AANGEBODEN,
   'Een beheerder ziet geen meldingen': MELDING_NIET_AANGEBODEN_AAN_DE_BEHEERDER,
-  // wie-zag-mijn-gegevens.feature. De andere vier lopen ook via de browser: "Wie zag mijn gegevens" in het portaal.
+  // wie-zag-mijn-gegevens.feature. De andere zes lopen ook via de browser: "Wie zag mijn gegevens" in het portaal.
   'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet':
     MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN,
+  'Een inwoner van een andere gemeente ziet niets van de aanvraag bijzondere bijstand van Kees':
+    'in de browser logt Anita in bij haar eigen gemeente en kan zij de aanvraag van Kees niet kiezen; alleen de API-run (R-072 van inkomen)',
   // mijn-teams.feature. De andere vijf lopen ook via de browser: de eigen teams op Werk overdragen (ADR-0034).
   'Een consulent kan de teams niet bekijken': TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT,
   // reageren-op-het-verslag.feature. De andere zes lopen ook via de browser: het blok "Uw reactie" op het verslag en

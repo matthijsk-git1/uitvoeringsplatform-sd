@@ -185,9 +185,11 @@ een eigen auditregel. Zie ADR-0037 voor de afleiding.
 - Besluit: optie 2 [P]. De doelen `onderzoek` en `besluit voorbereiden` krijgen er twee velden bij: `cliënt.naam` en `cliënt.geboortedatum`. Geen BSN en
   geen adres. De use case leest de persoon pas na de toets op toewijzing, rol en doel (`magBehandelen`).
 - De veldenlijsten van P6 veranderen mee: `MELDING_DETAIL_VELDEN`, `CONCEPT_VELDEN`, `BESCHIKKING_CONSULENT_VELDEN` en `CLIËNT_VELDEN`. De lijsten van de
-  werkvoorraad, de teamleider, de toetser en de besluitvormer niet.
+  werkvoorraad, de teamleider, de toetser en de besluitvormer niet. Ook het antwoord met de documenten van een zaak (`GET /meldingen/:id/documenten`) krijgt de twee velden.
 - Audit: de bestaande regel `raadplegen` dekt de naam. Twee antwoorden schreven er geen als er niets te zien was: het verslag zonder concept en de lege
   lijst met documenten. Die schrijven er nu een op de melding.
+- [F] Zijn er wel documenten, dan komt er één regel per document, en geen op de melding. Die regels tellen ook voor de getoonde naam: ze horen via het document bij de
+  melding en dus bij de cliënt (ADR-0036). Zo ziet de inwoner in "wie zag mijn gegevens" de dag, de rol en het doel.
 - Optie 3 is [Q] voor de privacy officer: een naam in een lijst is per regel een raadpleging.
 - Omkeerbaarheid: hoog. Er verandert niets in de database.
 

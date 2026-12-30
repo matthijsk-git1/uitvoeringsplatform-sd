@@ -241,6 +241,8 @@ Optie 2 en optie A [P].
 - Negatief: bij een team met weinig consulenten is uit een aantal soms af te leiden wie er afwezig is. De beheerder ziet geen reden, want die bewaart het systeem niet.
 - Na een herstel staat de verdeelregel zoals in de back-up, zoals elke inrichting (ADR-0051).
 - [Q] Een wijk aan een team koppelen in plaats van aan één consulent (Matthijs, 2026-12-28). Eerst moet de wijkcode uit het adres komen (R-009).
+  Beantwoord op 2026-12-29: de wijkcode komt uit het adres (R-081), en een wijk hoort bij een team (R-082). De verdeelregel op wijk bestaat niet meer, dus wat hierboven over
+  op wijk staat, is vervallen (ADR-0027, derde aanvulling van 2026-12-29).
 - Omkeerbaarheid: redelijk. Down laat gelden wat er vandaag geldt, en weigert zolang er iets gepland staat.
 
 ## Aanvulling 2026-12-29, deel 2: de signaalgrenzen (stap 3, tweede deel; migratie 0121)

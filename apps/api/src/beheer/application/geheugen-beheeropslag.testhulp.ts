@@ -4,6 +4,7 @@ import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { RolInTeam } from '../../autorisatie/domain/teamrollen.js';
 import type { Ondertekening, Ondertekeningsrij } from '../../ondertekening/domain/ondertekening.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { hoogsteVersie, type Regelversie } from '../../wmo-melding/domain/verdeelregel.js';
 import type { Controlerij } from '../../controle/domain/controle.js';
 import type { Signaalgrensrij, Termijn } from '../../signaalgrens/domain/signaalgrens.js';
@@ -24,7 +25,9 @@ import type {
   TeamRij,
   Beleidswijziging,
   Voorstelrij,
+  Wijkrij,
 } from './poorten.js';
+import type { Wijkteamrij } from '../../wmo-melding/domain/wijkteam.js';
 
 /** De inrichting, waar een test iets in kan zetten. */
 type Inrichtingstand = {
@@ -68,6 +71,8 @@ export interface Stand {
   ontvangend: Record<Domein, string | null>;
   leden: { team: string; medewerker: string; rol: RolInTeam }[];
   medewerkers: Pick<MedewerkerRij, 'id' | 'naam'>[];
+  /** Per ID de naam uit de inlog van wie beheert of goedkeurt (migratie 0127). */
+  beheerdernamen: Record<string, string>;
   /** De ID's van wie ooit inlogde (AUD-018). */
   ingelogd: string[];
   /** Per `team|medewerker` het aantal meldingen dat niet is afgerond. */
@@ -87,6 +92,9 @@ export interface Stand {
   /** Wat er over de signaalgrenzen is vastgelegd (R-077), en van hoeveel zaken een termijn loopt. */
   signaalgrenzen: (Signaalgrensrij & { actor: string | null; tijdstip: Date })[];
   lopend: Partial<Record<Termijn, LopendeZaken[]>>;
+  /** De tabel van het CBS (R-081), en wat er over het team van een wijk is vastgelegd (R-082). */
+  wijktabel: { peildatum: Kalenderdatum | null; wijken: Wijkrij[] };
+  wijkteams: (Wijkteamrij & { actor: string | null; tijdstip: Date })[];
   /** Wat er over de controles is vastgelegd (R-078); zonder actor stond het er al. En hoeveel aangeboden besluiten er wachten. */
   controles: (Controlerij & { actor?: string; tijdstip?: Date; voorstel?: number })[];
   /** De voorstellen (R-079), het oudste eerst. */
@@ -125,6 +133,7 @@ export const legeStand = (): Stand => ({
   ontvangend: { wmo: 'standaard', jeugd: null, inkomen: null },
   leden: [],
   medewerkers: [],
+  beheerdernamen: {},
   ingelogd: [],
   open: {},
   geschiedenis: [],
@@ -135,6 +144,8 @@ export const legeStand = (): Stand => ({
   onverdeeld: {},
   signaalgrenzen: [],
   lopend: {},
+  wijktabel: { peildatum: null, wijken: [] },
+  wijkteams: [],
   controles: [],
   voorstellen: [],
   aangebodenPerToets: [],
@@ -190,7 +201,9 @@ export class GeheugenBeheeropslag implements Beheertransacties {
     });
     const legVast = (team: string, soort: Vastgelegd['soort'], rest: Partial<Vastgelegd> = {}) =>
       void s.geschiedenis.push({ team, soort, tijdstip: this.nu(), actor, ...rest });
-    const wie = (id: string) => ({ id, naam: s.medewerkers.find((m) => m.id === id)?.naam ?? null });
+    const medewerkernaam = (id: string) => s.medewerkers.find((m) => m.id === id)?.naam ?? null;
+    /** Wie een wijziging deed: de naam uit de inlog gaat voor, zoals in `naam-bij-wijziging.ts`. */
+    const wie = (id: string) => ({ id, naam: s.beheerdernamen[id] ?? medewerkernaam(id) });
     const tekenOp = (domein: Domein, rij: Omit<Ondertekeningsrij, 'volgnummer'>) => {
       eis(`ondertekening:${domein}`);
       const volgnummer = s.ondertekeningen.length + 1;
@@ -244,7 +257,7 @@ export class GeheugenBeheeropslag implements Beheertransacties {
           .filter((l) => teams.includes(l.team))
           .map((l) => ({
             ...l,
-            naam: s.medewerkers.find((m) => m.id === l.medewerker)?.naam ?? null,
+            naam: medewerkernaam(l.medewerker),
             ingelogd: s.ingelogd.includes(l.medewerker),
           })),
       wijzigingen: async (team, hoogstens) =>
@@ -258,7 +271,7 @@ export class GeheugenBeheeropslag implements Beheertransacties {
             door: wie(g.actor),
             naam: g.naam ?? null,
             naamOud: g.naamOud ?? null,
-            lid: g.medewerker === undefined ? null : wie(g.medewerker),
+            lid: g.medewerker === undefined ? null : { id: g.medewerker, naam: medewerkernaam(g.medewerker) },
             rol: g.rol ?? null,
           })),
       medewerkers: async () => s.medewerkers.map(metInlog),
@@ -295,6 +308,8 @@ export class GeheugenBeheeropslag implements Beheertransacties {
         eis(`medewerker:${m.id}`);
         s.medewerkers = s.medewerkers.map((x) => (x.id === m.id ? { ...m } : x));
       },
+      beheerdernaam: async (id) => s.beheerdernamen[id] ?? null,
+      bewaarBeheerdernaam: async (id, naam) => void (s.beheerdernamen[id] = naam),
       vergrendelOndertekening: (domein) => vergrendel(`ondertekening:${domein}`),
       ondertekeningen: async (domein) => s.ondertekeningen.filter((o) => o.domein === domein),
       ondertekeningswijzigingen: async (domein, hoogstens) =>
@@ -360,6 +375,25 @@ export class GeheugenBeheeropslag implements Beheertransacties {
       voegSignaalgrensToe: async (rij) => {
         eis(`signaalgrens:${rij.termijn}`);
         s.signaalgrenzen.push({ ...rij, volgnummer: s.signaalgrenzen.length + 1, actor, tijdstip: this.nu() });
+      },
+      vergrendelWijk: (wijkcode) => vergrendel(`wijkteam:${wijkcode}`),
+      wijken: async () => s.wijktabel,
+      wijkteams: async () => s.wijkteams,
+      wijkteamwijzigingen: async (hoogstens) =>
+        [...s.wijkteams]
+          .reverse()
+          .slice(0, hoogstens)
+          .map(({ actor, tijdstip, wijkcode, geldtVan, team, ingetrokken }) => ({
+            tijdstip,
+            door: actor === null ? null : wie(actor),
+            soort: ingetrokken ? 'ingetrokken' : 'vastgelegd',
+            wijkcode,
+            team: team === null ? null : { id: team, naam: s.teams.find((t) => t.id === team)?.naam ?? team },
+            ingangsdag: geldtVan,
+          })),
+      voegWijkteamToe: async (rij) => {
+        eis(`wijkteam:${rij.wijkcode}`);
+        s.wijkteams.push({ ...rij, id: s.wijkteams.length + 1, actor, tijdstip: this.nu() });
       },
       vergrendelControle: (controle) => vergrendel(`controle:${controle}`),
       controles: async () => s.controles,

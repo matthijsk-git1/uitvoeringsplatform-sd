@@ -372,6 +372,8 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['de naam van een medewerker wijzigen', sql`update medewerker set weergavenaam = 'gewijzigd'`],
     ['een medewerker verwijderen', sql`delete from medewerker`],
     ['alle medewerkers leegmaken', sql`truncate medewerker`],
+    // Migratie 0127: de naam van een beheerder is alleen voor het beheer.
+    ['de namen van beheerders lezen', sql`select * from beheerdernaam`],
     // AUD-018, migratie 0070: wie ooit inlogde, kan de app-rol toevoegen, niet wijzigen of weghalen.
     ['wie ooit inlogde wijzigen', sql`update ooit_ingelogd set medewerker = 'gewijzigd'`],
     ['wie ooit inlogde verwijderen', sql`delete from ooit_ingelogd`],
@@ -394,6 +396,12 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
       sql`insert into verdeelregel (id, versie, team, soort) values ('indringer', 1, 'standaard', 'caseload')`,
     ],
     ['een wijk in een verdeelregel wijzigen', sql`update verdeelregel_wijk set consulent = 'x'`],
+    // R-081, migratie 0125: de tabel van het CBS komt er alleen met de beheerrol in.
+    ['een adres in een andere wijk leggen', sql`update adreswijk set wijkcode = 'x'`],
+    ['een wijk toevoegen', sql`insert into wijk (code, naam) values ('051899', 'Indringer')`],
+    // R-082, migratie 0126: alleen de beheerder kiest het team van een wijk.
+    ['een wijk aan een team koppelen', sql`insert into wijkteam (wijkcode, team) values ('051899', 'standaard')`],
+    ['een ingelezen wijktabel aanmaken', sql`insert into wijktabel (peildatum, adressen) values ('2026-08-01', 1)`],
     // Sinds migratie 0076 legt de teamleider afwezigheid vast (AUD-069); van wie ze is en wanneer ze begint, wijzigt niemand.
     ['een afwezigheid van een ander maken', sql`update afwezigheid set medewerker = 'x'`],
     ['het begin van een afwezigheid wijzigen', sql`update afwezigheid set van = '2026-11-16'`],
@@ -433,7 +441,6 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ],
     ['een markering na een herstel wissen', sql`delete from kennisgeving_opnieuw_instellen`],
     ['een markering na een herstel verleggen', sql`update kennisgeving_opnieuw_instellen set voorkeur = null`],
-    ['een wijkcode wijzigen', sql`update melding set wijkcode = 'W-X'`],
     // E2 in docs/dreigingsmodel/verslag.md: instemming alleen lezen en toevoegen (migratie 0011, ADR-0028).
     ['instemming met het portaal aan een ander hangen (E2)', sql`update instemming_portaal set persoon = 'x'`],
     ['instemming met het portaal verplaatsen in de tijd', sql`update instemming_portaal set tijdstip = now()`],

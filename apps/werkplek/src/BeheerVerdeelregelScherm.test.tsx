@@ -5,7 +5,7 @@ import type { Verdeelgevolgen, Verdeeloverzicht } from './bff/verdeelregel';
 import { celtekst } from './test/celtekst';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import { beheerder, teamleider } from './voorbeelden/ik';
-import { verdelingNogNiets, verdelingNoord, verdelingOpWijk } from './voorbeelden/verdeelregel';
+import { verdelingNogNiets, verdelingNoord } from './voorbeelden/verdeelregel';
 
 // Hoe een team nieuwe meldingen verdeelt, op `/beheer/inrichting/verdeelregel/:team` (R-076, ADR-0052). Vóór het opslaan staat er wie er meedoet en
 // wat er met de meldingen gebeurt; de API toetst alles en weigert met een vaste reden, ook als een collega eerder was.
@@ -53,7 +53,6 @@ const VIER: Verdeelgevolgen = {
 beforeEach(() => {
   bff.ingelogd(beheerder);
   bff.routes[`GET ${NOORD}`] = ok(verdelingNoord);
-  bff.routes[`GET ${PAD}/zuid`] = ok(verdelingOpWijk);
   bff.routes[`GET ${PAD}/oost`] = ok(verdelingNogNiets);
   metGevolgen(VIER);
 });
@@ -82,16 +81,6 @@ describe('hoe een team verdeelt', () => {
       ['Op aantal zaken', '1 december 2026', '12 november 2026 om 14:30', '1a2b3c4d-0000-4000-8000-000000000022'],
       ['Niet automatisch', '10 november 2026', '10 november 2026 om 09:30', 'Technisch beheer, buiten de werkplek om'],
       ['Op wijk', 'Stond er al', 'Voordat het platform dit bijhield', 'Niet bekend'],
-    ]);
-  });
-
-  it('op wijk: dat staat er, het is niet te kiezen, en er is niets vooraf gekozen', async () => {
-    open('zuid');
-    expect((await kaart('Geldt nu')).textContent).toContain('Op wijk. De consulent van de wijk krijgt');
-    expect((await kaart('Wijzigen')).textContent).toContain('kan alleen de leverancier dit team weer op wijk zetten');
-    expect(screen.getAllByRole<HTMLInputElement>('radio').map((r) => [r.value, r.checked])).toEqual([
-      ['caseload', false],
-      ['geen', false],
     ]);
   });
 
@@ -188,15 +177,11 @@ describe('kiezen hoe een team verdeelt', () => {
     expect(tekst).not.toContain('doet geen consulent mee');
   });
 
-  it('zonder keuze of dag: er gaat niets naar de API, en de focus gaat naar wat ontbreekt', async () => {
-    open('zuid');
+  it('zonder dag: er gaat niets naar de API, en de focus gaat naar de dag', async () => {
+    open();
     await kaart('Wijzigen');
     klik('Wijziging nakijken');
-    expect(await screen.findByText('Kies hoe het team verdeelt.')).toBeTruthy();
-    expect(screen.getByText('Vul een bestaande dag in.')).toBeTruthy();
-    await waitFor(() => expect(document.activeElement?.contains(screen.getByRole('group'))).toBe(true));
-    kies(/^Niet automatisch/);
-    klik('Wijziging nakijken');
+    expect(await screen.findByText('Vul een bestaande dag in.')).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(dag()));
     expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toEqual([]);
   });

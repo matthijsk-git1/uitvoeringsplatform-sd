@@ -104,9 +104,9 @@ set session_replication_role = replica;
 do \$\$
 declare
   tabel record;
-  inrichting text[] := array['aanbieder', 'voorziening', 'voorziening_product', 'jeugdproduct', 'team', 'medewerker', 'teamlid',
+  inrichting text[] := array['aanbieder', 'voorziening', 'voorziening_product', 'jeugdproduct', 'team', 'medewerker', 'beheerdernaam', 'teamlid',
     'ooit_ingelogd', 'afwezigheid', 'verdeelregel', 'verdeelregel_wijk', 'gemeente_instelling', 'ondertekening', 'signaalgrens',
-    'controle', 'voorstel', 'voorstel_afhandeling', 'nagebootste_gezagsbron_aanwijzing'];
+    'controle', 'voorstel', 'voorstel_afhandeling', 'nagebootste_gezagsbron_aanwijzing', 'wijk', 'adreswijk', 'wijktabel', 'wijkteam'];
   tekst text;
   eigen text;
   blijft text;

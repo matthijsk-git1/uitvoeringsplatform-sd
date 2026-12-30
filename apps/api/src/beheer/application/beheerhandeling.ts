@@ -2,7 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { type Rol, toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { metAuditBijBezet } from '../../bezet/melding-bezet.js';
-import type { Beheerfout } from '../domain/beheer.js';
+import { type Beheerfout, toetsNaam } from '../domain/beheer.js';
 import type { Beheerder, Beheeropslag, Beheertransacties } from './poorten.js';
 
 // Wat elke handeling van de beheerder en de goedkeurder gemeen heeft (R-023, R-074 en R-079; ADR-0035): de rol en het doel, de auditregels, en hoe een weigering
@@ -58,6 +58,18 @@ export const auditregel = (beheerder: Beheerder, handeling: string, voorwerp: Vo
 });
 
 /**
+ * De naam uit de inlog, zodat bij de laatste wijzigingen een naam staat en geen ID (R-023; ADR-0034, aanvulling 2026-12-29). Alleen als hij nieuw of anders
+ * is. Geeft de inlogdienst geen bruikbare naam, dan gaat de wijziging gewoon door. De naam zelf komt niet in de audit (BE-I2).
+ */
+async function legNaamVast(opslag: Beheeropslag, beheerder: Beheerder, doel: Doel): Promise<void> {
+  const toets = toetsNaam(beheerder.naam ?? '');
+  if (!toets.geldig || (await opslag.beheerdernaam(beheerder.id)) === toets.naam) return;
+  await opslag.bewaarBeheerdernaam(beheerder.id, toets.naam);
+  const voorwerp: Voorwerp = { objecttype: 'beheerdernaam', objectId: beheerder.id, doel };
+  await opslag.schrijfAudit(auditregel(beheerder, 'naam uit de inlog vastleggen', voorwerp));
+}
+
+/**
  * Eén wijziging: de rol toetsen, dan in één transactie het werk. Een weigering schrijft `<handeling> geweigerd` in
  * dezelfde transactie; een lock die te lang wacht `<handeling> bezet` in een nieuwe (ADR-0033).
  */
@@ -72,6 +84,7 @@ export async function wijzigAlsBeheerder<T>(
   const uitkomst = await metAuditBijBezet(
     () =>
       transacties.binnen(beheerder.gemeente, beheerder.id, async (opslag) => {
+        await legNaamVast(opslag, beheerder, voorwerp.doel);
         const u = await werk(opslag);
         if ('weigering' in u) await opslag.schrijfAudit(auditregel(beheerder, `${handeling} geweigerd`, voorwerp));
         return u;

@@ -22,4 +22,5 @@ paths:
 - Alleen geparametriseerde queries. Nooit strings samenvoegen tot SQL.
 - Geheimen alleen via omgevingsvariabelen; nooit in code, tests of logs.
 - Elke nieuwe route krijgt een negatieve test: zonder token, verkeerde rol,
-  zonder toewijzing, andere gemeente.
+  zonder toewijzing, andere gemeente. De unittests van de API falen zonder zo'n test, met de naam van de
+  route (`.claude/rules/testen.md`, "Een route van de API").

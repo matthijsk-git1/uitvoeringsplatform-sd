@@ -66,6 +66,7 @@ export const GEEN_ZAAK = [
   'inkomensbetaalstop',
   'inkomensaansluiting',
   'inkomensrekening',
+  'inkomensraadplegingen',
   'persoon',
   'kennisgeving',
   'contactmoment',
@@ -74,6 +75,8 @@ export const GEEN_ZAAK = [
   // De trigger van migratie 0026 schrijft de wijziging van een lidmaatschap met de tabelnaam als objecttype.
   'teamlid',
   'medewerker',
+  // De naam uit de inlog van wie beheert of goedkeurt (migratie 0127).
+  'beheerdernaam',
   // Idem de trigger van migratie 0065, bij een wijziging in de inrichting (R-050, ADR-0051).
   'gemeente_instelling',
   // Ook de beheerder die haar bekijkt of wijzigt (R-074).
@@ -91,6 +94,9 @@ export const GEEN_ZAAK = [
   'voorstel',
   // De bedragen van Inkomen (migratie 0088): inrichting, niets van een inwoner.
   'parameter',
+  // Het commando `wijken` leest de tabel met wijken en adressen in (R-081); er staat geen zaak in.
+  'wijktabel',
+  'wijkteam',
   'verdeelregel_wijk',
   // De beheerder die de inrichting bekijkt (AUD-014).
   'inrichting',

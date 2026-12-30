@@ -370,15 +370,16 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Geldig: vanaf 2026-10-22; productregel, geen wettelijke ingangsdatum.
 - Regel:
   - Een nieuwe melding komt binnen bij het team dat de beheerder daarvoor koos (R-023), altijd één team tegelijk (AUD-017).
+  - Vóór het verdelen zoekt het systeem de wijk bij het adres van de cliënt op (R-081) en legt het de melding bij het team van die wijk (R-082). Daarna verdeelt het in
+    dat team.
   - Elk team kan één verdeelregel hebben, met oplopende versies. Welke versie er op een dag geldt, volgt uit de ingangsdagen (R-076). Bij elke
     automatische toewijzing staan regel en versie vastgelegd (C-R04). De beheerder kiest de regel (R-076).
   - **Een versie die is gebruikt, ligt vast** [P] (AUD-097, akkoord van Matthijs op 2026-12-25; ADR-0027, aanvulling 2026-12-25). Gebruikt is: er staat een
-    toewijzing met die regel en die versie. De database weigert dan elke wijziging en het weghalen, ook van de wijken van die versie en ook voor
+    toewijzing met die regel en die versie. De database weigert dan elke wijziging en het weghalen, ook voor
     de beheerrol. Een wijziging is altijd een nieuwe versie. Een versie die nog niet is gebruikt, is wel te verbeteren.
   - **Een team stopt met verdelen** door een nieuwe versie met de soort `geen` [P]. Vanaf dan geldt voor dat team hetzelfde als zonder verdeelregel.
-  - Op wijk (C-R01): de wijkcode van de melding wijst naar precies één consulent. Kent de regel de
-    wijk niet, of heeft de melding geen wijkcode: geen consulent, reden `wijk onbekend`. Is die
-    consulent geen consulent in het team of afwezig: reden `niemand beschikbaar`.
+  - Op wijk, met precies één consulent per wijk (C-R01), is vervallen op 2026-12-29: een wijk hoort nu bij een team (R-082). Een toewijzing van daarvoor noemt nog de oude
+    regel en versie, en een oud signaal kan nog de reden `wijk onbekend` hebben.
   - Op caseload (C-R02): het aantal meldingen in het team dat aan de consulent is toegewezen en niet
     `afgerond` is, vlak vóór de toewijzing. De laagste wint. Bij gelijke stand wint wie het langst
     geen toewijzing kreeg; wie er nooit een kreeg, telt als het langst geleden; daarna het ID als
@@ -417,11 +418,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Open vragen:
   - [Q] De grondslag van `werk verdelen`; gebouwd met de grondslag als [Q], de toetsing door de
     privacy officer loopt (punt 8).
-  - [Q] Hoe de wijkcode op de melding komt. Uit het adres is een raadpleging met doel `werk
-    verdelen` en een eigen case (punt 1).
   - [Q] Wie het signaal opent en met welke audit; teams met meer of geen teamleiders (`twijfels-briefing-c.md`).
   - [Q] Hoe lang een afwezigheid die voorbij is, bewaard blijft (privacy officer). Nu gooit niets haar weg; ze is alleen niet meer te zien.
-  - [Q] Een team kiezen op wijk of postcode van de inwoner. Daar is geen bron voor, en de wijkcode ontbreekt nog (zie hierboven).
 - Golden cases: GC-038 t/m GC-043; GC-102; GC-228 (nog nooit ingelogd); GC-235 (alsnog verdelen); GC-269 (welke regel op een dag geldt); GC-240 en GC-241 (afwezigheid vastleggen, ook in
   `tests/specificaties/afwezigheid.feature`); GC-040 en GC-042 en een afwezige consulent ook in
   `tests/specificaties/toewijzen-en-verdelen.feature` (goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
@@ -1052,14 +1050,22 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     team de laatste twintig wijzigingen, met wie, wanneer en wat (GC-243).
     - Het gaat om: aangemaakt, een andere naam, een lid erbij, een lidmaatschap beëindigd, en of nieuwe zaken hier of elders binnenkomen.
     - Wie buiten de werkplek om met de beheerrol wijzigt, heet "Technisch beheer, buiten de werkplek om".
+    - **Wie het deed, staat er met de naam uit de inlog** [P] (akkoord van Matthijs op 2026-12-29; ADR-0034, aanvulling van die dag; GC-291). Dat geldt op elk
+      scherm van de inrichting met laatste wijzigingen, en ook voor een goedkeurder (R-079).
+      - Het platform bewaart de naam bij de eerste wijziging of poging daartoe, en werkt hem bij als de inlog later een andere naam geeft. Het is dus altijd de
+        naam van nu, ook bij oudere wijzigingen. Alleen kijken bewaart niets.
+      - De namen staan in een eigen lijst. Een beheerder komt er niet door bij de medewerkers, en is dus niet per ongeluk als teamlid te kiezen.
+      - Geeft de inlog geen bruikbare naam, dan telt de naam die een beheerder bij de medewerkers invulde. Is die er ook niet, dan staat er het ID van het
+        account. Dat geldt ook voor wie na 2026-12-29 niets meer wijzigt.
+      - Bewaren geeft een auditregel `naam uit de inlog vastleggen`, met het ID en zonder de naam.
     - Elke keer dat iemand kijkt, geeft een auditregel `geschiedenis raadplegen` op het team, naast `raadplegen`, met doel `toegang inrichten`.
   - Elke wijziging komt in de geschiedenis en in de audit; de stand van nu bepaalt de toegang (BH5, BH6).
-- Golden cases: GC-237 (welk team nieuwe meldingen krijgt) en GC-243 (de laatste wijzigingen van een team). De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
+- Golden cases: GC-237 (welk team nieuwe meldingen krijgt), GC-243 (de laatste wijzigingen van een team) en GC-291 (de naam erbij). De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
   heeft, regelt ADR-0035 (BH2), niet deze regel.
 - Code: het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`; de rol in
   `apps/api/src/authenticatie/token-controle.ts`; de regels in `apps/api/src/beheer/domain/beheer.ts` en de routes in
   `apps/api/src/beheer/`; de geschiedenis en de trigger in migratie `0026-geschiedenis-teams.ts`, de rol
-  `teambeheer_<gemeente>` in `0027-rol-teambeheer.ts`, en wat die rol van de geschiedenis leest in `0077-geschiedenis-van-een-team.ts`; de
+  `teambeheer_<gemeente>` in `0027-rol-teambeheer.ts`, de naam van wie beheert in `0127-naam-van-de-beheerder.ts`, en wat die rol van de geschiedenis leest in `0077-geschiedenis-van-een-team.ts`; de
   schermen in `apps/werkplek/src/BeheerScherm.tsx` (`/beheer`) en `BeheerTeamScherm.tsx` (`/beheer/teams/:team`).
 
 ## R-024 Wie zag mijn gegevens (voorlopig)
@@ -1096,6 +1102,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     rol "beheer". Is de zaak vernietigd, dan toont het scherm haar regels niet meer: de afleiding loopt via de zaak,
     en die is er niet meer (ADR-0036; ADR-0041, gevolgen). De auditregels zelf blijven. De tekst bij het doel is een
     voorstel [P].
+  - Bijzondere bijstand staat in dezelfde lijst (sinds 2026-12-29, akkoord van Matthijs van die dag; R-072 in `docs/context/inkomen/regels.md`, V-I36): met eigen rollen, en met de
+    aanvraag in plaats van een melding. Inkomen leest de eigen regels met de eigen databaserol (ADR-0050). Jeugdhulp staat er nog niet in; het scherm zegt dat aan iedereen (AUD-035).
   - Ook de auditregels van vóór het scherm, op dezelfde manier afgeleid (WZ8 A, B-019 dictum 1).
   - Elke opvraging schrijft één auditregel `raadplegen` op objecttype `raadplegingen`, met de persoon als object en
     doel `eigen zaak volgen`. Zonder persoon in de gemeente: een lege lijst en geen auditregel (WZ5 A).
@@ -1112,10 +1120,11 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   `raadplegingen-bekijken.test.ts`. De specificatie: `tests/specificaties/wie-zag-mijn-gegevens.feature`,
   goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op twee scenario's na ook via
   het portaal).
-- Code: `apps/api/src/wmo-melding/domain/raadpleging.ts`; de use case `application/raadplegingen-bekijken.ts`
-  (`RAADPLEGINGEN_VELDEN`, en `RAADPLEGING_VELD_BIJ_VERSTREKKING` voor de aanbieder); de afleiding per objecttype
+- Code: het gedeelde deel in `apps/api/src/raadplegingen/`: `domain/raadpleging.ts` en de use case `application/raadplegingen-bekijken.ts`
+  (`RAADPLEGINGEN_VELDEN`, `RAADPLEGING_VELD_BIJ_VERSTREKKING` voor de aanbieder en `RAADPLEGING_VELD_BIJ_BIJSTAND` voor de aanvraag). Elk domein levert een bron
+  (`Raadplegingenbron`); die van de Wmo is `apps/api/src/wmo-melding/application/wmo-raadplegingen.ts`, met de afleiding per objecttype
   (ook `toewijzing` en `uitgaand bericht`) in `adapters/database/raadplegingen-opslag.ts`; de route
-  `GET /portaal/raadplegingen` in `portaal.controller.ts`; migratie `0028-index-audit-object.ts`. Het scherm
+  `GET /portaal/raadplegingen` in `raadplegingen.controller.ts` van het gedeelde deel; migratie `0028-index-audit-object.ts`. Het scherm
   `apps/portaal/src/RaadplegingenScherm.tsx` (`/raadplegingen`, met een link vanuit "Mijn zaken")
 
 ## R-050 Een wijziging in de inrichting laat een spoor na (voorlopig)
@@ -1125,7 +1134,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Geldig: vanaf 2026-12-24; productregel, geen wettelijke ingangsdatum.
 - Regel:
   - De inrichting is: de instelling van de gemeente (gemeentecode, Jeugdteam), de controles (R-078), wie er ondertekent (R-074), de signaalgrenzen (R-077), de
-    voorzieningen, de aanbieders, de producten van de Wmo en van Jeugd, de bewaarcategorieën, de bedragen en percentages voor bijzondere bijstand en de verdeelregels met hun wijken. Teams en
+    voorzieningen, de aanbieders, de producten van de Wmo en van Jeugd, de bewaarcategorieën, de bedragen en percentages voor bijzondere bijstand, de verdeelregels en welk team een wijk heeft (R-082). Teams en
     medewerkers vallen onder R-023.
   - Elke toevoeging, wijziging of verwijdering geeft één regel in de geschiedenis: wie, wanneer, welke tabel, en de waarden ervoor en erna. En
     één auditregel, met alleen de tabel en de sleutel. Dat geldt langs elk pad, ook buiten de toepassing om. Een wijziging zonder verschil telt
@@ -1141,9 +1150,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
       een latere registratie is vervangen, staat er niet.
     - Bij elk onderdeel staat wanneer het voor het laatst veranderde. Niet wie dat deed, en niet wat er eerst stond.
     - Niet op deze pagina: welk team nieuwe zaken krijgt (dat staat bij de teams, R-023), en dat Jeugd aan of uit staat.
-    - Elke keer dat iemand kijkt, geeft een auditregel `raadplegen` op de inrichting. Een team met een verdeelregel op wijk krijgt er ook een, want
-      daar staan namen van collega's.
-    - Vanaf hier gaat de beheerder naar het wijzigen van de ondertekening (R-074), van het aanbod (R-075), van de verdeelregels (R-076), van de signaalgrenzen (R-077), van de controles (R-078) en van het beleid voor bijzondere bijstand (R-080). De rest is alleen om te lezen.
+    - Elke keer dat iemand kijkt, geeft een auditregel `raadplegen` op de inrichting.
+    - Vanaf hier gaat de beheerder naar het wijzigen van de ondertekening (R-074), van het aanbod (R-075), van de verdeelregels (R-076), van de wijken (R-082), van de signaalgrenzen (R-077), van de controles (R-078) en van het beleid voor bijzondere bijstand (R-080). De rest is alleen om te lezen.
   - **Een product of een aanbieder kan een laatste dag krijgen** [P] (AUD-071, akkoord van Matthijs op 2026-12-25; ADR-0051, aanvulling
     2026-12-25). De beheerder legt die vast (R-075). Hij ziet de dag bij het product en bij de aanbieder. Wat er dan met een
     besluit gebeurt, staat in R-028 van wmo-aanvraag en R-043 van jeugd.
@@ -1155,7 +1163,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     - Wat nooit verandert, houdt alles tegen: het domein van een team, de AGB-code van een andere aanbieder, en een andere bewaarcategorie voor een
       domein en resultaat waar er al een voor is.
     - Nog een keer hetzelfde bestand verandert niets.
-    - Wat de gemeente zelf beheert, laat het staan (R-074 t/m R-078; GC-259, GC-265, GC-271, GC-274 en GC-277). Dat geldt ook voor de naam van een team en het team voor nieuwe
+    - Wat de gemeente zelf beheert, laat het staan (R-074 t/m R-078 en R-082; GC-259, GC-265, GC-271, GC-274, GC-277 en GC-289). Dat geldt ook voor de naam van een team en het team voor nieuwe
       zaken (R-023).
     - Het beleid van Inkomen (R-065 van inkomen) staat ook in het bestand. Het vult een nieuwe gemeente; daarna beheert de gemeente het zelf (R-080; GC-283). Een ander percentage is een
       nieuwe rij naast de oude, nooit een wijziging.
@@ -1292,8 +1300,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Geldig: vanaf 2026-12-29; productregel, geen wettelijke ingangsdatum.
 - Regel:
   - De beheerder kiest per team van de Wmo: op aantal zaken (`caseload`) of niet automatisch (`geen`). Wat dat doet, staat in R-009.
-  - Op wijk is nog niet te kiezen: een melding uit het portaal heeft geen wijkcode, en dan vindt de regel niemand. Een regel op wijk die er al is, blijft gelden
-    en staat op het scherm, tot de beheerder iets anders kiest.
+  - Op wijk bestaat niet meer (R-082). Een team dat zo verdeelde, verdeelt sinds de overgang niet automatisch, tot de beheerder iets anders kiest. In de laatste
+    wijzigingen staat de oude keuze nog.
   - Elke wijziging heeft een ingangsdag: vandaag of later, in Nederlandse tijd (`dag in het verleden`). Op een dag geldt de laatste ingangsdag die er dan is.
     Voor dezelfde ingangsdag telt wat het laatst is vastgelegd. Een regel zonder ingangsdag geldt vanaf het begin (GC-269).
   - De dag waarop het systeem verdeelt telt, niet de meldingsdatum. Wat al een consulent heeft, houdt die.
@@ -1312,11 +1320,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     verdeelregel van dat team. Een weigering heet `verdeelregel wijzigen geweigerd` of `geplande verdeelregel intrekken geweigerd`, ook als een
     andere beheerder eerder was. Een onbekend team, of een team van Jeugd of Inkomen: 404, met een auditregel.
   - Het commando `inrichten` geeft een team een verdeelregel als het er nog nooit een had. Kiest de gemeente iets anders dan het bestand, dan blijft dat staan en komt
-    het verschil in het verslag. Alleen met de vlag voor een noodgeval wijzigt het commando het toch, vanaf vandaag (GC-271). Welke consulent bij welke wijk hoort,
-    kan de gemeente niet zelf wijzigen. Verdeelt het team op wijk en ook in het bestand, dan neemt het commando de wijken over zonder die vlag.
-- Open vragen:
-  - [Q] Een wijk aan een team koppelen in plaats van aan één consulent, want een wijk kan te druk zijn voor één persoon (Matthijs, 2026-12-28). Eerst moet de
-    wijkcode uit het adres komen (R-009).
+    het verschil in het verslag. Alleen met de vlag voor een noodgeval wijzigt het commando het toch, vanaf vandaag (GC-271).
 - Golden cases: GC-269, GC-270 en GC-271. De specificatie: `tests/specificaties/inrichting.feature`.
 - Code: migratie `0120-verdeelregel-met-ingangsdag.ts`; `apps/api/src/wmo-melding/domain/verdeelregel.ts` (wat er op een dag geldt);
   `apps/api/src/beheer/domain/verdeelregel-wijzigen.ts` en `application/verdeelregel-beheren.ts`; `domain/inrichtingsbestand.ts` in dezelfde map voor het commando;
@@ -1458,3 +1462,72 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Golden cases: GC-281, GC-282 en GC-283. De specificatie: `tests/specificaties/inrichting-goedkeuren.feature`.
 - Code: migratie `0124-beleid-voorstellen.ts`; `apps/api/src/inkomen/domain/beleid.ts`; `apps/api/src/beheer/domain/voorstel.ts` en `inrichtingsbestand.ts` (`beleidsverschil`),
   `application/beleid-beheren.ts` en `application/voorstellen-goedkeuren.ts`; `apps/werkplek/src/BeheerBeleidScherm.tsx` (`/beheer/inrichting/beleid`) en `GoedkeurenScherm.tsx`.
+
+## R-081 De wijk bij het adres van een nieuwe melding (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0027, aanvulling 2026-12-29 over de wijk bij het adres; akkoord van Matthijs op 2026-12-29). Dat het CBS per postcode en huisnummer een wijk
+  en een buurt geeft, en dat gemeenten die indeling in principe vaststellen: B-108 en B-109 [F]. Dat de BRP geen wijkcode bij een adres heeft: B-110 [F]. Doel: `werk verdelen`
+  (R-005) voor het opzoeken, en `inrichting beheren` voor het inlezen van de tabel.
+- Geldig: vanaf 2026-12-29; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - **De wijk volgt uit de postcode en het huisnummer** van de cliënt. Een letter of toevoeging telt niet mee: die staat niet in de tabel. Een postcode alleen is niet genoeg, want
+    een postcode kan in twee wijken liggen (GC-284).
+  - Het gaat om het adres van de cliënt, ook als iemand anders de melding deed.
+  - Het systeem zoekt één keer per melding, vóór het verdelen (R-009) en ook bij een team zonder verdeelregel. Het gebruikt het adres dat al bij de persoon staat, en vraagt niets
+    aan de BRP of aan een dienst buiten het platform.
+  - Vindt het geen wijk, dan staat er op de melding waarom: `geen adres`, `adres niet in de tabel` of `geen wijktabel`. De melding gaat gewoon door.
+  - Opzoeken geeft één auditregel `wijk opzoeken` op de melding, ook als er geen wijk bij hoort. Zonder tabel leest het systeem het adres niet; dan is er ook geen auditregel (GC-285).
+  - Wat op een melding staat, verandert niet meer: niet als er een nieuwe tabel komt, en niet als de cliënt verhuist. Meldingen van vóór deze regel krijgen geen wijk
+    (`niet bepaald`).
+  - **De tabel** komt van het CBS en verschijnt één keer per jaar. De leverancier leest haar per gemeente in met het commando `wijken`, dat alleen de adressen van die gemeente
+    bewaart. Een nieuwe tabel vervangt de vorige als geheel; een oudere weigert het. Een wijk die er niet meer in staat, vervalt en blijft bekend (GC-286).
+  - De buurt van elk adres staat ook in de tabel. Het systeem gebruikt haar nog niet: in een gemeente met weinig wijken kan de buurt later de grens van een team worden.
+  - Alleen voor de Wmo. Jeugd en Inkomen verdelen niet op wijk.
+- Gevolgen om te kennen:
+  - Een adres van na de peildatum van de tabel, zoals nieuwbouw, staat er pas een jaar later in.
+  - De indeling van het CBS kan anders zijn dan hoe een gemeente haar teams indeelt.
+  - Is de tabel meer dan vijftien maanden oud, dan staat dat op het scherm van de beheerder (R-082). De leverancier krijgt geen bericht.
+  - Het adres van een persoon die het systeem al kende, werkt het niet bij (ADR-0024). Is die persoon verhuisd, dan hoort de wijk bij het oude adres.
+- Open vragen:
+  - [Q] Voor de privacyfunctionaris: mag de gemeente het adres gebruiken om werk te verdelen? Dit is dezelfde vraag als de grondslag van `werk verdelen` bij R-009.
+  - [Q] Voor de privacyfunctionaris: bij een geheim adres laat de wijk iets zien over waar iemand woont. Nu toont geen scherm de wijk van een melding; de teamleider ziet
+    alleen of de wijk het team koos (R-082).
+  - [Q] Voor de gemeente: moet het adres van een bekende persoon eerst opnieuw uit de BRP komen? Dat vraagt een bevraging bij elke melding, met een eigen doel.
+- Golden cases: GC-284, GC-285 en GC-286.
+- Code: migratie `0125-wijk-bij-adres.ts`; `apps/api/src/wijk/` (`domain/wijk.ts`, `domain/cbs-bestand.ts`, `domain/wijktabel.ts`, `application/wijktabel-inlezen.ts`,
+  `wijken-cli.ts`); `apps/api/src/wmo-melding/application/melding-verdelen.ts`.
+
+## R-082 Een wijk hoort bij een team (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0027, aanvulling 2026-12-29 over het team van een wijk; akkoord van Matthijs op 2026-12-29). De Wmo regelt niet hoe een gemeente werk verdeelt
+  (R-009). Dat gemeenten op wijk willen verdelen is praktijkwens (I-021, I-022). Doel: `werk verdelen` voor het kiezen van het team, en `inrichting beheren` voor de indeling (R-005).
+- Geldig: vanaf 2026-12-29; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Een wijk hoort bij hoogstens één team van de Wmo. Een team mag meer wijken hebben. Meer collega's kunnen zo samen een wijk doen.
+  - **Een nieuwe melding gaat naar het team van de wijk** waar de cliënt woont (R-081), en wordt daar verdeeld (R-009; GC-038).
+  - Is de wijk onbekend, heeft ze geen team, of heeft dat team geen teamleider, dan blijft de melding bij het team dat de nieuwe zaken krijgt (R-023). Daar verdeelt het systeem haar
+    gewoon (GC-041).
+  - Het systeem kiest het team één keer per melding, tegelijk met het opzoeken van de wijk. Op de melding staat welke vastlegging het team koos. Verandert de indeling later, of verhuist
+    de cliënt, dan blijft de melding waar ze is. Verplaatsen doet de teamleider (R-010).
+  - Kiezen van een ander team geeft één auditregel `team van de wijk` op de melding, naast `wijk opzoeken`.
+  - **De beheerder koppelt een wijk aan een team**, met een ingangsdag: vandaag of later (`dag in het verleden`). Op een dag geldt de laatste ingangsdag die er dan is. Voor
+    dezelfde ingangsdag telt wat het laatst is vastgelegd (GC-287). Hij kan ook kiezen dat een wijk geen team meer heeft.
+  - Het systeem weigert een wijziging die niets verandert (`niets veranderd`), een team zonder teamleider (`team zonder teamleider`) en een team bij een wijk die niet meer in de
+    tabel staat (`wijk vervallen`). Een onbekende wijk, een onbekend team en een team van Jeugd of Inkomen: 404. Alles met een auditregel (GC-288).
+  - Wat nog moet ingaan, kan hij intrekken (`geen geplande wijziging`). Wijzigde een ander dezelfde wijk intussen, dan weigert het systeem (`intussen gewijzigd`).
+  - Een wijziging werkt direct, zonder goedkeuring van een tweede persoon. Ze staat in de geschiedenis van de inrichting en in de audit (R-050).
+  - Het inrichtingsbestand vult het team van een wijk alleen als er nog nooit iets voor die wijk is vastgelegd (GC-289). De wijk hoeft dan nog niet te zijn ingelezen.
+  - **De teamleider ziet waarom een melding bij het team ligt** (GC-290): door de wijk, omdat de wijk geen team heeft, omdat de wijk onbekend is, of omdat een teamleider haar hierheen
+    bracht. De wijk zelf staat er niet bij. Heeft de gemeente geen tabel met wijken, dan staat er niets.
+  - **De beheerder ziet of de tabel verouderd is**: vijftien maanden na de peildatum of later. Het CBS geeft elk jaar een nieuwe tabel, met peildatum 1 augustus (B-108) [P].
+  - Alleen voor de Wmo.
+- Gevolgen om te kennen:
+  - Het adres van een persoon die het systeem al kende, werkt het niet bij (R-081). Na een verhuizing kan een nieuwe melding dus bij het team van de oude wijk komen.
+  - Heeft het team van de wijk geen verdeelregel, dan ligt de melding daar zonder consulent tot de teamleider haar toewijst. Er komt dan geen signaal, net als bij elk ander team zonder
+    verdeelregel (R-009).
+- Open vragen:
+  - [Q] De vragen voor de privacyfunctionaris bij R-081 gelden ook hier: het adres bepaalt nu ook bij welk team een melding komt, en een teamleider kan daaruit de wijk afleiden.
+- Golden cases: GC-038, GC-041 en GC-287 tot en met GC-290. De specificaties: `tests/specificaties/melden-in-het-portaal.feature` en `inrichting.feature`.
+- Code: migratie `0126-wijk-bij-team.ts`; `apps/api/src/wmo-melding/domain/wijkteam.ts` (wat er op een dag geldt) en `application/melding-verdelen.ts`;
+  `apps/api/src/beheer/domain/wijkteam-wijzigen.ts` en `application/wijken-beheren.ts`; `apps/werkplek/src/BeheerWijkenScherm.tsx` (`/beheer/inrichting/wijken`), en de reden bij een
+  melding in `TeamwerkvoorraadScherm.tsx`.

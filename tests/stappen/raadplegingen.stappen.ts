@@ -22,6 +22,7 @@ import {
   TekstDieDeInwonerKreeg,
   vandaag,
 } from '../dsl/raadplegingen.ts';
+import { datumVanDeBijstandsaanvraag } from '../dsl/inkomen.ts';
 import { AuditregelsOver, ProbeerMeldingTeBekijken } from '../dsl/werkvoorraad.ts';
 import { aanvraagpogingGeweigerdInDeAudit } from './aanvraag.stappen.ts';
 import { opnieuwVersturenGeweigerdInDeAudit } from './toewijzing.stappen.ts';
@@ -44,13 +45,21 @@ const bijDeMelding = (filter: Regelfilter): Regelfilter => ({
   ...filter,
 });
 
+/** De regels van vandaag bij de aanvraag bijzondere bijstand van het scenario (R-072 van inkomen); nooit bij een melding. */
+const bijDeBijstandsaanvraag = (filter: Regelfilter): Regelfilter => ({
+  datum: vandaag(),
+  meldingsdatum: null,
+  bijstandsaanvraagdatum: datumVanDeBijstandsaanvraag(),
+  ...filter,
+});
+
 /** De medewerkers van het scenario; hun naam staat nooit in de lijst (R-024, WZ1). */
-const MEDEWERKERS = ['Fatima', 'Daan'];
+const MEDEWERKERS = ['Fatima', 'Daan', 'Imke', 'Ivo'];
 
 // --- Voorbereiding ---
 
 // Vlak vóór de eerste stap na de achtergrond, eenmaal per scenario:
-// - Het team van de portaalmeldingen verdeelt op wijk, zoals in de demo van pnpm lokaal: dan legt het systeem bij het
+// - Het team van de portaalmeldingen verdeelt op aantal zaken, zoals in de demo van pnpm lokaal: dan legt het systeem bij het
 //   melden de verdeling vast (R-009), de regel "automatisch" uit GC-070. Een verse omgeving heeft geen verdeelregel, en
 //   zonder regel schrijft het systeem niets (ADR-0027). ruimOp haalt de regel na het scenario weer weg.
 // - De consulenten openen de werkplek. In de browser is de werkvoorraad het startscherm, en die raadpleegt elke
@@ -74,7 +83,7 @@ BeforeStep({ timeout: 5 * TIMEOUT_PER_INLOG_MS }, async ({ gherkinDocument, pick
   if (inlogs > 5)
     throw new Error(`De voorbereiding logt ${inlogs} keer in; de time-out van de hook rekent op hoogstens 5`);
   for (const gemeente of new Set(achtergrond.inwoners.map((i) => i.gemeente))) {
-    await actorCalled(TESTBEHEER).attemptsTo(VerdeelPortaalmeldingen(gemeente, 'wijk'));
+    await actorCalled(TESTBEHEER).attemptsTo(VerdeelPortaalmeldingen(gemeente, 'caseload'));
   }
   for (const consulent of achtergrond.consulenten) await actorCalled(consulent).attemptsTo(OpentDeWerkplek());
   for (const { naam } of achtergrond.inwoners) await actorCalled(naam).attemptsTo(OnthoudWatAlBekendWas());
@@ -163,6 +172,45 @@ Then('ziet hij geen regel bij zijn melding van vandaag voor {string} of {string}
     Ensure.that(ErBijGekomen(bijDeMelding({ doel: eerste })), equals(0)),
     Ensure.that(ErBijGekomen(bijDeMelding({ doel: tweede })), equals(0)),
   ),
+);
+
+// R-072 van inkomen (V-I36): de aanvraag bijzondere bijstand van het scenario.
+Then(
+  /^ziet hij bij zijn aanvraag bijzondere bijstand dat een (consulent bijzondere bijstand|teamleider) vandaag iets vastlegde voor "([^"]+)"$/,
+  (wie: string, doel: string) => {
+    const rol = wie === 'teamleider' ? 'inkomensteamleider' : 'inkomensconsulent';
+    return actorCalled(kijker()).attemptsTo(
+      Ensure.that(ErBijGekomen(bijDeBijstandsaanvraag({ rol, wat: 'vastgelegd', doel })), isGreaterThan(0)),
+    );
+  },
+);
+
+Then(
+  'ziet hij geen regel bij zijn aanvraag bijzondere bijstand voor {string} of {string}',
+  (eerste: string, tweede: string) =>
+    actorCalled(kijker()).attemptsTo(
+      Ensure.that(ErBijGekomen(bijDeBijstandsaanvraag({ doel: eerste })), equals(0)),
+      Ensure.that(ErBijGekomen(bijDeBijstandsaanvraag({ doel: tweede })), equals(0)),
+    ),
+);
+
+// Alleen de eigen gemeente (security.md), zoals bij de melding van Kees hieronder.
+Then('ziet zij geen regel bij de aanvraag bijzondere bijstand van {string}', (inwoner: string) => {
+  if (inwoner === kijker()) throw new Error(`${inwoner} vroeg zelf aan`);
+  return actorCalled(kijker()).attemptsTo(
+    Ensure.that(ErBijGekomen({ bijstandsaanvraagdatum: datumVanDeBijstandsaanvraag() }), equals(0)),
+  );
+});
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} de raadplegingen van zijn/haar aanvraag bijzondere bijstand heeft geraadpleegd, met doel {string}',
+  (gemeente: string, inwoner: string, doel: string) =>
+    actorCalled(TESTBEHEER).attemptsTo(
+      Ensure.that(
+        AuditOverDeEigenRaadplegingen(gemeente, inwoner, 'inkomen'),
+        contain({ handeling: 'raadplegen', doel }),
+      ),
+    ),
 );
 
 // WZ4 A. De regels noemen geen naam, alleen de rol; in dit scenario doet geen andere consulent iets met de melding (de

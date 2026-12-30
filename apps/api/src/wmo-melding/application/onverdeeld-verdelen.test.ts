@@ -2,12 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { DatabaseOnbereikbaar } from '../../gemeente/gemeente-databases.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { soortOp } from '../domain/verdeelregel.js';
 import { alsVersie, type Geheugenmelding, GeheugenVerdeelopslag } from './geheugen-verdeelopslag.testhulp.js';
 import { MeldingVerdelen } from './melding-verdelen.js';
 import { type Onverdeeld, type OnverdeeldLezer, OnverdeeldVerdelen } from './onverdeeld-verdelen.js';
 
-// R-009 Opnieuw verdelen (ADR-0027, aanvulling 2026-12-25; AUD-045). Synthetische teams, wijken en ID's [A].
+// R-009 Opnieuw verdelen (ADR-0027, aanvulling 2026-12-25; AUD-045). Synthetische teams en ID's [A].
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp', 'heuvelstad']);
 
 let nu: string;
@@ -37,11 +38,11 @@ const lezer: OnverdeeldLezer = {
 const ronde = (met: Pick<MeldingVerdelen, 'verdeel'> = verdelen) =>
   new OnverdeeldVerdelen(lezer, met, () => nu).ronde(vlietdorp);
 
-const melding = (id: string, wijkcode: string, deel: Partial<Geheugenmelding> = {}): Geheugenmelding => ({
+const melding = (id: string, team: string, deel: Partial<Geheugenmelding> = {}): Geheugenmelding => ({
   id,
   meldingsdatum: '2026-11-16',
-  team: 'T-V1',
-  wijkcode,
+  team,
+  wijkcode: null,
   toegewezenAan: null,
   status: 'nieuw',
   ...deel,
@@ -57,21 +58,27 @@ beforeEach(() => {
     'M-3': '2026-11-16T08:30:00.000Z',
   };
   opslag = new GeheugenVerdeelopslag();
-  opslag.meldingen = [melding('M-1', 'W-NOORD'), melding('M-2', 'W-NOORD'), melding('M-3', 'W-OOST')];
-  opslag.regels = [{ id: 'VR-V1', versie: 1, team: 'T-V1', soort: 'wijk', wijken: new Map([['W-NOORD', 'C-15']]) }];
+  opslag.meldingen = [melding('M-1', 'T-V1'), melding('M-2', 'T-V1'), melding('M-3', 'T-V2')];
+  opslag.regels = [
+    { id: 'VR-V1', versie: 1, team: 'T-V1', soort: 'caseload' },
+    { id: 'VR-V2', versie: 1, team: 'T-V2', soort: 'caseload' },
+  ];
   opslag.teamleden = [
     { team: 'T-V1', medewerker: 'TL-1', rol: 'teamleider' },
     { team: 'T-V1', medewerker: 'C-15', rol: 'consulent' },
+    { team: 'T-V2', medewerker: 'C-20', rol: 'consulent' },
   ];
+  const dag = kalenderdatum('2026-11-16');
+  opslag.afwezigheden = [{ medewerker: 'C-20', van: dag, totEnMet: dag }];
   verdelen = new MeldingVerdelen(opslag, () => nu);
 });
 
 describe('een melding alsnog verdelen (R-009; ADR-0027, aanvulling 2026-12-25)', () => {
   it('GC-235: wat niet verdeeld werd, komt na vijf minuten alsnog aan de beurt; wat al besloten is, blijft ongemoeid', async () => {
-    opslag.meldingen.push(melding('M-4', 'W-OOST'));
+    opslag.meldingen.push(melding('M-4', 'T-V2'));
     ontvangen['M-4'] = '2026-11-16T08:20:00.000Z';
     await verdelen.verdeel(vlietdorp, 'M-4');
-    expect(opslag.signalen).toMatchObject([{ melding: 'M-4', reden: 'wijk onbekend' }]);
+    expect(opslag.signalen).toMatchObject([{ melding: 'M-4', reden: 'niemand beschikbaar' }]);
 
     expect(await ronde()).toEqual({ verdeeld: ['M-3', 'M-1'], mislukt: [] });
 
@@ -86,8 +93,8 @@ describe('een melding alsnog verdelen (R-009; ADR-0027, aanvulling 2026-12-25)',
     expect(consulentVan('M-2')).toBeNull();
     expect(auditOver('M-2')).toEqual([]);
     expect(opslag.signalen.map((s) => [s.melding, s.team, s.reden])).toEqual([
-      ['M-4', 'T-V1', 'wijk onbekend'],
-      ['M-3', 'T-V1', 'wijk onbekend'],
+      ['M-4', 'T-V2', 'niemand beschikbaar'],
+      ['M-3', 'T-V2', 'niemand beschikbaar'],
     ]);
 
     nu = '2026-11-16T09:05:00.000Z';
@@ -115,7 +122,7 @@ describe('een melding alsnog verdelen (R-009; ADR-0027, aanvulling 2026-12-25)',
   it('blijven er meer mislukken dan er in één ronde passen, dan komt de rest in de volgende ronde toch aan de beurt', async () => {
     // Een team dat op slot blijft, met honderd oudere meldingen dan die van het andere team.
     const vast = Array.from({ length: 100 }, (_, i) => `V-${String(i).padStart(3, '0')}`);
-    opslag.meldingen = [...vast.map((id) => melding(id, 'W-NOORD')), melding('M-1', 'W-NOORD')];
+    opslag.meldingen = [...vast.map((id) => melding(id, 'T-V1')), melding('M-1', 'T-V1')];
     ontvangen = { ...Object.fromEntries(vast.map((id) => [id, '2026-11-16T07:00:00.000Z'])), 'M-1': ontvangen['M-1']! };
     const geprobeerd: string[] = [];
     const metSlot = {

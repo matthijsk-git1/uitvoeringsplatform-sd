@@ -13,7 +13,8 @@ import './raadplegingen.css';
 // P5 Wie zag mijn gegevens (R-024, ADR-0036; docs/ontwerp/plan-wie-zag-mijn-gegevens.md, WZ1 tot en met WZ12). Per dag:
 // datum, de rol (geen naam, geen team), bekeken of vastgelegd, het aantal keer en het doel in gewone taal (WZ9), en de
 // melding als de regel daarbij hoort. Bij een verstrekking aan de aanbieder ook diens naam (R-031 van wmo-aanvraag, K6). De API beslist wat er staat; het scherm toont het. Een lijst, geen tabel (besluit
-// Matthijs, 2026-12-06). Onderaan wat er niet staat (WZ1, WZ5, WZ7 B).
+// Matthijs, 2026-12-06). Bijzondere bijstand staat ertussen, met de aanvraag erbij (R-072 van inkomen). Onderaan wat er niet staat
+// (WZ1, WZ5, WZ7 B), ook van Jeugd (AUD-035). Die zinnen staan er voor iedereen, en zeggen dus niets over wie er een aanvraag heeft.
 
 const ROL: Record<Raadpleging['rol'], string> = {
   consulent: 'Consulent Wmo',
@@ -21,6 +22,11 @@ const ROL: Record<Raadpleging['rol'], string> = {
   // [P] De rollen van stap 8 (R-029, R-030), in gewone taal en zonder naam.
   toetser: 'Medewerker die het besluit controleert',
   besluitvormer: 'Medewerker die het besluit neemt',
+  // [P] Bijzondere bijstand (R-072 van inkomen), op dezelfde manier.
+  inkomensconsulent: 'Consulent bijzondere bijstand',
+  inkomensteamleider: 'Teamleider',
+  inkomensbesluitvormer: 'Medewerker die het besluit neemt',
+  uitkeringsadministrateur: 'Medewerker die de betaling regelt',
   automatisch: 'Automatisch',
   beheer: 'Beheer',
   'melder namens': 'De persoon die namens u meldde',
@@ -37,6 +43,13 @@ const WAT: Record<Raadpleging['wat'], string> = {
 /** "Verstrekt aan <aanbieder>" bij een verstrekking, anders alleen het woord. */
 const wat = (r: Raadpleging): string =>
   r.wat === 'verstrekt' && r.aanbieder !== undefined ? `${WAT.verstrekt} aan ${r.aanbieder}` : WAT[r.wat];
+
+/** De melding of de aanvraag waar een regel bij hoort, zoals het in een zin staat; null als er geen bij hoort. */
+function zaakBij(r: Raadpleging): string | null {
+  if (r.bijstandsaanvraagdatum !== undefined)
+    return `uw aanvraag voor bijzondere bijstand van ${datum(r.bijstandsaanvraagdatum)}`;
+  return r.meldingsdatum === null ? null : `uw melding van ${datum(r.meldingsdatum)}`;
+}
 
 /** De regels per dag. De API geeft de nieuwste dag eerst, dus de regels van één dag staan bij elkaar. */
 function perDag(regels: readonly Raadpleging[]): { dag: string; regels: Raadpleging[] }[] {
@@ -83,26 +96,29 @@ export function RaadplegingenScherm() {
         <p>Namen van medewerkers staan hier niet. Wat u zelf in het portaal deed, staat hier ook niet.</p>
         <p>Wie een aanvraag voor jeugdhulp bekeek of behandelde, staat niet in deze lijst.</p>
         <p>De gemeente maakt reservekopieën van alle gegevens; die staan ook niet in deze lijst.</p>
+        <p>
+          De gemeente controleert soms alle berekeningen van bijzondere bijstand tegelijk; die controle staat hier niet.
+        </p>
         <p>Klopt er iets niet? Neem contact op met de gemeente.</p>
       </Mededeling>
     </>
   );
 }
 
-/** Eén kaart per dag. Bij meer dan één melding kan de inwoner er een kiezen; dat gaat over wat al is opgehaald. */
+/** Eén kaart per dag. Bij meer dan één melding of aanvraag kan de inwoner er een kiezen; dat gaat over wat al is opgehaald. */
 function Lijst({ regels }: { regels: readonly Raadpleging[] }) {
   const [gekozen, zetGekozen] = useState('');
-  const meldingen = [...new Set(regels.flatMap((r) => (r.meldingsdatum === null ? [] : [r.meldingsdatum])))];
-  const getoond = gekozen === '' ? regels : regels.filter((r) => r.meldingsdatum === gekozen);
+  const zaken = [...new Set(regels.flatMap((r) => zaakBij(r) ?? []))];
+  const getoond = gekozen === '' ? regels : regels.filter((r) => zaakBij(r) === gekozen);
   return (
     <>
-      {meldingen.length > 1 && (
+      {zaken.length > 1 && (
         <Veld id="raadplegingen-melding" label="Toon">
           {(koppeling) => (
             <Keuzelijst
               koppeling={koppeling}
               leeg="Alles"
-              opties={meldingen.map((dag) => ({ waarde: dag, label: `Alleen uw melding van ${datum(dag)}` }))}
+              opties={zaken.map((zaak) => ({ waarde: zaak, label: `Alleen ${zaak}` }))}
               gekozen={gekozen}
               onKies={zetGekozen}
             />
@@ -123,9 +139,7 @@ function Lijst({ regels }: { regels: readonly Raadpleging[] }) {
                     {wat(r)}, {r.aantal} keer
                   </p>
                   <p className="raadplegingen__waarvoor">Waarvoor: {r.doel}</p>
-                  {r.meldingsdatum !== null && (
-                    <p className="raadplegingen__waarvoor">Bij uw melding van {datum(r.meldingsdatum)}</p>
-                  )}
+                  {zaakBij(r) !== null && <p className="raadplegingen__waarvoor">Bij {zaakBij(r)}</p>}
                 </li>
               ))}
             </ul>

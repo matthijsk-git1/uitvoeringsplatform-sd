@@ -257,7 +257,8 @@ en krijgen hetzelfde doel.
 - **Jeugd aanzetten kan niet via deze keuze** [P]. Een leeg `jeugdteam` betekent dat Jeugd uit staat; er hoort meer bij, zoals producten en een
   mandaat.
 - **Het doel** is `inrichting beheren` en niet `toegang inrichten`: de keuze zegt waar zaken binnenkomen, niet wie bij welke zaak mag. De rol
-  `beheerder` krijgt dat doel erbij, alleen voor deze handeling.
+  `beheerder` krijgt dat doel erbij, voor het team van nieuwe zaken en het bekijken van de inrichting (aanvulling 2026-12-25 hieronder). Sinds ADR-0052 ook voor
+  wat de gemeente zelf wijzigt.
 - **De rechten**: `teambeheer_<gemeente>` leest en wijzigt precies die twee kolommen van de instelling. De triggers van ADR-0051 leggen de
   wijziging vast; daarvoor mag de rol hun schrijffunctie uitvoeren, die alleen binnen een trigger werkt. De geschiedenis zelf blijft dicht.
 - **Na een herstel uit een back-up**:
@@ -293,6 +294,7 @@ en krijgen hetzelfde doel.
   aanbieders, de bewaartermijnen en de verdeelregels, met per onderdeel de datum van de laatste wijziging. Alleen om te lezen.
 - **De route**: `GET /beheer/inrichting`, met het doel `inrichting beheren`. De rol `beheerder` had dat doel al voor de keuze van het team (AUD-017).
 - **De audit**: één regel `raadplegen` op de inrichting, en één op elk team met een verdeelregel op wijk. Daar staat welke collega welke wijk heeft.
+  De tweede verviel op 2026-12-29: een wijk hoort nu bij een team, en de namen staan niet meer op deze pagina (R-082; ADR-0027).
 - **De rechten**: `teambeheer_<gemeente>` leest de acht tabellen met inrichting, en de view uit ADR-0051 (aanvulling van dezelfde dag). Wijzigen mag
   ze er nog steeds maar twee kolommen van (AUD-017). Het voorstel zei "Datamodel: Nee"; er komt geen tabel of kolom bij, maar wel migratie 0078
   voor de rechten en de view. [F]

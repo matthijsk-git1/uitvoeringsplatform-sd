@@ -24,12 +24,12 @@ afterAll(async () => {
 
 class TerugDraaien extends Error {}
 
-/** Een team met versie 1 (gebruikt) en versie 2 (nog niet), allebei op wijk. */
+/** Een team met versie 1 (gebruikt) en versie 2 (nog niet), allebei met een wijk. Op wijk verdeelt niemand meer (R-082), maar oude versies hebben hun wijken nog. */
 async function zetKlaar(trx: Kysely<Schema>): Promise<void> {
   await trx.insertInto('team').values({ id: TEAM, naam: 'Proefteam verdeelregel' }).execute();
   await trx
     .insertInto('verdeelregel')
-    .values([1, 2].map((versie) => ({ id: REGEL, versie, team: TEAM, soort: 'wijk' })))
+    .values([1, 2].map((versie) => ({ id: REGEL, versie, team: TEAM, soort: 'caseload' })))
     .execute();
   await trx
     .insertInto('verdeelregel_wijk')
@@ -65,7 +65,7 @@ async function foutVan(trx: Transaction<Schema>, opdracht: () => Promise<unknown
 }
 
 const WIJZIGINGEN: readonly (readonly [string, (versie: number) => string])[] = [
-  ['de soort wijzigen', (v) => `update verdeelregel set soort = 'caseload' where id = '${REGEL}' and versie = ${v}`],
+  ['de soort wijzigen', (v) => `update verdeelregel set soort = 'wijk' where id = '${REGEL}' and versie = ${v}`],
   [
     'een ander versienummer',
     (v) => `update verdeelregel set versie = ${v + 10} where id = '${REGEL}' and versie = ${v}`,

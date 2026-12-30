@@ -92,17 +92,17 @@ describe('migratie 0120: de verdeelregel met een ingangsdag', () => {
   it('terug laat gelden wat er vandaag geldt, met de wijken; staat er iets gepland, dan weigert terug', async () => {
     await inTransactie(async (trx) => {
       const morgen = await dag(trx, 1);
-      await voegToe(trx, 1, 'wijk');
+      await voegToe(trx, 1, 'caseload');
       await trx
         .insertInto('verdeelregel_wijk')
         .values({ regel: REGEL, versie: 1, wijkcode: 'W-NOORD', consulent: 'c-1' })
         .execute();
-      await voegToe(trx, 2, 'caseload', morgen);
+      await voegToe(trx, 2, 'geen', morgen);
       expect(await fout(trx, () => m0120.down(trx))).toContain('er staat een verdeelregel gepland');
 
       await voegToe(trx, 3, 'geen', morgen, true);
       await m0120.down(trx);
-      expect(await hoogste(trx)).toEqual({ versie: 4, soort: 'wijk' });
+      expect(await hoogste(trx)).toEqual({ versie: 4, soort: 'caseload' });
       expect(
         await trx
           .selectFrom('verdeelregel_wijk')
@@ -140,10 +140,10 @@ describe('migratie 0120: de verdeelregel met een ingangsdag', () => {
   it('het beheer voegt toe met een ingangsdag, niet op wijk, en verandert of verwijdert niets', async () => {
     await inTransactie(async (trx) => {
       const vandaag = await dag(trx, 0);
-      await voegToe(trx, 1, 'wijk');
+      await voegToe(trx, 1, 'geen');
       await alsBeheer(trx);
       expect(await fout(trx, () => voegToe(trx, 2, 'caseload'))).toContain('heeft een ingangsdag');
-      expect(await fout(trx, () => voegToe(trx, 2, 'wijk', vandaag))).toContain('op wijk is nog niet te kiezen');
+      expect(await fout(trx, () => voegToe(trx, 2, 'wijk', vandaag))).toContain('op wijk');
       for (const opdracht of [
         sql`update verdeelregel set soort = 'geen' where team = ${TEAM}`,
         sql`delete from verdeelregel where team = ${TEAM}`,

@@ -23,6 +23,8 @@ import type {
 } from '../../application/poorten.js';
 import { parseStatus, type Status } from '../../domain/status.js';
 import { vorigeConsulent } from '../../domain/herverdelen.js';
+import { type WaaromBijTeam, waaromBijTeam } from '../../domain/wijkteam.js';
+import { parseWijkuitkomst } from '../../../wijk/domain/wijk.js';
 import { alsRetourtaak, alsTaaksoort, TAAKSOORTEN, type Taaksoort } from '../../domain/taak.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { besluitenBijEenAnder } from '../../../wmo-aanvraag/adapters/database/aangeboden-lezen.js';
@@ -522,10 +524,39 @@ export class MeldingOpslag
   }
 
   /** De meldingen die bij een van deze teams liggen, in de database van de eigen gemeente (ADR-0020). */
-  async bijTeams(gemeente: GemeenteId, teams: readonly string[]): Promise<MeldingRecord[]> {
+  async bijTeams(
+    gemeente: GemeenteId,
+    teams: readonly string[],
+  ): Promise<(MeldingRecord & { readonly waaromBijTeam: WaaromBijTeam | null })[]> {
     if (teams.length === 0) return [];
     const db = this.#databases.voor(gemeente);
-    return metBesluit(db, await meldingen(db).where('melding.team', 'in', teams).execute());
+    const rijen = await meldingen(db)
+      // Een teamleider bracht haar ooit naar een ander team (R-010): dan zegt de wijk niet meer waarom ze hier ligt (R-082).
+      .select((eb) =>
+        eb
+          .exists(
+            eb
+              .selectFrom('toewijzing')
+              .select('toewijzing.id')
+              .whereRef('toewijzing.melding', '=', 'melding.id')
+              .where('toewijzing.soort', '=', 'ander team'),
+          )
+          .as('verplaatst'),
+      )
+      .where('melding.team', 'in', teams)
+      .execute();
+    const records = await metBesluit(db, rijen);
+    return records.map((record, i) => {
+      const { wijkuitkomst = null, wijkteam = null, verplaatst } = rijen[i] ?? {};
+      return {
+        ...record,
+        waaromBijTeam: waaromBijTeam({
+          wijkuitkomst: wijkuitkomst === null ? null : parseWijkuitkomst(wijkuitkomst),
+          doorWijk: wijkteam !== null,
+          verplaatst: Boolean(verplaatst),
+        }),
+      };
+    });
   }
 
   /** Van een poging leest de app-rol alleen bericht en uitkomst (migratie 0074; R-021, AUD-045). */

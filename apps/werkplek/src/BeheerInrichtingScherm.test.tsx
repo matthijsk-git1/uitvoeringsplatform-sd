@@ -123,16 +123,11 @@ describe('de inrichting van de gemeente', () => {
     ]);
   });
 
-  it('per team de verdeelregel, bij een regel op wijk met de consulent; zonder naam het ID', async () => {
+  it('per team de verdeelregel, ook als er nog niets is vastgelegd', async () => {
     open();
     expect(await rijen('Verdeelregels')).toEqual([
       ['Anker', 'De consulent met de minste open meldingen', '1', 'Wijzigen'],
-      [
-        'Team Noord',
-        'De consulent van de wijkW-NOORD: Fatima SynthetischW-ZUID: 1a2b3c4d-0000-4000-8000-000000000004',
-        '2',
-        'Wijzigen',
-      ],
+      ['Team Noord', 'De teamleider wijst elke melding toe', '2', 'Wijzigen'],
       ['Team Oost', 'De teamleider wijst elke melding toe', 'Geen', 'Wijzigen'],
     ]);
     expect(screen.getByRole('link', { name: 'Team Noord' }).getAttribute('href')).toBe('/beheer/teams/noord');

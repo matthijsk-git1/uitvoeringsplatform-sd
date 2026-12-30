@@ -4,7 +4,7 @@ import { legVast, moetLukken } from './beheer.ts';
 import { type Controlewoord, type InrichtingVanDeGemeente, WerkMetHetPlatform } from './poorten.ts';
 
 // De inrichting van de gemeente bekijken (R-050; AUD-014) en wijzigen wie een besluit ondertekent (R-074), welke aanbieder welke
-// hulp levert (R-075), hoe een team verdeelt (R-076), vanaf hoeveel dagen het onderzoek op "let op" staat (R-077) en welke controles er aan staan
+// hulp levert (R-075), hoe een team verdeelt (R-076), welk team een wijk heeft (R-082), vanaf hoeveel dagen het onderzoek op "let op" staat (R-077) en welke controles er aan staan
 // (R-078), in domeintaal (screenplay). Geen HTTP- of browserdetails.
 
 /** Per scenario: wat elke beheerder zag. */
@@ -149,6 +149,28 @@ export const DeVerdelingVan = (team: string, overDagen: number) =>
 export const DeVerdelingVanHetEigenTeam = (team: string) =>
   Question.about(`hoe het eigen team ${team} verdeelt`, (actor) =>
     WerkMetHetPlatform.as(actor).verdelingVanEigenTeam(team),
+  );
+
+// --- Welk team een wijk heeft (R-082) ---
+
+export const KoppelDeWijkAanEenTeam = (inwoner: string, team: string, overDagen: number) =>
+  Interaction.where(`#actor koppelt de wijk van ${inwoner} over ${overDagen} dagen aan ${team}`, async (actor) =>
+    moetLukken(
+      actor,
+      'de wijk aan een team koppelen',
+      await WerkMetHetPlatform.as(actor).koppelWijkAanTeam(team, overDagen),
+    ),
+  );
+
+export const ProbeerDeWijkAanEenTeamTeKoppelen = (inwoner: string, team: string, overDagen: number) =>
+  Interaction.where(
+    `#actor probeert de wijk van ${inwoner} over ${overDagen} dagen aan ${team} te koppelen`,
+    async (actor) => legVast(actor, await WerkMetHetPlatform.as(actor).koppelWijkAanTeam(team, overDagen)),
+  );
+
+export const LigtDoorDeWijkBijHetTeam = (melding: string) =>
+  Question.about(`of ${melding} door de wijk bij het team ligt`, (actor) =>
+    WerkMetHetPlatform.as(actor).ligtDoorDeWijkBijHetTeam(melding),
   );
 
 // --- Vanaf hoeveel dagen het onderzoek op "let op" staat (R-077) ---

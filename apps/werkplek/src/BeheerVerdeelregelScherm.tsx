@@ -17,13 +17,12 @@ import {
   kiesVerdeling,
   kijkVerdelingNa,
   trekVerdelingIn,
-  VERDEELKEUZES,
   type Verdeelgevolgen,
-  type Verdeelkeuze,
   type Verdeeloverzicht,
   type Verdeelwens,
   type Verdeelwijziging,
 } from './bff/verdeelregel';
+import { VERDEELKEUZES } from './bff/verdeelsoort';
 import {
   doorWie,
   foutBijVeld,
@@ -119,13 +118,10 @@ const Gepland = ({ team, versie, ...props }: Standprops) => (
   />
 );
 
-/** Op wijk is niet te kiezen; dan is er nog niets gekozen. */
-const alsKeuze = (soort: Verdeeloverzicht['nu']): Verdeelkeuze | undefined => VERDEELKEUZES.find((k) => k === soort);
-
 function Wijzigen({ team, nu, gepland, versie, bezig, fout, voerUit, kijkNa }: Standprops) {
   const id = useId();
   const focusNa = useFocusNa();
-  const [invoer, zetInvoer] = useState({ soort: alsKeuze(nu), ingangsdag: '' });
+  const [invoer, zetInvoer] = useState({ soort: nu, ingangsdag: '' });
   /** Of er is nagekeken terwijl er nog iets leeg was. */
   const [onvolledig, zetOnvolledig] = useState(false);
   /** Wat er is nagekeken. Verandert de invoer daarna, of de stand van het team, dan gaat de vraag dicht. */
@@ -149,8 +145,7 @@ function Wijzigen({ team, nu, gepland, versie, bezig, fout, voerUit, kijkNa }: S
     if (bezig) return;
     const { soort, ingangsdag } = invoer;
     zetNagekeken(undefined);
-    zetOnvolledig(soort === undefined || ingangsdag === '');
-    if (soort === undefined) return focusNa(veld.soort);
+    zetOnvolledig(ingangsdag === '');
     if (ingangsdag === '') return focusNa(veld.ingangsdag);
     const wens = { soort, ingangsdag };
     const antwoord = await kijkNa(() => kijkVerdelingNa(team.id, wens), waar);
@@ -169,27 +164,18 @@ function Wijzigen({ team, nu, gepland, versie, bezig, fout, voerUit, kijkNa }: S
 
   return (
     <Kaart titel="Wijzigen">
-      {nu === 'wijk' && (
-        <Paragraph>
-          Op wijk kun je hier niet kiezen: een melding uit het portaal heeft nog geen wijkcode. Kies je iets anders, dan
-          kan alleen de leverancier dit team weer op wijk zetten.
-        </Paragraph>
-      )}
       <form aria-label={`Verdeelregel van ${team.naam} wijzigen`} onSubmit={(e) => void nakijken(e)} noValidate>
-        <div id={veld.soort} tabIndex={-1}>
-          <Keuzegroep
-            id={`${veld.soort}-keuze`}
-            legenda="Hoe krijgt een nieuwe melding een consulent?"
-            uitgeschakeld={bezig}
-            fout={onvolledig && invoer.soort === undefined ? 'Kies hoe het team verdeelt.' : undefined}
-            opties={VERDEELKEUZES.map((waarde) => ({
-              waarde,
-              label: `${metHoofdletter(VERDELING[waarde])}. ${VERDELING_UITLEG[waarde]}`,
-            }))}
-            gekozen={invoer.soort}
-            onKies={(soort) => zetInvoer({ ...invoer, soort })}
-          />
-        </div>
+        <Keuzegroep
+          id={veld.soort}
+          legenda="Hoe krijgt een nieuwe melding een consulent?"
+          uitgeschakeld={bezig}
+          opties={VERDEELKEUZES.map((waarde) => ({
+            waarde,
+            label: `${metHoofdletter(VERDELING[waarde])}. ${VERDELING_UITLEG[waarde]}`,
+          }))}
+          gekozen={invoer.soort}
+          onKies={(soort) => zetInvoer({ ...invoer, soort })}
+        />
         <Datumveld
           id={veld.ingangsdag}
           label="Gaat in op"

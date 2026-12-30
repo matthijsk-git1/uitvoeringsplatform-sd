@@ -6,6 +6,7 @@ import { CONTROLES } from '../controle/domain/controle.js';
 import { plusDagen } from '../kalender/domain/kalenderdatum.js';
 import { vandaagInNederland } from '../klok.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
+import { vergeetWijkteams } from '../testhulp/wijkteam-terug.testhulp.js';
 import * as m0122 from './migraties/0122-controle.js';
 import type { Schema } from './schema.js';
 
@@ -91,6 +92,7 @@ describe('migratie 0122: de controles', () => {
 
   it('terug zet de stand van vandaag in de kolommen, en op neemt die weer over als beginstand; beide mogen twee keer', async () => {
     await inTransactie(async (trx) => {
+      await vergeetWijkteams(trx);
       await voegToe(trx, 'toets', true);
       await voegToe(trx, 'toets', false);
       await voegToe(trx, 'andere-vaststeller', false);
@@ -118,6 +120,7 @@ describe('migratie 0122: de controles', () => {
 
   it('na terug en op telt het nummer door: de geschiedenis noemt nooit twee rijen hetzelfde', async () => {
     await inTransactie(async (trx) => {
+      await vergeetWijkteams(trx);
       await voegToe(trx, 'toets', true);
       const nummer = async () => Math.max(...(await leesControles(trx)).map((r) => r.volgnummer));
       const eerste = await nummer();

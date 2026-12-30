@@ -9,6 +9,7 @@ import type { Status } from '../domain/status.js';
 import type { OpgeslagenTaak, Retourtaak, Taaksoort } from '../domain/taak.js';
 import type { LidMetNaam, Lidmaatschap } from '../domain/team.js';
 import type { Regelversie } from '../domain/verdeelregel.js';
+import type { WaaromBijTeam } from '../domain/wijkteam.js';
 
 // Poorten van de applicatielaag (ADR-0001). De adapters in ../adapters implementeren ze.
 
@@ -42,6 +43,8 @@ export interface MeldingGegevens {
   readonly openTaken?: readonly Taaksoort[];
   /** Ligt het aangeboden besluit bij de toetser of de besluitvormer (R-029)? Null of weggelaten: nee. De lijsten vullen het altijd. */
   readonly besluitWachtOp?: 'toetser' | 'besluitvormer' | null;
+  /** Waarom de melding bij dit team ligt (R-082). Alleen bij `bijTeams`; null of weggelaten: de wijk speelde geen rol. */
+  readonly waaromBijTeam?: WaaromBijTeam | null;
 }
 
 export interface MeldingenLezer {

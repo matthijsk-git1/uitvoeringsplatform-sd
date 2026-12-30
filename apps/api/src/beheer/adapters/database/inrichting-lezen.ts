@@ -43,22 +43,10 @@ async function instelling(trx: Transaction<Schema>): Promise<Instelling | null> 
 async function verdeelregels(trx: Transaction<Schema>): Promise<VerdeelregelRij[]> {
   const teams = await trx.selectFrom('team').select(['id', 'naam']).where('domein', '=', 'wmo').execute();
   const versies = perTeam(await regelversies(trx));
-  const wijken = await trx
-    .selectFrom('verdeelregel_wijk as w')
-    .leftJoin('medewerker as m', 'm.id', 'w.consulent')
-    .select(['w.regel', 'w.versie', 'w.wijkcode', 'w.consulent', 'm.weergavenaam'])
-    .execute();
   const vandaag = vandaagInNederland();
   return teams.map((team) => {
     const regel = geldendeVersie(versies.get(team.id) ?? [], vandaag);
-    return {
-      team,
-      soort: regel?.soort ?? 'geen',
-      versie: regel?.versie ?? null,
-      wijken: wijken
-        .filter((w) => w.regel === regel?.id && w.versie === regel.versie)
-        .map((w) => ({ wijkcode: w.wijkcode, consulent: { id: w.consulent, naam: w.weergavenaam } })),
-    };
+    return { team, soort: regel?.soort ?? 'geen', versie: regel?.versie ?? null };
   });
 }
 

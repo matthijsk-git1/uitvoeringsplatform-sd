@@ -15,6 +15,8 @@ import type { Productvan } from './domain/aanbod-wijzigen.js';
 import { AanbodBeheren } from './application/aanbod-beheren.js';
 import { InrichtingBekijken } from './application/inrichting-bekijken.js';
 import type { Beheerder } from './application/poorten.js';
+import { WijkenBeheren } from './application/wijken-beheren.js';
+import { zetAdresInWijk } from '../testhulp/wijk.testhulp.js';
 import { BeheerGeweigerd, NietGevonden } from './application/beheerhandeling.js';
 import { OndertekeningBeheren } from './application/ondertekening-beheren.js';
 import { TeamsBeheren } from './application/teams-beheren.js';
@@ -189,6 +191,39 @@ describe('wijzigingen als teambeheer_<gemeente>, met de beheerder als actor', ()
       'raadplegen',
       'geschiedenis raadplegen',
     ]);
+  });
+
+  it('de naam uit de inlog staat bij de wijziging, en de beheerder komt niet bij de medewerkers (migratie 0127)', async () => {
+    const sanne: Beheerder = { ...BRAM, id: id('u-sanne'), naam: 'Sanne Synthetisch' };
+    const team = await beheren().maakTeam(sanne, { naam: 'Team Naam' });
+    teams.push(team.id);
+    // Vijf keer tegelijk met een nieuwe naam: geen fout, en overal de naam van nu.
+    const anders = { ...sanne, naam: 'Sanne Voorbeeld' };
+    await Promise.all(
+      ['A', 'B', 'C', 'D', 'E'].map((l) => beheren().hernoemTeam(anders, team.id, { naam: `Team ${l}` })),
+    );
+
+    const { wijzigingen } = await beheren().team(sanne, team.id);
+    expect(wijzigingen.map((w) => w.door)).toEqual(Array(6).fill({ id: sanne.id, naam: 'Sanne Voorbeeld' }));
+    expect((await beheren().medewerkers(BRAM)).medewerkers.map((m) => m.id)).not.toContain(sanne.id);
+    expect(await hs.selectFrom('beheerdernaam').selectAll().where('id', '=', sanne.id).execute()).toEqual([]);
+    expect((await auditOver(vd, sanne.id))[0]).toEqual({
+      actor: sanne.id,
+      actortype: 'medewerker',
+      handeling: 'naam uit de inlog vastleggen',
+      objecttype: 'beheerdernaam',
+      doel: 'toegang inrichten',
+    });
+  });
+
+  it('zonder naam uit de inlog telt de naam die een beheerder bij de medewerkers invulde', async () => {
+    const noor: Beheerder = { ...BRAM, id: id('u-noor') };
+    const team = await beheren().maakTeam(noor, { naam: 'Team Naam' });
+    teams.push(team.id);
+    const naam = async () => (await beheren().team(BRAM, team.id)).wijzigingen[0]?.door?.naam;
+    expect(await naam()).toBeNull();
+    await beheren().voegMedewerkerToe(BRAM, { id: noor.id, naam: 'Noor Synthetisch' });
+    expect(await naam()).toBe('Noor Synthetisch');
   });
 
   // Het tijdstip is dat van de transactie, dus alles wat de beheerrol in één keer wijzigt heeft hetzelfde.
@@ -418,23 +453,12 @@ describe('de inrichting bekijken als teambeheer_<gemeente> (R-050, AUD-014)', ()
   const bekijken = () => new InrichtingBekijken(new BeheerOpslag(databases), () => '2027-02-15T10:00:00.000Z');
 
   it('de instelling, de producten met hun aanbieder, de bewaartermijnen en de verdeelregel die nu geldt', async () => {
-    const team = await nieuwTeam('Team Wijk');
-    const fatima = uuid();
-    await beheren().voegMedewerkerToe(BRAM, { id: fatima, naam: 'Fatima Synthetisch' });
+    const team = await nieuwTeam('Team Verdeling');
     const regel = id('VR');
     await vd
       .insertInto('verdeelregel')
-      .values([1, 2].map((versie) => ({ id: regel, versie, team, soort: 'wijk' })))
+      .values(['geen', 'caseload'].map((soort, i) => ({ id: regel, versie: i + 1, team, soort })))
       .execute();
-    await vd
-      .insertInto('verdeelregel_wijk')
-      .values([
-        { regel, versie: 1, wijkcode: 'W-OUD', consulent: fatima },
-        { regel, versie: 2, wijkcode: 'W-NOORD', consulent: fatima },
-        { regel, versie: 2, wijkcode: 'W-ZUID', consulent: id('u-zonder-naam') },
-      ])
-      .execute();
-
     const inrichting = await bekijken().inrichting(BRAM);
     expect(inrichting.instelling).toMatchObject({
       toets: 'altijd',
@@ -458,15 +482,7 @@ describe('de inrichting bekijken als teambeheer_<gemeente> (R-050, AUD-014)', ()
       ['jeugd', '8.1.2', 20, null],
     ]);
     expect(inrichting.verdeelregels.filter((r) => r.team.id === team)).toEqual([
-      {
-        team: { id: team, naam: 'Team Wijk' },
-        soort: 'wijk',
-        versie: 2,
-        wijken: [
-          { wijkcode: 'W-NOORD', consulent: { id: fatima, naam: 'Fatima Synthetisch' } },
-          { wijkcode: 'W-ZUID', consulent: { id: id('u-zonder-naam'), naam: null } },
-        ],
-      },
+      { team: { id: team, naam: 'Team Verdeling' }, soort: 'caseload', versie: 2 },
     ]);
     // De regel van deze test is van nu.
     expect(inrichting.laatstGewijzigd.verdeelregels?.getTime()).toBeGreaterThan(Date.now() - 60_000);
@@ -481,13 +497,12 @@ describe('de inrichting bekijken als teambeheer_<gemeente> (R-050, AUD-014)', ()
       .execute();
     expect(audit).toEqual([
       { handeling: 'raadplegen', objecttype: 'inrichting', object_id: 'vlietdorp', doel: 'inrichting beheren' },
-      { handeling: 'raadplegen', objecttype: 'team', object_id: team, doel: 'inrichting beheren' },
     ]);
 
     // Stopt het team met de regel, dan verdeelt het niet automatisch (AUD-097); sinds R-076 staat ook dat er.
     await vd.insertInto('verdeelregel').values({ id: regel, versie: 3, team, soort: 'geen' }).execute();
     expect((await bekijken().inrichting(BRAM)).verdeelregels.filter((r) => r.team.id === team)).toEqual([
-      { team: { id: team, naam: 'Team Wijk' }, soort: 'geen', versie: 3, wijken: [] },
+      { team: { id: team, naam: 'Team Verdeling' }, soort: 'geen', versie: 3 },
     ]);
   });
 
@@ -495,6 +510,63 @@ describe('de inrichting bekijken als teambeheer_<gemeente> (R-050, AUD-014)', ()
     const inrichting = await bekijken().inrichting(LOTTE);
     expect(inrichting.instelling).toMatchObject({ toets: 'nooit', meldenNamensAnder: false });
     expect(inrichting.aanbieders.map((a) => a.naam).join()).not.toContain('Vlietdorp');
+  });
+});
+
+describe('de wijken en hun team, als teambeheer_<gemeente> (R-082, ADR-0027)', () => {
+  const wijken = () => new WijkenBeheren(new BeheerOpslag(databases), () => new Date().toISOString());
+  const WIJK = '0518Z2';
+  /** Ver weg, en per run een andere dag: wat deze test vastlegt, gaat nooit in. */
+  const straks = dagInNederland(new Date(Date.now() + (3000 + randomInt(100_000)) * 86_400_000).toISOString());
+
+  it('koppelen en intrekken met de beheerder als actor in de geschiedenis en de audit; een team zonder teamleider weigert ook de database', async () => {
+    const team = await nieuwTeam('Team Wijk');
+    await vd
+      .insertInto('teamlid')
+      .values({ team, medewerker: id('tl-wijk'), rol: 'teamleider' })
+      .execute();
+    const zetTerug = await zetAdresInWijk(vd, { postcode: '9998ZW', huisnummer: 7, wijkcode: WIJK });
+    try {
+      const stand = async () => (await wijken().bekijken(BRAM)).wijken.find((w) => w.wijkcode === WIJK);
+      const versie = (await stand())?.versie ?? -1;
+      const gekoppeld = await wijken().koppel(BRAM, WIJK, { team, ingangsdag: straks, versie });
+      expect(gekoppeld.gepland).toContainEqual({ ingangsdag: straks, team: { id: team, naam: 'Team Wijk' } });
+      const ingetrokken = await wijken().trekIn(BRAM, WIJK, { ingangsdag: straks, versie: gekoppeld.versie });
+      expect(ingetrokken.gepland.map((g) => g.ingangsdag)).not.toContain(straks);
+
+      const { wijzigingen } = await wijken().bekijken(BRAM);
+      expect(wijzigingen.slice(0, 2)).toMatchObject([
+        { door: { id: BRAM.id }, soort: 'ingetrokken', wijkcode: WIJK, team: null, ingangsdag: straks },
+        { door: { id: BRAM.id }, soort: 'vastgelegd', wijkcode: WIJK, team: { id: team }, ingangsdag: straks },
+      ]);
+      const audit = await vd
+        .selectFrom('audit')
+        .select(['actor', 'handeling', 'doel'])
+        .where('objecttype', '=', 'wijkteam')
+        .where(
+          'object_id',
+          'in',
+          [gekoppeld, ingetrokken].map((w) => `${WIJK}/${String(w.versie)}`),
+        )
+        .execute();
+      expect(audit).toEqual([1, 2].map(() => ({ actor: BRAM.id, handeling: 'toevoegen', doel: 'inrichting beheren' })));
+
+      const leeg = await nieuwTeam('Team Leeg');
+      const wens = { team: leeg, ingangsdag: straks, versie: ingetrokken.versie };
+      await expect(wijken().koppel(BRAM, WIJK, wens)).rejects.toMatchObject({ reden: 'team zonder teamleider' });
+      const rechtstreeks = new BeheerOpslag(databases).binnen(BRAM.gemeente, BRAM.id, (opslag) =>
+        opslag.voegWijkteamToe({ wijkcode: WIJK, team: leeg, geldtVan: straks, ingetrokken: false }),
+      );
+      await expect(rechtstreeks).rejects.toThrow('heeft geen teamleider');
+    } finally {
+      await zetTerug();
+    }
+  });
+
+  it('Heuvelstad ziet de wijken van Vlietdorp niet, en kan er niets aan wijzigen', async () => {
+    expect((await wijken().bekijken(LOTTE)).wijken.map((w) => w.wijkcode)).not.toContain(WIJK);
+    const wens = { team: null, ingangsdag: straks, versie: 0 };
+    await expect(wijken().koppel(LOTTE, WIJK, wens)).rejects.toBeInstanceOf(NietGevonden);
   });
 });
 

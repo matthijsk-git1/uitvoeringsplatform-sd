@@ -7,7 +7,7 @@ import { DoelNietToegestaan, type eisDoel } from '../../autorisatie/domain/rol-d
 import { MeldingOnbekend, MeldingVerdelen, VERDEELACTOR } from './melding-verdelen.js';
 
 // Golden cases GC-038 t/m GC-043: automatisch toewijzen (R-009; besluiten-briefing-c.md; ADR-0027).
-// Teams, verdeelregels, wijkcodes en ID's zijn synthetisch [A]. De peildatum is maandag 2026-11-16;
+// Teams, verdeelregels, wijkcodes en ID's zijn synthetisch [A]; de adressen horen bij openbare testpersonen van de BRP. De peildatum is maandag 2026-11-16;
 // het systeem verdeelt om 10:00 Nederlandse tijd (09:00 UTC).
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp', 'heuvelstad']);
 const heuvelstad = parseGemeente('heuvelstad', ['vlietdorp', 'heuvelstad']);
@@ -23,27 +23,34 @@ const melding = (id: string, team: string, deel: Partial<Geheugenmelding> = {}):
   ...deel,
 });
 
-/** Vlietdorp: team T-V1 met teamleider TL-1 en de consulenten C-15 en C-20; VR-V1 verdeelt op wijk. */
-function vlietdorpOpWijk(m: Geheugenmelding) {
+const CASELOAD = { versie: 1, soort: 'caseload' } as const;
+
+/** Vlietdorp: T-V1 krijgt de nieuwe zaken, met C-15; T-V2 heeft wijk 051801 (vastlegging 1), met C-20; T-V3 heeft wijk 051803 en geen teamleider. */
+function vlietdorpMetWijken(...meldingen: Geheugenmelding[]) {
   const opslag = new GeheugenVerdeelopslag();
-  opslag.meldingen = [m];
+  opslag.meldingen = meldingen;
   opslag.regels = [
-    {
-      id: 'VR-V1',
-      versie: 1,
-      team: 'T-V1',
-      soort: 'wijk',
-      wijken: new Map([
-        ['W-NOORD', 'C-15'],
-        ['W-ZUID', 'C-20'],
-      ]),
-    },
+    { id: 'VR-V1', team: 'T-V1', ...CASELOAD },
+    { id: 'VR-V2', team: 'T-V2', ...CASELOAD },
   ];
+  opslag.teams = ['T-V1', 'T-V2', 'T-V3'].map((id) => ({ id, naam: id, domein: 'wmo' }));
   opslag.teamleden = [
     { team: 'T-V1', medewerker: 'TL-1', rol: 'teamleider' },
     { team: 'T-V1', medewerker: 'C-15', rol: 'consulent' },
-    { team: 'T-V1', medewerker: 'C-20', rol: 'consulent' },
+    { team: 'T-V2', medewerker: 'TL-2', rol: 'teamleider' },
+    { team: 'T-V2', medewerker: 'C-20', rol: 'consulent' },
+    { team: 'T-V3', medewerker: 'C-25', rol: 'consulent' },
   ];
+  const vanaf = { geldtVan: kalenderdatum('2026-11-02'), ingetrokken: false };
+  opslag.wijkteams = [
+    { id: 1, wijkcode: '051801', team: 'T-V2', ...vanaf },
+    { id: 2, wijkcode: '051803', team: 'T-V3', ...vanaf },
+  ];
+  opslag.adreswijken = new Map([
+    ['2511CA 21', '051801'],
+    ['2511CA 49', '051802'],
+    ['2511CA 50', '051803'],
+  ]);
   return { opslag, verdelen: new MeldingVerdelen(opslag, () => PEILMOMENT) };
 }
 
@@ -64,38 +71,47 @@ const auditVan = (opslag: GeheugenVerdeelopslag) => opslag.audit.map((a) => a.re
 const toegewezen = (opslag: GeheugenVerdeelopslag, id: string) => opslag.meldingen.find((m) => m.id === id);
 
 describe('automatisch toewijzen (golden cases GC-038 t/m GC-043)', () => {
-  it('GC-038: toewijzen op wijk in Vlietdorp: W-NOORD gaat naar C-15, met regel en versie, zonder taak', async () => {
-    const { opslag, verdelen } = vlietdorpOpWijk(melding('M-1', 'T-V1', { wijkcode: 'W-NOORD' }));
+  it('GC-038: een melding gaat naar het team van de wijk 051801, en daar naar C-20, zonder taak', async () => {
+    const { opslag, verdelen } = vlietdorpMetWijken(melding('M-1', 'T-V1', { wijkuitkomst: null }));
+    opslag.adressen.set('M-1', { postcode: '2511CA', huisnummer: '21' });
 
     await verdelen.verdeel(vlietdorp, 'M-1');
 
-    expect(toegewezen(opslag, 'M-1')).toMatchObject({ toegewezenAan: 'C-15', team: 'T-V1', status: 'nieuw' });
+    expect(toegewezen(opslag, 'M-1')).toMatchObject({
+      team: 'T-V2',
+      toegewezenAan: 'C-20',
+      status: 'nieuw',
+      wijkcode: '051801',
+      wijkteam: 1,
+    });
     expect(opslag.toewijzingen).toEqual([
       {
         melding: 'M-1',
         soort: 'verdeelregel',
-        consulent: 'C-15',
+        consulent: 'C-20',
         geenConsulentReden: null,
-        verdeelregel: { id: 'VR-V1', versie: 1 },
+        verdeelregel: { id: 'VR-V2', versie: 1 },
         tijdstip: PEILMOMENT,
         actor: 'verdelen',
       },
     ]);
     expect(opslag.taken).toEqual([]);
     expect(opslag.signalen).toEqual([]);
-    expect(opslag.audit).toEqual([
-      {
+    expect(opslag.audit).toEqual(
+      ['wijk opzoeken', 'team van de wijk', 'toewijzen'].map((handeling) => ({
         gemeente: vlietdorp,
         regel: {
           actor: 'verdelen',
           actortype: 'systeem',
-          handeling: 'toewijzen',
+          handeling,
           objecttype: 'melding',
           objectId: 'M-1',
           doel: 'werk verdelen',
         },
-      },
-    ]);
+      })),
+    );
+    // Eén team tegelijk (ADR-0033): eerst waar ze binnenkwam, daarna waar ze heen ging.
+    expect(opslag.vergrendeld).toEqual(['T-V1', 'T-V2']);
   });
 
   it('GC-039: toewijzen op caseload in Heuvelstad: C-20 heeft 1 tegen 2, want afgerond telt niet', async () => {
@@ -161,28 +177,40 @@ describe('automatisch toewijzen (golden cases GC-038 t/m GC-043)', () => {
     ]);
   });
 
-  it('GC-041: onbekende wijk: geen consulent, één signaal voor TL-1 met alleen het ID, toewijzen zonder consulent', async () => {
-    const { opslag, verdelen } = vlietdorpOpWijk(melding('M-1', 'T-V1', { wijkcode: 'W-OOST' }));
-
-    const uitkomst = await verdelen.verdeel(vlietdorp, 'M-1');
-
-    expect(uitkomst.uitkomst).toBe('verdeeld');
-    expect(toegewezen(opslag, 'M-1')).toMatchObject({ toegewezenAan: null, team: 'T-V1', status: 'nieuw' });
-    expect(opslag.toewijzingen).toMatchObject([
-      { consulent: null, geenConsulentReden: 'wijk onbekend', verdeelregel: { id: 'VR-V1', versie: 1 } },
+  it('GC-041: onbekende wijk, geen team bij de wijk, of een team zonder teamleider: de melding blijft bij T-V1 en gaat naar C-15', async () => {
+    const { opslag, verdelen } = vlietdorpMetWijken(
+      ...['M-1', 'M-2', 'M-3'].map((id) => melding(id, 'T-V1', { wijkuitkomst: null })),
+    );
+    opslag.adressen = new Map([
+      ['M-1', { postcode: '1102DS', huisnummer: '550' }],
+      ['M-2', { postcode: '2511CA', huisnummer: '49' }],
+      ['M-3', { postcode: '2511CA', huisnummer: '50' }],
     ]);
-    expect(opslag.signalen).toEqual([{ melding: 'M-1', team: 'T-V1', reden: 'wijk onbekend', tijdstip: PEILMOMENT }]);
-    expect(opslag.teamleidersVan('T-V1')).toEqual(['TL-1']);
-    expect(auditVan(opslag)).toEqual([
-      {
-        actor: 'verdelen',
-        actortype: 'systeem',
-        handeling: 'toewijzen zonder consulent',
-        objecttype: 'melding',
-        objectId: 'M-1',
-        doel: 'werk verdelen',
-      },
-    ]);
+
+    for (const [id, wijkcode, wijkuitkomst] of [
+      ['M-1', null, 'adres niet in de tabel'],
+      ['M-2', '051802', 'gevonden'],
+      ['M-3', '051803', 'gevonden'],
+    ] as const) {
+      await verdelen.verdeel(vlietdorp, id);
+      expect(toegewezen(opslag, id)).toMatchObject({
+        team: 'T-V1',
+        toegewezenAan: 'C-15',
+        wijkcode,
+        wijkuitkomst,
+        wijkteam: null,
+      });
+      expect(opslag.toewijzingen.at(-1)).toMatchObject({ melding: id, verdeelregel: { id: 'VR-V1', versie: 1 } });
+      expect(
+        auditVan(opslag)
+          .filter((r) => r.objectId === id)
+          .map((r) => [r.handeling, r.doel]),
+      ).toEqual([
+        ['wijk opzoeken', 'werk verdelen'],
+        ['toewijzen', 'werk verdelen'],
+      ]);
+    }
+    expect(opslag.signalen).toEqual([]);
   });
 
   it('GC-042: iedereen afwezig: geen consulent, één signaal voor TL-2 met reden niemand beschikbaar', async () => {
@@ -216,7 +244,7 @@ describe('automatisch toewijzen (golden cases GC-038 t/m GC-043)', () => {
   });
 
   it('GC-043: toewijzen op dag 14 verandert de meldingsdatum 2026-11-02 en het einde 2026-12-14 niet', async () => {
-    const { opslag, verdelen } = vlietdorpOpWijk(melding('M-1', 'T-V1', { wijkcode: 'W-NOORD' }));
+    const { opslag, verdelen } = vlietdorpMetWijken(melding('M-1', 'T-V1'));
 
     await verdelen.verdeel(vlietdorp, 'M-1');
 
@@ -253,7 +281,7 @@ describe('wie nog nooit inlogde (AUD-018)', () => {
 
 describe('verdelen: randgevallen (ADR-0027)', () => {
   it('een team zonder verdeelregel: er gebeurt niets, ook geen auditregel', async () => {
-    const { opslag, verdelen } = vlietdorpOpWijk(melding('M-1', 'standaard'));
+    const { opslag, verdelen } = vlietdorpMetWijken(melding('M-1', 'standaard'));
 
     expect(await verdelen.verdeel(vlietdorp, 'M-1')).toEqual({ melding: 'M-1', uitkomst: 'geen verdeelregel' });
     expect(opslag.toewijzingen).toEqual([]);
@@ -261,7 +289,7 @@ describe('verdelen: randgevallen (ADR-0027)', () => {
   });
 
   it('al toegewezen: niets veranderd, geen auditregel', async () => {
-    const { opslag, verdelen } = vlietdorpOpWijk(melding('M-1', 'T-V1', { wijkcode: 'W-ZUID', toegewezenAan: 'C-15' }));
+    const { opslag, verdelen } = vlietdorpMetWijken(melding('M-1', 'T-V1', { toegewezenAan: 'C-15' }));
 
     expect(await verdelen.verdeel(vlietdorp, 'M-1')).toEqual({ melding: 'M-1', uitkomst: 'al toegewezen' });
     expect(toegewezen(opslag, 'M-1')?.toegewezenAan).toBe('C-15');
@@ -269,15 +297,47 @@ describe('verdelen: randgevallen (ADR-0027)', () => {
   });
 
   it('vergrendelt het team vóór het tellen', async () => {
-    const { opslag, verdelen } = vlietdorpOpWijk(melding('M-1', 'T-V1', { wijkcode: 'W-NOORD' }));
+    const { opslag, verdelen } = vlietdorpMetWijken(melding('M-1', 'T-V1'));
 
     await verdelen.verdeel(vlietdorp, 'M-1');
 
     expect(opslag.vergrendeld).toEqual(['T-V1']);
   });
 
+  it('het team van de wijk zonder verdeelregel: de melding gaat er wel heen, en wacht daar op de teamleider', async () => {
+    const { opslag, verdelen } = vlietdorpMetWijken(melding('M-1', 'T-V1', { wijkuitkomst: null }));
+    opslag.adressen.set('M-1', { postcode: '2511CA', huisnummer: '21' });
+    opslag.regels = [];
+
+    expect(await verdelen.verdeel(vlietdorp, 'M-1')).toEqual({ melding: 'M-1', uitkomst: 'geen verdeelregel' });
+    expect(toegewezen(opslag, 'M-1')).toMatchObject({ team: 'T-V2', toegewezenAan: null });
+    expect(auditVan(opslag).map((r) => r.handeling)).toEqual(['wijk opzoeken', 'team van de wijk']);
+  });
+
+  it('hoort de wijk bij het team waar de melding al ligt, dan verhuist er niets, maar staat de vastlegging er wel bij', async () => {
+    const { opslag, verdelen } = vlietdorpMetWijken(melding('M-1', 'T-V2', { wijkuitkomst: null }));
+    opslag.adressen.set('M-1', { postcode: '2511CA', huisnummer: '21' });
+
+    await verdelen.verdeel(vlietdorp, 'M-1');
+
+    expect(toegewezen(opslag, 'M-1')).toMatchObject({ team: 'T-V2', wijkteam: 1 });
+    expect(auditVan(opslag).map((r) => r.handeling)).toEqual(['wijk opzoeken', 'toewijzen']);
+  });
+
+  it('een andere indeling daarna verplaatst een melding niet meer', async () => {
+    const { opslag, verdelen } = vlietdorpMetWijken(melding('M-1', 'T-V1', { wijkuitkomst: null }));
+    opslag.adressen.set('M-1', { postcode: '2511CA', huisnummer: '49' });
+    opslag.regels = [];
+    await verdelen.verdeel(vlietdorp, 'M-1');
+    const [eerste] = opslag.wijkteams;
+    opslag.wijkteams = [{ ...eerste!, id: 3, wijkcode: '051802' }];
+    await verdelen.verdeel(vlietdorp, 'M-1');
+
+    expect(toegewezen(opslag, 'M-1')).toMatchObject({ team: 'T-V1', wijkteam: null });
+  });
+
   it('een onbekende melding: een fout, niets geschreven', async () => {
-    const { opslag, verdelen } = vlietdorpOpWijk(melding('M-1', 'T-V1'));
+    const { opslag, verdelen } = vlietdorpMetWijken(melding('M-1', 'T-V1'));
 
     await expect(verdelen.verdeel(vlietdorp, 'M-9')).rejects.toThrow(MeldingOnbekend);
     expect(opslag.audit).toEqual([]);

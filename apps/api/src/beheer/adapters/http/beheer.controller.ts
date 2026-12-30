@@ -30,6 +30,7 @@ import {
   SignaalgrenzenBeheren,
   type Signaalgrensstand,
 } from '../../application/signaalgrenzen-beheren.js';
+import { type Wijkkoppeling, WijkenBeheren, type Wijkoverzicht } from '../../application/wijken-beheren.js';
 import { type Controles, ControlesBeheren, type Controlestand } from '../../application/controles-beheren.js';
 import { type Controle, CONTROLES } from '../../../controle/domain/controle.js';
 import type { Controlegevolgen } from '../../domain/controle-wijzigen.js';
@@ -55,6 +56,7 @@ const naamSchema = z.object({ naam: z.string().max(1000) }).strict();
 const teamSchema = z.object({ naam: z.string().max(1000), domein: z.enum(DOMEINEN).optional() }).strict();
 const lidSchema = z.object({ medewerker: medewerkerIdSchema, rol: z.enum(ROLLEN_IN_EEN_TEAM) }).strict();
 const medewerkerSchema = z.object({ id: medewerkerIdSchema, naam: z.string().max(1000) }).strict();
+const wijkcodeSchema = z.string().regex(/^\d{4}[0-9A-Z]{2}$/);
 const domeinSchema = z.enum(DOMEINEN);
 const ingangsdagSchema = z.object({ ingangsdag: z.iso.date().transform(kalenderdatum) }).strict();
 const ondertekeningSchema = ingangsdagSchema
@@ -115,6 +117,7 @@ export class BeheerController {
     @Inject(VerdeelregelBeheren) private readonly verdeelregels: VerdeelregelBeheren,
     @Inject(SignaalgrenzenBeheren) private readonly grenzen: SignaalgrenzenBeheren,
     @Inject(ControlesBeheren) private readonly controlebeheer: ControlesBeheren,
+    @Inject(WijkenBeheren) private readonly wijkbeheer: WijkenBeheren,
   ) {}
 
   /** Hoe de gemeente is ingericht, alleen om te lezen (R-050, AUD-014). */
@@ -263,6 +266,38 @@ export class BeheerController {
     const van = leesTermijn(termijn);
     const gepland = lees(ingangsdagSchema.extend({ versie: versieSchema }).strict(), body);
     return metHttpFout(() => this.grenzen.trekIn(gebruiker, van, gepland));
+  }
+
+  /** Welk team de meldingen uit elke wijk krijgt: nu, gepland en wat er veranderde (R-082). */
+  @Get('inrichting/wijken')
+  wijken(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Wijkoverzicht> {
+    return metHttpFout(() => this.wijkbeheer.bekijken(gebruiker));
+  }
+
+  /** Met team null hoort de wijk vanaf de ingangsdag bij geen team. */
+  @Post('inrichting/wijken/:wijkcode')
+  @HttpCode(200)
+  koppelWijk(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('wijkcode') wijkcode: unknown,
+    @Body() body: unknown,
+  ): Promise<Wijkkoppeling> {
+    const van = lees(wijkcodeSchema, wijkcode);
+    const schema = ingangsdagSchema.extend({ team: teamIdSchema.nullable(), versie: versieSchema }).strict();
+    const wens = lees(schema, body);
+    return metHttpFout(() => this.wijkbeheer.koppel(gebruiker, van, wens));
+  }
+
+  @Post('inrichting/wijken/:wijkcode/intrekken')
+  @HttpCode(200)
+  trekWijkkoppelingIn(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('wijkcode') wijkcode: unknown,
+    @Body() body: unknown,
+  ): Promise<Wijkkoppeling> {
+    const van = lees(wijkcodeSchema, wijkcode);
+    const gepland = lees(ingangsdagSchema.extend({ versie: versieSchema }).strict(), body);
+    return metHttpFout(() => this.wijkbeheer.trekIn(gebruiker, van, gepland));
   }
 
   /** Welke controles er aan staan: nu, gepland en wat er veranderde (R-078). */

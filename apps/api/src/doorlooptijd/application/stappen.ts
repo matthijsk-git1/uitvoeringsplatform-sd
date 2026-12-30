@@ -1,6 +1,7 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { opNaamDanId } from '../../volgorde.js';
 import { type Begin, plekOp, type Stapsamenvatting, vatPlekkenSamen } from '../domain/stap.js';
+import { type Duur, type Terugblik, terugblikOp, type Traject } from '../domain/terugblik.js';
 
 // Wat een teamleider ziet van waar het werk ligt (ADR-0053), in elk domein in dezelfde vorm: per eigen team en per stap een aantal, en van één stap
 // de zaken. Nooit per medewerker: geen naam, geen intern ID en geen filter op consulent.
@@ -10,8 +11,14 @@ export interface Team {
   readonly naam: string;
 }
 
+export interface Stapoverzicht<S extends string, W extends string> extends Stapsamenvatting<S, W> {
+  /** Hoelang de stap duurde bij zaken die in de laatste drie maanden klaar kwamen; null bij te weinig zaken (R-086 van wmo-melding). */
+  readonly duurde: Duur | null;
+}
+
 export interface Teamstappen<S extends string, W extends string> extends Team {
-  readonly stappen: readonly Stapsamenvatting<S, W>[];
+  readonly stappen: readonly Stapoverzicht<S, W>[];
+  readonly terugblik: Omit<Terugblik<S>, 'stappen'>;
 }
 
 export interface Stappenoverzicht<S extends string, W extends string> {
@@ -44,14 +51,18 @@ export interface ZakenInStap<S extends string, N extends string, T extends strin
 /** Vaste velden: een test per domein bewaakt dat er geen veld bij komt, zodat er niet ongemerkt cijfers per medewerker ontstaan. */
 export const STAPPEN_VELDEN = {
   overzicht: ['peildatum', 'teams'],
-  team: ['id', 'naam', 'stappen'],
-  stap: ['stap', 'wachtOp', 'aantal', 'langstWachtend'],
+  team: ['id', 'naam', 'stappen', 'terugblik'],
+  stap: ['stap', 'wachtOp', 'aantal', 'langstWachtend', 'duurde'],
+  terugblik: ['vanaf', 'geheel', 'gemeente', 'inwoner'],
+  duur: ['aantal', 'meestal', 'negenVanTien'],
   zaken: ['peildatum', 'team', 'stap', 'zaken'],
   zaak: ['zaaknummer', 'dagen', 'termijn', 'einddatum', 'termijnstatus', 'resterendeDagen'],
 } as const satisfies {
   readonly overzicht: readonly (keyof Stappenoverzicht<string, string>)[];
   readonly team: readonly (keyof Teamstappen<string, string>)[];
-  readonly stap: readonly (keyof Stapsamenvatting<string, string>)[];
+  readonly stap: readonly (keyof Stapoverzicht<string, string>)[];
+  readonly terugblik: readonly (keyof Terugblik<string>)[];
+  readonly duur: readonly (keyof Duur)[];
   readonly zaken: readonly (keyof ZakenInStap<string, string, string>)[];
   readonly zaak: readonly (keyof ZaakInStap<string, string>)[];
 };
@@ -64,10 +75,21 @@ export interface GeplaatsteZaak<S extends string> {
   readonly begin: Begin<S> | null;
 }
 
+/** Wat er klaar is van de zaken van deze teams (R-086 van wmo-melding), zonder nummer: de terugblik wijst nooit een zaak aan. */
+export interface Afgerond<S extends string> {
+  readonly team: string;
+  readonly traject: Traject<S>;
+}
+export interface Afgeronden<S extends string> {
+  readonly totBesluit: readonly Afgerond<S>[];
+  readonly naBesluit: readonly Afgerond<S>[];
+}
+
 /** Per team op naam de stappen; een zaak telt bij het team waar ze nu ligt. */
 export const overzichtVan = <S extends string, W extends string>(
   teams: readonly Team[],
   zaken: readonly GeplaatsteZaak<S>[],
+  afgerond: Afgeronden<S>,
   /** Van één team, want welke stappen er staan kan van de zaken afhangen. */
   stappen: (aanwezig: ReadonlySet<S>) => readonly S[],
   wachtOp: Readonly<Record<S, W>>,
@@ -76,7 +98,23 @@ export const overzichtVan = <S extends string, W extends string>(
   peildatum,
   teams: [...teams].sort(opNaamDanId).map(({ id, naam }) => {
     const plekken = zaken.flatMap((z) => (z.team === id && z.begin ? [plekOp(z.begin, peildatum)] : []));
-    return { id, naam, stappen: vatPlekkenSamen(stappen(new Set(plekken.map((p) => p.stap))), wachtOp, plekken) };
+    const van = (delen: readonly Afgerond<S>[]) => delen.flatMap((d) => (d.team === id ? [d.traject] : []));
+    const { stappen: duurden, ...terugblik } = terugblikOp(
+      van(afgerond.totBesluit),
+      van(afgerond.naBesluit),
+      wachtOp,
+      peildatum,
+    );
+    const aanwezig = new Set(plekken.map((p) => p.stap));
+    return {
+      id,
+      naam,
+      stappen: vatPlekkenSamen(stappen(aanwezig), wachtOp, plekken).map((s) => ({
+        ...s,
+        duurde: duurden.get(s.stap) ?? null,
+      })),
+      terugblik,
+    };
   }),
 });
 

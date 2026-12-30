@@ -51,6 +51,7 @@ beforeAll(async () => {
             bijTeams: async (gemeente) => alleenInVlietdorp(gemeente, [M1]),
             teamnamen: async (gemeente) => alleenInVlietdorp(gemeente, [{ id: 'T-V1', naam: 'Team Noord' }]),
             toetst: async () => false,
+            afgerond: async () => ({ besluiten: [], antwoorden: [] }),
             signaalgrenzen: async () => [],
           },
           { schrijf: async (gemeente, regel) => void audit.push({ gemeente, regel }) },

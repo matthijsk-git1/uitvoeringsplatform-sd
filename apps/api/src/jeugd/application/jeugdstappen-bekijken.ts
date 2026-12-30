@@ -34,6 +34,8 @@ import type {
 } from './jeugdwerkopslag.js';
 import { voortgangVan } from './jeugdzaken-behandelen.js';
 import { openTaakVan } from './toewijzing-volgen.js';
+import { trajectAntwoord, trajectTotBesluit } from '../domain/verloop.js';
+import { terugblikVanaf } from '../../doorlooptijd/domain/terugblik.js';
 
 // R-084 Waar ligt het werk (docs/context/jeugd/regels.md; ADR-0053): per eigen Jeugdteam en per stap hoeveel aanvragen er liggen en hoelang de langst
 // wachtende, en van één stap de aanvragen zelf. Geen kind, ouder of voorziening, en nooit bij wie de aanvraag ligt.
@@ -98,7 +100,15 @@ export class JeugdstappenBekijken {
       const teams = await opslag.teamsGeleidDoor(teamleider.id);
       const ids = teams.map((t) => t.id);
       const zaken = await this.#geplaatst(opslag, ids, vandaag);
-      const overzicht = overzichtVan(teams, zaken, () => JEUGDSTAPPEN, WACHT_OP_PER_STAP, vandaag);
+      const klaar = await opslag.afgerondeAanvragen(ids, terugblikVanaf(vandaag));
+      const afgerond = {
+        totBesluit: klaar.besluiten.map((z) => ({ team: z.team, traject: trajectTotBesluit(z) })),
+        naBesluit: klaar.antwoorden.map((z) => ({
+          team: z.team,
+          traject: trajectAntwoord(z.bekendOp, z.goedgekeurdOp),
+        })),
+      };
+      const overzicht = overzichtVan(teams, zaken, afgerond, () => JEUGDSTAPPEN, WACHT_OP_PER_STAP, vandaag);
       for (const { id } of overzicht.teams) {
         await opslag.schrijfAudit(auditregelVanMedewerker(teamleider, BEKIJKEN, id, DOEL, 'team'));
       }

@@ -43,6 +43,7 @@ import {
   voegVaststellingToe,
   zonderDatabasefout,
 } from './jeugd-opslag.js';
+import { leesAfgerondeAanvragen } from './afgeronde-aanvragen-lezen.js';
 
 // De tabellen van Jeugd voor de medewerkers (migratie 0045 en 0046; R-041) in één transactie per gemeente. De app-rol leest
 // en voegt toe; ze wijzigt alleen het team van een aanvraag (migratie 0075). Met een advisory lock per aanvraag wachten alle
@@ -179,6 +180,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .execute();
       return new Set([...aangeboden, ...zonderAntwoord].map((rij) => rij.aanvraag));
     },
+    afgerondeAanvragen: (teams, vanaf) => leesAfgerondeAanvragen(trx, teams, vanaf),
     stapmomenten: async (aanvragen) => {
       const rijen = await trx
         .selectFrom('jeugdaanvraag as a')

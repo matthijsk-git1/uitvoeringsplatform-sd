@@ -12,6 +12,7 @@ import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Bevoegdheidsvaststelling, Jeugdaanvraag } from './jeugdopslag.js';
 import { aantalRetouren } from './jeugddossier.js';
 import type {
+  AfgerondeAanvragen,
   AanbiederMetProduct,
   Aanbieding,
   JeugdaanvraagMetToewijzing,
@@ -52,6 +53,8 @@ const GEEN_GRENZEN = { eersteDag: null, laatsteDag: null };
 export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   aanvragen: { gemeente: string; aanvraag: Jeugdaanvraag }[] = [];
   toewijzingen: NieuweToewijzing[] = [];
+  /** Voor de terugblik; de vraag zelf staat in de integratietest. */
+  afgerond: AfgerondeAanvragen = { besluiten: [], antwoorden: [] };
   teamoverdrachten: Teamoverdracht[] = [];
   oppakkingen: { aanvraag: string; nummer: number }[] = [];
   uitkomsten: NieuweUitkomst[] = [];
@@ -180,6 +183,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
             .map((b) => b.aanvraag)
             .filter((id) => ids.includes(id)),
         ),
+      afgerondeAanvragen: async () => this.afgerond,
       stapmomenten: async (ids) =>
         new Map(
           alles

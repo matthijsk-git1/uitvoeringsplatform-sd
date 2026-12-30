@@ -2,9 +2,11 @@ import { sql } from 'kysely';
 import { controlesVandaag } from '../../../controle/adapters/database/controle-lezen.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import type { Kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import type { Signaalgrensrij } from '../../../signaalgrens/domain/signaalgrens.js';
-import type { StappenLezer, Zaakmomenten } from '../../application/stappen-bekijken.js';
+import type { AfgerondeZaken, StappenLezer, Zaakmomenten } from '../../application/stappen-bekijken.js';
 import { TAAKSOORTEN } from '../../domain/taak.js';
+import { leesAfgerondeZaken } from './afgeronde-zaken-lezen.js';
 import type { MeldingOpslag } from './melding-opslag.js';
 import { nietVervallen } from './open-taak.js';
 
@@ -31,6 +33,11 @@ export class StappenOpslag implements StappenLezer {
   async teamnamen(gemeente: GemeenteId, teams: readonly string[]) {
     if (teams.length === 0) return [];
     return this.#databases.voor(gemeente).selectFrom('team').select(['id', 'naam']).where('id', 'in', teams).execute();
+  }
+
+  async afgerond(gemeente: GemeenteId, teams: readonly string[], vanaf: Kalenderdatum): Promise<AfgerondeZaken> {
+    if (teams.length === 0) return { besluiten: [], antwoorden: [] };
+    return leesAfgerondeZaken(this.#databases.voor(gemeente), teams, vanaf);
   }
 
   async bijTeams(gemeente: GemeenteId, teams: readonly string[]): Promise<Zaakmomenten[]> {

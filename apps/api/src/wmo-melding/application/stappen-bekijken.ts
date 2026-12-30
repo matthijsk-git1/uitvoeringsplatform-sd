@@ -14,15 +14,17 @@ import {
   zakenIn,
 } from '../../doorlooptijd/application/stappen.js';
 import type { Begin } from '../../doorlooptijd/domain/stap.js';
+import { terugblikVanaf } from '../../doorlooptijd/domain/terugblik.js';
 import { ligtIn, type Stap, type StapWachtOp, WACHT_OP_PER_STAP, zichtbareStappen } from '../domain/stap.js';
 import { teamsAlsTeamleider } from '../domain/team.js';
+import { type AfgerondeZaak, trajectAntwoord, trajectTotBesluit } from '../domain/verloop.js';
 import type { AuditSchrijver, MeldingGegevens, Medewerker, TeamsLezer } from './poorten.js';
 import { GeenTeamleider } from './teamwerkvoorraad-bekijken.js';
 import { TeamNietGevonden } from './werk-overdragen.js';
 import { regelVoor, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
 
-// R-083 Waar ligt het werk (docs/context/wmo-melding/regels.md; ADR-0053): per team en per stap hoeveel zaken er liggen en hoelang de langst
-// wachtende, en van één stap de zaken zelf. Nooit per medewerker: geen naam, geen intern ID en geen filter op consulent.
+// R-083 en R-086 Waar ligt het werk (docs/context/wmo-melding/regels.md; ADR-0053): per team en per stap hoeveel zaken er liggen, hoelang de langst
+// wachtende en hoelang de stap duurde bij wat klaar is, en van één stap de zaken zelf. Nooit per medewerker: geen naam, geen intern ID en geen filter op consulent.
 
 /** De tijdstippen (ISO) waaruit de stap volgt; van een persoon staat er niets in. */
 export interface Stapmomenten {
@@ -41,9 +43,20 @@ export interface Zaakmomenten {
   readonly momenten: Stapmomenten;
 }
 
+/** Wat er klaar is sinds een dag: besluiten die bekend werden, en toewijzingen die de aanbieder goedkeurde. */
+export interface AfgerondeZaken {
+  readonly besluiten: readonly (AfgerondeZaak & { readonly team: string })[];
+  readonly antwoorden: readonly {
+    readonly team: string;
+    readonly bekendOp: Kalenderdatum;
+    readonly goedgekeurdOp: Kalenderdatum;
+  }[];
+}
+
 export interface StappenLezer {
   /** De meldingen van deze teams waar nog iets op wacht, ook een afgeronde met een open taak of zonder antwoord van de aanbieder. */
   bijTeams(gemeente: GemeenteId, teams: readonly string[]): Promise<Zaakmomenten[]>;
+  afgerond(gemeente: GemeenteId, teams: readonly string[], vanaf: Kalenderdatum): Promise<AfgerondeZaken>;
   teamnamen(gemeente: GemeenteId, teams: readonly string[]): Promise<{ readonly id: string; readonly naam: string }[]>;
   /** Toetst de gemeente vandaag elk besluit (R-029 van wmo-aanvraag)? */
   toetst(gemeente: GemeenteId): Promise<boolean>;
@@ -116,7 +129,15 @@ export class StappenBekijken {
     const gemeenteToetst = await this.lezer.toetst(gemeente);
     const namen = (await this.lezer.teamnamen(gemeente, eigen)).filter((t) => eigen.includes(t.id));
     const zichtbaar = (aanwezig: ReadonlySet<Stap>) => zichtbareStappen(gemeenteToetst, aanwezig);
-    const overzicht = overzichtVan(namen, zaken.map(geplaatst), zichtbaar, WACHT_OP_PER_STAP, peildatum);
+    const klaar = await this.lezer.afgerond(gemeente, eigen, terugblikVanaf(peildatum));
+    const afgerond = {
+      totBesluit: klaar.besluiten.map((z) => ({ team: z.team, traject: trajectTotBesluit(z) })),
+      naBesluit: klaar.antwoorden.map((a) => ({
+        team: a.team,
+        traject: trajectAntwoord(a.bekendOp, a.goedgekeurdOp),
+      })),
+    };
+    const overzicht = overzichtVan(namen, zaken.map(geplaatst), afgerond, zichtbaar, WACHT_OP_PER_STAP, peildatum);
     for (const { id } of overzicht.teams) await this.#schrijf(teamleider, 'stappen raadplegen', 'team', id);
     return overzicht;
   }

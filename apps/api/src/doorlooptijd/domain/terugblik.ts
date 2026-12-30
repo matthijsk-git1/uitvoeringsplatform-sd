@@ -59,6 +59,10 @@ export interface Terugblik<S extends string> {
 
 const som = (dagen: Iterable<number>) => [...dagen].reduce((a, b) => a + b, 0);
 
+/** De eerste dag die meetelt. */
+export const terugblikVanaf = (peildatum: Kalenderdatum): Kalenderdatum =>
+  plusDagen(plusMaanden(peildatum, -MAANDEN_TERUG), 1);
+
 /** Alleen wat klaar kwam in de laatste drie maanden, tot en met de peildatum. `naBesluit` telt wel per stap, maar niet in het geheel. */
 export function terugblikOp<S extends string>(
   totBesluit: readonly Traject<S>[],
@@ -66,7 +70,7 @@ export function terugblikOp<S extends string>(
   wachtOp: Readonly<Record<S, string>>,
   peildatum: Kalenderdatum,
 ): Terugblik<S> {
-  const vanaf = plusDagen(plusMaanden(peildatum, -MAANDEN_TERUG), 1);
+  const vanaf = terugblikVanaf(peildatum);
   const telt = (t: Traject<S>) => t.klaarOp >= vanaf && t.klaarOp <= peildatum;
   const besluiten = totBesluit.filter(telt);
   const bijInwoner = (t: Traject<S>) => som([...t.dagen].flatMap(([s, n]) => (wachtOp[s] === 'inwoner' ? [n] : [])));

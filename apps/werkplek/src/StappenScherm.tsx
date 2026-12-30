@@ -2,16 +2,17 @@ import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { metPeildatum } from './adres';
-import { haalStappen, type Stap, type Stapdomein, type Stappenoverzicht } from './bff/stappen';
+import { type Duur, haalStappen, type Stap, type Stapdomein, type Stappenoverzicht } from './bff/stappen';
 import { Lijstkaart, WachtOp } from './Lijstdelen';
 import { datum } from './opmaak';
 import { Schermkop } from './Schermkop';
 import { stappenpad, Teamtabs } from './Teamtabs';
 import './werkvoorraad.css';
 
-// Waar ligt het werk (ADR-0053): per eigen team en per stap hoeveel zaken er nu liggen en hoelang de langst wachtende. Bij de Wmo op
+// Waar ligt het werk (ADR-0053): per eigen team en per stap hoeveel zaken er nu liggen en hoelang de langst wachtende, en hoelang de stap duurde bij wat
+// in de laatste drie maanden klaar kwam (R-086). Bij de Wmo op
 // `/team/waar-ligt-het-werk` (R-083), bij Jeugd onder `/jeugd/team` (R-084 van jeugd) en bij bijzondere bijstand onder `/bijstand/team` (R-085 van
 // inkomen). Alleen aantallen, dus één auditregel per team. Een stap openen is een eigen raadpleging (`./ZakenInStapScherm.tsx`).
 
@@ -41,12 +42,44 @@ const DOMEIN: Record<Stapdomein, { titel: string; geenTeam: string }> = {
 
 export const inDagen = (dagen: number): string => (dagen === 1 ? '1 dag' : `${dagen} dagen`);
 
+const TE_WEINIG = 'te weinig zaken';
+const inTekst = (duur: Duur): string =>
+  duur === null ? TE_WEINIG : `${inDagen(duur.meestal)}, 9 van de 10 binnen ${inDagen(duur.negenVanTien)}`;
+
 const KOLOMMEN = [
   { kop: 'Stap', smal: 'vrij' },
   { kop: 'Wacht op' },
   { kop: 'Zaken nu' },
   { kop: 'Langst wachtend' },
+  { kop: 'Duurde meestal' },
 ] as const;
+
+const DOORLOOPTIJD = [{ kop: 'Van ontvangst tot bekendmaken', smal: 'vrij' }, { kop: 'Duurde meestal' }] as const;
+
+type Team = Stappenoverzicht['teams'][number];
+
+/** De hele doorlooptijd van wat klaar is. De inwoner staat er alleen bij als er een stap is waarin een zaak op de inwoner wacht. */
+function Doorlooptijd({ team }: { team: Team }) {
+  const { geheel, gemeente, inwoner } = team.terugblik;
+  const metInwoner = team.stappen.some((s) => s.wachtOp === 'inwoner');
+  const rijen: [string, Duur][] = [
+    ['Hele doorlooptijd', geheel],
+    ...(metInwoner && geheel !== null
+      ? ([
+          ['Daarvan bij de gemeente', gemeente],
+          ['Daarvan bij de inwoner', inwoner],
+        ] satisfies [string, Duur][])
+      : []),
+  ];
+  return (
+    <Tabel
+      variant="overzicht"
+      bijschrift={`${team.naam}, ${geheel === null ? 'doorlooptijd' : `doorlooptijd van ${geheel.aantal} zaken`}`}
+      kolommen={DOORLOOPTIJD}
+      rijen={rijen.map(([naam, duur]) => ({ sleutel: naam, cellen: [naam, inTekst(duur)] }))}
+    />
+  );
+}
 
 export function StappenScherm({ domein, peildatum }: { domein: Stapdomein; peildatum?: string | undefined }) {
   const { titel, geenTeam } = DOMEIN[domein];
@@ -88,38 +121,48 @@ export function StappenScherm({ domein, peildatum }: { domein: Stapdomein; peild
         >
           {overzicht?.teams.length === 0 && <Paragraph>{geenTeam}</Paragraph>}
           {overzicht && overzicht.teams.length > 0 && (
-            <Paragraph>
-              De dagen tellen vanaf het begin van de stap. Een andere consulent zet de telling niet terug. Kies een stap
-              om de zaken te zien.
-            </Paragraph>
+            <>
+              <Paragraph>
+                De dagen tellen vanaf het begin van de stap. Een andere consulent zet de telling niet terug. Kies een
+                stap om de zaken te zien.
+              </Paragraph>
+              <Paragraph>
+                “Duurde meestal” gaat over zaken die klaar kwamen sinds {datum(overzicht.terugblikVanaf)}: de middelste
+                zaak, en binnen hoeveel dagen 9 van de 10 klaar waren. Bij minder dan vijf zaken staat er geen getal.
+              </Paragraph>
+            </>
           )}
           {overzicht?.teams.map((team) => (
-            <Tabel
-              key={team.id}
-              variant="overzicht"
-              bijschrift={team.naam}
-              kolommen={KOLOMMEN}
-              rijen={team.stappen.map(({ stap, wachtOp, aantal, langstWachtend }) => ({
-                sleutel: stap,
-                cellen: [
-                  aantal === 0 ? (
-                    STAPNAAM[stap]
-                  ) : (
-                    <Link
-                      key="stap"
-                      href={metPeildatum(`${stappenpad(domein)}/${encodeURIComponent(team.id)}/${stap}`, peildatum)}
-                    >
-                      {STAPNAAM[stap]}
-                      {/* Bij twee teams heet een link anders twee keer hetzelfde (WCAG 2.4.4). */}
-                      <span className="uitvoeringsplatform-verborgen">, {team.naam}</span>
-                    </Link>
-                  ),
-                  <WachtOp key="wacht-op" wie={wachtOp} />,
-                  aantal,
-                  langstWachtend === null ? 'geen' : inDagen(langstWachtend),
-                ],
-              }))}
-            />
+            <Fragment key={team.id}>
+              <Doorlooptijd team={team} />
+              <Tabel
+                variant="overzicht"
+                bijschrift={team.naam}
+                kolommen={KOLOMMEN}
+                rijen={team.stappen.map(({ stap, wachtOp, aantal, langstWachtend, duurde }) => ({
+                  sleutel: stap,
+                  cellen: [
+                    aantal === 0 ? (
+                      STAPNAAM[stap]
+                    ) : (
+                      <Link
+                        key="stap"
+                        href={metPeildatum(`${stappenpad(domein)}/${encodeURIComponent(team.id)}/${stap}`, peildatum)}
+                      >
+                        {STAPNAAM[stap]}
+                        {/* Bij twee teams heet een link anders twee keer hetzelfde (WCAG 2.4.4). */}
+                        <span className="uitvoeringsplatform-verborgen">, {team.naam}</span>
+                      </Link>
+                    ),
+                    <WachtOp key="wacht-op" wie={wachtOp} />,
+                    aantal,
+                    langstWachtend === null ? 'geen' : inDagen(langstWachtend),
+                    // Van een taak die klaar is, is niet overal bekend wanneer: die dagen tellen bij de stap waarin de zaak toen lag.
+                    stap === 'taak' ? 'telt bij de andere stappen' : inTekst(duurde),
+                  ],
+                }))}
+              />
+            </Fragment>
           ))}
         </Lijstkaart>
       )}

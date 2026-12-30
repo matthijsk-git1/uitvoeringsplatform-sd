@@ -1,7 +1,7 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { opNaamDanId } from '../../volgorde.js';
 import { type Begin, plekOp, type Stapsamenvatting, vatPlekkenSamen } from '../domain/stap.js';
-import { type Duur, type Terugblik, terugblikOp, type Traject } from '../domain/terugblik.js';
+import { type Duur, type Terugblik, terugblikOp, terugblikVanaf, type Traject } from '../domain/terugblik.js';
 
 // Wat een teamleider ziet van waar het werk ligt (ADR-0053), in elk domein in dezelfde vorm: per eigen team en per stap een aantal, en van één stap
 // de zaken. Nooit per medewerker: geen naam, geen intern ID en geen filter op consulent.
@@ -23,6 +23,8 @@ export interface Teamstappen<S extends string, W extends string> extends Team {
 
 export interface Stappenoverzicht<S extends string, W extends string> {
   readonly peildatum: Kalenderdatum;
+  /** De eerste dag waarvan wat klaar kwam, meetelt in de terugblik. */
+  readonly terugblikVanaf: Kalenderdatum;
   readonly teams: readonly Teamstappen<S, W>[];
 }
 
@@ -50,10 +52,10 @@ export interface ZakenInStap<S extends string, N extends string, T extends strin
 
 /** Vaste velden: een test per domein bewaakt dat er geen veld bij komt, zodat er niet ongemerkt cijfers per medewerker ontstaan. */
 export const STAPPEN_VELDEN = {
-  overzicht: ['peildatum', 'teams'],
+  overzicht: ['peildatum', 'terugblikVanaf', 'teams'],
   team: ['id', 'naam', 'stappen', 'terugblik'],
   stap: ['stap', 'wachtOp', 'aantal', 'langstWachtend', 'duurde'],
-  terugblik: ['vanaf', 'geheel', 'gemeente', 'inwoner'],
+  terugblik: ['geheel', 'gemeente', 'inwoner'],
   duur: ['aantal', 'meestal', 'negenVanTien'],
   zaken: ['peildatum', 'team', 'stap', 'zaken'],
   zaak: ['zaaknummer', 'dagen', 'termijn', 'einddatum', 'termijnstatus', 'resterendeDagen'],
@@ -96,6 +98,7 @@ export const overzichtVan = <S extends string, W extends string>(
   peildatum: Kalenderdatum,
 ): Stappenoverzicht<S, W> => ({
   peildatum,
+  terugblikVanaf: terugblikVanaf(peildatum),
   teams: [...teams].sort(opNaamDanId).map(({ id, naam }) => {
     const plekken = zaken.flatMap((z) => (z.team === id && z.begin ? [plekOp(z.begin, peildatum)] : []));
     const van = (delen: readonly Afgerond<S>[]) => delen.flatMap((d) => (d.team === id ? [d.traject] : []));

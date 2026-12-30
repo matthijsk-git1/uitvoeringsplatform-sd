@@ -148,7 +148,6 @@ describe('waar ligt het werk bij bijzondere bijstand (R-085)', () => {
     proef.opslag.afgerond = VIJF_KLAAR;
     const [team] = (await stappen.overzicht(TESSA)).teams;
     expect(team?.terugblik).toEqual({
-      vanaf: expect.any(String) as string,
       geheel: { aantal: 5, meestal: 14, negenVanTien: 14 },
       gemeente: { aantal: 5, meestal: 9, negenVanTien: 9 },
       inwoner: { aantal: 5, meestal: 5, negenVanTien: 5 },

@@ -123,7 +123,7 @@ export class StappenBekijken {
 
   async overzicht(teamleider: Medewerker, peildatum: Kalenderdatum = this.vandaag()): Promise<Stappenoverzicht> {
     const eigen = await this.#eigenTeams(teamleider);
-    if (eigen.length === 0) return { peildatum, teams: [] };
+    if (eigen.length === 0) return { peildatum, terugblikVanaf: terugblikVanaf(peildatum), teams: [] };
     const { gemeente } = teamleider;
     const zaken = await this.lezer.bijTeams(gemeente, eigen);
     const gemeenteToetst = await this.lezer.toetst(gemeente);

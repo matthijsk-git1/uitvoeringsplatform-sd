@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { dagenPerStap, duurVan, MINSTE_AANTAL, terugblikOp, type Traject } from './terugblik.js';
+import { dagenPerStap, duurVan, MINSTE_AANTAL, terugblikOp, terugblikVanaf, type Traject } from './terugblik.js';
 
 // R-086 van wmo-melding: hoelang stappen duurden, voor elk domein gelijk (ADR-0053).
 
@@ -67,8 +67,8 @@ describe('terugblikOp', () => {
       traject('2027-03-31', 5),
       traject('2027-04-01', 99),
     ];
-    const { vanaf, geheel, gemeente, inwoner, stappen } = terugblikOp(besluiten, [], wachtOp, PEILDATUM);
-    expect(vanaf).toBe('2027-01-01');
+    const { geheel, gemeente, inwoner, stappen } = terugblikOp(besluiten, [], wachtOp, PEILDATUM);
+    expect(terugblikVanaf(PEILDATUM)).toBe('2027-01-01');
     expect(geheel).toEqual({ aantal: 5, meestal: 22, negenVanTien: 44 });
     expect(gemeente).toEqual({ aantal: 5, meestal: 3, negenVanTien: 5 });
     // De zaak waarin niets op de inwoner wachtte, telt hier als nul dagen.

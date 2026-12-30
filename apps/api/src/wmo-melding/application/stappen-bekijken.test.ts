@@ -158,7 +158,6 @@ describe('waar ligt het werk (R-083)', () => {
     };
     const { terugblik, duurde } = await terugblikBij({ besluiten: [...besluiten, vijfde, elders], antwoorden: [] });
     expect(terugblik).toEqual({
-      vanaf: '2027-01-01',
       geheel: { aantal: 5, meestal: 11, negenVanTien: 29 },
       gemeente: { aantal: 5, meestal: 10, negenVanTien: 28 },
       inwoner: { aantal: 5, meestal: 1, negenVanTien: 1 },
@@ -168,7 +167,7 @@ describe('waar ligt het werk (R-083)', () => {
 
     // De zaak van het andere team telt niet mee: vier is te weinig.
     const teWeinig = await terugblikBij({ besluiten: [...besluiten, elders], antwoorden: [] });
-    expect(teWeinig.terugblik).toEqual({ vanaf: '2027-01-01', geheel: null, gemeente: null, inwoner: null });
+    expect(teWeinig.terugblik).toEqual({ geheel: null, gemeente: null, inwoner: null });
     expect(teWeinig.duurde.get('voorbereiden')).toBeNull();
   });
 

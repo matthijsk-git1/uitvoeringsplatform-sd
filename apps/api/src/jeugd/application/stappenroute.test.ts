@@ -121,7 +121,6 @@ describe('waar ligt het werk bij Jeugd (R-084)', () => {
     opslag.afgerond = VIJF_KLAAR;
     const [jeugd, west] = (await stappen.overzicht(JOOST)).teams;
     expect(jeugd?.terugblik).toEqual({
-      vanaf: '2026-12-02',
       geheel: { aantal: 5, meestal: 14, negenVanTien: 14 },
       gemeente: { aantal: 5, meestal: 14, negenVanTien: 14 },
       inwoner: { aantal: 5, meestal: 0, negenVanTien: 0 },

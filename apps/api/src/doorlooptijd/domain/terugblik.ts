@@ -48,7 +48,6 @@ export function duurVan(dagen: readonly number[]): Duur | null {
 }
 
 export interface Terugblik<S extends string> {
-  readonly vanaf: Kalenderdatum;
   /** Van de ontvangst tot het besluit bekend was. */
   readonly geheel: Duur | null;
   /** Het deel van `geheel` waarin de zaak niet op de inwoner wachtte. */
@@ -76,7 +75,6 @@ export function terugblikOp<S extends string>(
   const bijInwoner = (t: Traject<S>) => som([...t.dagen].flatMap(([s, n]) => (wachtOp[s] === 'inwoner' ? [n] : [])));
   const alle = [...besluiten, ...naBesluit.filter(telt)];
   return {
-    vanaf,
     geheel: duurVan(besluiten.map((t) => som(t.dagen.values()))),
     gemeente: duurVan(besluiten.map((t) => som(t.dagen.values()) - bijInwoner(t))),
     inwoner: duurVan(besluiten.map(bijInwoner)),

@@ -129,8 +129,10 @@ export class StappenOpslag implements StappenLezer {
             eb
               .selectFrom('uitgaand_bericht as u')
               .innerJoin('toewijzing_aanbieder as ta', 'ta.id', 'u.toewijzing')
+              // Via de aanvraag: daar staat een index op, op de melding bij de toewijzing niet.
+              .innerJoin('aanvraag as a', 'a.id', 'ta.aanvraag')
               .select((e) => e.fn.min('u.gemaakt_op').as('sinds'))
-              .whereRef('ta.melding', '=', 'melding.id')
+              .whereRef('a.melding', '=', 'melding.id')
               .where(({ not, exists, selectFrom }) =>
                 not(
                   exists(

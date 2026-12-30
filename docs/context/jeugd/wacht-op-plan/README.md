@@ -36,3 +36,4 @@ test-BSN komen uit de testset van RvIG (B-030); welke, staat in de kop van de sp
 | V-J23 | Een Jeugdzaak bestaat niet in een andere gemeente | R-037, R-041 |
 | V-J24 | Het gezag eindigt tussen de lijst en de download | R-039, R-042 |
 | V-J25 | Het gezag is in onderzoek | R-039, R-043 |
+| V-J26 | Een ouder ziet wie de aanvraag voor zijn kind zag | R-037, R-039, R-041; R-024 van wmo-melding |

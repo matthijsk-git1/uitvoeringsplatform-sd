@@ -5,7 +5,7 @@ regel-ID. De nummers lopen door na die van `docs/context/archief/regels.md` (R-0
 
 Stand 2026-12-22: concept. Alle regels zijn gebouwd (J3 tot en met J9). De tekst volgt de besluiten JB1 tot en met JB7 in
 `docs/ontwerp/plan-jeugd-als-tweede-domein.md` (akkoord van Matthijs op 2026-12-22). De concept-cases V-J1 tot en met
-V-J25 staan in `wacht-op-plan/`. Waar deze regels een bestaande regel raken (R-005, R-023, R-034 en R-036), verandert
+V-J26 staan in `wacht-op-plan/`. Waar deze regels een bestaande regel raken (R-005, R-023, R-034 en R-036), verandert
 die tekst pas in de pull request van de bouwstap.
 
 Geldigheid, voor alle regels hieronder: [A] de regel geldt in het product vanaf de dag dat hij gebouwd is. De
@@ -67,13 +67,19 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Zonder ingesteld Jeugdteam kan niemand aanvragen: 422 met een reden, en er ontstaat niets. Welk Jeugdteam nieuwe aanvragen krijgt, kiest de
     beheerder (R-023 van wmo-melding; AUD-017); Jeugd aanzetten kan zo niet.
   - De instemming met berichten wordt vastgelegd bij de aanvraag. Zonder instemming staat de ontvangstbevestiging alleen op het scherm.
-  - "Wie zag mijn gegevens" (R-024) zegt dat wie een aanvraag voor jeugdhulp bekeek of behandelde, er niet in staat (AUD-035).
-- Golden cases: GC-202 en GC-206. Concept-cases: V-J1, V-J5, V-J23.
+- "Wie zag mijn gegevens" (R-024 van wmo-melding) toont ook jeugdhulp [P] (akkoord van Matthijs op 2026-12-30; vraag 7 in het plan; V-J26). De ouder heeft recht op de datums en de doelen (B-019 dictum 1 en 2, B-020 art. 15 lid 1 [F]),
+  en onder de twaalf oefent de vertegenwoordiger dat recht voor het kind uit (B-058 art. 5 lid 4 [F]):
+  - Alleen bij aanvragen die de ouder zelf deed, en alleen zolang hij volgens R-039 nu bevoegd is.
+  - Per dag de rol, "bekeken", "vastgelegd" of "verstrekt", het doel, het aantal keer, de voornaam van het kind en de dag van ontvangst. Geen naam van een medewerker, nummer, tijdstip of inhoud.
+  - De naam van de aanbieder staat er als het bericht is aangenomen (B-020 art. 15 lid 1 onder c [F]). Een bericht dat is tegengehouden staat er niet.
+  - Het scherm zegt aan iedereen in dezelfde zin welke aanvragen er niet in staan: van een andere ouder, voor een kind vanaf twaalf, of als niet zeker is of de ouder mag handelen. Dan helpt de gemeente verder.
+  - Wat de andere ouder of het kind zelf deed, staat er nooit in. De regels op het kind zelf, zoals het opzoeken in de BRP, ook niet: ze noemen geen aanvraag en kunnen van een ander komen.
+- Golden cases: GC-202 en GC-206. Concept-cases: V-J1, V-J5, V-J23, V-J26.
 - Code: `apps/api/src/jeugd/application/kinderen-tonen.ts`, `jeugdhulp-aanvragen.ts` en `jeugd-instemmen.ts` (migratie `0060-alsnog-instemmen`),
   `jeugd/domain/voorziening.ts` en `ontvangstbevestiging.ts`, `jeugd/adapters/kindsleutel.ts`, migratie `0045-jeugdaanvraag`;
   in het portaal `JeugdhulpAanvragenScherm.tsx` (J3). Het bericht in
   `application/jeugdbericht.ts` en `jeugdberichten.ts`, migratie `0049-jeugdbesluit`; de berichten van alle domeinen in één lijst in
-  `apps/api/src/berichten/` (J6).
+  `apps/api/src/berichten/` (J6). Wie de gegevens zag: `application/jeugdraadplegingen.ts` en `adapters/database/raadplegingen-opslag.ts`, voor de lijst in `apps/api/src/raadplegingen/`.
 
 ## R-038 De beslistermijn voor een aanvraag jeugdhulp
 
@@ -133,7 +139,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     7. elk ander antwoord (`gezamenlijk gezag`, `voogdij`, `niet te bepalen`, `tijdelijk geen gezag`), of gezag van
        iemand anders: niet bevoegd in het portaal.
   - Opnieuw getoetst wordt bij: de kinderen tonen, aanvragen, instemmen, de zaak, een bericht of een document openen,
-    een document downloaden, vaststellen, de brief met het besluit openen, een intrekking vastleggen en de brief daarover openen (R-049), elke
+    een document downloaden, "Wie zag mijn gegevens" bekijken (één keer per kind met een eigen aanvraag), vaststellen, de brief met het besluit openen, een intrekking vastleggen en de brief daarover openen (R-049), elke
     poging om te mailen en elke poging om de toewijzing te verzenden.
   - Vaststellen, een intrekking vastleggen, een brief openen en de toewijzing verzenden zijn handelingen van de gemeente. Daarbij telt de leeftijd niet: het gezag
     kent geen grens bij twaalf (B-057 art. 1:245 en 1:253i [F]), en de grens in het portaal is een eigen keuze. De andere stappen
@@ -170,6 +176,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De kinderen tonen geeft één auditregel `kinderen raadplegen` met de ouder als object, en per kind dat al in de administratie
     staat een regel met `namens` en een vaststelling.
   - De bron krijgt twee seconden. Te laat telt als `bron niet bereikbaar`.
+- Bij "Wie zag mijn gegevens" [P] (akkoord 2026-12-30; ADR-0043, aanvulling van die dag): niet bevoegd geeft geen antwoord "bestaat niet" maar een lijst zonder jeugdhulp, zonder reden. De rest van de lijst blijft. Elke toets geeft een vaststelling en
+  een auditregel op `jeugdraadplegingen`, `namens` het kind. Zonder eigen aanvraag wordt de bron niet bevraagd.
 - Keuzes bij het bouwen (J5) [P]:
   - De redenen voor een blokkade zijn `uitspraak nog niet in de bron` en `onduidelijk wie het gezag heeft`. Geen vrije tekst.
   - Blokkeren kan zodra de consulent de zaak heeft opgepakt. Een tweede blokkade over een die al geldt, wordt geweigerd.
@@ -181,7 +189,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Zwijgt de bron of is het kind twaalf, dan ontstaat deze taak niet: het eerste gaat over, het tweede heeft een eigen taak.
   - Of het gezag in onderzoek was, staat bij de vaststelling. De consulent en de jeugdbesluitvormer zien het bij het gezag; de ouder krijgt
     hetzelfde antwoord als altijd. Het besluit kan dan niet worden vastgesteld.
-- Golden case: GC-200. Concept-cases: V-J1, V-J3 tot en met V-J8, V-J15, V-J17, V-J24, V-J25.
+- Golden case: GC-200. Concept-cases: V-J1, V-J3 tot en met V-J8, V-J15, V-J17, V-J24, V-J25, V-J26.
 - Code: `namens` in de audit in `apps/api/src/audit/audittrail.ts` en migratie `0043-namens-in-audit` (J2). De poort in
   `apps/api/src/personen/application/gezagsbron.ts`, de regel in `apps/api/src/jeugd/domain/bevoegdheid.ts` en de toets bij elke
   handeling in `jeugd/application/kinderen-toetsen.ts` (J3). De blokkade in
@@ -217,7 +225,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Moet de beschikking ook aan de andere ouder worden bekendgemaakt (B-007 art. 3:41)? Jurist (vraag 3). [P] Tot dan
     krijgt de consulent bij gezamenlijk gezag na het vaststellen een taak om dat te beoordelen.
   - [Q] Mag of moet de andere ouder met gezag de aanvraag in het portaal zien? Nu niet: hij krijgt hetzelfde antwoord als bij een
-    zaak die niet bestaat. Privacy officer.
+    zaak die niet bestaat. In "Wie zag mijn gegevens" ziet hij de aanvraag ook niet (R-037, V-J26). Privacy officer.
 - Keuzes bij het bouwen (J5) [P]:
   - Vastleggen kan zodra de consulent de zaak heeft opgepakt. De dag ligt niet vóór de aanvraag en niet in de toekomst.
   - De manier komt uit een vaste lijst: `telefoon`, `brief`, `e-mail` of `gesprek`. Wat de andere ouder zei, legt het systeem niet vast.

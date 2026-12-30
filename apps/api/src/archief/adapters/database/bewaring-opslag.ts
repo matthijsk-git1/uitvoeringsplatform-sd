@@ -47,6 +47,8 @@ export const GEEN_ZAAK = [
   'jeugdbericht',
   'jeugdtoewijzing',
   'jeugduitgaandbericht',
+  // De ouder die "Wie zag mijn gegevens" bekeek (R-024 van wmo-melding): over de ouder, namens het kind.
+  'jeugdraadplegingen',
   // Idem een aanvraag bijzondere bijstand (R-071 van inkomen). De rol van de Wmo ziet deze regels niet (ADR-0050).
   'inkomensaanvraag',
   'inkomensaanvrager',

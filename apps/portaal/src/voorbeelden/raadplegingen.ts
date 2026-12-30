@@ -169,4 +169,43 @@ export const raadplegingenMetBijstand: Raadpleging[] = [
   ...raadplegingen,
 ];
 
+/** Een aanvraag jeugdhulp die de ouder zelf deed (V-J26 van jeugd), tot en met het bericht aan de aanbieder, naast een melding. */
+const jeugdhulp = { meldingsdatum: null, jeugdaanvraagdatum: '2027-02-08', voornaam: 'Kyona' };
+export const raadplegingenMetJeugdhulp: Raadpleging[] = [
+  {
+    ...jeugdhulp,
+    datum: '2027-03-15',
+    rol: 'automatisch',
+    wat: 'verstrekt',
+    doel: 'de aanbieder laten weten welke jeugdhulp is toegekend',
+    aantal: 1,
+    aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+  },
+  {
+    ...jeugdhulp,
+    datum: '2027-03-15',
+    rol: 'jeugdbesluitvormer',
+    wat: 'vastgelegd',
+    doel: 'een besluit over jeugdhulp nemen',
+    aantal: 1,
+  },
+  {
+    ...jeugdhulp,
+    datum: '2027-02-10',
+    rol: 'jeugdconsulent',
+    wat: 'bekeken',
+    doel: 'een aanvraag voor jeugdhulp beoordelen',
+    aantal: 2,
+  },
+  {
+    ...jeugdhulp,
+    datum: '2027-02-09',
+    rol: 'jeugdteamleider',
+    wat: 'vastgelegd',
+    doel: 'een aanvraag voor jeugdhulp aan een consulent toewijzen, zonder de inhoud',
+    aantal: 1,
+  },
+  ...raadplegingen,
+];
+
 export const geenRaadplegingen: Raadpleging[] = [];

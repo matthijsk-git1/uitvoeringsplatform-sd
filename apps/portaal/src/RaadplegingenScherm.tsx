@@ -13,8 +13,9 @@ import './raadplegingen.css';
 // P5 Wie zag mijn gegevens (R-024, ADR-0036; docs/ontwerp/plan-wie-zag-mijn-gegevens.md, WZ1 tot en met WZ12). Per dag:
 // datum, de rol (geen naam, geen team), bekeken of vastgelegd, het aantal keer en het doel in gewone taal (WZ9), en de
 // melding als de regel daarbij hoort. Bij een verstrekking aan de aanbieder ook diens naam (R-031 van wmo-aanvraag, K6). De API beslist wat er staat; het scherm toont het. Een lijst, geen tabel (besluit
-// Matthijs, 2026-12-06). Bijzondere bijstand staat ertussen, met de aanvraag erbij (R-072 van inkomen). Onderaan wat er niet staat
-// (WZ1, WZ5, WZ7 B), ook van Jeugd (AUD-035). Die zinnen staan er voor iedereen, en zeggen dus niets over wie er een aanvraag heeft.
+// Matthijs, 2026-12-06). Bijzondere bijstand staat ertussen, met de aanvraag erbij (R-072 van inkomen), en ook jeugdhulp die de
+// inwoner zelf voor een kind aanvroeg (R-037 en R-039 van jeugd). Onderaan wat er niet staat (WZ1, WZ5, WZ7 B), ook van Jeugd (AUD-035). Die zinnen
+// staan er voor iedereen, en zeggen dus niets over wie er een aanvraag heeft of wie er gezag heeft (JG-I1).
 
 const ROL: Record<Raadpleging['rol'], string> = {
   consulent: 'Consulent Wmo',
@@ -27,6 +28,10 @@ const ROL: Record<Raadpleging['rol'], string> = {
   inkomensteamleider: 'Teamleider',
   inkomensbesluitvormer: 'Medewerker die het besluit neemt',
   uitkeringsadministrateur: 'Medewerker die de betaling regelt',
+  // [P] Jeugdhulp (R-041 van jeugd), op dezelfde manier.
+  jeugdconsulent: 'Consulent jeugdhulp',
+  jeugdteamleider: 'Teamleider',
+  jeugdbesluitvormer: 'Medewerker die het besluit neemt',
   automatisch: 'Automatisch',
   beheer: 'Beheer',
   'melder namens': 'De persoon die namens u meldde',
@@ -48,6 +53,8 @@ const wat = (r: Raadpleging): string =>
 function zaakBij(r: Raadpleging): string | null {
   if (r.bijstandsaanvraagdatum !== undefined)
     return `uw aanvraag voor bijzondere bijstand van ${datum(r.bijstandsaanvraagdatum)}`;
+  if (r.jeugdaanvraagdatum !== undefined && r.voornaam !== undefined)
+    return `uw aanvraag jeugdhulp voor ${r.voornaam} van ${datum(r.jeugdaanvraagdatum)}`;
   return r.meldingsdatum === null ? null : `uw melding van ${datum(r.meldingsdatum)}`;
 }
 
@@ -94,7 +101,11 @@ export function RaadplegingenScherm() {
       {stand.soort === 'geladen' && stand.regels.length > 0 && <Lijst regels={stand.regels} />}
       <Mededeling soort="info">
         <p>Namen van medewerkers staan hier niet. Wat u zelf in het portaal deed, staat hier ook niet.</p>
-        <p>Wie een aanvraag voor jeugdhulp bekeek of behandelde, staat niet in deze lijst.</p>
+        <p>Een aanvraag voor jeugdhulp staat hier alleen als u die zelf deed en nu voor het kind mag handelen.</p>
+        <p>
+          Deed een andere ouder de aanvraag, is het kind twaalf jaar of ouder, of weten we niet zeker of u voor het kind
+          mag handelen? Dan staat de aanvraag er niet in. De gemeente helpt u dan verder.
+        </p>
         <p>De gemeente maakt reservekopieën van alle gegevens; die staan ook niet in deze lijst.</p>
         <p>
           De gemeente controleert soms alle berekeningen van bijzondere bijstand tegelijk; die controle staat hier niet.

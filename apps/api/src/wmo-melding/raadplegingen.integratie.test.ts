@@ -262,7 +262,7 @@ describe('GET /portaal/raadplegingen (R-024)', () => {
     const lijst = (await antwoord.json()) as Record<string, unknown>[];
     expect(lijst.length).toBeGreaterThan(0);
     // Een verstrekking aan de aanbieder noemt ook de aanbieder (R-031); een andere test kan er een voor Kees maken.
-    // Bij bijzondere bijstand hoort de datum van de aanvraag (R-072 van inkomen); ook die kan een andere test maken.
+    // Bij bijzondere bijstand hoort de datum van de aanvraag (R-072 van inkomen); ook die kan een andere test maken. Kees heeft geen kind, dus geen jeugdhulp.
     for (const regel of lijst)
       expect(Object.keys(regel).sort()).toEqual([
         ...(regel['wat'] === 'verstrekt' ? ['aanbieder'] : []),

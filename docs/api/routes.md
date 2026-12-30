@@ -360,7 +360,9 @@ Portaal (rol `inwoner`, BSN uit de claim `bsn` van de gesimuleerde DigiD, ADR-00
 - `GET /portaal/raadplegingen` (wie zag mijn gegevens: per dag datum, rol, bekeken of vastgelegd, doel en aantal,
   zonder naam, ID, team of tijd; een bericht dat de aanbieder kreeg als `verstrekt` met de naam van de aanbieder,
   R-031; afgeleid uit de audit met de index van migratie 0028; één auditregel per opvraging; R-024, ADR-0036; ook bijzondere bijstand, met
-  `bijstandsaanvraagdatum` in plaats van een melding en een eigen auditregel van Inkomen, R-072 van inkomen)
+  `bijstandsaanvraagdatum` in plaats van een melding en een eigen auditregel van Inkomen, R-072 van inkomen; ook jeugdhulp die de ouder zelf aanvroeg, na een
+  verse toets van het gezag per kind, met `jeugdaanvraagdatum` en `voornaam` en een eigen auditregel `namens` het kind; is de ouder niet bevoegd of zwijgt de gezagsbron, dan ontbreekt Jeugd
+  zonder melding, R-037 en R-039 van jeugd, ADR-0043)
 
 Bij `POST /portaal/meldingen` voor zichzelf optioneel `inzending` in `melding` (een UUID, bij elke poging dezelfde; ADR-0046, migratie
 0063): dezelfde inzending nog een keer geeft 201 met het antwoord van de eerste keer, een andere inhoud 409 met `reden` `al ontvangen`.

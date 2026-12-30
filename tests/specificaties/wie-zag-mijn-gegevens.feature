@@ -16,6 +16,11 @@
 # De drie scenario's over bijzondere bijstand: geschreven door Claude Code op 2026-12-29; de merge door Matthijs is de goedkeuring.
 #   Bron: R-072 in docs/context/inkomen/regels.md (B-019, B-020 art. 15 lid 1 en B-073 art. 65 [F]); concept-case V-I36. Nog niet
 #   nagelezen door een jurist. Wat er na het behandelen komt (besluiten en betalen), toetsen de unittests en de integratietest.
+# De drie scenario's over jeugdhulp: geschreven door Claude Code op 2026-12-30; de merge door Matthijs is de goedkeuring.
+#   Bron: R-037 en R-039 in docs/context/jeugd/regels.md (B-019, B-020 art. 15 lid 1 en 4, B-057 art. 1:245 en B-007 art. 2:1 [F]);
+#   concept-case V-J26. Nog niet nagelezen door een jurist of de privacyfunctionaris. De mensen zijn die van
+#   jeugdhulp-aanvragen.feature; de ouders kijken eerst een keer, zodat alleen telt wat er in het scenario bij komt. Een kind vanaf
+#   twaalf, een gezagsbron die zwijgt en de vaste zin op het scherm toetsen de unittests, de componenttest en de integratietest.
 
 Functionaliteit: Wie zag mijn gegevens
   Als inwoner wil ik zien wanneer en waarvoor de gemeente mijn gegevens bekeek of vastlegde, zodat ik kan nagaan of
@@ -112,6 +117,41 @@ Functionaliteit: Wie zag mijn gegevens
     En "Imke" geeft die aanvraag bijzondere bijstand aan "Ivo", die haar oppakt
     Als "Anita" bekijkt wie haar gegevens zag
     Dan ziet zij geen regel bij de aanvraag bijzondere bijstand van "Kees"
+
+  # R-037, R-039 en R-041 van jeugd, R-024. V-J26, verwachting 1 tot en met 6. API en browser (werkplek en portaal).
+  Scenario: De ouder ziet ook wie de aanvraag jeugdhulp voor zijn kind zag
+    Gegeven inwoner "Karolien" woont in gemeente "Vlietdorp"
+    En gemeente "Vlietdorp" heeft een Jeugdteam met teamleider "Joost" en de jeugdconsulenten "Jasmijn" en "Jelle"
+    En "Karolien" heeft als enige het gezag over "Kyona"
+    En "Karolien" heeft al eens bekeken wie haar gegevens zag
+    En "Jasmijn" beoordeelt de aanvraag van "Karolien" voor "Kyona"
+    Als "Karolien" bekijkt wie haar gegevens zag
+    Dan ziet zij bij haar aanvraag jeugdhulp voor "Kyona" dat een consulent jeugdhulp vandaag iets vastlegde voor "een aanvraag voor jeugdhulp beoordelen"
+    En staat bij geen regel een naam of een tijdstip
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Karolien" de raadplegingen van haar aanvraag jeugdhulp heeft geraadpleegd, met doel "jeugd zaak volgen"
+
+  # R-039 van jeugd: het gezag telt nu, niet toen de ouder de aanvraag deed; B-057 art. 1:245 [F]. V-J26, verwachting 8. API en browser.
+  Scenario: Een ouder die geen gezag meer heeft, ziet niet meer wie de aanvraag jeugdhulp zag
+    Gegeven inwoner "Karolien" woont in gemeente "Vlietdorp"
+    En gemeente "Vlietdorp" heeft een Jeugdteam met teamleider "Joost" en de jeugdconsulenten "Jasmijn" en "Jelle"
+    En "Karolien" heeft als enige het gezag over "Kyona"
+    En "Jasmijn" beoordeelt de aanvraag van "Karolien" voor "Kyona"
+    En "Karolien" ziet wie haar aanvraag jeugdhulp voor "Kyona" zag
+    En het gezag over "Kyona" overgaat van "Karolien" naar "Karel"
+    Als "Karolien" bekijkt wie haar gegevens zag
+    Dan ziet zij niets over jeugdhulp voor "Kyona"
+
+  # R-037 en R-039 van jeugd: alleen de aanvragen die de ouder zelf deed (besluit van Matthijs, 2026-12-30). V-J26, verwachting 7. Alleen
+  # via de API; de reden staat in tests/scenarios.ts.
+  Scenario: De andere ouder met gezag ziet niet wie de aanvraag jeugdhulp zag
+    Gegeven inwoner "Edwina" woont in gemeente "Vlietdorp"
+    En inwoner "Ewald" woont in gemeente "Vlietdorp"
+    En gemeente "Vlietdorp" heeft een Jeugdteam met teamleider "Joost" en de jeugdconsulenten "Jasmijn" en "Jelle"
+    En "Edwina" en "Ewald" hebben samen het gezag over "Esmee"
+    En "Jasmijn" beoordeelt de aanvraag van "Edwina" voor "Esmee"
+    En "Edwina" ziet wie haar aanvraag jeugdhulp voor "Esmee" zag
+    Als "Ewald" bekijkt wie zijn gegevens zag
+    Dan ziet hij niets over jeugdhulp voor "Esmee"
 
   # Niet opgenomen:
   # - De back-up van de hele database (WZ7 B, GC-074): een back-up draait alleen in het cluster als beheerrol

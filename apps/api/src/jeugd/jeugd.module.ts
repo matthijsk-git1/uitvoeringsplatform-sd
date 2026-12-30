@@ -28,6 +28,7 @@ import { Jeugdbesluiten } from './application/jeugdbesluiten.js';
 import { JeugddocumentenBehandelen } from './application/jeugddocumenten-consulent.js';
 import { JeugddocumentenVoorDeOuder } from './application/jeugddocumenten-ouder.js';
 import { JeugdhulpAanvragen } from './application/jeugdhulp-aanvragen.js';
+import { Jeugdraadplegingen } from './application/jeugdraadplegingen.js';
 import { JeugdwerkVerdelen } from './application/jeugdwerk-verdelen.js';
 import { JeugdzakenBehandelen } from './application/jeugdzaken-behandelen.js';
 import { KinderenToetsen } from './application/kinderen-toetsen.js';
@@ -134,6 +135,12 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
       inject: [KinderenToetsen, JeugdOpslag],
     },
     {
+      provide: Jeugdraadplegingen,
+      useFactory: (toets: KinderenToetsen, opslag: JeugdOpslag) =>
+        new Jeugdraadplegingen(toets, opslag, () => nuAlsTijdstip()),
+      inject: [KinderenToetsen, JeugdOpslag],
+    },
+    {
       provide: JeugddocumentenBehandelen,
       useFactory: (opslag: JeugdwerkOpslag, inhoud: Objectopslag) =>
         new JeugddocumentenBehandelen(
@@ -194,8 +201,8 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
       inject: [KinderenToetsen, JeugdOpslag],
     },
   ],
-  // Voor de lijst met berichten van alle domeinen (ADR-0031, aanvulling 2026-12-22).
-  exports: [Jeugdberichten],
+  // Voor de lijst met berichten van alle domeinen (ADR-0031, aanvulling 2026-12-22) en die van "Wie zag mijn gegevens" (ADR-0036, aanvulling 2026-12-30).
+  exports: [Jeugdberichten, Jeugdraadplegingen],
 })
 export class JeugdModule implements OnModuleDestroy {
   constructor(private readonly xsd: IjwXsd) {}

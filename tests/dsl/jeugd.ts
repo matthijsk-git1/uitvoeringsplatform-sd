@@ -64,6 +64,9 @@ const deAanvraag = (): Aangevraagd => uitEenEerdereStap(aanvraag, 'aanvraag jeug
 /** Het nummer van de aanvraag van dit scenario. */
 export const nummerVanDeAanvraag = (): string => deAanvraag().aanvraag;
 
+/** De dag van ontvangst van de aanvraag van dit scenario, zoals "Wie zag mijn gegevens" hem bij de regel zet (R-037). */
+export const datumVanDeJeugdaanvraag = (): string => deAanvraag().ontvangenOp;
+
 /** Een wachtende vraag: herhaalt tot het antwoord klopt of de tijd op is. */
 async function wachtTot<T>(vraag: () => Promise<T>, klaar: (antwoord: T) => boolean, wachtMs: number): Promise<T> {
   const einde = Date.now() + wachtMs;

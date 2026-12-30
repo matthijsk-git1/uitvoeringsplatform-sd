@@ -53,6 +53,9 @@ describe('R-024 welke rol de inwoner ziet (WZ1 B, WZ9)', () => {
     ['bewaartermijn inkomen bewaken', 'inkomensteamleider'],
     ['inkomensbesluit nemen', 'inkomensbesluitvormer'],
     ['bijstand betalen', 'uitkeringsadministrateur'],
+    ['jeugdhulp beoordelen', 'jeugdconsulent'],
+    ['jeugd werk verdelen', 'jeugdteamleider'],
+    ['jeugdbesluit nemen', 'jeugdbesluitvormer'],
   ] as const)('een medewerker met doel %s is %s', (doel, rol) => {
     expect(rolInLijst(spoor({ doel }))).toBe(rol);
   });
@@ -139,6 +142,9 @@ describe('R-024 bekeken of vastgelegd (WZ3 B)', () => {
     // Een proef bewaart niets (R-067 van inkomen); het narekenen wijzigt de berekening niet.
     ['proefberekenen', 'bekeken'],
     ['narekenen geeft iets anders', 'bekeken'],
+    ['brief openen', 'bekeken'],
+    // De brief over een ingetrokken aanvraag jeugdhulp (R-049 van jeugd): hij laat zien wat al vastligt.
+    ['intrekkingsbrief openen', 'bekeken'],
     ['stand geweigerd', 'vastgelegd'],
   ] as const)('%s is %s', (handeling, wat) => {
     expect(watGebeurde(handeling)).toBe(wat);
@@ -471,5 +477,67 @@ describe('R-024 de regels van bijzondere bijstand (R-072 van inkomen, V-I36)', (
     );
     expect(regels.map((r) => r.bijstandsaanvraagdatum)).toEqual(['2027-02-08', '2027-02-08', undefined]);
     expect(regels[2]).not.toHaveProperty('bijstandsaanvraagdatum');
+  });
+});
+
+// Concept-case V-J26 (docs/context/jeugd/wacht-op-plan/): de aanvraag jeugdhulp die de ouder zelf deed (R-039 van jeugd).
+describe('R-024 en R-039 van jeugd: jeugdhulp voor een kind (V-J26)', () => {
+  const KAI = { id: 'JA-1', datum: '2027-02-08', voornaam: 'Kai' };
+  const jeugd = (deel: Partial<Auditspoor>) =>
+    spoor({
+      tijdstip: '2027-02-10T09:00:00Z',
+      actor: 'JC-1',
+      doel: 'jeugdhulp beoordelen',
+      objecttype: 'jeugdaanvraag',
+      melding: null,
+      rolInZaak: null,
+      jeugdaanvraag: KAI,
+      ...deel,
+    });
+
+  it('de voornaam van het kind en de dag van de aanvraag, zonder nummer', () => {
+    const regels = samenvatten([jeugd({}), jeugd({ tijdstip: '2027-02-10T10:00:00Z' })], ZELF);
+    expect(regels).toEqual([
+      {
+        datum: '2027-02-10',
+        rol: 'jeugdconsulent',
+        wat: 'bekeken',
+        doel: 'een aanvraag voor jeugdhulp beoordelen',
+        aantal: 2,
+        meldingsdatum: null,
+        jeugdaanvraagdatum: '2027-02-08',
+        voornaam: 'Kai',
+      },
+    ]);
+    expect(JSON.stringify(regels)).not.toContain('JA-1');
+  });
+
+  it('twee aanvragen blijven apart, ook voor hetzelfde kind op dezelfde dag', () => {
+    expect(samenvatten([jeugd({}), jeugd({ jeugdaanvraag: { ...KAI, id: 'JA-2' } })], ZELF)).toHaveLength(2);
+  });
+
+  it('een bericht dat is tegengehouden, staat er niet: er kreeg niemand iets', () => {
+    const verzending = jeugd({
+      actor: 'ketenverzender',
+      actortype: 'systeem',
+      doel: 'jeugdhulp laten leveren',
+      objecttype: 'jeugduitgaandbericht',
+      aanbieder: 'Nagebootste aanbieder',
+    });
+    const tegengehouden = { ...verzending, handeling: 'verstrekken aan aanbieder tegengehouden' };
+    const verstrekt = { ...verzending, handeling: 'verstrekken aan aanbieder' };
+    expect(isGetoond(tegengehouden, ZELF)).toBe(false);
+    expect(samenvatten([tegengehouden, tegengehouden, verstrekt], ZELF)).toMatchObject([
+      { rol: 'automatisch', wat: 'verstrekt', aantal: 1, aanbieder: 'Nagebootste aanbieder', voornaam: 'Kai' },
+    ]);
+  });
+
+  it.each(['persoon', 'inlog'])('wat een ander (%s) in het portaal over een kind deed, ziet niemand', (actortype) => {
+    // Zo schrijft `kinderen-tonen.ts` dat een ouder zijn kinderen bekeek: met het kind als object. Logt het kind in, dan zou het dat zien.
+    for (const doel of ['jeugd zaak volgen', 'jeugdhulp aanvragen']) {
+      const regel = jeugd({ actortype, actor: 'P-ouder', objecttype: 'persoon', doel });
+      expect(isGetoond(regel, ZELF), doel).toBe(false);
+      expect(isGetoond({ ...regel, actortype: 'medewerker' }, ZELF), doel).toBe(true);
+    }
   });
 });

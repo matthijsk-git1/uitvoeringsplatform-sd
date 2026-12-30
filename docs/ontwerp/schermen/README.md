@@ -3574,6 +3574,16 @@ Laptop:
 
 ![Wie zag mijn gegevens, Een aanvraag voor bijzondere bijstand naast een melding (R-072 van inkomen, V-I36) (laptop)](portaal/raadplegingen--met-bijstand--laptop.png)
 
+#### Een aanvraag voor jeugdhulp die de ouder zelf deed, naast een melding (R-037 en R-039 van jeugd, V-J26)
+
+Telefoon:
+
+![Wie zag mijn gegevens, Een aanvraag voor jeugdhulp die de ouder zelf deed, naast een melding (R-037 en R-039 van jeugd, V-J26) (telefoon)](portaal/raadplegingen--met-jeugdhulp--telefoon.png)
+
+Laptop:
+
+![Wie zag mijn gegevens, Een aanvraag voor jeugdhulp die de ouder zelf deed, naast een melding (R-037 en R-039 van jeugd, V-J26) (laptop)](portaal/raadplegingen--met-jeugdhulp--laptop.png)
+
 #### Nog niets in de lijst
 
 Telefoon:

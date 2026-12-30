@@ -690,6 +690,9 @@ export interface RaadplegingVoorDeInwoner {
     | 'inkomensteamleider'
     | 'inkomensbesluitvormer'
     | 'uitkeringsadministrateur'
+    | 'jeugdconsulent'
+    | 'jeugdteamleider'
+    | 'jeugdbesluitvormer'
     | 'automatisch'
     | 'beheer'
     | 'melder namens'
@@ -702,6 +705,9 @@ export interface RaadplegingVoorDeInwoner {
   readonly aanbieder?: string;
   /** Alleen bij bijzondere bijstand: de dag van ontvangst van de aanvraag (R-072 van inkomen). */
   readonly bijstandsaanvraagdatum?: string;
+  /** Alleen bij jeugdhulp: de dag van ontvangst van de aanvraag en de voornaam van het kind (R-037 van jeugd). */
+  readonly jeugdaanvraagdatum?: string;
+  readonly voornaam?: string;
 }
 
 /** Wat de inwoner bij "Wie zag mijn gegevens" krijgt: de regels, en alle tekst zoals hij die krijgt (het antwoord of het scherm). */
@@ -1013,13 +1019,13 @@ export abstract class BeheerTestgegevens extends Ability {
   ): Promise<readonly { readonly handeling: string; readonly doel: string; readonly tijdstip: Date }[]>;
   /**
    * De auditregels die de inwoner na het merkteken schreef over zijn eigen raadplegingen (R-024, WZ5 A): handeling en
-   * doel. Op de persoon die de gemeente bij zijn BSN kent. Elk domein schrijft een eigen regel (ADR-0050).
+   * doel. Op de persoon die de gemeente bij zijn BSN kent. Elk domein schrijft een eigen regel (ADR-0050), Jeugd een per kind (ADR-0043).
    */
   abstract raadplegingenAuditSinds(
     gemeente: string,
     merkteken: string,
     inwoner: string,
-    domein: 'wmo' | 'inkomen',
+    domein: 'wmo' | 'inkomen' | 'jeugd',
   ): Promise<readonly { readonly handeling: string; readonly doel: string }[]>;
   /** Herstelt wat een scenario heeft veranderd: een extra rol, en een verdeelregel of lidmaatschap van het portaalteam. */
   // Aanvragen en beschikken (R-016, R-021, R-030; aanvragen-en-beschikken.feature).

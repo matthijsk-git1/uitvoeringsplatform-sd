@@ -8,6 +8,7 @@ import {
   raadplegingenBijTweeMeldingen,
   raadplegingenMetBesluit,
   raadplegingenMetBijstand,
+  raadplegingenMetJeugdhulp,
   raadplegingenMetVerstrekking,
 } from './voorbeelden/raadplegingen';
 
@@ -142,6 +143,30 @@ describe('wie zag mijn gegevens (P5, R-024)', () => {
     expect(over.textContent).not.toContain('Consulent Wmo');
   });
 
+  it('V-J26: jeugdhulp staat in dezelfde lijst, met de voornaam van het kind en de dag van de aanvraag (R-039 van jeugd)', async () => {
+    bff.routes[LIJST] = () => ({ status: 200, lichaam: raadplegingenMetJeugdhulp });
+    opRaadplegingen();
+
+    const lijst = await screen.findByRole('list', { name: 'Wie uw gegevens zag' });
+    const [eersteDag] = dagen(lijst);
+    expect(eersteDag?.textContent).toContain('Verstrekt aan Aanbieder Vlietdorp (synthetisch), 1 keer');
+    expect(eersteDag?.textContent).toContain('Medewerker die het besluit neemt');
+    expect(eersteDag?.textContent).toContain('Bij uw aanvraag jeugdhulp voor Kyona van 8 februari 2027');
+    expect(eersteDag?.textContent).not.toContain('uw melding van');
+    expect(within(lijst).getByText('Consulent jeugdhulp')).toBeTruthy();
+
+    const keuze = screen.getByRole('combobox', { name: 'Toon' });
+    expect(
+      within(keuze)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([
+      'Alles',
+      'Alleen uw aanvraag jeugdhulp voor Kyona van 8 februari 2027',
+      'Alleen uw melding van 20 oktober 2026',
+    ]);
+  });
+
   it('één melding: dan is er niets te kiezen', async () => {
     bff.routes[LIJST] = () => ({ status: 200, lichaam: raadplegingen });
     opRaadplegingen();
@@ -162,14 +187,18 @@ describe('wie zag mijn gegevens (P5, R-024)', () => {
     expect(screen.getByText('Klopt er iets niet? Neem contact op met de gemeente.')).toBeTruthy();
   });
 
-  it('zegt ronduit dat jeugdhulp er niet in staat, ook bij een lege lijst (AUD-035)', async () => {
+  it('zegt aan iedereen welke aanvragen jeugdhulp er niet in staan, ook bij een lege lijst (V-J26, AUD-035)', async () => {
     bff.routes[LIJST] = () => ({ status: 200, lichaam: [] });
     opRaadplegingen();
 
     await screen.findByText('Er staat nog niets in de lijst.');
     expect(
-      screen.getByText('Wie een aanvraag voor jeugdhulp bekeek of behandelde, staat niet in deze lijst.'),
+      screen.getByText(
+        'Een aanvraag voor jeugdhulp staat hier alleen als u die zelf deed en nu voor het kind mag handelen.',
+      ),
     ).toBeTruthy();
+    // Dezelfde zin voor iedereen: hij zegt dus niet of er een aanvraag is, of waarom die ontbreekt (JG-I1).
+    expect(screen.getByText(/deed een andere ouder de aanvraag, is het kind twaalf jaar of ouder/i)).toBeTruthy();
     // Het narekenen staat niet per inwoner in de audit (R-067 van inkomen); ook dat leest iedereen.
     expect(screen.getByText(/controleert soms alle berekeningen van bijzondere bijstand tegelijk/)).toBeTruthy();
     expect(screen.queryByText(/nog niet volledig/)).toBeNull();

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type Kysely, sql } from 'kysely';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Gedrag, NagebootsteKeten } from '../berichtenverkeer/adapters/keten/nagebootste-keten.js';
 import type { Keten } from '../berichtenverkeer/application/keten.js';
 import type { Schema } from '../database/schema.js';
@@ -17,7 +17,12 @@ import { parseBsn } from '../personen/domain/koppelen.js';
 import { TESTINWONERS, TESTKINDEREN } from '../personen/adapters/testinwoners.js';
 import { vrijeTestnummers } from '../testhulp/bsn.testhulp.js';
 import { jeugdproducten } from '../testhulp/product.testhulp.js';
-import { beheerdatabase, laatGezagsbronZeggen, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
+import {
+  beheerdatabase,
+  laatGezagsbronZeggen,
+  nietInDeLijst,
+  zetJeugdaanvraagKlaar,
+} from '../testhulp/jeugd.testhulp.js';
 import { KetenMetUitval } from '../testhulp/keten-uitval.testhulp.js';
 import { slotOpBericht } from './adapters/database/aanbiedertoewijzing-opslag.js';
 import { JeugdOpslag } from './adapters/database/jeugd-opslag.js';
@@ -183,6 +188,12 @@ beforeEach(async () => {
     uitkomst: 'in deze gemeente',
     grond: 'woonadres',
   });
+});
+
+// V-J26: wat een medewerker in een van deze tests met de aanvraag deed, vindt de ouder terug in "Wie zag mijn gegevens" (R-024 van wmo-melding).
+afterEach(async () => {
+  const actoren = [JASMIJN, JAMILA].map((m) => m.id);
+  expect(await nietInDeLijst(beheer, databases, VLIETDORP, [aanvraag], actoren)).toEqual([]);
 });
 
 const GEREGELD = { uitkomst: 'hulp op een andere manier toegewezen', toelichting: 'Synthetische toelichting' };
@@ -920,6 +931,11 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
       (o) => !['jeugdbericht', 'jeugddocument'].includes(o),
     );
     expect(new Set(soorten)).toEqual(new Set(zonderMailEnDocument));
+    // V-J26: de ouder ziet dezelfde regels, met de naam van de aanbieder bij de toewijzing en het bericht.
+    const inDeLijst = await new JeugdOpslag(databases).binnen(VLIETDORP, (o) => o.sporenBij([aanvraag]));
+    expect(inDeLijst.map((s) => s.objecttype).sort()).toEqual([...soorten].sort());
+    for (const { objecttype, aanbieder } of inDeLijst)
+      expect(aanbieder !== null, objecttype).toBe(['jeugdtoewijzing', 'jeugduitgaandbericht'].includes(objecttype));
     const elders = await new JeugdwerkOpslag(databases).binnen(VLIETDORP, (o) => o.sporen(`${aanvraag}-anders`));
     expect(elders).toEqual([]);
   });

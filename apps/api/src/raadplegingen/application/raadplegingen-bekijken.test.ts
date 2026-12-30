@@ -9,6 +9,7 @@ import { WmoRaadplegingen } from '../../wmo-melding/application/wmo-raadpleginge
 import { GeenInwoner } from '../../personen/application/inwoner.js';
 import {
   RAADPLEGING_VELD_BIJ_BIJSTAND,
+  RAADPLEGING_VELDEN_BIJ_JEUGDHULP,
   RAADPLEGINGEN_VELDEN,
   RaadplegingenBekijken,
   type Raadplegingenbron,
@@ -367,6 +368,27 @@ describe('R-024 en R-072 van inkomen: meer dan één domein in de lijst', () => 
       [...RAADPLEGINGEN_VELDEN, RAADPLEGING_VELD_BIJ_BIJSTAND].sort(),
     );
     expect(JSON.stringify(regels)).not.toMatch(/IA-1|IC-1|P-1|T09/);
+  });
+
+  it('V-J26: bij jeugdhulp komen alleen de dag van de aanvraag en de voornaam van het kind erbij', async () => {
+    const vanJeugd = {
+      ...spoor({
+        actor: 'JC-1',
+        doel: 'jeugdhulp beoordelen',
+        objecttype: 'jeugdaanvraag',
+        melding: null,
+        rolInZaak: null,
+      }),
+      jeugdaanvraag: { id: 'JA-1', datum: '2026-11-10', voornaam: 'Kai', jeugdige: 'P-kai' },
+    };
+    const regels = await new RaadplegingenBekijken(bron('wmo', [spoor({})]), bron('jeugd', [vanJeugd])).bekijk(KEES);
+    expect(regels).toHaveLength(2);
+    const jeugd = regels.find((r) => r.rol === 'jeugdconsulent');
+    expect(jeugd).toMatchObject({ jeugdaanvraagdatum: '2026-11-10', voornaam: 'Kai', meldingsdatum: null });
+    expect(Object.keys(jeugd ?? {}).sort()).toEqual(
+      [...RAADPLEGINGEN_VELDEN, ...RAADPLEGING_VELDEN_BIJ_JEUGDHULP].sort(),
+    );
+    expect(JSON.stringify(regels)).not.toMatch(/JA-1|JC-1|P-kai/);
   });
 
   it('V-I36: wat de inwoner zelf bij zijn aanvraag deed, staat er niet, ook niet als de Wmo hem niet kent', async () => {

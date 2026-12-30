@@ -1130,7 +1130,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Code: het gedeelde deel in `apps/api/src/raadplegingen/`: `domain/raadpleging.ts` en de use case `application/raadplegingen-bekijken.ts`
   (`RAADPLEGINGEN_VELDEN`, `RAADPLEGING_VELD_BIJ_VERSTREKKING` voor de aanbieder `RAADPLEGING_VELD_BIJ_BIJSTAND` en `RAADPLEGING_VELDEN_BIJ_JEUGDHULP` voor de aanvraag). Elk domein levert een bron
   (`Raadplegingenbron`); die van de Wmo is `apps/api/src/wmo-melding/application/wmo-raadplegingen.ts`, met de afleiding per objecttype
-  (ook `toewijzing` en `uitgaand bericht`) in `adapters/database/raadplegingen-opslag.ts`; de route
+  (ook `toewijzing` en `uitgaand bericht`) in `adapters/database/raadplegingen-opslag.ts`. Wat er bewust niet in komt, staat daar met de reden
+  (`NIET_IN_DE_LIJST`); `raadplegingen-van-de-wmo.test.ts` (in `archief`) en `raadplegingen-per-objecttype.integratie.test.ts` eisen dat elk objecttype een plek heeft. De route
   `GET /portaal/raadplegingen` in `raadplegingen.controller.ts` van het gedeelde deel; migratie `0028-index-audit-object.ts`. Het scherm
   `apps/portaal/src/RaadplegingenScherm.tsx` (`/raadplegingen`, met een link vanuit "Mijn zaken")
 

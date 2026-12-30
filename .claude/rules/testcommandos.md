@@ -27,7 +27,8 @@ Hoe je een test schrijft, staat in `.claude/rules/testen.md`.
   (een ronde per gemeente, de probe, netjes stoppen, geen BSN in de log; ADR-0038), start de BFF
   van het portaal en het portaal en controleert dat met axe op elk scherm, op telefoon- en
   laptopformaat, zonder horizontaal scrollen (ADR-0026), toetst Terug na uitloggen in werkplek en portaal
-  (`terug-na-uitloggen`, VS8), en ruimt op (vereist
+  (`terug-na-uitloggen`, VS8) en wegklikken uit het verslag met wijzigingen die nog niet zijn opgeslagen
+  (`wegklikken-verslag`, #272), en ruimt op (vereist
   Docker, jq, `pnpm install` en de poorten 5173 en 5174 vrij). In CI twee jobs, elk met een eigen omgeving
   (`OMGEVING_DEEL`, ADR-0021, aanvulling 2026-12-21): `omgeving` draait alles behalve de specificaties via de browser
   (`basis`), `omgeving-browser` zet de omgeving op en draait alleen de specificaties via de browser (`browser`); zonder
@@ -38,7 +39,10 @@ Hoe je een test schrijft, staat in `.claude/rules/testen.md`.
   gegevens en geen knop Uitloggen meer (dreigingsmodel `verslag.md` I5, VS8). In de volledige Chromium
   (`channel: 'chromium'`) met de bfcache aan. Vereist een draaiende werkplek en portaal (`WERKPLEK_URL`,
   `PORTAAL_URL`); draait in `pnpm controle:omgeving` en `pnpm cluster:specificaties`
-- `BROWSER_SPOREN=<map>` bij de specificaties via de browser, bij axe en bij `terug-na-uitloggen`: bij een fout een
+- `pnpm --filter @uitvoeringsplatform/acceptatietests wegklikken-verslag`: Fatima volgt een link in de kop vanuit het
+  verslag; de browser vraagt of zij de pagina wil verlaten, maar alleen als er wijzigingen zijn die niet zijn opgeslagen
+  (#272). Vereist een draaiende werkplek (`WERKPLEK_URL`) en de database; draait in `pnpm controle:omgeving`
+- `BROWSER_SPOREN=<map>` bij de specificaties via de browser, bij axe, `terug-na-uitloggen` en `wegklikken-verslag`: bij een fout een
   Playwright-trace (zip) en een schermafdruk per pagina in die map; in CI een artefact als de job
   `omgeving`, `omgeving-browser` of `cluster` faalt
 - `pnpm schermenboek`: bouwt werkplek en portaal en het overzicht van de bouwstenen (`packages/design-system/overzicht/`,

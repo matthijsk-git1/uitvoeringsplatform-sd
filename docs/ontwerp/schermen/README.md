@@ -2176,6 +2176,44 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![De wijken en hun team, Geweigerd (409): een collega wijzigde de wijk terwijl dit scherm openstond](werkplek/beheer-wijken--intussen-gewijzigd.png)
 
+### Teamwerkvoorraad, waar ligt het werk
+
+#### Eén team: per stap wie aan zet is, hoeveel zaken er liggen en hoelang de langst wachtende
+
+![Teamwerkvoorraad, waar ligt het werk, Eén team: per stap wie aan zet is, hoeveel zaken er liggen en hoelang de langst wachtende](werkplek/waar-ligt-het-werk--vol.png)
+
+#### Twee teams bij een gemeente die niet toetst: een tabel per team, zonder de stap Toetsen
+
+![Teamwerkvoorraad, waar ligt het werk, Twee teams bij een gemeente die niet toetst: een tabel per team, zonder de stap Toetsen](werkplek/waar-ligt-het-werk--twee-teams.png)
+
+#### Teamleider van geen enkel team
+
+![Teamwerkvoorraad, waar ligt het werk, Teamleider van geen enkel team](werkplek/waar-ligt-het-werk--zonder-team.png)
+
+#### De API is niet bereikbaar
+
+![Teamwerkvoorraad, waar ligt het werk, De API is niet bereikbaar](werkplek/waar-ligt-het-werk--fout.png)
+
+#### Drie zaken in onderzoek, de langst wachtende bovenaan: nummer, dagen en termijn, geen naam
+
+![Teamwerkvoorraad, waar ligt het werk, Drie zaken in onderzoek, de langst wachtende bovenaan: nummer, dagen en termijn, geen naam](werkplek/waar-ligt-het-werk--zaken-in-een-stap.png)
+
+#### Een afgeronde zaak waar nog geen antwoord van de aanbieder is: er loopt geen termijn
+
+![Teamwerkvoorraad, waar ligt het werk, Een afgeronde zaak waar nog geen antwoord van de aanbieder is: er loopt geen termijn](werkplek/waar-ligt-het-werk--wacht-op-de-aanbieder.png)
+
+#### Achttien zaken die op een aanvraag van de inwoner wachten, vijftien per pagina
+
+![Teamwerkvoorraad, waar ligt het werk, Achttien zaken die op een aanvraag van de inwoner wachten, vijftien per pagina](werkplek/waar-ligt-het-werk--lange-lijst.png)
+
+#### Sinds de teamleider de aantallen zag, is de laatste zaak verder gegaan
+
+![Teamwerkvoorraad, waar ligt het werk, Sinds de teamleider de aantallen zag, is de laatste zaak verder gegaan](werkplek/waar-ligt-het-werk--stap-leeg.png)
+
+#### Een team waar je geen teamleider van bent
+
+![Teamwerkvoorraad, waar ligt het werk, Een team waar je geen teamleider van bent](werkplek/waar-ligt-het-werk--niet-gevonden.png)
+
 ## Portaal
 
 ### Startscherm

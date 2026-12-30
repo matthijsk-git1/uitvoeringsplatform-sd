@@ -8,6 +8,14 @@ export const UITGEVOERD: readonly string[] = [
   'Een melding dicht bij het einde van de termijn krijgt een signaal',
   'Een consulent pakt een taak op',
   'Een consulent van een andere gemeente ziet niets',
+  // waar-ligt-het-werk.feature (R-083, ADR-0053)
+  'Een teamleider ziet per stap hoeveel zaken er liggen en hoelang de langst wachtende',
+  'In een stap staat de langst wachtende zaak bovenaan, zonder de naam van de consulent',
+  'Wie aantallen bekijkt, raadpleegt het team en geen zaak',
+  'Wie een stap opent, raadpleegt elke zaak die erin ligt',
+  'Een teamleider ziet niet waar het werk van een ander team ligt',
+  'Een teamleider ziet niet waar het werk van een andere gemeente ligt',
+  'Een consulent ziet niet waar het werk van het team ligt',
   // teamwerkvoorraad.feature (ADR-0020)
   'Een teamleider ziet de meldingen van het eigen team, ook als ze nog niet zijn toegewezen',
   'Een teamleider ziet geen meldingen van een ander team',
@@ -336,6 +344,10 @@ const OVERDRAGEN_NIET_AANGEBODEN =
   'Werk overdragen biedt deze poging niet aan; de weigering van de API toetst alleen de API-run (T3, T6)';
 const AFWEZIGHEID_NIET_AANGEBODEN =
   'het scherm Afwezigheid biedt alleen de eigen teams aan; de weigering van de API toetst alleen de API-run (AUD-069)';
+const WAAR_LIGT_HET_WERK_NIET_AANGEBODEN =
+  'een consulent zonder de rol teamleider ziet dit tabblad niet; de weigering van de API toetst alleen de API-run (R-083)';
+const NA_HET_STARTSCHERM_AL_GERAADPLEEGD =
+  'in de browser opent de teamleider eerst de teamwerkvoorraad, en die raadpleegt elke melding al; de API-run toetst wat dit tabblad zelf schrijft (R-083)';
 const TEAMLEIDER_ZONDER_OPPAKKEN =
   'de teamwerkvoorraad biedt de teamleider geen oppakken; de weigering van de API toetst alleen de API-run (T1)';
 // Daan komt in de werkplek niet bij een knop om af te handelen: het verslagscherm geeft hem "niet gevonden", en dat
@@ -533,6 +545,10 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een andere aanbieder laat de goedkeuring vervallen': ANDERE_AANBIEDER_IN_DE_COMPONENTTEST,
   'Bij de beschikking krijgt de inwoner een e-mail zonder de voorziening of de uitkomst':
     KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,
+  // waar-ligt-het-werk.feature. De andere vier lopen ook via de browser.
+  'Wie aantallen bekijkt, raadpleegt het team en geen zaak': NA_HET_STARTSCHERM_AL_GERAADPLEEGD,
+  'Wie een stap opent, raadpleegt elke zaak die erin ligt': NA_HET_STARTSCHERM_AL_GERAADPLEEGD,
+  'Een consulent ziet niet waar het werk van het team ligt': WAAR_LIGT_HET_WERK_NIET_AANGEBODEN,
   // teamwerkvoorraad.feature. De andere elf, en het scenario over Vlietdorp in melden-in-het-portaal.feature, lopen
   // ook via de browser: het scherm teamwerkvoorraad en het adres van de zaak (T1; plan van aanpak, keuze 6).
   'Een teamleider kan een melding niet oppakken': TEAMLEIDER_ZONDER_OPPAKKEN,
@@ -682,6 +698,8 @@ export const IN_HET_CLUSTER: readonly string[] = [
   'De consulent past het verslag aan en de inwoner ziet de nieuwe versie',
   // verslag-versies.feature
   'De consulent ziet wat er veranderde in de nieuwe versie',
+  // waar-ligt-het-werk.feature
+  'Een teamleider ziet per stap hoeveel zaken er liggen en hoelang de langst wachtende',
   // werkvoorraad.feature
   'Een consulent pakt een taak op',
   // wie-zag-mijn-gegevens.feature: leest de audit van werkplek, documenten en verslag.

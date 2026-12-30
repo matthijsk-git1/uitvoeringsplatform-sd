@@ -234,6 +234,8 @@ lijst() { # omschrijving, medewerker, rol, pad, jq-uitdrukking die telt, verwach
 stap "De lijsten van groot"
 per_consulent=$((open / consulenten))
 lijst "teamwerkvoorraad van de Wmo" leider teamleider /teamwerkvoorraad '.meldingen | length' "$open" "$open"
+# De aantallen per stap raadplegen het team en geen zaak (R-083); de momenten achter elke stap komen uit zeven tabellen.
+lijst "waar ligt het werk" leider teamleider /teamwerkvoorraad/stappen '[.teams[].stappen[].aantal] | add' "$open" 0
 lijst "werkvoorraad van een consulent" c1 consulent /werkvoorraad '.meldingen | length' "$per_consulent" "$per_consulent"
 lijst "teams van Jeugd" leider jeugdteamleider /jeugd/teams 'map(.aanvragen | length) | add' "$open" "$((open + 1))"
 lijst "werkvoorraad van een jeugdconsulent" c1 jeugdconsulent /jeugd/werkvoorraad 'length' "$per_consulent" "$per_consulent"

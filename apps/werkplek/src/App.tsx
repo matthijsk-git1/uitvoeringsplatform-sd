@@ -52,6 +52,7 @@ import { JeugdzaakScherm } from './JeugdzaakScherm';
 import { Kop } from './Kop';
 import { OverdragenScherm } from './OverdragenScherm';
 import { type Inlogmelding, Startscherm } from './Startscherm';
+import { StappenScherm } from './StappenScherm';
 import { TakenScherm } from './TakenScherm';
 import { TeamwerkvoorraadScherm } from './TeamwerkvoorraadScherm';
 import { VernietigingslijstScherm } from './VernietigingslijstScherm';
@@ -62,6 +63,7 @@ import { useSessieVerlopen } from './sessie';
 import { useStoringsnummer } from './storing';
 import { leesZaakdoel } from './zaakdoel';
 import { ZaakScherm } from './ZaakScherm';
+import { ZakenInStapScherm } from './ZakenInStapScherm';
 import './werkplek.css';
 
 function leesInlogmelding(zoek: string): Inlogmelding {
@@ -131,6 +133,23 @@ const SCHERMEN: readonly Scherm[] = [
   // Met alleen de rol teamleider is de teamwerkvoorraad het startscherm (plan van aanpak, keuze 5).
   scherm('/', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad, '/team'),
   scherm('/team', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad),
+  // Waar ligt het werk (R-083, ADR-0053): een tabblad van de teamwerkvoorraad met alleen aantallen, en per stap de zaken.
+  scherm(
+    '/team/waar-ligt-het-werk',
+    'teamleider',
+    DOELEN.stappen,
+    ({ peildatum }) => <StappenScherm peildatum={peildatum} />,
+    '/team',
+  ),
+  scherm(
+    '/team/waar-ligt-het-werk/:team/:stap',
+    'teamleider',
+    DOELEN.zakenInStap,
+    ({ parameters, peildatum }) => (
+      <ZakenInStapScherm team={parameters.team} stap={parameters.stap} peildatum={peildatum} />
+    ),
+    '/team',
+  ),
   scherm('/team/overdragen', 'teamleider', DOELEN.overdragen, ({ peildatum }) => (
     <OverdragenScherm domein="Wmo" peildatum={peildatum} />
   )),

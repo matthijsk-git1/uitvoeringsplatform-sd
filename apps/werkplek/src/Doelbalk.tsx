@@ -86,6 +86,22 @@ export const DOELEN = {
       'Deze raadpleging komt met dit doel in de audittrail. De namen van de consulenten van jouw teams komen er per ' +
       'team in met het doel werk verdelen, en elke toewijzing, herverdeling en overdracht aan een ander team ook.',
   },
+  // Waar ligt het werk (R-083, ADR-0053), `/team/waar-ligt-het-werk`: `GET /teamwerkvoorraad/stappen` schrijft per team `stappen raadplegen`,
+  // en `GET /teams/:team/stappen/:stap` per zaak `raadplegen`, beide met `termijnen bewaken` (stappen-bekijken.ts; nagekeken op 2026-12-30).
+  stappen: {
+    code: 'termijnen bewaken',
+    uitleg:
+      'Je ziet per stap hoeveel zaken van jouw teams er liggen en hoelang de langst wachtende, niet welke zaken en niet ' +
+      'van welke consulent (Wmo 2015, art. 2.3.2 lid 1 en art. 2.3.5 lid 2).',
+    audit: 'Deze raadpleging komt per team met dit doel in de audittrail.',
+  },
+  zakenInStap: {
+    code: 'termijnen bewaken',
+    uitleg:
+      'Je ziet van de zaken in deze stap het nummer, hoelang ze er liggen en de termijn, niet de inhoud en niet van ' +
+      'welke consulent ze zijn (Wmo 2015, art. 2.3.2 lid 1 en art. 2.3.5 lid 2).',
+    audit: 'Elke zaak in de lijst komt met dit doel in de audittrail.',
+  },
   // [A] Werk overdragen (T3), `/team/overdragen`: `GET /mijn-teams` en `POST /teams/:team/overdragen` schrijven beide
   // `werk verdelen` (mijn-teams-bekijken.ts, werk-overdragen.ts; nagekeken op 2026-11-14): per team in het antwoord
   // `raadplegen`, per overgedragen melding `overdragen`, en bij een 404 of 422 `overdragen geweigerd` op het team: de

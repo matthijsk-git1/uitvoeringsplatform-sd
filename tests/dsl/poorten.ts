@@ -21,6 +21,21 @@ export interface Werkvoorraadregel {
   readonly tekst: string;
 }
 
+/** Een stap van een team, met de naam van het scherm (R-083). `langstWachtend` is null als er niets ligt. */
+export interface StapVanHetTeam {
+  readonly stap: string;
+  readonly aantal: number;
+  readonly langstWachtend: number | null;
+}
+
+/** Een zaak in een stap, de langst wachtende eerst (R-083). */
+export interface ZaakInDeStap {
+  readonly melding: string;
+  readonly dagen: number;
+  /** Alles wat er bij de zaak staat, voor wat er níet in mag staan. */
+  readonly tekst: string;
+}
+
 /** Een zaak in de lijst Afgerond van de consulent (R-004). */
 export interface AfgerondeZaak {
   readonly melding: string;
@@ -460,6 +475,13 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract afgerondeZaken(): Promise<readonly AfgerondeZaak[]>;
   /** De teamwerkvoorraad van een teamleider (ADR-0020). */
   abstract teamwerkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]>;
+  /** Als teamleider: per stap hoeveel zaken van dit team er liggen (R-083). */
+  abstract stappenVanHetTeam(team: string, peildatum: string | undefined): Promise<readonly StapVanHetTeam[]>;
+  abstract zakenInDeStap(
+    team: string,
+    stap: string,
+    peildatum: string | undefined,
+  ): Promise<readonly ZaakInDeStap[] | 'geweigerd'>;
   /** Als teamleider: of het scherm bij deze melding zegt dat ze door de wijk bij dit team ligt (R-082). */
   abstract ligtDoorDeWijkBijHetTeam(melding: string): Promise<boolean>;
   abstract bekijkMelding(melding: string): Promise<UitkomstInzien>;

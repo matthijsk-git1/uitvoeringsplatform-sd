@@ -40,11 +40,13 @@ it('de demo heeft in elk domein genoeg afgeronde zaken voor een terugblik, en ee
     });
     const aantallen = ({ wmo: w, jeugd: j, inkomen: i }: Awaited<ReturnType<typeof lees>>) =>
       [w.besluiten, w.antwoorden, j.besluiten, j.antwoorden, i.besluiten, i.betalingen].map((rijen) => rijen.length);
+    // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- vast bestand uit de repository, geen invoer
+    const zetDemoNeer = () => sql.raw(demo).execute(trx);
     const eerst = aantallen(await lees());
-    await sql.raw(demo).execute(trx);
+    await zetDemoNeer();
     const met = await lees();
     expect(aantallen(met).map((n, i) => n - (eerst[i] ?? 0))).toEqual([8, 7, 6, 6, 6, 0]);
-    await sql.raw(demo).execute(trx);
+    await zetDemoNeer();
     expect(aantallen(await lees())).toEqual(aantallen(met));
 
     const duur = <S extends string>(

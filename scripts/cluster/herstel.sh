@@ -88,7 +88,8 @@ grootte=$(in_postgres sh -c 'tail -n 20 "$1" | grep -qx -- "-- PostgreSQL databa
 [[ "$grootte" =~ ^[0-9]+$ ]] || fout "de grootte van de SQL van $bestand is onbekend; niets veranderd"
 
 # 3. herstel-cli in een kortlevende pod. De SQL gaat via stdin; de uitvoer is per regel "<gemeente>: <tekst>". Komt het einde van
-# de SQL niet aan (LES-0029), dan weigert herstel-cli en is er niets veranderd: dan opnieuw, in een nieuwe pod.
+# de SQL niet aan (LES-0029), dan weigert herstel-cli en is er niets veranderd: dan opnieuw, in een nieuwe pod. Het slot beslist,
+# niet de exitcode van de overdracht: anders heet een gelukt herstel mislukt als de verbinding na de laatste byte wegvalt.
 # Als JSON-lijst, een per regel gelezen: jq leest een argument dat met -- begint anders als eigen optie.
 argumenten=$(printf '%s\n' dist/database/herstel-cli.js "$gemeente" "$naam" "${@:3}" | jq -Rnc '[inputs]')
 poging=1
@@ -97,8 +98,8 @@ while :; do
   pod="${pod//_/-}"
   overrides=$(herstelpod_overrides "$pod" "$image" "$argumenten")
   : >"$telling"
-  if uitvoer=$(in_postgres cat "$sql" | tee >(wc -c >"$telling") | k -n "$NS" run "$pod" -i --rm --quiet --restart=Never \
-    --image="$image" --override-type=strategic --overrides="$overrides" 2>&1); then break; fi
+  if uitvoer=$({ stroom_uit_postgres "$sql" "$grootte" || true; } | tee >(wc -c >"$telling") |
+    k -n "$NS" run "$pod" -i --rm --quiet --restart=Never --image="$image" --override-type=strategic --overrides="$overrides" 2>&1); then break; fi
   echo "$uitvoer" >&2 # kubectl en herstel-cli; herstel-cli logt alleen ID's en soorten fouten (ADR-0003)
   if [ "$poging" -ge "$POGINGEN" ] || ! grep -q "^$gemeente: .*niet compleet: het slot ontbreekt" <<<"$uitvoer"; then
     fout "herstel van gemeente_$gemeente uit $bestand; niets veranderd"

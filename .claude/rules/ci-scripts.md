@@ -25,7 +25,7 @@ paths:
   (LES-0007; in `pnpm controle`, vereist node)
 - `bash scripts/ci/test-overdracht.sh`: test `back-up.sh` en `herstel.sh` met een nep-`kubectl` die het einde van een overdracht
   weglaat en toch met 0 eindigt: een nieuwe poging, en na drie keer een fout, zonder halve back-up en zonder resten in de
-  postgres-pod. Ook dat `vers_wachtwoord` (`gedeeld.sh`) een verlopen beheertoken van Keycloak overleeft (LES-0029; in `pnpm
+  postgres-pod. En dat het commando in de pod wacht tot alles hier binnen is (`stroom_uit_postgres`). Ook dat `vers_wachtwoord` (`gedeeld.sh`) een verlopen beheertoken van Keycloak overleeft (LES-0029; in `pnpm
   controle`, vereist jq en openssl)
 - `node scripts/ci/test-herstel-sonde.mjs`: test de sonde van de herstelpod uit `controleer-afscherming.sh`
   (`scripts/cluster/herstel-sonde.mjs`) tegen poorten op 127.0.0.1: ze herhaalt de ronde tot het netwerkbeleid van de

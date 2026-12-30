@@ -137,7 +137,7 @@ Code verwijst naar het regel-ID.
     3. het aangeboden besluit ligt bij de toets of wacht op vaststellen (R-029): de `toetser` of de `besluitvormer`;
     4. het verslag is verstrekt en er is geen aanvraag (R-025): de `inwoner`;
     5. anders de `consulent`.
-    Oppakken telt niet mee: het is bij de Wmo nergens een voorwaarde voor.
+    Oppakken telt niet mee: het is bij de Wmo nergens een voorwaarde voor. Hoelang een zaak al ergens op wacht, staat in R-083.
   - De status verandert niets aan de onderzoekstermijn, de termijnstatus of de sortering
     (R-001 t/m R-003) (S6).
   - Een geslaagd oppakken en een geweigerde poging schrijven een auditregel (`oppakken`,
@@ -1538,3 +1538,48 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Code: migratie `0126-wijk-bij-team.ts`; `apps/api/src/wmo-melding/domain/wijkteam.ts` (wat er op een dag geldt) en `application/melding-verdelen.ts`;
   `apps/api/src/beheer/domain/wijkteam-wijzigen.ts` en `application/wijken-beheren.ts`; `apps/werkplek/src/BeheerWijkenScherm.tsx` (`/beheer/inrichting/wijken`), en de reden bij een
   melding in `TeamwerkvoorraadScherm.tsx`.
+
+## R-083 Waar ligt het werk (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0053; akkoord van Matthijs op 2026-12-30). De Wmo zegt niet hoelang een stap mag duren, alleen het onderzoek als geheel
+  (R-001) en de beslissing (R-027). Doel: `termijnen bewaken` (R-005).
+- Geldig: vanaf 2026-12-30; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Elke melding ligt in hoogstens één stap. De stap volgt uit wat er al is vastgelegd, en past bij wie er aan zet is (R-004):
+
+| Stap | Wacht op | Telt vanaf |
+| --- | --- | --- |
+| Toewijzen | teamleider | de ontvangst, of de dag waarop een ander team haar kreeg (R-010) |
+| Onderzoek | consulent | de eerste consulent |
+| Aanvraag doen | inwoner | de laatst verstrekte versie van het verslag |
+| Taak afhandelen | consulent | de dag waarop de oudste open taak ontstond |
+| Besluit voorbereiden | consulent | de aanvraag; na terugsturen de toets |
+| Toetsen | toetser | het aanbieden |
+| Vaststellen | besluitvormer | de goedkeuring door de toetser, of zonder toets het aanbieden |
+| Versturen per post | consulent | het vaststellen |
+| Antwoord van de aanbieder | aanbieder | het laatste bericht aan de aanbieder |
+
+  - Het zijn kalenderdagen. De dag waarop de stap begint, telt als nul (GC-292).
+  - **Een andere consulent of een ander team zet de teller niet terug** (GC-293). Voor de inwoner wacht de zaak gewoon door. Alleen als de melding door een
+    ander team geen consulent meer heeft, ligt ze weer in Toewijzen, vanaf die dag.
+  - Een open taak is alleen een eigen stap als de zaak anders op iemand anders zou wachten. Lag ze al bij de consulent, dan verandert er niets (GC-293).
+  - Een afgeronde melding ligt nog in een stap zolang er een taak openstaat of de aanbieder niet antwoordde (GC-294). In de teamwerkvoorraad staat ze zonder
+    open taak niet meer.
+  - **De teamleider ziet per eigen team en per stap** hoeveel zaken er liggen en hoelang de langst wachtende. Toetsen staat er alleen als de gemeente toetst of als
+    er nog iets in ligt. Een zaak telt bij het team waar ze nu ligt (GC-295).
+  - **Opent de teamleider een stap**, dan staan daar de zaken met het zaaknummer, de dagen en de termijn die loopt, de langst wachtende bovenaan (GC-295).
+  - **Er staat nooit bij wie de zaak heeft.** Er is geen cijfer per medewerker, geen filter op consulent en geen export.
+  - Zonder de rol teamleider: 403. Een stap van een team waarvan je geen teamleider bent, ook in een andere gemeente: 404, met een auditregel
+    `stappen raadplegen geweigerd` op dat team.
+  - De aantallen geven één auditregel `stappen raadplegen` per team, een geopende stap één auditregel `raadplegen` per getoonde zaak.
+- Gevolgen om te kennen:
+  - De dagen zeggen niet of er iemand aan de zaak werkt.
+  - Vervalt een aangeboden besluit, dan is niet bekend op welke dag. De teller loopt dan vanaf het aanbieden (GC-293).
+  - Een melding zonder vastgelegde toewijzing, zoals in de demo, telt vanaf de meldingsdatum.
+- Open vragen:
+  - [Q] Voor de privacyfunctionaris: vallen deze tellingen onder `termijnen bewaken`?
+  - [Q] Voor de ondernemingsraad van de gemeente: is hiervoor instemming nodig (B-111, art. 27 lid 1 onder l)?
+  - [Q] Voor teamleiders: welke van deze cijfers gebruiken zij, en vanaf hoeveel dagen is een signaal nuttig?
+- Golden cases: GC-292 tot en met GC-295. De specificatie: `tests/specificaties/waar-ligt-het-werk.feature`.
+- Code: `apps/api/src/wmo-melding/domain/stap.ts`, `application/stappen-bekijken.ts` en `adapters/database/stappen-opslag.ts`;
+  `apps/werkplek/src/StappenScherm.tsx` (`/team/waar-ligt-het-werk`) en `ZakenInStapScherm.tsx`.

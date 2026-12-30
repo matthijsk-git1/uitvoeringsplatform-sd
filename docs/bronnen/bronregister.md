@@ -125,6 +125,7 @@ Een bron zonder datum van verificatie geldt als niet geverifieerd.
 | B-108 | CBS, Buurt, wijk en gemeente 2026 voor postcode huisnummer | [cbs.nl/maatwerk/2026/38](https://www.cbs.nl/nl-nl/maatwerk/2026/38/buurt-wijk-en-gemeente-2026-voor-postcode-huisnummer); [het bestand](https://download.cbs.nl/postcode/pc6hnr20260801_gwb.zip) | Verschenen 2026-09-18, peildatum 2026-08-01; elk jaar een nieuwe | 2026-12-29 | Gelezen: de pagina en de bestanden. Vrij te gebruiken met bronvermelding ([CC BY 4.0](https://www.cbs.nl/nl-nl/over-ons/website/copyright)) |
 | B-109 | CBS, Toelichting Wijk- en Buurtkaart 2023, 2024 en 2025 | [cbs.nl/longread](https://www.cbs.nl/nl-nl/longread/diversen/2025/toelichting-wijk-en-buurtkaart-2023-2024-en-2025) | 2025 | 2026-12-29 | Gelezen: wie de indeling vaststelt |
 | B-110 | RvIG, Logisch Ontwerp BRP 2025.Q2 | [rvig.nl (pdf)](https://rvig.nl/sites/default/files/2025-05/Logisch%20Ontwerp%20BRP%202025.Q2.pdf) | Versie 2025.Q2; er is een nieuwere (2026.Q1), die is niet gelezen | 2026-12-29 | Gelezen: element 10.20 Gemeentedeel en de verblijfplaats |
+| B-111 | Wet op de ondernemingsraden (WOR) | [wetten.overheid.nl/BWBR0002747](https://wetten.overheid.nl/BWBR0002747); gelezen in de [officiële repository](https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0002747/) | Geldend vanaf 2023-02-18 (versie `2023-02-18_0`) | 2026-12-30 | Geverifieerd: art. 27 lid 1; de rest niet |
 
 ## Interne bronnen
 
@@ -345,3 +346,4 @@ Niet gevonden (Copilot, 2026-10-20). In de geraadpleegde documentatie stond niet
 | B-108 | De twee bestanden | Per postcode en huisnummer één buurt, één wijk en één gemeente, zonder toevoeging; en de naam van elke wijk | R-081 in `docs/context/wmo-melding/regels.md`; ADR-0027 |
 | B-109 | Wijken en buurten | Gemeenten stellen de indeling in wijken en buurten in principe zelf vast | R-081 in `docs/context/wmo-melding/regels.md`; ADR-0027 |
 | B-110 | Element 10.20 | Een gemeentedeel staat alleen bij een adres als de straatnaam in de gemeente niet uniek is. Een wijkcode is er niet | R-081 in `docs/context/wmo-melding/regels.md`; ADR-0027 |
+| B-111 | Art. 27 lid 1 onder l | De ondernemer heeft instemming van de ondernemingsraad nodig voor een regeling over voorzieningen die gericht zijn op of geschikt zijn voor het waarnemen of controleren van aanwezigheid, gedrag of prestaties van medewerkers | R-083 in `docs/context/wmo-melding/regels.md`; ADR-0053 |

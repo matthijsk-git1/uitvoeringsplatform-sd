@@ -19,12 +19,14 @@ import {
   OnthoudWatAlBekendWas,
   OpentDeWerkplek,
   type Regelfilter,
+  StaatInDeLijst,
   TekstDieDeInwonerKreeg,
   vandaag,
 } from '../dsl/raadplegingen.ts';
 import { datumVanDeBijstandsaanvraag } from '../dsl/inkomen.ts';
+import { datumVanDeJeugdaanvraag } from '../dsl/jeugd.ts';
 import { AuditregelsOver, ProbeerMeldingTeBekijken } from '../dsl/werkvoorraad.ts';
-import { aanvraagpogingGeweigerdInDeAudit } from './aanvraag.stappen.ts';
+import { aanvraagpogingGeweigerdInDeAudit, gemeenteVan } from './aanvraag.stappen.ts';
 import { opnieuwVersturenGeweigerdInDeAudit } from './toewijzing.stappen.ts';
 import { documentGeweigerdInHetPortaal } from './documenten.stappen.ts';
 import { achtergrond, bekend, laatste, scenario } from './gedeeld.ts';
@@ -53,8 +55,17 @@ const bijDeBijstandsaanvraag = (filter: Regelfilter): Regelfilter => ({
   ...filter,
 });
 
+/** De regels van vandaag bij de aanvraag jeugdhulp van het scenario, voor dit kind (R-037 van jeugd); nooit bij een melding. */
+const bijDeJeugdaanvraag = (kind: string, filter: Regelfilter): Regelfilter => ({
+  datum: vandaag(),
+  meldingsdatum: null,
+  jeugdaanvraagdatum: datumVanDeJeugdaanvraag(),
+  voornaam: kind,
+  ...filter,
+});
+
 /** De medewerkers van het scenario; hun naam staat nooit in de lijst (R-024, WZ1). */
-const MEDEWERKERS = ['Fatima', 'Daan', 'Imke', 'Ivo'];
+const MEDEWERKERS = ['Fatima', 'Daan', 'Imke', 'Ivo', 'Joost', 'Jasmijn', 'Jelle'];
 
 // --- Voorbereiding ---
 
@@ -210,6 +221,49 @@ Then(
         AuditOverDeEigenRaadplegingen(gemeente, inwoner, 'inkomen'),
         contain({ handeling: 'raadplegen', doel }),
       ),
+    ),
+);
+
+// R-037 en R-039 van jeugd (V-J26). Een ouder uit het scenario zelf staat niet in de achtergrond en heeft dus nog geen basislijn. Die komt pas
+// ná het gezag: zonder gezag staat er niets over het kind in, en dan zou alles van eerdere scenario's als nieuw tellen. Daarna opnieuw het merkteken: dit
+// kijken schrijft zelf ook een auditregel.
+Given('{string} heeft al eens bekeken wie zijn/haar gegevens zag', async (ouder: string) => {
+  await actorCalled(ouder).attemptsTo(OnthoudWatAlBekendWas());
+  await actorCalled(TESTBEHEER).attemptsTo(MerkDeAudittrailVoorDeRaadplegingen(gemeenteVan(ouder)));
+});
+
+// De regels stáán er: pas dan zegt een latere lege lijst iets.
+Given('{string} ziet wie zijn/haar aanvraag jeugdhulp voor {string} zag', (ouder: string, kind: string) =>
+  actorCalled(ouder).attemptsTo(
+    BekijkWieMijnGegevensZag(),
+    Ensure.that(StaatInDeLijst(bijDeJeugdaanvraag(kind, { rol: 'jeugdconsulent' })), isGreaterThan(0)),
+  ),
+);
+
+Then(
+  /^ziet (?:hij|zij) bij (?:zijn|haar) aanvraag jeugdhulp voor "([^"]+)" dat een consulent jeugdhulp vandaag iets vastlegde voor "([^"]+)"$/,
+  (kind: string, doel: string) =>
+    actorCalled(kijker()).attemptsTo(
+      Ensure.that(
+        ErBijGekomen(bijDeJeugdaanvraag(kind, { rol: 'jeugdconsulent', wat: 'vastgelegd', doel })),
+        isGreaterThan(0),
+      ),
+    ),
+);
+
+// Niets over dit kind, ook niet van een eerder scenario.
+Then(/^ziet (?:hij|zij) niets over jeugdhulp voor "([^"]+)"$/, (kind: string) =>
+  actorCalled(kijker()).attemptsTo(
+    Ensure.that(StaatInDeLijst({ voornaam: kind }), equals(0)),
+    Ensure.that(TekstDieDeInwonerKreeg(), not(includes(kind))),
+  ),
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} de raadplegingen van zijn/haar aanvraag jeugdhulp heeft geraadpleegd, met doel {string}',
+  (gemeente: string, ouder: string, doel: string) =>
+    actorCalled(TESTBEHEER).attemptsTo(
+      Ensure.that(AuditOverDeEigenRaadplegingen(gemeente, ouder, 'jeugd'), contain({ handeling: 'raadplegen', doel })),
     ),
 );
 

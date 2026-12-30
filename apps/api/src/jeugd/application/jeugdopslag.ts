@@ -5,6 +5,7 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Voorkeuropslag } from '../../kennisgeving/application/eerste-voorkeur.js';
 import { BsnBestaatAl, type Personenopslag } from '../../personen/application/personenopslag.js';
 import type { Koppelgrond } from '../../personen/domain/koppelen.js';
+import type { Auditspoor } from '../../raadplegingen/domain/raadpleging.js';
 import type { Bevoegdheidsuitkomst, Bronantwoord } from '../domain/bevoegdheid.js';
 import type { GetoetsteGemeentehandeling } from '../domain/taken.js';
 import type { JeugdvoorzieningId } from '../domain/voorziening.js';
@@ -102,6 +103,16 @@ export interface IngetrokkenAanvraag {
   readonly ingetrokkenOp: string;
 }
 
+/** Een auditregel bij een aanvraag, voor "Wie zag mijn gegevens" (R-024 van wmo-melding); alleen interne ID's. */
+export interface Jeugdspoor extends Pick<
+  Auditspoor,
+  'tijdstip' | 'actor' | 'actortype' | 'handeling' | 'doel' | 'objecttype'
+> {
+  readonly aanvraag: string;
+  /** De naam van de aanbieder bij een toewijzing of een bericht aan de aanbieder; anders null. */
+  readonly aanbieder: string | null;
+}
+
 export interface Jeugdopslag extends Voorkeuropslag {
   readonly personen: Personenopslag;
   /** Het Jeugdteam waar een aanvraag terechtkomt, of undefined als de gemeente er geen heeft ingesteld. */
@@ -134,6 +145,8 @@ export interface Jeugdopslag extends Voorkeuropslag {
   intrekking(aanvraag: string): Promise<IngetrokkenAanvraag | undefined>;
   voegInstemmingToe(instemming: LatereInstemming): Promise<void>;
   voegBerichtToe(bericht: Jeugdbericht): Promise<void>;
+  /** Elke auditregel bij deze aanvragen, in willekeurige volgorde. */
+  sporenBij(aanvragen: readonly string[]): Promise<readonly Jeugdspoor[]>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 

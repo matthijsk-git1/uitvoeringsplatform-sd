@@ -170,6 +170,7 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
 - [Q] "Wie zag mijn gegevens" (R-024) kent alleen Wmo-objecten. [P] Het scherm zei sinds J3 dat jeugdhulp er nog niet volledig in staat; sinds
   2026-12-24 zegt het dat wie een aanvraag voor jeugdhulp bekeek of behandelde, er niet in staat (AUD-035). Jeugd erbij is een eigen besluit (vraag 7 in
   het plan): ook een ouder leest dan mee, en wat die ziet over het kind is een vraag aan de privacy officer.
+  Sinds 2026-12-30 staat jeugdhulp er wel in, voor de ouder die zelf aanvroeg (ADR-0036 en ADR-0043, aanvullingen van die dag).
 
 ## Aanvulling 2026-12-24 • Jeugd ondertekent met een eigen functie en mandaatbesluit (AUD-030, migratie 0068)
 

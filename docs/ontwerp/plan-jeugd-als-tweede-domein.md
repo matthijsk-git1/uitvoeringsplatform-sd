@@ -483,7 +483,7 @@ domeinen), **eigen Jeugd** en **onbewezen**.
 - **Jeugdbehoefte:** namens wie; eigen doelen met een Jeugdgrondslag.
 - **Oplossing** [P]**:** elk domein levert zijn doelen; `audit` kent de optelsom en krijgt `namens`.
 - **Risico:** "Wie zag mijn gegevens" zou Jeugd stil weglaten. [P] In deze PoC zegt het scherm "Alleen raadplegingen voor de Wmo"; Jeugd
-  erbij is een aparte keuze, want een ouder zou dan ook zien wie de andere ouder is ([Q] 7).
+  erbij is een aparte keuze, want een ouder zou dan ook zien wie de andere ouder is ([Q] 7). Sinds 2026-12-30 staat Jeugd er wel in, zonder de andere ouder.
 - **Bewijstest:** elke route van Jeugd geeft per uitkomst precies de verwachte regel, en geen regel bevat een BSN, naam of hulpvraag.
 
 ### 9. Archivering
@@ -815,7 +815,7 @@ Deze blokkeren alleen het genoemde onderdeel. Met synthetische gegevens kan de P
 | 4 | Is B-024 art. 7.4.0 lid 1 genoeg grondslag om gegevens van kind én gezagsdrager aan de aanbieder te geven? Ik vond geen artikel zoals art. 5.2.1 in de Wmo | privacy officer | echt berichtenverkeer |
 | 5 | Kan een kind van tien zelf om hulp vragen, en wie handelt dan? | jurist, jeugdprofessional | niets: gaat naar een mens |
 | 6 | Hoe concreet moet de mail vanaf 2027-01-01 zijn als "Jeugd" noemen al te veel zegt? | privacy officer, jurist | de tekst in J6 |
-| 7 | Wat ziet een ouder in "wie zag mijn gegevens" over een kind, en ziet die dan de andere ouder? | privacy officer | niet in deze PoC |
+| 7 | Wat ziet een ouder in "wie zag mijn gegevens" over een kind, en ziet die dan de andere ouder? [P] Gebouwd op 2026-12-30, na akkoord van Matthijs: alleen bij aanvragen die de ouder zelf deed, zolang hij nu gezag heeft; niets over de andere ouder (V-J26). Is dat goed? En hoe krijgen de andere ouder en een kind vanaf twaalf hun inzage, en mag de lijst dicht bij een zorg over de veiligheid van het kind? | privacy officer | gebruik met echte gegevens |
 | 8 | Begint de twintig jaar bij het sluiten van de zaak, bij de laatste wijziging of bij het einde van de hulp, en hoe weeg je "zoveel langer"? En volgt een los iJw-bericht de termijn van de zaak? | archivaris | alleen vernietigen, dat niet gebouwd wordt |
 | 9 | Mogen Wmo-gegevens voor een Jeugdvraag gebruikt worden? Andersom mag het alleen met uitdrukkelijke toestemming (B-001 art. 5.1.1 lid 4) | privacy officer | niets: de grens blijft dicht |
 
@@ -890,3 +890,4 @@ Voorlopige hypothesen, niet onderzocht en niet gebouwd [A]:
 | 2026-12-22 | J10: vijf scenario's lopen ook via de browser, één daarvan in het cluster. De concept-cases V-J1 tot en met V-J25 hebben elk een test; ze als golden case goedkeuren is een eigen stap, zoals bij stap 10 | Claude Code |
 | 2026-12-22 | Grens: verandert het gezag, dan merkt het systeem dat pas bij de volgende handeling. Een abonnement op wijzigingen in de BRP hoort niet bij deze route | Claude Code |
 | 2026-12-22 | Buiten de route, als vervolg: een verzoek van de aanbieder om de toewijzing te wijzigen (JW317), en de controle daarop. Start- en stopberichten staan al bij de grenzen | Claude Code |
+| 2026-12-30 | Vraag 7: jeugdhulp staat in "wie zag mijn gegevens", alleen bij aanvragen die de ouder zelf deed en zolang hij gezag heeft (ADR-0036 en ADR-0043, aanvullingen van die dag) | Matthijs |

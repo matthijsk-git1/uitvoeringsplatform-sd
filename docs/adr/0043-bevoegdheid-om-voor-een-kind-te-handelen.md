@@ -192,6 +192,20 @@ aanvragen vraagt de API de gezagsbron opnieuw en zoekt het kind waarvan de sleut
   - [Q] Een besluit dat vlak voor de verjaardag in het portaal kwam, ziet de ouder daarna niet meer terwijl de bezwaartermijn loopt
     (AUD-029).
 
+## Aanvulling: wie zag de gegevens (2026-12-30)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-30 ("Ja, alleen eigen aanvragen, en bouwen"; vraag 7 in het plan van Jeugd; ADR-0036, aanvulling van dezelfde dag).
+- [F] Een kind onder de twaalf oefent zijn AVG-rechten uit via wie het vertegenwoordigt (B-058, UAVG art. 5 lid 4). Wie dat is, volgt uit het gezag (B-057, BW art. 1:245).
+- Besluit: "Wie zag mijn gegevens" openen is een handeling waarbij het gezag opnieuw wordt getoetst, met `toetsBevoegdheid`, net als bij de zaak zelf. [P]
+  - Eén toets per kind waarvoor deze ouder zelf jeugdhulp aanvroeg, buiten de transactie. Deed hij geen aanvraag, dan wordt de bron niet bevraagd.
+  - Elke toets geeft een vaststelling (handeling `raadplegen`, zonder aanvraag) en een auditregel op `jeugdraadplegingen` `namens` het kind: `raadplegen`, of `raadplegen geweigerd`.
+  - Bij elk ander antwoord dan bevoegd blijven de regels weg, zonder reden (JG-I1). Ook als de bron zwijgt.
+- Nadelen:
+  - Een ouder die de aanvraag deed, ziet hoe vaak en wanneer de gemeente in de zaak keek. Loopt er een zorg over de veiligheid van het kind, dan kan dat iets verraden. De consulent kan alleen een blokkade zetten, en die sluit
+    de hele zaak voor de ouder. Alleen de lijst dichtzetten kan niet. [Q] Privacyfunctionaris.
+  - Onder de lijst staat één vaste zin, voor iedereen gelijk. Wie geen gezag meer heeft, leest dus niet waarom zijn aanvraag ontbreekt.
+  - Elk openen bevraagt de bron over elk kind met een aanvraag. Dat is een bevraging over een gezin, en ze staat in de audit.
+
 ## Open punten
 
 - [Q] Mag een gemeente het gezag bevragen voordat er een aanvraag is? Privacy officer (vraag 2 in het plan).

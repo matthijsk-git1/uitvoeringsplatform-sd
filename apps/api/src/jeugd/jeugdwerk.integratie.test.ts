@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type Kysely, sql } from 'kysely';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BeheerOpslag } from '../beheer/adapters/database/beheer-opslag.js';
 import { BeheerGeweigerd } from '../beheer/application/beheerhandeling.js';
 import { TeamsBeheren } from '../beheer/application/teams-beheren.js';
@@ -9,7 +9,7 @@ import { GeheugenInhoudsopslag } from '../documentinhoud/application/geheugen-in
 import { leesConfiguratie, leesTeambeheerConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
-import { beheerdatabase, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
+import { beheerdatabase, nietInDeLijst, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
 import { JeugdOpslag } from './adapters/database/jeugd-opslag.js';
 import { JeugdwerkOpslag } from './adapters/database/jeugdwerk-opslag.js';
 import { jeugdOpenWerk } from './adapters/database/open-werk.js';
@@ -96,6 +96,12 @@ beforeEach(async () => {
       .execute();
     await trx.insertInto('medewerker').values({ id: JASMIJN.id, weergavenaam: 'Jasmijn Synthetisch' }).execute();
   });
+});
+
+// V-J26: wat een medewerker in een van deze tests met de aanvraag deed, vindt de ouder terug in "Wie zag mijn gegevens" (R-024 van wmo-melding).
+afterEach(async () => {
+  const actoren = [JASMIJN, JELLE, JOOST].map((m) => m.id);
+  expect(await nietInDeLijst(beheer, databases, VLIETDORP, [aanvraag], actoren)).toEqual([]);
 });
 
 const geefAan = (naar: Jeugdmedewerker, van: Jeugdmedewerker | null = null) =>

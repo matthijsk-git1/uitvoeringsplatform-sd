@@ -1103,7 +1103,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     en die is er niet meer (ADR-0036; ADR-0041, gevolgen). De auditregels zelf blijven. De tekst bij het doel is een
     voorstel [P].
   - Bijzondere bijstand staat in dezelfde lijst (sinds 2026-12-29, akkoord van Matthijs van die dag; R-072 in `docs/context/inkomen/regels.md`, V-I36): met eigen rollen, en met de
-    aanvraag in plaats van een melding. Inkomen leest de eigen regels met de eigen databaserol (ADR-0050). Jeugdhulp staat er nog niet in; het scherm zegt dat aan iedereen (AUD-035).
+    aanvraag in plaats van een melding. Inkomen leest de eigen regels met de eigen databaserol (ADR-0050).
+  - Jeugdhulp ook (sinds 2026-12-30, akkoord van Matthijs van die dag; R-037 en R-039 in `docs/context/jeugd/regels.md`, V-J26): alleen bij een aanvraag die de ouder zelf deed, en alleen zolang hij nu voor het kind
+    mag handelen. Het scherm zegt aan iedereen welke aanvragen jeugdhulp er niet in staan (AUD-035).
+  - Een regel van een ouder over jeugdhulp staat in niemands lijst, ook niet in die van het kind dat zelf inlogt [P] (V-J26).
   - Ook de auditregels van vóór het scherm, op dezelfde manier afgeleid (WZ8 A, B-019 dictum 1).
   - Elke opvraging schrijft één auditregel `raadplegen` op objecttype `raadplegingen`, met de persoon als object en
     doel `eigen zaak volgen`. Zonder persoon in de gemeente: een lege lijst en geen auditregel (WZ5 A).
@@ -1121,7 +1124,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op twee scenario's na ook via
   het portaal).
 - Code: het gedeelde deel in `apps/api/src/raadplegingen/`: `domain/raadpleging.ts` en de use case `application/raadplegingen-bekijken.ts`
-  (`RAADPLEGINGEN_VELDEN`, `RAADPLEGING_VELD_BIJ_VERSTREKKING` voor de aanbieder en `RAADPLEGING_VELD_BIJ_BIJSTAND` voor de aanvraag). Elk domein levert een bron
+  (`RAADPLEGINGEN_VELDEN`, `RAADPLEGING_VELD_BIJ_VERSTREKKING` voor de aanbieder `RAADPLEGING_VELD_BIJ_BIJSTAND` en `RAADPLEGING_VELDEN_BIJ_JEUGDHULP` voor de aanvraag). Elk domein levert een bron
   (`Raadplegingenbron`); die van de Wmo is `apps/api/src/wmo-melding/application/wmo-raadplegingen.ts`, met de afleiding per objecttype
   (ook `toewijzing` en `uitgaand bericht`) in `adapters/database/raadplegingen-opslag.ts`; de route
   `GET /portaal/raadplegingen` in `raadplegingen.controller.ts` van het gedeelde deel; migratie `0028-index-audit-object.ts`. Het scherm

@@ -1280,6 +1280,13 @@ const openInHetPortaalteam = async (gemeente: string, consulent: string): Promis
       .execute()
   ).length;
 
+/** Het objecttype van de auditregel die een domein schrijft als de inwoner zijn raadplegingen opent (ADR-0036, ADR-0050). */
+const EIGEN_RAADPLEGINGEN = {
+  wmo: 'raadplegingen',
+  inkomen: 'inkomensraadplegingen',
+  jeugd: 'jeugdraadplegingen',
+} as const;
+
 export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
   async gemeentenBestaan(gemeenten: readonly string[]): Promise<void> {
     const bekend = omgeving('GEMEENTEN')
@@ -1998,7 +2005,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     gemeente: string,
     merkteken: string,
     inwoner: string,
-    domein: 'wmo' | 'inkomen',
+    domein: 'wmo' | 'inkomen' | 'jeugd',
   ): Promise<readonly { handeling: string; doel: string }[]> {
     // De regel van Inkomen alleen als beheerrol: de app-rol ziet hem niet (row level security, ADR-0050).
     const code = gemeentecode(gemeente);
@@ -2011,7 +2018,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .selectFrom('audit')
       .select(['handeling', 'doel'])
       .where('actor', 'in', personen)
-      .where('objecttype', '=', domein === 'inkomen' ? 'inkomensraadplegingen' : 'raadplegingen')
+      .where('objecttype', '=', EIGEN_RAADPLEGINGEN[domein])
       .where('id', '>', merkteken)
       .orderBy('id')
       .execute();

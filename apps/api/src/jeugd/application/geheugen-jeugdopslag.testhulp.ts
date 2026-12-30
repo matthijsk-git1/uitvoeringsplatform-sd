@@ -15,6 +15,7 @@ import type {
   Bevoegdheidsvaststelling,
   Jeugdaanvraag,
   Jeugdopslag,
+  Jeugdspoor,
   Jeugdtransacties,
   LatereInstemming,
   NieuweJeugdaanvraag,
@@ -48,6 +49,8 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
   sloten: string[] = [];
   voorkeuren: OpgeslagenVoorkeur[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
+  /** Wat er al in de audit staat bij de aanvragen, voor "Wie zag mijn gegevens". */
+  sporen: Jeugdspoor[] = [];
   team: string | undefined = 'team-jeugd';
   /** De andere transactie met dezelfde sleutel is nog niet gecommit: eerst niet te vinden, wel een botsing (ADR-0046). */
   zietInzendingenPasNaBotsing = false;
@@ -157,6 +160,7 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
       },
       voegInstemmingToe: async (instemming) => void this.instemmingen.push(instemming),
       voegBerichtToe: async (bericht) => void this.berichten.push(bericht),
+      sporenBij: async (aanvragen) => this.sporen.filter((s) => aanvragen.includes(s.aanvraag)),
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };
   }

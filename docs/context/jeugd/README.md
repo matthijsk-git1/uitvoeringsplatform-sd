@@ -17,7 +17,7 @@ Wil de ouder niet verder, dan legt de consulent dat vast en gaat het dossier dic
 | `regels.md` | De regels R-037 tot en met R-047 en R-049. De nummers lopen door na `docs/context/archief/regels.md` |
 | `woordenlijst.md` | De begrippen van deze context, ook voor de code |
 | `golden-cases/` | GC-196: een blokkade na een herstel. GC-198: een besluit per post. GC-200: een besluit na de twaalfde verjaardag. GC-202: een ouder stemt later alsnog in met het portaal. GC-204: een ouder trekt de aanvraag in. GC-206: dezelfde aanvraag nog een keer verstuurd. Het formaat staat in `docs/context/wmo-melding/golden-cases/README.md` |
-| `wacht-op-plan/` | De concept-cases V-J1 tot en met V-J25; geen golden cases |
+| `wacht-op-plan/` | De concept-cases V-J1 tot en met V-J26; geen golden cases |
 
 De bronnen staan in `docs/bronnen/bronregister.md` (B-024 en B-057 tot en met B-072).
 

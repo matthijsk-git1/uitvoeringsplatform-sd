@@ -66,6 +66,9 @@ wordt voor het eerst gelezen voor iemand buiten de gemeente. De stand wordt bij 
 Sinds 2026-12-29 staan ook de regels van bijzondere bijstand in de lijst (ADR-0036, aanvulling van die dag). Inkomen leest ze met de eigen databaserol. De dreigingen daarvan staan bij IN-R2 en IN-I15 in
 `inkomen.md`; Z1 tot en met Z10 gelden er ook voor.
 
+Sinds 2026-12-30 staan ook de regels van jeugdhulp in de lijst, alleen voor de ouder die zelf aanvroeg en nu mag handelen (ADR-0036 en ADR-0043, aanvullingen van die dag). De dreigingen daarvan staan bij JG-I18 tot en met
+JG-I20 en JG-R6 in `jeugd.md`.
+
 | # | Dreiging | Maatregel | Stand |
 | --- | --- | --- | --- |
 | Z1 | Een inwoner ziet de raadplegingen van een ander: een andere inwoner, een andere gemeente, of als melder namens de zaak van de cliënt | De persoon alleen uit het BSN in het token (S1); de query alleen in de database van de eigen gemeente; bij een melding alleen als de persoon er `cliënt` is (WZ10 A). Integratietests met een andere inwoner, een melder namens en Heuvelstad (`raadplegingen.integratie.test.ts`) | [F] gedekt in de API; het scherm toont alleen wat de API geeft (`RaadplegingenScherm.tsx`) |

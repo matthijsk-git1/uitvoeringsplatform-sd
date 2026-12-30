@@ -295,6 +295,10 @@ const raadplegingSchema = z.object({
     'inkomensteamleider',
     'inkomensbesluitvormer',
     'uitkeringsadministrateur',
+    // Jeugdhulp (R-041 van jeugd).
+    'jeugdconsulent',
+    'jeugdteamleider',
+    'jeugdbesluitvormer',
     'automatisch',
     'beheer',
     'melder namens',
@@ -308,6 +312,9 @@ const raadplegingSchema = z.object({
   meldingsdatum: z.string().nullable(),
   /** Alleen bij bijzondere bijstand: de datum van de aanvraag. */
   bijstandsaanvraagdatum: z.string().optional(),
+  /** Alleen bij jeugdhulp: de datum van de aanvraag en de voornaam van het kind (V-J26). */
+  jeugdaanvraagdatum: z.string().optional(),
+  voornaam: z.string().optional(),
 });
 export const raadplegingenSchema = z.array(raadplegingSchema);
 export const eigenMeldingenSchema = z.array(eigenMeldingSchema);

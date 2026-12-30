@@ -288,6 +288,9 @@ for gemeente in $gemeenten; do
       # Zaken die klaar zijn, met een verleden, voor hoelang de stappen duurden (R-086); alleen in Vlietdorp, want Heuvelstad heeft geen teamleider bij Jeugd en Inkomen.
       docker compose -f infra/compose/docker-compose.yml --env-file .env exec -T postgres \
         psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_ADMIN_USER" -d gemeente_vlietdorp <infra/demo/afgeronde-zaken.sql
+      # Hoe vaak de schermen gebruikt zijn (R-087): het tellen aan, verzonnen aantallen, en genoeg consulenten om te tellen.
+      docker compose -f infra/compose/docker-compose.yml --env-file .env exec -T postgres \
+        psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_ADMIN_USER" -d gemeente_vlietdorp <infra/demo/schermgebruik.sql
       echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, met de wijk Noord; tara ook van het standaardteam, zonder automatisch verdelen, en fatima en daan als consulent; namen van tara, fatima en daan; Team Jeugd: joost teamleider, jasmijn en jelle als consulent; Team Inkomen: imke teamleider, ivo en ilona als consulent)"
       verwachting="$verwachting  vlietdorp    fatima     6 meldingen: DEMO-VD-001 tot en met 006
   vlietdorp    daan       2 meldingen: DEMO-VD-007 en 008
@@ -316,7 +319,7 @@ for gemeente in $gemeenten; do
   vlietdorp    kees       inwoner: in het portaal melden, en vanaf 1 januari 2027 bijzondere bijstand aanvragen (de landelijke bedragen
                           beginnen dan)
   vlietdorp    bram       beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer) en welk team een wijk heeft
-                          (/beheer/inrichting/wijken), geen werkvoorraad
+                          (/beheer/inrichting/wijken) en hoe vaak de schermen gebruikt worden (/beheer/inrichting/gebruik), geen werkvoorraad
   vlietdorp    gijs       goedkeurder (ADR-0052): keurt een voorstel van bram goed of wijst het af (/beheer/goedkeuren)
 " ;;
     heuvelstad)

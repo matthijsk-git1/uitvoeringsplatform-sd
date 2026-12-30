@@ -1,6 +1,6 @@
 # language: nl
 # Geschreven door Claude Code op 2026-12-26 (stap I5 van docs/ontwerp/plan-bijzondere-bijstand.md); de merge door Matthijs is de goedkeuring.
-# Bron: docs/context/inkomen/regels.md (R-061, R-063 en R-072), met per regel de openbare bron; ADR-0050.
+# Bron: docs/context/inkomen/regels.md (R-061, R-063, R-072 en, sinds 2026-12-30, R-085), met per regel de openbare bron; ADR-0050.
 #   Concept-cases: V-I14 en V-I25 in docs/context/inkomen/wacht-op-plan/. Een jurist heeft ze nog niet bevestigd.
 # De mensen: Kees is een gefingeerd persoon uit de testset van RvIG (B-030). Imke, Ivo en Daan zijn testgebruikers.
 # Het team van Inkomen en de vermogensgrens voor vandaag zijn een testgegeven, zoals in bijzondere-bijstand-aanvragen.feature.
@@ -36,3 +36,13 @@ Functionaliteit: Een aanvraag voor bijzondere bijstand behandelen
   Scenario: Een consulent van de Wmo ziet niets van de aanvraag bijzondere bijstand
     Als consulent "Daan" van de Wmo die aanvraag bijzondere bijstand probeert te openen
     Dan krijgt consulent "Daan" hetzelfde antwoord als bij een aanvraag bijzondere bijstand die niet bestaat
+
+  # R-085 [P]; ADR-0053. V-I37.
+  Scenario: De teamleider van Inkomen ziet dat een aanvraag op de inwoner wacht
+    Als "Ivo" de inwoner om het besluit van de Raad en een bewijs van inkomen vraagt
+    Dan ziet teamleider "Imke" die aanvraag bijzondere bijstand in de stap "Stukken aanleveren", zonder de naam van "Ivo"
+    En ziet teamleider "Imke" die aanvraag bijzondere bijstand niet in de stap "Besluit voorbereiden"
+
+  # R-085 [P]; ADR-0053.
+  Scenario: Een consulent van Inkomen ziet niet waar het werk van het team ligt
+    Dan krijgt "Ivo" niet te zien waar het werk van het team van Inkomen ligt

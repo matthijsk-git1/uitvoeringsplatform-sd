@@ -14,6 +14,7 @@ import {
 import { gebruikersnaam, gemeenteVan } from '../context.ts';
 import { gebruikerId } from './aanmelden.ts';
 import { alsTekst, type Antwoord, gelukt, metToken, type Verzoek } from './verzoek.ts';
+import { aanvraagInStap } from './waar-ligt-het-werk.ts';
 
 // API-driver van Jeugd (ADR-0016): alle paden, statuscodes en velden staan hier. Hoe een verzoek de API bereikt, krijgt de
 // driver mee: met een eigen token (hieronder), of door de BFF heen met de sessie van een ingelogde browser
@@ -43,10 +44,16 @@ const PDF = Buffer.from('%PDF-1.4 synthetisch document voor de specificaties').t
 
 export class WerkMetJeugdViaDeApi extends WerkMetJeugd {
   readonly #verzoek: Verzoek;
+  readonly #medewerker: string;
 
   constructor(medewerker: string, verzoek: Verzoek = metToken(medewerker)) {
     super();
     this.#verzoek = verzoek;
+    this.#medewerker = medewerker;
+  }
+
+  async inDeStap(aanvraag: string, stap: string): Promise<string | null> {
+    return aanvraagInStap(this.#verzoek, '/jeugd', this.#medewerker, aanvraag, stap);
   }
 
   async #doe<T>(methode: 'GET' | 'POST' | 'PUT', aanvraag: string, pad: string, body?: unknown): Promise<T> {

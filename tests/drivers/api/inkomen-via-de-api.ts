@@ -10,6 +10,7 @@ import {
 } from '../../dsl/poorten-inkomen.ts';
 import { medewerkerId } from '../database/testgegevens-via-de-database.ts';
 import { alsTekst, gelukt, metToken, type Verzoek } from './verzoek.ts';
+import { aanvraagInStap } from './waar-ligt-het-werk.ts';
 
 // API-driver van Inkomen (ADR-0016): alle paden, statuscodes en velden staan hier. Met een eigen token, of door de BFF heen met de sessie van een
 // ingelogde browser (`../browser/inkomen-via-de-browser.ts`).
@@ -161,10 +162,16 @@ const besluitpad = (aanvraag: string, deel = ''): string => `/inkomen/besluiten/
 
 export class BehandelBijstandViaDeApi extends BehandelBijstand {
   readonly #verzoek: Verzoek;
+  readonly #medewerker: string;
 
   constructor(medewerker: string, verzoek: Verzoek = metToken(medewerker)) {
     super();
     this.#verzoek = verzoek;
+    this.#medewerker = medewerker;
+  }
+
+  async inDeStap(aanvraag: string, stap: string): Promise<string | null> {
+    return aanvraagInStap(this.#verzoek, '/inkomen', this.#medewerker, aanvraag, stap);
   }
 
   async geefAan(aanvraag: string, consulent: string): Promise<void> {

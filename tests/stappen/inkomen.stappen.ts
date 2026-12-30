@@ -1,5 +1,5 @@
 import { Given, Then, When } from '@cucumber/cucumber';
-import { contain, Ensure, equals, includes, isFalse, isTrue, startsWith } from '@serenity-js/assertions';
+import { contain, Ensure, equals, includes, isFalse, isTrue, not, startsWith } from '@serenity-js/assertions';
 import { actorCalled } from '@serenity-js/core';
 import {
   AantalBesluitenVanDeRaad,
@@ -48,6 +48,7 @@ import {
   VraagOmStukken,
   ZetInHetTeamVanInkomen,
   ZonderHetOudeDossierUit,
+  DeBijstandsaanvraagInDeStap,
 } from '../dsl/inkomen.ts';
 import { IdVanMedewerker } from '../dsl/archief.ts';
 import { TESTBEHEER, TIMEOUT_PER_INLOG_MS } from './serenity.ts';
@@ -184,6 +185,29 @@ Then(
         equals(await actorCalled(consulent).answer(HetAntwoordAanEenMedewerker('een onbekende'))),
       ),
     ),
+);
+
+// Waar ligt het werk (R-085)
+
+Then(
+  'ziet teamleider {string} die aanvraag bijzondere bijstand in de stap {string}, zonder de naam van {string}',
+  (teamleider: string, stap: string, consulent: string) =>
+    actorCalled(teamleider).attemptsTo(
+      Ensure.that(DeBijstandsaanvraagInDeStap(stap), includes('"dagen":0')),
+      Ensure.that(DeBijstandsaanvraagInDeStap(stap), not(includes(consulent))),
+    ),
+);
+
+Then(
+  'ziet teamleider {string} die aanvraag bijzondere bijstand niet in de stap {string}',
+  (teamleider: string, stap: string) =>
+    actorCalled(teamleider).attemptsTo(Ensure.that(DeBijstandsaanvraagInDeStap(stap), equals(null))),
+);
+
+Then('krijgt {string} niet te zien waar het werk van het team van Inkomen ligt', (consulent: string) =>
+  actorCalled(consulent).attemptsTo(
+    Ensure.that(DeBijstandsaanvraagInDeStap('Besluit voorbereiden'), equals('geweigerd')),
+  ),
 );
 
 // bijzondere-bijstand-besluiten.feature

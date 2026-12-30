@@ -306,6 +306,12 @@ export const HerverdeelDeAanvraagJeugdhulp = (van: string, naar: string) =>
     consulent = naar;
   });
 
+/** Wat de teamleider bij de aanvraag ziet als hij deze stap opent (R-084); null als ze er niet in ligt. */
+export const DeAanvraagJeugdhulpInDeStap = (stap: string) =>
+  Question.about(`de aanvraag jeugdhulp in de stap ${stap}`, (actor) =>
+    WerkMetJeugd.as(actor).inDeStap(nummerVanDeAanvraag(), stap),
+  );
+
 // Vragen over de aanvraag
 
 export const DagVanOntvangstIsVandaag = () =>

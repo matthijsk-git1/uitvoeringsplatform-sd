@@ -127,6 +127,12 @@ export const PakBijstandsaanvraagOp = () =>
     BehandelBijstand.as(actor).pakOp(deAanvraag().aanvraag),
   );
 
+/** Wat de teamleider bij de aanvraag ziet als hij deze stap opent (R-085); null als ze er niet in ligt. */
+export const DeBijstandsaanvraagInDeStap = (stap: string) =>
+  Question.about(`de aanvraag bijzondere bijstand in de stap ${stap}`, (actor) =>
+    BehandelBijstand.as(actor).inDeStap(deAanvraag().aanvraag, stap),
+  );
+
 /** Twee weken; hoogstens acht mag (R-063). */
 const laatsteDag = (): string => {
   const dag = new Date(`${vandaag()}T00:00:00Z`);

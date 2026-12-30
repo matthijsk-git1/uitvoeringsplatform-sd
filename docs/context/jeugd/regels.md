@@ -689,11 +689,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     de dagen en de termijn. **Nooit bij wie de zaak ligt, en geen naam van een kind of ouder.** Geen cijfer per medewerker, geen filter op consulent en geen export.
   - Zonder die rol: 403. Een team waarvan je geen teamleider bent, ook in een andere gemeente: 404, met een auditregel `stappen raadplegen geweigerd` op dat team.
   - De aantallen geven één auditregel `stappen raadplegen` per team, een geopende stap één auditregel `raadplegen` per getoonde aanvraag.
+  - Hoelang de stappen duurden in de laatste drie maanden, telt zoals bij de Wmo (R-086 van wmo-melding; GC-300). Een aanvraag is klaar als het besluit bekend is (R-043). Geen stap
+    wacht hier op de inwoner, dus er is geen splitsing tussen gemeente en inwoner.
 - Gevolgen om te kennen:
   - De dagen zeggen niet of er iemand aan de zaak werkt.
   - Of de nieuwe consulent de aanvraag al oppakte, verandert de stap niet. De kolom "Wacht op" in de teamwerkvoorraad kan dan iets anders zeggen.
   - Vervalt een aangeboden besluit, dan is niet bekend op welke dag. De teller loopt dan vanaf het aanbieden.
 - Open vragen: die van R-083 gelden ook hier. [Q] Voor de privacyfunctionaris: vallen deze tellingen onder `jeugd werk verdelen`?
-- Golden cases: GC-296 en GC-297. De specificatie: `tests/specificaties/jeugdhulp-aanvragen.feature`.
-- Code: `apps/api/src/jeugd/domain/stap.ts`, `application/jeugdstappen-bekijken.ts` en, gedeeld met de Wmo en Inkomen, `apps/api/src/doorlooptijd/`;
+- Golden cases: GC-296, GC-297 en GC-300. De specificatie: `tests/specificaties/jeugdhulp-aanvragen.feature`.
+- Code: `apps/api/src/jeugd/domain/stap.ts` en `verloop.ts`, `application/jeugdstappen-bekijken.ts` en, gedeeld met de Wmo en Inkomen, `apps/api/src/doorlooptijd/`;
   `apps/werkplek/src/StappenScherm.tsx` (`/jeugd/team/waar-ligt-het-werk`) en `ZakenInStapScherm.tsx`.

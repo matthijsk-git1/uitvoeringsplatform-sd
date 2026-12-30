@@ -285,6 +285,9 @@ for gemeente in $gemeenten; do
         "$(demomelding DEMO-VD-007 10 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-008 38 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-009 5 '' nieuw demo-noord)"
+      # Zaken die klaar zijn, met een verleden, voor hoelang de stappen duurden (R-086); alleen in Vlietdorp, want Heuvelstad heeft geen teamleider bij Jeugd en Inkomen.
+      docker compose -f infra/compose/docker-compose.yml --env-file .env exec -T postgres \
+        psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_ADMIN_USER" -d gemeente_vlietdorp <infra/demo/afgeronde-zaken.sql
       echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, met de wijk Noord; tara ook van het standaardteam, zonder automatisch verdelen, en fatima en daan als consulent; namen van tara, fatima en daan; Team Jeugd: joost teamleider, jasmijn en jelle als consulent; Team Inkomen: imke teamleider, ivo en ilona als consulent)"
       verwachting="$verwachting  vlietdorp    fatima     6 meldingen: DEMO-VD-001 tot en met 006
   vlietdorp    daan       2 meldingen: DEMO-VD-007 en 008

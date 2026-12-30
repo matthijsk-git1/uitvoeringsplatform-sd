@@ -337,6 +337,70 @@ describe('na het vaststellen (GC-294)', () => {
   });
 });
 
+describe('wat klaar is, voor de terugblik (R-086)', () => {
+  it('leest het verloop van elk besluit dat bekend is, en wanneer de aanbieder goedkeurde', async () => {
+    const melding = await maakMelding('M-4');
+    await wijsToe(melding, 'C-15', '2027-02-03T09:00:00Z');
+    await wijsToe(melding, null, '2027-02-10T09:00:00Z');
+    // 23.30 uur UTC is in Nederland al de volgende dag.
+    await wijsToe(melding, 'C-15', '2027-02-14T23:30:00Z');
+    await verstrek(melding, 1, '2027-03-01T09:00:00Z');
+    const aanvraag = await vraagAan(melding);
+    await biedAan(aanvraag, 1, '2027-03-15T09:00:00Z', 1);
+    await toets(aanvraag, 1, 'teruggestuurd', '2027-03-17T09:00:00Z');
+    await biedAan(aanvraag, 2, '2027-03-18T09:00:00Z', 1);
+    await toets(aanvraag, 2, 'goedgekeurd', '2027-03-20T09:00:00Z');
+    await stelVast(aanvraag, 2, 'post');
+
+    const opslag = new StappenOpslag(databases, new MeldingOpslag(databases));
+    const sinds = async (vanaf: string) => {
+      const { besluiten, antwoorden } = await opslag.afgerond(vlietdorp, [id('noord')], kalenderdatum(vanaf));
+      const opDag = [...besluiten].sort((a, b) => a.bekendOp.localeCompare(b.bekendOp));
+      return { besluiten: opDag.map((b) => [b.bekendOp, b.wissels.length]), antwoorden };
+    };
+    // Vastgesteld is nog niet bekend: de brief moet nog weg. M-3 ging digitaal, M-2 per post.
+    const antwoorden = [{ team: id('noord'), bekendOp: '2027-03-22', goedgekeurdOp: '2027-03-30' }];
+    expect(await sinds('2027-01-01')).toEqual({
+      besluiten: [
+        ['2027-03-22', 1],
+        ['2027-03-23', 1],
+      ],
+      antwoorden,
+    });
+    await vd
+      .insertInto('beschikking_verzending')
+      .values({ aanvraag, verzonden_op: '2027-03-24', actor: 'C-15', tijdstip: '2027-03-25T09:00:00Z' })
+      .execute();
+    expect(await sinds('2027-03-24')).toEqual({ besluiten: [['2027-03-24', 3]], antwoorden });
+
+    const { besluiten } = await opslag.afgerond(vlietdorp, [id('noord')], kalenderdatum('2027-03-24'));
+    expect(besluiten).toEqual([
+      {
+        team: id('noord'),
+        ontvangenOp: '2027-02-01',
+        wissels: [
+          { op: '2027-02-03', metConsulent: true },
+          { op: '2027-02-10', metConsulent: false },
+          { op: '2027-02-15', metConsulent: true },
+        ],
+        verslagen: ['2027-03-01'],
+        aanvraagOp: '2027-03-10',
+        aanbiedingen: [
+          { op: '2027-03-15', toetsen: true, toets: { op: '2027-03-17', goedgekeurd: false } },
+          { op: '2027-03-18', toetsen: true, toets: { op: '2027-03-20', goedgekeurd: true } },
+        ],
+        vastgesteldOp: '2027-03-22',
+        bekendOp: '2027-03-24',
+      },
+    ]);
+    expect(await opslag.afgerond(vlietdorp, [id('zuid')], kalenderdatum('2027-01-01'))).toEqual({
+      besluiten: [],
+      antwoorden: [],
+    });
+    expect((await opslag.afgerond(heuvelstad, [id('noord')], kalenderdatum('2027-01-01'))).besluiten).toEqual([]);
+  });
+});
+
 describe('de grens van team en gemeente, en de audit', () => {
   it('telt per eigen team, met één auditregel op het team in de eigen gemeente', async () => {
     await vd

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STAPPEN_VELDEN } from '../../doorlooptijd/application/stappen.js';
 import { parseGemeente } from '../../gemeente/gemeente.js';
+import type { AfgerondeAanvragen } from './jeugdwerkopslag.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { GeheugenJeugdwerk, jeugdaanvraag } from './geheugen-jeugdwerk.testhulp.js';
 import { GeenJeugdrol, JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './jeugdmedewerker.js';
@@ -49,12 +50,30 @@ beforeEach(() => {
 const audit = () => opslag.audit.map(({ regel: r }) => [r.actor, r.handeling, r.objecttype, r.objectId, r.doel]);
 const DOEL = 'jeugd werk verdelen';
 
+const d = kalenderdatum;
+/** Vijf aanvragen van 1 februari met een digitaal besluit op 15 februari, en een antwoord op 21 februari. */
+const VIJF_KLAAR: AfgerondeAanvragen = {
+  besluiten: Array.from({ length: 5 }, () => ({
+    team: 'jeugd',
+    ontvangenOp: d('2027-02-01'),
+    wissels: [{ op: d('2027-02-02'), metConsulent: true }],
+    aanbiedingen: [{ op: d('2027-02-11'), teruggestuurdOp: null }],
+    vastgesteldOp: d('2027-02-15'),
+    bekendOp: d('2027-02-15'),
+  })),
+  antwoorden: Array.from({ length: 5 }, () => ({
+    team: 'jeugd',
+    bekendOp: d('2027-02-15'),
+    goedgekeurdOp: d('2027-02-21'),
+  })),
+};
+
 describe('waar ligt het werk bij Jeugd (R-084)', () => {
   it('per eigen team en per stap het aantal en de langst wachtende, met één auditregel per team', async () => {
     const { peildatum, teams } = await stappen.overzicht(JOOST);
     expect(peildatum).toBe('2027-03-01');
     expect(teams.map((t) => t.naam)).toEqual(['Jeugd', 'Jeugd West']);
-    expect(teams[0]?.stappen).toEqual([
+    expect(teams[0]?.stappen).toMatchObject([
       { stap: 'toewijzen', wachtOp: 'teamleider', aantal: 1, langstWachtend: 28 },
       { stap: 'taak', wachtOp: 'consulent', aantal: 0, langstWachtend: null },
       { stap: 'voorbereiden', wachtOp: 'consulent', aantal: 2, langstWachtend: 19 },
@@ -98,10 +117,33 @@ describe('waar ligt het werk bij Jeugd (R-084)', () => {
     expect((await stappen.zaken(JOOST, 'jeugd', 'toewijzen')).zaken.map((z) => z.dagen)).toEqual([28, 2]);
   });
 
+  it('hoelang het duurde bij vijf aanvragen van het team die klaar zijn, en van het antwoord van de aanbieder', async () => {
+    opslag.afgerond = VIJF_KLAAR;
+    const [jeugd, west] = (await stappen.overzicht(JOOST)).teams;
+    expect(jeugd?.terugblik).toEqual({
+      geheel: { aantal: 5, meestal: 14, negenVanTien: 14 },
+      gemeente: { aantal: 5, meestal: 14, negenVanTien: 14 },
+      inwoner: { aantal: 5, meestal: 0, negenVanTien: 0 },
+    });
+    expect(jeugd?.stappen.map((s) => [s.stap, s.duurde?.meestal])).toEqual([
+      ['toewijzen', 1],
+      ['taak', undefined],
+      ['voorbereiden', 9],
+      ['vaststellen', 4],
+      ['versturen', undefined],
+      ['antwoord', 6],
+    ]);
+    expect(west?.terugblik.geheel).toBeNull();
+  });
+
   it('geeft alleen de vaste velden: geen medewerker, kind, ouder of voorziening', async () => {
+    opslag.afgerond = VIJF_KLAAR;
     const overzicht = await stappen.overzicht(JOOST);
     const lijst = await stappen.zaken(JOOST, 'jeugd', 'voorbereiden');
     expect(Object.keys(overzicht)).toEqual([...STAPPEN_VELDEN.overzicht]);
+    const [team] = overzicht.teams;
+    expect(Object.keys(team?.terugblik ?? {})).toEqual([...STAPPEN_VELDEN.terugblik]);
+    expect(Object.keys(team?.terugblik.geheel ?? {})).toEqual([...STAPPEN_VELDEN.duur]);
     for (const team of overzicht.teams) {
       expect(Object.keys(team)).toEqual([...STAPPEN_VELDEN.team]);
       for (const stap of team.stappen) expect(Object.keys(stap)).toEqual([...STAPPEN_VELDEN.stap]);

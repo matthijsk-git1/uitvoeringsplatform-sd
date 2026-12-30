@@ -35,7 +35,7 @@ export const scherm: Scherm = {
       beschrijving: 'Eén team: per stap wie aan zet is, hoeveel zaken er liggen en hoelang de langst wachtende',
       adres,
       bff: { [STAPPEN]: ok(stappenVanEenTeam) },
-      klaar: (pagina) => pagina.getByRole('table', { name: 'Team Noord' }),
+      klaar: (pagina) => pagina.getByRole('table', { name: 'Team Noord', exact: true }),
     },
     {
       naam: 'twee-teams',
@@ -43,7 +43,7 @@ export const scherm: Scherm = {
       wie: consulentEnTeamleider,
       adres,
       bff: { [STAPPEN]: ok(stappenVanTweeTeams) },
-      klaar: (pagina) => pagina.getByRole('table', { name: 'Team Zuid' }),
+      klaar: (pagina) => pagina.getByRole('table', { name: 'Team Zuid', exact: true }),
     },
     {
       naam: 'zonder-team',

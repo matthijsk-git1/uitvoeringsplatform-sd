@@ -715,6 +715,7 @@ describe('elke route met elke rol (V-J21, V-J23)', () => {
 // Waar ligt het werk (R-084, ADR-0053): dezelfde opzet als stappen.controller.test.ts van de Wmo.
 describe('waar het werk ligt, over HTTP', () => {
   const OVERZICHT = '/teams/stappen';
+  const EEN_DAG = { peildatum: '2027-02-22', terugblikVanaf: '2026-11-23' };
   const TOEWIJZEN = '/teams/jeugd/stappen/toewijzen';
   const dag = { zaaknummer: expect.any(String) as string, dagen: expect.any(Number) as number };
 
@@ -736,7 +737,7 @@ describe('waar het werk ligt, over HTTP', () => {
 
   it('dezelfde gebruiker in een andere gemeente ziet geen team van deze gemeente', async () => {
     const { status, body } = await vraag('GET', OVERZICHT, await token('u-joost', ['jeugdteamleider'], 'heuvelstad'));
-    expect([status, body]).toEqual([200, { peildatum: expect.any(String) as string, teams: [] }]);
+    expect([status, body]).toEqual([200, { ...EEN_DAG, teams: [] }]);
     expect(opslag.audit).toEqual([]);
   });
 

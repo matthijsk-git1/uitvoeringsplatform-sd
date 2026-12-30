@@ -4,7 +4,7 @@ import { haal } from '../sessie';
 import { json } from './basis';
 import { WACHT_OP, werkvoorraadregelSchema } from './werkvoorraad';
 
-// Waar ligt het werk (R-083 van wmo-melding, R-084 van jeugd, R-085 van inkomen; ADR-0053), in elk domein in dezelfde vorm: per team en per stap hoeveel zaken er liggen, en de zaken in één stap. Er staat nooit een medewerker bij.
+// Waar ligt het werk (R-083 en R-086 van wmo-melding, R-084 van jeugd, R-085 van inkomen; ADR-0053), in elk domein in dezelfde vorm: per team en per stap hoeveel zaken er liggen en hoelang de stap duurde, en de zaken in één stap. Er staat nooit een medewerker bij.
 
 /** Per domein de routes en de stappen, op volgorde van het werk: `domain/stap.ts` van wmo-melding, jeugd en inkomen in apps/api/src. */
 const DOMEINEN = {
@@ -39,9 +39,17 @@ export type Stap = (typeof DOMEINEN)[Stapdomein]['stappen'][number];
 
 const stapSchema = z.enum([...DOMEINEN.Wmo.stappen, 'stukken', 'betalen']);
 
+/** Bij minder dan vijf zaken null (R-086 van wmo-melding). In dagen. */
+const duurSchema = z
+  .strictObject({ aantal: z.number().int(), meestal: z.number().int(), negenVanTien: z.number().int() })
+  .nullable();
+export type Duur = z.infer<typeof duurSchema>;
+
 // `strictObject`: komt er in de API een veld bij, zoals een naam, dan weigert het scherm het antwoord.
 export const stappenSchema = z.strictObject({
   peildatum: z.string(),
+  /** De terugblik telt wat klaar kwam vanaf deze dag. */
+  terugblikVanaf: z.string(),
   teams: z.array(
     z.strictObject({
       id: z.string(),
@@ -53,8 +61,15 @@ export const stappenSchema = z.strictObject({
           aantal: z.number().int(),
           /** In dagen; null als er niets ligt. */
           langstWachtend: z.number().int().nullable(),
+          duurde: duurSchema,
         }),
       ),
+      /** Zaken waarvan het besluit in de laatste drie maanden bekend werd, van de ontvangst tot die dag. */
+      terugblik: z.strictObject({
+        geheel: duurSchema,
+        gemeente: duurSchema,
+        inwoner: duurSchema,
+      }),
     }),
   ),
 });

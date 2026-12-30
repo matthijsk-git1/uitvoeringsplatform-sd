@@ -174,6 +174,11 @@ begin=$SECONDS
 in_gemeente groot "$(inrichting_sql volume)$(wmozaak_sql volume)$(jeugdzaak_sql volume volume-ab)" >/dev/null
 in_gemeente groot "$(vermenigvuldig_sql volume "$afgerond")" >/dev/null
 in_gemeente groot "$(audit_sql volume "$afgerond")" >/dev/null
+# De zaken uit 2025 werden de laatste drie maanden bekend: die leest de terugblik (R-086), en het is meer dan een gewoon kwartaal.
+for tabel in beschikking_verzending jeugdbesluit_verzending; do
+  in_gemeente groot "update $tabel set verzonden_op = current_date - 45, tijdstip = now()
+    where verzonden_op between '2025-01-01' and '2025-12-31'" >/dev/null
+done
 in_gemeente groot "analyze" >/dev/null
 rijen=$(in_gemeente groot "select sum(n_live_tup) from pg_stat_user_tables")
 echo "   $afgerond afgeronde zaken per domein, $rijen rijen, $(in_gemeente groot "select pg_size_pretty(pg_database_size(current_database()))"), gemaakt in $((SECONDS - begin)) s"
@@ -236,9 +241,11 @@ per_consulent=$((open / consulenten))
 lijst "teamwerkvoorraad van de Wmo" leider teamleider /teamwerkvoorraad '.meldingen | length' "$open" "$open"
 # De aantallen per stap raadplegen het team en geen zaak (R-083); de momenten achter elke stap komen uit zeven tabellen.
 lijst "waar ligt het werk" leider teamleider /teamwerkvoorraad/stappen '[.teams[].stappen[].aantal] | add' "$open" 0
+geval "waar ligt het werk: de zaken die klaar kwamen" "$(jq '.teams[0].terugblik.geheel.aantal' "$map/antwoord")" "$((afgerond / 16))"
 lijst "werkvoorraad van een consulent" c1 consulent /werkvoorraad '.meldingen | length' "$per_consulent" "$per_consulent"
 lijst "teams van Jeugd" leider jeugdteamleider /jeugd/teams 'map(.aanvragen | length) | add' "$open" "$((open + 1))"
 lijst "waar ligt het werk bij Jeugd" leider jeugdteamleider /jeugd/teams/stappen '[.teams[].stappen[].aantal] | add' "$open" 0
+geval "waar ligt het werk bij Jeugd: de aanvragen die klaar kwamen" "$(jq '.teams[0].terugblik.geheel.aantal' "$map/antwoord")" "$((afgerond / 16))"
 lijst "werkvoorraad van een jeugdconsulent" c1 jeugdconsulent /jeugd/werkvoorraad 'length' "$per_consulent" "$per_consulent"
 # Er wacht niets op een besluit en er is geen open taak: deze lijsten zijn leeg, ook met alle afgeronde zaken erbij.
 lijst "taken van een consulent" c1 consulent /taken '.taken | length' 0 0

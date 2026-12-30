@@ -22,6 +22,7 @@ import type { HuidigeToewijzing } from '../domain/toewijzen.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { NieuwInkomensbericht } from './inkomensbericht.js';
 import type { Aanvullingenlezer, Inkomensaanvraag, Inkomensdocument, Vastlegging } from './inkomensopslag.js';
+import type { AfgerondeAanvraag } from '../domain/verloop.js';
 
 // Poort naar de tabellen van Inkomen voor de medewerkers (R-072; ADR-0050). Los van die van de inwoner: wat de portaalroutes gebruiken, kan geen
 // werkvoorraad lezen. Alleen lezen en toevoegen.
@@ -47,6 +48,16 @@ export interface Stapmomenten {
   readonly nietBetaald: string | null;
   /** Wanneer er een vervangende opdracht kwam. */
   readonly vervangendeOpdracht: string | null;
+}
+
+/** Wat er klaar is sinds een dag: besluiten die bekend werden, en betalingen die zijn uitgevoerd (R-085). */
+export interface AfgerondeAanvragen {
+  readonly besluiten: readonly (AfgerondeAanvraag & { readonly team: string })[];
+  readonly betalingen: readonly {
+    readonly team: string;
+    readonly bekendOp: Kalenderdatum;
+    readonly uitgevoerdOp: Kalenderdatum;
+  }[];
 }
 
 export interface NieuweToewijzing {
@@ -294,6 +305,8 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag, V
   ooitAangeboden(aanvragen: readonly string[]): Promise<ReadonlySet<string>>;
   /** De momenten van deze aanvragen (R-085); in één keer voor een hele lijst. Elke aanvraag die bestaat, staat erin. */
   stapmomenten(aanvragen: readonly string[]): Promise<ReadonlyMap<string, Stapmomenten>>;
+  /** Voor de terugblik (R-085): zonder nummer, want die wijst nooit een aanvraag aan. */
+  afgerondeAanvragen(teams: readonly string[], vanaf: Kalenderdatum): Promise<AfgerondeAanvragen>;
   /** Het laatste feit waar het eerste besluit op rust, of undefined als er nog geen besluit is. Alles daarna is van na het besluit (R-070). */
   feitBijBesluit(aanvraag: string): Promise<number | undefined>;
   /** Per feit wat de consulent ermee deed (R-070). */

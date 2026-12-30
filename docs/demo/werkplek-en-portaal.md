@@ -399,6 +399,18 @@ Doe dit na het verhaal hierboven: `pnpm lokaal` zet een keuze van de beheerder n
 5. Marieke woont in Oost. Log in het portaal in als `marieke` en doe een melding: Tara ziet haar bij Team Noord, met de reden in het formulier onder **Toewijzen**.
 6. Log in als `lotte` (Heuvelstad): daar is nog geen tabel ingelezen, en het scherm zegt wat er dan nodig is.
 
+### Waar ligt het werk (werkplek)
+
+`pnpm lokaal` zet in Vlietdorp ook zaken klaar die al een besluit hebben (`DEMOKLAAR-*`): acht bij Team Noord, zes bij Team Jeugd en zes bij Team Inkomen. Ze staan op
+niemands lijst, want het gaat hier om hoelang ze duurden. Een nieuwe start binnen dertig dagen zet er niets bij; daarna komt er een verse reeks naast.
+
+1. Log in als `tara`, en kies in de teamwerkvoorraad het tabblad **Waar ligt het werk**. Per stap staat er hoeveel zaken er nu liggen en hoelang de langst wachtende (R-083).
+2. Bovenaan staat hoelang een zaak van Team Noord duurde, van ontvangst tot bekendmaken, met daaronder de tijd bij de gemeente en bij de inwoner. De kolom **Duurde meestal** zegt
+   hetzelfde per stap (R-086).
+3. Bij **Versturen per post** staat "te weinig zaken": maar drie besluiten gingen per post, en onder de vijf staat er geen getal. Bij het Standaardteam staat dat overal.
+4. Kies **Onderzoek**. Daar staan de zaken, de langst wachtende bovenaan, zonder de naam van de consulent.
+5. Log in als `joost` of `imke` voor hetzelfde tabblad bij Jeugd en bij bijzondere bijstand. Bij Imke staat bij **Betalen** "te weinig zaken": de demozaken zijn afwijzingen.
+
 ### Werk overdragen (werkplek)
 
 Doe dit na het verhaal hierboven: het verplaatst meldingen.

@@ -10,6 +10,8 @@ export const UITGEVOERD: readonly string[] = [
   'Een consulent van een andere gemeente ziet niets',
   // waar-ligt-het-werk.feature (R-083, ADR-0053)
   'Een teamleider ziet per stap hoeveel zaken er liggen en hoelang de langst wachtende',
+  'Een teamleider ziet hoelang een stap duurde bij de zaken die klaar zijn',
+  'Bij minder dan vijf zaken staat er niet hoelang een stap duurde',
   'In een stap staat de langst wachtende zaak bovenaan, zonder de naam van de consulent',
   'Wie aantallen bekijkt, raadpleegt het team en geen zaak',
   'Wie een stap opent, raadpleegt elke zaak die erin ligt',
@@ -574,7 +576,7 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een andere aanbieder laat de goedkeuring vervallen': ANDERE_AANBIEDER_IN_DE_COMPONENTTEST,
   'Bij de beschikking krijgt de inwoner een e-mail zonder de voorziening of de uitkomst':
     KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,
-  // waar-ligt-het-werk.feature. De andere vier lopen ook via de browser.
+  // waar-ligt-het-werk.feature. De andere zes lopen ook via de browser.
   'Wie aantallen bekijkt, raadpleegt het team en geen zaak': NA_HET_STARTSCHERM_AL_GERAADPLEEGD,
   'Wie een stap opent, raadpleegt elke zaak die erin ligt': NA_HET_STARTSCHERM_AL_GERAADPLEEGD,
   'Een consulent ziet niet waar het werk van het team ligt': WAAR_LIGT_HET_WERK_NIET_AANGEBODEN,

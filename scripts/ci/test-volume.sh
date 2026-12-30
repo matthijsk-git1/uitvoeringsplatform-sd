@@ -238,6 +238,7 @@ lijst "teamwerkvoorraad van de Wmo" leider teamleider /teamwerkvoorraad '.meldin
 lijst "waar ligt het werk" leider teamleider /teamwerkvoorraad/stappen '[.teams[].stappen[].aantal] | add' "$open" 0
 lijst "werkvoorraad van een consulent" c1 consulent /werkvoorraad '.meldingen | length' "$per_consulent" "$per_consulent"
 lijst "teams van Jeugd" leider jeugdteamleider /jeugd/teams 'map(.aanvragen | length) | add' "$open" "$((open + 1))"
+lijst "waar ligt het werk bij Jeugd" leider jeugdteamleider /jeugd/teams/stappen '[.teams[].stappen[].aantal] | add' "$open" 0
 lijst "werkvoorraad van een jeugdconsulent" c1 jeugdconsulent /jeugd/werkvoorraad 'length' "$per_consulent" "$per_consulent"
 # Er wacht niets op een besluit en er is geen open taak: deze lijsten zijn leeg, ook met alle afgeronde zaken erbij.
 lijst "taken van een consulent" c1 consulent /taken '.taken | length' 0 0

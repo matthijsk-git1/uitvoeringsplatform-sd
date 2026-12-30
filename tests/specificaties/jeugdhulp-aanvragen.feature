@@ -22,6 +22,7 @@
 # - Dat het portaal naar de gemeente verwijst en dat de start van de hulp niet bekend is, staat alleen op het scherm; de
 #   componenttests toetsen het. Bij het sluiten staat hier wel tot wanneer bezwaar kan.
 # Aangevuld op 2026-12-24 met twee scenario's over de toewijzing (AUD-027 en AUD-028; GC-229 en GC-230).
+# Aangevuld op 2026-12-30 met twee scenario's over waar het werk ligt (R-084; ADR-0053).
 
 Functionaliteit: Jeugdhulp aanvragen voor een kind
   Een ouder met gezag vraagt jeugdhulp aan voor een kind. De gemeente beoordeelt en besluit, en de aanbieder krijgt de
@@ -266,6 +267,19 @@ Functionaliteit: Jeugdhulp aanvragen voor een kind
     Als teamleider "Joost" de aanvraag jeugdhulp van "Jasmijn" aan "Jelle" geeft
     Dan kan "Jasmijn" haar beoordeling niet meer opslaan
     En heeft "Jelle" bij de aanvraag jeugdhulp een taak "andere ouder"
+
+  # --- Waar ligt het werk (R-084) ----------------------------------------------------------
+
+  # R-084 [P]; ADR-0053. GC-296.
+  Scenario: De teamleider van Jeugd ziet in welke stap een aanvraag jeugdhulp ligt
+    Gegeven "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    Dan ziet teamleider "Joost" de aanvraag jeugdhulp in de stap "Vaststellen", zonder de naam van "Jasmijn"
+    En ziet teamleider "Joost" de aanvraag jeugdhulp niet in de stap "Besluit voorbereiden"
+
+  # R-084 [P]; ADR-0053.
+  Scenario: Een jeugdconsulent ziet niet waar het werk van het Jeugdteam ligt
+    Als "Karolien" jeugdhulp aanvraagt voor "Kyona"
+    Dan krijgt "Jasmijn" niet te zien waar het werk van het Jeugdteam ligt
 
   # Niet opgenomen, met de reden:
   # - V-J2 (beslisdatum op een feestdag) en V-J8 (twaalf jaar bij het aanvragen): vaste datums; de API leest de echte klok

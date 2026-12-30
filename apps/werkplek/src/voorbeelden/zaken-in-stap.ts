@@ -1,6 +1,7 @@
 import { zakenInStapSchema, type ZakenInStap } from '../bff/stappen';
 
-// Voorbeelden van de zaken in één stap (`GET /api/teams/:team/stappen/:stap`, R-083). Alleen synthetisch, met vaste datums. Elke andere export
+// Voorbeelden van de zaken in één stap (`GET /api/teams/:team/stappen/:stap`, R-083; bij Jeugd en bijzondere bijstand onder
+// `/api/jeugd` en `/api/inkomen`). Alleen synthetisch, met vaste datums. Elke andere export
 // dan `schema` is een voorbeeld.
 
 export const schema = zakenInStapSchema;
@@ -68,3 +69,45 @@ export const veelBijDeInwoner: ZakenInStap = {
 
 /** Sinds de teamleider de aantallen zag, is de laatste zaak verder gegaan. */
 export const niemandWacht: ZakenInStap = { peildatum, team, stap: 'toetsen', zaken: [] };
+
+/** Jeugd: twee aanvragen waarvan het besluit wordt voorbereid; van de tweede is de einddatum niet te berekenen (R-038 van jeugd). */
+export const bijJeugdInVoorbereiding: ZakenInStap = {
+  peildatum: '2027-03-16',
+  team: { id: 'jeugd', naam: 'Team Jeugd' },
+  stap: 'voorbereiden',
+  zaken: [
+    {
+      zaaknummer: '2027-000042',
+      dagen: 26,
+      termijn: 'beslistermijn',
+      einddatum: '2027-03-30',
+      termijnstatus: 'let op',
+      resterendeDagen: 14,
+    },
+    {
+      zaaknummer: '2027-000043',
+      dagen: 4,
+      termijn: 'beslistermijn',
+      einddatum: null,
+      termijnstatus: null,
+      resterendeDagen: null,
+    },
+  ],
+};
+
+/** Bijzondere bijstand: de inwoner levert stukken aan, dus de termijn staat stil (R-063 van inkomen). */
+export const wachtOpStukken: ZakenInStap = {
+  peildatum: '2027-02-22',
+  team: { id: 'inkomen', naam: 'Team Inkomen' },
+  stap: 'stukken',
+  zaken: [
+    {
+      zaaknummer: '2027-000012',
+      dagen: 17,
+      termijn: 'beslistermijn',
+      einddatum: null,
+      termijnstatus: null,
+      resterendeDagen: null,
+    },
+  ],
+};

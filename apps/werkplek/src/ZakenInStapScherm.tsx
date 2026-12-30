@@ -4,17 +4,18 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { useEffect, useState } from 'react';
 import { metPeildatum } from './adres';
-import { haalZakenInStap, type ZakenInStap } from './bff/stappen';
+import { haalZakenInStap, type Stapdomein, type ZakenInStap } from './bff/stappen';
 import { useFocusNa } from './focus-na';
 import { paginaVan } from './lijst';
 import { Bladeren, LIJST_ID, Lijstkaart } from './Lijstdelen';
 import { datum } from './opmaak';
 import { Schermkop } from './Schermkop';
 import { inDagen, STAPNAAM } from './StappenScherm';
+import { stappenpad } from './Teamtabs';
 import { TermijnBadge } from './Termijn';
 import './werkvoorraad.css';
 
-// De zaken in één stap van één team (`/team/waar-ligt-het-werk/:team/:stap`, R-083, ADR-0053), de langst wachtende bovenaan. Alleen het
+// De zaken in één stap van één team (ADR-0053), de langst wachtende bovenaan: `:team/:stap` onder het adres van `./StappenScherm.tsx`. Alleen het
 // zaaknummer, de dagen en de termijn: wie de zaak heeft, staat er met opzet niet bij. Een auditregel per zaak.
 
 const KOLOMMEN = [
@@ -24,14 +25,30 @@ const KOLOMMEN = [
   { kop: 'Uiterlijk' },
 ] as const;
 
+type Zaak = ZakenInStap['zaken'][number];
+
+/** Zolang de inwoner stukken aanlevert, staat de termijn stil en is de laatste dag nog niet bekend (R-063 van inkomen; `./Aanvraagtermijn.tsx`). */
+const zonderDatum = ({ termijn }: Zaak, staatStil: boolean): string =>
+  staatStil ? 'nog niet bekend' : termijn === null ? 'Geen termijn' : 'onbekend';
+
+function Termijncel({ zaak, staatStil }: { zaak: Zaak; staatStil: boolean }) {
+  const { termijn, termijnstatus, resterendeDagen } = zaak;
+  if (staatStil) return 'staat stil, wacht op stukken';
+  if (termijn === null) return 'Geen termijn';
+  if (termijnstatus === null) return 'onbekend';
+  return <TermijnBadge melding={{ termijn, termijnstatus, resterendeDagen }} />;
+}
+
 export function ZakenInStapScherm({
+  domein,
   team,
   stap,
   peildatum,
 }: {
+  domein: Stapdomein;
   team: string;
   stap: string;
-  peildatum: string | undefined;
+  peildatum?: string | undefined;
 }) {
   const [stand, zetStand] = useState<ZakenInStap | 'fout' | 'niet gevonden'>();
   const [gevraagd, blader] = useState(0);
@@ -39,7 +56,7 @@ export function ZakenInStapScherm({
 
   useEffect(() => {
     let actief = true;
-    void haalZakenInStap(team, stap, peildatum)
+    void haalZakenInStap(domein, team, stap, peildatum)
       .then((gevonden) => gevonden ?? ('niet gevonden' as const))
       .catch(() => 'fout' as const)
       .then((uitkomst) => {
@@ -48,7 +65,7 @@ export function ZakenInStapScherm({
     return () => {
       actief = false;
     };
-  }, [team, stap, peildatum]);
+  }, [domein, team, stap, peildatum]);
 
   const lijst = typeof stand === 'object' ? stand : undefined;
   const titel = lijst ? `${STAPNAAM[lijst.stap]}, ${lijst.team.naam}` : 'Zaken in een stap';
@@ -56,7 +73,7 @@ export function ZakenInStapScherm({
   return (
     <div className="werkvoorraad">
       <Paragraph>
-        <Link href={metPeildatum('/team/waar-ligt-het-werk', peildatum)}>Terug naar waar het werk ligt</Link>
+        <Link href={metPeildatum(stappenpad(domein), peildatum)}>Terug naar waar het werk ligt</Link>
       </Paragraph>
       <div className="werkvoorraad__titel">
         <Schermkop titel={titel} />
@@ -89,22 +106,9 @@ export function ZakenInStapScherm({
               cellen: [
                 <strong key="nummer">{z.zaaknummer}</strong>,
                 inDagen(z.dagen),
-                z.termijn === null ? (
-                  'Geen termijn'
-                ) : z.termijnstatus === null ? (
-                  'onbekend'
-                ) : (
-                  <TermijnBadge
-                    key="termijn"
-                    melding={{ termijn: z.termijn, termijnstatus: z.termijnstatus, resterendeDagen: z.resterendeDagen }}
-                  />
-                ),
+                <Termijncel key="termijn" zaak={z} staatStil={lijst.stap === 'stukken'} />,
                 z.einddatum === null ? (
-                  z.termijn === null ? (
-                    'Geen termijn'
-                  ) : (
-                    'onbekend'
-                  )
+                  zonderDatum(z, lijst.stap === 'stukken')
                 ) : (
                   <time key="einde" dateTime={z.einddatum}>
                     {datum(z.einddatum)}

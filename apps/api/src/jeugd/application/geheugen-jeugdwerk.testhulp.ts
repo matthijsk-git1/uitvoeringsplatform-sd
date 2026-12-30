@@ -180,6 +180,33 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
             .map((b) => b.aanvraag)
             .filter((id) => ids.includes(id)),
         ),
+      stapmomenten: async (ids) =>
+        new Map(
+          alles
+            .filter((a) => ids.includes(a.id))
+            .map(({ id }) => {
+              const van = <T extends { readonly aanvraag: string }>(rijen: readonly T[]) =>
+                rijen.filter((r) => r.aanvraag === id);
+              const laatste = (rijen: readonly { readonly aanvraag: string; readonly tijdstip: string }[]) =>
+                van(rijen)
+                  .map((r) => r.tijdstip)
+                  .sort()
+                  .at(-1) ?? null;
+              const nummerVanLaatste = Math.max(0, ...van(this.toewijzingen).map((t) => t.nummer));
+              return [
+                id,
+                {
+                  eersteConsulent: van(this.toewijzingen)[0]?.tijdstip ?? null,
+                  zonderConsulentSinds:
+                    van(this.teamoverdrachten).find((o) => o.nummer > nummerVanLaatste)?.tijdstip ?? null,
+                  aangeboden: laatste(this.aanbiedingen),
+                  teruggestuurd: laatste(this.terugsturingen),
+                  vastgesteldOp: van(this.besluiten)[0]?.besluit.dagtekening ?? null,
+                  ingetrokken: van(this.intrekkingen).length > 0,
+                },
+              ] as const;
+            }),
+        ),
       misschienBijEenAnder: async (ids) => {
         const bij = this.aanbieder.opslag(() => undefined);
         const uit = new Set<string>();

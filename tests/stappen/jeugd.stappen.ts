@@ -74,6 +74,7 @@ import {
   WilJeugdhulpAanvragen,
   ZetHetJeugdteam,
   ZieHetGedeeldeDocument,
+  DeAanvraagJeugdhulpInDeStap,
 } from '../dsl/jeugd.ts';
 import { type Jeugdketengedrag, TEKSTEN } from '../dsl/poorten-jeugd.ts';
 import { MeldZichVoorZichzelf, meldingVan } from '../dsl/portaal.ts';
@@ -747,4 +748,23 @@ When(
 
 Then('kan {string} haar/zijn beoordeling niet meer opslaan', (wie: string) =>
   actorCalled(wie).attemptsTo(Ensure.that(OpslaanVanDeBeoordeling(), equals('geweigerd'))),
+);
+
+// --- Waar ligt het werk (R-084) ---
+
+Then(
+  'ziet teamleider {string} de aanvraag jeugdhulp in de stap {string}, zonder de naam van {string}',
+  (teamleider: string, stap: string, consulent: string) =>
+    actorCalled(teamleider).attemptsTo(
+      Ensure.that(DeAanvraagJeugdhulpInDeStap(stap), includes('"dagen":0')),
+      Ensure.that(DeAanvraagJeugdhulpInDeStap(stap), not(includes(consulent))),
+    ),
+);
+
+Then('ziet teamleider {string} de aanvraag jeugdhulp niet in de stap {string}', (teamleider: string, stap: string) =>
+  actorCalled(teamleider).attemptsTo(Ensure.that(DeAanvraagJeugdhulpInDeStap(stap), equals(null))),
+);
+
+Then('krijgt {string} niet te zien waar het werk van het Jeugdteam ligt', (consulent: string) =>
+  actorCalled(consulent).attemptsTo(Ensure.that(DeAanvraagJeugdhulpInDeStap('Vaststellen'), equals('geweigerd'))),
 );

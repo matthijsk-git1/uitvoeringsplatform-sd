@@ -408,6 +408,22 @@ export const DOELEN = {
       'of wat erin staat (R-072 van inkomen).',
     audit: 'Elk team en elke aanvraag in de lijst komt met dit doel in de audittrail; elke toewijzing ook.',
   },
+  // Waar ligt het werk (ADR-0053): `GET /inkomen/teams/stappen` schrijft per team `stappen raadplegen`, en `GET /inkomen/teams/:team/stappen/:stap` per
+  // aanvraag `raadplegen` (inkomensstappen-bekijken.ts; nagekeken op 2026-12-30).
+  bijstandsstappen: {
+    code: 'inkomen werk verdelen',
+    uitleg:
+      'Je ziet per stap hoeveel aanvragen van jouw teams er liggen en hoelang de langst wachtende, niet welke aanvragen ' +
+      'en niet van welke consulent (R-085 van inkomen).',
+    audit: 'Deze raadpleging komt per team met dit doel in de audittrail.',
+  },
+  bijstandszakenInStap: {
+    code: 'inkomen werk verdelen',
+    uitleg:
+      'Je ziet van de aanvragen in deze stap het nummer, hoelang ze er liggen en de termijn, niet de inhoud en niet ' +
+      'van welke consulent ze zijn (R-085 van inkomen).',
+    audit: 'Elke aanvraag in de lijst komt met dit doel in de audittrail.',
+  },
   // `GET /inkomen/vernietigingslijst`, akkoord geven en uitzonderen (vernietigingslijst.ts van inkomen, R-073). Nagekeken op 2026-12-27.
   bijstandsvernietigingslijst: {
     code: 'bewaartermijn inkomen bewaken',
@@ -474,6 +490,22 @@ export const DOELEN = {
     audit:
       'Elk team en elke aanvraag in de lijst komt met dit doel in de audittrail, elke toewijzing en overdracht aan ' +
       'een ander team ook, en een poging die de API inhoudelijk weigert.',
+  },
+  // Waar ligt het werk (ADR-0053): `GET /jeugd/teams/stappen` schrijft per team `stappen raadplegen`, en `GET /jeugd/teams/:team/stappen/:stap` per
+  // aanvraag `raadplegen` (jeugdstappen-bekijken.ts; nagekeken op 2026-12-30).
+  jeugdstappen: {
+    code: 'jeugd werk verdelen',
+    uitleg:
+      'Je ziet per stap hoeveel aanvragen van jouw teams er liggen en hoelang de langst wachtende, niet welke aanvragen ' +
+      'en niet van welke consulent (R-084 van jeugd).',
+    audit: 'Deze raadpleging komt per team met dit doel in de audittrail.',
+  },
+  jeugdzakenInStap: {
+    code: 'jeugd werk verdelen',
+    uitleg:
+      'Je ziet van de aanvragen in deze stap het nummer, hoelang ze er liggen en de termijn, niet de inhoud en niet ' +
+      'van welke consulent ze zijn (R-084 van jeugd).',
+    audit: 'Elke aanvraag in de lijst komt met dit doel in de audittrail.',
   },
   // Werk overdragen bij Jeugd (AUD-069), `/jeugd/team/overdragen`: `GET /jeugd/mijn-teams` en `POST /jeugd/teams/:team/overdragen`
   // (jeugdwerk-verdelen.ts; nagekeken op 2026-12-25), met dezelfde regels als bij de Wmo hierboven.

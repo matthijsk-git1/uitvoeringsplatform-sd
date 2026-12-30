@@ -26,6 +26,8 @@ const GEDEELD = [
   'bezet',
   'controle',
   'documentinhoud',
+  // Tellen hoelang een zaak in een stap ligt (ADR-0053); welke stappen er zijn, weet elk domein zelf.
+  'doorlooptijd',
   'gemeente',
   'gezondheid',
   'grote-json.ts',

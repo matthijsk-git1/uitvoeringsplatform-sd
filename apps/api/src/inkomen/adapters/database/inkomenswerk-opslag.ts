@@ -65,6 +65,7 @@ import {
   schrijfInkomensaanbieding,
 } from './besluit-opslag.js';
 import { leesParameters } from './parameters.js';
+import { leesStapmomenten } from './stap-opslag.js';
 
 // De tabellen van Inkomen voor de medewerkers (migratie 0092; R-072) in één transactie per gemeente, met de rol inkomen_<gemeente>. Alleen lezen en
 // toevoegen. Met een advisory lock per aanvraag wachten alle handelingen op elkaar.
@@ -309,6 +310,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
         .execute();
       return new Set(rijen.map((r) => r.aanvraag));
     },
+    stapmomenten: (aanvragen) => leesStapmomenten(trx, aanvragen),
     aanvragenMetAanbieding: async () =>
       (
         await metToewijzing(trx)

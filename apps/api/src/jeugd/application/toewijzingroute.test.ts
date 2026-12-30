@@ -18,6 +18,7 @@ import { GeheugenJeugdwerk, jeugdaanvraag } from './geheugen-jeugdwerk.testhulp.
 import { alsJson, GeheugenJeugdwachtrij, gezin, toewijzingsberichtenInDeTest } from './geheugen-toewijzing.testhulp.js';
 import { Jeugdbesluiten } from './jeugdbesluiten.js';
 import { JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './jeugdmedewerker.js';
+import { JeugdstappenBekijken } from './jeugdstappen-bekijken.js';
 import { JeugdwerkVerdelen } from './jeugdwerk-verdelen.js';
 import { Jeugdverzender } from './jeugdverzender.js';
 import { JeugdzakenBehandelen } from './jeugdzaken-behandelen.js';
@@ -234,6 +235,37 @@ describe('wacht op (R-041, AUD-065)', () => {
     retour = { '42': [] };
     await ronde('2027-03-17T11:00:00.000Z');
     expect(await wachtOp()).toBe('consulent');
+  });
+});
+
+describe('waar het werk ligt (R-084)', () => {
+  it('van het voorbereiden tot het antwoord van de aanbieder, met een taak ertussen', async () => {
+    const team = { gemeente: 'vlietdorp', id: 'jeugd', naam: 'Jeugd', leiders: ['u-joost'], consulenten: [] };
+    opslag.teams = [team];
+    const stappen = new JeugdstappenBekijken(opslag, () => nu);
+    const joost = wie('u-joost', 'jeugdteamleider');
+    const ligt = async (op: string) => {
+      nu = op;
+      const { teams } = await stappen.overzicht(joost);
+      return teams[0]?.stappen.flatMap((s) => (s.aantal > 0 ? [s.stap, s.langstWachtend] : []));
+    };
+    // Zonder het tijdstip van toewijzen telt ze vanaf de ontvangst op 8 februari.
+    expect(await ligt('2027-03-15T10:00:00.000Z')).toEqual(['voorbereiden', 35]);
+    await biedAan();
+    expect(await ligt('2027-03-16T10:00:00.000Z')).toEqual(['vaststellen', 1]);
+    await stelVast();
+    expect(await ligt('2027-03-18T10:00:00.000Z')).toEqual(['antwoord', 2]);
+    retour = { '41': ['0001'] };
+    await ronde('2027-03-19T10:00:00.000Z');
+    // Afgekeurd: een open taak van de consulent.
+    expect(await ligt('2027-03-22T10:00:00.000Z')).toEqual(['taak', 3]);
+    const { zaken: bijTaak } = await stappen.zaken(joost, 'jeugd', 'taak');
+    expect(bijTaak).toEqual([expect.objectContaining({ dagen: 3, termijn: null, einddatum: null })]);
+    await opnieuw.verstuurOpnieuw(JASMIJN, 'JA-1', '');
+    expect(await ligt('2027-03-23T10:00:00.000Z')).toEqual(['antwoord', 1]);
+    retour = { '42': [] };
+    await ronde('2027-03-23T11:00:00.000Z');
+    expect(await ligt('2027-03-24T10:00:00.000Z')).toEqual([]);
   });
 });
 

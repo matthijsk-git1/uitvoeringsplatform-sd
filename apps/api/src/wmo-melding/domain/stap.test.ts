@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { STAPPEN, ligtIn, type Stapgegevens, vatSamen, WACHT_OP_PER_STAP } from './stap.js';
+import { plekOp } from '../../doorlooptijd/domain/stap.js';
+import { STAPPEN, ligtIn, type Stapgegevens, WACHT_OP_PER_STAP, zichtbareStappen } from './stap.js';
 import { wachtOp } from './wacht-op.js';
 
 // R-083 Waar een melding ligt en hoelang (docs/context/wmo-melding/regels.md; ADR-0053).
@@ -27,8 +28,8 @@ const metAanvraag: Stapgegevens = { ...verstrekt, aanvraagOp: d('2027-03-10') };
 const afgerond: Stapgegevens = { ...metAanvraag, afgerond: true, aanbiedingOp: d('2027-03-20') };
 
 const ligt = (zaak: Stapgegevens) => {
-  const plek = ligtIn(zaak, PEILDATUM);
-  return plek && [plek.stap, plek.dagen];
+  const begin = ligtIn(zaak);
+  return begin && Object.values(plekOp(begin, PEILDATUM));
 };
 
 describe('ligtIn (R-083)', () => {
@@ -80,10 +81,6 @@ describe('ligtIn (R-083)', () => {
     expect(ligt({ ...toegewezen, eersteConsulentOp: null })).toEqual(['onderzoek', 58]);
   });
 
-  it('een peildatum vóór het begin van de stap geeft geen dagen onder nul', () => {
-    expect(ligtIn(toegewezen, d('2027-01-01'))?.dagen).toBe(0);
-  });
-
   it('zegt bij elke lopende melding hetzelfde als "Wacht op" (R-004)', () => {
     const janee = [false, true];
     const dag = (ja: boolean) => (ja ? d('2027-03-01') : null);
@@ -93,18 +90,15 @@ describe('ligtIn (R-083)', () => {
           for (const taak of janee)
             for (const besluitWachtOp of [null, 'toetser', 'besluitvormer'] as const) {
               if (besluitWachtOp !== null && !aanvraag) continue;
-              const plek = ligtIn(
-                {
-                  ...binnen,
-                  toegewezen: heeftConsulent,
-                  verslagOp: dag(verslag),
-                  aanvraagOp: dag(aanvraag),
-                  besluitWachtOp,
-                  aanbiedingOp: dag(besluitWachtOp !== null),
-                  openTaakSinds: dag(taak),
-                },
-                PEILDATUM,
-              );
+              const plek = ligtIn({
+                ...binnen,
+                toegewezen: heeftConsulent,
+                verslagOp: dag(verslag),
+                aanvraagOp: dag(aanvraag),
+                besluitWachtOp,
+                aanbiedingOp: dag(besluitWachtOp !== null),
+                openTaakSinds: dag(taak),
+              });
               expect(plek && WACHT_OP_PER_STAP[plek.stap]).toBe(
                 wachtOp({
                   toegewezen: heeftConsulent,
@@ -118,26 +112,10 @@ describe('ligtIn (R-083)', () => {
   });
 });
 
-describe('vatSamen (R-083)', () => {
-  it('telt per stap, noemt de langst wachtende, en laat toetsen weg als de gemeente niet toetst en er niets in ligt', () => {
-    const plekken = [
-      { stap: 'onderzoek', dagen: 30 },
-      { stap: 'onderzoek', dagen: 58 },
-      { stap: 'toewijzen', dagen: 0 },
-    ] as const;
-    const met = vatSamen(plekken, true);
-    expect(met.map((s) => s.stap)).toEqual([...STAPPEN]);
-    expect(met.filter((s) => s.aantal > 0)).toEqual([
-      { stap: 'toewijzen', wachtOp: 'teamleider', aantal: 1, langstWachtend: 0 },
-      { stap: 'onderzoek', wachtOp: 'consulent', aantal: 2, langstWachtend: 58 },
-    ]);
-    expect(met.find((s) => s.stap === 'toetsen')).toEqual({
-      stap: 'toetsen',
-      wachtOp: 'toetser',
-      aantal: 0,
-      langstWachtend: null,
-    });
-    expect(vatSamen(plekken, false).map((s) => s.stap)).not.toContain('toetsen');
-    expect(vatSamen([{ stap: 'toetsen', dagen: 3 }], false).map((s) => s.stap)).toContain('toetsen');
+describe('zichtbareStappen (R-083)', () => {
+  it('laat toetsen weg als de gemeente niet toetst en er niets in ligt', () => {
+    expect(zichtbareStappen(true, new Set())).toEqual([...STAPPEN]);
+    expect(zichtbareStappen(false, new Set(['onderzoek']))).not.toContain('toetsen');
+    expect(zichtbareStappen(false, new Set(['toetsen']))).toEqual([...STAPPEN]);
   });
 });

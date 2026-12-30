@@ -4,15 +4,16 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { useEffect, useState } from 'react';
 import { metPeildatum } from './adres';
-import { haalStappen, type Stap, type Stappenoverzicht } from './bff/stappen';
+import { haalStappen, type Stap, type Stapdomein, type Stappenoverzicht } from './bff/stappen';
 import { Lijstkaart, WachtOp } from './Lijstdelen';
 import { datum } from './opmaak';
 import { Schermkop } from './Schermkop';
-import { Teamtabs } from './Teamtabs';
+import { stappenpad, Teamtabs } from './Teamtabs';
 import './werkvoorraad.css';
 
-// Waar ligt het werk (`/team/waar-ligt-het-werk`, R-083, ADR-0053): per eigen team en per stap hoeveel zaken er nu liggen en hoelang de langst
-// wachtende. Alleen aantallen, dus één auditregel per team. Een stap openen is een eigen raadpleging (`./ZakenInStapScherm.tsx`).
+// Waar ligt het werk (ADR-0053): per eigen team en per stap hoeveel zaken er nu liggen en hoelang de langst wachtende. Bij de Wmo op
+// `/team/waar-ligt-het-werk` (R-083), bij Jeugd onder `/jeugd/team` (R-084 van jeugd) en bij bijzondere bijstand onder `/bijstand/team` (R-085 van
+// inkomen). Alleen aantallen, dus één auditregel per team. Een stap openen is een eigen raadpleging (`./ZakenInStapScherm.tsx`).
 
 /** Zoals de stap op het scherm heet. */
 export const STAPNAAM: Record<Stap, string> = {
@@ -21,10 +22,21 @@ export const STAPNAAM: Record<Stap, string> = {
   aanvraag: 'Aanvraag doen',
   taak: 'Taak afhandelen',
   voorbereiden: 'Besluit voorbereiden',
+  stukken: 'Stukken aanleveren',
   toetsen: 'Toetsen',
   vaststellen: 'Vaststellen',
   versturen: 'Versturen per post',
   antwoord: 'Antwoord van de aanbieder',
+  betalen: 'Betalen',
+};
+
+const DOMEIN: Record<Stapdomein, { titel: string; geenTeam: string }> = {
+  Wmo: { titel: 'Teamwerkvoorraad', geenTeam: 'Je bent van geen enkel team de teamleider.' },
+  Jeugd: { titel: 'Teamwerkvoorraad Jeugd', geenTeam: 'Je bent van geen enkel Jeugdteam teamleider.' },
+  'Bijzondere bijstand': {
+    titel: 'Teamwerkvoorraad bijzondere bijstand',
+    geenTeam: 'Je bent van geen enkel team van Inkomen teamleider.',
+  },
 };
 
 export const inDagen = (dagen: number): string => (dagen === 1 ? '1 dag' : `${dagen} dagen`);
@@ -36,12 +48,13 @@ const KOLOMMEN = [
   { kop: 'Langst wachtend' },
 ] as const;
 
-export function StappenScherm({ peildatum }: { peildatum: string | undefined }) {
+export function StappenScherm({ domein, peildatum }: { domein: Stapdomein; peildatum?: string | undefined }) {
+  const { titel, geenTeam } = DOMEIN[domein];
   const [stand, zetStand] = useState<Stappenoverzicht | 'fout'>();
 
   useEffect(() => {
     let actief = true;
-    void haalStappen(peildatum)
+    void haalStappen(domein, peildatum)
       .catch(() => 'fout' as const)
       .then((overzicht) => {
         if (actief) zetStand(overzicht);
@@ -49,14 +62,15 @@ export function StappenScherm({ peildatum }: { peildatum: string | undefined }) 
     return () => {
       actief = false;
     };
-  }, [peildatum]);
+  }, [domein, peildatum]);
 
   const overzicht = stand === 'fout' ? undefined : stand;
   return (
     <div className="werkvoorraad">
       <div className="werkvoorraad__titel">
-        <Schermkop titel="Teamwerkvoorraad, waar ligt het werk">
-          Teamwerkvoorraad<span className="uitvoeringsplatform-verborgen">, waar ligt het werk</span>
+        <Schermkop titel={`${titel}, waar ligt het werk`}>
+          {titel}
+          <span className="uitvoeringsplatform-verborgen">, waar ligt het werk</span>
         </Schermkop>
         {overzicht && <span>Peildatum {datum(overzicht.peildatum)}.</span>}
       </div>
@@ -69,10 +83,10 @@ export function StappenScherm({ peildatum }: { peildatum: string | undefined }) 
       {stand !== undefined && (
         <Lijstkaart
           titel="Waar ligt het werk"
-          tabbladen={<Teamtabs huidig="Waar ligt het werk" peildatum={peildatum} />}
+          tabbladen={<Teamtabs domein={domein} huidig="stappen" peildatum={peildatum} />}
           kop={undefined}
         >
-          {overzicht?.teams.length === 0 && <Paragraph>Je bent van geen enkel team de teamleider.</Paragraph>}
+          {overzicht?.teams.length === 0 && <Paragraph>{geenTeam}</Paragraph>}
           {overzicht && overzicht.teams.length > 0 && (
             <Paragraph>
               De dagen tellen vanaf het begin van de stap. Een andere consulent zet de telling niet terug. Kies een stap
@@ -93,7 +107,7 @@ export function StappenScherm({ peildatum }: { peildatum: string | undefined }) 
                   ) : (
                     <Link
                       key="stap"
-                      href={metPeildatum(`/team/waar-ligt-het-werk/${encodeURIComponent(team.id)}/${stap}`, peildatum)}
+                      href={metPeildatum(`${stappenpad(domein)}/${encodeURIComponent(team.id)}/${stap}`, peildatum)}
                     >
                       {STAPNAAM[stap]}
                       {/* Bij twee teams heet een link anders twee keer hetzelfde (WCAG 2.4.4). */}

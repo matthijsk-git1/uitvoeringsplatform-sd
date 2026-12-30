@@ -428,6 +428,10 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   (R-061), en `wachtOp` wie nu aan zet is (R-072))
 - `GET /inkomen/teams` (rol `inkomensteamleider`: de eigen teams van Inkomen met consulenten en aanvragen, zonder inwoner, bedragen, rekeningnummer of waarom een aanvraag buiten de
   route valt; met dezelfde `termijn` en `wachtOp` als de consulent; in `emailNietVerstuurd` de aanvragen waarbij de e-mail na 48 uur nog niet weg is)
+- `GET /inkomen/teams/stappen` (rol `inkomensteamleider`; per eigen team en per stap het aantal aanvragen en de dagen van de langst wachtende, zoals
+  `GET /teamwerkvoorraad/stappen`; één auditregel `stappen raadplegen` per team; R-085, ADR-0053)
+- `GET /inkomen/teams/:team/stappen/:stap` (rol `inkomensteamleider`; de aanvragen in de stap, zoals `GET /teams/:team/stappen/:stap`; audit per aanvraag; 404 met
+  een auditregel op het team als je er geen teamleider van bent; R-085)
 - `GET /inkomen/aanvragen/:id` (de consulent van nu: de inwoner, de antwoorden, de documenten zonder inhoud, de `aanvulling` of null en waarom de aanvraag buiten de route
   valt; geen BSN en geen rekeningnummer)
 - `GET /inkomen/aanvragen/:id/documenten/:document` (de consulent van nu: de inhoud als bijlage, met een auditregel op het document)
@@ -567,6 +571,10 @@ In de werkplek (R-041 van jeugd):
   `wachtOp` wie nu aan zet is (`consulent`, `besluitvormer`, `aanbieder` of `teamleider`, R-041)
 - `GET /jeugd/teams` (rol `jeugdteamleider`: de eigen Jeugdteams met consulenten en aanvragen, zonder inhoud, en in `emailNietVerstuurd` het ID
   en het zaaknummer van de aanvragen waarbij de e-mail na 48 uur nog niet weg is, en in `andereTeams` de Jeugdteams waar een aanvraag heen kan)
+- `GET /jeugd/teams/stappen` (rol `jeugdteamleider`; per eigen team en per stap het aantal aanvragen en de dagen van de langst wachtende, zoals
+  `GET /teamwerkvoorraad/stappen`; één auditregel `stappen raadplegen` per team; R-084, ADR-0053)
+- `GET /jeugd/teams/:team/stappen/:stap` (rol `jeugdteamleider`; de aanvragen in de stap, zoals `GET /teams/:team/stappen/:stap`; audit per aanvraag; 404 met
+  een auditregel op het team als je er geen teamleider van bent; R-084)
 - `GET /jeugd/mijn-teams` (rol `jeugdteamleider`: de eigen Jeugdteams met de namen van de consulenten, zonder de aanvragen; één auditregel per team)
 - `POST /jeugd/teams/:team/overdragen` (rol `jeugdteamleider`: `van`, `naar`, `reden`, zoals `POST /teams/:team/overdragen`; 200 met het ID en
   het zaaknummer van elke aanvraag, 404 of 422 met een auditregel; AUD-069)

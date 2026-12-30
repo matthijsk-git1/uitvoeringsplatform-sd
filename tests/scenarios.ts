@@ -306,6 +306,8 @@ export const UITGEVOERD: readonly string[] = [
   'De Wmo ziet niets van Jeugd',
   'Jeugd ziet niets van de Wmo',
   'Een aanvraag jeugdhulp herverdelen terwijl iemand eraan werkt',
+  'De teamleider van Jeugd ziet in welke stap een aanvraag jeugdhulp ligt',
+  'Een jeugdconsulent ziet niet waar het werk van het Jeugdteam ligt',
   // bijzondere-bijstand-aanvragen.feature (R-060 tot en met R-062 en R-072 van inkomen; ADR-0047 en ADR-0050)
   'Een inwoner vraagt bijzondere bijstand aan',
   'Het besluit van de Raad voor Rechtsbijstand komt later',
@@ -315,6 +317,8 @@ export const UITGEVOERD: readonly string[] = [
   'De gemeente vraagt om stukken die ontbreken',
   'Een gevraagd stuk dat de inwoner stuurt, is er meteen voor de consulent',
   'Een consulent van de Wmo ziet niets van de aanvraag bijzondere bijstand',
+  'De teamleider van Inkomen ziet dat een aanvraag op de inwoner wacht',
+  'Een consulent van Inkomen ziet niet waar het werk van het team ligt',
   // bijzondere-bijstand-besluiten.feature (R-068 van inkomen; ADR-0047)
   'Een besluit over bijzondere bijstand vaststellen en bekendmaken',
   'Een besluit over bijzondere bijstand per post',
@@ -452,6 +456,9 @@ const JEUGD_SCHERM_ELDERS =
   'het scherm toetsen de componenttest, axe en het schermenboek; een scenario met de hele voorgeschiedenis kost de job omgeving-browser te veel (R-040, R-043, R-045 en R-049 van jeugd, ADR-0021)';
 const JEUGD_ZONDER_SCHERM =
   'de e-mail en het bericht voor de aanbieder hebben geen scherm in werkplek of portaal (R-043 en R-044 van jeugd)';
+/** Waar ligt het werk (ADR-0053) is in elk domein hetzelfde scherm. */
+const STAPPEN_VIA_DE_WMO =
+  'hetzelfde scherm loopt al via de browser in waar-ligt-het-werk.feature; wat er bij dit domein anders is, toetsen de componenttest, axe en het schermenboek (R-084 van jeugd, R-085 van inkomen, ADR-0021)';
 
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   // jeugdhulp-aanvragen.feature. Via de browser lopen "Een ouder met gezag vraagt jeugdhulp aan", "Een ouder zonder gezag
@@ -478,6 +485,8 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'De Wmo ziet niets van Jeugd': JEUGD_NIET_AANGEBODEN,
   'Jeugd ziet niets van de Wmo': JEUGD_NIET_AANGEBODEN,
   'Een aanvraag jeugdhulp herverdelen terwijl iemand eraan werkt': JEUGD_SCHERM_ELDERS,
+  'De teamleider van Jeugd ziet in welke stap een aanvraag jeugdhulp ligt': STAPPEN_VIA_DE_WMO,
+  'Een jeugdconsulent ziet niet waar het werk van het Jeugdteam ligt': JEUGD_NIET_AANGEBODEN,
   // bijzondere-bijstand-aanvragen.feature. Via de browser lopen "Een inwoner vraagt bijzondere bijstand aan" en "Het besluit van de Raad voor
   // Rechtsbijstand komt later" (portaal).
   'Wie samenwoont, krijgt geen afwijzing maar een medewerker':
@@ -489,6 +498,9 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
     'een stuk toevoegen loopt al via de browser; hoe het bij de consulent staat, toetsen de componenttest en het schermenboek (R-063 van inkomen)',
   'Een consulent van de Wmo ziet niets van de aanvraag bijzondere bijstand':
     'de werkplek biedt hem het scherm niet aan; dat toetst de componenttest, en de weigering van de API alleen de API-run (R-072 van inkomen)',
+  'De teamleider van Inkomen ziet dat een aanvraag op de inwoner wacht': STAPPEN_VIA_DE_WMO,
+  'Een consulent van Inkomen ziet niet waar het werk van het team ligt':
+    'de werkplek biedt een consulent dat scherm niet aan; de weigering van de API toetst alleen de API-run (R-085 van inkomen)',
   // bijzondere-bijstand-besluiten.feature. Via de browser loopt "Een besluit over bijzondere bijstand vaststellen en bekendmaken" (werkplek en portaal).
   'Een besluit over bijzondere bijstand per post':
     'de verzending vastleggen toetsen de componenttest, axe en het schermenboek (R-068 van inkomen, ADR-0021)',

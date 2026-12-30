@@ -56,6 +56,19 @@ export interface Retouren {
   readonly gezien: number;
 }
 
+/** Wanneer er iets met een aanvraag gebeurde waaruit volgt in welke stap ze ligt (R-084); ISO-tijdstippen, of null als het niet gebeurde. */
+export interface Stapmomenten {
+  readonly eersteConsulent: string | null;
+  /** Wanneer ze haar laatste consulent kwijtraakte (AUD-017); ook gevuld als ze daarna weer een consulent kreeg. */
+  readonly zonderConsulentSinds: string | null;
+  /** De laatste aanbieding van het besluit, ook als die niet meer geldt. */
+  readonly aangeboden: string | null;
+  readonly teruggestuurd: string | null;
+  /** De dag van vaststellen. */
+  readonly vastgesteldOp: Kalenderdatum | null;
+  readonly ingetrokken: boolean;
+}
+
 export interface NieuweToewijzing {
   readonly aanvraag: string;
   readonly nummer: number;
@@ -283,6 +296,8 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
    * bericht voor de aanbieder zonder antwoord. In één keer voor een hele lijst; of het zo is, zegt de regel (R-041).
    */
   misschienBijEenAnder(aanvragen: readonly string[]): Promise<ReadonlySet<string>>;
+  /** De momenten van deze aanvragen (R-084); in één keer voor een hele lijst. Elke aanvraag die bestaat, staat erin. */
+  stapmomenten(aanvragen: readonly string[]): Promise<ReadonlyMap<string, Stapmomenten>>;
   /** De antwoorden van de aanbieder bij deze aanvragen; in één keer voor een hele lijst. Zonder antwoorden staat een aanvraag er niet in. */
   retouren(aanvragen: readonly string[]): Promise<ReadonlyMap<string, Retouren>>;
   /** De berichten bij aanvragen van deze teams waarvan de kennisgeving nog niet is afgerond. */

@@ -2,9 +2,22 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
-import { consulent, teamleider } from './voorbeelden/ik';
-import { stappenVanEenTeam, stappenVanTweeTeams, stappenZonderTeam } from './voorbeelden/stappen';
-import { bijDeAanbieder, inOnderzoek, niemandWacht, veelBijDeInwoner } from './voorbeelden/zaken-in-stap';
+import { consulent, inkomensteamleider, jeugdteamleider, teamleider } from './voorbeelden/ik';
+import {
+  stappenVanBijstand,
+  stappenVanEenTeam,
+  stappenVanJeugd,
+  stappenVanTweeTeams,
+  stappenZonderTeam,
+} from './voorbeelden/stappen';
+import {
+  bijDeAanbieder,
+  bijJeugdInVoorbereiding,
+  inOnderzoek,
+  niemandWacht,
+  veelBijDeInwoner,
+  wachtOpStukken,
+} from './voorbeelden/zaken-in-stap';
 
 // Waar ligt het werk (R-083, ADR-0053): het tabblad met de aantallen per stap, en de zaken in één stap. Geen naam van een consulent.
 
@@ -25,7 +38,7 @@ const open = (pad: string) => {
   window.history.replaceState({}, '', pad);
   render(<App />);
 };
-const gevraagd = () => bff.verzoeken.map((v) => v.pad).filter((pad) => pad.startsWith('/api/te'));
+const gevraagd = () => bff.verzoeken.map((v) => v.pad).filter((pad) => pad.includes('/te'));
 
 beforeEach(() => bff.ingelogd(teamleider));
 
@@ -154,4 +167,81 @@ describe('de zaken in één stap (`/team/waar-ligt-het-werk/:team/:stap`)', () =
     expect((await screen.findByRole('alert')).textContent).toMatch(/^Deze stap is niet gevonden/);
     expect(gevraagd()).toEqual([]);
   });
+});
+
+describe('bij Jeugd en bijzondere bijstand (R-084 van jeugd, R-085 van inkomen)', () => {
+  it.each([
+    ['Jeugd', jeugdteamleider, '/jeugd/team', '/api/jeugd/teams', stappenVanJeugd, 'Teamwerkvoorraad Jeugd'],
+    [
+      'bijzondere bijstand',
+      inkomensteamleider,
+      '/bijstand/team',
+      '/api/inkomen/teams',
+      stappenVanBijstand,
+      'Teamwerkvoorraad bijzondere bijstand',
+    ],
+  ])('%s: de eigen stappen, onder het eigen adres', async (_domein, ik, pad, api, overzicht, titel) => {
+    bff.ingelogd(ik);
+    bff.routes[`GET ${api}/stappen`] = ok(overzicht);
+    open(`${pad}/waar-ligt-het-werk`);
+
+    const [team] = overzicht.teams;
+    const tabel = await screen.findByRole('table', { name: team?.naam ?? '' });
+    expect(document.title).toBe(`${titel}, waar ligt het werk · Werkplek`);
+    expect(within(tabel).getAllByRole('row')).toHaveLength((team?.stappen.length ?? 0) + 1);
+    expect(
+      within(tabel)
+        .getByRole('link', { name: /^Besluit voorbereiden/ })
+        .getAttribute('href'),
+    ).toBe(`${pad}/waar-ligt-het-werk/${team?.id}/voorbereiden`);
+    expect(screen.getByRole('link', { name: 'Aanvragen' }).getAttribute('href')).toBe(pad);
+    expect(gevraagd()).toEqual([`${api}/stappen`]);
+  });
+
+  it('bijzondere bijstand: wie wacht op stukken en op de betaling', async () => {
+    bff.ingelogd(inkomensteamleider);
+    bff.routes['GET /api/inkomen/teams/stappen'] = ok(stappenVanBijstand);
+    open('/bijstand/team/waar-ligt-het-werk');
+    const rijen = await cellen('Team Inkomen');
+    expect(rijen).toContainEqual(['Stukken aanleveren, Team Inkomen', 'inwoner', '3', '17 dagen']);
+    expect(rijen).toContainEqual(['Betalen, Team Inkomen', 'uitkeringsadministrateur', '4', '9 dagen']);
+  });
+
+  it('zolang de inwoner stukken aanlevert, staat de termijn stil', async () => {
+    bff.ingelogd(inkomensteamleider);
+    bff.routes['GET /api/inkomen/teams/inkomen/stappen/stukken'] = ok(wachtOpStukken);
+    open('/bijstand/team/waar-ligt-het-werk/inkomen/stukken');
+    expect(await cellen(/^Zaken in deze stap/)).toEqual([
+      ['2027-000012', '17 dagen', 'staat stil, wacht op stukken', 'nog niet bekend'],
+    ]);
+    expect(screen.getByRole('link', { name: 'Terug naar waar het werk ligt' }).getAttribute('href')).toBe(
+      '/bijstand/team/waar-ligt-het-werk',
+    );
+  });
+
+  it('Jeugd: de beslistermijn, en onbekend als die niet te berekenen is', async () => {
+    bff.ingelogd(jeugdteamleider);
+    bff.routes['GET /api/jeugd/teams/jeugd/stappen/voorbereiden'] = ok(bijJeugdInVoorbereiding);
+    open('/jeugd/team/waar-ligt-het-werk/jeugd/voorbereiden');
+    expect((await cellen(/^Zaken in deze stap/)).map((r) => [r[0], r[1], r[3]])).toEqual([
+      ['2027-000042', '26 dagen', '30 maart 2027'],
+      ['2027-000043', '4 dagen', 'onbekend'],
+    ]);
+  });
+
+  it('een stap van een ander domein is niet gevonden, zonder verzoek', async () => {
+    bff.ingelogd(jeugdteamleider);
+    open('/jeugd/team/waar-ligt-het-werk/jeugd/onderzoek');
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^Deze stap is niet gevonden/);
+    expect(gevraagd()).toEqual([]);
+  });
+
+  it.each(['/jeugd/team/waar-ligt-het-werk', '/bijstand/team/waar-ligt-het-werk'])(
+    'een teamleider van de Wmo heeft geen toegang tot %s',
+    async (pad) => {
+      open(pad);
+      expect(await screen.findByRole('heading', { name: 'Geen toegang tot dit scherm' })).toBeDefined();
+      expect(gevraagd()).toEqual([]);
+    },
+  );
 });

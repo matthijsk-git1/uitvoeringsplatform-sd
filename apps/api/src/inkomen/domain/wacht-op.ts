@@ -25,6 +25,10 @@ export interface Zaakvoortgang {
 /** Deze betalingen vragen niets meer van de uitkeringsadministrateur; een teruggeboekte is een taak voor de consulent (R-069). */
 const AFGEROND: readonly Betaalstand[] = ['uitgevoerd', 'teruggeboekt', 'buiten het systeem betaald'];
 
+/** Moet er nog iets met deze betaling gebeuren door wie betaalt, of door het financiële systeem? */
+export const isBetalingOnderweg = (betaling: Betaalstand | null): boolean =>
+  betaling !== null && !AFGEROND.includes(betaling);
+
 export function wachtOp({ stand, wachtOpStukken, besluit, taakOpen, laterBesluit, betaling }: Zaakvoortgang): WachtOp {
   if (stand === 'nog niet toegewezen') return 'teamleider';
   if (stand === 'toegewezen') return 'consulent';
@@ -32,5 +36,5 @@ export function wachtOp({ stand, wachtOpStukken, besluit, taakOpen, laterBesluit
   if (besluit !== 'bekendgemaakt') return wachtOpStukken ? 'inwoner' : 'consulent';
   if (taakOpen) return 'consulent';
   if (laterBesluit === 'wacht op vaststellen') return 'besluitvormer';
-  return betaling === null || AFGEROND.includes(betaling) ? 'consulent' : 'uitkeringsadministrateur';
+  return isBetalingOnderweg(betaling) ? 'uitkeringsadministrateur' : 'consulent';
 }

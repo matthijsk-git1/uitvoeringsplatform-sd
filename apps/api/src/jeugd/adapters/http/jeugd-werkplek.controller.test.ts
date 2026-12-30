@@ -24,6 +24,7 @@ import { Beoordelen } from '../../application/beoordelen.js';
 import { GezagBehandelen } from '../../application/gezag-behandelen.js';
 import { Jeugdbesluiten } from '../../application/jeugdbesluiten.js';
 import { JeugddocumentenBehandelen } from '../../application/jeugddocumenten-consulent.js';
+import { JeugdstappenBekijken } from '../../application/jeugdstappen-bekijken.js';
 import { JeugdwerkVerdelen } from '../../application/jeugdwerk-verdelen.js';
 import type { KinderenToetsen } from '../../application/kinderen-toetsen.js';
 import { BesluitPerPost } from '../../application/besluit-per-post.js';
@@ -75,6 +76,7 @@ const toets: Pick<KinderenToetsen, 'vanDeAanvrager'> = {
   providers: [
     { provide: JeugdzakenBehandelen, useValue: new JeugdzakenBehandelen(transacties, () => NU) },
     { provide: JeugdwerkVerdelen, useValue: new JeugdwerkVerdelen(transacties, () => NU) },
+    { provide: JeugdstappenBekijken, useValue: new JeugdstappenBekijken(transacties, () => NU) },
     { provide: Beoordelen, useValue: new Beoordelen(transacties, () => NU) },
     {
       provide: JeugddocumentenBehandelen,
@@ -707,5 +709,52 @@ describe('elke route met elke rol (V-J21, V-J23)', () => {
 
   it('een nummer met andere tekens: 400', async () => {
     expect((await vraag('GET', '/aanvragen/JA%201', await jasmijn())).status).toBe(400);
+  });
+});
+
+// Waar ligt het werk (R-084, ADR-0053): dezelfde opzet als stappen.controller.test.ts van de Wmo.
+describe('waar het werk ligt, over HTTP', () => {
+  const OVERZICHT = '/teams/stappen';
+  const TOEWIJZEN = '/teams/jeugd/stappen/toewijzen';
+  const dag = { zaaknummer: expect.any(String) as string, dagen: expect.any(Number) as number };
+
+  it('geeft Joost de stappen van zijn team, zonder te bewaren', async () => {
+    const { status, body, kop } = await vraag('GET', OVERZICHT, await joost());
+    expect([status, kop.get('cache-control')]).toEqual([200, 'no-store']);
+    expect(body).toMatchObject({ teams: [{ id: 'jeugd', naam: 'Team Jeugd' }] });
+    const lijst = await vraag('GET', TOEWIJZEN, await joost());
+    expect(lijst).toMatchObject({ status: 200, body: { stap: 'toewijzen', zaken: [dag] } });
+  });
+
+  it.each([OVERZICHT, TOEWIJZEN])('%s: zonder token 401, een andere rol 403, en geen auditregel', async (pad) => {
+    expect((await vraag('GET', pad)).status).toBe(401);
+    for (const rol of ['jeugdconsulent', 'jeugdbesluitvormer', 'teamleider', 'inkomensteamleider', 'beheerder']) {
+      expect((await vraag('GET', pad, await token('u-joost', [rol]))).status).toBe(403);
+    }
+    expect(opslag.audit).toEqual([]);
+  });
+
+  it('dezelfde gebruiker in een andere gemeente ziet geen team van deze gemeente', async () => {
+    const { status, body } = await vraag('GET', OVERZICHT, await token('u-joost', ['jeugdteamleider'], 'heuvelstad'));
+    expect([status, body]).toEqual([200, { peildatum: expect.any(String) as string, teams: [] }]);
+    expect(opslag.audit).toEqual([]);
+  });
+
+  it('een ander team en een andere gemeente geven allebei 404, met een auditregel in de eigen gemeente', async () => {
+    const elders = await vraag('GET', '/teams/jeugd-2/stappen/toewijzen', await joost());
+    const andereGemeente = await vraag('GET', TOEWIJZEN, await token('u-joost', ['jeugdteamleider'], 'heuvelstad'));
+    expect([elders.status, andereGemeente.status]).toEqual([404, 404]);
+    expect(elders.body).toEqual(andereGemeente.body);
+    expect(opslag.audit).toMatchObject([
+      { gemeente: 'vlietdorp', regel: { objecttype: 'team', objectId: 'jeugd-2' } },
+      { gemeente: 'heuvelstad', regel: { objecttype: 'team', objectId: 'jeugd' } },
+    ]);
+  });
+
+  it('een stap die Jeugd niet heeft, is 400', async () => {
+    for (const stap of ['onderzoek', 'betalen', 'x']) {
+      expect((await vraag('GET', `/teams/jeugd/stappen/${stap}`, await joost())).status).toBe(400);
+    }
+    expect(opslag.audit).toEqual([]);
   });
 });

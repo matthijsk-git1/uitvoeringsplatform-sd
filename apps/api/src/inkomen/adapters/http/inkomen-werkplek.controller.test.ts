@@ -35,6 +35,7 @@ import { BijstandVervolgen } from '../../application/bijstand-vervolgen.js';
 import { InkomensdossierSluiten } from '../../application/dossier-sluiten.js';
 import { VervolgbesluitVoorbereiden } from '../../application/vervolgbesluit-voorbereiden.js';
 import { RekeningnummerWijzigen } from '../../application/rekeningnummer-wijzigen.js';
+import { InkomensstappenBekijken } from '../../application/inkomensstappen-bekijken.js';
 import { InkomenswerkVerdelen } from '../../application/inkomenswerk-verdelen.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { centen } from '../../domain/centen.js';
@@ -73,6 +74,7 @@ const inhoud = new GeheugenInhoudsopslag();
   providers: [
     { provide: BijstandBehandelen, useValue: new BijstandBehandelen(transacties, inhoud, () => NU) },
     { provide: InkomenswerkVerdelen, useValue: new InkomenswerkVerdelen(transacties, () => NU) },
+    { provide: InkomensstappenBekijken, useValue: new InkomensstappenBekijken(transacties, () => NU) },
     { provide: BijstandBeoordelen, useValue: new BijstandBeoordelen(transacties, () => NU) },
     { provide: BijstandAanvullen, useValue: new BijstandAanvullen(transacties, () => NU, randomUUID) },
     { provide: BetalenHervatten, useValue: new BetalenHervatten(transacties, () => NU) },
@@ -867,5 +869,49 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
     expect(
       await vraag(`${pad}/vervangende-betaling`, await ivo(), { gezien: 2, rekeningnummer: REKENING_VAN_NORA }),
     ).toMatchObject({ status: 409, body: { reden: 'niets te vervangen' } });
+  });
+});
+
+// Waar ligt het werk (R-085, ADR-0053): dezelfde opzet als stappen.controller.test.ts van de Wmo.
+describe('waar het werk ligt, over HTTP', () => {
+  const OVERZICHT = '/teams/stappen';
+  const TOEWIJZEN = '/teams/inkomen/stappen/toewijzen';
+
+  it('geeft Tessa de stappen van haar team, zonder te bewaren', async () => {
+    const { status, body, kop } = await vraag(OVERZICHT, await tessa());
+    expect([status, kop.get('cache-control')]).toEqual([200, 'no-store']);
+    expect(body).toMatchObject({ teams: [{ id: 'inkomen', naam: 'Team Inkomen' }] });
+    const lijst = await vraag(TOEWIJZEN, await tessa());
+    expect(lijst).toMatchObject({ status: 200, body: { stap: 'toewijzen', zaken: [{}] } });
+  });
+
+  it.each([OVERZICHT, TOEWIJZEN])('%s: zonder token 401, een andere rol 403, en geen auditregel', async (pad) => {
+    expect((await vraag(pad, undefined)).status).toBe(401);
+    for (const rol of ['inkomensconsulent', 'inkomensbesluitvormer', 'teamleider', 'jeugdteamleider', 'beheerder']) {
+      expect((await vraag(pad, await token('u-tessa', [rol]))).status).toBe(403);
+    }
+    expect(opslag.audit).toEqual([]);
+  });
+
+  it('dezelfde gebruiker in een andere gemeente ziet geen team van deze gemeente', async () => {
+    const { status, body } = await vraag(OVERZICHT, await token('u-tessa', ['inkomensteamleider'], 'heuvelstad'));
+    expect([status, body]).toEqual([200, { peildatum: expect.any(String) as string, teams: [] }]);
+    expect([opslag.audit, vanHeuvelstad.audit]).toEqual([[], []]);
+  });
+
+  it('een ander team en een andere gemeente geven allebei 404, met een auditregel in de eigen gemeente', async () => {
+    const elders = await vraag('/teams/inkomen-2/stappen/toewijzen', await tessa());
+    const andereGemeente = await vraag(TOEWIJZEN, await token('u-tessa', ['inkomensteamleider'], 'heuvelstad'));
+    expect([elders.status, andereGemeente.status]).toEqual([404, 404]);
+    expect(elders.body).toEqual(andereGemeente.body);
+    expect(opslag.audit).toMatchObject([{ regel: { objecttype: 'inkomensteam', objectId: 'inkomen-2' } }]);
+    expect(vanHeuvelstad.audit).toMatchObject([{ regel: { objecttype: 'inkomensteam', objectId: 'inkomen' } }]);
+  });
+
+  it('een stap die Inkomen niet heeft, is 400', async () => {
+    for (const stap of ['onderzoek', 'antwoord', 'x']) {
+      expect((await vraag(`/teams/inkomen/stappen/${stap}`, await tessa())).status).toBe(400);
+    }
+    expect(opslag.audit).toEqual([]);
   });
 });

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STAPPEN_VELDEN } from '../../doorlooptijd/application/stappen.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { AfgerondeAanvragen } from './inkomenswerkopslag.js';
 import type { Systeemstand, Weigerreden } from '../domain/betaling.js';
 import { centen } from '../domain/centen.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
@@ -28,6 +29,24 @@ beforeEach(() => {
   ];
 });
 
+const d = kalenderdatum;
+/** Vijf aanvragen van 1 februari met een digitaal besluit op 15 februari, vijf dagen wachten op stukken, en een betaling op 18 februari. */
+const VIJF_KLAAR: AfgerondeAanvragen = {
+  besluiten: Array.from({ length: 5 }, () => ({
+    team: 'inkomen',
+    ontvangenOp: d('2027-02-01'),
+    eersteConsulentOp: d('2027-02-02'),
+    stukken: { gevraagdOp: d('2027-02-03'), einde: d('2027-02-08') },
+    aanbiedingen: [{ op: d('2027-02-11'), teruggestuurdOp: null }],
+    vastgesteldOp: d('2027-02-15'),
+    bekendOp: d('2027-02-15'),
+  })),
+  betalingen: Array.from({ length: 5 }, () => ({
+    team: 'inkomen',
+    bekendOp: d('2027-02-15'),
+    uitgevoerdOp: d('2027-02-18'),
+  })),
+};
 const audit = () => proef.audit().filter(([actor]) => actor === 'u-tessa');
 /** De stappen waar iets in ligt, met de langst wachtende, op deze dag. */
 async function ligt(dag: string) {
@@ -106,7 +125,12 @@ describe('waar ligt het werk bij bijzondere bijstand (R-085)', () => {
     proef.opslag.aanvragen.push(nieuw('IA-2', '2027-02-25'), nieuw('IA-3', '2027-02-22'));
     const { teams } = await stappen.overzicht(TESSA);
     expect(teams.map((t) => t.naam)).toEqual(['Team Inkomen']);
-    expect(teams[0]?.stappen[0]).toEqual({ stap: 'toewijzen', wachtOp: 'teamleider', aantal: 2, langstWachtend: 7 });
+    expect(teams[0]?.stappen[0]).toMatchObject({
+      stap: 'toewijzen',
+      wachtOp: 'teamleider',
+      aantal: 2,
+      langstWachtend: 7,
+    });
     expect(audit()).toEqual([['u-tessa', 'stappen raadplegen', 'inkomensteam', 'inkomen', DOEL]]);
     const { zaken } = await stappen.zaken(TESSA, 'inkomen', 'toewijzen');
     expect(zaken.map((z) => z.dagen)).toEqual([7, 4]);
@@ -120,10 +144,33 @@ describe('waar ligt het werk bij bijzondere bijstand (R-085)', () => {
     ]);
   });
 
+  it('hoelang het duurde bij vijf aanvragen die klaar zijn, met de tijd bij de inwoner apart, en de betaling', async () => {
+    proef.opslag.afgerond = VIJF_KLAAR;
+    const [team] = (await stappen.overzicht(TESSA)).teams;
+    expect(team?.terugblik).toEqual({
+      geheel: { aantal: 5, meestal: 14, negenVanTien: 14 },
+      gemeente: { aantal: 5, meestal: 9, negenVanTien: 9 },
+      inwoner: { aantal: 5, meestal: 5, negenVanTien: 5 },
+    });
+    expect(team?.stappen.map((s) => [s.stap, s.duurde?.meestal])).toEqual([
+      ['toewijzen', 1],
+      ['taak', undefined],
+      ['voorbereiden', 4],
+      ['stukken', 5],
+      ['vaststellen', 4],
+      ['versturen', undefined],
+      ['betalen', 3],
+    ]);
+  });
+
   it('geeft alleen de vaste velden: geen medewerker, inwoner of bedrag', async () => {
+    proef.opslag.afgerond = VIJF_KLAAR;
     const overzicht = await stappen.overzicht(TESSA);
     const lijst = await stappen.zaken(TESSA, 'inkomen', 'voorbereiden');
     expect(Object.keys(overzicht)).toEqual([...STAPPEN_VELDEN.overzicht]);
+    const [team] = overzicht.teams;
+    expect(Object.keys(team?.terugblik ?? {})).toEqual([...STAPPEN_VELDEN.terugblik]);
+    expect(Object.keys(team?.terugblik.geheel ?? {})).toEqual([...STAPPEN_VELDEN.duur]);
     for (const team of overzicht.teams) {
       expect(Object.keys(team)).toEqual([...STAPPEN_VELDEN.team]);
       for (const stap of team.stappen) expect(Object.keys(stap)).toEqual([...STAPPEN_VELDEN.stap]);

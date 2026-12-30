@@ -15,7 +15,7 @@ export const scherm: Scherm = {
       beschrijving: 'Per stap wie aan zet is, hoeveel aanvragen er liggen en hoelang de langst wachtende',
       adres: '/jeugd/team/waar-ligt-het-werk',
       bff: { 'GET /api/jeugd/teams/stappen': ok(stappenVanJeugd) },
-      klaar: (pagina) => pagina.getByRole('table', { name: 'Team Jeugd' }),
+      klaar: (pagina) => pagina.getByRole('table', { name: 'Team Jeugd', exact: true }),
     },
     {
       naam: 'zaken-in-een-stap',

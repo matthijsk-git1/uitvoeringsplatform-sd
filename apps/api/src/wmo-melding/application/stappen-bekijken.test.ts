@@ -5,7 +5,7 @@ import { parseGemeente } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Lidmaatschap } from '../domain/team.js';
 import type { MeldingGegevens } from './poorten.js';
-import { StappenBekijken, type Stapmomenten, type Zaakmomenten } from './stappen-bekijken.js';
+import { type AfgerondeZaken, StappenBekijken, type Stapmomenten, type Zaakmomenten } from './stappen-bekijken.js';
 import { GeenTeamleider } from './teamwerkvoorraad-bekijken.js';
 import { TeamNietGevonden } from './werk-overdragen.js';
 
@@ -46,9 +46,27 @@ const ZAKEN = [
   zaak(4, { meldingsdatum: '2027-01-04', team: 'zuid' }, { eersteConsulent: '2027-01-04T10:00:00.000Z' }),
 ];
 
-function opzet(zaken: readonly Zaakmomenten[] = ZAKEN, toetst = true) {
+const d = kalenderdatum;
+/** Een melding van 1 maart die na zoveel dagen een digitaal besluit kreeg, met een aanvraag op 4 maart. */
+const klaarNa = (team: string, dag: string) => ({
+  team,
+  ontvangenOp: d('2027-03-01'),
+  wissels: [{ op: d('2027-03-02'), metConsulent: true }],
+  verslagen: [d('2027-03-03')],
+  aanvraagOp: d('2027-03-04'),
+  aanbiedingen: [{ op: d(dag), toetsen: false, toets: null }],
+  vastgesteldOp: d(dag),
+  bekendOp: d(dag),
+});
+const GEEN_AFGEROND: AfgerondeZaken = { besluiten: [], antwoorden: [] };
+
+function opzet(
+  zaken: readonly Zaakmomenten[] = ZAKEN,
+  { toetst = true, afgerond = GEEN_AFGEROND }: { toetst?: boolean; afgerond?: AfgerondeZaken } = {},
+) {
   const audit: AuditRegel[] = [];
   const gevraagd: (readonly string[])[] = [];
+  const klaarSinds: (readonly string[])[] = [];
   const leden: Lidmaatschap[] = [
     { team: 'noord', rol: 'teamleider' },
     // In Team Zuid is Tara alleen consulent (T5).
@@ -66,13 +84,17 @@ function opzet(zaken: readonly Zaakmomenten[] = ZAKEN, toetst = true) {
         { id: 'noord', naam: 'Team Noord' },
         { id: 'zuid', naam: 'Team Zuid' },
       ],
+      afgerond: async (_gemeente, teams, vanaf) => {
+        klaarSinds.push([...teams, vanaf]);
+        return afgerond;
+      },
       toetst: async () => toetst,
       signaalgrenzen: async () => [],
     },
     { schrijf: async (_gemeente, regel) => void audit.push(regel) },
     () => PEILDATUM,
   );
-  return { bekijken, audit, gevraagd };
+  return { bekijken, audit, gevraagd, klaarSinds };
 }
 
 const regel = (handeling: string, objecttype: string, objectId: string) => ({
@@ -90,7 +112,7 @@ describe('waar ligt het werk (R-083)', () => {
     const { peildatum, teams } = await bekijken.overzicht(tara);
     expect(peildatum).toBe('2027-03-31');
     expect(teams.map((t) => t.naam)).toEqual(['Team Noord']);
-    expect(teams[0]?.stappen.filter((s) => s.aantal > 0)).toEqual([
+    expect(teams[0]?.stappen.filter((s) => s.aantal > 0)).toMatchObject([
       { stap: 'toewijzen', wachtOp: 'teamleider', aantal: 1, langstWachtend: 1 },
       { stap: 'onderzoek', wachtOp: 'consulent', aantal: 2, langstWachtend: 58 },
     ]);
@@ -106,8 +128,15 @@ describe('waar ligt het werk (R-083)', () => {
   });
 
   it('geeft alleen de vaste velden: geen naam en geen intern ID van een medewerker', async () => {
-    const { bekijken } = opzet();
+    const dagen = ['2027-03-10', '2027-03-11', '2027-03-12', '2027-03-15', '2027-03-20'];
+    const { bekijken } = opzet(ZAKEN, {
+      afgerond: { besluiten: dagen.map((dag) => klaarNa('noord', dag)), antwoorden: [] },
+    });
     const overzicht = await bekijken.overzicht(tara);
+    const { terugblik, stappen } = overzicht.teams[0] ?? {};
+    expect(Object.keys(terugblik ?? {})).toEqual([...STAPPEN_VELDEN.terugblik]);
+    expect(Object.keys(terugblik?.geheel ?? {})).toEqual([...STAPPEN_VELDEN.duur]);
+    expect(Object.keys(stappen?.[0]?.duurde ?? {})).toEqual([...STAPPEN_VELDEN.duur]);
     const lijst = await bekijken.zaken(tara, 'noord', 'onderzoek');
     expect(Object.keys(overzicht)).toEqual([...STAPPEN_VELDEN.overzicht]);
     expect(Object.keys(overzicht.teams[0] ?? {})).toEqual([...STAPPEN_VELDEN.team]);
@@ -115,6 +144,48 @@ describe('waar ligt het werk (R-083)', () => {
     expect(Object.keys(lijst)).toEqual([...STAPPEN_VELDEN.zaken]);
     for (const z of lijst.zaken) expect(Object.keys(z)).toEqual([...STAPPEN_VELDEN.zaak]);
     expect(JSON.stringify([overzicht, lijst])).not.toContain('u-fatima');
+  });
+
+  it('GC-301: hoelang het duurde bij wat klaar kwam in de laatste drie maanden, per team, en niets bij te weinig zaken', async () => {
+    const besluiten = ['2027-03-10', '2027-03-11', '2027-03-12', '2027-03-15'].map((dag) => klaarNa('noord', dag));
+    const vijfde = klaarNa('noord', '2027-03-30');
+    const elders = klaarNa('zuid', '2027-03-30');
+    const terugblikBij = async (afgerond: AfgerondeZaken) => {
+      const { bekijken, klaarSinds } = opzet(ZAKEN, { afgerond });
+      const [team] = (await bekijken.overzicht(tara)).teams;
+      expect(klaarSinds).toEqual([['noord', '2027-01-01']]);
+      return { terugblik: team?.terugblik, duurde: new Map(team?.stappen.map((s) => [s.stap, s.duurde])) };
+    };
+    const { terugblik, duurde } = await terugblikBij({ besluiten: [...besluiten, vijfde, elders], antwoorden: [] });
+    expect(terugblik).toEqual({
+      geheel: { aantal: 5, meestal: 11, negenVanTien: 29 },
+      gemeente: { aantal: 5, meestal: 10, negenVanTien: 28 },
+      inwoner: { aantal: 5, meestal: 1, negenVanTien: 1 },
+    });
+    expect(duurde.get('voorbereiden')).toEqual({ aantal: 5, meestal: 8, negenVanTien: 26 });
+    expect(duurde.get('antwoord')).toBeNull();
+
+    // De zaak van het andere team telt niet mee: vier is te weinig.
+    const teWeinig = await terugblikBij({ besluiten: [...besluiten, elders], antwoorden: [] });
+    expect(teWeinig.terugblik).toEqual({ geheel: null, gemeente: null, inwoner: null });
+    expect(teWeinig.duurde.get('voorbereiden')).toBeNull();
+  });
+
+  it('toetst de gemeente niet meer, dan blijft de stap staan zolang de terugblik er een duur voor heeft', async () => {
+    const getoetst = (dag: string) => ({
+      ...klaarNa('noord', '2027-03-20'),
+      aanbiedingen: [{ op: d('2027-03-10'), toetsen: true, toets: { op: d(dag), goedgekeurd: true } }],
+    });
+    const besluiten = ['2027-03-11', '2027-03-12', '2027-03-13', '2027-03-14', '2027-03-15'].map(getoetst);
+    const toetsen = async (afgerond: AfgerondeZaken) => {
+      const { bekijken } = opzet(ZAKEN, { toetst: false, afgerond });
+      return (await bekijken.overzicht(tara)).teams[0]?.stappen.find((s) => s.stap === 'toetsen');
+    };
+    expect(await toetsen({ besluiten, antwoorden: [] })).toMatchObject({
+      aantal: 0,
+      duurde: { aantal: 5, meestal: 3, negenVanTien: 5 },
+    });
+    expect(await toetsen({ besluiten: besluiten.slice(1), antwoorden: [] })).toBeUndefined();
   });
 
   it('de aantallen: één auditregel per team; een stap: één per getoonde zaak, en geen bij een lege stap', async () => {

@@ -46,3 +46,4 @@ personen zijn verzonnen: Nora (inwoner), Ivo (inkomensconsulent), Ines (inkomens
 | V-I35 | De teamleider ziet de uitgezonderde dossiers en kiest een andere laatste dag | R-071, R-073 |
 | V-I36 | De inwoner ziet wie zijn aanvraag voor bijzondere bijstand zag | R-072 |
 | V-I37 | In welke stap een aanvraag ligt, en hoelang | R-085 |
+| V-I38 | Hoelang elke stap duurde bij een aanvraag die klaar is | R-085 |

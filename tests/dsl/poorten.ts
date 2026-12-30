@@ -21,11 +21,19 @@ export interface Werkvoorraadregel {
   readonly tekst: string;
 }
 
+/** Hoeveel dagen het meestal duurde, en binnen hoeveel dagen negen van de tien zaken klaar waren (R-086). */
+export interface Duur {
+  readonly meestal: number;
+  readonly negenVanTien: number;
+}
+
 /** Een stap van een team, met de naam van het scherm (R-083). `langstWachtend` is null als er niets ligt. */
 export interface StapVanHetTeam {
   readonly stap: string;
   readonly aantal: number;
   readonly langstWachtend: number | null;
+  /** Null bij te weinig zaken die klaar zijn (R-086). */
+  readonly duurde: Duur | null;
 }
 
 /** Een zaak in een stap, de langst wachtende eerst (R-083). */
@@ -881,6 +889,8 @@ export abstract class BeheerTestgegevens extends Ability {
     consulent: string | null,
     afgerond?: boolean,
   ): Promise<void>;
+  /** Per getal een zaak van het team waarvan het onderzoek zo veel dagen duurde; de rest ging op één dag, en het besluit werd die dag bekend (R-086). */
+  abstract legKlareZakenBijTeam(team: string, bekendOp: string, onderzoeksdagen: readonly number[]): Promise<void>;
   /**
    * Een melding van een inwoner, met de inwoner als cliënt (bij zijn BSN), toegewezen aan een consulent; met een
    * synthetische hulpvraag en zo nodig afgerond (zaak-voorbereiden.feature). Als testgegeven, zonder auditregel.

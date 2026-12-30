@@ -2,7 +2,7 @@ import { Interaction, Question } from '@serenity-js/core';
 import { BeheerTestgegevens, type StapVanHetTeam, WerkMetHetPlatform, type ZaakInDeStap } from './poorten.ts';
 import { legPogingVast, scenario } from './werkvoorraad.ts';
 
-// Taken en vragen voor waar het werk ligt (R-083, ADR-0053), in domeintaal (screenplay). Geen HTTP- of browserdetails
+// Taken en vragen voor waar het werk ligt (R-083 en R-086, ADR-0053), in domeintaal (screenplay). Geen HTTP- of browserdetails
 // (.claude/rules/testen.md).
 
 type Wie = { readonly name: string };
@@ -14,6 +14,12 @@ const gezien = <T>(waar: WeakMap<Wie, readonly T[]>, actor: Wie): readonly T[] =
   if (!gevonden) throw new Error(`${actor.name} heeft nog niet bekeken waar het werk ligt`);
   return gevonden;
 };
+
+/** Per getal een zaak die klaar is, met een onderzoek van zo veel dagen. */
+export const LegKlareZakenBijTeam = (team: string, bekendOp: string, onderzoeksdagen: readonly number[]) =>
+  Interaction.where(`#actor legt ${onderzoeksdagen.length} zaken die klaar zijn bij ${team}`, (actor) =>
+    BeheerTestgegevens.as(actor).legKlareZakenBijTeam(team, bekendOp, onderzoeksdagen),
+  );
 
 export const BekijkWaarHetWerkLigt = (team: string) =>
   Interaction.where(`#actor bekijkt waar het werk van ${team} ligt`, async (actor) => {
@@ -33,12 +39,21 @@ export const ProbeerDeZakenInDeStapTeBekijken = (team: string, stap: string) =>
     legPogingVast(actor, uitkomst === 'geweigerd' ? 'geweigerd' : 'getoond');
   });
 
+const stapVan = (actor: Wie, stap: string): StapVanHetTeam => {
+  const gevonden = gezien(stappen, actor).find((s) => s.stap === stap);
+  if (!gevonden) throw new Error(`De stap ${stap} staat er niet bij`);
+  return gevonden;
+};
+
+/** Hoelang de stap duurde bij wat klaar is; null als dat te weinig zaken zijn. */
+export const DuurVanDeStap = (stap: string) =>
+  Question.about(`hoelang de stap ${stap} duurde`, (actor) => stapVan(actor, stap).duurde);
+
 /** Hoeveel zaken er in de stap liggen, en hoeveel dagen de langst wachtende er al ligt (null als er niets ligt). */
 export const StandVanDeStap = (stap: string) =>
   Question.about(`wat er in de stap ${stap} ligt`, (actor) => {
-    const gevonden = gezien(stappen, actor).find((s) => s.stap === stap);
-    if (!gevonden) throw new Error(`De stap ${stap} staat er niet bij`);
-    return { aantal: gevonden.aantal, langstWachtend: gevonden.langstWachtend };
+    const { aantal, langstWachtend } = stapVan(actor, stap);
+    return { aantal, langstWachtend };
   });
 
 export const ZakenInDeStap = () =>

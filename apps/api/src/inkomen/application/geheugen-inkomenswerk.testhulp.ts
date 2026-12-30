@@ -42,6 +42,7 @@ import type {
 import type { NieuwInkomensbericht } from './inkomensbericht.js';
 import type { Inkomensaanvraag, Inkomensdocument } from './inkomensopslag.js';
 import type {
+  AfgerondeAanvragen,
   AanvraagMetToewijzing,
   Besluitconcept,
   BewaardeBerekening,
@@ -96,6 +97,8 @@ export const FEITEN_VAN_NORA: readonly VastgelegdFeit[] = feitenUitHetFormulier(
 export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   aanvragen: { gemeente: string; aanvraag: Inkomensaanvraag }[] = [];
   toewijzingen: NieuweToewijzing[] = [];
+  /** Voor de terugblik; de vraag zelf staat in de integratietest. */
+  afgerond: AfgerondeAanvragen = { besluiten: [], betalingen: [] };
   oppakkingen: { aanvraag: string; nummer: number }[] = [];
   documenten: Inkomensdocument[] = [];
   /** Per aanvraag; zonder rij gelden de feiten van Nora. */
@@ -537,6 +540,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
           })),
       ooitAangeboden: async (aanvragen) =>
         new Set(this.aanbiedingen.filter((b) => aanvragen.includes(b.aanvraag)).map((b) => b.aanvraag)),
+      afgerondeAanvragen: async () => this.afgerond,
       stapmomenten: async (ids) =>
         new Map(
           alles()

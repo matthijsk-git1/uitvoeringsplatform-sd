@@ -28,6 +28,8 @@ import type {
   Stapmomenten,
 } from './inkomenswerkopslag.js';
 import { leesVoortgang } from './voortgang.js';
+import { trajectBetaling, trajectTotBesluit } from '../domain/verloop.js';
+import { terugblikVanaf } from '../../doorlooptijd/domain/terugblik.js';
 
 // R-085 Waar ligt het werk (docs/context/inkomen/regels.md; ADR-0053): per eigen team en per stap hoeveel aanvragen er liggen en hoelang de langst
 // wachtende, en van één stap de aanvragen zelf. Geen inwoner of bedrag, en nooit bij wie de aanvraag ligt.
@@ -154,7 +156,15 @@ export class InkomensstappenBekijken {
       const teams = await opslag.teamsGeleidDoor(teamleider.id);
       const ids = teams.map((t) => t.id);
       const zaken = await this.#geplaatst(opslag, ids, teamleider.gemeente, vandaag);
-      const overzicht = overzichtVan(teams, zaken, () => INKOMENSSTAPPEN, WACHT_OP_PER_STAP, vandaag);
+      const klaar = await opslag.afgerondeAanvragen(ids, terugblikVanaf(vandaag));
+      const afgerond = {
+        totBesluit: klaar.besluiten.map((z) => ({ team: z.team, traject: trajectTotBesluit(z) })),
+        naBesluit: klaar.betalingen.map((z) => ({
+          team: z.team,
+          traject: trajectBetaling(z.bekendOp, z.uitgevoerdOp),
+        })),
+      };
+      const overzicht = overzichtVan(teams, zaken, afgerond, () => INKOMENSSTAPPEN, WACHT_OP_PER_STAP, vandaag);
       for (const { id } of overzicht.teams) {
         await opslag.schrijfAudit(auditregelVanMedewerker(teamleider, BEKIJKEN, id, DOEL, TEAM));
       }

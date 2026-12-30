@@ -1541,6 +1541,46 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .execute();
   }
 
+  async legKlareZakenBijTeam(team: string, bekendOp: string, onderzoeksdagen: readonly number[]): Promise<void> {
+    const wie = uniekId(`klaar-${randomUUID()}`);
+    const op = `${bekendOp}T09:00:00Z`;
+    await database(gemeenteVanTeam(team))
+      .transaction()
+      .execute(async (trx) => {
+        await sql`insert into herkomst (id, soort) values (${wie}, 'invoer')`.execute(trx);
+        await sql`insert into persoon (id, achternaam, gegevens_herkomst) values (${wie}, 'Synthetisch', ${wie})`.execute(
+          trx,
+        );
+        for (const [i, dagen] of onderzoeksdagen.entries()) {
+          const id = `${wie}-${i}`;
+          const ontvangen = sql`${bekendOp}::date - ${dagen}::int`;
+          await sql`insert into melding (id, meldingsdatum, status, team)
+            values (${id}, ${ontvangen}, 'afgerond', ${idVanTeam(team)})`.execute(trx);
+          await sql`insert into toewijzing (melding, consulent, tijdstip, soort, actor)
+            values (${id}, ${wie}, ${op}::timestamptz - ${dagen}::int * interval '1 day', 'herverdelen', ${wie})`.execute(
+            trx,
+          );
+          await sql`insert into verslag (id, melding) values (${id}, ${id})`.execute(trx);
+          await sql`insert into verslagversie (verslag, versie, verstrekt_op, verstrekt_door, verstrekt_aan)
+            values (${id}, 1, ${op}, ${wie}, ${wie})`.execute(trx);
+          await sql`insert into aanvraag (id, melding, voorziening, aanvraagdatum, weg, ontvangen_op)
+            values (${id}, ${id}, 'hulp-bij-het-huishouden', ${bekendOp}, 'portaal', ${op})`.execute(trx);
+          await sql`insert into conceptbeschikking (aanvraag, volgnummer, motivering, ingangsdatum, einddatum, omvang_volume, omvang_eenheid,
+              omvang_frequentie, opgeslagen_door, opgeslagen_op)
+            values (${id}, 1, 'Synthetisch', ${bekendOp}, ${bekendOp}, 3, 'uur', 'per week', ${wie}, ${op})`.execute(
+            trx,
+          );
+          await sql`insert into aanbieding (aanvraag, volgnummer, verslagversie, aangeboden_door, aangeboden_op)
+            values (${id}, 1, 1, ${wie}, ${op})`.execute(trx);
+          await sql`insert into beschikking (aanvraag, volgnummer, inhoud, sjabloonversie, toets, kanaal, dagtekening, vastgesteld_op,
+              bekendgemaakt_op, vastgesteld_door)
+            values (${id}, 1, '{"synthetisch": true}', 'test', 'nooit', 'portaal', ${bekendOp}, ${op}, ${op}, ${`${wie}-b`})`.execute(
+            trx,
+          );
+        }
+      });
+  }
+
   async statusVan(gemeente: string, melding: string): Promise<string> {
     const rij = await database(gemeentecode(gemeente))
       .selectFrom('melding')

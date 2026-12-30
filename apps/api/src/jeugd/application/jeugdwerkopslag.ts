@@ -28,6 +28,7 @@ import type { Jeugddocument } from './jeugddocument.js';
 import type { Jeugddossieropslag } from './jeugddossieropslag.js';
 import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Bevoegdheidsvaststelling, Jeugdaanvraag } from './jeugdopslag.js';
+import type { AfgerondeAanvraag } from '../domain/verloop.js';
 
 // Poort naar de tabellen van Jeugd voor de medewerkers (R-041; ADR-0042, optie 1A). Los van die van de ouder: wat de
 // portaalroutes gebruiken, kan geen werkvoorraad lezen. Alleen lezen en toevoegen.
@@ -67,6 +68,16 @@ export interface Stapmomenten {
   /** De dag van vaststellen. */
   readonly vastgesteldOp: Kalenderdatum | null;
   readonly ingetrokken: boolean;
+}
+
+/** Wat er klaar is sinds een dag: besluiten die bekend werden, en toewijzingen die de aanbieder goedkeurde (R-084). */
+export interface AfgerondeAanvragen {
+  readonly besluiten: readonly (AfgerondeAanvraag & { readonly team: string })[];
+  readonly antwoorden: readonly {
+    readonly team: string;
+    readonly bekendOp: Kalenderdatum;
+    readonly goedgekeurdOp: Kalenderdatum;
+  }[];
 }
 
 export interface NieuweToewijzing {
@@ -298,6 +309,8 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   misschienBijEenAnder(aanvragen: readonly string[]): Promise<ReadonlySet<string>>;
   /** De momenten van deze aanvragen (R-084); in één keer voor een hele lijst. Elke aanvraag die bestaat, staat erin. */
   stapmomenten(aanvragen: readonly string[]): Promise<ReadonlyMap<string, Stapmomenten>>;
+  /** Voor de terugblik (R-084): zonder nummer, want die wijst nooit een aanvraag aan. */
+  afgerondeAanvragen(teams: readonly string[], vanaf: Kalenderdatum): Promise<AfgerondeAanvragen>;
   /** De antwoorden van de aanbieder bij deze aanvragen; in één keer voor een hele lijst. Zonder antwoorden staat een aanvraag er niet in. */
   retouren(aanvragen: readonly string[]): Promise<ReadonlyMap<string, Retouren>>;
   /** De berichten bij aanvragen van deze teams waarvan de kennisgeving nog niet is afgerond. */

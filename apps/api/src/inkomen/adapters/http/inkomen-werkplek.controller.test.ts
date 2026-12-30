@@ -875,6 +875,7 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
 // Waar ligt het werk (R-085, ADR-0053): dezelfde opzet als stappen.controller.test.ts van de Wmo.
 describe('waar het werk ligt, over HTTP', () => {
   const OVERZICHT = '/teams/stappen';
+  const EEN_DAG = { peildatum: '2027-02-22', terugblikVanaf: '2026-11-23' };
   const TOEWIJZEN = '/teams/inkomen/stappen/toewijzen';
 
   it('geeft Tessa de stappen van haar team, zonder te bewaren', async () => {
@@ -895,7 +896,7 @@ describe('waar het werk ligt, over HTTP', () => {
 
   it('dezelfde gebruiker in een andere gemeente ziet geen team van deze gemeente', async () => {
     const { status, body } = await vraag(OVERZICHT, await token('u-tessa', ['inkomensteamleider'], 'heuvelstad'));
-    expect([status, body]).toEqual([200, { peildatum: expect.any(String) as string, teams: [] }]);
+    expect([status, body]).toEqual([200, { ...EEN_DAG, teams: [] }]);
     expect([opslag.audit, vanHeuvelstad.audit]).toEqual([[], []]);
   });
 

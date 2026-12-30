@@ -48,18 +48,31 @@ describe('de aantallen per stap (`/team/waar-ligt-het-werk`)', () => {
     open('/team/waar-ligt-het-werk');
 
     expect(await cellen('Team Noord')).toEqual([
-      ['Toewijzen, Team Noord', 'teamleider', '3', '4 dagen'],
-      ['Onderzoek, Team Noord', 'consulent', '21', '38 dagen'],
-      ['Aanvraag doen, Team Noord', 'inwoner', '9', '52 dagen'],
-      ['Taak afhandelen, Team Noord', 'consulent', '2', '6 dagen'],
-      ['Besluit voorbereiden, Team Noord', 'consulent', '6', '11 dagen'],
-      ['Toetsen, Team Noord', 'toetser', '2', '3 dagen'],
-      ['Vaststellen, Team Noord', 'besluitvormer', '5', '9 dagen'],
-      ['Versturen per post, Team Noord', 'consulent', '1', '1 dag'],
-      ['Antwoord van de aanbieder', 'aanbieder', '0', 'geen'],
+      ['Toewijzen, Team Noord', 'teamleider', '3', '4 dagen', '1 dag, 9 van de 10 binnen 4 dagen'],
+      ['Onderzoek, Team Noord', 'consulent', '21', '38 dagen', '24 dagen, 9 van de 10 binnen 41 dagen'],
+      ['Aanvraag doen, Team Noord', 'inwoner', '9', '52 dagen', '8 dagen, 9 van de 10 binnen 30 dagen'],
+      ['Taak afhandelen, Team Noord', 'consulent', '2', '6 dagen', 'telt bij de andere stappen'],
+      ['Besluit voorbereiden, Team Noord', 'consulent', '6', '11 dagen', '5 dagen, 9 van de 10 binnen 12 dagen'],
+      ['Toetsen, Team Noord', 'toetser', '2', '3 dagen', '2 dagen, 9 van de 10 binnen 4 dagen'],
+      ['Vaststellen, Team Noord', 'besluitvormer', '5', '9 dagen', '2 dagen, 9 van de 10 binnen 7 dagen'],
+      ['Versturen per post, Team Noord', 'consulent', '1', '1 dag', 'te weinig zaken'],
+      ['Antwoord van de aanbieder', 'aanbieder', '0', 'geen', '3 dagen, 9 van de 10 binnen 6 dagen'],
     ]);
     // Alleen de aantallen: de zaken en de namen van de consulenten vraagt het scherm niet op.
     expect(gevraagd()).toEqual(['/api/teamwerkvoorraad/stappen']);
+  });
+
+  it('bovenaan de hele doorlooptijd van wat klaar is, gesplitst in gemeente en inwoner', async () => {
+    bff.routes[STAPPEN] = ok(stappenVanTweeTeams);
+    open('/team/waar-ligt-het-werk');
+    expect(await cellen('Team Noord, doorlooptijd van 23 zaken')).toEqual([
+      ['Hele doorlooptijd', '46 dagen, 9 van de 10 binnen 78 dagen'],
+      ['Daarvan bij de gemeente', '37 dagen, 9 van de 10 binnen 55 dagen'],
+      ['Daarvan bij de inwoner', '8 dagen, 9 van de 10 binnen 30 dagen'],
+    ]);
+    // Te weinig zaken: ook niet hoeveel het er waren.
+    expect(await cellen('Team Zuid, doorlooptijd')).toEqual([['Hele doorlooptijd', 'te weinig zaken']]);
+    expect(screen.getByText(/^“Duurde meestal” gaat over zaken die klaar kwamen sinds 17 augustus 2026/)).toBeDefined();
   });
 
   it('een tabblad naast de meldingen, met de peildatum mee', async () => {
@@ -80,7 +93,13 @@ describe('de aantallen per stap (`/team/waar-ligt-het-werk`)', () => {
     bff.routes[STAPPEN] = ok(stappenVanTweeTeams);
     open('/team/waar-ligt-het-werk');
 
-    expect((await cellen('Team Zuid'))[0]).toEqual(['Toewijzen, Team Zuid', 'teamleider', '1', '0 dagen']);
+    expect((await cellen('Team Zuid'))[0]).toEqual([
+      'Toewijzen, Team Zuid',
+      'teamleider',
+      '1',
+      '0 dagen',
+      'te weinig zaken',
+    ]);
     expect(within(screen.getByRole('table', { name: 'Team Zuid' })).getAllByRole('link')).toHaveLength(1);
     expect(screen.queryByText('Toetsen')).toBeNull();
   });
@@ -198,13 +217,34 @@ describe('bij Jeugd en bijzondere bijstand (R-084 van jeugd, R-085 van inkomen)'
     expect(gevraagd()).toEqual([`${api}/stappen`]);
   });
 
+  it('Jeugd: geen tijd bij de inwoner, want daar wacht geen stap op', async () => {
+    bff.ingelogd(jeugdteamleider);
+    bff.routes['GET /api/jeugd/teams/stappen'] = ok(stappenVanJeugd);
+    open('/jeugd/team/waar-ligt-het-werk');
+    expect(await cellen('Team Jeugd, doorlooptijd van 11 zaken')).toEqual([
+      ['Hele doorlooptijd', '28 dagen, 9 van de 10 binnen 47 dagen'],
+    ]);
+  });
+
   it('bijzondere bijstand: wie wacht op stukken en op de betaling', async () => {
     bff.ingelogd(inkomensteamleider);
     bff.routes['GET /api/inkomen/teams/stappen'] = ok(stappenVanBijstand);
     open('/bijstand/team/waar-ligt-het-werk');
     const rijen = await cellen('Team Inkomen');
-    expect(rijen).toContainEqual(['Stukken aanleveren, Team Inkomen', 'inwoner', '3', '17 dagen']);
-    expect(rijen).toContainEqual(['Betalen, Team Inkomen', 'uitkeringsadministrateur', '4', '9 dagen']);
+    expect(rijen).toContainEqual([
+      'Stukken aanleveren, Team Inkomen',
+      'inwoner',
+      '3',
+      '17 dagen',
+      '10 dagen, 9 van de 10 binnen 21 dagen',
+    ]);
+    expect(rijen).toContainEqual([
+      'Betalen, Team Inkomen',
+      'uitkeringsadministrateur',
+      '4',
+      '9 dagen',
+      '4 dagen, 9 van de 10 binnen 8 dagen',
+    ]);
   });
 
   it('zolang de inwoner stukken aanlevert, staat de termijn stil', async () => {

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthenticatieModule } from './authenticatie/authenticatie.module.js';
 import { BeheerModule } from './beheer/beheer.module.js';
 import { BerichtenModule } from './berichten/berichten.module.js';
+import { GebruikModule } from './gebruik/gebruik.module.js';
 import { GemeenteModule } from './gemeente/gemeente.module.js';
 import { GezondheidModule } from './gezondheid/gezondheid.module.js';
 import { IkModule } from './ik/ik.module.js';
@@ -18,6 +19,7 @@ import { WmoMeldingModule } from './wmo-melding/wmo-melding.module.js';
     AuthenticatieModule,
     BeheerModule,
     BerichtenModule,
+    GebruikModule,
     GemeenteModule,
     GezondheidModule,
     IkModule,

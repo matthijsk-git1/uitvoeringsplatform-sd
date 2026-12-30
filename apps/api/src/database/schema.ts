@@ -50,6 +50,7 @@ export interface Schema {
   kennisgevingverzending: KennisgevingverzendingTabel;
   kennisgeving_opnieuw_instellen: KennisgevingOpnieuwInstellenTabel;
   gemeente_instelling: GemeenteInstellingTabel;
+  gebruiksteller: GebruikstellerTabel;
   ondertekening: OndertekeningTabel;
   ondertekening_wijziging: OndertekeningWijzigingView;
   aangeboden_ondertekening: AangebodenOndertekeningView;
@@ -1484,6 +1485,21 @@ export interface GemeenteInstellingTabel {
   inkomensteam: ColumnType<string | null, string | null | undefined, string | null>;
   /** Het team van de Wmo waar nieuwe meldingen terechtkomen (R-023; migratie 0075); nooit leeg. */
   wmo_team: ColumnType<string, string | undefined, string>;
+  /** Of de gemeente telt welke schermen en formulieren gebruikt worden (R-087; migratie 0128); standaard niet. */
+  gebruik_tellen: ColumnType<boolean, boolean | undefined, boolean>;
+}
+
+/** Hoe vaak iets in een week gebeurde (R-087; ADR-0054; migratie 0128): zonder medewerker, team, zaak of tijdstip. */
+export interface GebruikstellerTabel {
+  /** JJJJ-MM-DD, altijd een maandag. */
+  week: ColumnType<string, string, never>;
+  /** geopend | begonnen | opgeslagen | gestopt | tegengehouden */
+  soort: ColumnType<string, string, never>;
+  /** Het pad van een scherm of de naam van een formulier. */
+  onderwerp: ColumnType<string, string, never>;
+  /** Het onderdeel waar iemand stopte of de reden waarom opslaan niet lukte; anders leeg. */
+  bij: ColumnType<string, string, never>;
+  aantal: number;
 }
 
 /**

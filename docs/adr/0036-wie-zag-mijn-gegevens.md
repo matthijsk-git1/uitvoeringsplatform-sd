@@ -109,4 +109,23 @@ Akkoord van Matthijs op 2026-12-29 ("Ja, dezelfde lijst, en bouwen"), op het pla
 - "Wie een objecttype toevoegt, breidt de adapter uit" is voor Inkomen nu een test: `raadplegingen-opslag.test.ts` eist dat elk objecttype in de lijst staat, of met een reden erbuiten. De integratietests vergelijken
   daarnaast elke auditregel die ze maken met wat de inwoner te zien krijgt. [F]
 - Afgewezen: een aparte lijst bij de aanvraag zelf. Dan moet de inwoner op twee plekken kijken, en mist wie er één vergeet de helft. [P]
-- Jeugd blijft erbuiten: eerst moet duidelijk zijn wat een ouder mag zien van raadplegingen over een kind. [Q]
+- Jeugd blijft erbuiten: eerst moet duidelijk zijn wat een ouder mag zien van raadplegingen over een kind. [Q] Sinds 2026-12-30 staat jeugdhulp erin; zie de aanvulling hieronder.
+
+## Aanvulling 2026-12-30: ook jeugdhulp, alleen bij de eigen aanvragen van de ouder
+
+Akkoord van Matthijs op 2026-12-30 ("Ja, alleen eigen aanvragen, en bouwen"), op het plan voor vraag 7 van jeugd. Wie wat mag zien, staat in ADR-0043, aanvulling van dezelfde dag.
+
+- **Dezelfde lijst** [P]. De regels van jeugdhulp staan tussen die van de Wmo en bijzondere bijstand, met de voornaam van het kind en de dag van ontvangst. Nadeel: wie meekijkt, ziet dat er jeugdhulp is aangevraagd en voor
+  welk kind. Dat staat ook al op "Mijn zaken".
+- **Alleen aanvragen die de ouder zelf deed** [P], zolang hij nu voor het kind mag handelen. De andere ouder met gezag, een kind vanaf twaalf en het kind zelf zien niets.
+- Alleen bij jeugdhulp geeft de API twee velden extra: `jeugdaanvraagdatum` en `voornaam`. Er komen drie rollen bij. [P]
+- **"Alles of niets" geldt voor een storing, niet voor het gezag** [P]. Kan Jeugd de database niet lezen, dan komt er een fout en geen lijst. Zwijgt de gezagsbron, of mag de ouder niet handelen, dan ontbreekt Jeugd zonder
+  melding en staat de rest er gewoon. Een melding zou zeggen dat er een zaak is. Daarom zegt een vaste zin aan iedereen welke aanvragen er niet in staan.
+- `verstrekken aan aanbieder tegengehouden` wordt niet getoond: er is niets verstrekt. `intrekkingsbrief openen` heet "bekeken". [P]
+- Wat de consulent vastlegt, is alleen een aantal: dat het om een gesprek met de andere ouder of om een blokkade gaat, staat er niet. [P]
+- De auditregels op het kind zelf (opzoeken in de BRP, personen koppelen) staan niet in de lijst van de ouder. Ze noemen geen aanvraag, en kunnen door de andere ouder of een ander domein zijn ontstaan. [P]
+- **Hersteld** [F]: logde een kind zelf in, dan stond in zijn lijst "Overig, bekeken, een aanvraag voor een kind volgen". De audit zet het openen van de kinderen door een ouder op de persoon van het kind. Een regel van een
+  ouder over jeugdhulp komt nu in niemands lijst.
+- Een test eist dat elk objecttype van Jeugd in de lijst staat, of met een reden erbuiten, zoals bij Inkomen (`jeugd/adapters/database/raadplegingen-opslag.test.ts`). [F]
+- Afgewezen: ook de andere ouder met gezag laten meelezen. Hij ziet nu nergens dat er een aanvraag is (R-040), en deze lijst is niet de plek om dat te veranderen. [P]
+- [Q] Privacyfunctionaris, vóór gebruik met echte gegevens: is deze vorm goed, en hoe krijgen de andere ouder en een kind vanaf twaalf hun inzage (vraag 7 in `docs/ontwerp/plan-jeugd-als-tweede-domein.md`)?

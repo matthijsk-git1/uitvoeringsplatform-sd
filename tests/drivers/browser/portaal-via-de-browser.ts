@@ -60,6 +60,16 @@ const ROL_BIJ_BIJSTAND: Readonly<Record<string, RaadplegingVoorDeInwoner['rol']>
   Beheer: 'beheer',
   Overig: 'overig',
 };
+/** Bij jeugdhulp ook (R-041 van jeugd). */
+const ROL_BIJ_JEUGDHULP: Readonly<Record<string, RaadplegingVoorDeInwoner['rol']>> = {
+  'Consulent jeugdhulp': 'jeugdconsulent',
+  Teamleider: 'jeugdteamleider',
+  'Medewerker die het besluit neemt': 'jeugdbesluitvormer',
+  Automatisch: 'automatisch',
+  Beheer: 'beheer',
+  Overig: 'overig',
+};
+const BIJ_JEUGDHULP = /^Bij uw aanvraag jeugdhulp voor (.+) van (\d.+)$/;
 const BIJ_BIJSTAND = /^Bij uw aanvraag voor bijzondere bijstand van /;
 const WAT: Readonly<Record<string, RaadplegingVoorDeInwoner['wat']>> = {
   Bekeken: 'bekeken',
@@ -67,7 +77,7 @@ const WAT: Readonly<Record<string, RaadplegingVoorDeInwoner['wat']>> = {
   Verstrekt: 'verstrekt',
 };
 
-/** Eén regel: de rol, "Bekeken, 2 keer", "Waarvoor: …" en zo nodig "Bij uw melding van …" of "Bij uw aanvraag voor bijzondere bijstand van …". */
+/** Eén regel: de rol, "Bekeken, 2 keer", "Waarvoor: …" en zo nodig "Bij uw melding van …", "Bij uw aanvraag voor bijzondere bijstand van …" of "… jeugdhulp voor <voornaam> van …". */
 function leesRaadpleging(datum: string, tekst: string): RaadplegingVoorDeInwoner {
   const [rolTekst = '', watRegel = '', waarvoor = '', bij] = tekst
     .split('\n')
@@ -76,7 +86,8 @@ function leesRaadpleging(datum: string, tekst: string): RaadplegingVoorDeInwoner
   // Bij een verstrekking "Verstrekt aan <aanbieder>, 1 keer" (R-031).
   const watTekst = /^(\p{L}+)(?: aan (.+))?, (\d+) keer$/u.exec(watRegel);
   const bijstand = bij !== undefined && BIJ_BIJSTAND.test(bij);
-  const rol = (bijstand ? ROL_BIJ_BIJSTAND : ROL)[rolTekst];
+  const [, voornaam, jeugddatum] = BIJ_JEUGDHULP.exec(bij ?? '') ?? [];
+  const rol = (bijstand ? ROL_BIJ_BIJSTAND : jeugddatum ? ROL_BIJ_JEUGDHULP : ROL)[rolTekst];
   const wat = WAT[watTekst?.[1] ?? ''];
   const doel = /^Waarvoor: (.+)$/.exec(waarvoor)?.[1];
   if (!rol || !wat || !watTekst || doel === undefined)
@@ -87,9 +98,11 @@ function leesRaadpleging(datum: string, tekst: string): RaadplegingVoorDeInwoner
     wat,
     doel,
     aantal: Number(watTekst[3]),
-    meldingsdatum: bij === undefined || bijstand ? null : kalenderdatum(bij.replace(/^Bij uw melding van /, '')),
+    meldingsdatum:
+      bij === undefined || bijstand || jeugddatum ? null : kalenderdatum(bij.replace(/^Bij uw melding van /, '')),
     ...(watTekst[2] === undefined ? {} : { aanbieder: watTekst[2] }),
     ...(bijstand ? { bijstandsaanvraagdatum: kalenderdatum(bij.replace(BIJ_BIJSTAND, '')) } : {}),
+    ...(jeugddatum && voornaam ? { jeugdaanvraagdatum: kalenderdatum(jeugddatum), voornaam } : {}),
   };
 }
 

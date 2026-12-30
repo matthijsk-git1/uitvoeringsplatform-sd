@@ -5,6 +5,7 @@ import {
   raadplegingenBijTweeMeldingen,
   raadplegingenMetBesluit,
   raadplegingenMetBijstand,
+  raadplegingenMetJeugdhulp,
   raadplegingenMetVerstrekking,
 } from '../../../apps/portaal/src/voorbeelden/raadplegingen.ts';
 import { ok, type Scherm } from '../scherm.ts';
@@ -51,6 +52,14 @@ export const scherm: Scherm = {
       adres: '/raadplegingen',
       bff: { [LIJST]: ok(raadplegingenMetBijstand) },
       klaar: (pagina) => pagina.getByText('Consulent bijzondere bijstand'),
+    },
+    {
+      naam: 'met-jeugdhulp',
+      beschrijving:
+        'Een aanvraag voor jeugdhulp die de ouder zelf deed, naast een melding (R-037 en R-039 van jeugd, V-J26)',
+      adres: '/raadplegingen',
+      bff: { [LIJST]: ok(raadplegingenMetJeugdhulp) },
+      klaar: (pagina) => pagina.getByText('Consulent jeugdhulp'),
     },
     {
       naam: 'leeg',

@@ -95,6 +95,12 @@ export const ErBijGekomen = (filter: Regelfilter) =>
     return som(zag(actor.name).regels, filter) - som(wasAlBekend(actor.name), filter);
   });
 
+/** Hoeveel keer er nu in de lijst staat, ook van vóór het scenario: voor wat er helemaal niet in mag staan. */
+export const StaatInDeLijst = (filter: Regelfilter) =>
+  Question.about(`hoeveel keer er in de lijst staat bij ${JSON.stringify(filter)}`, (actor) =>
+    som(zag(actor.name).regels, filter),
+  );
+
 /** Alle tekst die de inwoner kreeg, voor wat er níet in mag staan (een naam, een tijdstip, inhoud). */
 export const TekstDieDeInwonerKreeg = () =>
   Question.about('de tekst die de inwoner kreeg', (actor) => zag(actor.name).tekst);
@@ -102,8 +108,8 @@ export const TekstDieDeInwonerKreeg = () =>
 /**
  * Of elke regel alleen de vaste velden heeft: datum, rol, wat, doel, aantal en meldingsdatum (R-024, BE: geen ID). Bij
  * een verstrekking aan de aanbieder hoort ook diens naam: een organisatie, geen medewerker (R-031 van wmo-aanvraag;
- * ADR-0036, aanvulling 2026-12-12). Bij bijzondere bijstand hoort de datum van de aanvraag (R-072 van inkomen). De inwoner is
- * gedeeld tussen scenario's (LES-0011), dus zulke regels kunnen er staan.
+ * ADR-0036, aanvulling 2026-12-12). Bij bijzondere bijstand hoort de datum van de aanvraag (R-072 van inkomen), bij jeugdhulp ook de
+ * voornaam van het kind (R-037 van jeugd). De inwoner is gedeeld tussen scenario's (LES-0011), dus zulke regels kunnen er staan.
  */
 export const HeeftElkeRegelAlleenDeVasteVelden = () =>
   Question.about('of elke regel alleen de vaste velden heeft', (actor) =>
@@ -111,6 +117,7 @@ export const HeeftElkeRegelAlleenDeVasteVelden = () =>
       const erbij = [
         ...(r.wat === 'verstrekt' ? ['aanbieder'] : []),
         ...(r.bijstandsaanvraagdatum === undefined ? [] : ['bijstandsaanvraagdatum']),
+        ...(r.jeugdaanvraagdatum === undefined ? [] : ['jeugdaanvraagdatum', 'voornaam']),
       ];
       const vast = ['aantal', 'datum', 'doel', 'meldingsdatum', 'rol', 'wat'];
       return Object.keys(r).sort().join(',') === [...vast, ...erbij].sort().join(',');
@@ -118,7 +125,11 @@ export const HeeftElkeRegelAlleenDeVasteVelden = () =>
   );
 
 /** De handelingen en doelen die de inwoner na het merkteken over zijn eigen raadplegingen in de audittrail zette. */
-export const AuditOverDeEigenRaadplegingen = (gemeente: string, inwoner: string, domein: 'wmo' | 'inkomen' = 'wmo') =>
+export const AuditOverDeEigenRaadplegingen = (
+  gemeente: string,
+  inwoner: string,
+  domein: 'wmo' | 'inkomen' | 'jeugd' = 'wmo',
+) =>
   Question.about(`de auditregels van ${inwoner} in ${gemeente} over de eigen raadplegingen`, (actor) => {
     const merkteken = merktekens.get(gemeente.toLowerCase());
     if (merkteken === undefined) throw new Error(`De audittrail van ${gemeente} is aan het begin niet gemerkt`);

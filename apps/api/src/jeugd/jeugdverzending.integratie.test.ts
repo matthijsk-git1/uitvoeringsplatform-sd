@@ -10,6 +10,7 @@ import {
   leesTeambeheerConfiguratie,
 } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
+import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { kiesGezagsbron } from '../personen/adapters/gezagsbron-keuze.js';
 import type { Gezagsbron } from '../personen/application/gezagsbron.js';
@@ -771,6 +772,35 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     expect(await ligt('2027-03-25')).toEqual([['antwoord', 3]]);
     await ronde('2027-03-25T10:01:00.000Z');
     expect(await ligt('2027-03-26')).toEqual([]);
+
+    // Hetzelfde verloop, voor de terugblik: pas als het besluit bekend is, en in de eigen gemeente en het eigen team.
+    const klaar = (gemeente: GemeenteId, vanaf: string) =>
+      new JeugdwerkOpslag(databases).binnen(gemeente, async (opslag) => {
+        const teams = (await opslag.teamsGeleidDoor(JOOST.id)).map((t) => t.id);
+        return opslag.afgerondeAanvragen(teams, kalenderdatum(vanaf));
+      });
+    const { besluiten: bekend, antwoorden } = await klaar(VLIETDORP, '2027-03-22');
+    expect(bekend).toMatchObject([
+      {
+        aanbiedingen: [
+          { op: '2027-03-17', teruggestuurdOp: '2027-03-19' },
+          { op: '2027-03-22', teruggestuurdOp: null },
+        ],
+        vastgesteldOp: '2027-03-22',
+        bekendOp: '2027-03-22',
+      },
+    ]);
+    expect(antwoorden).toMatchObject([{ bekendOp: '2027-03-22', goedgekeurdOp: '2027-03-25' }]);
+    expect((await klaar(VLIETDORP, '2027-03-23')).besluiten).toEqual([]);
+    expect(
+      await klaar(
+        parseGemeente(
+          'heuvelstad',
+          configuratie.gemeenten.map((g) => g.gemeente),
+        ),
+        '2027-01-01',
+      ),
+    ).toEqual({ besluiten: [], antwoorden: [] });
   });
 
   it('intrekken en vaststellen tegelijk (R-049): er is een besluit of een intrekking, nooit allebei', async () => {

@@ -953,8 +953,28 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
             .execute();
         await antwoord(1, 'uitgevoerd', '2027-03-06T10:00:00.000Z');
         expect(await ligt('2027-03-07')).toEqual([]);
+        const klaar = () =>
+          new InkomenswerkOpslag(databases).binnen(VLIETDORP, async (opslag) => {
+            const { besluiten: alle, betalingen } = await opslag.afgerondeAanvragen(
+              [team],
+              kalenderdatum('2027-03-01'),
+            );
+            return { besluiten: alle.filter((b) => b.bekendOp === '2027-03-01'), betalingen };
+          });
+        // Hetzelfde verloop, voor de terugblik.
+        expect(await klaar()).toMatchObject({
+          besluiten: [
+            {
+              aanbiedingen: [{ op: '2027-02-22', teruggestuurdOp: null }],
+              vastgesteldOp: '2027-02-24',
+              bekendOp: '2027-03-01',
+            },
+          ],
+          betalingen: [{ bekendOp: '2027-03-01', uitgevoerdOp: '2027-03-06' }],
+        });
         await antwoord(2, 'teruggeboekt', '2027-03-08T10:00:00.000Z');
         expect(await ligt('2027-03-10')).toEqual([['taak', 2]]);
+        expect((await klaar()).betalingen).toEqual([]);
       });
 
       it('V-I8, V-I18: het tweede besluit komt naast het eerste; twee keer tegelijk vaststellen is één keer', async () => {

@@ -46,7 +46,9 @@ import {
   type UitkomstVerstrekken,
   type UitkomstVrijgeven,
   WerkMetHetPlatform,
+  type StapVanHetTeam,
   type Werkvoorraadregel,
+  type ZaakInDeStap,
 } from '../../../dsl/poorten.ts';
 import {
   dagInNederland,
@@ -71,6 +73,7 @@ import * as meldingscherm from './melding.ts';
 import * as overdragenscherm from './overdragen.ts';
 import * as takenscherm from './taken.ts';
 import * as teamwerkvoorraadscherm from './teamwerkvoorraad.ts';
+import * as stappenscherm from './waar-ligt-het-werk.ts';
 import * as vernietigingslijstscherm from './vernietigingslijst.ts';
 import * as verslagscherm from './verslag.ts';
 import * as werkvoorraadscherm from './werkvoorraad.ts';
@@ -114,6 +117,18 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   teamwerkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
     return teamwerkvoorraadscherm.teamwerkvoorraad(this.#ingelogd, peildatum);
+  }
+
+  stappenVanHetTeam(team: string, peildatum: string | undefined): Promise<readonly StapVanHetTeam[]> {
+    return stappenscherm.stappenVanHetTeam(this.#ingelogd, team, peildatum);
+  }
+
+  zakenInDeStap(
+    team: string,
+    stap: string,
+    peildatum: string | undefined,
+  ): Promise<readonly ZaakInDeStap[] | 'geweigerd'> {
+    return stappenscherm.zakenInDeStap(this.#ingelogd, team, stap, peildatum);
   }
 
   bekijkMelding(melding: string): Promise<UitkomstInzien> {

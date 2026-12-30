@@ -734,6 +734,12 @@ describe('waar het werk ligt, over HTTP', () => {
     expect(opslag.audit).toEqual([]);
   });
 
+  it('dezelfde gebruiker in een andere gemeente ziet geen team van deze gemeente', async () => {
+    const { status, body } = await vraag('GET', OVERZICHT, await token('u-joost', ['jeugdteamleider'], 'heuvelstad'));
+    expect([status, body]).toEqual([200, { peildatum: expect.any(String) as string, teams: [] }]);
+    expect(opslag.audit).toEqual([]);
+  });
+
   it('een ander team en een andere gemeente geven allebei 404, met een auditregel in de eigen gemeente', async () => {
     const elders = await vraag('GET', '/teams/jeugd-2/stappen/toewijzen', await joost());
     const andereGemeente = await vraag('GET', TOEWIJZEN, await token('u-joost', ['jeugdteamleider'], 'heuvelstad'));

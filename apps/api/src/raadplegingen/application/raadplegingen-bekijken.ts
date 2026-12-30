@@ -6,7 +6,7 @@ import { type Auditspoor, type Raadpleging, samenvatten } from '../domain/raadpl
 // domein, per dag samengevat (domain/raadpleging.ts). Deze module leest zelf niets: elk domein levert een bron, beslist daar of deze
 // inwoner het mag zien, en schrijft daar zijn eigen auditregel (zoals berichten/postvak.ts).
 
-/** De velden van een regel in het antwoord, met een test erop (ADR-0024, aanvulling 2026-12-03). Geen ID, naam van een persoon of tijd; de naam van de aanbieder wel (R-031, K6). */
+/** De velden van een regel in het antwoord, met een test erop (ADR-0024, aanvulling 2026-12-03). Geen ID, naam van een medewerker of tijd; de naam van de aanbieder wel (R-031, K6). */
 export const RAADPLEGINGEN_VELDEN = [
   'datum',
   'rol',
@@ -21,6 +21,12 @@ export const RAADPLEGING_VELD_BIJ_VERSTREKKING = 'aanbieder' as const satisfies 
 
 /** Het ene veld dat er alleen bij bijzondere bijstand bij komt: de datum van de aanvraag (R-072 van inkomen). */
 export const RAADPLEGING_VELD_BIJ_BIJSTAND = 'bijstandsaanvraagdatum' as const satisfies keyof Raadpleging;
+
+/** De velden die er alleen bij jeugdhulp bij komen: de datum van de aanvraag en de voornaam van het kind (V-J26). */
+export const RAADPLEGING_VELDEN_BIJ_JEUGDHULP = [
+  'jeugdaanvraagdatum',
+  'voornaam',
+] as const satisfies readonly (keyof Raadpleging)[];
 
 /** Wat een domein over deze inwoner in de audit heeft. */
 export interface GevondenSporen {
@@ -55,7 +61,18 @@ export class RaadplegingenBekijken {
     }
     // Veld voor veld uit de samenvatting, niets met `...` (ADR-0024, aanvulling 2026-12-03).
     return samenvatten(sporen, { persoon, inlog: inwoner.id }).map(
-      ({ datum, rol, wat, doel, aantal, meldingsdatum, aanbieder, bijstandsaanvraagdatum }) => ({
+      ({
+        datum,
+        rol,
+        wat,
+        doel,
+        aantal,
+        meldingsdatum,
+        aanbieder,
+        bijstandsaanvraagdatum,
+        jeugdaanvraagdatum,
+        voornaam,
+      }) => ({
         datum,
         rol,
         wat,
@@ -64,6 +81,8 @@ export class RaadplegingenBekijken {
         meldingsdatum,
         ...(aanbieder === undefined ? {} : { aanbieder }),
         ...(bijstandsaanvraagdatum === undefined ? {} : { bijstandsaanvraagdatum }),
+        ...(jeugdaanvraagdatum === undefined ? {} : { jeugdaanvraagdatum }),
+        ...(voornaam === undefined ? {} : { voornaam }),
       }),
     );
   }

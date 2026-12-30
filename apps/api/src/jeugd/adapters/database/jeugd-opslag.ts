@@ -21,6 +21,7 @@ import type {
 import type { Jeugddocument } from '../../application/jeugddocument.js';
 import { JEUGDDOCUMENTSOORTEN } from '../../domain/document.js';
 import { jeugdvoorziening } from '../../domain/voorziening.js';
+import { leesSporen } from './raadplegingen-opslag.js';
 
 // De tabellen van Jeugd (migratie 0045; ADR-0042, optie 1A) in één transactie per gemeente. De app-rol leest en voegt toe.
 // Deze adapter noemt geen tabel van de Wmo (`domeingrenzen.test.ts`); de personen gaan via hun eigen poort.
@@ -289,6 +290,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
       await trx.insertInto('jeugdinstemming').values(instemming).execute();
     },
     voegBerichtToe: (b) => voegBerichtToe(trx, b),
+    sporenBij: (aanvragen) => leesSporen(trx, gemeente, aanvragen),
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
     },

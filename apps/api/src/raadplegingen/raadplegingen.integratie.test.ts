@@ -8,12 +8,14 @@ import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { alsBrpPersoon } from '../personen/adapters/gesimuleerde-brp.js';
 import { TESTINWONERS } from '../personen/adapters/testinwoners.js';
+import type { Brp } from '../personen/application/brp.js';
+import { type Gezagsbron, GezagsbronNietBereikbaar } from '../personen/application/gezagsbron.js';
 import type { Inwoner } from '../personen/application/inwoner.js';
 import { parseBsn } from '../personen/domain/koppelen.js';
 import { RaadplegingenBekijken } from './application/raadplegingen-bekijken.js';
 import { vrijeTestnummers } from '../testhulp/bsn.testhulp.js';
 import { zetInkomensteam, zetVermogensgrens } from '../testhulp/inkomen.testhulp.js';
-import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
+import { beheerdatabase, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
 import { PortaalOpslag } from '../wmo-melding/adapters/database/portaal-opslag.js';
 import { RaadplegingenOpslag } from '../wmo-melding/adapters/database/raadplegingen-opslag.js';
 import { WmoRaadplegingen } from '../wmo-melding/application/wmo-raadplegingen.js';
@@ -22,22 +24,44 @@ import { BijstandAanvragen } from '../inkomen/application/bijstand-aanvragen.js'
 import { EigenBijstandsaanvragen } from '../inkomen/application/eigen-bijstandsaanvragen.js';
 import { Inkomensraadplegingen } from '../inkomen/application/inkomensraadplegingen.js';
 import { centen } from '../inkomen/domain/centen.js';
+import { JeugdOpslag } from '../jeugd/adapters/database/jeugd-opslag.js';
+import { HmacKindsleutels } from '../jeugd/adapters/kindsleutel.js';
+import { Jeugdraadplegingen } from '../jeugd/application/jeugdraadplegingen.js';
+import { KinderenToetsen } from '../jeugd/application/kinderen-toetsen.js';
+import { KinderenTonen } from '../jeugd/application/kinderen-tonen.js';
 import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 
 // V-I36: "Wie zag mijn gegevens" met de regels van bijzondere bijstand op een echte database (R-024 van wmo-melding en R-072 van inkomen; ADR-0036 en
 // ADR-0050), met de app-rol voor de Wmo en inkomen_<gemeente> voor Inkomen. Dat elke soort auditregel van Inkomen wordt gevonden, controleren
-// inkomenswerk.integratie.test.ts en betaler.integratie.test.ts na elke test. Een eigen inwoner per test (LES-0011).
+// inkomenswerk.integratie.test.ts en betaler.integratie.test.ts na elke test. V-J26: hetzelfde voor jeugdhulp (R-037 en R-039 van jeugd; ADR-0043); daar
+// controleren jeugdwerk.integratie.test.ts en jeugdverzending.integratie.test.ts elke soort regel. Een eigen inwoner per test (LES-0011).
 const NU = '2027-02-08T09:15:00.000Z';
 let app: GemeenteDatabases;
 let inkomen: GemeenteDatabases;
 let beheer: Kysely<Schema>;
 let bekijken: RaadplegingenBekijken;
+let kinderen: KinderenTonen;
 let aanvragen: BijstandAanvragen;
 let eigen: EigenBijstandsaanvragen;
 let vrij: string[];
 let nora: Inwoner;
 let persoon: string;
 let aanvraag: string;
+
+/** Wie volgens de gezagsbron het gezag heeft over het kind van de test, en of de bron antwoordt. */
+let gezagsdragers: Inwoner['bsn'][] = [];
+let kindBsn: Inwoner['bsn'] | undefined;
+let bronZwijgt = false;
+const gezag = async (kind: Inwoner['bsn']) => {
+  if (bronZwijgt) throw new GezagsbronNietBereikbaar();
+  return { kind, antwoord: 'gezamenlijk ouderlijk gezag', gezagsdragers, inOnderzoek: false } as const;
+};
+const gezagsbron: Gezagsbron = {
+  naam: 'proef',
+  gezagOver: async (_, kind) => gezag(kind),
+  kinderenVan: async (_, ouder) =>
+    kindBsn !== undefined && gezagsdragers.includes(ouder) ? [await gezag(kindBsn)] : [],
+};
 
 const gemeente = (naam: string): GemeenteId => parseGemeente(naam, ['vlietdorp', 'heuvelstad']);
 
@@ -48,9 +72,24 @@ beforeAll(async () => {
   app = new GemeenteDatabases(leesConfiguratie(process.env));
   inkomen = new GemeenteDatabases(leesInkomenConfiguratie(process.env));
   const opslag = new InkomensOpslag(inkomen);
+  const jeugd = new JeugdOpslag(app);
+  const brp: Brp = {
+    bevraag: async (_, bsn) => ({
+      ...alsBrpPersoon(TESTINWONERS.karolien),
+      ...(bsn === kindBsn && { geboortedatum: '2019-05-01' }),
+    }),
+  };
+  const toets = new KinderenToetsen(gezagsbron, brp, jeugd, randomUUID);
+  kinderen = new KinderenTonen(
+    toets,
+    jeugd,
+    new HmacKindsleutels('een synthetisch geheim van genoeg tekens'),
+    () => NU,
+  );
   bekijken = new RaadplegingenBekijken(
     new WmoRaadplegingen(new PortaalOpslag(app), new RaadplegingenOpslag(app)),
     new Inkomensraadplegingen(opslag),
+    new Jeugdraadplegingen(toets, jeugd, () => NU),
   );
   aanvragen = new BijstandAanvragen(
     opslag,
@@ -190,5 +229,117 @@ describe('wie zag mijn gegevens, met bijzondere bijstand', () => {
     await vraagAan(ander);
     expect((await bekijken.bekijk(ander)).filter((r) => r.rol === 'inkomensconsulent')).toEqual([]);
     expect(await bekijken.bekijk({ ...nora, gemeente: gemeente('heuvelstad') })).toEqual([]);
+  });
+});
+
+describe('wie zag mijn gegevens, met jeugdhulp voor een kind (V-J26)', () => {
+  let run: string;
+  let olga: Inwoner;
+  let kai: Inwoner;
+  beforeEach(async () => {
+    run = randomUUID().slice(0, 8);
+    olga = nieuweInwoner();
+    kai = nieuweInwoner();
+    gezagsdragers = [olga.bsn];
+    kindBsn = kai.bsn;
+    bronZwijgt = false;
+    await beheer
+      .transaction()
+      .execute((trx) => zetJeugdaanvraagKlaar(trx, run, { bsnKind: kai.bsn, bsnOuder: olga.bsn }));
+    const jeugd = { objecttype: 'jeugdaanvraag', object_id: `JA-${run}`, doel: 'jeugdhulp beoordelen' };
+    await schrijf('2027-02-09T09:00:00Z', {
+      ...jeugd,
+      actor: 'u-joost',
+      handeling: 'toewijzen',
+      doel: 'jeugd werk verdelen',
+    });
+    await schrijf('2027-02-10T09:00:00Z', jeugd);
+    await schrijf('2027-02-10T09:10:00Z', jeugd);
+    await schrijf('2027-02-10T09:20:00Z', { ...jeugd, objecttype: 'jeugdbeoordeling', handeling: 'vastleggen' });
+    await schrijf('2027-02-10T09:30:00Z', { ...jeugd, actor: 'u-jelle', handeling: 'raadplegen geweigerd' });
+  });
+  /** De auditregels van Jeugd en de vaststellingen die het bekijken zelf achterliet. */
+  const spoor = async () => ({
+    audit: await beheer
+      .selectFrom('audit')
+      .select(['handeling', 'doel', 'actor', 'namens'])
+      .where('objecttype', '=', 'jeugdraadplegingen')
+      .where('object_id', '=', `ouder-${run}`)
+      .orderBy('id')
+      .execute(),
+    toetsen: await beheer
+      .selectFrom('jeugdbevoegdheid')
+      .select(['handeling', 'uitkomst', 'aanvraag'])
+      .where('ouder', '=', `ouder-${run}`)
+      .execute(),
+  });
+
+  it('V-J26: Olga ziet per dag de rol, wat, het doel, de voornaam en de dag van de aanvraag', async () => {
+    const regels = await bekijken.bekijk(olga);
+    const vast = { meldingsdatum: null, jeugdaanvraagdatum: '2027-02-08', voornaam: 'Kai' };
+    const beoordelen = 'een aanvraag voor jeugdhulp beoordelen';
+    expect(regels).toEqual([
+      { ...vast, datum: '2027-02-10', rol: 'jeugdconsulent', wat: 'vastgelegd', doel: beoordelen, aantal: 1 },
+      { ...vast, datum: '2027-02-10', rol: 'jeugdconsulent', wat: 'bekeken', doel: beoordelen, aantal: 2 },
+      {
+        ...vast,
+        datum: '2027-02-09',
+        rol: 'jeugdteamleider',
+        wat: 'vastgelegd',
+        doel: 'een aanvraag voor jeugdhulp aan een consulent toewijzen, zonder de inhoud',
+        aantal: 1,
+      },
+    ]);
+    expect(JSON.stringify(regels)).not.toMatch(/u-ivo|u-joost|JA-|T09/);
+    expect(await spoor()).toEqual({
+      audit: [{ handeling: 'raadplegen', doel: 'jeugd zaak volgen', actor: `ouder-${run}`, namens: `kind-${run}` }],
+      toetsen: [{ handeling: 'raadplegen', uitkomst: 'bevoegd', aanvraag: null }],
+    });
+  });
+
+  it('V-J26: is het gezag weg of zwijgt de bron, dan is het deel van Jeugd weg en de rest niet', async () => {
+    await vraagAan(olga);
+    await schrijf('2027-02-11T09:00:00Z', {
+      object_id: (
+        await beheer
+          .selectFrom('inkomensaanvraag')
+          .select('id')
+          .where('persoon', '=', `ouder-${run}`)
+          .executeTakeFirstOrThrow()
+      ).id,
+    });
+    const rollen = async () => (await bekijken.bekijk(olga)).map((r) => r.rol).filter((rol) => rol !== 'automatisch');
+    expect(new Set(await rollen())).toEqual(new Set(['inkomensconsulent', 'jeugdconsulent', 'jeugdteamleider']));
+    bronZwijgt = true;
+    expect(await rollen()).toEqual(['inkomensconsulent']);
+    bronZwijgt = false;
+    gezagsdragers = [];
+    expect(await rollen()).toEqual(['inkomensconsulent']);
+    const { audit, toetsen } = await spoor();
+    expect(audit.map((r) => r.handeling)).toEqual(['raadplegen', 'raadplegen geweigerd', 'raadplegen geweigerd']);
+    expect(toetsen.map((t) => t.uitkomst).sort()).toEqual(['bevoegd', 'bron niet bereikbaar', 'niet bevoegd']);
+  });
+
+  it('V-J26: de andere ouder met gezag ziet niets, en wie in een andere gemeente inlogt ook niet', async () => {
+    const pim = nieuweInwoner();
+    await vraagAan(pim);
+    gezagsdragers = [olga.bsn, pim.bsn];
+    const vanJeugd = async (wie: Inwoner) =>
+      (await bekijken.bekijk(wie)).filter((r) => r.jeugdaanvraagdatum !== undefined);
+    expect(await vanJeugd(olga)).toHaveLength(3);
+    expect(await vanJeugd(pim)).toEqual([]);
+    expect(await bekijken.bekijk({ ...olga, gemeente: gemeente('heuvelstad') })).toEqual([]);
+  });
+
+  it('V-J26: logt het kind zelf in, dan ziet het niet dat een ouder keek of dat er een aanvraag is', async () => {
+    expect(await kinderen.toon(olga)).toHaveLength(1);
+    const overKai = await beheer
+      .selectFrom('audit')
+      .select(['handeling', 'actor'])
+      .where('objecttype', '=', 'persoon')
+      .where('object_id', '=', `kind-${run}`)
+      .execute();
+    expect(overKai).toEqual([{ handeling: 'raadplegen', actor: `ouder-${run}` }]);
+    expect(await bekijken.bekijk(kai)).toEqual([]);
   });
 });

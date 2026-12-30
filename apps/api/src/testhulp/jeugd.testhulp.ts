@@ -1,7 +1,10 @@
 import { type Kysely, sql, type Transaction } from 'kysely';
 import type { Schema } from '../database/schema.js';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
-import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import type { GemeenteId } from '../gemeente/gemeente.js';
+import { type GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import { JeugdOpslag } from '../jeugd/adapters/database/jeugd-opslag.js';
+import { NIET_IN_DE_LIJST } from '../jeugd/adapters/database/raadplegingen-opslag.js';
 import type { Gezagsaanwijzing } from '../personen/adapters/nagebootste-gezagsbron.js';
 
 // Wat een integratietest van Jeugd als beheerrol klaarzet (R-037, R-039 van jeugd; migratie 0045): het Jeugdteam van de
@@ -160,4 +163,33 @@ export async function zetJeugdbesluitKlaar(trx: Kysely<Schema>, run: string): Pr
       vastgesteld_door: 'u-proef',
     })
     .execute();
+}
+
+/**
+ * De auditregels die deze actoren schreven, en die "Wie zag mijn gegevens" bij geen van deze aanvragen vindt (V-J26). Leeg als het klopt. Zo hoort bij elke
+ * handeling die een andere test doet ook de controle dat de ouder haar ziet. Een geweigerde of bezette poging telt niet mee: die staat nooit in de lijst, en ze
+ * kan een nummer noemen dat niet bestaat. Een regel over een team gaat over geen enkele aanvraag.
+ */
+export async function nietInDeLijst(
+  beheer: Kysely<Schema>,
+  databases: GemeenteDatabases,
+  gemeente: GemeenteId,
+  aanvragen: readonly string[],
+  actoren: readonly string[],
+): Promise<string[]> {
+  const sleutel = (r: { actor: string; handeling: string; objecttype: string; tijdstip: string }) =>
+    `${r.tijdstip} ${r.actor} ${r.handeling} ${r.objecttype}`;
+  const rijen = await beheer
+    .selectFrom('audit')
+    .select(['actor', 'handeling', 'objecttype', 'tijdstip'])
+    .where('objecttype', '<>', 'team')
+    .where('objecttype', 'not in', Object.keys(NIET_IN_DE_LIJST))
+    .where('actor', 'in', [...actoren])
+    .execute();
+  const sporen = await new JeugdOpslag(databases).binnen(gemeente, (opslag) => opslag.sporenBij(aanvragen));
+  const gevonden = new Set(sporen.map(sleutel));
+  return rijen
+    .filter((r) => !/ (geweigerd|bezet)$/.test(r.handeling))
+    .map((r) => sleutel({ ...r, tijdstip: new Date(r.tijdstip).toISOString() }))
+    .filter((regel) => !gevonden.has(regel));
 }

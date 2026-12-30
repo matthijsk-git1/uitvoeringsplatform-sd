@@ -238,11 +238,36 @@ describe('jeugdhulp met gezamenlijk gezag, van portaal tot werkplek en terug', (
     expect((await vraag('GET', eigen(`/documenten/${id}`), 'ewald')).status).toBe(404);
   });
 
+  /** De regels van jeugdhulp in "Wie zag mijn gegevens" van deze ouder. */
+  const wieZag = async (ouder: string) => {
+    const { status, body } = await vraag('GET', '/portaal/raadplegingen', ouder);
+    expect(status).toBe(200);
+    return (body as Record<string, unknown>[]).filter((regel) => 'jeugdaanvraagdatum' in regel);
+  };
+
+  it('Edwina ziet in "Wie zag mijn gegevens" wat Joost en Jasmijn deden; Ewald ziet niets, ook al heeft hij gezag (V-J26)', async () => {
+    const regels = await wieZag('edwina');
+    const vandaag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Amsterdam' }).format(new Date());
+    expect(regels.map((r) => [r['rol'], r['wat']])).toEqual(
+      expect.arrayContaining([
+        ['jeugdteamleider', 'vastgelegd'],
+        ['jeugdconsulent', 'bekeken'],
+        ['jeugdconsulent', 'vastgelegd'],
+      ]),
+    );
+    expect(regels[0]).toMatchObject({ datum: vandaag, jeugdaanvraagdatum: vandaag, voornaam: 'Esmee' });
+    const tekst = JSON.stringify(regels);
+    for (const verboden of [idVan('joost'), idVan('jasmijn'), idVan('ewald'), aanvraag, 'MERKWOORD', 'Ewald'])
+      expect(tekst).not.toContain(verboden);
+    expect(await wieZag('ewald')).toEqual([]);
+  });
+
   it('een blokkade sluit Edwina meteen af, ook van het document; Ewald houdt zijn eigen toegang (V-J6)', async () => {
     const blokkade = { reden: 'uitspraak nog niet in de bron' };
     expect((await vraag('POST', zaak('/blokkade'), 'jasmijn', blokkade)).status).toBe(200);
     for (const pad of [eigen(), eigen('/documenten')]) expect((await vraag('GET', pad, 'edwina')).status).toBe(404);
     expect(await vraag('GET', '/portaal/jeugd/kinderen', 'edwina')).toEqual({ status: 200, body: [] });
+    expect(await wieZag('edwina')).toEqual([]);
     expect(await vraag('GET', '/portaal/jeugd/kinderen', 'ewald')).toMatchObject({ body: [{ voornaam: 'Esmee' }] });
     expect((await vraag('POST', zaak('/blokkade/opheffen'), 'jasmijn', {})).status).toBe(200);
     expect((await vraag('GET', eigen(), 'edwina')).status).toBe(200);

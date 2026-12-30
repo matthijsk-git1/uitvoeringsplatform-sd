@@ -20,6 +20,8 @@ import { JeugddocumentenVoorDeOuder } from './jeugddocumenten-ouder.js';
 import { JEUGDBERICHT_IN_DE_LIJST_VELDEN, Jeugdberichten } from './jeugdberichten.js';
 import { JeugdInstemmen } from './jeugd-instemmen.js';
 import { JeugdaanvraagGeweigerd, JeugdhulpAanvragen } from './jeugdhulp-aanvragen.js';
+import type { Jeugdspoor } from './jeugdopslag.js';
+import { Jeugdraadplegingen } from './jeugdraadplegingen.js';
 import { KinderenToetsen, NietBeschikbaar } from './kinderen-toetsen.js';
 import { KIND_VELDEN, KinderenTonen } from './kinderen-tonen.js';
 
@@ -55,6 +57,7 @@ let terwijlDeBronNadenkt: () => void;
 let inhoud: GeheugenInhoudsopslag;
 let documenten: JeugddocumentenVoorDeOuder;
 let berichten: Jeugdberichten;
+let raadplegingen: Jeugdraadplegingen;
 
 const drager = (...accounts: ('karolien' | 'karel')[]) => accounts.map((a) => TESTINWONERS[a].persoonslijst);
 const zeg = (antwoord: Gezagsaanwijzing['antwoord'], ...accounts: ('karolien' | 'karel')[]) => {
@@ -108,6 +111,7 @@ beforeEach(() => {
   inhoud = new GeheugenInhoudsopslag();
   documenten = new JeugddocumentenVoorDeOuder(toets, opslag, inhoud, () => nu);
   berichten = new Jeugdberichten(toets, opslag, () => nu);
+  raadplegingen = new Jeugdraadplegingen(toets, opslag, () => nu);
 });
 
 const sleutelVanKyona = async (): Promise<string> => (await kinderen.toon(KAROLIEN))[0]?.sleutel ?? '';
@@ -218,6 +222,103 @@ describe('de berichten (R-037, R-043)', () => {
     expect(await eigen.bekijk(KAROLIEN)).toMatchObject([verwacht]);
     expect(await eigen.inzien(KAROLIEN, id)).toMatchObject(verwacht);
     expect((await berichten.lijst(KAROLIEN)).map((b) => b.soort)).toEqual(['besluit', 'ontvangstbevestiging']);
+  });
+});
+
+describe('wie zag mijn gegevens (R-024 van wmo-melding; V-J26)', () => {
+  const DOEL = 'jeugd zaak volgen';
+  const spoor = (aanvraag: string, deel: Partial<Jeugdspoor> = {}): Jeugdspoor => ({
+    aanvraag,
+    tijdstip: '2027-02-10T09:00:00.000Z',
+    actor: 'JC-1',
+    actortype: 'medewerker',
+    handeling: 'raadplegen',
+    doel: 'jeugdhulp beoordelen',
+    objecttype: 'jeugdaanvraag',
+    aanbieder: null,
+    ...deel,
+  });
+  const audit = () => regels().map((r) => [r.handeling, r.objecttype, r.objectId, r.doel, r.actor, r.namens]);
+
+  it('V-J26: de regels bij de eigen aanvraag, met de voornaam en de dag; één verse toets en één auditregel per kind', async () => {
+    const { id, ouder, jeugdige } = await aangevraagd();
+    const verstrekt = { objecttype: 'jeugduitgaandbericht', aanbieder: 'Nagebootste aanbieder' };
+    opslag.sporen = [spoor(id), spoor(id, verstrekt), spoor('JA-van-een-ander')];
+    const jeugdaanvraag = { id, datum: '2027-02-08', voornaam: KYONA.voornamen };
+    const gedeeld = { melding: null, rolInZaak: null, jeugdaanvraag };
+    const { aanvraag: _, ...basis } = spoor(id);
+    expect(await raadplegingen.lees(KAROLIEN)).toEqual({
+      persoon: ouder,
+      sporen: [
+        { ...basis, ...gedeeld },
+        { ...basis, ...verstrekt, ...gedeeld },
+      ],
+    });
+    expect(audit()).toEqual([['raadplegen', 'jeugdraadplegingen', ouder, DOEL, ouder, jeugdige]]);
+    expect(opslag.vaststellingen).toMatchObject([
+      { ouder, jeugdige, aanvraag: null, handeling: 'raadplegen', uitkomst: 'bevoegd', tijdstip: nu },
+    ]);
+  });
+
+  it('V-J26: twee aanvragen voor hetzelfde kind: allebei, met één toets en één auditregel', async () => {
+    const eerste = await aangevraagd();
+    nu = '2027-02-20T09:00:00.000Z';
+    const tweede = await aangevraagd();
+    opslag.sporen = [spoor(eerste.id), spoor(tweede.id)];
+    const gelezen = await raadplegingen.lees(KAROLIEN);
+    expect(gelezen?.sporen.map((s) => s.jeugdaanvraag?.datum)).toEqual(['2027-02-08', '2027-02-20']);
+    expect(audit()).toHaveLength(1);
+    expect(opslag.vaststellingen).toHaveLength(1);
+  });
+
+  it.each([
+    ['het gezag ging over naar de andere ouder', () => zeg('eenhoofdig ouderlijk gezag', 'karel')],
+    ['de gezagsbron antwoordt niet', () => zeg('niet bereikbaar')],
+    ['er is een voogd', () => zeg('voogdij')],
+    [
+      'het gezag is in onderzoek',
+      () => {
+        zeg('eenhoofdig ouderlijk gezag', 'karolien');
+        aanwijzing = aanwijzing && { ...aanwijzing, inOnderzoek: true };
+      },
+    ],
+    ['het kind is twaalf', () => (nu = '2031-04-01T09:00:00.000Z')],
+    [
+      'er is een blokkade',
+      () => {
+        const wie = (bsn: string) => opslag.personen.find((p) => p.bsn === bsn)?.id ?? '';
+        opslag.blokkades = [[wie(KAROLIEN.bsn), wie(KYONA.bsn)]];
+      },
+    ],
+  ])('V-J26: %s: geen regels en geen fout, wel een auditregel van de weigering', async (_, gebeurt) => {
+    const { id, ouder, jeugdige } = await aangevraagd();
+    opslag.sporen = [spoor(id)];
+    gebeurt();
+    expect(await raadplegingen.lees(KAROLIEN)).toEqual({ persoon: ouder, sporen: [] });
+    expect(audit()).toEqual([['raadplegen geweigerd', 'jeugdraadplegingen', ouder, DOEL, ouder, jeugdige]]);
+    expect(opslag.vaststellingen).toHaveLength(1);
+    expect(uitkomsten()[0]?.[2]).not.toBe('bevoegd');
+  });
+
+  it('V-J26: de andere ouder met gezag, een ouder zonder gezag en het kind zelf krijgen niets', async () => {
+    const { id, jeugdige } = await aangevraagd();
+    opslag.sporen = [spoor(id)];
+    opslag.personen.push(persoonsrij('P-karel', 'karel'));
+    zeg('gezamenlijk ouderlijk gezag', 'karolien', 'karel');
+    expect(await raadplegingen.lees(KAREL)).toEqual({ persoon: 'P-karel', sporen: [] });
+    zeg('eenhoofdig ouderlijk gezag', 'karolien');
+    expect(await raadplegingen.lees(KAREL)).toEqual({ persoon: 'P-karel', sporen: [] });
+    const kyona = { ...KAROLIEN, id: 'sub-kyona', bsn: parseBsn(KYONA.bsn) };
+    expect(await raadplegingen.lees(kyona)).toEqual({ persoon: jeugdige, sporen: [] });
+    // Zonder eigen aanvraag wordt de gezagsbron niet gevraagd, en is er niets geraadpleegd.
+    expect(audit()).toEqual([]);
+    expect(opslag.vaststellingen).toEqual([]);
+  });
+
+  it('wie de gemeente niet kent: niets gelezen; een medewerker is geen ouder', async () => {
+    expect(await raadplegingen.lees(KAREL)).toBeUndefined();
+    await expect(raadplegingen.lees({ ...KAROLIEN, rollen: ['jeugdconsulent'] })).rejects.toBeInstanceOf(GeenInwoner);
+    expect(regels()).toEqual([]);
   });
 });
 

@@ -8,7 +8,7 @@ import { type GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeen
 import type { Auditspoor } from '../raadplegingen/domain/raadpleging.js';
 import { IN_DE_LIJST, NIET_IN_DE_LIJST, RaadplegingenOpslag } from './adapters/database/raadplegingen-opslag.js';
 
-// Elk objecttype uit IN_DE_LIJST leidt de query echt af naar de persoon (R-024; ADR-0036; #466). `raadplegingen-opslag.test.ts` eist dat elk objecttype in een
+// Elk objecttype uit IN_DE_LIJST leidt de query echt af naar de persoon (R-024; ADR-0036; #466). `archief/adapters/database/raadplegingen-van-de-wmo.test.ts` eist dat elk objecttype in een
 // van de twee lijsten staat; deze dat de lijst klopt met de query, tegen de echte database en gelezen met de app-rol. Alles in één transactie die wordt
 // teruggedraaid: er blijft geen zaak, geen bericht in de wachtrij en geen auditregel achter (LES-0011). Alle gegevens synthetisch.
 const configuratie = leesConfiguratie(process.env);

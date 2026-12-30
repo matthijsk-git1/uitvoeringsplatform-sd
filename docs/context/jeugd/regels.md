@@ -662,3 +662,38 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   `apps/api/src/jeugd/domain/intrekking.ts` (het gezag en de bevestiging); `application/jeugdaanvraag-intrekken.ts`
   (`POST /jeugd/aanvragen/:id/intrekking` en `.../intrekking/brief`); migratie `0062-jeugdaanvraag-intrekken`; de tekst van de mail in
   `application/jeugdkennisgeving.ts`.
+
+## R-084 Waar ligt het werk (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0053; akkoord van Matthijs op 2026-12-30), zoals R-083 van wmo-melding. De wet noemt geen termijn per stap, alleen die voor het
+  besluit (R-038). Doel: `jeugd werk verdelen` (R-041).
+- Geldig: vanaf 2026-12-30; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Elke aanvraag ligt in hoogstens één stap. De stap volgt uit wat er al is vastgelegd, en past bij wie er aan zet is (R-041):
+
+| Stap | Wacht op | Telt vanaf |
+| --- | --- | --- |
+| Toewijzen | teamleider | de ontvangst, of de dag waarop een ander team haar zonder consulent kreeg |
+| Taak afhandelen | consulent | de dag waarop de oudste open taak ontstond |
+| Besluit voorbereiden | consulent | de eerste consulent; na terugsturen die dag |
+| Vaststellen | besluitvormer | het aanbieden |
+| Versturen per post | consulent | het vaststellen |
+| Antwoord van de aanbieder | aanbieder | het laatste bericht aan de aanbieder |
+
+  - Voor de telling geldt R-083: kalenderdagen, de eerste dag is nul, en een andere consulent of een ander team zet de teller niet terug (GC-296, GC-297). Alleen als de
+    aanvraag door een ander team geen consulent meer heeft, ligt ze weer in Toewijzen, vanaf die dag.
+  - Een open taak is alleen een eigen stap als de aanvraag anders op iemand anders zou wachten. Teruggestuurd, opnieuw aanbieden en versturen zijn het gewone werk van
+    hun eigen stap (GC-297). Dat het kind twaalf is geworden, houdt na het besluit niets meer op en telt dan niet als taak.
+  - Een aanvraag die alleen nog gesloten moet worden (R-046), ligt in geen stap. Een gesloten dossier ligt er alleen nog in als er een taak bij openstaat.
+  - De `jeugdteamleider` ziet per eigen team en per stap hoeveel aanvragen er liggen en hoelang de langst wachtende. Opent hij een stap, dan staan daar het zaaknummer,
+    de dagen en de termijn. **Nooit bij wie de zaak ligt, en geen naam van een kind of ouder.** Geen cijfer per medewerker, geen filter op consulent en geen export.
+  - Zonder die rol: 403. Een team waarvan je geen teamleider bent, ook in een andere gemeente: 404, met een auditregel `stappen raadplegen geweigerd` op dat team.
+  - De aantallen geven één auditregel `stappen raadplegen` per team, een geopende stap één auditregel `raadplegen` per getoonde aanvraag.
+- Gevolgen om te kennen:
+  - De dagen zeggen niet of er iemand aan de zaak werkt.
+  - Of de nieuwe consulent de aanvraag al oppakte, verandert de stap niet. De kolom "Wacht op" in de teamwerkvoorraad kan dan iets anders zeggen.
+  - Vervalt een aangeboden besluit, dan is niet bekend op welke dag. De teller loopt dan vanaf het aanbieden.
+- Open vragen: die van R-083 gelden ook hier. [Q] Voor de privacyfunctionaris: vallen deze tellingen onder `jeugd werk verdelen`?
+- Golden cases: GC-296 en GC-297. De specificatie: `tests/specificaties/jeugdhulp-aanvragen.feature`.
+- Code: `apps/api/src/jeugd/domain/stap.ts`, `application/jeugdstappen-bekijken.ts` en, gedeeld met de Wmo en Inkomen, `apps/api/src/doorlooptijd/`;
+  `apps/werkplek/src/StappenScherm.tsx` (`/jeugd/team/waar-ligt-het-werk`) en `ZakenInStapScherm.tsx`.

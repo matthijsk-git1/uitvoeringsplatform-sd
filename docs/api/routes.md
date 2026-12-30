@@ -164,6 +164,11 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
   wijk of een ander team dan een van de Wmo; 409 `intussen gewijzigd`; 422 `dag in het verleden`, `niets veranderd`, `team zonder teamleider` of `wijk vervallen`; 503 als een ander net
   de wijken wijzigt)
 - `POST /beheer/inrichting/wijken/:wijkcode/intrekken` (`ingangsdag` en `versie`; haalt weg wat er op die dag zou ingaan; 409 `intussen gewijzigd`, 422 `geen geplande wijziging`; R-082)
+- `GET /beheer/inrichting/gebruik` (of de gemeente telt welke schermen gebruikt worden: `tellen`; `minstens`, vanaf hoeveel medewerkers een rol meetelt; `groepen`, elk met `rol` en
+  `genoeg`; `maanden`, de laatste eerst, elk met `maand` (JJJJ-MM), `schermen` (`rol`, `scherm`, `geopend`) en `formulieren` (`rol`, `formulier`, `begonnen`, `opgeslagen`, `nietOpgeslagen`,
+  `stoptBij` en `tegengehoudenDoor`, `null` zonder); niets over een medewerker, team of zaak; doel `inrichting beheren`; auditregel `raadplegen`; R-087, ADR-0054)
+- `POST /beheer/inrichting/gebruik` (`tellen`: true of false; 200 met hetzelfde antwoord; werkt meteen, en uitzetten gooit alle tellers weg; 409 `intussen gewijzigd` als het al zo stond;
+  auditregels `wijzigen` en bij uitzetten `gebruikstellers weggooien`)
 - `GET /beheer/inrichting/signaalgrenzen` (vanaf hoeveel dagen een termijn op `let op` staat: `signaalgrenzen`, van de domeinen die de gemeente gebruikt, elk met
   `termijn` (`wmo-onderzoek`, `wmo-beslissen`, `jeugd-beslissen` of `inkomen-beslissen`), `nu`, `gepland` (elk met `ingangsdag` en `dagen`), `versie` (de laatst
   vastgelegde, 0 zonder), `laagste`, `hoogste`, `wijzigingen`: hoogstens twintig, de laatste eerst, en `meer`; doel `inrichting beheren`; per grens auditregels

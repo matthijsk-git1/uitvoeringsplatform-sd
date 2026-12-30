@@ -399,6 +399,18 @@ Doe dit na het verhaal hierboven: `pnpm lokaal` zet een keuze van de beheerder n
 5. Marieke woont in Oost. Log in het portaal in als `marieke` en doe een melding: Tara ziet haar bij Team Noord, met de reden in het formulier onder **Toewijzen**.
 6. Log in als `lotte` (Heuvelstad): daar is nog geen tabel ingelezen, en het scherm zegt wat er dan nodig is.
 
+### Welke schermen worden gebruikt (werkplek)
+
+`pnpm lokaal` zet het tellen in Vlietdorp aan, met verzonnen aantallen van de afgelopen twee maanden (R-087). In een echte gemeente staat het uit. Drie verzonnen consulenten in Team Zuid
+zorgen dat er genoeg zijn om te tellen; ze kunnen niet inloggen.
+
+1. Log in als `fatima`, en klik boven de werkvoorraad op **Meer over dit doel**. Daar staat dat de gemeente telt, wat er niet bij staat en wie het ziet.
+2. Kies in de kop **Contactmoment vastleggen**, klik **Telefoon** aan en ga zonder vast te leggen terug naar de werkvoorraad.
+3. Log in als `bram`, de beheerder. **Inrichting** in de kop, en bij Gebruik van schermen: **Gebruik van schermen bekijken, aanzetten of uitzetten**. Kies bij Maand de laatste maand. Bij Contactmoment is er een
+   keer begonnen en niet opgeslagen bij gekomen. Nergens staat dat het Fatima was.
+4. Bij het besluit gaat bijna de helft niet door, het vaakst bij de motivering. Waarom, staat er niet: dat is een vraag voor de consulenten.
+5. **Tellen uitzetten** zegt eerst dat alle aantallen weggaan. Een nieuwe start van `pnpm lokaal` zet de verzonnen aantallen terug.
+
 ### Waar ligt het werk (werkplek)
 
 `pnpm lokaal` zet in Vlietdorp ook zaken klaar die al een besluit hebben (`DEMOKLAAR-*`): acht bij Team Noord, zes bij Team Jeugd en zes bij Team Inkomen. Ze staan op

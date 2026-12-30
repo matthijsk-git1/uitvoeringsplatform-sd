@@ -2234,6 +2234,28 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teamwerkvoorraad, waar ligt het werk, Een team waar je geen teamleider van bent](werkplek/waar-ligt-het-werk--niet-gevonden.png)
 
+### Het gebruik van de schermen
+
+#### Per rol hoe vaak een scherm is geopend en waar een formulier stopt, ook wat niemand gebruikte; een rol met te weinig medewerkers telt niet mee
+
+![Het gebruik van de schermen, Per rol hoe vaak een scherm is geopend en waar een formulier stopt, ook wat niemand gebruikte; een rol met te weinig medewerkers telt niet mee](werkplek/beheer-gebruik--gebruik.png)
+
+#### De gemeente telt niet; zo begint elke gemeente
+
+![Het gebruik van de schermen, De gemeente telt niet; zo begint elke gemeente](werkplek/beheer-gebruik--staat-uit.png)
+
+#### De vraag vooraf: vertel het de medewerkers, en vraag de ondernemingsraad of instemming nodig is
+
+![Het gebruik van de schermen, De vraag vooraf: vertel het de medewerkers, en vraag de ondernemingsraad of instemming nodig is](werkplek/beheer-gebruik--aanzetten-vraag.png)
+
+#### Het tellen staat net aan
+
+![Het gebruik van de schermen, Het tellen staat net aan](werkplek/beheer-gebruik--nog-niets-geteld.png)
+
+#### De vraag vooraf: alle aantallen gaan weg
+
+![Het gebruik van de schermen, De vraag vooraf: alle aantallen gaan weg](werkplek/beheer-gebruik--uitzetten-vraag.png)
+
 ## Portaal
 
 ### Startscherm

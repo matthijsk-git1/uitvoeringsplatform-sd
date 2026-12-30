@@ -1630,10 +1630,17 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - **Hebben minder dan vijf medewerkers de rol van het scherm, dan telt er niets** (GC-303). Een medewerker telt één keer, en pas als die ooit inlogde.
   - Alleen schermen van een rol uit een team tellen mee (R-010). Toetsen, besluiten, betalen en beheren doen niet mee.
   - Een teller gaat na dertien maanden weg.
+  - Alleen de beheerder van de gemeente ziet de aantallen, per maand en per rol (GC-304). Een week telt bij de maand waarin haar donderdag valt. Elk scherm en elk formulier staat er,
+    ook met nul: juist wat niemand gebruikt, is het antwoord.
+  - "Niet opgeslagen" is begonnen min opgeslagen, nooit minder dan nul. Bij gelijke aantallen staat er bij "stopt het vaakst bij" de eerste op alfabet.
+  - Aanzetten en uitzetten doet de beheerder zelf en werkt meteen. **Uitzetten gooit alle tellers weg.** Bij aanzetten zegt het scherm dat de medewerkers het vooraf moeten weten en
+    dat de ondernemingsraad misschien moet instemmen.
+  - Telt de gemeente, dan staat dat bij "Meer over dit doel" boven elk scherm dat meetelt: wat er geteld wordt, wat niet, en wie het ziet.
 - Gevolgen om te kennen:
   - De cijfers zeggen wat er gebeurt en niet waarom. Eén medewerker kan een cijfer bepalen.
-  - Er is geen auditregel per telling: die zou juist vastleggen wie wat deed. Aan- en uitzetten staat wel in de audit.
+  - Er is geen auditregel per telling: die zou juist vastleggen wie wat deed. Aanzetten, uitzetten en de aantallen bekijken staan wel in de audit, met wie het deed.
+  - Wie uitzet en later weer aanzet, begint opnieuw. Dat is een keuze: na uitzetten hebben de aantallen geen doel meer, en is er niets dat ze later opruimt.
   - Een kort formulier van een paar velden telt niet mee. Welke dat zijn, staat met de reden in `apps/werkplek/src/gebruiklijst.test.ts`.
 - Open vragen: die van ADR-0054, voor de privacyfunctionaris, de ondernemingsraad, een jurist en de archivaris.
-- Golden cases: GC-302 en GC-303.
-- Code: `apps/api/src/gebruik/`, `apps/werkplek/src/gebruik.ts` en migratie 0128.
+- Golden cases: GC-302, GC-303 en GC-304.
+- Code: `apps/api/src/gebruik/`, `apps/api/src/beheer/application/gebruik-beheren.ts`, `apps/werkplek/src/gebruik.ts`, `BeheerGebruikScherm.tsx` en migratie 0128.

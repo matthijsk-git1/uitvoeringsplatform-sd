@@ -1584,3 +1584,30 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Golden cases: GC-292 tot en met GC-295. De specificatie: `tests/specificaties/waar-ligt-het-werk.feature`.
 - Code: `apps/api/src/wmo-melding/domain/stap.ts`, `application/stappen-bekijken.ts` en `adapters/database/stappen-opslag.ts`;
   `apps/werkplek/src/StappenScherm.tsx` (`/team/waar-ligt-het-werk`) en `ZakenInStapScherm.tsx`.
+
+## R-086 Hoelang stappen duurden (voorlopig)
+
+- Bron: eigen productregel [P] (ADR-0053; akkoord van Matthijs op 2026-12-30). Doel: `termijnen bewaken` (R-005). Voor Jeugd en Inkomen geldt dezelfde telling, met hun eigen
+  stappen (R-084 van jeugd, R-085 van inkomen).
+- Geldig: vanaf 2026-12-30; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Naast de stand van nu (R-083) ziet de teamleider per eigen team hoelang de stappen duurden bij zaken die klaar zijn. Dat telt over de laatste drie maanden, tot en met de
+    peildatum (GC-301).
+  - **Een zaak is klaar** op de dag waarop haar besluit bekend werd: in het portaal meteen, per post op de dag van verzending (R-031 van wmo-aanvraag). Zaken zonder besluit
+    tellen niet mee, ook geen ingetrokken aanvragen.
+  - Een stap loopt tot de dag waarop de volgende begint. **Kwam een stap terug, dan tellen de rondes bij elkaar op** (GC-298, GC-299).
+  - Per stap staat er hoelang ze meestal duurde: de middelste zaak van kort naar lang. Daarnaast binnen hoeveel dagen negen van de tien zaken klaar waren (GC-301).
+  - Bovenaan staat hetzelfde voor de hele doorlooptijd, van de ontvangst tot de bekendmaking, gesplitst in de tijd bij de gemeente en de tijd bij de inwoner.
+  - **Bij minder dan vijf zaken staat er geen getal**, ook niet hoeveel het er waren.
+  - Een zaak telt bij het team waar ze nu ligt. Er staat geen zaaknummer bij en geen naam, en er is geen filter op consulent en geen export.
+  - Het antwoord van de aanbieder telt vanaf de bekendmaking tot de eerste goedkeuring, en niet in de hele doorlooptijd.
+  - Het zit in hetzelfde antwoord als de aantallen van R-083, met dezelfde rol en dezelfde ene auditregel per team.
+- Gevolgen om te kennen:
+  - "Taak afhandelen" heeft geen eigen duur. Van een taak die af is, is niet altijd bekend wanneer dat was. De dagen tellen bij de stap waarin de zaak toen lag.
+  - Verviel een aangeboden besluit, dan is niet bekend op welke dag. De dagen tot het volgende voorstel tellen als voorbereiden.
+  - De tijd bij de gemeente en bij de inwoner zijn elk een eigen middelste zaak. Ze tellen niet precies op tot de hele doorlooptijd.
+  - Een vernietigde zaak telt niet meer mee.
+- Open vragen: die van R-083 gelden ook hier. [Q] Voor de privacyfunctionaris: is vijf zaken genoeg?
+- Golden cases: GC-298, GC-299 en GC-301. De specificatie: `tests/specificaties/waar-ligt-het-werk.feature`.
+- Code: `apps/api/src/doorlooptijd/domain/terugblik.ts` en `verloop.ts` (gedeeld), `apps/api/src/wmo-melding/domain/verloop.ts` en
+  `adapters/database/afgeronde-zaken-lezen.ts`; `apps/werkplek/src/StappenScherm.tsx`. De demo krijgt zaken met een verleden uit `infra/demo/afgeronde-zaken.sql`.

@@ -72,3 +72,17 @@ Het tweede deel, volgens hetzelfde akkoord. Het besluit hierboven verandert niet
 - Inkomen heeft twee stappen die de andere niet hebben. In "Stukken aanleveren" wacht de aanvraag op de inwoner en staat de termijn stil. In "Betalen" is het besluit al bekend.
 - Negatief: voor een aanvraag met een aangeboden besluit leest het systeem het hele verloop van dat besluit. In de volumeproef, met 600 open aanvragen, bleef dat bij Jeugd ruim
   onder de grens. Voor Inkomen heeft die proef nog geen gegevens.
+
+## Aanvulling 2026-12-30: de terugblik
+
+Het derde en laatste deel, volgens hetzelfde akkoord. Het besluit hierboven verandert niet. De regel is R-086.
+
+- Per stap staat er hoelang ze meestal duurde in de laatste drie maanden, en bovenaan hoelang het van ontvangst tot bekendmaken duurde. Ook dat wordt bij het lezen afgeleid (optie A).
+- "Meestal" is de middelste zaak, niet het gemiddelde: één zaak die een jaar lag, zegt niets over de andere. Daarnaast staat binnen hoeveel dagen negen van de tien klaar waren.
+- Bij minder dan vijf zaken staat er niets, ook niet het aantal. Bij een enkele zaak zou het getal over één inwoner en één consulent gaan.
+- Het zit in het antwoord dat er al was, dus er komt geen route, rol, doel of auditregel bij. De vaste velden zijn uitgebreid; de test die een extra veld weigert, geldt ook hiervoor.
+- Een taak die af is, heeft geen eigen duur. Niet elk domein legt vast wanneer dat was. Haar dagen tellen bij de stap waarin de zaak lag.
+- Negatief: bij Inkomen telt "niet behandelen" niet mee, want zulke dossiers kunnen binnen de drie maanden al vernietigd zijn.
+- Negatief: elke keer openen leest ook de zaken die in drie maanden klaar kwamen. In de volumeproef, met duizend zaken in die
+  drie maanden, kwam er ongeveer een tiende seconde bij; het hele antwoord bleef ruim onder de grens.
+- Negatief: een zaak die van team wisselde, telt helemaal bij het team waar ze nu ligt, ook de dagen bij het vorige.

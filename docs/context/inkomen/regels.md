@@ -502,10 +502,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     termijn. **Nooit bij wie de zaak ligt, en geen inwoner of bedrag.** Geen cijfer per medewerker, geen filter op consulent en geen export.
   - Zonder die rol: 403. Een team waarvan je geen teamleider bent, ook in een andere gemeente: 404, met een auditregel `stappen raadplegen geweigerd` op dat team.
   - De aantallen geven één auditregel `stappen raadplegen` per team, een geopende stap één auditregel `raadplegen` per getoonde aanvraag.
+  - Hoelang de stappen duurden in de laatste drie maanden, telt zoals bij de Wmo (R-086 van wmo-melding; V-I38). Alleen toekenningen en afwijzingen tellen mee: een aanvraag die niet
+    in behandeling is genomen, kan na zes weken al vernietigd zijn (R-071), en dan klopt een terugblik van drie maanden niet. "Stukken aanleveren" is de tijd bij de inwoner.
+    Betalen telt vanaf de bekendmaking tot de betaling is uitgevoerd, en niet in de hele doorlooptijd. Kwam het geld terug, dan telt die betaling niet mee.
 - Gevolgen om te kennen:
   - De dagen zeggen niet of er iemand aan de zaak werkt.
   - Vervalt een aangeboden besluit, dan is niet bekend op welke dag. De teller loopt dan vanaf het aanbieden.
 - Open vragen: die van R-083 gelden ook hier; P9.
-- Concept-case: V-I37. De specificatie: `tests/specificaties/bijzondere-bijstand-behandelen.feature`.
-- Code: `apps/api/src/inkomen/domain/stap.ts`, `application/inkomensstappen-bekijken.ts` en, gedeeld met de Wmo en Jeugd, `apps/api/src/doorlooptijd/`; `apps/werkplek/src/StappenScherm.tsx`
+- Concept-cases: V-I37 en V-I38. De specificatie: `tests/specificaties/bijzondere-bijstand-behandelen.feature`.
+- Code: `apps/api/src/inkomen/domain/stap.ts` en `verloop.ts`, `application/inkomensstappen-bekijken.ts` en, gedeeld met de Wmo en Jeugd, `apps/api/src/doorlooptijd/`; `apps/werkplek/src/StappenScherm.tsx`
   (`/bijstand/team/waar-ligt-het-werk`) en `ZakenInStapScherm.tsx`.

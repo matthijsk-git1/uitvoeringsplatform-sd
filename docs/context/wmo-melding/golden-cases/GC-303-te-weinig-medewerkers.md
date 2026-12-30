@@ -5,8 +5,8 @@
 - Peildatum: 2026-12-30 (woensdag)
 - Gegeven: [A] in Vlietdorp staat het tellen aan. Vijf medewerkers hebben de rol consulent en vier de rol teamleider. Een zesde consulent staat in een team en logde nog nooit in.
 - Verwacht:
-  1. Opent een teamleider de teamwerkvoorraad, dan telt er niets. Ook niet voor later, als er een vijfde teamleider bij komt.
-  2. Opent een consulent de werkvoorraad, dan telt dat.
+  1. Opent een teamleider de teamwerkvoorraad (`/team`), dan telt er niets. Ook niet voor later, als er een vijfde teamleider bij komt.
+  2. Opent een consulent de taken (`/taken`), dan telt dat in de week van 2026-12-28.
   3. Gaat één van de vijf consulenten uit het team, dan stopt het tellen voor consulenten. Wie nooit inlogde, telt niet mee.
   4. Staat het tellen uit, dan telt er niets, hoeveel medewerkers er ook zijn.
 - Toelichting:

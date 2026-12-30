@@ -47,8 +47,11 @@ describe('gebruik tellen', () => {
 
     expect(await tellen.stand(teamleider)).toEqual({ tellen: false });
     await tellen.tel(teamleider, { soort: 'geopend', scherm: '/team' });
-
     expect(opslag.tellers).toEqual({});
+
+    expect(await tellen.stand(fatima)).toEqual({ tellen: true });
+    await tellen.tel(fatima, { soort: 'geopend', scherm: '/taken' });
+    expect(opslag.tellers).toEqual({ '2026-12-28 geopend /taken ': 1 });
   });
 
   it('staat het uit, dan telt er niets en is er verder niets gevraagd', async () => {

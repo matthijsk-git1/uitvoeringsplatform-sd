@@ -70,10 +70,11 @@ const laatst = async (trx: Transaction<Schema>, tabel: string) =>
   );
 
 describe('migratie 0078: het beheer leest de inrichting', () => {
-  it('alleen lezen, en wijzigen nog steeds alleen welk team nieuwe zaken krijgt; up en down mogen twee keer', async () => {
+  it('alleen lezen, en wijzigen alleen welk team nieuwe zaken krijgt en of er geteld wordt; up en down mogen twee keer', async () => {
     await inTransactie(async (trx) => {
       const met = TABELLEN.map((t) => `${t} SELECT`);
-      const teams = ['inkomensteam', 'jeugdteam', 'wmo_team'];
+      // Of de gemeente telt welke schermen gebruikt worden, kwam er met migratie 0128 bij (R-087).
+      const teams = ['gebruik_tellen', 'inkomensteam', 'jeugdteam', 'wmo_team'];
       expect(await rechten(trx)).toEqual(met);
       await m0078.up(trx);
       expect(await rechten(trx)).toEqual(met);
@@ -81,8 +82,8 @@ describe('migratie 0078: het beheer leest de inrichting', () => {
       await m0078.down(trx);
       await m0078.down(trx);
       expect(await rechten(trx)).toEqual([]);
-      // Zo ver terug is er nog geen inkomensteam (migratie 0087): het leesrecht daarop komt niet terug.
-      const toen = teams.filter((t) => t !== 'inkomensteam');
+      // Zo ver terug is er nog geen inkomensteam (migratie 0087) en geen tellen (0128): het leesrecht daarop komt niet terug.
+      const toen = ['jeugdteam', 'wmo_team'];
       expect([await kolommen(trx, 'SELECT'), await kolommen(trx, 'UPDATE')]).toEqual([toen, teams]);
       await m0078.up(trx);
       expect(await rechten(trx)).toEqual(met);

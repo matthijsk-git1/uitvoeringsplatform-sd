@@ -2,6 +2,7 @@ import { type Kalenderdatum, kalenderdatum, plusDagen } from './kalenderdatum.js
 
 // De leeftijd op een dag: R-037 en R-039 (docs/context/jeugd/regels.md), R-062 (docs/context/inkomen/regels.md). Nooit opgeslagen: elke toets rekent haar
 // opnieuw uit de geboortedatum. [A] Wie op 29 februari geboren is, wordt in een gewoon jaar op 1 maart een jaar ouder.
+// Niet opslaan is een eigen productregel [P]; de bron van een leeftijdsgrens staat bij de regel die haar gebruikt.
 
 /** Hele jaren op `dag`; negatief voor wie nog niet geboren is. */
 export function leeftijdOp(geboortedatum: Kalenderdatum, dag: Kalenderdatum): number {

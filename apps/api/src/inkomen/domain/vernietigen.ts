@@ -5,6 +5,7 @@ import { type Inkomensoordeel, plaatsVanDossier } from './vernietigingslijst.js'
 
 // R-073 Wanneer het commando van het beheer een dossier bijzondere bijstand vernietigt (docs/context/inkomen/regels.md; ADR-0041, aanvulling 2026-12-27). Dezelfde
 // lezing als de lijst van de teamleider, op de klok van nu. Zoals R-036 van archief.
+// Vernietigen als de bewaartermijn voorbij is: B-022 art. 5.3. Het akkoord vooraf: eigen productregel [P].
 
 /** Waarom het commando een dossier weigert te vernietigen. */
 export type Weigerreden = 'geen akkoord' | 'niet aan de beurt' | 'terugvordering';

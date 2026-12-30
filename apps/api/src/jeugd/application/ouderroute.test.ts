@@ -246,7 +246,8 @@ describe('wie zag mijn gegevens (R-024 van wmo-melding; V-J26)', () => {
     opslag.sporen = [spoor(id), spoor(id, verstrekt), spoor('JA-van-een-ander')];
     const jeugdaanvraag = { id, datum: '2027-02-08', voornaam: KYONA.voornamen };
     const gedeeld = { melding: null, rolInZaak: null, jeugdaanvraag };
-    const { aanvraag: _, ...basis } = spoor(id);
+    const { aanvraag, ...basis } = spoor(id);
+    expect(aanvraag).toBe(id);
     expect(await raadplegingen.lees(KAROLIEN)).toEqual({
       persoon: ouder,
       sporen: [

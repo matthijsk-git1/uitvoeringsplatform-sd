@@ -1,6 +1,8 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
+import type { Ik } from './bff/ik';
+import { useGebruik } from './gebruik';
 import { geweigerd, gebruikNepBff, ok } from './test/nep-bff';
 import { beoordelingKlaar } from './voorbeelden/bijstandsbeoordeling';
 import { consulent, inkomensconsulent } from './voorbeelden/ik';
@@ -54,6 +56,29 @@ describe('tellen of een formulier gebruikt wordt', () => {
     ]);
     // Wat iemand invulde, gaat nooit mee.
     expect(JSON.stringify(bff.geteld)).not.toContain('999990019');
+  });
+
+  it('telt de gemeente, dan staat dat bij de uitleg van het doel; anders niet', async () => {
+    const uitleg = () => document.querySelector('.doelbalk')?.textContent;
+    bff.telt = true;
+    await open();
+    await waitFor(() => expect(uitleg()).toContain('Je gemeente telt per week hoe vaak dit scherm wordt geopend'));
+    cleanup();
+    bff.telt = false;
+    await open();
+    await act(() => Promise.resolve());
+    expect(uitleg()).not.toContain('Je gemeente telt');
+  });
+
+  it('een scherm dat niet meetelt, zegt ook niet dat er geteld wordt', async () => {
+    bff.telt = true;
+    const ik = { rollen: ['consulent', 'beheerder'] } as unknown as Ik;
+    const { result, rerender } = renderHook(({ scherm }: { scherm?: string }) => useGebruik(ik, scherm), {
+      initialProps: { scherm: '/taken' } as { scherm?: string },
+    });
+    await waitFor(() => expect(result.current).toBe(true));
+    rerender({});
+    expect(result.current).toBe(false);
   });
 
   it('alleen openen en weer sluiten is geen begin', async () => {

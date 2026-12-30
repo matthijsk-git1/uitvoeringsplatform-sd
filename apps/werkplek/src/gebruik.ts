@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import type { Ik } from './bff/ik';
 import { CSRF, redenVan422 } from './bff/basis';
@@ -293,8 +293,9 @@ function volgFormulieren(): () => void {
   };
 }
 
-/** Telt dit scherm (het pad uit `App.tsx`) en de formulieren erop, als de gemeente dat aanzette. */
-export function useGebruik(ik: Ik, scherm: string | undefined): void {
+/** Telt dit scherm (het pad uit `App.tsx`) en de formulieren erop, als de gemeente dat aanzette. Geeft terug of er geteld wordt: dat staat bij de uitleg. */
+export function useGebruik(ik: Ik, scherm: string | undefined): boolean {
+  const [geteld, zetGeteld] = useState<string>();
   const magTellen = ik.rollen.some((rol) => TELROLLEN.includes(rol));
   useEffect(() => {
     if (scherm === undefined || !magTellen) return undefined;
@@ -304,7 +305,9 @@ export function useGebruik(ik: Ik, scherm: string | undefined): void {
       .then(async (antwoord) => antwoord?.ok && standSchema.parse(await antwoord.json()).tellen)
       .catch(() => false)
       .then((aan) => {
-        if (!aan || weg) return;
+        if (weg) return;
+        zetGeteld(aan ? scherm : undefined);
+        if (!aan) return;
         stuur({ soort: 'geopend', scherm });
         stop = volgFormulieren();
       });
@@ -313,4 +316,5 @@ export function useGebruik(ik: Ik, scherm: string | undefined): void {
       stop?.();
     };
   }, [scherm, magTellen]);
+  return scherm !== undefined && geteld === scherm;
 }

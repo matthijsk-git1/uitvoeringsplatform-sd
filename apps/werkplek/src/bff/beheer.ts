@@ -62,6 +62,8 @@ export const beheerTeamMetWijzigingenSchema = z
 export const beheerMedewerkerSchema = z.object({ id: z.string(), naam: z.string(), ingelogd: z.boolean() }).strict();
 export const beheerMedewerkersSchema = z.object({ medewerkers: z.array(beheerMedewerkerSchema) }).strict();
 
+export const teamrolSchema = beheerLidSchema.shape.rol;
+
 export type BeheerLid = z.infer<typeof beheerLidSchema>;
 export type BeheerTeam = z.infer<typeof beheerTeamSchema>;
 export type BeheerTeams = z.infer<typeof beheerTeamsSchema>;

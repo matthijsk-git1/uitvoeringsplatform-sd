@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FORMULIEREN, TELROLLEN } from './gebruik';
+import { FORMULIERNAAM, SCHERMNAAM } from './gebruiksnamen';
 
 // De lijst met schermen en formulieren die meetellen (R-087, ADR-0054) staat in de API en in de werkplek. Een naam die de API niet kent, telt stil niet mee.
 // Als tekst gelezen, niet geïmporteerd: de werkplek hangt niet aan de code van de API.
@@ -30,6 +31,11 @@ describe('de lijst van de werkplek is die van de API', () => {
       .filter(([, pad, rol]) => (rol === undefined || TELROLLEN.includes(rol)) && (pad !== '/' || rol === 'consulent'))
       .map(([, pad]) => pad);
     expect([...schermenApi.values()].flat().sort()).toEqual(hier.sort());
+  });
+
+  it('elk scherm en elk formulier heeft een naam voor de beheerder', () => {
+    expect(Object.keys(SCHERMNAAM).sort()).toEqual([...schermenApi.values()].flat().sort());
+    expect(Object.keys(FORMULIERNAAM)).toEqual(Object.keys(FORMULIEREN));
   });
 
   it('dezelfde formulieren met dezelfde onderdelen', () => {

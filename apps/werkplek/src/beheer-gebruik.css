@@ -1,0 +1,5 @@
+/* Twee tabellen onder elkaar in één kaart: lucht boven de tweede. */
+.beheer-gebruik__tabellen {
+  display: grid;
+  gap: 1.5rem;
+}

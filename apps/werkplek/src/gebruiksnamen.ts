@@ -1,0 +1,65 @@
+// Hoe de schermen, formulieren en redenen uit het gebruik van de werkplek heten voor de beheerder (R-087). De API stuurt de namen uit haar vaste lijst; een test
+// eist dat elk scherm hier staat (`gebruiklijst.test.ts`). Een naam die hier ontbreekt, staat er zoals de API hem stuurt.
+
+export const SCHERMNAAM: Readonly<Record<string, string>> = {
+  '/': 'Werkvoorraad',
+  '/afgerond': 'Afgerond',
+  '/taken': 'Mijn taken',
+  '/contactmoment': 'Contactmoment',
+  '/meldingen/:id': 'Zaak',
+  '/meldingen/:id/verslag': 'Verslag',
+  '/meldingen/:id/documenten': 'Documenten',
+  '/meldingen/:id/besluit': 'Besluit voorbereiden',
+  '/team': 'Teamwerkvoorraad',
+  '/team/waar-ligt-het-werk': 'Waar ligt het werk',
+  '/team/waar-ligt-het-werk/:team/:stap': 'Zaken in een stap',
+  '/team/overdragen': 'Werk overdragen',
+  '/team/afwezigheid': 'Afwezigheid',
+  '/vernietigingslijst': 'Vernietigingslijst',
+  '/jeugd': 'Werkvoorraad',
+  '/jeugd/aanvragen/:id': 'Zaak',
+  '/jeugd/aanvragen/:id/beoordeling': 'Beoordeling',
+  '/jeugd/aanvragen/:id/documenten': 'Documenten',
+  '/jeugd/aanvragen/:id/besluit': 'Besluit voorbereiden',
+  '/jeugd/team': 'Teamwerkvoorraad',
+  '/jeugd/team/waar-ligt-het-werk': 'Waar ligt het werk',
+  '/jeugd/team/waar-ligt-het-werk/:team/:stap': 'Zaken in een stap',
+  '/jeugd/team/overdragen': 'Werk overdragen',
+  '/bijstand': 'Werkvoorraad',
+  '/bijstand/aanvragen/:id': 'Zaak',
+  '/bijstand/aanvragen/:id/beoordeling': 'Beoordeling',
+  '/bijstand/aanvragen/:id/berekening': 'Berekening',
+  '/bijstand/aanvragen/:id/besluit': 'Besluit voorbereiden',
+  '/bijstand/aanvragen/:id/betaling': 'Betaling',
+  '/bijstand/aanvragen/:id/vervolg': 'Na het besluit',
+  '/bijstand/aanvragen/:id/vervolgbesluit': 'Vervolgbesluit',
+  '/bijstand/aanvragen/:id/dossier': 'Dossier',
+  '/bijstand/team': 'Teamwerkvoorraad',
+  '/bijstand/team/waar-ligt-het-werk': 'Waar ligt het werk',
+  '/bijstand/team/waar-ligt-het-werk/:team/:stap': 'Zaken in een stap',
+  '/bijstand/vernietigingslijst': 'Vernietigingslijst',
+};
+
+export const FORMULIERNAAM: Readonly<Record<string, string>> = {
+  verslag: 'Verslag',
+  'aanvraag registreren': 'Aanvraag registreren',
+  besluit: 'Besluit',
+  document: 'Document toevoegen',
+  contactmoment: 'Contactmoment',
+  jeugdbeoordeling: 'Beoordeling',
+  jeugdbesluit: 'Besluit',
+  jeugddocument: 'Document toevoegen',
+  bijstandsbeoordeling: 'Beoordeling',
+  bijstandsfeit: 'Feit vastleggen',
+  bijstandsberekening: 'Berekening',
+  bijstandsbesluit: 'Besluit',
+  bijstandsvervolgbesluit: 'Vervolgbesluit',
+};
+
+/** De redenen die niet voor zich spreken; de andere zijn al gewone woorden. */
+export const REDENNAAM: Readonly<Record<string, string>> = {
+  'niet compleet': 'Een veld was leeg of klopte niet',
+  'concept veranderd': 'Een collega was eerder',
+  storing: 'Een storing',
+  anders: 'Iets anders',
+};

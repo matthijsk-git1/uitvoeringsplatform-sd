@@ -179,6 +179,71 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .execute();
       return new Set([...aangeboden, ...zonderAntwoord].map((rij) => rij.aanvraag));
     },
+    stapmomenten: async (aanvragen) => {
+      const rijen = await trx
+        .selectFrom('jeugdaanvraag as a')
+        .where(sql<boolean>`a.id = any(${[...aanvragen]})`)
+        .select((eb) => [
+          'a.id',
+          eb
+            .selectFrom('jeugdtoewijzing as t')
+            .select((e) => e.fn.min('t.tijdstip').as('op'))
+            .whereRef('t.aanvraag', '=', 'a.id')
+            .where('t.consulent', 'is not', null)
+            .as('eerste_consulent'),
+          // De eerste keer zonder consulent na de laatste met een: verder verplaatsen telt niet opnieuw.
+          eb
+            .selectFrom('jeugdtoewijzing as t')
+            .select((e) => e.fn.min('t.tijdstip').as('op'))
+            .whereRef('t.aanvraag', '=', 'a.id')
+            .where('t.consulent', 'is', null)
+            .where(({ not, exists, selectFrom }) =>
+              not(
+                exists(
+                  selectFrom('jeugdtoewijzing as later')
+                    .select('later.nummer')
+                    .whereRef('later.aanvraag', '=', 't.aanvraag')
+                    .whereRef('later.nummer', '>', 't.nummer')
+                    .where('later.consulent', 'is not', null),
+                ),
+              ),
+            )
+            .as('zonder_consulent'),
+          eb
+            .selectFrom('jeugdaanbieding as b')
+            .select((e) => e.fn.max('b.tijdstip').as('op'))
+            .whereRef('b.aanvraag', '=', 'a.id')
+            .as('aangeboden'),
+          eb
+            .selectFrom('jeugdterugsturing as t')
+            .select((e) => e.fn.max('t.tijdstip').as('op'))
+            .whereRef('t.aanvraag', '=', 'a.id')
+            .as('teruggestuurd'),
+          eb
+            .selectFrom('jeugdbesluit as b')
+            .select('b.dagtekening')
+            .whereRef('b.aanvraag', '=', 'a.id')
+            .as('vastgesteld'),
+          eb
+            .exists(eb.selectFrom('jeugdintrekking as i').select('i.aanvraag').whereRef('i.aanvraag', '=', 'a.id'))
+            .as('ingetrokken'),
+        ])
+        .execute();
+      const iso = (tijdstip: Date | null) => (tijdstip === null ? null : new Date(tijdstip).toISOString());
+      return new Map(
+        rijen.map((rij) => [
+          rij.id,
+          {
+            eersteConsulent: iso(rij.eerste_consulent),
+            zonderConsulentSinds: iso(rij.zonder_consulent),
+            aangeboden: iso(rij.aangeboden),
+            teruggestuurd: iso(rij.teruggestuurd),
+            vastgesteldOp: rij.vastgesteld === null ? null : kalenderdatum(rij.vastgesteld),
+            ingetrokken: Boolean(rij.ingetrokken),
+          },
+        ]),
+      );
+    },
     retouren: async (aanvragen) => {
       const deze = [...aanvragen];
       const aantallen = await trx

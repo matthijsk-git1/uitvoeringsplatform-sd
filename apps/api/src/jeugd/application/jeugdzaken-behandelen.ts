@@ -139,7 +139,11 @@ export const JEUGDZAAK_VELDEN = [
 export type Zaakdeel = Omit<JeugdzaakVoorDeConsulent, 'hulpvraag'>;
 
 /** Waar een aanvraag staat: het besluit, de toewijzing aan de aanbieder en de open taken. */
-async function voortgangVan(opslag: Jeugdwerkopslag, aanvraag: JeugdaanvraagMetToewijzing, vandaag: Kalenderdatum) {
+export async function voortgangVan(
+  opslag: Jeugdwerkopslag,
+  aanvraag: JeugdaanvraagMetToewijzing,
+  vandaag: Kalenderdatum,
+) {
   const paar = { ouder: aanvraag.aanvrager, jeugdige: aanvraag.jeugdige };
   const kind = await opslag.wieIs(paar.jeugdige);
   const geboren = kind?.geboortedatum ? kalenderdatum(kind.geboortedatum) : null;
@@ -152,6 +156,7 @@ async function voortgangVan(opslag: Jeugdwerkopslag, aanvraag: JeugdaanvraagMetT
   const afgesloten = await opslag.taakafsluitingen(aanvraag.id);
   const vastgelegd = await opslag.aanbiedertoewijzing(aanvraag.id);
   const naarAanbieder = toewijzingVoorDeConsulent(vastgelegd, afgesloten);
+  const toetsen = await opslag.toetsenBijHandelingen(aanvraag.id);
   const taken =
     aanvraag.retourenBijSluiten !== null
       ? takenVanGesloten(aanvraag.retourenBijSluiten, vastgelegd, afgesloten)
@@ -163,7 +168,7 @@ async function voortgangVan(opslag: Jeugdwerkopslag, aanvraag: JeugdaanvraagMetT
           opnieuwAanbieden: besluit.inrichtingVeranderd || besluit.aanbodVeranderd || besluit.productBeeindigd,
           teVersturen: besluit.stand === 'vastgesteld, nog te versturen',
           bekendgemaakt: besluit.stand === 'bekendgemaakt',
-          toetsen: await opslag.toetsenBijHandelingen(aanvraag.id),
+          toetsen,
           toewijzing: naarAanbieder.reden,
           afgesloten,
         });
@@ -177,6 +182,9 @@ async function voortgangVan(opslag: Jeugdwerkopslag, aanvraag: JeugdaanvraagMetT
     laatsteUitkomst,
     besluit,
     naarAanbieder: naarAanbieder.toewijzing,
+    vastgelegd,
+    toetsen,
+    afgesloten,
     taken,
     wachtOp: wachtOp({
       stand: standVan(aanvraag.toewijzing, aanvraag.geslotenOp),

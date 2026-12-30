@@ -29,6 +29,7 @@ import { JeugddocumentenBehandelen } from './application/jeugddocumenten-consule
 import { JeugddocumentenVoorDeOuder } from './application/jeugddocumenten-ouder.js';
 import { JeugdhulpAanvragen } from './application/jeugdhulp-aanvragen.js';
 import { Jeugdraadplegingen } from './application/jeugdraadplegingen.js';
+import { JeugdstappenBekijken } from './application/jeugdstappen-bekijken.js';
 import { JeugdwerkVerdelen } from './application/jeugdwerk-verdelen.js';
 import { JeugdzakenBehandelen } from './application/jeugdzaken-behandelen.js';
 import { KinderenToetsen } from './application/kinderen-toetsen.js';
@@ -57,6 +58,11 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
     {
       provide: JeugdwerkVerdelen,
       useFactory: (opslag: JeugdwerkOpslag) => new JeugdwerkVerdelen(opslag, () => nuAlsTijdstip()),
+      inject: [JeugdwerkOpslag],
+    },
+    {
+      provide: JeugdstappenBekijken,
+      useFactory: (opslag: JeugdwerkOpslag) => new JeugdstappenBekijken(opslag, () => nuAlsTijdstip()),
       inject: [JeugdwerkOpslag],
     },
     {

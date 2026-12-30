@@ -30,6 +30,12 @@ Aanvulling (2026-12-25, AUD-009; akkoord van Matthijs op 2026-12-24): een logreg
 - [Q] Wacht op de hosting: waar de log naartoe gaat, hoelang die blijft, en wie een alarm krijgt.
 - Getest in `log.test.ts`, `plek.test.ts`, `verzoeknummer.test.ts`, `nest-log.test.ts` en `onverwachte-fout.filter.test.ts` van de API, in `log.test.ts` (ook dat de kopieën gelijk zijn), `onverwachte-fout.filter.test.ts` en `api-proxy.controller.test.ts` van de BFF, en in `App.test.tsx` van de werkplek.
 
+Aanvulling (2026-12-30, #478 punt 1): wie in `apps/api/src` nog naar console schrijft. De zin van 2026-12-04 noemt alleen `log.ts` en de stopregel van de kennisgever; dat klopt niet meer.
+
+- [F] De stopregels van de kennisgever, de ketenverzender en het betaalproces gaan nu via `log.ts`.
+- [F] Buiten `log.ts` schrijven alleen de drie exec-probes naar console: `kennisgever/probe.ts`, `ketenverzender/probe.ts` en `betaler/probe.ts`, elk twee regels met een `eslint-disable` en een reden.
+- [P] Die regels horen niet bij de log. Ze beginnen met `probe:`, zijn een vaste tekst zonder gegevens, en Kubernetes toont ze bij de gebeurtenis van de pod. Ze hebben daarom geen gemeente en geen `-`.
+
 ## Gevolgen
 
 - Positief: harde scheiding, export en herstel per gemeente, sleutel per gemeente mogelijk.

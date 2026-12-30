@@ -453,7 +453,7 @@ de bouw bijkwam, staat onder "Bij de bouw".
   met een hartslag en laat de probe slagen, en daarna falen met een hartslag van tien minuten oud.
 - Omkeerbaarheid: hoog. De probe en de variabele weghalen. [F]
 
-## Aanvulling (2026-12-06, voorgesteld): een bericht bij elke verstrekte versie van het verslag
+## Aanvulling (2026-12-06): een bericht bij elke verstrekte versie van het verslag
 
 - Status: besloten (Matthijs, 2026-12-06: akkoord op het voorstel en op de voorgestelde tekst; de vragen 1 tot en met
   6 volgens de [P] van `docs/ontwerp/voorstel-bericht-bij-het-verslag.md`). Gebouwd in stap 1: migratie 0025, de

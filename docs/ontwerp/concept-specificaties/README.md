@@ -174,6 +174,11 @@ in `docs/context/jeugd/wacht-op-plan/`, ADR-0042 en ADR-0043 zijn besloten; ADR-
 bestand is gelezen met de Gherkin-parser van het project. De personen in dit bestand zijn nieuw; welke testgebruikers het worden, kiest
 stap J3.
 
+**Stand 2026-12-30:** er staat geen concept meer in deze map. De bestanden uit de standen van 2026-12-10, 2026-12-20 en 2026-12-22 staan in
+`tests/specificaties/`, elk met de goedkeuring in de kop: `toewijzing-naar-aanbieder.feature` (2026-12-16, met 13 scenario's; #469),
+`bewaren-en-vernietigen.feature` (2026-12-21) en `jeugdhulp-aanvragen.feature` (2026-12-22). ADR-0040 en ADR-0041 zijn besloten op 2026-12-20,
+ADR-0044 op 2026-12-22.
+
 | Bestand (in deze map) | Handeling | Regels | Scenario's | Stand |
 | --- | --- | --- | --- | --- |
 | `jeugdhulp-aanvragen.feature` | Jeugdhulp aanvragen voor een kind, van de aanvraag tot het gesloten dossier, met de weigeringen | R-037 tot en met R-046 | 16 | Concept ter goedkeuring |

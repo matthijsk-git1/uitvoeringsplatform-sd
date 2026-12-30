@@ -636,7 +636,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Golden cases: GC-054, GC-055, GC-056, GC-065, GC-066; GC-092, GC-093, GC-110, GC-111 en GC-123; het concept
   V-KG5 (het bericht bij het verslag) in `wacht-op-plan/`, tot de juridische toets
 - Code: `toetsVerstrekken` in `apps/api/src/wmo-melding/domain/verslag.ts`; de use cases
-  `verslag-verstrekken.ts` en `eigen-verslag-inzien.ts`, de reden in `niet-verstrekt.ts`, het bericht met
+  `verslag-verstrekken.ts` en `eigen-verslag-inzien.ts`, de reden in `niet-verstrekt.ts`, de voorwaarde `bijgewerkt` in
+  `application/concept-veranderd.ts` (`zelfdeBijgewerkt`), het bericht met
   `verslagbericht` en `voegVerslagberichtToe` (`verslagopslag.ts`); de routes
   `POST /meldingen/:id/verslag/verstrekken` en `GET /portaal/meldingen/:id/verslag`; migraties
   `0011-instemming-portaal.ts` en `0025-bericht-bij-het-verslag.ts`
@@ -753,7 +754,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   case: `tests/specificaties/verslag-versies.feature`, goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
   2026-12-09 (via de API, en de verschillen bij versie 2 ook via de werkplek)
 - Code: `apps/api/src/wmo-melding/domain/correctie.ts` en `taak.ts`; de use cases `correctie-vragen.ts`
-  en `correctie-afhandelen.ts`, de reden in `niet-verstrekt.ts`; de routes
+  en `correctie-afhandelen.ts`, de reden in `niet-verstrekt.ts`, de voorwaarde `bijgewerkt` in
+  `application/concept-veranderd.ts` (zoals bij R-014); de verschillen tussen twee versies in `correctie.ts`
+  (`verschillenPerOnderwerp`) en de use case `versie-verschillen.ts`; de routes
+  `GET /meldingen/:id/verslag/versies/:versie/verschillen`,
   `POST /portaal/meldingen/:id/verslag/correcties`,
   `GET /portaal/meldingen/:id/verslag/correcties/:correctie` en
   `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` of `/niet-overnemen`; migratie
@@ -1078,13 +1082,13 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Geldig: vanaf 2026-12-07; productregel, geen wettelijke ingangsdatum.
 - Regel:
   - Een inwoner (rol `inwoner`) ziet de auditregels over de eigen persoon, de eigen meldingen als cliënt en wat
-    daarbij hoort (verslag, document, correctieverzoek, taak, bericht, contactmoment), per dag samengevat met de
+    daarbij hoort (verslag, document, correctieverzoek, taak, aanvraag, beschikking, bericht, contactmoment), per dag samengevat met de
     datum in Nederlandse tijd, de rol, "bekeken" of "vastgelegd", het doel in gewone taal en het aantal keer (WZ1 B,
     WZ2 C, WZ3 B). De nieuwste dag eerst; bij een regel met een melding de meldingsdatum. Het scherm
     zet elke dag één keer als kop boven de regels van die dag, en wie meer dan één melding heeft, kan er een kiezen; dat
     gaat over wat al is opgehaald (AUD-063) [P].
   - De rol volgt uit het doel: `consulent`, `teamleider`, `toetser` of `besluitvormer` voor een medewerker (elk doel
-    hoort bij precies één rol, R-005; de laatste twee sinds stap B8, bij `besluit toetsen` en `besluit vaststellen`,
+    hoort bij precies één rol, R-005; de laatste twee sinds stap B8, bij `besluit toetsen` en `besluit nemen`,
     R-029 en R-030 in `docs/context/wmo-aanvraag/regels.md`; de tekst in het portaal is een voorstel [P]), "automatisch" voor de systeemactor (WZ6 A), "beheer" voor de beheerrol, en "de persoon die namens u
     meldde" voor het melden door een melder namens (WZ10 A).
   - Niet getoond: weigeringen en "bezet" (WZ4 A); de eigen handelingen van de inwoner, als persoon of als inlog

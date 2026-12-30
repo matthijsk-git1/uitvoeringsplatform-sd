@@ -109,13 +109,18 @@ de use cases op 2026-11-14 (`apps/werkplek/src/Doelbalk.tsx`). Niets toetst dat 
   in #303, alle scenario's van documenten en contactmoment staan in `UITGEVOERD`.
 - **Een vol verslag door de browser achter het echte nginx** (stap 2): [F] niet getoetst; [A] het past (941.664 bytes
   is minder dan de 1 MB van nginx). Zo staat het ook bij D2 in het dreigingsmodel `verslag.md` (kandidaat-issue 5).
+  Bijgewerkt 2026-12-30 (#349 punt 4): `tests/veiligheid/vol-verslag.ts` toetst het in `pnpm cluster:specificaties` (#258).
 - **De kopregels** van `verslag-en-correctie.feature` en `herverdelen.feature` zeggen nog "Eerst alleen via de API"
   (nagekeken op `a98437c`; het pad is alleen-lezen voor Claude Code).
 - [Q] **V11: officiële test-BSN's** (al open sinds 2026-10-24: `regels.md`, `besluiten-golden-cases-personen.md`,
   dreigingsmodel `portaal.md` P5). De gesimuleerde BRP en het demoscript gebruiken tot dan synthetische nummers die de
   elfproef niet halen (`111111111`, `222222222`, `333333333`).
+  Bijgewerkt 2026-12-30 (#349 punt 4): opgelost. Sinds 2026-12-02 komen de testinwoners uit de testset van RvIG (ADR-0025), en
+  migratie 0022 weigert een BSN dat de elfproef niet haalt.
 - **Niet gebouwd in deze ronde, en niet gepland:** taken (W7), koppeling beoordelen (W3), besluit voorbereiden (W6),
   "wie zag mijn gegevens" (P5), alle toestanden van het portaal in het schermenboek.
+  Bijgewerkt 2026-12-30 (#349 punt 4): daarna wel gebouwd. Bij W3 gaat het om het beoordelen van een mogelijke dubbele persoon, op Mijn taken
+  (R-006, AUD-076); het schermenboek van het portaal kwam in #347.
 
 ## Besluiten Matthijs (2026-11-14, avond)
 

@@ -47,6 +47,10 @@ Nog open uit week 4: D (TLS tussen BFF en API), E (GitOps vanaf een gedeelde Git
 (Keycloak in productiemodus), H (Node-runtime in distroless), I (andere machines), J (Haven) en K
 (het cluster met STRIDE). K weegt zwaarder nu de objectopslag, Mailpit en de kennisgever erbij zijn.
 
+Notitie (2026-12-30, #392 punt 4): H is gebouwd in #364 (`scripts/ci/controleer-node-versie.mjs`; ADR-0022, aanvulling
+2026-12-05) en K is gedaan in #368 (`docs/dreigingsmodel/cluster.md`). De stappen onder "Zelf nagaan" zijn van toen: de
+testinwoner `sam` bestaat niet meer. Wie nu inlogt, gebruikt `kees`.
+
 ## Zelf nagaan (ongeveer 30 minuten)
 
 Vooraf: Docker draait en `pnpm cluster:op` draait niet (poorten 3000 t/m 3002, 5173 en 5174).

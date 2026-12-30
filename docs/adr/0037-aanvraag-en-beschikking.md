@@ -270,7 +270,7 @@ Aanvulling (2026-12-10, het portaal, stap B8) [F]:
   portaal kan de inwoner aanvragen; het scherm zegt dan dat het besluit nog niet via Mijn Wmo kan komen. [Q] Alsnog
   instemmen bij het aanvragen (besluit 9) is niet gebouwd: dat vraagt een route die de instemming vastlegt.
 - "Wie zag mijn gegevens" (R-024, ADR-0036) toont de rollen `toetser` en `besluitvormer`, afgeleid uit de doelen
-  `besluit toetsen` en `besluit vaststellen`. [P] De teksten in het portaal: "Medewerker die het besluit controleert"
+  `besluit toetsen` en `besluit nemen`. [P] De teksten in het portaal: "Medewerker die het besluit controleert"
   en "Medewerker die het besluit neemt".
 
 Aanvulling (2026-12-10, de werkplek, stap B9) [F]:

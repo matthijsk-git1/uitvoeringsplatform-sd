@@ -626,6 +626,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     berichten alleen als de geadresseerde dat liet weten.
   - B-057, BW art. 1:245 en 1:253i lid 1 en 3 [F]: wie het gezag heeft, vertegenwoordigt het kind; samen, of alleen als er één gezagsouder is.
   - B-052, resultaat 8.4.1 [F]: een afgebroken voorziening in het sociaal domein, zes weken.
+  - B-020, AVG art. 5 lid 1 onder c [F]: niet meer gegevens dan nodig. Daarom geen reden.
   - Dat de consulent het vastlegt, tot het vaststellen, zonder besluit en met een bevestiging, en alleen bij één ouder met gezag: eigen
     productregel [P], besloten door Matthijs op 2026-12-23 (ADR-0045, aanvulling Jeugd).
 - Geldig: vanaf 2026-12-23; productregel, geen wettelijke ingangsdatum.

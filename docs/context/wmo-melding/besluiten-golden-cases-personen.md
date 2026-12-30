@@ -64,7 +64,7 @@ De nieuwe doelen `melden` en `eigen melding volgen` worden bij de bouw aan de ge
 - **V8 — Normalisatie bij vergelijken.** Hoofdletters, tussenvoegsels, diakrieten, meerdere voornamen, geboortenaam. GC-021 gebruikt exact gelijke waarden.
 - **V9 — Hoe verwijst de koppel-auditregel naar de melding?** Alleen object P-1, of ook M-1 als gerelateerd object?
 - **V10 — BSN-lekkage testen.** Het testharnas moet URL's, applicatielogs (ook foutmeldingen) en audit kunnen inspecteren. Opslag in het persoonsveld en in de request body is toegestaan.
-- **V11 — Officiële test-BSN's.** Nog niet in het register. Tot die er zijn, blijven `BSN-A` en `BSN-B` plaatshouders.
+- **V11 — Officiële test-BSN's.** *Opgelost.* Besloten door Matthijs op 2026-12-02: de test-BSN's komen uit het register (B-030, B-031), en `BSN-A` en `BSN-B` hebben in de tests een gereserveerd testnummer. Zie R-006 in `regels.md` en ADR-0025, aanvulling 2026-12-02.
 - **V12 — Ontvangstdatum en tijdzone.** *Opgelost.* Projectbesluit B4: Nederlandse tijd, de dag van ontvangst (GC-011).
 - **V13 — Doel is geen grondslag.** Een hulpvraag kan gezondheidsgegevens bevatten (AVG art. 9). De doelenlijst regelt waarvoor iemand iets ziet, niet of de verwerking rechtmatig is.
 - **Nog te controleren in GC-016:** de waarden van `termijnstatus` en `uitleg`. De case toetst nu alleen dat ze aanwezig zijn. Als R-001 bij 40 resterende dagen een vaste waarde voorschrijft (de review noemde "ruim"), komt die erbij.

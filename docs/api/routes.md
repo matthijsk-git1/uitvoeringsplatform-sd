@@ -25,7 +25,8 @@ wijst een zaak aan met het ID, en er is geen route die op nummer zoekt.
 
 ## Algemeen
 
-- `GET /ik`: ook voor een inwoner, zonder BSN (ADR-0026), en voor de beheerder (ADR-0035). De eerste keer dat een
+- `GET /ik`: voor elke rol uit de realms: elke medewerker, ook met alleen `toetser` of `besluitvormer` (ADR-0037) of een rol van
+  Jeugd of Inkomen, een inwoner, zonder BSN (ADR-0026), de beheerder (ADR-0035) en de goedkeurder (ADR-0052). De eerste keer dat een
   medewerker hier komt, legt de API vast dat er met het account is ingelogd (AUD-018)
 
 ## Wmo: meldingen en verslag

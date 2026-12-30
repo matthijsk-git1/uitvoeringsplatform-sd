@@ -5,6 +5,7 @@ import { dagenTussen, type Kalenderdatum } from '../../kalender/domain/kalenderd
 import type { Inkomensstap } from './stap.js';
 
 // R-085 Hoelang de stappen van een aanvraag bijzondere bijstand duurden (docs/context/inkomen/regels.md; ADR-0053), zoals R-086 van wmo-melding.
+// Eigen productregel [P], geen wettelijke eis.
 
 /** Een aanvraag met een toekenning of afwijzing die bekend is. Er staat niets in over de inwoner, een bedrag of een medewerker. */
 export interface AfgerondeAanvraag {

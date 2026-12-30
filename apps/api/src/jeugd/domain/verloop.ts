@@ -5,6 +5,7 @@ import { dagenTussen, type Kalenderdatum } from '../../kalender/domain/kalenderd
 import type { Jeugdstap } from './stap.js';
 
 // R-084 Hoelang de stappen van een aanvraag jeugdhulp duurden (docs/context/jeugd/regels.md; ADR-0053), zoals R-086 van wmo-melding.
+// Eigen productregel [P], geen wettelijke eis.
 
 /** Een aanvraag met een besluit dat bekend is. Er staat niets in over het kind, een ouder of een medewerker. */
 export interface AfgerondeAanvraag {

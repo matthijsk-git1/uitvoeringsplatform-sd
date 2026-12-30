@@ -17,6 +17,7 @@ import {
   type Teamwijziging,
   type TeamVoorDeBeheerder,
   type Controlewoord,
+  type Formuliergebruik,
   type OpenVoorstel,
   type Voorstelonderwerp,
   type VoorstelVoorDeBeheerder,
@@ -339,6 +340,18 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   koppelWijkAanTeam(team: string, overDagen: number): Promise<UitkomstBeheer> {
     return inrichtingscherm.koppelWijkAanTeam(this.#ingelogd, team, overDagen);
+  }
+
+  zetTellenVanGebruik(aan: boolean): Promise<UitkomstBeheer> {
+    return inrichtingscherm.zetTellenVanGebruik(this.#ingelogd, aan);
+  }
+
+  gebruikVanHetContactmoment(klaar: (gebruik: Formuliergebruik | null) => boolean): Promise<Formuliergebruik | null> {
+    return inrichtingscherm.gebruikVanHetContactmoment(this.#ingelogd, klaar);
+  }
+
+  beginAanEenContactmoment(): Promise<void> {
+    return contactmomentscherm.beginAanEenContactmoment(this.#ingelogd);
   }
 
   ligtDoorDeWijkBijHetTeam(melding: string): Promise<boolean> {

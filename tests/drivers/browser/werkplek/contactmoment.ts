@@ -41,6 +41,16 @@ const KAN_GEEN_MELDING_WORDEN = [
  */
 const opHetScherm = new WeakMap<Page, string>();
 
+/** Begint aan het formulier en gaat weg zonder vast te leggen; het tellen loopt pas als de werkplek weet dat het aan staat (R-087). */
+export const beginAanEenContactmoment: Handeling<'beginAanEenContactmoment'> = async (ingelogd) => {
+  const pagina = await ingelogd();
+  const geteld = pagina.waitForResponse((r) => r.url().endsWith('/api/gebruik') && r.request().method() === 'POST');
+  await pagina.goto(werkplek('/contactmoment'));
+  await geteld;
+  await pagina.getByRole('radio', { name: 'Telefoon' }).check();
+  await pagina.goto(werkplek('/'));
+};
+
 /** De waarde naast een begrip in een gegevenslijst. */
 const waardeBij = (binnen: Locator, begrip: string): Locator =>
   binnen

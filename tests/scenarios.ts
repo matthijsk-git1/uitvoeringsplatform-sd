@@ -94,7 +94,7 @@ export const UITGEVOERD: readonly string[] = [
   'Een contactmoment wordt maar één keer een melding',
   'Een anoniem contactmoment kan geen melding worden',
   'Een teamleider kan geen contactmoment vastleggen',
-  // inrichting.feature (R-050, R-074 t/m R-078; AUD-014)
+  // inrichting.feature (R-050, R-074 t/m R-078, R-082 en R-087; AUD-014)
   'Een beheerder ziet hoe de gemeente is ingericht',
   'Een beheerder ziet de inrichting van de eigen gemeente en niet die van een andere',
   'Een beheerder legt vast wie over een maand een besluit ondertekent',
@@ -111,6 +111,8 @@ export const UITGEVOERD: readonly string[] = [
   'Een teamleider ziet hoe het eigen team vandaag verdeelt',
   'Een melding komt bij het team dat de beheerder aan de wijk koppelt',
   'Een wijk gaat nooit in het verleden naar een ander team',
+  'Een beheerder ziet dat een consulent een formulier niet opslaat',
+  'Zet een beheerder het tellen uit, dan zijn de aantallen weg',
   'Een melding staat eerder op "let op" zodra de beheerder dat kiest',
   'Een beheerder legt vast dat het onderzoek over een maand eerder op "let op" staat',
   'Een beheerder trekt een nieuwe signaalgrens in voordat ze ingaat',

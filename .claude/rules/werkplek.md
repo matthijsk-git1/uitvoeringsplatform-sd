@@ -35,4 +35,5 @@ paths:
   vaak nodig". Op een scherm waar je iets invult of beoordeelt (`Schrijfscherm.tsx`) staat het werk eerst en ernaast wat vastligt
   (`Schrijfindeling`); de knoppen, de uitkomst en wanneer je het laatst opsloeg staan in de balk onder het formulier
   (`Opslagbalk`). Wat het besluit tegenhoudt, staat daar ook in "Eerst nodig". Elk
-  scherm in elke toestand: `docs/ontwerp/schermen/` (`pnpm schermenboek`)
+  scherm in elke toestand: `docs/ontwerp/schermen/` (`pnpm schermenboek`). Een nieuw scherm of formulier hoort ook op de lijst van `gebruik.ts` en
+  `apps/api/src/gebruik/domain/gebruik.ts`, met `{...telt('<naam>')}` op het `<form>` (R-087, ADR-0054); de tests falen zonder

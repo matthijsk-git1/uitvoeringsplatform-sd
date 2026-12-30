@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
+import { STAPPEN_VELDEN } from '../../doorlooptijd/application/stappen.js';
 import { parseGemeente } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Lidmaatschap } from '../domain/team.js';
 import type { MeldingGegevens } from './poorten.js';
-import { STAPPEN_VELDEN, StappenBekijken, type Stapmomenten, type Zaakmomenten } from './stappen-bekijken.js';
+import { StappenBekijken, type Stapmomenten, type Zaakmomenten } from './stappen-bekijken.js';
 import { GeenTeamleider } from './teamwerkvoorraad-bekijken.js';
 import { TeamNietGevonden } from './werk-overdragen.js';
 

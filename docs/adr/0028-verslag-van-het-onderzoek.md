@@ -216,7 +216,7 @@ de dag van verstrekken bepaalt of het onderzoek op tijd was (punt 1). [P]
   `verstrekken.integratie.test.ts`, `correctie.integratie.test.ts` en `verslag-gelijktijdig.integratie.test.ts` onder
   `apps/api/src/wmo-melding/`, en in de werkplek in `VerslagScherm.test.tsx` en `VerslagCorrecties.test.tsx`. [F]
 
-## Aanvulling (2026-12-06, voorgesteld): verstrekken en verwerken maken een bericht
+## Aanvulling (2026-12-06): verstrekken en verwerken maken een bericht
 
 - **Status:** besloten (Matthijs, 2026-12-06; `docs/ontwerp/voorstel-bericht-bij-het-verslag.md`) en gebouwd in stap 1
   van dat voorstel. De soort, de kennisgeving en de rechten: ADR-0031, aanvulling 2026-12-06.

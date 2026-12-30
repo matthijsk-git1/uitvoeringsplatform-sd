@@ -556,7 +556,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   toewijzing en het bericht bij het bekendmaken (stap C3): `domain/toewijzing.ts` (`maakToewijzing`,
   `stelToewijzingsberichtOp`), in de transactie van `application/vaststellen.ts`, met de systeemactor
   `ketenverzender`; "niet via het berichtenverkeer" in `domain/conceptbeschikking.ts` en
-  `application/beschikking-voorbereiden.ts`. Het verzenden: nog niet gebouwd (stap C4)
+  `application/beschikking-voorbereiden.ts`. Het verzenden (stap C4): zie R-033. De verstrekking in "wie zag mijn gegevens"
+  (stap C6): zie R-024 in `docs/context/wmo-melding/regels.md`
 
 ## R-032 Het retourbericht
 
@@ -602,9 +603,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Voor de servicedesk van iStandaarden: wat een werkdag is, en wanneer "ontvangst" telt als VECOZO ertussen
     zit (K2).
   - [Q] Voor het klantpanel: technische afkeur naar beheer vraagt een rol die er niet is (K3).
-  - [Q] De melding is na bekendmaken `afgerond` (R-030) en staat niet meer in de werkvoorraad. [P] De taak
-    `retourbericht` blijft toch bij de consulent van de laatste toewijzing; hoe mijn taken en de teamwerkvoorraad een
-    taak bij een afgeronde melding tonen, komt in ADR-0038.
+  - Beantwoord: de melding is na bekendmaken `afgerond` (R-030) en staat niet meer in de werkvoorraad. De taak `retourbericht` blijft
+    bij de consulent van de laatste toewijzing en staat in mijn taken; de teamwerkvoorraad toont de melding zolang de taak open is
+    (ADR-0038, optie 6A, besloten 2026-12-10).
 - Golden cases: GC-162 tot en met GC-166, GC-210
 - Code: een retourbericht lezen (goedgekeurd of afgekeurd, met de codes) in
   `apps/api/src/berichtenverkeer/adapters/istandaard/bericht-302.ts`, na de toets tegen de XSD (stap C1). Het verwerken: het
@@ -695,6 +696,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - B-007, Awb art. 1:3 lid 3 [F]: een aanvraag is een verzoek van een belanghebbende om een besluit te nemen. Art. 2:8 [F]:
     elektronisch berichten alleen als de geadresseerde dat liet weten.
   - B-052, resultaat 8.4.1 [F]: een afgebroken voorziening in het sociaal domein, zes weken.
+  - B-020, AVG art. 5 lid 1 onder c [F]: niet meer gegevens dan nodig. Daarom geen reden.
   - Dat de consulent het vastlegt, tot het vaststellen, zonder besluit en met een bevestiging: eigen productregel [P], besloten door
     Matthijs op 2026-12-23 (ADR-0045).
 - Geldig: vanaf 2026-12-23; productregel, geen wettelijke ingangsdatum.
@@ -719,7 +721,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Jurist: is een telefoontje genoeg, of moet intrekken schriftelijk?
   - [Q] Archivaris: zes weken (8.4.1) of de vijftien jaar van de Wmo?
 - Golden cases: GC-203
-- Code: `apps/api/src/wmo-aanvraag/domain/intrekking.ts` (de dag, de manier en de bevestiging); `application/aanvraag-intrekken.ts`
+- Code: `apps/api/src/intrekking/domain/intrekking.ts` (de dag en de manier, gedeeld met R-049 van jeugd);
+  `apps/api/src/wmo-aanvraag/domain/intrekking.ts` (de bevestiging); `application/aanvraag-intrekken.ts`
   (`POST /meldingen/:id/aanvraag/intrekking` en `.../intrekking/brief`); migratie `0061-aanvraag-intrekken`; de tekst van de kennisgeving in
   `apps/api/src/wmo-melding/domain/kennisgeving.ts`. In de werkplek `AanvraagIntrekken.tsx` op het scherm Besluit voorbereiden,
   met een link vanaf de zaak ("Minder vaak nodig"); in het

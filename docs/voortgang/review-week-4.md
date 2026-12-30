@@ -151,3 +151,6 @@ Wat sinds de momentopname hierboven (2026-10-18) anders is aan het bewijs:
 | 18 | Herstel laat de audittrail alleen groeien | `oefen-herstel.sh`, ook met een kapotte back-up | CI |
 
 Nog open uit "Wat niet bewezen is": D, E, F, H, I, J en K.
+
+Notitie (2026-12-30, #392 punt 4): H is gebouwd in #364 (`scripts/ci/controleer-node-versie.mjs`; ADR-0022, aanvulling
+2026-12-05) en K is gedaan in #368 (`docs/dreigingsmodel/cluster.md`).

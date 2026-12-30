@@ -82,6 +82,13 @@ medewerker had en wat er getoond wordt (R-024 in het voorstel). Geen kolom en ge
 - Omkeerbaarheid: hoog. Van A naar B of C kan later, voor nieuwe regels; de afleiding blijft dan voor de oude nodig.
   De index kan weg zonder gevolgen voor de gegevens. [P]
 
+## Aanvulling bij de bouw (fase B van stap 8): de aanvraag en de beschikking
+
+- Bijgeschreven op 2026-12-30 (#466 punt 2). ADR-0037 kondigde deze aanvulling aan; de code doet het al sinds fase B. [F]
+- De adapter kent ook de objecttypes `aanvraag` en `beschikking`. Bij allebei is het object de aanvraag; die hoort bij een melding, en dus bij
+  de cliënt. [F]
+- Twee rollen erbij, `toetser` en `besluitvormer`, afgeleid uit de doelen `besluit toetsen` en `besluit nemen` (R-024). [F]
+
 ## Aanvulling bij de bouw (C6, 2026-12-12): de verstrekking aan de aanbieder
 
 - De adapter kent nu ook de objecttypes `toewijzing` en `uitgaand bericht` (ADR-0038): beide horen via de aanvraag bij

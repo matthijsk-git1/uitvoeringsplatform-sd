@@ -35,7 +35,7 @@ beslistermijn, het besluit met de conceptbeschikking, en het toewijzingsbericht 
    `V-E29`, `V-K1` tot en met `V-K13`), met een README die zegt wat er nog open is.
 7. 2026-12-20: de cases hebben hun GC-nummer (GC-129 tot en met GC-157 en GC-158 tot en met GC-170) en elke case
    heeft een test met het nummer vooraan. De test die de datums in de concepten narekende, is weg: de tests met het
-   GC-nummer doen dat nu. Ze staan in `golden-cases/` zodra Matthijs ze heeft goedgekeurd.
+   GC-nummer doen dat nu. Matthijs keurde ze die dag goed; sindsdien staan ze in `golden-cases/`.
 
 Wat alleen een interne bron, de privacy officer of het klantpanel kan beantwoorden, staat in beide
 twijfelbestanden apart onder "Interne bronnen en praktijk".

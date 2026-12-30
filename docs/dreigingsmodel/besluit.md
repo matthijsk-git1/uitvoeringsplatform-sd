@@ -1,8 +1,8 @@
 # Dreigingsmodel: aanvraag, toets en beschikking
 
-Stand 2026-12-10, bij ADR-0037 (besloten op 2026-12-10) en de regels R-025 tot en met R-030
-(`docs/context/wmo-aanvraag/regels.md`). **Er is nog niets gebouwd:** elke maatregel is een voorstel [P] voor fase B
-van `docs/ontwerp/plan-stap-8-en-9.md`, met de stap erbij. Wat al gebouwd is en hier meespeelt, staat als [F].
+Opgesteld 2026-12-10, kop bijgewerkt 2026-12-30, bij ADR-0037 (besloten op 2026-12-10) en de regels R-025 tot en met R-030
+(`docs/context/wmo-aanvraag/regels.md`). Fase B van `docs/ontwerp/plan-stap-8-en-9.md` (stap B1 tot en met B10) is
+gebouwd. De kolom Stand noemt per dreiging de stap en de test; wat nog openstaat, heeft daar [P], [A] of [Q].
 
 Kort dreigingsmodel voor stap 8: een inwoner doet een aanvraag, een consulent bereidt een beschikking voor, een toetser
 keurt goed of stuurt terug, en een besluitvormer stelt vast en maakt bekend. Methode: STRIDE per vertrouwensgrens. Wat
@@ -57,7 +57,7 @@ Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 | BS-R4 | Achteraf is niet te zien of en wanneer een beschikking is verstuurd, of de verzenddag wordt teruggezet | De dag met wie en wanneer, één keer en alleen toevoegen (`beschikking_verzending`); niet vóór het vaststellen en niet in de toekomst | [F] AUD-004, migratie 0059 (`migratie-0059.integratie.test.ts`, GC-199). [A] De dag zelf rust op wat de consulent vastlegt. [Q] Bewijs van verzending: jurist |
 | BS-I1 | De toetser of besluitvormer ziet meer dan nodig: documenten, werkaantekeningen, andere zaken | Een vaste veldenlijst in de use case, met een test: de aanvraag, de laatst verstrekte versie van het verslag, het concept en het aantal open correctieverzoeken (zonder de tekst). De documentroutes geven 404. Alleen zaken die op toetsen of vaststellen wachten | [F] stap B6 (`BESLUIT_VELDEN`, GC-150 en GC-221 in `beschikking.test.ts`). [Q] voor de privacy officer: genoeg bij een medisch advies? (besluit 5) |
 | BS-I2 | De lijst Besluiten lekt inhoud of namen | Vaste velden zonder inhoud: zaaknummer, voorziening, uiterste datum; een auditregel per getoonde zaak. [Q] De voorziening zegt iets over de cliënt; zonder naam is dat een afweging zoals bij de teamwerkvoorraad | [F] stap B6 (`BESLUIT_IN_DE_LIJST_VELDEN`). De regel bevat ook het ID van de aanvraag en de stand |
-| BS-I3 | Een ander dan de cliënt leest de beschikking | Het bericht hoort bij de persoon; een ander krijgt 404 met een auditregel (GC-105); het ID van het bericht is willekeurig (KG11) | [F] het patroon; [F] stap B7: het bericht `beschikking` hoort bij de cliënt en gaat door dezelfde route als elk bericht. [P] een eigen scenario in de acceptatielaag (stap B10, GC-155) |
+| BS-I3 | Een ander dan de cliënt leest de beschikking | Het bericht hoort bij de persoon; een ander krijgt 404 met een auditregel (GC-105); het ID van het bericht is willekeurig (KG11) | [F] het patroon; [F] stap B7: het bericht `beschikking` hoort bij de cliënt en gaat door dezelfde route als elk bericht. [F] stap B10: het scenario "Alleen de cliënt leest de beschikking" (GC-155) |
 | BS-I4 | De kennisgeving verraadt de inhoud van het besluit | Vanaf 2027-01-01 noemt de mail dat het om een beschikking gaat, dat bezwaar kan en de termijn (art. 2:10 lid 2); niet de voorziening, de uitkomst of de naam (KG1, KG6) | [F] stap B7 (`kennisgeving.test.ts`: de mail noemt geen voorziening, uitkomst of naam; de kennisgever leest alleen `soort` en `bezwaar_tot`). [P] de teksten (ADR-0031, aanvulling 2026-12-10). [Q] "Een beschikking van de gemeente over ondersteuning" bij een verkeerd adres: dezelfde afweging als KG6 |
 | BS-I5 | Motivering of naam in een log of in de audit | De audit en de log noemen alleen ID's (`.claude/rules/security.md`); een 422 noemt welk deel ontbreekt, niet de inhoud | [P] alle stappen; het patroon bestaat [F] |
 | BS-I6 | Oude versies van de motivering blijven staan | Bij ADR-0037 optie 2A blijft elke opgeslagen versie een rij | [F] 2A besloten (Matthijs, 2026-12-10). [Q] voor de privacy officer; bewaren en vernietigen is stap 10 |

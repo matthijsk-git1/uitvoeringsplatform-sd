@@ -215,3 +215,18 @@ een eigen auditregel. Zie ADR-0037 voor de afleiding.
   lijst op en blijft die toegang zoals ze was. [Q] Hoort de toegang zelf ook te eindigen? Privacyfunctionaris.
 - Jeugd krijgt geen lijst Afgerond: daar blijft een zaak in de werkvoorraad tot het dossier dicht is.
 - Omkeerbaarheid: hoog. Er verandert niets in de database.
+
+## Aanvulling 2026-12-30 • De doelen van het besluit en de levering, bijgeschreven (#466 punt 2)
+
+- ADR-0037 en ADR-0038 (besloten 2026-12-10) kondigden deze aanvulling aan; ze ontbrak nog. Er verandert niets: dit staat al zo in de code. [F]
+- Vier doelen erbij, elk bij precies één rol (R-005) [F]:
+
+| Doel | Rol | Grondslag |
+| --- | --- | --- |
+| `aanvraag doen` | `inwoner` | B-001, art. 2.3.5 lid 1 |
+| `besluit toetsen` | `toetser` | B-001, art. 5.1.1 lid 1, voor art. 2.3.5 [A] |
+| `besluit nemen` | `besluitvormer` | B-001, art. 5.1.1 lid 1, voor art. 2.3.5 [A] |
+| `levering door aanbieder` | `systeem` (de systeemactor) | B-001, art. 5.2.1 lid 1 en 2 |
+
+- [A] De grondslag bij de twee doelen van het besluit is een eigen lezing (ADR-0037, optie 6A). De toets zelf is een productregel (R-029).
+- De lijst staat in `apps/api/src/wmo-melding/domain/wmo-doelen.ts`. De doelen van Jeugd en Inkomen staan in hun eigen domein (ADR-0042; R-072 van inkomen).

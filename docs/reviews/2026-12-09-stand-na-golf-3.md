@@ -71,3 +71,6 @@ nog open: Matthijs liet het afmelden op 2026-12-05 liggen. Dat is niet per issue
 [P] Zodra `besluiten-briefing-e.md` er is: een plan voor stap 8 en 9 (aanvraag, beslistermijn, besluit met
 conceptbeschikking en het toewijzingsbericht), met de regels en concept-cases eerst en de nieuwe ADR's als voorstel,
 in de vorm van dit plan. Tot dan wordt er niets aan stap 8 en 9 gebouwd.
+
+Bijgewerkt 2026-12-30 (#448 punt 4): Matthijs besloot op 2026-12-09 over briefing E (`besluiten-briefing-e.md`), en ADR-0037 tot en
+met ADR-0039 zijn besloten op 2026-12-10. Stap 8 en 9 zijn daarna gebouwd; de stand staat in `2026-12-12-stand-fase-c.md`.

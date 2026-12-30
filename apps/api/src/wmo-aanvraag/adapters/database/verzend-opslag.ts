@@ -4,13 +4,13 @@ import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { Verzendopslag, Verzendtransacties } from '../../application/ketenverzender.js';
-import { AANLEIDINGEN_RETOURTAAK } from '../../../wmo-melding/domain/taak.js';
+import { retourtakenBij, voegRetourtaakToe } from '../../../wmo-melding/adapters/database/retourtaak-opslag.js';
 import { opnieuwAlsTransportfoutVoor, UITKOMSTEN_POGING } from '../../../berichtenverkeer/domain/verzending.js';
 import { neemSlot } from '../../../berichtenverkeer/adapters/database/slot.js';
 
 // De uitgaande wachtrij voor de verzender (R-033, R-032; ADR-0038, optie 2A en 4A; migratie 0032). Draait als de rol
 // ketenverzender_<gemeente>: de wachtrij en de toewijzing lezen, een poging, een retourbericht en een auditregel
-// toevoegen, en een taak `retourbericht` (migratie 0034 en 0064). Wijzigen kan alleen een poging die nog geen uitkomst heeft, één keer
+// toevoegen, en een taak `retourbericht` via de opslag van wmo-melding (ADR-0037; migratie 0034 en 0064). Wijzigen kan alleen een poging die nog geen uitkomst heeft, één keer
 // (migratie 0072). Twee verzenders tegelijk: elk bericht pas na een eigen slot; wie het slot niet krijgt, slaat het bericht over. De unieke index op de poging `aangenomen` en de sleutel van het retourbericht vangen de rest.
 
 /** [P] Hoogstens zoveel berichten per gemeente per ronde, per soort werk; de rest volgt in de volgende ronde. */
@@ -58,33 +58,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verzendopslag
           .where('b.id', '=', bericht)
           .executeTakeFirst()
       )?.melding,
-    retourtakenBij: async (bericht) =>
-      (
-        await trx
-          .selectFrom('taak')
-          .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
-          .select(['taak.aanleiding', 'taakafhandeling.taak as afhandeling'])
-          .where('taak.uitgaand_bericht', '=', bericht)
-          .execute()
-      ).map((r) => {
-        const aanleiding = AANLEIDINGEN_RETOURTAAK.find((a) => a === r.aanleiding);
-        if (aanleiding === undefined) throw new Error('Onbekende aanleiding van een taak in de database');
-        return { aanleiding, afgehandeld: r.afhandeling !== null };
-      }),
-    voegRetourtaakToe: async (taak) => {
-      await trx
-        .insertInto('taak')
-        .values({
-          soort: 'retourbericht',
-          melding: taak.melding,
-          persoon: null,
-          kandidaat: null,
-          correctieverzoek: null,
-          uitgaand_bericht: taak.bericht,
-          aanleiding: taak.aanleiding,
-        })
-        .execute();
-    },
+    retourtakenBij: (bericht) => retourtakenBij(trx, bericht),
+    voegRetourtaakToe: (taak) => voegRetourtaakToe(trx, taak),
     voegPogingToe: async (poging) => {
       await trx.insertInto('verzendpoging').values(poging).execute();
     },

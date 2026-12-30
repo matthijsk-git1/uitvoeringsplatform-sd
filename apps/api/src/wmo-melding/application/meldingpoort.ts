@@ -4,7 +4,8 @@ import type { MeldingGegevens } from './poorten.js';
 
 // Wat de context wmo-melding aanbiedt aan de context wmo-aanvraag (ADR-0037, optie 1A): de melding lezen en
 // vergrendelen, de cliënt, de instemming met het portaal, en een bericht voor de cliënt. De aanvraag schrijft nooit
-// zelf in de tabellen van de melding; alles loopt via deze poort, binnen de transactie van de aanroeper.
+// zelf in de tabellen van de melding: dat loopt via deze poort, binnen de transactie van de aanroeper, en voor de verzender
+// via `retourtaak-opslag.ts`. Wat de aanvraag verder van deze module gebruikt, staat in `wmo-aanvraag/grenzen.test.ts`.
 // Bij het bekendmaken van de beschikking gaat de melding naar `afgerond` (`rondAf`; R-004, R-030).
 
 /**

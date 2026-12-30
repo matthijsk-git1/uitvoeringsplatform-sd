@@ -185,7 +185,8 @@ Aanvulling (2026-12-10, aanvragen en registreren, stap B4) [F]:
   lezen met het tijdstip van de eerste verstrekking van het verslag, de cliënt van de melding, de instemming met het
   portaal, en het bericht bij de aanvraag toevoegen. De adapter `meldingpoortIn(trx)` werkt binnen de transactie van
   de aanroeper, zoals `personenopslagIn`. Het domein en de applicatielaag van `wmo-aanvraag` importeren geen adapter
-  en geen tabel (`grenzen.test.ts`); alleen de eigen adapters en de module kennen de adapters van `wmo-melding`.
+  en geen tabel (`grenzen.test.ts`); alleen de eigen adapters en de module kennen de adapters van `wmo-melding`. Wat er sindsdien bij kwam, staat in de
+  aanvulling van 2026-12-30.
 - Twee routes: `POST /portaal/meldingen/:id/aanvraag` (rol `inwoner`, doel `aanvraag doen`) en
   `POST /meldingen/:id/aanvraag` (`@ToegangInUseCase`, de consulent van de melding, doel `besluit voorbereiden`).
   201 met de ontvangstbevestiging; 409 bij een tweede aanvraag, met de auditregel op de bestaande aanvraag; 422 met
@@ -591,3 +592,50 @@ Gevolgen:
 - De velden staan in de database en nog niet op een scherm.
 - De inrichting van de gemeente op dat moment staat niet bij het besluit, op de toets en de ondertekening na. Daarvoor is de geschiedenis van ADR-0051.
 - Omkeerbaarheid: redelijk. Down weigert zolang een besluit een versie draagt.
+
+## Aanvulling 2026-12-30 • Wat de melding en de aanvraag van elkaar mogen gebruiken (#470, #580)
+
+- Status: besloten. Matthijs koos op 2026-12-30 "Lezen mag, schrijven alleen via eigenaar". Dit vervangt in optie 1A "elke kant via één smalle poort", en in de
+  aanvulling bij stap B5 "alleen de datum; de rest van de aanvraag blijft bij `wmo-aanvraag`".
+
+Aanleiding:
+
+- [F] De verzender van `wmo-aanvraag` schreef zelf in `taak`, een tabel van de melding. Optie 1A verbiedt dat.
+- [F] De adapters van de melding lezen tien tabellen van de aanvraag: voor de werkvoorraad, de afgeleide taken, de stappen en "wie zag mijn gegevens".
+  Het ADR noemde alleen de aanvraagdatum.
+- [F] De aanvraag gebruikt meer van de melding dan `meldingpoort.ts`: ook de toegangstoets, de kop van de zaak en de fouten die daarbij horen.
+- [F] De test bewaakte alleen de imports van het domein en de applicatielaag van `wmo-aanvraag`, en geen enkele tabel.
+
+Opties:
+
+1. Lezen mag volgens een lijst, schrijven alleen via de module die de tabel bezit. Een test bewaakt beide kanten.
+2. Alles via een vaste doorgang, ook het lezen. De grens is dan het scherpst, maar de werkvoorraad moet de gegevens van twee modules in de code samenvoegen, of een
+   query van de aanvraag gebruiken voor elke lijst van de melding.
+3. Alleen dit ADR aanpassen aan de code. Dan bewaakt niets dat er morgen iets bij komt.
+
+Besluit: optie 1.
+
+- **Schrijven.** Alleen de module die een tabel bezit, voegt er een rij aan toe, wijzigt of verwijdert er een. Wie welke tabel bezit, staat in
+  `apps/api/src/testhulp/wmo-tabellen.testhulp.ts`. De verzender maakt de taak `retourbericht` nu via `retourtaak-opslag.ts` van `wmo-melding`. Dat is een eigen
+  bestand naast de poort, omdat de verzender met een eigen databaserol draait (ADR-0038, optie 4A). De rechten van die rol veranderen niet.
+- **De melding leest van de aanvraag** deze tabellen: `aanvraag`, `aanvraagintrekking`, `conceptbeschikking`, `aanbieding`, `toets`, `beschikking`,
+  `beschikking_verzending`, `toewijzing_aanbieder`, `uitgaand_bericht` en `retourbericht`. Verder gebruikt ze vijf bestanden: `domain/beslistermijn`,
+  `domain/conceptbeschikking`, `domain/termijnstatus-beslistermijn`, en de adapters `aangeboden-lezen` en `producten-lezen`.
+- **De aanvraag leest van de melding** geen enkele tabel zelf. Ze gebruikt deze bestanden:
+  - uit het domein: `meldingsdatum`, `reactie`, `taak` en `verslag`;
+  - uit de applicatielaag: `meldingpoort` (vergrendelen, lezen, en alles wat de aanvraag in de melding laat schrijven), en voor de toegang en de kop van de zaak
+    `client-van-de-zaak`, `eigen-zaak-inzien`, `melding-herverdelen`, `melding-inzien`, `poorten`, `werkvoorraad-regel` en `zaakkop`;
+  - uit de adapters: `meldingpoort`, `portaal-opslag`, `retourtaak-opslag` en `verslagversies-lezen`, en `werkvoorraad.controller` voor het lezen van het ID en
+    het vertalen van een fout naar HTTP.
+- **De test.** `apps/api/src/wmo-aanvraag/grenzen.test.ts` heeft dezelfde lijsten. Ze faalt bij iets wat er niet op staat, en ook bij iets op de lijst dat niemand meer
+  gebruikt. Een uitbreiding van de lijst is een regel in de test en hier, in dezelfde pull request. Testbestanden vallen erbuiten.
+
+Gevolgen:
+
+- Positief: een nieuwe afhankelijkheid tussen de twee valt op in de review, en geen van beide kan ongemerkt de gegevens van de ander wijzigen.
+- Negatief: verandert de aanvraag een van de tien tabellen, dan kan een query van de melding breken. De typecontrole vangt
+  een kolom die verdwijnt, behalve in losse SQL zoals bij "wie zag mijn gegevens"; daar en bij een andere betekenis moeten de integratietests het vangen.
+- Negatief: wanneer een besluit is teruggestuurd, vervallen of nog op de post moet (R-028, R-029 en R-030), staat in SQL bij de melding én in het domein van de aanvraag. Wie zo'n
+  regel wijzigt, moet beide aanpassen.
+- De test leest de code en niet de database. Een tabelnaam die uit een variabele komt, ziet ze niet.
+- Omkeerbaarheid: hoog. Optie 2 kan later nog, per tabel.

@@ -1,0 +1,48 @@
+/**
+ * Welke module van de Wmo een tabel bezit: alleen de eigenaar schrijft erin (ADR-0037, aanvulling 2026-12-30). Een nieuwe tabel van de Wmo
+ * komt bij een van de twee; `domeingrenzen.test.ts` bewaakt dat elke tabel uit het schema is ingedeeld.
+ */
+export const WMO_TABELLEN = {
+  'wmo-melding': [
+    'melding',
+    'betrokkenheid',
+    'taak',
+    'verslag',
+    'verdeelregel',
+    'verdeelregel_wijk',
+    'verdeelregel_wijziging',
+    'onverdeelde_melding',
+    'toewijzing',
+    'signaal',
+    'verslagconcept',
+    'conceptonderwerp',
+    'verslagversie',
+    'versieonderwerp',
+    'reactie',
+    'correctieverzoek',
+    'correctieafhandeling',
+    'taakafhandeling',
+    'document',
+    'documentvrijgave',
+    'contactmoment',
+    'contactmomentmelding',
+    'bericht',
+    'kennisgevingverzending',
+  ],
+  'wmo-aanvraag': [
+    'voorziening',
+    'aanvraag',
+    'aanvraagintrekking',
+    'conceptbeschikking',
+    'aanbieding',
+    'toets',
+    'beschikking',
+    'beschikking_verzending',
+    'voorziening_product',
+    'toewijzing_aanbieder',
+    'uitgaand_bericht',
+    'verzendpoging',
+    'retourbericht',
+    'nagebootste_keten_aanwijzing',
+  ],
+} as const satisfies Readonly<Record<string, readonly string[]>>;

@@ -53,15 +53,20 @@ describe('trajectTotBesluit (R-086)', () => {
         { op: d('2027-03-20'), toetsen: true, toets: { op: d('2027-03-24'), goedgekeurd: true } },
       ],
     };
-    expect(dagen(zaak)).toEqual({
-      toewijzen: 7,
-      onderzoek: 21,
-      aanvraag: 9,
-      voorbereiden: 8,
-      toetsen: 6,
-      vaststellen: 2,
-      versturen: 3,
-    });
+    const per = new Map(Object.entries(dagen(zaak)));
+    expect(per).toEqual(
+      new Map([
+        ['toewijzen', 7],
+        ['onderzoek', 21],
+        ['aanvraag', 9],
+        ['voorbereiden', 8],
+        ['toetsen', 6],
+        ['vaststellen', 2],
+        ['versturen', 3],
+      ]),
+    );
+    // Ook met rondes samen de hele doorlooptijd.
+    expect([...per.values()].reduce((a, b) => a + b, 0)).toBe(56);
   });
 
   it('zonder toets, digitaal en zonder verslag', () => {

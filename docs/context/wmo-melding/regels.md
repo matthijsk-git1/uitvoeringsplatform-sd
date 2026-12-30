@@ -1624,6 +1624,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Er zijn vijf soorten tellers: een scherm **geopend**, een formulier **begonnen**, **opgeslagen**, **gestopt** bij een veld, en opslaan **tegengehouden** om een reden (GC-302).
   - Een formulier is begonnen als iemand er iets in verandert. Alleen openen telt niet als begin. Is het opgeslagen, dan begint een volgende wijziging opnieuw.
   - Gestopt telt als het scherm dichtgaat terwijl er iets is ingevuld en niet opgeslagen. Er staat dan bij welk veld het laatst veranderde, nooit wat erin stond.
+    Wie annuleert en op hetzelfde scherm opnieuw begint, doet twee pogingen.
   - De reden van tegenhouden is een vaste waarde. `niet compleet` betekent dat de werkplek zelf een leeg of fout veld aanwees. Een onbekende reden is `anders`.
   - Alles telt per week, voor de hele gemeente. **Nooit wie het was, bij welk team, bij welke zaak of hoe laat.**
   - **Hebben minder dan vijf medewerkers de rol van het scherm, dan telt er niets** (GC-303). Een medewerker telt één keer, en pas als die ooit inlogde.

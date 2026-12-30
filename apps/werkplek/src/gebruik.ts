@@ -203,8 +203,9 @@ async function waarom(antwoord: Response | undefined): Promise<string> {
   return reden === '' || reden.length > 100 ? 'anders' : reden;
 }
 
-/** Eén keer beginnen aan een formulier, tot opslaan lukt of het scherm dichtgaat. */
+/** Eén keer beginnen aan een formulier, tot opslaan lukt, het formulier van het scherm verdwijnt of het scherm dichtgaat. */
 interface Poging {
+  readonly formulier: Formuliernaam;
   laatste?: string;
   /** Er is op opslaan gedrukt, en er ging nog geen verzoek weg. */
   gedrukt: boolean;
@@ -212,46 +213,55 @@ interface Poging {
 
 /** Telt de formulieren op dit scherm. Geeft terug hoe het weer stopt. */
 function volgFormulieren(): () => void {
-  const pogingen = new Map<Formuliernaam, Poging>();
+  // Per formulier dat er staat, niet per naam: wie annuleert en op hetzelfde scherm opnieuw begint, doet een nieuwe poging.
+  const pogingen = new Map<Element, Poging>();
 
   /** Het vorige drukken op opslaan leverde geen verzoek op: het scherm hield het zelf tegen. */
-  function sluitDrukkenAf(formulier: Formuliernaam, poging: Poging) {
-    if (poging.gedrukt) stuur({ soort: 'tegengehouden', formulier, bij: 'niet compleet' });
+  function sluitDrukkenAf(poging: Poging) {
+    if (poging.gedrukt) stuur({ soort: 'tegengehouden', formulier: poging.formulier, bij: 'niet compleet' });
     poging.gedrukt = false;
   }
 
-  function bijInvoer(gebeurtenis: Event) {
-    const plek = plekVan(gebeurtenis.target);
-    if (!plek) return;
-    let poging = pogingen.get(plek.formulier);
-    if (poging) sluitDrukkenAf(plek.formulier, poging);
+  function stopPoging(form: Element, poging: Poging) {
+    sluitDrukkenAf(poging);
+    if (poging.laatste !== undefined) {
+      stuur({ soort: 'gestopt', formulier: poging.formulier, bij: poging.laatste });
+    }
+    pogingen.delete(form);
+  }
+
+  function bijInvoer({ target }: Event) {
+    const plek = plekVan(target);
+    const form = target instanceof Element && target.closest('form');
+    if (!plek || !form) return;
+    for (const [ander, poging] of pogingen) if (!ander.isConnected) stopPoging(ander, poging);
+    let poging = pogingen.get(form);
+    if (poging) sluitDrukkenAf(poging);
     else {
-      poging = { gedrukt: false };
-      pogingen.set(plek.formulier, poging);
+      poging = { formulier: plek.formulier, gedrukt: false };
+      pogingen.set(form, poging);
       stuur({ soort: 'begonnen', formulier: plek.formulier });
     }
     if (plek.onderdeel !== undefined) poging.laatste = plek.onderdeel;
   }
 
-  function bijOpslaan(gebeurtenis: Event) {
-    const plek = plekVan(gebeurtenis.target);
-    const poging = plek && pogingen.get(plek.formulier);
+  function bijOpslaan({ target }: Event) {
+    const poging = target instanceof Element && pogingen.get(target);
     if (!poging) return;
-    sluitDrukkenAf(plek.formulier, poging);
+    sluitDrukkenAf(poging);
     poging.gedrukt = true;
   }
 
   function bijSluiten() {
-    for (const [formulier, poging] of pogingen) {
-      sluitDrukkenAf(formulier, poging);
-      if (poging.laatste !== undefined) stuur({ soort: 'gestopt', formulier, bij: poging.laatste });
-    }
-    pogingen.clear();
+    for (const [form, poging] of pogingen) stopPoging(form, poging);
   }
 
   const stopVolgen = volgVerzoeken((methode, adres) => {
     const verzoek = `${methode} ${adres.split('?')[0]}`;
-    for (const [formulier, poging] of pogingen) {
+    // Staat hetzelfde formulier er twee keer, dan hoort het verzoek bij het formulier waar op opslaan is gedrukt.
+    const opVolgorde = [...pogingen].sort(([, a], [, b]) => Number(b.gedrukt) - Number(a.gedrukt));
+    for (const [form, poging] of opVolgorde) {
+      const { formulier } = poging;
       const { opslaan, ...rest }: Formulier = FORMULIEREN[formulier];
       const slaatOp = opslaan.some((vorm) => past(vorm, verzoek));
       if (!slaatOp && !(rest.tussenstap && past(rest.tussenstap, verzoek))) continue;
@@ -260,7 +270,7 @@ function volgFormulieren(): () => void {
         if (!antwoord?.ok) {
           void waarom(antwoord?.clone()).then((bij) => stuur({ soort: 'tegengehouden', formulier, bij }));
         } else if (slaatOp) {
-          pogingen.delete(formulier);
+          pogingen.delete(form);
           stuur({ soort: 'opgeslagen', formulier });
         }
       };

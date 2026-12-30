@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
 import { geweigerd, gebruikNepBff, ok } from './test/nep-bff';
-import { consulent } from './voorbeelden/ik';
+import { beoordelingKlaar } from './voorbeelden/bijstandsbeoordeling';
+import { consulent, inkomensconsulent } from './voorbeelden/ik';
 
 // R-087: wat de werkplek telt en wat niet (GC-302). Dat de lijst zelf die van de API is, toetst `gebruiklijst.test.ts`.
 const bff = gebruikNepBff();
@@ -74,6 +75,28 @@ describe('tellen of een formulier gebruikt wordt', () => {
     sluitScherm();
 
     expect(bff.geteld).toEqual([geopend, begonnen, { soort: 'opgeslagen', formulier: 'contactmoment' }]);
+  });
+
+  it('annuleren en op hetzelfde scherm opnieuw beginnen zijn twee pogingen', async () => {
+    bff.telt = true;
+    bff.ingelogd(inkomensconsulent);
+    bff.routes['GET /api/inkomen/aanvragen/IA-1/beoordeling'] = ok(beoordelingKlaar);
+    window.history.replaceState({}, '', '/bijstand/aanvragen/IA-1/beoordeling');
+    render(<App />);
+    await waitFor(() => expect(bff.geteld).toHaveLength(1));
+    for (const bedrag of ['1.300,00', '1.400,00']) {
+      fireEvent.click(await screen.findByRole('button', { name: 'Inkomen verbeteren' }));
+      const formulier = within(screen.getByRole('form', { name: 'Inkomen verbeteren' }));
+      fireEvent.change(formulier.getByLabelText('Netto inkomen per maand, met vakantietoeslag'), {
+        target: { value: bedrag },
+      });
+      fireEvent.click(formulier.getByRole('button', { name: 'Annuleren' }));
+    }
+    sluitScherm();
+
+    const feit = { soort: 'begonnen', formulier: 'bijstandsfeit' };
+    const gestopt = { soort: 'gestopt', formulier: 'bijstandsfeit', bij: 'bedrag' };
+    expect(bff.geteld.slice(1)).toEqual([feit, gestopt, feit, gestopt]);
   });
 
   it.each([

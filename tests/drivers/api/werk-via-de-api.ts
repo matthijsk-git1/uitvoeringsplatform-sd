@@ -179,10 +179,11 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     const { teams } = (await antwoord.json()) as { teams: { id: string; stappen: StapVanHetTeam[] }[] };
     const gevonden = teams.find((t) => t.id === idVanTeam(team));
     if (!gevonden) throw new Error(`${team} staat er niet bij`);
-    return gevonden.stappen.map(({ stap, aantal, langstWachtend }) => ({
+    return gevonden.stappen.map(({ stap, aantal, langstWachtend, duurde }) => ({
       stap: stapnaam(stap),
       aantal,
       langstWachtend,
+      duurde: duurde && { meestal: duurde.meestal, negenVanTien: duurde.negenVanTien },
     }));
   }
 

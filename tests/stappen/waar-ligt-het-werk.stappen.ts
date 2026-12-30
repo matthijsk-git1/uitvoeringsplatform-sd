@@ -1,10 +1,12 @@
-import { Then, When } from '@cucumber/cucumber';
+import { Given, Then, When } from '@cucumber/cucumber';
 import { Ensure, contain, equals, includes, not } from '@serenity-js/assertions';
 import { actorCalled } from '@serenity-js/core';
 import {
   AuditOverDeStappenVan,
   BekijkDeZakenInDeStap,
   BekijkWaarHetWerkLigt,
+  DuurVanDeStap,
+  LegKlareZakenBijTeam,
   ProbeerDeZakenInDeStapTeBekijken,
   StandVanDeStap,
   TekstBijDeZakenInDeStap,
@@ -14,11 +16,17 @@ import { AuditregelsVanDeEigenGemeente } from '../dsl/werkvoorraad.ts';
 import { achtergrond, bekend, laatste, raadpleegdoel } from './gedeeld.ts';
 import { TESTBEHEER } from './serenity.ts';
 
-// Stappen voor waar-ligt-het-werk.feature (R-083, ADR-0053). Alleen de DSL; geen HTTP of database.
+// Stappen voor waar-ligt-het-werk.feature (R-083 en R-086, ADR-0053). Alleen de DSL; geen HTTP of database.
 
 const DOEL = 'termijnen bewaken';
 
 const teamleider = () => actorCalled(bekend(laatste.consulent, 'teamleider'));
+
+Given(
+  /^bij "([^"]+)" werden op (\d{4}-\d{2}-\d{2}) zaken bekend met een onderzoek van ([\d, en]+) dagen$/,
+  (team: string, bekendOp: string, dagen: string) =>
+    actorCalled(TESTBEHEER).attemptsTo(LegKlareZakenBijTeam(team, bekendOp, dagen.match(/\d+/g)?.map(Number) ?? [])),
+);
 
 When('{string} bekijkt waar het werk van {string} ligt', (medewerker: string, team: string) => {
   laatste.consulent = medewerker;
@@ -49,6 +57,16 @@ Then(
     teamleider().attemptsTo(
       Ensure.that(StandVanDeStap(stap), equals({ aantal: Number(aantal), langstWachtend: Number(dagen) })),
     ),
+);
+
+Then(
+  'duurde de stap {string} meestal {int} dagen, en bij 9 van de 10 zaken hoogstens {int} dagen',
+  (stap: string, meestal: number, negenVanTien: number) =>
+    teamleider().attemptsTo(Ensure.that(DuurVanDeStap(stap), equals({ meestal, negenVanTien }))),
+);
+
+Then('staat er bij de stap {string} dat het te weinig zaken zijn', (stap: string) =>
+  teamleider().attemptsTo(Ensure.that(DuurVanDeStap(stap), equals(null))),
 );
 
 Then('ligt er niets in de stap {string}', (stap: string) =>

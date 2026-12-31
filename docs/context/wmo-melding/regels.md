@@ -1141,7 +1141,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   gemeente moet kunnen aantonen dat zij de beginselen naleeft. Doel: `inrichting beheren` (R-005).
 - Geldig: vanaf 2026-12-24; productregel, geen wettelijke ingangsdatum.
 - Regel:
-  - De inrichting is: de instelling van de gemeente (gemeentecode, Jeugdteam), de controles (R-078), wie er ondertekent (R-074), de signaalgrenzen (R-077), de
+  - De inrichting is: de instelling van de gemeente (gemeentecode, Jeugdteam, het artikel uit de verordening jeugdhulp (R-093 van jeugd)), de controles (R-078), wie er ondertekent (R-074), de signaalgrenzen (R-077), de
     voorzieningen, de aanbieders, de producten van de Wmo en van Jeugd, de bewaarcategorieën, de bedragen en percentages voor bijzondere bijstand, de verdeelregels en welk team een wijk heeft (R-082). Teams en
     medewerkers vallen onder R-023.
   - Elke toevoeging, wijziging of verwijdering geeft één regel in de geschiedenis: wie, wanneer, welke tabel, en de waarden ervoor en erna. En
@@ -1357,7 +1357,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Wat nog moet ingaan, kan de beheerder intrekken (`geen geplande wijziging`). Een wijziging die niets verandert op haar ingangsdag, weigert het systeem
     (`niets veranderd`). Wijzigde een ander deze grens intussen, dan ook (`intussen gewijzigd`), en laat het scherm de nieuwe stand zien.
   - **Vooraf ziet de beheerder** hoeveel zaken er lopen, hoeveel daarvan vandaag op `let op` staan met de grens van nu, en hoeveel dat er met de nieuwe zouden zijn.
-    Alleen aantallen, geen zaken. Een zaak van bijzondere bijstand die op stukken wacht, telt niet mee: daar staat de termijn stil.
+    Alleen aantallen, geen zaken. Een zaak van bijzondere bijstand die op stukken wacht, telt niet mee: daar staat de termijn stil. Uitstel waarmee de aanvrager instemde (R-089 van
+    wmo-aanvraag, R-094 van jeugd), telt mee in de termijn.
   - De beheerder ziet per termijn de laatste twintig wijzigingen: wie, wanneer, de ingangsdag en het aantal dagen (GC-273).
   - Een wijziging werkt direct, zonder goedkeuring van een tweede persoon.
   - Van een domein dat uit staat, is er geen signaalgrens te zien of te wijzigen: 404.

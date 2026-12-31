@@ -812,6 +812,8 @@ dan gelden R-026, R-028 en R-030 zoals ze er staan; hun tekst verandert in de pu
     - Het geldt voor elke aanvraag, ook als het een toekenning wordt.
     - Een dag die ook stilstaat door een vraag om aanvulling (R-090), telt één keer.
     - De werkvoorraad, de lijst Besluiten en "mijn zaak" in het portaal tonen de nieuwe uiterste datum. De cliënt ziet waarom die later is.
+  - Een reactie hoort bij de vraag die de consulent voor zich had. Stelde een ander scherm intussen een nieuwe vraag, dan is het `409`, `er is een nieuwere
+    vraag` [P].
   - Audit: `reactie vragen`, `reactie vastleggen` en `uitstel vastleggen`, elk ook geweigerd, zonder de inhoud.
 - Open vragen: [Q] Jurist: is een e-mail schriftelijk genoeg voor uitstel?
 - Golden cases: GC-308 en GC-309

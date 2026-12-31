@@ -240,7 +240,9 @@ describe('R-094 uitstel met instemming', () => {
     const vastgelegd = await leg('JA-1');
     expect(vastgelegd).toEqual({ id: 'JA-1', uitersteDatum: '2027-04-19' });
     expect(Object.keys(vastgelegd).sort()).toEqual([...UITSTEL_VASTGELEGD_VELDEN].sort());
-    expect((await o.voorbereiden.inzien(JASMIJN, 'JA-1')).uitstel).toEqual([UITSTEL]);
+    expect((await o.voorbereiden.inzien(JASMIJN, 'JA-1')).uitstel).toEqual([
+      { ingestemdOp: '2027-02-17', weg: 'e-mail', eersteDag: '2027-03-01', laatsteDag: '2027-03-14' },
+    ]);
 
     // 3. De werkvoorraad van Jasmijn en de lijst van Jamila tellen het mee.
     const inWerkvoorraad = (await o.zaken.werkvoorraad(JASMIJN)).find((r) => r.id === 'JA-1');

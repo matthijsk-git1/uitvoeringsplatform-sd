@@ -61,7 +61,7 @@ export const magZonderVolledigeBeoordeling = (afwijzing: Pick<Afwijzingskeuze, '
   afwijzing?.gronden.includes('werkt niet mee') ?? false;
 
 /**
- * Woont het kind in een andere gemeente, dan hoort `andere gemeente` bij de gronden, en anders niet (R-047; V-J28). Zonder gronden is er nog niets
+ * Woont het kind in een andere gemeente, dan hoort `andere gemeente` bij de gronden, en anders niet (R-047; GC-311). Zonder gronden is er nog niets
  * om te vergelijken.
  */
 export function pastBijDeWoonplaats(

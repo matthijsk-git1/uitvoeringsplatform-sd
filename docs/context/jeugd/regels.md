@@ -98,6 +98,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     (ADR-0015, aanvulling 2026-12-22).
   - Wachten op de andere ouder (R-040) of op een document schort de termijn niet vanzelf op. De termijn blijft
     zichtbaar.
+  - Stemde de ouder schriftelijk in met uitstel (B-007 art. 4:15 lid 2 onder a [F]; R-094), dan komen die dagen bij de acht weken. Pas daarna telt of
+    het einde op een werkdag valt. Overal waar de datum staat, staat dan ook waarom ze later is.
   - De werkvoorraad, de teamlijst en de aanvraag tonen een **termijnstatus**, uit de resterende kalenderdagen tot de uiterste beslisdatum: `ruim`
     (meer dan 14), `let op` (1 tot en met 14), `vandaag` (0) of `verstreken` (minder dan 0). Dat zijn de grenzen van R-002 van wmo-melding. [P]
     (AUD-068, akkoord 2026-12-26) De 14 dagen gelden als de gemeente niets instelde; de beheerder kan een ander getal kiezen (R-077 van wmo-melding).
@@ -105,8 +107,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     als de uiterste beslisdatum onbekend is. [P]
 - Open vragen:
   - [Q] Een verordening kan een kortere termijn stellen. De fictieve gemeenten hebben geen verordening jeugdhulp.
-  - [Q] Uitstel melden (B-007 art. 4:14 lid 3) en opschorten (4:15) zijn niet gebouwd.
-- Golden cases: GC-253. Concept-cases: V-J1, V-J2.
+  - [Q] Uitstel melden (B-007 art. 4:14 lid 3) en opschorten door een vraag om aanvulling (4:15 lid 1; R-094) zijn niet gebouwd.
+- Golden cases: GC-253 en GC-315. Concept-cases: V-J1, V-J2.
 - Code: `apps/api/src/jeugd/domain/beslistermijn.ts` en `termijnstatus.ts`, op de gedeelde kalender in `apps/api/src/kalender/` (J3).
 
 ## R-039 De bevoegdheid om voor een kind te handelen
@@ -300,13 +302,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     zelf kunnen; of een andere wet voorgaat; en hoe het kind is betrokken, of waarom niet.
   - Ze noemt onder wiens verantwoordelijkheid ze is gemaakt, met de functie en niet met een registratienummer.
   - Een beoordeling mag onvolledig worden opgeslagen, als versie. **Aanbieden** kan pas als alle onderdelen en de
-    verantwoordelijke zijn ingevuld.
+    verantwoordelijke zijn ingevuld, behalve bij een afwijzing omdat het gezin niet meewerkt (R-093).
   - Een document kan erbij: een stuk dat voor deze beoordeling nodig is, met een soort uit een vaste lijst voor Jeugd. De
     ouder ziet het alleen als het is vrijgegeven en R-039 slaagt.
   - De beoordeling is niet zichtbaar in het portaal. [P] De motivering in de beschikking wel.
 - Open vragen:
-  - [Q] Welke afwegingen een gemeente over eigen mogelijkheden maakt, hoort in de verordening (B-024 art. 2.9; B-065). Die
-    is er niet; daarom kent de PoC alleen toe en wijst ze niet af. Op 2026-12-31 is besloten hoe afwijzen wel kan (R-093, ADR-0055); nog niet gebouwd.
+  - [Q] Welke afwegingen een gemeente over eigen mogelijkheden maakt, hoort in de verordening (B-024 art. 2.9; B-065). Het systeem kent die niet. Afwijzen
+    op die grond kan alleen als de gemeente het artikel invulde (R-093); of het genoeg uitwerkt, beoordeelt de gemeente.
 - Keuzes bij het bouwen (J5) [P]:
   - De soorten: `informatie van school`, `verslag van een hulpverlener`, `stuk van de ouder` en `ander stuk`. Geen vrije omschrijving.
     Het plan noemde één document; het systeem staat er meer toe.
@@ -329,10 +331,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - B-007 art. 2:8 en 2:10 [F]: elektronisch alleen met instemming, en binnen 48 uur een kennisgeving; vanaf 2027-01-01
     noemt die ook wat voor bericht het is, de gevolgen en de termijn (B-035).
   - B-089 [F]: de voorziening voor jeugdhulp van de Jeugdwet geldt vanaf 2015-01-01.
-  - Twee mensen voor voorbereiden en vaststellen, en alleen toekennen: eigen productregel [P].
+  - Twee mensen voor voorbereiden en vaststellen: eigen productregel [P].
 - Geldig: zie boven.
 - Regel:
-  - De jeugdconsulent bereidt een toekenning voor: de voorziening in natura, de aanbieder, de periode, de omvang en de
+  - De jeugdconsulent bereidt een toekenning of een afwijzing (R-093) voor. Wat hieronder over de hulp, de aanbieder, het product en de toewijzing staat,
+    geldt alleen bij een toekenning. Daarbij hoort: de voorziening in natura, de aanbieder, de periode, de omvang en de
     motivering. De eenheid en de frequentie komen uit de lijsten van iJw (B-062).
   - [P] Een ingangsdatum of einddatum vóór 2015-01-01 is `422` (`ingangsdatum voor 2015`, `einddatum voor 2015`; GC-219): toen gold de
     Jeugdwet nog niet (B-089 [F]), dus het is een typefout in het jaartal (AUD-047). [P] Het scherm noemt een ingangsdatum die vóór de
@@ -346,7 +349,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     consulent aanbiedt.
   - Het systeem weigert vaststellen, met een auditregel, bij: geen aangeboden concept; een ontbrekend deel; een concept
     of een beoordeling die veranderde sinds de besluitvormer haar las [P]; geen bevoegde aanvrager (R-039); geen uitkomst
-    `geen bezwaar gebleken` waar die nodig is (R-040).
+    `geen bezwaar gebleken` waar die nodig is (R-040); niet bij een afwijzing.
   - De jeugdbesluitvormer kan een aangeboden besluit **terugsturen** naar de consulent, met een verplichte reden van hoogstens 2000 tekens
     (`reden ontbreekt`, `reden te lang`), ook als vaststellen op dat moment niet kan (AUD-066, akkoord 2026-12-24; GC-232). [P]
     - Net als bij vaststellen noemt hij de versies die hij las, en doet hij het niet als hij zelf voorbereidde. Het gezag wordt niet opnieuw
@@ -554,7 +557,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Geldig: zie boven.
 - Regel:
   - De jeugdconsulent met de zaak sluit het dossier. Dat kan alleen als het besluit is bekendgemaakt, de toewijzing `geaccepteerd` is
-    of zonder bericht is afgehandeld, en er geen taak, mail of verzending openstaat. Anders zegt het systeem wat er openstaat.
+    of zonder bericht is afgehandeld, en er geen taak, mail of verzending openstaat. Na een afwijzing is er geen toewijzing (R-093). Anders zegt het systeem wat er openstaat.
   - Een gesloten dossier krijgt de categorie van Jeugd voor "verstrekt": 8.1.2, twintig jaar. De vroegste dag van
     vernietigen is dezelfde dag en maand, twintig jaar na de laatste vastlegging, met dezelfde rekenregel als R-034.
   - De twintig jaar begint nooit eerder dan de einddatum van de toekenning, ook als het dossier eerder dicht ging. Is die datum niet
@@ -564,7 +567,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Een open dossier heeft geen categorie. Heeft de gemeente geen rij voor Jeugd, dan staat er "geen categorie, wordt niet
     vernietigd". Het systeem neemt nooit de termijn van de Wmo over.
   - Trekt de ouder de aanvraag in, dan sluit diezelfde handeling het dossier (R-049). Er is dan niets verstrekt, dus het krijgt geen categorie
-    en wordt niet vernietigd. [P] (akkoord 2026-12-23)
+    en wordt niet vernietigd. [P] (akkoord 2026-12-23) Hetzelfde geldt voor een dossier na een afwijzing (R-093).
   - Bij het gesloten dossier staat wat nog kan komen: bezwaar tot de genoemde dag, en "start door de aanbieder: niet bekend
     in dit systeem".
   - Jeugdzaken komen niet op de vernietigingslijst en worden niet vernietigd (de grenzen in het plan).
@@ -609,14 +612,15 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De jeugdconsulent met de zaak legt vast of het kind zijn woonplaats `in deze gemeente` of `in een andere gemeente` heeft, en op welke
     grond: `woonadres`, `woonadres voor het verblijf`, `inschrijving van de moeder bij de geboorte` of `werkelijk verblijf`. De laatste rij
     telt; een eerdere verdwijnt niet.
-  - Zonder die vastlegging, of met een andere gemeente, kan het besluit niet worden aangeboden en niet worden vastgesteld.
+  - Zonder die vastlegging kan geen besluit worden aangeboden of vastgesteld. Met een andere gemeente kan een toekenning dat niet, en een afwijzing
+    alleen met die grond (R-093; GC-311).
   - Het systeem leidt de woonplaats niet zelf af uit de BRP. Dat het kind bij de aanvraag in de gemeente staat ingeschreven (R-037), is
     een ingang en geen oordeel.
   - Vastleggen kan zodra de consulent de zaak heeft opgepakt, tot het besluit is bekendgemaakt.
 - Open vragen:
-  - [Q] Wat gebeurt er met de aanvraag als een andere gemeente verantwoordelijk is: doorsturen (B-007 art. 2:3), afwijzen of overdragen? De
-    PoC houdt alleen het besluit tegen. Besloten op 2026-12-31: afwijzen (R-093) of, als het duidelijk is, doorsturen (R-095); nog niet gebouwd.
-- Concept-cases: V-J14. Een eigen case voor een andere gemeente volgt bij de goedkeuring van de cases.
+  - [Q] Wat gebeurt er met de aanvraag als een andere gemeente verantwoordelijk is: doorsturen (B-007 art. 2:3), afwijzen of overdragen?
+    Besloten op 2026-12-31: afwijzen (R-093) of, als het duidelijk is, doorsturen (R-095). Doorsturen is nog niet gebouwd.
+- Golden case: GC-311. Concept-case: V-J14.
 - Code: `apps/api/src/jeugd/domain/woonplaats.ts`, `application/woonplaats-vastleggen.ts`, migratie `0049-jeugdbesluit` (J6).
 
 ## R-049 Een aanvraag jeugdhulp intrekken
@@ -702,8 +706,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 
 ## Een zaak anders laten eindigen (R-093 tot en met R-096)
 
-Besloten door Matthijs op 2026-12-31 (ADR-0055). **Nog niet gebouwd**: stap 3 bouwt R-093 en het eerste deel van R-094, stap 4 de rest van R-094,
-stap 6 R-095 en R-096. Tot dan gelden R-038, R-042, R-043, R-046 en R-047 zoals ze er staan; hun tekst verandert in de pull request van de bouwstap.
+Besloten door Matthijs op 2026-12-31 (ADR-0055). R-093 en het eerste deel van R-094 (laten reageren en uitstel) zijn gebouwd. **Nog niet gebouwd**:
+de rest van R-094 (stap 4), en R-095 en R-096 (stap 6). Tot dan gelden R-038, R-043, R-046 en R-047 zoals ze er staan; hun tekst verandert in de
+pull request van de bouwstap.
 De wettelijke delen zijn gelezen op 2026-12-31 (Jeugdwet `2026-01-01_0`, Awb `2026-12-17_0`).
 
 Wat voor de Wmo en Jeugd gelijk is, staat bij R-088 tot en met R-092 van wmo-aanvraag. Hieronder staat wat bij Jeugd anders is.
@@ -742,10 +747,18 @@ Wat voor de Wmo en Jeugd gelijk is, staat bij R-088 tot en met R-092 van wmo-aan
     tegen kan hebben [P]. Bij gezamenlijk gezag krijgt de consulent na het bekendmaken de taak `bekendmaking aan de andere ouder`.
   - Vaststellen, terugsturen en bekendmaken gaan zoals bij R-043, ook per post en ook voor een kind dat twaalf werd. De mail noemt de uitkomst niet.
   - Daarna sluit de consulent het dossier zelf (R-046). Er hoeft geen toewijzing te zijn. Het krijgt geen categorie en wordt niet vernietigd.
+  - De dagen bij `werkt niet mee` liggen niet vóór de aanvraag en niet in de toekomst, en het zijn er hoogstens twintig, zoals bij R-088 van wmo-aanvraag.
+  - De brief en het bericht noemen dat de aanvraag is afgewezen, de gronden met hun artikel, de motivering en hoe en tot wanneer bezwaar kan. De auditregel
+    noemt de uitkomst en de grond niet.
+  - Het artikel uit de verordening komt uit het inrichtingsbestand (R-050 van wmo-melding). De beheerder ziet het op de pagina van de inrichting, maar
+    wijzigt het daar niet [P].
 - Open vragen:
   - [Q] Jurist: moet bij gezamenlijk gezag de andere ouder de afwijzing ook krijgen, en telt zijn bezwaar bij een nee?
   - [Q] Archivaris: welke termijn geldt voor een dossier over een kind na een afwijzing?
-- Concept-cases: V-J27, V-J28 en V-J29.
+- Golden cases: GC-310, GC-311 en GC-312
+- Code: de lijst met gronden en wat ontbreekt in `apps/api/src/afwijzen/domain/gronden.ts`, gedeeld met de Wmo; het artikel, de zin en de woonplaats in
+  `apps/api/src/jeugd/domain/afwijzing.ts`; het besluit in `domain/besluit.ts`; migratie 0131. In de werkplek `Afwijzingvelden.tsx` op `JeugdbesluitScherm.tsx`,
+  in het portaal `Besluittekst.tsx`. De specificatie: `tests/specificaties/jeugdhulp-aanvragen.feature`
 
 ## R-094 Laten reageren, uitstel, aanvullen en niet behandelen bij Jeugd
 
@@ -758,8 +771,16 @@ Wat voor de Wmo en Jeugd gelijk is, staat bij R-088 tot en met R-092 van wmo-aan
     veranderd`. Een vraag die niet weg kon, laat geen termijn lopen en niets stilstaan.
   - Wat de ouder al gaf, staat in zijn hulpvraag. Steunt de afwijzing op gegevens van een ander, zoals de school, en wijken die af van wat de ouder gaf,
     dan is het antwoord op de vraag van R-089 `ja`.
+  - Een vraag per post telt pas als de consulent de brief op tijd opende: tot dan is aanbieden `422`, `reactiebrief nog niet geopend`. Na de laatste dag gaat de
+    brief niet meer open; dan is een nieuwe vraag nodig [P]. Wordt het kind vóór of op de laatste dag twaalf, dan is het altijd een brief.
+  - Wat de ouder zei en het uitstel vastleggen, toetst het gezag niet: er gaat niets naar de ouder [P].
+  - Audit: `reactie vragen`, `reactiebrief openen`, `reactie vastleggen` en `uitstel vastleggen`, elk ook geweigerd, zonder de inhoud.
+  - Aanvullen en niet behandelen (R-090) zijn nog niet gebouwd.
   - Bij Jeugd is er geen onderzoek vóór de aanvraag. Een vraag om aanvulling komt hier dus vaker voor dan bij de Wmo.
-- Concept-cases: V-J30.
+- Golden cases: GC-313, GC-314 en GC-315. Concept-case: V-J30.
+- Code: `apps/api/src/afwijzen/domain/reactieverzoek.ts` en `uitstel.ts`, gedeeld met de Wmo; in `apps/api/src/jeugd/` `application/reactie-en-uitstel.ts`,
+  `reactievragen.ts` en `gezag-vragen.ts`, en `domain/reactievraag.ts`; de dagen tellen mee in `domain/beslistermijn.ts`; migratie 0132. In de werkplek
+  `JeugdReactie.tsx`, in het portaal `Reactievraag.tsx`
 
 ## R-095 Een aanvraag jeugdhulp doorsturen
 

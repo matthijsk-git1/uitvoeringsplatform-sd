@@ -138,7 +138,7 @@ const toewijzingen = () =>
   beheer.selectFrom('jeugdaanbiedertoewijzing').select('id').where('aanvraag', '=', aanvraag).execute();
 
 describe('een aanvraag jeugdhulp afwijzen (R-093, R-094)', () => {
-  it('van het concept via de vraag en de reactie tot het bericht, zonder toewijzing (V-J27, V-J30)', async () => {
+  it('van het concept via de vraag en de reactie tot het bericht, zonder toewijzing (GC-310, GC-313)', async () => {
     await zetKlaar(true);
     await zetArtikel(ARTIKEL);
     const concept = afwijzing(['eigen mogelijkheden'], { steuntOpAfwijkendeGegevens: true });

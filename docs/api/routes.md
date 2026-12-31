@@ -131,7 +131,7 @@ Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHE
 - `GET /beheer/inrichting` (alleen lezen: `instelling`, leeg als ze ontbreekt, `voorzieningen`, `producten`, `aanbieders`, `bewaartermijnen`,
   `inkomensbedragen` (elk een heel getal in zijn `eenheid`; wat nu geldt en wat nog komt), `verdeelregels`, `signaalgrenzen` (per `termijn` de `dagen` van vandaag), en `laatstGewijzigd` per onderdeel; doel `inrichting beheren`; een auditregel `raadplegen` op de inrichting;
   R-050, AUD-014). Een product en een aanbieder dragen `laatsteDag`, `null` zonder einde (AUD-071). `instelling.ondertekening` en
-  `producten` zijn die van vandaag
+  `producten` zijn die van vandaag. `instelling.eigenMogelijkheden` draagt het `artikel` uit de verordening jeugdhulp, of is null als Jeugd uit staat (R-093 van jeugd)
 - `GET /beheer/inrichting/ondertekening/:domein` (`wmo`, `jeugd` of `inkomen`; wie een besluit ondertekent: `nu`, `gepland` (elk met `ingangsdag`),
   `aangeboden`: hoeveel aangeboden besluiten de ondertekening van nu hebben, `wijzigingen`: hoogstens twintig, de laatste eerst, met `soort`
   (`beginstand`, `vastgelegd` of `ingetrokken`), `tijdstip` en `door`, en `meer`; doel `inrichting beheren`; auditregels `raadplegen` en
@@ -628,9 +628,22 @@ De taken `andere ouder` en `kind twaalf geworden` zijn afgeleid en staan in de w
 Het besluit (R-043 en R-047 van jeugd, migraties 0049 tot en met 0051), voor de consulent van de aanvraag:
 
 - `POST .../woonplaats` (`uitkomst`, `grond`)
-- `GET` en `PUT .../besluit` (met `versie`)
+- `GET` en `PUT .../besluit` (met `versie`). Een concept heeft een `uitkomst`: `toekenning` of `afwijzing`, en bij een afwijzing `gronden`, wat de gemeente
+  vroeg (`gevraagd`, `gevraagdOp`) en `steuntOpAfwijkendeGegevens` in plaats van wat bij de hulp hoort (R-093 van jeugd, migratie 0131). 422 met `reden`,
+  zoals `artikel verordening ontbreekt`. `GET` noemt ook `afwijzingsgronden` (met het artikel, en of de grond nu kan), `reactieverzoeken`, `eerstReageren`
+  (waarom aanbieden nog niet kan, of null) en `uitstel`
 - `POST .../besluit/aanbieden` (422 met `ontbreekt`, of met `reden` zonder woonplaats in deze gemeente of als de gemeente voor Jeugd geen
-  functie en mandaatbesluit instelde (`gemeente niet ingesteld`, migratie 0068); 409 als het concept veranderde)
+  functie en mandaatbesluit instelde (`gemeente niet ingesteld`, migratie 0068); 409 als het concept veranderde). Bij een afwijzing 422 met `reden` `grond past niet bij
+  de woonplaats`, en `reactie nog niet gevraagd`, `reactiebrief nog niet geopend` of `reactie afwachten` zolang de ouder eerst mag reageren
+- `POST .../besluit/reactieverzoek` (R-094 van jeugd, migratie 0132: de ouder om een reactie vragen, met `afwijking` en `uiterlijk`; geeft `id`, `uiterlijk` en
+  `kanaal`: `portaal` is een bericht `reactie gevraagd`, `post` een brief. Toetst het gezag opnieuw: 422 `aanvrager niet bevoegd`, en dan gaat er niets uit.
+  422 ook als het opgeslagen concept geen afwijzing op afwijkende gegevens is; 409 `reactie al gevraagd` en `al aangeboden`)
+- `POST .../besluit/reactieverzoek/brief` (de laatste vraag om af te drukken, zonder adres; toetst het gezag opnieuw. Pas daarna telt een vraag per post. 409
+  `geen reactie gevraagd`, `staat in het portaal` of `termijn om te reageren voorbij`)
+- `POST .../besluit/reactie` (wat de ouder zei, één keer per vraag: `vraag` (de hoeveelste vraag, 1 is de eerste), `dag`, `weg` (`brief`, `e-mail`, `telefoon`
+  of `balie`) en `inhoud`; 422 met `reden`; 409 `geen reactie verwacht`, en `er is een nieuwere vraag` als de reactie bij een eerdere vraag hoort)
+- `POST .../besluit/uitstel` (uitstel waarmee de ouder schriftelijk instemde, tot het besluit is vastgesteld: `ingestemdOp`, `weg` (`brief` of `e-mail`),
+  `eersteDag` en `laatsteDag`; geeft de nieuwe `uitersteDatum`; 422 met `reden`)
 - `POST .../taken/afhandelen` (`taak`; gaat ze over de toewijzing, dan ook `uitkomst`: `hulp op een andere manier toegewezen`, `hulp gaat
   niet door` of `anders`, en `toelichting`, hoogstens 500 tekens; 422 met `reden` als er een ontbreekt of als ze niet bij de taak past; 409
   `taak verdwijnt vanzelf` zolang het bericht aan de aanbieder nog wacht; R-044 en R-045)
@@ -646,10 +659,12 @@ Vaststellen:
   `beoordelingsversie`; rol `jeugdbesluitvormer`; nooit wie voorbereidde; het gezag opnieuw getoetst; in één
   transactie het besluit, het bericht voor de aanvrager en de toewijzing met één JW301). Stemde de ouder niet in met het portaal,
   of is het kind twaalf of ouder, dan alleen het besluit, en is `bezwaarTot` null: de consulent verstuurt het per post. 409
-  `inrichting veranderd` als de gemeente na het aanbieden wijzigde wie er ondertekent; de consulent leest dat in `inrichtingVeranderd`. 409
+  `inrichting veranderd` als de gemeente na het aanbieden wijzigde wie er ondertekent, of het artikel uit de verordening waar de afwijzing op steunt; de
+  consulent leest dat in `inrichtingVeranderd`. 409
   `product beëindigd` als de aanbieder of het product vóór de ingangsdatum stopt; de consulent leest dat in `productBeeindigd`, en elke aanbieder in
   `aanbieders` draagt `laatsteDag` (AUD-071). Aanbieden geeft dan 422 met dezelfde reden. 409 `aanbod veranderd` als de gemeente na het aanbieden de
-  productcode wijzigde; de consulent leest dat in `aanbodVeranderd` (migratie 0118)
+  productcode wijzigde; de consulent leest dat in `aanbodVeranderd` (migratie 0118). Een afwijzing maakt geen toewijzing en vraagt geen uitkomst over de
+  andere ouder. `GET /jeugd/besluiten` noemt bij elk besluit `beslissing` (de uiterste datum met de uitleg), en `GET /jeugd/besluiten/:id` de `reactieverzoeken`
 - `POST /jeugd/besluiten/:id/terugsturen` (`versie`, `beoordelingsversie` en `reden`; rol `jeugdbesluitvormer`; nooit wie voorbereidde):
   terug naar de consulent, 200 met `id`. 422 `reden ontbreekt`, `reden te lang` of `eigen zaak`; 409 als het niet meer wacht of een
   versie veranderde, met `teruggestuurd` als een ander het al terugstuurde. De consulent leest de reden in `teruggestuurd` bij `GET

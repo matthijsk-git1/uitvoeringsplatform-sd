@@ -455,6 +455,7 @@ domeinen), **eigen Jeugd** en **onbewezen**.
 - **Oplossing** [P]**:** eigen besluit. Alleen de kalender en de rekenregel voor de bezwaartermijn (Awb, voor beide gelijk) worden gedeeld.
 - **Risico:** [F] een gemeente moet in de verordening uitwerken wat eigen mogelijkheden zijn (B-024 art. 2.9; B-065). Die
   verordening hebben onze fictieve gemeenten niet. Daarom kent de PoC alleen toe en wijst ze nooit af.
+  Aangevuld op 2026-12-31: afwijzen kan nu wel, met die grond alleen als de gemeente het artikel invulde (R-093 van jeugd, ADR-0055).
 - **Bewijstest:** dezelfde persoon kan niet voorbereiden en vaststellen; zonder uitkomst over de andere ouder geen besluit.
 
 ### 7. Berichtenverkeer

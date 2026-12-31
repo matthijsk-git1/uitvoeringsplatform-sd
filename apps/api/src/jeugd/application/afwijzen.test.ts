@@ -98,7 +98,7 @@ describe('R-093 een aanvraag jeugdhulp afwijzen', () => {
     expect(heuvelstad.opslag.concepten).toEqual([]);
   });
 
-  it('GC-310: wijzigt de gemeente het artikel na het aanbieden, dan vervalt de aanbieding; bij een andere grond niet', async () => {
+  it('wijzigt de gemeente het artikel na het aanbieden, dan vervalt de aanbieding; bij een andere grond niet (GC-310, punt 5)', async () => {
     const o = await metArtikel();
     await beoordeeld(o);
     await beoordeeld(o, 'JA-2');

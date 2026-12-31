@@ -33,8 +33,8 @@ voorstel [P] tot ze in de code staan; ADR-0042 en ADR-0043 zijn besloten.
 | Retourbericht | `JW302` | Het antwoord van de aanbieder op het toewijzingsbericht. | B-061 IV028 [F]; R-045 |
 | Geaccepteerd | `geaccepteerd` | Er is een retourbericht zonder retourcodes. Zegt niet dat de hulp is begonnen. | B-061 IV028 [F]; R-045 |
 | Aanvraag intrekken | `trekIn` | De ouder die aanvroeg, laat weten dat hij niet verder wil; de consulent legt de dag en de manier vast. Er komt dan geen besluit, en het dossier gaat dicht. | B-007 art. 1:3 lid 3 [F]; R-049 [P] |
-| Afwijzen, laten reageren, uitstel, aanvulling vragen, niet behandelen, doorsturen | zie wmo-aanvraag | Dezelfde begrippen als in `docs/context/wmo-aanvraag/woordenlijst.md`, met de ouder die aanvroeg in plaats van de cliënt. Nog niet gebouwd. | R-093 tot en met R-095 |
-| Artikel uit de verordening | `verordeningsartikel` | De verwijzing die de gemeente invult naar waar haar verordening eigen mogelijkheden uitwerkt. Zonder die verwijzing is die grond niet te kiezen. | B-024 art. 2.9; B-065 [F]; R-093 |
+| Afwijzen, laten reageren, uitstel, aanvulling vragen, niet behandelen, doorsturen | zie wmo-aanvraag | Dezelfde begrippen als in `docs/context/wmo-aanvraag/woordenlijst.md`, met de ouder die aanvroeg in plaats van de cliënt. Aanvulling vragen, niet behandelen en doorsturen zijn nog niet gebouwd. | R-093 tot en met R-095 |
+| Artikel uit de verordening | `artikelVerordening` | De verwijzing die de gemeente invult naar waar haar verordening eigen mogelijkheden uitwerkt. Zonder die verwijzing is die grond niet te kiezen. | B-024 art. 2.9; B-065 [F]; R-093 |
 | Sluiten zonder besluit | `sluiting` | De consulent legt vast dat een aanvraag dubbel is of dat het kind is overleden. Kan terug, anders dan het sluiten van een dossier na een besluit. | R-096 [P] |
 | Dossier | `Jeugddossier` | De aanvraag met alles wat erbij is vastgelegd. De eenheid van bewaren. | R-046 [P] |
 | Sluiten | `sluit` | De handeling waarmee een consulent vastlegt dat er niets meer openstaat. Kan niet terug. | R-046 [P] |

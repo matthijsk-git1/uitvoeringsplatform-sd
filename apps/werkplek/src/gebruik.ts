@@ -47,6 +47,11 @@ export const FORMULIEREN = {
   besluit: {
     opslaan: ['PUT /api/meldingen/*/beschikking/concept'],
     velden: {
+      'concept-besluit': 'uitkomst',
+      'concept-gronden': 'gronden',
+      'concept-gevraagd': 'wat er gevraagd is',
+      'concept-vraagdag': 'dagen van vragen',
+      'concept-afwijkend': 'afwijkende gegevens',
       'concept-motivering': 'motivering',
       'concept-ingangsdatum': 'ingangsdatum',
       'concept-einddatum': 'einddatum',
@@ -54,6 +59,23 @@ export const FORMULIEREN = {
       'concept-eenheid': 'omvang',
       'concept-frequentie': 'omvang',
       'concept-niet-via-berichtenverkeer': 'reden buiten berichtenverkeer',
+    },
+  },
+  'reactie vragen': {
+    opslaan: ['POST /api/meldingen/*/beschikking/reactieverzoek'],
+    velden: { 'reactie-afwijking': 'wat er afwijkt', 'reactie-uiterlijk': 'laatste dag' },
+  },
+  'reactie vastleggen': {
+    opslaan: ['POST /api/meldingen/*/beschikking/reactie'],
+    velden: { 'reactie-dag': 'dag', 'reactie-weg': 'manier', 'reactie-inhoud': 'reactie' },
+  },
+  uitstel: {
+    opslaan: ['POST /api/meldingen/*/beschikking/uitstel'],
+    velden: {
+      'uitstel-ingestemd': 'dag van instemmen',
+      'uitstel-weg': 'manier',
+      'uitstel-eerste-dag': 'eerste dag',
+      'uitstel-laatste-dag': 'laatste dag',
     },
   },
   document: {

@@ -13,6 +13,10 @@ export const DEELNAMEN: Record<OntbrekendDeel, string> = {
   ingangsdatum: 'de ingangsdatum',
   einddatum: 'de einddatum',
   omvang: 'de omvang (volume, eenheid en frequentie)',
+  gronden: 'de grond van de afwijzing',
+  gevraagd: 'wat de gemeente vroeg',
+  gevraagdOp: 'wanneer de gemeente dat vroeg',
+  steuntOpAfwijkendeGegevens: 'of de afwijzing steunt op gegevens die afwijken van wat de inwoner zelf gaf',
 };
 
 /** Wie de hulp levert, en met welk product (R-028, R-031): iedereen ziet dat vóór het aanbieden, goedkeuren en vaststellen. */
@@ -70,7 +74,7 @@ export function Beschikkingdelen({ vast, vastgesteld = false, kort = false }: Be
       <dl className="uitvoeringsplatform-gegevens">
         <dt>Besluit</dt>
         <dd>
-          {vast.uitkomst}: {vast.voorziening.naam}
+          {vast.uitkomst ?? 'nog niet gekozen'}: {vast.voorziening.naam}
         </dd>
         <dt>Aanvraag van</dt>
         <dd>{datum(vast.aanvraagdatum)}</dd>

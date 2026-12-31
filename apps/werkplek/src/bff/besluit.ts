@@ -30,7 +30,25 @@ const aanvraagSchema = z.object({
 const aanbodSchema = z.object({ aanbieder: z.string(), naam: z.string(), categorie: z.string(), code: z.string() });
 export type Aanbod = z.infer<typeof aanbodSchema>;
 
-export const VERPLICHTE_DELEN = ['motivering', 'ingangsdatum', 'einddatum', 'omvang'] as const;
+/** De uitkomst die de consulent kiest (R-088); het systeem stelt er geen voor. */
+export const UITKOMSTEN = ['toekenning', 'afwijzing'] as const;
+export type Besluituitkomst = (typeof UITKOMSTEN)[number];
+
+/** De vaste lijst met gronden van een afwijzing (R-088). */
+export const AFWIJZINGSGRONDEN = ['eigen mogelijkheden', 'andere wet', 'andere gemeente', 'werkt niet mee'] as const;
+const grondSchema = z.enum(AFWIJZINGSGRONDEN);
+export type Afwijzingsgrond = z.infer<typeof grondSchema>;
+
+export const VERPLICHTE_DELEN = [
+  'motivering',
+  'ingangsdatum',
+  'einddatum',
+  'omvang',
+  'gronden',
+  'gevraagd',
+  'gevraagdOp',
+  'steuntOpAfwijkendeGegevens',
+] as const;
 const deelSchema = z.enum(VERPLICHTE_DELEN);
 export type VerplichtDeel = z.infer<typeof deelSchema>;
 
@@ -43,6 +61,16 @@ export const FREQUENTIES = ['per dag', 'per week', 'per maand', 'totaal'] as con
 
 const conceptSchema = z.object({
   versie: z.number().int(),
+  uitkomst: z.enum(UITKOMSTEN),
+  /** Alleen bij een afwijzing (R-088); de datums, de omvang en de reden hieronder zijn dan leeg. */
+  afwijzing: z
+    .object({
+      gronden: z.array(grondSchema),
+      gevraagd: z.string().nullable(),
+      gevraagdOp: z.array(z.string()),
+      steuntOpAfwijkendeGegevens: z.boolean().nullable(),
+    })
+    .nullable(),
   motivering: z.string().nullable(),
   ingangsdatum: z.string().nullable(),
   einddatum: z.string().nullable(),
@@ -62,7 +90,8 @@ const vastSchema = z.object({
   sjabloonversie: z.string(),
   aanvraagdatum: z.string(),
   voorziening: voorzieningSchema,
-  uitkomst: z.string(),
+  /** Null zolang er geen concept is. */
+  uitkomst: z.string().nullable(),
   wettelijkVoorschrift: z.string(),
   rechtsmiddelen: z.string(),
   namens: z.string().nullable(),
@@ -109,6 +138,24 @@ const toewijzingSchema = z.object({
 export type Toewijzing = z.infer<typeof toewijzingSchema>;
 export type BerichtVoorAanbieder = z.infer<typeof berichtSchema>;
 
+/** Hoe de inwoner reageerde, en hoe hij instemde met uitstel (R-089); de lijsten van de API. */
+export const REACTIEWEGEN = ['brief', 'e-mail', 'telefoon', 'balie'] as const;
+export type Reactieweg = (typeof REACTIEWEGEN)[number];
+export const UITSTELWEGEN = ['brief', 'e-mail'] as const;
+export type Uitstelweg = (typeof UITSTELWEGEN)[number];
+
+/** Een vraag aan de inwoner om te reageren vóór een afwijzing, met zijn reactie (R-089). */
+const reactieverzoekSchema = z.object({
+  afwijking: z.string(),
+  gevraagdOp: z.string(),
+  uiterlijk: z.string(),
+  kanaal: kanaalSchema,
+  /** Er is nog geen reactie, en de laatste dag is niet voorbij. */
+  open: z.boolean(),
+  reactie: z.object({ gereageerdOp: z.string(), weg: z.enum(REACTIEWEGEN), inhoud: z.string() }).nullable(),
+});
+export type Reactieverzoek = z.infer<typeof reactieverzoekSchema>;
+
 const zonderAanvraagSchema = z.object({
   zaaknummer: z.string(),
   cliënt: cliëntSchema,
@@ -149,6 +196,16 @@ const metAanvraagSchema = z.object({
   teruggestuurd: z.object({ reden: z.string(), op: z.string() }).nullable(),
   /** Na het bekendmaken: de toewijzing voor de aanbieder en de stand van haar berichten (R-031, R-032). */
   toewijzing: toewijzingSchema.nullish(),
+  /** De gronden voor een afwijzing met hun artikel, en of ze bij deze voorziening kunnen (R-088). */
+  afwijzingsgronden: z.array(z.object({ grond: grondSchema, artikel: z.string(), kan: z.boolean() })),
+  /** De oudste eerst. */
+  reactieverzoeken: z.array(reactieverzoekSchema),
+  /** Waarom de afwijzing nog niet kan worden aangeboden (R-089). */
+  eerstReageren: z.enum(['reactie nog niet gevraagd', 'reactie afwachten']).nullable(),
+  /** Het uitstel waarmee de inwoner instemde: op die dagen staat de beslistermijn stil. */
+  uitstel: z.array(
+    z.object({ ingestemdOp: z.string(), weg: z.enum(UITSTELWEGEN), eersteDag: z.string(), laatsteDag: z.string() }),
+  ),
 });
 
 /**
@@ -174,7 +231,10 @@ export const WEGEN = ['post', 'e-mail', 'balie'] as const;
 export type Weg = (typeof WEGEN)[number];
 
 /** Wat de consulent in het concept invult; leeg is null. */
-export interface Conceptinvoer {
+export type Conceptinvoer = Toekenningsinvoer | Afwijzingsinvoer;
+
+export interface Toekenningsinvoer {
+  uitkomst: 'toekenning';
   motivering: string | null;
   ingangsdatum: string | null;
   einddatum: string | null;
@@ -182,6 +242,18 @@ export interface Conceptinvoer {
   /** R-031: alleen met een reden; het scherm geeft door wat er al stond. */
   nietViaBerichtenverkeer?: boolean;
   redenNietViaBerichtenverkeer?: string | null;
+}
+
+export interface Afwijzingsinvoer {
+  uitkomst: 'afwijzing';
+  motivering: string | null;
+  afwijzing: {
+    gronden: Afwijzingsgrond[];
+    /** Alleen bij `werkt niet mee`. */
+    gevraagd?: string | null;
+    gevraagdOp?: string[];
+    steuntOpAfwijkendeGegevens: boolean | null;
+  };
 }
 
 /**
@@ -319,6 +391,8 @@ export const besluitSchema = z.object({
   openCorrectieverzoeken: z.number().int().nonnegative(),
   /** Voor de besluitvormer: hoe de beschikking de inwoner bereikt. Null voor de toetser. */
   kanaal: kanaalSchema.nullable(),
+  /** Bij een afwijzing: wat de inwoner is gevraagd, en wat hij zei (R-089). */
+  reactieverzoeken: z.array(reactieverzoekSchema),
 });
 export type Besluit = z.infer<typeof besluitSchema>;
 
@@ -360,8 +434,8 @@ export function stelVast(aanvraag: string, gezien: GezieneVersies): Promise<Uitk
   return uitkomst(post(`${vanAanvraag(aanvraag)}/vaststellen`, gezien), vastgesteldSchema);
 }
 
-/** De brief met de vastgestelde beschikking (`BRIEF_VELDEN` in de API): zonder adres, en zonder laatste dag voor bezwaar. */
-export const beschikkingbriefSchema = z.object({
+/** Wat in elke brief met een beschikking staat: zonder adres, en zonder laatste dag voor bezwaar. */
+const briefSchema = z.object({
   aanvraag: z.string(),
   zaaknummer: z.string(),
   aan: z.string(),
@@ -369,11 +443,7 @@ export const beschikkingbriefSchema = z.object({
   dagtekening: z.string(),
   aanvraagdatum: z.string(),
   voorziening: voorzieningSchema,
-  uitkomst: z.string(),
   besluit: z.string(),
-  ingangsdatum: z.string(),
-  einddatum: z.string(),
-  omvang: z.object({ volume: z.number(), eenheid: z.string(), frequentie: z.string() }),
   motivering: z.string(),
   wettelijkVoorschrift: z.string(),
   rechtsmiddelen: z.string(),
@@ -381,6 +451,20 @@ export const beschikkingbriefSchema = z.object({
   mandaatbesluit: z.string(),
   verslag: z.object({ versie: z.number().int(), verstrektOp: z.string() }).nullable(),
 });
+/** De brief met de vastgestelde beschikking (`BRIEF_VELDEN` en `AFWIJZINGSBRIEF_VELDEN` in de API). */
+export const beschikkingbriefSchema = z.discriminatedUnion('uitkomst', [
+  briefSchema.extend({
+    uitkomst: z.literal('toekenning in natura'),
+    ingangsdatum: z.string(),
+    einddatum: z.string(),
+    omvang: z.object({ volume: z.number(), eenheid: z.string(), frequentie: z.string() }),
+  }),
+  briefSchema.extend({
+    uitkomst: z.literal('afwijzing'),
+    gronden: z.array(z.object({ grond: grondSchema, artikel: z.string(), uitleg: z.string() })),
+    gevraagd: z.string().nullable(),
+  }),
+]);
 export type Beschikkingbrief = z.infer<typeof beschikkingbriefSchema>;
 
 /** De verzending is vastgelegd: de beschikking is bekendgemaakt op de dag van verzending. */
@@ -402,6 +486,68 @@ export function openBrief(melding: string): Promise<Uitkomst<Beschikkingbrief>> 
 /** De dag waarop de brief op de post ging (`POST /api/meldingen/:id/beschikking/verzending`). Niet terug te draaien. */
 export function legVerzendingVast(melding: string, dag: string): Promise<Uitkomst<BeschikkingVerzonden>> {
   return uitkomst(post(`${vanMelding(melding)}/beschikking/verzending`, { dag }), beschikkingVerzondenSchema);
+}
+
+/** De inwoner is om een reactie gevraagd (`REACTIE_GEVRAAGD_VELDEN` in de API). */
+export const reactieGevraagdSchema = z.object({
+  aanvraag: z.string(),
+  melding: z.string(),
+  uiterlijk: z.string(),
+  kanaal: kanaalSchema,
+});
+export const reactieVastgelegdSchema = z.object({
+  aanvraag: z.string(),
+  melding: z.string(),
+  gereageerdOp: z.string(),
+});
+export const uitstelVastgelegdSchema = z.object({
+  aanvraag: z.string(),
+  melding: z.string(),
+  /** Null als het nieuwe einde niet te bepalen is (ADR-0015). */
+  uitersteDatum: z.string().nullable(),
+});
+
+/** De vraag om een reactie om af te drukken (`REACTIEBRIEF_VELDEN` in de API): zonder adres. */
+export const reactiebriefSchema = z.object({
+  zaaknummer: z.string(),
+  aan: z.string(),
+  dagtekening: z.string(),
+  aanvraagdatum: z.string(),
+  voorziening: voorzieningSchema,
+  aanleiding: z.string(),
+  afwijking: z.string(),
+  uiterlijk: z.string(),
+  hoe: z.string(),
+  gevolg: z.string(),
+});
+export type Reactiebrief = z.infer<typeof reactiebriefSchema>;
+
+/** De inwoner vragen te reageren op gegevens die afwijken van wat hij zelf gaf (R-089). */
+export function vraagReactie(
+  melding: string,
+  invoer: { afwijking: string; uiterlijk: string },
+): Promise<Uitkomst<z.infer<typeof reactieGevraagdSchema>>> {
+  return uitkomst(post(`${vanMelding(melding)}/beschikking/reactieverzoek`, invoer), reactieGevraagdSchema);
+}
+
+/** De vraag openen om af te drukken; de API legt het openen vast. */
+export function openReactiebrief(melding: string): Promise<Uitkomst<Reactiebrief>> {
+  return uitkomst(post(`${vanMelding(melding)}/beschikking/reactieverzoek/brief`, {}), reactiebriefSchema);
+}
+
+export function legReactieVast(
+  melding: string,
+  invoer: { dag: string; weg: Reactieweg; inhoud: string },
+): Promise<Uitkomst<z.infer<typeof reactieVastgelegdSchema>>> {
+  return uitkomst(post(`${vanMelding(melding)}/beschikking/reactie`, invoer), reactieVastgelegdSchema);
+}
+
+/** De inwoner stemde schriftelijk in met uitstel: de beslistermijn staat op die dagen stil (R-089). */
+export function legUitstelVast(
+  melding: string,
+  invoer: { ingestemdOp: string; weg: Uitstelweg; eersteDag: string; laatsteDag: string },
+): Promise<Uitkomst<z.infer<typeof uitstelVastgelegdSchema>>> {
+  return uitkomst(post(`${vanMelding(melding)}/beschikking/uitstel`, invoer), uitstelVastgelegdSchema);
 }
 
 /** Na het intrekken (R-048; `INGETROKKEN_VELDEN` in de API). */

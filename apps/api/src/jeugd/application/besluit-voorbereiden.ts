@@ -41,6 +41,7 @@ import {
   redenNietMeerTeWijzigen,
   vasteTekstVan,
 } from './besluitstukken.js';
+import { type Beslissing, beslissingVoor } from './beslissing.js';
 import {
   BEOORDELEN,
   eigenAanvraag,
@@ -87,6 +88,8 @@ export interface BesluitVoorDeConsulent extends Omit<Besluitinhoud, 'uitkomst'> 
   readonly zaaknummer: string;
   /** Zo ziet de consulent of de ingangsdatum daarbij past. */
   readonly datumVanOntvangst: Kalenderdatum;
+  /** De uiterste beslisdatum, met het uitstel erbij (R-038, R-094). */
+  readonly beslissing: Beslissing;
   readonly stand: Besluitstand;
   /** Het concept was aangeboden, maar daarna wijzigde de gemeente wie er ondertekent: bied het opnieuw aan. */
   readonly inrichtingVeranderd: boolean;
@@ -117,6 +120,7 @@ export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'aanvraag',
   'zaaknummer',
   'datumVanOntvangst',
+  'beslissing',
   'stand',
   'inrichtingVeranderd',
   'aanbodVeranderd',
@@ -184,10 +188,12 @@ async function voorDeConsulent(
   const { stukken, stand, beoordelingOntbreekt, teruggestuurd } = overzicht;
   const inhoud = stukken.laatste?.inhoud ?? LEGE_BESLUITINHOUD;
   const vragen = await gesteldeVragen(opslag, aanvraag.id);
+  const uitstel = await opslag.uitstel(aanvraag.id);
   return {
     aanvraag: aanvraag.id,
     zaaknummer: aanvraag.zaaknummer,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
+    beslissing: beslissingVoor({ datumVanOntvangst: aanvraag.datumVanOntvangst, uitstel }),
     stand,
     inrichtingVeranderd: overzicht.inrichtingVeranderd,
     aanbodVeranderd: overzicht.aanbodVeranderd,
@@ -200,7 +206,7 @@ async function voorDeConsulent(
     afwijzingsgronden: teKiezenGronden(await opslag.artikelVerordening()),
     reactieverzoeken: omTeTonen(vragen, vandaag),
     eerstReageren: redenEerstLatenReageren(inhoud.afwijzing, vragen.at(-1), vandaag),
-    uitstel: uitstelOmTeTonen(await opslag.uitstel(aanvraag.id)),
+    uitstel: uitstelOmTeTonen(uitstel),
     aanbieders: await teKiezenAanbieders(opslag, aanvraag.voorziening, inhoud.aanbieder, vandaag),
     vast: await vasteTekstVan(opslag, gemeente, inhoud.afwijzing),
     ontbreekt: ontbreektInBesluit(inhoud),

@@ -5,14 +5,21 @@ import type { Uitkomst } from './bff/besluit';
 
 type Geweigerd = Exclude<Uitkomst<unknown>, { gelukt: unknown }>;
 
+/**
+ * Een uitkomst zoals een formulier van beide domeinen haar leest: gelukt, of geweigerd met de vaste reden van een 422 (leeg als er geen is) en een
+ * zin voor als die reden bij geen veld hoort.
+ */
+export type Formulieruitkomst<T> = { gelukt: T } | { reden: string; tekst: string };
+
+/** Een uitkomst van de Wmo; `nietGedaan` is een zin zonder punt, zoals "De vraag is niet gesteld". */
+export const voorFormulier = <T>(u: Uitkomst<T>, nietGedaan: string): Formulieruitkomst<T> =>
+  'gelukt' in u ? u : { reden: u.status === 422 ? u.reden : '', tekst: `${nietGedaan}. ${waarom(u)}` };
+
 /** Het id van het element dat de focus krijgt, en de zin die erbij staat. */
 export interface Veldfout {
   veld: string;
   tekst: string;
 }
-
-export const bijVeld = (fouten: Readonly<Record<string, Veldfout>>, u: Geweigerd): Veldfout | undefined =>
-  u.status === 422 ? fouten[u.reden] : undefined;
 
 const STAND: Readonly<Record<string, string>> = {
   ingetrokken: 'De inwoner trok de aanvraag in.',
@@ -21,6 +28,7 @@ const STAND: Readonly<Record<string, string>> = {
   'al aangeboden': 'Het besluit is al aangeboden.',
   'reactie al gevraagd': 'De inwoner is al om een reactie gevraagd.',
   'geen reactie verwacht': 'De reactie is al vastgelegd.',
+  'er is een nieuwere vraag': 'Er is intussen een nieuwe vraag aan de inwoner gesteld.',
 };
 
 export function waarom(u: Geweigerd): string {

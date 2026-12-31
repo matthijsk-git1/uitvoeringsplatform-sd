@@ -104,6 +104,26 @@ describe('kiezen of de gemeente toekent of afwijst (R-088)', () => {
     expect(screen.getByText(/^Wmo 2015, art\. 2\.3\.5 lid 4\./)).toBeDefined();
   });
 
+  it('een gekozen grond die intussen niet meer kan, blijft staan met de reden, en is weg te halen', async () => {
+    if (!afwijzingBeschermdWonen.concept?.afwijzing) throw new Error('het voorbeeld heeft geen afwijzing');
+    const { concept } = afwijzingBeschermdWonen;
+    const { afwijzing: keuze } = afwijzingBeschermdWonen.concept;
+    bff.routes[BESCHIKKING] = ok({
+      ...afwijzingBeschermdWonen,
+      concept: { ...concept, afwijzing: { ...keuze, gronden: ['andere gemeente'] } },
+    });
+    bff.routes[OPSLAAN] = ok(afwijzingBeschermdWonen);
+    await open();
+    expect(screen.getByText(/^Deze grond kan niet meer\..*voor elke ingezetene van Nederland/)).toBeDefined();
+    vink(ANDERE_GEMEENTE);
+
+    expect(screen.queryByRole('checkbox', { name: ANDERE_GEMEENTE })).toBeNull();
+    await waitFor(() => expect(document.activeElement?.id).toBe('concept-gronden-keuze'));
+    klik('Concept opslaan');
+    await uitkomstMetFocus('Het concept is opgeslagen.');
+    expect(verzoekenNaar(OPSLAAN)[0]?.body).toMatchObject({ afwijzing: { gronden: [] } });
+  });
+
   it('opslaan: alleen wat bij een afwijzing hoort gaat mee, met de dagen die zijn ingevuld', async () => {
     bff.routes[BESCHIKKING] = ok(zonderConcept);
     bff.routes[OPSLAAN] = ok(afwijzing);
@@ -301,6 +321,31 @@ describe('de inwoner eerst laten reageren (R-089)', () => {
       expect(brief.textContent).toContain(deel);
   });
 
+  it('een nieuwe vraag per post: de brief met de oude vraag verdwijnt', async () => {
+    const [oud] = reactieAfwachtenPerPost.reactieverzoeken;
+    if (oud === undefined) throw new Error('het voorbeeld heeft geen vraag');
+    const verlopen = { ...oud, open: false };
+    bff.routes[BESCHIKKING] = ok({ ...reactieAfwachtenPerPost, reactieverzoeken: [verlopen] });
+    bff.routes[BRIEF] = ok(reactiebrief);
+    bff.routes[VRAGEN] = () => {
+      bff.routes[BESCHIKKING] = ok({ ...reactieAfwachtenPerPost, reactieverzoeken: [verlopen, oud] });
+      return ok(gevraagdMetBrief)();
+    };
+    await open();
+    klik('Brief openen');
+    await screen.findByRole('button', { name: 'Brief afdrukken' });
+    fireEvent.click(screen.getByText('Opnieuw om een reactie vragen'));
+    vul('Welke gegevens wijken af?', 'Synthetisch: iets anders.');
+    vul('Laatste dag om te reageren', '2026-11-30');
+    klik('Om een reactie vragen');
+    klik('Ja, vraag om een reactie');
+    await uitkomstMetFocus('Druk de vraag hieronder af');
+
+    expect(screen.queryByRole('article')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Brief afdrukken' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Brief openen' })).toBeDefined();
+  });
+
   it('de reactie vastleggen: de dag, de manier en wat de inwoner zei', async () => {
     bff.routes[BESCHIKKING] = ok(reactieAfwachten);
     bff.routes[VASTLEGGEN] = () => {
@@ -322,6 +367,7 @@ describe('de inwoner eerst laten reageren (R-089)', () => {
 
     await uitkomstMetFocus('De reactie van de inwoner is vastgelegd.');
     expect(verzoekenNaar(VASTLEGGEN)[0]?.body).toEqual({
+      vraag: 1,
       dag: '2026-11-23',
       weg: 'telefoon',
       inhoud: 'Synthetisch: zij woont er niet meer.',

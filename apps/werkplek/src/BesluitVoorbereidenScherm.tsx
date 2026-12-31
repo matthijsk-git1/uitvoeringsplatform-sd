@@ -42,11 +42,13 @@ import {
   AFWIJZINGVELD_ID,
   type Afwijzingveld,
   type Afwijzingformulier,
+  Afwijzingsregels,
   Afwijzingvelden,
-  GRONDNAAM,
+  WMO_AFWIJZING,
 } from './Afwijzingvelden';
-import { REACTIE, Reactiekaart, Reactieverzoeken } from './Reactiekaart';
-import { Uitstelformulier, uitstelInWoorden } from './Uitstelformulier';
+import { REACTIE, Reactieverzoeken } from './Reactiekaart';
+import { uitstelInWoorden } from './Uitstelformulier';
+import { WMO_REACTIE, WmoReactiekaart, WmoUitstelformulier } from './WmoReactie';
 import { intrekwegInWoorden } from './Intrekformulier';
 import { Aanbodregels, Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
 import { BesluitVersturen } from './BesluitVersturen';
@@ -440,7 +442,8 @@ function invoerVan(f: Formulier, uitkomst: Besluituitkomst): Conceptinvoer | 'ge
   };
 }
 
-const grondenInWoorden = (gronden: readonly Afwijzingsgrond[]): string => gronden.map((g) => GRONDNAAM[g]).join('\n');
+const grondenInWoorden = (gronden: readonly Afwijzingsgrond[]): string =>
+  gronden.map((g) => WMO_AFWIJZING.naam[g]).join('\n');
 const dagenInWoorden = (dagen: readonly string[]): string =>
   dagen
     .filter((dag) => dag !== '')
@@ -755,7 +758,9 @@ function Voorbereiden({
                   <dt>Uitstel</dt>
                   <dd>
                     {b.uitstel.map((u) => (
-                      <div key={`${u.eersteDag} ${u.laatsteDag} ${u.ingestemdOp}`}>{uitstelInWoorden(u)}</div>
+                      <div key={`${u.eersteDag} ${u.laatsteDag} ${u.ingestemdOp}`}>
+                        {uitstelInWoorden(u, 'inwoner')}
+                      </div>
                     ))}
                   </dd>
                 </>
@@ -787,7 +792,7 @@ function Voorbereiden({
         {b.concept && <Conceptinhoud concept={b.concept} />}
         {b.reactieverzoeken.length > 0 && (
           <Kaart titel="Reactie van de inwoner">
-            <Reactieverzoeken verzoeken={b.reactieverzoeken} />
+            <Reactieverzoeken taal={WMO_REACTIE} verzoeken={b.reactieverzoeken} />
           </Kaart>
         )}
       </Schrijfindeling>
@@ -828,6 +833,7 @@ function Voorbereiden({
             )}
             {formulier.uitkomst === 'afwijzing' && (
               <Afwijzingvelden
+                taal={WMO_AFWIJZING}
                 mogelijk={b.afwijzingsgronden}
                 formulier={formulier}
                 fout={veldfout}
@@ -992,23 +998,21 @@ function Voorbereiden({
             </Opslagbalk>
           </form>
         </Kaart>
-        <Reactiekaart melding={melding} beschikking={b} onVeranderd={onAfgerond} />
+        <WmoReactiekaart melding={melding} beschikking={b} onVeranderd={onAfgerond} />
       </Schrijfindeling>
       <AanvraagIntrekken melding={melding} onVeranderd={onAfgerond}>
         <details>
           <summary>Uitstel met instemming van de inwoner</summary>
-          <Uitstelformulier melding={melding} einddatum={b.aanvraag.beslistermijn.einddatum} onVeranderd={onAfgerond} />
+          <WmoUitstelformulier
+            melding={melding}
+            einddatum={b.aanvraag.beslistermijn.einddatum}
+            onVeranderd={onAfgerond}
+          />
         </details>
       </AanvraagIntrekken>
     </>
   );
 }
-
-const AFWIJKEND = {
-  true: 'Ja, de afwijzing steunt op gegevens die afwijken van wat de inwoner zelf gaf',
-  false: 'Nee',
-  null: 'niet ingevuld',
-} as const;
 
 /** Wat de consulent invulde, om te lezen: voor de toetser, de besluitvormer en na het bekendmaken. */
 export function Conceptinhoud({ concept }: { concept: Concept }) {
@@ -1034,25 +1038,7 @@ export function Conceptinhoud({ concept }: { concept: Concept }) {
             <dd>{omvang === '' ? 'niet ingevuld' : omvang}</dd>
           </>
         ) : (
-          <>
-            <dt>Gronden</dt>
-            <dd>
-              {afwijzing.gronden.length === 0 && 'niet ingevuld'}
-              {afwijzing.gronden.map((grond) => (
-                <div key={grond}>{GRONDNAAM[grond]}</div>
-              ))}
-            </dd>
-            {afwijzing.gronden.includes('werkt niet mee') && (
-              <>
-                <dt>Wat de gemeente vroeg</dt>
-                <dd className="uitvoeringsplatform-vrije-tekst">{afwijzing.gevraagd ?? 'niet ingevuld'}</dd>
-                <dt>Gevraagd op</dt>
-                <dd>{afwijzing.gevraagdOp.map(datum).join(', ') || 'niet ingevuld'}</dd>
-              </>
-            )}
-            <dt>Afwijkende gegevens</dt>
-            <dd>{AFWIJKEND[`${afwijzing.steuntOpAfwijkendeGegevens}`]}</dd>
-          </>
+          <Afwijzingsregels taal={WMO_AFWIJZING} afwijzing={afwijzing} />
         )}
       </dl>
       <Heading level={3}>Motivering</Heading>

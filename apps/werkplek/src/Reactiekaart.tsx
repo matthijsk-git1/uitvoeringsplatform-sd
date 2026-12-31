@@ -7,27 +7,18 @@ import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
-import { type FormEvent, useState } from 'react';
-import {
-  type BeschikkingMetAanvraag,
-  legReactieVast,
-  openReactiebrief,
-  REACTIEWEGEN,
-  type Reactieverzoek,
-  type Reactieweg,
-  vraagReactie,
-} from './bff/besluit';
-import { Briefkaart } from './Briefkaart';
-import { bijVeld, type Veldfout, waarom } from './besluitweigering';
+import { type FormEvent, Fragment, type ReactNode, useState } from 'react';
+import { type Reactiebrief, REACTIEWEGEN, type Reactieverzoek, type Reactieweg } from './bff/besluit';
+import type { Formulieruitkomst, Veldfout } from './besluitweigering';
 import { useFocusNa } from './focus-na';
-import { telt } from './gebruik';
+import { type Formuliernaam, telt } from './gebruik';
 import { Datumveld } from './Invoervelden';
 import { datum } from './opmaak';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './afwijzing.css';
 
-// De inwoner eerst laten reageren (R-089; ADR-0055): steunt een afwijzing op gegevens die afwijken van wat de inwoner zelf gaf, dan vraagt de
-// consulent om een reactie en legt hij die vast. De beslistermijn loopt door. Wat er afwijkt en wat de inwoner zegt, is vrije tekst over de
+// De aanvrager eerst laten reageren (R-089, en R-094 van jeugd; ADR-0055): steunt een afwijzing op gegevens die afwijken van wat hij zelf gaf, dan vraagt de
+// consulent om een reactie en legt hij die vast. De beslistermijn loopt door. Wat er afwijkt en wat hij zegt, is vrije tekst over een
 // inwoner: niets in browseropslag of in een log.
 
 /** De kaart; het blok "Eerst nodig" verwijst ernaar. */
@@ -53,8 +44,17 @@ const VRAAGFOUTEN: Readonly<Record<string, Veldfout>> = {
   'uiterste dag te ver weg': { veld: UITERLIJK, tekst: 'Kies een dag binnen acht weken.' },
 };
 
-const REACTIEFOUTEN: Readonly<Record<string, Veldfout>> = {
-  'dag van reageren is geen datum': { veld: DAG, tekst: 'Vul de dag in waarop de inwoner reageerde.' },
+/** Wat er per domein anders is. */
+export interface Reactietaal {
+  wie: 'inwoner' | 'ouder';
+  /** Waar de aanvrager zijn berichten leest, zoals "Mijn Wmo". */
+  portaal: string;
+  /** Onder welke naam de twee formulieren meetellen (R-087). */
+  tel: { vragen: Formuliernaam; vastleggen: Formuliernaam };
+}
+
+const reactiefouten = (wie: Reactietaal['wie']): Readonly<Record<string, Veldfout>> => ({
+  'dag van reageren is geen datum': { veld: DAG, tekst: `Vul de dag in waarop de ${wie} reageerde.` },
   'dag van reageren in de toekomst': {
     veld: DAG,
     tekst: 'De dag ligt in de toekomst. Kies vandaag of een eerdere dag.',
@@ -63,19 +63,27 @@ const REACTIEFOUTEN: Readonly<Record<string, Veldfout>> = {
     veld: DAG,
     tekst: 'Op die dag had de gemeente nog niets gevraagd. Kies een latere dag.',
   },
-  'onbekende manier van reageren': { veld: WEG, tekst: 'Kies hoe de inwoner reageerde.' },
-  'reactie ontbreekt': { veld: INHOUD, tekst: 'Schrijf in het kort op wat de inwoner zei.' },
+  'onbekende manier van reageren': { veld: WEG, tekst: `Kies hoe de ${wie} reageerde.` },
+  'reactie ontbreekt': { veld: INHOUD, tekst: `Schrijf in het kort op wat de ${wie} zei.` },
   'reactie te lang': { veld: INHOUD, tekst: 'De tekst is te lang: hoogstens 2.000 tekens.' },
-};
+});
 
 /** Wat er is gevraagd en wat de inwoner zei; ook voor de toetser, de besluitvormer en na het besluit. */
-export function Reactieverzoeken({ verzoeken }: { verzoeken: readonly Reactieverzoek[] }) {
+export function Reactieverzoeken({
+  taal,
+  verzoeken,
+}: {
+  taal: Reactietaal;
+  /** `verstuurd` is onwaar zolang de brief met de vraag nog niet openging (R-094 van jeugd). */
+  verzoeken: readonly (Reactieverzoek & { verstuurd?: boolean })[];
+}) {
   return verzoeken.map((v) => (
     <div key={`${v.gevraagdOp} ${v.uiterlijk} ${v.afwijking}`} className="reactieverzoek">
       <dl className="uitvoeringsplatform-gegevens">
         <dt>Gevraagd op</dt>
         <dd>
-          {datum(v.gevraagdOp)}, {v.kanaal === 'portaal' ? 'als bericht in Mijn Wmo' : 'per post'}
+          {datum(v.gevraagdOp)}, {v.kanaal === 'portaal' ? `als bericht in ${taal.portaal}` : 'per post'}
+          {v.verstuurd === false && '. De brief met de vraag is niet geopend, dus de vraag telt niet.'}
         </dd>
         <dt>Wat er afwijkt</dt>
         <dd className="uitvoeringsplatform-vrije-tekst">{v.afwijking}</dd>
@@ -95,30 +103,44 @@ export function Reactieverzoeken({ verzoeken }: { verzoeken: readonly Reactiever
 }
 
 interface Handelprops {
-  melding: string;
-  beschikking: BeschikkingMetAanvraag;
+  taal: Reactietaal;
+  verzoeken: readonly (Reactieverzoek & { verstuurd?: boolean })[];
+  /** Steunt de opgeslagen afwijzing op gegevens die afwijken, en ligt ze nog bij de consulent? */
+  magVragen: boolean;
+  /** Het einde van de beslistermijn; null als het niet te bepalen is. */
+  einddatum: string | null;
+  /** Hoe de vraag aankomt, voor de bevestiging. */
+  hoe: string;
+  vraag: (invoer: {
+    afwijking: string;
+    uiterlijk: string;
+  }) => Promise<Formulieruitkomst<{ uiterlijk: string; kanaal: 'portaal' | 'post' }>>;
+  legVast: (invoer: {
+    vraag: number;
+    dag: string;
+    weg: Reactieweg;
+    inhoud: string;
+  }) => Promise<Formulieruitkomst<unknown>>;
   /** Er is iets vastgelegd: het scherm haalt de stand opnieuw op. */
   onVeranderd: (tekst: string) => Promise<void>;
 }
 
 /** Staat er alleen als de afwijzing steunt op gegevens die afwijken, of als er al eens is gevraagd. */
-export function Reactiekaart(props: Handelprops) {
-  const { melding, beschikking: b } = props;
-  const laatste = b.reactieverzoeken.at(-1);
+export function Reactiekaart({
+  brief,
+  ...props
+}: Handelprops & { /** De vraag om af te drukken. */ brief: ReactNode }) {
+  const { taal, verzoeken } = props;
+  const laatste = verzoeken.at(-1);
   const wacht = laatste?.reactie === null;
-  // Ligt de afwijzing bij de toetser of de besluitvormer, dan is het vragen voorbij.
-  const magVragen =
-    b.concept?.afwijzing?.steuntOpAfwijkendeGegevens === true &&
-    laatste?.open !== true &&
-    b.stand !== 'wacht op toets' &&
-    b.stand !== 'wacht op vaststellen';
+  const magVragen = props.magVragen && laatste?.open !== true;
   if (laatste === undefined && !magVragen) return null;
   return (
     <>
       <div id={REACTIE} tabIndex={-1}>
-        <Kaart titel="De inwoner laten reageren">
-          <Reactieverzoeken verzoeken={b.reactieverzoeken} />
-          {wacht && <ReactieVastleggen {...props} />}
+        <Kaart titel={`De ${taal.wie} laten reageren`}>
+          <Reactieverzoeken taal={taal} verzoeken={verzoeken} />
+          {wacht && <ReactieVastleggen key={verzoeken.length} {...props} />}
           {magVragen &&
             (laatste === undefined ? (
               <ReactieVragen {...props} />
@@ -130,12 +152,13 @@ export function Reactiekaart(props: Handelprops) {
             ))}
         </Kaart>
       </div>
-      {wacht && laatste.kanaal === 'post' && <Reactiebrief melding={melding} />}
+      {/* Bij een nieuwe vraag verdwijnt de brief met de vorige. */}
+      {wacht && laatste.kanaal === 'post' && <Fragment key={verzoeken.length}>{brief}</Fragment>}
     </>
   );
 }
 
-function ReactieVragen({ melding, beschikking: b, onVeranderd }: Handelprops) {
+function ReactieVragen({ taal, einddatum, hoe, vraag: stelVraag, onVeranderd }: Handelprops) {
   const [afwijking, zetAfwijking] = useState('');
   const [uiterlijk, zetUiterlijk] = useState('');
   const [veldfout, zetVeldfout] = useState<Veldfout>();
@@ -144,7 +167,6 @@ function ReactieVragen({ melding, beschikking: b, onVeranderd }: Handelprops) {
   const [bezig, zetBezig] = useState(false);
   const focusNa = useFocusNa();
   useWaarschuwBijVertrek(afwijking.trim() !== '');
-  const { einddatum } = b.aanvraag.beslistermijn;
   const telaat = einddatum !== null && uiterlijk !== '' && uiterlijk >= einddatum;
   const foutBij = (veld: string) => (veldfout?.veld === veld ? veldfout.tekst : undefined);
 
@@ -167,24 +189,21 @@ function ReactieVragen({ melding, beschikking: b, onVeranderd }: Handelprops) {
   async function ja() {
     if (bezig) return;
     zetBezig(true);
-    const uitkomst = await vraagReactie(melding, { afwijking, uiterlijk });
+    const uitkomst = await stelVraag({ afwijking, uiterlijk });
     if ('gelukt' in uitkomst) {
       const { kanaal } = uitkomst.gelukt;
       zetAfwijking('');
       await onVeranderd(
-        `De inwoner kan reageren tot en met ${datum(uitkomst.gelukt.uiterlijk)}. ${
+        `De ${taal.wie} kan reageren tot en met ${datum(uitkomst.gelukt.uiterlijk)}. ${
           kanaal === 'portaal'
-            ? 'De vraag staat als bericht in Mijn Wmo.'
+            ? `De vraag staat als bericht in ${taal.portaal}.`
             : 'Druk de vraag hieronder af en verstuur haar per post.'
         }`,
       );
-    } else {
-      const veld = bijVeld(VRAAGFOUTEN, uitkomst);
-      if (veld) wijs(uitkomst.reden);
-      else {
-        zetFout(`De vraag is niet gesteld. ${waarom(uitkomst)}`);
-        focusNa(AFWIJKING);
-      }
+    } else if (VRAAGFOUTEN[uitkomst.reden]) wijs(uitkomst.reden);
+    else {
+      zetFout(uitkomst.tekst);
+      focusNa(AFWIJKING);
     }
     zetVraag(false);
     zetBezig(false);
@@ -193,8 +212,8 @@ function ReactieVragen({ melding, beschikking: b, onVeranderd }: Handelprops) {
   return (
     <>
       <Paragraph>
-        De afwijzing steunt op gegevens die afwijken van wat de inwoner zelf gaf. Vraag de inwoner daarom eerst om een
-        reactie. Aanbieden kan zodra je de reactie vastlegt, of vanaf de dag na de laatste dag om te reageren.
+        De afwijzing steunt op gegevens die afwijken van wat de {taal.wie} zelf gaf. Vraag de {taal.wie} daarom eerst om
+        een reactie. Aanbieden kan zodra je de reactie vastlegt, of vanaf de dag na de laatste dag om te reageren.
       </Paragraph>
       <Paragraph>
         De beslistermijn loopt door
@@ -205,11 +224,11 @@ function ReactieVragen({ melding, beschikking: b, onVeranderd }: Handelprops) {
           {fout}
         </Mededeling>
       )}
-      <form {...telt('reactie vragen')} noValidate aria-label="Om een reactie vragen" onSubmit={controleer}>
+      <form {...telt(taal.tel.vragen)} noValidate aria-label="Om een reactie vragen" onSubmit={controleer}>
         <Veld
           id={AFWIJKING}
           label="Welke gegevens wijken af?"
-          uitleg="De inwoner leest dit. Schrijf wat de gemeente weet, en waarin dat anders is dan wat de inwoner zelf vertelde. Hoogstens 2.000 tekens."
+          uitleg={`De ${taal.wie} leest dit. Schrijf wat de gemeente weet, en waarin dat anders is dan wat de ${taal.wie} zelf vertelde. ${taal.wie === 'ouder' ? 'Schrijf niets op over de andere ouder. ' : ''}Hoogstens 2.000 tekens.`}
           fout={foutBij(AFWIJKING)}
         >
           {(koppeling) => (
@@ -235,7 +254,7 @@ function ReactieVragen({ melding, beschikking: b, onVeranderd }: Handelprops) {
         <div aria-live="polite">
           {telaat && (
             <Mededeling soort="neutraal">
-              Reageert de inwoner pas op die dag, dan is de gemeente te laat met beslissen: dat moet uiterlijk op{' '}
+              Reageert de {taal.wie} pas op die dag, dan is de gemeente te laat met beslissen: dat moet uiterlijk op{' '}
               {datum(einddatum)}. Kies een eerdere dag, of spreek uitstel af en leg dat vast onder Minder vaak nodig.
             </Mededeling>
           )}
@@ -248,7 +267,7 @@ function ReactieVragen({ melding, beschikking: b, onVeranderd }: Handelprops) {
       </form>
       {vraag && (
         <Bevestiging
-          kop="De inwoner om een reactie vragen?"
+          kop={`De ${taal.wie} om een reactie vragen?`}
           niveau={3}
           ja="Ja, vraag om een reactie"
           bezig={bezig}
@@ -258,18 +277,15 @@ function ReactieVragen({ melding, beschikking: b, onVeranderd }: Handelprops) {
             focusNa(AFWIJKING);
           }}
         >
-          De inwoner kan reageren tot en met {datum(uiterlijk)}.{' '}
-          {b.kanaal === 'portaal'
-            ? 'De vraag komt als bericht in Mijn Wmo.'
-            : 'De inwoner krijgt de vraag per post: je drukt de brief daarna af.'}{' '}
-          Je kunt de vraag daarna niet meer wijzigen.
+          De {taal.wie} kan reageren tot en met {datum(uiterlijk)}. {hoe} Je kunt de vraag daarna niet meer wijzigen.
         </Bevestiging>
       )}
     </>
   );
 }
 
-function ReactieVastleggen({ melding, onVeranderd }: Handelprops) {
+function ReactieVastleggen({ taal, verzoeken, legVast, onVeranderd }: Handelprops) {
+  const fouten = reactiefouten(taal.wie);
   const [dag, zetDag] = useState('');
   const [weg, zetWeg] = useState<Reactieweg>();
   const [inhoud, zetInhoud] = useState('');
@@ -281,7 +297,7 @@ function ReactieVastleggen({ melding, onVeranderd }: Handelprops) {
   const foutBij = (veld: string) => (veldfout?.veld === veld ? veldfout.tekst : undefined);
 
   function wijs(reden: string): void {
-    const gevonden = REACTIEFOUTEN[reden];
+    const gevonden = fouten[reden];
     zetVeldfout(gevonden);
     if (gevonden) focusNa(gevonden.veld);
   }
@@ -295,12 +311,12 @@ function ReactieVastleggen({ melding, onVeranderd }: Handelprops) {
     if (weg === undefined) return wijs('onbekende manier van reageren');
     if (inhoud.trim() === '') return wijs('reactie ontbreekt');
     zetBezig(true);
-    const uitkomst = await legReactieVast(melding, { dag, weg, inhoud });
+    const uitkomst = await legVast({ vraag: verzoeken.length, dag, weg, inhoud });
     if ('gelukt' in uitkomst) {
       zetInhoud('');
-      await onVeranderd('De reactie van de inwoner is vastgelegd. Neem haar mee in de motivering.');
-    } else if (bijVeld(REACTIEFOUTEN, uitkomst)) wijs(uitkomst.reden);
-    else zetFout(`De reactie is niet vastgelegd. ${waarom(uitkomst)}`);
+      await onVeranderd(`De reactie van de ${taal.wie} is vastgelegd. Neem haar mee in de motivering.`);
+    } else if (fouten[uitkomst.reden]) wijs(uitkomst.reden);
+    else zetFout(uitkomst.tekst);
     zetBezig(false);
   }
 
@@ -308,7 +324,7 @@ function ReactieVastleggen({ melding, onVeranderd }: Handelprops) {
     <>
       <Heading level={3}>Reactie vastleggen</Heading>
       <Paragraph>
-        De inwoner kiest zelf hoe hij reageert. Een reactie van na de laatste dag kun je ook vastleggen. Je kunt haar
+        De {taal.wie} kiest zelf hoe hij reageert. Een reactie van na de laatste dag kun je ook vastleggen. Je kunt haar
         daarna niet meer wijzigen.
       </Paragraph>
       {fout && (
@@ -317,14 +333,14 @@ function ReactieVastleggen({ melding, onVeranderd }: Handelprops) {
         </Mededeling>
       )}
       <form
-        {...telt('reactie vastleggen')}
+        {...telt(taal.tel.vastleggen)}
         noValidate
         aria-label="Reactie vastleggen"
         onSubmit={(e) => void vastleggen(e)}
       >
         <Datumveld
           id={DAG}
-          label="Dag waarop de inwoner reageerde"
+          label={`Dag waarop de ${taal.wie} reageerde`}
           fout={foutBij(DAG)}
           waarde={dag}
           onWijzig={(waarde) => {
@@ -334,7 +350,7 @@ function ReactieVastleggen({ melding, onVeranderd }: Handelprops) {
         <div id={WEG} tabIndex={-1}>
           <Keuzegroep
             id="reactie-weg"
-            legenda="Hoe reageerde de inwoner?"
+            legenda={`Hoe reageerde de ${taal.wie}?`}
             fout={foutBij(WEG)}
             opties={REACTIEWEGEN.map((w) => ({ waarde: w, label: WEGNAMEN[w] }))}
             gekozen={weg}
@@ -345,7 +361,7 @@ function ReactieVastleggen({ melding, onVeranderd }: Handelprops) {
         </div>
         <Veld
           id={INHOUD}
-          label="Wat zei de inwoner?"
+          label={`Wat zei de ${taal.wie}?`}
           uitleg="In het kort. Hoogstens 2.000 tekens."
           fout={foutBij(INHOUD)}
         >
@@ -367,45 +383,33 @@ function ReactieVastleggen({ melding, onVeranderd }: Handelprops) {
   );
 }
 
-/** De vraag om af te drukken, voor een inwoner die geen bericht in Mijn Wmo kreeg. */
-function Reactiebrief({ melding }: { melding: string }) {
+/** De tekst van de brief met de vraag; het domein zet erbij om welke aanvraag het gaat. */
+export function Reactiebrieftekst({
+  brief,
+  onderwerp,
+  kopId,
+}: {
+  brief: Omit<Reactiebrief, 'aanvraagdatum' | 'voorziening'>;
+  onderwerp: string;
+  kopId: string;
+}) {
   return (
-    <Briefkaart
-      titel="Vraag afdrukken"
-      wie="inwoner"
-      uitleg={
-        <Paragraph>
-          De inwoner stemde niet in met berichten via Mijn Wmo en krijgt de vraag om een reactie daarom per post.
-        </Paragraph>
-      }
-      openen={async () => {
-        const uitkomst = await openReactiebrief(melding);
-        return 'gelukt' in uitkomst
-          ? { brief: uitkomst.gelukt }
-          : { fout: `De brief is niet geopend. ${waarom(uitkomst)}` };
-      }}
-    >
-      {(brief, kopId) => (
-        <>
-          <Paragraph>Aan: {brief.aan}</Paragraph>
-          <Paragraph>
-            Dagtekening: {datum(brief.dagtekening)}
-            <br />
-            Zaaknummer: {brief.zaaknummer}
-          </Paragraph>
-          <Heading level={3} id={kopId}>
-            U kunt reageren voordat wij beslissen
-          </Heading>
-          <Paragraph>
-            Het gaat om uw aanvraag van {datum(brief.aanvraagdatum)} voor {brief.voorziening.naam}.
-          </Paragraph>
-          <Paragraph>{brief.aanleiding}</Paragraph>
-          <Paragraph>Welke gegevens anders zijn:</Paragraph>
-          <Paragraph className="uitvoeringsplatform-vrije-tekst">{brief.afwijking}</Paragraph>
-          <Paragraph>{brief.hoe}</Paragraph>
-          <Paragraph>{brief.gevolg}</Paragraph>
-        </>
-      )}
-    </Briefkaart>
+    <>
+      <Paragraph>Aan: {brief.aan}</Paragraph>
+      <Paragraph>
+        Dagtekening: {datum(brief.dagtekening)}
+        <br />
+        Zaaknummer: {brief.zaaknummer}
+      </Paragraph>
+      <Heading level={3} id={kopId}>
+        U kunt reageren voordat wij beslissen
+      </Heading>
+      <Paragraph>{onderwerp}</Paragraph>
+      <Paragraph>{brief.aanleiding}</Paragraph>
+      <Paragraph>Welke gegevens anders zijn:</Paragraph>
+      <Paragraph className="uitvoeringsplatform-vrije-tekst">{brief.afwijking}</Paragraph>
+      <Paragraph>{brief.hoe}</Paragraph>
+      <Paragraph>{brief.gevolg}</Paragraph>
+    </>
   );
 }

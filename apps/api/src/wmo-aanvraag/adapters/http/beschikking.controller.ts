@@ -111,6 +111,8 @@ const reactieverzoekSchema = z.strictObject({
   uiterlijk: z.string().max(100).optional(),
 });
 const reactieSchema = z.strictObject({
+  /** De hoeveelste vraag, zoals het scherm haar toonde. */
+  vraag: z.int().positive(),
   dag: z.string().max(100).optional(),
   weg: z.string().max(100).optional(),
   inhoud: z

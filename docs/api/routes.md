@@ -306,8 +306,8 @@ De conceptbeschikking (R-028), voor de consulent van de melding:
   afwijzing op afwijkende gegevens is; 409 `reactie al gevraagd` zolang er een vraag loopt, en `al aangeboden`)
 - `POST /meldingen/:id/beschikking/reactieverzoek/brief` (de laatste vraag met de naam van de inwoner om af te drukken, zonder adres; 409 `niet in deze stand` als
   de vraag in het portaal staat)
-- `POST /meldingen/:id/beschikking/reactie` (wat de inwoner zei, één keer per vraag: `dag`, `weg` (`brief`, `e-mail`, `telefoon` of `balie`) en `inhoud`; 422 met
-  `reden`; 409 `geen reactie verwacht`)
+- `POST /meldingen/:id/beschikking/reactie` (wat de inwoner zei, één keer per vraag: `vraag` (de hoeveelste vraag, 1 is de eerste), `dag`, `weg` (`brief`, `e-mail`, `telefoon` of `balie`) en `inhoud`; 422 met
+  `reden`; 409 `geen reactie verwacht`, en `er is een nieuwere vraag` als de reactie bij een eerdere vraag hoort)
 - `POST /meldingen/:id/beschikking/uitstel` (uitstel waarmee de inwoner schriftelijk instemde, bij elke aanvraag tot het besluit is vastgesteld: `ingestemdOp`, `weg`
   (`brief` of `e-mail`), `eersteDag` en `laatsteDag`; geeft de nieuwe `uitersteDatum`; 422 met `reden`)
 

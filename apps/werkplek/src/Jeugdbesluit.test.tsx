@@ -441,6 +441,7 @@ describe('het besluit voorbereiden (R-043)', () => {
     bff.routes[OPSLAAN] = ok({ ...conceptJeugdbesluit, versie: 1 });
     besluit();
     await screen.findByRole('form', { name: 'Besluit' });
+    kies('Wat besluit de gemeente?', 'Toekennen');
     vul('Aanbieder', 'jeugdhulp-de-vlinder');
     vul('Ingangsdatum', '2027-03-08');
     vul('Omvang: volume', ' 2 ');
@@ -450,6 +451,7 @@ describe('het besluit voorbereiden (R-043)', () => {
     expect(await screen.findByText('Het concept is opgeslagen als versie 1.')).toBeTruthy();
     expect(verstuurd(OPSLAAN)[0]?.body).toEqual({
       versie: 0,
+      uitkomst: 'toekenning',
       aanbieder: 'jeugdhulp-de-vlinder',
       ingangsdatum: '2027-03-08',
       einddatum: '',
@@ -486,6 +488,7 @@ describe('het besluit voorbereiden (R-043)', () => {
     bff.routes[BESLUIT] = ok(leegJeugdbesluit);
     besluit();
     await screen.findByRole('form', { name: 'Besluit' });
+    kies('Wat besluit de gemeente?', 'Toekennen');
     vul('Omvang: volume', 'twee');
     await klik('Concept opslaan');
 
@@ -661,7 +664,11 @@ describe('het besluit voorbereiden (R-043)', () => {
       { ontbreekt: ['contactgegeven van de ouder'] },
       /aangeboden\. De ouder deelt volgens de BRP geen adres met het kind\. .* vul het in\.$/,
     ],
-    ['woonplaats in een andere gemeente', {}, /Het kind heeft zijn woonplaats in een andere gemeente\.$/],
+    [
+      'woonplaats in een andere gemeente',
+      {},
+      /in een andere gemeente\. Toekennen kan dan niet; afwijzen op die grond wel\.$/,
+    ],
   ])('aanbieden geweigerd (422, %s): waarom', async (reden, extra, tekst) => {
     bff.routes[BESLUIT] = ok(conceptJeugdbesluit);
     bff.routes[AANBIEDEN] = geweigerd(422, reden, extra);

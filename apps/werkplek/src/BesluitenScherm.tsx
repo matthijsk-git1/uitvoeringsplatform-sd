@@ -14,6 +14,7 @@ import { Schermkop } from './Schermkop';
 import { Aanbodregels, Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
 import { Conceptinhoud } from './BesluitVoorbereidenScherm';
 import { Reactieverzoeken } from './Reactiekaart';
+import { WMO_REACTIE } from './WmoReactie';
 import { BffFout } from './bff/basis';
 import {
   type Besluit,
@@ -365,7 +366,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
             <Conceptinhoud concept={besluit.concept} />
             {besluit.reactieverzoeken.length > 0 && (
               <Kaart titel="Reactie van de inwoner">
-                <Reactieverzoeken verzoeken={besluit.reactieverzoeken} />
+                <Reactieverzoeken taal={WMO_REACTIE} verzoeken={besluit.reactieverzoeken} />
               </Kaart>
             )}
             <Verslag verslag={besluit.verslag} openCorrectieverzoeken={besluit.openCorrectieverzoeken} />

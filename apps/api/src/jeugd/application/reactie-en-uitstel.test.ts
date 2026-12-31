@@ -30,7 +30,7 @@ import { REACTIEVERZOEK_VELDEN } from './reactievragen.js';
 // het portaal; JA-2 van 2027-02-01, zonder. Tegen de echte database: jeugdbesluit.integratie.test.ts.
 const AFWIJKING = 'De school zegt dat Kai op tijd slaapt MERKWOORD';
 const VRAAG = { afwijking: AFWIJKING, uiterlijk: '2027-02-24' };
-const REACTIE = { dag: '2027-02-18', weg: 'telefoon', inhoud: 'Kai slaapt thuis slecht MERKWOORD' };
+const REACTIE = { vraag: 1, dag: '2027-02-18', weg: 'telefoon', inhoud: 'Kai slaapt thuis slecht MERKWOORD' };
 const UITSTEL = { ingestemdOp: '2027-02-17', weg: 'e-mail', eersteDag: '2027-03-01', laatsteDag: '2027-03-14' };
 
 const OP_AFWIJKENDE_GEGEVENS = afwijzing(['andere wet'], { steuntOpAfwijkendeGegevens: true });
@@ -192,6 +192,17 @@ describe('R-094 eerst laten reageren', () => {
     expect(await reageer({ dag: '2027-02-16' })).toBe('dag van reageren voor de vraag');
     expect(await reageer({ dag: '2027-02-25' })).toBe('geslaagd');
     expect(await reageer()).toBe('geen reactie verwacht');
+  });
+
+  it('een antwoord op een oude vraag komt niet bij de nieuwe terecht', async () => {
+    const o = await metAfwijzing();
+    await o.reactieEnUitstel.vraagReactie(JASMIJN, 'JA-1', VRAAG);
+    o.klok.nu = '2027-02-26T09:00:00.000Z';
+    await o.reactieEnUitstel.vraagReactie(JASMIJN, 'JA-1', { ...VRAAG, uiterlijk: '2027-03-05' });
+    const reageer = (vraag: number) =>
+      weigering(o.reactieEnUitstel.legReactieVast(JASMIJN, 'JA-1', { ...REACTIE, dag: '2027-02-26', vraag }));
+    expect(await reageer(1)).toBe('er is een nieuwere vraag');
+    expect(await reageer(2)).toBe('geslaagd');
   });
 
   it('verloor de ouder het gezag terwijl de bron nadacht, dan telt dat mee', async () => {

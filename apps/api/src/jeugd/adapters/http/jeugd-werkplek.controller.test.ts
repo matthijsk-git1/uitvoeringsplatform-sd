@@ -245,7 +245,7 @@ const OP_EEN_AANVRAAG: [string, string, unknown?][] = [
   ['POST', '/besluit/verzending', { dag: '2027-02-22' }],
   ['POST', '/besluit/reactieverzoek', { afwijking: 'x', uiterlijk: '2027-03-08' }],
   ['POST', '/besluit/reactieverzoek/brief'],
-  ['POST', '/besluit/reactie', { dag: '2027-02-22', weg: 'telefoon', inhoud: 'x' }],
+  ['POST', '/besluit/reactie', { vraag: 1, dag: '2027-02-22', weg: 'telefoon', inhoud: 'x' }],
   [
     'POST',
     '/besluit/uitstel',
@@ -606,7 +606,7 @@ describe('de route van de medewerkers van Jeugd', () => {
       expect(brief.kop.get('cache-control')).toBe('no-store');
       expect(Object.keys(brief.body as object).sort()).toEqual([...JEUGDREACTIEBRIEF_VELDEN].sort());
 
-      const reactie = { dag: '2027-02-22', weg: 'balie', inhoud: 'Synthetische reactie.' };
+      const reactie = { vraag: 1, dag: '2027-02-22', weg: 'balie', inhoud: 'Synthetische reactie.' };
       expect(await doe('POST', '/besluit/reactie', reactie)).toMatchObject({
         status: 200,
         body: { id: 'JA-1', gereageerdOp: '2027-02-22' },

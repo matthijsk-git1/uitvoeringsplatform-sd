@@ -202,7 +202,13 @@ export class ReactieEnUitstel {
   legReactieVast(
     consulent: Jeugdmedewerker,
     id: string,
-    invoer: { readonly [D in 'dag' | 'weg' | 'inhoud']?: string | undefined },
+    invoer: {
+      /** Op welke vraag dit het antwoord is: 1 is de eerste. */
+      readonly vraag: number;
+      readonly dag?: string | undefined;
+      readonly weg?: string | undefined;
+      readonly inhoud?: string | undefined;
+    },
   ): Promise<ReactieVastgelegd> {
     const tijdstip = this.nu();
     const vandaag = kalenderdatum(dagInNederland(tijdstip));
@@ -217,6 +223,10 @@ export class ReactieEnUitstel {
         const vraag = (await opslag.reactieverzoeken(id)).at(-1);
         if (vraag === undefined || vraag.reactie !== null) {
           return { weigering: new JeugdstandPastNiet('geen reactie verwacht') };
+        }
+        // Stelde een ander scherm intussen een nieuwe vraag, dan is dit daar het antwoord niet op.
+        if (invoer.vraag !== vraag.volgnummer) {
+          return { weigering: new JeugdstandPastNiet('er is een nieuwere vraag') };
         }
         const toets = toetsReactie(invoer, { gevraagdOp: vraag.gevraagdOp, vandaag });
         if (!toets.geldig) return { weigering: new JeugdinvoerGeweigerd(toets.fout) };

@@ -30,6 +30,16 @@ interface Formulier {
   readonly velden: Readonly<Record<string, string>>;
 }
 
+// Deze drie formulieren zijn bij de Wmo en bij Jeugd dezelfde velden.
+const REACTIE_VRAGEN = { 'reactie-afwijking': 'wat er afwijkt', 'reactie-uiterlijk': 'laatste dag' };
+const REACTIE_VASTLEGGEN = { 'reactie-dag': 'dag', 'reactie-weg': 'manier', 'reactie-inhoud': 'reactie' };
+const UITSTEL = {
+  'uitstel-ingestemd': 'dag van instemmen',
+  'uitstel-weg': 'manier',
+  'uitstel-eerste-dag': 'eerste dag',
+  'uitstel-laatste-dag': 'laatste dag',
+};
+
 export const FORMULIEREN = {
   verslag: {
     opslaan: ['PUT /api/meldingen/*/verslag', 'POST /api/meldingen/*/verslag/correcties/*/verwerken'],
@@ -63,21 +73,13 @@ export const FORMULIEREN = {
   },
   'reactie vragen': {
     opslaan: ['POST /api/meldingen/*/beschikking/reactieverzoek'],
-    velden: { 'reactie-afwijking': 'wat er afwijkt', 'reactie-uiterlijk': 'laatste dag' },
+    velden: REACTIE_VRAGEN,
   },
   'reactie vastleggen': {
     opslaan: ['POST /api/meldingen/*/beschikking/reactie'],
-    velden: { 'reactie-dag': 'dag', 'reactie-weg': 'manier', 'reactie-inhoud': 'reactie' },
+    velden: REACTIE_VASTLEGGEN,
   },
-  uitstel: {
-    opslaan: ['POST /api/meldingen/*/beschikking/uitstel'],
-    velden: {
-      'uitstel-ingestemd': 'dag van instemmen',
-      'uitstel-weg': 'manier',
-      'uitstel-eerste-dag': 'eerste dag',
-      'uitstel-laatste-dag': 'laatste dag',
-    },
-  },
+  uitstel: { opslaan: ['POST /api/meldingen/*/beschikking/uitstel'], velden: UITSTEL },
   document: {
     opslaan: ['POST /api/meldingen/*/documenten'],
     velden: {
@@ -110,6 +112,11 @@ export const FORMULIEREN = {
   jeugdbesluit: {
     opslaan: ['PUT /api/jeugd/aanvragen/*/besluit'],
     velden: {
+      'jeugdbesluit-uitkomst': 'uitkomst',
+      'concept-gronden': 'gronden',
+      'concept-gevraagd': 'wat er gevraagd is',
+      'concept-vraagdag': 'dagen van vragen',
+      'concept-afwijkend': 'afwijkende gegevens',
       'jeugdbesluit-aanbieder': 'aanbieder',
       'jeugdbesluit-ingangsdatum': 'ingangsdatum',
       'jeugdbesluit-einddatum': 'einddatum',
@@ -121,6 +128,15 @@ export const FORMULIEREN = {
       'jeugdbesluit-redenNietViaBerichtenverkeer': 'reden buiten berichtenverkeer',
     },
   },
+  'jeugdreactie vragen': {
+    opslaan: ['POST /api/jeugd/aanvragen/*/besluit/reactieverzoek'],
+    velden: REACTIE_VRAGEN,
+  },
+  'jeugdreactie vastleggen': {
+    opslaan: ['POST /api/jeugd/aanvragen/*/besluit/reactie'],
+    velden: REACTIE_VASTLEGGEN,
+  },
+  jeugduitstel: { opslaan: ['POST /api/jeugd/aanvragen/*/besluit/uitstel'], velden: UITSTEL },
   jeugddocument: {
     opslaan: ['POST /api/jeugd/aanvragen/*/documenten'],
     velden: { 'jeugddocument-bestand': 'bestand', 'jeugddocument-soort': 'soort' },

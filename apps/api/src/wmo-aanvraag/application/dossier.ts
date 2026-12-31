@@ -82,7 +82,9 @@ export class StandVeranderd extends Error {
       /** Er loopt al een vraag om een reactie (R-089). */
       | 'reactie al gevraagd'
       /** Er is geen vraag, of de reactie is al vastgelegd (R-089). */
-      | 'geen reactie verwacht',
+      | 'geen reactie verwacht'
+      /** De reactie hoort bij een eerdere vraag dan de laatste (R-089). */
+      | 'er is een nieuwere vraag',
   ) {
     super(reden);
     this.name = 'StandVeranderd';

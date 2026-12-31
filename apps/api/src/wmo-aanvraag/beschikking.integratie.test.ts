@@ -1936,6 +1936,7 @@ describe('een aanvraag afwijzen (R-088, R-089; ADR-0055)', () => {
     await reactieEnUitstel().vraagReactie(FATIMA, melding, VRAAG);
     expect(await fout(voorbereiden().aanbieden(FATIMA, melding, V1))).toMatchObject({ reden: 'reactie afwachten' });
     await reactieEnUitstel('2027-02-10T09:00:00.000Z').legReactieVast(FATIMA, melding, {
+      vraag: 1,
       dag: '2027-02-10',
       weg: 'balie',
       inhoud: 'Synthetische reactie.',

@@ -1,6 +1,7 @@
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import type { BekendgemaaktBesluit, VasteTekst } from './bff/jeugdbesluit';
+import { Grondenregels } from './Afwijzingvelden';
 import { datum } from './opmaak';
 
 // Delen van het besluit van Jeugd (R-043) die meer dan één scherm toont. Alleen lezen.
@@ -74,14 +75,20 @@ export function BekendgemaaktJeugdbesluit({
         )}
         <dt>Bezwaar kan tot en met</dt>
         <dd>{datum(besluit.bezwaarTot)}</dd>
-        <dt>Aanbieder</dt>
-        <dd>{besluit.aanbieder}</dd>
-        <dt>Omvang</dt>
-        <dd>{omvangInWoorden(besluit.omvang)}</dd>
-        <dt>Periode</dt>
-        <dd>
-          {datum(besluit.ingangsdatum)} tot en met {datum(besluit.einddatum)}
-        </dd>
+        {besluit.uitkomst === 'afwijzing' ? (
+          <Grondenregels wet="Jeugdwet" gronden={besluit.gronden} gevraagd={besluit.gevraagd} />
+        ) : (
+          <>
+            <dt>Aanbieder</dt>
+            <dd>{besluit.aanbieder}</dd>
+            <dt>Omvang</dt>
+            <dd>{omvangInWoorden(besluit.omvang)}</dd>
+            <dt>Periode</dt>
+            <dd>
+              {datum(besluit.ingangsdatum)} tot en met {datum(besluit.einddatum)}
+            </dd>
+          </>
+        )}
         <dt>Motivering</dt>
         <dd className="uitvoeringsplatform-vrije-tekst">{besluit.motivering}</dd>
         <dt>Wettelijk voorschrift</dt>

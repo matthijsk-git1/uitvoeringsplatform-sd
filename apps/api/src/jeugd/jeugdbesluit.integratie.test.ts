@@ -150,7 +150,7 @@ describe('een aanvraag jeugdhulp afwijzen (R-093, R-094)', () => {
     expect(await reactieEnUitstel.vraagReactie(JASMIJN, aanvraag, vraag)).toMatchObject({ kanaal: 'portaal' });
     expect(await weigering(voorbereiden.biedAan(JASMIJN, aanvraag, 1))).toBe('reactie afwachten');
     nu = '2027-02-18T10:00:00.000Z';
-    const reactie = { dag: '2027-02-18', weg: 'telefoon', inhoud: 'Synthetische reactie.' };
+    const reactie = { vraag: 1, dag: '2027-02-18', weg: 'telefoon', inhoud: 'Synthetische reactie.' };
     await reactieEnUitstel.legReactieVast(JASMIJN, aanvraag, reactie);
     await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
     expect(await besluiten.inzien(JAMILA, aanvraag)).toMatchObject({

@@ -10,6 +10,11 @@ export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
   aanvraag: 'JA-1',
   zaaknummer: '2026-000041',
   datumVanOntvangst: '2027-02-08',
+  beslissing: {
+    einddatum: '2027-04-05',
+    uitleg:
+      'De gemeente beslist uiterlijk op 5 april 2027: acht weken na de aanvraag van 8 februari 2027 (Algemene wet bestuursrecht, art. 4:13).',
+  },
   stand: 'geen concept',
   inrichtingVeranderd: false,
   aanbodVeranderd: false,
@@ -21,6 +26,17 @@ export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
     { id: 'jeugdhulp-de-vlinder', naam: 'Jeugdhulp De Vlinder (synthetisch)', laatsteDag: null, eersteDag: null },
     { id: 'jeugdhulp-het-kompas', naam: 'Jeugdhulp Het Kompas (synthetisch)', laatsteDag: null, eersteDag: null },
   ],
+  uitkomst: null,
+  afwijzing: null,
+  afwijzingsgronden: [
+    { grond: 'eigen mogelijkheden', artikel: 'art. 2.3 lid 1', kan: true },
+    { grond: 'andere wet', artikel: 'art. 1.2 lid 1', kan: true },
+    { grond: 'andere gemeente', artikel: 'art. 2.3 lid 1', kan: true },
+    { grond: 'werkt niet mee', artikel: 'art. 8.1.2 lid 3', kan: true },
+  ],
+  reactieverzoeken: [],
+  eerstReageren: null,
+  uitstel: [],
   aanbieder: null,
   motivering: null,
   ingangsdatum: null,
@@ -48,6 +64,7 @@ export const conceptJeugdbesluit: JeugdbesluitVoorbereiden = {
   stand: 'concept',
   versie: 2,
   opgeslagenOp: '2027-02-18T10:30:00.000Z',
+  uitkomst: 'toekenning',
   aanbieder: 'jeugdhulp-de-vlinder',
   motivering: 'Het kind heeft hulp nodig bij het slapen en bij het naar school gaan. (synthetisch)',
   ingangsdatum: '2027-03-08',
@@ -152,4 +169,146 @@ export const perPostVerstuurdJeugdbesluit: JeugdbesluitVoorbereiden = {
   ...bekendgemaaktJeugdbesluit,
   besluit: bekendgemaaktJeugdbesluit.besluit && { ...bekendgemaaktJeugdbesluit.besluit, bezwaarTot: '2027-04-06' },
   verzondenOp: '2027-02-23',
+};
+
+/** Een afwijzing (R-093) die steunt op gegevens die niet afwijken: aanbieden kan meteen. Zonder aanbieder, periode en omvang. */
+export const afwijzendJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...conceptJeugdbesluit,
+  uitkomst: 'afwijzing',
+  afwijzing: {
+    gronden: ['eigen mogelijkheden', 'werkt niet mee'],
+    gevraagd: 'Synthetisch: een gesprek met u en Kai samen.',
+    gevraagdOp: ['2027-02-10', '2027-02-15'],
+    steuntOpAfwijkendeGegevens: false,
+  },
+  aanbieder: null,
+  ingangsdatum: null,
+  einddatum: null,
+  omvang: { volume: null, eenheid: null, frequentie: null },
+  motivering: 'Synthetisch: oma past elke middag op en school helpt met een vast ritme. Dat is genoeg.',
+  vast: {
+    ...leegJeugdbesluit.vast,
+    wettelijkVoorschrift:
+      'Jeugdwet, art. 2.3 lid 1 en art. 8.1.2 lid 3; Verordening jeugdhulp Vlietdorp 2027 (synthetisch), art. 5',
+  },
+};
+
+/** De gemeente vulde het artikel uit haar verordening niet in: eigen mogelijkheden is geen grond (R-093). */
+export const jeugdbesluitZonderVerordeningsartikel: JeugdbesluitVoorbereiden = {
+  ...leegJeugdbesluit,
+  afwijzingsgronden: leegJeugdbesluit.afwijzingsgronden.map((g) =>
+    g.grond === 'eigen mogelijkheden' ? { ...g, kan: false } : g,
+  ),
+};
+
+/** Het kind woont in deze gemeente, en de afwijzing zegt van niet (R-047, R-093). */
+export const afwijzingZonderPassendeWoonplaats: JeugdbesluitVoorbereiden = {
+  ...afwijzendJeugdbesluit,
+  afwijzing: {
+    gronden: ['andere gemeente'],
+    gevraagd: null,
+    gevraagdOp: [],
+    steuntOpAfwijkendeGegevens: false,
+  },
+  woonplaatsHoudtTegen: 'grond past niet bij de woonplaats',
+};
+
+/** De afwijzing steunt op gegevens die afwijken van wat de ouder zelf gaf: hij mag eerst reageren (R-094). */
+export const ouderEerstLatenReageren: JeugdbesluitVoorbereiden = {
+  ...afwijzendJeugdbesluit,
+  afwijzing: {
+    gronden: ['eigen mogelijkheden'],
+    gevraagd: null,
+    gevraagdOp: [],
+    steuntOpAfwijkendeGegevens: true,
+  },
+  eerstReageren: 'reactie nog niet gevraagd',
+};
+
+const reactieverzoek: JeugdbesluitVoorbereiden['reactieverzoeken'][number] = {
+  afwijking: 'Synthetisch: u vertelde dat school niet helpt. School schrijft dat er elke dag een begeleider is.',
+  gevraagdOp: '2027-02-17',
+  uiterlijk: '2027-02-24',
+  kanaal: 'portaal',
+  open: true,
+  verstuurd: true,
+  reactie: null,
+};
+
+/** De ouder is gevraagd en kan nog reageren. */
+export const reactieVanDeOuderAfwachten: JeugdbesluitVoorbereiden = {
+  ...ouderEerstLatenReageren,
+  reactieverzoeken: [reactieverzoek],
+  eerstReageren: 'reactie afwachten',
+};
+
+/** Per post, en de brief is nog niet geopend: de vraag telt nog niet. */
+export const vraagAanDeOuderNogNietOpDePost: JeugdbesluitVoorbereiden = {
+  ...ouderEerstLatenReageren,
+  reactieverzoeken: [{ ...reactieverzoek, kanaal: 'post', verstuurd: false }],
+  eerstReageren: 'reactiebrief nog niet geopend',
+};
+
+/** De ouder reageerde, en stemde in met twee weken uitstel. */
+export const reactieVanDeOuderVastgelegd: JeugdbesluitVoorbereiden = {
+  ...ouderEerstLatenReageren,
+  reactieverzoeken: [
+    {
+      ...reactieverzoek,
+      open: false,
+      reactie: {
+        gereageerdOp: '2027-02-18',
+        weg: 'telefoon',
+        inhoud: 'Synthetisch: de begeleider is er sinds januari niet meer elke dag.',
+      },
+    },
+  ],
+  eerstReageren: null,
+  beslissing: {
+    einddatum: '2027-04-19',
+    uitleg:
+      'De gemeente beslist uiterlijk op 19 april 2027: acht weken en 14 dagen na de aanvraag van 8 februari 2027. De 14 dagen tellen erbij, omdat er schriftelijk is ingestemd met uitstel (Algemene wet bestuursrecht, art. 4:13 en 4:15).',
+  },
+  uitstel: [{ ingestemdOp: '2027-02-17', weg: 'e-mail', eersteDag: '2027-03-01', laatsteDag: '2027-03-14' }],
+};
+
+/** Een vastgestelde en bekendgemaakte afwijzing: er is geen aanbieder en geen toewijzing. */
+export const bekendgemaakteJeugdafwijzing: JeugdbesluitVoorbereiden = {
+  ...afwijzendJeugdbesluit,
+  stand: 'bekendgemaakt',
+  besluit: {
+    sjabloonversie: 'afwijzing 2026-12',
+    uitkomst: 'afwijzing',
+    dagtekening: '2027-02-22',
+    aanvraagdatum: '2027-02-08',
+    voorziening: 'ambulante jeugdhulp',
+    kind: 'Kai Synthetisch',
+    besluit: 'Wij wijzen uw aanvraag van 8 februari 2027 om ambulante jeugdhulp voor Kai Synthetisch af.',
+    gronden: [
+      {
+        grond: 'eigen mogelijkheden',
+        artikel: 'art. 2.3 lid 1, en Verordening jeugdhulp Vlietdorp 2027 (synthetisch), art. 5',
+        uitleg: 'Uw gezin kan dit oplossen zonder jeugdhulp van de gemeente: zelf, of met hulp van mensen om u heen.',
+      },
+      {
+        grond: 'werkt niet mee',
+        artikel: 'art. 8.1.2 lid 3',
+        uitleg:
+          'Wij konden niet vaststellen of uw kind jeugdhulp nodig heeft, omdat er niet is meegewerkt aan ons onderzoek. Wij vroegen hierom op 10 februari 2027 en 15 februari 2027.',
+      },
+    ],
+    gevraagd: 'Synthetisch: een gesprek met u en Kai samen.',
+    motivering: 'Synthetisch: oma past elke middag op en school helpt met een vast ritme. Dat is genoeg.',
+    wettelijkVoorschrift: afwijzendJeugdbesluit.vast.wettelijkVoorschrift,
+    rechtsmiddelen: leegJeugdbesluit.vast.rechtsmiddelen,
+    bezwaarTot: '2027-04-05',
+    namens: 'namens het college van burgemeester en wethouders van Vlietdorp, teammanager sociaal domein',
+    mandaatbesluit: 'Mandaatbesluit sociaal domein Vlietdorp 2026 (synthetisch)',
+  },
+};
+
+/** Een afwijzing voor een ouder die niet instemde met het portaal: de consulent verstuurt haar per post. */
+export const teVersturenJeugdafwijzing: JeugdbesluitVoorbereiden = {
+  ...afwijzendJeugdbesluit,
+  stand: 'vastgesteld, nog te versturen',
 };

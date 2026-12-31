@@ -6,6 +6,7 @@ import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useState } from 'react';
 import { type Besluitbrief, legVerzendingVast, openBesluitbrief } from './bff/jeugdbesluit';
+import { Grondenregels } from './Afwijzingvelden';
 import { useFocusNa } from './focus-na';
 import { omvangInWoorden } from './Jeugdbesluitdelen';
 import { type Handelprops, useHandeling } from './Jeugdhandeling';
@@ -22,13 +23,18 @@ import './besluitbrief.css';
 const BRIEF = 'besluitbrief';
 const OPENEN = 'brief-openen';
 
-type Versturenprops = { aanvraag: string; onAfloop: Handelprops['onAfloop'] };
+type Versturenprops = {
+  aanvraag: string;
+  /** Na een afwijzing krijgt geen aanbieder iets (R-093). */
+  afwijzing: boolean;
+  onAfloop: Handelprops['onAfloop'];
+};
 
-export function JeugdBesluitVersturen({ aanvraag, onAfloop }: Versturenprops) {
+export function JeugdBesluitVersturen(props: Versturenprops) {
   return (
     <>
-      <Brief aanvraag={aanvraag} />
-      <Verzending aanvraag={aanvraag} onAfloop={onAfloop} />
+      <Brief aanvraag={props.aanvraag} />
+      <Verzending {...props} />
     </>
   );
 }
@@ -105,14 +111,20 @@ function Besluitbriefpapier({ brief }: { brief: Besluitbrief }) {
         <dd>{brief.kind}</dd>
         <dt>Voorziening</dt>
         <dd>{brief.voorziening}</dd>
-        <dt>Aanbieder</dt>
-        <dd>{brief.aanbieder}</dd>
-        <dt>Omvang</dt>
-        <dd>{omvangInWoorden(brief.omvang)}</dd>
-        <dt>Periode</dt>
-        <dd>
-          {datum(brief.ingangsdatum)} tot en met {datum(brief.einddatum)}
-        </dd>
+        {brief.uitkomst === 'afwijzing' ? (
+          <Grondenregels wet="Jeugdwet" gronden={brief.gronden} gevraagd={brief.gevraagd} inDeBrief />
+        ) : (
+          <>
+            <dt>Aanbieder</dt>
+            <dd>{brief.aanbieder}</dd>
+            <dt>Omvang</dt>
+            <dd>{omvangInWoorden(brief.omvang)}</dd>
+            <dt>Periode</dt>
+            <dd>
+              {datum(brief.ingangsdatum)} tot en met {datum(brief.einddatum)}
+            </dd>
+          </>
+        )}
         <dt>Waarom wij dit besluiten</dt>
         <dd className="uitvoeringsplatform-vrije-tekst">{brief.motivering}</dd>
         <dt>Wettelijk voorschrift</dt>
@@ -126,7 +138,7 @@ function Besluitbriefpapier({ brief }: { brief: Besluitbrief }) {
   );
 }
 
-function Verzending({ aanvraag, onAfloop }: Versturenprops) {
+function Verzending({ aanvraag, afwijzing, onAfloop }: Versturenprops) {
   const { bezig, doe, foutBij, melding, formulier } = useHandeling(aanvraag, onAfloop);
   const nietGedaan = 'De verzending is niet vastgelegd';
   const reden = 'verzenddag is geen datum';
@@ -134,6 +146,7 @@ function Verzending({ aanvraag, onAfloop }: Versturenprops) {
   return (
     <Verzendingformulier
       verstuurd="het besluit"
+      {...(afwijzing && { gevolg: 'Vanaf de dag erna loopt de termijn van zes weken voor bezwaar.' })}
       bezig={bezig}
       fout={foutBij('dag')}
       mededeling={melding}

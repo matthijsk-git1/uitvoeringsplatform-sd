@@ -32,24 +32,49 @@ export function Besluittekst({
             <dd>{jeugdige}</dd>
           </>
         )}
-        <dt>Toegekend</dt>
-        <dd>{voorziening}, in natura</dd>
+        {'gronden' in besluit ? (
+          <>
+            <dt>Afgewezen</dt>
+            <dd>{voorziening}</dd>
+          </>
+        ) : (
+          <>
+            <dt>Toegekend</dt>
+            <dd>{voorziening}, in natura</dd>
+          </>
+        )}
         {aanbieder !== undefined && (
           <>
             <dt>Aanbieder</dt>
             <dd>{aanbieder}</dd>
           </>
         )}
-        <dt>Omvang</dt>
-        <dd>
-          {besluit.omvang.volume} {besluit.omvang.eenheid} {besluit.omvang.frequentie}
-        </dd>
-        <dt>Van</dt>
-        <dd>{datum(besluit.ingangsdatum)}</dd>
-        <dt>Tot en met</dt>
-        <dd>{datum(besluit.einddatum)}</dd>
+        {'omvang' in besluit && (
+          <>
+            <dt>Omvang</dt>
+            <dd>
+              {besluit.omvang.volume} {besluit.omvang.eenheid} {besluit.omvang.frequentie}
+            </dd>
+            <dt>Van</dt>
+            <dd>{datum(besluit.ingangsdatum)}</dd>
+            <dt>Tot en met</dt>
+            <dd>{datum(besluit.einddatum)}</dd>
+          </>
+        )}
       </dl>
       <Kaart titel="Waarom dit besluit">
+        {'gronden' in besluit &&
+          besluit.gronden.map((g) => (
+            <Paragraph key={g.artikel}>
+              {g.uitleg} (Wmo 2015, {g.artikel})
+            </Paragraph>
+          ))}
+        {'gronden' in besluit && besluit.gevraagd !== null && (
+          <>
+            <Paragraph>Dit vroegen wij u:</Paragraph>
+            <Paragraph className="uitvoeringsplatform-vrije-tekst">{besluit.gevraagd}</Paragraph>
+          </>
+        )}
         <Paragraph className="uitvoeringsplatform-vrije-tekst">{besluit.motivering}</Paragraph>
         <Paragraph>Dit besluit is genomen op grond van: {besluit.wettelijkVoorschrift}.</Paragraph>
       </Kaart>

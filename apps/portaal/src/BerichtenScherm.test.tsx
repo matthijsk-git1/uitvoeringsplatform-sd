@@ -4,6 +4,7 @@ import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
 import {
   aanvraagIngetrokken,
+  afwijzing,
   beschikking,
   bijstandsaanvullingGevraagd,
   bijstandsbesluit,
@@ -12,6 +13,7 @@ import {
   jeugdbesluit,
   jeugdontvangstbevestiging,
   ontvangstbevestigingAanvraag,
+  reactieGevraagd,
   verslagVersie1,
   verslagVersie1Vervangen,
   verslagVersie2,
@@ -21,6 +23,7 @@ import {
   berichtenMetAanvraag,
   berichtenMetBeschikking,
   berichtenMetIntrekking,
+  berichtenMetReactievraag,
   berichtenVanDrieDomeinen,
   berichtenVanTweeDomeinen,
 } from './voorbeelden/berichten';
@@ -531,5 +534,64 @@ describe('berichten van Inkomen in dezelfde lijst (R-060 van inkomen)', () => {
     expect(screen.getByRole('link', { name: 'Stuur de stukken bij uw aanvraag' }).getAttribute('href')).toBe(
       '/bijstand/aanvragen/IA-1',
     );
+  });
+});
+
+describe('een afwijzing en de vraag om een reactie (R-088, R-089)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  function openBericht(bericht: { id: string }): ReturnType<typeof render> {
+    window.history.replaceState({}, '', `/berichten/${bericht.id}`);
+    bff.routes[`GET /api/portaal/berichten/${bericht.id}`] = () => ({ status: 200, lichaam: bericht });
+    return render(<App />);
+  }
+
+  it('de afwijzing: de gronden met hun artikel, wat er is gevraagd, de motivering en hoe bezwaar kan, zonder omvang', async () => {
+    openBericht(afwijzing);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Besluit op uw aanvraag' })).toBeTruthy();
+    const { besluit, gronden, gevraagd, motivering, rechtsmiddelen } = afwijzing.inhoud;
+    for (const tekst of [besluit, gevraagd, motivering, rechtsmiddelen]) expect(screen.getByText(tekst)).toBeTruthy();
+    for (const g of gronden) expect(screen.getByText(`${g.uitleg} (Wmo 2015, ${g.artikel})`)).toBeTruthy();
+    expect(screen.getByText('Afgewezen')).toBeTruthy();
+    for (const kop of ['Toegekend', 'Omvang', 'Van', 'Tot en met']) expect(screen.queryByText(kop)).toBeNull();
+  });
+
+  it('zonder "werkt niet mee": er staat niet dat de gemeente iets vroeg', async () => {
+    const { gronden } = afwijzing.inhoud;
+    openBericht({
+      ...afwijzing,
+      inhoud: { ...afwijzing.inhoud, gronden: gronden.slice(0, 1), gevraagd: null },
+    } as never);
+    expect(await screen.findByText(/^U kunt dit oplossen zonder/)).toBeTruthy();
+    expect(screen.queryByText('Dit vroegen wij u:')).toBeNull();
+  });
+
+  it('de vraag om een reactie: in de lijst, en geopend met wat er afwijkt, tot wanneer, hoe, en wat er anders gebeurt', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: berichtenMetReactievraag });
+    render(<App />);
+    const link = await screen.findByRole('link', { name: 'Vraag om uw reactie van 19 november 2026' });
+    expect(link.getAttribute('href')).toBe(`/berichten/${reactieGevraagd.id}`);
+    cleanup();
+
+    openBericht(reactieGevraagd);
+    const kop = { level: 1, name: 'U kunt reageren voordat wij beslissen' } as const;
+    expect(await screen.findByRole('heading', kop)).toBeTruthy();
+    const { aanleiding, afwijking, hoe, gevolg } = reactieGevraagd.inhoud;
+    for (const tekst of [aanleiding, afwijking, hoe, gevolg]) expect(screen.getByText(tekst)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Bekijk uw melding' }).getAttribute('href')).toBe(
+      `/meldingen/${reactieGevraagd.melding}`,
+    );
+  });
+
+  it('opmaak of script in wat er afwijkt, staat er als gewone tekst', async () => {
+    const afwijking = 'Zie <b>het register</b><script>document.title=2</script>';
+    const { container } = openBericht({
+      ...reactieGevraagd,
+      inhoud: { ...reactieGevraagd.inhoud, afwijking },
+    } as never);
+    expect(await screen.findByText(afwijking)).toBeTruthy();
+    expect(container.querySelector('b, script')).toBeNull();
   });
 });

@@ -95,6 +95,7 @@ export const beschikking = {
   soort: 'beschikking',
   toegankelijkOp: '2026-11-24T10:00:00.000Z',
   inhoud: {
+    uitkomst: 'toekenning in natura',
     dagtekening: '2026-11-24',
     aanvraagdatum: '2026-11-17',
     voorziening: { naam: 'hulp bij het huishouden' },
@@ -110,6 +111,61 @@ export const beschikking = {
     bezwaarTot: '2027-01-05',
     namens: 'namens het college van burgemeester en wethouders van Vlietdorp, teammanager Wmo',
     mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
+  },
+} as const;
+
+/** Een afwijzing (R-088): de gronden met hun artikel, en wat de gemeente vroeg. */
+export const afwijzing = {
+  domein: 'wmo',
+  id: 'B-AFWIJZING-1',
+  melding: zaak.id,
+  soort: 'beschikking',
+  toegankelijkOp: '2026-11-24T10:00:00.000Z',
+  inhoud: {
+    uitkomst: 'afwijzing',
+    dagtekening: '2026-11-24',
+    aanvraagdatum: '2026-11-17',
+    voorziening: { naam: 'hulp bij het huishouden' },
+    besluit: 'Wij wijzen uw aanvraag van 17 november 2026 voor hulp bij het huishouden af.',
+    gronden: [
+      {
+        artikel: 'art. 2.3.5 lid 3',
+        uitleg:
+          'U kunt dit oplossen zonder deze ondersteuning: zelf, met hulp van mensen om u heen of met een voorziening die voor iedereen is.',
+      },
+      {
+        artikel: 'art. 2.3.8 lid 3',
+        uitleg:
+          'Wij konden niet vaststellen of u recht heeft op ondersteuning, omdat u niet meewerkte aan het onderzoek. Wij vroegen u hierom op 27 oktober 2026 en 3 november 2026.',
+      },
+    ],
+    gevraagd: 'Synthetisch: een gesprek bij u thuis.',
+    motivering: 'Synthetische motivering: uw dochter doet het huishouden al een jaar en wil dat blijven doen.',
+    wettelijkVoorschrift: 'Wmo 2015, art. 2.3.5 lid 3 en art. 2.3.8 lid 3',
+    rechtsmiddelen: beschikking.inhoud.rechtsmiddelen,
+    bezwaarTot: '2027-01-05',
+    namens: beschikking.inhoud.namens,
+    mandaatbesluit: beschikking.inhoud.mandaatbesluit,
+  },
+} as const;
+
+/** De inwoner kan reageren voordat de gemeente afwijst (R-089). */
+export const reactieGevraagd = {
+  domein: 'wmo',
+  id: 'B-REACTIE-1',
+  melding: zaak.id,
+  soort: 'reactie gevraagd',
+  toegankelijkOp: '2026-11-19T10:00:00.000Z',
+  inhoud: {
+    aanvraagdatum: '2026-11-17',
+    voorziening: { naam: 'hulp bij het huishouden' },
+    aanleiding:
+      'De gemeente heeft gegevens die anders zijn dan wat u zelf vertelde. Daardoor kan het zijn dat uw aanvraag wordt afgewezen. Voordat de gemeente beslist, mag u hierop reageren (Algemene wet bestuursrecht, art. 4:7).',
+    afwijking:
+      'Synthetisch: u vertelde dat u alleen woont. In het register staat dat uw dochter op hetzelfde adres woont.',
+    uiterlijk: '2026-11-26',
+    hoe: 'Dat kan tot en met 26 november 2026: met een brief of e-mail, per telefoon of aan de balie. U kiest zelf hoe.',
+    gevolg: 'Horen wij niets van u, dan beslissen wij met de gegevens die wij hebben.',
   },
 } as const;
 

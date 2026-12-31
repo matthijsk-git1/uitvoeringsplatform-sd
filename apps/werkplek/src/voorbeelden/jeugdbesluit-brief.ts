@@ -10,12 +10,8 @@ export const schema = besluitbriefSchema;
 function briefVan(besluit: BekendgemaaktBesluit | null): Besluitbrief {
   if (besluit === null) throw new Error('Het voorbeeld van een bekendgemaakt besluit heeft geen besluit');
   const kop = { zaaknummer: '2026-000041', aan: 'Olga Synthetisch' };
-  if (besluit.uitkomst === 'afwijzing') {
-    const { bezwaarTot: _, ...vastgesteld } = besluit;
-    return { ...kop, ...vastgesteld };
-  }
-  const { bezwaarTot: _, ...vastgesteld } = besluit;
-  return { ...kop, ...vastgesteld };
+  const vastgesteld = Object.entries(besluit).filter(([veld]) => veld !== 'bezwaarTot');
+  return besluitbriefSchema.parse({ ...kop, ...Object.fromEntries(vastgesteld) });
 }
 
 export const jeugdbesluitBrief = briefVan(bekendgemaaktJeugdbesluit.besluit);

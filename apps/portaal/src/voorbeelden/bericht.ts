@@ -225,6 +225,62 @@ export const jeugdbesluit: Jeugdbericht = {
   },
 };
 
+/** Een afwijzing van een aanvraag voor jeugdhulp (R-093 van jeugd): de gronden, ook met het artikel uit de verordening. */
+export const jeugdafwijzing = {
+  domein: 'jeugd',
+  id: 'JB-4',
+  aanvraag: jeugdhulpAangevraagd.id,
+  soort: 'besluit',
+  toegankelijkOp: '2026-12-14T10:00:00.000Z',
+  inhoud: {
+    uitkomst: 'afwijzing',
+    dagtekening: '2026-12-14',
+    aanvraagdatum: '2026-11-16',
+    voorziening: 'ambulante jeugdhulp',
+    kind: 'Kyona Synthetisch',
+    besluit: 'Wij wijzen uw aanvraag van 16 november 2026 om ambulante jeugdhulp voor Kyona Synthetisch af.',
+    gronden: [
+      {
+        artikel: 'art. 2.3 lid 1, en Verordening jeugdhulp Vlietdorp 2026 (synthetisch), art. 5',
+        uitleg: 'Uw gezin kan dit oplossen zonder jeugdhulp van de gemeente: zelf, of met hulp van mensen om u heen.',
+      },
+      {
+        artikel: 'art. 8.1.2 lid 3',
+        uitleg:
+          'Wij konden niet vaststellen of uw kind jeugdhulp nodig heeft, omdat er niet is meegewerkt aan ons onderzoek. Wij vroegen hierom op 23 november 2026 en 30 november 2026.',
+      },
+    ],
+    gevraagd: 'Synthetisch: een gesprek met u en uw kind samen.',
+    motivering: 'Synthetische motivering: school biedt al begeleiding en er is familie die helpt.',
+    wettelijkVoorschrift:
+      'Jeugdwet, art. 2.3 lid 1 en art. 8.1.2 lid 3; Verordening jeugdhulp Vlietdorp 2026 (synthetisch), art. 5',
+    rechtsmiddelen:
+      'U kunt binnen zes weken na de dag waarop dit besluit is bekendgemaakt bezwaar maken bij het college van burgemeester en wethouders van Vlietdorp (Awb, art. 6:7 en 3:45).',
+    bezwaarTot: '2027-01-25',
+    namens: 'namens het college van burgemeester en wethouders van Vlietdorp, teammanager',
+    mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
+  },
+} as const satisfies Jeugdbericht;
+
+/** De ouder kan reageren voordat de gemeente afwijst (R-094 van jeugd). */
+export const jeugdreactieGevraagd = {
+  domein: 'jeugd',
+  id: 'JB-5',
+  aanvraag: jeugdhulpAangevraagd.id,
+  soort: 'reactie gevraagd',
+  toegankelijkOp: '2026-11-30T10:00:00.000Z',
+  inhoud: {
+    aanvraagdatum: '2026-11-16',
+    voorziening: 'ambulante jeugdhulp',
+    kind: 'Kyona Synthetisch',
+    aanleiding: reactieGevraagd.inhoud.aanleiding,
+    afwijking: 'Synthetisch: u vertelde dat school niet helpt. School schrijft dat er elke dag een begeleider is.',
+    uiterlijk: '2026-12-07',
+    hoe: 'Dat kan tot en met 7 december 2026: met een brief of e-mail, per telefoon of aan de balie. U kiest zelf hoe.',
+    gevolg: reactieGevraagd.inhoud.gevolg,
+  },
+} as const satisfies Jeugdbericht;
+
 /** De bevestiging dat de aanvraag voor jeugdhulp is ingetrokken (R-049 van jeugd). */
 export const jeugdaanvraagIngetrokken: Jeugdbericht = {
   domein: 'jeugd',

@@ -21,6 +21,7 @@ import { BIJSTANDSBERICHT, BijstandsberichtInhoud } from './BijstandsberichtInho
 import { Intrekkingsbevestiging } from './Intrekkingsbevestiging';
 import { JEUGDBERICHT, JeugdberichtInhoud } from './JeugdberichtInhoud';
 import { dagVan, datum } from './opmaak';
+import { Reactievraag } from './Reactievraag';
 import { Schermkop } from './Schermkop';
 
 // Berichten van de gemeente (R-021, ADR-0031): alleen voor wie instemde met berichten via het portaal
@@ -329,7 +330,7 @@ function Inhoud({ bericht }: { bericht: WmoBericht }) {
     case 'beschikking':
       return (
         <>
-          <Besluittekst besluit={bericht.inhoud} voorziening={bericht.inhoud.voorziening.naam} />
+          <Besluittekst besluit={bericht.inhoud} wet="Wmo 2015" voorziening={bericht.inhoud.voorziening.naam} />
           <Paragraph>
             <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
           </Paragraph>
@@ -345,20 +346,9 @@ function Inhoud({ bericht }: { bericht: WmoBericht }) {
         </>
       );
     case 'reactie gevraagd':
-      // Wat er afwijkt, schreef de consulent; React toont het als tekst (R-089).
       return (
         <>
-          <Paragraph>
-            Het gaat om uw aanvraag van {datum(bericht.inhoud.aanvraagdatum)} voor {bericht.inhoud.voorziening.naam}.
-          </Paragraph>
-          <Paragraph>{bericht.inhoud.aanleiding}</Paragraph>
-          <Kaart titel="Welke gegevens zijn anders?">
-            <Paragraph className="uitvoeringsplatform-vrije-tekst">{bericht.inhoud.afwijking}</Paragraph>
-          </Kaart>
-          <Kaart titel="Hoe kunt u reageren?">
-            <Paragraph>{bericht.inhoud.hoe}</Paragraph>
-            <Paragraph>{bericht.inhoud.gevolg}</Paragraph>
-          </Kaart>
+          <Reactievraag vraag={bericht.inhoud} waarvoor={bericht.inhoud.voorziening.naam} />
           <Paragraph>
             <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
           </Paragraph>

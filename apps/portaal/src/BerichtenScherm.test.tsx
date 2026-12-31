@@ -10,8 +10,10 @@ import {
   bijstandsbesluit,
   bijstandsontvangstbevestiging,
   jeugdaanvraagIngetrokken,
+  jeugdafwijzing,
   jeugdbesluit,
   jeugdontvangstbevestiging,
+  jeugdreactieGevraagd,
   ontvangstbevestigingAanvraag,
   reactieGevraagd,
   verslagVersie1,
@@ -24,6 +26,7 @@ import {
   berichtenMetBeschikking,
   berichtenMetIntrekking,
   berichtenMetReactievraag,
+  berichtenMetReactievraagJeugd,
   berichtenVanDrieDomeinen,
   berichtenVanTweeDomeinen,
 } from './voorbeelden/berichten';
@@ -593,5 +596,34 @@ describe('een afwijzing en de vraag om een reactie (R-088, R-089)', () => {
     } as never);
     expect(await screen.findByText(afwijking)).toBeTruthy();
     expect(container.querySelector('b, script')).toBeNull();
+  });
+
+  it('Jeugd: de afwijzing met de artikelen uit de Jeugdwet en de verordening, voor wie, en zonder aanbieder (R-093 van jeugd)', async () => {
+    openBericht(jeugdafwijzing);
+    const titel = { level: 1, name: 'Besluit op uw aanvraag voor jeugdhulp' } as const;
+    expect(await screen.findByRole('heading', titel)).toBeTruthy();
+    const { gronden, gevraagd, kind } = jeugdafwijzing.inhoud;
+    for (const g of gronden) expect(screen.getByText(`${g.uitleg} (Jeugdwet, ${g.artikel})`)).toBeTruthy();
+    for (const tekst of [gevraagd, kind, 'Afgewezen']) expect(screen.getByText(tekst)).toBeTruthy();
+    for (const kop of ['Toegekend', 'Aanbieder', 'Omvang', 'Van']) expect(screen.queryByText(kop)).toBeNull();
+  });
+
+  it('Jeugd: de vraag om een reactie; in de lijst staat niet over welk kind het gaat (R-094 van jeugd)', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: berichtenMetReactievraagJeugd });
+    render(<App />);
+    const naam = 'Vraag om uw reactie over uw aanvraag voor jeugdhulp van 30 november 2026';
+    expect((await screen.findByRole('link', { name: naam })).getAttribute('href')).toBe(
+      `/berichten/${jeugdreactieGevraagd.id}`,
+    );
+    expect(document.body.textContent).not.toContain('Kyona');
+    cleanup();
+
+    openBericht(jeugdreactieGevraagd);
+    expect(await screen.findByText(jeugdreactieGevraagd.inhoud.afwijking)).toBeTruthy();
+    expect(screen.getByText(/voor ambulante jeugdhulp voor Kyona Synthetisch\.$/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Bekijk uw aanvraag' }).getAttribute('href')).toBe(
+      `/jeugd/aanvragen/${jeugdreactieGevraagd.aanvraag}`,
+    );
   });
 });

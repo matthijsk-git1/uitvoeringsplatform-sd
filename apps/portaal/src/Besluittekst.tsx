@@ -9,11 +9,14 @@ import { datum } from './opmaak';
 
 export function Besluittekst({
   besluit,
+  wet,
   voorziening,
   jeugdige,
   aanbieder,
 }: {
   besluit: Tekst;
+  /** De wet waar de artikelen bij de gronden van een afwijzing in staan. */
+  wet: string;
   voorziening: string;
   jeugdige?: string;
   aanbieder?: string;
@@ -66,7 +69,7 @@ export function Besluittekst({
         {'gronden' in besluit &&
           besluit.gronden.map((g) => (
             <Paragraph key={g.artikel}>
-              {g.uitleg} (Wmo 2015, {g.artikel})
+              {g.uitleg} ({wet}, {g.artikel})
             </Paragraph>
           ))}
         {'gronden' in besluit && besluit.gevraagd !== null && (

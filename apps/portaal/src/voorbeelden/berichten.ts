@@ -7,6 +7,7 @@ import {
   bijstandsontvangstbevestiging,
   jeugdbesluit,
   jeugdontvangstbevestiging,
+  jeugdreactieGevraagd,
   ontvangstbevestiging,
   ontvangstbevestigingAanvraag,
   reactieGevraagd,
@@ -108,6 +109,17 @@ export const berichtenVanDrieDomeinen: BerichtInDeLijst[] = [
     toegankelijkOp: bijstandsontvangstbevestiging.toegankelijkOp,
   },
   ...berichtenVanTweeDomeinen,
+];
+
+/** De gemeente vroeg de ouder om een reactie (R-094 van jeugd). */
+export const berichtenMetReactievraagJeugd: BerichtInDeLijst[] = [
+  {
+    domein: jeugdreactieGevraagd.domein,
+    id: jeugdreactieGevraagd.id,
+    aanvraag: jeugdreactieGevraagd.aanvraag,
+    soort: jeugdreactieGevraagd.soort,
+    toegankelijkOp: jeugdreactieGevraagd.toegankelijkOp,
+  },
 ];
 
 export const geenBerichten: BerichtInDeLijst[] = [];

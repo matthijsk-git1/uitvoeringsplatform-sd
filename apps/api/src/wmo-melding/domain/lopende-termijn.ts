@@ -1,3 +1,4 @@
+import { type Aanvulling, stilstandVan } from '../../afwijzen/domain/aanvulling.js';
 import { bepaalBeslistermijn } from '../../wmo-aanvraag/domain/beslistermijn.js';
 import {
   bepaalTermijnstatusBeslistermijn,
@@ -15,16 +16,17 @@ import { bepaalTermijnstatus, type Termijnstatus } from './termijnstatus.js';
 // nu loopt, met haar naam. Zonder aanvraag loopt de onderzoekstermijn (R-002, ook `onderzoek uitgevoerd`); zodra er
 // een aanvraag is, loopt alleen de beslistermijn. De regel staat bij de melding, omdat de werkvoorraad van de melding
 // is (ADR-0037, optie 1A). Uitstel waarmee de cliënt instemde, telt vanaf de dag van instemmen (R-089 van wmo-aanvraag; ADR-0015).
+// Wacht de gemeente op een aanvulling (R-090 van wmo-aanvraag), dan staat de beslistermijn stil en is er geen uiterste datum.
 
 export type NaamLopendeTermijn = 'onderzoekstermijn' | 'beslistermijn';
 
 export interface LopendeTermijn {
   readonly regel: 'R-027';
   readonly termijn: NaamLopendeTermijn;
-  /** Het einde van de lopende termijn; de sortering van R-003 gebruikt deze datum. */
-  readonly einddatum: Kalenderdatum;
+  /** Het einde van de lopende termijn; de sortering van R-003 gebruikt deze datum. Null als de beslistermijn stilstaat. */
+  readonly einddatum: Kalenderdatum | null;
   readonly status: Termijnstatus | TermijnstatusBeslistermijn;
-  /** Null bij `onderzoek uitgevoerd`: dan loopt er geen termijn. */
+  /** Null bij `onderzoek uitgevoerd`: dan loopt er geen termijn. Ook null als de beslistermijn stilstaat. */
   readonly resterendeDagen: number | null;
   readonly uitleg: string;
 }
@@ -37,6 +39,8 @@ export interface TermijnenVanMelding {
   readonly aanvraagdatum: Kalenderdatum | null;
   /** Uitstel van de beslistermijn; weggelaten: geen. */
   readonly uitstel?: readonly Uitstelperiode[] | undefined;
+  /** De vraag om aanvulling; weggelaten: geen. */
+  readonly aanvulling?: Aanvulling | undefined;
 }
 
 /**
@@ -58,7 +62,19 @@ export function bepaalLopendeTermijn(
 ): LopendeTermijn {
   if (looptBeslistermijn(melding, peildatum)) {
     const uitstel = (melding.uitstel ?? []).filter((u) => u.ingestemdOp <= peildatum);
-    const termijn = bepaalBeslistermijn(melding.aanvraagdatum, uitstel);
+    const stilstand = melding.aanvulling === undefined ? null : stilstandVan(melding.aanvulling, peildatum);
+    const termijn = bepaalBeslistermijn(melding.aanvraagdatum, uitstel, stilstand);
+    if (termijn.einddatum === null) {
+      const { uitleg } = termijn;
+      return {
+        regel: 'R-027',
+        termijn: 'beslistermijn',
+        einddatum: null,
+        status: 'staat stil',
+        resterendeDagen: null,
+        uitleg,
+      };
+    }
     const { status, resterendeDagen } = bepaalTermijnstatusBeslistermijn(
       termijn.einddatum,
       peildatum,

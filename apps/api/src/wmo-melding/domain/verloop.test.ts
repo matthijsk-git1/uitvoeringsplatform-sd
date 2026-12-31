@@ -11,6 +11,7 @@ const gewoon: AfgerondeZaak = {
   wissels: [consulent('2027-02-03')],
   verslagen: [d('2027-03-01')],
   aanvraagOp: d('2027-03-10'),
+  stukken: null,
   aanbiedingen: [{ op: d('2027-03-20'), toetsen: true, toets: { op: d('2027-03-24'), goedgekeurd: true } }],
   vastgesteldOp: d('2027-03-26'),
   bekendOp: d('2027-03-29'),
@@ -24,6 +25,7 @@ describe('trajectTotBesluit (R-086)', () => {
       wissels: [consulent('2027-02-03')],
       verslagen: [d('2027-03-01')],
       aanvraagOp: d('2027-03-10'),
+      stukken: null,
       aanbiedingen: [{ op: d('2027-03-20'), toetsen: true, toets: { op: d('2027-03-24'), goedgekeurd: true } }],
       vastgesteldOp: d('2027-03-26'),
       bekendOp: d('2027-03-29'),
@@ -85,6 +87,11 @@ describe('trajectTotBesluit (R-086)', () => {
       { op: d('2027-05-10'), metConsulent: true },
     ];
     expect(dagen({ ...gewoon, wissels: [...gewoon.wissels, ...later] })).toEqual(dagen(gewoon));
+  });
+
+  it('wachtte de gemeente op een aanvulling, dan telt dat bij de inwoner (R-090 van wmo-aanvraag)', () => {
+    const stukken = { gevraagdOp: d('2027-03-12'), einde: d('2027-03-18') };
+    expect(dagen({ ...gewoon, stukken })).toMatchObject({ voorbereiden: 4, stukken: 6, toetsen: 4 });
   });
 
   it('een nieuwe versie van het verslag verandert het wachten op de aanvraag niet', () => {

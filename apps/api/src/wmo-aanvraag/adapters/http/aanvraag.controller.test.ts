@@ -70,7 +70,7 @@ const nieuwId = () => String((teller += 1));
     { provide: AanvraagRegistreren, useValue: new AanvraagRegistreren(perGemeente, () => NU, nieuwId) },
     { provide: AlsnogInstemmen, useValue: new AlsnogInstemmen(portaal, perGemeente, () => NU) },
     { provide: AanvraagIntrekken, useValue: new AanvraagIntrekken(perGemeente, () => NU, nieuwId) },
-    { provide: EigenAanvraagInzien, useValue: new EigenAanvraagInzien(portaal, perGemeente) },
+    { provide: EigenAanvraagInzien, useValue: new EigenAanvraagInzien(portaal, perGemeente, () => NU) },
   ],
 })
 class TestModule {}
@@ -467,6 +467,7 @@ describe('GET /portaal/meldingen/:id/aanvraag (R-025, R-030)', () => {
       voorziening: { naam: 'hulp bij het huishouden' },
       beslistermijn: {
         einddatum: '2027-02-22',
+        staatStil: false,
         uitleg:
           'De gemeente beslist uiterlijk op 22 februari 2027: twee weken na de aanvraag van 8 februari 2027 (Wmo 2015, art. 2.3.5 lid 2).',
       },

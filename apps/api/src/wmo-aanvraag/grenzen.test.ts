@@ -17,6 +17,8 @@ const LEEST_TABELLEN: Readonly<Record<Module, readonly string[]>> = {
   'wmo-melding': [
     'aanvraag',
     'aanvraagintrekking',
+    'aanvulverzoek',
+    'aanvulontvangst',
     'conceptbeschikking',
     'aanbieding',
     'toets',
@@ -37,6 +39,7 @@ const GEBRUIKT_BESTANDEN: Readonly<Record<Module, readonly string[]>> = {
     'domain/conceptbeschikking.js',
     'domain/termijnstatus-beslistermijn.js',
     'adapters/database/aangeboden-lezen.js',
+    'adapters/database/aanvulling-lezen.js',
     'adapters/database/producten-lezen.js',
     'adapters/database/uitstel-lezen.js',
   ],

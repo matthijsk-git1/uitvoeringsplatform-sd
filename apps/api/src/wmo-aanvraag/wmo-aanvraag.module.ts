@@ -14,6 +14,7 @@ import {
 } from './adapters/http/beschikking.controller.js';
 import { IwmoBerichten } from './adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from './adapters/iwmo/xsd.js';
+import { AanvraagAanvullen } from './application/aanvullen.js';
 import { AanvraagIntrekken } from './application/aanvraag-intrekken.js';
 import { AanvraagRegistreren } from './application/aanvraag-registreren.js';
 import { AanvraagDoen } from './application/aanvragen.js';
@@ -49,7 +50,7 @@ import { BeschikkingVaststellen } from './application/vaststellen.js';
     {
       provide: EigenAanvraagInzien,
       useFactory: (databases: GemeenteDatabases) =>
-        new EigenAanvraagInzien(new PortaalOpslag(databases), new AanvraagOpslag(databases)),
+        new EigenAanvraagInzien(new PortaalOpslag(databases), new AanvraagOpslag(databases), () => nuAlsTijdstip()),
       inject: [GemeenteDatabases],
     },
     {
@@ -68,6 +69,12 @@ import { BeschikkingVaststellen } from './application/vaststellen.js';
       provide: AanvraagIntrekken,
       useFactory: (databases: GemeenteDatabases) =>
         new AanvraagIntrekken(new AanvraagOpslag(databases), () => nuAlsTijdstip(), randomUUID),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: AanvraagAanvullen,
+      useFactory: (databases: GemeenteDatabases) =>
+        new AanvraagAanvullen(new AanvraagOpslag(databases), () => nuAlsTijdstip(), randomUUID),
       inject: [GemeenteDatabases],
     },
     {

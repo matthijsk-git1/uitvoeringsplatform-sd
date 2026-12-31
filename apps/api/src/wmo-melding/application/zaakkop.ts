@@ -1,3 +1,4 @@
+import type { Aanvulling } from '../../afwijzen/domain/aanvulling.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { Uitstelperiode } from '../../afwijzen/domain/uitstel.js';
@@ -31,6 +32,8 @@ export interface Termijnfeiten {
   readonly aanvraagdatum: string | null;
   /** Weggelaten: geen. */
   readonly uitstel?: readonly Uitstelperiode[];
+  /** De vraag om aanvulling (R-090 van wmo-aanvraag). Weggelaten: geen. */
+  readonly aanvulling?: Aanvulling | undefined;
   /** Wat de gemeente over haar signaalgrenzen vastlegde (R-077). */
   readonly signaalgrenzen: readonly Signaalgrensrij[];
 }

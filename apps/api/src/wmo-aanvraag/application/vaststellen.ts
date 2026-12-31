@@ -20,7 +20,6 @@ import type { Beschikkingtransacties } from './beschikkingopslag.js';
 import { isBesluitvormer } from './besluiten.js';
 import {
   BeschikkingGeweigerd,
-  beslistermijnOmTeTonen,
   blokkenVoor,
   GeenRol,
   type GezieneVersies,
@@ -30,6 +29,7 @@ import {
   nietMeerTeWijzigen,
   opTijd,
   StandVeranderd,
+  termijnVan,
 } from './dossier.js';
 import { ToewijzingBijBekendmaken } from './toewijzing-bij-bekendmaken.js';
 
@@ -44,7 +44,7 @@ import { ToewijzingBijBekendmaken } from './toewijzing-bij-bekendmaken.js';
 //      (422);
 //   3. niet de eigen zaak (422 `eigen zaak`);
 //   4. elk verplicht deel is er, ook de functie en het mandaatbesluit uit de configuratie (422 met wat ontbreekt);
-//   5. bij een toekenning: de toewijzing naar de aanbieder kan (R-031; `toewijzing-bij-bekendmaken.ts`). Een afwijzing heeft er geen (R-088).
+//   5. bij een toekenning: de toewijzing naar de aanbieder kan (R-031; `toewijzing-bij-bekendmaken.ts`). Een afwijzing (R-088) en niet behandelen (R-090) hebben er geen.
 // Een onbekende aanvraag is 404; een beschikking die al is vastgesteld of bekendgemaakt, een aanbieding die is vervallen
 // door een nieuwe versie van het verslag of een andere toets of ondertekening van de gemeente (R-028), of een andere versie van het concept of het verslag dan de
 // besluitvormer zag, is 409.
@@ -112,6 +112,7 @@ export class BeschikkingVaststellen {
 
   async stelVast(medewerker: Medewerker, aanvraagId: string, invoer: GezieneVersies): Promise<Vastgesteld> {
     const tijdstip = this.nu();
+    const dagtekening = meldingsdatumUit(tijdstip);
     const { gemeente } = medewerker;
     const regel = (handeling: string): AuditRegel => ({
       actor: medewerker.id,
@@ -139,7 +140,7 @@ export class BeschikkingVaststellen {
         this.transacties.binnen(gemeente, async (opslag): Promise<Uitkomst> => {
           await opslag.vergrendelMelding(bekend.melding);
           const gedaan = await (async (): Promise<Uitkomst> => {
-            const dossier = await leesDossier(opslag, bekend);
+            const dossier = await leesDossier(opslag, bekend, dagtekening);
             if (dossier === undefined) return { weigering: new BeschikkingGeweigerd('gemeente niet ingesteld') };
             const vast = nietMeerTeWijzigen(dossier);
             if (vast !== undefined) return { weigering: vast };
@@ -170,8 +171,12 @@ export class BeschikkingVaststellen {
             const toewijzing = await this.#toewijzing.toets(opslag, gemeente, dossier, cliënt, tijdstip);
             if ('weigering' in toewijzing) return toewijzing;
 
-            const dagtekening = meldingsdatumUit(tijdstip);
-            const tekst = stelBeschikkingOp(blokkenVoor(gemeente, dossier), inhoud, dagtekening);
+            const tekst = stelBeschikkingOp(
+              blokkenVoor(gemeente, dossier),
+              inhoud,
+              dagtekening,
+              dossier.nietBehandelen,
+            );
             if (tekst === undefined) throw new Error('Een volledige conceptbeschikking gaf geen beschikking');
             const kanaal = await kanaalVan(opslag, dossier);
             const perPost = kanaal === 'post';
@@ -189,13 +194,13 @@ export class BeschikkingVaststellen {
               rol: ROL,
             });
             await opslag.schrijfAudit(regel(perPost ? VASTSTELLEN : HANDELING));
-            const einde = beslistermijnOmTeTonen(bekend.aanvraagdatum, dossier.uitstel).einddatum;
+            const termijn = termijnVan(dossier);
             const antwoord = {
               aanvraag: bekend.id,
               melding: bekend.melding,
               zaaknummer: dossier.zaaknummer,
               dagtekening,
-              uitersteDatum: einde,
+              uitersteDatum: termijn.einddatum,
             };
             if (perPost) {
               const stand = 'vastgesteld, nog te versturen';
@@ -221,7 +226,7 @@ export class BeschikkingVaststellen {
                 ...antwoord,
                 stand: 'bekendgemaakt',
                 bekendgemaaktOp: tijdstip,
-                binnenBeslistermijn: opTijd(dagtekening, einde),
+                binnenBeslistermijn: opTijd(dagtekening, termijn),
               },
             };
           })();

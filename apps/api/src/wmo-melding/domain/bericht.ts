@@ -16,6 +16,8 @@
 //   inhoud maakt de context wmo-aanvraag.
 // - R-089: voordat de gemeente afwijst op gegevens die afwijken, kan de cliënt reageren (art. 4:7) [F]; met instemming vraagt het bericht
 //   `reactie gevraagd` daarom [P] (ADR-0055).
+// - R-090: is de aanvraag niet compleet, dan krijgt de cliënt een termijn om haar aan te vullen (art. 4:5 lid 1) [F]; met instemming vraagt het bericht
+//   `aanvulling gevraagd` daarom [P] (ADR-0055).
 // - R-048: trok de cliënt de aanvraag in, dan bevestigt het bericht `aanvraag ingetrokken` dat [P] (ADR-0045).
 
 export const BERICHTSOORTEN = [
@@ -26,6 +28,7 @@ export const BERICHTSOORTEN = [
   'beschikking',
   'aanvraag ingetrokken',
   'reactie gevraagd',
+  'aanvulling gevraagd',
 ] as const;
 export type Berichtsoort = (typeof BERICHTSOORTEN)[number];
 

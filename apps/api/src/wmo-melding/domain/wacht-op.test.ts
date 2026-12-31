@@ -9,6 +9,7 @@ const lopend: Zaakstand = {
   verslagVerstrekt: false,
   aanvraag: false,
   besluitWachtOp: null,
+  wachtOpAanvulling: false,
 };
 const op = (anders: Partial<Zaakstand>) => wachtOp({ ...lopend, ...anders });
 
@@ -23,6 +24,8 @@ describe('wachtOp (R-004)', () => {
       { verslagVerstrekt: true, aanvraag: true, besluitWachtOp: 'besluitvormer' },
     ] as const;
     expect(stappen.map(op)).toEqual(['inwoner', 'consulent', 'toetser', 'besluitvormer']);
+    // R-090 van wmo-aanvraag: de cliënt moet nog iets geven.
+    expect(op({ verslagVerstrekt: true, aanvraag: true, wachtOpAanvulling: true })).toBe('inwoner');
     for (const stap of stappen) expect(op({ ...stap, openTaak: true })).toBe('consulent');
   });
 

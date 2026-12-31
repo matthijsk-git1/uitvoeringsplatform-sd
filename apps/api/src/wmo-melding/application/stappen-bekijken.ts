@@ -1,5 +1,6 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
+import { wachtOpStukken } from '../../afwijzen/domain/aanvulling.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
@@ -73,7 +74,8 @@ const DOEL: Doel = 'termijnen bewaken';
 
 const dag = (tijdstip: string | null) => (tijdstip === null ? null : dagInNederland(tijdstip));
 
-function beginVan({ melding, momenten }: Zaakmomenten): Begin<Stap> | null {
+function beginVan({ melding, momenten }: Zaakmomenten, vandaag: Kalenderdatum): Begin<Stap> | null {
+  const wacht = wachtOpStukken(melding.aanvulling, vandaag);
   return ligtIn({
     afgerond: melding.status === 'afgerond',
     toegewezen: melding.toegewezenAan !== null,
@@ -82,6 +84,8 @@ function beginVan({ melding, momenten }: Zaakmomenten): Begin<Stap> | null {
     zonderConsulentSinds: dag(momenten.zonderConsulentSinds),
     verslagOp: dag(momenten.laatsteVerstrekking),
     aanvraagOp: (melding.aanvraagdatum ?? null) === null ? null : kalenderdatum(melding.aanvraagdatum ?? ''),
+    stukkenGevraagdOp: wacht?.einde === null ? wacht.gevraagdOp : null,
+    stilstandTot: wacht?.einde ?? null,
     besluitWachtOp: melding.besluitWachtOp ?? null,
     aanbiedingOp: dag(momenten.aanbieding),
     teVersturenSinds: dag(momenten.teVersturenSinds),
@@ -90,13 +94,15 @@ function beginVan({ melding, momenten }: Zaakmomenten): Begin<Stap> | null {
   });
 }
 
-const geplaatst = (z: Zaakmomenten): GeplaatsteZaak<Stap> & Zaakmomenten => ({
-  ...z,
-  id: z.melding.id,
-  team: z.melding.team,
-  zaaknummer: z.melding.zaaknummer,
-  begin: beginVan(z),
-});
+const geplaatst =
+  (vandaag: Kalenderdatum) =>
+  (z: Zaakmomenten): GeplaatsteZaak<Stap> & Zaakmomenten => ({
+    ...z,
+    id: z.melding.id,
+    team: z.melding.team,
+    zaaknummer: z.melding.zaaknummer,
+    begin: beginVan(z, vandaag),
+  });
 
 /** Bij een afgeronde zaak loopt er geen termijn meer. */
 function termijnVan(
@@ -137,7 +143,14 @@ export class StappenBekijken {
         traject: trajectAntwoord(a.bekendOp, a.goedgekeurdOp),
       })),
     };
-    const overzicht = overzichtVan(namen, zaken.map(geplaatst), afgerond, zichtbaar, WACHT_OP_PER_STAP, peildatum);
+    const overzicht = overzichtVan(
+      namen,
+      zaken.map(geplaatst(this.vandaag())),
+      afgerond,
+      zichtbaar,
+      WACHT_OP_PER_STAP,
+      peildatum,
+    );
     for (const { id } of overzicht.teams) await this.#schrijf(teamleider, 'stappen raadplegen', 'team', id);
     return overzicht;
   }
@@ -160,7 +173,7 @@ export class StappenBekijken {
     }
     const grenzen = await this.lezer.signaalgrenzen(gemeente);
     const vanHetTeam = (await this.lezer.bijTeams(gemeente, [team])).filter((z) => z.melding.team === team);
-    const gevonden = zakenIn(vanHetTeam.map(geplaatst), stap, peildatum, (z) =>
+    const gevonden = zakenIn(vanHetTeam.map(geplaatst(this.vandaag())), stap, peildatum, (z) =>
       termijnVan(z.melding, peildatum, grenzen),
     );
     for (const { id } of gevonden) await this.#schrijf(teamleider, 'raadplegen', 'melding', id);

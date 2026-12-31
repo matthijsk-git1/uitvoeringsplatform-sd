@@ -24,6 +24,7 @@ import { BeschikkingVoorbereiden } from '../../application/beschikking-voorberei
 import type { Beschikkingtransacties } from '../../application/beschikkingopslag.js';
 import { Besluiten } from '../../application/besluiten.js';
 import { GeheugenAanvraagopslag } from '../../application/geheugen-aanvraagopslag.testhulp.js';
+import { AANVULBRIEF_VELDEN, AanvraagAanvullen } from '../../application/aanvullen.js';
 import { REACTIEBRIEF_VELDEN, ReactieEnUitstel } from '../../application/reactie-en-uitstel.js';
 import { ToewijzingBijBekendmaken } from '../../application/toewijzing-bij-bekendmaken.js';
 import { BeschikkingVaststellen } from '../../application/vaststellen.js';
@@ -93,6 +94,14 @@ const FORMAAT = {
       ),
     },
     {
+      provide: AanvraagAanvullen,
+      useValue: new AanvraagAanvullen(
+        perGemeente,
+        () => NU,
+        () => 'BER-A',
+      ),
+    },
+    {
       provide: ReactieEnUitstel,
       useValue: new ReactieEnUitstel(
         perGemeente,
@@ -148,6 +157,8 @@ beforeEach(() => {
   opslag.reactieverzoeken = [];
   opslag.reacties = [];
   opslag.uitstel = [];
+  opslag.aanvulverzoeken = [];
+  opslag.ontvangsten = [];
   opslag.berichten = [];
   opslag.toewijzingen = [];
   opslag.uitgaand = [];
@@ -1142,6 +1153,80 @@ describe('een aanvraag afwijzen en eerst laten reageren over HTTP (R-088, R-089)
     async (route) => {
       const body = route === 'reactie' ? { vraag: 1 } : {};
       expect((await vraag('POST', `${pad}/${route}`, undefined, {})).status).toBe(401);
+      for (const wie of [
+        await tara(),
+        await token('u-daan', ['consulent']),
+        await token('u-fatima', ['consulent'], 'heuvelstad'),
+      ]) {
+        expect((await vraag('POST', `${pad}/${route}`, wie, body)).status).toBe(404);
+      }
+      expect(handelingen()).toHaveLength(3);
+      expect(handelingen().every((r) => r.includes(' geweigerd melding M-1'))).toBe(true);
+    },
+  );
+});
+
+describe('om aanvulling vragen over HTTP (R-090)', () => {
+  const pad = '/meldingen/M-1/beschikking';
+  const VRAAG = { stukken: ['een offerte van de aannemer'], uiterlijk: '2027-02-23' };
+
+  it('van de vraag via de brief tot het stuk er is', async () => {
+    const wie = await fatima();
+    opslag.instemmingen.clear();
+    const gevraagd = await vraag('POST', `${pad}/aanvulverzoek`, wie, VRAAG);
+    expect(gevraagd.status).toBe(200);
+    expect(await gevraagd.json()).toEqual({
+      aanvraag: 'A-1',
+      melding: 'M-1',
+      uiterlijk: '2027-02-23',
+      kanaal: 'post',
+    });
+    const tweede = await vraag('POST', `${pad}/aanvulverzoek`, wie, VRAAG);
+    expect(tweede.status).toBe(409);
+    expect(await tweede.json()).toMatchObject({ reden: 'aanvulling al gevraagd' });
+
+    const brief = await vraag('POST', `${pad}/aanvulverzoek/brief`, wie);
+    expect(brief.status).toBe(200);
+    expect(brief.headers.get('cache-control')).toBe('no-store');
+    expect(Object.keys((await brief.json()) as object).sort()).toEqual([...AANVULBRIEF_VELDEN].sort());
+
+    const stuk = { stuk: 1, dag: '2027-02-09', weg: 'balie' };
+    const vastgelegd = await vraag('POST', `${pad}/aanvulling`, wie, stuk);
+    expect(vastgelegd.status).toBe(200);
+    expect(await vastgelegd.json()).toEqual({
+      aanvraag: 'A-1',
+      melding: 'M-1',
+      ontvangenOp: '2027-02-09',
+      stand: 'compleet',
+    });
+    expect((await vraag('POST', `${pad}/aanvulling`, wie, stuk)).status).toBe(409);
+  });
+
+  it('een onbekend veld of een verkeerd type: 400; wat niet kan: 422 met een reden', async () => {
+    const wie = await fatima();
+    for (const [route, body] of [
+      ['aanvulverzoek', { ...VRAAG, extra: 1 }],
+      ['aanvulverzoek', { ...VRAAG, stukken: 'een offerte' }],
+      ['aanvulling', { dag: '2027-02-09', weg: 'balie' }],
+      ['aanvulling', { stuk: 0 }],
+    ] as const) {
+      expect((await vraag('POST', `${pad}/${route}`, wie, body)).status).toBe(400);
+    }
+    expect(handelingen()).toEqual([]);
+    const leeg = await vraag('POST', `${pad}/aanvulverzoek`, wie, {});
+    expect(leeg.status).toBe(422);
+    expect(await leeg.json()).toMatchObject({ reden: 'geen stuk ingevuld' });
+    const concept = { conceptversie: null, uitkomst: 'niet behandelen', motivering: 'Synthetische motivering.' };
+    const teVroeg = await vraag('PUT', `${pad}/concept`, wie, concept);
+    expect(teVroeg.status).toBe(422);
+    expect(await teVroeg.json()).toMatchObject({ reden: 'niet behandelen past niet' });
+  });
+
+  it.each(['aanvulverzoek', 'aanvulverzoek/brief', 'aanvulling'])(
+    '%s: zonder token 401; een ander dan de consulent van de melding en een andere gemeente 404, met een auditregel',
+    async (route) => {
+      const body = route === 'aanvulling' ? { stuk: 1 } : {};
+      expect((await vraag('POST', `${pad}/${route}`, undefined, body)).status).toBe(401);
       for (const wie of [
         await tara(),
         await token('u-daan', ['consulent']),

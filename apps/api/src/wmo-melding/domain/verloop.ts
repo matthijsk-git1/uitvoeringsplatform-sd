@@ -1,6 +1,12 @@
 import type { Begin } from '../../doorlooptijd/domain/stap.js';
 import { dagenPerStap, type Traject } from '../../doorlooptijd/domain/terugblik.js';
-import { metWissels, naAanbieden, type Wissel } from '../../doorlooptijd/domain/verloop.js';
+import {
+  metStukken,
+  metWissels,
+  naAanbieden,
+  type Stukkenperiode,
+  type Wissel,
+} from '../../doorlooptijd/domain/verloop.js';
 import { dagenTussen, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Stap } from './stap.js';
 
@@ -14,6 +20,8 @@ export interface AfgerondeZaak {
   /** De dagen waarop een versie van het verslag is verstrekt. */
   readonly verslagen: readonly Kalenderdatum[];
   readonly aanvraagOp: Kalenderdatum;
+  /** Hoelang de gemeente op een aanvulling wachtte (R-090 van wmo-aanvraag); null als dat niet zo was. */
+  readonly stukken: Stukkenperiode | null;
   /** Op volgorde van tijd. `toetsen` zegt of de gemeente toen toetste. */
   readonly aanbiedingen: readonly {
     readonly op: Kalenderdatum;
@@ -45,7 +53,11 @@ export function trajectTotBesluit(zaak: AfgerondeZaak): Traject<Stap> {
     // Digitaal is het besluit meteen bekend: dan duurde versturen nul dagen, en staat het er niet bij.
     ...(zaak.bekendOp > zaak.vastgesteldOp ? [{ stap: 'versturen', sinds: zaak.vastgesteldOp } as const] : []),
   ];
-  return { klaarOp: zaak.bekendOp, dagen: dagenPerStap(metWissels(verloop, zaak.wissels, 'toewijzen'), zaak.bekendOp) };
+  const metWachten = metStukken<Stap>(verloop, zaak.stukken, { voorbereiden: 'voorbereiden', stukken: 'stukken' });
+  return {
+    klaarOp: zaak.bekendOp,
+    dagen: dagenPerStap(metWissels(metWachten, zaak.wissels, 'toewijzen'), zaak.bekendOp),
+  };
 }
 
 /** Van de bekendmaking tot de aanbieder de toewijzing goedkeurde, ook als hij haar eerst afkeurde. */

@@ -9,6 +9,15 @@ import { type Bekendmakingskanaal, bepaalBezwaartermijn, type OntbrekendDeel } f
 import { artikelBij, isOpvangOfBeschermdWonen, mogelijkeGronden } from '../domain/afwijzing.js';
 import { AFWIJZINGSGRONDEN, type Afwijzingsgrond } from '../../afwijzen/domain/gronden.js';
 import { isReactieOpen, type Reactie, type Reactieverzoek } from '../../afwijzen/domain/reactieverzoek.js';
+import {
+  type Gevraagdstuk,
+  isAangevuldNa,
+  type NietBehandelen,
+  nietBehandelenOp,
+  standVanDeAanvulling,
+  type StandVanDeAanvulling,
+  stilstandVan,
+} from '../../afwijzen/domain/aanvulling.js';
 import type { Uitstelperiode } from '../../afwijzen/domain/uitstel.js';
 import {
   type Besluitinrichting,
@@ -32,6 +41,7 @@ import type {
   Conceptversie,
   Instelling,
   Toets,
+  VastgelegdeAanvulling,
   VastgelegdReactieverzoek,
   VastgelegdUitstel,
   VastgelegdeIntrekking,
@@ -65,6 +75,10 @@ export class StandVeranderd extends Error {
       | 'verslag veranderd'
       /** De toets of de ondertekening van de gemeente is sinds het aanbieden veranderd (ADR-0037, aanvulling 2026-12-24). */
       | 'inrichting veranderd'
+      /** Het laatste gevraagde stuk kwam binnen, of de vier weken zijn voorbij (R-090). */
+      | 'niet behandelen kan niet meer'
+      /** Er kwam een gevraagd stuk binnen nadat het besluit was aangeboden (R-090). */
+      | 'aanvulling ontvangen'
       /** De aanbieder of het product van de voorziening is sinds het aanbieden veranderd (ADR-0052, aanvulling 2026-12-28). */
       | 'aanbod veranderd'
       /** De gemeente kent het product op de ingangsdatum niet meer toe (ADR-0051, aanvulling 2026-12-25). */
@@ -84,7 +98,11 @@ export class StandVeranderd extends Error {
       /** Er is geen vraag, of de reactie is al vastgelegd (R-089). */
       | 'geen reactie verwacht'
       /** De reactie hoort bij een eerdere vraag dan de laatste (R-089). */
-      | 'er is een nieuwere vraag',
+      | 'er is een nieuwere vraag'
+      /** Om aanvulling vragen kan één keer (R-090). */
+      | 'aanvulling al gevraagd'
+      | 'geen aanvulling gevraagd'
+      | 'stuk is er al',
   ) {
     super(reden);
     this.name = 'StandVeranderd';
@@ -129,6 +147,12 @@ export interface Dossier {
   readonly reactieverzoeken: readonly VastgelegdReactieverzoek[];
   /** Uitstel waarmee de cliënt instemde (R-089). */
   readonly uitstel: readonly VastgelegdUitstel[];
+  /** De vraag om aanvulling met wat er binnenkwam (R-090); undefined als die er niet is. */
+  readonly aanvulling: VastgelegdeAanvulling | undefined;
+  /** Of de gemeente vandaag kan besluiten de aanvraag niet te behandelen (R-090); null als dat niet kan. */
+  readonly nietBehandelen: NietBehandelen | null;
+  /** De dag waarop dit dossier is gelezen. */
+  readonly vandaag: Kalenderdatum;
   /** Gaat de aanvraag over opvang of beschermd wonen, volgens het product van nu (R-088)? */
   readonly opvang: boolean;
   /** Null zolang er geen concept is en de aanvraag niet is ingetrokken. */
@@ -154,6 +178,7 @@ export interface Dossier {
 export async function leesDossier(
   opslag: Beschikkingopslag,
   aanvraag: OpgeslagenAanvraag,
+  vandaag: Kalenderdatum,
 ): Promise<Dossier | undefined> {
   const instelling = await opslag.instelling();
   if (instelling === undefined) return undefined;
@@ -166,6 +191,8 @@ export async function leesDossier(
   const intrekking = await opslag.intrekking(aanvraag.id);
   const reactieverzoeken = await opslag.reactieverzoeken(aanvraag.id);
   const uitstel = await opslag.uitstel(aanvraag.id);
+  const aanvulling = await opslag.aanvulling(aanvraag.id);
+  const nietBehandelen = nietBehandelenOp(aanvulling, vandaag);
   const verslag = await opslag.laatsteVerstrekteVersie(aanvraag.melding);
   const laatste = versies.at(-1);
   const aanbieding = laatste && aanbiedingen.find((a) => a.volgnummer === laatste.volgnummer);
@@ -175,13 +202,15 @@ export async function leesDossier(
   // Wat pas later ingaat, geldt niet voor deze hulp.
   const huidigAanbod = product === undefined || product.eersteDag !== null ? null : product;
   const laatsteDag = product?.laatsteDag ?? null;
-  // Een ander product of een andere aanbieder verandert niets aan een afwijzing (R-088).
-  const isAfwijzing = laatste?.uitkomst === 'afwijzing';
+  // Een ander product of een andere aanbieder verandert niets aan een afwijzing (R-088) of aan niet behandelen (R-090).
+  const zonderHulp = laatste !== undefined && laatste.uitkomst !== 'toekenning';
   const geldigheid = {
     opLaatsteVerslag: aanbieding !== undefined && isOpLaatsteVerslag(aanbieding.verslagversie, verslag?.versie),
     opHuidigeInrichting: aanbieding !== undefined && isOpHuidigeInrichting(aanbieding.inrichting, instelling),
-    opHuidigAanbod: isAfwijzing || (aanbieding !== undefined && isOpHuidigAanbod(aanbieding.aanbod, huidigAanbod)),
-    productBeeindigd: !isAfwijzing && isGestopt(laatsteDag, laatste?.ingangsdatum ?? null),
+    opHuidigAanbod: zonderHulp || (aanbieding !== undefined && isOpHuidigAanbod(aanbieding.aanbod, huidigAanbod)),
+    productBeeindigd: !zonderHulp && isGestopt(laatsteDag, laatste?.ingangsdatum ?? null),
+    nietBehandelenVoorbij: laatste?.uitkomst === 'niet behandelen' && nietBehandelen === null,
+    aangevuld: aanbieding !== undefined && isAangevuldNa(aanvulling?.ontvangen ?? [], aanbieding.op),
   };
   const stand =
     laatste === undefined
@@ -210,6 +239,9 @@ export async function leesDossier(
     intrekking,
     reactieverzoeken,
     uitstel,
+    aanvulling,
+    nietBehandelen,
+    vandaag,
     opvang: isOpvangOfBeschermdWonen(product?.categorie ?? null),
     stand,
     vervallenDoor: stand === 'aanbieding vervallen' ? redenVervallen(geldigheid) : null,
@@ -218,7 +250,7 @@ export async function leesDossier(
     aanbod:
       vaststelling === undefined
         ? product
-        : isAfwijzing
+        : zonderHulp
           ? undefined
           : aanbieding?.aanbod
             ? await vastgelegdAanbod(opslag, aanbieding.aanbod)
@@ -337,32 +369,53 @@ export interface AanvraagInBeschikking {
 export interface BeslistermijnOmTeTonen {
   readonly einddatum: Kalenderdatum | null;
   readonly uitleg: string;
+  /** Wacht de gemeente op een aanvulling (R-090)? Dan is er nog geen einddatum. */
+  readonly staatStil: boolean;
 }
 
 export const beslistermijnOmTeTonen = (
-  aanvraagdatum: Kalenderdatum,
-  uitstel: readonly Uitstelperiode[],
+  {
+    aanvraagdatum,
+    uitstel,
+    aanvulling,
+  }: {
+    readonly aanvraagdatum: Kalenderdatum;
+    readonly uitstel: readonly Uitstelperiode[];
+    readonly aanvulling: VastgelegdeAanvulling | undefined;
+  },
+  vandaag: Kalenderdatum,
 ): BeslistermijnOmTeTonen =>
   binnenDeTabel(
     () => {
-      const { einddatum, uitleg } = bepaalBeslistermijn(aanvraagdatum, uitstel);
-      return { einddatum, uitleg };
+      const stilstand = aanvulling === undefined ? null : stilstandVan(aanvulling, vandaag);
+      const { einddatum, uitleg } = bepaalBeslistermijn(aanvraagdatum, uitstel, stilstand);
+      return { einddatum, uitleg, staatStil: einddatum === null };
     },
-    (fout) => ({ einddatum: null, uitleg: uitlegBuitenDeTabel(fout) }),
+    (fout) => ({ einddatum: null, uitleg: uitlegBuitenDeTabel(fout), staatStil: false }),
   );
 
-/** GC-154: is er op de dag van bekendmaken binnen de termijn beslist? Null zonder einddatum. */
-export const opTijd = (bekendgemaaktOp: Kalenderdatum, einddatum: Kalenderdatum | null): boolean | null =>
-  einddatum === null ? null : binnenBeslistermijn(bekendgemaaktOp, einddatum).binnenTermijn;
+/** De beslistermijn van een dossier, op de dag waarop het is gelezen. */
+export const termijnVan = ({ aanvraag, uitstel, aanvulling, vandaag }: Dossier): BeslistermijnOmTeTonen =>
+  beslistermijnOmTeTonen({ aanvraagdatum: aanvraag.aanvraagdatum, uitstel, aanvulling }, vandaag);
 
-export function aanvraagInBeschikking({ aanvraag, uitstel }: Dossier): AanvraagInBeschikking {
+/** GC-154: is er op de dag van bekendmaken binnen de termijn beslist? Null als het einde niet te bepalen is. Een termijn die stilstaat, is niet voorbij. */
+export const opTijd = (
+  bekendgemaaktOp: Kalenderdatum,
+  { einddatum, staatStil }: Pick<BeslistermijnOmTeTonen, 'einddatum' | 'staatStil'>,
+): boolean | null => {
+  if (staatStil) return true;
+  return einddatum === null ? null : binnenBeslistermijn(bekendgemaaktOp, einddatum).binnenTermijn;
+};
+
+export function aanvraagInBeschikking(dossier: Dossier): AanvraagInBeschikking {
+  const { aanvraag } = dossier;
   return {
     id: aanvraag.id,
     melding: aanvraag.melding,
     aanvraagdatum: aanvraag.aanvraagdatum,
     weg: aanvraag.weg,
     voorziening: { id: aanvraag.voorziening.id, naam: aanvraag.voorziening.naam },
-    beslistermijn: beslistermijnOmTeTonen(aanvraag.aanvraagdatum, uitstel),
+    beslistermijn: termijnVan(dossier),
   };
 }
 
@@ -425,6 +478,39 @@ export const reactieverzoekenOmTeTonen = (dossier: Dossier, vandaag: Kalenderdat
         ? null
         : { gereageerdOp: v.reactie.gereageerdOp, weg: v.reactie.weg, inhoud: v.reactie.inhoud },
   }));
+
+/** De vraag om aanvulling (R-090) zoals consulent, toetser en besluitvormer haar zien: zonder wie haar stelde. */
+export interface AanvullingInBeschikking extends StandVanDeAanvulling {
+  readonly gevraagdOp: Kalenderdatum;
+  readonly uiterlijk: Kalenderdatum;
+  readonly kanaal: Bekendmakingskanaal;
+  /** Tot en met welke dag een besluit om de aanvraag niet te behandelen bekend kan worden; null als dat vandaag niet kan. */
+  readonly nietBehandelenTotEnMet: Kalenderdatum | null;
+}
+
+export const AANVULLING_VELDEN = {
+  aanvulling: ['stand', 'stukken', 'gevraagdOp', 'uiterlijk', 'kanaal', 'nietBehandelenTotEnMet'],
+  stuk: ['stuk', 'omschrijving', 'ontvangenOp', 'weg'],
+} as const satisfies {
+  readonly aanvulling: readonly (keyof AanvullingInBeschikking)[];
+  readonly stuk: readonly (keyof Gevraagdstuk)[];
+};
+
+export function aanvullingOmTeTonen({
+  aanvulling,
+  nietBehandelen,
+  vandaag,
+}: Pick<Dossier, 'aanvulling' | 'nietBehandelen' | 'vandaag'>): AanvullingInBeschikking | null {
+  if (aanvulling === undefined) return null;
+  const { gevraagdOp, uiterlijk, kanaal } = aanvulling.verzoek;
+  return {
+    ...standVanDeAanvulling(aanvulling, vandaag),
+    gevraagdOp,
+    uiterlijk,
+    kanaal,
+    nietBehandelenTotEnMet: nietBehandelen?.bekendTotEnMet ?? null,
+  };
+}
 
 export function blokkenVoor(gemeente: GemeenteId, dossier: Dossier): VasteBlokken {
   const { verslag } = dossier;

@@ -133,6 +133,7 @@ export const FORMULIEREN = {
       'onbekende uitkomst': true,
       'toekenning met gegevens van een afwijzing': true,
       'afwijzing met gegevens van een toekenning': true,
+      'niet behandelen met andere gegevens': true,
       'grond staat niet in de lijst': true,
       'grond dubbel': true,
       'grond kan niet bij opvang of beschermd wonen': true,

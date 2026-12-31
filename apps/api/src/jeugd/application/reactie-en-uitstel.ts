@@ -166,6 +166,9 @@ export class ReactieEnUitstel {
     const tijdstip = this.nu();
     const vandaag = kalenderdatum(dagInNederland(tijdstip));
     const kan: Toets<VastgelegdReactieverzoek> = async (opslag) => {
+      // De brief belooft dat de ouder nog kan reageren voordat er wordt besloten.
+      const vast = redenNietMeerTeWijzigen((await leesBesluit(opslag, id)).stand);
+      if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
       const vraag = (await opslag.reactieverzoeken(id)).at(-1);
       if (vraag === undefined) return { weigering: new JeugdstandPastNiet('geen reactie gevraagd') };
       if (vraag.kanaal === 'portaal') return { weigering: new JeugdstandPastNiet('staat in het portaal') };

@@ -15,6 +15,7 @@ import {
   type Uitkomst,
   UITKOMSTEN,
 } from '../../afwijzen/domain/gronden.js';
+import { VOORSCHRIFT_NIET_BEHANDELEN } from '../../afwijzen/domain/aanvulling.js';
 import {
   EENHEDEN,
   type Eenheid,
@@ -32,6 +33,7 @@ import {
 // verplichte reden (R-031; B-002 OP003).
 // Het besluit is een toekenning of een afwijzing (R-088; ADR-0055, optie 1A). Een afwijzing heeft geen ingangsdatum, einddatum of omvang; wat er
 // wel bij hoort, staat in `afwijzing.ts`.
+// Niet behandelen (R-090) heeft geen van beide: alleen een motivering. Wat er ontbreekt, komt uit de vraag om aanvulling (`afwijzen/domain/aanvulling.ts`).
 // De stand wordt afgeleid uit wat er is gebeurd (ADR-0037, optie 2A), niet apart bijgehouden.
 
 /**
@@ -43,6 +45,7 @@ const EERSTE_DAG_WMO_2015 = kalenderdatum('2015-01-01');
 /** De versie van het sjabloon; ze gaat mee in de beschikking (R-030). */
 export const SJABLOONVERSIE = '2026-12';
 export const SJABLOONVERSIE_AFWIJZING = 'afwijzing 2026-12';
+export const SJABLOONVERSIE_NIET_BEHANDELEN = 'niet behandelen 2026-12';
 
 export const TOETSINSTELLINGEN = ['altijd', 'nooit'] as const;
 export type Toetsinstelling = (typeof TOETSINSTELLINGEN)[number];
@@ -78,7 +81,7 @@ export interface Omvang {
 /** Wat de consulent invult (R-028). Een concept mag onvolledig zijn. */
 export interface Conceptinhoud {
   readonly uitkomst: Uitkomst;
-  /** Niet null als de uitkomst `afwijzing` is; dan zijn de ingangsdatum, de einddatum, de omvang en de reden hieronder leeg (R-088). */
+  /** Niet null als de uitkomst `afwijzing` is. Alleen bij een toekenning zijn de ingangsdatum, de einddatum, de omvang en de reden hieronder gevuld (R-088). */
   readonly afwijzing: Afwijzing | null;
   /** Vrije tekst met persoonsgegevens: nooit loggen. */
   readonly motivering: string | null;
@@ -116,6 +119,7 @@ export type Conceptfout =
   | 'onbekende uitkomst'
   | 'toekenning met gegevens van een afwijzing'
   | 'afwijzing met gegevens van een toekenning'
+  | 'niet behandelen met andere gegevens'
   | Afwijzingsfout
   | 'motivering te lang'
   | 'ingangsdatum is geen datum'
@@ -177,23 +181,25 @@ export function toetsConceptinvoer(invoer: Conceptinvoer, feiten: Afwijzingsfeit
     if (invoer.afwijzing != null) return { geldig: false, fout: 'toekenning met gegevens van een afwijzing' };
     return toetsToekenning(invoer, motivering);
   }
+  const zonderHulp = {
+    motivering,
+    ingangsdatum: null,
+    einddatum: null,
+    omvang: { volume: null, eenheid: null, frequentie: null },
+    redenNietViaBerichtenverkeer: null,
+  };
+  if (uitkomst === 'niet behandelen') {
+    if (invoer.afwijzing != null || heeftDelenVanEenToekenning(invoer)) {
+      return { geldig: false, fout: 'niet behandelen met andere gegevens' };
+    }
+    return { geldig: true, inhoud: { uitkomst, afwijzing: null, ...zonderHulp } };
+  }
   if (heeftDelenVanEenToekenning(invoer)) {
     return { geldig: false, fout: 'afwijzing met gegevens van een toekenning' };
   }
   const toets = toetsAfwijzing(invoer.afwijzing ?? {}, feiten);
   if (!toets.geldig) return toets;
-  return {
-    geldig: true,
-    inhoud: {
-      uitkomst,
-      afwijzing: toets.afwijzing,
-      motivering,
-      ingangsdatum: null,
-      einddatum: null,
-      omvang: { volume: null, eenheid: null, frequentie: null },
-      redenNietViaBerichtenverkeer: null,
-    },
-  };
+  return { geldig: true, inhoud: { uitkomst, afwijzing: toets.afwijzing, ...zonderHulp } };
 }
 
 /** [A] De einddatum ligt niet vóór de ingangsdatum (R-028). */
@@ -247,6 +253,7 @@ export type VerplichtDeel = (typeof VERPLICHTE_DELEN)[number] | DeelVanEenAfwijz
 /** Wat ontbreekt om aan te bieden of vast te stellen (R-028, R-030, R-088); leeg als alles er is. */
 export function ontbrekendeDelen(inhoud: Conceptinhoud): VerplichtDeel[] {
   if (inhoud.afwijzing !== null) return ontbrekendBijAfwijzing(inhoud.motivering, inhoud.afwijzing);
+  if (inhoud.uitkomst === 'niet behandelen') return inhoud.motivering === null ? ['motivering'] : [];
   const { volume, eenheid, frequentie } = inhoud.omvang;
   return VERPLICHTE_DELEN.filter((deel) =>
     deel === 'omvang' ? volume === null || eenheid === null || frequentie === null : inhoud[deel] === null,
@@ -287,6 +294,10 @@ export interface Verloop {
   readonly opHuidigAanbod: boolean;
   /** Gaat de hulp pas in als de gemeente het product niet meer toekent (`isGestopt`)? */
   readonly productBeeindigd: boolean;
+  /** Is het besluit om de aanvraag niet te behandelen, terwijl dat niet meer kan (`nietBehandelenOp`; R-090)? */
+  readonly nietBehandelenVoorbij: boolean;
+  /** Kwam er na het aanbieden nog een gevraagd stuk binnen (`isAangevuldNa`; R-090)? */
+  readonly aangevuld: boolean;
 }
 
 /** Waar een aangeboden besluit op steunt, uit de instelling van de gemeente (R-029, R-030). */
@@ -310,16 +321,33 @@ export function isOpHuidigeInrichting(aangebodenOp: Besluitinrichting | null, nu
 }
 
 /** Waarom een aanbieding is vervallen. */
-export type Vervalreden = 'verslag veranderd' | 'product beëindigd' | 'aanbod veranderd' | 'inrichting veranderd';
+export type Vervalreden =
+  | 'verslag veranderd'
+  | 'niet behandelen kan niet meer'
+  | 'aanvulling ontvangen'
+  | 'product beëindigd'
+  | 'aanbod veranderd'
+  | 'inrichting veranderd';
 
-type Geldigheid = Pick<Verloop, 'opLaatsteVerslag' | 'opHuidigeInrichting' | 'opHuidigAanbod' | 'productBeeindigd'>;
+type Geldigheid = Pick<
+  Verloop,
+  | 'opLaatsteVerslag'
+  | 'opHuidigeInrichting'
+  | 'opHuidigAanbod'
+  | 'productBeeindigd'
+  | 'nietBehandelenVoorbij'
+  | 'aangevuld'
+>;
 
 /**
- * Waarom een aanbieding niet meer geldt, of null. Is er meer veranderd, dan gaat het verslag voor, want dat moet de consulent lezen. Een
+ * Waarom een aanbieding niet meer geldt, of null. Is er meer veranderd, dan gaat het verslag voor, want dat moet de consulent lezen. Daarna wat er na
+ * een vraag om aanvulling veranderde: dat kan een ander besluit vragen. Een
  * gestopt product gaat voor de rest: daar moet hij iets voor aanpassen. Een andere aanbieder gaat voor de inrichting, want die raakt de hulp zelf.
  */
 export function redenVervallen(aanbieding: Geldigheid): Vervalreden | null {
   if (!aanbieding.opLaatsteVerslag) return 'verslag veranderd';
+  if (aanbieding.nietBehandelenVoorbij) return 'niet behandelen kan niet meer';
+  if (aanbieding.aangevuld) return 'aanvulling ontvangen';
   if (aanbieding.productBeeindigd) return 'product beëindigd';
   if (!aanbieding.opHuidigAanbod) return 'aanbod veranderd';
   return aanbieding.opHuidigeInrichting ? null : 'inrichting veranderd';
@@ -348,7 +376,7 @@ export function zagLaatsteVerslag(gezien: number | null | undefined, laatsteVers
  * De stand van de conceptbeschikking (R-029), afgeleid. Bij de instelling `nooit` wacht een aangeboden versie meteen
  * op vaststellen. De toets gaat over de versie zoals ze is aangeboden: een nieuwe versie is weer `concept`. Komt er
  * na het aanbieden een nieuwe versie van het verslag, verandert de toets, de ondertekening, de aanbieder of het product van de gemeente, of stopt het product
- * vóór de ingangsdatum, dan vervalt de aanbieding met haar goedkeuring (R-028); wat de
+ * vóór de ingangsdatum, komt er een gevraagd stuk binnen of kan niet behandelen niet meer (R-090), dan vervalt de aanbieding met haar goedkeuring (R-028); wat de
  * toetser terugstuurde, blijft teruggestuurd. Wat vaststaat of is ingetrokken
  * (R-048), verandert niet meer.
  */
@@ -377,7 +405,7 @@ export interface VasteBlokken {
   readonly aanvraagdatum: Kalenderdatum;
   readonly voorziening: Voorziening;
   /** Null zolang er geen concept is: het systeem stelt geen uitkomst voor (R-088). */
-  readonly uitkomst: 'toekenning in natura' | 'afwijzing' | null;
+  readonly uitkomst: 'toekenning in natura' | 'afwijzing' | 'niet behandelen' | null;
   readonly wettelijkVoorschrift: string;
   readonly rechtsmiddelen: string;
   /** Null als de functie niet is ingesteld; dan weigert vaststellen (R-030, GC-146). */
@@ -385,6 +413,22 @@ export interface VasteBlokken {
   readonly mandaatbesluit: string | null;
   /** De verwijzing naar het verstrekte verslag; null als er geen is (R-028, open vraag). */
   readonly verslag: { readonly versie: number; readonly verstrektOp: string } | null;
+}
+
+function sjabloonversieBij(uitkomst: Uitkomst): string {
+  switch (uitkomst) {
+    case 'toekenning':
+      return SJABLOONVERSIE;
+    case 'afwijzing':
+      return SJABLOONVERSIE_AFWIJZING;
+    case 'niet behandelen':
+      return SJABLOONVERSIE_NIET_BEHANDELEN;
+  }
+}
+
+function voorschriftBij({ uitkomst, afwijzing }: Pick<Conceptinhoud, 'uitkomst' | 'afwijzing'>): string {
+  if (uitkomst === 'niet behandelen') return VOORSCHRIFT_NIET_BEHANDELEN;
+  return afwijzing === null ? 'Wmo 2015, art. 2.3.5' : voorschriftBijAfwijzing(afwijzing);
 }
 
 export function vasteBlokken(gegevens: {
@@ -401,12 +445,12 @@ export function vasteBlokken(gegevens: {
   const { besluit } = gegevens;
   const college = `het college van burgemeester en wethouders van ${gegevens.gemeente}`;
   return {
-    sjabloonversie: besluit?.uitkomst === 'afwijzing' ? SJABLOONVERSIE_AFWIJZING : SJABLOONVERSIE,
+    sjabloonversie: sjabloonversieBij(besluit?.uitkomst ?? 'toekenning'),
     aanvraagdatum: gegevens.aanvraagdatum,
     voorziening: { id: gegevens.voorziening.id, naam: gegevens.voorziening.naam },
     // Toekennen kan alleen in natura (besluit 7 en 10).
-    uitkomst: besluit === null ? null : besluit.uitkomst === 'afwijzing' ? 'afwijzing' : 'toekenning in natura',
-    wettelijkVoorschrift: besluit?.afwijzing ? voorschriftBijAfwijzing(besluit.afwijzing) : 'Wmo 2015, art. 2.3.5',
+    uitkomst: besluit === null ? null : besluit.uitkomst === 'toekenning' ? 'toekenning in natura' : besluit.uitkomst,
+    wettelijkVoorschrift: besluit === null ? 'Wmo 2015, art. 2.3.5' : voorschriftBij(besluit),
     rechtsmiddelen: `U kunt binnen zes weken na de dag waarop dit besluit is bekendgemaakt bezwaar maken bij ${college} (Awb, art. 6:7 en 3:45).`,
     namens: gegevens.functie === null ? null : `namens ${college}, ${gegevens.functie}`,
     mandaatbesluit: gegevens.mandaatbesluit,

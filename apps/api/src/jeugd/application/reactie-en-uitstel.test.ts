@@ -147,6 +147,17 @@ describe('R-094 eerst laten reageren', () => {
     expect(await biedAan()).toBe('geslaagd');
   });
 
+  it('na het besluit gaat er geen brief meer uit die belooft dat de ouder eerst nog kan reageren', async () => {
+    const o = await metAfwijzing();
+    await o.reactieEnUitstel.vraagReactie(JASMIJN, 'JA-2', VRAAG);
+    await o.reactieEnUitstel.openBrief(JASMIJN, 'JA-2');
+    o.klok.nu = '2027-02-18T10:00:00.000Z';
+    await o.reactieEnUitstel.legReactieVast(JASMIJN, 'JA-2', REACTIE);
+    await o.voorbereiden.biedAan(JASMIJN, 'JA-2', 1);
+    await o.besluiten.stelVast(JAMILA, 'JA-2', { versie: 1, beoordelingsversie: 1 });
+    expect(await weigering(o.reactieEnUitstel.openBrief(JASMIJN, 'JA-2'))).toBe('al vastgesteld');
+  });
+
   it('ging de brief niet op tijd open, dan is er een nieuwe vraag nodig', async () => {
     const o = await metAfwijzing();
     await o.reactieEnUitstel.vraagReactie(JASMIJN, 'JA-2', VRAAG);

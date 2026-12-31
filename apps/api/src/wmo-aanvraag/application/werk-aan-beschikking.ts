@@ -1,3 +1,4 @@
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
@@ -31,6 +32,7 @@ export async function werkAanBeschikking<T>(
   medewerker: Medewerker,
   melding: string,
   handeling: string,
+  vandaag: Kalenderdatum,
   werk: (
     opslag: Beschikkingopslag,
     dossier: Dossier,
@@ -47,7 +49,7 @@ export async function werkAanBeschikking<T>(
           if (!magBehandelen(medewerker, gegevens, VOORBEREIDEN)) return { weigering: new MeldingNietGevonden() };
           const aanvraag = await opslag.aanvraagBij(melding);
           if (aanvraag === undefined) return { weigering: new BeschikkingGeweigerd('geen aanvraag') };
-          const dossier = await leesDossier(opslag, aanvraag);
+          const dossier = await leesDossier(opslag, aanvraag, vandaag);
           if (dossier === undefined) {
             return { weigering: new BeschikkingGeweigerd('gemeente niet ingesteld'), aanvraag: aanvraag.id };
           }

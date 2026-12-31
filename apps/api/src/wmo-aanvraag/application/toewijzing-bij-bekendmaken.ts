@@ -21,7 +21,7 @@ import { BeschikkingGeweigerd, type Dossier, inhoudVan } from './dossier.js';
 // consulent "niet via het berichtenverkeer" zette (B-002 OP003), één toewijzingsbericht in de uitgaande wachtrij: de
 // XML, getoetst tegen de XSD, als momentopname. Daarvoor één auditregel `toewijzen` met het doel `levering door
 // aanbieder`. De naam, het geslacht en het adres van de cliënt komen op dat moment uit de BRP (K6).
-// Bij een afwijzing gebeurt er niets van dit alles: er is geen toewijzing, en dus ook geen proef van het bericht (R-088).
+// Bij een afwijzing (R-088) en bij niet behandelen (R-090) gebeurt er niets van dit alles: er is geen toewijzing, en dus ook geen proef van het bericht.
 // Vooraf de toets of dat kan:
 //   - de gemeente heeft een gemeentecode en een product met een aanbieder bij de voorziening (422 `gemeente niet
 //     ingesteld`);
@@ -63,7 +63,7 @@ export class ToewijzingBijBekendmaken {
     cliënt: string,
     tijdstip: string,
   ): Promise<{ readonly kan: TeToewijzen | null } | { readonly weigering: BeschikkingGeweigerd }> {
-    if (laatsteInhoud(dossier).uitkomst === 'afwijzing') return { kan: null };
+    if (laatsteInhoud(dossier).uitkomst !== 'toekenning') return { kan: null };
     // Na het vaststellen dat van de aanbieding: een wijziging van daarna raakt het besluit niet meer (GC-261).
     const product = dossier.aanbod;
     const { gemeentecode } = dossier.instelling;

@@ -8,10 +8,11 @@ import {
   BESCHIKKINGTEKST_VELDEN,
   type Beschikkingtekst,
   bepaalBezwaartermijn,
+  NIET_BEHANDELEN_TEKST_VELDEN,
 } from '../domain/beschikking.js';
 import type { Berichtenformaat } from './berichtenformaat.js';
 import type { Beschikkingtransacties } from './beschikkingopslag.js';
-import { BeschikkingGeweigerd, beslistermijnOmTeTonen, type Dossier, opTijd, StandVeranderd } from './dossier.js';
+import { BeschikkingGeweigerd, type Dossier, opTijd, StandVeranderd, termijnVan } from './dossier.js';
 import { ToewijzingBijBekendmaken } from './toewijzing-bij-bekendmaken.js';
 import { werkAanBeschikking } from './werk-aan-beschikking.js';
 
@@ -37,6 +38,8 @@ const KOP = ['aanvraag', 'zaaknummer', 'aan'] as const satisfies readonly (keyof
 export const BRIEF_VELDEN = [...KOP, ...BESCHIKKINGTEKST_VELDEN] as const;
 /** De brief met een afwijzing (R-088). */
 export const AFWIJZINGSBRIEF_VELDEN = [...KOP, ...AFWIJZINGSTEKST_VELDEN] as const;
+/** De brief bij niet behandelen (R-090). */
+export const NIET_BEHANDELEN_BRIEF_VELDEN = [...KOP, ...NIET_BEHANDELEN_TEKST_VELDEN] as const;
 
 export interface BeschikkingVerzonden {
   readonly aanvraag: string;
@@ -79,44 +82,59 @@ export class BeschikkingPerPost {
 
   /** De brief om af te drukken; zo vaak als nodig, tot de beschikking is verstuurd. */
   openBrief(medewerker: Medewerker, melding: string): Promise<Beschikkingbrief> {
-    return werkAanBeschikking(this.transacties, medewerker, melding, OPENEN, async (opslag, dossier) => {
-      const weigering = nietTeVersturen(dossier);
-      if (weigering !== undefined) return { weigering };
-      const { id } = dossier.aanvraag;
-      const tekst = await opslag.vastgesteldeTekst(id);
-      const cliënt = await opslag.cliëntVan(melding);
-      if (tekst === undefined || cliënt === undefined) throw new Error('Een vastgestelde beschikking zonder cliënt');
-      const { zaaknummer } = dossier;
-      return { klaar: { ...tekst, aanvraag: id, zaaknummer, aan: naamVan(await opslag.wieIs(cliënt)) } };
-    });
+    return werkAanBeschikking(
+      this.transacties,
+      medewerker,
+      melding,
+      OPENEN,
+      dagInNederland(this.nu()),
+      async (opslag, dossier) => {
+        const weigering = nietTeVersturen(dossier);
+        if (weigering !== undefined) return { weigering };
+        const { id } = dossier.aanvraag;
+        const tekst = await opslag.vastgesteldeTekst(id);
+        const cliënt = await opslag.cliëntVan(melding);
+        if (tekst === undefined || cliënt === undefined) throw new Error('Een vastgestelde beschikking zonder cliënt');
+        const { zaaknummer } = dossier;
+        return { klaar: { ...tekst, aanvraag: id, zaaknummer, aan: naamVan(await opslag.wieIs(cliënt)) } };
+      },
+    );
   }
 
   /** Eén keer: de dag waarop de brief op de post ging. Die dag is de dag van bekendmaken. */
   legVerzendingVast(medewerker: Medewerker, melding: string, dag: string): Promise<BeschikkingVerzonden> {
     const tijdstip = this.nu();
-    return werkAanBeschikking(this.transacties, medewerker, melding, VERZENDEN, async (opslag, dossier) => {
-      const weigering = nietTeVersturen(dossier);
-      const cliënt = await opslag.cliëntVan(melding);
-      if (weigering !== undefined) return { weigering };
-      if (dossier.vaststelling === undefined || cliënt === undefined) {
-        throw new Error('Een vastgestelde beschikking zonder cliënt');
-      }
-      const { dagtekening } = dossier.vaststelling;
-      const verzenddag = toetsVerzenddag(dag, { dagtekening, vandaag: dagInNederland(tijdstip) });
-      if (!verzenddag.geldig) return { weigering: new BeschikkingGeweigerd(verzenddag.fout) };
-      const toewijzing = await this.#toewijzing.toets(opslag, medewerker.gemeente, dossier, cliënt, tijdstip);
-      if ('weigering' in toewijzing) return toewijzing;
+    return werkAanBeschikking(
+      this.transacties,
+      medewerker,
+      melding,
+      VERZENDEN,
+      dagInNederland(tijdstip),
+      async (opslag, dossier) => {
+        const weigering = nietTeVersturen(dossier);
+        const cliënt = await opslag.cliëntVan(melding);
+        if (weigering !== undefined) return { weigering };
+        if (dossier.vaststelling === undefined || cliënt === undefined) {
+          throw new Error('Een vastgestelde beschikking zonder cliënt');
+        }
+        const { dagtekening } = dossier.vaststelling;
+        const verzenddag = toetsVerzenddag(dag, { dagtekening, vandaag: dagInNederland(tijdstip) });
+        if (!verzenddag.geldig) return { weigering: new BeschikkingGeweigerd(verzenddag.fout) };
+        const toewijzing = await this.#toewijzing.toets(opslag, medewerker.gemeente, dossier, cliënt, tijdstip);
+        if ('weigering' in toewijzing) return toewijzing;
 
-      const { id: aanvraag, aanvraagdatum } = dossier.aanvraag;
-      const verzondenOp = verzenddag.dag;
-      // Buiten de feestdagentabel een fout, geen gok, en er verandert niets (ADR-0015).
-      const bezwaarTot = bepaalBezwaartermijn(verzondenOp).laatsteDag;
-      await opslag.voegVerzendingToe(melding, aanvraag, { verzondenOp, door: medewerker.id, op: tijdstip });
-      await opslag.rondAf(melding);
-      await this.#toewijzing.wijsToe(opslag, dossier, toewijzing.kan, tijdstip);
-      const uitersteDatum = beslistermijnOmTeTonen(aanvraagdatum, dossier.uitstel).einddatum;
-      const binnenBeslistermijn = opTijd(verzondenOp, uitersteDatum);
-      return { klaar: { aanvraag, melding, verzondenOp, bezwaarTot, uitersteDatum, binnenBeslistermijn } };
-    });
+        const { id: aanvraag } = dossier.aanvraag;
+        const verzondenOp = verzenddag.dag;
+        // Buiten de feestdagentabel een fout, geen gok, en er verandert niets (ADR-0015).
+        const bezwaarTot = bepaalBezwaartermijn(verzondenOp).laatsteDag;
+        await opslag.voegVerzendingToe(melding, aanvraag, { verzondenOp, door: medewerker.id, op: tijdstip });
+        await opslag.rondAf(melding);
+        await this.#toewijzing.wijsToe(opslag, dossier, toewijzing.kan, tijdstip);
+        const termijn = termijnVan(dossier);
+        const uitersteDatum = termijn.einddatum;
+        const binnenBeslistermijn = opTijd(verzondenOp, termijn);
+        return { klaar: { aanvraag, melding, verzondenOp, bezwaarTot, uitersteDatum, binnenBeslistermijn } };
+      },
+    );
   }
 }

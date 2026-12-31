@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { celtekst } from './test/celtekst';
@@ -174,6 +174,19 @@ describe('de inrichting van de gemeente', () => {
     expect(await rijen('Verdeelregels')).toEqual([
       ['Team West', 'De teamleider wijst elke melding toe', 'Geen', 'Wijzigen'],
     ]);
+  });
+
+  it('het artikel uit de verordening jeugdhulp: met wat het doet, en wat er niet kan zolang het er niet staat (R-093 van jeugd)', async () => {
+    const ARTIKEL = 'Artikel in de verordening over eigen mogelijkheden';
+    open();
+    expect(await gegeven('Jeugdhulp afwijzen', ARTIKEL)).toBe(
+      'Verordening jeugdhulp Vlietdorp 2027 (synthetisch), art. 5',
+    );
+    cleanup();
+    bff.routes[PAD] = ok(deelsIngericht);
+    open();
+    expect(await gegeven('Jeugdhulp afwijzen', ARTIKEL)).toBe('Nog niet ingesteld');
+    expect((await kaart('Jeugdhulp afwijzen')).textContent).toContain('kan een consulent jeugdhulp niet afwijzen');
   });
 
   it('een gemeente zonder instellingen', async () => {

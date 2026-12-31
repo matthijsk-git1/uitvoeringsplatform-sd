@@ -432,9 +432,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, De melding is even bezet (503): niet geregistreerd](werkplek/besluit-voorbereiden--registreren-bezet.png)
 
-#### Een aanvraag via het portaal, nog geen concept: de vaste delen en een leeg formulier
+#### Een aanvraag via het portaal, nog geen concept: de vaste delen, en eerst de keuze (R-088)
 
-![Besluit voorbereiden, Een aanvraag via het portaal, nog geen concept: de vaste delen en een leeg formulier](werkplek/besluit-voorbereiden--zonder-concept.png)
+![Besluit voorbereiden, Een aanvraag via het portaal, nog geen concept: de vaste delen, en eerst de keuze (R-088)](werkplek/besluit-voorbereiden--zonder-concept.png)
 
 #### Een opgeslagen concept waarin nog iets ontbreekt
 
@@ -547,6 +547,38 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)
 
 ![Besluit voorbereiden, Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)](werkplek/besluit-voorbereiden--bekendgemaakt-niet-via-berichtenverkeer.png)
+
+#### Opslaan zonder te kiezen of de gemeente toekent of afwijst: een fout bij de vraag (R-088)
+
+![Besluit voorbereiden, Opslaan zonder te kiezen of de gemeente toekent of afwijst: een fout bij de vraag (R-088)](werkplek/besluit-voorbereiden--zonder-keuze.png)
+
+#### Een afwijzing: de gronden met hun artikel, wat er is gevraagd en wanneer (R-088)
+
+![Besluit voorbereiden, Een afwijzing: de gronden met hun artikel, wat er is gevraagd en wanneer (R-088)](werkplek/besluit-voorbereiden--afwijzen.png)
+
+#### De afwijzing steunt op gegevens die afwijken: de inwoner mag eerst reageren (R-089)
+
+![Besluit voorbereiden, De afwijzing steunt op gegevens die afwijken: de inwoner mag eerst reageren (R-089)](werkplek/besluit-voorbereiden--eerst-laten-reageren.png)
+
+#### De inwoner kan nog reageren: de vraag, en het formulier om de reactie vast te leggen (R-089)
+
+![Besluit voorbereiden, De inwoner kan nog reageren: de vraag, en het formulier om de reactie vast te leggen (R-089)](werkplek/besluit-voorbereiden--reactie-afwachten.png)
+
+#### Zonder instemming met het portaal: de vraag om een reactie om af te drukken (R-089)
+
+![Besluit voorbereiden, Zonder instemming met het portaal: de vraag om een reactie om af te drukken (R-089)](werkplek/besluit-voorbereiden--reactie-brief.png)
+
+#### De inwoner stemde in met uitstel: de dagen, en de vraag met het gevolg (R-089)
+
+![Besluit voorbereiden, De inwoner stemde in met uitstel: de dagen, en de vraag met het gevolg (R-089)](werkplek/besluit-voorbereiden--uitstel-bevestigen.png)
+
+#### Een bekendgemaakte afwijzing: de gronden, de reactie van de inwoner en het uitstel om te lezen
+
+![Besluit voorbereiden, Een bekendgemaakte afwijzing: de gronden, de reactie van de inwoner en het uitstel om te lezen](werkplek/besluit-voorbereiden--afwijzing-bekendgemaakt.png)
+
+#### De brief met een afwijzing om af te drukken (R-088)
+
+![Besluit voorbereiden, De brief met een afwijzing om af te drukken (R-088)](werkplek/besluit-voorbereiden--afwijzing-brief.png)
 
 #### De inwoner trekt de aanvraag in: de dag, de manier en de vraag met het gevolg (R-048)
 
@@ -801,6 +833,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Eén zaak die op vaststellen wacht, voor de besluitvormer
 
 ![Besluiten, Eén zaak die op vaststellen wacht, voor de besluitvormer](werkplek/besluiten--vaststellen.png)
+
+#### Een afwijzing die op vaststellen wacht: de gronden, en wat de inwoner antwoordde (R-088, R-089)
+
+![Besluiten, Een afwijzing die op vaststellen wacht: de gronden, en wat de inwoner antwoordde (R-088, R-089)](werkplek/besluiten--afwijzing.png)
 
 #### De vraag of je het zeker weet: vaststellen en bekendmaken kan niet terug
 
@@ -3227,6 +3263,26 @@ Telefoon:
 Laptop:
 
 ![Bericht, De beschikking: het besluit, de motivering, bezwaar en namens wie (R-030) (laptop)](portaal/bericht--beschikking--laptop.png)
+
+#### De beschikking bij een afwijzing: de gronden met hun artikel en wat de gemeente vroeg (R-088)
+
+Telefoon:
+
+![Bericht, De beschikking bij een afwijzing: de gronden met hun artikel en wat de gemeente vroeg (R-088) (telefoon)](portaal/bericht--afwijzing--telefoon.png)
+
+Laptop:
+
+![Bericht, De beschikking bij een afwijzing: de gronden met hun artikel en wat de gemeente vroeg (R-088) (laptop)](portaal/bericht--afwijzing--laptop.png)
+
+#### De inwoner kan reageren voordat de gemeente afwijst (R-089)
+
+Telefoon:
+
+![Bericht, De inwoner kan reageren voordat de gemeente afwijst (R-089) (telefoon)](portaal/bericht--reactie-gevraagd--telefoon.png)
+
+Laptop:
+
+![Bericht, De inwoner kan reageren voordat de gemeente afwijst (R-089) (laptop)](portaal/bericht--reactie-gevraagd--laptop.png)
 
 #### De bevestiging dat de aanvraag is ingetrokken (R-048)
 

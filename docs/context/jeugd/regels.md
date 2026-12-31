@@ -756,7 +756,8 @@ Wat voor de Wmo en Jeugd gelijk is, staat bij R-088 tot en met R-092 van wmo-aan
   - R-089 en R-090 van wmo-aanvraag gelden ook hier, met de ouder die aanvroeg in plaats van de cliënt, en met de beslistermijn van acht weken (R-038).
   - Elke brief en elk bericht toetst de bevoegdheid opnieuw (R-039). Is de ouder niet bevoegd, dan gaat er niets uit en ontstaat de taak `bevoegdheid
     veranderd`. Een vraag die niet weg kon, laat geen termijn lopen en niets stilstaan.
-  - Wat de ouder al gaf, is zijn hulpvraag. Wijkt de afwijzing af van wat een ander gaf, zoals de school, dan is het antwoord op de vraag van R-089 `ja`.
+  - Wat de ouder al gaf, staat in zijn hulpvraag. Steunt de afwijzing op gegevens van een ander, zoals de school, en wijken die af van wat de ouder gaf,
+    dan is het antwoord op de vraag van R-089 `ja`.
   - Bij Jeugd is er geen onderzoek vóór de aanvraag. Een vraag om aanvulling komt hier dus vaker voor dan bij de Wmo.
 - Concept-cases: V-J30.
 

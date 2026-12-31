@@ -1,5 +1,6 @@
 import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
 import { type Selectable, sql, type Transaction } from 'kysely';
+import { AFWIJZINGSGRONDEN, type Afwijzingskeuze } from '../../../afwijzen/domain/gronden.js';
 import { auditrij } from '../../../audit/audittrail.js';
 import type { JeugdbesluitconceptTabel, Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
@@ -29,6 +30,7 @@ import { AF_TE_SLUITEN_TAKEN, GETOETSTE_GEMEENTEHANDELINGEN } from '../../domain
 import { WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from '../../domain/woonplaats.js';
 import { aanbiedertoewijzingsopslagIn } from './aanbiedertoewijzing-opslag.js';
 import { jeugddossieropslagIn } from './jeugddossier-opslag.js';
+import { reactieopslagIn } from './reactie-en-uitstel-opslag.js';
 import { leesProductenPerAanbieder } from './producten-lezen.js';
 import {
   aanvraagUit,
@@ -98,9 +100,22 @@ function bekendgemaakt(rij: {
   return maakBekend(rij.inhoud as VastgesteldJeugdbesluit, kalenderdatum(rij.verzonden_op));
 }
 
+/** De check van migratie 0131 houdt de kolommen bij de uitkomst. */
+const afwijzingUit = (rij: Selectable<JeugdbesluitconceptTabel>): Afwijzingskeuze | null =>
+  rij.uitkomst !== 'afwijzing'
+    ? null
+    : {
+        gronden: (rij.afwijzingsgronden ?? []).map((grond) => uitLijst(AFWIJZINGSGRONDEN, grond)),
+        gevraagd: rij.gevraagd,
+        gevraagdOp: (rij.gevraagd_op ?? []).map(kalenderdatum),
+        steuntOpAfwijkendeGegevens: rij.steunt_op_afwijkende_gegevens,
+      };
+
 const conceptUit = (rij: Selectable<JeugdbesluitconceptTabel>): Besluitconcept => ({
   versie: rij.versie,
   inhoud: {
+    uitkomst: rij.uitkomst === 'afwijzing' ? 'afwijzing' : 'toekenning',
+    afwijzing: afwijzingUit(rij),
     aanbieder: rij.aanbieder,
     motivering: rij.motivering,
     ingangsdatum: rij.ingangsdatum === null ? null : kalenderdatum(rij.ingangsdatum),
@@ -131,6 +146,10 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
   return {
     ...aanbiedertoewijzingsopslagIn(trx),
     ...jeugddossieropslagIn(trx, gemeente),
+    ...reactieopslagIn(trx),
+    artikelVerordening: async () =>
+      (await trx.selectFrom('gemeente_instelling').select('jeugd_verordening_artikel').executeTakeFirst())
+        ?.jeugd_verordening_artikel ?? null,
     // Dezelfde sleutel als het beheer (`beheer-opslag.ts`, BE-T3).
     vergrendelTeam: (team) => vergrendel(`verdelen:${team}`),
     vergrendelAanvraag: (aanvraag) => vergrendelJeugdaanvraag(trx, aanvraag),
@@ -498,6 +517,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
       const concepten = await trx
         .selectFrom('jeugdbesluitconcept')
         .selectAll()
+        .select(sql<string[] | null>`gevraagd_op::text[]`.as('gevraagd_op'))
         .where('aanvraag', '=', aanvraag)
         .orderBy('versie')
         .execute();
@@ -556,6 +576,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
           beoordeling: a.beoordeling,
           ondertekening: a.ondertekening_vastgelegd ? { functie: a.functie, mandaatbesluit: a.mandaatbesluit } : null,
           aanbod: aanbodUit(a.aanbieder, a.categorie, a.code),
+          artikelVerordening: a.artikel_verordening,
           ingangsdatum: datumOfNull(a.ingangsdatum),
           huidigAanbod: aanbodVan(productVan(a)),
           laatsteDag: vroegsteLaatsteDag(productVan(a)?.laatsteDag ?? null, datumOfNull(a.aanbieder_stopt)),
@@ -611,20 +632,26 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
           omvang_frequentie: inhoud.omvang.frequentie,
           reden_niet_via_berichtenverkeer: inhoud.redenNietViaBerichtenverkeer,
           telefoon_ouder: inhoud.telefoonOuder,
+          uitkomst: inhoud.uitkomst,
+          afwijzingsgronden: inhoud.afwijzing && [...inhoud.afwijzing.gronden],
+          gevraagd: inhoud.afwijzing?.gevraagd ?? null,
+          gevraagd_op: inhoud.afwijzing && [...inhoud.afwijzing.gevraagdOp],
+          steunt_op_afwijkende_gegevens: inhoud.afwijzing?.steuntOpAfwijkendeGegevens ?? null,
           actor,
           tijdstip,
         })
         .execute();
     },
-    voegAanbiedingToe: async ({ ondertekening, aanbod, ...aanbieding }) => {
+    voegAanbiedingToe: async ({ ondertekening, aanbod, artikelVerordening, ...aanbieding }) => {
       await trx
         .insertInto('jeugdaanbieding')
         .values({
           ...aanbieding,
           ...ondertekening,
           ondertekening_vastgelegd: true,
-          categorie: aanbod.categorie,
-          code: aanbod.code,
+          categorie: aanbod?.categorie ?? null,
+          code: aanbod?.code ?? null,
+          artikel_verordening: artikelVerordening,
         })
         .execute();
     },

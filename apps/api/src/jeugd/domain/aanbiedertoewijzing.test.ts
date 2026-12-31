@@ -165,7 +165,7 @@ describe('de keuzes van de consulent over het bericht', () => {
 
   it('"niet via het berichtenverkeer" vraagt een reden; zonder die keuze telt een reden niet', () => {
     const toets = (anders: object) => {
-      const uitkomst = toetsBesluitinvoer({ omvang: {}, ...anders } as never, []);
+      const uitkomst = toetsBesluitinvoer({ omvang: {}, ...anders } as never, { aanbieders: [] } as never);
       return uitkomst.geldig ? uitkomst.inhoud.redenNietViaBerichtenverkeer : uitkomst.fout;
     };
     expect(toets({ nietViaBerichtenverkeer: true, redenNietViaBerichtenverkeer: ' ' })).toBe('reden ontbreekt');

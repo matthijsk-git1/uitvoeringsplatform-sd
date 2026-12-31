@@ -33,6 +33,7 @@ import { JeugdstappenBekijken } from './application/jeugdstappen-bekijken.js';
 import { JeugdwerkVerdelen } from './application/jeugdwerk-verdelen.js';
 import { JeugdzakenBehandelen } from './application/jeugdzaken-behandelen.js';
 import { KinderenToetsen } from './application/kinderen-toetsen.js';
+import { ReactieEnUitstel } from './application/reactie-en-uitstel.js';
 import { KinderenTonen } from './application/kinderen-tonen.js';
 import { ToewijzingOpnieuwVersturen, ToewijzingZelfAfronden } from './application/toewijzing-volgen.js';
 import { Toewijzingsberichten } from './application/toewijzingsberichten.js';
@@ -132,6 +133,12 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
       provide: JeugdaanvraagIntrekken,
       useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen) =>
         new JeugdaanvraagIntrekken(opslag, toets, () => nuAlsTijdstip(), randomUUID),
+      inject: [JeugdwerkOpslag, KinderenToetsen],
+    },
+    {
+      provide: ReactieEnUitstel,
+      useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen) =>
+        new ReactieEnUitstel(opslag, toets, () => nuAlsTijdstip(), randomUUID),
       inject: [JeugdwerkOpslag, KinderenToetsen],
     },
     {

@@ -202,7 +202,7 @@ export class JeugdwerkVerdelen {
         aanvragen: aanvragen
           .filter((a) => a.team === team.id)
           .map((a) => {
-            const beslissing = beslissingVoor(a.datumVanOntvangst);
+            const beslissing = beslissingVoor(a);
             const loopt = !bekendgemaakt.has(a.id) && a.geslotenOp === null;
             return {
               id: a.id,

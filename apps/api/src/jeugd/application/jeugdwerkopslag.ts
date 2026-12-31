@@ -1,3 +1,5 @@
+import type { Reactie, Reactieverzoek } from '../../afwijzen/domain/reactieverzoek.js';
+import type { Uitstel } from '../../afwijzen/domain/uitstel.js';
 import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { Aanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import type { Rol } from '../../autorisatie/domain/rol-doel.js';
@@ -9,6 +11,7 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { OpenKennisgeving } from '../../kennisgeving/domain/kennisgeving.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Afronding } from '../domain/afronding.js';
+import type { Verordeningsartikel } from '../domain/afwijzing.js';
 import type { UitkomstOverDeAndereOuder } from '../domain/andere-ouder.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type {
@@ -174,8 +177,10 @@ export interface Aanbieding {
   readonly beoordeling: number;
   /** Wie er toen ondertekende; null alleen bij een aanbieding van vóór migratie 0066. */
   readonly ondertekening: Ondertekening | null;
-  /** De aanbieder uit het concept met het product van toen; null alleen bij een aanbieding van vóór migratie 0118. */
+  /** De aanbieder uit het concept met het product van toen; null bij een afwijzing, en bij een aanbieding van vóór migratie 0118. */
   readonly aanbod: Aanbod | null;
+  /** Het artikel uit de verordening waarop een afwijzing toen steunde (R-093); null als het besluit er niet op steunt. */
+  readonly artikelVerordening: Verordeningsartikel;
   /** ISO-tijdstip. */
   readonly tijdstip: string;
 }
@@ -218,6 +223,20 @@ export interface NieuweVerzending {
   readonly actor: string;
   /** ISO-tijdstip van het vastleggen. */
   readonly tijdstip: string;
+}
+
+/** Een vraag aan de ouder om te reageren (R-094). */
+export interface NieuwReactieverzoek extends Reactieverzoek {
+  readonly aanvraag: string;
+  readonly volgnummer: number;
+  readonly kanaal: Bekendmakingskanaal;
+  readonly actor: string;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+export interface VastgelegdReactieverzoek extends Omit<NieuwReactieverzoek, 'aanvraag' | 'actor'> {
+  readonly reactie: Reactie | null;
 }
 
 /** De consulent legde vast dat de ouder de aanvraag introk (R-049). */
@@ -359,6 +378,30 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   aanbiedersVoor(voorziening: string): Promise<readonly AanbiederMetProduct[]>;
   /** Namens wie de gemeente over jeugdhulp besluit, los van de Wmo (B-007 art. 10:3 en 10:10; AUD-030); null wat niet is ingesteld. */
   ondertekening(): Promise<Ondertekening>;
+  /** Het artikel uit de verordening van de gemeente over eigen mogelijkheden (R-093), of null. */
+  artikelVerordening(): Promise<Verordeningsartikel>;
+  /** De vragen om een reactie, de oudste eerst (R-094). */
+  reactieverzoeken(aanvraag: string): Promise<readonly VastgelegdReactieverzoek[]>;
+  voegReactieverzoekToe(verzoek: NieuwReactieverzoek): Promise<void>;
+  /** Hoogstens één per vraag. */
+  voegReactieToe(
+    reactie: Reactie & {
+      readonly aanvraag: string;
+      readonly volgnummer: number;
+      readonly actor: string;
+      readonly tijdstip: string;
+    },
+  ): Promise<void>;
+  /** Al het uitstel bij deze aanvraag, het oudste eerst (R-094). */
+  uitstel(aanvraag: string): Promise<readonly Uitstel[]>;
+  voegUitstelToe(
+    uitstel: Uitstel & {
+      readonly aanvraag: string;
+      readonly volgnummer: number;
+      readonly actor: string;
+      readonly tijdstip: string;
+    },
+  ): Promise<void>;
   /** Wat de gemeente over haar signaalgrenzen vastlegde (R-077 van wmo-melding), voor de termijnstatus. */
   signaalgrenzen(): Promise<Signaalgrensrij[]>;
   besluitstukken(aanvraag: string): Promise<Besluitstukken>;
@@ -367,11 +410,10 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
   /** De aanvragen die ooit zijn aangeboden en nog geen besluit hebben. */
   aanvragenMetAanbieding(): Promise<readonly JeugdaanvraagMetToewijzing[]>;
   voegBesluitconceptToe(concept: Besluitconcept & { readonly aanvraag: string; readonly actor: string }): Promise<void>;
-  /** Een nieuwe aanbieding legt altijd vast wie er dan ondertekent en welk product de aanbieder levert. */
+  /** Een nieuwe aanbieding legt altijd vast wie er dan ondertekent en welk product de aanbieder levert, of waarop een afwijzing steunt. */
   voegAanbiedingToe(
     aanbieding: Aanbieding & {
       readonly ondertekening: Ondertekening;
-      readonly aanbod: Aanbod;
       readonly aanvraag: string;
       readonly actor: string;
     },

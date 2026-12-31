@@ -3,28 +3,19 @@ import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { naamVan } from '../../personen/domain/naam.js';
 import { type Bekendmakingskanaal, kanaalVoor, redenVoorBevoegdheid } from '../domain/besluit.js';
-import type { Gezagsuitkomst } from '../domain/bevoegdheid.js';
 import {
   bevestigJeugdintrekking,
   JEUGDINTREKKINGSBEVESTIGING_VELDEN,
   type Jeugdintrekkingsbevestiging,
   redenNietIntrekken,
 } from '../domain/intrekking.js';
-import type { GetoetsteGemeentehandeling } from '../domain/taken.js';
 import { leesBesluit, redenNietMeerTeWijzigen } from './besluitstukken.js';
-import {
-  BEOORDELEN,
-  type EigenAanvraag,
-  JeugdinvoerGeweigerd,
-  JeugdstandPastNiet,
-  teBehandelen,
-  werkAanEigenAanvraag,
-  type Werkuitkomst,
-} from './eigen-aanvraag.js';
-import { auditregelVanMedewerker, type Jeugdmedewerker } from './jeugdmedewerker.js';
-import type { Jeugdwerkopslag, Jeugdwerktransacties, VastgelegdeIntrekking } from './jeugdwerkopslag.js';
+import { JeugdinvoerGeweigerd, JeugdstandPastNiet, werkAanEigenAanvraag } from './eigen-aanvraag.js';
+import { gezagOnderSlot, type Toets, vraagGezag } from './gezag-vragen.js';
+import type { Jeugdmedewerker } from './jeugdmedewerker.js';
+import type { Jeugdwerktransacties, VastgelegdeIntrekking } from './jeugdwerkopslag.js';
 import { zaakdeelVan } from './jeugdzaken-behandelen.js';
-import type { GetoetsteAanvrager, KinderenToetsen } from './kinderen-toetsen.js';
+import type { KinderenToetsen } from './kinderen-toetsen.js';
 
 // R-049 Een aanvraag jeugdhulp intrekken (docs/context/jeugd/regels.md; ADR-0045, aanvulling Jeugd). De ouder die aanvroeg, laat weten
 // dat hij niet verder wil; de jeugdconsulent met de zaak legt de dag en de manier vast, tot het besluit is vastgesteld [P]. Alleen als
@@ -66,9 +57,6 @@ export const JEUGDINTREKKINGSBRIEF_VELDEN = [
   ...JEUGDINTREKKINGSBEVESTIGING_VELDEN,
 ] as const satisfies readonly (keyof Jeugdintrekkingsbrief)[];
 
-/** Wat er zonder het gezag al over te zeggen is: eerst zonder de bron, en onder de lock nog een keer. */
-type Toets<T> = (opslag: Jeugdwerkopslag, aanvraag: EigenAanvraag) => Promise<Werkuitkomst<T>>;
-
 export class JeugdaanvraagIntrekken {
   constructor(
     private readonly transacties: Jeugdwerktransacties,
@@ -94,7 +82,14 @@ export class JeugdaanvraagIntrekken {
       const toets = toetsIntrekking(invoer, { aanvraagdatum: aanvraag.datumVanOntvangst, vandaag });
       return toets.geldig ? { klaar: toets.intrekking } : { weigering: new JeugdinvoerGeweigerd(toets.fout) };
     };
-    const aanvrager = await this.#vraagGezag(consulent, id, INTREKKEN, tijdstip, kan);
+    const aanvrager = await vraagGezag(
+      this.transacties,
+      this.toets,
+      consulent,
+      id,
+      { handeling: INTREKKEN, inDeAudit: INTREKKEN_IN_DE_AUDIT, tijdstip },
+      kan,
+    );
 
     return werkAanEigenAanvraag(this.transacties, consulent, id, INTREKKEN_IN_DE_AUDIT, async (opslag, aanvraag) => {
       const mag = await kan(opslag, aanvraag);
@@ -132,7 +127,14 @@ export class JeugdaanvraagIntrekken {
       if (intrekking.kanaal === 'portaal') return { weigering: new JeugdstandPastNiet('staat in het portaal') };
       return { klaar: intrekking };
     };
-    const aanvrager = await this.#vraagGezag(consulent, id, OPENEN, this.nu(), kan);
+    const aanvrager = await vraagGezag(
+      this.transacties,
+      this.toets,
+      consulent,
+      id,
+      { handeling: OPENEN, tijdstip: this.nu() },
+      kan,
+    );
 
     return werkAanEigenAanvraag(this.transacties, consulent, id, OPENEN, async (opslag, aanvraag) => {
       const mag = await kan(opslag, aanvraag);
@@ -150,42 +152,6 @@ export class JeugdaanvraagIntrekken {
       };
     });
   }
-
-  /** Eerst zonder de bron: wat al niet kan, vraagt geen gezag op. */
-  async #vraagGezag(
-    consulent: Jeugdmedewerker,
-    id: string,
-    handeling: GetoetsteGemeentehandeling,
-    tijdstip: string,
-    kan: Toets<unknown>,
-  ): Promise<GetoetsteAanvrager> {
-    const { gemeente } = consulent;
-    const inDeAudit = handeling === INTREKKEN ? INTREKKEN_IN_DE_AUDIT : handeling;
-    const weigering = await this.transacties.binnen(gemeente, async (opslag) => {
-      const mag = await teBehandelen(opslag, consulent, id, inDeAudit);
-      const uitkomst = 'weigering' in mag ? mag : await kan(opslag, mag.aanvraag);
-      if ('klaar' in uitkomst) return undefined;
-      await opslag.schrijfAudit(auditregelVanMedewerker(consulent, `${inDeAudit} geweigerd`, id, BEOORDELEN));
-      return uitkomst.weigering;
-    });
-    if (weigering !== undefined) throw weigering;
-    const aanvrager = await this.toets.vanDeAanvrager(gemeente, id, handeling, tijdstip);
-    if (aanvrager === undefined) throw new Error('Een toegewezen aanvraag jeugdhulp is verdwenen');
-    return aanvrager;
-  }
-}
-
-/** Legt de toets vast. Een blokkade die er net bij kwam, gaat voor wat de bron zei (V-J6). */
-async function gezagOnderSlot(
-  opslag: Jeugdwerkopslag,
-  { aanvrager: ouder, jeugdige }: EigenAanvraag,
-  getoetst: GetoetsteAanvrager,
-): Promise<Gezagsuitkomst> {
-  await opslag.vergrendelBlokkade({ ouder, jeugdige });
-  const geblokkeerd = (await opslag.laatsteBlokkade({ ouder, jeugdige }))?.blokkade;
-  const uitkomst = geblokkeerd ? 'niet bevoegd' : getoetst.bevoegdheid.uitkomst;
-  await getoetst.legVast(opslag, uitkomst);
-  return uitkomst;
 }
 
 const overAanvraag = (zaak: Awaited<ReturnType<typeof zaakdeelVan>>) => ({

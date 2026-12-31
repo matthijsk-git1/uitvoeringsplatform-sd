@@ -45,6 +45,8 @@ export const GETOETSTE_GEMEENTEHANDELINGEN = [
   'brief openen',
   'intrekken',
   'intrekkingsbrief openen',
+  'reactie vragen',
+  'reactiebrief openen',
 ] as const;
 export type GetoetsteGemeentehandeling = (typeof GETOETSTE_GEMEENTEHANDELINGEN)[number];
 

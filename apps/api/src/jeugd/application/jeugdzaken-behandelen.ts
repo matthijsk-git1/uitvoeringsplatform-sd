@@ -149,10 +149,12 @@ export async function voortgangVan(
   const geboren = kind?.geboortedatum ? kalenderdatum(kind.geboortedatum) : null;
   const leeftijd = geboren && leeftijdOp(geboren, vandaag);
   const gezag = (await opslag.laatsteAntwoordOverGezag(paar)) ?? null;
-  const andereOuder = gezag !== null && andereOuderNodig(gezag.antwoord);
+  const besluit = await leesBesluit(opslag, aanvraag.id);
+  // Bij een afwijzing komt er geen hulp waar de andere ouder bezwaar tegen kan hebben (R-093).
+  const afwijzing = besluit.stukken.laatste?.inhoud.afwijzing ?? null;
+  const andereOuder = afwijzing === null && gezag !== null && andereOuderNodig(gezag.antwoord);
   const uitkomsten = [...(await opslag.uitkomstenAndereOuder(aanvraag.id))].sort((a, b) => b.nummer - a.nummer);
   const laatsteUitkomst = uitkomsten[0]?.uitkomst;
-  const besluit = await leesBesluit(opslag, aanvraag.id);
   const afgesloten = await opslag.taakafsluitingen(aanvraag.id);
   const vastgelegd = await opslag.aanbiedertoewijzing(aanvraag.id);
   const naarAanbieder = toewijzingVoorDeConsulent(vastgelegd, afgesloten);
@@ -181,6 +183,7 @@ export async function voortgangVan(
     uitkomsten,
     laatsteUitkomst,
     besluit,
+    afwijzing,
     naarAanbieder: naarAanbieder.toewijzing,
     vastgelegd,
     toetsen,
@@ -228,7 +231,7 @@ export async function zaakdeelVan(
     zaaknummer: aanvraag.zaaknummer,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
     voorziening: JEUGDVOORZIENINGEN.find((v) => v.id === aanvraag.voorziening)?.naam ?? aanvraag.voorziening,
-    beslissing: beslissingVoor(aanvraag.datumVanOntvangst),
+    beslissing: beslissingVoor(aanvraag),
     termijn: termijnVan(aanvraag, besluit, vandaag, await opslag.signaalgrenzen()),
     stand: standVan(aanvraag.toewijzing, geslotenOp),
     besluit,
@@ -251,7 +254,7 @@ export async function zaakdeelVan(
     blokkade: (await opslag.laatsteBlokkade(paar))?.blokkade ?? null,
     intrekking: stukken.intrekking ?? null,
     woonplaats: {
-      houdtTegen: woonplaatsHoudtTegen(woonplaats?.uitkomst),
+      houdtTegen: woonplaatsHoudtTegen(woonplaats?.uitkomst, voortgang.afwijzing),
       vastgelegd: woonplaats
         ? { uitkomst: woonplaats.uitkomst, grond: woonplaats.grond, vastgelegdOp: woonplaats.tijdstip }
         : null,

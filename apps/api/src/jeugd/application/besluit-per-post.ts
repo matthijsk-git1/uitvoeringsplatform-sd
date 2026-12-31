@@ -3,9 +3,12 @@ import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { naamVan } from '../../personen/domain/naam.js';
 import {
   type Besluitstand,
+  type Jeugdafwijzing,
+  type Jeugdtoekenning,
   redenVoorBevoegdheid,
   toetsVerzenddag,
   VASTGESTELD_BESLUIT_VELDEN,
+  VASTGESTELDE_AFWIJZING_VELDEN,
   type VastgesteldJeugdbesluit,
 } from '../domain/besluit.js';
 import { JEUGDBESLUIT, leesBesluit } from './besluitstukken.js';
@@ -32,7 +35,9 @@ const OPENEN = 'brief openen';
 const VERZENDEN = 'verzending vastleggen';
 
 /** De vastgestelde tekst om af te drukken. Zonder laatste dag voor bezwaar: die volgt pas uit de dag van verzending. */
-export interface Besluitbrief extends VastgesteldJeugdbesluit {
+export type Besluitbrief = VastgesteldJeugdbesluit & Briefkop;
+
+interface Briefkop {
   /** Het zaaknummer (R-051 van wmo-melding). */
   readonly zaaknummer: string;
   /** De naam van de aanvrager. */
@@ -43,7 +48,13 @@ export const BRIEF_VELDEN = [
   'zaaknummer',
   'aan',
   ...VASTGESTELD_BESLUIT_VELDEN,
-] as const satisfies readonly (keyof Besluitbrief)[];
+] as const satisfies readonly (keyof (Jeugdtoekenning & Briefkop))[];
+
+export const AFWIJZINGSBRIEF_VELDEN = [
+  'zaaknummer',
+  'aan',
+  ...VASTGESTELDE_AFWIJZING_VELDEN,
+] as const satisfies readonly (keyof (Jeugdafwijzing & Briefkop))[];
 
 export interface JeugdbesluitVerzonden {
   readonly id: string;
@@ -144,6 +155,10 @@ export class BesluitPerPost {
         const { bekendmaking, laatste, aanbiedingen } = await opslag.besluitstukken(id);
         if (bekendmaking === undefined || laatste === undefined) {
           throw new Error('Een verstuurd besluit is niet bekendgemaakt');
+        }
+        // Een afwijzing heeft geen aanbieder (R-093).
+        if (bekendmaking.uitkomst === 'afwijzing') {
+          return { klaar: { id, verzondenOp: toets.dag, bezwaarTot: bekendmaking.bezwaarTot } };
         }
         // Het product van het vaststellen: een wijziging van daarna raakt het besluit niet meer (GC-262).
         const aanbod = aanbiedingen.at(-1)?.aanbod ?? null;

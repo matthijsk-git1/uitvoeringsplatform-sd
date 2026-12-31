@@ -26,6 +26,7 @@ import {
   JeugdaanvraagNietGevonden,
   type Jeugdmedewerker,
 } from './jeugdmedewerker.js';
+import type { Jeugdaanvraag } from './jeugdopslag.js';
 import type {
   JeugdaanvraagMetToewijzing,
   Jeugdwerkopslag,
@@ -50,6 +51,7 @@ export type JeugdzakenInStap = Zaken<Jeugdstap, 'beslistermijn', Termijnstatus>;
 
 interface Geplaatst extends GeplaatsteZaak<Jeugdstap> {
   readonly datumVanOntvangst: Kalenderdatum;
+  readonly uitstel: Jeugdaanvraag['uitstel'];
   /** Loopt de beslistermijn nog (R-038)? */
   readonly loopt: boolean;
 }
@@ -173,6 +175,7 @@ async function plaats(
     team: a.team,
     zaaknummer: a.zaaknummer,
     datumVanOntvangst: a.datumVanOntvangst,
+    uitstel: a.uitstel,
     loopt: !gesloten && besluit !== 'bekendgemaakt' && besluit !== 'ingetrokken',
     begin: ligtIn({
       gesloten,
@@ -192,7 +195,7 @@ async function plaats(
 
 function termijnVan(zaak: Geplaatst, vandaag: Kalenderdatum, grenzen: readonly Signaalgrensrij[]): Termijn {
   if (!zaak.loopt) return GEEN_TERMIJN;
-  const { einddatum } = beslissingVoor(zaak.datumVanOntvangst);
+  const { einddatum } = beslissingVoor(zaak);
   const lopend = lopendeTermijn({ einddatum, loopt: true }, vandaag, grenzen);
   return {
     termijn: 'beslistermijn',

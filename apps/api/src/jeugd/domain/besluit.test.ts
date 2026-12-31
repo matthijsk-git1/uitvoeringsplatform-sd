@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { AFWIJZINGSGRONDEN } from '../../afwijzen/domain/gronden.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
   type Besluitinhoud,
@@ -16,11 +17,18 @@ import {
   stelBesluitOp,
   toetsBesluitinvoer,
   toetsVerzenddag,
+  VASTGESTELDE_AFWIJZING_VELDEN,
   vasteTekst,
 } from './besluit.js';
 
 // R-043 Het besluit (docs/context/jeugd/regels.md), met de concept-cases V-J10, V-J13 en V-J14. Synthetische inhoud.
 const AANBIEDERS = ['aanbieder-a', 'aanbieder-b'];
+const FEITEN = {
+  aanbieders: AANBIEDERS,
+  aanvraagdatum: kalenderdatum('2027-02-08'),
+  vandaag: kalenderdatum('2027-03-08'),
+  artikelVerordening: null,
+};
 const VOL = {
   aanbieder: 'aanbieder-a',
   motivering: 'Kai krijgt hulp MERKWOORD',
@@ -28,13 +36,28 @@ const VOL = {
   einddatum: '2027-09-30',
   omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
 };
+const ARTIKEL_VERORDENING = 'Verordening jeugdhulp Vlietdorp 2027 (synthetisch), art. 5';
+const AFWIJZING = {
+  uitkomst: 'afwijzing',
+  aanbieder: '',
+  motivering: 'Het gezin lost het zelf op MERKWOORD',
+  ingangsdatum: '',
+  einddatum: '',
+  omvang: {},
+  afwijzing: {
+    gronden: ['eigen mogelijkheden', 'werkt niet mee'],
+    gevraagd: 'Een gesprek met Kai',
+    gevraagdOp: ['2027-02-15'],
+    steuntOpAfwijkendeGegevens: false,
+  },
+};
 const vol = (): Besluitinhoud => {
-  const toets = toetsBesluitinvoer(VOL, AANBIEDERS);
+  const toets = toetsBesluitinvoer(VOL, FEITEN);
   if (!toets.geldig) throw new Error(toets.fout);
   return toets.inhoud;
 };
 const fout = (anders: object) => {
-  const toets = toetsBesluitinvoer({ ...VOL, ...anders }, AANBIEDERS);
+  const toets = toetsBesluitinvoer({ ...VOL, ...anders }, FEITEN);
   return toets.geldig ? null : toets.fout;
 };
 
@@ -42,7 +65,7 @@ describe('de invoer van het concept', () => {
   it('leeg mag, en dan ontbreekt alles in de volgorde van het scherm', () => {
     const leeg = toetsBesluitinvoer(
       { aanbieder: ' ', motivering: '', ingangsdatum: '', einddatum: '', omvang: {} },
-      AANBIEDERS,
+      FEITEN,
     );
     expect(leeg).toEqual({ geldig: true, inhoud: LEGE_BESLUITINHOUD });
     expect(ontbreektInBesluit(LEGE_BESLUITINHOUD)).toEqual([
@@ -188,6 +211,7 @@ describe('de tekst van het besluit', () => {
     voorziening: 'ambulante jeugdhulp',
     kind: 'Kai Synthetisch',
     aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+    artikelVerordening: null,
   };
 
   it('noemt wat, voor wie, door wie, hoe lang, waarom, de wet, bezwaar en namens wie', () => {
@@ -232,6 +256,73 @@ describe('de tekst van het besluit', () => {
       .digest('hex')
       .slice(0, 16);
     expect(controlegetal).toBe(vastgelegd[sjabloonversie]);
+  });
+
+  describe('een afwijzing (R-093)', () => {
+    const inhoud = (anders: object = {}): Besluitinhoud => {
+      const toets = toetsBesluitinvoer(
+        { ...AFWIJZING, ...anders },
+        { ...FEITEN, artikelVerordening: ARTIKEL_VERORDENING },
+      );
+      if (!toets.geldig) throw new Error(toets.fout);
+      return toets.inhoud;
+    };
+    const over = { ...aanvraag, aanbieder: null, artikelVerordening: ARTIKEL_VERORDENING };
+    const steltOp = (wat: Besluitinhoud) =>
+      stelBesluitOp(
+        vasteTekst({
+          gemeente: 'Vlietdorp',
+          functie: 'teammanager',
+          mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)',
+          afwijzing: wat.afwijzing,
+          artikelVerordening: ARTIKEL_VERORDENING,
+        }),
+        over,
+        wat,
+        kalenderdatum('2027-03-10'),
+      );
+
+    it('noemt wat, voor wie, de gronden met hun artikel en wat er is gevraagd, en geen aanbieder of periode', () => {
+      const besluit = steltOp(inhoud());
+      expect(Object.keys(besluit ?? {}).sort()).toEqual([...VASTGESTELDE_AFWIJZING_VELDEN].sort());
+      expect(besluit).toMatchObject({
+        sjabloonversie: 'afwijzing 2026-12',
+        uitkomst: 'afwijzing',
+        besluit: 'Wij wijzen uw aanvraag van 8 februari 2027 om ambulante jeugdhulp voor Kai Synthetisch af.',
+        gevraagd: 'Een gesprek met Kai',
+        wettelijkVoorschrift: `Jeugdwet, art. 2.3 lid 1 en art. 8.1.2 lid 3; ${ARTIKEL_VERORDENING}`,
+      });
+    });
+
+    it('is er niet zolang er iets ontbreekt', () => {
+      expect(steltOp({ ...inhoud(), motivering: null })).toBeUndefined();
+      const zonderGronden = inhoud({ afwijzing: {} });
+      expect(ontbreektInBesluit(zonderGronden)).toEqual(['gronden', 'steuntOpAfwijkendeGegevens']);
+      expect(steltOp(zonderGronden)).toBeUndefined();
+    });
+
+    it.each([
+      [{ aanbieder: 'aanbieder-a' }, 'afwijzing met gegevens van een toekenning'],
+      [{ omvang: { volume: 2 } }, 'afwijzing met gegevens van een toekenning'],
+      [{ nietViaBerichtenverkeer: true }, 'afwijzing met gegevens van een toekenning'],
+      [{ telefoonOuder: '0612345678' }, 'afwijzing met gegevens van een toekenning'],
+      [{ uitkomst: 'misschien' }, 'onbekende uitkomst'],
+      [{ uitkomst: 'toekenning' }, 'toekenning met gegevens van een afwijzing'],
+      [{ motivering: 'x'.repeat(MOTIVERING_MAX + 1) }, 'motivering te lang'],
+      // FEITEN heeft geen artikel uit de verordening.
+      [{}, 'artikel verordening ontbreekt'],
+    ])('%j geeft "%s"', (anders, verwacht) => {
+      expect(toetsBesluitinvoer({ ...AFWIJZING, ...anders }, FEITEN)).toEqual({ geldig: false, fout: verwacht });
+    });
+
+    // Zoals bij een toekenning (AUD-073): een andere tekst vraagt een nieuwe SJABLOONVERSIE_AFWIJZING.
+    it('verandert niet zonder een nieuwe sjabloonversie', () => {
+      const vastgelegd: Record<string, string> = { 'afwijzing 2026-12': '97b9f1b51396f9d5' };
+      const alle = inhoud({ afwijzing: { ...AFWIJZING.afwijzing, gronden: [...AFWIJZINGSGRONDEN] } });
+      const { sjabloonversie = '', ...tekst } = steltOp(alle) ?? {};
+      const getal = createHash('sha256').update(JSON.stringify(Object.entries(tekst).sort()));
+      expect(getal.digest('hex').slice(0, 16)).toBe(vastgelegd[sjabloonversie]);
+    });
   });
 
   it('per post later bekendgemaakt: dezelfde tekst en dagtekening, met de termijn vanaf die latere dag', () => {

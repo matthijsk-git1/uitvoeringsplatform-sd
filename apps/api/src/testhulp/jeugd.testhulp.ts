@@ -55,6 +55,9 @@ export async function laatGezagsbronZeggen(
 
 /** Alle tabellen met iets over een aanvraag jeugdhulp, tot en met de laatste migratie. */
 const JEUGDTABELLEN = [
+  'jeugdreactie',
+  'jeugdreactieverzoek',
+  'jeugdbeslisuitstel',
   'jeugdintrekking',
   'jeugdsluiting',
   'jeugdkennisgeving',

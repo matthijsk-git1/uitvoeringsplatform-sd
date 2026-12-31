@@ -7,7 +7,7 @@ import {
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Voorziening } from './aanvraag.js';
 
-// R-089 De vraag aan de cliënt om te reageren (docs/context/wmo-aanvraag/regels.md): de inhoud van het bericht en van de brief.
+// R-089 De vraag aan de cliënt om te reageren (docs/context/wmo-aanvraag/regels.md; B-007, Awb art. 4:7 lid 1 [F]): de inhoud van het bericht en van de brief.
 
 export interface Reactievraag extends Reactietekst {
   readonly aanvraagdatum: Kalenderdatum;

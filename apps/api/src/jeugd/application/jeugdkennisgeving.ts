@@ -7,7 +7,7 @@ import type { Jeugdberichtsoort } from './jeugdbericht.js';
 import type { Jeugdopslag } from './jeugdopslag.js';
 import { gezagVolgens, oordeelOver } from './kinderen-toetsen.js';
 
-// R-037, R-039, R-043 en R-049 De kennisgeving bij een bericht van Jeugd (docs/context/jeugd/regels.md; ADR-0031, aanvulling
+// R-037, R-039, R-043, R-049 en R-094 De kennisgeving bij een bericht van Jeugd (docs/context/jeugd/regels.md; ADR-0031, aanvulling
 // 2026-12-22). Wanneer en hoe ze gaat, is voor elk domein gelijk (`kennisgeving/`); hier staat wat Jeugd anders doet.
 // - Vlak voor elke mail een verse toets van het gezag. Mag de ouder niet meer, dan gaat er geen mail, en ook later niet; zwijgt de
 //   bron, dan gaat er nu geen en probeert de kennisgever het later opnieuw (V-J15).
@@ -30,6 +30,14 @@ export function tekstBij(soort: Jeugdberichtsoort, datum: Kalenderdatum | null):
         watHetIs: 'Bevestiging dat wij een aanvraag van u hebben ontvangen.',
         watHetBetekent: `De gemeente beslist uiterlijk op ${formatteerLang(datum)}.`,
         termijn: null,
+      };
+    // R-094 [P]: de mail zegt niet dat de gemeente van plan is af te wijzen; dat leest de ouder na het inloggen.
+    case 'reactie gevraagd':
+      return {
+        watHetIs: 'Een vraag van de gemeente bij een aanvraag van u.',
+        watHetBetekent:
+          'De gemeente wil graag uw reactie voordat zij beslist. In het bericht leest u waarover, en hoe u kunt reageren.',
+        termijn: `Reageren kan tot en met ${formatteerLang(datum)} (Awb, art. 4:7).`,
       };
     case 'besluit':
       return {

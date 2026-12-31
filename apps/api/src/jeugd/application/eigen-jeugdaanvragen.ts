@@ -90,7 +90,7 @@ async function kort(
     voornaam: (await opslag.personen.voornamenVan(aanvraag.jeugdige)) ?? '',
     voorziening: JEUGDVOORZIENINGEN.find((v) => v.id === aanvraag.voorziening)?.naam ?? aanvraag.voorziening,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
-    beslissing: beslissingVoor(aanvraag.datumVanOntvangst),
+    beslissing: beslissingVoor(aanvraag),
     besluit: besluitBij(vanSoort('besluit'), await opslag.besluitPerPost(aanvraag.id)),
     intrekking: intrekking ? { ...intrekking, bericht: vanSoort('aanvraag ingetrokken')?.id ?? null } : null,
   };

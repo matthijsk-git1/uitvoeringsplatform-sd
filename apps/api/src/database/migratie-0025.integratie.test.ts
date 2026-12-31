@@ -66,11 +66,12 @@ async function probeer(trx: Transaction<Schema>, stap: () => Promise<unknown>): 
  * LES-0011) gaan daarom eerst weg, met hun verzendingen; de transactie gaat aan het eind terug.
  */
 async function terugNaar0025(trx: Transaction<Schema>): Promise<void> {
-  await sql`delete from kennisgevingverzending where bericht in
-    (select id from bericht where soort in ('ontvangstbevestiging aanvraag', 'beschikking', 'aanvraag ingetrokken'))`.execute(
+  await sql`delete from kennisgevingverzending where bericht in (select id from bericht
+    where soort in ('ontvangstbevestiging aanvraag', 'beschikking', 'aanvraag ingetrokken', 'reactie gevraagd'))`.execute(
     trx,
   );
-  await sql`delete from bericht where soort in ('ontvangstbevestiging aanvraag', 'beschikking', 'aanvraag ingetrokken')`.execute(
+  await sql`delete from bericht
+    where soort in ('ontvangstbevestiging aanvraag', 'beschikking', 'aanvraag ingetrokken', 'reactie gevraagd')`.execute(
     trx,
   );
   await m0031.down(trx);

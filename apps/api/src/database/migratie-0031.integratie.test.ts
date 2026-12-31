@@ -161,8 +161,8 @@ describe('migratie 0031: de beschikking als bericht', () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       // De soort van migratie 0061 kent 0031 niet.
       await sql`delete from kennisgevingverzending where bericht in
-        (select id from bericht where soort = 'aanvraag ingetrokken')`.execute(trx);
-      await sql`delete from bericht where soort = 'aanvraag ingetrokken'`.execute(trx);
+        (select id from bericht where soort in ('aanvraag ingetrokken', 'reactie gevraagd'))`.execute(trx);
+      await sql`delete from bericht where soort in ('aanvraag ingetrokken', 'reactie gevraagd')`.execute(trx);
       await m0031.up(trx);
       await m0031.up(trx);
       const melding = id('M');

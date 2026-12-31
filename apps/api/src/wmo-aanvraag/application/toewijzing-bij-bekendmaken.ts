@@ -21,6 +21,7 @@ import { BeschikkingGeweigerd, type Dossier, inhoudVan } from './dossier.js';
 // consulent "niet via het berichtenverkeer" zette (B-002 OP003), één toewijzingsbericht in de uitgaande wachtrij: de
 // XML, getoetst tegen de XSD, als momentopname. Daarvoor één auditregel `toewijzen` met het doel `levering door
 // aanbieder`. De naam, het geslacht en het adres van de cliënt komen op dat moment uit de BRP (K6).
+// Bij een afwijzing gebeurt er niets van dit alles: er is geen toewijzing, en dus ook geen proef van het bericht (R-088).
 // Vooraf de toets of dat kan:
 //   - de gemeente heeft een gemeentecode en een product met een aanbieder bij de voorziening (422 `gemeente niet
 //     ingesteld`);
@@ -54,14 +55,15 @@ export class ToewijzingBijBekendmaken {
     eis(KETENVERZENDER, DOEL_TOEWIJZEN);
   }
 
-  /** Slaat niets op. De auditregel van de handeling, ook een geweigerde, dekt de bevraging van de BRP. */
+  /** Slaat niets op. `kan` is null als er niets toe te wijzen is. De auditregel van de handeling, ook een geweigerde, dekt de bevraging van de BRP. */
   async toets(
     opslag: Beschikkingopslag,
     gemeente: GemeenteId,
     dossier: Dossier,
     cliënt: string,
     tijdstip: string,
-  ): Promise<{ readonly kan: TeToewijzen } | { readonly weigering: BeschikkingGeweigerd }> {
+  ): Promise<{ readonly kan: TeToewijzen | null } | { readonly weigering: BeschikkingGeweigerd }> {
+    if (laatsteInhoud(dossier).uitkomst === 'afwijzing') return { kan: null };
     // Na het vaststellen dat van de aanbieding: een wijziging van daarna raakt het besluit niet meer (GC-261).
     const product = dossier.aanbod;
     const { gemeentecode } = dossier.instelling;
@@ -99,7 +101,8 @@ export class ToewijzingBijBekendmaken {
   }
 
   /** `tijdstip` is nu; per post kan de dag van bekendmaken eerder liggen, en dan was de aanbieder nog niet aan zet. */
-  async wijsToe(opslag: Beschikkingopslag, dossier: Dossier, kan: TeToewijzen, tijdstip: string): Promise<void> {
+  async wijsToe(opslag: Beschikkingopslag, dossier: Dossier, kan: TeToewijzen | null, tijdstip: string): Promise<void> {
+    if (kan === null) return;
     const { cliënt } = kan;
     const nummer = await opslag.volgendToewijzingsnummer();
     const toewijzing = this.#toewijzing(dossier, kan, tijdstip, this.nieuwId(), nummer);

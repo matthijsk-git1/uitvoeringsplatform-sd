@@ -409,6 +409,14 @@ export interface EigenAanvraag {
   readonly besluitVerstuurdOp: string | null;
   /** De dag waarop de inwoner de aanvraag introk (JJJJ-MM-DD); null als dat niet zo is. */
   readonly ingetrokkenOp: string | null;
+  /** Uiterlijk wanneer de gemeente beslist (JJJJ-MM-DD), met het uitstel erbij (R-089); null als het scherm die dag niet noemt. */
+  readonly uitersteDatum: string | null;
+}
+
+/** Het bericht `reactie gevraagd` zoals de inwoner het leest (R-089). */
+export interface ReactievraagVoorDeInwoner {
+  readonly afwijking: string;
+  readonly uiterlijk: string;
 }
 
 /** Het bericht `ontvangstbevestiging aanvraag` zoals de inwoner het leest. */
@@ -446,6 +454,13 @@ export interface BesluitInDeLijst {
   readonly melding: string;
   readonly uitersteDatum: string;
   readonly stand: string;
+}
+
+/** Een afwijzing omdat de inwoner het zelf of met anderen oplost (R-088); `metGrond: false` laat de grond leeg. */
+export interface Afwijzingsconcept {
+  readonly motivering: string;
+  readonly metGrond: boolean;
+  readonly steuntOpAfwijkendeGegevens: boolean;
 }
 
 /** Wat de toetser of besluitvormer bij één besluit ziet; `tekst` is alles wat hij kreeg. */
@@ -660,6 +675,14 @@ export abstract class WerkMetHetPlatform extends Ability {
   ): Promise<UitkomstAanvragen>;
   /** Slaat een versie van het concept op: een toekenning met alle delen, met deze motivering of (null) zonder. */
   abstract bereidToekenningVoor(melding: string, motivering: string | null): Promise<void>;
+  /** Slaat een versie van het concept op: een afwijzing (R-088). */
+  abstract bereidAfwijzingVoor(melding: string, afwijzing: Afwijzingsconcept): Promise<void>;
+  /** Vraagt de inwoner om een reactie op gegevens die afwijken, uiterlijk op deze dag (R-089). */
+  abstract vraagReactie(melding: string, vraag: ReactievraagVoorDeInwoner): Promise<void>;
+  /** Legt vast wat de inwoner op deze dag per telefoon zei (R-089). */
+  abstract legReactieVast(melding: string, dag: string, inhoud: string): Promise<void>;
+  /** De inwoner stemde op de eerste dag per e-mail in met uitstel; geeft de nieuwe uiterste datum van de beslissing (R-089). */
+  abstract legUitstelVast(melding: string, eersteDag: string, laatsteDag: string): Promise<string>;
   abstract biedConceptAan(melding: string): Promise<UitkomstBesluit>;
   abstract conceptbeschikking(melding: string): Promise<Conceptstand>;
   /** De lijst Besluiten; alleen de meldingen van dit scenario. */
@@ -821,6 +844,8 @@ export abstract class GebruikHetPortaal extends Ability {
   abstract stemAlsnogIn(melding: string): Promise<void>;
   abstract bevestigingVanDeAanvraag(melding: string): Promise<BevestigingVanDeAanvraag | null>;
   abstract beschikkingBij(melding: string): Promise<BeschikkingVoorDeInwoner | null>;
+  /** Het bericht met de vraag om een reactie; null als dat er niet is (R-089). */
+  abstract reactievraagBij(melding: string): Promise<ReactievraagVoorDeInwoner | null>;
   /** De dag van intrekken (JJJJ-MM-DD) in het bericht `aanvraag ingetrokken`; null als dat bericht er niet is (R-048). */
   abstract ingetrokkenVolgensHetBericht(melding: string): Promise<string | null>;
   /** Wat "mijn zaak" zegt over hoe lang de gemeente bewaart (R-034); null zolang de zaak geen categorie heeft. */

@@ -209,6 +209,8 @@ describe('een aanvraag registreren (R-025)', () => {
 
 describe('de conceptbeschikking (R-028)', () => {
   const veld = (label: string) => screen.getByLabelText(label) as HTMLInputElement | HTMLTextAreaElement;
+  /** Het scherm kiest niets vooraf (R-088). */
+  const kiesToekennen = () => fireEvent.click(screen.getByRole('radio', { name: 'Toekennen' }));
 
   it('zonder concept: de aanvraag, de vaste delen en een leeg formulier', async () => {
     bff.routes[BESCHIKKING] = ok(zonderConcept);
@@ -216,12 +218,14 @@ describe('de conceptbeschikking (R-028)', () => {
 
     expect(within(await kaart('Stand')).getByText('Er is nog geen concept opgeslagen.')).toBeDefined();
     const vast = await kaart('Vaste delen van de beschikking');
-    expect(within(vast).getByText('toekenning in natura: hulp bij het huishouden')).toBeDefined();
+    expect(within(vast).getByText('nog niet gekozen: hulp bij het huishouden')).toBeDefined();
     expect(within(vast).getByText('Wmo 2015, art. 2.3.5')).toBeDefined();
     expect(within(vast).getByText('versie 1, verstrekt op 12 november 2026 om 11:15')).toBeDefined();
     expect(within(vast).getByText(/^namens het college van burgemeester en wethouders van Vlietdorp/)).toBeDefined();
     expect(within(vast).getByText(/^Deze delen komen uit de aanvraag, het verslag en de instelling/)).toBeDefined();
     expect(veld('Motivering').value).toBe('');
+    expect(screen.queryByLabelText('Omvang: volume')).toBeNull();
+    kiesToekennen();
     expect(veld('Omvang: volume').value).toBe('');
   });
 
@@ -244,6 +248,7 @@ describe('de conceptbeschikking (R-028)', () => {
     bff.routes[OPSLAAN] = ok(conceptOnvolledig);
     open();
     await kaart('Wat je invult');
+    kiesToekennen();
     fireEvent.change(veld('Motivering'), { target: { value: '  Synthetisch: een motivering.  ' } });
     fireEvent.change(veld('Ingangsdatum'), { target: { value: '2026-12-07' } });
     fireEvent.change(veld('Omvang: volume'), { target: { value: '3' } });
@@ -252,6 +257,7 @@ describe('de conceptbeschikking (R-028)', () => {
     await uitkomstMetFocus('Het concept is opgeslagen.');
     const [verzoek] = verzoekenNaar(OPSLAAN);
     expect(verzoek?.body).toEqual({
+      uitkomst: 'toekenning',
       conceptversie: null,
       motivering: 'Synthetisch: een motivering.',
       ingangsdatum: '2026-12-07',
@@ -269,6 +275,7 @@ describe('de conceptbeschikking (R-028)', () => {
     bff.routes[OPSLAAN] = ok(conceptOnvolledig);
     open();
     await kaart('Wat je invult');
+    kiesToekennen();
     const wachtend: (() => void)[] = [];
     const nep = globalThis.fetch;
     vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
@@ -298,6 +305,7 @@ describe('de conceptbeschikking (R-028)', () => {
     bff.routes[OPSLAAN] = ok(conceptOnvolledig);
     open();
     await kaart('Wat je invult');
+    kiesToekennen();
     const keuzes = (label: string) =>
       [...(screen.getByLabelText(label) as HTMLSelectElement).options].map((o) => o.textContent);
 
@@ -380,6 +388,7 @@ describe('de conceptbeschikking (R-028)', () => {
     wijzig('');
     expect(vraagt()).toBe(false);
     wijzig('Synthetische tekst');
+    kiesToekennen();
     bewaar();
     await screen.findByRole('alert');
     expect(veld('Motivering').value).toBe('Synthetische tekst');
@@ -394,6 +403,7 @@ describe('de conceptbeschikking (R-028)', () => {
     bff.routes[BESCHIKKING] = ok(zonderConcept);
     open();
     await kaart('Wat je invult');
+    kiesToekennen();
     fireEvent.change(veld('Omvang: volume'), { target: { value: 'drie' } });
     fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
 
@@ -456,6 +466,7 @@ describe('de conceptbeschikking (R-028)', () => {
     bff.routes[OPSLAAN] = () => ({ status: 409, lichaam: { reden: 'concept veranderd' } });
     open();
     await kaart('Wat je invult');
+    kiesToekennen();
     bff.routes[BESCHIKKING] = ok(conceptOnvolledig);
     fireEvent.change(veld('Motivering'), { target: { value: 'Mijn synthetische tekst' } });
     const bewaar = () => fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
@@ -477,6 +488,7 @@ describe('de conceptbeschikking (R-028)', () => {
     bff.routes[OPSLAAN] = () => ({ status: 401 });
     open();
     await kaart('Wat je invult');
+    kiesToekennen();
     fireEvent.change(veld('Motivering'), { target: { value: 'Mijn synthetische tekst' } });
     const bewaar = () => fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
     bewaar();
@@ -496,6 +508,7 @@ describe('de conceptbeschikking (R-028)', () => {
     bff.routes[OPSLAAN] = () => ({ status: 409, lichaam: { reden: 'concept veranderd' } });
     open();
     await kaart('Wat je invult');
+    kiesToekennen();
     bff.routes[BESCHIKKING] = () => ({ status: 401 });
     fireEvent.change(veld('Motivering'), { target: { value: 'Mijn synthetische tekst' } });
     fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
@@ -509,6 +522,7 @@ describe('de conceptbeschikking (R-028)', () => {
     bff.routes[OPSLAAN] = () => ({ status });
     open();
     await kaart('Wat je invult');
+    kiesToekennen();
     fireEvent.change(veld('Motivering'), { target: { value: 'Mijn synthetische tekst' } });
     fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
     expect((await screen.findByRole('alert')).textContent).toContain('geen toegang meer');
@@ -520,6 +534,7 @@ describe('de conceptbeschikking (R-028)', () => {
     bff.routes[OPSLAAN] = () => ({ status: 409, lichaam: { reden: 'concept veranderd' } });
     open();
     await kaart('Wat je invult');
+    kiesToekennen();
     bff.routes[BESCHIKKING] = () => ({ status });
     fireEvent.change(veld('Motivering'), { target: { value: 'Mijn synthetische tekst' } });
     fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
@@ -1054,7 +1069,9 @@ describe('een aanvraag intrekken (R-048)', () => {
 
   it('minder vaak nodig, dus dicht; met de link van de zaak staat het open, met de focus erbij (AUD-060)', async () => {
     const formulier = async () =>
-      (await screen.findByRole('region', { name: 'Minder vaak nodig' })).querySelector('details');
+      (await screen.findByRole('region', { name: 'Minder vaak nodig' })).querySelector<HTMLDetailsElement>(
+        '#aanvraag-intrekken',
+      );
     open();
     expect((await formulier())?.open).toBe(false);
     cleanup();

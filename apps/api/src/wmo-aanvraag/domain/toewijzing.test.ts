@@ -7,6 +7,8 @@ import { tijdInNederland } from '../../kalender/domain/dag-in-nederland.js';
 
 // R-031; concept-cases GC-158, GC-160 en GC-161 (docs/context/wmo-aanvraag/golden-cases/). Synthetische gegevens.
 const inhoud: Conceptinhoud = {
+  uitkomst: 'toekenning',
+  afwijzing: null,
   motivering: 'Synthetische motivering.',
   ingangsdatum: kalenderdatum('2027-03-01'),
   einddatum: kalenderdatum('2027-08-31'),

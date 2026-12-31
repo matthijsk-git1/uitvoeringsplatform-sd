@@ -293,11 +293,26 @@ De conceptbeschikking (R-028), voor de consulent van de melding:
   Verplicht veld `conceptversie` met de gelezen `concept.versie` of null bij eerste opslag. Ontbrekend geeft
   400, verouderd 409 met reden `concept veranderd`. Voor de inhoud gelden de volgende regels (de eenheid en de frequentie van de
   omvang uit de lijsten van iWmo, anders 422; optioneel `nietViaBerichtenverkeer` met een verplichte
-  `redenNietViaBerichtenverkeer` en een eigen auditregel, R-031)
+  `redenNietViaBerichtenverkeer` en een eigen auditregel, R-031). `uitkomst` is `toekenning` (ook zonder het veld) of `afwijzing`. Een
+  afwijzing (R-088, migratie 0129) heeft `motivering` en `afwijzing`: `gronden` (uit `eigen mogelijkheden`, `andere wet`, `andere gemeente` en `werkt niet mee`),
+  bij `werkt niet mee` ook `gevraagd` en `gevraagdOp`, en `steuntOpAfwijkendeGegevens` (true, false of null). Velden van een toekenning erbij is 422
 - `POST /meldingen/:id/beschikking/aanbieden` (met `versie` en `verslagversie`, null zonder verslag, en `aanbod` zoals het op het scherm stond; 422 met
   `ontbreekt`, of met `reden` `bericht niet geldig`, `cliënt zonder BSN`, `cliënt niet in de BRP` of `gemeente niet ingesteld` als er geen
   geldig bericht naar de aanbieder kan, AUD-024; 409 met `reden` `concept veranderd`, `verslag veranderd` of `aanbod veranderd`). Kan ook in de stand `aanbieding vervallen`:
-  dezelfde inhoud wordt dan een nieuwe versie van het concept
+  dezelfde inhoud wordt dan een nieuwe versie van het concept. Bij een afwijzing 422 met `reden` `reactie nog niet gevraagd` of `reactie afwachten` zolang de
+  inwoner eerst mag reageren (R-089)
+- `POST /meldingen/:id/beschikking/reactieverzoek` (R-089, migratie 0130: de inwoner om een reactie vragen, met `afwijking` en `uiterlijk`, JJJJ-MM-DD; geeft
+  `gevraagdOp`, `uiterlijk` en `kanaal`: `portaal` is een bericht `reactie gevraagd`, `post` een brief. 422 met `reden`, ook als het opgeslagen concept geen
+  afwijzing op afwijkende gegevens is; 409 `reactie al gevraagd` zolang er een vraag loopt, en `al aangeboden`)
+- `POST /meldingen/:id/beschikking/reactieverzoek/brief` (de laatste vraag met de naam van de inwoner om af te drukken, zonder adres; 409 `niet in deze stand` als
+  de vraag in het portaal staat)
+- `POST /meldingen/:id/beschikking/reactie` (wat de inwoner zei, één keer per vraag: `dag`, `weg` (`brief`, `e-mail`, `telefoon` of `balie`) en `inhoud`; 422 met
+  `reden`; 409 `geen reactie verwacht`)
+- `POST /meldingen/:id/beschikking/uitstel` (uitstel waarmee de inwoner schriftelijk instemde, bij elke aanvraag tot het besluit is vastgesteld: `ingestemdOp`, `weg`
+  (`brief` of `e-mail`), `eersteDag` en `laatsteDag`; geeft de nieuwe `uitersteDatum`; 422 met `reden`)
+
+`GET /meldingen/:id/beschikking` noemt daarvoor ook `afwijzingsgronden` (met het artikel, en of de grond bij deze voorziening kan), `reactieverzoeken`,
+`eerstReageren` (waarom aanbieden nog niet kan, of null) en `uitstel`; `GET /besluiten/:aanvraag` noemt `reactieverzoeken`.
 
 Aanbieden, goedkeuren, terugsturen en vaststellen dragen `versie` (het concept) en `verslagversie` (het verslag) zoals ze
 op het scherm stonden; `verslagversie` is `null` als er geen verslag stond. Is er intussen een andere versie van het

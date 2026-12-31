@@ -3,6 +3,7 @@ import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-b
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import type { Medewerker } from '../../wmo-melding/application/poorten.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { Onderwerp } from '../../wmo-melding/domain/verslag.js';
 import type { Bekendmakingskanaal } from '../domain/beschikking.js';
@@ -32,6 +33,9 @@ import {
   type GezieneVersies,
   kanaalVan,
   leesDossier,
+  REACTIEVERZOEK_VELDEN,
+  type ReactieverzoekInBeschikking,
+  reactieverzoekenOmTeTonen,
   StandVeranderd,
 } from './dossier.js';
 
@@ -87,8 +91,10 @@ export interface Besluit {
   readonly stand: Stand;
   readonly vast: VasteBlokken;
   readonly concept: ConceptInBeschikking;
-  /** Wie de hulp gaat leveren, met welk product (R-028): daar gaat de toewijzing na het bekendmaken heen. */
+  /** Wie de hulp gaat leveren, met welk product (R-028): daar gaat de toewijzing na het bekendmaken heen. Null bij een afwijzing (R-088). */
   readonly aanbod: AanbodInBeschikking | null;
+  /** Bij een afwijzing: wat de cliënt is gevraagd en wat hij antwoordde (R-089). Leeg als er niets is gevraagd, en bij een toekenning. */
+  readonly reactieverzoeken: readonly ReactieverzoekInBeschikking[];
   /** De laatst verstrekte versie van het verslag, of null als er geen is. */
   readonly verslag: {
     readonly versie: number;
@@ -112,12 +118,14 @@ export const BESLUIT_VELDEN = {
     'vast',
     'concept',
     'aanbod',
+    'reactieverzoeken',
     'verslag',
     'openCorrectieverzoeken',
     'kanaal',
   ],
   verslag: ['versie', 'verstrektOp', 'onderwerpen'],
   aanbod: AANBOD_VELDEN,
+  reactieverzoek: REACTIEVERZOEK_VELDEN.verzoek,
   onderwerp: ['letter', 'inhoud', 'nietVanToepassingReden', 'herkomst'],
 } as const;
 
@@ -153,7 +161,7 @@ export class Besluiten {
           melding: a.melding,
           zaaknummer: zaaknummers.get(a.melding) ?? '',
           voorziening: a.voorziening,
-          uitersteDatum: beslistermijnOmTeTonen(a.aanvraagdatum).einddatum,
+          uitersteDatum: beslistermijnOmTeTonen(a.aanvraagdatum, a.uitstel).einddatum,
           stand,
           doel,
         });
@@ -305,13 +313,15 @@ export class Besluiten {
   async #beeld(medewerker: Medewerker, opslag: Beschikkingopslag, dossier: Dossier): Promise<Besluit> {
     if (dossier.laatste === undefined || dossier.stand === null) throw new Error('Een besluit zonder concept');
     const { verslag } = dossier;
+    const isAfwijzing = dossier.laatste.uitkomst === 'afwijzing';
     return {
       zaaknummer: dossier.zaaknummer,
-      aanvraag: aanvraagInBeschikking(dossier.aanvraag),
+      aanvraag: aanvraagInBeschikking(dossier),
       stand: dossier.stand,
       vast: blokkenVoor(medewerker.gemeente, dossier),
       concept: conceptInBeschikking(dossier.laatste),
-      aanbod: await aanbodOmTeTonen(opslag, dossier),
+      aanbod: isAfwijzing ? null : await aanbodOmTeTonen(opslag, dossier),
+      reactieverzoeken: isAfwijzing ? reactieverzoekenOmTeTonen(dossier, dagInNederland(this.nu())) : [],
       verslag:
         verslag === undefined
           ? null

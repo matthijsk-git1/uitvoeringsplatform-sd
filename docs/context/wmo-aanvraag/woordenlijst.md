@@ -13,7 +13,7 @@ voorstel [P] tot ADR-0037 en ADR-0038 besloten zijn.
 | Aanvragen | `aanvragen` | De handeling waarmee de cliënt in het portaal een aanvraag doet. De reactie "wil aanvragen" op het verslag is dat niet. | R-025 [P] |
 | Aanvraag registreren | `registreerAanvraag` | De consulent legt een aanvraag vast die per post, per mail of aan de balie binnenkwam, met de dag van ontvangst. | R-025 [P] |
 | Aanvraag intrekken | `trekIn` | De cliënt laat weten dat hij niet verder wil; de consulent legt de dag en de manier vast. Er komt dan geen besluit. | B-007 art. 1:3 lid 3 [F]; R-048 [P] |
-| Uitkomst | `uitkomst` | Wat het besluit zegt: `toekenning`, `afwijzing` of `niet behandelen`. Nog niet gebouwd. | B-007 art. 1:3 lid 2 en 4:5 [F]; R-088, R-090 [P] |
+| Uitkomst | `uitkomst` | Wat het besluit zegt: `toekenning`, `afwijzing` of `niet behandelen`. De laatste is nog niet gebouwd. | B-007 art. 1:3 lid 2 en 4:5 [F]; R-088, R-090 [P] |
 | Afwijzen | `afwijzing` | Besluiten dat de gevraagde voorziening er niet komt, op een of meer gronden, met een motivering. | B-001 art. 2.3.5 [F]; R-088 |
 | Grond | `Afwijzingsgrond` | De reden uit een vaste lijst waarop een afwijzing rust, met haar wetsartikel. | R-088 [P] |
 | Laten reageren | `reactieverzoek` | De aanvrager kan zijn zienswijze geven voordat de gemeente afwijst op gegevens die afwijken van wat hij gaf. Niet de reactie op het verslag (R-015). | B-007 art. 4:7 [F]; R-089 |
@@ -27,7 +27,7 @@ voorstel [P] tot ADR-0037 en ADR-0038 besloten zijn.
 | Voorziening | `Voorziening` | Een maatwerkvoorziening uit de korte synthetische lijst van de gemeente, zoals hulp bij het huishouden. De inwoner vraagt er één aan; de lijst levert ook het product voor de toewijzing. | B-001 art. 2.3.5 [F]; R-025, R-028 [P] |
 | Beslistermijn | `Beslistermijn` | Twee weken na ontvangst van de aanvraag: de aanvraagdatum is dag 0, het einde dag 14, verschoven volgens de Algemene termijnenwet. | B-001 art. 2.3.5 lid 2; B-006 art. 1 [F]; R-026 |
 | Lopende termijn | `lopendeTermijn` | De termijn die nu voor een melding telt: de onderzoekstermijn, of de beslistermijn zodra er een aanvraag is. | R-027 [P] |
-| Besluit | `Besluit` | De beslissing van het college op de aanvraag. In stap 8 alleen toekennen. | B-007 art. 1:3 lid 1; B-001 art. 2.3.5 lid 1 [F] |
+| Besluit | `Besluit` | De beslissing van het college op de aanvraag. Toekennen of afwijzen (R-088). | B-007 art. 1:3 lid 1; B-001 art. 2.3.5 lid 1 [F] |
 | Beschikking | `Beschikking` | Het besluit op de aanvraag zoals het aan de cliënt wordt bekendgemaakt, met motivering, rechtsmiddelen en namens wie. Verandert na bekendmaken niet meer. | B-007 art. 1:3 lid 2, 3:45, 3:47 [F]; R-030 |
 | Conceptbeschikking | `Conceptbeschikking` | De beschikking zoals de consulent haar voorbereidt uit het vaste sjabloon, nog niet vastgesteld. Mag onvolledig zijn tot het aanbieden. | R-028 [P] |
 | Aanbieden | `biedAan` | De consulent geeft een volledige conceptbeschikking door aan de toets, of zonder toets aan de besluitvormer. | R-028 [P] |

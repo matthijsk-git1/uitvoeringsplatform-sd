@@ -2,16 +2,19 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import { Ensure, contain, equals, includes, isGreaterThan, isTrue, matches, not } from '@serenity-js/assertions';
 import { actorCalled } from '@serenity-js/core';
 import {
+  AFWIJKING,
   AanvraagdatumIsVandaag,
   AuditOverDeAanvraagVan,
   BekijkDeConceptbeschikkingVan,
   BekijkDeLijstBesluiten,
+  BereidEenAfwijzingVoor,
   BereidEenToekenningVoor,
   BerichtMetDeBeschikkingVan,
   BevestigingVanDeAanvraagBijDeBerichten,
   BiedDeConceptbeschikkingAan,
   DeBeschikkingBijDeBerichten,
   DeEigenAanvraag,
+  DeReactievraagBijDeBerichten,
   GemeenteVan,
   HetBekekenBesluit,
   InDeLijstBesluiten,
@@ -21,8 +24,11 @@ import {
   KiesAlsnogVoorHetPortaal,
   KeurDeConceptbeschikkingGoed,
   LaatDeOnderzoekstermijnVerstrijken,
+  LegDeReactieVast,
+  LegEenWeekUitstelVast,
   LegVastDatDeAanvraagIsIngetrokken,
   MOTIVERING,
+  MOTIVERING_AFWIJZING,
   OpenDeBeschikkingOmVastTeStellen,
   ProbeerAanTeVragen,
   ProbeerDeConceptbeschikkingAanTeBieden,
@@ -31,6 +37,7 @@ import {
   ProbeerTerugTeSturenZonderReden,
   ProbeerVastTeStellen,
   ProbeerVastTeStellenVanafHetOpenScherm,
+  REACTIE,
   RedenVanDeGeweigerdeAanvraag,
   RedenVanDeGeweigerdeHandeling,
   RegistreerEenAanvraagVan,
@@ -41,9 +48,11 @@ import {
   TakenBijDeMeldingVan,
   ToetsBijDeBeschikkingVan,
   UitersteDatumHoortBijDeAanvraagdatum,
+  UitersteDatumIsEenWeekLater,
   VerslagversieInDeBeschikkingVan,
   VerstuurDeBeschikkingPerPost,
   VraagAan,
+  VraagOmEenReactie,
   WatErOntbreekt,
   aanvraagVan,
   aanvraagdatumVan,
@@ -58,6 +67,7 @@ import {
   MaakLidVanHetPortaalteam,
   MeldZichVoorZichzelf,
   StatusVanDeEigenZaak,
+  dagErna,
   meldingVan,
   meldingsdatumVan,
 } from '../dsl/portaal.ts';
@@ -370,6 +380,7 @@ Then('blijft de eerste aanvraag ongewijzigd, met dezelfde aanvraagdatum', () => 
         voorziening: voorzieningVan(inwoner),
         besluitVerstuurdOp: null,
         ingetrokkenOp: null,
+        uitersteDatum: uitersteDatumVan(inwoner),
       }),
     ),
   );
@@ -634,6 +645,102 @@ Then(
   'staat in de audittrail van gemeente {string} dat {string} het intrekken heeft vastgelegd, met doel {string}',
   (gemeente: string, behandelaar: string, doel: string) =>
     opDeBeschikking(gemeente, behandelaar, 'aanvraag intrekken', doel),
+);
+
+// --- Afwijzen, eerst laten reageren en uitstel (R-088 en R-089; ADR-0055) ---
+
+// Wie het zelf oplost, is altijd de inwoner van het scenario; de tweede naam staat er voor de lezer.
+Given(
+  '{string} heeft een afwijzing voorbereid omdat {string} het zelf of met anderen kan oplossen',
+  (behandelaar: string, inwoner: string) => actorCalled(behandelaar).attemptsTo(BereidEenAfwijzingVoor(inwoner)),
+);
+
+Given('{string} heeft een afwijzing voorbereid zonder grond', (behandelaar: string) =>
+  actorCalled(behandelaar).attemptsTo(BereidEenAfwijzingVoor(cliënt(), { metGrond: false })),
+);
+
+Given(
+  '{string} heeft een afwijzing voorbereid die steunt op gegevens die afwijken van wat {string} gaf',
+  (behandelaar: string, inwoner: string) =>
+    actorCalled(behandelaar).attemptsTo(BereidEenAfwijzingVoor(inwoner, { steuntOpAfwijkendeGegevens: true })),
+);
+
+Then('wordt dat geweigerd omdat de grond van de afwijzing ontbreekt', () =>
+  actorCalled(wieProbeerde()).attemptsTo(
+    Ensure.that(RedenVanDeGeweigerdeHandeling(), equals('onvolledig')),
+    Ensure.that(WatErOntbreekt(), equals(['gronden'])),
+  ),
+);
+
+Then(/^wordt dat geweigerd omdat "[^"]+" eerst mag reageren$/, () =>
+  handelingGeweigerdOmdat('reactie nog niet gevraagd'),
+);
+Then(/^wordt dat geweigerd omdat "[^"]+" nog kan reageren$/, () => handelingGeweigerdOmdat('reactie afwachten'));
+
+When('{string} {string} vraagt om uiterlijk morgen te reageren', (behandelaar: string, inwoner: string) =>
+  actorCalled(behandelaar).attemptsTo(VraagOmEenReactie(inwoner)),
+);
+
+Then('leest {string} in een bericht wat er afwijkt en dat reageren kan tot en met morgen', (inwoner: string) =>
+  actorCalled(inwoner).attemptsTo(
+    Ensure.that(DeReactievraagBijDeBerichten(), equals({ afwijking: AFWIJKING, uiterlijk: dagErna(vandaag(), 1) })),
+  ),
+);
+
+When('{string} vastlegt wat {string} vandaag per telefoon zei', (behandelaar: string, inwoner: string) =>
+  actorCalled(behandelaar).attemptsTo(LegDeReactieVast(inwoner)),
+);
+
+Then('ziet {string} bij de conceptbeschikking wat {string} zei', (toetser: string, inwoner: string) =>
+  actorCalled(toetser).attemptsTo(
+    BekijkDeConceptbeschikkingVan(inwoner),
+    Ensure.that(HetBekekenBesluit().tekst, includes(REACTIE)),
+  ),
+);
+
+Then(
+  'leest {string} in het bericht "beschikking" dat de aanvraag is afgewezen, met de grond, het artikel en de motivering',
+  (inwoner: string) => {
+    const beschikking = deBeschikkingVan(inwoner);
+    return actorCalled(inwoner).attemptsTo(
+      Ensure.that(beschikking.dagtekening, equals(vandaag())),
+      Ensure.that(beschikking.besluit, matches(/^Wij wijzen uw aanvraag van .+ af\.$/)),
+      Ensure.that(beschikking.besluit, includes(voorzieningVan(inwoner))),
+      Ensure.that(beschikking.tekst, includes('U kunt dit oplossen zonder deze ondersteuning')),
+      Ensure.that(beschikking.tekst, includes('art. 2.3.5 lid 3')),
+      Ensure.that(beschikking.tekst, includes(MOTIVERING_AFWIJZING)),
+    );
+  },
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} de reactie heeft vastgelegd, met doel {string}',
+  (gemeente: string, behandelaar: string, doel: string) =>
+    opDeBeschikking(gemeente, behandelaar, 'reactie vastleggen', doel),
+);
+
+When(
+  '{string} vastlegt dat {string} vandaag per e-mail instemde met een week uitstel',
+  (behandelaar: string, inwoner: string) => actorCalled(behandelaar).attemptsTo(LegEenWeekUitstelVast(inwoner)),
+);
+
+Then('schuift de uiterste datum van de beslissing een week op', () =>
+  actorCalled(consulent()).attemptsTo(Ensure.that(UitersteDatumIsEenWeekLater(cliënt()), isTrue())),
+);
+
+Then('leest {string} bij haar/zijn melding dezelfde uiterste datum', (inwoner: string) =>
+  actorCalled(inwoner).attemptsTo(
+    Ensure.that(
+      DeEigenAanvraag().as((a) => a?.uitersteDatum),
+      equals(uitersteDatumVan(inwoner)),
+    ),
+  ),
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} het uitstel heeft vastgelegd, met doel {string}',
+  (gemeente: string, behandelaar: string, doel: string) =>
+    opDeBeschikking(gemeente, behandelaar, 'uitstel vastleggen', doel),
 );
 
 When('{string} probeert de beschikking vast te stellen en bekend te maken', (wie: string) => {

@@ -1,0 +1,12 @@
+/* Een vakje met een uitleg eronder (Afwijzingvelden.tsx): de uitleg begint onder de tekst, niet onder het vakje. */
+.afwijzing__uitleg {
+  margin-block: 0.25rem 0;
+  margin-inline-start: 1.75rem;
+}
+
+/* Elke vraag aan de inwoner in de kaart met reacties (Reactiekaart.tsx), met een lijn ertussen. */
+.reactieverzoek + .reactieverzoek {
+  border-block-start: 1px solid var(--uitvoeringsplatform-color-rand);
+  margin-block-start: 1rem;
+  padding-block-start: 1rem;
+}

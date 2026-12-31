@@ -9,6 +9,7 @@ import {
   jeugdontvangstbevestiging,
   ontvangstbevestiging,
   ontvangstbevestigingAanvraag,
+  reactieGevraagd,
   verslagVersie1,
   verslagVersie2,
   voorkeurOpnieuwInstellen,
@@ -24,7 +25,7 @@ export const schema = berichtenSchema;
 const inDeLijst = (b: {
   id: string;
   melding: string;
-  soort: 'ontvangstbevestiging' | 'verslag' | 'ontvangstbevestiging aanvraag' | 'beschikking' | 'aanvraag ingetrokken';
+  soort: Exclude<Extract<BerichtInDeLijst, { domein: 'wmo' }>['soort'], 'voorkeur opnieuw instellen'>;
   toegankelijkOp: string;
 }): BerichtInDeLijst => ({
   domein: 'wmo',
@@ -64,6 +65,9 @@ export const berichtenMetAanvraag: BerichtInDeLijst[] = [
 
 /** Na het bekendmaken (R-030): ook de beschikking, bovenaan. */
 export const berichtenMetBeschikking: BerichtInDeLijst[] = [inDeLijst(beschikking), ...berichtenMetAanvraag];
+
+/** De gemeente vroeg om een reactie (R-089): bovenaan. */
+export const berichtenMetReactievraag: BerichtInDeLijst[] = [inDeLijst(reactieGevraagd), ...berichtenMetAanvraag];
 
 /** Na het intrekken van de aanvraag (R-048): ook de bevestiging, bovenaan. */
 export const berichtenMetIntrekking: BerichtInDeLijst[] = [inDeLijst(aanvraagIngetrokken), ...berichtenMetAanvraag];

@@ -39,6 +39,7 @@ const TITEL: Record<WmoBericht['soort'], string> = {
   'ontvangstbevestiging aanvraag': 'Ontvangstbevestiging van uw aanvraag',
   beschikking: 'Besluit op uw aanvraag',
   'aanvraag ingetrokken': 'Bevestiging: uw aanvraag is ingetrokken',
+  'reactie gevraagd': 'Vraag om uw reactie',
 };
 function titelInDeLijst(b: BerichtInDeLijst): string {
   if (b.domein === 'jeugd') return JEUGDBERICHT[b.soort].inDeLijst;
@@ -64,6 +65,8 @@ function kopVan(bericht: Bericht): string {
       return 'Besluit op uw aanvraag';
     case 'aanvraag ingetrokken':
       return 'Uw aanvraag is ingetrokken';
+    case 'reactie gevraagd':
+      return 'U kunt reageren voordat wij beslissen';
   }
 }
 
@@ -336,6 +339,26 @@ function Inhoud({ bericht }: { bericht: WmoBericht }) {
       return (
         <>
           <Intrekkingsbevestiging inhoud={bericht.inhoud} voorziening={bericht.inhoud.voorziening.naam} />
+          <Paragraph>
+            <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
+          </Paragraph>
+        </>
+      );
+    case 'reactie gevraagd':
+      // Wat er afwijkt, schreef de consulent; React toont het als tekst (R-089).
+      return (
+        <>
+          <Paragraph>
+            Het gaat om uw aanvraag van {datum(bericht.inhoud.aanvraagdatum)} voor {bericht.inhoud.voorziening.naam}.
+          </Paragraph>
+          <Paragraph>{bericht.inhoud.aanleiding}</Paragraph>
+          <Kaart titel="Welke gegevens zijn anders?">
+            <Paragraph className="uitvoeringsplatform-vrije-tekst">{bericht.inhoud.afwijking}</Paragraph>
+          </Kaart>
+          <Kaart titel="Hoe kunt u reageren?">
+            <Paragraph>{bericht.inhoud.hoe}</Paragraph>
+            <Paragraph>{bericht.inhoud.gevolg}</Paragraph>
+          </Kaart>
           <Paragraph>
             <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
           </Paragraph>

@@ -44,7 +44,7 @@ import { ToewijzingBijBekendmaken } from './toewijzing-bij-bekendmaken.js';
 //      (422);
 //   3. niet de eigen zaak (422 `eigen zaak`);
 //   4. elk verplicht deel is er, ook de functie en het mandaatbesluit uit de configuratie (422 met wat ontbreekt);
-//   5. de toewijzing naar de aanbieder kan (R-031; `toewijzing-bij-bekendmaken.ts`).
+//   5. bij een toekenning: de toewijzing naar de aanbieder kan (R-031; `toewijzing-bij-bekendmaken.ts`). Een afwijzing heeft er geen (R-088).
 // Een onbekende aanvraag is 404; een beschikking die al is vastgesteld of bekendgemaakt, een aanbieding die is vervallen
 // door een nieuwe versie van het verslag of een andere toets of ondertekening van de gemeente (R-028), of een andere versie van het concept of het verslag dan de
 // besluitvormer zag, is 409.
@@ -189,7 +189,7 @@ export class BeschikkingVaststellen {
               rol: ROL,
             });
             await opslag.schrijfAudit(regel(perPost ? VASTSTELLEN : HANDELING));
-            const einde = beslistermijnOmTeTonen(bekend.aanvraagdatum).einddatum;
+            const einde = beslistermijnOmTeTonen(bekend.aanvraagdatum, dossier.uitstel).einddatum;
             const antwoord = {
               aanvraag: bekend.id,
               melding: bekend.melding,

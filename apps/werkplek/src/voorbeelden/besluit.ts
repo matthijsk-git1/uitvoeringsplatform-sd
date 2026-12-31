@@ -1,5 +1,5 @@
 import { type Besluit, besluitSchema } from '../bff/besluit';
-import { conceptVolledig, zonderEinddatum } from './beschikking';
+import { afwijzing, conceptVolledig, reactieVastgelegd, zonderEinddatum } from './beschikking';
 
 // Voorbeelden van één zaak voor de toetser of de besluitvormer, zoals de BFF ze geeft (`GET /api/besluiten/:aanvraag`,
 // R-029): de aanvraag, het laatst verstrekte verslag en het concept, zonder namen van medewerkers. Alleen synthetisch.
@@ -18,6 +18,7 @@ export const besluitWachtOpToets: Besluit = {
   concept: conceptVolledig.concept,
   openCorrectieverzoeken: 0,
   kanaal: null,
+  reactieverzoeken: [],
   verslag: {
     versie: 1,
     verstrektOp: '2026-11-12T10:15:00.000Z',
@@ -58,4 +59,25 @@ export const besluitZonderEinddatum: Besluit = {
   ...besluitWachtOpVaststellen,
   aanvraag: zonderEinddatum.aanvraag,
   vast: zonderEinddatum.vast,
+};
+
+if (afwijzing.concept === null || reactieVastgelegd.concept === null)
+  throw new Error('Een afwijzing heeft een concept');
+
+/** Een afwijzing om te toetsen (R-088): met gronden, zonder aanbieder. */
+export const afwijzingWachtOpToets: Besluit = {
+  ...besluitWachtOpToets,
+  aanbod: null,
+  vast: afwijzing.vast,
+  concept: afwijzing.concept,
+};
+
+/** Een afwijzing waarop de inwoner eerst reageerde (R-089): de besluitvormer leest de reactie. */
+export const afwijzingMetReactie: Besluit = {
+  ...besluitWachtOpVaststellen,
+  aanbod: null,
+  aanvraag: reactieVastgelegd.aanvraag,
+  vast: reactieVastgelegd.vast,
+  concept: reactieVastgelegd.concept,
+  reactieverzoeken: reactieVastgelegd.reactieverzoeken,
 };

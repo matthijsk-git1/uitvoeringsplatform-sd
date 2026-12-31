@@ -4,6 +4,7 @@ import {
   vastgesteldVoorDePost,
 } from '../../../apps/werkplek/src/voorbeelden/bekendgemaakt.ts';
 import {
+  afwijzingMetReactie,
   besluitMetCorrectieverzoek,
   besluitWachtOpToets,
   besluitWachtOpVaststellen,
@@ -142,6 +143,14 @@ export const scherm: Scherm = {
       adres: zaak,
       bff: { [ZAAK]: ok(besluitWachtOpVaststellen) },
       klaar: (pagina) => pagina.getByRole('button', { name: 'Vaststellen en bekendmaken' }),
+    },
+    {
+      naam: 'afwijzing',
+      beschrijving: 'Een afwijzing die op vaststellen wacht: de gronden, en wat de inwoner antwoordde (R-088, R-089)',
+      wie: besluitvormer,
+      adres: zaak,
+      bff: { [ZAAK]: ok(afwijzingMetReactie) },
+      klaar: (pagina) => pagina.getByRole('region', { name: 'Reactie van de inwoner' }),
     },
     {
       naam: 'vaststellen-bevestigen',

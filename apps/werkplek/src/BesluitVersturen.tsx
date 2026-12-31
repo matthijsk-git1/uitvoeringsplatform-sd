@@ -35,6 +35,8 @@ function waarom(u: Geweigerd): string {
 
 type Versturenprops = {
   melding: string;
+  /** Na een afwijzing krijgt geen aanbieder iets (R-088). */
+  afwijzing: boolean;
   /** De beschikking is bekendgemaakt, nu of eerder al: het scherm haalt haar opnieuw op. */
   onVerstuurd: (tekst: string) => Promise<void>;
 };
@@ -72,7 +74,6 @@ function Brief({ melding }: { melding: string }) {
 }
 
 function Brieftekst({ brief, kopId }: { brief: Beschikkingbrief; kopId: string }) {
-  const { volume, eenheid, frequentie } = brief.omvang;
   return (
     <>
       <Paragraph>Aan: {brief.aan}</Paragraph>
@@ -88,16 +89,39 @@ function Brieftekst({ brief, kopId }: { brief: Beschikkingbrief; kopId: string }
       <dl className="uitvoeringsplatform-gegevens">
         <dt>Aanvraagdatum</dt>
         <dd>{datum(brief.aanvraagdatum)}</dd>
-        <dt>Toegekend</dt>
-        <dd>{brief.voorziening.naam}, in natura</dd>
-        <dt>Omvang</dt>
-        <dd>
-          {volume} {eenheid} {frequentie}
-        </dd>
-        <dt>Periode</dt>
-        <dd>
-          {datum(brief.ingangsdatum)} tot en met {datum(brief.einddatum)}
-        </dd>
+        {brief.uitkomst === 'afwijzing' ? (
+          <>
+            <dt>Afgewezen</dt>
+            <dd>{brief.voorziening.naam}</dd>
+            <dt>Reden</dt>
+            <dd>
+              {brief.gronden.map((g) => (
+                <div key={g.grond}>
+                  {g.uitleg} (Wmo 2015, {g.artikel})
+                </div>
+              ))}
+            </dd>
+            {brief.gevraagd !== null && (
+              <>
+                <dt>Wat wij u vroegen</dt>
+                <dd className="uitvoeringsplatform-vrije-tekst">{brief.gevraagd}</dd>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <dt>Toegekend</dt>
+            <dd>{brief.voorziening.naam}, in natura</dd>
+            <dt>Omvang</dt>
+            <dd>
+              {brief.omvang.volume} {brief.omvang.eenheid} {brief.omvang.frequentie}
+            </dd>
+            <dt>Periode</dt>
+            <dd>
+              {datum(brief.ingangsdatum)} tot en met {datum(brief.einddatum)}
+            </dd>
+          </>
+        )}
         <dt>Waarom wij dit besluiten</dt>
         <dd className="uitvoeringsplatform-vrije-tekst">{brief.motivering}</dd>
         {brief.verslag && (
@@ -119,7 +143,7 @@ function Brieftekst({ brief, kopId }: { brief: Beschikkingbrief; kopId: string }
   );
 }
 
-function Verzending({ melding, onVerstuurd }: Versturenprops) {
+function Verzending({ melding, afwijzing, onVerstuurd }: Versturenprops) {
   const [bezig, zetBezig] = useState(false);
   const [dagfout, zetDagfout] = useState<string>();
   const [fout, zetFout] = useState('');
@@ -153,6 +177,7 @@ function Verzending({ melding, onVerstuurd }: Versturenprops) {
   return (
     <Verzendingformulier
       verstuurd="de beschikking"
+      {...(afwijzing && { gevolg: 'Vanaf de dag erna loopt de termijn van zes weken voor bezwaar.' })}
       bezig={bezig}
       fout={dagfout}
       mededeling={

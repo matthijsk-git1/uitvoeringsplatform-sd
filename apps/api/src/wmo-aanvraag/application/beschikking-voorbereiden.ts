@@ -8,9 +8,12 @@ import {
   cliëntOmTeTonen,
 } from '../../wmo-melding/application/client-van-de-zaak.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
-import { magBehandelen, type Medewerker } from '../../wmo-melding/application/poorten.js';
+import { magBehandelen, type Medewerker, type MeldingGegevens } from '../../wmo-melding/application/poorten.js';
 import { type MetZaakkop, zaakkopVan } from '../../wmo-melding/application/zaakkop.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Voorziening } from '../domain/aanvraag.js';
+import { redenEerstReageren } from '../domain/reactieverzoek.js';
+import type { Uitstel } from '../domain/uitstel.js';
 import type { Bekendmakingskanaal } from '../domain/beschikking.js';
 import {
   type Conceptinvoer,
@@ -43,7 +46,12 @@ import {
   kanaalVan,
   leesDossier,
   nietMeerTeWijzigen,
+  REACTIEVERZOEK_VELDEN,
+  type ReactieverzoekInBeschikking,
+  reactieverzoekenOmTeTonen,
   StandVeranderd,
+  teKiezenGronden,
+  type TeKiezenGrond,
   vastgesteldOmTeTonen,
   type VastgesteldInBeschikking,
 } from './dossier.js';
@@ -86,6 +94,14 @@ export type BeschikkingVoorDeConsulent =
       readonly aanbod: AanbodInBeschikking | null;
       readonly vast: VasteBlokken;
       readonly concept: ConceptInBeschikking | null;
+      /** Waarop de consulent kan afwijzen (R-088). Het systeem stelt zelf nooit een afwijzing voor. */
+      readonly afwijzingsgronden: readonly TeKiezenGrond[];
+      /** De vragen om een reactie, de oudste eerst (R-089). */
+      readonly reactieverzoeken: readonly ReactieverzoekInBeschikking[];
+      /** Waarom de afwijzing uit het concept nog niet kan worden aangeboden, of null (R-089). */
+      readonly eerstReageren: 'reactie nog niet gevraagd' | 'reactie afwachten' | null;
+      /** Uitstel waarmee de cliënt instemde (R-089); de beslistermijn telt het al mee. */
+      readonly uitstel: readonly Uitstel[];
       /**
        * Hoe het besluit de cliënt bereikt (R-030): na het vaststellen zoals het vastligt, daarvoor volgens de instemming
        * van nu. Na een intrekking: hoe de bevestiging hem bereikt.
@@ -128,6 +144,10 @@ export const BESCHIKKING_CONSULENT_VELDEN = {
     'aanbod',
     'vast',
     'concept',
+    'afwijzingsgronden',
+    'reactieverzoeken',
+    'eerstReageren',
+    'uitstel',
     'kanaal',
     'vastgesteld',
     'intrekking',
@@ -136,6 +156,10 @@ export const BESCHIKKING_CONSULENT_VELDEN = {
   ],
   cliënt: CLIËNT_VELDEN,
   aanbod: AANBOD_VELDEN,
+  grond: ['grond', 'artikel', 'kan'],
+  reactieverzoek: REACTIEVERZOEK_VELDEN.verzoek,
+  reactie: REACTIEVERZOEK_VELDEN.reactie,
+  uitstel: ['ingestemdOp', 'weg', 'eersteDag', 'laatsteDag'],
   vastgesteld: ['dagtekening', 'bekendgemaaktOp', 'bezwaarTot'],
   intrekking: ['ingetrokkenOp', 'weg'],
   toewijzing: ['toewijzingsnummer', 'aanbieder', 'redenNietViaBerichtenverkeer', 'berichten'],
@@ -143,6 +167,8 @@ export const BESCHIKKING_CONSULENT_VELDEN = {
   aanvraag: ['id', 'melding', 'aanvraagdatum', 'weg', 'voorziening', 'beslistermijn'],
   concept: [
     'versie',
+    'uitkomst',
+    'afwijzing',
     'motivering',
     'ingangsdatum',
     'einddatum',
@@ -151,12 +177,20 @@ export const BESCHIKKING_CONSULENT_VELDEN = {
     'opgeslagenOp',
     'ontbreekt',
   ],
+  afwijzing: ['gronden', 'gevraagd', 'gevraagdOp', 'steuntOpAfwijkendeGegevens', 'opvang'],
   teruggestuurd: ['reden', 'op'],
 } as const;
 
 async function cliëntVanDeZaak(opslag: Beschikkingopslag, melding: string): Promise<CliëntVanDeZaak> {
   const persoon = await opslag.cliëntVan(melding);
   return cliëntOmTeTonen(persoon === undefined ? null : await opslag.wieIs(persoon));
+}
+
+/** Zonder de AGB-code: die hoort bij de aanbieder en ligt niet vast bij de aanbieding. */
+function aanbodVan({ aanbod }: Dossier): Aanbod | undefined {
+  if (aanbod === undefined) return undefined;
+  const { aanbieder, categorie, code } = aanbod;
+  return { aanbieder, categorie, code };
 }
 
 type Uitkomst = { readonly gelukt: BeschikkingVoorDeConsulent & MetZaakkop } | { readonly weigering: Error };
@@ -248,6 +282,7 @@ export class BeschikkingVoorbereiden {
         {
           eersteVerstrekking: gegevens.eersteVerstrekking ?? null,
           aanvraagdatum: aanvraag?.aanvraagdatum ?? null,
+          uitstel: aanvraag === undefined ? [] : await opslag.uitstel(aanvraag.id),
           signaalgrenzen: await opslag.signaalgrenzen(),
         },
         peildatum,
@@ -282,10 +317,14 @@ export class BeschikkingVoorbereiden {
     gezien: number | null,
   ): Promise<BeschikkingVoorDeConsulent> {
     const tijdstip = this.nu();
-    return this.#schrijvend(medewerker, melding, async (opslag, dossier) => {
+    return this.#schrijvend(medewerker, melding, async (opslag, dossier, gegevens) => {
       if ((dossier.laatste?.volgnummer ?? null) !== gezien)
         return { weigering: new StandVeranderd('concept veranderd') };
-      const toets = toetsConceptinvoer(invoer);
+      const toets = toetsConceptinvoer(invoer, {
+        meldingsdatum: kalenderdatum(gegevens.meldingsdatum),
+        vandaag: dagInNederland(tijdstip),
+        opvang: dossier.opvang,
+      });
       if (!toets.geldig) return { weigering: new BeschikkingGeweigerd(toets.fout) };
       if (dossier.laatste === undefined || !zelfdeInhoud(inhoudVan(dossier.laatste), toets.inhoud)) {
         await opslag.voegConceptversieToe(melding, dossier.aanvraag.id, {
@@ -313,7 +352,8 @@ export class BeschikkingVoorbereiden {
    * is aangeboden. Is een eerdere aanbieding vervallen door een nieuwe versie van het verslag, een andere aanbieder of een
    * andere inrichting, dan wordt dezelfde
    * inhoud als nieuwe versie van het concept aangeboden: een versie wordt hoogstens één keer aangeboden (ADR-0037,
-   * aanvulling 2026-12-23).
+   * aanvulling 2026-12-23). Bij een afwijzing (R-088) tellen het product, de aanbieder en het bericht aan de aanbieder niet, en kan het pas
+   * als de cliënt kon reageren op gegevens die afwijken (R-089).
    */
   async aanbieden(
     medewerker: Medewerker,
@@ -330,24 +370,31 @@ export class BeschikkingVoorbereiden {
       if (!zagLaatsteVerslag(invoer.verslagversie, dossier.verslag?.versie)) {
         return { weigering: new StandVeranderd('verslag veranderd') };
       }
-      if (invoer.aanbod !== undefined && !isZelfdeAanbod(invoer.aanbod, dossier.aanbod ?? null)) {
+      const { afwijzing } = dossier.laatste;
+      if (afwijzing === null && invoer.aanbod !== undefined && !isZelfdeAanbod(invoer.aanbod, dossier.aanbod ?? null)) {
+        return { weigering: new StandVeranderd('aanbod veranderd') };
+      }
+      // Werd de voorziening opvang, of juist niet meer, dan klopt het artikel niet meer; opnieuw opslaan zet het goed.
+      if (afwijzing !== null && afwijzing.opvang !== dossier.opvang) {
         return { weigering: new StandVeranderd('aanbod veranderd') };
       }
       const ontbreekt = ontbrekendeDelen(inhoudVan(dossier.laatste));
       if (ontbreekt.length > 0) return { weigering: new BeschikkingGeweigerd('onvolledig', ontbreekt) };
+      const eerst = redenEerstReageren(afwijzing, dossier.reactieverzoeken.at(-1), dagInNederland(tijdstip));
+      if (eerst !== null) return { weigering: new BeschikkingGeweigerd(eerst) };
       // R-028: na de laatste dag van het product gaat er geen nieuwe hulp meer in; een andere ingangsdatum kan de consulent zelf kiezen.
       if (isGestopt(dossier.laatsteDag, dossier.laatste.ingangsdatum)) {
         return { weigering: new BeschikkingGeweigerd('product beëindigd') };
       }
-      if (isNogNietIngegaan(dossier.eersteDag, dossier.laatste.ingangsdatum)) {
+      if (afwijzing === null && isNogNietIngegaan(dossier.eersteDag, dossier.laatste.ingangsdatum)) {
         return { weigering: new BeschikkingGeweigerd('product nog niet ingegaan') };
       }
       const cliënt = await opslag.cliëntVan(melding);
       if (cliënt === undefined) return { weigering: new BeschikkingGeweigerd('geen cliënt bij de melding') };
       const toewijzing = await this.toewijzing.toets(opslag, medewerker.gemeente, dossier, cliënt, tijdstip);
       if ('weigering' in toewijzing) return toewijzing;
-      if (dossier.aanbod === undefined) return { weigering: new BeschikkingGeweigerd('gemeente niet ingesteld') };
-      const { aanbieder, categorie, code } = dossier.aanbod;
+      const aanbod = afwijzing === null ? aanbodVan(dossier) : null;
+      if (aanbod === undefined) return { weigering: new BeschikkingGeweigerd('gemeente niet ingesteld') };
       let { volgnummer } = dossier.laatste;
       if (vervallen) {
         volgnummer += 1;
@@ -362,7 +409,7 @@ export class BeschikkingVoorbereiden {
         volgnummer,
         verslagversie: dossier.verslag?.versie ?? ZONDER_VERSLAG,
         inrichting: besluitinrichtingVan(dossier.instelling),
-        aanbod: { aanbieder, categorie, code },
+        aanbod,
         door: medewerker.id,
         op: tijdstip,
       });
@@ -374,12 +421,16 @@ export class BeschikkingVoorbereiden {
   #schrijvend(
     medewerker: Medewerker,
     melding: string,
-    werk: (opslag: Beschikkingopslag, dossier: Dossier) => Promise<{ readonly weigering: Error } | undefined>,
+    werk: (
+      opslag: Beschikkingopslag,
+      dossier: Dossier,
+      gegevens: MeldingGegevens,
+    ) => Promise<{ readonly weigering: Error } | undefined>,
   ): Promise<BeschikkingVoorDeConsulent> {
-    return werkAanBeschikking(this.transacties, medewerker, melding, HANDELING, async (opslag, dossier) => {
+    return werkAanBeschikking(this.transacties, medewerker, melding, HANDELING, async (opslag, dossier, gegevens) => {
       const weigering = nietMeerTeWijzigen(dossier);
       if (weigering !== undefined) return { weigering };
-      const geweigerd = await werk(opslag, dossier);
+      const geweigerd = await werk(opslag, dossier, gegevens);
       if (geweigerd !== undefined) return geweigerd;
       const opnieuw = await leesDossier(opslag, dossier.aanvraag);
       if (opnieuw === undefined) throw new Error('De instelling van de gemeente verdween in de transactie');
@@ -392,10 +443,11 @@ export class BeschikkingVoorbereiden {
     opslag: Beschikkingopslag,
     dossier: Dossier,
   ): Promise<BeschikkingVoorDeConsulent> {
+    const vandaag = dagInNederland(this.nu());
     return {
       zaaknummer: dossier.zaaknummer,
       cliënt: await cliëntVanDeZaak(opslag, dossier.aanvraag.melding),
-      aanvraag: aanvraagInBeschikking(dossier.aanvraag),
+      aanvraag: aanvraagInBeschikking(dossier),
       toets: dossier.instelling.toets,
       stand: dossier.stand,
       vervallenDoor: dossier.vervallenDoor,
@@ -404,6 +456,15 @@ export class BeschikkingVoorbereiden {
       aanbod: await aanbodOmTeTonen(opslag, dossier),
       vast: await blokkenOmTeTonen(opslag, medewerker.gemeente, dossier),
       concept: dossier.laatste === undefined ? null : conceptInBeschikking(dossier.laatste),
+      afwijzingsgronden: teKiezenGronden(dossier),
+      reactieverzoeken: reactieverzoekenOmTeTonen(dossier, vandaag),
+      eerstReageren: redenEerstReageren(dossier.laatste?.afwijzing ?? null, dossier.reactieverzoeken.at(-1), vandaag),
+      uitstel: dossier.uitstel.map(({ ingestemdOp, weg, eersteDag, laatsteDag }) => ({
+        ingestemdOp,
+        weg,
+        eersteDag,
+        laatsteDag,
+      })),
       kanaal: await kanaalVan(opslag, dossier),
       vastgesteld: dossier.vaststelling === undefined ? null : vastgesteldOmTeTonen(dossier.vaststelling),
       intrekking:

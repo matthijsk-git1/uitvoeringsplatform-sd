@@ -1,4 +1,4 @@
-# V-Z5: Uitstel waarmee de cliënt schriftelijk instemt
+# GC-309: Uitstel waarmee de cliënt schriftelijk instemt
 
 - Regel: R-089; R-026; R-027
 - Bron: B-007 art. 4:15 lid 2 onder a [F]; B-006 art. 1 lid 1 [F]; [P] ADR-0055.
@@ -12,5 +12,4 @@
   4. Een uitstel dat begint vóór 2027-03-09 of na 2027-03-15, wordt geweigerd. Er verandert dan niets.
 - Toelichting:
   - [Q] Of een e-mail schriftelijk genoeg is: jurist.
-  - Concept, opgesteld door Claude Code voor de eigenaar. Alle personen en nummers zijn verzonnen.
-- Opgesteld door / datum: voorstel van Claude Code / 2026-12-31 (nog niet beoordeeld)
+- Opgesteld door / datum: Claude Code / 2026-12-31

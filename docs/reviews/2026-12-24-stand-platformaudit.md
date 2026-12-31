@@ -16,7 +16,7 @@ bevinding bij; dit document verandert alleen als een besluit verandert.
 | --- | --- | --- |
 | AUD-001 | Een Wmo-besluit kan steunen op een verslagversie die toetser en besluitvormer niet lazen | Klaar: #546 |
 | AUD-002 | Wordt een kind twaalf vóór het besluit, dan kan de zaak niet worden beslist en niet worden gesloten | Klaar: #557 en #562 |
-| AUD-003 | Een zaak kan alleen eindigen met een toekenning | Deels klaar: intrekken in #565 en #570. Afwijzen, niet behandelen, doorsturen en sluiten zijn besloten op 2026-12-31 (ADR-0055) en worden in vijf stappen gebouwd; de vragen aan jurist en archivaris staan daar |
+| AUD-003 | Een zaak kan alleen eindigen met een toekenning | Deels klaar: intrekken in #565 en #570. Afwijzen, niet behandelen, doorsturen en sluiten zijn besloten op 2026-12-31 (ADR-0055) en worden in vijf stappen gebouwd; afwijzen bij de Wmo is gebouwd; de vragen aan jurist en archivaris staan daar |
 | AUD-004 | Een jeugdhulpaanvraag zonder instemming met het portaal kan worden aangeboden maar nooit worden vastgesteld | Klaar: #557, #558, #560 en #563. Het bewijs van verzending is een vraag aan de jurist |
 | AUD-005 | Een herstel uit een back-up maakt de blokkade van een ouder stil ongedaan | Klaar: #553 |
 | AUD-006 | Herstel mislukt zodra de audittrail groeit | Klaar: #555 |

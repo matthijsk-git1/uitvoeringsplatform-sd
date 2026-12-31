@@ -43,7 +43,7 @@ const vast: BeschikkingMetAanvraag['vast'] = {
   sjabloonversie: '2026-12',
   aanvraagdatum: '2026-11-17',
   voorziening,
-  uitkomst: 'toekenning in natura',
+  uitkomst: null,
   wettelijkVoorschrift: 'Wmo 2015, art. 2.3.5',
   rechtsmiddelen:
     'U kunt binnen zes weken na de dag waarop dit besluit is bekendgemaakt bezwaar maken bij het college van burgemeester en wethouders van Vlietdorp (Awb, art. 6:7 en 3:45).',
@@ -52,7 +52,12 @@ const vast: BeschikkingMetAanvraag['vast'] = {
   verslag: { versie: 1, verstrektOp: '2026-11-12T10:15:00.000Z' },
 };
 
+/** Zodra er een concept is dat toekent. */
+const vastBijToekenning = { ...vast, uitkomst: 'toekenning in natura' };
+
 const volledig = {
+  uitkomst: 'toekenning' as const,
+  afwijzing: null,
   motivering:
     'Synthetisch: uit het onderzoek blijkt dat u het huis niet zelf kunt schoonhouden en dat uw netwerk dat niet kan overnemen.\nDaarom krijgt u hulp bij het huishouden.',
   ingangsdatum: '2026-12-07',
@@ -83,6 +88,15 @@ export const zonderConcept: BeschikkingMetAanvraag = {
   vastgesteld: null,
   intrekking: null,
   teruggestuurd: null,
+  afwijzingsgronden: [
+    { grond: 'eigen mogelijkheden', artikel: 'art. 2.3.5 lid 3', kan: true },
+    { grond: 'andere wet', artikel: 'art. 2.3.5 lid 6', kan: true },
+    { grond: 'andere gemeente', artikel: 'art. 2.3.5 lid 1 onder a', kan: true },
+    { grond: 'werkt niet mee', artikel: 'art. 2.3.8 lid 3', kan: true },
+  ],
+  reactieverzoeken: [],
+  eerstReageren: null,
+  uitstel: [],
 };
 
 /** Een aanvraag die de consulent registreerde: per post binnengekomen. */
@@ -92,8 +106,11 @@ export const aanvraagPerPost: BeschikkingMetAanvraag = { ...zonderConcept, aanvr
 export const conceptOnvolledig: BeschikkingMetAanvraag = {
   ...zonderConcept,
   stand: 'concept',
+  vast: vastBijToekenning,
   concept: {
     versie: 1,
+    uitkomst: 'toekenning',
+    afwijzing: null,
     motivering: volledig.motivering,
     ingangsdatum: volledig.ingangsdatum,
     einddatum: null,
@@ -108,6 +125,7 @@ export const conceptOnvolledig: BeschikkingMetAanvraag = {
 export const conceptVolledig: BeschikkingMetAanvraag = {
   ...zonderConcept,
   stand: 'concept',
+  vast: vastBijToekenning,
   concept: { versie: 2, ...volledig, opgeslagenOp: '2026-11-18T10:05:00.000Z', ontbreekt: [] },
 };
 
@@ -130,7 +148,7 @@ export const aanbiedingVervallen: BeschikkingMetAanvraag = {
   ...conceptVolledig,
   stand: 'aanbieding vervallen',
   vervallenDoor: 'verslag veranderd',
-  vast: { ...vast, verslag: { versie: 2, verstrektOp: '2026-11-20T08:40:00.000Z' } },
+  vast: { ...vastBijToekenning, verslag: { versie: 2, verstrektOp: '2026-11-20T08:40:00.000Z' } },
 };
 
 /** Na het aanbieden wijzigde de gemeente wie er ondertekent: ook dan gelden de aanbieding en de goedkeuring niet meer (R-028). */
@@ -253,7 +271,7 @@ export const bekendgemaaktNietViaBerichtenverkeer: BeschikkingMetAanvraag = {
 /** De functie en het mandaatbesluit zijn voor de gemeente niet ingesteld: vaststellen kan dan niet (R-030). */
 export const zonderMandaat: BeschikkingMetAanvraag = {
   ...conceptVolledig,
-  vast: { ...vast, namens: null, mandaatbesluit: null },
+  vast: { ...vastBijToekenning, namens: null, mandaatbesluit: null },
 };
 
 /** Een aanvraag buiten de feestdagentabel (#505): de uiterste beslisdatum is onbekend, met de reden. */
@@ -267,7 +285,7 @@ export const zonderEinddatum: BeschikkingMetAanvraag = {
       uitleg: 'De einddatum is nog niet te bepalen: de feestdagentabel dekt 2010 niet volledig.',
     },
   },
-  vast: { ...vast, aanvraagdatum: '2010-06-01' },
+  vast: { ...vastBijToekenning, aanvraagdatum: '2010-06-01' },
 };
 
 /** Per post bekendgemaakt: op 25 november op de post, een dag na het vaststellen. */
@@ -301,3 +319,120 @@ export const ingetrokken: BeschikkingMetAanvraag = {
 
 /** Ingetrokken zonder instemming met het portaal, nog zonder concept: de consulent drukt de bevestiging af (R-048). */
 export const ingetrokkenPerPost: BeschikkingMetAanvraag = { ...ingetrokken, concept: null, kanaal: 'post' };
+
+const { concept: opgeslagen } = conceptVolledig;
+if (opgeslagen === null) throw new Error('Het voorbeeld conceptVolledig heeft geen concept');
+
+/** Een afwijzing (R-088) die steunt op gegevens die niet afwijken: aanbieden kan meteen. Zonder aanbieder en product. */
+export const afwijzing: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  aanbod: null,
+  vast: {
+    ...vast,
+    sjabloonversie: 'afwijzing 2026-12',
+    uitkomst: 'afwijzing',
+    wettelijkVoorschrift: 'Wmo 2015, art. 2.3.5 lid 3 en art. 2.3.8 lid 3',
+  },
+  concept: {
+    ...opgeslagen,
+    uitkomst: 'afwijzing',
+    afwijzing: {
+      gronden: ['eigen mogelijkheden', 'werkt niet mee'],
+      gevraagd: 'Synthetisch: een gesprek bij u thuis.',
+      gevraagdOp: ['2026-10-27', '2026-11-03'],
+      steuntOpAfwijkendeGegevens: false,
+    },
+    motivering:
+      'Synthetisch: uw dochter doet het huishouden al een jaar en wil dat blijven doen. Een gesprek thuis hield u twee keer af.',
+    ingangsdatum: null,
+    einddatum: null,
+    omvang: { volume: null, eenheid: null, frequentie: null },
+  },
+};
+
+const { concept: afgewezen } = afwijzing;
+if (!afgewezen?.afwijzing) throw new Error('Het voorbeeld afwijzing heeft geen afwijzing');
+
+/** De afwijzing steunt op gegevens die afwijken van wat de inwoner zelf gaf: hij mag eerst reageren (R-089). */
+export const eerstLatenReageren: BeschikkingMetAanvraag = {
+  ...afwijzing,
+  vast: { ...afwijzing.vast, wettelijkVoorschrift: 'Wmo 2015, art. 2.3.5 lid 3' },
+  concept: {
+    ...afgewezen,
+    afwijzing: {
+      gronden: ['eigen mogelijkheden'],
+      gevraagd: null,
+      gevraagdOp: [],
+      steuntOpAfwijkendeGegevens: true,
+    },
+  },
+  eerstReageren: 'reactie nog niet gevraagd',
+};
+
+const reactieverzoek: BeschikkingMetAanvraag['reactieverzoeken'][number] = {
+  afwijking:
+    'Synthetisch: u vertelde dat u alleen woont. In het register staat dat uw dochter op hetzelfde adres woont.',
+  gevraagdOp: '2026-11-19',
+  uiterlijk: '2026-11-26',
+  kanaal: 'portaal',
+  open: true,
+  reactie: null,
+};
+
+/** De inwoner is gevraagd en kan nog reageren. */
+export const reactieAfwachten: BeschikkingMetAanvraag = {
+  ...eerstLatenReageren,
+  reactieverzoeken: [reactieverzoek],
+  eerstReageren: 'reactie afwachten',
+};
+
+/** Zonder instemming met het portaal: de consulent drukt de vraag af. */
+export const reactieAfwachtenPerPost: BeschikkingMetAanvraag = {
+  ...reactieAfwachten,
+  kanaal: 'post',
+  reactieverzoeken: [{ ...reactieverzoek, kanaal: 'post' }],
+};
+
+/** De inwoner reageerde, en hij stemde in met een week uitstel. */
+export const reactieVastgelegd: BeschikkingMetAanvraag = {
+  ...eerstLatenReageren,
+  reactieverzoeken: [
+    {
+      ...reactieverzoek,
+      open: false,
+      reactie: {
+        gereageerdOp: '2026-11-23',
+        weg: 'telefoon',
+        inhoud: 'Synthetisch: de dochter staat er nog ingeschreven, maar woont er sinds de zomer niet meer.',
+      },
+    },
+  ],
+  eerstReageren: null,
+  aanvraag: {
+    ...aanvraag,
+    beslistermijn: {
+      einddatum: '2026-12-08',
+      uitleg:
+        'De gemeente beslist uiterlijk op 8 december 2026: twee weken en 7 dagen na de aanvraag van 17 november 2026. De 7 dagen tellen erbij, omdat er schriftelijk is ingestemd met uitstel (Wmo 2015, art. 2.3.5 lid 2; Algemene wet bestuursrecht, art. 4:15).',
+    },
+  },
+  uitstel: [{ ingestemdOp: '2026-11-23', weg: 'e-mail', eersteDag: '2026-11-24', laatsteDag: '2026-11-30' }],
+};
+
+/** Beschermd wonen: er is geen grond `andere gemeente`, en het artikel is lid 4 (R-088). */
+export const afwijzingBeschermdWonen: BeschikkingMetAanvraag = {
+  ...afwijzing,
+  afwijzingsgronden: [
+    { grond: 'eigen mogelijkheden', artikel: 'art. 2.3.5 lid 4', kan: true },
+    { grond: 'andere wet', artikel: 'art. 2.3.5 lid 6', kan: true },
+    { grond: 'andere gemeente', artikel: 'art. 2.3.5 lid 1 onder a', kan: false },
+    { grond: 'werkt niet mee', artikel: 'art. 2.3.8 lid 3', kan: true },
+  ],
+};
+
+/** Een vastgestelde en bekendgemaakte afwijzing: er is geen toewijzing. */
+export const afwijzingBekendgemaakt: BeschikkingMetAanvraag = {
+  ...reactieVastgelegd,
+  stand: 'bekendgemaakt',
+  vastgesteld: { dagtekening: '2026-11-24', bekendgemaaktOp: '2026-11-24', bezwaarTot: '2027-01-05' },
+};

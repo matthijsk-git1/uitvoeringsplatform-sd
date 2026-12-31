@@ -1,7 +1,7 @@
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
-import { useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { INTREKKEN } from './anker';
 import { openIntrekkingsbrief, trekAanvraagIn, type Uitkomst } from './bff/besluit';
 import { Briefkaart } from './Briefkaart';
@@ -28,9 +28,12 @@ const INTUSSEN: Record<string, string> = {
 
 export function AanvraagIntrekken({
   melding,
+  children,
   onVeranderd,
 }: {
   melding: string;
+  /** Wat er verder in deze kaart staat. */
+  children?: ReactNode;
   /** Er is ingetrokken, nu of eerder, of er ligt intussen een besluit: het scherm haalt de stand opnieuw op. */
   onVeranderd: (tekst: string) => Promise<void>;
 }) {
@@ -43,6 +46,7 @@ export function AanvraagIntrekken({
   }, []);
   return (
     <Kaart titel="Minder vaak nodig">
+      {children}
       <details id={INTREKKEN} ref={details}>
         <summary>Aanvraag intrekken</summary>
         <Intrekformulier

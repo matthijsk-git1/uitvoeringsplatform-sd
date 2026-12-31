@@ -1,5 +1,5 @@
 import { Interaction, Question } from '@serenity-js/core';
-import { hoortBij, meldingVan } from './portaal.ts';
+import { dagErna, hoortBij, meldingVan } from './portaal.ts';
 import {
   BeheerTestgegevens,
   type BeschikkingVoorDeInwoner,
@@ -21,6 +21,11 @@ import { vandaag } from './raadplegingen.ts';
 /** De motivering die de consulent in het concept schrijft: synthetisch, zonder naam of voorziening (testen.md). */
 export const MOTIVERING =
   'Synthetisch: uit het onderzoek blijkt dat ondersteuning nodig is om zelfstandig te blijven wonen.';
+
+/** Waarom de gemeente afwijst (R-088), wat er afwijkt en wat de inwoner daarop zegt (R-089): synthetisch, zonder naam of voorziening. */
+export const MOTIVERING_AFWIJZING = 'Synthetisch: iemand uit uw omgeving helpt u hiermee en wil dat blijven doen.';
+export const AFWIJKING = 'Synthetisch: u schreef dat niemand u helpt. Wij hoorden dat er elke week iemand helpt.';
+export const REACTIE = 'Synthetisch: dat klopt, maar ik had het niet als hulp gezien.';
 
 interface Aangevraagd {
   readonly aanvraag: string;
@@ -132,6 +137,50 @@ export const BereidEenToekenningVoor = (inwoner: string, metMotivering: boolean)
     (actor) =>
       WerkMetHetPlatform.as(actor).bereidToekenningVoor(meldingVan(inwoner), metMotivering ? MOTIVERING : null),
   );
+
+/** Een afwijzing omdat de inwoner het zelf of met anderen oplost (R-088). */
+export const BereidEenAfwijzingVoor = (
+  inwoner: string,
+  {
+    metGrond = true,
+    steuntOpAfwijkendeGegevens = false,
+  }: { metGrond?: boolean; steuntOpAfwijkendeGegevens?: boolean } = {},
+) =>
+  Interaction.where(
+    `#actor bereidt een afwijzing voor bij de aanvraag van ${inwoner}${metGrond ? '' : ', zonder grond'}`,
+    (actor) =>
+      WerkMetHetPlatform.as(actor).bereidAfwijzingVoor(meldingVan(inwoner), {
+        motivering: MOTIVERING_AFWIJZING,
+        metGrond,
+        steuntOpAfwijkendeGegevens,
+      }),
+  );
+
+/** De inwoner krijgt tot en met morgen (R-089: na vandaag). */
+export const VraagOmEenReactie = (inwoner: string) =>
+  Interaction.where(`#actor vraagt ${inwoner} om uiterlijk morgen te reageren`, (actor) =>
+    WerkMetHetPlatform.as(actor).vraagReactie(meldingVan(inwoner), {
+      afwijking: AFWIJKING,
+      uiterlijk: dagErna(vandaag(), 1),
+    }),
+  );
+
+export const LegDeReactieVast = (inwoner: string) =>
+  Interaction.where(`#actor legt vast wat ${inwoner} vandaag per telefoon zei`, (actor) =>
+    WerkMetHetPlatform.as(actor).legReactieVast(meldingVan(inwoner), vandaag(), REACTIE),
+  );
+
+/** De zeven dagen vanaf vandaag tellen niet mee in de beslistermijn (R-089). De nieuwe uiterste datum geldt daarna voor elke vraag. */
+export const LegEenWeekUitstelVast = (inwoner: string) =>
+  Interaction.where(`#actor legt vast dat ${inwoner} instemde met een week uitstel`, async (actor) => {
+    const eersteDag = vandaag();
+    const uitersteDatum = await WerkMetHetPlatform.as(actor).legUitstelVast(
+      meldingVan(inwoner),
+      eersteDag,
+      dagErna(eersteDag, 6),
+    );
+    aanvragen.set(inwoner, { ...aanvraagBij(inwoner), uitersteDatum });
+  });
 
 export const BiedDeConceptbeschikkingAan = (inwoner: string) =>
   Interaction.where(`#actor biedt de conceptbeschikking voor ${inwoner} aan`, async (actor) => {
@@ -269,6 +318,19 @@ export const UitersteDatumHoortBijDeAanvraagdatum = (inwoner: string) =>
     const { aanvraagdatum, uitersteDatum } = aanvraagBij(inwoner);
     return hoortBij(aanvraagdatum, uitersteDatum, 14);
   });
+
+/** Met een week uitstel: drie weken na de aanvraag, of de eerste werkdag daarna (R-089; de vaste dagen staan in GC-309). */
+export const UitersteDatumIsEenWeekLater = (inwoner: string) =>
+  Question.about(`of de uiterste datum van de beslissing voor ${inwoner} een week opschoof`, () => {
+    const { aanvraagdatum, uitersteDatum } = aanvraagBij(inwoner);
+    return hoortBij(aanvraagdatum, uitersteDatum, 21);
+  });
+
+/** De vraag om een reactie zoals de inwoner haar bij de berichten leest, of null als die er niet is (R-089). */
+export const DeReactievraagBijDeBerichten = () =>
+  Question.about('de vraag om een reactie bij de berichten', (actor) =>
+    GebruikHetPortaal.as(actor).reactievraagBij(meldingVan(actor.name)),
+  );
 
 /** Waarom de laatste aanvraag van deze actor werd geweigerd, of `(niet geweigerd)`. */
 export const RedenVanDeGeweigerdeAanvraag = () =>

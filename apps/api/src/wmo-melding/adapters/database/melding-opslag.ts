@@ -29,6 +29,8 @@ import { alsRetourtaak, alsTaaksoort, TAAKSOORTEN, type Taaksoort } from '../../
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { besluitenBijEenAnder } from '../../../wmo-aanvraag/adapters/database/aangeboden-lezen.js';
 import { productenInPerioden, type ProductInPeriode } from '../../../wmo-aanvraag/adapters/database/producten-lezen.js';
+import { uitstelBij } from '../../../wmo-aanvraag/adapters/database/uitstel-lezen.js';
+import type { Uitstelperiode } from '../../../wmo-aanvraag/domain/uitstel.js';
 import { vandaagInNederland } from '../../../klok.js';
 import type { Toetsinstelling } from '../../../wmo-aanvraag/domain/conceptbeschikking.js';
 import { wieIsCliënt } from './client-lezen.js';
@@ -50,6 +52,8 @@ export interface MeldingRecord {
   eersteVerstrekking: string | null;
   /** De aanvraagdatum JJJJ-MM-DD, of null zonder aanvraag (R-025; voor de lopende termijn, R-027). */
   aanvraagdatum: string | null;
+  /** Uitstel van de beslistermijn (R-089 van wmo-aanvraag). Bij één melding altijd; in de lijsten alleen bij wat nog loopt. */
+  uitstel?: readonly Uitstelperiode[];
   /** Heeft de melding een open taak? Voor de teamwerkvoorraad bij een afgeronde melding (ADR-0038, optie 6A). */
   openTaak?: boolean;
   /** Alleen bij `toegewezenAan`. */
@@ -249,11 +253,16 @@ function besluitTaak(rij: { melding: string; volgnummer: number }) {
   };
 }
 
-/** Bij wie een aangeboden besluit nu ligt (R-004): in een paar queries voor de hele lijst, alleen voor wat een aanvraag heeft en nog loopt. */
+/** Bij wie een aangeboden besluit nu ligt (R-004), en het uitstel van de termijn: in een paar queries voor de hele lijst, alleen voor wat een aanvraag heeft en nog loopt. */
 async function metBesluit(db: Kysely<Schema>, rijen: readonly MeldingRij[]): Promise<MeldingRecord[]> {
   const lopend = rijen.filter((rij) => rij.aanvraagdatum !== null && rij.status !== 'afgerond').map((rij) => rij.id);
   const bijEenAnder = await besluitenBijEenAnder(db, lopend);
-  return rijen.map((rij) => ({ ...naarRecord(rij), besluitWachtOp: bijEenAnder.get(rij.id) ?? null }));
+  const uitstel = await uitstelBij(db, lopend);
+  return rijen.map((rij) => ({
+    ...naarRecord(rij),
+    besluitWachtOp: bijEenAnder.get(rij.id) ?? null,
+    uitstel: uitstel.get(rij.id) ?? [],
+  }));
 }
 
 /** Opslag van meldingen; elke aanroep is gebonden aan één gemeente (ADR-0012). */
@@ -273,7 +282,7 @@ export class MeldingOpslag
   /** Zonder status wordt een melding nieuw (R-004). */
   async opslaan(
     gemeente: GemeenteId,
-    melding: Omit<MeldingRecord, 'zaaknummer' | 'status' | 'eersteVerstrekking' | 'aanvraagdatum'> & {
+    melding: Omit<MeldingRecord, 'zaaknummer' | 'status' | 'eersteVerstrekking' | 'aanvraagdatum' | 'uitstel'> & {
       status?: Status;
     },
   ): Promise<void> {
@@ -291,8 +300,11 @@ export class MeldingOpslag
   }
 
   async haal(gemeente: GemeenteId, id: string): Promise<MeldingRecord | undefined> {
-    const rij = await meldingen(this.#databases.voor(gemeente)).where('melding.id', '=', id).executeTakeFirst();
-    return rij && naarRecord(rij);
+    const db = this.#databases.voor(gemeente);
+    const rij = await meldingen(db).where('melding.id', '=', id).executeTakeFirst();
+    if (rij === undefined) return undefined;
+    const uitstel = rij.aanvraagdatum === null ? undefined : (await uitstelBij(db, [id])).get(id);
+    return { ...naarRecord(rij), uitstel: uitstel ?? [] };
   }
 
   /**

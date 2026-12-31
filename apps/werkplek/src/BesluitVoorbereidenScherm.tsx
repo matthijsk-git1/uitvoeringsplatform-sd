@@ -16,8 +16,10 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import { BffFout } from './bff/basis';
 import {
+  type Afwijzingsgrond,
   type Beschikking,
   type BeschikkingMetAanvraag,
+  type Besluituitkomst,
   biedAan,
   type Concept,
   type Conceptinvoer,
@@ -28,6 +30,7 @@ import {
   slaConceptOp,
   type Toewijzing,
   type Uitkomst,
+  UITKOMSTEN,
   type Voorziening,
   type Weg,
   WEGEN,
@@ -35,6 +38,15 @@ import {
 import { EerstNodig, type Punt } from './EerstNodig';
 import { Opslagbalk, Schrijfindeling, Veldenrij } from './Schrijfscherm';
 import { AanvraagIntrekken, Intrekkingsbrief } from './AanvraagIntrekken';
+import {
+  AFWIJZINGVELD_ID,
+  type Afwijzingveld,
+  type Afwijzingformulier,
+  Afwijzingvelden,
+  GRONDNAAM,
+} from './Afwijzingvelden';
+import { REACTIE, Reactiekaart, Reactieverzoeken } from './Reactiekaart';
+import { Uitstelformulier, uitstelInWoorden } from './Uitstelformulier';
 import { intrekwegInWoorden } from './Intrekformulier';
 import { Aanbodregels, Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
 import { BesluitVersturen } from './BesluitVersturen';
@@ -48,7 +60,8 @@ import { telt } from './gebruik';
 // via het portaal kwam, vult de conceptbeschikking in en biedt haar aan. Eén verzoek bij het openen
 // (`GET /api/meldingen/:id/beschikking`), dus één auditregel; de zaak vraagt dit niet op. Het scherm rekent niets uit:
 // de stand, de uiterste beslisdatum, de vaste delen van het sjabloon en wat ontbreekt komen uit de API.
-// Stap 8 kent alleen toe, in natura, en alleen de aangevraagde voorziening (besluit 7; ADR-0037, optie 1A).
+// De consulent kiest of de gemeente toekent of afwijst (R-088, ADR-0055); het scherm kiest niets vooraf. Toekennen kan alleen in natura, en alleen
+// de aangevraagde voorziening (besluit 7; ADR-0037, optie 1A).
 
 type Stand =
   | { soort: 'gesloten' }
@@ -108,10 +121,28 @@ const CONCEPTFOUTEN: Record<string, string> = {
   'product beëindigd': 'De ingangsdatum ligt na de laatste dag van het product. Kies een eerdere ingangsdatum.',
   'product nog niet ingegaan':
     'De ingangsdatum ligt vóór de eerste dag waarop dit product kan ingaan. Kies een latere ingangsdatum.',
+  'grond kan niet bij opvang of beschermd wonen':
+    'Opvang en beschermd wonen zijn er voor elke ingezetene van Nederland. Kies een andere grond dan de andere gemeente.',
+  'wat er gevraagd is te lang': 'De tekst is te lang: hoogstens 2.000 tekens.',
+  'te veel dagen': 'Vul hoogstens 20 dagen in.',
+  'dag van vragen is geen datum': 'Een van de dagen is geen datum.',
+  'dag van vragen voor de melding': 'Een van de dagen ligt vóór de melding. Controleer de dagen.',
+  'dag van vragen in de toekomst': 'Een van de dagen ligt in de toekomst. Controleer de dagen.',
 };
 
-/** Bij welk veld een fout over een datum hoort: daar staat de uitleg ook, en daar gaat de focus heen. */
-const DATUMVELDEN: Readonly<Record<string, 'ingangsdatum' | 'einddatum'>> = {
+type Foutveld = 'uitkomst' | 'ingangsdatum' | 'einddatum' | Afwijzingveld;
+
+/** Bij welk veld een fout hoort: daar staat de uitleg ook, en daar gaat de focus heen. */
+const FOUTVELDEN: Readonly<Record<string, Foutveld>> = {
+  'onbekende uitkomst': 'uitkomst',
+  'grond staat niet in de lijst': 'gronden',
+  'grond dubbel': 'gronden',
+  'grond kan niet bij opvang of beschermd wonen': 'gronden',
+  'wat er gevraagd is te lang': 'gevraagd',
+  'te veel dagen': 'vraagdag',
+  'dag van vragen is geen datum': 'vraagdag',
+  'dag van vragen voor de melding': 'vraagdag',
+  'dag van vragen in de toekomst': 'vraagdag',
   'ingangsdatum is geen datum': 'ingangsdatum',
   'ingangsdatum voor 2015': 'ingangsdatum',
   'product beëindigd': 'ingangsdatum',
@@ -151,6 +182,10 @@ function conceptfout(
       const delen = u.ontbreekt.map((d) => DEELNAMEN[d]).join(', ');
       return `Aanbieden kan nog niet. Nog niet ingevuld: ${delen}.`;
     }
+    if (u.reden === 'reactie nog niet gevraagd')
+      return 'Aanbieden kan nog niet: de afwijzing steunt op gegevens die afwijken van wat de inwoner zelf gaf. Vraag de inwoner eerst om een reactie.';
+    if (u.reden === 'reactie afwachten')
+      return 'Aanbieden kan nog niet: de inwoner kan nog reageren. Leg de reactie vast, of wacht tot de laatste dag voorbij is.';
     if (u.reden === 'geen concept') return 'Er is nog geen concept opgeslagen. Sla het concept eerst op.';
     return `${CONCEPTFOUTEN[u.reden] ?? TOEWIJZINGFOUTEN[u.reden] ?? 'De invoer klopt niet.'} ${niet}`;
   }
@@ -345,7 +380,9 @@ function AanvraagRegistreren({
   );
 }
 
-interface Formulier {
+interface Formulier extends Afwijzingformulier {
+  /** Leeg zolang de consulent niet koos (R-088). */
+  uitkomst: Besluituitkomst | '';
   motivering: string;
   ingangsdatum: string;
   einddatum: string;
@@ -356,7 +393,14 @@ interface Formulier {
   redenNietVia: string;
 }
 
+const JA_NEE = { true: 'ja', false: 'nee', null: '' } as const;
+
 const formulierVan = (concept: Concept | null): Formulier => ({
+  uitkomst: concept?.uitkomst ?? '',
+  gronden: concept?.afwijzing?.gronden ?? [],
+  gevraagd: concept?.afwijzing?.gevraagd ?? '',
+  gevraagdOp: concept?.afwijzing?.gevraagdOp ?? [],
+  steuntOpAfwijkendeGegevens: JA_NEE[`${concept?.afwijzing?.steuntOpAfwijkendeGegevens ?? null}`],
   motivering: concept?.motivering ?? '',
   ingangsdatum: concept?.ingangsdatum ?? '',
   einddatum: concept?.einddatum ?? '',
@@ -368,15 +412,26 @@ const formulierVan = (concept: Concept | null): Formulier => ({
 
 const leeg = (tekst: string): string | null => (tekst.trim() === '' ? null : tekst.trim());
 
-/**
- * Het formulier als invoer voor de API; undefined als het volume geen getal is. "Niet via het berichtenverkeer"
- * (R-031, B-002 OP003): een ingevulde reden zet het aan, een lege reden zet het uit.
- */
-function invoerVan(f: Formulier): Conceptinvoer | undefined {
+/** Wat bij de andere uitkomst hoort, gaat niet mee: de API weigert het (R-088). */
+function invoerVan(f: Formulier, uitkomst: Besluituitkomst): Conceptinvoer | 'geen volume' {
+  if (uitkomst === 'afwijzing') {
+    const nietMee = f.gronden.includes('werkt niet mee');
+    return {
+      uitkomst,
+      motivering: leeg(f.motivering),
+      afwijzing: {
+        gronden: [...f.gronden],
+        ...(nietMee ? { gevraagd: leeg(f.gevraagd), gevraagdOp: f.gevraagdOp.filter((dag) => dag !== '') } : {}),
+        steuntOpAfwijkendeGegevens: f.steuntOpAfwijkendeGegevens === '' ? null : f.steuntOpAfwijkendeGegevens === 'ja',
+      },
+    };
+  }
+  // "Niet via het berichtenverkeer" (R-031, B-002 OP003): een ingevulde reden zet het aan, een lege reden zet het uit.
   const reden = leeg(f.redenNietVia);
   const volume = f.volume.trim() === '' ? null : Number(f.volume.trim());
-  if (volume !== null && !Number.isFinite(volume)) return undefined;
+  if (volume !== null && !Number.isFinite(volume)) return 'geen volume';
   return {
+    uitkomst,
     motivering: leeg(f.motivering),
     ingangsdatum: leeg(f.ingangsdatum),
     einddatum: leeg(f.einddatum),
@@ -385,8 +440,35 @@ function invoerVan(f: Formulier): Conceptinvoer | undefined {
   };
 }
 
-const zelfde = (a: Formulier, b: Formulier): boolean =>
-  (Object.keys(a) as (keyof Formulier)[]).every((k) => a[k].trim() === b[k].trim());
+const grondenInWoorden = (gronden: readonly Afwijzingsgrond[]): string => gronden.map((g) => GRONDNAAM[g]).join('\n');
+const dagenInWoorden = (dagen: readonly string[]): string =>
+  dagen
+    .filter((dag) => dag !== '')
+    .map(datum)
+    .join('\n');
+
+const UITKOMSTNAAM: Record<Besluituitkomst, string> = { toekenning: 'Toekennen', afwijzing: 'Afwijzen' };
+
+/** Elk veld als tekst, om te vergelijken en om verschillen te tonen. */
+const alsTekst = (f: Formulier): Record<keyof Formulier, string> => ({
+  uitkomst: f.uitkomst === '' ? '' : UITKOMSTNAAM[f.uitkomst],
+  motivering: f.motivering.trim(),
+  ingangsdatum: f.ingangsdatum,
+  einddatum: f.einddatum,
+  volume: f.volume.trim(),
+  eenheid: f.eenheid,
+  frequentie: f.frequentie,
+  redenNietVia: f.redenNietVia.trim(),
+  gronden: grondenInWoorden(f.gronden),
+  gevraagd: f.gevraagd.trim(),
+  gevraagdOp: dagenInWoorden(f.gevraagdOp),
+  steuntOpAfwijkendeGegevens: f.steuntOpAfwijkendeGegevens,
+});
+
+function zelfde(a: Formulier, b: Formulier): boolean {
+  const [links, rechts] = [alsTekst(a), alsTekst(b)];
+  return (Object.keys(links) as (keyof Formulier)[]).every((k) => links[k] === rechts[k]);
+}
 
 function standInWoorden(b: BeschikkingMetAanvraag): string {
   const versie = b.concept ? `versie ${b.concept.versie}, opgeslagen op ${tijdstip(b.concept.opgeslagenOp)}` : '';
@@ -418,6 +500,12 @@ function standInWoorden(b: BeschikkingMetAanvraag): string {
 
 const MOTIVERING_VELD = 'concept-motivering';
 const INGANGSDATUM_VELD = 'concept-ingangsdatum';
+const VELD_ID: Record<Foutveld, string> = {
+  uitkomst: 'concept-besluit-keuze',
+  ingangsdatum: INGANGSDATUM_VELD,
+  einddatum: 'concept-einddatum',
+  ...AFWIJZINGVELD_ID,
+};
 
 /** Wat er eerst moet gebeuren voordat het besluit verder kan (R-028, R-029), met de weg erheen. */
 function watEerstMoet(b: BeschikkingMetAanvraag, ga: (veld: string) => void): Punt[] {
@@ -456,6 +544,19 @@ function watEerstMoet(b: BeschikkingMetAanvraag, ga: (veld: string) => void): Pu
             ? 'Na het aanbieden wijzigde de gemeente de toets of wie het besluit ondertekent. Controleer het concept en bied het opnieuw aan.'
             : 'Na het aanbieden is een nieuwe versie van het verslag verstrekt. Lees het verslag, controleer het concept en bied het opnieuw aan.',
       ...(product ? { actie: naar(INGANGSDATUM_VELD, 'Naar de ingangsdatum') } : {}),
+    });
+  }
+  if (b.eerstReageren !== null) {
+    const laatste = b.reactieverzoeken.at(-1);
+    punten.push({
+      sleutel: 'eerst reageren',
+      ...houdtTegen,
+      naam: b.eerstReageren === 'reactie afwachten' ? 'de inwoner kan nog reageren' : 'de inwoner mag eerst reageren',
+      tekst:
+        b.eerstReageren === 'reactie afwachten'
+          ? `De inwoner kan reageren tot en met ${datumOfOnbekend(laatste?.uiterlijk ?? null)}. Leg de reactie vast als ze er is. Aanbieden kan daarna, of vanaf de dag erna. De beslistermijn loopt door.`
+          : 'De afwijzing steunt op gegevens die afwijken van wat de inwoner zelf gaf. Vraag de inwoner eerst om een reactie (Awb, art. 4:7).',
+      actie: naar(REACTIE, 'Naar de reactie'),
     });
   }
   if (b.vast.namens === null || b.vast.mandaatbesluit === null) {
@@ -498,34 +599,44 @@ function Voorbereiden({
   const opgeslagen = formulierVan(b.concept);
   const [formulier, zetFormulier] = useState<Formulier>(opgeslagen);
   const [fout, zetFout] = useState<string | null>(null);
-  const [datumfout, zetDatumfout] = useState<{ veld: 'ingangsdatum' | 'einddatum'; tekst: string | undefined }>();
+  const [veldfout, zetVeldfout] = useState<{ veld: Foutveld; tekst: string | undefined }>();
   const [bericht, zetBericht] = useState('');
   const [bezig, zetBezig] = useState(false);
   const ingetrokken = b.stand === 'ingetrokken';
   const afgerond = b.vastgesteld !== null || ingetrokken;
   useWaarschuwBijVertrek(!afgerond && !zelfde(formulier, opgeslagen));
-  const zet = (veld: keyof Formulier) => (waarde: string) => zetFormulier((f) => ({ ...f, [veld]: waarde }));
+  const zet = (veld: Exclude<keyof Formulier, 'uitkomst' | keyof Afwijzingformulier>) => (waarde: string) =>
+    zetFormulier((f) => ({ ...f, [veld]: waarde }));
+  const foutBij = (veld: Foutveld) => (veldfout?.veld === veld ? veldfout.tekst : undefined);
 
   function meld(tekst: string): void {
     zetBericht(tekst);
     focusNa(CONCEPTUITKOMST);
   }
 
-  /** Gaat de weigering over een datum, dan staat ze ook bij dat veld. */
-  function bijDatum(uitkomst: Exclude<Uitkomst<unknown>, { gelukt: unknown }>): void {
-    const veld = uitkomst.status === 422 ? DATUMVELDEN[uitkomst.reden] : undefined;
-    if (uitkomst.status !== 422 || veld === undefined) return;
-    zetDatumfout({ veld, tekst: CONCEPTFOUTEN[uitkomst.reden] });
-    focusNa(`concept-${veld}`);
+  function wijsVeld(veld: Foutveld, tekst: string | undefined): void {
+    zetVeldfout({ veld, tekst });
+    focusNa(VELD_ID[veld]);
+  }
+
+  /** Gaat de weigering over één veld, dan staat ze ook daar. */
+  function bijHetVeld(uitkomst: Exclude<Uitkomst<unknown>, { gelukt: unknown }>): void {
+    const veld = uitkomst.status === 422 ? FOUTVELDEN[uitkomst.reden] : undefined;
+    if (veld !== undefined) wijsVeld(veld, CONCEPTFOUTEN[uitkomst.reden]);
   }
 
   async function opslaan(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
     if (bezig || nieuw) return;
     zetBericht('');
-    zetDatumfout(undefined);
-    const invoer = invoerVan(formulier);
-    if (invoer === undefined) {
+    zetVeldfout(undefined);
+    if (formulier.uitkomst === '') {
+      zetFout(null);
+      wijsVeld('uitkomst', 'Kies of de gemeente toekent of afwijst. Het concept is nog niet opgeslagen.');
+      return;
+    }
+    const invoer = invoerVan(formulier, formulier.uitkomst);
+    if (invoer === 'geen volume') {
       zetFout(`${CONCEPTFOUTEN['volume is geen positief geheel getal']} Het concept is niet opgeslagen.`);
       return;
     }
@@ -553,7 +664,7 @@ function Voorbereiden({
       }
     } else {
       zetFout(conceptfout(uitkomst, 'opgeslagen'));
-      bijDatum(uitkomst);
+      bijHetVeld(uitkomst);
     }
     zetBezig(false);
   }
@@ -561,7 +672,7 @@ function Voorbereiden({
   async function aanbieden() {
     if (bezig || nieuw) return;
     zetBericht('');
-    zetDatumfout(undefined);
+    zetVeldfout(undefined);
     if (b.concept === null) {
       zetFout('Er is nog geen concept opgeslagen. Sla het concept eerst op.');
       return;
@@ -586,7 +697,7 @@ function Voorbereiden({
       );
     } else {
       zetFout(conceptfout(uitkomst, 'aangeboden'));
-      bijDatum(uitkomst);
+      bijHetVeld(uitkomst);
     }
     zetBezig(false);
   }
@@ -602,6 +713,7 @@ function Voorbereiden({
     );
   }
   const namen: Record<keyof Formulier, string> = {
+    uitkomst: 'Besluit',
     motivering: 'Motivering',
     ingangsdatum: 'Ingangsdatum',
     einddatum: 'Einddatum',
@@ -609,7 +721,12 @@ function Voorbereiden({
     eenheid: 'Eenheid',
     frequentie: 'Frequentie',
     redenNietVia: 'Reden buiten berichtenverkeer',
+    gronden: 'Gronden',
+    gevraagd: 'Wat de gemeente vroeg',
+    gevraagdOp: 'Wanneer de gemeente het vroeg',
+    steuntOpAfwijkendeGegevens: 'Steunt op afwijkende gegevens',
   };
+  const isAfwijzing = b.concept?.uitkomst === 'afwijzing';
   const stand = (
     <Kaart titel="Stand">
       <Paragraph>{standInWoorden(b)}</Paragraph>
@@ -624,7 +741,7 @@ function Voorbereiden({
         <dl className="uitvoeringsplatform-gegevens">
           <dt>Voorziening</dt>
           <dd>{b.aanvraag.voorziening.naam}</dd>
-          {!ingetrokken && <Aanbodregels aanbod={b.aanbod} />}
+          {!ingetrokken && !isAfwijzing && <Aanbodregels aanbod={b.aanbod} />}
           <dt>Aanvraagdatum</dt>
           <dd>{datum(b.aanvraag.aanvraagdatum)}</dd>
           <dt>Binnengekomen</dt>
@@ -633,6 +750,16 @@ function Voorbereiden({
             <>
               <dt>Uiterste beslisdatum</dt>
               <dd>{datumOfOnbekend(b.aanvraag.beslistermijn.einddatum)}</dd>
+              {b.uitstel.length > 0 && (
+                <>
+                  <dt>Uitstel</dt>
+                  <dd>
+                    {b.uitstel.map((u) => (
+                      <div key={`${u.eersteDag} ${u.laatsteDag} ${u.ingestemdOp}`}>{uitstelInWoorden(u)}</div>
+                    ))}
+                  </dd>
+                </>
+              )}
               <dt>Besluit naar de inwoner</dt>
               <dd>
                 {b.kanaal === 'portaal'
@@ -652,10 +779,17 @@ function Voorbereiden({
     return (
       <Schrijfindeling ernaast={vastligt}>
         {stand}
-        {b.stand === 'vastgesteld, nog te versturen' && <BesluitVersturen melding={melding} onVerstuurd={onAfgerond} />}
+        {b.stand === 'vastgesteld, nog te versturen' && (
+          <BesluitVersturen melding={melding} afwijzing={isAfwijzing} onVerstuurd={onAfgerond} />
+        )}
         {ingetrokken && b.kanaal === 'post' && <Intrekkingsbrief melding={melding} />}
         {b.toewijzing && <ToewijzingAanAanbieder toewijzing={b.toewijzing} />}
         {b.concept && <Conceptinhoud concept={b.concept} />}
+        {b.reactieverzoeken.length > 0 && (
+          <Kaart titel="Reactie van de inwoner">
+            <Reactieverzoeken verzoeken={b.reactieverzoeken} />
+          </Kaart>
+        )}
       </Schrijfindeling>
     );
   }
@@ -672,6 +806,36 @@ function Voorbereiden({
       >
         <Kaart titel="Wat je invult">
           <form {...telt('besluit')} noValidate onSubmit={(e) => void opslaan(e)}>
+            <div id={VELD_ID.uitkomst} tabIndex={-1}>
+              <Keuzegroep
+                id="concept-besluit"
+                legenda="Wat besluit de gemeente?"
+                indeling="horizontaal"
+                fout={foutBij('uitkomst')}
+                opties={UITKOMSTEN.map((u) => ({ waarde: u, label: UITKOMSTNAAM[u] }))}
+                gekozen={formulier.uitkomst || undefined}
+                onKies={(uitkomst) => {
+                  if (!bezig) zetFormulier((f) => ({ ...f, uitkomst }));
+                }}
+              />
+            </div>
+            {b.concept !== null && formulier.uitkomst !== b.concept.uitkomst && (
+              <Mededeling soort="neutraal">
+                {formulier.uitkomst === 'afwijzing'
+                  ? 'Sla je de afwijzing op, dan vervallen de ingangsdatum, de einddatum, de omvang en de aanbieder in het concept.'
+                  : 'Sla je de toekenning op, dan vervallen de gronden van de afwijzing in het concept.'}
+              </Mededeling>
+            )}
+            {formulier.uitkomst === 'afwijzing' && (
+              <Afwijzingvelden
+                mogelijk={b.afwijzingsgronden}
+                formulier={formulier}
+                fout={veldfout}
+                onWijzig={(deel) => {
+                  if (!bezig) zetFormulier((f) => ({ ...f, ...deel }));
+                }}
+              />
+            )}
             <Veld
               id={MOTIVERING_VELD}
               label="Motivering"
@@ -687,105 +851,105 @@ function Voorbereiden({
                 />
               )}
             </Veld>
-            <Veldenrij>
-              <Veld
-                id={INGANGSDATUM_VELD}
-                label="Ingangsdatum"
-                uitleg={ingangsdatumuitleg(b)}
-                fout={datumfout?.veld === 'ingangsdatum' ? datumfout.tekst : undefined}
-              >
-                {(koppeling) => (
-                  <input
-                    type="date"
-                    className="uitvoeringsplatform-veld__kort"
-                    {...koppeling}
-                    value={formulier.ingangsdatum}
-                    onChange={(e) => zet('ingangsdatum')(e.target.value)}
-                    readOnly={bezig}
-                  />
-                )}
-              </Veld>
-              <Veld
-                id="concept-einddatum"
-                label="Einddatum"
-                fout={datumfout?.veld === 'einddatum' ? datumfout.tekst : undefined}
-              >
-                {(koppeling) => (
-                  <input
-                    type="date"
-                    className="uitvoeringsplatform-veld__kort"
-                    {...koppeling}
-                    value={formulier.einddatum}
-                    onChange={(e) => zet('einddatum')(e.target.value)}
-                    readOnly={bezig}
-                  />
-                )}
-              </Veld>
-            </Veldenrij>
-            <Datumcontrole
-              ingangsdatum={formulier.ingangsdatum}
-              einddatum={formulier.einddatum}
-              aanvraagdatum={b.aanvraag.aanvraagdatum}
-            />
-            <Veldenrij>
-              <Veld id="concept-volume" label="Omvang: volume" uitleg="Een heel getal, zoals 3.">
-                {(koppeling) => (
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    className="uitvoeringsplatform-veld__kort"
-                    {...koppeling}
-                    value={formulier.volume}
-                    onChange={(e) => zet('volume')(e.target.value)}
-                    readOnly={bezig}
-                  />
-                )}
-              </Veld>
-              {/* Uit de lijsten van de standaard (R-031): de toewijzing voor de aanbieder neemt ze over. Een keuzelijst
-                kent geen alleen-lezen; tijdens het opslaan verandert de keuze niet. */}
-              <Veld id="concept-eenheid" label="Omvang: eenheid">
-                {(koppeling) => (
-                  <Keuzelijst
-                    koppeling={koppeling}
-                    leeg="Kies een eenheid"
-                    opties={EENHEDEN.map((e) => ({ waarde: e, label: e }))}
-                    gekozen={formulier.eenheid}
-                    onKies={(waarde) => {
-                      if (!bezig) zet('eenheid')(waarde);
-                    }}
-                  />
-                )}
-              </Veld>
-              <Veld id="concept-frequentie" label="Omvang: frequentie">
-                {(koppeling) => (
-                  <Keuzelijst
-                    koppeling={koppeling}
-                    leeg="Kies een frequentie"
-                    opties={FREQUENTIES.map((f) => ({ waarde: f, label: f }))}
-                    gekozen={formulier.frequentie}
-                    onKies={(waarde) => {
-                      if (!bezig) zet('frequentie')(waarde);
-                    }}
-                  />
-                )}
-              </Veld>
-            </Veldenrij>
-            <Veld
-              id="concept-niet-via-berichtenverkeer"
-              label="Reden om de toewijzing niet via het berichtenverkeer te sturen (optioneel)"
-              uitleg="Laat dit leeg als de toewijzing na het besluit als bericht naar de aanbieder gaat. Vul je een reden in, dan gaat er geen bericht naar de aanbieder en regel je de opdracht zelf. De reden staat niet in de beschikking."
-            >
-              {(koppeling) => (
-                <textarea
-                  {...koppeling}
-                  rows={3}
-                  value={formulier.redenNietVia}
-                  onChange={(e) => zet('redenNietVia')(e.target.value)}
-                  readOnly={bezig}
+            {formulier.uitkomst === 'toekenning' && (
+              <>
+                <Veldenrij>
+                  <Veld
+                    id={INGANGSDATUM_VELD}
+                    label="Ingangsdatum"
+                    uitleg={ingangsdatumuitleg(b)}
+                    fout={foutBij('ingangsdatum')}
+                  >
+                    {(koppeling) => (
+                      <input
+                        type="date"
+                        className="uitvoeringsplatform-veld__kort"
+                        {...koppeling}
+                        value={formulier.ingangsdatum}
+                        onChange={(e) => zet('ingangsdatum')(e.target.value)}
+                        readOnly={bezig}
+                      />
+                    )}
+                  </Veld>
+                  <Veld id="concept-einddatum" label="Einddatum" fout={foutBij('einddatum')}>
+                    {(koppeling) => (
+                      <input
+                        type="date"
+                        className="uitvoeringsplatform-veld__kort"
+                        {...koppeling}
+                        value={formulier.einddatum}
+                        onChange={(e) => zet('einddatum')(e.target.value)}
+                        readOnly={bezig}
+                      />
+                    )}
+                  </Veld>
+                </Veldenrij>
+                <Datumcontrole
+                  ingangsdatum={formulier.ingangsdatum}
+                  einddatum={formulier.einddatum}
+                  aanvraagdatum={b.aanvraag.aanvraagdatum}
                 />
-              )}
-            </Veld>
+                <Veldenrij>
+                  <Veld id="concept-volume" label="Omvang: volume" uitleg="Een heel getal, zoals 3.">
+                    {(koppeling) => (
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        className="uitvoeringsplatform-veld__kort"
+                        {...koppeling}
+                        value={formulier.volume}
+                        onChange={(e) => zet('volume')(e.target.value)}
+                        readOnly={bezig}
+                      />
+                    )}
+                  </Veld>
+                  {/* Uit de lijsten van de standaard (R-031): de toewijzing voor de aanbieder neemt ze over. Een keuzelijst
+                    kent geen alleen-lezen; tijdens het opslaan verandert de keuze niet. */}
+                  <Veld id="concept-eenheid" label="Omvang: eenheid">
+                    {(koppeling) => (
+                      <Keuzelijst
+                        koppeling={koppeling}
+                        leeg="Kies een eenheid"
+                        opties={EENHEDEN.map((e) => ({ waarde: e, label: e }))}
+                        gekozen={formulier.eenheid}
+                        onKies={(waarde) => {
+                          if (!bezig) zet('eenheid')(waarde);
+                        }}
+                      />
+                    )}
+                  </Veld>
+                  <Veld id="concept-frequentie" label="Omvang: frequentie">
+                    {(koppeling) => (
+                      <Keuzelijst
+                        koppeling={koppeling}
+                        leeg="Kies een frequentie"
+                        opties={FREQUENTIES.map((f) => ({ waarde: f, label: f }))}
+                        gekozen={formulier.frequentie}
+                        onKies={(waarde) => {
+                          if (!bezig) zet('frequentie')(waarde);
+                        }}
+                      />
+                    )}
+                  </Veld>
+                </Veldenrij>
+                <Veld
+                  id="concept-niet-via-berichtenverkeer"
+                  label="Reden om de toewijzing niet via het berichtenverkeer te sturen (optioneel)"
+                  uitleg="Laat dit leeg als de toewijzing na het besluit als bericht naar de aanbieder gaat. Vul je een reden in, dan gaat er geen bericht naar de aanbieder en regel je de opdracht zelf. De reden staat niet in de beschikking."
+                >
+                  {(koppeling) => (
+                    <textarea
+                      {...koppeling}
+                      rows={3}
+                      value={formulier.redenNietVia}
+                      onChange={(e) => zet('redenNietVia')(e.target.value)}
+                      readOnly={bezig}
+                    />
+                  )}
+                </Veld>
+              </>
+            )}
             {(b.stand === 'wacht op toets' || b.stand === 'wacht op vaststellen') && (
               <Paragraph>
                 De conceptbeschikking is aangeboden. Sla je een andere inhoud op, dan is dat een nieuwe versie: die bied
@@ -796,8 +960,8 @@ function Voorbereiden({
               <ConceptVergelijken
                 velden={(Object.keys(namen) as (keyof Formulier)[]).map((k) => ({
                   naam: namen[k],
-                  eigen: formulier[k],
-                  actueel: formulierVan(nieuw.concept)[k],
+                  eigen: alsTekst(formulier)[k],
+                  actueel: alsTekst(formulierVan(nieuw.concept))[k],
                 }))}
                 hervat={nieuw.stand === 'bekendgemaakt' ? undefined : () => gaVerder(nieuw, true)}
                 overnemen={() => gaVerder(nieuw, false)}
@@ -828,16 +992,29 @@ function Voorbereiden({
             </Opslagbalk>
           </form>
         </Kaart>
+        <Reactiekaart melding={melding} beschikking={b} onVeranderd={onAfgerond} />
       </Schrijfindeling>
-      <AanvraagIntrekken melding={melding} onVeranderd={onAfgerond} />
+      <AanvraagIntrekken melding={melding} onVeranderd={onAfgerond}>
+        <details>
+          <summary>Uitstel met instemming van de inwoner</summary>
+          <Uitstelformulier melding={melding} einddatum={b.aanvraag.beslistermijn.einddatum} onVeranderd={onAfgerond} />
+        </details>
+      </AanvraagIntrekken>
     </>
   );
 }
+
+const AFWIJKEND = {
+  true: 'Ja, de afwijzing steunt op gegevens die afwijken van wat de inwoner zelf gaf',
+  false: 'Nee',
+  null: 'niet ingevuld',
+} as const;
 
 /** Wat de consulent invulde, om te lezen: voor de toetser, de besluitvormer en na het bekendmaken. */
 export function Conceptinhoud({ concept }: { concept: Concept }) {
   const { volume, eenheid, frequentie } = concept.omvang;
   const omvang = [volume === null ? null : String(volume), eenheid, frequentie].filter((d) => d !== null).join(' ');
+  const { afwijzing } = concept;
   return (
     <Kaart titel="Wat de consulent invulde">
       <dl className="uitvoeringsplatform-gegevens">
@@ -845,12 +1022,38 @@ export function Conceptinhoud({ concept }: { concept: Concept }) {
         <dd>
           {concept.versie}, opgeslagen op {tijdstip(concept.opgeslagenOp)}
         </dd>
-        <dt>Ingangsdatum</dt>
-        <dd>{concept.ingangsdatum ? datum(concept.ingangsdatum) : 'niet ingevuld'}</dd>
-        <dt>Einddatum</dt>
-        <dd>{concept.einddatum ? datum(concept.einddatum) : 'niet ingevuld'}</dd>
-        <dt>Omvang</dt>
-        <dd>{omvang === '' ? 'niet ingevuld' : omvang}</dd>
+        <dt>Besluit</dt>
+        <dd>{UITKOMSTNAAM[concept.uitkomst]}</dd>
+        {afwijzing === null ? (
+          <>
+            <dt>Ingangsdatum</dt>
+            <dd>{concept.ingangsdatum ? datum(concept.ingangsdatum) : 'niet ingevuld'}</dd>
+            <dt>Einddatum</dt>
+            <dd>{concept.einddatum ? datum(concept.einddatum) : 'niet ingevuld'}</dd>
+            <dt>Omvang</dt>
+            <dd>{omvang === '' ? 'niet ingevuld' : omvang}</dd>
+          </>
+        ) : (
+          <>
+            <dt>Gronden</dt>
+            <dd>
+              {afwijzing.gronden.length === 0 && 'niet ingevuld'}
+              {afwijzing.gronden.map((grond) => (
+                <div key={grond}>{GRONDNAAM[grond]}</div>
+              ))}
+            </dd>
+            {afwijzing.gronden.includes('werkt niet mee') && (
+              <>
+                <dt>Wat de gemeente vroeg</dt>
+                <dd className="uitvoeringsplatform-vrije-tekst">{afwijzing.gevraagd ?? 'niet ingevuld'}</dd>
+                <dt>Gevraagd op</dt>
+                <dd>{afwijzing.gevraagdOp.map(datum).join(', ') || 'niet ingevuld'}</dd>
+              </>
+            )}
+            <dt>Afwijkende gegevens</dt>
+            <dd>{AFWIJKEND[`${afwijzing.steuntOpAfwijkendeGegevens}`]}</dd>
+          </>
+        )}
       </dl>
       <Heading level={3}>Motivering</Heading>
       {concept.motivering === null ? (

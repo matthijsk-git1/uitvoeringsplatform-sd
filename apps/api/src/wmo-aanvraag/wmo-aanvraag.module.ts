@@ -23,6 +23,7 @@ import { BeschikkingVoorbereiden } from './application/beschikking-voorbereiden.
 import { Besluiten } from './application/besluiten.js';
 import { EigenAanvraagInzien } from './application/eigen-aanvraag.js';
 import { ToewijzingOpnieuwVersturen } from './application/opnieuw-versturen.js';
+import { ReactieEnUitstel } from './application/reactie-en-uitstel.js';
 import { ToewijzingBijBekendmaken } from './application/toewijzing-bij-bekendmaken.js';
 import { BeschikkingVaststellen } from './application/vaststellen.js';
 
@@ -67,6 +68,12 @@ import { BeschikkingVaststellen } from './application/vaststellen.js';
       provide: AanvraagIntrekken,
       useFactory: (databases: GemeenteDatabases) =>
         new AanvraagIntrekken(new AanvraagOpslag(databases), () => nuAlsTijdstip(), randomUUID),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: ReactieEnUitstel,
+      useFactory: (databases: GemeenteDatabases) =>
+        new ReactieEnUitstel(new AanvraagOpslag(databases), () => nuAlsTijdstip(), randomUUID),
       inject: [GemeenteDatabases],
     },
     {

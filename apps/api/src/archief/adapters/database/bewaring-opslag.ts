@@ -169,14 +169,15 @@ export async function leesCategorieen(
 }
 
 /**
- * De dag waarop de beschikking bij melding `m` is bekendgemaakt (R-030), of null: via het portaal de dagtekening, per post
- * de dag van verzending (migratie 0059). Een beschikking die nog op de post moet, telt niet.
+ * De dag waarop de toekenning bij melding `m` is bekendgemaakt (R-030), of null: via het portaal de dagtekening, per post
+ * de dag van verzending (migratie 0059). Een beschikking die nog op de post moet, telt niet, en een afwijzing ook niet: daarvoor is nog geen
+ * bewaarcategorie gekozen, en dan vernietigt het systeem niets (R-034, R-088).
  */
 export const BEKENDGEMAAKT_OP = sql<string | null>`
         (select min(case when bs.kanaal = 'post' then vz.verzonden_op else bs.dagtekening end)
           from beschikking bs join aanvraag av on av.id = bs.aanvraag
           left join beschikking_verzending vz on vz.aanvraag = bs.aanvraag
-          where av.melding = m.id)`;
+          where av.melding = m.id and bs.uitkomst = 'toekenning')`;
 
 /**
  * De zaken van deze meldingen binnen de transactie van de aanroeper, zodat de status en de sporen van hetzelfde moment zijn; een

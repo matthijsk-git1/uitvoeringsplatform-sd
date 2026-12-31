@@ -16,6 +16,7 @@ import {
   type Reactieantwoorden,
   type ReactieOpHetVerslag,
   type RaadplegingVoorDeInwoner,
+  type ReactievraagVoorDeInwoner,
   type UitkomstInzien,
   type UitkomstKennisgeving,
   type UitkomstMelden,
@@ -652,12 +653,14 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     if (!delen) throw new Error('De kaart Aanvraag noemt de aanvraag niet zoals verwacht');
     const tekst = await kaart.innerText();
     const verstuurd = /is op (\d{1,2} \p{L}+ \d{4}) per post naar u verstuurd\./u.exec(tekst)?.[1];
+    const uiterlijk = /De gemeente beslist uiterlijk op (\d{1,2} \p{L}+ \d{4})/u.exec(tekst)?.[1];
     const ingetrokken = /^U heeft deze aanvraag op (\d{1,2} \p{L}+ \d{4}) ingetrokken\./mu.exec(tekst)?.[1];
     return {
       aanvraagdatum: kalenderdatum(delen[1] ?? ''),
       voorziening: delen[2] ?? '',
       besluitVerstuurdOp: verstuurd === undefined ? null : kalenderdatum(verstuurd),
       ingetrokkenOp: ingetrokken === undefined ? null : kalenderdatum(ingetrokken),
+      uitersteDatum: uiterlijk === undefined ? null : kalenderdatum(uiterlijk),
     };
   }
 
@@ -713,6 +716,18 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
   async ingetrokkenVolgensHetBericht(melding: string): Promise<string | null> {
     const geopend = await this.#openBerichtBij(melding, /^Bevestiging: uw aanvraag is ingetrokken van /);
     return geopend === null ? null : kalenderdatum(await waardeBij(geopend.pagina, 'Ingetrokken op').innerText());
+  }
+
+  async reactievraagBij(melding: string): Promise<ReactievraagVoorDeInwoner | null> {
+    const geopend = await this.#openBerichtBij(melding, /^Vraag om uw reactie van /);
+    if (geopend === null) return null;
+    const kaart = (naam: string) => geopend.pagina.getByRole('region', { name: naam }).getByRole('paragraph').first();
+    const uiterlijk = /tot en met (\d{1,2} \p{L}+ \d{4})/u.exec(await kaart('Hoe kunt u reageren?').innerText())?.[1];
+    if (uiterlijk === undefined) throw new Error('De vraag om een reactie noemt geen laatste dag');
+    return {
+      afwijking: (await kaart('Welke gegevens zijn anders?').innerText()).trim(),
+      uiterlijk: kalenderdatum(uiterlijk),
+    };
   }
 
   /** Het bericht "Besluit op uw aanvraag": de beslissing, de motivering, de rechtsmiddelen en namens wie. */

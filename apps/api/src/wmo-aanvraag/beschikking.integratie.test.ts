@@ -14,7 +14,7 @@ import type { Brp, BrpPersoon } from '../personen/application/brp.js';
 import { willekeurigTestnummer } from '../testhulp/bsn.testhulp.js';
 import { RaadplegingenOpslag } from '../wmo-melding/adapters/database/raadplegingen-opslag.js';
 import { MeldingInzien, MeldingNietGevonden } from '../wmo-melding/application/melding-inzien.js';
-import { wachtOpBij } from '../wmo-melding/application/werkvoorraad-regel.js';
+import { regelVoor, wachtOpBij } from '../wmo-melding/application/werkvoorraad-regel.js';
 import { AanvraagOpslag } from './adapters/database/aanvraag-opslag.js';
 import { IwmoBerichten } from './adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from './adapters/iwmo/xsd.js';
@@ -24,6 +24,7 @@ import { BeschikkingVoorbereiden } from './application/beschikking-voorbereiden.
 import { Besluiten } from './application/besluiten.js';
 import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from './application/dossier.js';
 import { OpnieuwVersturenKanNiet, ToewijzingOpnieuwVersturen } from './application/opnieuw-versturen.js';
+import { ReactieEnUitstel } from './application/reactie-en-uitstel.js';
 import { ToewijzingBijBekendmaken } from './application/toewijzing-bij-bekendmaken.js';
 import { BeschikkingVaststellen } from './application/vaststellen.js';
 import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
@@ -1907,5 +1908,104 @@ describe('opnieuw versturen (R-033)', () => {
       objecttype: 'toewijzing',
       doel: 'besluit voorbereiden',
     });
+  });
+});
+
+describe('een aanvraag afwijzen (R-088, R-089; ADR-0055)', () => {
+  const AFWIJZING = {
+    uitkomst: 'afwijzing',
+    motivering: 'Synthetische motivering van de afwijzing.',
+    afwijzing: {
+      gronden: ['eigen mogelijkheden', 'werkt niet mee'],
+      gevraagd: 'Een synthetisch onderzoek.',
+      gevraagdOp: ['2027-02-08', '2027-02-09'],
+      steuntOpAfwijkendeGegevens: true,
+    },
+  };
+  const VRAAG = { afwijking: 'Synthetische afwijking.', uiterlijk: '2027-02-12' };
+  const reactieEnUitstel = (nu = NU) => new ReactieEnUitstel(new AanvraagOpslag(databases), () => nu, randomUUID);
+
+  it('van het concept via de vraag en de reactie tot het bericht, zonder BSN en zonder toewijzing (GC-305, GC-308)', async () => {
+    const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'hulp-bij-het-huishouden', false);
+    await stemIn(vd, persoon);
+    const opgeslagen = await voorbereiden().opslaan(FATIMA, melding, AFWIJZING, null);
+    expect(opgeslagen).toMatchObject({
+      concept: { uitkomst: 'afwijzing', afwijzing: AFWIJZING.afwijzing },
+      eerstReageren: 'reactie nog niet gevraagd',
+    });
+    await reactieEnUitstel().vraagReactie(FATIMA, melding, VRAAG);
+    expect(await fout(voorbereiden().aanbieden(FATIMA, melding, V1))).toMatchObject({ reden: 'reactie afwachten' });
+    await reactieEnUitstel('2027-02-10T09:00:00.000Z').legReactieVast(FATIMA, melding, {
+      dag: '2027-02-10',
+      weg: 'balie',
+      inhoud: 'Synthetische reactie.',
+    });
+    await voorbereiden().aanbieden(FATIMA, melding, V1);
+    expect(await inDeLijst(TARA, aanvraag)).toMatchObject({ stand: 'wacht op toets' });
+
+    // Een andere aanbieder raakt een afwijzing niet.
+    const product = await wmoproduct(vd, 'hulp-bij-het-huishouden');
+    try {
+      await product.wijzig({ code: 'PROEF' });
+      expect((await inDeLijst(TARA, aanvraag))?.stand).toBe('wacht op toets');
+      await besluiten().keurGoed(TARA, aanvraag, V1);
+      await vaststellen().stelVast(TARA, aanvraag, V1);
+    } finally {
+      await product.wijzig();
+    }
+
+    const rij = await vd
+      .selectFrom('beschikking')
+      .select(['uitkomst', 'inhoud'])
+      .where('aanvraag', '=', aanvraag)
+      .executeTakeFirstOrThrow();
+    expect(rij).toMatchObject({ uitkomst: 'afwijzing', inhoud: { uitkomst: 'afwijzing' } });
+    expect((await berichtenBij(vd, melding)).map((b) => b.soort).sort()).toEqual(['beschikking', 'reactie gevraagd']);
+    expect(await statusVan(vd, melding)).toBe('afgerond');
+    expect(await toewijzingenBij(vd, aanvraag)).toEqual([]);
+  });
+
+  it('per post: vaststellen, de brief en de verzending; ook dan geen toewijzing (GC-306)', async () => {
+    const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding', false);
+    const afwijzing = { ...AFWIJZING.afwijzing, steuntOpAfwijkendeGegevens: false };
+    await voorbereiden().opslaan(FATIMA, melding, { ...AFWIJZING, afwijzing }, null);
+    await voorbereiden().aanbieden(FATIMA, melding, V1);
+    await besluiten().keurGoed(TARA, aanvraag, V1);
+    await vaststellen().stelVast(TARA, aanvraag, V1);
+    expect(await perPost().openBrief(FATIMA, melding)).toMatchObject({ gevraagd: 'Een synthetisch onderzoek.' });
+    await perPost().legVerzendingVast(FATIMA, melding, '2027-02-17');
+    expect(await statusVan(vd, melding)).toBe('afgerond');
+    expect(await toewijzingenBij(vd, aanvraag)).toEqual([]);
+  });
+
+  it('uitstel telt in de zaak, de lijst Besluiten en beide werklijsten (GC-309)', async () => {
+    const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    const uitstel = { ingestemdOp: '2027-02-09', weg: 'brief', eersteDag: '2027-02-10', laatsteDag: '2027-02-16' };
+    expect(await reactieEnUitstel().legUitstelVast(FATIMA, melding, uitstel)).toMatchObject({
+      uitersteDatum: '2027-03-01',
+    });
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT, null);
+    expect(await voorbereiden().aanbieden(FATIMA, melding, V1)).toMatchObject({
+      uitstel: [uitstel],
+      aanvraag: { beslistermijn: { einddatum: '2027-03-01' } },
+    });
+    expect((await inDeLijst(TARA, aanvraag))?.uitersteDatum).toBe('2027-03-01');
+    const opslag = new MeldingOpslag(databases);
+    for (const lijst of [
+      await opslag.toegewezenAan(vlietdorp, FATIMA.id),
+      await opslag.bijTeams(vlietdorp, ['standaard']),
+    ]) {
+      const zaak = lijst.find((m) => m.id === melding);
+      if (zaak === undefined) throw new Error('De melding staat niet in de lijst');
+      expect(regelVoor(zaak, kalenderdatum('2027-02-10'), []).einddatum).toBe('2027-03-01');
+      expect(regelVoor(zaak, kalenderdatum('2027-02-08'), []).einddatum).toBe('2027-02-22');
+    }
+  });
+
+  it('een andere gemeente ziet de zaak niet: niet gevonden, met een auditregel in de eigen gemeente', async () => {
+    const { melding } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    expect(await fout(reactieEnUitstel().vraagReactie(IRIS, melding, VRAAG))).toBeInstanceOf(MeldingNietGevonden);
+    expect(await auditOp(vd, melding)).toEqual([]);
+    expect((await auditOp(hs, melding)).map((a) => a.handeling)).toEqual(['reactie vragen geweigerd']);
   });
 });

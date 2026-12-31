@@ -69,6 +69,9 @@ export interface Schema {
   beschikking: BeschikkingTabel;
   beschikking_verzending: BeschikkingVerzendingTabel;
   aanvraagintrekking: AanvraagintrekkingTabel;
+  reactieverzoek: ReactieverzoekTabel;
+  reactie_op_verzoek: ReactieOpVerzoekTabel;
+  beslisuitstel: BeslisuitstelTabel;
   aanbieder: AanbiederTabel;
   voorziening_product: ProductTabel;
   aanbod_wijziging: AanbodWijzigingView;
@@ -1433,6 +1436,8 @@ export interface BerichtTabel {
    * JJJJ-MM-DD. De kennisgever leest deze datum, niet de inhoud.
    */
   bezwaar_tot: ColumnType<string | null, string | null | undefined, never>;
+  /** Alleen bij soort `reactie gevraagd` (sinds migratie 0130): de laatste dag om te reageren, voor de kennisgeving. */
+  reactie_tot: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** De voorkeur voor een kennisgeving per e-mail (B-007 art. 2:10 lid 1); de laatste rij telt. */
@@ -1680,6 +1685,15 @@ export interface ConceptbeschikkingTabel {
   /** OP003 (R-031); met een reden. Standaard false. */
   niet_via_berichtenverkeer: ColumnType<boolean, boolean | undefined, never>;
   reden_niet_via_berichtenverkeer: string | null;
+  /** toekenning | afwijzing (R-088; migratie 0129). De vijf kolommen hieronder zijn null bij een toekenning. */
+  uitkomst: ColumnType<string, string | undefined, never>;
+  afwijzingsgronden: ColumnType<string[] | null, string[] | null | undefined, never>;
+  /** Alleen bij de grond `werkt niet mee`: wat de gemeente vroeg, en op welke dagen (JJJJ-MM-DD; lees ze als `text[]`). */
+  gevraagd: ColumnType<string | null, string | null | undefined, never>;
+  gevraagd_op: ColumnType<string[] | null, string[] | null | undefined, never>;
+  steunt_op_afwijkende_gegevens: ColumnType<boolean | null, boolean | null | undefined, never>;
+  /** Ging het toen om opvang of beschermd wonen? */
+  opvang: ColumnType<boolean | null, boolean | null | undefined, never>;
   /** Intern ID van de consulent. */
   opgeslagen_door: string;
   opgeslagen_op: ColumnType<Date, string, never>;
@@ -1739,6 +1753,53 @@ export interface BeschikkingTabel {
   programmaversie: ColumnType<string | null, string | undefined, never>;
   /** De rol waarin de medewerker besloot; null bij een besluit van vóór migratie 0084. */
   rol: ColumnType<string | null, string | undefined, never>;
+  /** toekenning | afwijzing, gelijk aan de momentopname (R-088; migratie 0129). */
+  uitkomst: ColumnType<string, string | undefined, never>;
+}
+
+/** Dat de gemeente de cliënt om een reactie vroeg voordat zij afwijst (R-089; migratie 0130). Alleen toevoegen; de laatste telt. */
+export interface ReactieverzoekTabel {
+  aanvraag: string;
+  volgnummer: number;
+  /** Vrije tekst met persoonsgegevens. */
+  afwijking: string;
+  gevraagd_op: string;
+  /** De laatste dag om te reageren. */
+  uiterlijk: string;
+  /** 'portaal' of 'post'. */
+  kanaal: string;
+  /** Intern ID van de consulent. */
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Wat de cliënt antwoordde (migratie 0130); hoogstens één per vraag. */
+export interface ReactieOpVerzoekTabel {
+  aanvraag: string;
+  volgnummer: number;
+  gereageerd_op: string;
+  /** 'brief', 'e-mail', 'telefoon' of 'balie'. */
+  weg: string;
+  /** Vrije tekst met persoonsgegevens. */
+  inhoud: string;
+  /** Intern ID van de consulent. */
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Uitstel van de beslistermijn waarmee de cliënt schriftelijk instemde (R-089; migratie 0130). Alleen toevoegen; elk uitstel telt. */
+export interface BeslisuitstelTabel {
+  aanvraag: string;
+  volgnummer: number;
+  ingestemd_op: string;
+  /** 'brief' of 'e-mail'. */
+  weg: string;
+  /** De dagen waarop de termijn stilstaat, beide meegeteld. */
+  eerste_dag: string;
+  laatste_dag: string;
+  /** Intern ID van de consulent. */
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
 }
 
 /** Dat de cliënt de aanvraag introk (migratie 0061); hoogstens één per aanvraag, alleen toevoegen. */

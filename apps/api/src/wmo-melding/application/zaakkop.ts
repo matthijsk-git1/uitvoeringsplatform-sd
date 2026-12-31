@@ -1,5 +1,6 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
+import type { Uitstelperiode } from '../../wmo-aanvraag/domain/uitstel.js';
 import type { MeldingGegevens } from './poorten.js';
 import { regelVoor, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
 
@@ -22,12 +23,14 @@ export interface MetZaakkop {
   readonly zaakkop: Zaakkop;
 }
 
-/** Wat de termijn nodig heeft naast de melding zelf: de eerste verstrekking (R-013) de aanvraagdatum (R-025) en de signaalgrenzen. */
+/** Wat de termijn nodig heeft naast de melding zelf: de eerste verstrekking (R-013), de aanvraagdatum (R-025), het uitstel (R-089 van wmo-aanvraag) en de signaalgrenzen. */
 export interface Termijnfeiten {
   /** ISO-tijdstip, of null. */
   readonly eersteVerstrekking: string | null;
   /** JJJJ-MM-DD, of null. */
   readonly aanvraagdatum: string | null;
+  /** Weggelaten: geen. */
+  readonly uitstel?: readonly Uitstelperiode[];
   /** Wat de gemeente over haar signaalgrenzen vastlegde (R-077). */
   readonly signaalgrenzen: readonly Signaalgrensrij[];
 }

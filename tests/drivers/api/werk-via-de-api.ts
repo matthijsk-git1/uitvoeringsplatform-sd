@@ -5,6 +5,7 @@ import {
   type UitzonderingVanDeZaak,
   type ZaakOpDeVernietigingslijst,
   type AfgerondeZaak,
+  type Afwijzingsconcept,
   type BesluitInDeLijst,
   type BesluitVoorDeToets,
   type Conceptstand,
@@ -29,6 +30,7 @@ import {
   type NieuwContactmoment,
   type NieuwDocument,
   type ReactieOpHetVerslag,
+  type ReactievraagVoorDeInwoner,
   type RedenGeenDubbele,
   type RetourtaakInMijnTaken,
   type UitkomstOpnieuwVersturen,
@@ -1172,6 +1174,41 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
       conceptversie: (await this.#beschikking(melding)).concept?.versie ?? null,
     });
     if (antwoord.status !== 200) throw new Error(`PUT ${pad}: ${antwoord.status}`);
+  }
+
+  async bereidAfwijzingVoor(melding: string, afwijzing: Afwijzingsconcept): Promise<void> {
+    const pad = `/meldingen/${encodeURIComponent(melding)}/beschikking/concept`;
+    const antwoord = await this.#vraag(pad, 'PUT', {
+      uitkomst: 'afwijzing',
+      motivering: afwijzing.motivering,
+      afwijzing: {
+        gronden: afwijzing.metGrond ? ['eigen mogelijkheden'] : [],
+        steuntOpAfwijkendeGegevens: afwijzing.steuntOpAfwijkendeGegevens,
+      },
+      conceptversie: (await this.#beschikking(melding)).concept?.versie ?? null,
+    });
+    if (antwoord.status !== 200) throw new Error(`PUT ${pad}: ${antwoord.status}`);
+  }
+
+  /** Eén handeling bij de conceptbeschikking die lukt; geeft het antwoord (R-089). */
+  async #bijDeBeschikking(melding: string, handeling: string, invoer: object): Promise<unknown> {
+    const pad = `/meldingen/${encodeURIComponent(melding)}/beschikking/${handeling}`;
+    const antwoord = await this.#vraag(pad, 'POST', invoer);
+    if (antwoord.status !== 200 && antwoord.status !== 201) throw new Error(`POST ${pad}: ${antwoord.status}`);
+    return antwoord.json();
+  }
+
+  async vraagReactie(melding: string, { afwijking, uiterlijk }: ReactievraagVoorDeInwoner): Promise<void> {
+    await this.#bijDeBeschikking(melding, 'reactieverzoek', { afwijking, uiterlijk });
+  }
+
+  async legReactieVast(melding: string, dag: string, inhoud: string): Promise<void> {
+    await this.#bijDeBeschikking(melding, 'reactie', { dag, weg: 'telefoon', inhoud });
+  }
+
+  async legUitstelVast(melding: string, eersteDag: string, laatsteDag: string): Promise<string> {
+    const invoer = { ingestemdOp: eersteDag, weg: 'e-mail', eersteDag, laatsteDag };
+    return ((await this.#bijDeBeschikking(melding, 'uitstel', invoer)) as { uitersteDatum: string }).uitersteDatum;
   }
 
   async bereidToekenningVoorBuitenHetBerichtenverkeer(

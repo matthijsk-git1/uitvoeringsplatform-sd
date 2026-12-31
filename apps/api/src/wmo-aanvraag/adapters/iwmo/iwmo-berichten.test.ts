@@ -116,6 +116,8 @@ describe('het toewijzingsbericht als WMO301 (R-031, GC-161)', () => {
       },
       bekendgemaaktOp: '2027-02-15T10:00:00.000Z',
       inhoud: {
+        uitkomst: 'toekenning',
+        afwijzing: null,
         motivering: 'Synthetische motivering.',
         ingangsdatum: kalenderdatum('2027-03-01'),
         einddatum: kalenderdatum('2027-08-31'),

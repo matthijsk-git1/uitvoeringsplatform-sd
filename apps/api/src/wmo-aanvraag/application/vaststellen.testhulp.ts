@@ -6,9 +6,10 @@ import { OngeldigBericht } from '../../berichtenverkeer/application/berichtenfor
 import type { Toewijzingsbericht } from '../../berichtenverkeer/domain/toewijzingsbericht.js';
 import type { Berichtenformaat } from './berichtenformaat.js';
 import { BeschikkingPerPost } from './beschikking-per-post.js';
-import { BeschikkingVoorbereiden } from './beschikking-voorbereiden.js';
+import { type BeschikkingVoorDeConsulent, BeschikkingVoorbereiden } from './beschikking-voorbereiden.js';
 import { Besluiten } from './besluiten.js';
 import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
+import { ReactieEnUitstel } from './reactie-en-uitstel.js';
 import { ToewijzingBijBekendmaken } from './toewijzing-bij-bekendmaken.js';
 import { BeschikkingVaststellen } from './vaststellen.js';
 
@@ -29,6 +30,13 @@ export const CONCEPT = {
   ingangsdatum: '2027-03-01',
   einddatum: '2027-08-31',
   omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
+};
+
+/** Een afwijzing die meteen kan worden aangeboden (GC-305). */
+export const AFWIJZING = {
+  uitkomst: 'afwijzing',
+  motivering: 'Synthetische motivering: de dochter van de cliënt houdt het huis schoon en blijft dat doen.',
+  afwijzing: { gronden: ['eigen mogelijkheden'], steuntOpAfwijkendeGegevens: false },
 };
 
 /** Kees zoals de gesimuleerde BRP hem geeft (ADR-0025); hier een eigen tabel, want deze laag kent geen adapter. */
@@ -127,6 +135,11 @@ export function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
     ),
     besluiten: new Besluiten(opslag, () => klok.nu),
     vaststellen: new BeschikkingVaststellen(opslag, () => klok.nu, nieuwId, PROGRAMMAVERSIE, bron, formaat),
+    reactieEnUitstel: new ReactieEnUitstel(
+      opslag,
+      () => klok.nu,
+      () => 'BER-R',
+    ),
     perPost: new BeschikkingPerPost(opslag, () => klok.nu, nieuwId, bron, formaat),
     audit: () =>
       opslag.audit.map(
@@ -160,3 +173,12 @@ export async function vastgesteldVoorDePost(o: ReturnType<typeof opzet>, concept
   await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1, verslagversie: 1 });
   o.opslag.audit = [];
 }
+
+type MetAanvraag = Extract<BeschikkingVoorDeConsulent, { readonly stand: unknown }>;
+/** Wat de consulent ziet; de melding van deze zaak heeft altijd een aanvraag. */
+export function metAanvraag(gezien: BeschikkingVoorDeConsulent): MetAanvraag {
+  if (gezien.aanvraag === null) throw new Error('geen aanvraag bij de melding');
+  return gezien;
+}
+export const zoalsFatimaHetZiet = async (o: ReturnType<typeof opzet>): Promise<MetAanvraag> =>
+  metAanvraag(await o.voorbereiden.inzien(FATIMA, 'M-1'));

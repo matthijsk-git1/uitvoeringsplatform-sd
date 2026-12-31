@@ -13,6 +13,7 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Schermkop } from './Schermkop';
 import { Aanbodregels, Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
 import { Conceptinhoud } from './BesluitVoorbereidenScherm';
+import { Reactieverzoeken } from './Reactiekaart';
 import { BffFout } from './bff/basis';
 import {
   type Besluit,
@@ -347,7 +348,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
                   <dl className="uitvoeringsplatform-gegevens">
                     <dt>Voorziening</dt>
                     <dd>{besluit.aanvraag.voorziening.naam}</dd>
-                    <Aanbodregels aanbod={besluit.aanbod} />
+                    {besluit.concept.uitkomst === 'toekenning' && <Aanbodregels aanbod={besluit.aanbod} />}
                     <dt>Aanvraagdatum</dt>
                     <dd>{datum(besluit.aanvraag.aanvraagdatum)}</dd>
                     <dt>Uiterste beslisdatum</dt>
@@ -362,6 +363,11 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
             }
           >
             <Conceptinhoud concept={besluit.concept} />
+            {besluit.reactieverzoeken.length > 0 && (
+              <Kaart titel="Reactie van de inwoner">
+                <Reactieverzoeken verzoeken={besluit.reactieverzoeken} />
+              </Kaart>
+            )}
             <Verslag verslag={besluit.verslag} openCorrectieverzoeken={besluit.openCorrectieverzoeken} />
           </Schrijfindeling>
 

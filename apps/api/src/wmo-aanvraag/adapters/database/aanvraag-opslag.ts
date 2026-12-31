@@ -14,9 +14,13 @@ import type {
   Beschikkingopslag,
   Beschikkingtransacties,
   VastgelegdeIntrekking,
+  VastgelegdReactieverzoek,
   Vaststelling,
 } from '../../application/beschikkingopslag.js';
 import { WEGEN_BIJ_REGISTREREN, type Weg } from '../../domain/aanvraag.js';
+import type { Afwijzing, Afwijzingsgrond } from '../../domain/afwijzing.js';
+import { AFWIJZINGSGRONDEN } from '../../domain/afwijzing.js';
+import { REACTIEWEGEN } from '../../domain/reactieverzoek.js';
 import type { Bekendmakingskanaal, Beschikkingtekst } from '../../domain/beschikking.js';
 import { eenheidUitOpslag, frequentieUitOpslag } from '../../domain/conceptbeschikking.js';
 import { INTREKWEGEN, type Intrekweg } from '../../../intrekking/domain/intrekking.js';
@@ -31,9 +35,10 @@ import {
   inrichtingUit,
 } from './aangeboden-lezen.js';
 import { leesProductperioden } from './producten-lezen.js';
+import { uitstelVan } from './uitstel-lezen.js';
 
 // De aanvraag, de conceptbeschikking en de toets in één transactie per gemeente (R-025, R-028, R-029; ADR-0037). De
-// app-rol voegt alleen toe (migraties 0029, 0054, 0059 en 0061); de stand wordt afgeleid in de applicatielaag. De
+// app-rol voegt alleen toe (migraties 0029, 0054, 0059, 0061, 0129 en 0130); de stand wordt afgeleid in de applicatielaag. De
 // melding, de cliënt, de instemming en het bericht gaan via de poort van wmo-melding, in dezelfde transactie; deze
 // adapter raakt de tabellen van de melding niet zelf aan. Bij het bekendmaken ook de toewijzing voor de aanbieder en
 // het bericht in de uitgaande wachtrij (R-031; ADR-0038, optie 2A en 3A; migratie 0032).
@@ -129,6 +134,70 @@ async function intrekking(trx: Transaction<Schema>, aanvraag: string): Promise<V
   );
 }
 
+function alsGrond(waarde: string): Afwijzingsgrond {
+  const grond = AFWIJZINGSGRONDEN.find((g) => g === waarde);
+  if (grond === undefined) throw new Error('Onbekende grond van een afwijzing in de database');
+  return grond;
+}
+
+/** De check van migratie 0129 houdt de kolommen bij de uitkomst. */
+function afwijzingUit(rij: {
+  uitkomst: string;
+  afwijzingsgronden: string[] | null;
+  gevraagd: string | null;
+  gevraagd_op: string[] | null;
+  steunt_op_afwijkende_gegevens: boolean | null;
+  opvang: boolean | null;
+}): Afwijzing | null {
+  if (rij.uitkomst !== 'afwijzing') return null;
+  return {
+    gronden: (rij.afwijzingsgronden ?? []).map(alsGrond),
+    gevraagd: rij.gevraagd,
+    gevraagdOp: (rij.gevraagd_op ?? []).map(kalenderdatum),
+    steuntOpAfwijkendeGegevens: rij.steunt_op_afwijkende_gegevens,
+    opvang: rij.opvang === true,
+  };
+}
+
+async function reactieverzoeken(trx: Transaction<Schema>, aanvraag: string): Promise<VastgelegdReactieverzoek[]> {
+  const rijen = await trx
+    .selectFrom('reactieverzoek as v')
+    .leftJoin('reactie_op_verzoek as r', (join) =>
+      join.onRef('r.aanvraag', '=', 'v.aanvraag').onRef('r.volgnummer', '=', 'v.volgnummer'),
+    )
+    .select(['v.volgnummer', 'v.afwijking', 'v.gevraagd_op', 'v.uiterlijk', 'v.kanaal', 'v.actor', 'v.tijdstip'])
+    .select(['r.gereageerd_op', 'r.weg', 'r.inhoud', 'r.actor as reactie_actor', 'r.tijdstip as reactie_tijdstip'])
+    .where('v.aanvraag', '=', aanvraag)
+    .orderBy('v.volgnummer')
+    .execute();
+  return rijen.map((r) => {
+    const weg = REACTIEWEGEN.find((w) => w === r.weg);
+    return {
+      volgnummer: r.volgnummer,
+      afwijking: r.afwijking,
+      gevraagdOp: kalenderdatum(r.gevraagd_op),
+      uiterlijk: kalenderdatum(r.uiterlijk),
+      kanaal: alsKanaal(r.kanaal),
+      door: r.actor,
+      op: new Date(r.tijdstip).toISOString(),
+      reactie:
+        r.gereageerd_op === null || r.inhoud === null || r.reactie_actor === null || r.reactie_tijdstip === null
+          ? null
+          : {
+              gereageerdOp: kalenderdatum(r.gereageerd_op),
+              weg: weg ?? onbekendeWeg(),
+              inhoud: r.inhoud,
+              door: r.reactie_actor,
+              op: new Date(r.reactie_tijdstip).toISOString(),
+            },
+    };
+  });
+}
+
+function onbekendeWeg(): never {
+  throw new Error('Onbekende manier van reageren in de database');
+}
+
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingopslag {
   return {
     ...meldingpoortIn(trx),
@@ -156,14 +225,22 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           'omvang_eenheid',
           'omvang_frequentie',
           'reden_niet_via_berichtenverkeer',
+          'uitkomst',
+          'afwijzingsgronden',
+          'gevraagd',
+          'steunt_op_afwijkende_gegevens',
+          'opvang',
           'opgeslagen_door',
           'opgeslagen_op',
         ])
+        .select(sql<string[] | null>`gevraagd_op::text[]`.as('gevraagd_op'))
         .where('aanvraag', '=', aanvraag)
         .orderBy('volgnummer')
         .execute();
       return rijen.map((r) => ({
         volgnummer: r.volgnummer,
+        uitkomst: r.uitkomst === 'afwijzing' ? ('afwijzing' as const) : ('toekenning' as const),
+        afwijzing: afwijzingUit(r),
         motivering: r.motivering,
         ingangsdatum: datumOfNull(r.ingangsdatum),
         einddatum: datumOfNull(r.einddatum),
@@ -257,6 +334,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
     },
     vaststelling: (aanvraag) => vaststelling(trx, aanvraag),
     intrekking: (aanvraag) => intrekking(trx, aanvraag),
+    reactieverzoeken: (aanvraag) => reactieverzoeken(trx, aanvraag),
+    uitstel: (aanvraag) => uitstelVan(trx, aanvraag),
     vastgesteldeTekst: async (aanvraag) =>
       // Een momentopname die deze code zelf schreef en die niemand verandert.
       (await trx.selectFrom('beschikking').select('inhoud').where('aanvraag', '=', aanvraag).executeTakeFirst())
@@ -277,6 +356,12 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           omvang_frequentie: v.omvang.frequentie,
           niet_via_berichtenverkeer: v.redenNietViaBerichtenverkeer !== null,
           reden_niet_via_berichtenverkeer: v.redenNietViaBerichtenverkeer,
+          uitkomst: v.uitkomst,
+          afwijzingsgronden: v.afwijzing === null ? null : [...v.afwijzing.gronden],
+          gevraagd: v.afwijzing?.gevraagd ?? null,
+          gevraagd_op: v.afwijzing === null ? null : [...v.afwijzing.gevraagdOp],
+          steunt_op_afwijkende_gegevens: v.afwijzing?.steuntOpAfwijkendeGegevens ?? null,
+          opvang: v.afwijzing?.opvang ?? null,
           opgeslagen_door: v.opgeslagenDoor,
           opgeslagen_op: v.opgeslagenOp,
         })
@@ -292,9 +377,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           toets: a.inrichting.toets,
           functie: a.inrichting.functie,
           mandaatbesluit: a.inrichting.mandaatbesluit,
-          aanbieder: a.aanbod.aanbieder,
-          categorie: a.aanbod.categorie,
-          code: a.aanbod.code,
+          aanbieder: a.aanbod?.aanbieder ?? null,
+          categorie: a.aanbod?.categorie ?? null,
+          code: a.aanbod?.code ?? null,
           aangeboden_door: a.door,
           aangeboden_op: a.op,
         })
@@ -320,6 +405,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           aanvraag,
           volgnummer: b.volgnummer,
           inhoud: JSON.stringify(b.inhoud),
+          uitkomst: b.inhoud.uitkomst === 'afwijzing' ? 'afwijzing' : 'toekenning',
           sjabloonversie: b.sjabloonversie,
           toets: b.toets,
           kanaal: b.kanaal,
@@ -342,6 +428,50 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
       await trx
         .insertInto('aanvraagintrekking')
         .values({ aanvraag, ingetrokken_op: i.ingetrokkenOp, weg: i.weg, actor: i.door, tijdstip: i.op })
+        .execute();
+    },
+    voegReactieverzoekToe: async (_melding, aanvraag, v) => {
+      await trx
+        .insertInto('reactieverzoek')
+        .values({
+          aanvraag,
+          volgnummer: v.volgnummer,
+          afwijking: v.afwijking,
+          gevraagd_op: v.gevraagdOp,
+          uiterlijk: v.uiterlijk,
+          kanaal: v.kanaal,
+          actor: v.door,
+          tijdstip: v.op,
+        })
+        .execute();
+    },
+    voegReactieToe: async (_melding, aanvraag, volgnummer, r) => {
+      await trx
+        .insertInto('reactie_op_verzoek')
+        .values({
+          aanvraag,
+          volgnummer,
+          gereageerd_op: r.gereageerdOp,
+          weg: r.weg,
+          inhoud: r.inhoud,
+          actor: r.door,
+          tijdstip: r.op,
+        })
+        .execute();
+    },
+    voegUitstelToe: async (_melding, aanvraag, u) => {
+      await trx
+        .insertInto('beslisuitstel')
+        .values({
+          aanvraag,
+          volgnummer: u.volgnummer,
+          ingestemd_op: u.ingestemdOp,
+          weg: u.weg,
+          eerste_dag: u.eersteDag,
+          laatste_dag: u.laatsteDag,
+          actor: u.door,
+          tijdstip: u.op,
+        })
         .execute();
     },
     productBij: async (voorziening, ingangsdatum) => {

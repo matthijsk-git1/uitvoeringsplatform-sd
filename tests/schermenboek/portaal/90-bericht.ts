@@ -1,5 +1,6 @@
 import {
   aanvraagIngetrokken,
+  afwijzing,
   beschikking,
   bijstandsaanvullingGevraagd,
   bijstandsbesluit,
@@ -9,6 +10,7 @@ import {
   jeugdontvangstbevestiging,
   ontvangstbevestiging,
   ontvangstbevestigingAanvraag,
+  reactieGevraagd,
   verslagVersie1,
   verslagVersie1Vervangen,
   verslagVersie2,
@@ -66,6 +68,20 @@ export const scherm: Scherm = {
       adres: `/berichten/${beschikking.id}`,
       bff: { [api(beschikking.id)]: ok(beschikking) },
       klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Besluit op uw aanvraag' }),
+    },
+    {
+      naam: 'afwijzing',
+      beschrijving: 'De beschikking bij een afwijzing: de gronden met hun artikel en wat de gemeente vroeg (R-088)',
+      adres: `/berichten/${afwijzing.id}`,
+      bff: { [api(afwijzing.id)]: ok(afwijzing) },
+      klaar: (pagina) => pagina.getByText('Afgewezen', { exact: true }),
+    },
+    {
+      naam: 'reactie-gevraagd',
+      beschrijving: 'De inwoner kan reageren voordat de gemeente afwijst (R-089)',
+      adres: `/berichten/${reactieGevraagd.id}`,
+      bff: { [api(reactieGevraagd.id)]: ok(reactieGevraagd) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'U kunt reageren voordat wij beslissen' }),
     },
     {
       naam: 'aanvraag-ingetrokken',

@@ -91,6 +91,8 @@ describe('migratie 0059: een beschikking van de Wmo per post', () => {
         'beschikking.aanvraag',
         'beschikking.dagtekening',
         'beschikking.kanaal',
+        // Van migratie 0129: is het besluit een toekenning (R-034, R-088)?
+        'beschikking.uitkomst',
         'beschikking_verzending.aanvraag',
         'beschikking_verzending.verzonden_op',
       ]);

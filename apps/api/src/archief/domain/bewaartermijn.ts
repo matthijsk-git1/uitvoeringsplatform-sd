@@ -10,7 +10,7 @@ import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalende
 //   docs/ontwerp/plan-stap-10.md). ADR-0040: de categorie uit een tabel per gemeente (1A), de laatste wijziging uit
 //   de audit (2A), de categorie uit het resultaat (3A). Niets hiervan wordt opgeslagen (ADR-0029).
 
-/** Het resultaat van een afgehandelde zaak. Nu is er één; afwijzen en intrekken bestaan nog niet (R-034, [Q]). */
+/** Het resultaat van een afgehandelde zaak. Er is er één: welke categorie bij afwijzen en intrekken hoort, is nog een vraag (R-034, [Q]). */
 export type Resultaat = 'verstrekt';
 
 /** Een categorie uit het selectiebesluit van de gemeente (B-052), zoals 8.1.1. */
@@ -29,8 +29,8 @@ export interface AfhandelingVanZaak {
   /** De status van de melding (R-004). */
   readonly status: string;
   /**
-   * De dag waarop de beschikking is bekendgemaakt (R-030; haar dagtekening), of null zonder beschikking. In stap 8
-   * is een beschikking altijd een toekenning.
+   * De dag waarop de toekenning is bekendgemaakt (R-030), of null als er geen is. Een afwijzing (R-088) telt hier niet: die heeft nog geen
+   * categorie.
    */
   readonly bekendgemaaktOp: Kalenderdatum | null;
 }

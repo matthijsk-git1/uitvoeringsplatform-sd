@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import * as besluit from './bff/besluit';
 import { meldingSchema } from './bff/melding';
 import { mijnTakenSchema } from './bff/taken';
 import { conceptVeranderdSchema } from './bff/verslag';
@@ -42,5 +43,15 @@ describe('de vaste waarden van de Wmo in de werkplek zijn die van de API', () =>
     expect(aanleidingen).toHaveLength(3);
     for (const taak of taken)
       expect(taak.shape.retourbericht.unwrap().unwrap().shape.aanleiding.options).toEqual(aanleidingen);
+  });
+
+  it('de uitkomsten, de gronden van een afwijzing en hoe een reactie of instemming binnenkwam (R-088, R-089)', () => {
+    const lijst = (bestand: string, naam: string) =>
+      waarden(new RegExp(`export const ${naam} = \\[([^\\]]*)\\]`).exec(api(`wmo-aanvraag/domain/${bestand}`))?.[1]);
+
+    expect(besluit.UITKOMSTEN).toEqual(lijst('afwijzing', 'UITKOMSTEN'));
+    expect(besluit.AFWIJZINGSGRONDEN).toEqual(lijst('afwijzing', 'AFWIJZINGSGRONDEN'));
+    expect(besluit.REACTIEWEGEN).toEqual(lijst('reactieverzoek', 'REACTIEWEGEN'));
+    expect(besluit.UITSTELWEGEN).toEqual(lijst('uitstel', 'UITSTELWEGEN'));
   });
 });

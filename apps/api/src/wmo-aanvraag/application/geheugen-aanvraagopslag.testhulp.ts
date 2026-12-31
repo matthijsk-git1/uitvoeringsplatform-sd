@@ -6,12 +6,7 @@ import { type Aanbod, periodenUit, type Productrij, voorHulpOp } from '../../ber
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { vandaagInNederland } from '../../klok.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
-import type {
-  NieuwAanvraagbericht,
-  NieuwBeschikkingbericht,
-  NieuwIntrekkingsbericht,
-  VerstrektVerslag,
-} from '../../wmo-melding/application/meldingpoort.js';
+import type { NieuwBerichtVanDeAanvraag, VerstrektVerslag } from '../../wmo-melding/application/meldingpoort.js';
 import type { MeldingGegevens } from '../../wmo-melding/application/poorten.js';
 import type { AanleidingRetourtaak } from '../../wmo-melding/domain/taak.js';
 import type { Voorziening } from '../domain/aanvraag.js';
@@ -28,6 +23,8 @@ import type {
   NieuwUitgaandBericht,
   Toets,
   VastgelegdeIntrekking,
+  VastgelegdReactieverzoek,
+  VastgelegdUitstel,
   VastgesteldeBeschikking,
   Vaststelling,
   Verzending,
@@ -159,6 +156,12 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   beschikkingen: (VastgesteldeBeschikking & { readonly aanvraag: string })[] = [];
   verzendingen: (Verzending & { readonly aanvraag: string })[] = [];
   intrekkingen: (VastgelegdeIntrekking & { readonly aanvraag: string })[] = [];
+  reactieverzoeken: (Omit<VastgelegdReactieverzoek, 'reactie'> & { readonly aanvraag: string })[] = [];
+  reacties: (NonNullable<VastgelegdReactieverzoek['reactie']> & {
+    readonly aanvraag: string;
+    readonly volgnummer: number;
+  })[] = [];
+  uitstel: (VastgelegdUitstel & { readonly aanvraag: string })[] = [];
   /** Persoon naar naam en geboortedatum. */
   personen = new Map<string, PersoonInHetKort>();
   /** Melding naar de laatst verstrekte versie van het verslag. */
@@ -167,7 +170,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   openCorrectieverzoeken = new Map<string, number>();
   /** Melding naar wie aan het verslag schreef. */
   verslagauteurs = new Map<string, readonly string[]>();
-  berichten: (NieuwAanvraagbericht | NieuwBeschikkingbericht | NieuwIntrekkingsbericht)[] = [];
+  berichten: NieuwBerichtVanDeAanvraag[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   /** Meldingen waarvan de lock bezet blijft: `vergrendelMelding` geeft dan `MeldingBezet`. */
   bezet = new Set<string>();
@@ -190,6 +193,9 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       beschikkingen: [...this.beschikkingen],
       verzendingen: [...this.verzendingen],
       intrekkingen: [...this.intrekkingen],
+      reactieverzoeken: [...this.reactieverzoeken],
+      reacties: [...this.reacties],
+      uitstel: [...this.uitstel],
       meldingen: [...this.meldingen],
       berichten: [...this.berichten],
       toewijzingen: [...this.toewijzingen],
@@ -286,6 +292,36 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
         const { ingetrokkenOp, weg, door, op } = gevonden;
         return { ingetrokkenOp, weg, door, op };
       },
+      reactieverzoeken: async (aanvraag) =>
+        this.reactieverzoeken
+          .filter((v) => v.aanvraag === aanvraag)
+          .map(({ volgnummer, afwijking, gevraagdOp, uiterlijk, kanaal, door: gevraagdDoor, op: gevraagdTijd }) => {
+            const verzoek = {
+              volgnummer,
+              afwijking,
+              gevraagdOp,
+              uiterlijk,
+              kanaal,
+              door: gevraagdDoor,
+              op: gevraagdTijd,
+            };
+            const gevonden = this.reacties.find((r) => r.aanvraag === aanvraag && r.volgnummer === verzoek.volgnummer);
+            if (gevonden === undefined) return { ...verzoek, reactie: null };
+            const { gereageerdOp, weg, inhoud, door, op } = gevonden;
+            return { ...verzoek, reactie: { gereageerdOp, weg, inhoud, door, op } };
+          }),
+      uitstel: async (aanvraag) =>
+        this.uitstel
+          .filter((u) => u.aanvraag === aanvraag)
+          .map(({ volgnummer, ingestemdOp, weg, eersteDag, laatsteDag, door, op }) => ({
+            volgnummer,
+            ingestemdOp,
+            weg,
+            eersteDag,
+            laatsteDag,
+            door,
+            op,
+          })),
       vastgesteldeTekst: async (aanvraag) => this.beschikkingen.find((b) => b.aanvraag === aanvraag)?.inhoud,
       wieIs: async (persoon) => this.personen.get(persoon) ?? null,
       aangebodenAanvragen: async () =>
@@ -305,7 +341,9 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
             return [];
           }
           const toets = this.toetsen.find((t) => t.aanvraag === a.id && t.volgnummer === laatste.volgnummer);
-          const product = this.productOp(a.voorziening.id, laatste.ingangsdatum);
+          // Aan een afwijzing verandert een ander product niets (R-088), zoals in de echte opslag.
+          const product =
+            laatste.uitkomst === 'afwijzing' ? undefined : this.productOp(a.voorziening.id, laatste.ingangsdatum);
           return [
             {
               aanvraag: a.id,
@@ -319,6 +357,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
               huidigAanbod: product === undefined || product.eersteDag !== null ? null : product,
               ingangsdatum: laatste.ingangsdatum,
               laatsteDag: product?.laatsteDag ?? null,
+              uitstel: this.uitstel.filter((u) => u.aanvraag === a.id),
             },
           ];
         }),
@@ -367,6 +406,30 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
           throw new Error('deze aanvraag is al ingetrokken (primaire sleutel in de database)');
         }
         this.intrekkingen.push({ aanvraag, ...intrekking });
+      },
+      voegReactieverzoekToe: async (melding, aanvraag, verzoek) => {
+        eisLock(melding);
+        if (this.reactieverzoeken.some((v) => v.aanvraag === aanvraag && v.volgnummer === verzoek.volgnummer)) {
+          throw new Error('deze vraag bestaat al (primaire sleutel in de database)');
+        }
+        this.reactieverzoeken.push({ ...verzoek, aanvraag });
+      },
+      voegReactieToe: async (melding, aanvraag, volgnummer, reactie) => {
+        eisLock(melding);
+        if (!this.reactieverzoeken.some((v) => v.aanvraag === aanvraag && v.volgnummer === volgnummer)) {
+          throw new Error('een reactie zonder vraag (foreign key in de database)');
+        }
+        if (this.reacties.some((r) => r.aanvraag === aanvraag && r.volgnummer === volgnummer)) {
+          throw new Error('deze vraag heeft al een reactie (primaire sleutel in de database)');
+        }
+        this.reacties.push({ ...reactie, aanvraag, volgnummer });
+      },
+      voegUitstelToe: async (melding, aanvraag, uitstel) => {
+        eisLock(melding);
+        if (this.uitstel.some((u) => u.aanvraag === aanvraag && u.volgnummer === uitstel.volgnummer)) {
+          throw new Error('dit uitstel bestaat al (primaire sleutel in de database)');
+        }
+        this.uitstel.push({ ...uitstel, aanvraag });
       },
       productBij: async (voorziening, ingangsdatum) => this.productOp(voorziening, ingangsdatum),
       bsnVan: async (persoon) => this.bsns.get(persoon),
@@ -457,6 +520,9 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       this.beschikkingen = kopie.beschikkingen;
       this.verzendingen = kopie.verzendingen;
       this.intrekkingen = kopie.intrekkingen;
+      this.reactieverzoeken = kopie.reactieverzoeken;
+      this.reacties = kopie.reacties;
+      this.uitstel = kopie.uitstel;
       this.meldingen = kopie.meldingen;
       this.berichten = kopie.berichten;
       this.toewijzingen = kopie.toewijzingen;

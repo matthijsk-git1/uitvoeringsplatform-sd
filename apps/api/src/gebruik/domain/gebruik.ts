@@ -9,6 +9,8 @@ import type { Beoordelingsfout as JeugdBeoordelingsfout } from '../../jeugd/doma
 import type { Besluitfout as JeugdBesluitfout } from '../../jeugd/domain/besluit.js';
 import { dagenTussen, type Kalenderdatum, plusDagen, plusMaanden } from '../../kalender/domain/kalenderdatum.js';
 import type { Registratiefout } from '../../wmo-aanvraag/domain/aanvraag.js';
+import type { Reactiefout, Reactieverzoekfout } from '../../wmo-aanvraag/domain/reactieverzoek.js';
+import type { Uitstelfout } from '../../wmo-aanvraag/domain/uitstel.js';
 import type { Conceptfout } from '../../wmo-aanvraag/domain/conceptbeschikking.js';
 import type { Documentfout } from '../../wmo-melding/domain/document.js';
 
@@ -115,8 +117,30 @@ export const FORMULIEREN = {
   },
   besluit: {
     rol: 'consulent',
-    onderdelen: ['motivering', 'ingangsdatum', 'einddatum', 'omvang', 'reden buiten berichtenverkeer'],
+    onderdelen: [
+      'uitkomst',
+      'motivering',
+      'ingangsdatum',
+      'einddatum',
+      'omvang',
+      'reden buiten berichtenverkeer',
+      'gronden',
+      'wat er gevraagd is',
+      'dagen van vragen',
+      'afwijkende gegevens',
+    ],
     redenen: redenen<Conceptfout>({
+      'onbekende uitkomst': true,
+      'toekenning met gegevens van een afwijzing': true,
+      'afwijzing met gegevens van een toekenning': true,
+      'grond staat niet in de lijst': true,
+      'grond dubbel': true,
+      'grond kan niet bij opvang of beschermd wonen': true,
+      'wat er gevraagd is te lang': true,
+      'te veel dagen': true,
+      'dag van vragen is geen datum': true,
+      'dag van vragen voor de melding': true,
+      'dag van vragen in de toekomst': true,
       'motivering te lang': true,
       'ingangsdatum is geen datum': true,
       'einddatum is geen datum': true,
@@ -128,6 +152,45 @@ export const FORMULIEREN = {
       'frequentie staat niet in de lijst': true,
       'reden niet via het berichtenverkeer ontbreekt': true,
       'reden niet via het berichtenverkeer te lang': true,
+    }),
+  },
+  'reactie vragen': {
+    rol: 'consulent',
+    onderdelen: ['wat er afwijkt', 'laatste dag'],
+    redenen: redenen<Reactieverzoekfout>({
+      'afwijking ontbreekt': true,
+      'afwijking te lang': true,
+      'uiterste dag is geen datum': true,
+      'uiterste dag niet na vandaag': true,
+      'uiterste dag te ver weg': true,
+    }),
+  },
+  'reactie vastleggen': {
+    rol: 'consulent',
+    onderdelen: ['dag', 'manier', 'reactie'],
+    redenen: redenen<Reactiefout>({
+      'onbekende manier van reageren': true,
+      'dag van reageren is geen datum': true,
+      'dag van reageren in de toekomst': true,
+      'dag van reageren voor de vraag': true,
+      'reactie ontbreekt': true,
+      'reactie te lang': true,
+    }),
+  },
+  uitstel: {
+    rol: 'consulent',
+    onderdelen: ['dag van instemmen', 'manier', 'eerste dag', 'laatste dag'],
+    redenen: redenen<Uitstelfout>({
+      'onbekende manier van instemmen': true,
+      'dag van instemmen is geen datum': true,
+      'dag van instemmen in de toekomst': true,
+      'dag van instemmen voor de aanvraag': true,
+      'eerste dag is geen datum': true,
+      'laatste dag is geen datum': true,
+      'eerste dag voor de dag van instemmen': true,
+      'eerste dag na het einde van de termijn': true,
+      'laatste dag voor de eerste dag': true,
+      'laatste dag te ver weg': true,
     }),
   },
   document: {

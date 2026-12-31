@@ -260,6 +260,14 @@ async function maakVolleZaak(persoon: string): Promise<Zaak> {
   // Een besluit én een intrekking bestaat niet echt (R-048); hier alleen om elke tabel van een zaak te vullen.
   await sql`insert into aanvraagintrekking (aanvraag, ingetrokken_op, weg, actor, tijdstip)
     values (${aanvraag}, '2011-02-15', 'brief', ${id('C-15')}, ${OP})`.execute(vd);
+  await sql`insert into reactieverzoek (aanvraag, volgnummer, afwijking, gevraagd_op, uiterlijk, kanaal, actor, tijdstip)
+    values (${aanvraag}, 1, 'Synthetische afwijking', '2011-02-15', '2011-02-22', 'post', ${id('C-15')}, ${OP})`.execute(
+    vd,
+  );
+  await sql`insert into reactie_op_verzoek (aanvraag, volgnummer, gereageerd_op, weg, inhoud, actor, tijdstip)
+    values (${aanvraag}, 1, '2011-02-15', 'balie', 'Synthetische reactie', ${id('C-15')}, ${OP})`.execute(vd);
+  await sql`insert into beslisuitstel (aanvraag, volgnummer, ingestemd_op, weg, eerste_dag, laatste_dag, actor, tijdstip)
+    values (${aanvraag}, 1, '2011-02-15', 'brief', '2011-02-15', '2011-02-16', ${id('C-15')}, ${OP})`.execute(vd);
   await sql`insert into nagebootste_keten_aanwijzing (aanvraag, gedrag) values (${aanvraag}, 'afkeuren')`.execute(vd);
   await sql`insert into toewijzing_aanbieder (id, aanvraag, melding, toewijzingsnummer, aanbieder, categorie, code,
       toegewezen_op, ingangsdatum, einddatum, omvang_volume, omvang_eenheid, omvang_frequentie)
@@ -331,6 +339,9 @@ async function rijenVan(z: Zaak, persoon: string): Promise<Record<string, number
     union all select 'beschikking', count(*) from beschikking where aanvraag = ${z.aanvraag}
     union all select 'beschikking_verzending', count(*) from beschikking_verzending where aanvraag = ${z.aanvraag}
     union all select 'aanvraagintrekking', count(*) from aanvraagintrekking where aanvraag = ${z.aanvraag}
+    union all select 'reactieverzoek', count(*) from reactieverzoek where aanvraag = ${z.aanvraag}
+    union all select 'reactie_op_verzoek', count(*) from reactie_op_verzoek where aanvraag = ${z.aanvraag}
+    union all select 'beslisuitstel', count(*) from beslisuitstel where aanvraag = ${z.aanvraag}
     union all select 'nagebootste_keten_aanwijzing', count(*) from nagebootste_keten_aanwijzing
       where aanvraag = ${z.aanvraag}
     union all select 'toewijzing_aanbieder', count(*) from toewijzing_aanbieder where id = ${z.toewijzing}

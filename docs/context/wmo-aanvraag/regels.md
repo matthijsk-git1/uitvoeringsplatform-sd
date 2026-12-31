@@ -142,7 +142,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     [zaterdag/zondag/feestdag], daarom schuift het einde naar de eerstvolgende werkdag (Wmo 2015, art. 2.3.5 lid 2;
     Algemene termijnenwet, art. 1)."
 - Open vragen:
-  - [Q] Opschorten met schriftelijke instemming van de aanvrager (B-007 art. 4:15 lid 2 onder a): later.
+  - Opschorten met schriftelijke instemming van de aanvrager (B-007 art. 4:15 lid 2 onder a) en na een vraag om aanvulling: besloten op 2026-12-31
+    (R-089 en R-090, ADR-0055), nog niet gebouwd.
   - [Q] De mededeling dat de termijn niet gehaald wordt (B-007 art. 4:14 lid 1): niet in deze stap.
 - Golden cases: GC-137 tot en met GC-140; GC-132 en GC-154
 - Code: `apps/api/src/wmo-aanvraag/domain/beslistermijn.ts`; de uiterste datum staat in de ontvangstbevestiging van de
@@ -277,7 +278,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     (PL3) zegt dat het scherm toont "wat is aangevraagd naast wat de consulent toekent". Maar iets anders toekennen
     dan gevraagd is een gedeeltelijke afwijzing van de aanvraag (B-007 art. 1:3 lid 2), en afwijzen hoort niet bij
     stap 8 (besluit 7). [P] Daarom hierboven: in stap 8 kent het besluit de aangevraagde voorziening toe; past die
-    niet, dan wacht de zaak op de stap "afwijzen".
+    niet, dan wacht de zaak op de stap "afwijzen". Die is besloten op 2026-12-31 (R-088, ADR-0055) en nog niet gebouwd.
   - [Q] Een aanvraag na een te laat onderzoek heeft geen verstrekt verslag om naar te verwijzen. [P] Het blok
     vervalt dan en de motivering draagt het besluit alleen; of dat aan art. 2.3.5 lid 3 voldoet, is een vraag voor de
     juridische toets.
@@ -450,7 +451,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Jurist: aangetekend versturen, of ander bewijs dat de brief is verstuurd en aangekomen.
   - [Q] Privacy officer: het adres op de brief, ook bij een geheim adres.
   - [Q] Een vergissing in de verzenddag is in het systeem niet te herstellen.
-  - [Q] Hoe een zaak met "ziet af" de werkvoorraad uit kan zonder een latere aanvraag te blokkeren (besluit 4).
+  - Hoe een zaak met "ziet af" de werkvoorraad uit kan zonder een latere aanvraag te blokkeren (besluit 4): besloten op 2026-12-31 (R-092,
+    ADR-0055), nog niet gebouwd.
 - Golden cases: GC-144, GC-145 en GC-151 tot en met GC-157; GC-192 tot en met GC-194; GC-199; GC-201; GC-223; GC-250
 - Code: het domein in `apps/api/src/wmo-aanvraag/domain/beschikking.ts` (de tekst van de beschikking, wat ontbreekt
   en de laatste dag van de bezwaartermijn); de use case in `apps/api/src/wmo-aanvraag/application/vaststellen.ts`
@@ -727,3 +729,164 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   `apps/api/src/wmo-melding/domain/kennisgeving.ts`. In de werkplek `AanvraagIntrekken.tsx` op het scherm Besluit voorbereiden,
   met een link vanaf de zaak ("Minder vaak nodig"); in het
   portaal bij "mijn zaak" (`ZaakScherm.tsx`) en bij de berichten (`BerichtenScherm.tsx`)
+
+## Een zaak anders laten eindigen (R-088 tot en met R-092)
+
+Besloten door Matthijs op 2026-12-31 (ADR-0055). **Nog niet gebouwd**: stap 2 bouwt R-088 en R-089, stap 4 R-090, stap 5 R-091 en R-092. Tot dan
+gelden R-026, R-028 en R-030 zoals ze er staan; hun tekst verandert in de pull request van de bouwstap. De wettelijke delen zijn gelezen op 2026-12-31
+(Wmo `2026-07-01_0`, Awb `2026-12-17_0`). De concept-cases staan in `wacht-op-plan/`.
+
+## R-088 Een aanvraag afwijzen
+
+- Bron:
+  - B-001, Wmo 2015 art. 2.3.5 lid 1 [F]: het college beslist op een aanvraag van een ingezetene van de gemeente; bij opvang en beschermd wonen op die
+    van een ingezetene van Nederland. Lid 3 en 4 [F]: een maatwerkvoorziening komt er voor zover de cliënt het niet zelf, met zijn netwerk of met een
+    algemene voorziening oplost. Lid 6 [F]: weigeren mag bij recht op verblijf met zorg uit de Wet langdurige zorg.
+  - B-001 art. 2.3.8 lid 3 [F]: de cliënt werkt mee voor zover dat redelijkerwijs nodig is. B-115 r.o. 4.4 en 4.5, B-116 r.o. 4.1 en B-117 r.o. 4.3 [F]:
+    doet hij dat niet, dan is het recht niet vast te stellen en mag de gemeente afwijzen. In die zaken kon zij laten zien wat zij vroeg.
+  - B-007, Awb art. 3:45, 3:46 en 3:47 [F]: een motivering, zo mogelijk met het wettelijk voorschrift, en de rechtsmiddelen.
+  - De vaste lijst met gronden, en dat het systeem geen afwijzing voorstelt: eigen productregel [P] (ADR-0055).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - Het besluit heeft een uitkomst: `toekenning` of `afwijzing`. De consulent kiest haar. Het systeem stelt nooit een afwijzing voor.
+  - Bij een afwijzing kiest de consulent één of meer gronden, en schrijft hij altijd een motivering. Het systeem zet het wetsartikel erbij:
+
+    | Grond | Artikel in de Wmo 2015 | Voorwaarde |
+    | --- | --- | --- |
+    | `eigen mogelijkheden` | 2.3.5 lid 3; bij opvang en beschermd wonen lid 4 | geen |
+    | `andere wet` | 2.3.5 lid 6 | Alleen de Wet langdurige zorg. Het scherm noemt de uitzondering van lid 7 |
+    | `andere gemeente` | 2.3.5 lid 1 onder a | Niet bij opvang en beschermd wonen, te zien aan de productcategorie |
+    | `werkt niet mee` | 2.3.8 lid 3 | Wat de gemeente vroeg, en op welke dag of dagen |
+
+  - "Eigen mogelijkheden" omvat eigen kracht, iets dat algemeen gebruikelijk is, gebruikelijke hulp, mantelzorg, het netwerk en een algemene
+    voorziening. Welke het is, staat in de motivering.
+  - De dagen bij `werkt niet mee` liggen niet vóór de melding en niet in de toekomst.
+  - Een afwijzing heeft geen ingangsdatum, einddatum, omvang, aanbieder of product. Er ontstaat geen toewijzing (R-031), en het systeem maakt geen
+    proef van het bericht aan de aanbieder.
+  - **Aanbieden** kan als er minstens één grond is, de motivering er is, wat bij de grond hoort er is, en de vraag van R-089 is beantwoord. Anders `422`
+    met wat ontbreekt.
+  - Daarna geldt alles van R-028, R-029 en R-030: de toets, terugsturen, wie voorbereidde stelt niet vast, bekendmaken via het portaal of per post, en
+    `afgerond`. De aanbieding vervalt ook hier bij een nieuwe versie van het verslag of een andere inrichting. Een ander product of een andere
+    aanbieder verandert er niets aan.
+  - De brief noemt dat de aanvraag is afgewezen, de gronden met hun artikel, de motivering en hoe en tot wanneer bezwaar kan. De mail bij het bericht zegt
+    alleen dat er een besluit is, nooit welk.
+  - Het scherm zegt bij de keuze dat een nieuwe aanvraag na een afwijzing nieuwe feiten moet noemen (B-007 art. 4:6 [F]).
+  - Een afgewezen zaak heeft geen categorie en wordt niet vernietigd (R-034).
+  - Audit: dezelfde handelingen als bij een toekenning. De auditregel noemt de uitkomst en de grond niet.
+- Open vragen:
+  - [Q] Archivaris: vijf jaar (B-052, 8.2) of vijftien (B-001 art. 5.3.4)?
+  - Iets anders of minder toekennen dan gevraagd is de eerste stap na deze reeks. Tot dan wijst de consulent af.
+- Concept-cases: V-Z1, V-Z2 en V-Z3.
+
+## R-089 Eerst laten reageren, en uitstel met instemming
+
+- Bron:
+  - B-007, Awb art. 4:7 lid 1 [F]: steunt een afwijzing op gegevens over de aanvrager die afwijken van wat hij zelf gaf, dan kan hij eerst zijn
+    zienswijze geven. Art. 4:9 [F]: naar keuze schriftelijk of mondeling.
+  - B-007 art. 4:15 lid 2 onder a [F]: de beslistermijn staat stil gedurende het uitstel waarmee de aanvrager schriftelijk instemde.
+  - De verplichte vraag, de termijn die de consulent kiest en het vastleggen van de reactie: eigen productregel [P] (ADR-0055).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - Bij elke afwijzing beantwoordt de consulent de vraag: steunt ze op gegevens die afwijken van wat de cliënt zelf gaf? Zonder antwoord kan hij niet
+    aanbieden.
+  - Bij `ja` vraagt hij de cliënt om een reactie. Hij schrijft welke gegevens afwijken, en kiest de laatste dag om te reageren: na vandaag en hoogstens
+    acht weken weg, tegen een tikfout. De cliënt krijgt dat als bericht, of als brief wanneer hij niet instemde met het portaal (R-030).
+  - De cliënt reageert zoals hij wil. De consulent legt de dag vast, de manier (`brief`, `e-mail`, `telefoon` of `balie`) en in het kort wat hij zei.
+  - Aanbieden kan pas als de reactie is vastgelegd, of vanaf de dag na de laatste dag. Eerder is het `422`, `reactie afwachten`.
+  - De wettelijke uitzonderingen (art. 4:7 lid 2 en 4:11) biedt het systeem niet aan [P].
+  - **De beslistermijn loopt tijdens de reactie door.** Het scherm zegt dat, met de uiterste datum, en waarschuwt als de laatste dag om te reageren daarna
+    ligt.
+  - **Uitstel met instemming.** De consulent legt vast op welke dag de cliënt schriftelijk instemde, de manier (`brief` of `e-mail` [A]) en de eerste en
+    laatste dag van het uitstel. Zoveel dagen, beide meegeteld, komen bij de beslistermijn. Pas daarna telt of het einde op een gewone dag valt
+    (R-026).
+    - De eerste dag ligt niet vóór de dag van instemmen en niet na het einde van de termijn; anders `422`. Een termijn die al voorbij is, herleeft niet [P].
+    - Het geldt voor elke aanvraag, ook als het een toekenning wordt.
+    - Een dag die ook stilstaat door een vraag om aanvulling (R-090), telt één keer.
+    - De werkvoorraad, de lijst Besluiten en "mijn zaak" in het portaal tonen de nieuwe uiterste datum. De cliënt ziet waarom die later is.
+  - Audit: `reactie vragen`, `reactie vastleggen` en `uitstel vastleggen`, elk ook geweigerd, zonder de inhoud.
+- Open vragen: [Q] Jurist: is een e-mail schriftelijk genoeg voor uitstel?
+- Concept-cases: V-Z4 en V-Z5.
+
+## R-090 Aanvulling vragen en niet behandelen
+
+- Bron:
+  - B-007, Awb art. 4:5 lid 1 onder c en lid 4 [F]: zijn de gegevens onvoldoende en kreeg de aanvrager een termijn om aan te vullen, dan mag het college
+    besluiten de aanvraag niet te behandelen, bekend binnen vier weken nadat die termijn voorbij is. Art. 4:15 lid 1 onder a [F]: tot dan staat de
+    beslistermijn stil.
+  - B-105 r.o. 3.3 [F]: wat erbij komt, zijn de dagen van de vraag tot de aanvulling.
+  - De uitwerking is die van R-061 en R-063 van inkomen: eigen productregel [P] (ADR-0055).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - De consulent vraagt één keer om wat ontbreekt, per stuk in eigen woorden, met een laatste dag: na vandaag en hoogstens acht weken weg. De vraag
+    verandert daarna niet.
+  - De cliënt krijgt een bericht of een brief: wat er nodig is, tot en met wanneer, dat de beslistermijn stilstaat, en wat er kan gebeuren als het uitblijft.
+  - De beslistermijn staat stil vanaf de dag na de vraag, tot de dag waarop het laatste stuk binnenkwam of de gegeven termijn voorbij is. Zolang ze
+    stilstaat, toont geen scherm een uiterste datum. Vraagt de consulent op of na de laatste dag, dan komt er niets bij.
+  - De consulent legt per stuk vast op welke dag en langs welke weg het binnenkwam. Die dag telt, niet de dag van vastleggen.
+  - **Niet behandelen** is een uitkomst van het besluit, naast `toekenning` en `afwijzing`. Ze kan vanaf de dag na de laatste dag, zolang er nog iets
+    ontbreekt, en tot en met 28 dagen na de laatste dag. Komt het laatste stuk binnen of zijn de 28 dagen voorbij, dan vervalt de aanbieding en beslist
+    de gemeente op de aanvraag zelf.
+  - Het systeem stelt het niet voor. Het scherm legt het verschil met afwijzen uit: na niet behandelen hoeft een nieuwe aanvraag geen nieuwe feiten te
+    noemen (B-007 art. 4:6 [F]).
+  - De brief noemt wat er ontbreekt, wanneer de gemeente erom vroeg, artikel 4:5, dat een nieuwe aanvraag kan, en hoe en tot wanneer bezwaar kan. Verder
+    loopt het besluit zoals bij R-088, zonder gronden en zonder de vraag van R-089.
+  - Bij de Wmo is dit zeldzaam: het onderzoek is al gedaan vóór de aanvraag. Werkt de cliënt niet mee aan onderzoek, dan past `werkt niet mee`.
+  - Audit: `aanvulling vragen` en `aanvulling vastleggen`, elk ook geweigerd.
+- Open vragen: [Q] J16 van inkomen geldt ook hier: schuiven de vier weken door bij een weekend? Tot dan niet.
+- Concept-cases: V-Z6.
+
+## R-091 Een melding of aanvraag doorsturen
+
+- Bron:
+  - B-007, Awb art. 2:3 lid 1 [F]: is kennelijk een ander bestuursorgaan bevoegd, dan stuurt het college het bericht onverwijld door, met bericht aan de
+    afzender. Lid 3 [F]: voor een elektronisch bericht geldt die plicht alleen als zonder nadere bewerking blijkt voor wie het is.
+  - B-020, AVG art. 5 lid 1 onder c [F]: niet meer gegevens dan nodig.
+  - Dat het in het systeem alleen wordt vastgelegd, en tot wanneer het kan: eigen productregel [P] (ADR-0055).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - De consulent van de melding legt vast dat hij haar doorstuurde: naar een `andere gemeente` of een `andere instantie`, met de naam, de dag en waarom.
+    Hij stuurt alleen de melding of de aanvraag zelf, niet het dossier. Dat gebeurt buiten het systeem.
+  - Het kan met en zonder aanvraag, tot er een besluit is aangeboden. Daarna `409`, `besluit aangeboden`. De dag ligt niet vóór de melding en niet in de
+    toekomst.
+  - Doorsturen is voor als het **duidelijk** is. Bij twijfel, of als de cliënt het er niet mee eens is, wijst de consulent af (R-088), want daartegen kan
+    bezwaar. Is er nog geen aanvraag, dan zegt hij de cliënt dat die kan aanvragen. Het scherm zegt dit vóór de keuze.
+  - In dezelfde transactie gaat de melding naar `afgerond` (R-004). Er is geen besluit, geen toewijzing en geen termijn voor bezwaar.
+  - De cliënt krijgt een bericht of een brief: naar wie, op welke dag, waarom, en wat hij kan doen als het niet klopt.
+  - Doorsturen is niet terug te draaien. Het scherm vraagt eerst om een bevestiging.
+  - Audit: `doorsturen`, ook geweigerd, zonder de naam van de ontvanger.
+- Open vragen: [Q] Jurist: mag de gemeente nog doorsturen als ze al weken met de zaak bezig is?
+- Concept-cases: V-Z7.
+
+## R-092 Een zaak sluiten zonder besluit
+
+- Bron:
+  - B-001, Wmo 2015 art. 2.3.5 lid 1 [F]: op een aanvraag volgt een besluit. Daarom een vaste lijst redenen, en geen "overig".
+  - B-001 art. 2.3.2 lid 9 [F]: aanvragen kan na het onderzoek. De wet noemt daar geen termijn bij.
+  - De redenen, de zes weken, wie sluit en dat het terug te draaien is: eigen productregel [P] (ADR-0055).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - De consulent van de melding sluit de zaak, met één reden:
+
+    | Reden | Zonder aanvraag | Met een open aanvraag |
+    | --- | --- | --- |
+    | `cliënt wil niet verder` | ja, met de dag en de manier zoals bij R-048 | nee: dat is intrekken (R-048) |
+    | `geen aanvraag gedaan` | ja, als er zes weken na het laatst verstrekte verslag geen aanvraag is: vanaf dag 43 | nee |
+    | `dubbel` | ja, met het nummer van de zaak die doorloopt | ja, met dat nummer |
+    | `overleden` | ja | ja |
+
+  - De zaak die doorloopt, is van dezelfde cliënt, in dezelfde gemeente, en is zelf niet afgerond of gesloten. Klopt dat niet, dan is het `422`, `andere zaak
+    niet gevonden`, zonder te zeggen wat er mis is.
+  - Sluiten kan tot het besluit is vastgesteld. Een aangeboden besluit gaat dan van de lijst Besluiten.
+  - Een gesloten zaak staat niet in de werkvoorraad, de teamwerkvoorraad of "Waar ligt het werk", en er loopt geen termijn. De status van de melding
+    verandert niet: gesloten is afgeleid uit de laatste rij. Bij intrekken, afwijzen en doorsturen is een zaak wel `afgerond`.
+  - De cliënt krijgt een bericht of een brief met de reden, de dag en wat hij kan doen als het niet klopt. Bij `overleden` gaat er niets uit, ook geen
+    bericht dat nog klaarstond.
+  - **Heropenen** kan de consulent van de zaak altijd. De zaak staat dan weer waar ze stond, en de termijnen zijn niet opgeschoven. Sluiten en
+    heropenen blijven allebei staan.
+  - Doet de cliënt alsnog een aanvraag bij een zaak die zonder aanvraag is gesloten, dan gaat ze in dezelfde transactie weer open. Hij hoeft niet
+    opnieuw te melden. Is het verslag ouder dan een half jaar, dan zegt het scherm de consulent dat hij moet nagaan of het nog klopt [P].
+  - Audit: `zaak sluiten` en `zaak heropenen`, elk ook geweigerd.
+- Open vragen:
+  - [Q] Jurist: mag een open aanvraag bij overlijden zonder besluit dicht, of moeten de erfgenamen iets horen?
+  - [Q] Archivaris: welke termijn krijgt een gesloten zaak? Tot dan geen categorie (R-034).
+- Concept-cases: V-Z8, V-Z9 en V-Z10. GC-157 verandert in de pull request van stap 5: die zaak kan dan wel uit de werkvoorraad.

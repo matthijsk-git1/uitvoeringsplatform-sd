@@ -644,7 +644,6 @@ function Voorbereiden({
             )}
             {formulier.uitkomst === 'toekenning' && (
               <>
-                {' '}
                 {veld(
                   'aanbieder',
                   'Aanbieder',
@@ -691,7 +690,6 @@ function Voorbereiden({
             )}
             {formulier.uitkomst === 'toekenning' && (
               <>
-                {' '}
                 {veld(
                   'telefoonOuder',
                   'Telefoonnummer van de ouder voor de aanbieder (optioneel)',

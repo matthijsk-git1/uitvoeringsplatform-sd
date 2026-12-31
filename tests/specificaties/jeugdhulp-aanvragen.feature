@@ -22,6 +22,8 @@
 #   componenttests toetsen het. Bij het sluiten staat hier wel tot wanneer bezwaar kan.
 # Aangevuld op 2026-12-24 met twee scenario's over de toewijzing (AUD-027 en AUD-028; GC-229 en GC-230).
 # Aangevuld op 2026-12-30 met twee scenario's over waar het werk ligt (R-084; ADR-0053).
+# Aangevuld op 2026-12-31 met vier scenario's over afwijzen, eerst laten reageren en uitstel (R-093 en R-094; ADR-0055). De bestaande scenario's zijn
+#   niet veranderd.
 
 Functionaliteit: Jeugdhulp aanvragen voor een kind
   Een ouder met gezag vraagt jeugdhulp aan voor een kind. De gemeente beoordeelt en besluit, en de aanbieder krijgt de
@@ -171,6 +173,45 @@ Functionaliteit: Jeugdhulp aanvragen voor een kind
     En krijgt de jeugdhulpaanbieder één bericht met "Kyona" als cliënt en "Karolien" als gezagsdrager
     En heeft "Karolien" geen besluit bij de berichten
     En kan "Karolien" de aanvraag jeugdhulp niet meer openen
+
+  # --- Afwijzen, eerst laten reageren en uitstel (R-093, R-094) ---------------------------
+
+  # R-093, R-043; B-024 art. 2.3 lid 1 en 2.9, B-007 art. 3:45 en 3:46 [F]; ADR-0055 [P]. GC-310. Alleen via de API.
+  Scenario: Een aanvraag jeugdhulp afwijzen: de ouder leest waarom en de aanbieder krijgt niets
+    Gegeven "Jasmijn" heeft een afwijzing aangeboden op de aanvraag van "Karolien" voor "Kyona", omdat het gezin het zelf of met anderen kan oplossen
+    Als "Jamila" de afwijzing van jeugdhulp vaststelt
+    Dan leest "Karolien" dat de aanvraag jeugdhulp is afgewezen, met de grond, het artikel uit de verordening en de motivering
+    En heeft "Karolien" een bericht met het besluit voor "Kyona" en de laatste dag voor bezwaar
+    En heeft de jeugdhulpaanbieder nog geen toewijzing voor die aanvraag
+
+  # R-094, R-093; B-007 art. 4:7 en 4:9 [F]; ADR-0055 [P]. GC-313. API en browser.
+  Scenario: Wijken de gegevens af, dan mag de ouder eerst reageren
+    Gegeven "Jasmijn" heeft een afwijzing voorbereid op de aanvraag van "Karolien" voor "Kyona", die steunt op gegevens die afwijken van wat de ouder gaf
+    Als "Jasmijn" probeert de afwijzing van jeugdhulp aan te bieden
+    Dan wordt dat geweigerd omdat de ouder eerst mag reageren
+    Als "Jasmijn" de ouder vraagt om uiterlijk morgen te reageren
+    Dan leest "Karolien" in een bericht over de aanvraag jeugdhulp wat er afwijkt en dat reageren kan tot en met morgen
+    Als "Jasmijn" vastlegt wat de ouder vandaag per telefoon zei
+    En "Jasmijn" de afwijzing van jeugdhulp aanbiedt
+    Dan ziet "Jamila" bij het besluit over jeugdhulp wat de ouder zei
+    Als "Jamila" de afwijzing van jeugdhulp vaststelt
+    Dan leest "Karolien" dat de aanvraag jeugdhulp is afgewezen, met de grond, het artikel uit de verordening en de motivering
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Jasmijn" bij de aanvraag jeugdhulp een "reactie" vastlegde
+
+  # R-094, R-039; B-057 art. 1:253i [F]; ADR-0055 [P]. GC-314. Alleen via de API.
+  Scenario: Een ouder die geen gezag meer heeft, krijgt geen vraag om te reageren
+    Gegeven "Jasmijn" heeft een afwijzing voorbereid op de aanvraag van "Karolien" voor "Kyona", die steunt op gegevens die afwijken van wat de ouder gaf
+    Als het gezag over "Kyona" overgaat van "Karolien" naar "Karel"
+    En "Jasmijn" de ouder om een reactie probeert te vragen
+    Dan wordt dat geweigerd omdat de ouder niet meer bevoegd is
+    En heeft "Jasmijn" bij de aanvraag jeugdhulp een taak "bevoegdheid veranderd"
+
+  # R-094, R-038; B-007 art. 4:15 lid 2 onder a [F]; ADR-0055 [P]. GC-315. Alleen via de API.
+  Scenario: Stemt de ouder in met uitstel, dan beslist de gemeente later over jeugdhulp
+    Gegeven "Jasmijn" beoordeelt de aanvraag van "Karolien" voor "Kyona"
+    Als "Jasmijn" vastlegt dat de ouder vandaag per e-mail instemde met een week uitstel
+    Dan leest "Karolien" bij haar aanvraag jeugdhulp een uiterste beslisdatum van een week later
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Jasmijn" bij de aanvraag jeugdhulp een "uitstel" vastlegde
 
   # --- Intrekken (R-049) ------------------------------------------------------------------
 

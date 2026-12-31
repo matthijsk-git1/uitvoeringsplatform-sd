@@ -5,6 +5,7 @@ import {
   type JeugdbesluitVoorDeOuder,
   type JeugdintrekkingVoorDeOuder,
   type JeugddossierVoorDeConsulent,
+  type JeugdreactievraagVoorDeOuder,
   type JeugdzaakVoorDeConsulent,
   type JeugdhulpAfronding,
   TEKSTEN,
@@ -127,9 +128,63 @@ export class WerkMetJeugdViaDeApi extends WerkMetJeugd {
     return id;
   }
 
-  async bereidToekenningVoorEnBiedAan(aanvraag: string): Promise<void> {
+  /** Wat elk besluit nodig heeft: de woonplaats en een volledige beoordeling. */
+  protected async bereidBesluitVoor(aanvraag: string): Promise<void> {
     await this.#doe('POST', aanvraag, '/woonplaats', { uitkomst: 'in deze gemeente', grond: 'woonadres' });
     if ((await this.beoordeel(aanvraag)) !== 'opgeslagen') throw new Error('De beoordeling is niet opgeslagen');
+  }
+
+  /** Een handeling bij het besluit die de API met een reden kan weigeren. */
+  async #ofGeweigerd(aanvraag: string, pad: string, body: unknown): Promise<Geweigerd | null> {
+    const { status, tekst } = await this.#verzoek(
+      'POST',
+      `/jeugd/aanvragen/${encodeURIComponent(aanvraag)}${pad}`,
+      body,
+    );
+    if (status === 200) return null;
+    if (status === 422) return { geweigerd: (JSON.parse(tekst) as { reden: string }).reden };
+    throw new Error(`POST ${pad}: onverwacht ${status}`);
+  }
+
+  async bereidAfwijzingVoor(aanvraag: string, steuntOpAfwijkendeGegevens: boolean): Promise<void> {
+    await this.bereidBesluitVoor(aanvraag);
+    await this.#doe('PUT', aanvraag, '/besluit', {
+      versie: 0,
+      uitkomst: 'afwijzing',
+      motivering: TEKSTEN.motivering,
+      afwijzing: { gronden: ['eigen mogelijkheden'], steuntOpAfwijkendeGegevens },
+    });
+  }
+
+  async biedBesluitAan(aanvraag: string): Promise<'aangeboden' | Geweigerd> {
+    const { versie } = await this.#doe<{ versie: number }>('GET', aanvraag, '/besluit');
+    return (await this.#ofGeweigerd(aanvraag, '/besluit/aanbieden', { versie })) ?? 'aangeboden';
+  }
+
+  async vraagReactie(
+    aanvraag: string,
+    { afwijking, uiterlijk }: JeugdreactievraagVoorDeOuder,
+  ): Promise<'gevraagd' | Geweigerd> {
+    return (await this.#ofGeweigerd(aanvraag, '/besluit/reactieverzoek', { afwijking, uiterlijk })) ?? 'gevraagd';
+  }
+
+  async legReactieVast(aanvraag: string, dag: string, inhoud: string): Promise<void> {
+    await this.#doe('POST', aanvraag, '/besluit/reactie', { vraag: 1, dag, weg: 'telefoon', inhoud });
+  }
+
+  async legUitstelVast(aanvraag: string, eersteDag: string, laatsteDag: string): Promise<string> {
+    const invoer = { ingestemdOp: eersteDag, weg: 'e-mail', eersteDag, laatsteDag };
+    return (await this.#doe<{ uitersteDatum: string }>('POST', aanvraag, '/besluit/uitstel', invoer)).uitersteDatum;
+  }
+
+  async besluitTerVaststelling(aanvraag: string): Promise<string> {
+    return JSON.stringify(
+      await gelukt<unknown>(this.#verzoek, 'GET', `/jeugd/besluiten/${encodeURIComponent(aanvraag)}`),
+    );
+  }
+
+  async bereidToekenningVoorEnBiedAan(aanvraag: string): Promise<void> {
+    await this.bereidBesluitVoor(aanvraag);
     const { versie } = await this.#doe<{ versie: number }>('PUT', aanvraag, '/besluit', { ...TOEKENNING, versie: 0 });
     await this.#doe('POST', aanvraag, '/besluit/aanbieden', { versie });
   }
@@ -310,7 +365,19 @@ export class VraagJeugdhulpInHetPortaalViaDeApi extends VraagJeugdhulpInHetPorta
   async besluitBij(aanvraag: string): Promise<JeugdbesluitVoorDeOuder | null> {
     const bericht = await this.#berichtMet<{ kind: string; bezwaarTot: string }>(aanvraag, 'besluit');
     if (bericht === null) return null;
-    return { bericht: bericht.id, kind: bericht.inhoud.kind, bezwaarTot: bericht.inhoud.bezwaarTot };
+    const { kind, bezwaarTot } = bericht.inhoud;
+    return { bericht: bericht.id, kind, bezwaarTot, tekst: JSON.stringify(bericht.inhoud) };
+  }
+
+  async reactievraagBij(aanvraag: string): Promise<JeugdreactievraagVoorDeOuder | null> {
+    const bericht = await this.#berichtMet<JeugdreactievraagVoorDeOuder>(aanvraag, 'reactie gevraagd');
+    return bericht === null ? null : { afwijking: bericht.inhoud.afwijking, uiterlijk: bericht.inhoud.uiterlijk };
+  }
+
+  async beslissingUiterlijk(aanvraag: string): Promise<string | null> {
+    const pad = `/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}`;
+    const { beslissing } = await gelukt<{ beslissing: { einddatum: string | null } }>(this.#verzoek, 'GET', pad);
+    return beslissing.einddatum;
   }
 
   async intrekkingBij(aanvraag: string): Promise<JeugdintrekkingVoorDeOuder | null> {

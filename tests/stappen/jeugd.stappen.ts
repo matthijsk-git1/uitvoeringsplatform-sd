@@ -2,6 +2,18 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import { contain, Ensure, equals, includes, isFalse, isTrue, not } from '@serenity-js/assertions';
 import { actorCalled } from '@serenity-js/core';
 import {
+  BereidEenAfwijzingVanJeugdhulpVoor,
+  BiedDeAfwijzingVanJeugdhulpAan,
+  DeOuderLeestEenWeekLater,
+  deReactievraag,
+  DeReactievraagOverJeugdhulp,
+  DeTekstVanHetBesluitOverJeugdhulp,
+  HetAangebodenBesluitOverJeugdhulp,
+  LegDeReactieVanDeOuderVast,
+  LegEenWeekUitstelBijJeugdhulpVast,
+  ProbeerDeAfwijzingVanJeugdhulpAanTeBieden,
+  ProbeerDeOuderOmEenReactieTeVragen,
+  VraagDeOuderOmEenReactie,
   AantalNieuweAanvragenVoor,
   AanvragenLukt,
   AuditOverDeAanvraagJeugdhulp,
@@ -633,6 +645,106 @@ When('{string} die taak probeert af te sluiten zonder uitkomst', (wie: string) =
 });
 
 Then('wordt dat geweigerd omdat de uitkomst ontbreekt', () => geweigerdOmdat('uitkomst ontbreekt'));
+
+// --- Afwijzen, eerst laten reageren en uitstel (R-093 en R-094; ADR-0055) ---
+
+async function afwijzingVoorbereid(
+  consulent: string,
+  ouder: string,
+  kind: string,
+  steuntOpAfwijkendeGegevens: boolean,
+): Promise<void> {
+  await inBehandeling(ouder, kind, consulent);
+  await actorCalled(consulent).attemptsTo(BereidEenAfwijzingVanJeugdhulpVoor(steuntOpAfwijkendeGegevens));
+}
+
+Given(
+  '{string} heeft een afwijzing aangeboden op de aanvraag van {string} voor {string}, omdat het gezin het zelf of met anderen kan oplossen',
+  VOORGESCHIEDENIS,
+  async (consulent: string, ouder: string, kind: string) => {
+    await afwijzingVoorbereid(consulent, ouder, kind, false);
+    await actorCalled(consulent).attemptsTo(BiedDeAfwijzingVanJeugdhulpAan());
+  },
+);
+
+Given(
+  '{string} heeft een afwijzing voorbereid op de aanvraag van {string} voor {string}, die steunt op gegevens die afwijken van wat de ouder gaf',
+  VOORGESCHIEDENIS,
+  (consulent: string, ouder: string, kind: string) => afwijzingVoorbereid(consulent, ouder, kind, true),
+);
+
+When('{string} de afwijzing van jeugdhulp aanbiedt', (wie: string) =>
+  actorCalled(wie).attemptsTo(BiedDeAfwijzingVanJeugdhulpAan()),
+);
+
+When('{string} probeert de afwijzing van jeugdhulp aan te bieden', (wie: string) => {
+  wieProbeerde = wie;
+  return actorCalled(wie).attemptsTo(ProbeerDeAfwijzingVanJeugdhulpAanTeBieden());
+});
+
+Then('wordt dat geweigerd omdat de ouder eerst mag reageren', () => geweigerdOmdat('reactie nog niet gevraagd'));
+
+When('{string} de ouder vraagt om uiterlijk morgen te reageren', (wie: string) =>
+  actorCalled(wie).attemptsTo(VraagDeOuderOmEenReactie()),
+);
+
+When('{string} de ouder om een reactie probeert te vragen', (wie: string) => {
+  wieProbeerde = wie;
+  return actorCalled(wie).attemptsTo(ProbeerDeOuderOmEenReactieTeVragen());
+});
+
+Then('wordt dat geweigerd omdat de ouder niet meer bevoegd is', () => geweigerdOmdat('aanvrager niet bevoegd'));
+
+Then(
+  'leest {string} in een bericht over de aanvraag jeugdhulp wat er afwijkt en dat reageren kan tot en met morgen',
+  (ouder: string) =>
+    actorCalled(ouder).attemptsTo(Ensure.that(DeReactievraagOverJeugdhulp(), equals(deReactievraag()))),
+);
+
+When('{string} vastlegt wat de ouder vandaag per telefoon zei', (wie: string) =>
+  actorCalled(wie).attemptsTo(LegDeReactieVanDeOuderVast()),
+);
+
+Then('ziet {string} bij het besluit over jeugdhulp wat de ouder zei', (wie: string) =>
+  actorCalled(wie).attemptsTo(Ensure.that(HetAangebodenBesluitOverJeugdhulp(), includes(TEKSTEN.reactie))),
+);
+
+// Vaststellen is voor een toekenning en een afwijzing dezelfde handeling.
+When('{string} de afwijzing van jeugdhulp vaststelt', (wie: string) =>
+  actorCalled(wie).attemptsTo(StelDeToekenningVanJeugdhulpVast()),
+);
+
+Then(
+  'leest {string} dat de aanvraag jeugdhulp is afgewezen, met de grond, het artikel uit de verordening en de motivering',
+  (ouder: string) => {
+    const tekst = DeTekstVanHetBesluitOverJeugdhulp();
+    return actorCalled(ouder).attemptsTo(
+      Ensure.that(tekst, includes('Wij wijzen uw aanvraag van ')),
+      Ensure.that(tekst, includes('Uw gezin kan dit oplossen zonder jeugdhulp van de gemeente')),
+      Ensure.that(tekst, includes(`art. 2.3 lid 1, en Verordening jeugdhulp ${gemeente()} 2027 (synthetisch), art. 5`)),
+      Ensure.that(tekst, includes(TEKSTEN.motivering)),
+    );
+  },
+);
+
+When('{string} vastlegt dat de ouder vandaag per e-mail instemde met een week uitstel', (wie: string) =>
+  actorCalled(wie).attemptsTo(LegEenWeekUitstelBijJeugdhulpVast()),
+);
+
+Then('leest {string} bij haar/zijn aanvraag jeugdhulp een uiterste beslisdatum van een week later', (ouder: string) =>
+  actorCalled(ouder).attemptsTo(Ensure.that(DeOuderLeestEenWeekLater(), isTrue())),
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} bij de aanvraag jeugdhulp een {string} vastlegde',
+  (naam: string, wie: string, wat: string) =>
+    testbeheer().attemptsTo(
+      Ensure.that(
+        AuditOverDeAanvraagJeugdhulp(naam, wie),
+        contain({ handeling: `${wat} vastleggen`, doel: 'jeugdhulp beoordelen' }),
+      ),
+    ),
+);
 
 // --- Intrekken (R-049; ADR-0045, aanvulling Jeugd) ---
 

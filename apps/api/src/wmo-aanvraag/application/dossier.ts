@@ -6,15 +6,10 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalBeslistermijn, binnenBeslistermijn } from '../domain/beslistermijn.js';
 import { type Aanbod, isGestopt, isOpHuidigAanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import { type Bekendmakingskanaal, bepaalBezwaartermijn, type OntbrekendDeel } from '../domain/beschikking.js';
-import {
-  artikelBij,
-  AFWIJZINGSGRONDEN,
-  type Afwijzingsgrond,
-  isOpvangOfBeschermdWonen,
-  mogelijkeGronden,
-} from '../domain/afwijzing.js';
-import { isReactieOpen, type Reactie, type Reactieverzoek } from '../domain/reactieverzoek.js';
-import type { Uitstelperiode } from '../domain/uitstel.js';
+import { artikelBij, isOpvangOfBeschermdWonen, mogelijkeGronden } from '../domain/afwijzing.js';
+import { AFWIJZINGSGRONDEN, type Afwijzingsgrond } from '../../afwijzen/domain/gronden.js';
+import { isReactieOpen, type Reactie, type Reactieverzoek } from '../../afwijzen/domain/reactieverzoek.js';
+import type { Uitstelperiode } from '../../afwijzen/domain/uitstel.js';
 import {
   type Besluitinrichting,
   type Conceptinhoud,

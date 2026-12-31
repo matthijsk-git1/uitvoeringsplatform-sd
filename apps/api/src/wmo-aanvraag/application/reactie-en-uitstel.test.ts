@@ -7,7 +7,7 @@ import type { PortaalLezer } from '../../wmo-melding/application/eigen-zaak-inzi
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { regelVoor } from '../../wmo-melding/application/werkvoorraad-regel.js';
 import { tekstVoor } from '../../wmo-melding/domain/kennisgeving.js';
-import { REACTIEVRAAG_VELDEN } from '../domain/reactieverzoek.js';
+import { REACTIEVRAAG_VELDEN } from '../domain/reactievraag.js';
 import { REACTIEVERZOEK_VELDEN, StandVeranderd } from './dossier.js';
 import { EigenAanvraagInzien } from './eigen-aanvraag.js';
 import { REACTIE_GEVRAAGD_VELDEN, REACTIEBRIEF_VELDEN } from './reactie-en-uitstel.js';

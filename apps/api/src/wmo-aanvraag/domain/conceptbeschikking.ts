@@ -4,15 +4,17 @@ import {
   type Afwijzing,
   type Afwijzingsfeiten,
   type Afwijzingsfout,
-  type Afwijzingsinvoer,
-  type DeelVanEenAfwijzing,
-  ontbrekendBijAfwijzing,
   toetsAfwijzing,
-  type Uitkomst,
-  UITKOMSTEN,
   voorschriftBijAfwijzing,
   zelfdeAfwijzing,
 } from './afwijzing.js';
+import {
+  type Afwijzingsinvoer,
+  type DeelVanEenAfwijzing,
+  ontbrekendBijAfwijzing,
+  type Uitkomst,
+  UITKOMSTEN,
+} from '../../afwijzen/domain/gronden.js';
 import {
   EENHEDEN,
   type Eenheid,

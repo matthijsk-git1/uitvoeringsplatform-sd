@@ -2,7 +2,7 @@ import { type Kysely, sql } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import type { VastgelegdUitstel } from '../../application/beschikkingopslag.js';
-import { UITSTELWEGEN, type Uitstelperiode } from '../../domain/uitstel.js';
+import { UITSTELWEGEN, type Uitstelperiode } from '../../../afwijzen/domain/uitstel.js';
 
 // Uitstel waarmee de cliënt schriftelijk instemde (R-089; migratie 0130), het oudste eerst. Voor de aanvraag zelf met alles erbij, en voor de
 // termijnen van een melding (R-009 van wmo-melding) alleen de dagen, voor alle zaken in één query.

@@ -47,10 +47,10 @@ describe('de vaste waarden van de Wmo in de werkplek zijn die van de API', () =>
 
   it('de uitkomsten, de gronden van een afwijzing en hoe een reactie of instemming binnenkwam (R-088, R-089)', () => {
     const lijst = (bestand: string, naam: string) =>
-      waarden(new RegExp(`export const ${naam} = \\[([^\\]]*)\\]`).exec(api(`wmo-aanvraag/domain/${bestand}`))?.[1]);
+      waarden(new RegExp(`export const ${naam} = \\[([^\\]]*)\\]`).exec(api(`afwijzen/domain/${bestand}`))?.[1]);
 
-    expect(besluit.UITKOMSTEN).toEqual(lijst('afwijzing', 'UITKOMSTEN'));
-    expect(besluit.AFWIJZINGSGRONDEN).toEqual(lijst('afwijzing', 'AFWIJZINGSGRONDEN'));
+    expect(besluit.UITKOMSTEN).toEqual(lijst('gronden', 'UITKOMSTEN'));
+    expect(besluit.AFWIJZINGSGRONDEN).toEqual(lijst('gronden', 'AFWIJZINGSGRONDEN'));
     expect(besluit.REACTIEWEGEN).toEqual(lijst('reactieverzoek', 'REACTIEWEGEN'));
     expect(besluit.UITSTELWEGEN).toEqual(lijst('uitstel', 'UITSTELWEGEN'));
   });

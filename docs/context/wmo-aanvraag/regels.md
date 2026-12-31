@@ -781,7 +781,7 @@ dan gelden R-026, R-028 en R-030 zoals ze er staan; hun tekst verandert in de pu
   - [Q] Archivaris: vijf jaar (B-052, 8.2) of vijftien (B-001 art. 5.3.4)?
   - Iets anders of minder toekennen dan gevraagd is de eerste stap na deze reeks. Tot dan wijst de consulent af.
 - Golden cases: GC-305, GC-306 en GC-307
-- Code: de gronden, hun artikel en wat ontbreekt in `apps/api/src/wmo-aanvraag/domain/afwijzing.ts`; het concept in `domain/conceptbeschikking.ts`, de tekst
+- Code: de lijst en wat ontbreekt in `apps/api/src/afwijzen/domain/gronden.ts`, gedeeld met Jeugd; het artikel en de zin in `apps/api/src/wmo-aanvraag/domain/afwijzing.ts`; het concept in `domain/conceptbeschikking.ts`, de tekst
   in `domain/beschikking.ts`; migratie 0129. In de werkplek `apps/werkplek/src/Afwijzingvelden.tsx` op Besluit voorbereiden, in het portaal
   `apps/portaal/src/Besluittekst.tsx`
 
@@ -815,7 +815,7 @@ dan gelden R-026, R-028 en R-030 zoals ze er staan; hun tekst verandert in de pu
   - Audit: `reactie vragen`, `reactie vastleggen` en `uitstel vastleggen`, elk ook geweigerd, zonder de inhoud.
 - Open vragen: [Q] Jurist: is een e-mail schriftelijk genoeg voor uitstel?
 - Golden cases: GC-308 en GC-309
-- Code: `apps/api/src/wmo-aanvraag/domain/reactieverzoek.ts` en `domain/uitstel.ts`; de dagen tellen mee in `domain/beslistermijn.ts`; de use cases in
+- Code: `apps/api/src/afwijzen/domain/reactieverzoek.ts` en `uitstel.ts`, gedeeld met Jeugd; in `apps/api/src/wmo-aanvraag/` tellen de dagen mee in `domain/beslistermijn.ts`; de use cases in
   `application/reactie-en-uitstel.ts`; migratie 0130; de mail in `apps/api/src/wmo-melding/domain/kennisgeving.ts`. In de werkplek
   `apps/werkplek/src/Reactiekaart.tsx` en `Uitstelformulier.tsx` op Besluit voorbereiden; in het portaal het bericht `reactie gevraagd`
 

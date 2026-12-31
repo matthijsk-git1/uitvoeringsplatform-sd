@@ -11,8 +11,8 @@ import type { Intrekking } from '../../intrekking/domain/intrekking.js';
 import type { Aanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
 import type { Berichtstand } from '../../berichtenverkeer/domain/verzending.js';
-import type { Reactie, Reactieverzoek } from '../domain/reactieverzoek.js';
-import type { Uitstel, Uitstelperiode } from '../domain/uitstel.js';
+import type { Reactie, Reactieverzoek } from '../../afwijzen/domain/reactieverzoek.js';
+import type { Uitstel, Uitstelperiode } from '../../afwijzen/domain/uitstel.js';
 import type { Aanvraagopslag, OpgeslagenAanvraag } from './aanvraagopslag.js';
 
 // Poort voor de conceptbeschikking, de toets en de beschikking (R-028, R-029, R-030; ADR-0037, optie 2A): vijf tabellen waar alleen aan

@@ -5,15 +5,9 @@ import { naamVan } from '../../personen/domain/naam.js';
 import type { Medewerker } from '../../wmo-melding/application/poorten.js';
 import type { Bekendmakingskanaal } from '../domain/beschikking.js';
 import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
-import {
-  isReactieOpen,
-  REACTIEVRAAG_VELDEN,
-  type Reactievraag,
-  stelReactievraagOp,
-  toetsReactie,
-  toetsReactieverzoek,
-} from '../domain/reactieverzoek.js';
-import { toetsUitstel } from '../domain/uitstel.js';
+import { isReactieOpen, toetsReactie, toetsReactieverzoek } from '../../afwijzen/domain/reactieverzoek.js';
+import { REACTIEVRAAG_VELDEN, type Reactievraag, stelReactievraagOp } from '../domain/reactievraag.js';
+import { toetsUitstel } from '../../afwijzen/domain/uitstel.js';
 import type { Beschikkingtransacties } from './beschikkingopslag.js';
 import { BeschikkingGeweigerd, type Dossier, nietMeerTeWijzigen, StandVeranderd } from './dossier.js';
 import { werkAanBeschikking } from './werk-aan-beschikking.js';

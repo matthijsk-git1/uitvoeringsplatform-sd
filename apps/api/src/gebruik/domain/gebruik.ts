@@ -9,8 +9,8 @@ import type { Beoordelingsfout as JeugdBeoordelingsfout } from '../../jeugd/doma
 import type { Besluitfout as JeugdBesluitfout } from '../../jeugd/domain/besluit.js';
 import { dagenTussen, type Kalenderdatum, plusDagen, plusMaanden } from '../../kalender/domain/kalenderdatum.js';
 import type { Registratiefout } from '../../wmo-aanvraag/domain/aanvraag.js';
-import type { Reactiefout, Reactieverzoekfout } from '../../wmo-aanvraag/domain/reactieverzoek.js';
-import type { Uitstelfout } from '../../wmo-aanvraag/domain/uitstel.js';
+import type { Reactiefout, Reactieverzoekfout } from '../../afwijzen/domain/reactieverzoek.js';
+import type { Uitstelfout } from '../../afwijzen/domain/uitstel.js';
 import type { Conceptfout } from '../../wmo-aanvraag/domain/conceptbeschikking.js';
 import type { Documentfout } from '../../wmo-melding/domain/document.js';
 

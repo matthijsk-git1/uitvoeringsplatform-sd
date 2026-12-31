@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalBeslistermijn } from './beslistermijn.js';
-import { dagenUitstel, toetsUitstel, type Uitstelinvoer } from './uitstel.js';
+import { dagenUitstel, toetsUitstel, type Uitstelinvoer } from '../../afwijzen/domain/uitstel.js';
 
 // R-089 Uitstel met instemming en R-026 De beslistermijn (docs/context/wmo-aanvraag/regels.md). De gegevens van GC-309; die case staat bij de use
 // case (`application/reactie-en-uitstel.test.ts`).

@@ -4,15 +4,15 @@ import {
   AFWIJKING_MAX,
   isReactieOpen,
   REACTIE_MAX,
-  REACTIEVRAAG_VELDEN,
+  REACTIETEKST_VELDEN,
   redenEerstReageren,
-  stelReactievraagOp,
+  stelReactietekstOp,
   toetsReactie,
   toetsReactieverzoek,
 } from './reactieverzoek.js';
 
 // R-089 Eerst laten reageren (docs/context/wmo-aanvraag/regels.md). De gegevens van GC-308; die case staat bij de use case
-// (`application/reactie-en-uitstel.test.ts`).
+// (`wmo-aanvraag/application/reactie-en-uitstel.test.ts`).
 const VANDAAG = kalenderdatum('2027-02-10');
 const UITERLIJK = kalenderdatum('2027-02-17');
 const VRAAG = { afwijking: 'De wijkverpleging noemt hulp van een dochter.', uiterlijk: '2027-02-17' };
@@ -47,11 +47,8 @@ describe('R-089 de vraag', () => {
   });
 
   it('de tekst voor de cliënt: wat er afwijkt, tot wanneer, hoe, en wat er anders gebeurt; vaste velden', () => {
-    const vraag = stelReactievraagOp(
-      { afwijking: VRAAG.afwijking, gevraagdOp: VANDAAG, uiterlijk: UITERLIJK },
-      { aanvraagdatum: kalenderdatum('2027-02-08'), voorziening: { id: 'x', naam: 'hulp bij het huishouden' } },
-    );
-    expect(Object.keys(vraag).sort()).toEqual([...REACTIEVRAAG_VELDEN].sort());
+    const vraag = stelReactietekstOp({ afwijking: VRAAG.afwijking, gevraagdOp: VANDAAG, uiterlijk: UITERLIJK });
+    expect(Object.keys(vraag).sort()).toEqual([...REACTIETEKST_VELDEN].sort());
     expect(vraag).toMatchObject({ dagtekening: '2027-02-10', uiterlijk: '2027-02-17', afwijking: VRAAG.afwijking });
     expect(vraag.aanleiding).toContain('art. 4:7');
     expect(vraag.hoe).toContain('17 februari 2027');

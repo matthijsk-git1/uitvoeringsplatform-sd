@@ -96,6 +96,12 @@ insert into beschikking_verzending (aanvraag, verzonden_op, actor, tijdstip)
   values ('$m-A', '2027-02-16', '$m-U1', '2027-02-17T10:00:00Z');
 insert into aanvraagintrekking (aanvraag, ingetrokken_op, weg, actor, tijdstip)
   values ('$m-A', '2027-02-10', 'brief', '$m-U1', '2027-02-17T10:00:00Z');
+insert into reactieverzoek (aanvraag, volgnummer, afwijking, gevraagd_op, uiterlijk, kanaal, actor, tijdstip)
+  values ('$m-A', 1, 'Synthetisch', '2027-02-09', '2027-02-16', 'portaal', '$m-U1', '2027-02-09T09:30:00Z');
+insert into reactie_op_verzoek (aanvraag, volgnummer, gereageerd_op, weg, inhoud, actor, tijdstip)
+  values ('$m-A', 1, '2027-02-10', 'telefoon', 'Synthetisch', '$m-U1', '2027-02-10T08:00:00Z');
+insert into beslisuitstel (aanvraag, volgnummer, ingestemd_op, weg, eerste_dag, laatste_dag, actor, tijdstip)
+  values ('$m-A', 1, '2027-02-09', 'e-mail', '2027-02-10', '2027-02-12', '$m-U1', '2027-02-09T11:00:00Z');
 insert into bericht (id, persoon, melding, soort, inhoud, toegankelijk_op, bezwaar_tot) values
   ('$m-B', '$m-P', '$m-M', 'beschikking', '{"synthetisch": true}', '2027-02-15T10:00:00Z', '2027-03-29'),
   ('$m-B2', '$m-P', null, 'voorkeur opnieuw instellen', '{"synthetisch": true}', '2027-02-15T10:00:00Z', null);

@@ -22,6 +22,7 @@ const DEEL: Readonly<Record<string, string>> = {
   'de ingangsdatum': 'ingangsdatum',
   'de einddatum': 'einddatum',
   'de omvang (volume, eenheid en frequentie)': 'omvang',
+  'de grond van de afwijzing': 'gronden',
 };
 
 /** De stand zoals Besluiten haar noemt, terug naar de waarde van de API. */
@@ -102,6 +103,8 @@ export const bereidToekenningVoor: Handeling<'bereidToekenningVoor'> = async (in
   const pagina = await openVoorbereiden(ingelogd, melding);
   const formulier = pagina.getByRole('region', { name: 'Wat je invult' });
   await formulier.waitFor();
+  // Het scherm kiest geen uitkomst vooraf (R-088).
+  await formulier.getByRole('radio', { name: 'Toekennen' }).check();
   await formulier.getByLabel('Motivering').fill(motivering ?? '');
   await formulier.getByLabel('Ingangsdatum').fill(TOEKENNING.ingangsdatum);
   await formulier.getByLabel('Einddatum').fill(TOEKENNING.einddatum);
@@ -109,11 +112,70 @@ export const bereidToekenningVoor: Handeling<'bereidToekenningVoor'> = async (in
   // Keuzelijsten met de lijsten van de standaard (R-031).
   await formulier.getByLabel('Omvang: eenheid').selectOption(TOEKENNING.eenheid);
   await formulier.getByLabel('Omvang: frequentie').selectOption(TOEKENNING.frequentie);
+  await slaConceptOp(pagina, formulier);
+};
+
+async function slaConceptOp(pagina: Page, formulier: Locator): Promise<void> {
   await formulier.getByRole('button', { name: 'Concept opslaan' }).click();
-  const gelukt = pagina.getByRole('status').getByText('Het concept is opgeslagen.');
+  await gelukt(pagina, 'Het concept is opgeslagen.', 'Het concept opslaan');
+}
+
+/** Wacht op de zin dat iets is gelukt en geeft hem terug; staat er een fout, dan is dat de fout van de stap. */
+async function gelukt(pagina: Page, zin: string | RegExp, wat: string): Promise<string> {
+  const melding = pagina.getByRole('status').getByText(zin);
   const fout = pagina.getByRole('alert').first();
-  await gelukt.or(fout).first().waitFor();
-  if (!(await gelukt.isVisible())) throw new Error(`Het concept opslaan: ${await fout.innerText()}`);
+  await melding.or(fout).first().waitFor();
+  if (!(await melding.isVisible())) throw new Error(`${wat}: ${await fout.innerText()}`);
+  return melding.innerText();
+}
+
+export const bereidAfwijzingVoor: Handeling<'bereidAfwijzingVoor'> = async (ingelogd, melding, afwijzing) => {
+  const pagina = await openVoorbereiden(ingelogd, melding);
+  const formulier = pagina.getByRole('region', { name: 'Wat je invult' });
+  await formulier.waitFor();
+  await formulier.getByRole('radio', { name: 'Afwijzen' }).check();
+  if (afwijzing.metGrond)
+    await formulier.getByRole('checkbox', { name: 'De inwoner kan het zelf of met anderen oplossen' }).check();
+  await formulier
+    .getByRole('radio', { name: afwijzing.steuntOpAfwijkendeGegevens ? 'Ja' : 'Nee', exact: true })
+    .check();
+  await formulier.getByLabel('Motivering').fill(afwijzing.motivering);
+  await slaConceptOp(pagina, formulier);
+};
+
+export const vraagReactie: Handeling<'vraagReactie'> = async (ingelogd, melding, { afwijking, uiterlijk }) => {
+  const pagina = await openVoorbereiden(ingelogd, melding);
+  await pagina.getByLabel('Welke gegevens wijken af?').fill(afwijking);
+  await pagina.getByLabel('Laatste dag om te reageren').fill(uiterlijk);
+  await pagina.getByRole('button', { name: 'Om een reactie vragen', exact: true }).click();
+  await pagina.getByRole('button', { name: 'Ja, vraag om een reactie' }).click();
+  await gelukt(pagina, /^De inwoner kan reageren tot en met/, 'Om een reactie vragen');
+};
+
+export const legReactieVast: Handeling<'legReactieVast'> = async (ingelogd, melding, dag, inhoud) => {
+  const pagina = await openVoorbereiden(ingelogd, melding);
+  const formulier = pagina.getByRole('form', { name: 'Reactie vastleggen' });
+  await formulier.getByLabel('Dag waarop de inwoner reageerde').fill(dag);
+  await formulier.getByRole('radio', { name: 'Per telefoon' }).check();
+  await formulier.getByLabel('Wat zei de inwoner?').fill(inhoud);
+  await formulier.getByRole('button', { name: 'Reactie vastleggen' }).click();
+  await gelukt(pagina, /^De reactie van de inwoner is vastgelegd/, 'De reactie vastleggen');
+};
+
+export const legUitstelVast: Handeling<'legUitstelVast'> = async (ingelogd, melding, eersteDag, laatsteDag) => {
+  const pagina = await openVoorbereiden(ingelogd, melding);
+  await pagina.locator('summary', { hasText: 'Uitstel met instemming' }).click();
+  const formulier = pagina.getByRole('form', { name: 'Uitstel vastleggen' });
+  await formulier.getByLabel('Dag waarop de inwoner instemde').fill(eersteDag);
+  await formulier.getByRole('radio', { name: 'Per e-mail' }).check();
+  await formulier.getByLabel('Eerste dag van het uitstel').fill(eersteDag);
+  await formulier.getByLabel('Laatste dag van het uitstel').fill(laatsteDag);
+  await formulier.getByRole('button', { name: 'Uitstel vastleggen' }).click();
+  await pagina.getByRole('button', { name: 'Ja, leg het uitstel vast' }).click();
+  const zin = await gelukt(pagina, /^Het uitstel is vastgelegd/, 'Het uitstel vastleggen');
+  const uiterlijk = /uiterlijk op (.+)\.$/.exec(zin)?.[1];
+  if (uiterlijk === undefined) throw new Error(`Het uitstel vastleggen: geen nieuwe datum in "${zin}"`);
+  return kalenderdatum(uiterlijk);
 };
 
 export const biedConceptAan: Handeling<'biedConceptAan'> = async (ingelogd, melding) => {
@@ -135,6 +197,9 @@ export const biedConceptAan: Handeling<'biedConceptAan'> = async (ingelogd, meld
     });
     return { geweigerd: 'onvolledig', ontbreekt };
   }
+  if (zin.includes('Vraag de inwoner eerst om een reactie'))
+    return { geweigerd: 'reactie nog niet gevraagd', ontbreekt: [] };
+  if (zin.includes('de inwoner kan nog reageren')) return { geweigerd: 'reactie afwachten', ontbreekt: [] };
   if (zin === 'Deze versie is al aangeboden.') return { geweigerd: 'al aangeboden', ontbreekt: [] };
   if (zin.startsWith('Het concept is intussen veranderd')) return { geweigerd: 'concept veranderd', ontbreekt: [] };
   if (zin.startsWith('Er is een nieuwe versie van het verslag'))

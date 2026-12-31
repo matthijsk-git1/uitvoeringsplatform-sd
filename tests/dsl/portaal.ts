@@ -139,6 +139,9 @@ const plusDagen = (datum: string, dagen: number): Date => {
   return dag;
 };
 
+/** De dag zoveel dagen later, als JJJJ-MM-DD. */
+export const dagErna = (datum: string, dagen: number): string => plusDagen(datum, dagen).toISOString().slice(0, 10);
+
 /**
  * Een ruime toets of een uiterste datum bij de meldingsdatum hoort (R-001): de termijn, of als die eindigt op een
  * zaterdag, zondag of feestdag, de eerste werkdag daarna. Hoogstens vier dagen later, en nooit in het weekend. Welke

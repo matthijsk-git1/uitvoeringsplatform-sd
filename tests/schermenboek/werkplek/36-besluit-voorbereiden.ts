@@ -1,6 +1,8 @@
 import type { Page } from 'playwright';
 import {
   aanbiedingVervallen,
+  afwijzing,
+  afwijzingBekendgemaakt,
   aanvraagPerPost,
   bekendgemaakt,
   bekendgemaaktNaAfkeur,
@@ -8,9 +10,12 @@ import {
   bekendgemaaktNietViaBerichtenverkeer,
   conceptOnvolledig,
   conceptVolledig,
+  eerstLatenReageren,
   ingetrokken,
   ingetrokkenPerPost,
   perPostVerstuurd,
+  reactieAfwachten,
+  reactieAfwachtenPerPost,
   teruggestuurd,
   vastgesteldTeVersturen,
   vervallenDoorAanbod,
@@ -24,8 +29,9 @@ import {
   zonderMandaat,
   zonderToets,
 } from '../../../apps/werkplek/src/voorbeelden/beschikking.ts';
-import { beschikkingBrief } from '../../../apps/werkplek/src/voorbeelden/beschikking-brief.ts';
+import { afwijzingsBrief, beschikkingBrief } from '../../../apps/werkplek/src/voorbeelden/beschikking-brief.ts';
 import { intrekkingsbrief } from '../../../apps/werkplek/src/voorbeelden/intrekkingsbrief.ts';
+import { reactiebrief } from '../../../apps/werkplek/src/voorbeelden/reactiebrief.ts';
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { type Antwoord, nietGevonden, ok, type Scherm } from '../scherm.ts';
 import { beschikkingMetKop } from '../koppen.ts';
@@ -38,6 +44,7 @@ const REGISTREREN = 'POST /api/meldingen/M-6/aanvraag';
 const OPSLAAN = 'PUT /api/meldingen/M-6/beschikking/concept';
 const AANBIEDEN = 'POST /api/meldingen/M-6/beschikking/aanbieden';
 const BRIEF = 'POST /api/meldingen/M-6/beschikking/brief';
+const REACTIEBRIEF = 'POST /api/meldingen/M-6/beschikking/reactieverzoek/brief';
 const INTREKKINGSBRIEF = 'POST /api/meldingen/M-6/aanvraag/intrekking/brief';
 
 async function registreer(pagina: Page): Promise<void> {
@@ -110,7 +117,7 @@ export const scherm: Scherm = {
     },
     {
       naam: 'zonder-concept',
-      beschrijving: 'Een aanvraag via het portaal, nog geen concept: de vaste delen en een leeg formulier',
+      beschrijving: 'Een aanvraag via het portaal, nog geen concept: de vaste delen, en eerst de keuze (R-088)',
       adres,
       bff: { [BESCHIKKING]: ok(beschikkingMetKop(zonderConcept)) },
       klaar: (pagina) => pagina.getByText('Er is nog geen concept opgeslagen.'),
@@ -354,6 +361,82 @@ export const scherm: Scherm = {
       adres,
       bff: { [BESCHIKKING]: ok(beschikkingMetKop(bekendgemaaktNietViaBerichtenverkeer)) },
       klaar: (pagina) => pagina.getByText(/gaat niet via het berichtenverkeer/),
+    },
+    {
+      naam: 'zonder-keuze',
+      beschrijving: 'Opslaan zonder te kiezen of de gemeente toekent of afwijst: een fout bij de vraag (R-088)',
+      adres,
+      bff: { [BESCHIKKING]: ok(beschikkingMetKop(zonderConcept)) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Concept opslaan' }).click(),
+      klaar: (pagina) => pagina.getByText(/^Kies of de gemeente toekent of afwijst/),
+    },
+    {
+      naam: 'afwijzen',
+      beschrijving: 'Een afwijzing: de gronden met hun artikel, wat er is gevraagd en wanneer (R-088)',
+      adres,
+      bff: { [BESCHIKKING]: ok(beschikkingMetKop(afwijzing)) },
+      klaar: (pagina) => pagina.getByLabel('Wat vroeg de gemeente?'),
+    },
+    {
+      naam: 'eerst-laten-reageren',
+      beschrijving: 'De afwijzing steunt op gegevens die afwijken: de inwoner mag eerst reageren (R-089)',
+      adres,
+      bff: { [BESCHIKKING]: ok(beschikkingMetKop(eerstLatenReageren)) },
+      handeling: (pagina) => pagina.getByLabel('Laatste dag om te reageren').fill('2026-12-02'),
+      klaar: (pagina) => pagina.getByText(/dan is de gemeente te laat met beslissen/),
+    },
+    {
+      naam: 'reactie-afwachten',
+      beschrijving: 'De inwoner kan nog reageren: de vraag, en het formulier om de reactie vast te leggen (R-089)',
+      adres,
+      bff: { [BESCHIKKING]: ok(beschikkingMetKop(reactieAfwachten)) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Reactie vastleggen' }),
+    },
+    {
+      naam: 'reactie-brief',
+      beschrijving: 'Zonder instemming met het portaal: de vraag om een reactie om af te drukken (R-089)',
+      adres,
+      bff: { [BESCHIKKING]: ok(beschikkingMetKop(reactieAfwachtenPerPost)), [REACTIEBRIEF]: ok(reactiebrief) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }).click(),
+      klaar: (pagina) => pagina.getByRole('article', { name: 'U kunt reageren voordat wij beslissen' }),
+    },
+    {
+      naam: 'uitstel-bevestigen',
+      beschrijving: 'De inwoner stemde in met uitstel: de dagen, en de vraag met het gevolg (R-089)',
+      adres,
+      bff: { [BESCHIKKING]: ok(beschikkingMetKop(conceptVolledig)) },
+      handeling: async (pagina) => {
+        await pagina.getByText('Uitstel met instemming van de inwoner', { exact: true }).click();
+        await pagina.getByLabel('Dag waarop de inwoner instemde').fill('2026-11-23');
+        await pagina
+          .getByRole('group', { name: /^Hoe stemde/ })
+          .getByRole('radio', { name: 'Per e-mail' })
+          .check();
+        await pagina.getByLabel('Eerste dag van het uitstel').fill('2026-11-24');
+        await pagina.getByLabel('Laatste dag van het uitstel').fill('2026-11-30');
+        await pagina.getByRole('button', { name: 'Uitstel vastleggen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, leg het uitstel vast' }),
+    },
+    {
+      naam: 'afwijzing-bekendgemaakt',
+      beschrijving: 'Een bekendgemaakte afwijzing: de gronden, de reactie van de inwoner en het uitstel om te lezen',
+      adres,
+      bff: { [BESCHIKKING]: ok(beschikkingMetKop(afwijzingBekendgemaakt)) },
+      klaar: (pagina) => pagina.getByRole('region', { name: 'Reactie van de inwoner' }),
+    },
+    {
+      naam: 'afwijzing-brief',
+      beschrijving: 'De brief met een afwijzing om af te drukken (R-088)',
+      adres,
+      bff: {
+        [BESCHIKKING]: ok(
+          beschikkingMetKop({ ...vastgesteldTeVersturen, concept: afwijzing.concept, vast: afwijzing.vast }),
+        ),
+        [BRIEF]: ok(afwijzingsBrief),
+      },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }).click(),
+      klaar: (pagina) => pagina.getByRole('article', { name: 'Besluit op uw aanvraag' }),
     },
     {
       naam: 'intrekken-bevestigen',

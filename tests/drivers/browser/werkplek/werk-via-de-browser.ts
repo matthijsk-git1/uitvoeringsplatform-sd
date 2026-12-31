@@ -2,6 +2,7 @@ import type { BrowserContext, Page } from 'playwright';
 import {
   type Beheerweigering,
   type AfgerondeZaak,
+  type Afwijzingsconcept,
   type BesluitInDeLijst,
   type BesluitVoorDeToets,
   type Conceptstand,
@@ -26,6 +27,7 @@ import {
   type NieuwContactmoment,
   type NieuwDocument,
   type ReactieOpHetVerslag,
+  type ReactievraagVoorDeInwoner,
   type RedenGeenDubbele,
   type RetourtaakInMijnTaken,
   type VergelekenPersonen,
@@ -466,6 +468,22 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   bereidToekenningVoor(melding: string, motivering: string | null): Promise<void> {
     return besluitscherm.bereidToekenningVoor(this.#ingelogd, melding, motivering);
+  }
+
+  bereidAfwijzingVoor(melding: string, afwijzing: Afwijzingsconcept): Promise<void> {
+    return besluitscherm.bereidAfwijzingVoor(this.#ingelogd, melding, afwijzing);
+  }
+
+  vraagReactie(melding: string, vraag: ReactievraagVoorDeInwoner): Promise<void> {
+    return besluitscherm.vraagReactie(this.#ingelogd, melding, vraag);
+  }
+
+  legReactieVast(melding: string, dag: string, inhoud: string): Promise<void> {
+    return besluitscherm.legReactieVast(this.#ingelogd, melding, dag, inhoud);
+  }
+
+  legUitstelVast(melding: string, eersteDag: string, laatsteDag: string): Promise<string> {
+    return besluitscherm.legUitstelVast(this.#ingelogd, melding, eersteDag, laatsteDag);
   }
 
   biedConceptAan(melding: string): Promise<UitkomstBesluit> {

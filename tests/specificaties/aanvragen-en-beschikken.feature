@@ -52,6 +52,8 @@
 #   voorgeschiedenis via de browser anders nog eens een minuut kost. De andere stappen zijn niet veranderd.
 # Toegevoegd op 2026-12-28 (ADR-0052, aanvulling; GC-260): "Een andere aanbieder laat de goedkeuring vervallen". De bestaande
 #   scenario's zijn niet veranderd.
+# Toegevoegd op 2026-12-31 (AUD-003; R-088 en R-089, ADR-0055; GC-305, GC-308 en GC-309): de vier scenario's onder "Afwijzen, eerst laten reageren
+#   en uitstel". De bestaande scenario's zijn niet veranderd; in de browser kiest de consulent nu eerst toekennen of afwijzen.
 # [Q] Open bij dit concept, voor Matthijs:
 #   1. Het doel `aanvraag doen` voor de inwoner (R-025) is een voorstel.
 #   2. Of de kennisgeving de laatste dag van de bezwaartermijn noemt of alleen "zes weken" (R-030). Het scenario
@@ -275,6 +277,54 @@ Functionaliteit: Aanvragen en beschikken
     En is er geen toewijzing bij de beschikking
     En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" het intrekken heeft vastgelegd, met doel "besluit voorbereiden"
 
+  # --- Afwijzen, eerst laten reageren en uitstel (R-088, R-089) -----------------------
+
+  # R-088, R-030, R-031; B-001 art. 2.3.5 lid 3 en B-007 art. 3:45 en 3:46 [F]; ADR-0055 [P]. GC-305. Alleen via de API: afwijzen loopt via de
+  # browser in "Wijken de gegevens af, dan mag de inwoner eerst reageren".
+  Scenario: Een aanvraag afwijzen: de inwoner leest waarom en de aanbieder krijgt niets
+    Gegeven "Kees" heeft een aanvraag gedaan voor "hulp bij het huishouden" bij een melding van "Fatima"
+    En "Fatima" heeft een afwijzing voorbereid omdat "Kees" het zelf of met anderen kan oplossen
+    Als "Fatima" de conceptbeschikking aanbiedt
+    Dan kan "Tara" haar goedkeuren, vaststellen en bekendmaken
+    En leest "Kees" in het bericht "beschikking" dat de aanvraag is afgewezen, met de grond, het artikel en de motivering
+    En noemt de beschikking dat bezwaar kan, binnen welke termijn en bij wie
+    En is de melding van "Kees" afgerond en staat ze niet meer in de werkvoorraad van "Fatima"
+    En is er geen toewijzing bij de beschikking
+
+  # R-088; B-007 art. 3:46 en 3:47 [F]; ADR-0055 [P]. GC-305. Alleen via de API.
+  Scenario: Zonder grond kan een afwijzing niet worden aangeboden
+    Gegeven "Kees" heeft een aanvraag gedaan voor "hulp bij het huishouden" bij een melding van "Fatima"
+    En "Fatima" heeft een afwijzing voorbereid zonder grond
+    Als "Fatima" probeert de conceptbeschikking aan te bieden
+    Dan wordt dat geweigerd omdat de grond van de afwijzing ontbreekt
+
+  # R-089, R-088, R-029; B-007 art. 4:7 en 4:9 [F]; ADR-0055 [P]. GC-308. API en browser.
+  Scenario: Wijken de gegevens af, dan mag de inwoner eerst reageren
+    Gegeven "Kees" heeft een aanvraag gedaan voor "hulp bij het huishouden" bij een melding van "Fatima"
+    En "Fatima" heeft een afwijzing voorbereid die steunt op gegevens die afwijken van wat "Kees" gaf
+    Als "Fatima" probeert de conceptbeschikking aan te bieden
+    Dan wordt dat geweigerd omdat "Kees" eerst mag reageren
+    Als "Fatima" "Kees" vraagt om uiterlijk morgen te reageren
+    Dan leest "Kees" in een bericht wat er afwijkt en dat reageren kan tot en met morgen
+    Als "Fatima" probeert de conceptbeschikking aan te bieden
+    Dan wordt dat geweigerd omdat "Kees" nog kan reageren
+    Als "Fatima" vastlegt wat "Kees" vandaag per telefoon zei
+    En "Fatima" de conceptbeschikking aanbiedt
+    Dan ziet "Tara" bij de conceptbeschikking wat "Kees" zei
+    En kan "Tara" haar goedkeuren, vaststellen en bekendmaken
+    En leest "Kees" in het bericht "beschikking" dat de aanvraag is afgewezen, met de grond, het artikel en de motivering
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" de reactie heeft vastgelegd, met doel "besluit voorbereiden"
+
+  # R-089, R-026, R-027; B-007 art. 4:15 lid 2 onder a [F]; ADR-0055 [P]. GC-309. API en browser.
+  Scenario: Stemt de inwoner in met uitstel, dan beslist de gemeente later
+    Gegeven "Kees" heeft een aanvraag gedaan voor "hulp bij het huishouden" bij een melding van "Fatima"
+    Als "Fatima" vastlegt dat "Kees" vandaag per e-mail instemde met een week uitstel
+    Dan schuift de uiterste datum van de beslissing een week op
+    Als "Fatima" haar werkvoorraad bekijkt
+    Dan staat de melding van "Kees" erin met de termijn "beslistermijn" en de uiterste datum van de beslissing
+    En leest "Kees" bij zijn melding dezelfde uiterste datum
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" het uitstel heeft vastgelegd, met doel "besluit voorbereiden"
+
   # R-028, R-029, R-030; ADR-0037, aanvulling 2026-12-23 [P]. GC-192. API en browser: Tara heeft het scherm al open.
   Scenario: Een nieuwe versie van het verslag laat de goedkeuring vervallen
     Gegeven een conceptbeschikking voor "Kees" van "Fatima" is goedgekeurd door "Tara"
@@ -341,5 +391,7 @@ Functionaliteit: Aanvragen en beschikken
   # - De inwoner zelf vraagt aan na een te laat onderzoek (GC-132): in de unittest; de consulent die dan registreert,
   #   staat hierboven.
   # - "Ziet af van aanvragen" en toch in de werkvoorraad (GC-157): gedrag van R-015 en R-027 samen; in de unittest.
-  # - Iets anders toekennen dan aangevraagd, afwijzen, de zienswijze en een pgb: buiten stap 8 (R-028, ADR-0037).
+  # - Iets anders toekennen dan aangevraagd en een pgb: buiten stap 8 (R-028, ADR-0037).
+  # - Afwijzen omdat de inwoner niet meewerkt (GC-306) of in een andere gemeente woont (GC-307), en de vaste datums bij het uitstel (GC-309): in de
+  #   unittests en de componenttests.
   # - Twee verzoeken tegelijk: in de `*-gelijktijdig`-tests (ADR-0033), niet in een specificatie.

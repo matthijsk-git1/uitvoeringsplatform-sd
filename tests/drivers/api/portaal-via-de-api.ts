@@ -14,6 +14,7 @@ import {
   type Reactieantwoorden,
   type ReactieOpHetVerslag,
   type RaadplegingVoorDeInwoner,
+  type ReactievraagVoorDeInwoner,
   type UitkomstInzien,
   type UitkomstKennisgeving,
   type UitkomstMelden,
@@ -291,15 +292,22 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
       aanvraag: {
         aanvraagdatum: string;
         voorziening: { naam: string };
+        beslistermijn: { einddatum: string | null };
         besluit: { bekendgemaaktOp: string; kanaal: 'portaal' | 'post' } | null;
         intrekking: { ingetrokkenOp: string } | null;
       } | null;
     };
     if (aanvraag === null) return null;
-    const { aanvraagdatum, voorziening, besluit, intrekking } = aanvraag;
+    const { aanvraagdatum, voorziening, beslistermijn, besluit, intrekking } = aanvraag;
     const besluitVerstuurdOp = besluit?.kanaal === 'post' ? besluit.bekendgemaaktOp : null;
     const ingetrokkenOp = intrekking?.ingetrokkenOp ?? null;
-    return { aanvraagdatum, voorziening: voorziening.naam, besluitVerstuurdOp, ingetrokkenOp };
+    return {
+      aanvraagdatum,
+      voorziening: voorziening.naam,
+      besluitVerstuurdOp,
+      ingetrokkenOp,
+      uitersteDatum: beslistermijn.einddatum,
+    };
   }
 
   async stemAlsnogIn(melding: string): Promise<void> {
@@ -344,6 +352,13 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
       ondertekening: inhoud.namens,
       tekst: bericht.tekst,
     };
+  }
+
+  async reactievraagBij(melding: string): Promise<ReactievraagVoorDeInwoner | null> {
+    const bericht = await this.#bericht(melding, 'reactie gevraagd');
+    if (bericht === null) return null;
+    const { afwijking, uiterlijk } = (JSON.parse(bericht.tekst) as { inhoud: ReactievraagVoorDeInwoner }).inhoud;
+    return { afwijking, uiterlijk };
   }
 
   async ingetrokkenVolgensHetBericht(melding: string): Promise<string | null> {

@@ -42,6 +42,7 @@ const categorie = (domein: Categorie['domein'], nummer: string, anders: Partial<
   resultaat: 'verstrekt',
   ...anders,
 });
+const ARTIKEL = 'Verordening jeugdhulp 2027 (synthetisch), art. 5';
 const BESTAND: Inrichtingsbestand = {
   gemeente: 'polderveen',
   teams: [
@@ -55,7 +56,12 @@ const BESTAND: Inrichtingsbestand = {
     voorbereiderMagVaststellen: false,
     meldenNamensAnder: true,
     wmo: { team: 'standaard', functie: 'teammanager Wmo', mandaatbesluit: 'Mandaatbesluit 2027' },
-    jeugd: { team: 'jeugd', functie: 'teammanager Jeugd', mandaatbesluit: 'Mandaatbesluit Jeugd 2027' },
+    jeugd: {
+      team: 'jeugd',
+      functie: 'teammanager Jeugd',
+      mandaatbesluit: 'Mandaatbesluit Jeugd 2027',
+      artikelVerordening: ARTIKEL,
+    },
     inkomen: { ...INKOMEN, beleid: BELEID },
   },
   aanbieders: [{ id: 'aanbieder-een', naam: 'Aanbieder Een', agbCode: '00000011', laatsteDag: null }],
@@ -868,8 +874,32 @@ describe('wat de gemeente zelf beheert (R-074, ADR-0052)', () => {
       const zonderJeugd = met({ instelling: { ...BESTAND.instelling, jeugd: null }, jeugdproducten: [] });
       expect(
         vergelijk(stand(zonderJeugd), BESTAND, VANDAAG).wijzigingen.map((w) => [kort(w), w.waarden]),
-      ).toContainEqual(['wijzigen gemeente_instelling gemeente_instelling', { jeugdteam: 'jeugd' }]);
+      ).toContainEqual([
+        'wijzigen gemeente_instelling gemeente_instelling',
+        { jeugdteam: 'jeugd', jeugd_verordening_artikel: ARTIKEL },
+      ]);
       expect(vergelijk(stand(), zonderJeugd, VANDAAG).wijzigingen.map((w) => w.waarden)).toEqual([{ jeugdteam: null }]);
+    });
+
+    it('het artikel uit de verordening van Jeugd komt uit het bestand; zegt het bestand er niets over, dan blijft het staan (R-093)', () => {
+      const metArtikel = (artikelVerordening: string | null) =>
+        met({
+          instelling: {
+            ...BESTAND.instelling,
+            jeugd: {
+              team: 'jeugd',
+              functie: 'teammanager Jeugd',
+              mandaatbesluit: 'Mandaatbesluit Jeugd 2027',
+              artikelVerordening,
+            },
+          },
+        });
+      const waarden = (bestand: Inrichtingsbestand) =>
+        vergelijk(stand(), bestand, VANDAAG).wijzigingen.map((w) => w.waarden);
+      expect(waarden(metArtikel('Verordening jeugdhulp 2028 (synthetisch), art. 6'))).toEqual([
+        { jeugd_verordening_artikel: 'Verordening jeugdhulp 2028 (synthetisch), art. 6' },
+      ]);
+      expect(waarden(metArtikel(null))).toEqual([]);
     });
 
     it('een product telt zoals het vandaag geldt; wat nog moet ingaan of is ingetrokken niet', () => {

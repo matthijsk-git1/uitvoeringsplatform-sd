@@ -70,10 +70,16 @@ describe('een geplande grens intrekken (R-077)', () => {
 });
 
 describe('de gevolgen vooraf (R-077)', () => {
-  const zaken = (begindag: string, aantal: number, aanvulling: LopendeZaken['aanvulling'] = null): LopendeZaken => ({
+  const zaken = (
+    begindag: string,
+    aantal: number,
+    aanvulling: LopendeZaken['aanvulling'] = null,
+    dagenUitstel = 0,
+  ): LopendeZaken => ({
     begindag: kalenderdatum(begindag),
     aantal,
     aanvulling,
+    dagenUitstel,
   });
   const GRENS = { nu: 14, straks: 21 };
 

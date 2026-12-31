@@ -203,6 +203,8 @@ export interface Instelling {
   readonly meldenNamensAnder: boolean;
   /** De afzender in een bericht aan een aanbieder (R-031 van wmo-aanvraag). */
   readonly gemeentecode: string | null;
+  /** Het artikel uit de verordening waarmee een consulent jeugdhulp afwijst om eigen mogelijkheden (R-093 van jeugd); null zonder Jeugd. */
+  readonly eigenMogelijkheden: { readonly artikel: string | null } | null;
 }
 
 /** Hoe een team van de Wmo vandaag verdeelt (R-009 en R-076). Elk team staat erin, ook als het niet automatisch verdeelt. */

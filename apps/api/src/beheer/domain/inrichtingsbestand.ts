@@ -67,7 +67,12 @@ export interface Inrichtingsbestand {
     readonly meldenNamensAnder: boolean;
     readonly wmo: Domeininstelling;
     /** null: deze gemeente gebruikt het platform niet voor Jeugd. */
-    readonly jeugd: Domeininstelling | null;
+    readonly jeugd:
+      | (Domeininstelling & {
+          /** Het artikel uit de verordening over eigen mogelijkheden (R-093 van jeugd). null: het bestand zegt er niets over. */
+          readonly artikelVerordening: string | null;
+        })
+      | null;
     /**
      * null: deze gemeente gebruikt het platform niet voor Inkomen. Het beleid telt voor de draagkracht en het drempelbedrag (R-065 en R-066 van
      * inkomen); de landelijke bedragen komen uit `infra/normen/inkomen.json`.
@@ -129,7 +134,7 @@ export const KOLOMMEN: Readonly<Record<Tabel, readonly string[]>> = {
   voorziening: ['id', 'naam'],
   voorziening_product: ['voorziening', 'aanbieder', 'categorie', 'code', 'geldt_van', 'laatste_dag'],
   jeugdproduct: ['voorziening', 'aanbieder', 'categorie', 'code', 'geldt_van', 'laatste_dag'],
-  gemeente_instelling: ['gemeentecode', 'wmo_team', 'jeugdteam', 'inkomensteam'],
+  gemeente_instelling: ['gemeentecode', 'wmo_team', 'jeugdteam', 'inkomensteam', 'jeugd_verordening_artikel'],
   bewaarcategorie: [
     'nummer',
     'domein',
@@ -237,6 +242,10 @@ export function rijenUit(bestand: Inrichtingsbestand): Readonly<Record<Tabel, re
         wmo_team: instelling.wmo.team,
         jeugdteam: instelling.jeugd?.team ?? null,
         inkomensteam: instelling.inkomen?.team ?? null,
+        // Zegt het bestand er niets over, dan blijft staan wat er staat.
+        ...(instelling.jeugd?.artikelVerordening == null
+          ? {}
+          : { jeugd_verordening_artikel: instelling.jeugd.artikelVerordening }),
       },
     ],
     bewaarcategorie: bestand.bewaarcategorieen.map((c) => ({

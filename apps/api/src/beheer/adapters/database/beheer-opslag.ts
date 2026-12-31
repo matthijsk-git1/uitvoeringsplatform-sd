@@ -353,6 +353,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
         uiterlijk: string | null;
         aangevuld_op: string | null;
         aantal: number;
+        dagen_uitstel: number;
       }>`select * from lopende_termijnen(${termijn})`.execute(trx);
       return rows.map((r) => ({
         begindag: kalenderdatum(r.begindag),
@@ -364,6 +365,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
                 uiterlijk: kalenderdatum(r.uiterlijk),
                 aangevuldOp: r.aangevuld_op === null ? null : kalenderdatum(r.aangevuld_op),
               },
+        dagenUitstel: r.dagen_uitstel,
         aantal: r.aantal,
       }));
     },

@@ -12,6 +12,7 @@ import { AfwezigheidScherm } from './AfwezigheidScherm';
 import { BeheerAanbodScherm } from './BeheerAanbodScherm';
 import { BeheerBeleidScherm } from './BeheerBeleidScherm';
 import { BeheerControlesScherm } from './BeheerControlesScherm';
+import { BeheerGebruikScherm } from './BeheerGebruikScherm';
 import { BeheerInrichtingScherm } from './BeheerInrichtingScherm';
 import { BeheerOndertekeningScherm } from './BeheerOndertekeningScherm';
 import { BeheerScherm } from './BeheerScherm';
@@ -354,6 +355,13 @@ const SCHERMEN: readonly Scherm[] = [
     '/beheer/inrichting',
   ),
   scherm(
+    '/beheer/inrichting/gebruik',
+    'beheerder',
+    DOELEN.beheerGebruik,
+    () => <BeheerGebruikScherm />,
+    '/beheer/inrichting',
+  ),
+  scherm(
     '/beheer/inrichting/signaalgrenzen',
     'beheerder',
     DOELEN.beheerSignaalgrenzen,
@@ -512,7 +520,7 @@ function schermnaam({ pad, kop, rol }: Scherm): string | undefined {
 
 /** Het gekozen scherm met de doelbalk erboven; of waarom er geen scherm is. */
 function Ingelogd({ ik, keuze, pad }: { ik: Ik; keuze: Keuze; pad: string }) {
-  useGebruik(ik, keuze.soort === 'scherm' ? schermnaam(keuze.scherm) : undefined);
+  const telt = useGebruik(ik, keuze.soort === 'scherm' ? schermnaam(keuze.scherm) : undefined);
   if (keuze.soort === 'geen rol') {
     // Zonder rol voor het scherm vraagt de werkplek de API niets; de API zou weigeren (403). Zonder rol consulent of
     // teamleider is er geen startscherm.
@@ -540,7 +548,7 @@ function Ingelogd({ ik, keuze, pad }: { ik: Ik; keuze: Keuze; pad: string }) {
   // De doelbalk ook als de API weigert: de poging staat met hetzelfde doel in de audit (melding-inzien.ts).
   return (
     <>
-      <Doelbalk doel={keuze.scherm.doel} />
+      <Doelbalk doel={keuze.scherm.doel} telt={telt} />
       {keuze.inhoud}
     </>
   );

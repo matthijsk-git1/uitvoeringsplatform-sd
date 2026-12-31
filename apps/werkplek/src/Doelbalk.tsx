@@ -245,6 +245,16 @@ export const DOELEN = {
       'Dat je de wijken en de wijzigingen bekijkt, komt met dit doel in de audittrail, elke wijziging ook, en een poging die de ' +
       'API weigert.',
   },
+  // Het gebruik van de schermen (`/beheer/inrichting/gebruik`, R-087, ADR-0054): `raadplegen` op het gebruik van de gemeente, `wijzigen` bij aan- en uitzetten,
+  // `gebruikstellers weggooien` bij uitzetten, en `<handeling> geweigerd` of `bezet`.
+  beheerGebruik: {
+    code: 'inrichting beheren',
+    uitleg:
+      'Je ziet hoe vaak de schermen en formulieren van de werkplek worden gebruikt (R-087). Je ziet niet wie dat deed, bij welk team ' +
+      'of bij welke zaak.',
+    audit:
+      'Dat je dit bekijkt, komt met dit doel in de audittrail, aanzetten en uitzetten ook, en een poging die de API weigert.',
+  },
   // Welke controles er aan staan (`/beheer/inrichting/controles`, R-078 en R-079, ADR-0052): `raadplegen` en `geschiedenis raadplegen` per controle,
   // `raadplegen` bij het nakijken, `toevoegen` bij aanzetten en intrekken, `voorstellen` en `voorstel intrekken`, en `<handeling> geweigerd` of `bezet`.
   beheerControles: {
@@ -520,7 +530,12 @@ export const DOELEN = {
   },
 } as const satisfies Record<string, Doel>;
 
-export function Doelbalk({ doel }: { doel: Doel }) {
+/** Wat er in de uitleg bij komt als de gemeente telt welke schermen gebruikt worden (R-087, ADR-0054). */
+export const WAT_WE_TELLEN =
+  'Je gemeente telt per week hoe vaak dit scherm wordt geopend en bij welk veld iemand stopt met een formulier. ' +
+  'Er staat niet bij wie dat was, bij welke zaak of hoe laat. De beheerder van je gemeente ziet de aantallen.';
+
+export function Doelbalk({ doel, telt = false }: { doel: Doel; telt?: boolean }) {
   const uitlegId = useId();
   const [open, zetOpen] = useState(false);
   return (
@@ -533,6 +548,7 @@ export function Doelbalk({ doel }: { doel: Doel }) {
       </p>
       <p id={uitlegId} hidden={!open}>
         {doel.uitleg} {doel.audit ?? 'Deze raadpleging komt met dit doel in de audittrail.'}
+        {telt && ` ${WAT_WE_TELLEN}`}
       </p>
     </div>
   );

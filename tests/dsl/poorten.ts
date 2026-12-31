@@ -458,6 +458,14 @@ export interface BesluitVoorDeToets {
   readonly tekst: string;
 }
 
+/** Wat de beheerder deze maand bij één formulier ziet (R-087). */
+export interface Formuliergebruik {
+  begonnen: number;
+  nietOpgeslagen: number;
+  /** Het onderdeel waar het vaakst iemand stopte. */
+  stoptBij: string | null;
+}
+
 /** De controles die een scenario aanzet (R-078) of voorstelt uit te zetten (R-079). */
 export type Controlewoord = 'toets' | 'alleen-voor-jezelf';
 /** Waar een voorstel over gaat: een controle (R-079), of het hele beleid voor bijzondere bijstand (R-080). */
@@ -600,6 +608,14 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract trekVerdelingIn(team: string, overDagen: number): Promise<UitkomstBeheer>;
   /** Als beheerder: de wijk van de scenario's hoort over zoveel dagen bij dit team (R-082). */
   abstract koppelWijkAanTeam(team: string, overDagen: number): Promise<UitkomstBeheer>;
+  /** Als beheerder: laat tellen of de schermen gebruikt worden, of niet meer (R-087). */
+  abstract zetTellenVanGebruik(aan: boolean): Promise<UitkomstBeheer>;
+  /** Als beheerder: wat er deze maand bij het contactmoment staat, zodra `klaar` klopt; null als er niets geteld is. */
+  abstract gebruikVanHetContactmoment(
+    klaar: (gebruik: Formuliergebruik | null) => boolean,
+  ): Promise<Formuliergebruik | null>;
+  /** Als consulent: het scherm Contactmoment openen, een kanaal kiezen en weggaan zonder vast te leggen. */
+  abstract beginAanEenContactmoment(): Promise<void>;
   /** Als beheerder: vanaf hoeveel dagen het onderzoek nu (0 dagen) op "let op" staat, of wat er precies op die dag ingaat; anders null (R-077). */
   abstract signaalgrensVanHetOnderzoek(overDagen: number): Promise<number | null>;
   abstract wijzigSignaalgrensVanHetOnderzoek(dagen: number, overDagen: number): Promise<UitkomstBeheer>;
@@ -965,6 +981,10 @@ export abstract class BeheerTestgegevens extends Ability {
    * met een versie boven de hoogste die er al is (ADR-0027).
    */
   abstract verdeelPortaalmeldingen(gemeente: string, soort: Verdeling): Promise<void>;
+  /** Vijf synthetische medewerkers met de rol consulent, voor de duur van het scenario: anders telt er niets (R-087). */
+  abstract zijnGenoegConsulenten(gemeente: string): Promise<void>;
+  /** Voor de duur van het scenario telt de gemeente, met zoveel afgebroken contactmomenten; null: ze telt niet, en er is niets geteld (R-087). */
+  abstract zetGebruik(gemeente: string, contactmomenten: number | null): Promise<void>;
   /** De wijk waar de inwoner woont, hoort voor de duur van het scenario bij dit team, of bij geen (R-081 en R-082). */
   abstract legWijkBijTeam(inwoner: string, team: string | null): Promise<void>;
   /**

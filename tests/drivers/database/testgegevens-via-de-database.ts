@@ -69,6 +69,15 @@ import {
 // app-rol van de gemeente, net als de API (ADR-0012). Teams en lidmaatschappen mag de app-rol
 // alleen lezen (ADR-0020); die zet de driver klaar als beheerrol.
 
+interface Gebruiksteller {
+  /** JJJJ-MM-DD, altijd een maandag. */
+  week: string;
+  soort: string;
+  onderwerp: string;
+  bij: string;
+  aantal: number;
+}
+
 interface Schema {
   melding: {
     id: string;
@@ -99,7 +108,10 @@ interface Schema {
   gemeente_instelling: {
     jeugdteam: string | null;
     inkomensteam: string | null;
+    gebruik_tellen: boolean;
   };
+  /** Aantallen per week, zonder persoon of zaak (R-087, migratie 0128). */
+  gebruiksteller: Gebruiksteller;
   /** Wie een besluit ondertekent, per domein en ingangsdag (R-074, migratie 0117). Groeit alleen. */
   ondertekening: {
     id: Generated<number>;
@@ -992,9 +1004,16 @@ const tijdelijk = {
   teamleden: [] as { gemeente: string; team: string; medewerker: string }[],
   /** Wat de wijk van een inwoner weer terugzet (R-081 en R-082). */
   wijken: [] as (() => Promise<void>)[],
+  /** Wat het tellen van het gebruik weer terugzet, en de consulenten die daarvoor meetelden (R-087). */
+  gebruik: [] as (() => Promise<void>)[],
   /** Bij welke aanbieder een voorziening hoorde vóór dit scenario (R-031). */
   aanbieders: [] as { gemeente: string; voorziening: string; was: string }[],
 };
+
+/** Het team van de consulenten die alleen meetellen (R-087); het blijft staan, zonder leden. */
+const GEBRUIKTEAM = 'gebruik-scenario';
+/** Vanaf zoveel medewerkers met een rol telt de werkplek mee (`MINSTENS_MEDEWERKERS` in apps/api/src/gebruik/domain/gebruik.ts). */
+const GENOEG_MEDEWERKERS = 5;
 
 async function ruimDeTeamledenOp(): Promise<void> {
   for (const { gemeente, team, medewerker } of tijdelijk.teamleden.splice(0)) {
@@ -1188,6 +1207,7 @@ async function gemeenteVanMedewerkerId(id: string): Promise<string> {
 
 async function ruimHetPortaalteamOp(): Promise<void> {
   for (const zetTerug of tijdelijk.wijken.splice(0).reverse()) await zetTerug();
+  for (const zetTerug of tijdelijk.gebruik.splice(0).reverse()) await zetTerug();
   // Een regel die een melding toewees, gaat niet meer weg (AUD-097). Wat ervoor gold, komt terug als nieuwe versie.
   for (const { gemeente, was } of tijdelijk.regels.splice(0)) {
     await zetRegelTerug(alsBeheerder(gemeente), STANDAARDTEAM, was);
@@ -1823,6 +1843,51 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     const regel = { id: uniekId(`VR-${soort}`), soort };
     await legRegelVast(db, STANDAARDTEAM, regel);
     if (!tijdelijk.regels.some((r) => r.gemeente === code)) tijdelijk.regels.push({ gemeente: code, was });
+  }
+
+  async zijnGenoegConsulenten(gemeente: string): Promise<void> {
+    const db = alsBeheerder(gemeentecode(gemeente));
+    const medewerkers = Array.from({ length: GENOEG_MEDEWERKERS }, (_, i) => uniekId(`GEBRUIK-${i}`));
+    tijdelijk.gebruik.push(async () => {
+      await db.deleteFrom('teamlid').where('medewerker', 'in', medewerkers).execute();
+      await db.deleteFrom('ooit_ingelogd').where('medewerker', 'in', medewerkers).execute();
+    });
+    await db
+      .insertInto('team')
+      .values({ id: GEBRUIKTEAM, naam: 'Team Gebruik (synthetisch)' })
+      .onConflict((oc) => oc.column('id').doNothing())
+      .execute();
+    await db
+      .insertInto('ooit_ingelogd')
+      .values(medewerkers.map((medewerker) => ({ medewerker })))
+      .execute();
+    await db
+      .insertInto('teamlid')
+      .values(medewerkers.map((medewerker) => ({ team: GEBRUIKTEAM, medewerker, rol: 'consulent' })))
+      .execute();
+  }
+
+  async zetGebruik(gemeente: string, contactmomenten: number | null): Promise<void> {
+    const db = alsBeheerder(gemeentecode(gemeente));
+    const zet = async (tellen: boolean, tellers: Gebruiksteller[]) => {
+      await db.updateTable('gemeente_instelling').set({ gebruik_tellen: tellen }).execute();
+      await db.deleteFrom('gebruiksteller').execute();
+      if (tellers.length > 0) await db.insertInto('gebruiksteller').values(tellers).execute();
+    };
+    const was = await db.selectFrom('gemeente_instelling').select('gebruik_tellen').executeTakeFirstOrThrow();
+    const tellers = await db.selectFrom('gebruiksteller').selectAll().execute();
+    tijdelijk.gebruik.push(() => zet(was.gebruik_tellen, tellers));
+    // Een maandag, zoals de tabel eist.
+    const teller = { week: '2026-12-07', onderwerp: 'contactmoment' };
+    await zet(
+      contactmomenten !== null,
+      contactmomenten === null
+        ? []
+        : [
+            { ...teller, soort: 'begonnen', bij: '', aantal: contactmomenten },
+            { ...teller, soort: 'gestopt', bij: 'kanaal', aantal: contactmomenten },
+          ],
+    );
   }
 
   async legWijkBijTeam(inwoner: string, team: string | null): Promise<void> {

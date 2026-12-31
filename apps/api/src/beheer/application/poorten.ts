@@ -4,6 +4,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Weekteller } from '../../gebruik/domain/maandoverzicht.js';
 import type { Ondertekening, Ondertekeningsrij } from '../../ondertekening/domain/ondertekening.js';
 import type { RolInTeam } from '../../autorisatie/domain/teamrollen.js';
 import type { Regelversie, Verdeelsoort } from '../../wmo-melding/domain/verdeelregel.js';
@@ -372,6 +373,13 @@ export interface Beheeropslag {
   keurVoorstelGoed(voorstel: Voorstel): Promise<void>;
   /** Met het doel `inrichting goedkeuren`. */
   wijsVoorstelAf(nummer: number, reden: string): Promise<void>;
+  /** Of de gemeente telt welke schermen gebruikt worden (R-087). */
+  teltGebruik(): Promise<boolean>;
+  /** Zet het tellen aan of uit; false als het al zo stond. De trigger legt het vast, met het doel `inrichting beheren`. */
+  zetGebruikTellen(tellen: boolean): Promise<boolean>;
+  /** Alle tellers: aantallen per week, zonder persoon, team of zaak (migratie 0128). */
+  gebruikstellers(): Promise<readonly Weekteller[]>;
+  wisGebruikstellers(): Promise<void>;
   /** De inrichting van de gemeente, alleen om te lezen (AUD-014). */
   inrichting(): Promise<Inrichtingsrijen>;
   schrijfAudit(regel: AuditRegel): Promise<void>;

@@ -315,6 +315,15 @@ function Onderdelen({
           <Link href="/beheer/inrichting/wijken">Wijken bekijken of aan een team koppelen</Link>
         </Paragraph>
       </Kaart>
+      <Kaart titel="Gebruik van schermen">
+        <Paragraph>
+          Je kunt laten tellen hoe vaak de schermen van de werkplek worden gebruikt, zonder te zien door wie. Standaard
+          staat dat uit.
+        </Paragraph>
+        <Paragraph>
+          <Link href="/beheer/inrichting/gebruik">Gebruik van schermen bekijken, aanzetten of uitzetten</Link>
+        </Paragraph>
+      </Kaart>
       <Onderdeel titel="Signaalgrenzen" gewijzigd={gewijzigd.signaalgrenzen}>
         <Paragraph>Bij zoveel dagen over staat een termijn in de werkvoorraad op “Let op”.</Paragraph>
         <Paragraph>

@@ -24,7 +24,12 @@ class TerugDraaien extends Error {}
 const inTransactie = async (werk: (trx: Transaction<Schema>, opslag: GebruikOpslag) => Promise<void>) =>
   expect(
     db.transaction().execute(async (trx) => {
-      await werk(trx, new GebruikOpslag({ voor: () => trx } as unknown as GemeenteDatabases));
+      // Kysely start geen transactie in een transactie: het tellen draait mee in deze.
+      const verbinding = {
+        selectFrom: trx.selectFrom.bind(trx),
+        transaction: () => ({ execute: (deel: (t: typeof trx) => unknown) => deel(trx) }),
+      };
+      await werk(trx, new GebruikOpslag({ voor: () => verbinding } as unknown as GemeenteDatabases));
       throw new TerugDraaien();
     }),
   ).rejects.toBeInstanceOf(TerugDraaien);
@@ -34,6 +39,7 @@ const alsToepassing = (trx: Transaction<Schema>) => sql`set local role app_vliet
 describe('de tellers in de database', () => {
   it('telt per week op, en haalt weg wat te oud is', async () => {
     await inTransactie(async (trx, opslag) => {
+      await trx.updateTable('gemeente_instelling').set({ gebruik_tellen: true }).execute();
       await trx.deleteFrom('gebruiksteller').execute();
       await alsToepassing(trx);
       const begonnen = { soort: 'begonnen', onderwerp: 'besluit', bij: '' } as const;

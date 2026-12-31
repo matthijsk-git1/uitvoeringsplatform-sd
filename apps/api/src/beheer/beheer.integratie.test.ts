@@ -8,11 +8,13 @@ import { GemeenteDatabases, maakPool, maakPostgresDatabase } from '../gemeente/g
 import { log } from '../log/log.js';
 import { MeldingBezet } from '../bezet/melding-bezet.js';
 import { dagInNederland } from '../kalender/domain/dag-in-nederland.js';
-import type { Kalenderdatum } from '../kalender/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
 import { BeheerOpslag } from './adapters/database/beheer-opslag.js';
 import type { Productvan } from './domain/aanbod-wijzigen.js';
 import { AanbodBeheren } from './application/aanbod-beheren.js';
+import { GebruikOpslag } from '../gebruik/adapters/database/gebruik-opslag.js';
+import { GebruikBeheren } from './application/gebruik-beheren.js';
 import { InrichtingBekijken } from './application/inrichting-bekijken.js';
 import type { Beheerder } from './application/poorten.js';
 import { WijkenBeheren } from './application/wijken-beheren.js';
@@ -567,6 +569,90 @@ describe('de wijken en hun team, als teambeheer_<gemeente> (R-082, ADR-0027)', (
     expect((await wijken().bekijken(LOTTE)).wijken.map((w) => w.wijkcode)).not.toContain(WIJK);
     const wens = { team: null, ingangsdag: straks, versie: 0 };
     await expect(wijken().koppel(LOTTE, WIJK, wens)).rejects.toBeInstanceOf(NietGevonden);
+  });
+});
+
+describe('het gebruik van de schermen, als teambeheer_<gemeente> (R-087, ADR-0054)', () => {
+  const gebruik = () => new GebruikBeheren(new BeheerOpslag(databases));
+
+  it('aanzetten, bekijken en uitzetten: met de beheerder in de audit, en na uitzetten zijn de tellers weg; Heuvelstad merkt er niets van', async () => {
+    const vooraf = await vd.selectFrom('gemeente_instelling').select('gebruik_tellen').executeTakeFirstOrThrow();
+    const tellers = await vd.selectFrom('gebruiksteller').selectAll().execute();
+    const elders = await gebruik().bekijken(LOTTE);
+    await vd.updateTable('gemeente_instelling').set({ gebruik_tellen: false }).execute();
+    await vd.deleteFrom('gebruiksteller').execute();
+    const [{ laatste }] = (
+      await sql<{ laatste: string }>`select coalesce(max(id), 0) as laatste from audit`.execute(vd)
+    ).rows as [{ laatste: string }];
+    try {
+      expect(await gebruik().zet(BRAM, true)).toMatchObject({ tellen: true, maanden: [] });
+      await expect(gebruik().zet(BRAM, true)).rejects.toMatchObject({ reden: 'intussen gewijzigd' });
+      const teller = { week: '2026-12-07', soort: 'begonnen', onderwerp: 'besluit', bij: '', aantal: 4 };
+      await vd.insertInto('gebruiksteller').values(teller).execute();
+      const { maanden } = await gebruik().bekijken(BRAM);
+      expect(maanden.map((m) => [m.maand, m.formulieren.find((f) => f.formulier === 'besluit')?.begonnen])).toEqual([
+        ['2026-12', 4],
+      ]);
+
+      expect(await gebruik().zet(BRAM, false)).toMatchObject({ tellen: false, maanden: [] });
+      expect(await vd.selectFrom('gebruiksteller').selectAll().execute()).toEqual([]);
+      const audit = await vd
+        .selectFrom('audit')
+        .select(['handeling', 'objecttype', 'doel'])
+        .where('actor', '=', BRAM.id)
+        .where('id', '>', laatste)
+        .where('objecttype', '!=', 'beheerdernaam')
+        .orderBy('id')
+        .execute();
+      expect(audit.map((r) => `${r.handeling} ${r.objecttype}`)).toEqual([
+        'wijzigen gemeente_instelling',
+        'gebruik tellen aanzetten geweigerd gebruik',
+        'raadplegen gebruik',
+        'wijzigen gemeente_instelling',
+        'gebruikstellers weggooien gebruik',
+      ]);
+      expect(new Set(audit.map((r) => r.doel))).toEqual(new Set(['inrichting beheren']));
+      expect(await gebruik().bekijken(LOTTE)).toEqual(elders);
+    } finally {
+      await vd.updateTable('gemeente_instelling').set(vooraf).execute();
+      if (tellers.length > 0) await vd.insertInto('gebruiksteller').values(tellers).execute();
+    }
+  });
+
+  it('een telling die al onderweg is als de beheerder uitzet, laat geen teller achter', async () => {
+    const vooraf = await vd.selectFrom('gemeente_instelling').select('gebruik_tellen').executeTakeFirstOrThrow();
+    const tellers = await vd.selectFrom('gebruiksteller').selectAll().execute();
+    const toepassing = new GemeenteDatabases(configuratie);
+    const tel = () =>
+      new GebruikOpslag(toepassing).telOp(
+        vlietdorp,
+        { soort: 'begonnen', onderwerp: 'besluit', bij: '' },
+        kalenderdatum('2026-12-07'),
+        kalenderdatum('2025-12-01'),
+      );
+    const inTrx = (trx: Transaction<Schema>) =>
+      new GebruikBeheren(
+        new BeheerOpslag({
+          voor: () => ({ transaction: () => ({ execute: (werk: (t: typeof trx) => unknown) => werk(trx) }) }),
+        } as unknown as GemeenteDatabases),
+      );
+    try {
+      await vd.updateTable('gemeente_instelling').set({ gebruik_tellen: true }).execute();
+      await vd.deleteFrom('gebruiksteller').execute();
+      await tel();
+      expect(await vd.selectFrom('gebruiksteller').select('aantal').execute()).toEqual([{ aantal: 1 }]);
+
+      // De werkplek vroeg al of er geteld wordt, en kreeg ja. Het ophogen komt pas na het uitzetten.
+      const uitkomst = await terwijlDeEersteVasthoudt(async (trx) => void (await inTrx(trx).zet(BRAM, false)), tel);
+
+      expect(uitkomst.status).toBe('fulfilled');
+      expect(await vd.selectFrom('gebruiksteller').selectAll().execute()).toEqual([]);
+    } finally {
+      await toepassing.onModuleDestroy();
+      await vd.updateTable('gemeente_instelling').set(vooraf).execute();
+      await vd.deleteFrom('gebruiksteller').execute();
+      if (tellers.length > 0) await vd.insertInto('gebruiksteller').values(tellers).execute();
+    }
   });
 });
 

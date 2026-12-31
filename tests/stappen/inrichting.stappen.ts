@@ -4,6 +4,7 @@ import { actorCalled } from '@serenity-js/core';
 import { MerkDeAudittrail, NieuweAuditregelsVan } from '../dsl/contactmoment.ts';
 import { RedenVanDeWeigering } from '../dsl/beheer.ts';
 import {
+  BeginAanEenContactmoment,
   BekijkDeInrichting,
   DeInrichtingDieDeBeheerderZag,
   DeOndertekenaarVanDeWmo,
@@ -12,7 +13,9 @@ import {
   DeVerdelingVan,
   DeVerdelingVanHetEigenTeam,
   DieAanbiederInHetAanbod,
+  HetGebruikVanHetContactmoment,
   KoppelDeWijkAanEenTeam,
+  LaatDeGemeenteNietTellen,
   LaatOpAantalZakenVerdelen,
   LegDeOndertekeningVast,
   LegDeProductcodeVast,
@@ -30,12 +33,14 @@ import {
   TrekDeProductwijzigingIn,
   VoegEenAanbiederToe,
   ZetDeControleAan,
+  ZetHetTellenVanHetGebruik,
+  ZorgVoorGenoegConsulenten,
 } from '../dsl/inrichting.ts';
-import type { Controlewoord, Verdeelwoord } from '../dsl/poorten.ts';
+import type { Controlewoord, Formuliergebruik, Verdeelwoord } from '../dsl/poorten.ts';
 import { bekend, laatste } from './gedeeld.ts';
 import { TESTBEHEER } from './serenity.ts';
 
-// Stappen voor inrichting.feature (R-050, R-074 t/m R-078 en R-082; AUD-014). Alleen de DSL; geen HTTP of database.
+// Stappen voor inrichting.feature (R-050, R-074 t/m R-078, R-082 en R-087; AUD-014). Alleen de DSL; geen HTTP of database.
 
 When('{string} de inrichting van de gemeente bekijkt', async (beheerder: string) => {
   laatste.consulent = beheerder;
@@ -261,6 +266,52 @@ Then(
   (gemeente: string, beheerder: string, doel: string) =>
     actorCalled(TESTBEHEER).attemptsTo(
       Ensure.that(NieuweAuditregelsVan(gemeente, beheerder), contain({ handeling: 'toevoegen', doel })),
+    ),
+);
+
+// --- Of er geteld wordt welke schermen gebruikt worden (R-087) ---
+
+Given('in gemeente {string} zijn genoeg consulenten om te tellen', (gemeente: string) =>
+  actorCalled(TESTBEHEER).attemptsTo(ZorgVoorGenoegConsulenten(gemeente)),
+);
+
+Given('in gemeente {string} staat het tellen van het gebruik uit', (gemeente: string) =>
+  actorCalled(TESTBEHEER).attemptsTo(LaatDeGemeenteNietTellen(gemeente)),
+);
+
+async function zetHetTellen(beheerder: string, aan: boolean): Promise<void> {
+  await merkDeAudittrail(beheerder);
+  await actorCalled(beheerder).attemptsTo(ZetHetTellenVanHetGebruik(aan));
+}
+Given('{string} heeft het tellen van het gebruik aangezet', (beheerder: string) => zetHetTellen(beheerder, true));
+When('{string} het tellen van het gebruik aanzet', (beheerder: string) => zetHetTellen(beheerder, true));
+When('{string} het tellen van het gebruik uitzet', (beheerder: string) => zetHetTellen(beheerder, false));
+
+const beginAanEenContactmoment = (consulent: string) => actorCalled(consulent).attemptsTo(BeginAanEenContactmoment());
+Given('{string} is aan een contactmoment begonnen, koos het kanaal en legde het niet vast', beginAanEenContactmoment);
+When('{string} aan een contactmoment begint, het kanaal kiest en het niet vastlegt', beginAanEenContactmoment);
+
+Then(
+  'ziet {string} dat het contactmoment {int} keer is begonnen, {int} keer niet is opgeslagen en stopte bij {string}',
+  (beheerder: string, begonnen: number, nietOpgeslagen: number, stoptBij: string) => {
+    const verwacht: Formuliergebruik = { begonnen, nietOpgeslagen, stoptBij };
+    return actorCalled(beheerder).attemptsTo(
+      Ensure.that(HetGebruikVanHetContactmoment(verwacht), equals<Formuliergebruik | null>(verwacht)),
+    );
+  },
+);
+
+Then('ziet {string} geen aantallen meer', (beheerder: string) =>
+  actorCalled(beheerder).attemptsTo(
+    Ensure.that(HetGebruikVanHetContactmoment(null), equals<Formuliergebruik | null>(null)),
+  ),
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} het tellen van het gebruik heeft gewijzigd, met doel {string}',
+  (gemeente: string, beheerder: string, doel: string) =>
+    actorCalled(TESTBEHEER).attemptsTo(
+      Ensure.that(NieuweAuditregelsVan(gemeente, beheerder), contain({ handeling: 'wijzigen', doel })),
     ),
 );
 

@@ -25,6 +25,7 @@ import {
   type Verdeling,
   type Documentsoort,
   type Herkomst,
+  type Formuliergebruik,
   type NieuwContactmoment,
   type NieuwDocument,
   type ReactieOpHetVerslag,
@@ -865,6 +866,34 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     return beheeruitkomst(await this.#vraag(pad, 'POST', keuze), `POST ${pad}`);
   }
 
+  async zetTellenVanGebruik(aan: boolean): Promise<UitkomstBeheer> {
+    return beheeruitkomst(await this.#vraag(GEBRUIK, 'POST', { tellen: aan }), `POST ${GEBRUIK}`);
+  }
+
+  async gebruikVanHetContactmoment(): Promise<Formuliergebruik | null> {
+    const antwoord = await this.#vraag(GEBRUIK);
+    if (antwoord.status !== 200) throw new Error(`GET ${GEBRUIK}: ${antwoord.status}`);
+    const { maanden } = (await antwoord.json()) as {
+      maanden: { formulieren: (Formuliergebruik & { formulier: string })[] }[];
+    };
+    const formulier = maanden[0]?.formulieren.find((f) => f.formulier === 'contactmoment');
+    if (formulier === undefined) return null;
+    const { begonnen, nietOpgeslagen, stoptBij } = formulier;
+    return { begonnen, nietOpgeslagen, stoptBij };
+  }
+
+  /** Wat de werkplek hiervoor stuurt (`apps/werkplek/src/gebruik.ts`). */
+  async beginAanEenContactmoment(): Promise<void> {
+    for (const gebeurtenis of [
+      { soort: 'geopend', scherm: '/contactmoment' },
+      { soort: 'begonnen', formulier: 'contactmoment' },
+      { soort: 'gestopt', formulier: 'contactmoment', bij: 'kanaal' },
+    ]) {
+      const antwoord = await this.#vraag('/gebruik', 'POST', gebeurtenis);
+      if (antwoord.status !== 204) throw new Error(`POST /gebruik: ${antwoord.status}`);
+    }
+  }
+
   async #signaalgrensVanHetOnderzoek(): Promise<Signaalgrensstand> {
     const antwoord = await this.#vraag(SIGNAALGRENZEN);
     if (antwoord.status !== 200) throw new Error(`GET ${SIGNAALGRENZEN}: ${antwoord.status}`);
@@ -1408,6 +1437,7 @@ interface Verdeeloverzicht {
 }
 
 const WIJKEN = '/beheer/inrichting/wijken';
+const GEBRUIK = '/beheer/inrichting/gebruik';
 const SIGNAALGRENZEN = '/beheer/inrichting/signaalgrenzen';
 /** Wat deze driver ervan leest (`SIGNAALGRENS_VELDEN` in apps/api/src/beheer/application/signaalgrenzen-beheren.ts). */
 interface Signaalgrensstand {

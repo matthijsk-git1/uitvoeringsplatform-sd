@@ -1,5 +1,11 @@
 import type { Locator, Page } from 'playwright';
-import type { Controlewoord, InrichtingVanDeGemeente, UitkomstBeheer, Verdeelwoord } from '../../../dsl/poorten.ts';
+import type {
+  Controlewoord,
+  Formuliergebruik,
+  InrichtingVanDeGemeente,
+  UitkomstBeheer,
+  Verdeelwoord,
+} from '../../../dsl/poorten.ts';
 import { NAAM_VAN_DE_PROEFWIJK } from '../../../../apps/api/src/testhulp/wijk.testhulp.ts';
 import { dagInNederland, geplandeOndertekeningen, idVanTeam, idVanTeamOfPortaalteam } from '../../context.ts';
 import { kalenderdatum } from '../datum.ts';
@@ -8,7 +14,8 @@ import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
 
 // De inrichting van de gemeente (R-050; `/beheer/inrichting`, BeheerInrichtingScherm.tsx), wie een besluit ondertekent (R-074;
 // `/beheer/inrichting/ondertekening/:domein`, BeheerOndertekeningScherm.tsx), hoe een team verdeelt (R-076;
-// `/beheer/inrichting/verdeelregel/:team`, BeheerVerdeelregelScherm.tsx), welk team een wijk heeft (R-082; `/beheer/inrichting/wijken`, BeheerWijkenScherm.tsx), vanaf hoeveel dagen een termijn op "let op" staat (R-077;
+// `/beheer/inrichting/verdeelregel/:team`, BeheerVerdeelregelScherm.tsx), welk team een wijk heeft (R-082; `/beheer/inrichting/wijken`, BeheerWijkenScherm.tsx), of er geteld wordt welke schermen gebruikt worden (R-087; `/beheer/inrichting/gebruik`,
+// BeheerGebruikScherm.tsx), vanaf hoeveel dagen een termijn op "let op" staat (R-077;
 // `/beheer/inrichting/signaalgrenzen`, BeheerSignaalgrenzenScherm.tsx) en welke controles er aan staan (R-078; `/beheer/inrichting/controles`,
 // BeheerControlesScherm.tsx). Zoeken op rol en toegankelijke naam (testen.md).
 
@@ -155,6 +162,49 @@ export const koppelWijkAanTeam: Handeling<'koppelWijkAanTeam'> = async (ingelogd
   await pagina.getByRole('button', { name: 'Ja, wijzigen' }).click();
   return uitkomst(pagina, /^Vastgelegd: nieuwe meldingen uit .* gaan vanaf .* naar /);
 };
+
+/** Het gebruik van de schermen (R-087; BeheerGebruikScherm.tsx), via de link op de inrichting. */
+async function gebruikscherm(ingelogd: IngelogdePagina): Promise<Page> {
+  const pagina = await ingelogd();
+  await pagina.goto(werkplek('/beheer/inrichting'));
+  await pagina.getByRole('link', { name: 'Gebruik van schermen bekijken, aanzetten of uitzetten' }).click();
+  await pagina.getByRole('region', { name: 'Tellen' }).waitFor();
+  return pagina;
+}
+
+export const zetTellenVanGebruik: Handeling<'zetTellenVanGebruik'> = async (ingelogd, aan) => {
+  const pagina = await gebruikscherm(ingelogd);
+  await pagina.getByRole('button', { name: aan ? 'Tellen aanzetten' : 'Tellen uitzetten' }).click();
+  await pagina.getByRole('button', { name: aan ? 'Ja, aanzetten' : 'Ja, uitzetten' }).click();
+  return uitkomst(pagina, aan ? /^Het tellen staat aan\. De eerste/ : /^Het tellen staat uit\. De aantallen zijn weg/);
+};
+
+/** Tellen gebeurt naast het werk, dus het kan er net nog niet staan: opnieuw kijken, hoogstens tien keer. */
+export const gebruikVanHetContactmoment: Handeling<'gebruikVanHetContactmoment'> = async (ingelogd, klaar) => {
+  const pagina = await gebruikscherm(ingelogd);
+  for (let keer = 1; ; keer += 1) {
+    const gebruik = await leesContactmoment(pagina);
+    if (klaar(gebruik) || keer === 10) return gebruik;
+    await pagina.waitForTimeout(500);
+    await pagina.reload();
+    await pagina.getByRole('region', { name: 'Tellen' }).waitFor();
+  }
+};
+
+async function leesContactmoment(pagina: Page): Promise<Formuliergebruik | null> {
+  const rij = pagina
+    .getByRole('table', { name: 'Formulieren van de consulent' })
+    .getByRole('row')
+    .filter({ has: pagina.getByRole('cell', { name: 'Contactmoment', exact: true }) });
+  if ((await rij.count()) === 0) return null;
+  const cel = async (n: number) => (await rij.getByRole('cell').nth(n).innerText()).trim();
+  const stoptBij = await cel(3);
+  return {
+    begonnen: Number(await cel(1)),
+    nietOpgeslagen: Number(await cel(2)),
+    stoptBij: stoptBij === '-' ? null : stoptBij.toLowerCase(),
+  };
+}
 
 /** Het scherm van de signaalgrenzen, via de link op de inrichting. */
 async function signaalgrenzenscherm(ingelogd: IngelogdePagina): Promise<Page> {

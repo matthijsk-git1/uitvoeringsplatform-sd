@@ -100,6 +100,8 @@ export const GEEN_ZAAK = [
   'wijktabel',
   'wijkteam',
   'verdeelregel_wijk',
+  // De beheerder die ziet welke schermen gebruikt worden (R-087): aantallen, zonder zaak.
+  'gebruik',
   // De beheerder die de inrichting bekijkt (AUD-014).
   'inrichting',
   'inlog',

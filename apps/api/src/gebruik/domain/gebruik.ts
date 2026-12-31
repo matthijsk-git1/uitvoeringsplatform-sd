@@ -263,6 +263,12 @@ export type Formuliernaam = keyof typeof FORMULIEREN;
 export const SOORTEN = ['geopend', 'begonnen', 'opgeslagen', 'gestopt', 'tegengehouden'] as const;
 export type Soort = (typeof SOORTEN)[number];
 
+export function parseSoort(waarde: string): Soort {
+  const soort = SOORTEN.find((s) => s === waarde);
+  if (soort === undefined) throw new Error(`Onbekende soort teller: ${waarde}`);
+  return soort;
+}
+
 /** Wat de werkplek meldt; `bij` is het onderdeel waar iemand stopte, of de reden waarom opslaan niet lukte. */
 export type Gebeurtenis =
   | { readonly soort: 'geopend'; readonly scherm: string }

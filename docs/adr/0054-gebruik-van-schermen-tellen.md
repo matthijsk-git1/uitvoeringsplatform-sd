@@ -44,13 +44,16 @@ Optie A, naast E [P]. De regel is R-087.
 - **Tellen houdt het werk nooit tegen.** Mislukt het, dan komt er één regel in de log met de gemeente en de fout, zonder wie of wat.
 - **Dertien maanden bewaren** [P], zodat een maand te vergelijken is met dezelfde maand een jaar eerder. Het opruimen gebeurt bij het tellen zelf.
 - **Wie het ziet:** alleen de beheerder van de gemeente, per maand, met uitleg voor de medewerkers. De leverancier krijgt de cijfers alleen na een schriftelijke
-  afspraak. Dat overzicht en het aanzetten komen in een tweede pull request.
+  afspraak.
+- **Uitzetten gooit de tellers weg** [P]. Ze hebben dan geen doel meer, en het opruimen gebeurt alleen bij het tellen zelf. Aan- en uitzetten werkt meteen, zonder
+  goedkeurder: het verandert niets voor een inwoner (ADR-0052).
 - Het portaal valt erbuiten. Daar gaat het om inwoners, en dat vraagt een eigen afweging.
 
 ## Gevolgen
 
 - Positief: te zien welke schermen niemand opent, waar mensen in een formulier stoppen en welke melding het opslaan het vaakst tegenhoudt.
 - Positief: wat er niet staat, kan ook niet uitlekken, en is er later niet alsnog bij te zoeken.
+- Negatief: wie het tellen per ongeluk uitzet, is alle aantallen kwijt. Het scherm vraagt het daarom eerst.
 - Negatief: het zegt nooit waarom. "Gestopt bij de motivering" kan ook betekenen dat de telefoon ging.
 - Negatief: één medewerker kan een cijfer bepalen, want hoeveel verschillende mensen er meetelden, is niet te zien.
 - Negatief: een afgebroken formulier telt soms alleen als begonnen, zonder het veld waar iemand stopte: na uitloggen, bij een verlopen sessie of als de browser

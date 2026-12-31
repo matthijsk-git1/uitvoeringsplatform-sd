@@ -27,6 +27,7 @@ import type {
   Voorstelrij,
   Wijkrij,
 } from './poorten.js';
+import type { Weekteller } from '../../gebruik/domain/maandoverzicht.js';
 import type { Wijkteamrij } from '../../wmo-melding/domain/wijkteam.js';
 
 /** De inrichting, waar een test iets in kan zetten. */
@@ -107,6 +108,8 @@ export interface Stand {
   aanbod: { -readonly [K in keyof Aanbodstand]: Aanbodstand[K] };
   aanbodgeschiedenis: Aanbodwijzigingsrij[];
   aangebodenProducten: AangebodenAantal[];
+  /** Of de gemeente telt welke schermen gebruikt worden, en de tellers (R-087). */
+  gebruik: { tellen: boolean; tellers: Weekteller[] };
   /** Hoe de gemeente is ingericht (AUD-014). */
   inrichting: Inrichtingstand;
 }
@@ -146,6 +149,7 @@ export const legeStand = (): Stand => ({
   lopend: {},
   wijktabel: { peildatum: null, wijken: [] },
   wijkteams: [],
+  gebruik: { tellen: false, tellers: [] },
   controles: [],
   voorstellen: [],
   aangebodenPerToets: [],
@@ -394,6 +398,16 @@ export class GeheugenBeheeropslag implements Beheertransacties {
       voegWijkteamToe: async (rij) => {
         eis(`wijkteam:${rij.wijkcode}`);
         s.wijkteams.push({ ...rij, id: s.wijkteams.length + 1, actor, tijdstip: this.nu() });
+      },
+      teltGebruik: async () => s.gebruik.tellen,
+      zetGebruikTellen: async (tellen) => {
+        const anders = s.gebruik.tellen !== tellen;
+        s.gebruik.tellen = tellen;
+        return anders;
+      },
+      gebruikstellers: async () => s.gebruik.tellers,
+      wisGebruikstellers: async () => {
+        s.gebruik.tellers = [];
       },
       vergrendelControle: (controle) => vergrendel(`controle:${controle}`),
       controles: async () => s.controles,

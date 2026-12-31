@@ -1,10 +1,16 @@
 import { randomInt } from 'node:crypto';
 import { Interaction, Question } from '@serenity-js/core';
 import { legVast, moetLukken } from './beheer.ts';
-import { type Controlewoord, type InrichtingVanDeGemeente, WerkMetHetPlatform } from './poorten.ts';
+import {
+  BeheerTestgegevens,
+  type Controlewoord,
+  type Formuliergebruik,
+  type InrichtingVanDeGemeente,
+  WerkMetHetPlatform,
+} from './poorten.ts';
 
 // De inrichting van de gemeente bekijken (R-050; AUD-014) en wijzigen wie een besluit ondertekent (R-074), welke aanbieder welke
-// hulp levert (R-075), hoe een team verdeelt (R-076), welk team een wijk heeft (R-082), vanaf hoeveel dagen het onderzoek op "let op" staat (R-077) en welke controles er aan staan
+// hulp levert (R-075), hoe een team verdeelt (R-076), welk team een wijk heeft (R-082), of er geteld wordt welke schermen gebruikt worden (R-087), vanaf hoeveel dagen het onderzoek op "let op" staat (R-077) en welke controles er aan staan
 // (R-078), in domeintaal (screenplay). Geen HTTP- of browserdetails.
 
 /** Per scenario: wat elke beheerder zag. */
@@ -171,6 +177,34 @@ export const ProbeerDeWijkAanEenTeamTeKoppelen = (inwoner: string, team: string,
 export const LigtDoorDeWijkBijHetTeam = (melding: string) =>
   Question.about(`of ${melding} door de wijk bij het team ligt`, (actor) =>
     WerkMetHetPlatform.as(actor).ligtDoorDeWijkBijHetTeam(melding),
+  );
+
+// --- Of er geteld wordt welke schermen gebruikt worden (R-087) ---
+
+export const ZorgVoorGenoegConsulenten = (gemeente: string) =>
+  Interaction.where(`#actor zorgt voor genoeg consulenten in ${gemeente}`, (actor) =>
+    BeheerTestgegevens.as(actor).zijnGenoegConsulenten(gemeente),
+  );
+
+export const LaatDeGemeenteNietTellen = (gemeente: string) =>
+  Interaction.where(`#actor zet het tellen in ${gemeente} uit`, (actor) =>
+    BeheerTestgegevens.as(actor).zetGebruik(gemeente, null),
+  );
+
+export const ZetHetTellenVanHetGebruik = (aan: boolean) =>
+  Interaction.where(`#actor zet het tellen van het gebruik ${aan ? 'aan' : 'uit'}`, async (actor) =>
+    moetLukken(actor, 'het tellen veranderen', await WerkMetHetPlatform.as(actor).zetTellenVanGebruik(aan)),
+  );
+
+export const BeginAanEenContactmoment = () =>
+  Interaction.where('#actor begint aan een contactmoment en legt het niet vast', (actor) =>
+    WerkMetHetPlatform.as(actor).beginAanEenContactmoment(),
+  );
+
+/** Het tellen gebeurt naast het werk: de vraag wacht even tot er staat wat we verwachten, en geeft anders wat er wel staat. */
+export const HetGebruikVanHetContactmoment = (verwacht: Formuliergebruik | null) =>
+  Question.about('het gebruik van het contactmoment', (actor) =>
+    WerkMetHetPlatform.as(actor).gebruikVanHetContactmoment((g) => JSON.stringify(g) === JSON.stringify(verwacht)),
   );
 
 // --- Vanaf hoeveel dagen het onderzoek op "let op" staat (R-077) ---

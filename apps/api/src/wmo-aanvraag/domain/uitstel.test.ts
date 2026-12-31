@@ -63,7 +63,7 @@ describe('R-026 de dagen uitstel in de beslistermijn', () => {
     const termijn = bepaalBeslistermijn(AANVRAAG, [periode('2027-03-10', '2027-03-23')]);
     expect(termijn).toMatchObject({
       tweeWekenNaAanvraag: '2027-03-15',
-      dagenUitstel: 14,
+      dagenStilstand: 14,
       einddatum: '2027-03-30',
       verschuiving: { van: '2027-03-29', reden: { soort: 'feestdag', naam: 'Tweede Paasdag' } },
       bronnen: ['B-001', 'B-007', 'B-006'],
@@ -77,11 +77,11 @@ describe('R-026 de dagen uitstel in de beslistermijn', () => {
 
   it('één dag zonder verschuiving', () => {
     const termijn = bepaalBeslistermijn(AANVRAAG, [periode('2027-03-10', '2027-03-10')]);
-    expect(termijn).toMatchObject({ dagenUitstel: 1, einddatum: '2027-03-16', verschuiving: null });
+    expect(termijn).toMatchObject({ dagenStilstand: 1, einddatum: '2027-03-16', verschuiving: null });
     expect(termijn.uitleg).toBe(
       'De gemeente beslist uiterlijk op 16 maart 2027: twee weken en 1 dag na de aanvraag van 1 maart 2027. De 1 dag telt erbij, omdat er ' +
         'schriftelijk is ingestemd met uitstel (Wmo 2015, art. 2.3.5 lid 2; Algemene wet bestuursrecht, art. 4:15).',
     );
-    expect(bepaalBeslistermijn(AANVRAAG)).not.toHaveProperty('dagenUitstel');
+    expect(bepaalBeslistermijn(AANVRAAG)).not.toHaveProperty('dagenStilstand');
   });
 });

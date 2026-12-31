@@ -54,8 +54,8 @@ export function toetsUitstel(
   feiten: {
     readonly aanvraagdatum: Kalenderdatum;
     readonly vandaag: Kalenderdatum;
-    /** Het einde van de beslistermijn zoals het nu is, met eerder uitstel. */
-    readonly einddatum: Kalenderdatum;
+    /** Het einde van de beslistermijn zoals het nu is, met eerder uitstel; null als ze stilstaat (R-090): dan is ze nog niet voorbij. */
+    readonly einddatum: Kalenderdatum | null;
   },
 ): { readonly geldig: true; readonly uitstel: Uitstel } | { readonly geldig: false; readonly fout: Uitstelfout } {
   const fout = (f: Uitstelfout) => ({ geldig: false, fout: f }) as const;
@@ -70,7 +70,7 @@ export function toetsUitstel(
   const laatsteDag = leesDag(invoer.laatsteDag);
   if (laatsteDag === undefined) return fout('laatste dag is geen datum');
   if (eersteDag < ingestemdOp) return fout('eerste dag voor de dag van instemmen');
-  if (eersteDag > feiten.einddatum) return fout('eerste dag na het einde van de termijn');
+  if (feiten.einddatum !== null && eersteDag > feiten.einddatum) return fout('eerste dag na het einde van de termijn');
   if (laatsteDag < eersteDag) return fout('laatste dag voor de eerste dag');
   if (laatsteDag > plusDagen(eersteDag, MAX_DAGEN)) return fout('laatste dag te ver weg');
   return { geldig: true, uitstel: { ingestemdOp, weg, eersteDag, laatsteDag } };

@@ -13,6 +13,16 @@ voorstel [P] tot ADR-0037 en ADR-0038 besloten zijn.
 | Aanvragen | `aanvragen` | De handeling waarmee de cliënt in het portaal een aanvraag doet. De reactie "wil aanvragen" op het verslag is dat niet. | R-025 [P] |
 | Aanvraag registreren | `registreerAanvraag` | De consulent legt een aanvraag vast die per post, per mail of aan de balie binnenkwam, met de dag van ontvangst. | R-025 [P] |
 | Aanvraag intrekken | `trekIn` | De cliënt laat weten dat hij niet verder wil; de consulent legt de dag en de manier vast. Er komt dan geen besluit. | B-007 art. 1:3 lid 3 [F]; R-048 [P] |
+| Uitkomst | `uitkomst` | Wat het besluit zegt: `toekenning`, `afwijzing` of `niet behandelen`. Nog niet gebouwd. | B-007 art. 1:3 lid 2 en 4:5 [F]; R-088, R-090 [P] |
+| Afwijzen | `afwijzing` | Besluiten dat de gevraagde voorziening er niet komt, op een of meer gronden, met een motivering. | B-001 art. 2.3.5 [F]; R-088 |
+| Grond | `Afwijzingsgrond` | De reden uit een vaste lijst waarop een afwijzing rust, met haar wetsartikel. | R-088 [P] |
+| Laten reageren | `reactieverzoek` | De aanvrager kan zijn zienswijze geven voordat de gemeente afwijst op gegevens die afwijken van wat hij gaf. Niet de reactie op het verslag (R-015). | B-007 art. 4:7 [F]; R-089 |
+| Uitstel met instemming | `uitstel` | Dagen waarin de beslistermijn stilstaat omdat de aanvrager daar schriftelijk mee instemde. | B-007 art. 4:15 lid 2 onder a [F]; R-089 |
+| Aanvulling vragen | `aanvulverzoek` | Eén keer vragen om wat er ontbreekt, met een laatste dag. De beslistermijn staat dan stil. | B-007 art. 4:5 en 4:15 [F]; R-090 |
+| Niet behandelen | `niet behandelen` | Het besluit om niet inhoudelijk op de aanvraag te beslissen, omdat gevraagde gegevens uitbleven. Geen afwijzing. | B-007 art. 4:5 [F]; R-090 |
+| Doorsturen | `doorzending` | De melding of aanvraag gaat naar het bestuursorgaan dat er duidelijk over gaat, met bericht aan de cliënt. Niet het overdragen van een zaak aan een collega. | B-007 art. 2:3 [F]; R-091 |
+| Sluiten zonder besluit | `sluiting` | De consulent legt met een vaste reden vast dat er niets meer is om over te beslissen. Kan terug. Niet hetzelfde als `afgerond`. | R-092 [P] |
+| Heropenen | `heropening` | Het terugdraaien van een sluiting; de termijnen schuiven niet op. | R-092 [P] |
 | Aanvraagdatum | `aanvraagdatum` | De dag waarop de aanvraag de gemeente bereikt, in Nederlandse tijd; niet de dag van registratie. Start van de beslistermijn. | B-001 art. 2.3.5 lid 2; B-007 art. 2:20 [F]; R-025 |
 | Voorziening | `Voorziening` | Een maatwerkvoorziening uit de korte synthetische lijst van de gemeente, zoals hulp bij het huishouden. De inwoner vraagt er één aan; de lijst levert ook het product voor de toewijzing. | B-001 art. 2.3.5 [F]; R-025, R-028 [P] |
 | Beslistermijn | `Beslistermijn` | Twee weken na ontvangst van de aanvraag: de aanvraagdatum is dag 0, het einde dag 14, verschoven volgens de Algemene termijnenwet. | B-001 art. 2.3.5 lid 2; B-006 art. 1 [F]; R-026 |

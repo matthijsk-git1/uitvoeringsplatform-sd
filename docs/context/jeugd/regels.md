@@ -306,7 +306,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De beoordeling is niet zichtbaar in het portaal. [P] De motivering in de beschikking wel.
 - Open vragen:
   - [Q] Welke afwegingen een gemeente over eigen mogelijkheden maakt, hoort in de verordening (B-024 art. 2.9; B-065). Die
-    is er niet; daarom kent de PoC alleen toe en wijst ze niet af.
+    is er niet; daarom kent de PoC alleen toe en wijst ze niet af. Op 2026-12-31 is besloten hoe afwijzen wel kan (R-093, ADR-0055); nog niet gebouwd.
 - Keuzes bij het bouwen (J5) [P]:
   - De soorten: `informatie van school`, `verslag van een hulpverlener`, `stuk van de ouder` en `ander stuk`. Geen vrije omschrijving.
     Het plan noemde één document; het systeem staat er meer toe.
@@ -615,7 +615,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Vastleggen kan zodra de consulent de zaak heeft opgepakt, tot het besluit is bekendgemaakt.
 - Open vragen:
   - [Q] Wat gebeurt er met de aanvraag als een andere gemeente verantwoordelijk is: doorsturen (B-007 art. 2:3), afwijzen of overdragen? De
-    PoC houdt alleen het besluit tegen.
+    PoC houdt alleen het besluit tegen. Besloten op 2026-12-31: afwijzen (R-093) of, als het duidelijk is, doorsturen (R-095); nog niet gebouwd.
 - Concept-cases: V-J14. Een eigen case voor een andere gemeente volgt bij de goedkeuring van de cases.
 - Code: `apps/api/src/jeugd/domain/woonplaats.ts`, `application/woonplaats-vastleggen.ts`, migratie `0049-jeugdbesluit` (J6).
 
@@ -699,3 +699,90 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Golden cases: GC-296, GC-297 en GC-300. De specificatie: `tests/specificaties/jeugdhulp-aanvragen.feature`.
 - Code: `apps/api/src/jeugd/domain/stap.ts` en `verloop.ts`, `application/jeugdstappen-bekijken.ts` en, gedeeld met de Wmo en Inkomen, `apps/api/src/doorlooptijd/`;
   `apps/werkplek/src/StappenScherm.tsx` (`/jeugd/team/waar-ligt-het-werk`) en `ZakenInStapScherm.tsx`.
+
+## Een zaak anders laten eindigen (R-093 tot en met R-096)
+
+Besloten door Matthijs op 2026-12-31 (ADR-0055). **Nog niet gebouwd**: stap 3 bouwt R-093 en het eerste deel van R-094, stap 4 de rest van R-094,
+stap 6 R-095 en R-096. Tot dan gelden R-038, R-042, R-043, R-046 en R-047 zoals ze er staan; hun tekst verandert in de pull request van de bouwstap.
+De wettelijke delen zijn gelezen op 2026-12-31 (Jeugdwet `2026-01-01_0`, Awb `2026-12-17_0`).
+
+Wat voor de Wmo en Jeugd gelijk is, staat bij R-088 tot en met R-092 van wmo-aanvraag. Hieronder staat wat bij Jeugd anders is.
+
+## R-093 Een aanvraag jeugdhulp afwijzen
+
+- Bron:
+  - B-024, Jeugdwet art. 2.3 lid 1 [F]: jeugdhulp komt er voor zover de eigen mogelijkheden en het probleemoplossend vermogen niet genoeg zijn, voor een
+    kind met zijn woonplaats in de gemeente. Art. 1.2 [F]: geen voorziening als een andere wet voorgaat, met uitzonderingen.
+  - B-024 art. 2.9 en B-065, 1095 en 1096 r.o. 4.5 tot en met 4.8 [F]: de verordening werkt uit wat eigen mogelijkheden zijn en hoe de gemeente ze
+    weegt. Zonder die uitwerking heeft een afwijzing op die grond geen wettelijke basis.
+  - B-024 art. 8.1.2 lid 3 [F]: de jeugdige en zijn ouders werken mee voor zover dat redelijkerwijs nodig is. B-118 r.o. 6.2 [F]: doen ze dat niet, dan
+    kan de gemeente de behoefte niet vaststellen, en blijft een afwijzing in stand.
+  - B-007, Awb art. 3:45, 3:46 en 3:47 [F]: een motivering, zo mogelijk met het wettelijk voorschrift, en de rechtsmiddelen.
+  - De vaste lijst met gronden, en dat het systeem geen afwijzing voorstelt: eigen productregel [P] (ADR-0055).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - De jeugdconsulent kiest de uitkomst `toekenning` of `afwijzing`, en bij een afwijzing één of meer gronden met altijd een motivering:
+
+    | Grond | Artikel in de Jeugdwet | Voorwaarde |
+    | --- | --- | --- |
+    | `eigen mogelijkheden` | 2.3 lid 1, met het artikel uit de verordening | De gemeente vulde dat artikel in |
+    | `andere wet` | 1.2 lid 1 | Het scherm noemt de uitzonderingen van lid 2 en 3 |
+    | `andere gemeente` | 2.3 lid 1 | De woonplaats is vastgelegd als `in een andere gemeente` (R-047) |
+    | `werkt niet mee` | 8.1.2 lid 3 | Wat de gemeente vroeg, en op welke dag of dagen |
+
+  - **Het artikel uit de verordening** is een instelling van de gemeente voor Jeugd, met een geschiedenis (ADR-0051). Is het leeg, dan is `eigen
+    mogelijkheden` niet te kiezen, en zegt het scherm waarom. Opslaan met die grond is dan `422`, `artikel verordening ontbreekt`. Verandert de
+    gemeente het na het aanbieden, dan vervalt de aanbieding (`inrichting veranderd`). Synthetisch: Vlietdorp heeft een verwijzing, Heuvelstad niet.
+  - Het systeem toetst niet of de verordening genoeg uitwerkt. Dat zegt het scherm erbij.
+  - De beoordeling is er ook bij een afwijzing, met alle zes onderdelen (R-042). Alleen bij `werkt niet mee` mag ze onvolledig zijn, want dan is de
+    behoefte niet vast te stellen.
+  - De woonplaats is altijd vastgelegd. Is het een andere gemeente, dan hoort `andere gemeente` bij de gronden; een andere grond alleen is `422`.
+  - Een afwijzing heeft geen aanbieder, periode, omvang of product. Er ontstaat geen toewijzing (R-044).
+  - De bevoegdheid van de aanvrager geldt ook hier (R-039). De uitkomst over de andere ouder (R-040) is niet nodig: er komt geen hulp waar hij bezwaar
+    tegen kan hebben [P]. Bij gezamenlijk gezag krijgt de consulent na het bekendmaken de taak `bekendmaking aan de andere ouder`.
+  - Vaststellen, terugsturen en bekendmaken gaan zoals bij R-043, ook per post en ook voor een kind dat twaalf werd. De mail noemt de uitkomst niet.
+  - Daarna sluit de consulent het dossier zelf (R-046). Er hoeft geen toewijzing te zijn. Het krijgt geen categorie en wordt niet vernietigd.
+- Open vragen:
+  - [Q] Jurist: moet bij gezamenlijk gezag de andere ouder de afwijzing ook krijgen, en telt zijn bezwaar bij een nee?
+  - [Q] Archivaris: welke termijn geldt voor een dossier over een kind na een afwijzing?
+- Concept-cases: V-J27, V-J28 en V-J29.
+
+## R-094 Laten reageren, uitstel, aanvullen en niet behandelen bij Jeugd
+
+- Bron: B-007, Awb art. 4:5 lid 1 onder c en lid 4, 4:7 lid 1, 4:9 en 4:15 lid 1 onder a en lid 2 onder a [F]; B-105 r.o. 3.3 [F]. De uitwerking: eigen
+  productregel [P] (ADR-0055).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - R-089 en R-090 van wmo-aanvraag gelden ook hier, met de ouder die aanvroeg in plaats van de cliënt, en met de beslistermijn van acht weken (R-038).
+  - Elke brief en elk bericht toetst de bevoegdheid opnieuw (R-039). Is de ouder niet bevoegd, dan gaat er niets uit en ontstaat de taak `bevoegdheid
+    veranderd`. Een vraag die niet weg kon, laat geen termijn lopen en niets stilstaan.
+  - Wat de ouder al gaf, staat in zijn hulpvraag. Steunt de afwijzing op gegevens van een ander, zoals de school, en wijken die af van wat de ouder gaf,
+    dan is het antwoord op de vraag van R-089 `ja`.
+  - Bij Jeugd is er geen onderzoek vóór de aanvraag. Een vraag om aanvulling komt hier dus vaker voor dan bij de Wmo.
+- Concept-cases: V-J30.
+
+## R-095 Een aanvraag jeugdhulp doorsturen
+
+- Bron: B-007, Awb art. 2:3 lid 1 en 3 [F]; B-024, Jeugdwet art. 1.1 (`woonplaats`) en 2.3 lid 1 [F]; B-020, AVG art. 5 lid 1 onder c [F]. Dat het in het
+  systeem alleen wordt vastgelegd: eigen productregel [P] (ADR-0055).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - R-091 van wmo-aanvraag geldt ook hier, voor de aanvraag. Gaat ze naar een andere gemeente, dan is de woonplaats eerst zo vastgelegd (R-047).
+  - In dezelfde transactie gaat het dossier dicht, en vervalt elke open taak, zoals bij intrekken (R-049). Het krijgt geen categorie.
+  - De ouder krijgt een bericht of een brief, na de toets van R-039. Is hij niet bevoegd, dan kan doorsturen wel, en gaat er niets uit.
+- Open vragen: [Q] Jurist: mag de gemeente nog doorsturen als ze al weken met de aanvraag bezig is?
+- Concept-cases: V-J31.
+
+## R-096 Een Jeugdzaak sluiten zonder besluit
+
+- Bron: B-024, Jeugdwet art. 2.3 lid 1 en B-007, Awb art. 1:3 lid 3 [F]: op een aanvraag volgt een besluit; daarom een vaste lijst redenen. De redenen en
+  dat het terug te draaien is: eigen productregel [P] (ADR-0055).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - R-092 van wmo-aanvraag geldt ook hier. Een Jeugdzaak heeft altijd een aanvraag, dus er zijn twee redenen: `dubbel` en `overleden`.
+  - `dubbel`: de zaak die doorloopt, gaat over hetzelfde kind, in dezelfde gemeente, en is zelf niet dicht. Vroeg een andere ouder die zaak aan, dan staat
+    haar nummer niet in de brief: R-040 zegt dat de ene ouder niet ziet wat de andere doet.
+  - `overleden` gaat over het kind. Er gaat niets uit.
+  - Het dossier is dan gesloten zonder categorie. **Heropenen** kan hier wel, anders dan na R-046, want er is geen besluit.
+- Open vragen: [Q] Jurist: mag een open aanvraag bij overlijden zonder besluit dicht?
+- Concept-cases: V-J32.

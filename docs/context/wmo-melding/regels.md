@@ -122,8 +122,8 @@ Code verwijst naar het regel-ID.
   - `afgerond` is definitief; oppakken wordt geweigerd. Een melding wordt `afgerond` als de
     beschikking op de aanvraag is bekendgemaakt, in dezelfde transactie (R-030, besluit 4 van
     briefing E) [P], of als de cliënt de aanvraag introk (R-048 van wmo-aanvraag, ADR-0045) [P]. Een
-    andere overgang naar `afgerond` is er niet; [Q] afronden zonder aanvraag
-    ("ziet af") blijft open (R-030).
+    andere overgang naar `afgerond` is er niet. Doorsturen (R-091) en sluiten zonder aanvraag (R-092) van
+    wmo-aanvraag zijn besloten op 2026-12-31 (ADR-0055) en nog niet gebouwd.
   - De werkvoorraad bevat alleen meldingen die niet `afgerond` zijn.
   - Een `afgerond`e melding ziet de toegewezen consulent nog zes weken in een aparte lijst, **Afgerond** [P] (AUD-065, akkoord 2026-12-26).
     Zo lang duurt de bezwaartermijn (B-007, Awb art. 6:7 en 6:8 lid 1 [F]), geteld zoals in R-030, dus met de Algemene termijnenwet.

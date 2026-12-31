@@ -59,3 +59,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0052](0052-de-gemeente-beheert-haar-inrichting.md) | De gemeente beheert zelf haar inrichting, met een ingangsdag | besloten |
 | [0053](0053-waar-ligt-het-werk.md) | Waar ligt het werk, per stap en per team | besloten |
 | [0054](0054-gebruik-van-schermen-tellen.md) | Tellen of schermen en formulieren gebruikt worden, zonder te volgen wie dat doet | besloten |
+| [0055](0055-zaken-anders-laten-eindigen.md) | Een zaak anders laten eindigen dan met een toekenning | besloten |

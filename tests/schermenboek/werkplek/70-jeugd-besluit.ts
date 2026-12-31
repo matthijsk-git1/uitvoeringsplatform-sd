@@ -1,6 +1,14 @@
 import { jeugdconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import {
   aangebodenJeugdbesluit,
+  afwijzendJeugdbesluit,
+  afwijzingZonderPassendeWoonplaats,
+  bekendgemaakteJeugdafwijzing,
+  jeugdbesluitZonderVerordeningsartikel,
+  ouderEerstLatenReageren,
+  reactieVanDeOuderAfwachten,
+  teVersturenJeugdafwijzing,
+  vraagAanDeOuderNogNietOpDePost,
   andereProductcodeJeugdbesluit,
   bekendgemaaktJeugdbesluit,
   conceptJeugdbesluit,
@@ -13,7 +21,8 @@ import {
   teruggestuurdJeugdbesluit,
   teVersturenJeugdbesluit,
 } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit.ts';
-import { jeugdbesluitBrief } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit-brief.ts';
+import { jeugdafwijzingsbrief, jeugdbesluitBrief } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit-brief.ts';
+import { jeugdreactiebrief } from '../../../apps/werkplek/src/voorbeelden/jeugdreactiebrief.ts';
 import { ok, type Scherm } from '../scherm.ts';
 import { jeugdbesluitMetKop } from '../koppen.ts';
 
@@ -25,6 +34,7 @@ const BESLUIT = 'GET /api/jeugd/aanvragen/JA-1/besluit';
 const OPSLAAN = 'PUT /api/jeugd/aanvragen/JA-1/besluit';
 const AANBIEDEN = 'POST /api/jeugd/aanvragen/JA-1/besluit/aanbieden';
 const BRIEF = 'POST /api/jeugd/aanvragen/JA-1/besluit/brief';
+const REACTIEBRIEF = 'POST /api/jeugd/aanvragen/JA-1/besluit/reactieverzoek/brief';
 const VERZENDING = 'POST /api/jeugd/aanvragen/JA-1/besluit/verzending';
 const geweigerd = (status: number, reden: string, extra: object = {}) => ({
   status,
@@ -155,6 +165,66 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [BESLUIT]: ok(jeugdbesluitMetKop(bekendgemaaktJeugdbesluit)) },
       klaar: (pagina) => pagina.getByText(/^Op uw aanvraag van/),
+    },
+    {
+      naam: 'afwijzen',
+      beschrijving: 'Een afwijzing: de gronden met hun artikel, wat er is gevraagd en wanneer (R-093)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(afwijzendJeugdbesluit)) },
+      klaar: (pagina) => pagina.getByLabel('Wat vroeg de gemeente?'),
+    },
+    {
+      naam: 'afwijzen-zonder-artikel',
+      beschrijving:
+        'De gemeente vulde het artikel uit haar verordening niet in: eigen mogelijkheden is geen grond (R-093)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(jeugdbesluitZonderVerordeningsartikel)) },
+      handeling: (pagina) => pagina.getByRole('radio', { name: 'Afwijzen' }).check(),
+      klaar: (pagina) => pagina.getByText(/de gemeente vulde het artikel uit haar verordening daarover niet in/),
+    },
+    {
+      naam: 'gronden-en-woonplaats',
+      beschrijving: 'De gronden passen niet bij de vastgelegde woonplaats: dat houdt het besluit tegen (R-093)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(afwijzingZonderPassendeWoonplaats)) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Naar de gronden' }),
+    },
+    {
+      naam: 'eerst-laten-reageren',
+      beschrijving: 'De afwijzing steunt op gegevens die afwijken: de ouder mag eerst reageren (R-094)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(ouderEerstLatenReageren)) },
+      klaar: (pagina) => pagina.getByRole('form', { name: 'Om een reactie vragen' }),
+    },
+    {
+      naam: 'reactie-afwachten',
+      beschrijving: 'De ouder kan nog reageren: de vraag, en het formulier om de reactie vast te leggen (R-094)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(reactieVanDeOuderAfwachten)) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Reactie vastleggen' }),
+    },
+    {
+      naam: 'reactie-brief',
+      beschrijving: 'Per post: de vraag om een reactie om af te drukken; pas daarna telt ze (R-094)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(vraagAanDeOuderNogNietOpDePost)), [REACTIEBRIEF]: ok(jeugdreactiebrief) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }).click(),
+      klaar: (pagina) => pagina.getByRole('article', { name: 'U kunt reageren voordat wij beslissen' }),
+    },
+    {
+      naam: 'afwijzing-brief',
+      beschrijving: 'De brief met een afwijzing om af te drukken (R-093)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(teVersturenJeugdafwijzing)), [BRIEF]: ok(jeugdafwijzingsbrief) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }).click(),
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Brief afdrukken' }),
+    },
+    {
+      naam: 'afwijzing-bekendgemaakt',
+      beschrijving: 'Een bekendgemaakte afwijzing: de gronden om te lezen, zonder aanbieder (R-093)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(bekendgemaakteJeugdafwijzing)) },
+      klaar: (pagina) => pagina.getByText(/^Wij wijzen uw aanvraag van/),
     },
     {
       naam: 'nog-te-versturen',

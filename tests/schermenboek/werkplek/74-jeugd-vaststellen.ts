@@ -5,6 +5,7 @@ import {
   jeugdbesluitVastgesteldVoorPost,
 } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit-vastgesteld.ts';
 import {
+  afwijzingTerVaststelling,
   terVaststelling,
   terVaststellingMetBezwaar,
   terVaststellingNaTwaalf,
@@ -52,6 +53,13 @@ export const scherm: Scherm = {
       bff: { [EEN]: ok(terVaststelling), [VASTSTELLEN]: ok(jeugdbesluitBekendgemaakt) },
       handeling: stelVast,
       klaar: (pagina) => pagina.getByRole('status').getByText(/^Het besluit is vastgesteld/),
+    },
+    {
+      naam: 'afwijzing',
+      beschrijving: 'Een afwijzing: de gronden, en wat de ouder op de afwijkende gegevens zei (R-093, R-094)',
+      adres: ADRES,
+      bff: { [EEN]: ok(afwijzingTerVaststelling) },
+      klaar: (pagina) => pagina.getByRole('region', { name: 'Reactie van de ouder' }),
     },
     {
       naam: 'per-post',

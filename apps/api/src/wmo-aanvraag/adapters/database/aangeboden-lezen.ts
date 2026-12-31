@@ -15,6 +15,7 @@ import {
   type Toetsuitkomst,
 } from '../../domain/conceptbeschikking.js';
 import { laatsteDagVanAanbieders, leesProductperioden } from './producten-lezen.js';
+import { uitstelBij } from './uitstel-lezen.js';
 
 // De aangeboden besluiten (R-029), voor de lijst Besluiten en voor "wacht op" in de werkvoorraden (R-004 van wmo-melding). Zonder inhoud.
 
@@ -82,7 +83,7 @@ export async function aangebodenAanvragen(
       join.onRef('t.aanvraag', '=', 'ab.aanvraag').onRef('t.volgnummer', '=', 'ab.volgnummer'),
     )
     .select(['a.id', 'a.melding', 'a.aanvraagdatum', 'v.naam', 't.uitkomst', 'ab.verslagversie'])
-    .select(['a.voorziening', 'cb.ingangsdatum'])
+    .select(['a.voorziening', 'cb.ingangsdatum', 'cb.uitkomst as besluit'])
     .select(['ab.toets', 'ab.functie', 'ab.mandaatbesluit', 'ab.aanbieder', 'ab.categorie', 'ab.code'])
     .$if(meldingen !== undefined, (qb) => qb.where(sql<boolean>`a.melding = any(${[...(meldingen ?? [])]})`))
     .where('ab.volgnummer', '=', (eb) =>
@@ -102,6 +103,10 @@ export async function aangebodenAanvragen(
     .orderBy('a.id')
     .execute();
   if (rijen.length === 0) return [];
+  const uitstel = await uitstelBij(
+    db,
+    rijen.map((r) => r.melding),
+  );
   const perioden = await leesProductperioden(db);
   const stoptOp = await laatsteDagVanAanbieders(db);
   const vandaag = vandaagInNederland();
@@ -125,7 +130,11 @@ export async function aangebodenAanvragen(
     inrichting: inrichtingUit(r),
     aanbod: aanbodUit(r),
     ingangsdatum: datumOfNull(r.ingangsdatum),
-    ...nuVoor(r.voorziening, datumOfNull(r.ingangsdatum)),
+    uitstel: uitstel.get(r.melding) ?? [],
+    // Aan een afwijzing verandert een ander product niets (R-088).
+    ...(r.besluit === 'afwijzing'
+      ? { huidigAanbod: null, laatsteDag: null }
+      : nuVoor(r.voorziening, datumOfNull(r.ingangsdatum))),
   }));
 }
 

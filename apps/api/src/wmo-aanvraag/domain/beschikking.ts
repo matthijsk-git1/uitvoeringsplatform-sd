@@ -2,6 +2,7 @@ import type { GeenWerkdag } from '../../kalender/domain/feestdagen.js';
 import { type Kalenderdatum, formatteerLang } from '../../kalender/domain/kalenderdatum.js';
 import { zesWekenVanaf } from '../../kalender/domain/zes-weken.js';
 import type { Voorziening } from './aanvraag.js';
+import { grondenInHetBesluit, type Grondtekst } from './afwijzing.js';
 import {
   type Conceptinhoud,
   ontbrekendeDelen,
@@ -93,22 +94,15 @@ export function redenNietVaststellen(stand: Stand | null): RedenNietVaststellen 
 /** [F] B-007 art. 2:8 en 3:41: via het portaal alleen met instemming van de cliënt, en anders per post. */
 export type Bekendmakingskanaal = 'portaal' | 'post';
 
-/**
- * De beschikking zoals ze is vastgesteld: de volledige tekst uit het sjabloon als momentopname. Ze
- * verandert daarna nooit (R-030). Zonder naam of ID van een medewerker (besluit 6; concept-case GC-156).
- */
-export interface Beschikkingtekst {
+/** Wat elke beschikking heeft, wat ook de uitkomst is. */
+interface Beschikkingdelen {
   readonly sjabloonversie: string;
   /** De dag van vaststellen, in Nederlandse tijd; via het portaal ook de dag van bekendmaken. */
   readonly dagtekening: Kalenderdatum;
   readonly aanvraagdatum: Kalenderdatum;
   readonly voorziening: Voorziening;
-  readonly uitkomst: 'toekenning in natura';
   /** De beslissing in één zin, uit de vaste delen. */
   readonly besluit: string;
-  readonly ingangsdatum: Kalenderdatum;
-  readonly einddatum: Kalenderdatum;
-  readonly omvang: { readonly volume: number; readonly eenheid: string; readonly frequentie: string };
   /** Vrije tekst van de consulent, met persoonsgegevens: nooit loggen. */
   readonly motivering: string;
   readonly wettelijkVoorschrift: string;
@@ -119,17 +113,35 @@ export interface Beschikkingtekst {
   readonly verslag: { readonly versie: number; readonly verstrektOp: string } | null;
 }
 
+export interface Toekenningstekst extends Beschikkingdelen {
+  readonly uitkomst: 'toekenning in natura';
+  readonly ingangsdatum: Kalenderdatum;
+  readonly einddatum: Kalenderdatum;
+  readonly omvang: { readonly volume: number; readonly eenheid: string; readonly frequentie: string };
+}
+
+/** Een afwijzing (R-088): zonder ingangsdatum, einddatum en omvang, en zonder aanbieder. */
+export interface Afwijzingstekst extends Beschikkingdelen {
+  readonly uitkomst: 'afwijzing';
+  readonly gronden: readonly Grondtekst[];
+  /** Alleen bij `werkt niet mee`: wat de gemeente vroeg. Vrije tekst: nooit loggen. */
+  readonly gevraagd: string | null;
+}
+
+/**
+ * De beschikking zoals ze is vastgesteld: de volledige tekst uit het sjabloon als momentopname. Ze
+ * verandert daarna nooit (R-030). Zonder naam of ID van een medewerker (besluit 6; concept-case GC-156).
+ */
+export type Beschikkingtekst = Toekenningstekst | Afwijzingstekst;
+
 /** De velden van de beschikking; een test bewaakt dat er niets bij komt (BS-I4). */
-export const BESCHIKKINGTEKST_VELDEN = [
+const VELDEN_VAN_ELKE_BESCHIKKING = [
   'sjabloonversie',
   'dagtekening',
   'aanvraagdatum',
   'voorziening',
   'uitkomst',
   'besluit',
-  'ingangsdatum',
-  'einddatum',
-  'omvang',
   'motivering',
   'wettelijkVoorschrift',
   'rechtsmiddelen',
@@ -137,6 +149,19 @@ export const BESCHIKKINGTEKST_VELDEN = [
   'mandaatbesluit',
   'verslag',
 ] as const satisfies readonly (keyof Beschikkingtekst)[];
+
+export const BESCHIKKINGTEKST_VELDEN = [
+  ...VELDEN_VAN_ELKE_BESCHIKKING,
+  'ingangsdatum',
+  'einddatum',
+  'omvang',
+] as const satisfies readonly (keyof Toekenningstekst)[];
+
+export const AFWIJZINGSTEKST_VELDEN = [
+  ...VELDEN_VAN_ELKE_BESCHIKKING,
+  'gronden',
+  'gevraagd',
+] as const satisfies readonly (keyof Afwijzingstekst)[];
 
 /**
  * Stelt de beschikking op uit de vaste blokken en de laatste versie van het concept. Geeft `undefined` als een
@@ -147,32 +172,13 @@ export function stelBeschikkingOp(
   inhoud: Conceptinhoud,
   dagtekening: Kalenderdatum,
 ): Beschikkingtekst | undefined {
-  const { motivering, ingangsdatum, einddatum, omvang } = inhoud;
-  if (
-    motivering === null ||
-    ingangsdatum === null ||
-    einddatum === null ||
-    omvang.volume === null ||
-    omvang.eenheid === null ||
-    omvang.frequentie === null ||
-    vast.namens === null ||
-    vast.mandaatbesluit === null
-  ) {
-    return undefined;
-  }
-  return {
+  const { motivering, ingangsdatum, einddatum, omvang, afwijzing } = inhoud;
+  if (motivering === null || vast.namens === null || vast.mandaatbesluit === null) return undefined;
+  const delen = {
     sjabloonversie: vast.sjabloonversie,
     dagtekening,
     aanvraagdatum: vast.aanvraagdatum,
     voorziening: { id: vast.voorziening.id, naam: vast.voorziening.naam },
-    uitkomst: vast.uitkomst,
-    besluit:
-      `Op uw aanvraag van ${formatteerLang(vast.aanvraagdatum)} kennen wij u ${vast.voorziening.naam} toe, in natura: ` +
-      `${omvang.volume} ${omvang.eenheid} ${omvang.frequentie}, van ${formatteerLang(ingangsdatum)} tot en met ` +
-      `${formatteerLang(einddatum)}.`,
-    ingangsdatum,
-    einddatum,
-    omvang: { volume: omvang.volume, eenheid: omvang.eenheid, frequentie: omvang.frequentie },
     motivering,
     wettelijkVoorschrift: vast.wettelijkVoorschrift,
     rechtsmiddelen: vast.rechtsmiddelen,
@@ -180,13 +186,43 @@ export function stelBeschikkingOp(
     mandaatbesluit: vast.mandaatbesluit,
     verslag: vast.verslag === null ? null : { ...vast.verslag },
   };
+  if (afwijzing !== null) {
+    if (ontbrekendeDelen(inhoud).length > 0) return undefined;
+    return {
+      ...delen,
+      uitkomst: 'afwijzing',
+      besluit: `Wij wijzen uw aanvraag van ${formatteerLang(vast.aanvraagdatum)} voor ${vast.voorziening.naam} af.`,
+      gronden: grondenInHetBesluit(afwijzing),
+      gevraagd: afwijzing.gevraagd,
+    };
+  }
+  if (
+    ingangsdatum === null ||
+    einddatum === null ||
+    omvang.volume === null ||
+    omvang.eenheid === null ||
+    omvang.frequentie === null
+  ) {
+    return undefined;
+  }
+  return {
+    ...delen,
+    uitkomst: 'toekenning in natura',
+    besluit:
+      `Op uw aanvraag van ${formatteerLang(vast.aanvraagdatum)} kennen wij u ${vast.voorziening.naam} toe, in natura: ` +
+      `${omvang.volume} ${omvang.eenheid} ${omvang.frequentie}, van ${formatteerLang(ingangsdatum)} tot en met ` +
+      `${formatteerLang(einddatum)}.`,
+    ingangsdatum,
+    einddatum,
+    omvang: { volume: omvang.volume, eenheid: omvang.eenheid, frequentie: omvang.frequentie },
+  };
 }
 
 /**
  * Het bericht van de soort `beschikking` voor de cliënt (R-021, R-030): de volledige tekst, met de laatste dag van de
  * bezwaartermijn voor de kennisgeving.
  */
-export interface Beschikkingbericht extends Beschikkingtekst {
+export type Beschikkingbericht = Beschikkingtekst & {
   /** [A] De laatste dag waarop bezwaar kan (`bepaalBezwaartermijn`). */
   readonly bezwaarTot: Kalenderdatum;
-}
+};

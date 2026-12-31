@@ -1,9 +1,12 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { type Afwijzing } from './afwijzing.js';
 import {
+  AFWIJZINGSTEKST_VELDEN,
   bepaalBezwaartermijn,
   BESCHIKKINGTEKST_VELDEN,
+  type Beschikkingtekst,
   ontbreektVoorVaststellen,
   redenNietVaststellen,
   stelBeschikkingOp,
@@ -14,6 +17,8 @@ import { type Conceptinhoud, vasteBlokken } from './conceptbeschikking.js';
 // (docs/context/wmo-aanvraag/golden-cases/). Synthetische gegevens.
 
 const INHOUD: Conceptinhoud = {
+  uitkomst: 'toekenning',
+  afwijzing: null,
   motivering: 'Uit het onderzoek blijkt dat hulp bij het huishouden nodig is.',
   ingangsdatum: kalenderdatum('2027-03-01'),
   einddatum: kalenderdatum('2027-08-31'),
@@ -24,6 +29,7 @@ const INHOUD: Conceptinhoud = {
 const vast = (
   functie: string | null = 'teammanager Wmo',
   mandaatbesluit: string | null = 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
+  besluit: Conceptinhoud = INHOUD,
 ) =>
   vasteBlokken({
     aanvraagdatum: kalenderdatum('2027-02-08'),
@@ -32,7 +38,15 @@ const vast = (
     functie,
     mandaatbesluit,
     verslag: { versie: 1, verstrektOp: '2027-02-01T09:00:00.000Z' },
+    besluit,
   });
+
+/** De sjabloonversie, met een kort getal over de rest van de tekst. */
+function controlegetal(beschikking: Beschikkingtekst | undefined): [string, string] {
+  const { sjabloonversie = '', ...tekst } = beschikking ?? {};
+  const getal = createHash('sha256').update(JSON.stringify(Object.entries(tekst).sort()));
+  return [sjabloonversie, getal.digest('hex').slice(0, 16)];
+}
 
 describe('R-030 de laatste dag van de bezwaartermijn [A] (B-007 art. 6:7 en 6:8 lid 1; B-006 art. 1)', () => {
   it('bekendgemaakt op maandag 2027-02-15; zes weken later is tweede paasdag, dus dinsdag 2027-03-30 (GC-151)', () => {
@@ -107,15 +121,12 @@ describe('R-030 de beschikking als momentopname', () => {
   });
 
   // Uit een oude beschikking is met de sjabloonversie terug te vinden welke vaste tekst toen gold (AUD-073). Faalt deze test, dan is de
-  // tekst veranderd: geef SJABLOONVERSIE een nieuwe waarde en zet die er hier bij. Een bestaande regel verandert nooit.
+  // tekst veranderd: geef SJABLOONVERSIE een nieuwe waarde en zet het nieuwe getal hier.
   it('de vaste tekst verandert niet zonder een nieuwe sjabloonversie', () => {
-    const vastgelegd: Record<string, string> = { '2026-12': '954cf25a952db94e' };
-    const { sjabloonversie = '', ...tekst } = stelBeschikkingOp(vast(), INHOUD, kalenderdatum('2027-02-15')) ?? {};
-    const controlegetal = createHash('sha256')
-      .update(JSON.stringify(Object.entries(tekst).sort()))
-      .digest('hex')
-      .slice(0, 16);
-    expect(controlegetal).toBe(vastgelegd[sjabloonversie]);
+    expect(controlegetal(stelBeschikkingOp(vast(), INHOUD, kalenderdatum('2027-02-15')))).toEqual([
+      '2026-12',
+      '954cf25a952db94e',
+    ]);
   });
 
   it('de ondertekening noemt de functie en het college; er is geen veld voor een medewerker (GC-156)', () => {
@@ -135,5 +146,60 @@ describe('R-030 de beschikking als momentopname', () => {
     ).toBeUndefined();
     expect(stelBeschikkingOp(vast(null), INHOUD, kalenderdatum('2027-02-15'))).toBeUndefined();
     expect(stelBeschikkingOp(vast('teammanager Wmo', null), INHOUD, kalenderdatum('2027-02-15'))).toBeUndefined();
+  });
+});
+
+describe('R-088 de afwijzing als momentopname', () => {
+  const afwijzing: Afwijzing = {
+    gronden: ['eigen mogelijkheden', 'werkt niet mee'],
+    gevraagd: 'Een afspraak voor een medisch onderzoek.',
+    gevraagdOp: [kalenderdatum('2027-02-09'), kalenderdatum('2027-02-12')],
+    steuntOpAfwijkendeGegevens: false,
+    opvang: false,
+  };
+  const inhoud: Conceptinhoud = {
+    uitkomst: 'afwijzing',
+    afwijzing,
+    motivering: 'Synthetische motivering van de afwijzing.',
+    ingangsdatum: null,
+    einddatum: null,
+    omvang: { volume: null, eenheid: null, frequentie: null },
+    redenNietViaBerichtenverkeer: null,
+  };
+  const dag = kalenderdatum('2027-02-18');
+  const vastBijAfwijzing = vast(undefined, undefined, inhoud);
+
+  it('elke grond met haar artikel, de motivering en de rechtsmiddelen; geen datum, omvang of aanbieder', () => {
+    const tekst = stelBeschikkingOp(vastBijAfwijzing, inhoud, dag);
+    expect(tekst).toMatchObject({
+      sjabloonversie: 'afwijzing 2026-12',
+      uitkomst: 'afwijzing',
+      besluit: 'Wij wijzen uw aanvraag van 8 februari 2027 voor hulp bij het huishouden af.',
+      wettelijkVoorschrift: 'Wmo 2015, art. 2.3.5 lid 3 en art. 2.3.8 lid 3',
+      gronden: [
+        { grond: 'eigen mogelijkheden', artikel: 'art. 2.3.5 lid 3' },
+        { grond: 'werkt niet mee', artikel: 'art. 2.3.8 lid 3' },
+      ],
+      gevraagd: 'Een afspraak voor een medisch onderzoek.',
+    });
+    expect(Object.keys(tekst ?? {}).sort()).toEqual([...AFWIJZINGSTEKST_VELDEN].sort());
+  });
+
+  it('de vaste tekst verandert niet zonder een nieuwe sjabloonversie', () => {
+    expect(controlegetal(stelBeschikkingOp(vastBijAfwijzing, inhoud, dag))).toEqual([
+      'afwijzing 2026-12',
+      'dbcc81902c8abdff',
+    ]);
+  });
+
+  it('zonder een verplicht deel is er geen beschikking', () => {
+    for (const anders of [
+      { motivering: null },
+      { afwijzing: { ...afwijzing, gronden: [] } },
+      { afwijzing: { ...afwijzing, gevraagdOp: [] } },
+      { afwijzing: { ...afwijzing, steuntOpAfwijkendeGegevens: null } },
+    ]) {
+      expect(stelBeschikkingOp(vastBijAfwijzing, { ...inhoud, ...anders }, dag)).toBeUndefined();
+    }
   });
 });

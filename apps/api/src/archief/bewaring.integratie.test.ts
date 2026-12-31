@@ -105,11 +105,19 @@ async function maakZaak(): Promise<{ melding: string; verslag: string; aanvraag:
 }
 
 /** De beschikking bekendgemaakt op 2027-02-15 om 11:00 Nederlandse tijd, en de melding afgerond (R-030). */
-async function maakBekend(zaak: { melding: string; aanvraag: string }): Promise<void> {
+async function maakBekend(zaak: { melding: string; aanvraag: string }, uitkomst = 'toekenning'): Promise<void> {
   const op = '2027-02-15T10:00:00.000Z';
   await vd
     .insertInto('conceptbeschikking')
-    .values({ aanvraag: zaak.aanvraag, volgnummer: 1, opgeslagen_door: id('C-15'), opgeslagen_op: op })
+    .values({
+      aanvraag: zaak.aanvraag,
+      volgnummer: 1,
+      opgeslagen_door: id('C-15'),
+      opgeslagen_op: op,
+      ...(uitkomst === 'afwijzing'
+        ? { uitkomst, afwijzingsgronden: ['eigen mogelijkheden'], gevraagd_op: [], opvang: false }
+        : {}),
+    })
     .execute();
   await vd
     .insertInto('aanbieding')
@@ -120,7 +128,8 @@ async function maakBekend(zaak: { melding: string; aanvraag: string }): Promise<
     .values({
       aanvraag: zaak.aanvraag,
       volgnummer: 1,
-      inhoud: JSON.stringify({ synthetisch: true }),
+      uitkomst,
+      inhoud: JSON.stringify({ synthetisch: true, uitkomst }),
       sjabloonversie: 'test',
       toets: 'nooit',
       dagtekening: '2027-02-15',
@@ -175,6 +184,13 @@ describe('de bewaring van een zaak tegen de database (R-034, ADR-0040)', () => {
     expect(await afleiden().vanMelding(vlietdorp, zaak.melding, kalenderdatum('2027-02-15'))).toMatchObject({
       laatsteWijziging: '2027-02-15',
     });
+  });
+
+  it('een afwijzing heeft geen categorie: het selectiebesluit noemt alleen een verstrekte voorziening (GC-305, R-088)', async () => {
+    const zaak = await maakZaak();
+    await maakBekend(zaak, 'afwijzing');
+
+    expect(await afleiden().vanMelding(vlietdorp, zaak.melding, kalenderdatum('2042-06-02'))).toBe('geen categorie');
   });
 
   it('een melding die nog loopt, heeft geen categorie, ook met een aanvraag (GC-176)', async () => {

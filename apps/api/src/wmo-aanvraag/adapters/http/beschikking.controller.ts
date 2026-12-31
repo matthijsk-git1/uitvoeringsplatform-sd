@@ -38,7 +38,16 @@ import {
   OpnieuwVersturenKanNiet,
   ToewijzingOpnieuwVersturen,
 } from '../../application/opnieuw-versturen.js';
+import {
+  type ReactieGevraagd,
+  type Reactiebrief,
+  ReactieEnUitstel,
+  type ReactieVastgelegd,
+  type UitstelVastgelegd,
+} from '../../application/reactie-en-uitstel.js';
 import { BeschikkingVaststellen, type Vastgesteld } from '../../application/vaststellen.js';
+import { AFWIJZINGSGRONDEN, GEVRAAGD_MAX, GEVRAAGD_OP_MAX } from '../../domain/afwijzing.js';
+import { AFWIJKING_MAX, REACTIE_MAX } from '../../domain/reactieverzoek.js';
 import { MOTIVERING_MAX, REDEN_NIET_VIA_BERICHTENVERKEER_MAX } from '../../domain/conceptbeschikking.js';
 import { REDEN_NIET_OPNIEUW_VERSTUREN_MAX } from '../../domain/opnieuw-versturen.js';
 import type { MetZaakkop } from '../../../wmo-melding/application/zaakkop.js';
@@ -48,6 +57,22 @@ import type { MetZaakkop } from '../../../wmo-melding/application/zaakkop.js';
 const tekst = (max: number) => z.string().max(max).nullish();
 const conceptSchema = z.strictObject({
   conceptversie: z.number().int().positive().nullable(),
+  // Zonder uitkomst een toekenning (R-088).
+  uitkomst: tekst(100),
+  afwijzing: z
+    .strictObject({
+      gronden: z
+        .array(z.string().max(100))
+        .max(AFWIJZINGSGRONDEN.length * 2)
+        .nullish(),
+      gevraagd: tekst(GEVRAAGD_MAX * 2),
+      gevraagdOp: z
+        .array(z.string().max(10))
+        .max(GEVRAAGD_OP_MAX * 2)
+        .nullish(),
+      steuntOpAfwijkendeGegevens: z.boolean().nullish(),
+    })
+    .nullish(),
   // Ruimer dan de grens van het domein, zodat "te lang" een 422 met een auditregel is.
   motivering: tekst(MOTIVERING_MAX * 2),
   ingangsdatum: tekst(10),
@@ -77,6 +102,28 @@ const terugSchema = z.strictObject({
 });
 // Of de dag kan, toetst de use case (422 met een auditregel).
 const verzendingSchema = z.strictObject({ dag: z.string().max(100) });
+// R-089: of een dag of een manier kan, toetst de use case (422 met een auditregel).
+const reactieverzoekSchema = z.strictObject({
+  afwijking: z
+    .string()
+    .max(AFWIJKING_MAX * 2)
+    .optional(),
+  uiterlijk: z.string().max(100).optional(),
+});
+const reactieSchema = z.strictObject({
+  dag: z.string().max(100).optional(),
+  weg: z.string().max(100).optional(),
+  inhoud: z
+    .string()
+    .max(REACTIE_MAX * 2)
+    .optional(),
+});
+const uitstelSchema = z.strictObject({
+  ingestemdOp: z.string().max(100).optional(),
+  weg: z.string().max(100).optional(),
+  eersteDag: z.string().max(100).optional(),
+  laatsteDag: z.string().max(100).optional(),
+});
 // Ruimer dan de grens van het domein, zodat "te lang" een 422 met een auditregel is.
 const nietOpnieuwSchema = z.strictObject({ reden: tekst(REDEN_NIET_OPNIEUW_VERSTUREN_MAX * 2) });
 const aanvraagIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
@@ -133,6 +180,7 @@ export class BeschikkingController {
   constructor(
     @Inject(BeschikkingVoorbereiden) private readonly voorbereiden: BeschikkingVoorbereiden,
     @Inject(BeschikkingPerPost) private readonly perPost: BeschikkingPerPost,
+    @Inject(ReactieEnUitstel) private readonly reactieEnUitstel: ReactieEnUitstel,
   ) {}
 
   @Get('momenten')
@@ -172,7 +220,7 @@ export class BeschikkingController {
 
   /**
    * Biedt de versie aan die de consulent zag. 422 met `ontbreekt` als een verplicht deel leeg is; 409 als het concept of
-   * het verslag veranderde.
+   * het verslag veranderde. Een afwijzing op gegevens die afwijken kan pas nadat de cliënt kon reageren (R-089): anders 422.
    */
   @Post('aanbieden')
   @HttpCode(200)
@@ -214,6 +262,60 @@ export class BeschikkingController {
     const melding = leesMeldingId(id);
     const { dag } = leesBody(verzendingSchema, body);
     return uitvoeren(() => this.perPost.legVerzendingVast(gebruiker, melding, dag));
+  }
+
+  /**
+   * De cliënt om een reactie vragen voordat de gemeente afwijst (R-089). `kanaal` is `portaal` (een bericht) of `post` (een brief, zie
+   * hieronder). 422 met `reden` als het concept geen afwijzing op afwijkende gegevens is of een veld niet klopt; 409 als er al een vraag loopt.
+   */
+  @Post('reactieverzoek')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async vraagReactie(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<ReactieGevraagd> {
+    const melding = leesMeldingId(id);
+    const invoer = leesBody(reactieverzoekSchema, body);
+    return uitvoeren(() => this.reactieEnUitstel.vraagReactie(gebruiker, melding, invoer));
+  }
+
+  /** De brief met de laatste vraag, om af te drukken. POST, zoals de brief met een besluit. 409 als de vraag geen brief is. */
+  @Post('reactieverzoek/brief')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async openReactiebrief(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<Reactiebrief> {
+    const melding = leesMeldingId(id);
+    return uitvoeren(() => this.reactieEnUitstel.openBrief(gebruiker, melding));
+  }
+
+  /** Wat de cliënt antwoordde (R-089), één keer per vraag. 422 met `reden` als een veld niet klopt; 409 als er geen vraag openstaat. */
+  @Post('reactie')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async legReactieVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<ReactieVastgelegd> {
+    const melding = leesMeldingId(id);
+    const invoer = leesBody(reactieSchema, body);
+    return uitvoeren(() => this.reactieEnUitstel.legReactieVast(gebruiker, melding, invoer));
+  }
+
+  /** Uitstel waarmee de cliënt schriftelijk instemde (R-089). Geeft het nieuwe einde van de beslistermijn. 422 met `reden` als het niet kan. */
+  @Post('uitstel')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async legUitstelVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<UitstelVastgelegd> {
+    const melding = leesMeldingId(id);
+    const invoer = leesBody(uitstelSchema, body);
+    return uitvoeren(() => this.reactieEnUitstel.legUitstelVast(gebruiker, melding, invoer));
   }
 }
 

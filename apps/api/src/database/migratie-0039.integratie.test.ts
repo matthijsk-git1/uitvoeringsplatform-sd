@@ -105,6 +105,14 @@ const KOLOMMEN_VAN_0059: Record<string, string> = {
 const VAN_0061: Record<string, string> = { aanvraagintrekking: 'D' };
 const KOLOMMEN_VAN_0061: Record<string, string> = { aanvraagintrekking: 'aanvraag' };
 
+/** De rechten van migratie 0129 en 0130: is het besluit een toekenning, en wat de vernietiger met de zaak verwijdert (R-088, R-089). */
+const VAN_0130: Record<string, string> = { beslisuitstel: 'D', reactie_op_verzoek: 'D', reactieverzoek: 'D' };
+const KOLOMMEN_VAN_0130: Record<string, string> = {
+  beslisuitstel: 'aanvraag',
+  reactie_op_verzoek: 'aanvraag',
+  reactieverzoek: 'aanvraag',
+};
+
 /** De tabellen van Inkomen en van een betaling: de rechten van migratie 0114, met een eigen test. Hier telt alleen de rest. */
 const zonderInkomen = (rechten: Record<string, string>) =>
   Object.fromEntries(
@@ -120,8 +128,9 @@ const LEESBARE_KOLOMMEN: Record<string, string> = {
   aanvraagintrekking: 'aanvraag',
   audit: 'actortype,doel,gemeente,handeling,id,object_id,objecttype,tijdstip',
   bericht: 'id,melding,persoon',
-  beschikking: 'aanvraag,dagtekening,kanaal',
+  beschikking: 'aanvraag,dagtekening,kanaal,uitkomst',
   beschikking_verzending: 'aanvraag,verzonden_op',
+  beslisuitstel: 'aanvraag',
   betrokkenheid: 'koppelherkomst,melding,persoon',
   conceptbeschikking: 'aanvraag',
   conceptonderwerp: 'verslag',
@@ -141,6 +150,8 @@ const LEESBARE_KOLOMMEN: Record<string, string> = {
   nagebootste_keten_aanwijzing: 'aanvraag',
   persoon: 'bsn_herkomst,gegevens_herkomst,id',
   reactie: 'persoon,verslag',
+  reactie_op_verzoek: 'aanvraag',
+  reactieverzoek: 'aanvraag',
   retourbericht: 'bericht',
   signaal: 'melding',
   taak: 'id,kandidaat,melding,persoon',
@@ -204,13 +215,14 @@ async function alsVernietiger(trx: Transaction<Schema>, opdracht: string): Promi
 }
 
 describe('migratie 0039: wat de vernietiger mag', () => {
-  it('verwijderen alleen uit de tabellen van een zaak en van een persoon; verder alleen wat 0038, 0059 en 0061 gaven', async () => {
+  it('verwijderen alleen uit de tabellen van een zaak en van een persoon; verder alleen wat 0038, 0059, 0061 en 0130 gaven', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       const verwacht = {
         ...Object.fromEntries(VAN_ZAAK_OF_PERSOON.map((t) => [t, 'D'])),
         ...VAN_0038,
         ...VAN_0059,
         ...VAN_0061,
+        ...VAN_0130,
       };
 
       expect(zonderInkomen(await tabelrechten(trx, ROL))).toEqual(verwacht);
@@ -349,11 +361,18 @@ describe('migratie 0039: herhaalbaar (LES-0014)', () => {
 
       await m0039.down(trx);
       await m0039.down(trx);
-      expect(zonderInkomen(await tabelrechten(trx, ROL))).toEqual({ ...VAN_0038, ...VAN_0059, ...VAN_0061 });
+      expect(zonderInkomen(await tabelrechten(trx, ROL))).toEqual({
+        ...VAN_0038,
+        ...VAN_0059,
+        ...VAN_0061,
+        ...VAN_0130,
+      });
       expect(zonderInkomen(await kolomrechten(trx, ROL, 'SELECT'))).toEqual({
         ...KOLOMMEN_VAN_0059,
+        beschikking: 'kanaal,uitkomst',
         ...KOLOMMEN_VAN_0061,
         ...KOLOMMEN_VAN_0069,
+        ...KOLOMMEN_VAN_0130,
       });
       const { rows } = await sql<{ aantal: string }>`
         select count(*) as aantal from pg_proc where proname = 'vergrendel_melding_voor_vernietigen'`.execute(trx);

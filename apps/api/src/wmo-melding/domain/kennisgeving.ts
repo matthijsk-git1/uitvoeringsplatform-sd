@@ -7,8 +7,8 @@ import type { Berichtsoort } from './bericht.js';
 
 /**
  * Wat de kennisgever van een bericht weet: de soort en, bij een ontvangstbevestiging, de twee datums uit de
- * momentopname, bij een verslag het versienummer, en bij de ontvangstbevestiging van een aanvraag het einde van de
- * beslistermijn. Niet de rest van de inhoud (dreigingsmodel KG2).
+ * momentopname, bij een verslag het versienummer, bij de ontvangstbevestiging van een aanvraag het einde van de
+ * beslistermijn, en bij een vraag om een reactie de laatste dag. Niet de rest van de inhoud (dreigingsmodel KG2).
  */
 export type BerichtVoorDeMail =
   | {
@@ -20,7 +20,8 @@ export type BerichtVoorDeMail =
   | { readonly soort: 'verslag'; readonly versie: number }
   | { readonly soort: 'ontvangstbevestiging aanvraag'; readonly beslissingTot: Kalenderdatum }
   | { readonly soort: 'beschikking'; readonly bezwaarTot: Kalenderdatum }
-  | { readonly soort: 'aanvraag ingetrokken' };
+  | { readonly soort: 'aanvraag ingetrokken' }
+  | { readonly soort: 'reactie gevraagd'; readonly reactieTot: Kalenderdatum };
 
 type TekstPerSoort = {
   readonly [S in Berichtsoort]: (bericht: Extract<BerichtVoorDeMail, { soort: S }>) => Kennisgevingstekst;
@@ -96,6 +97,13 @@ export const KENNISGEVINGSTEKST: TekstPerSoort = {
     watHetBetekent: 'In het bericht leest u wat de gemeente heeft vastgelegd. U hoeft niets te doen.',
     termijn: null,
   }),
+  // R-089 [P]: de mail zegt niet dat de gemeente van plan is af te wijzen; dat leest de cliënt na het inloggen (ADR-0055).
+  'reactie gevraagd': ({ reactieTot }) => ({
+    watHetIs: 'Een vraag van de gemeente bij uw aanvraag voor ondersteuning.',
+    watHetBetekent:
+      'De gemeente wil graag uw reactie voordat zij beslist. In het bericht leest u waarover, en hoe u kunt reageren.',
+    termijn: `Reageren kan tot en met ${formatteerLang(reactieTot)} (Awb, art. 4:7).`,
+  }),
 };
 
 export function tekstVoor(bericht: BerichtVoorDeMail): Kennisgevingstekst {
@@ -112,5 +120,7 @@ export function tekstVoor(bericht: BerichtVoorDeMail): Kennisgevingstekst {
       return KENNISGEVINGSTEKST.beschikking(bericht);
     case 'aanvraag ingetrokken':
       return KENNISGEVINGSTEKST['aanvraag ingetrokken'](bericht);
+    case 'reactie gevraagd':
+      return KENNISGEVINGSTEKST['reactie gevraagd'](bericht);
   }
 }

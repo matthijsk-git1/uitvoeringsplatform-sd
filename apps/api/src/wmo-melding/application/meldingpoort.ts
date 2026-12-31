@@ -52,6 +52,22 @@ export interface NieuwIntrekkingsbericht {
   readonly toegankelijkOp: string;
 }
 
+/** De vraag om te reageren voordat de gemeente afwijst (R-089 van wmo-aanvraag), als momentopname (migratie 0130). */
+export interface NieuwReactiebericht {
+  readonly id: string;
+  readonly persoon: string;
+  readonly melding: string;
+  readonly soort: 'reactie gevraagd';
+  readonly inhoud: unknown;
+  /** ISO-tijdstip. */
+  readonly toegankelijkOp: string;
+  /** JJJJ-MM-DD: de laatste dag om te reageren, voor de kennisgeving. */
+  readonly reactieTot: string;
+}
+
+export type NieuwBerichtVanDeAanvraag =
+  NieuwAanvraagbericht | NieuwBeschikkingbericht | NieuwIntrekkingsbericht | NieuwReactiebericht;
+
 /** Een verstrekte versie van het verslag zoals de cliënt haar kreeg (R-014). */
 export interface VerstrektVerslag {
   readonly verslag: string;
@@ -92,9 +108,7 @@ export interface Meldingpoort {
   voegInstemmingBijAanvragenToe(persoon: string, tijdstip: string): Promise<void>;
   /** Legt vast dat de persoon na het aanvragen alsnog instemde, voor alle berichten van de Wmo (R-025). */
   voegLatereInstemmingToe(persoon: string, tijdstip: string): Promise<void>;
-  voegAanvraagberichtToe(
-    bericht: NieuwAanvraagbericht | NieuwBeschikkingbericht | NieuwIntrekkingsbericht,
-  ): Promise<void>;
+  voegAanvraagberichtToe(bericht: NieuwBerichtVanDeAanvraag): Promise<void>;
   /** Staat de bevestiging van een intrekking bij de berichten van de cliënt? Anders gaat ze per post. */
   heeftIntrekkingsbericht(melding: string): Promise<boolean>;
   /**

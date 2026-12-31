@@ -3,7 +3,12 @@ import { toetsVerzenddag } from '../../kalender/domain/verzenddag.js';
 import type { Brp } from '../../personen/application/brp.js';
 import { naamVan } from '../../personen/domain/naam.js';
 import type { Medewerker } from '../../wmo-melding/application/poorten.js';
-import { BESCHIKKINGTEKST_VELDEN, type Beschikkingtekst, bepaalBezwaartermijn } from '../domain/beschikking.js';
+import {
+  AFWIJZINGSTEKST_VELDEN,
+  BESCHIKKINGTEKST_VELDEN,
+  type Beschikkingtekst,
+  bepaalBezwaartermijn,
+} from '../domain/beschikking.js';
 import type { Berichtenformaat } from './berichtenformaat.js';
 import type { Beschikkingtransacties } from './beschikkingopslag.js';
 import { BeschikkingGeweigerd, beslistermijnOmTeTonen, type Dossier, opTijd, StandVeranderd } from './dossier.js';
@@ -20,20 +25,18 @@ const OPENEN = 'brief openen';
 const VERZENDEN = 'verzending vastleggen';
 
 /** De vastgestelde tekst om af te drukken. Zonder laatste dag voor bezwaar: die volgt pas uit de dag van verzending. */
-export interface Beschikkingbrief extends Beschikkingtekst {
+export type Beschikkingbrief = Beschikkingtekst & {
   readonly aanvraag: string;
   /** Het zaaknummer (R-051). */
   readonly zaaknummer: string;
   /** De naam van de cliënt. */
   readonly aan: string;
-}
+};
 
-export const BRIEF_VELDEN = [
-  'aanvraag',
-  'zaaknummer',
-  'aan',
-  ...BESCHIKKINGTEKST_VELDEN,
-] as const satisfies readonly (keyof Beschikkingbrief)[];
+const KOP = ['aanvraag', 'zaaknummer', 'aan'] as const satisfies readonly (keyof Beschikkingbrief)[];
+export const BRIEF_VELDEN = [...KOP, ...BESCHIKKINGTEKST_VELDEN] as const;
+/** De brief met een afwijzing (R-088). */
+export const AFWIJZINGSBRIEF_VELDEN = [...KOP, ...AFWIJZINGSTEKST_VELDEN] as const;
 
 export interface BeschikkingVerzonden {
   readonly aanvraag: string;
@@ -111,7 +114,7 @@ export class BeschikkingPerPost {
       await opslag.voegVerzendingToe(melding, aanvraag, { verzondenOp, door: medewerker.id, op: tijdstip });
       await opslag.rondAf(melding);
       await this.#toewijzing.wijsToe(opslag, dossier, toewijzing.kan, tijdstip);
-      const uitersteDatum = beslistermijnOmTeTonen(aanvraagdatum).einddatum;
+      const uitersteDatum = beslistermijnOmTeTonen(aanvraagdatum, dossier.uitstel).einddatum;
       const binnenBeslistermijn = opTijd(verzondenOp, uitersteDatum);
       return { klaar: { aanvraag, melding, verzondenOp, bezwaarTot, uitersteDatum, binnenBeslistermijn } };
     });

@@ -1,4 +1,4 @@
-# V-Z2: Afwijzen omdat de cliënt niet meewerkt
+# GC-306: Afwijzen omdat de cliënt niet meewerkt
 
 - Regel: R-088; R-030
 - Bron: B-001 art. 2.3.8 lid 3 [F]; B-115 r.o. 4.4 en 4.5, B-116 r.o. 4.1 en B-117 r.o. 4.3 [F]; [P] ADR-0055.
@@ -15,5 +15,4 @@
      ging: `M-1` is `afgerond` en bezwaar kan tot en met 2027-03-31 (woensdag). Er ontstaat geen toewijzing.
 - Toelichting:
   - Het systeem beoordeelt niet of er genoeg is gevraagd. In de uitspraken telde dat de gemeente het kon laten zien.
-  - Concept, opgesteld door Claude Code voor de eigenaar. Alle personen en nummers zijn verzonnen.
-- Opgesteld door / datum: voorstel van Claude Code / 2026-12-31 (nog niet beoordeeld)
+- Opgesteld door / datum: Claude Code / 2026-12-31

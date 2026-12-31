@@ -11,6 +11,8 @@ import type { Intrekking } from '../../intrekking/domain/intrekking.js';
 import type { Aanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
 import type { Berichtstand } from '../../berichtenverkeer/domain/verzending.js';
+import type { Reactie, Reactieverzoek } from '../domain/reactieverzoek.js';
+import type { Uitstel, Uitstelperiode } from '../domain/uitstel.js';
 import type { Aanvraagopslag, OpgeslagenAanvraag } from './aanvraagopslag.js';
 
 // Poort voor de conceptbeschikking, de toets en de beschikking (R-028, R-029, R-030; ADR-0037, optie 2A): vijf tabellen waar alleen aan
@@ -63,7 +65,7 @@ export interface Aanbieding {
   readonly verslagversie: number | null;
   /** De toets en de ondertekening die toen golden; null alleen bij een aanbieding van vóór migratie 0066. */
   readonly inrichting: Besluitinrichting | null;
-  /** De aanbieder en het product die toen golden; null alleen bij een aanbieding van vóór migratie 0118. */
+  /** De aanbieder en het product die toen golden; null bij een afwijzing (R-088) en bij een aanbieding van vóór migratie 0118. */
   readonly aanbod: Aanbod | null;
   readonly door: string;
   readonly op: string;
@@ -125,12 +127,34 @@ export interface VastgelegdeIntrekking extends Intrekking {
   readonly op: string;
 }
 
+interface Vastlegging {
+  /** Intern ID van de consulent. */
+  readonly door: string;
+  /** ISO-tijdstip. */
+  readonly op: string;
+}
+
+/** Dat de gemeente de cliënt om een reactie vroeg (R-089), hoe die vraag hem bereikte, en wat hij antwoordde. */
+export interface VastgelegdReactieverzoek extends Reactieverzoek, Vastlegging {
+  readonly volgnummer: number;
+  readonly kanaal: Bekendmakingskanaal;
+  /** Null zolang er geen reactie is vastgelegd. */
+  readonly reactie: (Reactie & Vastlegging) | null;
+}
+
+/** Uitstel waarmee de cliënt schriftelijk instemde (R-089). */
+export interface VastgelegdUitstel extends Uitstel, Vastlegging {
+  readonly volgnummer: number;
+}
+
 /** Een aanvraag waarvan de laatste versie van het concept is aangeboden en die nog niet is vastgesteld of ingetrokken. */
 export interface AangebodenAanvraag {
   readonly aanvraag: string;
   readonly melding: string;
   readonly voorziening: string;
   readonly aanvraagdatum: Kalenderdatum;
+  /** Uitstel waarmee de cliënt instemde (R-089), voor de uiterste datum. */
+  readonly uitstel: readonly Uitstelperiode[];
   /** De uitkomst van de toets op die aanbieding, of null. */
   readonly uitkomst: Toetsuitkomst | null;
   /** De versie van het verslag waarop is aangeboden, zoals in `Aanbieding`. */
@@ -146,11 +170,10 @@ export interface AangebodenAanvraag {
   readonly laatsteDag: Kalenderdatum | null;
 }
 
-/** Een nieuwe aanbieding weet altijd op welke versie van het verslag, welke inrichting en welk aanbod zij rust. */
+/** Een nieuwe aanbieding weet altijd op welke versie van het verslag en welke inrichting zij rust, en bij een toekenning op welk aanbod. */
 export type NieuweAanbieding = Aanbieding & {
   readonly verslagversie: number;
   readonly inrichting: Besluitinrichting;
-  readonly aanbod: Aanbod;
 };
 
 /** Het product bij een voorziening voor hulp die op een dag ingaat, zoals de gemeente het nu heeft vastgelegd (R-075 van wmo-melding). */
@@ -202,6 +225,10 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   vaststelling(aanvraag: string): Promise<Vaststelling | undefined>;
   /** Undefined zolang de aanvraag niet is ingetrokken (R-048). */
   intrekking(aanvraag: string): Promise<VastgelegdeIntrekking | undefined>;
+  /** De vragen om een reactie bij de aanvraag, de oudste eerst (R-089). */
+  reactieverzoeken(aanvraag: string): Promise<VastgelegdReactieverzoek[]>;
+  /** Het uitstel waarmee de cliënt instemde, het oudste eerst (R-089). */
+  uitstel(aanvraag: string): Promise<VastgelegdUitstel[]>;
   /** De vastgestelde tekst, met persoonsgegevens: nooit loggen. */
   vastgesteldeTekst(aanvraag: string): Promise<Beschikkingtekst | undefined>;
   /** Naam en geboortedatum: voor op de brief, en voor de consulent van de zaak (R-052 van wmo-melding). */
@@ -217,6 +244,19 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   voegVerzendingToe(melding: string, aanvraag: string, verzending: Verzending): Promise<void>;
   /** Eén intrekking per aanvraag (primaire sleutel). */
   voegIntrekkingToe(melding: string, aanvraag: string, intrekking: VastgelegdeIntrekking): Promise<void>;
+  voegReactieverzoekToe(
+    melding: string,
+    aanvraag: string,
+    verzoek: Omit<VastgelegdReactieverzoek, 'reactie'>,
+  ): Promise<void>;
+  /** Hoogstens één reactie per vraag (primaire sleutel). */
+  voegReactieToe(
+    melding: string,
+    aanvraag: string,
+    volgnummer: number,
+    reactie: Reactie & { readonly door: string; readonly op: string },
+  ): Promise<void>;
+  voegUitstelToe(melding: string, aanvraag: string, uitstel: VastgelegdUitstel): Promise<void>;
   /** Het product en de aanbieder bij een voorziening (K8), voor hulp die op deze dag ingaat; null is vandaag. Undefined zonder product. */
   productBij(voorziening: string, ingangsdatum: Kalenderdatum | null): Promise<IngesteldProduct | undefined>;
   /** Het BSN van de persoon, of undefined als hij er geen heeft. Alleen voor de bevraging van de BRP: nooit loggen. */

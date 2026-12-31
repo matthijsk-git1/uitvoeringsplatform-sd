@@ -36,8 +36,10 @@ const GEBRUIKT_BESTANDEN: Readonly<Record<Module, readonly string[]>> = {
     'domain/beslistermijn.js',
     'domain/conceptbeschikking.js',
     'domain/termijnstatus-beslistermijn.js',
+    'domain/uitstel.js',
     'adapters/database/aangeboden-lezen.js',
     'adapters/database/producten-lezen.js',
+    'adapters/database/uitstel-lezen.js',
   ],
   'wmo-aanvraag': [
     'domain/meldingsdatum.js',

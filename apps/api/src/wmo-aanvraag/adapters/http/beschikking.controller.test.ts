@@ -24,6 +24,7 @@ import { BeschikkingVoorbereiden } from '../../application/beschikking-voorberei
 import type { Beschikkingtransacties } from '../../application/beschikkingopslag.js';
 import { Besluiten } from '../../application/besluiten.js';
 import { GeheugenAanvraagopslag } from '../../application/geheugen-aanvraagopslag.testhulp.js';
+import { REACTIEBRIEF_VELDEN, ReactieEnUitstel } from '../../application/reactie-en-uitstel.js';
 import { ToewijzingBijBekendmaken } from '../../application/toewijzing-bij-bekendmaken.js';
 import { BeschikkingVaststellen } from '../../application/vaststellen.js';
 import { ToewijzingOpnieuwVersturen } from '../../application/opnieuw-versturen.js';
@@ -92,6 +93,14 @@ const FORMAAT = {
       ),
     },
     {
+      provide: ReactieEnUitstel,
+      useValue: new ReactieEnUitstel(
+        perGemeente,
+        () => NU,
+        () => 'BER-3',
+      ),
+    },
+    {
       provide: ToewijzingOpnieuwVersturen,
       useValue: new ToewijzingOpnieuwVersturen(
         perGemeente,
@@ -136,6 +145,9 @@ beforeEach(() => {
   opslag.toetsen = [];
   opslag.beschikkingen = [];
   opslag.verzendingen = [];
+  opslag.reactieverzoeken = [];
+  opslag.reacties = [];
+  opslag.uitstel = [];
   opslag.berichten = [];
   opslag.toewijzingen = [];
   opslag.uitgaand = [];
@@ -1047,6 +1059,96 @@ describe('een beschikking per post over HTTP (R-030)', () => {
       for (const [, sleutel] of anderen) expect((await vraag('POST', pad, sleutel, body)).status).toBe(404);
       expect(handelingen()).toEqual(anderen.map(([wie, , g]) => `${g}: ${wie} ${handeling} geweigerd melding M-1`));
       expect(opslag.verzendingen).toEqual([]);
+    },
+  );
+});
+
+describe('een aanvraag afwijzen en eerst laten reageren over HTTP (R-088, R-089)', () => {
+  const pad = '/meldingen/M-1/beschikking';
+  const AFWIJZING = {
+    conceptversie: null,
+    uitkomst: 'afwijzing',
+    motivering: 'Synthetische motivering.',
+    afwijzing: { gronden: ['eigen mogelijkheden'], steuntOpAfwijkendeGegevens: true },
+  };
+  const VRAAG = { afwijking: 'Synthetische afwijking.', uiterlijk: '2027-02-16' };
+
+  it('van het concept via de vraag en de reactie naar de toets', async () => {
+    const wie = await fatima();
+    const opgeslagen = await vraag('PUT', `${pad}/concept`, wie, AFWIJZING);
+    expect(opgeslagen.status).toBe(200);
+    expect(await opgeslagen.json()).toMatchObject({
+      concept: { versie: 1, uitkomst: 'afwijzing', afwijzing: { gronden: ['eigen mogelijkheden'] } },
+      eerstReageren: 'reactie nog niet gevraagd',
+    });
+    const versies = { versie: 1, verslagversie: 1 };
+    const teVroeg = await vraag('POST', `${pad}/aanbieden`, wie, versies);
+    expect(teVroeg.status).toBe(422);
+    expect(await teVroeg.json()).toMatchObject({ reden: 'reactie nog niet gevraagd' });
+
+    opslag.instemmingen.clear();
+    const gevraagd = await vraag('POST', `${pad}/reactieverzoek`, wie, VRAAG);
+    expect(gevraagd.status).toBe(200);
+    expect(await gevraagd.json()).toEqual({
+      aanvraag: 'A-1',
+      melding: 'M-1',
+      uiterlijk: '2027-02-16',
+      kanaal: 'post',
+    });
+    expect((await vraag('POST', `${pad}/reactieverzoek`, wie, VRAAG)).status).toBe(409);
+
+    const brief = await vraag('POST', `${pad}/reactieverzoek/brief`, wie);
+    expect(brief.status).toBe(200);
+    expect(brief.headers.get('cache-control')).toBe('no-store');
+    expect(Object.keys((await brief.json()) as object).sort()).toEqual([...REACTIEBRIEF_VELDEN].sort());
+
+    const reactie = { dag: '2027-02-09', weg: 'balie', inhoud: 'Synthetische reactie.' };
+    expect((await vraag('POST', `${pad}/reactie`, wie, reactie)).status).toBe(200);
+    expect((await vraag('POST', `${pad}/reactie`, wie, reactie)).status).toBe(409);
+    expect((await vraag('POST', `${pad}/aanbieden`, wie, versies)).status).toBe(200);
+  });
+
+  it('uitstel: het nieuwe einde; een dag die niet kan 422', async () => {
+    const uitstel = { ingestemdOp: '2027-02-09', weg: 'e-mail', eersteDag: '2027-02-10', laatsteDag: '2027-02-16' };
+    const gelukt = await vraag('POST', `${pad}/uitstel`, await fatima(), uitstel);
+    expect(gelukt.status).toBe(200);
+    expect(await gelukt.json()).toEqual({ aanvraag: 'A-1', melding: 'M-1', uitersteDatum: '2027-03-01' });
+    const anders = await vraag('POST', `${pad}/uitstel`, await fatima(), { ...uitstel, weg: 'telefoon' });
+    expect(anders.status).toBe(422);
+    expect(await anders.json()).toMatchObject({ reden: 'onbekende manier van instemmen' });
+  });
+
+  it('een onbekend veld of een verkeerd type: 400; een lege invoer: 422 met een reden', async () => {
+    const wie = await fatima();
+    for (const [route, body] of [
+      ['concept', { ...AFWIJZING, afwijzing: { gronden: 'eigen mogelijkheden' } }],
+      ['concept', { ...AFWIJZING, afwijzing: { opvang: true } }],
+      ['reactieverzoek', { ...VRAAG, extra: 1 }],
+      ['reactie', { dag: 1 }],
+      ['uitstel', { eersteDag: null }],
+    ] as const) {
+      expect((await vraag(route === 'concept' ? 'PUT' : 'POST', `${pad}/${route}`, wie, body)).status).toBe(400);
+    }
+    expect(handelingen()).toEqual([]);
+    await vraag('PUT', `${pad}/concept`, wie, AFWIJZING);
+    for (const route of ['reactieverzoek', 'uitstel']) {
+      expect((await vraag('POST', `${pad}/${route}`, wie, {})).status).toBe(422);
+    }
+  });
+
+  it.each(['reactieverzoek', 'reactieverzoek/brief', 'reactie', 'uitstel'])(
+    '%s: zonder token 401; een ander dan de consulent van de melding en een andere gemeente 404, met een auditregel',
+    async (route) => {
+      expect((await vraag('POST', `${pad}/${route}`, undefined, {})).status).toBe(401);
+      for (const wie of [
+        await tara(),
+        await token('u-daan', ['consulent']),
+        await token('u-fatima', ['consulent'], 'heuvelstad'),
+      ]) {
+        expect((await vraag('POST', `${pad}/${route}`, wie, {})).status).toBe(404);
+      }
+      expect(handelingen()).toHaveLength(3);
+      expect(handelingen().every((r) => r.includes(' geweigerd melding M-1'))).toBe(true);
     },
   );
 });

@@ -1,4 +1,4 @@
-# V-Z3: Een andere gemeente is verantwoordelijk, en wanneer die grond niet kan
+# GC-307: Een andere gemeente is verantwoordelijk, en wanneer die grond niet kan
 
 - Regel: R-088
 - Bron: B-001 art. 1.2.1 en 2.3.5 lid 1 [F]; [P] ADR-0055.
@@ -12,5 +12,4 @@
   3. De gemeente wijzigt de aanbieder van hulp bij het huishouden terwijl de afwijzing van `A-1` bij de toets ligt. De aanbieding blijft staan.
 - Toelichting:
   - Is het duidelijk dat de andere gemeente erover gaat en vindt de cliënt dat ook, dan kan doorsturen (V-Z7).
-  - Concept, opgesteld door Claude Code voor de eigenaar. Alle personen en nummers zijn verzonnen.
-- Opgesteld door / datum: voorstel van Claude Code / 2026-12-31 (nog niet beoordeeld)
+- Opgesteld door / datum: Claude Code / 2026-12-31

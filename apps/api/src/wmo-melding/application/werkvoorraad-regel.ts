@@ -73,6 +73,7 @@ export function regelVoor(
       melding.aanvraagdatum === undefined || melding.aanvraagdatum === null
         ? null
         : kalenderdatum(melding.aanvraagdatum),
+    uitstel: melding.uitstel,
   };
   const vast = { id: melding.id, zaaknummer: melding.zaaknummer, meldingsdatum, status: melding.status };
   try {

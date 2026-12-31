@@ -11,6 +11,7 @@ import {
   isOpLaatsteVerslag,
   redenVervallen,
   standVan,
+  type Conceptinvoer,
   toetsConceptinvoer,
   vasteBlokken,
   zagLaatsteVerslag,
@@ -26,17 +27,25 @@ const VOLLEDIG = {
   omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
 };
 
-const inhoudVan = (invoer: Parameters<typeof toetsConceptinvoer>[0]) => {
-  const toets = toetsConceptinvoer(invoer);
-  if (!toets.geldig) throw new Error(toets.fout);
-  return toets.inhoud;
+const FEITEN = { meldingsdatum: kalenderdatum('2027-01-11'), vandaag: kalenderdatum('2027-02-09'), opvang: false };
+const toets = (invoer: Conceptinvoer) => toetsConceptinvoer(invoer, FEITEN);
+
+const inhoudVan = (invoer: Conceptinvoer) => {
+  const uitkomst = toets(invoer);
+  if (!uitkomst.geldig) throw new Error(uitkomst.fout);
+  return uitkomst.inhoud;
 };
 
 describe('R-028 de vorm van het concept', () => {
   it('een volledig concept: geldig, niets ontbreekt', () => {
     const inhoud = inhoudVan(VOLLEDIG);
 
-    expect(inhoud).toEqual({ ...VOLLEDIG, redenNietViaBerichtenverkeer: null });
+    expect(inhoud).toEqual({
+      ...VOLLEDIG,
+      uitkomst: 'toekenning',
+      afwijzing: null,
+      redenNietViaBerichtenverkeer: null,
+    });
     expect(ontbrekendeDelen(inhoud)).toEqual([]);
   });
 
@@ -44,6 +53,8 @@ describe('R-028 de vorm van het concept', () => {
     const inhoud = inhoudVan({});
 
     expect(inhoud).toEqual({
+      uitkomst: 'toekenning',
+      afwijzing: null,
       motivering: null,
       ingangsdatum: null,
       einddatum: null,
@@ -86,11 +97,11 @@ describe('R-028 de vorm van het concept', () => {
     ],
     [{ motivering: 'x'.repeat(MOTIVERING_MAX + 1) }, 'motivering te lang'],
   ])('%j: %s', (invoer, fout) => {
-    expect(toetsConceptinvoer(invoer)).toEqual({ geldig: false, fout });
+    expect(toets(invoer)).toEqual({ geldig: false, fout });
   });
 
   it('GC-218: een ingangsdatum met het jaartal 0027 of 2014 kan niet; de eerste dag van de Wmo 2015 wel', () => {
-    const datums = (ingangsdatum: string) => toetsConceptinvoer({ ...VOLLEDIG, ingangsdatum });
+    const datums = (ingangsdatum: string) => toets({ ...VOLLEDIG, ingangsdatum });
 
     expect(datums('0027-01-04')).toEqual({ geldig: false, fout: 'ingangsdatum voor 2015' });
     expect(datums('2014-12-31')).toEqual({ geldig: false, fout: 'ingangsdatum voor 2015' });
@@ -132,7 +143,34 @@ describe('R-028 de vorm van het concept', () => {
   });
 
   it('de einddatum op de ingangsdatum mag', () => {
-    expect(toetsConceptinvoer({ ingangsdatum: '2027-03-01', einddatum: '2027-03-01' }).geldig).toBe(true);
+    expect(toets({ ingangsdatum: '2027-03-01', einddatum: '2027-03-01' }).geldig).toBe(true);
+  });
+
+  it('R-088: een afwijzing heeft geen delen van een toekenning, en andersom', () => {
+    const afwijzing = { gronden: ['eigen mogelijkheden'], steuntOpAfwijkendeGegevens: false };
+    expect(toets({ uitkomst: 'afwijzen' })).toEqual({ geldig: false, fout: 'onbekende uitkomst' });
+    expect(toets({ ...VOLLEDIG, afwijzing })).toEqual({
+      geldig: false,
+      fout: 'toekenning met gegevens van een afwijzing',
+    });
+    for (const deel of [
+      { ingangsdatum: '2027-03-01' },
+      { einddatum: '2027-08-31' },
+      { omvang: { volume: 3 } },
+      { omvang: { eenheid: 'uur' } },
+      { omvang: { frequentie: 'per week' } },
+      { nietViaBerichtenverkeer: true },
+    ]) {
+      expect(toets({ uitkomst: 'afwijzing', afwijzing, ...deel })).toEqual({
+        geldig: false,
+        fout: 'afwijzing met gegevens van een toekenning',
+      });
+    }
+    // Lege velden mogen mee: het formulier stuurt ze als null.
+    const inhoud = inhoudVan({ uitkomst: 'afwijzing', afwijzing, motivering: ' M ', ingangsdatum: null, omvang: {} });
+    expect(inhoud).toMatchObject({ uitkomst: 'afwijzing', motivering: 'M', ingangsdatum: null });
+    expect(ontbrekendeDelen(inhoud)).toEqual([]);
+    expect(zelfdeInhoud(inhoud, inhoudVan({ motivering: 'M' }))).toBe(false);
   });
 
   it('zelfde inhoud: na opschonen gelijk', () => {
@@ -286,7 +324,8 @@ describe('R-028 de vaste blokken', () => {
     functie: 'teammanager Wmo',
     mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
     verslag: { versie: 1, verstrektOp: '2027-02-01T09:00:00.000Z' },
-  };
+    besluit: { uitkomst: 'toekenning', afwijzing: null },
+  } as const;
 
   it('de aanvraag, het voorschrift, de rechtsmiddelen, namens wie en het verslag', () => {
     expect(vasteBlokken(gegevens)).toEqual({
@@ -300,6 +339,22 @@ describe('R-028 de vaste blokken', () => {
       namens: 'namens het college van burgemeester en wethouders van Vlietdorp, teammanager Wmo',
       mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
       verslag: { versie: 1, verstrektOp: '2027-02-01T09:00:00.000Z' },
+    });
+  });
+
+  it('R-088: zonder concept stelt het systeem geen uitkomst voor; bij een afwijzing telt het artikel van de grond', () => {
+    expect(vasteBlokken({ ...gegevens, besluit: null })).toMatchObject({
+      uitkomst: null,
+      wettelijkVoorschrift: 'Wmo 2015, art. 2.3.5',
+    });
+    const besluit = inhoudVan({
+      uitkomst: 'afwijzing',
+      afwijzing: { gronden: ['andere wet', 'eigen mogelijkheden'] },
+    });
+    expect(vasteBlokken({ ...gegevens, besluit })).toMatchObject({
+      sjabloonversie: 'afwijzing 2026-12',
+      uitkomst: 'afwijzing',
+      wettelijkVoorschrift: 'Wmo 2015, art. 2.3.5 lid 3 en art. 2.3.5 lid 6',
     });
   });
 

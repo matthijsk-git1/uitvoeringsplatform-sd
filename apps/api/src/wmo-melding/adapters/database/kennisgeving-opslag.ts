@@ -32,6 +32,7 @@ function voorDeMail(rij: {
   versie: number | null;
   beslissing_tot: string | null;
   bezwaar_tot: string | null;
+  reactie_tot: string | null;
 }): BerichtVoorDeMail {
   if (rij.soort === 'ontvangstbevestiging' && rij.onderzoek_tot !== null && rij.plan_tot !== null) {
     return {
@@ -49,6 +50,9 @@ function voorDeMail(rij: {
     return { soort: 'beschikking', bezwaarTot: kalenderdatum(rij.bezwaar_tot) };
   }
   if (rij.soort === 'aanvraag ingetrokken') return { soort: 'aanvraag ingetrokken' };
+  if (rij.soort === 'reactie gevraagd' && rij.reactie_tot !== null) {
+    return { soort: 'reactie gevraagd', reactieTot: kalenderdatum(rij.reactie_tot) };
+  }
   throw new Error('Onbekende soort of ontbrekende datums of versie van een bericht in de database');
 }
 
@@ -96,6 +100,7 @@ export class KennisgevingOpslag implements Kennisgevingsbron {
         'b.versie',
         'b.beslissing_tot',
         'b.bezwaar_tot',
+        'b.reactie_tot',
       ])
       .where('b.toegankelijk_op', '<=', new Date(nu))
       .where(({ exists, not, selectFrom }) =>

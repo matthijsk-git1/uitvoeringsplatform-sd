@@ -3,6 +3,7 @@ import {
   bepaalTermijnstatusBeslistermijn,
   type TermijnstatusBeslistermijn,
 } from '../../wmo-aanvraag/domain/termijnstatus-beslistermijn.js';
+import type { Uitstelperiode } from '../../wmo-aanvraag/domain/uitstel.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { grensOp, type Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import { bepaalOnderzoekstermijn } from './onderzoekstermijn.js';
@@ -13,7 +14,7 @@ import { bepaalTermijnstatus, type Termijnstatus } from './termijnstatus.js';
 // (R-001) en art. 2.3.5 lid 2 (R-026) [F]. De lijsten tonen per melding één uiterste datum: die van de termijn die
 // nu loopt, met haar naam. Zonder aanvraag loopt de onderzoekstermijn (R-002, ook `onderzoek uitgevoerd`); zodra er
 // een aanvraag is, loopt alleen de beslistermijn. De regel staat bij de melding, omdat de werkvoorraad van de melding
-// is (ADR-0037, optie 1A).
+// is (ADR-0037, optie 1A). Uitstel waarmee de cliënt instemde, telt vanaf de dag van instemmen (R-089 van wmo-aanvraag; ADR-0015).
 
 export type NaamLopendeTermijn = 'onderzoekstermijn' | 'beslistermijn';
 
@@ -34,6 +35,8 @@ export interface TermijnenVanMelding {
   readonly onderzoekUitgevoerdOp: Kalenderdatum | null;
   /** De aanvraagdatum (R-025), of null als er geen aanvraag is. */
   readonly aanvraagdatum: Kalenderdatum | null;
+  /** Uitstel van de beslistermijn; weggelaten: geen. */
+  readonly uitstel?: readonly Uitstelperiode[] | undefined;
 }
 
 /**
@@ -54,7 +57,8 @@ export function bepaalLopendeTermijn(
   grenzen: readonly Signaalgrensrij[],
 ): LopendeTermijn {
   if (looptBeslistermijn(melding, peildatum)) {
-    const termijn = bepaalBeslistermijn(melding.aanvraagdatum);
+    const uitstel = (melding.uitstel ?? []).filter((u) => u.ingestemdOp <= peildatum);
+    const termijn = bepaalBeslistermijn(melding.aanvraagdatum, uitstel);
     const { status, resterendeDagen } = bepaalTermijnstatusBeslistermijn(
       termijn.einddatum,
       peildatum,

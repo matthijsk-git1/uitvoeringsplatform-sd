@@ -1,6 +1,19 @@
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Voorziening } from './aanvraag.js';
 import {
+  type Afwijzing,
+  type Afwijzingsfeiten,
+  type Afwijzingsfout,
+  type Afwijzingsinvoer,
+  type DeelVanEenAfwijzing,
+  ontbrekendBijAfwijzing,
+  toetsAfwijzing,
+  type Uitkomst,
+  UITKOMSTEN,
+  voorschriftBijAfwijzing,
+  zelfdeAfwijzing,
+} from './afwijzing.js';
+import {
   EENHEDEN,
   type Eenheid,
   FREQUENTIES,
@@ -15,6 +28,8 @@ import {
 // De eenheid en de frequentie van de omvang komen uit de lijsten van de standaard (B-056), omdat de toewijzing voor de
 // aanbieder ze overneemt (R-031). "Niet via het berichtenverkeer" zet de consulent bij het voorbereiden, met een
 // verplichte reden (R-031; B-002 OP003).
+// Het besluit is een toekenning of een afwijzing (R-088; ADR-0055, optie 1A). Een afwijzing heeft geen ingangsdatum, einddatum of omvang; wat er
+// wel bij hoort, staat in `afwijzing.ts`.
 // De stand wordt afgeleid uit wat er is gebeurd (ADR-0037, optie 2A), niet apart bijgehouden.
 
 /**
@@ -25,6 +40,7 @@ const EERSTE_DAG_WMO_2015 = kalenderdatum('2015-01-01');
 
 /** De versie van het sjabloon; ze gaat mee in de beschikking (R-030). */
 export const SJABLOONVERSIE = '2026-12';
+export const SJABLOONVERSIE_AFWIJZING = 'afwijzing 2026-12';
 
 export const TOETSINSTELLINGEN = ['altijd', 'nooit'] as const;
 export type Toetsinstelling = (typeof TOETSINSTELLINGEN)[number];
@@ -59,6 +75,9 @@ export interface Omvang {
 
 /** Wat de consulent invult (R-028). Een concept mag onvolledig zijn. */
 export interface Conceptinhoud {
+  readonly uitkomst: Uitkomst;
+  /** Niet null als de uitkomst `afwijzing` is; dan zijn de ingangsdatum, de einddatum, de omvang en de reden hieronder leeg (R-088). */
+  readonly afwijzing: Afwijzing | null;
   /** Vrije tekst met persoonsgegevens: nooit loggen. */
   readonly motivering: string | null;
   readonly ingangsdatum: Kalenderdatum | null;
@@ -72,6 +91,9 @@ export interface Conceptinhoud {
 }
 
 export interface Conceptinvoer {
+  /** Zonder uitkomst is het een toekenning, zoals vóór R-088. */
+  readonly uitkomst?: string | null | undefined;
+  readonly afwijzing?: Afwijzingsinvoer | null | undefined;
   readonly motivering?: string | null | undefined;
   readonly ingangsdatum?: string | null | undefined;
   readonly einddatum?: string | null | undefined;
@@ -89,6 +111,10 @@ export interface Conceptinvoer {
 }
 
 export type Conceptfout =
+  | 'onbekende uitkomst'
+  | 'toekenning met gegevens van een afwijzing'
+  | 'afwijzing met gegevens van een toekenning'
+  | Afwijzingsfout
   | 'motivering te lang'
   | 'ingangsdatum is geen datum'
   | 'einddatum is geen datum'
@@ -125,12 +151,51 @@ function datum(waarde: string | null | undefined): Kalenderdatum | null | 'ongel
   }
 }
 
-/** De vorm van een concept; leeg mag, fout niet. [A] De einddatum ligt niet vóór de ingangsdatum (R-028). */
-export function toetsConceptinvoer(
-  invoer: Conceptinvoer,
-): { readonly geldig: true; readonly inhoud: Conceptinhoud } | { readonly geldig: false; readonly fout: Conceptfout } {
+const isUitkomst = (waarde: string): waarde is Uitkomst => (UITKOMSTEN as readonly string[]).includes(waarde);
+
+type Concepttoets =
+  { readonly geldig: true; readonly inhoud: Conceptinhoud } | { readonly geldig: false; readonly fout: Conceptfout };
+
+/** Staat er iets in dat alleen bij een toekenning hoort? */
+const heeftDelenVanEenToekenning = (invoer: Conceptinvoer): boolean =>
+  tekst(invoer.ingangsdatum) !== null ||
+  tekst(invoer.einddatum) !== null ||
+  (invoer.omvang?.volume ?? null) !== null ||
+  tekst(invoer.omvang?.eenheid) !== null ||
+  tekst(invoer.omvang?.frequentie) !== null ||
+  invoer.nietViaBerichtenverkeer === true;
+
+/** De vorm van een concept; leeg mag, fout niet. */
+export function toetsConceptinvoer(invoer: Conceptinvoer, feiten: Afwijzingsfeiten): Concepttoets {
+  const uitkomst = tekst(invoer.uitkomst) ?? 'toekenning';
+  if (!isUitkomst(uitkomst)) return { geldig: false, fout: 'onbekende uitkomst' };
   const motivering = tekst(invoer.motivering);
   if (motivering !== null && motivering.length > MOTIVERING_MAX) return { geldig: false, fout: 'motivering te lang' };
+  if (uitkomst === 'toekenning') {
+    if (invoer.afwijzing != null) return { geldig: false, fout: 'toekenning met gegevens van een afwijzing' };
+    return toetsToekenning(invoer, motivering);
+  }
+  if (heeftDelenVanEenToekenning(invoer)) {
+    return { geldig: false, fout: 'afwijzing met gegevens van een toekenning' };
+  }
+  const toets = toetsAfwijzing(invoer.afwijzing ?? {}, feiten);
+  if (!toets.geldig) return toets;
+  return {
+    geldig: true,
+    inhoud: {
+      uitkomst,
+      afwijzing: toets.afwijzing,
+      motivering,
+      ingangsdatum: null,
+      einddatum: null,
+      omvang: { volume: null, eenheid: null, frequentie: null },
+      redenNietViaBerichtenverkeer: null,
+    },
+  };
+}
+
+/** [A] De einddatum ligt niet vóór de ingangsdatum (R-028). */
+function toetsToekenning(invoer: Conceptinvoer, motivering: string | null): Concepttoets {
   const ingangsdatum = datum(invoer.ingangsdatum);
   if (ingangsdatum === 'ongeldig') return { geldig: false, fout: 'ingangsdatum is geen datum' };
   if (ingangsdatum !== null && ingangsdatum < EERSTE_DAG_WMO_2015) {
@@ -163,6 +228,8 @@ export function toetsConceptinvoer(
   return {
     geldig: true,
     inhoud: {
+      uitkomst: 'toekenning',
+      afwijzing: null,
       motivering,
       ingangsdatum,
       einddatum,
@@ -173,10 +240,11 @@ export function toetsConceptinvoer(
 }
 
 export const VERPLICHTE_DELEN = ['motivering', 'ingangsdatum', 'einddatum', 'omvang'] as const;
-export type VerplichtDeel = (typeof VERPLICHTE_DELEN)[number];
+export type VerplichtDeel = (typeof VERPLICHTE_DELEN)[number] | DeelVanEenAfwijzing;
 
-/** Wat ontbreekt om aan te bieden of vast te stellen (R-028, R-030); leeg als alles er is. */
+/** Wat ontbreekt om aan te bieden of vast te stellen (R-028, R-030, R-088); leeg als alles er is. */
 export function ontbrekendeDelen(inhoud: Conceptinhoud): VerplichtDeel[] {
+  if (inhoud.afwijzing !== null) return ontbrekendBijAfwijzing(inhoud.motivering, inhoud.afwijzing);
   const { volume, eenheid, frequentie } = inhoud.omvang;
   return VERPLICHTE_DELEN.filter((deel) =>
     deel === 'omvang' ? volume === null || eenheid === null || frequentie === null : inhoud[deel] === null,
@@ -185,6 +253,8 @@ export function ontbrekendeDelen(inhoud: Conceptinhoud): VerplichtDeel[] {
 
 export function zelfdeInhoud(a: Conceptinhoud, b: Conceptinhoud): boolean {
   return (
+    a.uitkomst === b.uitkomst &&
+    zelfdeAfwijzing(a.afwijzing, b.afwijzing) &&
     a.motivering === b.motivering &&
     a.ingangsdatum === b.ingangsdatum &&
     a.einddatum === b.einddatum &&
@@ -304,7 +374,8 @@ export interface VasteBlokken {
   readonly sjabloonversie: string;
   readonly aanvraagdatum: Kalenderdatum;
   readonly voorziening: Voorziening;
-  readonly uitkomst: 'toekenning in natura';
+  /** Null zolang er geen concept is: het systeem stelt geen uitkomst voor (R-088). */
+  readonly uitkomst: 'toekenning in natura' | 'afwijzing' | null;
   readonly wettelijkVoorschrift: string;
   readonly rechtsmiddelen: string;
   /** Null als de functie niet is ingesteld; dan weigert vaststellen (R-030, GC-146). */
@@ -322,15 +393,18 @@ export function vasteBlokken(gegevens: {
   readonly functie: string | null;
   readonly mandaatbesluit: string | null;
   readonly verslag: { readonly versie: number; readonly verstrektOp: string } | null;
+  /** Van het laatste concept, of null zolang er geen is. */
+  readonly besluit: Pick<Conceptinhoud, 'uitkomst' | 'afwijzing'> | null;
 }): VasteBlokken {
+  const { besluit } = gegevens;
   const college = `het college van burgemeester en wethouders van ${gegevens.gemeente}`;
   return {
-    sjabloonversie: SJABLOONVERSIE,
+    sjabloonversie: besluit?.uitkomst === 'afwijzing' ? SJABLOONVERSIE_AFWIJZING : SJABLOONVERSIE,
     aanvraagdatum: gegevens.aanvraagdatum,
     voorziening: { id: gegevens.voorziening.id, naam: gegevens.voorziening.naam },
-    // Stap 8 kent alleen toe, in natura (besluit 7 en 10).
-    uitkomst: 'toekenning in natura',
-    wettelijkVoorschrift: 'Wmo 2015, art. 2.3.5',
+    // Toekennen kan alleen in natura (besluit 7 en 10).
+    uitkomst: besluit === null ? null : besluit.uitkomst === 'afwijzing' ? 'afwijzing' : 'toekenning in natura',
+    wettelijkVoorschrift: besluit?.afwijzing ? voorschriftBijAfwijzing(besluit.afwijzing) : 'Wmo 2015, art. 2.3.5',
     rechtsmiddelen: `U kunt binnen zes weken na de dag waarop dit besluit is bekendgemaakt bezwaar maken bij ${college} (Awb, art. 6:7 en 3:45).`,
     namens: gegevens.functie === null ? null : `namens ${college}, ${gegevens.functie}`,
     mandaatbesluit: gegevens.mandaatbesluit,

@@ -26,7 +26,7 @@ export interface EigenAanvraag {
     /** JJJJ-MM-DD */
     readonly aanvraagdatum: string;
     readonly voorziening: { readonly naam: string };
-    /** De einddatum is null als ze niet te bepalen is (ADR-0015, aanvulling 2026-12-22). */
+    /** Met uitstel waarmee de cliënt instemde, en dan ook waarom de datum later is (R-089). De einddatum is null als ze niet te bepalen is (ADR-0015, aanvulling 2026-12-22). */
     readonly beslistermijn: { readonly einddatum: string | null; readonly uitleg: string };
     /**
      * De beschikking, of null zolang ze niet is bekendgemaakt. Per post is `bekendgemaaktOp` de dag van verzending; ze
@@ -95,10 +95,11 @@ export class EigenAanvraagInzien {
         const vaststelling = aanvraag && (await opslag.vaststelling(aanvraag.id));
         const intrekking = aanvraag && (await opslag.intrekking(aanvraag.id));
         const instemmingPortaal = await opslag.heeftInstemming(cliënt);
+        const uitstel = aanvraag === undefined ? [] : await opslag.uitstel(aanvraag.id);
         const termijn =
           aanvraag &&
           binnenDeTabel(
-            () => bepaalBeslistermijn(aanvraag.aanvraagdatum),
+            () => bepaalBeslistermijn(aanvraag.aanvraagdatum, uitstel),
             () => ({ einddatum: null, uitleg: ONBEKENDE_TERMIJN }),
           );
         return {

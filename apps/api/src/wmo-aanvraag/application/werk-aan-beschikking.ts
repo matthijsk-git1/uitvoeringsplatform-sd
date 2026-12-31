@@ -2,7 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
-import { magBehandelen, type Medewerker } from '../../wmo-melding/application/poorten.js';
+import { magBehandelen, type Medewerker, type MeldingGegevens } from '../../wmo-melding/application/poorten.js';
 import type { Beschikkingopslag, Beschikkingtransacties } from './beschikkingopslag.js';
 import { BeschikkingGeweigerd, type Dossier, leesDossier } from './dossier.js';
 
@@ -31,7 +31,11 @@ export async function werkAanBeschikking<T>(
   medewerker: Medewerker,
   melding: string,
   handeling: string,
-  werk: (opslag: Beschikkingopslag, dossier: Dossier) => Promise<{ readonly klaar: T } | { readonly weigering: Error }>,
+  werk: (
+    opslag: Beschikkingopslag,
+    dossier: Dossier,
+    gegevens: MeldingGegevens,
+  ) => Promise<{ readonly klaar: T } | { readonly weigering: Error }>,
 ): Promise<T> {
   const regel = regelVanConsulent(medewerker);
   const { gemeente } = medewerker;
@@ -47,7 +51,7 @@ export async function werkAanBeschikking<T>(
           if (dossier === undefined) {
             return { weigering: new BeschikkingGeweigerd('gemeente niet ingesteld'), aanvraag: aanvraag.id };
           }
-          const resultaat = await werk(opslag, dossier);
+          const resultaat = await werk(opslag, dossier, gegevens);
           if ('weigering' in resultaat) return { ...resultaat, aanvraag: aanvraag.id };
           await opslag.schrijfAudit(regel(handeling, 'beschikking', aanvraag.id));
           return resultaat;

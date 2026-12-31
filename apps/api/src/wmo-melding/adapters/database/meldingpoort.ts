@@ -65,8 +65,9 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
           soort: b.soort,
           inhoud: JSON.stringify(b.inhoud),
           toegankelijk_op: b.toegankelijkOp,
-          // Uit de momentopname, voor de kennisgeving vanaf 2027-01-01 (migraties 0030 en 0031).
+          // Uit de momentopname, voor de kennisgeving vanaf 2027-01-01 (migraties 0030, 0031 en 0130).
           ...(b.soort === 'beschikking' ? { bezwaar_tot: b.bezwaarTot } : {}),
+          ...(b.soort === 'reactie gevraagd' ? { reactie_tot: b.reactieTot } : {}),
           ...(b.soort === 'ontvangstbevestiging aanvraag' ? { beslissing_tot: b.beslissingTot } : {}),
         })
         .execute();

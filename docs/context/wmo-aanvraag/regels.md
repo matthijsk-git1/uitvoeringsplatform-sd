@@ -130,7 +130,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     beschikking binnen de termijn was, is dan ook onbekend; aanvragen geeft de fout door (aanvulling 2026-12-22).
   - Atw art. 2 (minstens twee werkdagen in de termijn) is niet gebouwd [A]: bij veertien dagen is dat nooit
     beslissend. Een test loopt elke aanvraagdatum in de jaren van de tabel na.
-  - Geen opschorting: de wettelijke einddatum blijft staan, zoals bij R-001 (besluit 3; B3).
+  - De termijn staat alleen stil als de wet dat zegt. Stemde de cliënt schriftelijk in met uitstel (B-007 art. 4:15 lid 2 onder a [F]), dan komen die dagen
+    bij de veertien, vóór de toets op weekend en feestdag (R-089; GC-309). Verder blijft de wettelijke einddatum staan (besluit 3; B3).
   - Geen dwangsom en geen aparte vlag. Het systeem leidt af of de beschikking binnen de termijn is bekendgemaakt: de
     dag van bekendmaken (R-030) ligt op of vóór het einde van de beslistermijn. Afgeleid, niet opgeslagen, zoals
     "onderzoek uitgevoerd" (R-013; ADR-0029).
@@ -141,11 +142,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Verschoven: "De gemeente beslist uiterlijk op [datum]: twee weken na de aanvraag van [datum] valt op een
     [zaterdag/zondag/feestdag], daarom schuift het einde naar de eerstvolgende werkdag (Wmo 2015, art. 2.3.5 lid 2;
     Algemene termijnenwet, art. 1)."
+  - Met uitstel noemt de uitleg ook hoeveel dagen erbij komen en waarom (Algemene wet bestuursrecht, art. 4:15).
 - Open vragen:
-  - Opschorten met schriftelijke instemming van de aanvrager (B-007 art. 4:15 lid 2 onder a) en na een vraag om aanvulling: besloten op 2026-12-31
-    (R-089 en R-090, ADR-0055), nog niet gebouwd.
+  - Opschorten na een vraag om aanvulling: besloten op 2026-12-31 (R-090, ADR-0055), nog niet gebouwd.
   - [Q] De mededeling dat de termijn niet gehaald wordt (B-007 art. 4:14 lid 1): niet in deze stap.
-- Golden cases: GC-137 tot en met GC-140; GC-132 en GC-154
+- Golden cases: GC-137 tot en met GC-140; GC-132 en GC-154; GC-309
 - Code: `apps/api/src/wmo-aanvraag/domain/beslistermijn.ts`; de uiterste datum staat in de ontvangstbevestiging van de
   aanvraag (stap B4); nog niet in de werkvoorraad (stap B5)
 
@@ -199,12 +200,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Regel:
   - De consulent aan wie de melding is toegewezen, bereidt het besluit voor, met het doel `besluit voorbereiden`
     (R-005). Alleen als er een aanvraag is (R-025).
-  - **Alleen toekennen.** Stap 8 kent één uitkomst: de aangevraagde voorziening wordt toegekend, in natura.
-    Afwijzen, ook gedeeltelijk, en een pgb zijn eigen stappen (besluit 7 en 10; K7).
+  - **Toekennen of afwijzen.** De consulent kiest: de aangevraagde voorziening wordt toegekend, in natura, of de aanvraag wordt afgewezen (R-088). Het
+    scherm kiest niets vooraf. Wat hieronder over de ingangsdatum, de einddatum, de omvang, de aanbieder en het product staat, geldt alleen bij een
+    toekenning. Iets anders of minder toekennen dan gevraagd, en een pgb, zijn eigen stappen (besluit 7 en 10; K7).
   - De conceptbeschikking komt uit één vast sjabloon. Het systeem vult de vaste blokken; de consulent vult de rest.
   - **Vaste blokken** (door het systeem, niet te wijzigen):
     - de aanvraagdatum en de gevraagde voorziening (uit de aanvraag);
-    - het wettelijk voorschrift: Wmo 2015, art. 2.3.5;
+    - het wettelijk voorschrift: Wmo 2015, art. 2.3.5; bij een afwijzing het artikel van elke grond (R-088);
     - de rechtsmiddelenclausule: de belanghebbende kan binnen zes weken na de dag van bekendmaking bezwaar maken
       bij het college van burgemeester en wethouders van de gemeente;
     - namens wie: "namens het college van burgemeester en wethouders van [gemeente], [functie]", met de verwijzing
@@ -278,7 +280,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     (PL3) zegt dat het scherm toont "wat is aangevraagd naast wat de consulent toekent". Maar iets anders toekennen
     dan gevraagd is een gedeeltelijke afwijzing van de aanvraag (B-007 art. 1:3 lid 2), en afwijzen hoort niet bij
     stap 8 (besluit 7). [P] Daarom hierboven: in stap 8 kent het besluit de aangevraagde voorziening toe; past die
-    niet, dan wacht de zaak op de stap "afwijzen". Die is besloten op 2026-12-31 (R-088, ADR-0055) en nog niet gebouwd.
+    niet, dan wijst de consulent de aanvraag af (R-088, ADR-0055).
   - [Q] Een aanvraag na een te laat onderzoek heeft geen verstrekt verslag om naar te verwijzen. [P] Het blok
     vervalt dan en de motivering draagt het besluit alleen; of dat aan art. 2.3.5 lid 3 voldoet, is een vraag voor de
     juridische toets.
@@ -732,9 +734,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 
 ## Een zaak anders laten eindigen (R-088 tot en met R-092)
 
-Besloten door Matthijs op 2026-12-31 (ADR-0055). **Nog niet gebouwd**: stap 2 bouwt R-088 en R-089, stap 4 R-090, stap 5 R-091 en R-092. Tot dan
-gelden R-026, R-028 en R-030 zoals ze er staan; hun tekst verandert in de pull request van de bouwstap. De wettelijke delen zijn gelezen op 2026-12-31
-(Wmo `2026-07-01_0`, Awb `2026-12-17_0`). De concept-cases staan in `wacht-op-plan/`.
+Besloten door Matthijs op 2026-12-31 (ADR-0055). R-088 en R-089 zijn gebouwd (stap 2). **Nog niet gebouwd**: R-090 (stap 4), en R-091 en R-092 (stap 5). Tot
+dan gelden R-026, R-028 en R-030 zoals ze er staan; hun tekst verandert in de pull request van de bouwstap. De wettelijke delen zijn gelezen op 2026-12-31
+(Wmo `2026-07-01_0`, Awb `2026-12-17_0`). De concept-cases van wat nog niet is gebouwd, staan in `wacht-op-plan/`.
 
 ## R-088 Een aanvraag afwijzen
 
@@ -755,12 +757,14 @@ gelden R-026, R-028 en R-030 zoals ze er staan; hun tekst verandert in de pull r
     | --- | --- | --- |
     | `eigen mogelijkheden` | 2.3.5 lid 3; bij opvang en beschermd wonen lid 4 | geen |
     | `andere wet` | 2.3.5 lid 6 | Alleen de Wet langdurige zorg. Het scherm noemt de uitzondering van lid 7 |
-    | `andere gemeente` | 2.3.5 lid 1 onder a | Niet bij opvang en beschermd wonen, te zien aan de productcategorie |
+    | `andere gemeente` | 2.3.5 lid 1 onder a | Niet bij opvang en beschermd wonen, te zien aan de productcategorie. [A] Heeft de gemeente nog geen product bij de voorziening, dan telt ze niet als opvang |
     | `werkt niet mee` | 2.3.8 lid 3 | Wat de gemeente vroeg, en op welke dag of dagen |
 
   - "Eigen mogelijkheden" omvat eigen kracht, iets dat algemeen gebruikelijk is, gebruikelijke hulp, mantelzorg, het netwerk en een algemene
     voorziening. Welke het is, staat in de motivering.
-  - De dagen bij `werkt niet mee` liggen niet vóór de melding en niet in de toekomst.
+  - De dagen bij `werkt niet mee` liggen niet vóór de melding en niet in de toekomst. Het zijn er hoogstens twintig [P], tegen een vergissing.
+  - Of het om opvang gaat, legt het systeem vast bij het opslaan. Wijzigt de gemeente de productcategorie zodat dat verandert, dan moet de consulent opnieuw
+    opslaan: aanbieden geeft `409`, `aanbod veranderd`.
   - Een afwijzing heeft geen ingangsdatum, einddatum, omvang, aanbieder of product. Er ontstaat geen toewijzing (R-031), en het systeem maakt geen
     proef van het bericht aan de aanbieder.
   - **Aanbieden** kan als er minstens één grond is, de motivering er is, wat bij de grond hoort er is, en de vraag van R-089 is beantwoord. Anders `422`
@@ -776,7 +780,10 @@ gelden R-026, R-028 en R-030 zoals ze er staan; hun tekst verandert in de pull r
 - Open vragen:
   - [Q] Archivaris: vijf jaar (B-052, 8.2) of vijftien (B-001 art. 5.3.4)?
   - Iets anders of minder toekennen dan gevraagd is de eerste stap na deze reeks. Tot dan wijst de consulent af.
-- Concept-cases: V-Z1, V-Z2 en V-Z3.
+- Golden cases: GC-305, GC-306 en GC-307
+- Code: de gronden, hun artikel en wat ontbreekt in `apps/api/src/wmo-aanvraag/domain/afwijzing.ts`; het concept in `domain/conceptbeschikking.ts`, de tekst
+  in `domain/beschikking.ts`; migratie 0129. In de werkplek `apps/werkplek/src/Afwijzingvelden.tsx` op Besluit voorbereiden, in het portaal
+  `apps/portaal/src/Besluittekst.tsx`
 
 ## R-089 Eerst laten reageren, en uitstel met instemming
 
@@ -795,17 +802,22 @@ gelden R-026, R-028 en R-030 zoals ze er staan; hun tekst verandert in de pull r
   - Aanbieden kan pas als de reactie is vastgelegd, of vanaf de dag na de laatste dag. Eerder is het `422`, `reactie afwachten`.
   - De wettelijke uitzonderingen (art. 4:7 lid 2 en 4:11) biedt het systeem niet aan [P].
   - **De beslistermijn loopt tijdens de reactie door.** Het scherm zegt dat, met de uiterste datum, en waarschuwt als de laatste dag om te reageren daarna
-    ligt.
+    ligt, of op die dag zelf valt: dan is er geen tijd meer om te beslissen.
+  - De consulent kan opnieuw vragen als er geen vraag openstaat. De laatste vraag telt.
   - **Uitstel met instemming.** De consulent legt vast op welke dag de cliënt schriftelijk instemde, de manier (`brief` of `e-mail` [A]) en de eerste en
     laatste dag van het uitstel. Zoveel dagen, beide meegeteld, komen bij de beslistermijn. Pas daarna telt of het einde op een gewone dag valt
     (R-026).
+    - Het uitstel duurt hoogstens een jaar [P], tegen een typefout in het jaartal.
     - De eerste dag ligt niet vóór de dag van instemmen en niet na het einde van de termijn; anders `422`. Een termijn die al voorbij is, herleeft niet [P].
     - Het geldt voor elke aanvraag, ook als het een toekenning wordt.
     - Een dag die ook stilstaat door een vraag om aanvulling (R-090), telt één keer.
     - De werkvoorraad, de lijst Besluiten en "mijn zaak" in het portaal tonen de nieuwe uiterste datum. De cliënt ziet waarom die later is.
   - Audit: `reactie vragen`, `reactie vastleggen` en `uitstel vastleggen`, elk ook geweigerd, zonder de inhoud.
 - Open vragen: [Q] Jurist: is een e-mail schriftelijk genoeg voor uitstel?
-- Concept-cases: V-Z4 en V-Z5.
+- Golden cases: GC-308 en GC-309
+- Code: `apps/api/src/wmo-aanvraag/domain/reactieverzoek.ts` en `domain/uitstel.ts`; de dagen tellen mee in `domain/beslistermijn.ts`; de use cases in
+  `application/reactie-en-uitstel.ts`; migratie 0130; de mail in `apps/api/src/wmo-melding/domain/kennisgeving.ts`. In de werkplek
+  `apps/werkplek/src/Reactiekaart.tsx` en `Uitstelformulier.tsx` op Besluit voorbereiden; in het portaal het bericht `reactie gevraagd`
 
 ## R-090 Aanvulling vragen en niet behandelen
 

@@ -167,6 +167,9 @@ export interface Schema {
   jeugdtaakafsluiting: JeugdtaakafsluitingTabel;
   jeugdsluiting: JeugdsluitingTabel;
   jeugdintrekking: JeugdintrekkingTabel;
+  jeugdreactieverzoek: ReactieverzoekTabel;
+  jeugdreactie: ReactieOpVerzoekTabel;
+  jeugdbeslisuitstel: BeslisuitstelTabel;
   jeugdaanbiedertoewijzing: JeugdaanbiedertoewijzingTabel;
   jeugduitgaandbericht: Omit<UitgaandBerichtTabel, 'id' | 'soort'> & { id: string };
   jeugdverzendpoging: VerzendpogingTabel;
@@ -1492,6 +1495,8 @@ export interface GemeenteInstellingTabel {
   wmo_team: ColumnType<string, string | undefined, string>;
   /** Of de gemeente telt welke schermen en formulieren gebruikt worden (R-087; migratie 0128); standaard niet. */
   gebruik_tellen: ColumnType<boolean, boolean | undefined, boolean>;
+  /** Het artikel uit de verordening over eigen mogelijkheden bij jeugdhulp (R-093; migratie 0131); null: die grond kan niet. */
+  jeugd_verordening_artikel: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** Hoe vaak iets in een week gebeurde (R-087; ADR-0054; migratie 0128): zonder medewerker, team, zaak of tijdstip. */
@@ -2224,6 +2229,13 @@ export interface JeugdbesluitconceptTabel {
   reden_niet_via_berichtenverkeer: string | null;
   /** Het contactgegeven van de ouder als het geen adres is: tien cijfers. Nooit loggen. */
   telefoon_ouder: string | null;
+  /** 'toekenning' of 'afwijzing' (R-093; migratie 0131). Bij een afwijzing zijn de kolommen van een toekenning leeg, en andersom. */
+  uitkomst: ColumnType<string, string | undefined, never>;
+  afwijzingsgronden: ColumnType<string[] | null, string[] | null | undefined, never>;
+  /** Vrije tekst over een kind; nooit loggen. */
+  gevraagd: ColumnType<string | null, string | null | undefined, never>;
+  gevraagd_op: ColumnType<string[] | null, string[] | null | undefined, never>;
+  steunt_op_afwijkende_gegevens: ColumnType<boolean | null, boolean | null | undefined, never>;
   actor: string;
   tijdstip: ColumnType<Date, string, never>;
 }
@@ -2240,6 +2252,8 @@ export interface JeugdaanbiedingTabel {
   /** Het product van de aanbieder in het concept (migratie 0118, R-043); allebei null van vóór die migratie. */
   categorie: string | null;
   code: string | null;
+  /** Waarop een afwijzing om eigen mogelijkheden toen steunde (R-093; migratie 0131); anders null. */
+  artikel_verordening: ColumnType<string | null, string | null | undefined, never>;
   actor: string;
   tijdstip: ColumnType<Date, string, never>;
 }
@@ -2288,7 +2302,7 @@ export interface JeugdberichtTabel {
   id: string;
   aanvraag: string;
   persoon: string;
-  /** ontvangstbevestiging | besluit | aanvraag ingetrokken */
+  /** ontvangstbevestiging | besluit | aanvraag ingetrokken | reactie gevraagd */
   soort: string;
   /** De momentopname, als JSON; nooit loggen. */
   inhoud: ColumnType<unknown, string, never>;

@@ -1,4 +1,5 @@
 import { type Kysely, sql } from 'kysely';
+import { type Uitkomst, UITKOMSTEN } from '../../../afwijzen/domain/gronden.js';
 import { type Aanbod, geldendOp, vroegsteLaatsteDag } from '../../../berichtenverkeer/domain/aanbod.js';
 import { controlesVandaag } from '../../../controle/adapters/database/controle-lezen.js';
 import type { Schema } from '../../../database/schema.js';
@@ -15,6 +16,7 @@ import {
   type Toetsuitkomst,
 } from '../../domain/conceptbeschikking.js';
 import { laatsteDagVanAanbieders, leesProductperioden } from './producten-lezen.js';
+import { aanvullingBij } from './aanvulling-lezen.js';
 import { uitstelBij } from './uitstel-lezen.js';
 
 // De aangeboden besluiten (R-029), voor de lijst Besluiten en voor "wacht op" in de werkvoorraden (R-004 van wmo-melding). Zonder inhoud.
@@ -50,6 +52,12 @@ export function alsUitkomst(waarde: string): Toetsuitkomst {
   return waarde;
 }
 
+export function alsBesluit(waarde: string): Uitkomst {
+  const uitkomst = UITKOMSTEN.find((u) => u === waarde);
+  if (uitkomst === undefined) throw new Error('Onbekende uitkomst van een besluit in de database');
+  return uitkomst;
+}
+
 export const datumOfNull = (waarde: string | null) => (waarde === null ? null : kalenderdatum(waarde));
 
 export async function gemeenteinstelling(db: Kysely<Schema>): Promise<Instelling | undefined> {
@@ -83,7 +91,7 @@ export async function aangebodenAanvragen(
       join.onRef('t.aanvraag', '=', 'ab.aanvraag').onRef('t.volgnummer', '=', 'ab.volgnummer'),
     )
     .select(['a.id', 'a.melding', 'a.aanvraagdatum', 'v.naam', 't.uitkomst', 'ab.verslagversie'])
-    .select(['a.voorziening', 'cb.ingangsdatum', 'cb.uitkomst as besluit'])
+    .select(['a.voorziening', 'cb.ingangsdatum', 'cb.uitkomst as besluit', 'ab.aangeboden_op'])
     .select(['ab.toets', 'ab.functie', 'ab.mandaatbesluit', 'ab.aanbieder', 'ab.categorie', 'ab.code'])
     .$if(meldingen !== undefined, (qb) => qb.where(sql<boolean>`a.melding = any(${[...(meldingen ?? [])]})`))
     .where('ab.volgnummer', '=', (eb) =>
@@ -103,10 +111,9 @@ export async function aangebodenAanvragen(
     .orderBy('a.id')
     .execute();
   if (rijen.length === 0) return [];
-  const uitstel = await uitstelBij(
-    db,
-    rijen.map((r) => r.melding),
-  );
+  const bijMeldingen = rijen.map((r) => r.melding);
+  const uitstel = await uitstelBij(db, bijMeldingen);
+  const aanvulling = await aanvullingBij(db, bijMeldingen);
   const perioden = await leesProductperioden(db);
   const stoptOp = await laatsteDagVanAanbieders(db);
   const vandaag = vandaagInNederland();
@@ -131,10 +138,13 @@ export async function aangebodenAanvragen(
     aanbod: aanbodUit(r),
     ingangsdatum: datumOfNull(r.ingangsdatum),
     uitstel: uitstel.get(r.melding) ?? [],
-    // Aan een afwijzing verandert een ander product niets (R-088).
-    ...(r.besluit === 'afwijzing'
-      ? { huidigAanbod: null, laatsteDag: null }
-      : nuVoor(r.voorziening, datumOfNull(r.ingangsdatum))),
+    aanvulling: aanvulling.get(r.melding),
+    besluit: alsBesluit(r.besluit),
+    aangebodenOp: new Date(r.aangeboden_op).toISOString(),
+    // Aan een afwijzing (R-088) of niet behandelen (R-090) verandert een ander product niets.
+    ...(r.besluit === 'toekenning'
+      ? nuVoor(r.voorziening, datumOfNull(r.ingangsdatum))
+      : { huidigAanbod: null, laatsteDag: null }),
   }));
 }
 
@@ -153,7 +163,7 @@ export async function besluitenBijEenAnder(
   );
   return new Map(
     aangeboden.flatMap((a) => {
-      const wie = besluitWachtOp(a, instelling, versies.get(a.melding));
+      const wie = besluitWachtOp(a, instelling, versies.get(a.melding), vandaagInNederland());
       return wie === null ? [] : [[a.melding, wie] as const];
     }),
   );

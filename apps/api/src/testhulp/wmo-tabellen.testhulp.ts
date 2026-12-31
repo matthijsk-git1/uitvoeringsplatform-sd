@@ -36,6 +36,8 @@ export const WMO_TABELLEN = {
     'reactieverzoek',
     'reactie_op_verzoek',
     'beslisuitstel',
+    'aanvulverzoek',
+    'aanvulontvangst',
     'conceptbeschikking',
     'aanbieding',
     'toets',

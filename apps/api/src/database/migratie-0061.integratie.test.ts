@@ -107,10 +107,10 @@ describe('migratie 0061: een aanvraag voor de Wmo intrekken', () => {
   it('up mag twee keer; down weigert zolang er iets is ingetrokken, en laat een bericht staan', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       // Een soort van migratie 0130, van andere tests in deze database (LES-0011).
-      await sql`delete from kennisgevingverzending where bericht in (select id from bericht where soort = 'reactie gevraagd')`.execute(
+      await sql`delete from kennisgevingverzending where bericht in (select id from bericht where soort in ('reactie gevraagd', 'aanvulling gevraagd'))`.execute(
         trx,
       );
-      await sql`delete from bericht where soort = 'reactie gevraagd'`.execute(trx);
+      await sql`delete from bericht where soort in ('reactie gevraagd', 'aanvulling gevraagd')`.execute(trx);
       await m0061.up(trx);
       await trekIn(trx);
       expect(await foutVan(trx, () => m0061.down(trx))).toContain('er is een aanvraag ingetrokken');

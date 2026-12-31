@@ -56,6 +56,8 @@ async function verwijderRijenVanZaak(trx: Trx, zaak: string): Promise<{ personen
     sql`delete from reactie_op_verzoek where aanvraag in ${vanAanvraag}`,
     sql`delete from reactieverzoek where aanvraag in ${vanAanvraag}`,
     sql`delete from beslisuitstel where aanvraag in ${vanAanvraag}`,
+    sql`delete from aanvulontvangst where aanvraag in ${vanAanvraag}`,
+    sql`delete from aanvulverzoek where aanvraag in ${vanAanvraag}`,
     sql`delete from beschikking_verzending where aanvraag in ${vanAanvraag}`,
     sql`delete from beschikking where aanvraag in ${vanAanvraag}`,
     sql`delete from aanbieding where aanvraag in ${vanAanvraag}`,

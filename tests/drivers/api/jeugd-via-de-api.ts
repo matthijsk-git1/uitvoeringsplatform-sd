@@ -5,6 +5,7 @@ import {
   type JeugdbesluitVoorDeOuder,
   type JeugdintrekkingVoorDeOuder,
   type JeugddossierVoorDeConsulent,
+  type JeugdaanvulvraagVoorDeOuder,
   type JeugdreactievraagVoorDeOuder,
   type JeugdzaakVoorDeConsulent,
   type JeugdhulpAfronding,
@@ -175,6 +176,19 @@ export class WerkMetJeugdViaDeApi extends WerkMetJeugd {
   async legUitstelVast(aanvraag: string, eersteDag: string, laatsteDag: string): Promise<string> {
     const invoer = { ingestemdOp: eersteDag, weg: 'e-mail', eersteDag, laatsteDag };
     return (await this.#doe<{ uitersteDatum: string }>('POST', aanvraag, '/besluit/uitstel', invoer)).uitersteDatum;
+  }
+
+  async vraagAanvulling(aanvraag: string, { stukken, uiterlijk }: JeugdaanvulvraagVoorDeOuder): Promise<void> {
+    await this.#doe('POST', aanvraag, '/besluit/aanvulverzoek', { stukken, uiterlijk });
+  }
+
+  async legAanvullingVast(aanvraag: string, dag: string): Promise<void> {
+    await this.#doe('POST', aanvraag, '/besluit/aanvulling', { stuk: 1, dag, weg: 'e-mail' });
+  }
+
+  async bereidNietBehandelenVoor(aanvraag: string): Promise<void> {
+    const concept = { versie: 0, uitkomst: 'niet behandelen', motivering: TEKSTEN.motivering };
+    await this.#doe('PUT', aanvraag, '/besluit', concept);
   }
 
   async besluitTerVaststelling(aanvraag: string): Promise<string> {
@@ -372,6 +386,11 @@ export class VraagJeugdhulpInHetPortaalViaDeApi extends VraagJeugdhulpInHetPorta
   async reactievraagBij(aanvraag: string): Promise<JeugdreactievraagVoorDeOuder | null> {
     const bericht = await this.#berichtMet<JeugdreactievraagVoorDeOuder>(aanvraag, 'reactie gevraagd');
     return bericht === null ? null : { afwijking: bericht.inhoud.afwijking, uiterlijk: bericht.inhoud.uiterlijk };
+  }
+
+  async aanvulvraagBij(aanvraag: string): Promise<JeugdaanvulvraagVoorDeOuder | null> {
+    const bericht = await this.#berichtMet<JeugdaanvulvraagVoorDeOuder>(aanvraag, 'aanvulling gevraagd');
+    return bericht === null ? null : { stukken: bericht.inhoud.stukken, uiterlijk: bericht.inhoud.uiterlijk };
   }
 
   async beslissingUiterlijk(aanvraag: string): Promise<string | null> {

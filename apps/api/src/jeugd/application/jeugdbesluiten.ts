@@ -1,8 +1,10 @@
+import type { NietBehandelen } from '../../afwijzen/domain/aanvulling.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import type { Aanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
-import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { formatteerLang, type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { type AanvullingInJeugdbesluit, aanvullingOmTeTonen } from '../domain/aanvulvraag.js';
 import { houdtHetBesluitTegen } from '../domain/andere-ouder.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Bevoegdheid, Gezagsuitkomst } from '../domain/bevoegdheid.js';
@@ -81,11 +83,13 @@ export interface JeugdbesluitTerVaststelling extends JeugdbesluitInDeLijst {
   readonly beoordelingsversie: number;
   /** Zonder het telefoonnummer van de ouder: dat heeft hij niet nodig. */
   readonly concept: Omit<Besluitinhoud, 'aanbieder' | 'telefoonOuder'> & {
-    /** Null bij een afwijzing (R-093). */
+    /** Alleen bij een toekenning niet null. */
     readonly aanbieder: string | null;
   };
   /** Wat de consulent aan de ouder vroeg, en wat die zei (R-094). */
   readonly reactieverzoeken: readonly ReactieverzoekInBesluit[];
+  /** De laatste vraag om aanvulling met wat er binnenkwam (R-094), of null. */
+  readonly aanvulling: AanvullingInJeugdbesluit | null;
   readonly vast: VasteTekst;
   readonly beoordeling: Beoordeling;
   readonly kind: Pick<JeugdzaakVoorDeConsulent['kind'], 'naam' | 'leeftijd'>;
@@ -108,6 +112,7 @@ export const JEUGDBESLUIT_TER_VASTSTELLING_VELDEN = [
   'beoordelingsversie',
   'concept',
   'reactieverzoeken',
+  'aanvulling',
   'vast',
   'beoordeling',
   'kind',
@@ -134,6 +139,7 @@ interface Aangeboden {
   readonly voorbereiders: readonly string[];
   /** De aanbieder met het product waarmee is aangeboden; null van vóór migratie 0118. */
   readonly aanbod: Aanbod | null;
+  readonly nietBehandelen: NietBehandelen | null;
 }
 
 /** De aanvraag als ze nu ter vaststelling ligt, of waarom niet. */
@@ -141,10 +147,11 @@ async function aangeboden(
   opslag: Jeugdwerkopslag,
   besluitvormer: Jeugdmedewerker,
   id: string,
+  vandaag: Kalenderdatum,
 ): Promise<Aangeboden | { readonly weigering: Error }> {
   const aanvraag = heeftDoel(besluitvormer, ROL, DOEL) ? await opslag.aanvraag(id) : undefined;
   if (aanvraag === undefined) return { weigering: new JeugdaanvraagNietGevonden() };
-  const besluit = await leesBesluit(opslag, id);
+  const besluit = await leesBesluit(opslag, aanvraag, vandaag);
   const { stukken, stand, beoordeling, inrichtingVeranderd, aanbodVeranderd, productBeeindigd } = besluit;
   // Wat nooit is aangeboden, bestaat voor hem niet; wat intussen weer bij de consulent ligt, is veranderd.
   if (stukken.aanbiedingen.length === 0) return { weigering: new JeugdaanvraagNietGevonden() };
@@ -152,6 +159,8 @@ async function aangeboden(
   if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
   if (stand === 'teruggestuurd') return { weigering: new JeugdstandPastNiet(stand) };
   if (stand !== 'wacht op vaststellen' || stukken.laatste === undefined || beoordeling === undefined) {
+    if (besluit.nietBehandelenVoorbij) return { weigering: new JeugdstandPastNiet('niet behandelen kan niet meer') };
+    if (besluit.aanvullingOntvangen) return { weigering: new JeugdstandPastNiet('aanvulling ontvangen') };
     if (productBeeindigd) return { weigering: new JeugdstandPastNiet('product beëindigd') };
     if (aanbodVeranderd) return { weigering: new JeugdstandPastNiet('aanbod veranderd') };
     return { weigering: new JeugdstandPastNiet(inrichtingVeranderd ? 'inrichting veranderd' : 'concept veranderd') };
@@ -162,6 +171,22 @@ async function aangeboden(
     beoordeling,
     voorbereiders: stukken.voorbereiders,
     aanbod: stukken.aanbiedingen.at(-1)?.aanbod ?? null,
+    nietBehandelen: besluit.nietBehandelen,
+  };
+}
+
+/** Een besluit om niet te behandelen kan maar tot vier weken na de laatste dag om aan te vullen (R-094): dan telt die dag, als ze eerder is. */
+function uiterlijk(beslissing: Beslissing, nietBehandelen: NietBehandelen | null): Beslissing {
+  if (nietBehandelen === null) return beslissing;
+  const { einddatum } = beslissing;
+  const { bekendTotEnMet } = nietBehandelen;
+  if (einddatum !== null && einddatum <= bekendTotEnMet) return beslissing;
+  return {
+    einddatum: bekendTotEnMet,
+    uitleg:
+      `De gemeente kan tot en met ${formatteerLang(bekendTotEnMet)} besluiten om de aanvraag niet te behandelen: vier weken na de laatste dag ` +
+      'om aan te vullen (Awb, art. 4:5 lid 4).',
+    staatStil: false,
   };
 }
 
@@ -174,8 +199,9 @@ async function aangebodenEnGezien(
   besluitvormer: Jeugdmedewerker,
   id: string,
   gezien: GezieneVersies,
+  vandaag: Kalenderdatum,
 ): Promise<Aangeboden | { readonly weigering: Error }> {
-  const ligt = await aangeboden(opslag, besluitvormer, id);
+  const ligt = await aangeboden(opslag, besluitvormer, id, vandaag);
   if ('weigering' in ligt) return ligt;
   if (ligt.concept.versie !== gezien.versie) return { weigering: new JeugdstandPastNiet('concept veranderd') };
   // De beoordeling kan veranderen en opnieuw worden aangeboden bij hetzelfde concept.
@@ -193,16 +219,15 @@ async function redenTegen(
   bevoegdheid: Pick<Bevoegdheid<Gezagsuitkomst>, 'uitkomst' | 'andereOuderNodig'>,
 ): Promise<RedenNietVaststellen | null> {
   const blokkade = await opslag.laatsteBlokkade({ ouder: aanvraag.aanvrager, jeugdige: aanvraag.jeugdige });
-  const { afwijzing } = concept.inhoud;
-  // Bij een afwijzing komt er geen hulp waar de andere ouder bezwaar tegen kan hebben (R-093).
-  const andereOuderNodig = afwijzing === null && bevoegdheid.andereOuderNodig;
+  // Bij een afwijzing (R-093) en bij niet behandelen (R-094) komt er geen hulp waar de andere ouder bezwaar tegen kan hebben.
+  const andereOuderNodig = concept.inhoud.uitkomst === 'toekenning' && bevoegdheid.andereOuderNodig;
   const uitkomsten = [...(await opslag.uitkomstenAndereOuder(aanvraag.id))].sort((a, b) => a.nummer - b.nummer);
   return redenNietVaststellen({
     eigenZaak: voorbereiders.includes(besluitvormer.id),
     ondertekend: isIngesteld(await opslag.ondertekening()),
     bevoegdheid: blokkade?.blokkade ? 'niet bevoegd' : bevoegdheid.uitkomst,
     andereOuder: houdtHetBesluitTegen(andereOuderNodig, uitkomsten.at(-1)?.uitkomst),
-    woonplaats: woonplaatsHoudtTegen((await opslag.laatsteWoonplaats(aanvraag.id))?.uitkomst, afwijzing),
+    woonplaats: woonplaatsHoudtTegen((await opslag.laatsteWoonplaats(aanvraag.id))?.uitkomst, concept.inhoud),
   });
 }
 
@@ -225,9 +250,12 @@ export class Jeugdbesluiten {
     return this.transacties.binnen(besluitvormer.gemeente, async (opslag) => {
       const regels: JeugdbesluitInDeLijst[] = [];
       for (const aanvraag of await opslag.aanvragenMetAanbieding()) {
-        if ((await leesBesluit(opslag, aanvraag.id)).stand !== 'wacht op vaststellen') continue;
+        const { stand, stukken, nietBehandelen } = await leesBesluit(opslag, aanvraag, this.#vandaag());
+        if (stand !== 'wacht op vaststellen') continue;
         const zaak = await zaakdeelVan(opslag, aanvraag, this.#vandaag());
-        const { id, zaaknummer, voorziening, datumVanOntvangst, beslissing } = zaak;
+        const { id, zaaknummer, voorziening, datumVanOntvangst } = zaak;
+        const isNietBehandelen = stukken.laatste?.inhoud.uitkomst === 'niet behandelen';
+        const beslissing = isNietBehandelen ? uiterlijk(zaak.beslissing, nietBehandelen) : zaak.beslissing;
         regels.push({ id, zaaknummer, voorziening, datumVanOntvangst, beslissing });
       }
       regels.sort(opBeslisdatum);
@@ -238,7 +266,7 @@ export class Jeugdbesluiten {
 
   async inzien(besluitvormer: Jeugdmedewerker, id: string): Promise<JeugdbesluitTerVaststelling> {
     const gevonden = await this.transacties.binnen(besluitvormer.gemeente, async (opslag) => {
-      const ligt = await aangeboden(opslag, besluitvormer, id);
+      const ligt = await aangeboden(opslag, besluitvormer, id, this.#vandaag());
       const handeling = 'weigering' in ligt ? 'raadplegen geweigerd' : 'raadplegen';
       await opslag.schrijfAudit(this.#regel(besluitvormer, handeling, id));
       if ('weigering' in ligt) return ligt;
@@ -267,7 +295,8 @@ export class Jeugdbesluiten {
           redenNietViaBerichtenverkeer,
         },
         reactieverzoeken: omTeTonen(await gesteldeVragen(opslag, id), this.#vandaag()),
-        vast: await vasteTekstVan(opslag, besluitvormer.gemeente, afwijzing),
+        aanvulling: aanvullingOmTeTonen(aanvraag.aanvulling, this.#vandaag()),
+        vast: await vasteTekstVan(opslag, besluitvormer.gemeente, concept.inhoud),
         beoordeling: beoordeling.beoordeling,
         kind: { naam: zaak.kind.naam, leeftijd: zaak.kind.leeftijd },
         aanvrager: zaak.aanvrager,
@@ -293,7 +322,8 @@ export class Jeugdbesluiten {
     const tijdstip = this.nu();
     const regel = (handeling: string) => this.#regel(besluitvormer, handeling, id);
 
-    const ligtKlaar = (opslag: Jeugdwerkopslag) => aangebodenEnGezien(opslag, besluitvormer, id, gezien);
+    const dagtekening = dagInNederland(tijdstip);
+    const ligtKlaar = (opslag: Jeugdwerkopslag) => aangebodenEnGezien(opslag, besluitvormer, id, gezien, dagtekening);
     const geweigerd = async (opslag: Jeugdwerkopslag, weigering: Error) => {
       await opslag.schrijfAudit(regel(`${VASTSTELLEN} geweigerd`));
       return { weigering };
@@ -322,10 +352,9 @@ export class Jeugdbesluiten {
           const reden = await redenTegen(opslag, besluitvormer, ligt, aanvrager.bevoegdheid);
           if (reden !== null) return geweigerd(opslag, new JeugdinvoerGeweigerd(reden));
 
-          const dagtekening = dagInNederland(tijdstip);
           const zaak = await zaakdeelVan(opslag, aanvraag, dagtekening);
           const vastgesteld = stelBesluitOp(
-            await vasteTekstVan(opslag, gemeente, concept.inhoud.afwijzing),
+            await vasteTekstVan(opslag, gemeente, concept.inhoud),
             {
               datumVanOntvangst: aanvraag.datumVanOntvangst,
               voorziening: zaak.voorziening,
@@ -335,6 +364,7 @@ export class Jeugdbesluiten {
             },
             concept.inhoud,
             dagtekening,
+            ligt.nietBehandelen,
           );
           if (vastgesteld === undefined) throw new Error('Een aangeboden besluit is niet volledig');
           const nieuw = {
@@ -363,8 +393,8 @@ export class Jeugdbesluiten {
             toegankelijkOp: tijdstip,
           });
           await opslag.schrijfAudit(regel(VASTSTELLEN));
-          // Een afwijzing heeft geen aanbieder (R-093).
-          if (concept.inhoud.afwijzing === null) {
+          // Een afwijzing (R-093) en niet behandelen (R-094) hebben geen aanbieder.
+          if (concept.inhoud.uitkomst === 'toekenning') {
             await this.berichten.wijsToe(opslag, gemeente, aanvraag, concept.inhoud, aanbod, tijdstip);
           }
           return { klaar: { id, dagtekening, bezwaarTot: besluit.bezwaarTot } };
@@ -395,7 +425,7 @@ export class Jeugdbesluiten {
             return { weigering };
           };
           await opslag.vergrendelAanvraag(id);
-          const ligt = await aangebodenEnGezien(opslag, besluitvormer, id, gezien);
+          const ligt = await aangebodenEnGezien(opslag, besluitvormer, id, gezien, this.#vandaag());
           if ('weigering' in ligt) return geweigerd(ligt.weigering);
           if (ligt.voorbereiders.includes(besluitvormer.id)) return geweigerd(new JeugdinvoerGeweigerd('eigen zaak'));
           const toets = toetsTerugstuurreden(invoer);
@@ -426,9 +456,9 @@ export class Jeugdbesluiten {
   }
 }
 
-/** Null bij een afwijzing (R-093). */
+/** Alleen een toekenning heeft een aanbieder. */
 async function naamVanAanbieder(opslag: Jeugdwerkopslag, { aanvraag, concept }: Aangeboden): Promise<string | null> {
-  if (concept.inhoud.afwijzing !== null) return null;
+  if (concept.inhoud.uitkomst !== 'toekenning') return null;
   const aanbieders = await opslag.aanbiedersVoor(aanvraag.voorziening);
   const naam = aanbieders.find((a) => a.id === concept.inhoud.aanbieder)?.naam;
   if (naam === undefined) throw new Error('Het aangeboden besluit noemt een aanbieder zonder product');

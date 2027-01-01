@@ -2,10 +2,11 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beheerdatabase, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
 import * as m0132 from './migraties/0132-jeugd-reactie-en-uitstel.js';
+import * as m0134 from './migraties/0134-jeugd-aanvulling-en-niet-behandelen.js';
 import type { Schema } from './schema.js';
 
-// Migratie 0132 (R-094 in docs/context/jeugd/regels.md; ADR-0055): de vraag om een reactie, de reactie en uitstel met instemming bij Jeugd, en het
-// uitstel in `lopende_termijnen` (R-077). Als beheerrol in een transactie die altijd teruggaat (LES-0011).
+// Migratie 0132 (R-094 in docs/context/jeugd/regels.md; ADR-0055): de vraag om een reactie, de reactie en uitstel met instemming bij Jeugd en
+// het uitstel in `lopende_termijnen` (R-077; sinds 0134 anders, zie daar). Als beheerrol in een transactie die altijd teruggaat (LES-0011).
 let db: Kysely<Schema>;
 
 beforeAll(() => {
@@ -131,21 +132,13 @@ describe('migratie 0132: laten reageren en uitstel bij Jeugd', () => {
     });
   });
 
-  it('de lopende termijnen noemen het uitstel, en een dag in twee perioden telt één keer', async () => {
-    await inTransactie(async (trx, { aanvraag }) => {
-      await sql`update jeugdaanvraag set datum_van_ontvangst = '2027-02-08' where id = ${aanvraag}`.execute(trx);
-      await uitstel(trx, aanvraag, { eerste_dag: '2027-03-01', laatste_dag: '2027-03-07' });
-      await uitstel(trx, aanvraag, { volgnummer: 2, eerste_dag: '2027-03-07', laatste_dag: '2027-03-13' });
-      const { rows } = await sql`select begindag::text, aantal from lopende_termijnen('jeugd-beslissen')
-        where dagen_uitstel = 13`.execute(trx);
-      expect(rows).toEqual([{ begindag: '2027-02-08', aantal: 1 }]);
-    });
-  });
-
   it('up en down mogen twee keer; down weigert zolang er iets is vastgelegd', async () => {
     await inTransactie(async (trx, { aanvraag }) => {
-      await sql`truncate jeugdreactieverzoek, jeugdbeslisuitstel cascade`.execute(trx);
-      await sql`delete from jeugdbericht where soort = 'reactie gevraagd'`.execute(trx);
+      await sql`truncate jeugdreactieverzoek, jeugdbeslisuitstel, jeugdaanvulverzoek, jeugdbesluitconcept cascade`.execute(
+        trx,
+      );
+      await sql`delete from jeugdbericht where soort in ('reactie gevraagd', 'aanvulling gevraagd')`.execute(trx);
+      await m0134.down(trx);
       await m0132.up(trx);
       for (const leg of [vraag, uitstel]) {
         await sql`savepoint vol`.execute(trx);

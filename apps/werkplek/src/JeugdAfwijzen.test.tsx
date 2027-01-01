@@ -70,7 +70,7 @@ describe('kiezen of de gemeente toekent of afwijst (R-093)', () => {
     expect(screen.queryByLabelText('Aanbieder')).toBeNull();
     klik('Concept opslaan');
 
-    expect(within(vraag).getByText('Kies of de gemeente toekent of afwijst.')).toBeDefined();
+    expect(within(vraag).getByText('Kies wat de gemeente besluit.')).toBeDefined();
     await waitFor(() => expect(document.activeElement?.contains(vraag)).toBe(true));
     expect(document.activeElement).not.toBe(document.body);
     expect(verstuurd(OPSLAAN)).toHaveLength(0);

@@ -104,10 +104,11 @@ describe('migratie 0131: een aanvraag jeugdhulp afwijzen', () => {
 
   it('up en down mogen twee keer; down weigert zolang er een afwijzing is', async () => {
     await inTransactie(async (trx, aanvraag) => {
+      // Ook wat andere tests in deze database achterlieten, zoals een uitkomst van later.
+      await sql`truncate jeugdbesluitconcept cascade`.execute(trx);
       await m0131.up(trx);
       await concept(trx, aanvraag, AFWIJZING);
       expect(await foutVan(trx, () => m0131.down(trx))).toContain('er is een afwijzing');
-      // Ook wat andere tests in deze database achterlieten.
       await sql`truncate jeugdbesluitconcept cascade`.execute(trx);
       await m0131.down(trx);
       await m0131.down(trx);

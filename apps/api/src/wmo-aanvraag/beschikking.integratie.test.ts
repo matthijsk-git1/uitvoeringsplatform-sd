@@ -24,7 +24,9 @@ import { BeschikkingVoorbereiden } from './application/beschikking-voorbereiden.
 import { Besluiten } from './application/besluiten.js';
 import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from './application/dossier.js';
 import { OpnieuwVersturenKanNiet, ToewijzingOpnieuwVersturen } from './application/opnieuw-versturen.js';
+import { AanvraagAanvullen } from './application/aanvullen.js';
 import { ReactieEnUitstel } from './application/reactie-en-uitstel.js';
+import { leesAfgerondeZaken } from '../wmo-melding/adapters/database/afgeronde-zaken-lezen.js';
 import { ToewijzingBijBekendmaken } from './application/toewijzing-bij-bekendmaken.js';
 import { BeschikkingVaststellen } from './application/vaststellen.js';
 import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
@@ -620,8 +622,9 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
       const eigen = (await opslag.toegewezenAan(vlietdorp, FATIMA.id)).find((m) => m.id === melding);
       const team = (await opslag.bijTeams(vlietdorp, ['standaard'])).find((m) => m.id === melding);
       if (eigen === undefined || team === undefined) throw new Error('De melding staat niet in beide lijsten');
-      expect(wachtOpBij(team)).toBe(wachtOpBij(eigen));
-      return wachtOpBij(eigen);
+      const vandaag = kalenderdatum(NU.slice(0, 10));
+      expect(wachtOpBij(team, vandaag)).toBe(wachtOpBij(eigen, vandaag));
+      return wachtOpBij(eigen, vandaag);
     };
     const afgerond = async (consulent: string, vanaf: string) =>
       (await opslag.afgerondeVan(vlietdorp, consulent, kalenderdatum(vanaf))).filter((z) => z.id === melding);
@@ -2008,5 +2011,129 @@ describe('een aanvraag afwijzen (R-088, R-089; ADR-0055)', () => {
     expect(await fout(reactieEnUitstel().vraagReactie(IRIS, melding, VRAAG))).toBeInstanceOf(MeldingNietGevonden);
     expect(await auditOp(vd, melding)).toEqual([]);
     expect((await auditOp(hs, melding)).map((a) => a.handeling)).toEqual(['reactie vragen geweigerd']);
+  });
+});
+
+describe('om aanvulling vragen, en niet behandelen (R-090; ADR-0055)', () => {
+  const OFFERTE = 'Synthetische offerte';
+  const NIET_BEHANDELEN = { uitkomst: 'niet behandelen', motivering: 'Synthetische motivering.' };
+  // Het verzoek krijgt de dag van vandaag in de test; de klok loopt per handeling op.
+  const op = (dag: string) => `${dag}T09:00:00.000Z`;
+  const opslag = () => new AanvraagOpslag(databases);
+  const aanvullen = (dag: string) => new AanvraagAanvullen(opslag(), () => op(dag), randomUUID);
+  const voorbereidenOp = (dag: string) =>
+    new BeschikkingVoorbereiden(
+      opslag(),
+      () => op(dag),
+      new ToewijzingBijBekendmaken(randomUUID, brp, new IwmoBerichten(xsd)),
+    );
+  const besluitenOp = (dag: string) => new Besluiten(opslag(), () => op(dag));
+  const vaststellenOp = (dag: string) =>
+    new BeschikkingVaststellen(opslag(), () => op(dag), randomUUID, 'proefversie', brp, new IwmoBerichten(xsd));
+  const vraag = (melding: string, stukken = [OFFERTE]) =>
+    aanvullen('2027-02-10').vraag(FATIMA, melding, { stukken, uiterlijk: '2027-02-24' });
+
+  it('van de vraag tot het besluit, met de termijn in de lijsten (GC-316)', async () => {
+    const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'hulp-bij-het-huishouden', false);
+    await stemIn(vd, persoon);
+    expect(await vraag(melding, [OFFERTE, 'Synthetische foto'])).toMatchObject({ kanaal: 'portaal' });
+    expect(await fout(vraag(melding))).toMatchObject({ reden: 'aanvulling al gevraagd' });
+    await aanvullen('2027-02-19').legStukVast(FATIMA, melding, { stuk: 2, dag: '2027-02-18', weg: 'e-mail' });
+
+    const meldingen = new MeldingOpslag(databases);
+    const inDeLijsten = async () => {
+      const eigen = (await meldingen.toegewezenAan(vlietdorp, FATIMA.id)).find((m) => m.id === melding);
+      const team = (await meldingen.bijTeams(vlietdorp, ['standaard'])).find((m) => m.id === melding);
+      if (eigen === undefined || team === undefined) throw new Error('De melding staat niet in beide lijsten');
+      expect(team.aanvulling).toEqual(eigen.aanvulling);
+      return eigen;
+    };
+    const zaak = await inDeLijsten();
+    expect(regelVoor(zaak, kalenderdatum('2027-02-20'), [])).toMatchObject({
+      einddatum: null,
+      termijnstatus: 'staat stil',
+    });
+    expect(wachtOpBij(zaak, kalenderdatum('2027-02-20'))).toBe('inwoner');
+    expect(regelVoor(zaak, kalenderdatum('2027-02-25'), []).einddatum).toBe('2027-03-08');
+
+    await voorbereidenOp('2027-02-25').opslaan(FATIMA, melding, NIET_BEHANDELEN, null);
+    expect(await voorbereidenOp('2027-02-25').aanbieden(FATIMA, melding, V1)).toMatchObject({
+      stand: 'wacht op toets',
+      aanvulling: {
+        stand: 'termijn verstreken',
+        nietBehandelenTotEnMet: '2027-03-24',
+        stukken: [
+          { stuk: 1, omschrijving: OFFERTE, ontvangenOp: null, weg: null },
+          { stuk: 2, omschrijving: 'Synthetische foto', ontvangenOp: '2027-02-18', weg: 'e-mail' },
+        ],
+      },
+    });
+    const { besluiten: lijst } = await besluitenOp('2027-02-25').lijst(TARA);
+    expect(lijst.find((b) => b.aanvraag === aanvraag)?.uitersteDatum).toBe('2027-03-08');
+    await besluitenOp('2027-02-26').keurGoed(TARA, aanvraag, V1);
+    await vaststellenOp('2027-02-26').stelVast(TARA, aanvraag, V1);
+
+    const rij = await vd
+      .selectFrom('beschikking')
+      .select(['uitkomst', 'inhoud'])
+      .where('aanvraag', '=', aanvraag)
+      .executeTakeFirstOrThrow();
+    expect(rij).toMatchObject({
+      uitkomst: 'niet behandelen',
+      inhoud: { uitkomst: 'niet behandelen', ontbreekt: [OFFERTE], gevraagdOp: '2027-02-10' },
+    });
+    expect((await berichtenBij(vd, melding)).map((b) => b.soort).sort()).toEqual([
+      'aanvulling gevraagd',
+      'beschikking',
+    ]);
+    expect(await statusVan(vd, melding)).toBe('afgerond');
+    expect(await toewijzingenBij(vd, aanvraag)).toEqual([]);
+
+    // R-086 van wmo-melding: het wachten telt bij de inwoner, van de vraag tot de laatste dag.
+    const { besluiten: klaar } = await leesAfgerondeZaken(vd, ['standaard'], kalenderdatum('2027-02-26'));
+    expect(klaar.map((k) => k.stukken)).toContainEqual({ gevraagdOp: '2027-02-10', einde: '2027-02-24' });
+  });
+
+  it('een stuk dat na het aanbieden binnenkomt, en vier weken die voorbijgaan: het besluit ligt weer bij de consulent', async () => {
+    const taken = async (van: string) =>
+      (await new TakenBekijken(new MeldingOpslag(databases), new Audittrail(databases)).voor(FATIMA)).taken
+        .filter((t) => t.melding === van)
+        .map((t) => t.soort);
+    const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding', false);
+    await vraag(melding);
+    await voorbereidenOp('2027-02-25').opslaan(FATIMA, melding, NIET_BEHANDELEN, null);
+    await voorbereidenOp('2027-02-25').aanbieden(FATIMA, melding, V1);
+    expect(await taken(melding)).toEqual([]);
+    await aanvullen('2027-02-26').legStukVast(FATIMA, melding, { stuk: 1, dag: '2027-02-26', weg: 'balie' });
+    expect(await fout(besluitenOp('2027-02-26').keurGoed(TARA, aanvraag, V1))).toMatchObject({
+      reden: 'niet behandelen kan niet meer',
+    });
+    expect(await taken(melding)).toEqual(['besluit opnieuw aanbieden']);
+
+    // De lijst met taken rekent met de dag van vandaag: daarom een vraag die al lang geleden afliep.
+    const oud = await maakZaak(vd, FATIMA.id, 'begeleiding', false);
+    await vd
+      .insertInto('aanvulverzoek')
+      .values({
+        aanvraag: oud.aanvraag,
+        stukken: [OFFERTE],
+        gevraagd_op: '2026-11-02',
+        uiterlijk: '2026-11-09',
+        kanaal: 'post',
+        actor: FATIMA.id,
+        tijdstip: op('2026-11-02'),
+      })
+      .execute();
+    await voorbereidenOp('2026-12-07').opslaan(FATIMA, oud.melding, NIET_BEHANDELEN, null);
+    await voorbereidenOp('2026-12-07').aanbieden(FATIMA, oud.melding, V1);
+    expect(await taken(oud.melding)).toEqual(['besluit opnieuw aanbieden']);
+  });
+
+  it('een andere gemeente ziet de zaak niet: niet gevonden, met een auditregel in de eigen gemeente', async () => {
+    const { melding } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    const poging = aanvullen('2027-02-10').vraag(IRIS, melding, { stukken: [OFFERTE], uiterlijk: '2027-02-24' });
+    expect(await fout(poging)).toBeInstanceOf(MeldingNietGevonden);
+    expect(await auditOp(vd, melding)).toEqual([]);
+    expect((await auditOp(hs, melding)).map((a) => a.handeling)).toEqual(['aanvulling vragen geweigerd']);
   });
 });

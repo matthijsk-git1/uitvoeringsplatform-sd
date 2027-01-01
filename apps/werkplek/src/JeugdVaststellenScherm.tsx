@@ -8,7 +8,9 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Schermkop } from './Schermkop';
+import { AanvullingLezen } from './Aanvulkaart';
 import { Afwijzingsregels } from './Afwijzingvelden';
+import { JEUGD_AANVULLING } from './JeugdAanvulling';
 import { JEUGD_AFWIJZING, JEUGD_REACTIE } from './JeugdReactie';
 import { Reactieverzoeken } from './Reactiekaart';
 import { BEOORDELINGSDELEN } from './bff/jeugdbeoordeling';
@@ -27,7 +29,7 @@ import { omvangInWoorden, VasteDelen } from './Jeugdbesluitdelen';
 import { waaromNietVaststellen, weigering } from './jeugdeisen';
 import { Gezagsgegevens } from './JeugdGezag';
 import { Woonplaatsgegevens } from './JeugdWoonplaats';
-import { datum, datumOfOnbekend } from './opmaak';
+import { datum, uitersteBeslisdatum } from './opmaak';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './verslag.css';
 
@@ -193,6 +195,13 @@ function watErNuIs({ dagtekening, bezwaarTot }: JeugdbesluitVastgesteld): string
   return `Het besluit is vastgesteld en bekendgemaakt, met als dagtekening ${datum(dagtekening)}. De ouder leest het in het portaal. Bezwaar kan tot en met ${datum(bezwaarTot)}.`;
 }
 
+/** Wat de consulent voorstelt, in één zin. */
+const VOORSTEL: Record<JeugdbesluitTerVaststelling['concept']['uitkomst'], string> = {
+  toekenning: 'Toekennen, in natura.',
+  afwijzing: 'Afwijzen.',
+  'niet behandelen': 'De aanvraag niet behandelen.',
+};
+
 function TerVaststelling({
   besluit: b,
   onVaststellen,
@@ -254,7 +263,8 @@ function TerVaststelling({
   const { concept } = b;
   const perPost = b.kanaal === 'post';
   const { afwijzing } = concept;
-  const metBericht = afwijzing === null && concept.redenNietViaBerichtenverkeer === null;
+  const toekenning = concept.uitkomst === 'toekenning';
+  const metBericht = toekenning && concept.redenNietViaBerichtenverkeer === null;
   const dag = (waarde: string | null) => (waarde === null ? 'niet ingevuld' : datum(waarde));
   return (
     <>
@@ -275,7 +285,7 @@ function TerVaststelling({
                 <dt>Ontvangen op</dt>
                 <dd>{datum(b.datumVanOntvangst)}</dd>
                 <dt>Besluit uiterlijk</dt>
-                <dd>{datumOfOnbekend(b.beslissing.einddatum)}</dd>
+                <dd>{uitersteBeslisdatum(b.beslissing)}</dd>
               </dl>
               <p className="uitvoeringsplatform-uitleg">{b.beslissing.uitleg}</p>
             </Kaart>
@@ -285,12 +295,11 @@ function TerVaststelling({
       >
         <Kaart titel="Wat de consulent voorstelt">
           <Paragraph>
-            {afwijzing === null ? 'Toekennen, in natura.' : 'Afwijzen.'} Versie {b.versie} van het concept.
+            {VOORSTEL[concept.uitkomst]} Versie {b.versie} van het concept.
           </Paragraph>
           <dl className="uitvoeringsplatform-gegevens">
-            {afwijzing !== null ? (
-              <Afwijzingsregels taal={JEUGD_AFWIJZING} afwijzing={afwijzing} />
-            ) : (
+            {afwijzing !== null && <Afwijzingsregels taal={JEUGD_AFWIJZING} afwijzing={afwijzing} />}
+            {toekenning && (
               <>
                 {' '}
                 <dt>Aanbieder</dt>
@@ -305,7 +314,7 @@ function TerVaststelling({
             )}
             <dt>Motivering</dt>
             <dd className="uitvoeringsplatform-vrije-tekst">{concept.motivering ?? 'niet ingevuld'}</dd>
-            {afwijzing === null && (
+            {toekenning && (
               <>
                 {' '}
                 <dt>Toewijzing aan de aanbieder</dt>
@@ -320,6 +329,13 @@ function TerVaststelling({
             )}
           </dl>
         </Kaart>
+        {b.aanvulling !== null && (
+          <AanvullingLezen
+            taal={JEUGD_AANVULLING}
+            aanvulling={b.aanvulling}
+            nietBehandelen={concept.uitkomst === 'niet behandelen'}
+          />
+        )}
         {b.reactieverzoeken.length > 0 && (
           <Kaart titel="Reactie van de ouder">
             <Reactieverzoeken taal={JEUGD_REACTIE} verzoeken={b.reactieverzoeken} />

@@ -52,6 +52,9 @@ describe('de vaste waarden van de Wmo in de werkplek zijn die van de API', () =>
     expect(besluit.UITKOMSTEN).toEqual(lijst('gronden', 'UITKOMSTEN'));
     expect(besluit.AFWIJZINGSGRONDEN).toEqual(lijst('gronden', 'AFWIJZINGSGRONDEN'));
     expect(besluit.REACTIEWEGEN).toEqual(lijst('reactieverzoek', 'REACTIEWEGEN'));
+    expect(besluit.AANVULSTANDEN).toEqual(
+      waarden(/export type Aanvulstand =([^;]*);/.exec(api('afwijzen/domain/aanvulling'))?.[1]),
+    );
     expect(besluit.UITSTELWEGEN).toEqual(lijst('uitstel', 'UITSTELWEGEN'));
   });
 });

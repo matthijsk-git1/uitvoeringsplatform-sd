@@ -37,7 +37,7 @@ beslistermijn, het besluit met de conceptbeschikking, en het toewijzingsbericht 
    heeft een test met het nummer vooraan. De test die de datums in de concepten narekende, is weg: de tests met het
    GC-nummer doen dat nu. Matthijs keurde ze die dag goed; sindsdien staan ze in `golden-cases/`.
 8. 2026-12-31: R-088 tot en met R-092 (een zaak anders laten eindigen, ADR-0055), met tien nieuwe concept-cases `V-Z1` tot en met `V-Z10` in
-   `wacht-op-plan/`. R-088 en R-089 zijn gebouwd (GC-305 tot en met GC-309); R-090 tot en met R-092 nog niet.
+   `wacht-op-plan/`. R-088 tot en met R-090 zijn gebouwd (GC-305 tot en met GC-309 en GC-316); R-091 en R-092 nog niet.
 
 Wat alleen een interne bron, de privacy officer of het klantpanel kan beantwoorden, staat in beide
 twijfelbestanden apart onder "Interne bronnen en praktijk".

@@ -15,6 +15,8 @@ export const gemeentenSchema = z.array(z.object({ id: z.string(), naam: z.string
 const termijnSchema = z.object({ einddatum: z.string(), uitleg: z.string() });
 // Bij het lezen kan een termijn onbekend zijn (ADR-0015, aanvulling 2026-12-22); een bevestiging noemt altijd een datum.
 const leestermijnSchema = z.object({ einddatum: z.string().nullable(), uitleg: z.string() });
+/** `staatStil`: de gemeente wacht op een aanvulling van de aanvraag, en er is dan nog geen einddatum (R-090 van wmo-aanvraag, R-094 van jeugd). */
+const beslissingSchema = leestermijnSchema.extend({ staatStil: z.boolean() });
 export const eigenGegevensSchema = z.object({
   voornamen: z.string(),
   achternaam: z.string(),
@@ -62,7 +64,7 @@ export const eigenAanvraagSchema = z.object({
       id: z.string(),
       aanvraagdatum: z.string(),
       voorziening: z.object({ naam: z.string() }),
-      beslistermijn: leestermijnSchema,
+      beslistermijn: beslissingSchema,
       /** Null zolang het besluit niet is bekendgemaakt. Per post is `bekendgemaaktOp` de dag van verzending (R-030). */
       besluit: z
         .object({ dagtekening: z.string(), bekendgemaaktOp: z.string(), kanaal: z.enum(['portaal', 'post']) })
@@ -147,6 +149,13 @@ const afwijzingstekstSchema = besluitdelenSchema.extend({
   gronden: z.array(z.object({ artikel: z.string(), uitleg: z.string() })),
   gevraagd: z.string().nullable(),
 });
+/** De gemeente behandelt de aanvraag niet (R-090 van wmo-aanvraag, R-094 van jeugd): wat er ontbreekt, en dat een nieuwe aanvraag kan. */
+const nietBehandelentekstSchema = besluitdelenSchema.extend({
+  ontbreekt: z.array(z.string()),
+  gevraagdOp: z.string(),
+  uiterlijk: z.string(),
+  nieuweAanvraag: z.string(),
+});
 const metVoorziening = { voorziening: z.object({ naam: z.string() }) };
 /** De vraag om te reageren voordat de gemeente afwijst (R-089 van wmo-aanvraag, R-094 van jeugd; Awb 4:7), met de zinnen uit de API. */
 const reactievraagSchema = z.object({
@@ -155,6 +164,16 @@ const reactievraagSchema = z.object({
   afwijking: z.string(),
   uiterlijk: z.string(),
   hoe: z.string(),
+  gevolg: z.string(),
+});
+/** De vraag om wat er nog ontbreekt (R-090 van wmo-aanvraag, R-094 van jeugd; Awb 4:5 en 4:15), met de zinnen uit de API. */
+const aanvulvraagSchema = z.object({
+  aanvraagdatum: z.string(),
+  aanleiding: z.string(),
+  stukken: z.array(z.string()),
+  uiterlijk: z.string(),
+  hoe: z.string(),
+  termijn: z.string(),
   gevolg: z.string(),
 });
 // Een bericht hoort bij een melding, behalve het bericht na een herstel (KG9; ADR-0031, aanvulling 2026-11-14). Een
@@ -210,6 +229,13 @@ const wmoBerichtInDeLijstSchema = z.discriminatedUnion('soort', [
     soort: z.literal('reactie gevraagd'),
     toegankelijkOp: z.string(),
   }),
+  z.object({
+    domein: z.literal('wmo'),
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('aanvulling gevraagd'),
+    toegankelijkOp: z.string(),
+  }),
 ]);
 const wmoBerichtSchema = z.discriminatedUnion('soort', [
   z.object({
@@ -262,6 +288,7 @@ const wmoBerichtSchema = z.discriminatedUnion('soort', [
     inhoud: z.discriminatedUnion('uitkomst', [
       toekenningstekstSchema.extend({ uitkomst: z.literal('toekenning in natura'), ...metVoorziening }),
       afwijzingstekstSchema.extend({ uitkomst: z.literal('afwijzing'), ...metVoorziening }),
+      nietBehandelentekstSchema.extend({ uitkomst: z.literal('niet behandelen'), ...metVoorziening }),
     ]),
   }),
   // De bevestiging dat de aanvraag is ingetrokken (R-048), met de zinnen uit de API.
@@ -280,6 +307,14 @@ const wmoBerichtSchema = z.discriminatedUnion('soort', [
     soort: z.literal('reactie gevraagd'),
     toegankelijkOp: z.string(),
     inhoud: reactievraagSchema.extend(metVoorziening),
+  }),
+  z.object({
+    domein: z.literal('wmo'),
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('aanvulling gevraagd'),
+    toegankelijkOp: z.string(),
+    inhoud: aanvulvraagSchema.extend(metVoorziening),
   }),
 ]);
 const voorkeurSchema = z.object({ adres: z.string().nullable(), wilKennisgeving: z.boolean() });
@@ -373,7 +408,7 @@ const eigenJeugdaanvraagSchema = z.object({
   voornaam: z.string(),
   voorziening: z.string(),
   datumVanOntvangst: z.string(),
-  beslissing: leestermijnSchema,
+  beslissing: beslissingSchema,
   /**
    * Het besluit, als het is bekendgemaakt (R-043 van jeugd): de dag, en het bericht waar het in staat. Ging het per post, dan is er
    * geen bericht en staat er wanneer het is verstuurd.
@@ -419,7 +454,7 @@ const jeugdberichtBasis = {
 };
 const jeugdberichtInDeLijstSchema = z.object({
   ...jeugdberichtBasis,
-  soort: z.enum(['ontvangstbevestiging', 'besluit', 'aanvraag ingetrokken', 'reactie gevraagd']),
+  soort: z.enum(['ontvangstbevestiging', 'besluit', 'aanvraag ingetrokken', 'reactie gevraagd', 'aanvulling gevraagd']),
 });
 const overEenKind = { voorziening: z.string(), kind: z.string() };
 const jeugdberichtSchema = z.discriminatedUnion('soort', [
@@ -435,6 +470,7 @@ const jeugdberichtSchema = z.discriminatedUnion('soort', [
     // Een toekenning noemt haar uitkomst niet, ook niet in de besluiten van vóór R-093.
     inhoud: z.union([
       afwijzingstekstSchema.extend({ uitkomst: z.literal('afwijzing'), ...overEenKind }),
+      nietBehandelentekstSchema.extend({ uitkomst: z.literal('niet behandelen'), ...overEenKind }),
       toekenningstekstSchema.extend({ uitkomst: z.undefined().optional(), ...overEenKind, aanbieder: z.string() }),
     ]),
   }),
@@ -447,6 +483,11 @@ const jeugdberichtSchema = z.discriminatedUnion('soort', [
     ...jeugdberichtBasis,
     soort: z.literal('reactie gevraagd'),
     inhoud: reactievraagSchema.extend(overEenKind),
+  }),
+  z.object({
+    ...jeugdberichtBasis,
+    soort: z.literal('aanvulling gevraagd'),
+    inhoud: aanvulvraagSchema.extend(overEenKind),
   }),
 ]);
 // Bijzondere bijstand (R-060 tot en met R-062 van inkomen; ADR-0047, ADR-0050). Alle bedragen in centen. Past iemand niet in de route, dan
@@ -593,9 +634,13 @@ export type EigenDocument = z.infer<typeof eigenDocumentSchema>;
 export type BerichtInDeLijst = z.infer<typeof berichtInDeLijstSchema>;
 export type Bericht = z.infer<typeof berichtSchema>;
 export type Reactievraag = z.infer<typeof reactievraagSchema>;
+export type Aanvulvraag = z.infer<typeof aanvulvraagSchema>;
 export type WmoBericht = z.infer<typeof wmoBerichtSchema>;
 export type Jeugdbericht = z.infer<typeof jeugdberichtSchema>;
-export type Besluittekst = z.infer<typeof toekenningstekstSchema> | z.infer<typeof afwijzingstekstSchema>;
+export type Besluittekst =
+  | z.infer<typeof toekenningstekstSchema>
+  | z.infer<typeof afwijzingstekstSchema>
+  | z.infer<typeof nietBehandelentekstSchema>;
 export type Intrekkingsbevestiging = z.infer<typeof intrekkingsbevestigingSchema>;
 export type Kennisgevingvoorkeur = z.infer<typeof voorkeurSchema>;
 export type VoorkeurVanDeApi = z.infer<typeof voorkeurVanDeApiSchema>;

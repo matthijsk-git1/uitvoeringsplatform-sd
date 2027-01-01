@@ -59,7 +59,7 @@ const DOORLOOPTIJD = [{ kop: 'Van ontvangst tot bekendmaken', smal: 'vrij' }, { 
 type Team = Stappenoverzicht['teams'][number];
 
 /** De hele doorlooptijd van wat klaar is. De inwoner staat er alleen bij als er een stap is waarin een zaak op de inwoner wacht. */
-function Doorlooptijd({ team }: { team: Team }) {
+function Doorlooptijd({ team, jeugd }: { team: Team; jeugd: boolean }) {
   const { geheel, gemeente, inwoner } = team.terugblik;
   const metInwoner = team.stappen.some((s) => s.wachtOp === 'inwoner');
   const rijen: [string, Duur][] = [
@@ -67,7 +67,7 @@ function Doorlooptijd({ team }: { team: Team }) {
     ...(metInwoner && geheel !== null
       ? ([
           ['Daarvan bij de gemeente', gemeente],
-          ['Daarvan bij de inwoner', inwoner],
+          [jeugd ? 'Daarvan bij de ouder' : 'Daarvan bij de inwoner', inwoner],
         ] satisfies [string, Duur][])
       : []),
   ];
@@ -83,6 +83,7 @@ function Doorlooptijd({ team }: { team: Team }) {
 
 export function StappenScherm({ domein, peildatum }: { domein: Stapdomein; peildatum?: string | undefined }) {
   const { titel, geenTeam } = DOMEIN[domein];
+  const jeugd = domein === 'Jeugd';
   const [stand, zetStand] = useState<Stappenoverzicht | 'fout'>();
 
   useEffect(() => {
@@ -134,7 +135,7 @@ export function StappenScherm({ domein, peildatum }: { domein: Stapdomein; peild
           )}
           {overzicht?.teams.map((team) => (
             <Fragment key={team.id}>
-              <Doorlooptijd team={team} />
+              <Doorlooptijd team={team} jeugd={jeugd} />
               <Tabel
                 variant="overzicht"
                 bijschrift={team.naam}
@@ -154,7 +155,7 @@ export function StappenScherm({ domein, peildatum }: { domein: Stapdomein; peild
                         <span className="uitvoeringsplatform-verborgen">, {team.naam}</span>
                       </Link>
                     ),
-                    <WachtOp key="wacht-op" wie={wachtOp} />,
+                    <WachtOp key="wacht-op" wie={wachtOp} jeugd={jeugd} />,
                     aantal,
                     langstWachtend === null ? 'geen' : inDagen(langstWachtend),
                     // Van een taak die klaar is, is niet overal bekend wanneer: die dagen tellen bij de stap waarin de zaak toen lag.

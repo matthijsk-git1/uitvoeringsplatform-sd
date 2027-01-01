@@ -8,6 +8,7 @@ import {
   jeugdaanvraagIngetrokken,
   jeugdaanvraagIngetrokkenPerPost,
   jeugdaanvraagMetBesluit,
+  jeugdaanvraagWachtOpAanvulling,
 } from './voorbeelden/jeugdaanvraag';
 import { geenJeugddocumenten, jeugddocumenten } from './voorbeelden/jeugddocumenten';
 
@@ -126,9 +127,19 @@ describe('mijn aanvraag voor jeugdhulp (R-039)', () => {
   });
 
   it('een termijn die niet te bepalen is: "onbekend" (ADR-0015)', async () => {
-    opAanvraag(200, { ...jeugdaanvraag, beslissing: { einddatum: null, uitleg: 'Niet te berekenen.' } });
+    opAanvraag(200, {
+      ...jeugdaanvraag,
+      beslissing: { einddatum: null, uitleg: 'Niet te berekenen.', staatStil: false },
+    });
 
     expect(await screen.findByText('onbekend')).toBeTruthy();
+  });
+
+  it('wacht de gemeente op een aanvulling, dan is de laatste dag nog niet bekend, met waarom (R-094)', async () => {
+    opAanvraag(200, jeugdaanvraagWachtOpAanvulling);
+
+    expect(await screen.findByText('nog niet bekend, de gemeente wacht op iets van u')).toBeTruthy();
+    expect(screen.getByText(/^De gemeente wacht op een aanvulling van de aanvraag\./)).toBeTruthy();
   });
 
   it('bestaat niet of mag nu niet (404): één antwoord, zonder reden', async () => {

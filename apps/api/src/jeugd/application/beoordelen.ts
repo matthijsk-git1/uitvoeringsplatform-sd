@@ -13,7 +13,7 @@ import {
   JeugdstandPastNiet,
   werkAanEigenAanvraag,
 } from './eigen-aanvraag.js';
-import { leesBesluit, redenNietMeerTeWijzigen } from './besluitstukken.js';
+import { waaromVast } from './besluitstukken.js';
 import { auditregelVanMedewerker, JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Beoordelingsrij, Jeugdwerktransacties } from './jeugdwerkopslag.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
@@ -103,7 +103,7 @@ export class Beoordelen {
       'opslaan',
       async (opslag, aanvraag) => {
         // Wat aan het besluit ten grondslag lag, blijft zoals het was (R-043).
-        const vast = redenNietMeerTeWijzigen((await leesBesluit(opslag, id)).stand);
+        const vast = await waaromVast(opslag, id);
         if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
         const toets = toetsBeoordeling(invoer);
         if (!toets.geldig) return { weigering: new JeugdinvoerGeweigerd(toets.fout) };

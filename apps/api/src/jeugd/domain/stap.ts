@@ -10,13 +10,22 @@ import type { WachtOp } from './wacht-op.js';
 // R-083 van wmo-melding. Afgeleid uit wat er al is vastgelegd en nergens opgeslagen (ADR-0029). Het gaat over de stap, nooit over een medewerker.
 
 /** Op volgorde van het werk. `taak`: een open taak van de consulent terwijl de zaak anders op een ander zou wachten. */
-export const JEUGDSTAPPEN = ['toewijzen', 'taak', 'voorbereiden', 'vaststellen', 'versturen', 'antwoord'] as const;
+export const JEUGDSTAPPEN = [
+  'toewijzen',
+  'taak',
+  'voorbereiden',
+  'stukken',
+  'vaststellen',
+  'versturen',
+  'antwoord',
+] as const;
 export type Jeugdstap = (typeof JEUGDSTAPPEN)[number];
 
 export const WACHT_OP_PER_STAP = {
   toewijzen: 'teamleider',
   taak: 'consulent',
   voorbereiden: 'consulent',
+  stukken: 'inwoner',
   vaststellen: 'besluitvormer',
   versturen: 'consulent',
   antwoord: 'aanbieder',
@@ -36,6 +45,10 @@ export interface Stapgegevens {
   readonly aangebodenOp: Kalenderdatum | null;
   readonly teruggestuurdOp: Kalenderdatum | null;
   readonly vastgesteldOp: Kalenderdatum | null;
+  /** De dag van de vraag om aanvulling, zolang de gemeente daarop wacht (R-094). */
+  readonly stukkenGevraagdOp: Kalenderdatum | null;
+  /** De dag waarop dat ophield: alles was er, of de ouder was te laat. */
+  readonly stilstandTot: Kalenderdatum | null;
   /** Zie `oudsteTaak`. */
   readonly openTaakSinds: Kalenderdatum | null;
   /** De dag van het laatste bericht, zolang de aanbieder nog moet antwoorden (R-044, R-045). */
@@ -62,8 +75,10 @@ export function ligtIn(zaak: Stapgegevens): Begin<Jeugdstap> | null {
     case 'wacht op vaststellen':
       return taak ?? { stap: 'vaststellen', sinds };
     default:
-      // Lag ze al bij de consulent, dan verandert een taak niets. Vervallen: wanneer is niet bekend, dus de dag van aanbieden.
-      return { stap: 'voorbereiden', sinds };
+      if (zaak.stukkenGevraagdOp !== null) return taak ?? { stap: 'stukken', sinds: zaak.stukkenGevraagdOp };
+      // Lag ze al bij de consulent, dan verandert een taak niets. Vervallen: wanneer is niet bekend, dus de dag van aanbieden. Na de stukken begint
+      // het voorbereiden opnieuw: het wachten daarvoor was niet aan de consulent.
+      return { stap: 'voorbereiden', sinds: laatsteDag(sinds, zaak.stilstandTot) };
   }
 }
 

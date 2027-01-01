@@ -7,11 +7,13 @@ import type {
   JeugddossierVoorDeConsulent,
   JeugdhulpAfronding,
   JeugdintrekkingVoorDeOuder,
+  JeugdaanvulvraagVoorDeOuder,
   JeugdreactievraagVoorDeOuder,
   JeugdzaakVoorDeConsulent,
 } from '../../dsl/poorten-jeugd.ts';
 import { TEKSTEN } from '../../dsl/poorten-jeugd.ts';
 import { VraagJeugdhulpInHetPortaalViaDeApi, WerkMetJeugdViaDeApi } from '../api/jeugd-via-de-api.ts';
+import { leesAanvulvraag } from './aanvulvraag.ts';
 import { kalenderdatum } from './datum.ts';
 import { pad, sessieVan, waardeBij } from './sessie.ts';
 import { logIn, logInInHetPortaal } from './werk-via-de-browser.ts';
@@ -163,8 +165,24 @@ export class VraagJeugdhulpInHetPortaalViaDeBrowser extends VraagJeugdhulpInHetP
     };
   }
 
+  override async aanvulvraagBij(aanvraag: string): Promise<JeugdaanvulvraagVoorDeOuder | null> {
+    if (!(await this.berichtenOver(aanvraag)).includes('aanvulling gevraagd')) return null;
+    const pagina = await this.#open('/berichten');
+    // De nieuwste staat bovenaan: die van dit scenario.
+    await pagina
+      .getByRole('link', { name: /^Vraag om uw aanvraag voor jeugdhulp aan te vullen van / })
+      .first()
+      .click();
+    await pagina.getByRole('heading', { level: 1, name: 'Wij hebben nog iets van u nodig' }).waitFor();
+    const link = await pagina.getByRole('link', { name: 'Bekijk uw aanvraag' }).getAttribute('href');
+    if (link !== pad('/jeugd/aanvragen', aanvraag)) throw new Error(`De vraag hoort bij een andere aanvraag: ${link}`);
+    return leesAanvulvraag(pagina);
+  }
+
   override async beslissingUiterlijk(aanvraag: string): Promise<string | null> {
-    return datumAlsErStaat(await this.#aanvraag(aanvraag), 'Beslissing uiterlijk op');
+    const uiterlijk = await waardeAlsErStaat(await this.#aanvraag(aanvraag), 'Beslissing uiterlijk op');
+    // Zolang de gemeente op een aanvulling wacht, staat er geen dag (R-094).
+    return uiterlijk === null || uiterlijk.startsWith('nog niet bekend') ? null : kalenderdatum(uiterlijk);
   }
 
   /** De eigen aanvraag, als het portaal haar toont. */
@@ -352,6 +370,25 @@ export class WerkMetJeugdViaDeBrowser extends WerkMetJeugdViaDeApi {
     await formulier.getByLabel('Wat zei de ouder?').fill(inhoud);
     await formulier.getByRole('button', { name: 'Reactie vastleggen', exact: true }).click();
     await this.#klaar(pagina, /^De reactie van de ouder is vastgelegd\./);
+  }
+
+  override async vraagAanvulling(aanvraag: string, { stukken, uiterlijk }: JeugdaanvulvraagVoorDeOuder): Promise<void> {
+    const pagina = await this.#voorbereiden(aanvraag);
+    await pagina.locator('summary', { hasText: 'Om een aanvulling van de aanvraag vragen' }).click();
+    await pagina.getByLabel('Wat ontbreekt er?').fill(stukken[0] ?? '');
+    await pagina.getByLabel('Laatste dag om aan te vullen').fill(uiterlijk);
+    await pagina.getByRole('button', { name: 'Om een aanvulling vragen', exact: true }).click();
+    await pagina.getByRole('button', { name: 'Ja, vraag om een aanvulling', exact: true }).click();
+    await this.#klaar(pagina, /^De ouder kan de aanvraag aanvullen tot en met /);
+  }
+
+  override async bereidNietBehandelenVoor(aanvraag: string): Promise<void> {
+    const pagina = await this.#voorbereiden(aanvraag);
+    const formulier = pagina.getByRole('form', { name: 'Besluit', exact: true });
+    await formulier.getByRole('radio', { name: 'Niet behandelen', exact: true }).check();
+    await formulier.getByLabel('Motivering').fill(TEKSTEN.motivering);
+    await formulier.getByRole('button', { name: 'Concept opslaan', exact: true }).click();
+    await this.#klaar(pagina, /^Het concept is opgeslagen als versie /);
   }
 
   override async besluitTerVaststelling(aanvraag: string): Promise<string> {

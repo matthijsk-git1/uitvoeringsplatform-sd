@@ -1,6 +1,6 @@
-# V-Z6: Een gevraagd stuk komt, of blijft uit
+# GC-316: Een gevraagd stuk komt, of blijft uit
 
-- Regel: R-090; R-026
+- Regel: R-090; R-026; R-028
 - Bron: B-007 art. 4:5 lid 1 onder c en lid 4, en 4:15 lid 1 onder a [F]; B-105 r.o. 3.3 [F]; [P] ADR-0055.
 - Peildatum: 2027-02-25 (donderdag)
 - Gegeven: [A] gemeente Vlietdorp, toets `altijd`. Kees de Hoop (`P-1`) vroeg op 2027-02-08 (maandag) hulp bij het huishouden aan (`A-1`, bij
@@ -16,5 +16,5 @@
   7. Een tweede vraag om aanvulling wordt geweigerd.
 - Toelichting:
   - Zelfde regels als V-I28 van inkomen, met twee weken in plaats van acht.
-  - Concept, opgesteld door Claude Code voor de eigenaar. Alle personen en nummers zijn verzonnen.
-- Opgesteld door / datum: voorstel van Claude Code / 2026-12-31 (nog niet beoordeeld)
+  - Bij 4: eerder of later is het `422`. Bij 7: `409`.
+- Opgesteld door / datum: Claude Code / 2026-12-31

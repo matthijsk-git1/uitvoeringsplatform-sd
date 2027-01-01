@@ -16,6 +16,7 @@ import {
   type Reactieantwoorden,
   type ReactieOpHetVerslag,
   type RaadplegingVoorDeInwoner,
+  type AanvulvraagVoorDeInwoner,
   type ReactievraagVoorDeInwoner,
   type UitkomstInzien,
   type UitkomstKennisgeving,
@@ -25,6 +26,7 @@ import {
   type ZaakVoorDeInwoner,
 } from '../../dsl/poorten.ts';
 import { eigenAdres, legIdVast, omgeving } from '../context.ts';
+import { leesAanvulvraag } from './aanvulvraag.ts';
 import { kalenderdatum } from './datum.ts';
 import { nieuweContext, stuurInlogInHetPortaal } from './werk-via-de-browser.ts';
 
@@ -728,6 +730,11 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
       afwijking: (await kaart('Welke gegevens zijn anders?').innerText()).trim(),
       uiterlijk: kalenderdatum(uiterlijk),
     };
+  }
+
+  async aanvulvraagBij(melding: string): Promise<AanvulvraagVoorDeInwoner | null> {
+    const geopend = await this.#openBerichtBij(melding, /^Vraag om uw aanvraag aan te vullen van /);
+    return geopend === null ? null : leesAanvulvraag(geopend.pagina);
   }
 
   /** Het bericht "Besluit op uw aanvraag": de beslissing, de motivering, de rechtsmiddelen en namens wie. */

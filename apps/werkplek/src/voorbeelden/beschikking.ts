@@ -36,6 +36,7 @@ const aanvraag: BeschikkingMetAanvraag['aanvraag'] = {
     einddatum: '2026-12-01',
     uitleg:
       'De gemeente beslist uiterlijk op 1 december 2026: twee weken na de aanvraag van 17 november 2026 (Wmo 2015, art. 2.3.5 lid 2).',
+    staatStil: false,
   },
 };
 
@@ -96,6 +97,7 @@ export const zonderConcept: BeschikkingMetAanvraag = {
   ],
   reactieverzoeken: [],
   eerstReageren: null,
+  aanvulling: null,
   uitstel: [],
 };
 
@@ -283,6 +285,7 @@ export const zonderEinddatum: BeschikkingMetAanvraag = {
     beslistermijn: {
       einddatum: null,
       uitleg: 'De einddatum is nog niet te bepalen: de feestdagentabel dekt 2010 niet volledig.',
+      staatStil: false,
     },
   },
   vast: { ...vastBijToekenning, aanvraagdatum: '2010-06-01' },
@@ -414,6 +417,7 @@ export const reactieVastgelegd: BeschikkingMetAanvraag = {
       einddatum: '2026-12-08',
       uitleg:
         'De gemeente beslist uiterlijk op 8 december 2026: twee weken en 7 dagen na de aanvraag van 17 november 2026. De 7 dagen tellen erbij, omdat er schriftelijk is ingestemd met uitstel (Wmo 2015, art. 2.3.5 lid 2; Algemene wet bestuursrecht, art. 4:15).',
+      staatStil: false,
     },
   },
   uitstel: [{ ingestemdOp: '2026-11-23', weg: 'e-mail', eersteDag: '2026-11-24', laatsteDag: '2026-11-30' }],
@@ -435,4 +439,120 @@ export const afwijzingBekendgemaakt: BeschikkingMetAanvraag = {
   ...reactieVastgelegd,
   stand: 'bekendgemaakt',
   vastgesteld: { dagtekening: '2026-11-24', bekendgemaaktOp: '2026-11-24', bezwaarTot: '2027-01-05' },
+};
+
+const gevraagd = { ontvangenOp: null, weg: null };
+
+/** De gemeente vroeg om twee dingen en wacht nog (R-090): de beslistermijn staat stil. */
+export const aanvullingAfwachten: BeschikkingMetAanvraag = {
+  ...zonderConcept,
+  aanvraag: {
+    ...aanvraag,
+    beslistermijn: {
+      einddatum: null,
+      uitleg:
+        'De gemeente wacht op een aanvulling van de aanvraag. Daarom staat de termijn om te beslissen stil vanaf 20 november 2026. De dagen waarop de gemeente wacht, komen erbij (Algemene wet bestuursrecht, art. 4:15).',
+      staatStil: true,
+    },
+  },
+  aanvulling: {
+    stand: 'wacht',
+    stukken: [
+      { stuk: 1, omschrijving: 'Synthetisch: een offerte voor de traplift', ...gevraagd },
+      { stuk: 2, omschrijving: 'Synthetisch: toestemming van uw verhuurder', ...gevraagd },
+    ],
+    gevraagdOp: '2026-11-19',
+    uiterlijk: '2026-11-26',
+    kanaal: 'portaal',
+    nietBehandelenTotEnMet: null,
+  },
+};
+const { aanvulling } = aanvullingAfwachten;
+if (!aanvulling) throw new Error('Het voorbeeld aanvullingAfwachten heeft geen aanvulling');
+const [offerte, toestemming] = aanvulling.stukken;
+if (!offerte || !toestemming) throw new Error('De aanvulling heeft geen twee stukken');
+
+/** Zonder instemming met het portaal: de consulent drukt de vraag af. */
+export const aanvullingAfwachtenPerPost: BeschikkingMetAanvraag = {
+  ...aanvullingAfwachten,
+  kanaal: 'post',
+  aanvulling: { ...aanvulling, kanaal: 'post' },
+};
+
+/** Eén van de twee is er. */
+export const aanvullingDeelsOntvangen: BeschikkingMetAanvraag = {
+  ...aanvullingAfwachten,
+  aanvulling: { ...aanvulling, stukken: [{ ...offerte, ontvangenOp: '2026-11-23', weg: 'brief' }, toestemming] },
+};
+
+const naHetWachten = (einddatum: string, uitleg: string): BeschikkingMetAanvraag['aanvraag'] => ({
+  ...aanvraag,
+  beslistermijn: { einddatum, uitleg, staatStil: false },
+});
+
+/** Alles is er: de termijn loopt weer, met de dagen van het wachten erbij. */
+export const aanvullingCompleet: BeschikkingMetAanvraag = {
+  ...zonderConcept,
+  aanvraag: naHetWachten(
+    '2026-12-07',
+    'De gemeente beslist uiterlijk op 7 december 2026: twee weken en 6 dagen na de aanvraag van 17 november 2026. De 6 dagen tellen erbij, omdat de gemeente zo lang op een aanvulling van de aanvraag wachtte (Wmo 2015, art. 2.3.5 lid 2; Algemene wet bestuursrecht, art. 4:15).',
+  ),
+  aanvulling: {
+    ...aanvulling,
+    stand: 'compleet',
+    stukken: [
+      { ...offerte, ontvangenOp: '2026-11-23', weg: 'brief' },
+      { ...toestemming, ontvangenOp: '2026-11-25', weg: 'e-mail' },
+    ],
+  },
+};
+
+/** De laatste dag is voorbij en er ontbreekt nog iets: besluiten de aanvraag niet te behandelen kan, vier weken lang. */
+export const aanvullingNietOpTijd: BeschikkingMetAanvraag = {
+  ...zonderConcept,
+  aanvraag: naHetWachten(
+    '2026-12-08',
+    'De gemeente beslist uiterlijk op 8 december 2026: twee weken en 7 dagen na de aanvraag van 17 november 2026. De 7 dagen tellen erbij, omdat de gemeente zo lang op een aanvulling van de aanvraag wachtte (Wmo 2015, art. 2.3.5 lid 2; Algemene wet bestuursrecht, art. 4:15).',
+  ),
+  aanvulling: {
+    ...aanvulling,
+    stand: 'termijn verstreken',
+    stukken: [{ ...offerte, ontvangenOp: '2026-11-23', weg: 'brief' }, toestemming],
+    nietBehandelenTotEnMet: '2026-12-24',
+  },
+};
+
+/** Een opgeslagen concept om de aanvraag niet te behandelen: zonder aanbieder, periode en omvang. */
+export const nietBehandelen: BeschikkingMetAanvraag = {
+  ...aanvullingNietOpTijd,
+  stand: 'concept',
+  aanbod: null,
+  vast: {
+    ...vast,
+    sjabloonversie: 'niet behandelen 2026-12',
+    uitkomst: 'niet behandelen',
+    wettelijkVoorschrift: 'Algemene wet bestuursrecht, art. 4:5',
+  },
+  concept: {
+    ...afgewezen,
+    uitkomst: 'niet behandelen',
+    afwijzing: null,
+    motivering: 'Synthetisch: zonder toestemming van de verhuurder kunnen wij niet bepalen of een traplift kan.',
+  },
+};
+
+/** Na het aanbieden kwam er nog een stuk binnen: de consulent biedt het opnieuw aan. */
+export const aanvullingNaHetAanbieden: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  aanvraag: aanvullingCompleet.aanvraag,
+  aanvulling: aanvullingCompleet.aanvulling,
+  stand: 'aanbieding vervallen',
+  vervallenDoor: 'aanvulling ontvangen',
+};
+
+/** Bekendgemaakt: er is geen toewijzing, en de inwoner kan opnieuw een aanvraag doen. */
+export const nietBehandelenBekendgemaakt: BeschikkingMetAanvraag = {
+  ...nietBehandelen,
+  stand: 'bekendgemaakt',
+  vastgesteld: { dagtekening: '2026-11-30', bekendgemaaktOp: '2026-11-30', bezwaarTot: '2027-01-11' },
 };

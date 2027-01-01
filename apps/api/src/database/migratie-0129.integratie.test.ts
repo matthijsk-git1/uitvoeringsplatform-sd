@@ -146,10 +146,11 @@ describe('migratie 0129: een aanvraag voor de Wmo afwijzen', () => {
 
   it('up en down mogen twee keer; down weigert zolang er een afwijzing is', async () => {
     await inTransactie(async (trx) => {
+      // Wat andere tests in deze database achterlieten, kan van een uitkomst zijn die 0129 nog niet kende.
+      await sql`truncate conceptbeschikking cascade`.execute(trx);
       await m0129.up(trx);
       await concept(trx, AFWIJZING);
       expect(await foutVan(trx, () => m0129.down(trx))).toContain('er is een afwijzing');
-      // Ook wat andere tests in deze database achterlieten.
       await sql`truncate conceptbeschikking cascade`.execute(trx);
       await m0129.down(trx);
       await m0129.down(trx);

@@ -32,6 +32,7 @@ import { JeugdzakenBehandelen } from '../../application/jeugdzaken-behandelen.js
 import { toewijzingsberichtenInDeTest } from '../../application/geheugen-toewijzing.testhulp.js';
 import { ToewijzingOpnieuwVersturen, ToewijzingZelfAfronden } from '../../application/toewijzing-volgen.js';
 import { DossierSluiten } from '../../application/dossier-sluiten.js';
+import { JEUGDAANVULBRIEF_VELDEN, JeugdaanvraagAanvullen } from '../../application/aanvullen.js';
 import { JeugdaanvraagIntrekken } from '../../application/jeugdaanvraag-intrekken.js';
 import { JEUGDREACTIEBRIEF_VELDEN, ReactieEnUitstel } from '../../application/reactie-en-uitstel.js';
 import { WoonplaatsVastleggen } from '../../application/woonplaats-vastleggen.js';
@@ -114,6 +115,15 @@ const toets: Pick<KinderenToetsen, 'vanDeAanvrager'> = {
         toets,
         () => NU,
         () => 'bericht-3',
+      ),
+    },
+    {
+      provide: JeugdaanvraagAanvullen,
+      useValue: new JeugdaanvraagAanvullen(
+        transacties,
+        toets,
+        () => NU,
+        () => 'bericht-4',
       ),
     },
     { provide: GezagBehandelen, useValue: new GezagBehandelen(transacties, () => NU) },
@@ -251,6 +261,9 @@ const OP_EEN_AANVRAAG: [string, string, unknown?][] = [
     '/besluit/uitstel',
     { ingestemdOp: '2027-02-22', weg: 'brief', eersteDag: '2027-02-22', laatsteDag: '2027-02-28' },
   ],
+  ['POST', '/besluit/aanvulverzoek', { stukken: ['x'], uiterlijk: '2027-03-08' }],
+  ['POST', '/besluit/aanvulverzoek/brief'],
+  ['POST', '/besluit/aanvulling', { stuk: 1, dag: '2027-02-22', weg: 'balie' }],
   ['POST', '/taken/afhandelen', { taak: 'bevoegdheid veranderd' }],
   ['POST', '/toewijzing/opnieuw-versturen', {}],
   ['POST', '/toewijzing/zelf-afronden', { uitkomst: 'anders', toelichting: 'Synthetisch' }],
@@ -618,6 +631,40 @@ describe('de route van de medewerkers van Jeugd', () => {
       expect((await doe('POST', '/besluit/aanbieden', { versie: 1 })).status).toBe(200);
     });
 
+    it('om aanvulling vragen, de brief, en dat een stuk er is; twee keer vragen of vastleggen 409 (R-094)', async () => {
+      const doe = await opgepakt();
+      const vraagOm = { stukken: ['een synthetisch verslag'], uiterlijk: '2027-03-01' };
+      const stuk = { stuk: 1, dag: '2027-02-22', weg: 'balie' };
+      expect(await doe('POST', '/besluit/aanvulverzoek/brief')).toMatchObject({
+        status: 409,
+        body: { reden: 'geen aanvulling gevraagd' },
+      });
+      expect(await doe('POST', '/besluit/aanvulverzoek', vraagOm)).toMatchObject({
+        status: 200,
+        body: { id: 'JA-1', uiterlijk: '2027-03-01', kanaal: 'post' },
+      });
+      expect(await doe('POST', '/besluit/aanvulverzoek', vraagOm)).toMatchObject({
+        status: 409,
+        body: { reden: 'aanvulling al gevraagd' },
+      });
+      expect(await doe('POST', '/besluit/aanvulling', stuk)).toMatchObject({
+        status: 409,
+        body: { reden: 'aanvulbrief nog niet geopend' },
+      });
+      const brief = await doe('POST', '/besluit/aanvulverzoek/brief');
+      expect(brief.status).toBe(200);
+      expect(brief.kop.get('cache-control')).toBe('no-store');
+      expect(Object.keys(brief.body as object).sort()).toEqual([...JEUGDAANVULBRIEF_VELDEN].sort());
+      expect(await doe('POST', '/besluit/aanvulling', stuk)).toMatchObject({
+        status: 200,
+        body: { id: 'JA-1', ontvangenOp: '2027-02-22', stand: 'compleet' },
+      });
+      expect(await doe('POST', '/besluit/aanvulling', stuk)).toMatchObject({
+        status: 409,
+        body: { reden: 'stuk is er al' },
+      });
+    });
+
     it('uitstel: het nieuwe einde; een manier die niet kan 422', async () => {
       const doe = await opgepakt();
       const uitstel = { ingestemdOp: '2027-02-22', weg: 'e-mail', eersteDag: '2027-02-22', laatsteDag: '2027-02-28' };
@@ -639,12 +686,14 @@ describe('de route van de medewerkers van Jeugd', () => {
         ['POST', '/reactieverzoek', { ...VRAAG, extra: 1 }],
         ['POST', '/reactie', { dag: 1 }],
         ['POST', '/uitstel', { eersteDag: null }],
+        ['POST', '/aanvulverzoek', { stukken: 'een verslag' }],
+        ['POST', '/aanvulling', { stuk: 0 }],
       ] as const) {
         expect((await doe(methode, `/besluit${pad}`, body)).status).toBe(400);
       }
       expect(opslag.concepten).toEqual([]);
       await doe('PUT', '/besluit', { versie: 0, ...AFWIJZING });
-      for (const pad of ['reactieverzoek', 'uitstel']) {
+      for (const pad of ['reactieverzoek', 'uitstel', 'aanvulverzoek']) {
         expect((await doe('POST', `/besluit/${pad}`, {})).status).toBe(422);
       }
     });

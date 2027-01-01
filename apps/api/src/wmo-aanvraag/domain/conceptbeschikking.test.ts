@@ -193,6 +193,8 @@ describe('R-029 de stand, afgeleid', () => {
     opHuidigeInrichting: true,
     productBeeindigd: false,
     opHuidigAanbod: true,
+    nietBehandelenVoorbij: false,
+    aangevuld: false,
   } as const;
   const anderAanbod = { ...basis, aangeboden: true, opHuidigAanbod: false } as const;
   const nieuwVerslag = { ...basis, aangeboden: true, opLaatsteVerslag: false } as const;

@@ -150,10 +150,10 @@ describe('migratie 0030: de ontvangstbevestiging van een aanvraag als bericht', 
       // toetst. Beschikkingen van andere tests in dezelfde database (LES-0011) gaan daarom eerst weg; de transactie
       // gaat aan het eind terug.
       await sql`delete from kennisgevingverzending where bericht in
-        (select id from bericht where soort in ('beschikking', 'aanvraag ingetrokken', 'reactie gevraagd'))`.execute(
+        (select id from bericht where soort in ('beschikking', 'aanvraag ingetrokken', 'reactie gevraagd', 'aanvulling gevraagd'))`.execute(
         trx,
       );
-      await sql`delete from bericht where soort in ('beschikking', 'aanvraag ingetrokken', 'reactie gevraagd')`.execute(
+      await sql`delete from bericht where soort in ('beschikking', 'aanvraag ingetrokken', 'reactie gevraagd', 'aanvulling gevraagd')`.execute(
         trx,
       );
       await m0031.down(trx);

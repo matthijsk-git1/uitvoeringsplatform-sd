@@ -1,6 +1,7 @@
 import { parseGemeente } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Bronantwoord } from '../domain/bevoegdheid.js';
+import { JeugdaanvraagAanvullen } from './aanvullen.js';
 import { Beoordelen } from './beoordelen.js';
 import { BesluitPerPost } from './besluit-per-post.js';
 import { BesluitVoorbereiden } from './besluit-voorbereiden.js';
@@ -51,6 +52,13 @@ export const afwijzing = (gronden: string[], anders: object = {}) => ({
   motivering: 'Het gezin kan dit zelf oplossen MERKWOORD',
   afwijzing: { gronden, steuntOpAfwijkendeGegevens: false, ...anders },
 });
+
+/** Een volledig concept om de aanvraag niet te behandelen (R-094). */
+export const NIET_BEHANDELEN = {
+  ...ZONDER_TOEKENNING,
+  uitkomst: 'niet behandelen',
+  motivering: 'Zonder het verslag kan de gemeente niet beoordelen MERKWOORD',
+};
 
 /** De code van een weigering, of `geslaagd`. */
 export const weigering = (werk: Promise<unknown>): Promise<unknown> =>
@@ -117,6 +125,7 @@ export async function opzet() {
     besluiten: new Jeugdbesluiten(opslag, toets, berichten, nu, () => 'bericht-1', 'proefversie'),
     perPost: new BesluitPerPost(opslag, toets, berichten, nu),
     reactieEnUitstel: new ReactieEnUitstel(opslag, toets, nu, () => `vraag-${(vraag += 1)}`),
+    aanvullen: new JeugdaanvraagAanvullen(opslag, toets, nu, () => `vraag-${(vraag += 1)}`),
     /** Handeling en object van elke auditregel, met wie. */
     audit: () => opslag.audit.map(({ regel: r }) => `${r.actor}: ${r.handeling} ${r.objecttype} ${r.objectId}`),
   };

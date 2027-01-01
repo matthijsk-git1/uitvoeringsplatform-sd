@@ -16,6 +16,7 @@ import {
   steuntOpDeVerordening,
   type Verordeningsartikel,
 } from '../domain/afwijzing.js';
+import { type AanvullingInJeugdbesluit, aanvullingOmTeTonen } from '../domain/aanvulvraag.js';
 import { LEGE_BEOORDELING, type NaamVanDeel } from '../domain/beoordeling.js';
 import {
   type Besluitdeel,
@@ -81,6 +82,8 @@ export interface BesluitVoorDeConsulent extends Omit<Besluitinhoud, 'uitkomst'> 
   readonly reactieverzoeken: readonly ReactieverzoekInBesluit[];
   /** Waarom de afwijzing uit het concept nog niet kan worden aangeboden, of null (R-094). */
   readonly eerstReageren: RedenEerstReageren;
+  /** De laatste vraag om aanvulling met wat er binnenkwam (R-094); null als die er niet is. */
+  readonly aanvulling: AanvullingInJeugdbesluit | null;
   /** Uitstel waarmee de ouder instemde (R-094); de beslistermijn telt het al mee. */
   readonly uitstel: readonly Uitstel[];
   readonly aanvraag: string;
@@ -97,6 +100,10 @@ export interface BesluitVoorDeConsulent extends Omit<Besluitinhoud, 'uitkomst'> 
   readonly aanbodVeranderd: boolean;
   /** Het concept was aangeboden, maar de aanbieder of het product is op de ingangsdatum gestopt: pas het aan en bied het opnieuw aan. */
   readonly productBeeindigd: boolean;
+  /** Het concept was aangeboden, maar daarna kwam er nog een gevraagd stuk binnen: bekijk het en bied het opnieuw aan (R-094). */
+  readonly aanvullingOntvangen: boolean;
+  /** Aangeboden was om de aanvraag niet te behandelen, maar dat kan niet meer: kies een andere uitkomst (R-094). */
+  readonly nietBehandelenVoorbij: boolean;
   /** De reden waarom de jeugdbesluitvormer het terugstuurde, tot er opnieuw is aangeboden; anders null. */
   readonly teruggestuurd: Terugsturing | null;
   readonly versie: number;
@@ -125,6 +132,8 @@ export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'inrichtingVeranderd',
   'aanbodVeranderd',
   'productBeeindigd',
+  'aanvullingOntvangen',
+  'nietBehandelenVoorbij',
   'teruggestuurd',
   'versie',
   'opgeslagenOp',
@@ -134,6 +143,7 @@ export const BESLUIT_VOORBEREIDEN_VELDEN = [
   'afwijzingsgronden',
   'reactieverzoeken',
   'eerstReageren',
+  'aanvulling',
   'uitstel',
   'aanbieder',
   'motivering',
@@ -181,10 +191,10 @@ async function teKiezenAanbieders(
 async function voorDeConsulent(
   opslag: Jeugdwerkopslag,
   gemeente: GemeenteId,
-  aanvraag: Pick<Jeugdaanvraag, 'id' | 'zaaknummer' | 'voorziening' | 'datumVanOntvangst'>,
+  aanvraag: Pick<Jeugdaanvraag, 'id' | 'zaaknummer' | 'voorziening' | 'datumVanOntvangst' | 'aanvulling'>,
   vandaag: Kalenderdatum,
 ): Promise<BesluitVoorDeConsulent> {
-  const overzicht = await leesBesluit(opslag, aanvraag.id);
+  const overzicht = await leesBesluit(opslag, aanvraag, vandaag);
   const { stukken, stand, beoordelingOntbreekt, teruggestuurd } = overzicht;
   const inhoud = stukken.laatste?.inhoud ?? LEGE_BESLUITINHOUD;
   const vragen = await gesteldeVragen(opslag, aanvraag.id);
@@ -193,11 +203,13 @@ async function voorDeConsulent(
     aanvraag: aanvraag.id,
     zaaknummer: aanvraag.zaaknummer,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
-    beslissing: beslissingVoor({ datumVanOntvangst: aanvraag.datumVanOntvangst, uitstel }),
+    beslissing: beslissingVoor({ ...aanvraag, uitstel }, vandaag),
     stand,
     inrichtingVeranderd: overzicht.inrichtingVeranderd,
     aanbodVeranderd: overzicht.aanbodVeranderd,
     productBeeindigd: overzicht.productBeeindigd,
+    aanvullingOntvangen: overzicht.aanvullingOntvangen,
+    nietBehandelenVoorbij: overzicht.nietBehandelenVoorbij,
     teruggestuurd,
     versie: stukken.laatste?.versie ?? 0,
     opgeslagenOp: stukken.laatste?.tijdstip ?? null,
@@ -206,15 +218,13 @@ async function voorDeConsulent(
     afwijzingsgronden: teKiezenGronden(await opslag.artikelVerordening()),
     reactieverzoeken: omTeTonen(vragen, vandaag),
     eerstReageren: redenEerstLatenReageren(inhoud.afwijzing, vragen.at(-1), vandaag),
+    aanvulling: aanvullingOmTeTonen(aanvraag.aanvulling, vandaag),
     uitstel: uitstelOmTeTonen(uitstel),
     aanbieders: await teKiezenAanbieders(opslag, aanvraag.voorziening, inhoud.aanbieder, vandaag),
-    vast: await vasteTekstVan(opslag, gemeente, inhoud.afwijzing),
+    vast: await vasteTekstVan(opslag, gemeente, inhoud),
     ontbreekt: ontbreektInBesluit(inhoud),
     beoordelingOntbreekt,
-    woonplaatsHoudtTegen: woonplaatsHoudtTegen(
-      (await opslag.laatsteWoonplaats(aanvraag.id))?.uitkomst,
-      inhoud.afwijzing,
-    ),
+    woonplaatsHoudtTegen: woonplaatsHoudtTegen((await opslag.laatsteWoonplaats(aanvraag.id))?.uitkomst, inhoud),
     besluit: stukken.bekendmaking ?? null,
     verzondenOp: stukken.verzondenOp ?? null,
   };
@@ -266,6 +276,8 @@ async function afwijzingAanTeBieden(
   return eerst === null ? { aanbod: null, artikelVerordening } : { weigering: new JeugdinvoerGeweigerd(eerst) };
 }
 
+/** Alleen na de laatste dag om aan te vullen, terwijl er nog iets ontbreekt, en tot vier weken daarna (R-094). */
+const NIET_BEHANDELEN_PAST_NIET = 'niet behandelen past niet';
 const ARTIKEL_ONTBREEKT: Jeugdafwijzingsfout = 'artikel verordening ontbreekt';
 
 export class BesluitVoorbereiden {
@@ -307,7 +319,7 @@ export class BesluitVoorbereiden {
       id,
       'opslaan',
       async (opslag, aanvraag) => {
-        const { stukken, stand } = await leesBesluit(opslag, id);
+        const { stukken, stand, nietBehandelen } = await leesBesluit(opslag, aanvraag, this.#vandaag());
         const vast = redenNietMeerTeWijzigen(stand);
         if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
         const gekozen = stukken.laatste?.inhoud.aanbieder ?? null;
@@ -319,6 +331,9 @@ export class BesluitVoorbereiden {
           artikelVerordening: await opslag.artikelVerordening(),
         });
         if (!toets.geldig) return { weigering: new JeugdinvoerGeweigerd(toets.fout) };
+        if (toets.inhoud.uitkomst === 'niet behandelen' && nietBehandelen === null) {
+          return { weigering: new JeugdinvoerGeweigerd(NIET_BEHANDELEN_PAST_NIET) };
+        }
         const laatste = stukken.laatste?.versie ?? 0;
         if (laatste !== gezien) return { weigering: new JeugdstandPastNiet('concept veranderd') };
         await opslag.voegBesluitconceptToe({
@@ -349,7 +364,8 @@ export class BesluitVoorbereiden {
       id,
       'aanbieden',
       async (opslag, aanvraag) => {
-        const { stukken, stand, beoordeling, beoordelingOntbreekt, eerderAangeboden } = await leesBesluit(opslag, id);
+        const overzicht = await leesBesluit(opslag, aanvraag, this.#vandaag());
+        const { stukken, stand, beoordeling, beoordelingOntbreekt, eerderAangeboden } = overzicht;
         const vast = redenNietMeerTeWijzigen(stand);
         if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
         const { laatste } = stukken;
@@ -360,7 +376,11 @@ export class BesluitVoorbereiden {
           return { weigering: new JeugdbesluitOnvolledig(ontbreekt) };
         }
         const tijdstip = this.nu();
-        const { afwijzing } = laatste.inhoud;
+        const { afwijzing, uitkomst } = laatste.inhoud;
+        if (uitkomst === 'niet behandelen' && overzicht.nietBehandelen === null) {
+          return { weigering: new JeugdinvoerGeweigerd(NIET_BEHANDELEN_PAST_NIET) };
+        }
+        // Bij niet behandelen is er geen aanbieder; `productBij` geeft dan niets.
         const waarop =
           afwijzing === null
             ? await productBij(opslag, aanvraag.voorziening, laatste.inhoud)
@@ -368,9 +388,9 @@ export class BesluitVoorbereiden {
         if ('weigering' in waarop) return waarop;
         const ondertekening = await opslag.ondertekening();
         if (!isIngesteld(ondertekening)) return { weigering: new JeugdinvoerGeweigerd('gemeente niet ingesteld') };
-        const woonplaats = woonplaatsHoudtTegen((await opslag.laatsteWoonplaats(id))?.uitkomst, afwijzing);
+        const woonplaats = woonplaatsHoudtTegen((await opslag.laatsteWoonplaats(id))?.uitkomst, laatste.inhoud);
         if (woonplaats !== null) return { weigering: new JeugdinvoerGeweigerd(woonplaats) };
-        if (afwijzing === null) {
+        if (uitkomst === 'toekenning') {
           const gebreken = await this.berichten.proef(opslag, consulent.gemeente, aanvraag, laatste.inhoud, tijdstip);
           if (gebreken.length > 0) return { weigering: new JeugdbesluitOnvolledig(gebreken) };
           if (waarop.aanbod === null) return { weigering: new JeugdbesluitOnvolledig(['gemeente niet ingesteld']) };
@@ -386,7 +406,7 @@ export class BesluitVoorbereiden {
             actor: consulent.id,
           });
         }
-        // Werkt het gezin niet mee, dan kan er nog niets zijn beoordeeld (R-093). De jeugdbesluitvormer ziet dan een lege beoordeling.
+        // Werkt het gezin niet mee (R-093) of wordt de aanvraag niet behandeld (R-094), dan kan er nog niets zijn beoordeeld. De jeugdbesluitvormer ziet dan een lege beoordeling.
         const beoordelingsversie = beoordeling?.versie ?? 1;
         if (beoordeling === undefined) {
           await opslag.voegBeoordelingToe({

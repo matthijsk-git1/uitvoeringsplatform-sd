@@ -26,6 +26,9 @@ export const MOTIVERING =
 export const MOTIVERING_AFWIJZING = 'Synthetisch: iemand uit uw omgeving helpt u hiermee en wil dat blijven doen.';
 export const AFWIJKING = 'Synthetisch: u schreef dat niemand u helpt. Wij hoorden dat er elke week iemand helpt.';
 export const REACTIE = 'Synthetisch: dat klopt, maar ik had het niet als hulp gezien.';
+/** Wat er bij de aanvraag ontbreekt, en waarom de gemeente haar daarom niet behandelt (R-090). */
+export const STUK = 'Synthetisch: een offerte van de leverancier';
+export const MOTIVERING_NIET_BEHANDELEN = 'Synthetisch: zonder offerte kunnen wij niet bepalen wat u nodig heeft.';
 
 interface Aangevraagd {
   readonly aanvraag: string;
@@ -182,6 +185,43 @@ export const LegEenWeekUitstelVast = (inwoner: string) =>
     aanvragen.set(inwoner, { ...aanvraagBij(inwoner), uitersteDatum });
   });
 
+/** De inwoner krijgt een week (R-090). */
+export const aanvulvraag = () => ({ stukken: [STUK], uiterlijk: dagErna(vandaag(), 7) });
+
+export const VraagOmEenAanvulling = (inwoner: string) =>
+  Interaction.where(`#actor vraagt ${inwoner} om de aanvraag binnen een week aan te vullen`, (actor) =>
+    WerkMetHetPlatform.as(actor).vraagAanvulling(meldingVan(inwoner), aanvulvraag()),
+  );
+
+/** Testgegeven: de laatste dag om aan te vullen was gisteren (R-090). */
+export const LaatDeAanvultermijnVerstrijken = (inwoner: string) =>
+  Interaction.where(`#actor laat de tijd om aan te vullen van ${inwoner} verstrijken`, (actor) =>
+    BeheerTestgegevens.as(actor).laatAanvultermijnVerstrijken(meldingVan(inwoner)),
+  );
+
+export const LegDeAanvullingVast = (inwoner: string) =>
+  Interaction.where(`#actor legt vast dat de aanvulling van ${inwoner} vandaag binnenkwam`, (actor) =>
+    WerkMetHetPlatform.as(actor).legAanvullingVast(meldingVan(inwoner), vandaag()),
+  );
+
+export const BereidNietBehandelenVoor = (inwoner: string) =>
+  Interaction.where(`#actor bereidt voor om de aanvraag van ${inwoner} niet te behandelen`, async (actor) => {
+    const platform = WerkMetHetPlatform.as(actor);
+    gelukt(await platform.bereidNietBehandelenVoor(meldingVan(inwoner), MOTIVERING_NIET_BEHANDELEN), 'Voorbereiden');
+  });
+
+export const ProbeerNietBehandelenVoorTeBereiden = (inwoner: string) =>
+  Interaction.where(
+    `#actor probeert voor te bereiden om de aanvraag van ${inwoner} niet te behandelen`,
+    async (actor) => {
+      const platform = WerkMetHetPlatform.as(actor);
+      besluitpogingen.set(
+        actor.name,
+        await platform.bereidNietBehandelenVoor(meldingVan(inwoner), MOTIVERING_NIET_BEHANDELEN),
+      );
+    },
+  );
+
 export const BiedDeConceptbeschikkingAan = (inwoner: string) =>
   Interaction.where(`#actor biedt de conceptbeschikking voor ${inwoner} aan`, async (actor) => {
     gelukt(await WerkMetHetPlatform.as(actor).biedConceptAan(meldingVan(inwoner)), 'Aanbieden');
@@ -330,6 +370,12 @@ export const UitersteDatumIsEenWeekLater = (inwoner: string) =>
 export const DeReactievraagBijDeBerichten = () =>
   Question.about('de vraag om een reactie bij de berichten', (actor) =>
     GebruikHetPortaal.as(actor).reactievraagBij(meldingVan(actor.name)),
+  );
+
+/** De vraag om een aanvulling zoals de inwoner haar bij de berichten leest, of null als die er niet is (R-090). */
+export const DeAanvulvraagBijDeBerichten = () =>
+  Question.about('de vraag om een aanvulling bij de berichten', (actor) =>
+    GebruikHetPortaal.as(actor).aanvulvraagBij(meldingVan(actor.name)),
   );
 
 /** Waarom de laatste aanvraag van deze actor werd geweigerd, of `(niet geweigerd)`. */

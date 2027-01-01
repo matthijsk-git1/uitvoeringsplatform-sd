@@ -1,3 +1,4 @@
+import type { Aanvulling } from '../../afwijzen/domain/aanvulling.js';
 import type { Uitstelperiode } from '../../afwijzen/domain/uitstel.js';
 import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
@@ -37,6 +38,8 @@ export interface MeldingGegevens {
   readonly aanvraagdatum?: string | null;
   /** Uitstel waarmee de cliënt instemde (R-089 van wmo-aanvraag), voor de beslistermijn. Weggelaten: geen. De opslag vult het altijd. */
   readonly uitstel?: readonly Uitstelperiode[];
+  /** De vraag om aanvulling (R-090 van wmo-aanvraag): zolang de gemeente wacht, staat de beslistermijn stil. Weggelaten: geen. De opslag vult het altijd. */
+  readonly aanvulling?: Aanvulling | undefined;
   /**
    * Heeft de melding een open taak? Weggelaten: nee. Een open taak telt ook bij een afgeronde melding (ADR-0038,
    * optie 6A): de teamwerkvoorraad toont haar dan nog. De opslag vult het altijd.

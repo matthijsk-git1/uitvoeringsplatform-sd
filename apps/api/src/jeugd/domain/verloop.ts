@@ -1,6 +1,12 @@
 import type { Begin } from '../../doorlooptijd/domain/stap.js';
 import { dagenPerStap, type Traject } from '../../doorlooptijd/domain/terugblik.js';
-import { metWissels, naAanbieden, type Wissel } from '../../doorlooptijd/domain/verloop.js';
+import {
+  metStukken,
+  metWissels,
+  naAanbieden,
+  type Stukkenperiode,
+  type Wissel,
+} from '../../doorlooptijd/domain/verloop.js';
 import { dagenTussen, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Jeugdstap } from './stap.js';
 
@@ -14,6 +20,8 @@ export interface AfgerondeAanvraag {
   readonly wissels: readonly Wissel[];
   /** Op volgorde van tijd. */
   readonly aanbiedingen: readonly { readonly op: Kalenderdatum; readonly teruggestuurdOp: Kalenderdatum | null }[];
+  /** Hoelang de gemeente op een aanvulling wachtte (R-094); null als dat niet zo was. */
+  readonly stukken: Stukkenperiode | null;
   readonly vastgesteldOp: Kalenderdatum;
   readonly bekendOp: Kalenderdatum;
 }
@@ -28,7 +36,11 @@ export function trajectTotBesluit(zaak: AfgerondeAanvraag): Traject<Jeugdstap> {
     ),
     ...(zaak.bekendOp > zaak.vastgesteldOp ? [{ stap: 'versturen', sinds: zaak.vastgesteldOp } as const] : []),
   ];
-  return { klaarOp: zaak.bekendOp, dagen: dagenPerStap(metWissels(verloop, zaak.wissels, 'toewijzen'), zaak.bekendOp) };
+  const metWachten = metStukken<Jeugdstap>(verloop, zaak.stukken, { voorbereiden: 'voorbereiden', stukken: 'stukken' });
+  return {
+    klaarOp: zaak.bekendOp,
+    dagen: dagenPerStap(metWissels(metWachten, zaak.wissels, 'toewijzen'), zaak.bekendOp),
+  };
 }
 
 /** Van de bekendmaking tot de aanbieder de toewijzing goedkeurde, ook als hij haar eerst afkeurde. */

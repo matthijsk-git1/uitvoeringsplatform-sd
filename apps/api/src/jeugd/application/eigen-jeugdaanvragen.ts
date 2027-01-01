@@ -1,4 +1,6 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';
 import { ACUTE_NOOD, VERTROUWENSPERSOON } from '../domain/ontvangstbevestiging.js';
 import { JEUGDVOORZIENINGEN } from '../domain/voorziening.js';
@@ -80,6 +82,7 @@ async function kort(
   opslag: Jeugdopslag,
   aanvraag: Jeugdaanvraag,
   berichten: readonly Jeugdbericht[],
+  vandaag: Kalenderdatum,
 ): Promise<EigenJeugdaanvraag> {
   const vanSoort = (soort: Jeugdbericht['soort']) =>
     berichten.find((b) => b.aanvraag === aanvraag.id && b.soort === soort);
@@ -90,7 +93,7 @@ async function kort(
     voornaam: (await opslag.personen.voornamenVan(aanvraag.jeugdige)) ?? '',
     voorziening: JEUGDVOORZIENINGEN.find((v) => v.id === aanvraag.voorziening)?.naam ?? aanvraag.voorziening,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
-    beslissing: beslissingVoor(aanvraag),
+    beslissing: beslissingVoor(aanvraag, vandaag),
     besluit: besluitBij(vanSoort('besluit'), await opslag.besluitPerPost(aanvraag.id)),
     intrekking: intrekking ? { ...intrekking, bericht: vanSoort('aanvraag ingetrokken')?.id ?? null } : null,
   };
@@ -146,7 +149,7 @@ export class EigenJeugdaanvragen {
             namens: aanvraag.jeugdige,
           }),
         );
-        if (mag) zichtbaar.push(await kort(opslag, aanvraag, berichten));
+        if (mag) zichtbaar.push(await kort(opslag, aanvraag, berichten, kalenderdatum(dagInNederland(tijdstip))));
       }
       return zichtbaar;
     });
@@ -168,7 +171,12 @@ export class EigenJeugdaanvragen {
         }),
       );
       if (aanvraag === undefined) return undefined;
-      const regel = await kort(opslag, aanvraag, await opslag.berichtenVan(aanvraag.aanvrager));
+      const regel = await kort(
+        opslag,
+        aanvraag,
+        await opslag.berichtenVan(aanvraag.aanvrager),
+        kalenderdatum(dagInNederland(tijdstip)),
+      );
       const staatVast = regel.intrekking !== null || (await opslag.isVastgesteld(id));
       return { ...regel, kanNogInstemmen: aanvraag.instemmingPortaalOp === null && !staatVast };
     });

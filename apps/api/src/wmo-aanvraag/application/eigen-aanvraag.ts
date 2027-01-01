@@ -3,7 +3,9 @@ import type { PortaalLezer } from '../../wmo-melding/application/eigen-zaak-inzi
 import type { Inwoner } from '../../personen/application/inwoner.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
+import { stilstandVan } from '../../afwijzen/domain/aanvulling.js';
 import { binnenDeTabel } from '../../kalender/domain/feestdagen.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import type { Bekendmakingskanaal } from '../domain/beschikking.js';
@@ -27,7 +29,12 @@ export interface EigenAanvraag {
     readonly aanvraagdatum: string;
     readonly voorziening: { readonly naam: string };
     /** Met uitstel waarmee de cliënt instemde, en dan ook waarom de datum later is (R-089). De einddatum is null als ze niet te bepalen is (ADR-0015, aanvulling 2026-12-22). */
-    readonly beslistermijn: { readonly einddatum: string | null; readonly uitleg: string };
+    readonly beslistermijn: {
+      readonly einddatum: string | null;
+      readonly uitleg: string;
+      /** Wacht de gemeente op een aanvulling (R-090)? Dan is er nog geen einddatum, en zegt de uitleg waarom. */
+      readonly staatStil: boolean;
+    };
     /**
      * De beschikking, of null zolang ze niet is bekendgemaakt. Per post is `bekendgemaaktOp` de dag van verzending; ze
      * staat dan niet bij de berichten. Beide JJJJ-MM-DD.
@@ -52,6 +59,7 @@ export interface EigenAanvraag {
 export const EIGEN_AANVRAAG_VELDEN = {
   antwoord: ['aanvraag', 'voorzieningen', 'instemmingPortaal', 'kanNogInstemmen'],
   aanvraag: ['id', 'aanvraagdatum', 'voorziening', 'beslistermijn', 'besluit', 'intrekking'],
+  beslistermijn: ['einddatum', 'uitleg', 'staatStil'],
   besluit: ['dagtekening', 'bekendgemaaktOp', 'kanaal'],
   intrekking: ['ingetrokkenOp', 'kanaal'],
 } as const;
@@ -70,10 +78,13 @@ export class EigenAanvraagInzien {
   constructor(
     private readonly portaal: PortaalLezer,
     private readonly transacties: Beschikkingtransacties,
+    /** Het tijdstip van nu, ISO met tijdzone. */
+    private readonly nu: () => string,
   ) {}
 
   async inzien(inwoner: Inwoner, melding: string): Promise<EigenAanvraag> {
     const { gemeente } = inwoner;
+    const vandaag = dagInNederland(this.nu());
     const persoon = await this.portaal.persoonMetBsn(gemeente, inwoner.bsn);
     const rollen = persoon === undefined ? [] : await this.portaal.rollenBij(gemeente, melding, persoon);
     const toegestaan =
@@ -96,11 +107,13 @@ export class EigenAanvraagInzien {
         const intrekking = aanvraag && (await opslag.intrekking(aanvraag.id));
         const instemmingPortaal = await opslag.heeftInstemming(cliënt);
         const uitstel = aanvraag === undefined ? [] : await opslag.uitstel(aanvraag.id);
+        const aanvulling = aanvraag && (await opslag.aanvulling(aanvraag.id));
+        const stilstand = aanvulling === undefined ? null : stilstandVan(aanvulling, vandaag);
         const termijn =
           aanvraag &&
           binnenDeTabel(
-            () => bepaalBeslistermijn(aanvraag.aanvraagdatum, uitstel),
-            () => ({ einddatum: null, uitleg: ONBEKENDE_TERMIJN }),
+            () => bepaalBeslistermijn(aanvraag.aanvraagdatum, uitstel, stilstand),
+            () => 'onbekend' as const,
           );
         return {
           aanvraag:
@@ -110,7 +123,14 @@ export class EigenAanvraagInzien {
                   id: aanvraag.id,
                   aanvraagdatum: aanvraag.aanvraagdatum,
                   voorziening: { naam: aanvraag.voorziening.naam },
-                  beslistermijn: { einddatum: termijn.einddatum, uitleg: termijn.uitleg },
+                  beslistermijn:
+                    termijn === 'onbekend'
+                      ? { einddatum: null, uitleg: ONBEKENDE_TERMIJN, staatStil: false }
+                      : {
+                          einddatum: termijn.einddatum,
+                          uitleg: termijn.uitleg,
+                          staatStil: termijn.einddatum === null,
+                        },
                   besluit: besluitVoorDeCliënt(vaststelling),
                   intrekking:
                     intrekking === undefined

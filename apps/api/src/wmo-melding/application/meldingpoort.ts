@@ -52,21 +52,24 @@ export interface NieuwIntrekkingsbericht {
   readonly toegankelijkOp: string;
 }
 
-/** De vraag om te reageren voordat de gemeente afwijst (R-089 van wmo-aanvraag), als momentopname (migratie 0130). */
-export interface NieuwReactiebericht {
+/**
+ * De vraag om te reageren voordat de gemeente afwijst (R-089 van wmo-aanvraag; migratie 0130), of om de aanvraag aan te vullen (R-090; migratie 0133), als
+ * momentopname.
+ */
+export interface NieuwVraagbericht {
   readonly id: string;
   readonly persoon: string;
   readonly melding: string;
-  readonly soort: 'reactie gevraagd';
+  readonly soort: 'reactie gevraagd' | 'aanvulling gevraagd';
   readonly inhoud: unknown;
   /** ISO-tijdstip. */
   readonly toegankelijkOp: string;
-  /** JJJJ-MM-DD: de laatste dag om te reageren, voor de kennisgeving. */
+  /** JJJJ-MM-DD: de laatste dag om te reageren of aan te vullen, voor de kennisgeving. */
   readonly reactieTot: string;
 }
 
 export type NieuwBerichtVanDeAanvraag =
-  NieuwAanvraagbericht | NieuwBeschikkingbericht | NieuwIntrekkingsbericht | NieuwReactiebericht;
+  NieuwAanvraagbericht | NieuwBeschikkingbericht | NieuwIntrekkingsbericht | NieuwVraagbericht;
 
 /** Een verstrekte versie van het verslag zoals de cliënt haar kreeg (R-014). */
 export interface VerstrektVerslag {

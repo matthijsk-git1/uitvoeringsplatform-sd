@@ -33,6 +33,9 @@ import {
   type AanvraagInBeschikking,
   aanvraagInBeschikking,
   AANBOD_VELDEN,
+  AANVULLING_VELDEN,
+  type AanvullingInBeschikking,
+  aanvullingOmTeTonen,
   type AanbodInBeschikking,
   aanbodOmTeTonen,
   BeschikkingGeweigerd,
@@ -102,6 +105,8 @@ export type BeschikkingVoorDeConsulent =
       readonly eerstReageren: 'reactie nog niet gevraagd' | 'reactie afwachten' | null;
       /** Uitstel waarmee de cliënt instemde (R-089); de beslistermijn telt het al mee. */
       readonly uitstel: readonly Uitstel[];
+      /** De vraag om aanvulling met wat er binnenkwam (R-090); null als die er niet is. */
+      readonly aanvulling: AanvullingInBeschikking | null;
       /**
        * Hoe het besluit de cliënt bereikt (R-030): na het vaststellen zoals het vastligt, daarvoor volgens de instemming
        * van nu. Na een intrekking: hoe de bevestiging hem bereikt.
@@ -148,6 +153,7 @@ export const BESCHIKKING_CONSULENT_VELDEN = {
     'reactieverzoeken',
     'eerstReageren',
     'uitstel',
+    'aanvulling',
     'kanaal',
     'vastgesteld',
     'intrekking',
@@ -160,6 +166,8 @@ export const BESCHIKKING_CONSULENT_VELDEN = {
   reactieverzoek: REACTIEVERZOEK_VELDEN.verzoek,
   reactie: REACTIEVERZOEK_VELDEN.reactie,
   uitstel: ['ingestemdOp', 'weg', 'eersteDag', 'laatsteDag'],
+  aanvulling: AANVULLING_VELDEN.aanvulling,
+  stuk: AANVULLING_VELDEN.stuk,
   vastgesteld: ['dagtekening', 'bekendgemaaktOp', 'bezwaarTot'],
   intrekking: ['ingetrokkenOp', 'weg'],
   toewijzing: ['toewijzingsnummer', 'aanbieder', 'redenNietViaBerichtenverkeer', 'berichten'],
@@ -283,6 +291,7 @@ export class BeschikkingVoorbereiden {
           eersteVerstrekking: gegevens.eersteVerstrekking ?? null,
           aanvraagdatum: aanvraag?.aanvraagdatum ?? null,
           uitstel: aanvraag === undefined ? [] : await opslag.uitstel(aanvraag.id),
+          aanvulling: aanvraag && (await opslag.aanvulling(aanvraag.id)),
           signaalgrenzen: await opslag.signaalgrenzen(),
         },
         peildatum,
@@ -299,7 +308,7 @@ export class BeschikkingVoorbereiden {
           },
         };
       }
-      const dossier = await leesDossier(opslag, aanvraag);
+      const dossier = await leesDossier(opslag, aanvraag, dagInNederland(this.nu()));
       if (dossier === undefined) {
         await opslag.schrijfAudit(regel('raadplegen geweigerd', 'beschikking', aanvraag.id));
         return { weigering: new BeschikkingGeweigerd('gemeente niet ingesteld') };
@@ -326,6 +335,9 @@ export class BeschikkingVoorbereiden {
         opvang: dossier.opvang,
       });
       if (!toets.geldig) return { weigering: new BeschikkingGeweigerd(toets.fout) };
+      if (toets.inhoud.uitkomst === 'niet behandelen' && dossier.nietBehandelen === null) {
+        return { weigering: new BeschikkingGeweigerd('niet behandelen past niet') };
+      }
       if (dossier.laatste === undefined || !zelfdeInhoud(inhoudVan(dossier.laatste), toets.inhoud)) {
         await opslag.voegConceptversieToe(melding, dossier.aanvraag.id, {
           ...toets.inhoud,
@@ -353,7 +365,7 @@ export class BeschikkingVoorbereiden {
    * andere inrichting, dan wordt dezelfde
    * inhoud als nieuwe versie van het concept aangeboden: een versie wordt hoogstens één keer aangeboden (ADR-0037,
    * aanvulling 2026-12-23). Bij een afwijzing (R-088) tellen het product, de aanbieder en het bericht aan de aanbieder niet, en kan het pas
-   * als de cliënt kon reageren op gegevens die afwijken (R-089).
+   * als de cliënt kon reageren op gegevens die afwijken (R-089). Niet behandelen kan alleen zolang R-090 het toelaat.
    */
   async aanbieden(
     medewerker: Medewerker,
@@ -370,8 +382,12 @@ export class BeschikkingVoorbereiden {
       if (!zagLaatsteVerslag(invoer.verslagversie, dossier.verslag?.versie)) {
         return { weigering: new StandVeranderd('verslag veranderd') };
       }
-      const { afwijzing } = dossier.laatste;
-      if (afwijzing === null && invoer.aanbod !== undefined && !isZelfdeAanbod(invoer.aanbod, dossier.aanbod ?? null)) {
+      const { afwijzing, uitkomst } = dossier.laatste;
+      const isToekenning = uitkomst === 'toekenning';
+      if (uitkomst === 'niet behandelen' && dossier.nietBehandelen === null) {
+        return { weigering: new BeschikkingGeweigerd('niet behandelen past niet') };
+      }
+      if (isToekenning && invoer.aanbod !== undefined && !isZelfdeAanbod(invoer.aanbod, dossier.aanbod ?? null)) {
         return { weigering: new StandVeranderd('aanbod veranderd') };
       }
       // Werd de voorziening opvang, of juist niet meer, dan klopt het artikel niet meer; opnieuw opslaan zet het goed.
@@ -386,14 +402,14 @@ export class BeschikkingVoorbereiden {
       if (isGestopt(dossier.laatsteDag, dossier.laatste.ingangsdatum)) {
         return { weigering: new BeschikkingGeweigerd('product beëindigd') };
       }
-      if (afwijzing === null && isNogNietIngegaan(dossier.eersteDag, dossier.laatste.ingangsdatum)) {
+      if (isToekenning && isNogNietIngegaan(dossier.eersteDag, dossier.laatste.ingangsdatum)) {
         return { weigering: new BeschikkingGeweigerd('product nog niet ingegaan') };
       }
       const cliënt = await opslag.cliëntVan(melding);
       if (cliënt === undefined) return { weigering: new BeschikkingGeweigerd('geen cliënt bij de melding') };
       const toewijzing = await this.toewijzing.toets(opslag, medewerker.gemeente, dossier, cliënt, tijdstip);
       if ('weigering' in toewijzing) return toewijzing;
-      const aanbod = afwijzing === null ? aanbodVan(dossier) : null;
+      const aanbod = isToekenning ? aanbodVan(dossier) : null;
       if (aanbod === undefined) return { weigering: new BeschikkingGeweigerd('gemeente niet ingesteld') };
       let { volgnummer } = dossier.laatste;
       if (vervallen) {
@@ -427,15 +443,22 @@ export class BeschikkingVoorbereiden {
       gegevens: MeldingGegevens,
     ) => Promise<{ readonly weigering: Error } | undefined>,
   ): Promise<BeschikkingVoorDeConsulent> {
-    return werkAanBeschikking(this.transacties, medewerker, melding, HANDELING, async (opslag, dossier, gegevens) => {
-      const weigering = nietMeerTeWijzigen(dossier);
-      if (weigering !== undefined) return { weigering };
-      const geweigerd = await werk(opslag, dossier, gegevens);
-      if (geweigerd !== undefined) return geweigerd;
-      const opnieuw = await leesDossier(opslag, dossier.aanvraag);
-      if (opnieuw === undefined) throw new Error('De instelling van de gemeente verdween in de transactie');
-      return { klaar: await this.#beeld(medewerker, opslag, opnieuw) };
-    });
+    return werkAanBeschikking(
+      this.transacties,
+      medewerker,
+      melding,
+      HANDELING,
+      dagInNederland(this.nu()),
+      async (opslag, dossier, gegevens) => {
+        const weigering = nietMeerTeWijzigen(dossier);
+        if (weigering !== undefined) return { weigering };
+        const geweigerd = await werk(opslag, dossier, gegevens);
+        if (geweigerd !== undefined) return geweigerd;
+        const opnieuw = await leesDossier(opslag, dossier.aanvraag, dossier.vandaag);
+        if (opnieuw === undefined) throw new Error('De instelling van de gemeente verdween in de transactie');
+        return { klaar: await this.#beeld(medewerker, opslag, opnieuw) };
+      },
+    );
   }
 
   async #beeld(
@@ -443,7 +466,7 @@ export class BeschikkingVoorbereiden {
     opslag: Beschikkingopslag,
     dossier: Dossier,
   ): Promise<BeschikkingVoorDeConsulent> {
-    const vandaag = dagInNederland(this.nu());
+    const { vandaag } = dossier;
     return {
       zaaknummer: dossier.zaaknummer,
       cliënt: await cliëntVanDeZaak(opslag, dossier.aanvraag.melding),
@@ -465,6 +488,7 @@ export class BeschikkingVoorbereiden {
         eersteDag,
         laatsteDag,
       })),
+      aanvulling: aanvullingOmTeTonen(dossier),
       kanaal: await kanaalVan(opslag, dossier),
       vastgesteld: dossier.vaststelling === undefined ? null : vastgesteldOmTeTonen(dossier.vaststelling),
       intrekking:

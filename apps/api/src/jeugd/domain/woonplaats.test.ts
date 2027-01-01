@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Afwijzingsgrond } from '../../afwijzen/domain/gronden.js';
 import { toetsWoonplaats, WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN, woonplaatsHoudtTegen } from './woonplaats.js';
 
 describe('R-047 de woonplaats van het kind', () => {
@@ -26,12 +27,18 @@ describe('R-047 de woonplaats van het kind', () => {
   });
 
   it('een afwijzing kan ook voor een kind uit een andere gemeente, als de gronden dat zeggen (R-093)', () => {
+    const op = (afwijzing: { readonly gronden: readonly Afwijzingsgrond[] }) =>
+      ({ uitkomst: 'afwijzing', afwijzing }) as const;
     const andereGemeente = { gronden: ['andere gemeente'] } as const;
     const andereWet = { gronden: ['andere wet'] } as const;
-    expect(woonplaatsHoudtTegen(undefined, andereGemeente)).toBe('woonplaats niet vastgelegd');
-    expect(woonplaatsHoudtTegen('in een andere gemeente', andereGemeente)).toBeNull();
-    expect(woonplaatsHoudtTegen('in een andere gemeente', andereWet)).toBe('grond past niet bij de woonplaats');
-    expect(woonplaatsHoudtTegen('in deze gemeente', andereGemeente)).toBe('grond past niet bij de woonplaats');
-    expect(woonplaatsHoudtTegen('in deze gemeente', andereWet)).toBeNull();
+    expect(woonplaatsHoudtTegen(undefined, op(andereGemeente))).toBe('woonplaats niet vastgelegd');
+    expect(woonplaatsHoudtTegen('in een andere gemeente', op(andereGemeente))).toBeNull();
+    expect(woonplaatsHoudtTegen('in een andere gemeente', op(andereWet))).toBe('grond past niet bij de woonplaats');
+    expect(woonplaatsHoudtTegen('in deze gemeente', op(andereGemeente))).toBe('grond past niet bij de woonplaats');
+    expect(woonplaatsHoudtTegen('in deze gemeente', op(andereWet))).toBeNull();
+  });
+
+  it('niet behandelen (R-094) kan ook zonder woonplaats', () => {
+    expect(woonplaatsHoudtTegen(undefined, { uitkomst: 'niet behandelen', afwijzing: null })).toBeNull();
   });
 });

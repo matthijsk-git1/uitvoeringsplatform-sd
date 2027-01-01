@@ -33,9 +33,11 @@ import {
   datumOfNull,
   gemeenteinstelling,
   aanbodUit,
+  alsBesluit,
   inrichtingUit,
 } from './aangeboden-lezen.js';
 import { leesProductperioden } from './producten-lezen.js';
+import { aanvullingVan } from './aanvulling-lezen.js';
 import { uitstelVan } from './uitstel-lezen.js';
 
 // De aanvraag, de conceptbeschikking en de toets in één transactie per gemeente (R-025, R-028, R-029; ADR-0037). De
@@ -240,7 +242,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
         .execute();
       return rijen.map((r) => ({
         volgnummer: r.volgnummer,
-        uitkomst: r.uitkomst === 'afwijzing' ? ('afwijzing' as const) : ('toekenning' as const),
+        uitkomst: alsBesluit(r.uitkomst),
         afwijzing: afwijzingUit(r),
         motivering: r.motivering,
         ingangsdatum: datumOfNull(r.ingangsdatum),
@@ -337,6 +339,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
     intrekking: (aanvraag) => intrekking(trx, aanvraag),
     reactieverzoeken: (aanvraag) => reactieverzoeken(trx, aanvraag),
     uitstel: (aanvraag) => uitstelVan(trx, aanvraag),
+    aanvulling: (aanvraag) => aanvullingVan(trx, aanvraag),
     vastgesteldeTekst: async (aanvraag) =>
       // Een momentopname die deze code zelf schreef en die niemand verandert.
       (await trx.selectFrom('beschikking').select('inhoud').where('aanvraag', '=', aanvraag).executeTakeFirst())
@@ -406,7 +409,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           aanvraag,
           volgnummer: b.volgnummer,
           inhoud: JSON.stringify(b.inhoud),
-          uitkomst: b.inhoud.uitkomst === 'afwijzing' ? 'afwijzing' : 'toekenning',
+          uitkomst: b.inhoud.uitkomst === 'toekenning in natura' ? 'toekenning' : b.inhoud.uitkomst,
           sjabloonversie: b.sjabloonversie,
           toets: b.toets,
           kanaal: b.kanaal,
@@ -458,6 +461,26 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           actor: r.door,
           tijdstip: r.op,
         })
+        .execute();
+    },
+    voegAanvulverzoekToe: async (_melding, aanvraag, v) => {
+      await trx
+        .insertInto('aanvulverzoek')
+        .values({
+          aanvraag,
+          stukken: [...v.stukken],
+          gevraagd_op: v.gevraagdOp,
+          uiterlijk: v.uiterlijk,
+          kanaal: v.kanaal,
+          actor: v.door,
+          tijdstip: v.op,
+        })
+        .execute();
+    },
+    voegOntvangstToe: async (_melding, aanvraag, o) => {
+      await trx
+        .insertInto('aanvulontvangst')
+        .values({ aanvraag, stuk: o.stuk, ontvangen_op: o.ontvangenOp, weg: o.weg, actor: o.door, tijdstip: o.op })
         .execute();
     },
     voegUitstelToe: async (_melding, aanvraag, u) => {

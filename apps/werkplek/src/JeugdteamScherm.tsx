@@ -15,7 +15,9 @@ const JEUGD: Teamdomein<Jeugdteam['aanvragen'][number]> = {
   titel: 'Teamwerkvoorraad Jeugd',
   geenTeam: 'Je bent van geen enkel Jeugdteam teamleider.',
   wachtOp: JEUGD_WACHT_OP,
+  jeugd: true,
   termijnkeuzes: [
+    { waarde: 'staat stil', label: 'Staat stil' },
     { waarde: 'onbekend', label: 'Onbekend' },
     { waarde: 'geen', label: 'Geen lopende termijn' },
   ],

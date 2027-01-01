@@ -49,7 +49,10 @@ export const JEUGD_REACTIE: Reactietaal = {
 };
 
 /** Een handeling van Jeugd zoals een gedeeld formulier haar leest. `nietGedaan` is een zin zonder punt. */
-async function voorFormulier<T>(werk: Promise<Jeugdhandeling<T>>, nietGedaan: string): Promise<Formulieruitkomst<T>> {
+export async function voorFormulier<T>(
+  werk: Promise<Jeugdhandeling<T>>,
+  nietGedaan: string,
+): Promise<Formulieruitkomst<T>> {
   const uitkomst = await werk.catch(() => undefined);
   if (uitkomst === undefined) return { reden: '', tekst: `${nietGedaan}. Probeer het opnieuw.` };
   if (uitkomst.soort === 'gedaan') return { gelukt: uitkomst.antwoord };

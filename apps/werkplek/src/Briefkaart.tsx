@@ -15,12 +15,15 @@ import './besluitbrief.css';
 const BRIEF = 'besluitbrief';
 
 export function Briefkaart<T>({
+  id = BRIEF,
   titel,
   wie,
   uitleg,
   openen,
   children,
 }: {
+  /** Alleen nodig als er twee brieven op één scherm kunnen staan. */
+  id?: string;
   titel: string;
   /** Aan wie de brief is. */
   wie: 'inwoner' | 'ouder';
@@ -34,7 +37,7 @@ export function Briefkaart<T>({
   const [fout, zetFout] = useState('');
   const [bezig, zetBezig] = useState(false);
   const focusNa = useFocusNa();
-  const kopId = `${BRIEF}-kop`;
+  const kopId = `${id}-kop`;
 
   async function open() {
     if (bezig) return;
@@ -44,7 +47,7 @@ export function Briefkaart<T>({
     zetBezig(false);
     if ('brief' in uitkomst) {
       zetBrief({ inhoud: uitkomst.brief });
-      focusNa(BRIEF);
+      focusNa(id);
       return;
     }
     // Een brief die eerder openging, blijft niet staan als hij nu niet meer mag.
@@ -72,7 +75,7 @@ export function Briefkaart<T>({
         )}
       </div>
       {brief && (
-        <article id={BRIEF} tabIndex={-1} className="besluitbrief" aria-labelledby={kopId}>
+        <article id={id} tabIndex={-1} className="besluitbrief" aria-labelledby={kopId}>
           {children(brief.inhoud, kopId)}
         </article>
       )}

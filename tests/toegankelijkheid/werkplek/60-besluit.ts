@@ -13,7 +13,7 @@ import { type Scherm, TESTGEBRUIKERS, uitkomstInBeeld, url } from './scherm.ts';
 // (PL6) van de toetser en besluitvormer. Een eigen melding per run, met Kees als cliënt en een verslag dat op
 // 12 november 2026 is verstrekt, zodat aanvragen kan (R-016). De consulent registreert een aanvraag per post, slaat het
 // concept op en biedt het aan. Vóór dat aanbieden loopt ze langs een afwijzing die
-// steunt op afwijkende gegevens, met de vraag om een reactie (R-088 en R-089), en kent ze alsnog toe. Daarna toetst de teamleider van Vlietdorp, die ook toetser en besluitvormer is: eerst
+// steunt op afwijkende gegevens, met de vraag om een reactie (R-088 en R-089), en langs de vraag om een aanvulling (R-090), en kent ze alsnog toe. Daarna toetst de teamleider van Vlietdorp, die ook toetser en besluitvormer is: eerst
 // de fout zonder reden bij terugsturen, dan goedkeuren, dan vaststellen. Of de beschikking daarmee is bekendgemaakt, of
 // eerst nog per post moet, hangt af van de instemming van de gedeelde testinwoner met het portaal (LES-0011); in dat
 // tweede geval opent de consulent de brief en legt hij de verzending vast (R-030). De doelbalk van elk scherm wordt met
@@ -77,7 +77,7 @@ export const scherm: Scherm = {
       naam: 'opslaan zonder keuze: eerst toekennen of afwijzen',
       async zet(pagina) {
         await pagina.getByRole('button', { name: 'Concept opslaan' }).click();
-        await pagina.getByText(/^Kies of de gemeente toekent of afwijst/).waitFor();
+        await pagina.getByText(/^Kies wat de gemeente besluit/).waitFor();
       },
     },
     {
@@ -161,9 +161,66 @@ export const scherm: Scherm = {
       },
     },
     {
+      naam: 'om een aanvulling vragen zonder invoer: een fout bij het veld',
+      async zet(pagina) {
+        // De vraag over het uitstel gaat eerst weg.
+        await pagina.getByRole('button', { name: 'Annuleren' }).click();
+        await pagina.locator('summary', { hasText: 'Om een aanvulling van de aanvraag vragen' }).click();
+        await pagina.getByRole('button', { name: 'Om een aanvulling vragen', exact: true }).click();
+        await pagina.getByText('Schrijf op wat er ontbreekt.').waitFor();
+      },
+    },
+    {
+      naam: 'om een aanvulling vragen, met de bevestiging',
+      async zet(pagina) {
+        await pagina.getByLabel('Wat ontbreekt er?').fill('Synthetisch: een offerte.');
+        await pagina.getByRole('button', { name: 'Nog iets toevoegen' }).click();
+        await pagina.getByLabel('Wat ontbreekt er nog meer? (2)').fill('Synthetisch: toestemming van de verhuurder.');
+        await pagina.getByLabel('Laatste dag om aan te vullen').fill(dagErna(vandaag(), 7));
+        await pagina.getByRole('button', { name: 'Om een aanvulling vragen', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Ja, vraag om een aanvulling' }).waitFor();
+      },
+    },
+    {
+      naam: 'de aanvulling afwachten, en per post de brief op het scherm',
+      async zet(pagina) {
+        await pagina.getByRole('button', { name: 'Ja, vraag om een aanvulling' }).click();
+        await uitkomstInBeeld(pagina, /^De inwoner kan de aanvraag aanvullen tot en met/);
+        // Net als bij de reactie: er is alleen een brief als de gedeelde testinwoner niet instemde met het portaal.
+        const openen = pagina.getByRole('button', { name: 'Brief openen' });
+        if ((await openen.count()) === 0) return;
+        await openen.click();
+        await pagina.getByRole('article', { name: 'Wij hebben nog iets van u nodig' }).waitFor();
+      },
+    },
+    {
+      naam: 'de aanvulling vastleggen zonder invoer: een fout bij de keuze',
+      async zet(pagina) {
+        await pagina.getByRole('button', { name: 'Aanvulling vastleggen' }).click();
+        await pagina.getByText('Kies wat er binnenkwam.').waitFor();
+      },
+    },
+    {
+      naam: 'de aanvulling vastleggen, met de bevestiging',
+      async zet(pagina) {
+        const formulier = pagina.getByRole('form', { name: 'Aanvulling vastleggen' });
+        await formulier.getByRole('radio', { name: 'Synthetisch: een offerte.' }).check();
+        await formulier.getByLabel('Dag waarop het binnenkwam').fill(vandaag());
+        await formulier.getByRole('radio', { name: 'Per e-mail' }).check();
+        await formulier.getByRole('button', { name: 'Aanvulling vastleggen' }).click();
+        await pagina.getByRole('button', { name: 'Ja, leg dit vast' }).waitFor();
+      },
+    },
+    {
+      naam: 'een van de twee is er: de rest ontbreekt nog',
+      async zet(pagina) {
+        await pagina.getByRole('button', { name: 'Ja, leg dit vast' }).click();
+        await uitkomstInBeeld(pagina, /Er ontbreekt nog iets\./);
+      },
+    },
+    {
       naam: 'aanbieden met een onvolledig concept: wat ontbreekt',
       async zet(pagina) {
-        await pagina.getByRole('button', { name: 'Annuleren' }).click();
         // Na de reactie kent de gemeente alsnog toe; de rest van de check volgt die toekenning.
         await pagina.getByRole('radio', { name: 'Toekennen' }).check();
         await pagina.getByLabel('Motivering').fill('Synthetisch: uit het onderzoek blijkt dat hulp nodig is.');

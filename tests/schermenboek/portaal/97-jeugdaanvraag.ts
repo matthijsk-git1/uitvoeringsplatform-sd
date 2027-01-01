@@ -6,6 +6,7 @@ import {
   jeugdaanvraagIngetrokkenPerPost,
   jeugdaanvraagMetBesluit,
   jeugdaanvraagTeLaatVoorInstemmen,
+  jeugdaanvraagWachtOpAanvulling,
   jeugdaanvraagZonderInstemming,
 } from '../../../apps/portaal/src/voorbeelden/jeugdaanvraag.ts';
 import { geenJeugddocumenten, jeugddocumenten } from '../../../apps/portaal/src/voorbeelden/jeugddocumenten.ts';
@@ -47,6 +48,13 @@ export const scherm: Scherm = {
       adres,
       bff: { [AANVRAAG]: ok(jeugdaanvraag), [DOCUMENTEN]: ok(jeugddocumenten) },
       klaar: (pagina) => pagina.getByRole('link', { name: 'Informatie van school' }),
+    },
+    {
+      naam: 'wacht-op-aanvulling',
+      beschrijving: 'De gemeente wacht op een aanvulling: de laatste dag is nog niet bekend, met waarom (R-094)',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagWachtOpAanvulling), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByText('nog niet bekend, de gemeente wacht op iets van u'),
     },
     {
       naam: 'met-besluit',

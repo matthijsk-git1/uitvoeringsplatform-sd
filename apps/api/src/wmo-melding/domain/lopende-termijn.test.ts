@@ -86,7 +86,7 @@ describe('R-027 de lopende termijn van een melding', () => {
     ].map((m) => ({
       id: m.id,
       meldingsdatum: m.meldingsdatum,
-      einddatum: bepaalLopendeTermijn(m, peildatum, []).einddatum,
+      einddatum: bepaalLopendeTermijn(m, peildatum, []).einddatum ?? d('2099-01-01'),
     }));
 
     expect(sorteerWerkvoorraad(regels).map((r) => r.id)).toEqual(['M-1', 'M-2']);

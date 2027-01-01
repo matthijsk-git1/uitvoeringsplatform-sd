@@ -268,6 +268,12 @@ async function maakVolleZaak(persoon: string): Promise<Zaak> {
     values (${aanvraag}, 1, '2011-02-15', 'balie', 'Synthetische reactie', ${id('C-15')}, ${OP})`.execute(vd);
   await sql`insert into beslisuitstel (aanvraag, volgnummer, ingestemd_op, weg, eerste_dag, laatste_dag, actor, tijdstip)
     values (${aanvraag}, 1, '2011-02-15', 'brief', '2011-02-15', '2011-02-16', ${id('C-15')}, ${OP})`.execute(vd);
+  await sql`insert into aanvulverzoek (aanvraag, stukken, gevraagd_op, uiterlijk, kanaal, actor, tijdstip)
+    values (${aanvraag}, array['Synthetische offerte'], (${OP}::timestamptz at time zone 'Europe/Amsterdam')::date, '2011-12-31', 'post', ${id('C-15')}, ${OP})`.execute(
+    vd,
+  );
+  await sql`insert into aanvulontvangst (aanvraag, stuk, ontvangen_op, weg, actor, tijdstip)
+    values (${aanvraag}, 1, '2011-02-15', 'balie', ${id('C-15')}, ${OP})`.execute(vd);
   await sql`insert into nagebootste_keten_aanwijzing (aanvraag, gedrag) values (${aanvraag}, 'afkeuren')`.execute(vd);
   await sql`insert into toewijzing_aanbieder (id, aanvraag, melding, toewijzingsnummer, aanbieder, categorie, code,
       toegewezen_op, ingangsdatum, einddatum, omvang_volume, omvang_eenheid, omvang_frequentie)
@@ -342,6 +348,8 @@ async function rijenVan(z: Zaak, persoon: string): Promise<Record<string, number
     union all select 'reactieverzoek', count(*) from reactieverzoek where aanvraag = ${z.aanvraag}
     union all select 'reactie_op_verzoek', count(*) from reactie_op_verzoek where aanvraag = ${z.aanvraag}
     union all select 'beslisuitstel', count(*) from beslisuitstel where aanvraag = ${z.aanvraag}
+    union all select 'aanvulverzoek', count(*) from aanvulverzoek where aanvraag = ${z.aanvraag}
+    union all select 'aanvulontvangst', count(*) from aanvulontvangst where aanvraag = ${z.aanvraag}
     union all select 'nagebootste_keten_aanwijzing', count(*) from nagebootste_keten_aanwijzing
       where aanvraag = ${z.aanvraag}
     union all select 'toewijzing_aanbieder', count(*) from toewijzing_aanbieder where id = ${z.toewijzing}

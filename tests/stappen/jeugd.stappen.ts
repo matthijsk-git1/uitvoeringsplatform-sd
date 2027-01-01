@@ -3,6 +3,14 @@ import { contain, Ensure, equals, includes, isFalse, isTrue, not } from '@sereni
 import { actorCalled } from '@serenity-js/core';
 import {
   BereidEenAfwijzingVanJeugdhulpVoor,
+  BereidVoorOmJeugdhulpNietTeBehandelen,
+  beslisdatumBijHetAanvragen,
+  deAanvulvraag,
+  DeAanvulvraagOverJeugdhulp,
+  DeUitersteBeslisdatumVolgensDeOuder,
+  LaatDeTijdOmAanTeVullenVerstrijken,
+  LegDeAanvullingVanDeOuderVast,
+  VraagDeOuderOmEenAanvulling,
   BiedDeAfwijzingVanJeugdhulpAan,
   DeOuderLeestEenWeekLater,
   deReactievraag,
@@ -744,6 +752,61 @@ Then(
         contain({ handeling: `${wat} vastleggen`, doel: 'jeugdhulp beoordelen' }),
       ),
     ),
+);
+
+// --- Om een aanvulling vragen en niet behandelen (R-094; ADR-0055) ---
+
+When('{string} de ouder vraagt om de aanvraag jeugdhulp binnen een week aan te vullen', (wie: string) =>
+  actorCalled(wie).attemptsTo(VraagDeOuderOmEenAanvulling()),
+);
+
+Then(
+  'leest {string} in een bericht over de aanvraag jeugdhulp wat er ontbreekt en dat aanvullen een week kan',
+  (ouder: string) => actorCalled(ouder).attemptsTo(Ensure.that(DeAanvulvraagOverJeugdhulp(), equals(deAanvulvraag()))),
+);
+
+Then('leest {string} bij haar/zijn aanvraag jeugdhulp nog geen uiterste beslisdatum', (ouder: string) =>
+  actorCalled(ouder).attemptsTo(Ensure.that(DeUitersteBeslisdatumVolgensDeOuder(), equals(null))),
+);
+
+When('{string} vastlegt dat de aanvulling van de ouder vandaag per e-mail binnenkwam', (wie: string) =>
+  actorCalled(wie).attemptsTo(LegDeAanvullingVanDeOuderVast()),
+);
+
+Then('leest {string} bij haar/zijn aanvraag jeugdhulp weer de uiterste beslisdatum', (ouder: string) =>
+  actorCalled(ouder).attemptsTo(
+    Ensure.that(DeUitersteBeslisdatumVolgensDeOuder(), equals(beslisdatumBijHetAanvragen())),
+  ),
+);
+
+When('er niets binnenkomt en de tijd om aan te vullen voorbij is', () =>
+  testbeheer().attemptsTo(LaatDeTijdOmAanTeVullenVerstrijken(gemeente())),
+);
+
+When('{string} voorbereidt om de aanvraag jeugdhulp niet te behandelen en dat aanbiedt', (wie: string) =>
+  actorCalled(wie).attemptsTo(BereidVoorOmJeugdhulpNietTeBehandelen(), BiedDeAfwijzingVanJeugdhulpAan()),
+);
+
+Then('ziet {string} bij het besluit over jeugdhulp wat er ontbreekt', (wie: string) =>
+  actorCalled(wie).attemptsTo(Ensure.that(HetAangebodenBesluitOverJeugdhulp(), includes(TEKSTEN.stuk))),
+);
+
+// Vaststellen is voor elke uitkomst dezelfde handeling.
+When('{string} vaststelt dat de aanvraag jeugdhulp niet wordt behandeld', (wie: string) =>
+  actorCalled(wie).attemptsTo(StelDeToekenningVanJeugdhulpVast()),
+);
+
+Then(
+  'leest {string} dat de aanvraag jeugdhulp niet wordt behandeld, met wat er ontbreekt en dat opnieuw aanvragen kan',
+  (ouder: string) => {
+    const tekst = DeTekstVanHetBesluitOverJeugdhulp();
+    return actorCalled(ouder).attemptsTo(
+      Ensure.that(tekst, includes('Wij behandelen uw aanvraag van ')),
+      Ensure.that(tekst, includes(TEKSTEN.stuk)),
+      Ensure.that(tekst, includes('U kunt opnieuw een aanvraag doen.')),
+      Ensure.that(tekst, includes(TEKSTEN.motivering)),
+    );
+  },
 );
 
 // --- Intrekken (R-049; ADR-0045, aanvulling Jeugd) ---

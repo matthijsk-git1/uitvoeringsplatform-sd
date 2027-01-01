@@ -21,7 +21,7 @@ import { type Afloop, HerverdeelFormulier, handelingVoor } from './HerverdeelFor
 import { type Bericht, berichtNaAfloop } from './herverdeelbericht';
 import './herverdelen.css';
 import { Bladeren, Lijstkaart, NummerMetTeam, telling, WachtOp } from './Lijstdelen';
-import { datum } from './opmaak';
+import { datum, uitersteBeslisdatum } from './opmaak';
 import { Teamtabs } from './Teamtabs';
 import { Teamfilters, TERMIJNKEUZES } from './Teamfilters';
 import { useTeamlijst } from './teamlijst';
@@ -58,6 +58,7 @@ const KOLOMMEN = [
 
 const TERMIJNEN = [
   ...TERMIJNKEUZES,
+  { waarde: 'staat stil', label: 'Staat stil' },
   { waarde: 'onderzoek uitgevoerd', label: 'Onderzoek uitgevoerd' },
   { waarde: 'onbekend', label: 'Onbekend' },
   { waarde: 'afgerond', label: 'Afgerond met open taak' },
@@ -79,6 +80,7 @@ const BERICHT_ID = 'herverdelen-bericht';
 function termijnBijVerdelen(melding: Teamwerkvoorraadregel): string {
   if (melding.status === 'afgerond') return 'De melding blijft afgerond.';
   if (melding.termijnstatus === 'onderzoek uitgevoerd') return 'Het onderzoek is al uitgevoerd.';
+  if (melding.termijnstatus === 'staat stil') return 'De beslistermijn staat stil.';
   return melding.termijn === 'beslistermijn'
     ? 'De beslistermijn loopt door.'
     : 'De termijn van het onderzoek loopt door.';
@@ -288,7 +290,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
                           {datum(m.einddatum)}
                         </time>
                       ) : (
-                        'onbekend'
+                        uitersteBeslisdatum({ einddatum: null, staatStil: m.termijnstatus === 'staat stil' })
                       ),
                       <WachtOp key="wacht-op" wie={m.wachtOp} />,
                       <span key="status" className="werkvoorraad__status">

@@ -54,6 +54,8 @@
 #   scenario's zijn niet veranderd.
 # Toegevoegd op 2026-12-31 (AUD-003; R-088 en R-089, ADR-0055; GC-305, GC-308 en GC-309): de vier scenario's onder "Afwijzen, eerst laten reageren
 #   en uitstel". De bestaande scenario's zijn niet veranderd; in de browser kiest de consulent nu eerst toekennen of afwijzen.
+# Toegevoegd op 2027-01-01 (AUD-003; R-090, ADR-0055; GC-316): de drie scenario's onder "Om een aanvulling vragen en niet behandelen". De bestaande
+#   scenario's zijn niet veranderd.
 # [Q] Open bij dit concept, voor Matthijs:
 #   1. Het doel `aanvraag doen` voor de inwoner (R-025) is een voorstel.
 #   2. Of de kennisgeving de laatste dag van de bezwaartermijn noemt of alleen "zes weken" (R-030). Het scenario
@@ -325,6 +327,39 @@ Functionaliteit: Aanvragen en beschikken
     En leest "Kees" bij zijn melding dezelfde uiterste datum
     En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" het uitstel heeft vastgelegd, met doel "besluit voorbereiden"
 
+  # --- Om een aanvulling vragen en niet behandelen (R-090) -----------------------------
+
+  # R-090, R-026, R-027; B-007 art. 4:5 en 4:15 lid 1 onder a [F]; ADR-0055 [P]. GC-316. API en browser.
+  Scenario: Ontbreekt er iets, dan staat de beslistermijn stil tot de inwoner het geeft
+    Gegeven "Kees" heeft een aanvraag gedaan voor "hulp bij het huishouden" bij een melding van "Fatima"
+    Als "Fatima" "Kees" vraagt om de aanvraag binnen een week aan te vullen
+    Dan leest "Kees" in een bericht wat er ontbreekt en dat aanvullen een week kan
+    En leest "Kees" bij zijn melding nog geen uiterste datum
+    Als "Fatima" haar werkvoorraad bekijkt
+    Dan staat de beslistermijn bij de melding van "Kees" stil
+    Als "Fatima" vastlegt dat de aanvulling van "Kees" vandaag per e-mail binnenkwam
+    Dan leest "Kees" bij zijn melding dezelfde uiterste datum
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" de aanvulling heeft vastgelegd, met doel "besluit voorbereiden"
+
+  # R-090, R-030, R-031; B-007 art. 4:5 en 3:45 [F]; ADR-0055 [P]. GC-316. Alleen via de API. De laatste dag is als testgegeven voorbij.
+  Scenario: Komt de aanvulling niet, dan kan de gemeente de aanvraag niet behandelen
+    Gegeven "Kees" heeft een aanvraag gedaan voor "hulp bij het huishouden" bij een melding van "Fatima"
+    En "Fatima" heeft "Kees" om een aanvulling gevraagd, en de tijd daarvoor is voorbij
+    En "Fatima" heeft voorbereid om de aanvraag van "Kees" niet te behandelen
+    Als "Fatima" de conceptbeschikking aanbiedt
+    Dan kan "Tara" haar goedkeuren, vaststellen en bekendmaken
+    En leest "Kees" in het bericht "beschikking" dat de aanvraag niet wordt behandeld, met wat er ontbreekt en dat opnieuw aanvragen kan
+    En noemt de beschikking dat bezwaar kan, binnen welke termijn en bij wie
+    En is de melding van "Kees" afgerond en staat ze niet meer in de werkvoorraad van "Fatima"
+    En is er geen toewijzing bij de beschikking
+
+  # R-090; B-007 art. 4:5 lid 1 [F]; ADR-0055 [P]. GC-316. Alleen via de API.
+  Scenario: Zolang de inwoner kan aanvullen, blijft niet behandelen dicht
+    Gegeven "Kees" heeft een aanvraag gedaan voor "hulp bij het huishouden" bij een melding van "Fatima"
+    En "Fatima" heeft "Kees" om een aanvulling gevraagd
+    Als "Fatima" probeert voor te bereiden om de aanvraag niet te behandelen
+    Dan wordt dat geweigerd omdat de tijd om aan te vullen nog loopt
+
   # R-028, R-029, R-030; ADR-0037, aanvulling 2026-12-23 [P]. GC-192. API en browser: Tara heeft het scherm al open.
   Scenario: Een nieuwe versie van het verslag laat de goedkeuring vervallen
     Gegeven een conceptbeschikking voor "Kees" van "Fatima" is goedgekeurd door "Tara"
@@ -394,4 +429,5 @@ Functionaliteit: Aanvragen en beschikken
   # - Iets anders toekennen dan aangevraagd en een pgb: buiten stap 8 (R-028, ADR-0037).
   # - Afwijzen omdat de inwoner niet meewerkt (GC-306) of in een andere gemeente woont (GC-307), en de vaste datums bij het uitstel (GC-309): in de
   #   unittests en de componenttests.
+  # - De vaste datums bij een aanvulling, een stuk dat na het aanbieden komt en een tweede vraag (GC-316): in de unittests en de integratietests.
   # - Twee verzoeken tegelijk: in de `*-gelijktijdig`-tests (ADR-0033), niet in een specificatie.

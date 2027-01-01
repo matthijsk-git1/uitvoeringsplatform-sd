@@ -30,9 +30,11 @@ interface Formulier {
   readonly velden: Readonly<Record<string, string>>;
 }
 
-// Deze drie formulieren zijn bij de Wmo en bij Jeugd dezelfde velden.
+// Deze formulieren hebben bij de Wmo en bij Jeugd dezelfde velden.
 const REACTIE_VRAGEN = { 'reactie-afwijking': 'wat er afwijkt', 'reactie-uiterlijk': 'laatste dag' };
 const REACTIE_VASTLEGGEN = { 'reactie-dag': 'dag', 'reactie-weg': 'manier', 'reactie-inhoud': 'reactie' };
+const AANVULLING_VRAGEN = { 'aanvulling-ontbreekt-': 'wat er ontbreekt', 'aanvulling-uiterlijk': 'laatste dag' };
+const AANVULLING_VASTLEGGEN = { 'aanvulling-stuk': 'stuk', 'aanvulling-dag': 'dag', 'aanvulling-weg': 'manier' };
 const UITSTEL = {
   'uitstel-ingestemd': 'dag van instemmen',
   'uitstel-weg': 'manier',
@@ -78,6 +80,14 @@ export const FORMULIEREN = {
   'reactie vastleggen': {
     opslaan: ['POST /api/meldingen/*/beschikking/reactie'],
     velden: REACTIE_VASTLEGGEN,
+  },
+  'aanvulling vragen': {
+    opslaan: ['POST /api/meldingen/*/beschikking/aanvulverzoek'],
+    velden: AANVULLING_VRAGEN,
+  },
+  'aanvulling vastleggen': {
+    opslaan: ['POST /api/meldingen/*/beschikking/aanvulling'],
+    velden: AANVULLING_VASTLEGGEN,
   },
   uitstel: { opslaan: ['POST /api/meldingen/*/beschikking/uitstel'], velden: UITSTEL },
   document: {
@@ -135,6 +145,14 @@ export const FORMULIEREN = {
   'jeugdreactie vastleggen': {
     opslaan: ['POST /api/jeugd/aanvragen/*/besluit/reactie'],
     velden: REACTIE_VASTLEGGEN,
+  },
+  'jeugdaanvulling vragen': {
+    opslaan: ['POST /api/jeugd/aanvragen/*/besluit/aanvulverzoek'],
+    velden: AANVULLING_VRAGEN,
+  },
+  'jeugdaanvulling vastleggen': {
+    opslaan: ['POST /api/jeugd/aanvragen/*/besluit/aanvulling'],
+    velden: AANVULLING_VASTLEGGEN,
   },
   jeugduitstel: { opslaan: ['POST /api/jeugd/aanvragen/*/besluit/uitstel'], velden: UITSTEL },
   jeugddocument: {

@@ -6,6 +6,7 @@ import {
   type ZaakOpDeVernietigingslijst,
   type AfgerondeZaak,
   type Afwijzingsconcept,
+  type AanvulvraagVoorDeInwoner,
   type BesluitInDeLijst,
   type BesluitVoorDeToets,
   type Conceptstand,
@@ -1209,6 +1210,24 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   async legUitstelVast(melding: string, eersteDag: string, laatsteDag: string): Promise<string> {
     const invoer = { ingestemdOp: eersteDag, weg: 'e-mail', eersteDag, laatsteDag };
     return ((await this.#bijDeBeschikking(melding, 'uitstel', invoer)) as { uitersteDatum: string }).uitersteDatum;
+  }
+
+  async vraagAanvulling(melding: string, { stukken, uiterlijk }: AanvulvraagVoorDeInwoner): Promise<void> {
+    await this.#bijDeBeschikking(melding, 'aanvulverzoek', { stukken, uiterlijk });
+  }
+
+  async legAanvullingVast(melding: string, dag: string): Promise<void> {
+    await this.#bijDeBeschikking(melding, 'aanvulling', { stuk: 1, dag, weg: 'e-mail' });
+  }
+
+  async bereidNietBehandelenVoor(melding: string, motivering: string): Promise<UitkomstBesluit> {
+    const pad = `/meldingen/${encodeURIComponent(melding)}/beschikking/concept`;
+    const conceptversie = (await this.#beschikking(melding)).concept?.versie ?? null;
+    const antwoord = await this.#vraag(pad, 'PUT', { uitkomst: 'niet behandelen', motivering, conceptversie });
+    if (antwoord.status === 200) return { stand: 'concept' };
+    if (antwoord.status === 422)
+      return { geweigerd: ((await antwoord.json()) as { reden: string }).reden, ontbreekt: [] };
+    throw new Error(`PUT ${pad}: ${antwoord.status}`);
   }
 
   async bereidToekenningVoorBuitenHetBerichtenverkeer(

@@ -143,6 +143,15 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'er is een nieuwere vraag':
     'Er is intussen een nieuwe vraag aan de ouder gesteld. Vernieuw de pagina om haar te zien.',
   'termijn om te reageren voorbij': 'De laatste dag om te reageren is voorbij. Vraag zo nodig opnieuw om een reactie.',
+  'aanvulling al gevraagd': 'De ouder is al om een aanvulling gevraagd. Vernieuw de pagina om de vraag te zien.',
+  'geen aanvulling gevraagd': 'Er is geen aanvulling gevraagd.',
+  'aanvulbrief nog niet geopend': 'De brief met de vraag is nog niet geopend. De ouder kent de vraag dus nog niet.',
+  'termijn om aan te vullen voorbij': 'De laatste dag om aan te vullen is te dichtbij of voorbij.',
+  'stuk is er al': 'Dit is al vastgelegd. Vernieuw de pagina om de stand te zien.',
+  'niet behandelen kan niet meer':
+    'De aanvraag niet behandelen kan niet meer: alles is er, of de vier weken na de laatste dag zijn voorbij. De consulent kiest een ander besluit.',
+  'aanvulling ontvangen':
+    'Na het aanbieden kwam er een aanvulling van de aanvraag binnen. De consulent controleert het concept en biedt het opnieuw aan.',
   'taak staat niet open': 'De taak was al afgehandeld of is niet meer nodig.',
   'taak verdwijnt vanzelf':
     'Het bericht staat nog klaar. De taak verdwijnt vanzelf zodra het bericht bij de aanbieder is.',

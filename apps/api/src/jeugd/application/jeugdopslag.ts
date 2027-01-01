@@ -7,6 +7,7 @@ import type { Voorkeuropslag } from '../../kennisgeving/application/eerste-voork
 import { BsnBestaatAl, type Personenopslag } from '../../personen/application/personenopslag.js';
 import type { Koppelgrond } from '../../personen/domain/koppelen.js';
 import type { Auditspoor } from '../../raadplegingen/domain/raadpleging.js';
+import type { Jeugdaanvulling } from '../domain/aanvulvraag.js';
 import type { Bevoegdheidsuitkomst, Bronantwoord } from '../domain/bevoegdheid.js';
 import type { GetoetsteGemeentehandeling } from '../domain/taken.js';
 import type { JeugdvoorzieningId } from '../domain/voorziening.js';
@@ -53,6 +54,8 @@ export interface Jeugdaanvraag extends Omit<NieuweJeugdaanvraag, 'inzending'> {
   readonly aanvrager: string;
   /** Uitstel waarmee de aanvrager instemde, het oudste eerst (R-094): de uiterste beslisdatum telt het mee. */
   readonly uitstel: readonly Uitstelperiode[];
+  /** De laatste vraag om aanvulling (R-094), of null. Of ze geldt, zegt `geldendeAanvulling`. */
+  readonly aanvulling: Jeugdaanvulling | null;
 }
 
 export interface NieuweJeugdbetrokkenheid {

@@ -15,7 +15,7 @@ import { inHetBlok, JeugdEerstNodig } from './JeugdEerstNodig';
 import { JeugdMinderVaak } from './JeugdMinderVaak';
 import { JeugdToewijzing } from './JeugdToewijzing';
 import { JeugdWoonplaats } from './JeugdWoonplaats';
-import { datum, datumOfOnbekend } from './opmaak';
+import { datum, uitersteBeslisdatum } from './opmaak';
 import { JeugdZaakkop } from './Zaakkop';
 import './zaak.css';
 
@@ -121,7 +121,7 @@ export function JeugdzaakScherm({ id }: { id: string }) {
                   {zaak.intrekking === null && (
                     <>
                       <dt>Besluit uiterlijk</dt>
-                      <dd>{datumOfOnbekend(zaak.beslissing.einddatum)}</dd>
+                      <dd>{uitersteBeslisdatum(zaak.beslissing)}</dd>
                     </>
                   )}
                   <dt>Stand van het besluit</dt>

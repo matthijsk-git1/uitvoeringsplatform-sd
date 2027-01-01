@@ -165,6 +165,10 @@ describe('migratie 0130: eerst laten reageren, en uitstel met instemming', () =>
   it('up en down mogen twee keer; down weigert zolang er iets is vastgelegd, en een bericht houdt zijn dag', async () => {
     await inTransactie(async (trx) => {
       await sql`truncate reactieverzoek, beslisuitstel cascade`.execute(trx);
+      // De soort van migratie 0133 kent 0130 niet.
+      await sql`delete from kennisgevingverzending
+        where bericht in (select id from bericht where soort = 'aanvulling gevraagd')`.execute(trx);
+      await sql`delete from bericht where soort = 'aanvulling gevraagd'`.execute(trx);
       await m0130.up(trx);
       for (const leg of [vraag, uitstel]) {
         await sql`savepoint vol`.execute(trx);

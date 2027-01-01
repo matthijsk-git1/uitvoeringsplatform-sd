@@ -154,6 +154,8 @@ const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
     'jeugdterugsturing',
     'jeugdreactieverzoek',
     'jeugdreactie',
+    'jeugdaanvulverzoek',
+    'jeugdaanvulontvangst',
     'jeugdbeslisuitstel',
     'jeugdbesluit',
     'jeugdbesluit_verzending',

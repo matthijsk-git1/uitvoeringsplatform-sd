@@ -5,7 +5,8 @@ import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalende
 // - De vaste lijst met gronden, en dat het systeem geen uitkomst voorstelt: eigen productregel [P].
 // - B-007, Awb art. 3:46 [F]: een besluit rust op een deugdelijke motivering; daarom bij `werkt niet mee` ook wat de gemeente vroeg, en wanneer.
 
-export const UITKOMSTEN = ['toekenning', 'afwijzing'] as const;
+/** `niet behandelen`: R-090 van wmo-aanvraag en R-094 van jeugd; zie `aanvulling.ts`. */
+export const UITKOMSTEN = ['toekenning', 'afwijzing', 'niet behandelen'] as const;
 export type Uitkomst = (typeof UITKOMSTEN)[number];
 
 export const AFWIJZINGSGRONDEN = ['eigen mogelijkheden', 'andere wet', 'andere gemeente', 'werkt niet mee'] as const;

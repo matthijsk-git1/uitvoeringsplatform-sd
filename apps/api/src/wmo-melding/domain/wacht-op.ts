@@ -12,6 +12,8 @@ export interface Zaakstand {
   readonly aanvraag: boolean;
   /** Wie nu iets met het aangeboden besluit moet doen (R-029); null als er niets is aangeboden of de aanbieding niet meer geldt. */
   readonly besluitWachtOp: 'toetser' | 'besluitvormer' | null;
+  /** Vroeg de gemeente om een aanvulling, en kan de inwoner die nog geven (R-090 van wmo-aanvraag)? */
+  readonly wachtOpAanvulling: boolean;
 }
 
 export function wachtOp(zaak: Zaakstand): WachtOp {
@@ -19,5 +21,6 @@ export function wachtOp(zaak: Zaakstand): WachtOp {
   // Een open taak voor de consulent gaat altijd voor. Oppakken is bij de Wmo nergens een voorwaarde voor, dus de status telt niet mee.
   if (zaak.openTaak) return 'consulent';
   if (zaak.besluitWachtOp !== null) return zaak.besluitWachtOp;
+  if (zaak.wachtOpAanvulling) return 'inwoner';
   return zaak.verslagVerstrekt && !zaak.aanvraag ? 'inwoner' : 'consulent';
 }

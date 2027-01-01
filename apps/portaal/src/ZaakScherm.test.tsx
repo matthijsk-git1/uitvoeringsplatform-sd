@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
 import { documenten } from './voorbeelden/documenten';
-import { nogGeenAanvraag, oudeAanvraag } from './voorbeelden/aanvraag';
+import { aanvraagWachtOpAanvulling, nogGeenAanvraag, oudeAanvraag } from './voorbeelden/aanvraag';
 import { afgerondeZaak, oudeZaak, zaak } from './voorbeelden/zaak';
 
 // Eén eigen melding (`/meldingen/:id`), met de gedeelde documenten en het persoonlijk plan.
@@ -275,6 +275,17 @@ describe('hoe lang de gemeente de gegevens bewaart (R-034)', () => {
     await screen.findByRole('heading', { name: 'Melding van 20 oktober 2026' });
     expect(screen.queryByRole('region', { name: 'Hoe lang bewaart de gemeente uw gegevens?' })).toBeNull();
     expect(screen.queryByText(/bewaart de gegevens/)).toBeNull();
+  });
+
+  it('wacht de gemeente op een aanvulling, dan staat bij de aanvraag waarom er nog geen laatste dag is (R-090)', async () => {
+    window.history.replaceState({}, '', `/meldingen/${zaak.id}`);
+    bff.routes[`GET /api/portaal/meldingen/${zaak.id}`] = () => ({ status: 200, lichaam: zaak });
+    bff.routes[`GET /api/portaal/meldingen/${zaak.id}/aanvraag`] = () => ({
+      status: 200,
+      lichaam: aanvraagWachtOpAanvulling,
+    });
+    render(<App />);
+    expect(await screen.findByText(/^De gemeente wacht op een aanvulling van de aanvraag\./)).toBeTruthy();
   });
 
   it('een oude zaak zonder te bepalen termijnen opent: "onbekend" met uitleg, en het plan zonder datum (#505)', async () => {

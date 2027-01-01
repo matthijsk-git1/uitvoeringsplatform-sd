@@ -131,7 +131,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Atw art. 2 (minstens twee werkdagen in de termijn) is niet gebouwd [A]: bij veertien dagen is dat nooit
     beslissend. Een test loopt elke aanvraagdatum in de jaren van de tabel na.
   - De termijn staat alleen stil als de wet dat zegt. Stemde de cliënt schriftelijk in met uitstel (B-007 art. 4:15 lid 2 onder a [F]), dan komen die dagen
-    bij de veertien, vóór de toets op weekend en feestdag (R-089; GC-309). Verder blijft de wettelijke einddatum staan (besluit 3; B3).
+    bij de veertien, vóór de toets op weekend en feestdag (R-089; GC-309).
+  - Vroeg de gemeente om een aanvulling, dan staat de termijn stil zolang ze daarop wacht (B-007 art. 4:15 lid 1 onder a [F]; R-090; GC-316). Zolang is er geen
+    einddatum: niemand weet nog wanneer de aanvulling komt. Daarna komen de dagen erbij, zoals bij uitstel. Een dag die ook onder uitstel valt, telt één keer.
+  - Verder blijft de wettelijke einddatum staan (besluit 3; B3).
   - Geen dwangsom en geen aparte vlag. Het systeem leidt af of de beschikking binnen de termijn is bekendgemaakt: de
     dag van bekendmaken (R-030) ligt op of vóór het einde van de beslistermijn. Afgeleid, niet opgeslagen, zoals
     "onderzoek uitgevoerd" (R-013; ADR-0029).
@@ -142,11 +145,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Verschoven: "De gemeente beslist uiterlijk op [datum]: twee weken na de aanvraag van [datum] valt op een
     [zaterdag/zondag/feestdag], daarom schuift het einde naar de eerstvolgende werkdag (Wmo 2015, art. 2.3.5 lid 2;
     Algemene termijnenwet, art. 1)."
-  - Met uitstel noemt de uitleg ook hoeveel dagen erbij komen en waarom (Algemene wet bestuursrecht, art. 4:15).
+  - Met uitstel of na een aanvulling noemt de uitleg ook hoeveel dagen erbij komen en waarom (Algemene wet bestuursrecht, art. 4:15).
+  - Terwijl de gemeente wacht: dat ze op een aanvulling wacht, vanaf welke dag de termijn stilstaat, en dat die dagen erbij komen.
 - Open vragen:
-  - Opschorten na een vraag om aanvulling: besloten op 2026-12-31 (R-090, ADR-0055), nog niet gebouwd.
   - [Q] De mededeling dat de termijn niet gehaald wordt (B-007 art. 4:14 lid 1): niet in deze stap.
-- Golden cases: GC-137 tot en met GC-140; GC-132 en GC-154; GC-309
+- Golden cases: GC-137 tot en met GC-140; GC-132 en GC-154; GC-309; GC-316
 - Code: `apps/api/src/wmo-aanvraag/domain/beslistermijn.ts`; de uiterste datum staat in de ontvangstbevestiging van de
   aanvraag (stap B4); nog niet in de werkvoorraad (stap B5)
 
@@ -166,6 +169,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - `let op`: 1 tot en met 5 dagen
     - `vandaag`: 0 dagen
     - `verstreken`: minder dan 0 dagen
+    - `staat stil`: de gemeente wacht op een aanvulling (R-090). Er zijn dan geen resterende dagen, en de melding staat na de zaken met een einddatum.
   - De 5 dagen gelden als de gemeente niets instelde. De beheerder kan een ander getal kiezen (R-077 van wmo-melding).
   - Een overschreden onderzoekstermijn blijft zichtbaar in de zaak, niet in de lijst.
   - De sortering (R-003) gebruikt de einddatum van de lopende termijn. Een melding met een aanvraag komt dus weer
@@ -174,7 +178,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Na bekendmaken is de melding `afgerond` en uit beide lijsten (R-030, R-004).
   - De teamleider ziet hetzelfde in de teamwerkvoorraad, met vaste velden en zonder inhoud (T4, GC-016).
   - De grenzen zijn een voorstel en worden later per gemeente instelbaar, zoals bij R-002.
-- Golden cases: GC-141, GC-142 en GC-143; GC-157
+- Golden cases: GC-141, GC-142 en GC-143; GC-157; GC-316
 - Code: de termijnstatus in `apps/api/src/wmo-aanvraag/domain/termijnstatus-beslistermijn.ts` en de lopende termijn in
   `apps/api/src/wmo-melding/domain/lopende-termijn.ts`; de regel per melding in
   `apps/api/src/wmo-melding/application/werkvoorraad-regel.ts`, met het veld `termijn` in `GET /werkvoorraad`,
@@ -200,13 +204,14 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Regel:
   - De consulent aan wie de melding is toegewezen, bereidt het besluit voor, met het doel `besluit voorbereiden`
     (R-005). Alleen als er een aanvraag is (R-025).
-  - **Toekennen of afwijzen.** De consulent kiest: de aangevraagde voorziening wordt toegekend, in natura, of de aanvraag wordt afgewezen (R-088). Het
-    scherm kiest niets vooraf. Wat hieronder over de ingangsdatum, de einddatum, de omvang, de aanbieder en het product staat, geldt alleen bij een
+  - **Toekennen of afwijzen.** De consulent kiest: de aangevraagde voorziening wordt toegekend, in natura, of de aanvraag wordt afgewezen (R-088). Blijft
+    uit wat de gemeente vroeg, dan kan hij ook kiezen om de aanvraag niet te behandelen (R-090). Het scherm kiest niets vooraf. Wat hieronder over de ingangsdatum, de einddatum, de omvang, de aanbieder en het product staat, geldt alleen bij een
     toekenning. Iets anders of minder toekennen dan gevraagd, en een pgb, zijn eigen stappen (besluit 7 en 10; K7).
   - De conceptbeschikking komt uit één vast sjabloon. Het systeem vult de vaste blokken; de consulent vult de rest.
   - **Vaste blokken** (door het systeem, niet te wijzigen):
     - de aanvraagdatum en de gevraagde voorziening (uit de aanvraag);
-    - het wettelijk voorschrift: Wmo 2015, art. 2.3.5; bij een afwijzing het artikel van elke grond (R-088);
+    - het wettelijk voorschrift: Wmo 2015, art. 2.3.5; bij een afwijzing het artikel van elke grond (R-088), en bij niet behandelen art. 4:5 van
+      de Algemene wet bestuursrecht (R-090);
     - de rechtsmiddelenclausule: de belanghebbende kan binnen zes weken na de dag van bekendmaking bezwaar maken
       bij het college van burgemeester en wethouders van de gemeente;
     - namens wie: "namens het college van burgemeester en wethouders van [gemeente], [functie]", met de verwijzing
@@ -286,7 +291,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     juridische toets.
   - [Q] Het verslag is geen advies in de zin van B-007 art. 3:49 [A] (besluit 7).
   - [Q] Sjablonen per gemeente en per voorziening (I-013): een wens zonder bron.
-- Golden cases: GC-144, GC-145 en GC-146; GC-192, GC-194 en GC-195; GC-212, GC-213, GC-218, GC-220, GC-248 en GC-260
+- Golden cases: GC-144, GC-145 en GC-146; GC-192, GC-194 en GC-195; GC-212, GC-213, GC-218, GC-220, GC-248 en GC-260; GC-316
 - Code: het sjabloon, de vorm en wat ontbreekt in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; opslaan en
   aanbieden in `application/beschikking-voorbereiden.ts` (`GET /meldingen/:id/beschikking`,
   `PUT /meldingen/:id/beschikking/concept` en `POST /meldingen/:id/beschikking/aanbieden`, stap B6). Eenheid en
@@ -734,7 +739,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 
 ## Een zaak anders laten eindigen (R-088 tot en met R-092)
 
-Besloten door Matthijs op 2026-12-31 (ADR-0055). R-088 en R-089 zijn gebouwd (stap 2). **Nog niet gebouwd**: R-090 (stap 4), en R-091 en R-092 (stap 5). Tot
+Besloten door Matthijs op 2026-12-31 (ADR-0055). R-088 en R-089 zijn gebouwd in stap 2, R-090 in stap 4. **Nog niet gebouwd**: R-091 en R-092 (stap 5). Tot
 dan gelden R-026, R-028 en R-030 zoals ze er staan; hun tekst verandert in de pull request van de bouwstap. De wettelijke delen zijn gelezen op 2026-12-31
 (Wmo `2026-07-01_0`, Awb `2026-12-17_0`). De concept-cases van wat nog niet is gebouwd, staan in `wacht-op-plan/`.
 
@@ -846,8 +851,25 @@ dan gelden R-026, R-028 en R-030 zoals ze er staan; hun tekst verandert in de pu
     loopt het besluit zoals bij R-088, zonder gronden en zonder de vraag van R-089.
   - Bij de Wmo is dit zeldzaam: het onderzoek is al gedaan vóór de aanvraag. Werkt de cliënt niet mee aan onderzoek, dan past `werkt niet mee`.
   - Audit: `aanvulling vragen` en `aanvulling vastleggen`, elk ook geweigerd.
-- Open vragen: [Q] J16 van inkomen geldt ook hier: schuiven de vier weken door bij een weekend? Tot dan niet.
-- Concept-cases: V-Z6.
+- Keuzes bij het bouwen (stap 4) [P]:
+  - Hoogstens tien stukken, elk hoogstens 200 tekens, en geen twee gelijke.
+  - Was de beslistermijn al voorbij op de dag van de vraag, dan zet de vraag niets stil. Komt alles nog dezelfde dag, dan komt er ook niets bij.
+  - Gaat de vraag per post, dan drukt de consulent haar zelf af. De termijn staat stil vanaf de dag na de vraag, ook als hij de brief later opent.
+  - Een stuk mag ook na de laatste dag binnenkomen. Het telt dan mee: is alles er, dan kan niet behandelen niet meer.
+  - Wat als binnengekomen is vastgelegd, is niet terug te draaien. Het scherm vraagt daarom om een bevestiging.
+  - Elk stuk dat binnenkomt nadat het besluit is aangeboden, laat de aanbieding vervallen, ook bij een toekenning of afwijzing: de toetser en de besluitvormer zagen het niet.
+  - De lijst Besluiten noemt bij niet behandelen de vroegste van twee dagen: het einde van de beslistermijn, of de laatste dag waarop het besluit bekend kan zijn.
+  - Per post is het besluit pas bekend op de dag van versturen. Bij de brief staat daarom tot en met welke dag hij de deur uit moet. Het systeem toetst de 28 dagen bij
+    het vaststellen, en houdt een latere verzenddag niet tegen: die dag is dan een feit.
+  - De brief zegt dat de cliënt opnieuw een aanvraag kan doen. In het portaal begint dat met een nieuwe melding; het bericht verwijst daarheen.
+- Open vragen:
+  - [Q] J16 van inkomen geldt ook hier: schuiven de vier weken door bij een weekend? Tot dan niet.
+  - [Q] Jurist: kan de cliënt na niet behandelen meteen opnieuw aanvragen, zonder een nieuwe melding? Het onderzoek is dan al gedaan.
+- Golden cases: GC-316
+- Code: `apps/api/src/afwijzen/domain/aanvulling.ts` en `stilstand.ts`, gedeeld met Jeugd; in `apps/api/src/wmo-aanvraag/` `domain/aanvulvraag.ts` en
+  `application/aanvullen.ts`; het besluit in `domain/conceptbeschikking.ts` en `domain/beschikking.ts`; migratie 0133; de mail in
+  `apps/api/src/wmo-melding/domain/kennisgeving.ts`. In de werkplek `Aanvulkaart.tsx` en `WmoAanvulling.tsx` op Besluit voorbereiden; in het portaal
+  `Aanvulvraag.tsx` en `Besluittekst.tsx`. De specificatie: `tests/specificaties/aanvragen-en-beschikken.feature`
 
 ## R-091 Een melding of aanvraag doorsturen
 

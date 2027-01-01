@@ -9,6 +9,7 @@ import type { Beoordelingsfout as JeugdBeoordelingsfout } from '../../jeugd/doma
 import type { Besluitfout as JeugdBesluitfout } from '../../jeugd/domain/besluit.js';
 import { dagenTussen, type Kalenderdatum, plusDagen, plusMaanden } from '../../kalender/domain/kalenderdatum.js';
 import type { Registratiefout } from '../../wmo-aanvraag/domain/aanvraag.js';
+import type { Aanvulverzoekfout, Ontvangstfout } from '../../afwijzen/domain/aanvulling.js';
 import type { Reactiefout, Reactieverzoekfout } from '../../afwijzen/domain/reactieverzoek.js';
 import type { Uitstelfout } from '../../afwijzen/domain/uitstel.js';
 import type { Conceptfout } from '../../wmo-aanvraag/domain/conceptbeschikking.js';
@@ -133,6 +134,7 @@ export const FORMULIEREN = {
       'onbekende uitkomst': true,
       'toekenning met gegevens van een afwijzing': true,
       'afwijzing met gegevens van een toekenning': true,
+      'niet behandelen met andere gegevens': true,
       'grond staat niet in de lijst': true,
       'grond dubbel': true,
       'grond kan niet bij opvang of beschermd wonen': true,
@@ -175,6 +177,31 @@ export const FORMULIEREN = {
       'dag van reageren voor de vraag': true,
       'reactie ontbreekt': true,
       'reactie te lang': true,
+    }),
+  },
+  'aanvulling vragen': {
+    rol: 'consulent',
+    onderdelen: ['wat er ontbreekt', 'laatste dag'],
+    redenen: redenen<Aanvulverzoekfout>({
+      'geen stuk ingevuld': true,
+      'te veel stukken': true,
+      'stuk te lang': true,
+      'stuk dubbel': true,
+      'uiterste dag is geen datum': true,
+      'uiterste dag niet na vandaag': true,
+      'uiterste dag te ver weg': true,
+    }),
+  },
+  'aanvulling vastleggen': {
+    rol: 'consulent',
+    onderdelen: ['stuk', 'dag', 'manier'],
+    redenen: redenen<Ontvangstfout>({
+      'stuk niet gevraagd': true,
+      'stuk is er al': true,
+      'onbekende manier van ontvangen': true,
+      'dag van ontvangen is geen datum': true,
+      'dag van ontvangen in de toekomst': true,
+      'dag van ontvangen voor de vraag': true,
     }),
   },
   uitstel: {
@@ -246,6 +273,7 @@ export const FORMULIEREN = {
     ],
     redenen: redenen<JeugdBesluitfout>({
       'onbekende uitkomst': true,
+      'niet behandelen met andere gegevens': true,
       'toekenning met gegevens van een afwijzing': true,
       'afwijzing met gegevens van een toekenning': true,
       'grond staat niet in de lijst': true,
@@ -292,6 +320,31 @@ export const FORMULIEREN = {
       'dag van reageren voor de vraag': true,
       'reactie ontbreekt': true,
       'reactie te lang': true,
+    }),
+  },
+  'jeugdaanvulling vragen': {
+    rol: 'jeugdconsulent',
+    onderdelen: ['wat er ontbreekt', 'laatste dag'],
+    redenen: redenen<Aanvulverzoekfout>({
+      'geen stuk ingevuld': true,
+      'te veel stukken': true,
+      'stuk te lang': true,
+      'stuk dubbel': true,
+      'uiterste dag is geen datum': true,
+      'uiterste dag niet na vandaag': true,
+      'uiterste dag te ver weg': true,
+    }),
+  },
+  'jeugdaanvulling vastleggen': {
+    rol: 'jeugdconsulent',
+    onderdelen: ['stuk', 'dag', 'manier'],
+    redenen: redenen<Ontvangstfout>({
+      'stuk niet gevraagd': true,
+      'stuk is er al': true,
+      'onbekende manier van ontvangen': true,
+      'dag van ontvangen is geen datum': true,
+      'dag van ontvangen in de toekomst': true,
+      'dag van ontvangen voor de vraag': true,
     }),
   },
   jeugduitstel: {

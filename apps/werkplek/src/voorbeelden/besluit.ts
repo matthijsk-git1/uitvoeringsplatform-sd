@@ -1,5 +1,5 @@
 import { type Besluit, besluitSchema } from '../bff/besluit';
-import { afwijzing, conceptVolledig, reactieVastgelegd, zonderEinddatum } from './beschikking';
+import { afwijzing, conceptVolledig, nietBehandelen, reactieVastgelegd, zonderEinddatum } from './beschikking';
 
 // Voorbeelden van één zaak voor de toetser of de besluitvormer, zoals de BFF ze geeft (`GET /api/besluiten/:aanvraag`,
 // R-029): de aanvraag, het laatst verstrekte verslag en het concept, zonder namen van medewerkers. Alleen synthetisch.
@@ -19,6 +19,7 @@ export const besluitWachtOpToets: Besluit = {
   openCorrectieverzoeken: 0,
   kanaal: null,
   reactieverzoeken: [],
+  aanvulling: null,
   verslag: {
     versie: 1,
     verstrektOp: '2026-11-12T10:15:00.000Z',
@@ -61,7 +62,7 @@ export const besluitZonderEinddatum: Besluit = {
   vast: zonderEinddatum.vast,
 };
 
-if (afwijzing.concept === null || reactieVastgelegd.concept === null)
+if (afwijzing.concept === null || reactieVastgelegd.concept === null || nietBehandelen.concept === null)
   throw new Error('Een afwijzing heeft een concept');
 
 /** Een afwijzing om te toetsen (R-088): met gronden, zonder aanbieder. */
@@ -80,4 +81,14 @@ export const afwijzingMetReactie: Besluit = {
   vast: reactieVastgelegd.vast,
   concept: reactieVastgelegd.concept,
   reactieverzoeken: reactieVastgelegd.reactieverzoeken,
+};
+
+/** Voorgesteld is de aanvraag niet te behandelen (R-090): dat besluit heeft een eigen laatste dag. */
+export const nietBehandelenWachtOpVaststellen: Besluit = {
+  ...besluitWachtOpVaststellen,
+  aanbod: null,
+  aanvraag: nietBehandelen.aanvraag,
+  vast: nietBehandelen.vast,
+  concept: nietBehandelen.concept,
+  aanvulling: nietBehandelen.aanvulling,
 };

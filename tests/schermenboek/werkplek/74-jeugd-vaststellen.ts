@@ -6,6 +6,7 @@ import {
 } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit-vastgesteld.ts';
 import {
   afwijzingTerVaststelling,
+  nietBehandelenTerVaststelling,
   terVaststelling,
   terVaststellingMetBezwaar,
   terVaststellingNaTwaalf,
@@ -60,6 +61,13 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [EEN]: ok(afwijzingTerVaststelling) },
       klaar: (pagina) => pagina.getByRole('region', { name: 'Reactie van de ouder' }),
+    },
+    {
+      naam: 'niet-behandelen',
+      beschrijving: 'Niet behandelen wacht op vaststellen: wat er ontbreekt, en tot wanneer het nog kan (R-094)',
+      adres: ADRES,
+      bff: { [EEN]: ok(nietBehandelenTerVaststelling) },
+      klaar: (pagina) => pagina.getByRole('region', { name: 'Aanvulling van de aanvraag' }),
     },
     {
       naam: 'per-post',

@@ -1,19 +1,22 @@
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
-import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { naamVan } from '../../personen/domain/naam.js';
 import {
   type Besluitstand,
   type Jeugdafwijzing,
+  type JeugdNietBehandelen,
   type Jeugdtoekenning,
   redenVoorBevoegdheid,
   toetsVerzenddag,
   VASTGESTELD_BESLUIT_VELDEN,
+  VASTGESTELD_NIET_BEHANDELEN_VELDEN,
   VASTGESTELDE_AFWIJZING_VELDEN,
   type VastgesteldJeugdbesluit,
 } from '../domain/besluit.js';
 import { JEUGDBESLUIT, leesBesluit } from './besluitstukken.js';
 import {
   BEOORDELEN,
+  type EigenAanvraag,
   JeugdinvoerGeweigerd,
   JeugdstandPastNiet,
   teBehandelen,
@@ -56,6 +59,13 @@ export const AFWIJZINGSBRIEF_VELDEN = [
   ...VASTGESTELDE_AFWIJZING_VELDEN,
 ] as const satisfies readonly (keyof (Jeugdafwijzing & Briefkop))[];
 
+/** De brief bij niet behandelen (R-094). */
+export const NIET_BEHANDELEN_BRIEF_VELDEN = [
+  'zaaknummer',
+  'aan',
+  ...VASTGESTELD_NIET_BEHANDELEN_VELDEN,
+] as const satisfies readonly (keyof (JeugdNietBehandelen & Briefkop))[];
+
 export interface JeugdbesluitVerzonden {
   readonly id: string;
   readonly verzondenOp: string;
@@ -66,9 +76,10 @@ export interface JeugdbesluitVerzonden {
 /** Het vastgestelde besluit dat nog verstuurd moet worden, of waarom dat er niet is. */
 async function teVersturen(
   opslag: Jeugdwerkopslag,
-  id: string,
+  aanvraag: EigenAanvraag,
+  vandaag: Kalenderdatum,
 ): Promise<{ readonly besluit: VastgesteldJeugdbesluit } | { readonly weigering: Error }> {
-  const { stukken, stand } = await leesBesluit(opslag, id);
+  const { stukken, stand } = await leesBesluit(opslag, aanvraag, vandaag);
   const { vastgesteld } = stukken;
   if (stand !== 'vastgesteld, nog te versturen' || vastgesteld === undefined) {
     return { weigering: new JeugdstandPastNiet(waaromNiets(stand)) };
@@ -91,11 +102,12 @@ export class BesluitPerPost {
   async openBrief(consulent: Jeugdmedewerker, id: string): Promise<Besluitbrief> {
     const { gemeente } = consulent;
     const tijdstip = this.nu();
+    const vandaag = kalenderdatum(dagInNederland(tijdstip));
 
     // Eerst zonder de bron: wat al niet kan, vraagt geen gezag op.
     const vooraf = await this.transacties.binnen(gemeente, async (opslag) => {
       const mag = await teBehandelen(opslag, consulent, id, OPENEN);
-      const ligt = 'weigering' in mag ? mag : await teVersturen(opslag, id);
+      const ligt = 'weigering' in mag ? mag : await teVersturen(opslag, mag.aanvraag, vandaag);
       if (!('weigering' in ligt)) return undefined;
       const handeling = `${OPENEN} geweigerd`;
       await opslag.schrijfAudit(auditregelVanMedewerker(consulent, handeling, id, BEOORDELEN, JEUGDBESLUIT));
@@ -111,7 +123,7 @@ export class BesluitPerPost {
       id,
       OPENEN,
       async (opslag, aanvraag) => {
-        const ligt = await teVersturen(opslag, id);
+        const ligt = await teVersturen(opslag, aanvraag, vandaag);
         if ('weigering' in ligt) return ligt;
         const paar = { ouder: aanvraag.aanvrager, jeugdige: aanvraag.jeugdige };
         await opslag.vergrendelBlokkade(paar);
@@ -133,22 +145,23 @@ export class BesluitPerPost {
   /** Eén keer: de dag waarop de brief op de post ging. Die dag is de dag van bekendmaken. */
   legVerzendingVast(consulent: Jeugdmedewerker, id: string, dag: string): Promise<JeugdbesluitVerzonden> {
     const { gemeente } = consulent;
+    const tijdstip = this.nu();
+    const vandaag = kalenderdatum(dagInNederland(tijdstip));
     return werkAanEigenAanvraag(
       this.transacties,
       consulent,
       id,
       VERZENDEN,
       async (opslag, aanvraag) => {
-        const ligt = await teVersturen(opslag, id);
+        const ligt = await teVersturen(opslag, aanvraag, vandaag);
         if ('weigering' in ligt) return ligt;
-        const tijdstip = this.nu();
         const toetsen = await opslag.toetsenBijHandelingen(id);
         const toets = toetsVerzenddag(dag, {
           dagtekening: ligt.besluit.dagtekening,
           briefGeopendOp: toetsen
             .filter((t) => t.handeling === OPENEN && t.uitkomst === 'bevoegd')
             .map((t) => kalenderdatum(dagInNederland(t.tijdstip))),
-          vandaag: kalenderdatum(dagInNederland(tijdstip)),
+          vandaag,
         });
         if (!toets.geldig) return { weigering: new JeugdinvoerGeweigerd(toets.fout) };
         await opslag.voegVerzendingToe({ aanvraag: id, verzondenOp: toets.dag, actor: consulent.id, tijdstip });
@@ -156,8 +169,8 @@ export class BesluitPerPost {
         if (bekendmaking === undefined || laatste === undefined) {
           throw new Error('Een verstuurd besluit is niet bekendgemaakt');
         }
-        // Een afwijzing heeft geen aanbieder (R-093).
-        if (bekendmaking.uitkomst === 'afwijzing') {
+        // Een afwijzing (R-093) en niet behandelen (R-094) hebben geen aanbieder.
+        if (bekendmaking.uitkomst !== undefined) {
           return { klaar: { id, verzondenOp: toets.dag, bezwaarTot: bekendmaking.bezwaarTot } };
         }
         // Het product van het vaststellen: een wijziging van daarna raakt het besluit niet meer (GC-262).

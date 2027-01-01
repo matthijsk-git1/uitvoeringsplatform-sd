@@ -12,6 +12,9 @@ export const kai: Jeugdzaakkop = {
   termijn: { status: 'ruim', resterendeDagen: 46 },
 };
 
+/** De gemeente wacht op een aanvulling van de aanvraag (R-094). */
+export const kaiStaatStil: Jeugdzaakkop = { ...kai, termijn: { status: 'staat stil', resterendeDagen: null } };
+
 /** Na het bekendmaken loopt er geen termijn meer. */
 export const kaiZonderTermijn: Jeugdzaakkop = { ...kai, termijn: null };
 

@@ -12,6 +12,8 @@ import type { Aanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
 import type { Berichtstand } from '../../berichtenverkeer/domain/verzending.js';
 import type { Reactie, Reactieverzoek } from '../../afwijzen/domain/reactieverzoek.js';
+import type { Aanvulling, Aanvulverzoek, Ontvangst } from '../../afwijzen/domain/aanvulling.js';
+import type { Uitkomst } from '../../afwijzen/domain/gronden.js';
 import type { Uitstel, Uitstelperiode } from '../../afwijzen/domain/uitstel.js';
 import type { Aanvraagopslag, OpgeslagenAanvraag } from './aanvraagopslag.js';
 
@@ -127,7 +129,7 @@ export interface VastgelegdeIntrekking extends Intrekking {
   readonly op: string;
 }
 
-interface Vastlegging {
+export interface Vastlegging {
   /** Intern ID van de consulent. */
   readonly door: string;
   /** ISO-tijdstip. */
@@ -147,6 +149,12 @@ export interface VastgelegdUitstel extends Uitstel, Vastlegging {
   readonly volgnummer: number;
 }
 
+/** Dat de gemeente om een aanvulling vroeg (R-090), hoe die vraag de cliënt bereikte, en wat er binnenkwam. */
+export interface VastgelegdeAanvulling extends Aanvulling {
+  readonly verzoek: Aanvulverzoek & Vastlegging & { readonly kanaal: Bekendmakingskanaal };
+  readonly ontvangen: readonly (Ontvangst & Vastlegging)[];
+}
+
 /** Een aanvraag waarvan de laatste versie van het concept is aangeboden en die nog niet is vastgesteld of ingetrokken. */
 export interface AangebodenAanvraag {
   readonly aanvraag: string;
@@ -155,6 +163,12 @@ export interface AangebodenAanvraag {
   readonly aanvraagdatum: Kalenderdatum;
   /** Uitstel waarmee de cliënt instemde (R-089), voor de uiterste datum. */
   readonly uitstel: readonly Uitstelperiode[];
+  /** De vraag om aanvulling (R-090); undefined als die er niet is. */
+  readonly aanvulling: VastgelegdeAanvulling | undefined;
+  /** Wat het aangeboden besluit is. */
+  readonly besluit: Uitkomst;
+  /** ISO-tijdstip van het aanbieden. */
+  readonly aangebodenOp: string;
   /** De uitkomst van de toets op die aanbieding, of null. */
   readonly uitkomst: Toetsuitkomst | null;
   /** De versie van het verslag waarop is aangeboden, zoals in `Aanbieding`. */
@@ -229,6 +243,8 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   reactieverzoeken(aanvraag: string): Promise<VastgelegdReactieverzoek[]>;
   /** Het uitstel waarmee de cliënt instemde, het oudste eerst (R-089). */
   uitstel(aanvraag: string): Promise<VastgelegdUitstel[]>;
+  /** De vraag om aanvulling met wat er binnenkwam (R-090); undefined als die er niet is. */
+  aanvulling(aanvraag: string): Promise<VastgelegdeAanvulling | undefined>;
   /** De vastgestelde tekst, met persoonsgegevens: nooit loggen. */
   vastgesteldeTekst(aanvraag: string): Promise<Beschikkingtekst | undefined>;
   /** Naam en geboortedatum: voor op de brief, en voor de consulent van de zaak (R-052 van wmo-melding). */
@@ -257,6 +273,10 @@ export interface Beschikkingopslag extends Aanvraagopslag {
     reactie: Reactie & { readonly door: string; readonly op: string },
   ): Promise<void>;
   voegUitstelToe(melding: string, aanvraag: string, uitstel: VastgelegdUitstel): Promise<void>;
+  /** Eén vraag per aanvraag (primaire sleutel). */
+  voegAanvulverzoekToe(melding: string, aanvraag: string, verzoek: VastgelegdeAanvulling['verzoek']): Promise<void>;
+  /** Elk stuk hoogstens één keer (primaire sleutel). */
+  voegOntvangstToe(melding: string, aanvraag: string, ontvangst: Ontvangst & Vastlegging): Promise<void>;
   /** Het product en de aanbieder bij een voorziening (K8), voor hulp die op deze dag ingaat; null is vandaag. Undefined zonder product. */
   productBij(voorziening: string, ingangsdatum: Kalenderdatum | null): Promise<IngesteldProduct | undefined>;
   /** Het BSN van de persoon, of undefined als hij er geen heeft. Alleen voor de bevraging van de BRP: nooit loggen. */

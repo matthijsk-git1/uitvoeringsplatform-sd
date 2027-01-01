@@ -3,6 +3,7 @@ import {
   groteJeugdwerkvoorraad,
   jeugdwerkvoorraad,
   jeugdwerkvoorraadMetBesluit,
+  jeugdwerkvoorraadStaatStil,
   legeJeugdwerkvoorraad,
 } from '../../../apps/werkplek/src/voorbeelden/jeugdwerkvoorraad.ts';
 import { ok, type Scherm } from '../scherm.ts';
@@ -24,6 +25,13 @@ export const scherm: Scherm = {
       adres: '/',
       bff: { [LIJST]: ok(jeugdwerkvoorraad) },
       klaar: (pagina) => pagina.getByRole('table', { name: /^Werkvoorraad Jeugd/ }),
+    },
+    {
+      naam: 'staat-stil',
+      beschrijving: 'De ouder geeft nog een aanvulling: de termijn staat stil, zonder uiterste datum (R-094)',
+      adres: '/',
+      bff: { [LIJST]: ok(jeugdwerkvoorraadStaatStil) },
+      klaar: (pagina) => pagina.getByText('staat stil, wacht op stukken'),
     },
     {
       naam: 'opgepakt',

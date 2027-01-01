@@ -9,7 +9,7 @@ import {
   type Jeugdintrekkingsbevestiging,
   redenNietIntrekken,
 } from '../domain/intrekking.js';
-import { leesBesluit, redenNietMeerTeWijzigen } from './besluitstukken.js';
+import { waaromVast } from './besluitstukken.js';
 import { JeugdinvoerGeweigerd, JeugdstandPastNiet, werkAanEigenAanvraag } from './eigen-aanvraag.js';
 import { gezagOnderSlot, type Toets, vraagGezag } from './gezag-vragen.js';
 import type { Jeugdmedewerker } from './jeugdmedewerker.js';
@@ -77,7 +77,7 @@ export class JeugdaanvraagIntrekken {
     const vandaag = kalenderdatum(dagInNederland(tijdstip));
 
     const kan: Toets<Intrekking> = async (opslag, aanvraag) => {
-      const reden = redenNietMeerTeWijzigen((await leesBesluit(opslag, id)).stand);
+      const reden = await waaromVast(opslag, id);
       if (reden !== null) return { weigering: new JeugdstandPastNiet(reden) };
       const toets = toetsIntrekking(invoer, { aanvraagdatum: aanvraag.datumVanOntvangst, vandaag });
       return toets.geldig ? { klaar: toets.intrekking } : { weigering: new JeugdinvoerGeweigerd(toets.fout) };

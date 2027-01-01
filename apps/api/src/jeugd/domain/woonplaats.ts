@@ -1,4 +1,4 @@
-import type { Afwijzingskeuze } from '../../afwijzen/domain/gronden.js';
+import type { Afwijzingskeuze, Uitkomst } from '../../afwijzen/domain/gronden.js';
 import { pastBijDeWoonplaats } from './afwijzing.js';
 
 // R-047 De woonplaats van het kind (docs/context/jeugd/regels.md).
@@ -48,13 +48,19 @@ export type RedenWoonplaats =
 
 /**
  * Waarom deze gemeente dit niet kan besluiten, of null. De laatste vastlegging telt. Afwijzen kan ook voor een kind uit een andere gemeente, als de
- * gronden dat zeggen (R-093).
+ * gronden dat zeggen (R-093). Bij niet behandelen (R-094) doet de woonplaats er niet toe: de gemeente beslist dan niet over de hulp [P].
  */
 export function woonplaatsHoudtTegen(
   laatste: Woonplaatsuitkomst | undefined,
-  afwijzing: Pick<Afwijzingskeuze, 'gronden'> | null = null,
+  besluit: {
+    readonly uitkomst: Uitkomst;
+    readonly afwijzing: Pick<Afwijzingskeuze, 'gronden'> | null;
+  } | null = null,
 ): RedenWoonplaats | null {
+  if (besluit?.uitkomst === 'niet behandelen') return null;
   if (laatste === undefined) return 'woonplaats niet vastgelegd';
-  if (afwijzing !== null) return pastBijDeWoonplaats(afwijzing, laatste) ? null : 'grond past niet bij de woonplaats';
+  if (besluit?.afwijzing) {
+    return pastBijDeWoonplaats(besluit.afwijzing, laatste) ? null : 'grond past niet bij de woonplaats';
+  }
   return laatste === 'in deze gemeente' ? null : 'woonplaats in een andere gemeente';
 }

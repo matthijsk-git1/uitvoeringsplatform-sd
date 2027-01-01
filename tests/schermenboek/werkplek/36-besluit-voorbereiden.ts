@@ -1,6 +1,9 @@
 import type { Page } from 'playwright';
 import {
   aanbiedingVervallen,
+  aanvullingAfwachten,
+  aanvullingAfwachtenPerPost,
+  aanvullingNietOpTijd,
   afwijzing,
   afwijzingBekendgemaakt,
   aanvraagPerPost,
@@ -13,6 +16,8 @@ import {
   eerstLatenReageren,
   ingetrokken,
   ingetrokkenPerPost,
+  nietBehandelen,
+  nietBehandelenBekendgemaakt,
   perPostVerstuurd,
   reactieAfwachten,
   reactieAfwachtenPerPost,
@@ -29,7 +34,12 @@ import {
   zonderMandaat,
   zonderToets,
 } from '../../../apps/werkplek/src/voorbeelden/beschikking.ts';
-import { afwijzingsBrief, beschikkingBrief } from '../../../apps/werkplek/src/voorbeelden/beschikking-brief.ts';
+import {
+  afwijzingsBrief,
+  beschikkingBrief,
+  nietBehandelenBrief,
+} from '../../../apps/werkplek/src/voorbeelden/beschikking-brief.ts';
+import { aanvulbrief } from '../../../apps/werkplek/src/voorbeelden/aanvulbrief.ts';
 import { intrekkingsbrief } from '../../../apps/werkplek/src/voorbeelden/intrekkingsbrief.ts';
 import { reactiebrief } from '../../../apps/werkplek/src/voorbeelden/reactiebrief.ts';
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
@@ -45,6 +55,7 @@ const OPSLAAN = 'PUT /api/meldingen/M-6/beschikking/concept';
 const AANBIEDEN = 'POST /api/meldingen/M-6/beschikking/aanbieden';
 const BRIEF = 'POST /api/meldingen/M-6/beschikking/brief';
 const REACTIEBRIEF = 'POST /api/meldingen/M-6/beschikking/reactieverzoek/brief';
+const AANVULBRIEF = 'POST /api/meldingen/M-6/beschikking/aanvulverzoek/brief';
 const INTREKKINGSBRIEF = 'POST /api/meldingen/M-6/aanvraag/intrekking/brief';
 
 async function registreer(pagina: Page): Promise<void> {
@@ -368,7 +379,7 @@ export const scherm: Scherm = {
       adres,
       bff: { [BESCHIKKING]: ok(beschikkingMetKop(zonderConcept)) },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Concept opslaan' }).click(),
-      klaar: (pagina) => pagina.getByText(/^Kies of de gemeente toekent of afwijst/),
+      klaar: (pagina) => pagina.getByText(/^Kies wat de gemeente besluit/),
     },
     {
       naam: 'afwijzen',
@@ -434,6 +445,70 @@ export const scherm: Scherm = {
           beschikkingMetKop({ ...vastgesteldTeVersturen, concept: afwijzing.concept, vast: afwijzing.vast }),
         ),
         [BRIEF]: ok(afwijzingsBrief),
+      },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }).click(),
+      klaar: (pagina) => pagina.getByRole('article', { name: 'Besluit op uw aanvraag' }),
+    },
+    {
+      naam: 'aanvulling-vragen',
+      beschrijving: 'Er ontbreekt iets bij de aanvraag: wat, tot wanneer, en de vraag met het gevolg (R-090)',
+      adres,
+      bff: { [BESCHIKKING]: ok(beschikkingMetKop(conceptVolledig)) },
+      handeling: async (pagina) => {
+        await pagina.getByText('Om een aanvulling van de aanvraag vragen', { exact: true }).click();
+        await pagina.getByLabel('Wat ontbreekt er?').fill('Synthetisch: een offerte voor de traplift');
+        await pagina.getByRole('button', { name: 'Nog iets toevoegen' }).click();
+        await pagina.getByLabel('Wat ontbreekt er nog meer? (2)').fill('Synthetisch: toestemming van uw verhuurder');
+        await pagina.getByLabel('Laatste dag om aan te vullen').fill('2026-11-26');
+        await pagina.getByRole('button', { name: 'Om een aanvulling vragen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, vraag om een aanvulling' }),
+    },
+    {
+      naam: 'aanvulling-afwachten',
+      beschrijving: 'De gemeente wacht: de beslistermijn staat stil, en vastleggen wat er binnenkomt (R-090)',
+      adres,
+      bff: { [BESCHIKKING]: ok(beschikkingMetKop(aanvullingAfwachten)) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Aanvulling vastleggen' }),
+    },
+    {
+      naam: 'aanvulling-brief',
+      beschrijving: 'Zonder instemming met het portaal: de vraag om een aanvulling om af te drukken (R-090)',
+      adres,
+      bff: { [BESCHIKKING]: ok(beschikkingMetKop(aanvullingAfwachtenPerPost)), [AANVULBRIEF]: ok(aanvulbrief) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }).click(),
+      klaar: (pagina) => pagina.getByRole('article', { name: 'Wij hebben nog iets van u nodig' }),
+    },
+    {
+      naam: 'niet-behandelen',
+      beschrijving: 'De aanvulling kwam niet op tijd: nu kan de consulent ook kiezen voor niet behandelen (R-090)',
+      adres,
+      bff: { [BESCHIKKING]: ok(beschikkingMetKop(aanvullingNietOpTijd)) },
+      handeling: (pagina) => pagina.getByRole('radio', { name: 'Niet behandelen' }).check(),
+      klaar: (pagina) => pagina.getByText(/In het besluit zet het systeem wat er ontbreekt/),
+    },
+    {
+      naam: 'niet-behandelen-bekendgemaakt',
+      beschrijving: 'Het besluit om de aanvraag niet te behandelen is bekendgemaakt: wat er ontbrak, om te lezen',
+      adres,
+      bff: { [BESCHIKKING]: ok(beschikkingMetKop(nietBehandelenBekendgemaakt)) },
+      klaar: (pagina) => pagina.getByRole('region', { name: 'Aanvulling van de aanvraag' }),
+    },
+    {
+      naam: 'niet-behandelen-brief',
+      beschrijving: 'De brief met het besluit om de aanvraag niet te behandelen, om af te drukken (R-090)',
+      adres,
+      bff: {
+        [BESCHIKKING]: ok(
+          beschikkingMetKop({
+            ...vastgesteldTeVersturen,
+            aanbod: null,
+            aanvulling: nietBehandelen.aanvulling,
+            concept: nietBehandelen.concept,
+            vast: nietBehandelen.vast,
+          }),
+        ),
+        [BRIEF]: ok(nietBehandelenBrief),
       },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }).click(),
       klaar: (pagina) => pagina.getByRole('article', { name: 'Besluit op uw aanvraag' }),

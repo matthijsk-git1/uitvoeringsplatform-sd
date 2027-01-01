@@ -12,6 +12,7 @@ import { gebruikerId } from '../api/aanmelden.ts';
 import { gebruikersnaam, gemeentecode, gemeenteVan, legVast } from '../context.ts';
 import {
   alsBeheerder,
+  laatAanvulvraagVerstrijken,
   geefMedewerkerEenNaamAlsTestgegeven,
   medewerkerId,
   stelJeugdteamInAlsTestgegeven,
@@ -98,6 +99,10 @@ export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegeven
         set antwoord = excluded.antwoord, gezagsdragers = excluded.gezagsdragers, in_onderzoek = false`.execute(
       alsBeheerder(over.gemeente),
     );
+  }
+
+  async laatAanvultermijnVerstrijken(gemeente: string, aanvraag: string): Promise<void> {
+    await laatAanvulvraagVerstrijken(gemeentecode(gemeente), 'jeugdaanvulverzoek', sql`aanvraag = ${aanvraag}`);
   }
 
   async geefGeboortedatum(kind: string, geboortedatum: string): Promise<void> {

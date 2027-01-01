@@ -48,6 +48,8 @@ export interface Teamdomein<A extends Teamaanvraag> {
   geenTeam: string;
   /** Wie er in dit domein aan zet kan zijn. */
   wachtOp: readonly string[];
+  /** Bij Jeugd heet de inwoner in `wachtOp` de ouder. */
+  jeugd?: boolean;
   /** De keuzes in het filter Termijn naast een lopende termijn. */
   termijnkeuzes: readonly Lijstkeuze[];
   haal: () => Promise<Aanvraagteam<A>[]>;
@@ -176,6 +178,7 @@ export function AanvraagteamScherm<A extends Teamaanvraag>({ domein }: { domein:
           termijnen={[...TERMIJNKEUZES, ...domein.termijnkeuzes]}
           consulenten={namen.consulenten.map((c) => ({ waarde: c.id, label: c.label }))}
           wachtOp={domein.wachtOp}
+          jeugd={domein.jeugd}
           geblokkeerd={geblokkeerd}
           kies={lijst.kies}
         />
@@ -243,7 +246,7 @@ export function AanvraagteamScherm<A extends Teamaanvraag>({ domein }: { domein:
                         metUitleg={metUitleg}
                       />,
                       <BesluitUiterlijk key="uiterlijk" beslissing={a.beslissing} stand={domein.termijnstand(a)} />,
-                      <WachtOp key="wacht-op" wie={a.wachtOp} />,
+                      <WachtOp key="wacht-op" wie={a.wachtOp} jeugd={domein.jeugd === true} />,
                       domein.stand(a),
                       <div key="consulent" className="teamconsulent">
                         {namen.toegewezen(a.consulent)}
@@ -270,7 +273,7 @@ export function AanvraagteamScherm<A extends Teamaanvraag>({ domein }: { domein:
                         {...(domein.naarTeam && { verstuurNaarTeam: domein.naarTeam })}
                         metReden={a.consulent !== null}
                         gevolg="De consulent ziet de aanvraag daarna in de eigen werkvoorraad en pakt haar zelf op."
-                        termijn="De termijn van het besluit loopt door."
+                        termijn={`De termijn van het besluit ${termijnkeuze(a.termijn, domein.termijnstand(a)) === 'staat stil' ? 'staat stil' : 'loopt door'}.`}
                         namen={namen}
                         bezig={bezig}
                         zetBezig={zetBezig}

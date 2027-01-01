@@ -22,6 +22,7 @@ import type {
 import type { Jeugddocument } from '../../application/jeugddocument.js';
 import { JEUGDDOCUMENTSOORTEN } from '../../domain/document.js';
 import { jeugdvoorziening } from '../../domain/voorziening.js';
+import { aanvullingUit, type AanvullingRij, laatsteAanvulling } from './aanvulling-opslag.js';
 import { leesSporen } from './raadplegingen-opslag.js';
 
 // De tabellen van Jeugd (migratie 0045; ADR-0042, optie 1A) in één transactie per gemeente. De app-rol leest en voegt toe.
@@ -40,6 +41,7 @@ interface AanvraagRij {
   aanvrager: string;
   /** Als JSON uit de database, of null zonder uitstel. */
   uitstel: Record<keyof Uitstelperiode, string>[] | null;
+  aanvulling: AanvullingRij | null;
 }
 
 export function aanvraagUit(rij: AanvraagRij): Jeugdaanvraag {
@@ -61,6 +63,7 @@ export function aanvraagUit(rij: AanvraagRij): Jeugdaanvraag {
       eersteDag: kalenderdatum(u.eersteDag),
       laatsteDag: kalenderdatum(u.laatsteDag),
     })),
+    aanvulling: aanvullingUit(rij.aanvulling),
   };
 }
 
@@ -87,6 +90,7 @@ export const aanvragenVanJeugd = (trx: Transaction<Schema>) =>
         select json_agg(json_build_object(
           'ingestemdOp', u.ingestemd_op, 'eersteDag', u.eerste_dag, 'laatsteDag', u.laatste_dag) order by u.volgnummer)
         from jeugdbeslisuitstel u where u.aanvraag = a.id)`.as('uitstel'),
+      laatsteAanvulling.as('aanvulling'),
     ]);
 
 /** De lock van elke schrijvende handeling op een aanvraag. De app-rol wijzigt hier niets, dus geen rij-lock. */

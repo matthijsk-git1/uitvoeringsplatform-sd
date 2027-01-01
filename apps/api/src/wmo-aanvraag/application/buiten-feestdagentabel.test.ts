@@ -89,7 +89,7 @@ function opzet(nu = '2027-02-15T10:00:00.000Z') {
   };
   return {
     opslag,
-    eigen: new EigenAanvraagInzien(portaal, opslag),
+    eigen: new EigenAanvraagInzien(portaal, opslag, klok),
     doen: new AanvraagDoen(portaal, opslag, klok, nieuwId),
     voorbereiden: new BeschikkingVoorbereiden(opslag, klok, BERICHT_PAST),
     besluiten: new Besluiten(opslag, klok),
@@ -142,6 +142,7 @@ describe('#505 een aanvraag met een datum buiten de feestdagentabel', () => {
     ]);
     expect((await t.besluiten.inzien(TARA, 'A-1')).aanvraag.beslistermijn).toEqual({
       einddatum: null,
+      staatStil: false,
       uitleg: WERKPLEK,
     });
   });

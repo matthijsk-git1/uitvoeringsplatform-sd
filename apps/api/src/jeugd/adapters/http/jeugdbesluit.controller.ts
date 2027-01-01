@@ -1,9 +1,16 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
 import { z } from 'zod';
 import { AFWIJZINGSGRONDEN, GEVRAAGD_MAX, GEVRAAGD_OP_MAX } from '../../../afwijzen/domain/gronden.js';
+import { STUK_MAX, STUKKEN_MAX } from '../../../afwijzen/domain/aanvulling.js';
 import { AFWIJKING_MAX, REACTIE_MAX } from '../../../afwijzen/domain/reactieverzoek.js';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import {
+  type Jeugdaanvulbrief,
+  type JeugdaanvullingGevraagd,
+  JeugdaanvraagAanvullen,
+  type JeugdstukVastgelegd,
+} from '../../application/aanvullen.js';
 import { type Besluitbrief, BesluitPerPost, type JeugdbesluitVerzonden } from '../../application/besluit-per-post.js';
 import { type BesluitVoorDeConsulent, BesluitVoorbereiden } from '../../application/besluit-voorbereiden.js';
 import {
@@ -78,6 +85,15 @@ const reactieSchema = z.strictObject({
     .max(REACTIE_MAX * 2)
     .default(''),
 });
+const aanvulverzoekSchema = z.strictObject({
+  stukken: z
+    .array(z.string().max(STUK_MAX * 2))
+    .max(STUKKEN_MAX * 2)
+    .default([]),
+  uiterlijk: keuze,
+});
+/** `stuk` is het hoeveelste uit de vraag. */
+const ontvangstSchema = z.strictObject({ stuk: z.int().positive(), dag: keuze, weg: keuze });
 const uitstelSchema = z.strictObject({ ingestemdOp: keuze, weg: keuze, eersteDag: keuze, laatsteDag: keuze });
 const versieSchema = z.strictObject({ versie });
 const gezienSchema = z.strictObject({ versie, beoordelingsversie: versie });
@@ -105,6 +121,7 @@ export class JeugdbesluitController {
     @Inject(ToewijzingOpnieuwVersturen) private readonly opnieuw: ToewijzingOpnieuwVersturen,
     @Inject(ToewijzingZelfAfronden) private readonly zelfAfronden: ToewijzingZelfAfronden,
     @Inject(ReactieEnUitstel) private readonly reactieEnUitstel: ReactieEnUitstel,
+    @Inject(JeugdaanvraagAanvullen) private readonly aanvullen: JeugdaanvraagAanvullen,
   ) {}
 
   /** Het concept met wat er nog ontbreekt; versie 0 als er nog geen is. */
@@ -224,6 +241,47 @@ export class JeugdbesluitController {
     const aanvraag = leesId(id);
     const invoer = lees(uitstelSchema, body);
     return metHttpFout(() => this.reactieEnUitstel.legUitstelVast(gebruiker, aanvraag, invoer));
+  }
+
+  /**
+   * De ouder vragen om wat er ontbreekt (R-094); het gezag wordt nu opnieuw opgevraagd. De beslistermijn staat stil zolang de gemeente wacht. `kanaal` is
+   * `portaal` (een bericht) of `post` (een brief, zie hieronder). 422 met `reden` als een veld niet klopt of de ouder het gezag niet heeft; 409 als er al om
+   * een aanvulling is gevraagd of het besluit bij een ander ligt.
+   */
+  @Post('aanvragen/:id/besluit/aanvulverzoek')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  vraagAanvulling(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<JeugdaanvullingGevraagd> {
+    const aanvraag = leesId(id);
+    const invoer = lees(aanvulverzoekSchema, body);
+    return metHttpFout(() => this.aanvullen.vraag(gebruiker, aanvraag, invoer));
+  }
+
+  /** De brief met de vraag om aanvulling, om af te drukken; het gezag wordt nu opnieuw opgevraagd. 409 als er geen brief meer te versturen is. */
+  @Post('aanvragen/:id/besluit/aanvulverzoek/brief')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  openAanvulbrief(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<Jeugdaanvulbrief> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.aanvullen.openBrief(gebruiker, aanvraag));
+  }
+
+  /** Dat een gevraagd stuk er is (R-094), één keer per stuk. 422 met `reden` als een veld niet klopt; 409 als het er al is of er niets is gevraagd. */
+  @Post('aanvragen/:id/besluit/aanvulling')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legStukVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<JeugdstukVastgelegd> {
+    const aanvraag = leesId(id);
+    const invoer = lees(ontvangstSchema, body);
+    return metHttpFout(() => this.aanvullen.legStukVast(gebruiker, aanvraag, invoer));
   }
 
   /** Een nieuw bericht voor de aanbieder bij dezelfde toewijzing (R-045); 409 als er niets te versturen is. */

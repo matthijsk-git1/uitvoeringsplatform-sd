@@ -3,6 +3,15 @@ import { Ensure, contain, equals, includes, isGreaterThan, isTrue, matches, not 
 import { actorCalled } from '@serenity-js/core';
 import {
   AFWIJKING,
+  aanvulvraag,
+  BereidNietBehandelenVoor,
+  DeAanvulvraagBijDeBerichten,
+  LaatDeAanvultermijnVerstrijken,
+  LegDeAanvullingVast,
+  MOTIVERING_NIET_BEHANDELEN,
+  ProbeerNietBehandelenVoorTeBereiden,
+  STUK,
+  VraagOmEenAanvulling,
   AanvraagdatumIsVandaag,
   AuditOverDeAanvraagVan,
   BekijkDeConceptbeschikkingVan,
@@ -79,6 +88,7 @@ import {
   BekijkDeTeamwerkvoorraad,
   BekijkDeWerkvoorraad,
   EinddatumVan,
+  TermijnstatusVan,
   GeefOokDeRolConsulent,
   LegVast,
   MeldingenInDeWerkvoorraad,
@@ -741,6 +751,86 @@ Then(
   'staat in de audittrail van gemeente {string} dat {string} het uitstel heeft vastgelegd, met doel {string}',
   (gemeente: string, behandelaar: string, doel: string) =>
     opDeBeschikking(gemeente, behandelaar, 'uitstel vastleggen', doel),
+);
+
+// --- Om een aanvulling vragen en niet behandelen (R-090; ADR-0055) ---
+
+When('{string} {string} vraagt om de aanvraag binnen een week aan te vullen', (behandelaar: string, inwoner: string) =>
+  actorCalled(behandelaar).attemptsTo(VraagOmEenAanvulling(inwoner)),
+);
+
+Given(
+  '{string} heeft {string} om een aanvulling gevraagd, en de tijd daarvoor is voorbij',
+  async (behandelaar: string, inwoner: string) => {
+    await actorCalled(behandelaar).attemptsTo(VraagOmEenAanvulling(inwoner));
+    await actorCalled(TESTBEHEER).attemptsTo(LaatDeAanvultermijnVerstrijken(inwoner));
+  },
+);
+
+Given('{string} heeft {string} om een aanvulling gevraagd', (behandelaar: string, inwoner: string) =>
+  actorCalled(behandelaar).attemptsTo(VraagOmEenAanvulling(inwoner)),
+);
+
+Then('leest {string} in een bericht wat er ontbreekt en dat aanvullen een week kan', (inwoner: string) =>
+  actorCalled(inwoner).attemptsTo(Ensure.that(DeAanvulvraagBijDeBerichten(), equals(aanvulvraag()))),
+);
+
+Then('leest {string} bij haar/zijn melding nog geen uiterste datum', (inwoner: string) =>
+  actorCalled(inwoner).attemptsTo(
+    Ensure.that(
+      DeEigenAanvraag().as((a) => a !== null && a.uitersteDatum === null),
+      isTrue(),
+    ),
+  ),
+);
+
+Then('staat de beslistermijn bij de melding van {string} stil', (inwoner: string) =>
+  actorCalled(wieProbeerde()).attemptsTo(
+    Ensure.that(TermijnVan(meldingVan(inwoner)), equals('beslistermijn')),
+    Ensure.that(TermijnstatusVan(meldingVan(inwoner)), equals('staat stil')),
+    Ensure.that(WieAanZetIsBij(meldingVan(inwoner)), equals('inwoner')),
+  ),
+);
+
+When(
+  '{string} vastlegt dat de aanvulling van {string} vandaag per e-mail binnenkwam',
+  (behandelaar: string, inwoner: string) => actorCalled(behandelaar).attemptsTo(LegDeAanvullingVast(inwoner)),
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} de aanvulling heeft vastgelegd, met doel {string}',
+  (gemeente: string, behandelaar: string, doel: string) =>
+    opDeBeschikking(gemeente, behandelaar, 'aanvulling vastleggen', doel),
+);
+
+Given(
+  '{string} heeft voorbereid om de aanvraag van {string} niet te behandelen',
+  (behandelaar: string, inwoner: string) => actorCalled(behandelaar).attemptsTo(BereidNietBehandelenVoor(inwoner)),
+);
+
+When('{string} probeert voor te bereiden om de aanvraag niet te behandelen', (behandelaar: string) => {
+  laatste.consulent = behandelaar;
+  return actorCalled(behandelaar).attemptsTo(ProbeerNietBehandelenVoorTeBereiden(cliënt()));
+});
+
+Then('wordt dat geweigerd omdat de tijd om aan te vullen nog loopt', () =>
+  handelingGeweigerdOmdat('niet behandelen past niet'),
+);
+
+Then(
+  'leest {string} in het bericht "beschikking" dat de aanvraag niet wordt behandeld, met wat er ontbreekt en dat opnieuw aanvragen kan',
+  (inwoner: string) => {
+    const beschikking = deBeschikkingVan(inwoner);
+    return actorCalled(inwoner).attemptsTo(
+      Ensure.that(beschikking.dagtekening, equals(vandaag())),
+      Ensure.that(beschikking.besluit, matches(/^Wij behandelen uw aanvraag van .+ niet, omdat /)),
+      Ensure.that(beschikking.besluit, includes(voorzieningVan(inwoner))),
+      Ensure.that(beschikking.tekst, includes(STUK)),
+      Ensure.that(beschikking.tekst, includes('art. 4:5')),
+      Ensure.that(beschikking.tekst, includes('U kunt opnieuw een aanvraag doen.')),
+      Ensure.that(beschikking.tekst, includes(MOTIVERING_NIET_BEHANDELEN)),
+    );
+  },
 );
 
 When('{string} probeert de beschikking vast te stellen en bekend te maken', (wie: string) => {

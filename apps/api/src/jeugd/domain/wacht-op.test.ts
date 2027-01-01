@@ -11,7 +11,8 @@ const op = (
   besluit: Besluitstand = 'geen concept',
   toewijzing: Toewijzingsstand | null = null,
   openTaak = false,
-) => wachtOp({ stand, besluit, toewijzing, openTaak });
+  wachtOpAanvulling = false,
+) => wachtOp({ stand, besluit, toewijzing, openTaak, wachtOpAanvulling });
 
 describe('wachtOp (R-041)', () => {
   it('GC-256: van binnenkomst tot sluiten, en een open taak gaat voor', () => {
@@ -23,6 +24,14 @@ describe('wachtOp (R-041)', () => {
     expect(op('in behandeling', 'bekendgemaakt', 'geaccepteerd')).toBe('consulent');
     expect(op('in behandeling', 'wacht op vaststellen', null, true)).toBe('consulent');
     expect(op('in behandeling', 'bekendgemaakt', 'verzonden', true)).toBe('consulent');
+  });
+
+  it('vroeg de consulent om een aanvulling, dan is de ouder aan zet, behalve met een open taak of een besluit bij een ander (R-094)', () => {
+    expect(op('in behandeling', 'geen concept', null, false, true)).toBe('inwoner');
+    expect(op('in behandeling', 'concept', null, false, true)).toBe('inwoner');
+    expect(op('in behandeling', 'concept', null, true, true)).toBe('consulent');
+    expect(op('in behandeling', 'wacht op vaststellen', null, false, true)).toBe('besluitvormer');
+    expect(op('in behandeling', 'ingetrokken', null, false, true)).toBe('consulent');
   });
 
   it('een bericht dat nog klaarstaat, gaat vanzelf weg: ook dan is de aanbieder aan zet', () => {

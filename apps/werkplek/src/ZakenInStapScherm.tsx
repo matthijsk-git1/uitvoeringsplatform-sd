@@ -27,13 +27,19 @@ const KOLOMMEN = [
 
 type Zaak = ZakenInStap['zaken'][number];
 
-/** Zolang de inwoner stukken aanlevert, staat de termijn stil en is de laatste dag nog niet bekend (R-063 van inkomen; `./Aanvraagtermijn.tsx`). */
-const zonderDatum = ({ termijn }: Zaak, staatStil: boolean): string =>
-  staatStil ? 'nog niet bekend' : termijn === null ? 'Geen termijn' : 'onbekend';
+/**
+ * Zolang de inwoner stukken aanlevert, staat de termijn stil en is de laatste dag nog niet bekend (R-063 van inkomen, R-090 van wmo-aanvraag;
+ * `./Aanvraagtermijn.tsx`). Niet als ze al voorbij was toen de gemeente erom vroeg: dan geeft de API de dagen.
+ */
+const staatStil = ({ termijnstatus }: Zaak, stap: ZakenInStap['stap']): boolean =>
+  termijnstatus === 'staat stil' || (stap === 'stukken' && termijnstatus === null);
 
-function Termijncel({ zaak, staatStil }: { zaak: Zaak; staatStil: boolean }) {
+const zonderDatum = ({ termijn }: Zaak, stil: boolean): string =>
+  stil ? 'nog niet bekend' : termijn === null ? 'Geen termijn' : 'onbekend';
+
+function Termijncel({ zaak, stil }: { zaak: Zaak; stil: boolean }) {
   const { termijn, termijnstatus, resterendeDagen } = zaak;
-  if (staatStil) return 'staat stil, wacht op stukken';
+  if (stil) return 'staat stil, wacht op stukken';
   if (termijn === null) return 'Geen termijn';
   if (termijnstatus === null) return 'onbekend';
   return <TermijnBadge melding={{ termijn, termijnstatus, resterendeDagen }} />;
@@ -106,9 +112,9 @@ export function ZakenInStapScherm({
               cellen: [
                 <strong key="nummer">{z.zaaknummer}</strong>,
                 inDagen(z.dagen),
-                <Termijncel key="termijn" zaak={z} staatStil={lijst.stap === 'stukken'} />,
+                <Termijncel key="termijn" zaak={z} stil={staatStil(z, lijst.stap)} />,
                 z.einddatum === null ? (
-                  zonderDatum(z, lijst.stap === 'stukken')
+                  zonderDatum(z, staatStil(z, lijst.stap))
                 ) : (
                   <time key="einde" dateTime={z.einddatum}>
                     {datum(z.einddatum)}

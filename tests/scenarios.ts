@@ -250,6 +250,9 @@ export const UITGEVOERD: readonly string[] = [
   'Zonder grond kan een afwijzing niet worden aangeboden',
   'Wijken de gegevens af, dan mag de inwoner eerst reageren',
   'Stemt de inwoner in met uitstel, dan beslist de gemeente later',
+  'Ontbreekt er iets, dan staat de beslistermijn stil tot de inwoner het geeft',
+  'Komt de aanvulling niet, dan kan de gemeente de aanvraag niet behandelen',
+  'Zolang de inwoner kan aanvullen, blijft niet behandelen dicht',
   'Een nieuwe versie van het verslag laat de goedkeuring vervallen',
   'Na een nieuwe versie van het verslag biedt de consulent opnieuw aan',
   'Een andere aanbieder laat de goedkeuring vervallen',
@@ -307,6 +310,8 @@ export const UITGEVOERD: readonly string[] = [
   'Wijken de gegevens af, dan mag de ouder eerst reageren',
   'Een ouder die geen gezag meer heeft, krijgt geen vraag om te reageren',
   'Stemt de ouder in met uitstel, dan beslist de gemeente later over jeugdhulp',
+  'Ontbreekt er iets bij de aanvraag jeugdhulp, dan staat de termijn stil tot de ouder het geeft',
+  'Komt de aanvulling van de ouder niet, dan kan de gemeente de aanvraag jeugdhulp niet behandelen',
   'Een ouder trekt de aanvraag jeugdhulp in voordat het besluit er is',
   'Een van twee ouders met gezag kan de aanvraag jeugdhulp niet alleen intrekken',
   'De aanbieder krijgt alleen wat nodig is',
@@ -436,6 +441,8 @@ const OPNIEUW_AANBIEDEN_IN_DE_COMPONENTTEST =
   'opnieuw aanbieden na een nieuwe versie van het verslag toetst de componenttest van Besluit voorbereiden; de weigering loopt via de browser in "Een nieuwe versie van het verslag laat de goedkeuring vervallen", en een tweede scenario met dezelfde voorgeschiedenis kost de job omgeving-browser een minuut (R-028, ADR-0021)';
 const AFWIJZEN_LOOPT_AL =
   'afwijzen loopt via de browser in "Wijken de gegevens af, dan mag de inwoner eerst reageren"; wat het scherm bij een ontbrekende grond zegt, toetst de componenttest, en dezelfde voorgeschiedenis kost de job omgeving-browser een minuut (R-088, ADR-0021)';
+const NIET_BEHANDELEN_BIJ_JEUGD =
+  'niet behandelen loopt via de browser in "Komt de aanvulling van de ouder niet, dan kan de gemeente de aanvraag jeugdhulp niet behandelen"; wat bij de Wmo anders is, toetsen de API-run, de componenttest en het schermenboek (R-090, ADR-0021)';
 const ANDERE_AANBIEDER_IN_DE_COMPONENTTEST =
   'de weigering, de reden en de aanbieder op het scherm toetsen de componenttests van Besluit voorbereiden en Besluiten; dezelfde voorgeschiedenis kost de job omgeving-browser een minuut (R-028, ADR-0021)';
 
@@ -515,6 +522,11 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Stemt de ouder in met uitstel, dan beslist de gemeente later over jeugdhulp': jeugdLooptAl(
     'uitstel vastleggen, met hetzelfde formulier,',
     'Stemt de inwoner in met uitstel, dan beslist de gemeente later',
+    'R-094',
+  ),
+  'Ontbreekt er iets bij de aanvraag jeugdhulp, dan staat de termijn stil tot de ouder het geeft': jeugdLooptAl(
+    'een aanvulling vastleggen, met hetzelfde formulier,',
+    'Ontbreekt er iets, dan staat de beslistermijn stil tot de inwoner het geeft',
     'R-094',
   ),
   'Een van twee ouders met gezag kan de aanvraag jeugdhulp niet alleen intrekken': jeugdLooptAl(
@@ -602,6 +614,8 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Na een nieuwe versie van het verslag biedt de consulent opnieuw aan': OPNIEUW_AANBIEDEN_IN_DE_COMPONENTTEST,
   'Een aanvraag afwijzen: de inwoner leest waarom en de aanbieder krijgt niets': AFWIJZEN_LOOPT_AL,
   'Zonder grond kan een afwijzing niet worden aangeboden': AFWIJZEN_LOOPT_AL,
+  'Komt de aanvulling niet, dan kan de gemeente de aanvraag niet behandelen': NIET_BEHANDELEN_BIJ_JEUGD,
+  'Zolang de inwoner kan aanvullen, blijft niet behandelen dicht': NIET_BEHANDELEN_BIJ_JEUGD,
   'Een andere aanbieder laat de goedkeuring vervallen': ANDERE_AANBIEDER_IN_DE_COMPONENTTEST,
   'Bij de beschikking krijgt de inwoner een e-mail zonder de voorziening of de uitkomst':
     KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,

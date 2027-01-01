@@ -86,13 +86,23 @@ export function Filterlijst({
   );
 }
 
+/** Wie aan zet is, zoals het scherm het noemt: bij Jeugd is de inwoner de ouder die de aanvraag deed. */
+const wieAanZet = (wie: string, jeugd: boolean): string => (jeugd && wie === 'inwoner' ? 'ouder' : wie);
+
 /** De keuzes in het filter Wacht op; in een eigen lijst is de consulent jijzelf. */
-export const wachtOpKeuzes = (wie: readonly string[], eigen = false): readonly Lijstkeuze[] =>
-  wie.map((w) => ({ waarde: w, label: eigen && w === 'consulent' ? 'Jou' : w.charAt(0).toUpperCase() + w.slice(1) }));
+export const wachtOpKeuzes = (wie: readonly string[], eigen = false, jeugd = false): readonly Lijstkeuze[] =>
+  wie.map((w) => {
+    const naam = eigen && w === 'consulent' ? 'jou' : wieAanZet(w, jeugd);
+    return { waarde: w, label: naam.charAt(0).toUpperCase() + naam.slice(1) };
+  });
 
 /** Wie nu aan zet is (AUD-065). In de eigen lijst valt op wat op jou wacht; de rest is van een ander. */
-export function WachtOp({ wie, eigen = false }: { wie: string; eigen?: boolean }) {
-  return eigen && wie === 'consulent' ? <strong>jou</strong> : <span className="lijst__wacht-op">{wie}</span>;
+export function WachtOp({ wie, eigen = false, jeugd = false }: { wie: string; eigen?: boolean; jeugd?: boolean }) {
+  return eigen && wie === 'consulent' ? (
+    <strong>jou</strong>
+  ) : (
+    <span className="lijst__wacht-op">{wieAanZet(wie, jeugd)}</span>
+  );
 }
 
 /** Het nummer met het team eronder, voor een teamleider: zo is er naast de termijn plaats voor wie aan zet is. */

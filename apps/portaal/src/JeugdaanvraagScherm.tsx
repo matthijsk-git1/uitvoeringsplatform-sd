@@ -13,7 +13,7 @@ import {
   stemInVoorJeugd,
 } from './bff';
 import { GedeeldeDocumenten } from './GedeeldeDocumenten';
-import { datum, datumOfOnbekend } from './opmaak';
+import { beslissingUiterlijk, datum } from './opmaak';
 import { Schermkop } from './Schermkop';
 
 // Eén aanvraag voor jeugdhulp (R-039). Bestaat ze niet, of mag deze ouder nu niet meekijken, dan staat er hetzelfde:
@@ -75,7 +75,7 @@ function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
         {loopt && (
           <>
             <dt>Beslissing uiterlijk op</dt>
-            <dd>{datumOfOnbekend(aanvraag.beslissing.einddatum)}</dd>
+            <dd>{beslissingUiterlijk(aanvraag.beslissing, 'iets van u')}</dd>
           </>
         )}
         {aanvraag.intrekking !== null && (
@@ -153,7 +153,7 @@ export function Vervolg({
   acuteNood,
 }: Pick<Jeugdaanvraag, 'vertrouwenspersoon' | 'acuteNood'> & {
   /** Null als er al is beslist, of als er geen besluit meer komt. */
-  beslissing: Jeugdaanvraag['beslissing'] | null;
+  beslissing: Pick<Jeugdaanvraag['beslissing'], 'uitleg'> | null;
 }) {
   return (
     <>

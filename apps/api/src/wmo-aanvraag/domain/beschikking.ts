@@ -5,6 +5,12 @@ import type { Voorziening } from './aanvraag.js';
 import { grondenInHetBesluit } from './afwijzing.js';
 import type { Grondtekst } from '../../afwijzen/domain/gronden.js';
 import {
+  NIET_BEHANDELEN_VELDEN,
+  type NietBehandelen,
+  nietBehandelenInHetBesluit,
+  type NietBehandelentekst,
+} from '../../afwijzen/domain/aanvulling.js';
+import {
   type Conceptinhoud,
   ontbrekendeDelen,
   type Stand,
@@ -129,11 +135,16 @@ export interface Afwijzingstekst extends Beschikkingdelen {
   readonly gevraagd: string | null;
 }
 
+/** Niet behandelen (R-090): wat er ontbreekt en wanneer de gemeente erom vroeg. */
+export interface NietBehandelenbeschikking extends Beschikkingdelen, NietBehandelentekst {
+  readonly uitkomst: 'niet behandelen';
+}
+
 /**
  * De beschikking zoals ze is vastgesteld: de volledige tekst uit het sjabloon als momentopname. Ze
  * verandert daarna nooit (R-030). Zonder naam of ID van een medewerker (besluit 6; concept-case GC-156).
  */
-export type Beschikkingtekst = Toekenningstekst | Afwijzingstekst;
+export type Beschikkingtekst = Toekenningstekst | Afwijzingstekst | NietBehandelenbeschikking;
 
 /** De velden van de beschikking; een test bewaakt dat er niets bij komt (BS-I4). */
 const VELDEN_VAN_ELKE_BESCHIKKING = [
@@ -164,6 +175,11 @@ export const AFWIJZINGSTEKST_VELDEN = [
   'gevraagd',
 ] as const satisfies readonly (keyof Afwijzingstekst)[];
 
+export const NIET_BEHANDELEN_TEKST_VELDEN = [
+  ...VELDEN_VAN_ELKE_BESCHIKKING,
+  ...NIET_BEHANDELEN_VELDEN,
+] as const satisfies readonly (keyof NietBehandelenbeschikking)[];
+
 /**
  * Stelt de beschikking op uit de vaste blokken en de laatste versie van het concept. Geeft `undefined` als een
  * verplicht deel ontbreekt; de use case toetst dat eerder met `ontbreektVoorVaststellen` en noemt dan wat ontbreekt.
@@ -172,6 +188,8 @@ export function stelBeschikkingOp(
   vast: VasteBlokken,
   inhoud: Conceptinhoud,
   dagtekening: Kalenderdatum,
+  /** Waarom niet behandelen kan (`nietBehandelenOp`); alleen bij die uitkomst nodig. */
+  nietBehandelen: NietBehandelen | null = null,
 ): Beschikkingtekst | undefined {
   const { motivering, ingangsdatum, einddatum, omvang, afwijzing } = inhoud;
   if (motivering === null || vast.namens === null || vast.mandaatbesluit === null) return undefined;
@@ -195,6 +213,17 @@ export function stelBeschikkingOp(
       besluit: `Wij wijzen uw aanvraag van ${formatteerLang(vast.aanvraagdatum)} voor ${vast.voorziening.naam} af.`,
       gronden: grondenInHetBesluit(afwijzing),
       gevraagd: afwijzing.gevraagd,
+    };
+  }
+  if (inhoud.uitkomst === 'niet behandelen') {
+    if (nietBehandelen === null) return undefined;
+    return {
+      ...delen,
+      uitkomst: 'niet behandelen',
+      besluit:
+        `Wij behandelen uw aanvraag van ${formatteerLang(vast.aanvraagdatum)} voor ${vast.voorziening.naam} niet, omdat wij niet alles hebben ` +
+        'wat daarvoor nodig is.',
+      ...nietBehandelenInHetBesluit(nietBehandelen),
     };
   }
   if (

@@ -41,16 +41,13 @@ export const JEUGDZAAKKOP_VELDEN = {
 
 /** De beslistermijn zoals ze nu loopt: niet na het bekendmaken en niet na het sluiten (R-038). */
 export const termijnVan = (
-  aanvraag: Pick<EigenAanvraag, 'datumVanOntvangst' | 'uitstel' | 'geslotenOp'>,
+  aanvraag: Pick<EigenAanvraag, 'datumVanOntvangst' | 'uitstel' | 'aanvulling' | 'geslotenOp'>,
   besluit: Besluitstand,
   vandaag: Kalenderdatum,
   grenzen: readonly Signaalgrensrij[],
 ): LopendeTermijn | null =>
   lopendeTermijn(
-    {
-      einddatum: beslissingVoor(aanvraag).einddatum,
-      loopt: besluit !== 'bekendgemaakt' && aanvraag.geslotenOp === null,
-    },
+    { ...beslissingVoor(aanvraag, vandaag), loopt: besluit !== 'bekendgemaakt' && aanvraag.geslotenOp === null },
     vandaag,
     grenzen,
   );
@@ -61,7 +58,7 @@ export async function jeugdzaakkopVan(
   vandaag: Kalenderdatum,
 ): Promise<Jeugdzaakkop> {
   const kind = await opslag.wieIs(aanvraag.jeugdige);
-  const { stand: besluit } = await leesBesluit(opslag, aanvraag.id);
+  const { stand: besluit } = await leesBesluit(opslag, aanvraag, vandaag);
   return {
     kind: {
       naam: naamVan(kind),

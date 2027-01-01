@@ -111,3 +111,13 @@ export const regelMetBeslistermijn: Meldingsregel = {
   uitleg:
     'De gemeente beslist uiterlijk op 1 december 2026: twee weken na de aanvraag van 17 november 2026 (Wmo 2015, art. 2.3.5 lid 2).',
 };
+
+/** De gemeente vroeg op 19 november 2026 om een aanvulling (R-090): de beslistermijn staat stil en er is nog geen einddatum. */
+export const regelStaatStil: Meldingsregel = {
+  ...regelMetBeslistermijn,
+  einddatum: null,
+  termijnstatus: 'staat stil',
+  resterendeDagen: null,
+  uitleg:
+    'De gemeente wacht op een aanvulling van de aanvraag. Daarom staat de termijn om te beslissen stil vanaf 20 november 2026. De dagen waarop de gemeente wacht, komen erbij (Algemene wet bestuursrecht, art. 4:15).',
+};

@@ -7,6 +7,7 @@ import type { Bekendmakingskanaal } from '../domain/beschikking.js';
 import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
 import { isReactieOpen, toetsReactie, toetsReactieverzoek } from '../../afwijzen/domain/reactieverzoek.js';
 import { REACTIEVRAAG_VELDEN, type Reactievraag, stelReactievraagOp } from '../domain/reactievraag.js';
+import { stilstandVan } from '../../afwijzen/domain/aanvulling.js';
 import { toetsUitstel } from '../../afwijzen/domain/uitstel.js';
 import type { Beschikkingtransacties } from './beschikkingopslag.js';
 import { BeschikkingGeweigerd, type Dossier, nietMeerTeWijzigen, StandVeranderd } from './dossier.js';
@@ -59,12 +60,13 @@ export interface ReactieVastgelegd {
 export interface UitstelVastgelegd {
   readonly aanvraag: string;
   readonly melding: string;
-  /** Het nieuwe einde van de beslistermijn (R-026); null als het niet te bepalen is (ADR-0015). */
+  /** Het nieuwe einde van de beslistermijn (R-026); null als het niet te bepalen is (ADR-0015), of als de termijn stilstaat (R-090). */
   readonly uitersteDatum: Kalenderdatum | null;
 }
 
 /** Ligt het besluit bij een ander, dan is er niets meer te vragen. */
-const ligtBijEenAnder = ({ stand }: Dossier): boolean => stand === 'wacht op toets' || stand === 'wacht op vaststellen';
+export const ligtBijEenAnder = ({ stand }: Dossier): boolean =>
+  stand === 'wacht op toets' || stand === 'wacht op vaststellen';
 
 export class ReactieEnUitstel {
   constructor(
@@ -83,7 +85,7 @@ export class ReactieEnUitstel {
   ): Promise<ReactieGevraagd> {
     const tijdstip = this.nu();
     const vandaag = dagInNederland(tijdstip);
-    return werkAanBeschikking(this.transacties, medewerker, melding, VRAGEN, async (opslag, dossier) => {
+    return werkAanBeschikking(this.transacties, medewerker, melding, VRAGEN, vandaag, async (opslag, dossier) => {
       const vast = nietMeerTeWijzigen(dossier);
       if (vast !== undefined) return { weigering: vast };
       if (ligtBijEenAnder(dossier)) return { weigering: new StandVeranderd('al aangeboden') };
@@ -126,18 +128,27 @@ export class ReactieEnUitstel {
 
   /** De brief met de laatste vraag, voor wie geen bericht in het portaal kreeg; zo vaak als nodig. */
   openBrief(medewerker: Medewerker, melding: string): Promise<Reactiebrief> {
-    return werkAanBeschikking(this.transacties, medewerker, melding, OPENEN, async (opslag, dossier) => {
-      const vraag = dossier.reactieverzoeken.at(-1);
-      if (vraag === undefined || vraag.kanaal !== 'post') {
-        return { weigering: new StandVeranderd('niet in deze stand') };
-      }
-      const cliënt = await opslag.cliëntVan(melding);
-      if (cliënt === undefined) return { weigering: new BeschikkingGeweigerd('geen cliënt bij de melding') };
-      const { zaaknummer, aanvraag } = dossier;
-      return {
-        klaar: { ...stelReactievraagOp(vraag, aanvraag), zaaknummer, aan: naamVan(await opslag.wieIs(cliënt)) },
-      };
-    });
+    return werkAanBeschikking(
+      this.transacties,
+      medewerker,
+      melding,
+      OPENEN,
+      dagInNederland(this.nu()),
+      async (opslag, dossier) => {
+        const vast = nietMeerTeWijzigen(dossier);
+        if (vast !== undefined) return { weigering: vast };
+        const vraag = dossier.reactieverzoeken.at(-1);
+        if (vraag === undefined || vraag.kanaal !== 'post') {
+          return { weigering: new StandVeranderd('niet in deze stand') };
+        }
+        const cliënt = await opslag.cliëntVan(melding);
+        if (cliënt === undefined) return { weigering: new BeschikkingGeweigerd('geen cliënt bij de melding') };
+        const { zaaknummer, aanvraag } = dossier;
+        return {
+          klaar: { ...stelReactievraagOp(vraag, aanvraag), zaaknummer, aan: naamVan(await opslag.wieIs(cliënt)) },
+        };
+      },
+    );
   }
 
   /** Wat de cliënt zei, één keer per vraag. Ook na de laatste dag, zolang er niet is besloten. */
@@ -153,25 +164,32 @@ export class ReactieEnUitstel {
     },
   ): Promise<ReactieVastgelegd> {
     const tijdstip = this.nu();
-    return werkAanBeschikking(this.transacties, medewerker, melding, VASTLEGGEN, async (opslag, dossier) => {
-      const vast = nietMeerTeWijzigen(dossier);
-      if (vast !== undefined) return { weigering: vast };
-      const vraag = dossier.reactieverzoeken.at(-1);
-      if (vraag === undefined || vraag.reactie !== null) {
-        return { weigering: new StandVeranderd('geen reactie verwacht') };
-      }
-      // Stelde een ander scherm intussen een nieuwe vraag, dan is dit daar het antwoord niet op.
-      if (invoer.vraag !== vraag.volgnummer) return { weigering: new StandVeranderd('er is een nieuwere vraag') };
-      const toets = toetsReactie(invoer, { gevraagdOp: vraag.gevraagdOp, vandaag: dagInNederland(tijdstip) });
-      if (!toets.geldig) return { weigering: new BeschikkingGeweigerd(toets.fout) };
-      const { id: aanvraag } = dossier.aanvraag;
-      await opslag.voegReactieToe(melding, aanvraag, vraag.volgnummer, {
-        ...toets.reactie,
-        door: medewerker.id,
-        op: tijdstip,
-      });
-      return { klaar: { aanvraag, melding, gereageerdOp: toets.reactie.gereageerdOp } };
-    });
+    return werkAanBeschikking(
+      this.transacties,
+      medewerker,
+      melding,
+      VASTLEGGEN,
+      dagInNederland(tijdstip),
+      async (opslag, dossier) => {
+        const vast = nietMeerTeWijzigen(dossier);
+        if (vast !== undefined) return { weigering: vast };
+        const vraag = dossier.reactieverzoeken.at(-1);
+        if (vraag === undefined || vraag.reactie !== null) {
+          return { weigering: new StandVeranderd('geen reactie verwacht') };
+        }
+        // Stelde een ander scherm intussen een nieuwe vraag, dan is dit daar het antwoord niet op.
+        if (invoer.vraag !== vraag.volgnummer) return { weigering: new StandVeranderd('er is een nieuwere vraag') };
+        const toets = toetsReactie(invoer, { gevraagdOp: vraag.gevraagdOp, vandaag: dagInNederland(tijdstip) });
+        if (!toets.geldig) return { weigering: new BeschikkingGeweigerd(toets.fout) };
+        const { id: aanvraag } = dossier.aanvraag;
+        await opslag.voegReactieToe(melding, aanvraag, vraag.volgnummer, {
+          ...toets.reactie,
+          door: medewerker.id,
+          op: tijdstip,
+        });
+        return { klaar: { aanvraag, melding, gereageerdOp: toets.reactie.gereageerdOp } };
+      },
+    );
   }
 
   /** Voor elke aanvraag, ook als het een toekenning wordt. Buiten de feestdagentabel een fout, geen gok (ADR-0015). */
@@ -186,27 +204,35 @@ export class ReactieEnUitstel {
     },
   ): Promise<UitstelVastgelegd> {
     const tijdstip = this.nu();
-    return werkAanBeschikking(this.transacties, medewerker, melding, UITSTELLEN, async (opslag, dossier) => {
-      const vast = nietMeerTeWijzigen(dossier);
-      if (vast !== undefined) return { weigering: vast };
-      const { id: aanvraag, aanvraagdatum } = dossier.aanvraag;
-      const toets = toetsUitstel(invoer, {
-        aanvraagdatum,
-        vandaag: dagInNederland(tijdstip),
-        einddatum: bepaalBeslistermijn(aanvraagdatum, dossier.uitstel).einddatum,
-      });
-      if (!toets.geldig) return { weigering: new BeschikkingGeweigerd(toets.fout) };
-      await opslag.voegUitstelToe(melding, aanvraag, {
-        ...toets.uitstel,
-        volgnummer: (dossier.uitstel.at(-1)?.volgnummer ?? 0) + 1,
-        door: medewerker.id,
-        op: tijdstip,
-      });
-      const uitersteDatum = binnenDeTabel(
-        () => bepaalBeslistermijn(aanvraagdatum, [...dossier.uitstel, toets.uitstel]).einddatum,
-        () => null,
-      );
-      return { klaar: { aanvraag, melding, uitersteDatum } };
-    });
+    return werkAanBeschikking(
+      this.transacties,
+      medewerker,
+      melding,
+      UITSTELLEN,
+      dagInNederland(tijdstip),
+      async (opslag, dossier) => {
+        const vast = nietMeerTeWijzigen(dossier);
+        if (vast !== undefined) return { weigering: vast };
+        const { id: aanvraag, aanvraagdatum } = dossier.aanvraag;
+        const stilstand = dossier.aanvulling === undefined ? null : stilstandVan(dossier.aanvulling, dossier.vandaag);
+        const toets = toetsUitstel(invoer, {
+          aanvraagdatum,
+          vandaag: dagInNederland(tijdstip),
+          einddatum: bepaalBeslistermijn(aanvraagdatum, dossier.uitstel, stilstand).einddatum,
+        });
+        if (!toets.geldig) return { weigering: new BeschikkingGeweigerd(toets.fout) };
+        await opslag.voegUitstelToe(melding, aanvraag, {
+          ...toets.uitstel,
+          volgnummer: (dossier.uitstel.at(-1)?.volgnummer ?? 0) + 1,
+          door: medewerker.id,
+          op: tijdstip,
+        });
+        const uitersteDatum = binnenDeTabel(
+          () => bepaalBeslistermijn(aanvraagdatum, [...dossier.uitstel, toets.uitstel], stilstand).einddatum,
+          () => null,
+        );
+        return { klaar: { aanvraag, melding, uitersteDatum } };
+      },
+    );
   }
 }

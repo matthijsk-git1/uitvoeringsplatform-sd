@@ -1,9 +1,18 @@
 import { sql, type Transaction } from 'kysely';
+import { wachtOpStukken } from '../../../afwijzen/domain/aanvulling.js';
 import { perSleutel } from '../../../database/per-sleutel.js';
 import type { Schema } from '../../../database/schema.js';
 import { dagInNederland } from '../../../kalender/domain/dag-in-nederland.js';
 import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import type { AfgerondeAanvragen } from '../../application/jeugdwerkopslag.js';
+import { geldendeAanvulling } from '../../domain/aanvulvraag.js';
+import { type AanvullingRij, aanvullingUit, laatsteAanvulling } from './aanvulling-opslag.js';
+
+/** Wachtte de gemeente bij het vaststellen nog, dan hield het toen op. */
+function stukkenVan(rij: AanvullingRij | null, vastgesteldOp: Kalenderdatum) {
+  const wacht = wachtOpStukken(geldendeAanvulling(aanvullingUit(rij)), vastgesteldOp);
+  return wacht && { gevraagdOp: wacht.gevraagdOp, einde: wacht.einde ?? vastgesteldOp };
+}
 
 const dag = (tijdstip: Date) => dagInNederland(tijdstip.toISOString());
 
@@ -24,6 +33,7 @@ export async function leesAfgerondeAanvragen(
     .innerJoin('jeugdaanvraag as a', 'a.id', 'b.aanvraag')
     .leftJoin('jeugdbesluit_verzending as v', 'v.aanvraag', 'b.aanvraag')
     .select(['a.id', 'a.team', 'a.datum_van_ontvangst', 'b.dagtekening', bekendOp.as('bekend_op')])
+    .select(laatsteAanvulling.as('aanvulling'))
     .where('a.team', 'in', teams)
     .where(bekendOp, '>=', vanaf)
     .execute();
@@ -76,6 +86,7 @@ export async function leesAfgerondeAanvragen(
                 op: dag(ab.tijdstip),
                 teruggestuurdOp: ab.teruggestuurd && dag(ab.teruggestuurd),
               })),
+              stukken: stukkenVan(b.aanvulling, kalenderdatum(b.dagtekening)),
               vastgesteldOp: kalenderdatum(b.dagtekening),
               bekendOp: kalenderdatum(b.bekend_op),
             },

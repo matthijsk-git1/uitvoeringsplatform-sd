@@ -15,6 +15,7 @@ describe('het verloop van een aanvraag jeugdhulp (R-084)', () => {
         { op: d('2027-03-08'), teruggestuurdOp: d('2027-03-11') },
         { op: d('2027-03-15'), teruggestuurdOp: null },
       ],
+      stukken: null,
       vastgesteldOp: d('2027-03-17'),
       bekendOp: d('2027-03-18'),
     };
@@ -37,9 +38,17 @@ describe('het verloop van een aanvraag jeugdhulp (R-084)', () => {
       ontvangenOp: d('2027-02-08'),
       wissels: [],
       aanbiedingen: [{ op: dag, teruggestuurdOp: null }],
+      stukken: null,
       vastgesteldOp: dag,
       bekendOp: dag,
     };
     expect(Object.fromEntries(trajectTotBesluit(zaak).dagen)).toEqual({ voorbereiden: 28, vaststellen: 0 });
+    // R-094: een week daarvan wachtte de gemeente op een aanvulling.
+    const gewacht = { ...zaak, stukken: { gevraagdOp: d('2027-02-15'), einde: d('2027-02-22') } };
+    expect(Object.fromEntries(trajectTotBesluit(gewacht).dagen)).toEqual({
+      voorbereiden: 21,
+      stukken: 7,
+      vaststellen: 0,
+    });
   });
 });

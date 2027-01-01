@@ -8,6 +8,20 @@ import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld, type Veldkoppeling } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
+import {
+  AANVULLING,
+  AANVULLING_ONTVANGEN,
+  Aanvulregels,
+  NIET_BEHANDELEN_KAN_NIET,
+  NietBehandelenUitleg,
+  puntBijDeAanvulling,
+} from './Aanvulkaart';
+import {
+  JEUGD_AANVULLING,
+  JeugdAanvulkaart,
+  JeugdaanvullingVragen,
+  magOmJeugdaanvullingVragen,
+} from './JeugdAanvulling';
 import { type Afwijzingformulier, type Afwijzingveld, Afwijzingvelden, AFWIJZINGVELD_ID } from './Afwijzingvelden';
 import { type Besluituitkomst, UITKOMSTEN } from './bff/besluit';
 import { JEUGD_AFWIJZING, JEUGD_REACTIE, JeugdReactiekaart, JeugdUitstelformulier } from './JeugdReactie';
@@ -34,7 +48,7 @@ import { Opslagbalk, Schrijfindeling, Veldenrij } from './Schrijfscherm';
 import { BekendgemaaktJeugdbesluit, VasteDelen } from './Jeugdbesluitdelen';
 import { JeugdBesluitVersturen } from './JeugdBesluitVersturen';
 import { TELEFOON_FOUT, waaromNietVaststellen, watOntbreekt, weigering } from './jeugdeisen';
-import { datum, datumOfOnbekend, tijdstip } from './opmaak';
+import { datum, datumOfOnbekend, tijdstip, uitersteBeslisdatum } from './opmaak';
 import { telt } from './gebruik';
 
 // Het besluit voorbereiden (R-043 van jeugd): de jeugdconsulent vult het concept in, slaat het op en biedt het aan. Een ander
@@ -62,7 +76,7 @@ const STANDEN: Record<Besluitstand, string> = {
 };
 
 const standInWoorden = (b: JeugdbesluitVoorbereiden): string =>
-  b.productBeeindigd || b.aanbodVeranderd || b.inrichtingVeranderd
+  b.productBeeindigd || b.aanbodVeranderd || b.inrichtingVeranderd || b.aanvullingOntvangen || b.nietBehandelenVoorbij
     ? 'Het concept wacht niet meer op vaststellen.'
     : STANDEN[b.stand];
 
@@ -90,7 +104,23 @@ function watEerstMoet(b: JeugdbesluitVoorbereiden, ga: (id: string) => void): Pu
       actie: naar(veldId('motivering'), 'Naar de motivering'),
     });
   }
-  if (b.productBeeindigd) {
+  if (b.nietBehandelenVoorbij) {
+    // Aangeboden was om de aanvraag niet te behandelen; intussen is alles er, of zijn de vier weken voorbij.
+    punten.push({
+      sleutel: 'niet behandelen',
+      ...houdtTegen,
+      naam: 'aanbieding vervallen',
+      tekst: `${NIET_BEHANDELEN_KAN_NIET} Kies een ander besluit, sla het concept op en bied het opnieuw aan.`,
+      actie: naar(veldId('uitkomst'), 'Naar de keuze'),
+    });
+  } else if (b.aanvullingOntvangen) {
+    punten.push({
+      sleutel: 'aanvulling kwam',
+      ...houdtTegen,
+      naam: 'aanbieding vervallen',
+      tekst: AANVULLING_ONTVANGEN,
+    });
+  } else if (b.productBeeindigd) {
     // Aangeboden, en daarna legde de gemeente een laatste dag vast voor het product of de aanbieder.
     punten.push({
       sleutel: 'product',
@@ -145,6 +175,13 @@ function watEerstMoet(b: JeugdbesluitVoorbereiden, ga: (id: string) => void): Pu
     });
   }
   if (b.eerstReageren !== null) punten.push({ ...houdtTegen, ...eerstReageren(b, b.eerstReageren, naar) });
+  punten.push(
+    ...puntBijDeAanvulling(
+      { taal: JEUGD_AANVULLING, aanvulling: b.aanvulling, staatStil: b.beslissing.staatStil },
+      b.stand !== 'wacht op vaststellen',
+      naar(AANVULLING, 'Naar de aanvulling'),
+    ),
+  );
   if (b.vast.namens === null || b.vast.mandaatbesluit === null) {
     punten.push({
       sleutel: 'ondertekening',
@@ -213,7 +250,11 @@ const veldId = (veld: Veldnaam): string => {
     : `jeugdbesluit-${veld}`;
 };
 
-const UITKOMSTNAAM: Record<Besluituitkomst, string> = { toekenning: 'Toekennen', afwijzing: 'Afwijzen' };
+const UITKOMSTNAAM: Record<Besluituitkomst, string> = {
+  toekenning: 'Toekennen',
+  afwijzing: 'Afwijzen',
+  'niet behandelen': 'Niet behandelen',
+};
 const JA_NEE = { true: 'ja', false: 'nee', null: '' } as const;
 
 const formulierVan = (b: JeugdbesluitVoorbereiden): Formulier => ({
@@ -252,6 +293,7 @@ function invoerVan(f: Formulier, uitkomst: Besluituitkomst): Besluitinvoer | 'ge
       },
     };
   }
+  if (uitkomst === 'niet behandelen') return { uitkomst, motivering };
   const volume = f.volume.trim() === '' ? null : Number(f.volume.trim());
   if (volume !== null && !Number.isFinite(volume)) return 'geen volume';
   const { aanbieder, ingangsdatum, einddatum, eenheid, frequentie, telefoonOuder, redenNietViaBerichtenverkeer } = f;
@@ -272,7 +314,8 @@ const VOOR_2015 = 'Deze dag ligt vóór 2015, en toen gold de Jeugdwet nog niet.
 
 /** De fouten van de API (`Besluitfout`), bij het veld waar ze over gaan. */
 const VELDFOUTEN: Readonly<Record<string, { veld: Veldnaam; tekst: string }>> = {
-  'onbekende uitkomst': { veld: 'uitkomst', tekst: 'Kies of de gemeente toekent of afwijst.' },
+  'onbekende uitkomst': { veld: 'uitkomst', tekst: 'Kies wat de gemeente besluit.' },
+  'niet behandelen past niet': { veld: 'uitkomst', tekst: NIET_BEHANDELEN_KAN_NIET },
   'grond staat niet in de lijst': { veld: 'gronden', tekst: 'Kies een grond uit de lijst.' },
   'grond dubbel': { veld: 'gronden', tekst: 'Kies elke grond één keer.' },
   'artikel verordening ontbreekt': { veld: 'gronden', tekst: waaromNietVaststellen('artikel verordening ontbreekt') },
@@ -389,17 +432,26 @@ function Besluit({
   /** Alleen de stand opnieuw, zonder melding. */
   herlaad: () => Promise<unknown>;
 }) {
-  const reacties = besluit.reactieverzoeken.length > 0 && (
-    <Kaart titel="Reactie van de ouder">
-      <Reactieverzoeken taal={JEUGD_REACTIE} verzoeken={besluit.reactieverzoeken} />
-    </Kaart>
+  const metDeOuder = (
+    <>
+      {besluit.reactieverzoeken.length > 0 && (
+        <Kaart titel="Reactie van de ouder">
+          <Reactieverzoeken taal={JEUGD_REACTIE} verzoeken={besluit.reactieverzoeken} />
+        </Kaart>
+      )}
+      {besluit.aanvulling && (
+        <Kaart titel="Aanvulling van de aanvraag">
+          <Aanvulregels taal={JEUGD_AANVULLING} aanvulling={besluit.aanvulling} />
+        </Kaart>
+      )}
+    </>
   );
   if (besluit.besluit) {
     return (
       <>
         <Paragraph>{STANDEN.bekendgemaakt}</Paragraph>
         <BekendgemaaktJeugdbesluit besluit={besluit.besluit} verzondenOp={besluit.verzondenOp} />
-        {reacties}
+        {metDeOuder}
       </>
     );
   }
@@ -409,10 +461,10 @@ function Besluit({
         <Paragraph>{STANDEN[besluit.stand]}</Paragraph>
         <JeugdBesluitVersturen
           aanvraag={besluit.aanvraag}
-          afwijzing={besluit.uitkomst === 'afwijzing'}
+          zonderAanbieder={besluit.uitkomst !== 'toekenning'}
           onAfloop={(bericht) => void onAfgerond(bericht)}
         />
-        {reacties}
+        {metDeOuder}
       </>
     );
   }
@@ -449,6 +501,13 @@ function Voorbereiden({
   const [bezig, zetBezig] = useState(false);
   const focusNa = useFocusNa();
   const opgeslagen = formulierVan(besluit);
+  // Niet behandelen kan alleen na een vraag om een aanvulling; stond het al in het concept, dan blijft de keuze te zien.
+  const uitkomsten = UITKOMSTEN.filter(
+    (u) =>
+      u !== 'niet behandelen' ||
+      typeof besluit.aanvulling?.nietBehandelenTotEnMet === 'string' ||
+      [formulier.uitkomst, besluit.uitkomst].includes(u),
+  );
   const gewijzigd = alsTekst(formulier) !== alsTekst(opgeslagen);
   const nogTeDoen = [...besluit.beoordelingOntbreekt, ...besluit.ontbreekt];
 
@@ -588,7 +647,7 @@ function Voorbereiden({
               </Paragraph>
               <dl className="uitvoeringsplatform-gegevens">
                 <dt>Besluit uiterlijk</dt>
-                <dd>{datumOfOnbekend(besluit.beslissing.einddatum)}</dd>
+                <dd>{uitersteBeslisdatum(besluit.beslissing)}</dd>
                 {besluit.uitstel.length > 0 && (
                   <>
                     <dt>Uitstel</dt>
@@ -617,7 +676,7 @@ function Voorbereiden({
                 legenda="Wat besluit de gemeente?"
                 indeling="horizontaal"
                 fout={fout?.veld === 'uitkomst' ? fout.tekst : undefined}
-                opties={UITKOMSTEN.map((u) => ({ waarde: u, label: UITKOMSTNAAM[u] }))}
+                opties={uitkomsten.map((u) => ({ waarde: u, label: UITKOMSTNAAM[u] }))}
                 gekozen={formulier.uitkomst || undefined}
                 onKies={(uitkomst) => {
                   if (!bezig) zetFormulier((f) => ({ ...f, uitkomst }));
@@ -626,9 +685,12 @@ function Voorbereiden({
             </div>
             {besluit.uitkomst !== null && formulier.uitkomst !== besluit.uitkomst && (
               <Mededeling soort="neutraal">
-                {formulier.uitkomst === 'afwijzing'
-                  ? 'Sla je de afwijzing op, dan vervallen de aanbieder, de ingangsdatum, de einddatum en de omvang in het concept.'
-                  : 'Sla je de toekenning op, dan vervallen de gronden van de afwijzing in het concept.'}
+                {besluit.uitkomst === 'toekenning' &&
+                  'Sla je dit op, dan vervallen de aanbieder, de ingangsdatum, de einddatum en de omvang in het concept.'}
+                {besluit.uitkomst === 'afwijzing' &&
+                  'Sla je dit op, dan vervallen de gronden van de afwijzing in het concept.'}
+                {besluit.uitkomst === 'niet behandelen' &&
+                  'In het opgeslagen concept staat nog dat de gemeente de aanvraag niet behandelt.'}
               </Mededeling>
             )}
             {formulier.uitkomst === 'afwijzing' && (
@@ -642,6 +704,7 @@ function Voorbereiden({
                 }}
               />
             )}
+            {formulier.uitkomst === 'niet behandelen' && <NietBehandelenUitleg wie="ouder" />}
             {formulier.uitkomst === 'toekenning' && (
               <>
                 {veld(
@@ -725,8 +788,22 @@ function Voorbereiden({
           </form>
         </Kaart>
         <JeugdReactiekaart besluit={besluit} onVeranderd={onVastgelegd} herlaad={herlaad} />
+        {besluit.aanvulling && (
+          <JeugdAanvulkaart
+            besluit={besluit}
+            aanvulling={besluit.aanvulling}
+            onVeranderd={onVastgelegd}
+            herlaad={herlaad}
+          />
+        )}
       </Schrijfindeling>
       <Kaart titel="Minder vaak nodig">
+        {magOmJeugdaanvullingVragen(besluit) && (
+          <details>
+            <summary>Om een aanvulling van de aanvraag vragen</summary>
+            <JeugdaanvullingVragen besluit={besluit} onVeranderd={onVastgelegd} />
+          </details>
+        )}
         <details>
           <summary>Uitstel met instemming van de ouder</summary>
           <JeugdUitstelformulier besluit={besluit} onVeranderd={onVastgelegd} />

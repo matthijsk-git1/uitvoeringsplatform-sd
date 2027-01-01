@@ -1,6 +1,21 @@
 import { type WmozaakInDeKop, WmoZaakkop } from './Zaakkop';
 import { Datumcontrole } from './Datumcontrole';
 import { useFocusNa } from './focus-na';
+import {
+  AANVULLING,
+  AANVULLING_ONTVANGEN,
+  Aanvulregels,
+  NIET_BEHANDELEN_KAN_NIET,
+  NietBehandelenUitleg,
+  puntBijDeAanvulling,
+} from './Aanvulkaart';
+import {
+  isAangeboden,
+  magOmAanvullingVragen,
+  WMO_AANVULLING,
+  WmoAanvulkaart,
+  WmoAanvullingVragen,
+} from './WmoAanvulling';
 import { ConceptVergelijken, sessieVerlopen, toegangVerloren } from './ConceptVergelijken';
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
@@ -52,7 +67,7 @@ import { WMO_REACTIE, WmoReactiekaart, WmoUitstelformulier } from './WmoReactie'
 import { intrekwegInWoorden } from './Intrekformulier';
 import { Aanbodregels, Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
 import { BesluitVersturen } from './BesluitVersturen';
-import { datum, datumOfOnbekend, pogingZonderUitkomst, tijdstip } from './opmaak';
+import { datum, datumOfOnbekend, pogingZonderUitkomst, tijdstip, uitersteBeslisdatum } from './opmaak';
 import { Uitkomstplek } from './Uitkomstplek';
 import './verslag.css';
 import { TOEWIJZINGFOUTEN } from './toewijzingfouten';
@@ -62,7 +77,7 @@ import { telt } from './gebruik';
 // via het portaal kwam, vult de conceptbeschikking in en biedt haar aan. Eén verzoek bij het openen
 // (`GET /api/meldingen/:id/beschikking`), dus één auditregel; de zaak vraagt dit niet op. Het scherm rekent niets uit:
 // de stand, de uiterste beslisdatum, de vaste delen van het sjabloon en wat ontbreekt komen uit de API.
-// De consulent kiest of de gemeente toekent of afwijst (R-088, ADR-0055); het scherm kiest niets vooraf. Toekennen kan alleen in natura, en alleen
+// De consulent kiest of de gemeente toekent, afwijst of de aanvraag niet behandelt (R-088 en R-090, ADR-0055); het scherm kiest niets vooraf. Toekennen kan alleen in natura, en alleen
 // de aangevraagde voorziening (besluit 7; ADR-0037, optie 1A).
 
 type Stand =
@@ -110,6 +125,7 @@ function registreerfout(u: Exclude<Uitkomst<unknown>, { gelukt: unknown }>): str
 }
 
 const CONCEPTFOUTEN: Record<string, string> = {
+  'niet behandelen past niet': NIET_BEHANDELEN_KAN_NIET,
   'motivering te lang': 'De motivering is te lang: hoogstens 10.000 tekens.',
   'ingangsdatum is geen datum': 'De ingangsdatum is geen datum.',
   'einddatum is geen datum': 'De einddatum is geen datum.',
@@ -137,6 +153,7 @@ type Foutveld = 'uitkomst' | 'ingangsdatum' | 'einddatum' | Afwijzingveld;
 /** Bij welk veld een fout hoort: daar staat de uitleg ook, en daar gaat de focus heen. */
 const FOUTVELDEN: Readonly<Record<string, Foutveld>> = {
   'onbekende uitkomst': 'uitkomst',
+  'niet behandelen past niet': 'uitkomst',
   'grond staat niet in de lijst': 'gronden',
   'grond dubbel': 'gronden',
   'grond kan niet bij opvang of beschermd wonen': 'gronden',
@@ -428,6 +445,7 @@ function invoerVan(f: Formulier, uitkomst: Besluituitkomst): Conceptinvoer | 'ge
       },
     };
   }
+  if (uitkomst === 'niet behandelen') return { uitkomst, motivering: leeg(f.motivering) };
   // "Niet via het berichtenverkeer" (R-031, B-002 OP003): een ingevulde reden zet het aan, een lege reden zet het uit.
   const reden = leeg(f.redenNietVia);
   const volume = f.volume.trim() === '' ? null : Number(f.volume.trim());
@@ -450,7 +468,11 @@ const dagenInWoorden = (dagen: readonly string[]): string =>
     .map(datum)
     .join('\n');
 
-const UITKOMSTNAAM: Record<Besluituitkomst, string> = { toekenning: 'Toekennen', afwijzing: 'Afwijzen' };
+const UITKOMSTNAAM: Record<Besluituitkomst, string> = {
+  toekenning: 'Toekennen',
+  afwijzing: 'Afwijzen',
+  'niet behandelen': 'Niet behandelen',
+};
 
 /** Elk veld als tekst, om te vergelijken en om verschillen te tonen. */
 const alsTekst = (f: Formulier): Record<keyof Formulier, string> => ({
@@ -545,8 +567,15 @@ function watEerstMoet(b: BeschikkingMetAanvraag, ga: (veld: string) => void): Pu
           ? `Na het aanbieden wijzigde de gemeente de aanbieder of het product van deze voorziening. ${b.aanbod ? `De hulp komt nu van ${b.aanbod.naam}. ` : ''}Controleer het concept en bied het opnieuw aan.`
           : b.vervallenDoor === 'inrichting veranderd'
             ? 'Na het aanbieden wijzigde de gemeente de toets of wie het besluit ondertekent. Controleer het concept en bied het opnieuw aan.'
-            : 'Na het aanbieden is een nieuwe versie van het verslag verstrekt. Lees het verslag, controleer het concept en bied het opnieuw aan.',
+            : b.vervallenDoor === 'aanvulling ontvangen'
+              ? AANVULLING_ONTVANGEN
+              : b.vervallenDoor === 'niet behandelen kan niet meer'
+                ? `${NIET_BEHANDELEN_KAN_NIET} Kies een ander besluit, sla het concept op en bied het opnieuw aan.`
+                : 'Na het aanbieden is een nieuwe versie van het verslag verstrekt. Lees het verslag, controleer het concept en bied het opnieuw aan.',
       ...(product ? { actie: naar(INGANGSDATUM_VELD, 'Naar de ingangsdatum') } : {}),
+      ...(b.vervallenDoor === 'niet behandelen kan niet meer'
+        ? { actie: naar(VELD_ID.uitkomst, 'Naar de keuze') }
+        : {}),
     });
   }
   if (b.eerstReageren !== null) {
@@ -562,6 +591,13 @@ function watEerstMoet(b: BeschikkingMetAanvraag, ga: (veld: string) => void): Pu
       actie: naar(REACTIE, 'Naar de reactie'),
     });
   }
+  punten.push(
+    ...puntBijDeAanvulling(
+      { taal: WMO_AANVULLING, aanvulling: b.aanvulling, staatStil: b.aanvraag.beslistermijn.staatStil },
+      !isAangeboden(b),
+      naar(AANVULLING, 'Naar de aanvulling'),
+    ),
+  );
   if (b.vast.namens === null || b.vast.mandaatbesluit === null) {
     punten.push({
       sleutel: 'inrichting',
@@ -610,6 +646,13 @@ function Voorbereiden({
   useWaarschuwBijVertrek(!afgerond && !zelfde(formulier, opgeslagen));
   const zet = (veld: Exclude<keyof Formulier, 'uitkomst' | keyof Afwijzingformulier>) => (waarde: string) =>
     zetFormulier((f) => ({ ...f, [veld]: waarde }));
+  // Niet behandelen kan alleen na een vraag om een aanvulling; stond het al in het concept, dan blijft de keuze te zien.
+  const uitkomsten = UITKOMSTEN.filter(
+    (u) =>
+      u !== 'niet behandelen' ||
+      typeof b.aanvulling?.nietBehandelenTotEnMet === 'string' ||
+      [formulier.uitkomst, b.concept?.uitkomst].includes(u),
+  );
   const foutBij = (veld: Foutveld) => (veldfout?.veld === veld ? veldfout.tekst : undefined);
 
   function meld(tekst: string): void {
@@ -635,7 +678,7 @@ function Voorbereiden({
     zetVeldfout(undefined);
     if (formulier.uitkomst === '') {
       zetFout(null);
-      wijsVeld('uitkomst', 'Kies of de gemeente toekent of afwijst. Het concept is nog niet opgeslagen.');
+      wijsVeld('uitkomst', 'Kies wat de gemeente besluit. Het concept is nog niet opgeslagen.');
       return;
     }
     const invoer = invoerVan(formulier, formulier.uitkomst);
@@ -729,7 +772,8 @@ function Voorbereiden({
     gevraagdOp: 'Wanneer de gemeente het vroeg',
     steuntOpAfwijkendeGegevens: 'Steunt op afwijkende gegevens',
   };
-  const isAfwijzing = b.concept?.uitkomst === 'afwijzing';
+  /** Bij een afwijzing en bij niet behandelen krijgt geen aanbieder iets. */
+  const zonderAanbieder = b.concept !== null && b.concept.uitkomst !== 'toekenning';
   const stand = (
     <Kaart titel="Stand">
       <Paragraph>{standInWoorden(b)}</Paragraph>
@@ -744,7 +788,7 @@ function Voorbereiden({
         <dl className="uitvoeringsplatform-gegevens">
           <dt>Voorziening</dt>
           <dd>{b.aanvraag.voorziening.naam}</dd>
-          {!ingetrokken && !isAfwijzing && <Aanbodregels aanbod={b.aanbod} />}
+          {!ingetrokken && !zonderAanbieder && <Aanbodregels aanbod={b.aanbod} />}
           <dt>Aanvraagdatum</dt>
           <dd>{datum(b.aanvraag.aanvraagdatum)}</dd>
           <dt>Binnengekomen</dt>
@@ -752,7 +796,7 @@ function Voorbereiden({
           {!ingetrokken && (
             <>
               <dt>Uiterste beslisdatum</dt>
-              <dd>{datumOfOnbekend(b.aanvraag.beslistermijn.einddatum)}</dd>
+              <dd>{uitersteBeslisdatum(b.aanvraag.beslistermijn)}</dd>
               {b.uitstel.length > 0 && (
                 <>
                   <dt>Uitstel</dt>
@@ -785,7 +829,7 @@ function Voorbereiden({
       <Schrijfindeling ernaast={vastligt}>
         {stand}
         {b.stand === 'vastgesteld, nog te versturen' && (
-          <BesluitVersturen melding={melding} afwijzing={isAfwijzing} onVerstuurd={onAfgerond} />
+          <BesluitVersturen melding={melding} zonderAanbieder={zonderAanbieder} onVerstuurd={onAfgerond} />
         )}
         {ingetrokken && b.kanaal === 'post' && <Intrekkingsbrief melding={melding} />}
         {b.toewijzing && <ToewijzingAanAanbieder toewijzing={b.toewijzing} />}
@@ -793,6 +837,11 @@ function Voorbereiden({
         {b.reactieverzoeken.length > 0 && (
           <Kaart titel="Reactie van de inwoner">
             <Reactieverzoeken taal={WMO_REACTIE} verzoeken={b.reactieverzoeken} />
+          </Kaart>
+        )}
+        {b.aanvulling && (
+          <Kaart titel="Aanvulling van de aanvraag">
+            <Aanvulregels taal={WMO_AANVULLING} aanvulling={b.aanvulling} />
           </Kaart>
         )}
       </Schrijfindeling>
@@ -817,7 +866,7 @@ function Voorbereiden({
                 legenda="Wat besluit de gemeente?"
                 indeling="horizontaal"
                 fout={foutBij('uitkomst')}
-                opties={UITKOMSTEN.map((u) => ({ waarde: u, label: UITKOMSTNAAM[u] }))}
+                opties={uitkomsten.map((u) => ({ waarde: u, label: UITKOMSTNAAM[u] }))}
                 gekozen={formulier.uitkomst || undefined}
                 onKies={(uitkomst) => {
                   if (!bezig) zetFormulier((f) => ({ ...f, uitkomst }));
@@ -826,9 +875,12 @@ function Voorbereiden({
             </div>
             {b.concept !== null && formulier.uitkomst !== b.concept.uitkomst && (
               <Mededeling soort="neutraal">
-                {formulier.uitkomst === 'afwijzing'
-                  ? 'Sla je de afwijzing op, dan vervallen de ingangsdatum, de einddatum, de omvang en de aanbieder in het concept.'
-                  : 'Sla je de toekenning op, dan vervallen de gronden van de afwijzing in het concept.'}
+                {b.concept.uitkomst === 'toekenning' &&
+                  'Sla je dit op, dan vervallen de ingangsdatum, de einddatum, de omvang en de aanbieder in het concept.'}
+                {b.concept.uitkomst === 'afwijzing' &&
+                  'Sla je dit op, dan vervallen de gronden van de afwijzing in het concept.'}
+                {b.concept.uitkomst === 'niet behandelen' &&
+                  'In het opgeslagen concept staat nog dat de gemeente de aanvraag niet behandelt.'}
               </Mededeling>
             )}
             {formulier.uitkomst === 'afwijzing' && (
@@ -842,6 +894,7 @@ function Voorbereiden({
                 }}
               />
             )}
+            {formulier.uitkomst === 'niet behandelen' && <NietBehandelenUitleg wie="inwoner" />}
             <Veld
               id={MOTIVERING_VELD}
               label="Motivering"
@@ -999,8 +1052,17 @@ function Voorbereiden({
           </form>
         </Kaart>
         <WmoReactiekaart melding={melding} beschikking={b} onVeranderd={onAfgerond} />
+        {b.aanvulling && (
+          <WmoAanvulkaart melding={melding} beschikking={b} aanvulling={b.aanvulling} onVeranderd={onAfgerond} />
+        )}
       </Schrijfindeling>
       <AanvraagIntrekken melding={melding} onVeranderd={onAfgerond}>
+        {magOmAanvullingVragen(b) && (
+          <details>
+            <summary>Om een aanvulling van de aanvraag vragen</summary>
+            <WmoAanvullingVragen melding={melding} beschikking={b} onVeranderd={onAfgerond} />
+          </details>
+        )}
         <details>
           <summary>Uitstel met instemming van de inwoner</summary>
           <WmoUitstelformulier
@@ -1018,7 +1080,6 @@ function Voorbereiden({
 export function Conceptinhoud({ concept }: { concept: Concept }) {
   const { volume, eenheid, frequentie } = concept.omvang;
   const omvang = [volume === null ? null : String(volume), eenheid, frequentie].filter((d) => d !== null).join(' ');
-  const { afwijzing } = concept;
   return (
     <Kaart titel="Wat de consulent invulde">
       <dl className="uitvoeringsplatform-gegevens">
@@ -1028,7 +1089,7 @@ export function Conceptinhoud({ concept }: { concept: Concept }) {
         </dd>
         <dt>Besluit</dt>
         <dd>{UITKOMSTNAAM[concept.uitkomst]}</dd>
-        {afwijzing === null ? (
+        {concept.uitkomst === 'toekenning' && (
           <>
             <dt>Ingangsdatum</dt>
             <dd>{concept.ingangsdatum ? datum(concept.ingangsdatum) : 'niet ingevuld'}</dd>
@@ -1037,9 +1098,8 @@ export function Conceptinhoud({ concept }: { concept: Concept }) {
             <dt>Omvang</dt>
             <dd>{omvang === '' ? 'niet ingevuld' : omvang}</dd>
           </>
-        ) : (
-          <Afwijzingsregels taal={WMO_AFWIJZING} afwijzing={afwijzing} />
         )}
+        {concept.afwijzing && <Afwijzingsregels taal={WMO_AFWIJZING} afwijzing={concept.afwijzing} />}
       </dl>
       <Heading level={3}>Motivering</Heading>
       {concept.motivering === null ? (

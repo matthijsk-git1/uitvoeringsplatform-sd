@@ -12,7 +12,7 @@ import { type Besluitmomenten, haalBesluitmomenten } from './bff/besluit';
 import { BffFout } from './bff/basis';
 import { haalMedewerker } from './bff/medewerker';
 import { type Bewaring, haalMelding, type Melding } from './bff/melding';
-import { datum, onderzoek } from './opmaak';
+import { datum, onderzoek, uitersteBeslisdatum } from './opmaak';
 import { pakOpMetMelding } from './oppakken';
 import { WmoZaakkop } from './Zaakkop';
 import { AfgehandeldeTaken, type Ik, OpenTaken } from './ZaakTaken';
@@ -279,7 +279,7 @@ function Termijnen({ melding: m }: { melding: Melding }) {
         {m.termijn === 'beslistermijn' && (
           <>
             <dt>Einde beslistermijn</dt>
-            <dd>{m.einddatum ? datum(m.einddatum) : 'onbekend'}</dd>
+            <dd>{uitersteBeslisdatum({ einddatum: m.einddatum, staatStil: m.termijnstatus === 'staat stil' })}</dd>
           </>
         )}
         <dt>Einde onderzoek</dt>

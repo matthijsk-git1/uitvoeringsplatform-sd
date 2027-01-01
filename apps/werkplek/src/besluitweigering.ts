@@ -29,6 +29,9 @@ const STAND: Readonly<Record<string, string>> = {
   'reactie al gevraagd': 'De inwoner is al om een reactie gevraagd.',
   'geen reactie verwacht': 'De reactie is al vastgelegd.',
   'er is een nieuwere vraag': 'Er is intussen een nieuwe vraag aan de inwoner gesteld.',
+  'aanvulling al gevraagd': 'De inwoner is al om een aanvulling gevraagd.',
+  'geen aanvulling gevraagd': 'Er is geen aanvulling gevraagd.',
+  'stuk is er al': 'Dit is al vastgelegd.',
 };
 
 export function waarom(u: Geweigerd): string {

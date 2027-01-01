@@ -15,6 +15,7 @@ export const jeugdzaak: Jeugdzaak = {
     einddatum: '2027-04-05',
     uitleg:
       'De gemeente beslist uiterlijk op 5 april 2027: acht weken na de aanvraag van 8 februari 2027 (Algemene wet bestuursrecht, art. 4:13).',
+    staatStil: false,
   },
   termijn: { status: 'ruim', resterendeDagen: 20 },
   stand: 'toegewezen',

@@ -6,7 +6,8 @@ import { haal } from '../sessie';
 // De werkvoorraad van de consulent: de meldingen die aan jou zijn toegewezen, elk als regel met de termijn.
 
 // `onderzoek uitgevoerd`: na de eerste verstrekking van het verslag (R-002, R-013; besluit 9).
-const termijnstatusSchema = z.enum(['ruim', 'let op', 'vandaag', 'verstreken', 'onderzoek uitgevoerd']);
+// `staat stil`: de gemeente wacht op een aanvulling van de aanvraag (R-090 van wmo-aanvraag); er is dan geen einddatum.
+const termijnstatusSchema = z.enum(['ruim', 'let op', 'vandaag', 'verstreken', 'onderzoek uitgevoerd', 'staat stil']);
 
 /** Eén regel van de werkvoorraad. Het schema van één melding (`./melding.ts`) breidt dit uit. */
 export const werkvoorraadregelSchema = z.object({

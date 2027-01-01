@@ -1,6 +1,7 @@
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import type { BekendgemaaktBesluit, VasteTekst } from './bff/jeugdbesluit';
+import { NietBehandelenregels } from './Aanvulkaart';
 import { Grondenregels } from './Afwijzingvelden';
 import { datum } from './opmaak';
 
@@ -75,9 +76,11 @@ export function BekendgemaaktJeugdbesluit({
         )}
         <dt>Bezwaar kan tot en met</dt>
         <dd>{datum(besluit.bezwaarTot)}</dd>
-        {besluit.uitkomst === 'afwijzing' ? (
+        {besluit.uitkomst === 'afwijzing' && (
           <Grondenregels wet="Jeugdwet" gronden={besluit.gronden} gevraagd={besluit.gevraagd} />
-        ) : (
+        )}
+        {besluit.uitkomst === 'niet behandelen' && <NietBehandelenregels tekst={besluit} />}
+        {besluit.uitkomst === undefined && (
           <>
             <dt>Aanbieder</dt>
             <dd>{besluit.aanbieder}</dd>

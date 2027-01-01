@@ -111,3 +111,28 @@ export const wachtOpStukken: ZakenInStap = {
     },
   ],
 };
+
+/** Bij de Wmo: één zaak staat stil, en bij één was de termijn al voorbij toen de gemeente om stukken vroeg (R-090 van wmo-aanvraag). */
+export const wmoWachtOpStukken: ZakenInStap = {
+  peildatum: '2026-11-23',
+  team,
+  stap: 'stukken',
+  zaken: [
+    {
+      zaaknummer: '2026-000002',
+      dagen: 6,
+      termijn: 'beslistermijn',
+      einddatum: '2026-11-16',
+      termijnstatus: 'verstreken',
+      resterendeDagen: -7,
+    },
+    {
+      zaaknummer: '2026-000006',
+      dagen: 4,
+      termijn: 'beslistermijn',
+      einddatum: null,
+      termijnstatus: 'staat stil',
+      resterendeDagen: null,
+    },
+  ],
+};

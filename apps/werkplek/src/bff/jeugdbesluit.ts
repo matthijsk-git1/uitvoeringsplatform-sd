@@ -16,10 +16,16 @@ import { stuurHandeling } from './handeling';
 import type { Jeugdhandeling } from './jeugdhandeling';
 import { haal } from '../sessie';
 import {
+  AANVULTEKST_DELEN,
+  aanvulstandSchema,
+  type Aanvulvraag,
   AFWIJZINGSGRONDEN,
   type Afwijzingsgrond,
+  gevraagdStukSchema,
+  NIET_BEHANDELEN_DELEN,
   type Reactieweg,
   REACTIEWEGEN,
+  type Stukinvoer,
   UITKOMSTEN,
   type Uitstelweg,
   UITSTELWEGEN,
@@ -41,7 +47,7 @@ const grondSchema = z.enum(AFWIJZINGSGRONDEN);
 const kanaalSchema = z.enum(['portaal', 'post']);
 
 const inhoud = {
-  /** Alleen bij een afwijzing (R-093); de aanbieder, de datums en de omvang hieronder zijn dan leeg. */
+  /** Alleen bij een afwijzing (R-093). De aanbieder, de datums en de omvang hieronder zijn alleen bij een toekenning gevuld. */
   afwijzing: z
     .object({
       gronden: z.array(grondSchema),
@@ -95,6 +101,24 @@ const reactieverzoekSchema = z
   })
   .strict();
 
+/** De laatste vraag om een aanvulling van de aanvraag, met wat er binnenkwam (R-094). */
+const aanvullingSchema = z
+  .object({
+    stand: aanvulstandSchema,
+    stukken: z.array(gevraagdStukSchema),
+    /** Bij een brief de dag waarop ze voor het eerst openging, als dat al gebeurde. */
+    gevraagdOp: z.string(),
+    uiterlijk: z.string(),
+    kanaal: kanaalSchema,
+    /** Bij een brief: kon de consulent haar openen? Zo niet, dan telt de vraag nog niet. */
+    verstuurd: z.boolean(),
+    /** De brief ging nooit open en er is geen tijd meer: de consulent mag het opnieuw vragen. */
+    opnieuw: z.boolean(),
+    /** Tot en met welke dag een besluit om de aanvraag niet te behandelen bekend kan worden; null als dat vandaag niet kan. */
+    nietBehandelenTotEnMet: z.string().nullable(),
+  })
+  .strict();
+
 /** Het besluit zoals het is vastgesteld: een momentopname. Wat elk besluit heeft, wat ook de uitkomst is. */
 const besluitdelenSchema = z
   .object({
@@ -128,19 +152,24 @@ const afwijzingSchema = besluitdelenSchema
     gevraagd: z.string().nullable(),
   })
   .strict();
+const nietBehandelenSchema = besluitdelenSchema
+  .extend({ uitkomst: z.literal('niet behandelen'), ...NIET_BEHANDELEN_DELEN })
+  .strict();
 
 /** De laatste dag voor bezwaar is er pas als het besluit is bekendgemaakt. */
 const bezwaar = { bezwaarTot: z.string() };
 const bekendgemaaktBesluitSchema = z.union([
   toekenningSchema.extend(bezwaar).strict(),
   afwijzingSchema.extend(bezwaar).strict(),
+  nietBehandelenSchema.extend(bezwaar).strict(),
 ]);
 
-/** De brief met een vastgesteld besluit (`BRIEF_VELDEN` en `AFWIJZINGSBRIEF_VELDEN` in de API): zonder adres, en nog zonder laatste dag voor bezwaar. */
+/** De brief met een vastgesteld besluit, per uitkomst vaste velden zoals in de API: zonder adres, en nog zonder laatste dag voor bezwaar. */
 const kop = { zaaknummer: z.string(), aan: z.string() };
 export const besluitbriefSchema = z.union([
   toekenningSchema.extend(kop).strict(),
   afwijzingSchema.extend(kop).strict(),
+  nietBehandelenSchema.extend(kop).strict(),
 ]);
 
 /** `BESLUIT_VOORBEREIDEN_VELDEN` in de API. */
@@ -158,6 +187,10 @@ export const jeugdbesluitVoorbereidenSchema = z
     aanbodVeranderd: z.boolean(),
     /** Het concept was aangeboden, maar de ingangsdatum ligt na de laatste dag van de aanbieder of het product (R-043). */
     productBeeindigd: z.boolean(),
+    /** Het concept was aangeboden, maar daarna kwam er een gevraagd stuk binnen (R-094). */
+    aanvullingOntvangen: z.boolean(),
+    /** Aangeboden was om de aanvraag niet te behandelen, en dat kan niet meer (R-094). */
+    nietBehandelenVoorbij: z.boolean(),
     /** Waarom de besluitvormer het terugstuurde, en wanneer; null als dat niet gebeurde of er opnieuw is aangeboden (R-043). */
     teruggestuurd: z.object({ reden: z.string(), tijdstip: z.string() }).strict().nullable(),
     /** 0 als er nog niets is opgeslagen. */
@@ -186,6 +219,8 @@ export const jeugdbesluitVoorbereidenSchema = z
     eerstReageren: z
       .enum(['reactie nog niet gevraagd', 'reactiebrief nog niet geopend', 'reactie afwachten'])
       .nullable(),
+    /** Null als er niet om een aanvulling is gevraagd (R-094). */
+    aanvulling: aanvullingSchema.nullable(),
     /** Het uitstel waarmee de ouder instemde: op die dagen staat de beslistermijn stil (R-094). */
     uitstel: z.array(
       z
@@ -226,6 +261,8 @@ export const jeugdbesluitTerVaststellingSchema = regelSchema
     concept: z.object({ uitkomst: z.enum(UITKOMSTEN), ...inhoud }).strict(),
     /** Wat de consulent aan de ouder vroeg, en wat die zei (R-094). */
     reactieverzoeken: z.array(reactieverzoekSchema),
+    /** Wat er ontbrak, en wat er binnenkwam (R-094). */
+    aanvulling: aanvullingSchema.nullable(),
     vast: vastSchema,
     beoordeling: beoordelingsdelenSchema,
     kind: kindSchema,
@@ -262,7 +299,7 @@ export type BekendgemaaktBesluit = z.infer<typeof bekendgemaaktBesluitSchema>;
 export type VasteTekst = z.infer<typeof vastSchema>;
 
 /** Wat de consulent invult; leeg mag. */
-export type Besluitinvoer = Toekenningsinvoer | Afwijzingsinvoer;
+export type Besluitinvoer = Toekenningsinvoer | Afwijzingsinvoer | NietBehandeleninvoer;
 
 export interface Toekenningsinvoer {
   uitkomst: 'toekenning';
@@ -288,6 +325,12 @@ export interface Afwijzingsinvoer {
     gevraagdOp?: string[];
     steuntOpAfwijkendeGegevens: boolean | null;
   };
+}
+
+/** Wat er ontbreekt, komt uit de vraag om een aanvulling (R-094). */
+export interface NietBehandeleninvoer {
+  uitkomst: 'niet behandelen';
+  motivering: string;
 }
 
 const pad = (aanvraag: string) => `${jeugdaanvraagPad(aanvraag)}/besluit`;
@@ -364,6 +407,37 @@ export const legJeugduitstelVast = (
   aanvraag: string,
   invoer: { ingestemdOp: string; weg: Uitstelweg; eersteDag: string; laatsteDag: string },
 ) => stuurHandeling('POST', `${pad(aanvraag)}/uitstel`, invoer, jeugduitstelVastgelegdSchema);
+
+/** De ouder is om een aanvulling gevraagd (R-094; `JEUGDAANVULLING_GEVRAAGD_VELDEN` in de API). */
+export const jeugdaanvullingGevraagdSchema = jeugdreactieGevraagdSchema;
+export const jeugdstukVastgelegdSchema = z
+  .object({ id: z.string(), ontvangenOp: z.string(), stand: aanvulstandSchema })
+  .strict();
+
+/** De vraag om een aanvulling om af te drukken: zonder adres. */
+export const jeugdaanvulbriefSchema = z
+  .object({
+    zaaknummer: z.string(),
+    aan: z.string(),
+    ...AANVULTEKST_DELEN,
+    aanvraagdatum: z.string(),
+    voorziening: z.string(),
+    kind: z.string(),
+  })
+  .strict();
+export type Jeugdaanvulbrief = z.infer<typeof jeugdaanvulbriefSchema>;
+
+/** De ouder vragen om wat er ontbreekt (R-094); de API vraagt eerst opnieuw wie het gezag heeft. */
+export const vraagJeugdaanvulling = (aanvraag: string, invoer: Aanvulvraag) =>
+  stuurHandeling('POST', `${pad(aanvraag)}/aanvulverzoek`, invoer, jeugdaanvullingGevraagdSchema);
+
+/** De vraag openen om af te drukken; ook hier eerst de toets op het gezag. */
+export const openJeugdaanvulbrief = (aanvraag: string) =>
+  stuurHandeling('POST', `${pad(aanvraag)}/aanvulverzoek/brief`, undefined, jeugdaanvulbriefSchema);
+
+/** Een gevraagd stuk is er. Niet terug te draaien. */
+export const legJeugdstukVast = (aanvraag: string, invoer: Stukinvoer) =>
+  stuurHandeling('POST', `${pad(aanvraag)}/aanvulling`, invoer, jeugdstukVastgelegdSchema);
 
 /** Wat nu op vaststellen wacht; een auditregel per aanvraag met het doel `jeugdbesluit nemen`. */
 export async function haalJeugdbesluiten(): Promise<Jeugdbesluiten> {

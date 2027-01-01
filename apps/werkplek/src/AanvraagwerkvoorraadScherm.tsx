@@ -48,6 +48,8 @@ export interface Werkdomein<A extends Werkaanvraag> {
   adres: (id: string) => string;
   /** Wie er in dit domein aan zet kan zijn. */
   wachtOp: readonly string[];
+  /** Bij Jeugd heet de inwoner in `wachtOp` de ouder. */
+  jeugd?: boolean;
   termijnstand: (aanvraag: A) => Termijnstand;
   standVan: (aanvraag: A) => string;
   /** Wat `standVan` kan geven, voor het filter. */
@@ -173,6 +175,7 @@ export function AanvraagwerkvoorraadScherm<A extends Werkaanvraag>({ domein }: {
                 // Een eigen aanvraag heeft een consulent, dus ze wacht nooit op de teamleider.
                 domein.wachtOp.filter((w) => w !== 'teamleider'),
                 true,
+                domein.jeugd,
               )}
               aantal={aantalWachtOp}
               gekozen={keuze.wachtOp}
@@ -239,7 +242,7 @@ export function AanvraagwerkvoorraadScherm<A extends Werkaanvraag>({ domein }: {
                         metUitleg={metUitleg}
                       />,
                       <BesluitUiterlijk key="uiterlijk" beslissing={a.beslissing} stand={domein.termijnstand(a)} />,
-                      <WachtOp key="wacht-op" wie={a.wachtOp} eigen />,
+                      <WachtOp key="wacht-op" wie={a.wachtOp} eigen jeugd={domein.jeugd === true} />,
                       ...domein.eigen.map(({ cel }) => cel(a)),
                       <span key="stand" className="werkvoorraad__status">
                         {standVan(a)}

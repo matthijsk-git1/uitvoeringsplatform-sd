@@ -737,7 +737,9 @@ it('een besluit dat opnieuw moet worden aangeboden: waarom, en de weg naar het b
     (await screen.findByRole('link', { name: 'Bekijk besluit bij melding 2026-000001' })).getAttribute('href'),
   ).toBe('/meldingen/M-1/besluit');
   expect(screen.getByText('Besluit opnieuw aanbieden')).toBeDefined();
-  expect(screen.getByText(/^De gemeente wijzigde na het aanbieden de toets of wie er ondertekent/)).toBeDefined();
+  expect(
+    screen.getByText(/^Na het aanbieden is er iets veranderd, zoals wie er ondertekent, het product of een aanvulling/),
+  ).toBeDefined();
   expect(screen.queryByRole('button', { name: /afhandelen/i })).toBeNull();
 });
 

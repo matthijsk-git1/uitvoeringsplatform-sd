@@ -11,9 +11,11 @@ import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Schermkop } from './Schermkop';
+import { AanvullingLezen } from './Aanvulkaart';
 import { Aanbodregels, Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
 import { Conceptinhoud } from './BesluitVoorbereidenScherm';
 import { Reactieverzoeken } from './Reactiekaart';
+import { WMO_AANVULLING } from './WmoAanvulling';
 import { WMO_REACTIE } from './WmoReactie';
 import { BffFout } from './bff/basis';
 import {
@@ -31,7 +33,7 @@ import {
 import type { Ik } from './bff/ik';
 import { useFocusNa } from './focus-na';
 import { Schrijfindeling } from './Schrijfscherm';
-import { datum, datumOfOnbekend, tijdstip } from './opmaak';
+import { datum, datumOfOnbekend, tijdstip, uitersteBeslisdatum } from './opmaak';
 import { Uitkomstplek } from './Uitkomstplek';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './verslag.css';
@@ -172,6 +174,10 @@ function weigering(u: Geweigerd, handeling: 'goedgekeurd' | 'teruggestuurd' | 'v
       return `De gemeente wijzigde na het aanbieden de toets of wie het besluit ondertekent. ${niet} De consulent biedt het concept opnieuw aan; daarna staat de zaak weer bij Besluiten.`;
     if (u.reden === 'product beëindigd')
       return `De gemeente legde na het aanbieden een laatste dag vast voor dit product, en de ingangsdatum ligt daarna. ${niet} De consulent past het concept aan en biedt het opnieuw aan; daarna staat de zaak weer bij Besluiten.`;
+    if (u.reden === 'aanvulling ontvangen')
+      return `Na het aanbieden kwam er een aanvulling van de aanvraag binnen. ${niet} De consulent controleert het concept en biedt het opnieuw aan; daarna staat de zaak weer bij Besluiten.`;
+    if (u.reden === 'niet behandelen kan niet meer')
+      return `De aanvraag niet behandelen kan niet meer: alles is er, of de vier weken na de laatste dag om aan te vullen zijn voorbij. ${niet} ${handeling === 'vastgesteld' ? 'De consulent kiest een ander besluit en biedt het opnieuw aan.' : 'Stuur het concept terug, of wacht tot de consulent het aanpast.'}`;
     if (u.reden === 'ingetrokken') return `De inwoner trok de aanvraag in. ${niet} Er komt geen besluit.`;
     if (u.reden === 'al vastgesteld') return 'De beschikking is al vastgesteld. De consulent verstuurt haar per post.';
     if (u.reden === 'al bekendgemaakt') return 'De beschikking is al vastgesteld en bekendgemaakt.';
@@ -353,7 +359,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
                     <dt>Aanvraagdatum</dt>
                     <dd>{datum(besluit.aanvraag.aanvraagdatum)}</dd>
                     <dt>Uiterste beslisdatum</dt>
-                    <dd>{datumOfOnbekend(besluit.aanvraag.beslistermijn.einddatum)}</dd>
+                    <dd>{uitersteBeslisdatum(besluit.aanvraag.beslistermijn)}</dd>
                     <dt>Stand</dt>
                     <dd>{besluit.stand === 'wacht op toets' ? 'wacht op de toets' : besluit.stand}</dd>
                   </dl>
@@ -364,6 +370,13 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
             }
           >
             <Conceptinhoud concept={besluit.concept} />
+            {besluit.aanvulling !== null && (
+              <AanvullingLezen
+                taal={WMO_AANVULLING}
+                aanvulling={besluit.aanvulling}
+                nietBehandelen={besluit.concept.uitkomst === 'niet behandelen'}
+              />
+            )}
             {besluit.reactieverzoeken.length > 0 && (
               <Kaart titel="Reactie van de inwoner">
                 <Reactieverzoeken taal={WMO_REACTIE} verzoeken={besluit.reactieverzoeken} />
@@ -528,7 +541,7 @@ function Uitkomstkaart({ uitkomst }: { uitkomst: Vastgesteld }) {
           </>
         )}
         <dt>Uiterste beslisdatum</dt>
-        <dd>{uitersteBeslisdatum(uitkomst)}</dd>
+        <dd>{uitersteDatumNaVaststellen(uitkomst)}</dd>
       </dl>
       <Paragraph>
         {uitkomst.bekendgemaaktOp === null
@@ -539,7 +552,7 @@ function Uitkomstkaart({ uitkomst }: { uitkomst: Vastgesteld }) {
   );
 }
 
-function uitersteBeslisdatum({ bekendgemaaktOp, uitersteDatum, binnenBeslistermijn }: Vastgesteld): string {
+function uitersteDatumNaVaststellen({ bekendgemaaktOp, uitersteDatum, binnenBeslistermijn }: Vastgesteld): string {
   if (bekendgemaaktOp === null) return datumOfOnbekend(uitersteDatum);
   if (uitersteDatum === null || binnenBeslistermijn === null)
     return 'onbekend; of dit binnen de beslistermijn was, is niet te bepalen';

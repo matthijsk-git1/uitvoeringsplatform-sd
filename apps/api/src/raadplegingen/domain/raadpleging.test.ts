@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DOELEN } from '../../autorisatie/domain/doel.js';
 import { DOELEN_PER_ROL } from '../../autorisatie/domain/rol-doel.js';
@@ -151,6 +153,16 @@ describe('R-024 bekeken of vastgelegd (WZ3 B)', () => {
     ['stand geweigerd', 'vastgelegd'],
   ] as const)('%s is %s', (handeling, wat) => {
     expect(watGebeurde(handeling)).toBe(wat);
+  });
+
+  it('elke handeling in de code die een brief opent, is bekeken (#687)', () => {
+    const src = join(import.meta.dirname, '../..');
+    const handelingen = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((pad) => pad.endsWith('.ts') && !pad.endsWith('.test.ts') && !pad.startsWith('raadplegingen'))
+      .flatMap((pad) => [...readFileSync(join(src, pad), 'utf8').matchAll(/'([a-z ]*brief openen)'/g)])
+      .map(([, handeling]) => handeling ?? '');
+    expect(new Set(handelingen).size).toBeGreaterThan(3);
+    for (const handeling of new Set(handelingen)) expect(watGebeurde(handeling), handeling).toBe('bekeken');
   });
 });
 

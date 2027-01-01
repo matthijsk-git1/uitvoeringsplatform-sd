@@ -98,10 +98,15 @@ beforeEach(async () => {
   JOOST = wie('joost', 'jeugdteamleider');
   await beheer.transaction().execute(async (trx) => {
     await zetJeugdaanvraagKlaar(trx, run, { instemmingPortaalOp: '2027-02-08T09:15:00Z' });
-    await sql`insert into jeugdaanvraag (id, team, weg, ontvangen_op, datum_van_ontvangst, voorziening, hulpvraag)
-      select ${tweede}, team, weg, ontvangen_op, datum_van_ontvangst, voorziening, hulpvraag from jeugdaanvraag where id = ${eerste}`.execute(
-      trx,
-    );
+    const kopie = await trx
+      .selectFrom('jeugdaanvraag')
+      .select(['team', 'weg', 'ontvangen_op', 'datum_van_ontvangst', 'voorziening', 'hulpvraag'])
+      .where('id', '=', eerste)
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto('jeugdaanvraag')
+      .values({ ...kopie, id: tweede, ontvangen_op: kopie.ontvangen_op.toISOString() })
+      .execute();
     await sql`insert into jeugdbetrokkenheid (aanvraag, rol, persoon, koppelgrond, koppelherkomst)
       select ${tweede}, rol, persoon, koppelgrond, koppelherkomst from jeugdbetrokkenheid where aanvraag = ${eerste}`.execute(
       trx,

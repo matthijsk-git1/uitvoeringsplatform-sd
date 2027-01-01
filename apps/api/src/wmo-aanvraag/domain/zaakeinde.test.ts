@@ -31,7 +31,12 @@ describe('de bevestiging bij doorsturen (R-091)', () => {
   it('noemt naar wie, wanneer, waarom, en dat het dossier niet meegaat', () => {
     const tekst = bevestigDoorsturing(doorsturing, MELDING);
     expect(Object.keys(tekst).sort()).toEqual([...DOORSTUURBEVESTIGING_VELDEN].sort());
-    expect(tekst).toMatchObject({ ...doorsturing, betreft: 'melding', ontvangenOp: '2027-01-11', dagtekening: '2027-03-16' });
+    expect(tekst).toMatchObject({
+      ...doorsturing,
+      betreft: 'melding',
+      ontvangenOp: '2027-01-11',
+      dagtekening: '2027-03-16',
+    });
     expect(tekst.gevolg).toContain('alleen uw melding door, niet de rest van uw gegevens');
     expect(tekst.daarna).toContain('Klopt dit niet');
   });

@@ -46,7 +46,9 @@ export function toetsDoorsturing(
     readonly ontvangenOp: Kalenderdatum;
     readonly vandaag: Kalenderdatum;
   },
-): { readonly geldig: true; readonly doorsturing: Doorsturing } | { readonly geldig: false; readonly fout: Doorstuurfout } {
+):
+  | { readonly geldig: true; readonly doorsturing: Doorsturing }
+  | { readonly geldig: false; readonly fout: Doorstuurfout } {
   const fout = (f: Doorstuurfout) => ({ geldig: false, fout: f }) as const;
   const soort = SOORTEN_ONTVANGER.find((s) => s === invoer.soort);
   if (soort === undefined) return fout('onbekende soort ontvanger');

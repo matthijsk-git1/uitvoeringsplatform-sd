@@ -7,14 +7,17 @@ const FEITEN = { ontvangenOp: kalenderdatum('2027-02-08'), vandaag: kalenderdatu
 const GOED = { soort: 'andere gemeente', naar: 'Heuvelstad', dag: '2027-02-10', reden: 'U woont in Heuvelstad.' };
 
 describe('wat de consulent vastlegt bij doorsturen', () => {
-  it.each(['andere gemeente', 'andere instantie'])('naar een %s, op elke dag van de ontvangst tot en met vandaag', (soort) => {
-    for (const dag of ['2027-02-08', ' 2027-02-10 ']) {
-      expect(toetsDoorsturing({ ...GOED, soort, dag, naar: ' Heuvelstad ' }, FEITEN)).toEqual({
-        geldig: true,
-        doorsturing: { soort, naar: 'Heuvelstad', doorgestuurdOp: dag.trim(), reden: GOED.reden },
-      });
-    }
-  });
+  it.each(['andere gemeente', 'andere instantie'])(
+    'naar een %s, op elke dag van de ontvangst tot en met vandaag',
+    (soort) => {
+      for (const dag of ['2027-02-08', ' 2027-02-10 ']) {
+        expect(toetsDoorsturing({ ...GOED, soort, dag, naar: ' Heuvelstad ' }, FEITEN)).toEqual({
+          geldig: true,
+          doorsturing: { soort, naar: 'Heuvelstad', doorgestuurdOp: dag.trim(), reden: GOED.reden },
+        });
+      }
+    },
+  );
 
   it.each([
     [{ soort: 'iemand' }, 'onbekende soort ontvanger'],

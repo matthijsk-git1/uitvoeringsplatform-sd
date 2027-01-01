@@ -10,7 +10,8 @@ const FEITEN: Sluitfeiten = {
   vandaag: kalenderdatum('2027-03-16'),
   andereZaakLooptDoor: false,
 };
-const toets = (invoer: Sluitinvoer, feiten: Partial<Sluitfeiten> = {}) => toetsSluiting(invoer, { ...FEITEN, ...feiten });
+const toets = (invoer: Sluitinvoer, feiten: Partial<Sluitfeiten> = {}) =>
+  toetsSluiting(invoer, { ...FEITEN, ...feiten });
 const gesloten = (sluiting: object) => ({
   geldig: true,
   sluiting: { geslotenOp: '2027-03-16', latenWeten: null, andereZaak: null, ...sluiting },
@@ -63,7 +64,9 @@ describe('de redenen om een zaak te sluiten', () => {
 
   it('overleden: met en zonder aanvraag, zonder verdere gegevens', () => {
     for (const heeftAanvraag of [true, false]) {
-      expect(toets({ reden: 'overleden', dag: '2027-03-01' }, { heeftAanvraag })).toEqual(gesloten({ reden: 'overleden' }));
+      expect(toets({ reden: 'overleden', dag: '2027-03-01' }, { heeftAanvraag })).toEqual(
+        gesloten({ reden: 'overleden' }),
+      );
     }
   });
 });

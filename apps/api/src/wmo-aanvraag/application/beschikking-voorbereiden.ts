@@ -2,14 +2,10 @@ import { type Aanbod, isGestopt, isNogNietIngegaan, isZelfdeAanbod } from '../..
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
-import {
-  CLIËNT_VELDEN,
-  type CliëntVanDeZaak,
-  cliëntOmTeTonen,
-} from '../../wmo-melding/application/client-van-de-zaak.js';
+import { CLIËNT_VELDEN, type CliëntVanDeZaak } from '../../wmo-melding/application/client-van-de-zaak.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { magBehandelen, type Medewerker, type MeldingGegevens } from '../../wmo-melding/application/poorten.js';
-import { type MetZaakkop, zaakkopVan } from '../../wmo-melding/application/zaakkop.js';
+import type { MetZaakkop } from '../../wmo-melding/application/zaakkop.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import { redenEerstReageren } from '../../afwijzen/domain/reactieverzoek.js';
@@ -60,6 +56,7 @@ import {
 } from './dossier.js';
 import type { ToewijzingBijBekendmaken } from './toewijzing-bij-bekendmaken.js';
 import { regelVanConsulent, VOORBEREIDEN, werkAanBeschikking } from './werk-aan-beschikking.js';
+import { cliëntVanDeZaak, zaakkopBij } from './zaak-tonen.js';
 
 // R-028 Besluit voorbereiden (docs/context/wmo-aanvraag/regels.md; besluiten-briefing-e.md punt 7; ADR-0037).
 // De consulent aan wie de melding is toegewezen, met het doel `besluit voorbereiden`; alleen als er een aanvraag is.
@@ -189,11 +186,6 @@ export const BESCHIKKING_CONSULENT_VELDEN = {
   teruggestuurd: ['reden', 'op'],
 } as const;
 
-async function cliëntVanDeZaak(opslag: Beschikkingopslag, melding: string): Promise<CliëntVanDeZaak> {
-  const persoon = await opslag.cliëntVan(melding);
-  return cliëntOmTeTonen(persoon === undefined ? null : await opslag.wieIs(persoon));
-}
-
 /** Zonder de AGB-code: die hoort bij de aanbieder en ligt niet vast bij de aanbieding. */
 function aanbodVan({ aanbod }: Dossier): Aanbod | undefined {
   if (aanbod === undefined) return undefined;
@@ -285,17 +277,7 @@ export class BeschikkingVoorbereiden {
         return { weigering: new MeldingNietGevonden() };
       }
       const aanvraag = await opslag.aanvraagBij(melding);
-      const zaakkop = zaakkopVan(
-        gegevens,
-        {
-          eersteVerstrekking: gegevens.eersteVerstrekking ?? null,
-          aanvraagdatum: aanvraag?.aanvraagdatum ?? null,
-          uitstel: aanvraag === undefined ? [] : await opslag.uitstel(aanvraag.id),
-          aanvulling: aanvraag && (await opslag.aanvulling(aanvraag.id)),
-          signaalgrenzen: await opslag.signaalgrenzen(),
-        },
-        peildatum,
-      );
+      const zaakkop = await zaakkopBij(opslag, gegevens, aanvraag, peildatum);
       if (aanvraag === undefined) {
         await opslag.schrijfAudit(regel('raadplegen', 'melding', melding));
         return {

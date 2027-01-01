@@ -63,6 +63,8 @@ export class AlsnogInstemmen {
 
           async function redenTegen(id: string, cliënt: string) {
             if ((await opslag.intrekking(id)) !== undefined) return 'ingetrokken';
+            const einde = await opslag.eindeVan(melding);
+            if (einde !== null) return einde.soort === 'gesloten' ? 'zaak gesloten' : 'doorgestuurd';
             // Eerst dit besluit: ligt het klaar voor de post, dan blijft dat zo, ook als de cliënt intussen bij een andere zaak instemde.
             if ((await opslag.vaststelling(id))?.kanaal === 'post') return 'al vastgesteld';
             return (await opslag.heeftInstemming(cliënt)) ? 'al ingestemd' : undefined;

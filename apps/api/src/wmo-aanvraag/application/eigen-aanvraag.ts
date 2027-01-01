@@ -51,7 +51,7 @@ export interface EigenAanvraag {
   readonly voorzieningen: readonly Voorziening[];
   /** Stemde de cliënt in met berichten via het portaal (B-007 art. 2:8)? */
   readonly instemmingPortaal: boolean;
-  /** Kan de cliënt na het aanvragen nog alsnog instemmen? Tot het besluit is vastgesteld of de aanvraag is ingetrokken (R-025). */
+  /** Kan de cliënt na het aanvragen nog alsnog instemmen? Tot het besluit is vastgesteld of de zaak zonder besluit eindigde (R-025). */
   readonly kanNogInstemmen: boolean;
 }
 
@@ -143,7 +143,11 @@ export class EigenAanvraagInzien {
           voorzieningen: (await opslag.voorzieningen()).map(({ id, naam }) => ({ id, naam })),
           instemmingPortaal,
           kanNogInstemmen:
-            aanvraag !== undefined && !instemmingPortaal && vaststelling === undefined && intrekking === undefined,
+            aanvraag !== undefined &&
+            !instemmingPortaal &&
+            vaststelling === undefined &&
+            intrekking === undefined &&
+            (await opslag.eindeVan(melding)) === null,
         };
       }
     });

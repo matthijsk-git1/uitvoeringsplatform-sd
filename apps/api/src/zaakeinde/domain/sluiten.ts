@@ -60,7 +60,8 @@ export const geenAanvraagVanaf = (laatsteVerslagOp: Kalenderdatum): Kalenderdatu
 
 export const schoonZaaknummer = (invoer: Sluitinvoer): string => invoer.andereZaak?.trim() ?? '';
 
-type Sluittoets = { readonly geldig: true; readonly sluiting: Sluiting } | { readonly geldig: false; readonly fout: Sluitfout };
+type Sluittoets =
+  { readonly geldig: true; readonly sluiting: Sluiting } | { readonly geldig: false; readonly fout: Sluitfout };
 
 export function toetsSluiting(invoer: Sluitinvoer, feiten: Sluitfeiten): Sluittoets {
   const fout = (f: Sluitfout): Sluittoets => ({ geldig: false, fout: f });

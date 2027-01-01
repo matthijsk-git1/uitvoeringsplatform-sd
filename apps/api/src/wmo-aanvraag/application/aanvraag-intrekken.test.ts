@@ -45,7 +45,7 @@ function opzet() {
       () => 'BER-9',
     ),
     instemmen: new AlsnogInstemmen(portaal, o.opslag, () => o.klok.nu),
-    eigen: new EigenAanvraagInzien(portaal, o.opslag),
+    eigen: new EigenAanvraagInzien(portaal, o.opslag, () => o.klok.nu),
   };
 }
 

@@ -3,6 +3,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useState } from 'react';
 import { type Beschikkingbrief, legVerzendingVast, openBrief, type Uitkomst } from './bff/besluit';
+import { NietBehandelenregels } from './Aanvulkaart';
 import { Grondenregels } from './Afwijzingvelden';
 import { Briefkaart } from './Briefkaart';
 import { useFocusNa } from './focus-na';
@@ -36,8 +37,8 @@ function waarom(u: Geweigerd): string {
 
 type Versturenprops = {
   melding: string;
-  /** Na een afwijzing krijgt geen aanbieder iets (R-088). */
-  afwijzing: boolean;
+  /** Na een afwijzing en na niet behandelen krijgt geen aanbieder iets (R-088, R-090). */
+  zonderAanbieder: boolean;
   /** De beschikking is bekendgemaakt, nu of eerder al: het scherm haalt haar opnieuw op. */
   onVerstuurd: (tekst: string) => Promise<void>;
 };
@@ -90,13 +91,21 @@ function Brieftekst({ brief, kopId }: { brief: Beschikkingbrief; kopId: string }
       <dl className="uitvoeringsplatform-gegevens">
         <dt>Aanvraagdatum</dt>
         <dd>{datum(brief.aanvraagdatum)}</dd>
-        {brief.uitkomst === 'afwijzing' ? (
+        {brief.uitkomst === 'afwijzing' && (
           <>
             <dt>Afgewezen</dt>
             <dd>{brief.voorziening.naam}</dd>
             <Grondenregels wet="Wmo 2015" gronden={brief.gronden} gevraagd={brief.gevraagd} inDeBrief />
           </>
-        ) : (
+        )}
+        {brief.uitkomst === 'niet behandelen' && (
+          <>
+            <dt>Niet behandeld</dt>
+            <dd>{brief.voorziening.naam}</dd>
+            <NietBehandelenregels tekst={brief} />
+          </>
+        )}
+        {brief.uitkomst === 'toekenning in natura' && (
           <>
             <dt>Toegekend</dt>
             <dd>{brief.voorziening.naam}, in natura</dd>
@@ -131,7 +140,7 @@ function Brieftekst({ brief, kopId }: { brief: Beschikkingbrief; kopId: string }
   );
 }
 
-function Verzending({ melding, afwijzing, onVerstuurd }: Versturenprops) {
+function Verzending({ melding, zonderAanbieder, onVerstuurd }: Versturenprops) {
   const [bezig, zetBezig] = useState(false);
   const [dagfout, zetDagfout] = useState<string>();
   const [fout, zetFout] = useState('');
@@ -165,7 +174,7 @@ function Verzending({ melding, afwijzing, onVerstuurd }: Versturenprops) {
   return (
     <Verzendingformulier
       verstuurd="de beschikking"
-      {...(afwijzing && { gevolg: 'Vanaf de dag erna loopt de termijn van zes weken voor bezwaar.' })}
+      {...(zonderAanbieder && { gevolg: 'Vanaf de dag erna loopt de termijn van zes weken voor bezwaar.' })}
       bezig={bezig}
       fout={dagfout}
       mededeling={

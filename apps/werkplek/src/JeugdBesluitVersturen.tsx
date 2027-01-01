@@ -6,6 +6,7 @@ import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useState } from 'react';
 import { type Besluitbrief, legVerzendingVast, openBesluitbrief } from './bff/jeugdbesluit';
+import { NietBehandelenregels } from './Aanvulkaart';
 import { Grondenregels } from './Afwijzingvelden';
 import { useFocusNa } from './focus-na';
 import { omvangInWoorden } from './Jeugdbesluitdelen';
@@ -25,8 +26,8 @@ const OPENEN = 'brief-openen';
 
 type Versturenprops = {
   aanvraag: string;
-  /** Na een afwijzing krijgt geen aanbieder iets (R-093). */
-  afwijzing: boolean;
+  /** Na een afwijzing en na niet behandelen krijgt geen aanbieder iets (R-093, R-094). */
+  zonderAanbieder: boolean;
   onAfloop: Handelprops['onAfloop'];
 };
 
@@ -111,9 +112,11 @@ function Besluitbriefpapier({ brief }: { brief: Besluitbrief }) {
         <dd>{brief.kind}</dd>
         <dt>Voorziening</dt>
         <dd>{brief.voorziening}</dd>
-        {brief.uitkomst === 'afwijzing' ? (
+        {brief.uitkomst === 'afwijzing' && (
           <Grondenregels wet="Jeugdwet" gronden={brief.gronden} gevraagd={brief.gevraagd} inDeBrief />
-        ) : (
+        )}
+        {brief.uitkomst === 'niet behandelen' && <NietBehandelenregels tekst={brief} />}
+        {brief.uitkomst === undefined && (
           <>
             <dt>Aanbieder</dt>
             <dd>{brief.aanbieder}</dd>
@@ -138,7 +141,7 @@ function Besluitbriefpapier({ brief }: { brief: Besluitbrief }) {
   );
 }
 
-function Verzending({ aanvraag, afwijzing, onAfloop }: Versturenprops) {
+function Verzending({ aanvraag, zonderAanbieder, onAfloop }: Versturenprops) {
   const { bezig, doe, foutBij, melding, formulier } = useHandeling(aanvraag, onAfloop);
   const nietGedaan = 'De verzending is niet vastgelegd';
   const reden = 'verzenddag is geen datum';
@@ -146,7 +149,7 @@ function Verzending({ aanvraag, afwijzing, onAfloop }: Versturenprops) {
   return (
     <Verzendingformulier
       verstuurd="het besluit"
-      {...(afwijzing && { gevolg: 'Vanaf de dag erna loopt de termijn van zes weken voor bezwaar.' })}
+      {...(zonderAanbieder && { gevolg: 'Vanaf de dag erna loopt de termijn van zes weken voor bezwaar.' })}
       bezig={bezig}
       fout={foutBij('dag')}
       mededeling={melding}

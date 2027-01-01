@@ -53,6 +53,9 @@ function voorDeMail(rij: {
   if (rij.soort === 'reactie gevraagd' && rij.reactie_tot !== null) {
     return { soort: 'reactie gevraagd', reactieTot: kalenderdatum(rij.reactie_tot) };
   }
+  if (rij.soort === 'aanvulling gevraagd' && rij.reactie_tot !== null) {
+    return { soort: 'aanvulling gevraagd', aanvullenTot: kalenderdatum(rij.reactie_tot) };
+  }
   throw new Error('Onbekende soort of ontbrekende datums of versie van een bericht in de database');
 }
 

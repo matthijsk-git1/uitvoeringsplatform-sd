@@ -1,3 +1,4 @@
+import type { Aanvulverzoek, Ontvangst } from '../../afwijzen/domain/aanvulling.js';
 import type { Reactie, Reactieverzoek } from '../../afwijzen/domain/reactieverzoek.js';
 import type { Uitstel } from '../../afwijzen/domain/uitstel.js';
 import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
@@ -239,6 +240,26 @@ export interface VastgelegdReactieverzoek extends Omit<NieuwReactieverzoek, 'aan
   readonly reactie: Reactie | null;
 }
 
+/** Een vraag aan de ouder om de aanvraag aan te vullen (R-094). */
+export interface NieuwAanvulverzoek extends Aanvulverzoek {
+  readonly aanvraag: string;
+  readonly volgnummer: number;
+  readonly kanaal: Bekendmakingskanaal;
+  readonly actor: string;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+/** Dat een gevraagd stuk binnenkwam. */
+export interface NieuweOntvangst extends Ontvangst {
+  readonly aanvraag: string;
+  /** Van welke vraag. */
+  readonly volgnummer: number;
+  readonly actor: string;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
 /** De consulent legde vast dat de ouder de aanvraag introk (R-049). */
 export interface NieuweJeugdintrekking extends Intrekking {
   readonly aanvraag: string;
@@ -392,6 +413,10 @@ export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossie
       readonly tijdstip: string;
     },
   ): Promise<void>;
+  /** De laatste vraag komt met de aanvraag mee (`Jeugdaanvraag.aanvulling`). */
+  voegAanvulverzoekToe(verzoek: NieuwAanvulverzoek): Promise<void>;
+  /** Elk stuk hoogstens één keer per vraag. */
+  voegOntvangstToe(ontvangst: NieuweOntvangst): Promise<void>;
   /** Al het uitstel bij deze aanvraag, het oudste eerst (R-094). */
   uitstel(aanvraag: string): Promise<readonly Uitstel[]>;
   voegUitstelToe(

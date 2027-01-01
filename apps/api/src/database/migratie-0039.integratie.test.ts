@@ -107,6 +107,9 @@ const KOLOMMEN_VAN_0061: Record<string, string> = { aanvraagintrekking: 'aanvraa
 
 /** De rechten van migratie 0129 en 0130: is het besluit een toekenning, en wat de vernietiger met de zaak verwijdert (R-088, R-089). */
 const VAN_0130: Record<string, string> = { beslisuitstel: 'D', reactie_op_verzoek: 'D', reactieverzoek: 'D' };
+/** En die van migratie 0133: de vraag om aanvulling en wat er binnenkwam (R-090). */
+const VAN_0133: Record<string, string> = { aanvulontvangst: 'D', aanvulverzoek: 'D' };
+const KOLOMMEN_VAN_0133: Record<string, string> = { aanvulontvangst: 'aanvraag', aanvulverzoek: 'aanvraag' };
 const KOLOMMEN_VAN_0130: Record<string, string> = {
   beslisuitstel: 'aanvraag',
   reactie_op_verzoek: 'aanvraag',
@@ -125,6 +128,8 @@ const zonderInkomen = (rechten: Record<string, string>) =>
 const LEESBARE_KOLOMMEN: Record<string, string> = {
   aanbieding: 'aanvraag',
   aanvraag: 'id,melding',
+  aanvulontvangst: 'aanvraag',
+  aanvulverzoek: 'aanvraag',
   aanvraagintrekking: 'aanvraag',
   audit: 'actortype,doel,gemeente,handeling,id,object_id,objecttype,tijdstip',
   bericht: 'id,melding,persoon',
@@ -223,6 +228,7 @@ describe('migratie 0039: wat de vernietiger mag', () => {
         ...VAN_0059,
         ...VAN_0061,
         ...VAN_0130,
+        ...VAN_0133,
       };
 
       expect(zonderInkomen(await tabelrechten(trx, ROL))).toEqual(verwacht);
@@ -366,6 +372,7 @@ describe('migratie 0039: herhaalbaar (LES-0014)', () => {
         ...VAN_0059,
         ...VAN_0061,
         ...VAN_0130,
+        ...VAN_0133,
       });
       expect(zonderInkomen(await kolomrechten(trx, ROL, 'SELECT'))).toEqual({
         ...KOLOMMEN_VAN_0059,
@@ -373,6 +380,7 @@ describe('migratie 0039: herhaalbaar (LES-0014)', () => {
         ...KOLOMMEN_VAN_0061,
         ...KOLOMMEN_VAN_0069,
         ...KOLOMMEN_VAN_0130,
+        ...KOLOMMEN_VAN_0133,
       });
       const { rows } = await sql<{ aantal: string }>`
         select count(*) as aantal from pg_proc where proname = 'vergrendel_melding_voor_vernietigen'`.execute(trx);

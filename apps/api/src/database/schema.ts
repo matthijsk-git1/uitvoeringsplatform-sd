@@ -70,6 +70,8 @@ export interface Schema {
   beschikking_verzending: BeschikkingVerzendingTabel;
   aanvraagintrekking: AanvraagintrekkingTabel;
   reactieverzoek: ReactieverzoekTabel;
+  aanvulverzoek: AanvulverzoekTabel;
+  aanvulontvangst: AanvulontvangstTabel;
   reactie_op_verzoek: ReactieOpVerzoekTabel;
   beslisuitstel: BeslisuitstelTabel;
   aanbieder: AanbiederTabel;
@@ -169,6 +171,8 @@ export interface Schema {
   jeugdintrekking: JeugdintrekkingTabel;
   jeugdreactieverzoek: ReactieverzoekTabel;
   jeugdreactie: ReactieOpVerzoekTabel;
+  jeugdaanvulverzoek: JeugdaanvulverzoekTabel;
+  jeugdaanvulontvangst: JeugdaanvulontvangstTabel;
   jeugdbeslisuitstel: BeslisuitstelTabel;
   jeugdaanbiedertoewijzing: JeugdaanbiedertoewijzingTabel;
   jeugduitgaandbericht: Omit<UitgaandBerichtTabel, 'id' | 'soort'> & { id: string };
@@ -1439,7 +1443,7 @@ export interface BerichtTabel {
    * JJJJ-MM-DD. De kennisgever leest deze datum, niet de inhoud.
    */
   bezwaar_tot: ColumnType<string | null, string | null | undefined, never>;
-  /** Alleen bij soort `reactie gevraagd` (sinds migratie 0130): de laatste dag om te reageren, voor de kennisgeving. */
+  /** Alleen bij de soorten `reactie gevraagd` (sinds migratie 0130) en `aanvulling gevraagd` (0133): de laatste dag, voor de kennisgeving. */
   reactie_tot: ColumnType<string | null, string | null | undefined, never>;
 }
 
@@ -1758,7 +1762,7 @@ export interface BeschikkingTabel {
   programmaversie: ColumnType<string | null, string | undefined, never>;
   /** De rol waarin de medewerker besloot; null bij een besluit van vóór migratie 0084. */
   rol: ColumnType<string | null, string | undefined, never>;
-  /** toekenning | afwijzing, gelijk aan de momentopname (R-088; migratie 0129). */
+  /** toekenning | afwijzing | niet behandelen, gelijk aan de momentopname (R-088, R-090; migraties 0129 en 0133). */
   uitkomst: ColumnType<string, string | undefined, never>;
 }
 
@@ -1790,6 +1794,44 @@ export interface ReactieOpVerzoekTabel {
   /** Intern ID van de consulent. */
   actor: string;
   tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Dat de gemeente om een aanvulling vroeg (R-090; migratie 0133). Alleen toevoegen; hoogstens één per aanvraag. */
+export interface AanvulverzoekTabel {
+  aanvraag: string;
+  /** Wat er ontbreekt, in de woorden van de consulent. */
+  stukken: string[];
+  gevraagd_op: string;
+  /** De laatste dag om aan te vullen. */
+  uiterlijk: string;
+  /** 'portaal' of 'post'. */
+  kanaal: string;
+  /** Intern ID van de consulent. */
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Dat een gevraagd stuk binnenkwam (migratie 0133); hoogstens één keer per stuk. */
+export interface AanvulontvangstTabel {
+  aanvraag: string;
+  /** De plek in `stukken`, vanaf 1. */
+  stuk: number;
+  ontvangen_op: string;
+  /** 'brief', 'e-mail', 'telefoon' of 'balie'. */
+  weg: string;
+  /** Intern ID van de consulent. */
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Bij Jeugd telt de laatste vraag (R-094 van jeugd; migratie 0134): een vorige kan er alleen zijn als die brief nooit openging. */
+export interface JeugdaanvulverzoekTabel extends AanvulverzoekTabel {
+  /** Begint bij 1. */
+  volgnummer: number;
+}
+
+export interface JeugdaanvulontvangstTabel extends AanvulontvangstTabel {
+  volgnummer: number;
 }
 
 /** Uitstel van de beslistermijn waarmee de cliënt schriftelijk instemde (R-089; migratie 0130). Alleen toevoegen; elk uitstel telt. */

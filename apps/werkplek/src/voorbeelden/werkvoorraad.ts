@@ -3,6 +3,7 @@ import {
   nieuweRegel,
   regelInBehandeling,
   regelMetBeslistermijn,
+  regelStaatStil,
   regelOnderzoekUitgevoerd,
   regelVandaag,
   regelVerstreken,
@@ -91,4 +92,10 @@ export const werkvoorraadWachtOp: Werkvoorraad = {
     { ...inBehandeling, resterendeDagen: 21 },
     onderzoekUitgevoerd,
   ],
+};
+
+/** De gemeente wacht op een aanvulling van de aanvraag: de termijn staat stil en de inwoner is aan zet (R-090). */
+export const werkvoorraadStaatStil: Werkvoorraad = {
+  peildatum: '2026-11-23',
+  meldingen: [eigen(regelStaatStil, { wachtOp: 'inwoner' })],
 };

@@ -135,15 +135,16 @@ Code verwijst naar het regel-ID.
     1. zonder consulent: de `teamleider`;
     2. met een open taak (R-011, ook een afgeleide): de `consulent`;
     3. het aangeboden besluit ligt bij de toets of wacht op vaststellen (R-029): de `toetser` of de `besluitvormer`;
-    4. het verslag is verstrekt en er is geen aanvraag (R-025): de `inwoner`;
-    5. anders de `consulent`.
+    4. de gemeente wacht op een aanvulling van de aanvraag (R-090 van wmo-aanvraag): de `inwoner`;
+    5. het verslag is verstrekt en er is geen aanvraag (R-025): de `inwoner`;
+    6. anders de `consulent`.
     Oppakken telt niet mee: het is bij de Wmo nergens een voorwaarde voor. Hoelang een zaak al ergens op wacht, staat in R-083.
   - De status verandert niets aan de onderzoekstermijn, de termijnstatus of de sortering
     (R-001 t/m R-003) (S6).
   - Een geslaagd oppakken en een geweigerde poging schrijven een auditregel (`oppakken`,
     `oppakken geweigerd`) met doel `onderzoek` (R-005; tot ADR-0024 `melding behandelen`); een
     statuswijziging en haar auditregel gaan samen in één transactie (S5).
-- Golden cases: GC-012, GC-013, GC-014 en GC-015; GC-254 (wacht op); GC-255 (de lijst Afgerond)
+- Golden cases: GC-012, GC-013, GC-014 en GC-015; GC-254 (wacht op); GC-316 (wacht op een aanvulling); GC-255 (de lijst Afgerond)
 - Code: `apps/api/src/wmo-melding/domain/wacht-op.ts` en `afgerond.ts`, met `application/afgerond-bekijken.ts`;
   `apps/api/src/wmo-melding/domain/status.ts`, use case
   `apps/api/src/wmo-melding/application/melding-oppakken.ts`; de overgang naar `afgerond` via
@@ -1357,7 +1358,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Wat nog moet ingaan, kan de beheerder intrekken (`geen geplande wijziging`). Een wijziging die niets verandert op haar ingangsdag, weigert het systeem
     (`niets veranderd`). Wijzigde een ander deze grens intussen, dan ook (`intussen gewijzigd`), en laat het scherm de nieuwe stand zien.
   - **Vooraf ziet de beheerder** hoeveel zaken er lopen, hoeveel daarvan vandaag op `let op` staan met de grens van nu, en hoeveel dat er met de nieuwe zouden zijn.
-    Alleen aantallen, geen zaken. Een zaak van bijzondere bijstand die op stukken wacht, telt niet mee: daar staat de termijn stil. Uitstel waarmee de aanvrager instemde (R-089 van
+    Alleen aantallen, geen zaken. Een zaak die op een aanvulling van de inwoner wacht, telt niet mee: daar staat de termijn stil. Uitstel waarmee de aanvrager instemde (R-089 van
     wmo-aanvraag, R-094 van jeugd), telt mee in de termijn.
   - De beheerder ziet per termijn de laatste twintig wijzigingen: wie, wanneer, de ingangsdag en het aantal dagen (GC-273).
   - Een wijziging werkt direct, zonder goedkeuring van een tweede persoon.
@@ -1555,7 +1556,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 | Onderzoek | consulent | de eerste consulent |
 | Aanvraag doen | inwoner | de laatst verstrekte versie van het verslag |
 | Taak afhandelen | consulent | de dag waarop de oudste open taak ontstond |
-| Besluit voorbereiden | consulent | de aanvraag; na terugsturen de toets |
+| Besluit voorbereiden | consulent | de aanvraag; na terugsturen de toets; na het wachten op stukken de dag waarop dat ophield |
+| Stukken aanleveren | inwoner | de vraag om een aanvulling (R-090 van wmo-aanvraag) |
 | Toetsen | toetser | het aanbieden |
 | Vaststellen | besluitvormer | de goedkeuring door de toetser, of zonder toets het aanbieden |
 | Versturen per post | consulent | het vaststellen |

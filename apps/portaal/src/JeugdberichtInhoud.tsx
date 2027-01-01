@@ -1,5 +1,6 @@
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Aanvulvraag } from './Aanvulvraag';
 import { Besluittekst } from './Besluittekst';
 import type { Jeugdbericht } from './bff';
 import { Intrekkingsbevestiging } from './Intrekkingsbevestiging';
@@ -8,7 +9,7 @@ import { datum } from './opmaak';
 import { Reactievraag } from './Reactievraag';
 
 // Een bericht over een aanvraag voor jeugdhulp (R-037, R-043, R-049, R-093 en R-094 van jeugd). In de lijst staat niet over welk kind het
-// gaat; in het besluit, in de bevestiging van een intrekking en in de vraag om te reageren wel.
+// gaat; in het besluit, in de bevestiging van een intrekking en in een vraag aan de ouder wel.
 
 export const JEUGDBERICHT: Record<Jeugdbericht['soort'], { inDeLijst: string; kop: string }> = {
   ontvangstbevestiging: {
@@ -23,6 +24,10 @@ export const JEUGDBERICHT: Record<Jeugdbericht['soort'], { inDeLijst: string; ko
   'reactie gevraagd': {
     inDeLijst: 'Vraag om uw reactie over uw aanvraag voor jeugdhulp',
     kop: 'U kunt reageren voordat wij beslissen',
+  },
+  'aanvulling gevraagd': {
+    inDeLijst: 'Vraag om uw aanvraag voor jeugdhulp aan te vullen',
+    kop: 'Wij hebben nog iets van u nodig',
   },
 };
 
@@ -46,7 +51,8 @@ export function JeugdberichtInhoud({ bericht }: { bericht: Jeugdbericht }) {
           wet="Jeugdwet"
           voorziening={bericht.inhoud.voorziening}
           jeugdige={bericht.inhoud.kind}
-          {...(bericht.inhoud.uitkomst !== 'afwijzing' && { aanbieder: bericht.inhoud.aanbieder })}
+          opnieuw={<Link href="/jeugd/aanvragen">Jeugdhulp aanvragen</Link>}
+          {...(bericht.inhoud.uitkomst === undefined && { aanbieder: bericht.inhoud.aanbieder })}
         />
       )}
       {bericht.soort === 'aanvraag ingetrokken' && (
@@ -58,6 +64,9 @@ export function JeugdberichtInhoud({ bericht }: { bericht: Jeugdbericht }) {
       )}
       {bericht.soort === 'reactie gevraagd' && (
         <Reactievraag vraag={bericht.inhoud} waarvoor={`${bericht.inhoud.voorziening} voor ${bericht.inhoud.kind}`} />
+      )}
+      {bericht.soort === 'aanvulling gevraagd' && (
+        <Aanvulvraag vraag={bericht.inhoud} waarvoor={`${bericht.inhoud.voorziening} voor ${bericht.inhoud.kind}`} />
       )}
       <Paragraph>
         <Link href={`/jeugd/aanvragen/${encodeURIComponent(bericht.aanvraag)}`}>Bekijk uw aanvraag</Link>

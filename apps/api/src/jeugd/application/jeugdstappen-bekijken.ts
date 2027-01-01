@@ -1,3 +1,4 @@
+import { wachtOpStukken } from '../../afwijzen/domain/aanvulling.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import {
   GEEN_TERMIJN,
@@ -12,6 +13,7 @@ import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { verjaardag } from '../../kalender/domain/leeftijd.js';
 import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
+import { geldendeAanvulling } from '../domain/aanvulvraag.js';
 import { LEEFTIJDSGRENS } from '../domain/bevoegdheid.js';
 import type { Besluitstand } from '../domain/besluit.js';
 import { JEUGDSTAPPEN, type Jeugdstap, ligtIn, oudsteTaak, WACHT_OP_PER_STAP } from '../domain/stap.js';
@@ -52,13 +54,14 @@ export type JeugdzakenInStap = Zaken<Jeugdstap, 'beslistermijn', Termijnstatus>;
 interface Geplaatst extends GeplaatsteZaak<Jeugdstap> {
   readonly datumVanOntvangst: Kalenderdatum;
   readonly uitstel: Jeugdaanvraag['uitstel'];
+  readonly aanvulling: Jeugdaanvraag['aanvulling'];
   /** Loopt de beslistermijn nog (R-038)? */
   readonly loopt: boolean;
 }
 
 const dag = (tijdstip: string | null | undefined) => (tijdstip ? dagInNederland(tijdstip) : null);
 
-/** Wat er na het eerste aanbieden, het intrekken of het sluiten nog speelt. Daarvoor ligt een aanvraag altijd bij de teamleider of de consulent. */
+/** Wat er na het eerste aanbieden, een vraag om aanvulling, het intrekken of het sluiten nog speelt. Daarvoor ligt een aanvraag altijd bij de teamleider of de consulent. */
 async function leesVerloop(opslag: Jeugdwerkopslag, aanvraag: JeugdaanvraagMetToewijzing, vandaag: Kalenderdatum) {
   const v = await voortgangVan(opslag, aanvraag, vandaag);
   const berichten = v.vastgelegd?.berichten ?? [];
@@ -166,7 +169,9 @@ async function plaats(
   vandaag: Kalenderdatum,
 ): Promise<Geplaatst> {
   const gesloten = a.geslotenOp !== null;
-  const verder = gesloten || (a.toewijzing !== null && (m.aangeboden !== null || m.ingetrokken));
+  const wacht = wachtOpStukken(geldendeAanvulling(a.aanvulling), vandaag);
+  const verder =
+    gesloten || (a.toewijzing !== null && (m.aangeboden !== null || m.ingetrokken || wacht?.einde === null));
   const { besluit, openTaakSinds, wachtOpAanbiederSinds } = verder
     ? await leesVerloop(opslag, a, vandaag)
     : ZONDER_VERLOOP;
@@ -176,6 +181,7 @@ async function plaats(
     zaaknummer: a.zaaknummer,
     datumVanOntvangst: a.datumVanOntvangst,
     uitstel: a.uitstel,
+    aanvulling: a.aanvulling,
     loopt: !gesloten && besluit !== 'bekendgemaakt' && besluit !== 'ingetrokken',
     begin: ligtIn({
       gesloten,
@@ -187,6 +193,8 @@ async function plaats(
       aangebodenOp: dag(m.aangeboden),
       teruggestuurdOp: dag(m.teruggestuurd),
       vastgesteldOp: m.vastgesteldOp,
+      stukkenGevraagdOp: wacht?.einde === null ? wacht.gevraagdOp : null,
+      stilstandTot: wacht?.einde ?? null,
       openTaakSinds,
       wachtOpAanbiederSinds,
     }),
@@ -195,8 +203,9 @@ async function plaats(
 
 function termijnVan(zaak: Geplaatst, vandaag: Kalenderdatum, grenzen: readonly Signaalgrensrij[]): Termijn {
   if (!zaak.loopt) return GEEN_TERMIJN;
-  const { einddatum } = beslissingVoor(zaak);
-  const lopend = lopendeTermijn({ einddatum, loopt: true }, vandaag, grenzen);
+  const beslissing = beslissingVoor(zaak, vandaag);
+  const { einddatum } = beslissing;
+  const lopend = lopendeTermijn({ ...beslissing, loopt: true }, vandaag, grenzen);
   return {
     termijn: 'beslistermijn',
     einddatum,

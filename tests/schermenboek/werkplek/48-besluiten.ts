@@ -8,6 +8,7 @@ import {
   besluitMetCorrectieverzoek,
   besluitWachtOpToets,
   besluitWachtOpVaststellen,
+  nietBehandelenWachtOpVaststellen,
   besluitZonderAanbod,
   besluitZonderInstemming,
   besluitZonderVerslag,
@@ -151,6 +152,14 @@ export const scherm: Scherm = {
       adres: zaak,
       bff: { [ZAAK]: ok(afwijzingMetReactie) },
       klaar: (pagina) => pagina.getByRole('region', { name: 'Reactie van de inwoner' }),
+    },
+    {
+      naam: 'niet-behandelen',
+      beschrijving: 'Niet behandelen wacht op vaststellen: wat er ontbreekt, en tot wanneer het nog kan (R-090)',
+      wie: besluitvormer,
+      adres: zaak,
+      bff: { [ZAAK]: ok(nietBehandelenWachtOpVaststellen) },
+      klaar: (pagina) => pagina.getByRole('region', { name: 'Aanvulling van de aanvraag' }),
     },
     {
       naam: 'vaststellen-bevestigen',

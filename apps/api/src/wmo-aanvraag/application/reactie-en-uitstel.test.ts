@@ -251,7 +251,7 @@ describe('R-089 uitstel met instemming', () => {
     };
     const kees = { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
     expect(
-      (await new EigenAanvraagInzien(portaal, o.opslag).inzien(kees, 'M-1')).aanvraag?.beslistermijn,
+      (await new EigenAanvraagInzien(portaal, o.opslag, () => o.klok.nu).inzien(kees, 'M-1')).aanvraag?.beslistermijn,
     ).toMatchObject({
       einddatum: '2027-03-30',
       uitleg: expect.stringContaining('ingestemd met uitstel'),
@@ -317,6 +317,8 @@ describe('R-089 de toegang', () => {
     for (const [naam, doe] of handelingen(o)) {
       const geweigerd = await fout(doe(FATIMA));
       expect(geweigerd, naam).toBeInstanceOf(StandVeranderd);
+      // Ook een brief van voor het besluit gaat niet meer uit.
+      expect(geweigerd, naam).toMatchObject({ reden: 'al vastgesteld' });
     }
     expect([o.opslag.reactieverzoeken, o.opslag.reacties, o.opslag.uitstel]).toEqual([[], [], []]);
   });

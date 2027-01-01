@@ -1,4 +1,4 @@
-import type { Begin } from '../../doorlooptijd/domain/stap.js';
+import { type Begin, laatsteDag } from '../../doorlooptijd/domain/stap.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { WachtOp } from './wacht-op.js';
 
@@ -12,6 +12,7 @@ export const STAPPEN = [
   'aanvraag',
   'taak',
   'voorbereiden',
+  'stukken',
   'toetsen',
   'vaststellen',
   'versturen',
@@ -26,6 +27,7 @@ export const WACHT_OP_PER_STAP = {
   aanvraag: 'inwoner',
   taak: 'consulent',
   voorbereiden: 'consulent',
+  stukken: 'inwoner',
   toetsen: 'toetser',
   vaststellen: 'besluitvormer',
   versturen: 'consulent',
@@ -45,6 +47,10 @@ export interface Stapgegevens {
   /** De dag van de laatst verstrekte versie van het verslag. */
   readonly verslagOp: Kalenderdatum | null;
   readonly aanvraagOp: Kalenderdatum | null;
+  /** De dag van de vraag om aanvulling, zolang de gemeente daarop wacht (R-090 van wmo-aanvraag). */
+  readonly stukkenGevraagdOp: Kalenderdatum | null;
+  /** De dag waarop dat ophield: alles was er, of de cliënt was te laat. */
+  readonly stilstandTot: Kalenderdatum | null;
   /** Bij wie een geldig aangeboden besluit ligt (R-029 van wmo-aanvraag); null als het bij de consulent ligt. */
   readonly besluitWachtOp: 'toetser' | 'besluitvormer' | null;
   /** De laatste aanbieding: de dag van de toets, of zonder toets de dag van aanbieden. */
@@ -62,11 +68,12 @@ function zonderTaak(zaak: Stapgegevens): Begin<Stap> {
   if (zaak.teVersturenSinds !== null) return { stap: 'versturen', sinds: zaak.teVersturenSinds };
   if (zaak.aanvraagOp !== null) {
     const wie = zaak.besluitWachtOp;
-    return {
-      stap: wie === 'toetser' ? 'toetsen' : wie === 'besluitvormer' ? 'vaststellen' : 'voorbereiden',
-      // Teruggestuurd: vanaf de toets. Vervallen: wanneer is niet bekend, dus de dag van aanbieden (R-028 van wmo-aanvraag).
-      sinds: zaak.aanbiedingOp ?? zaak.aanvraagOp,
-    };
+    // Teruggestuurd: vanaf de toets. Vervallen: wanneer is niet bekend, dus de dag van aanbieden (R-028 van wmo-aanvraag).
+    const sinds = zaak.aanbiedingOp ?? zaak.aanvraagOp;
+    if (wie !== null) return { stap: wie === 'toetser' ? 'toetsen' : 'vaststellen', sinds };
+    if (zaak.stukkenGevraagdOp !== null) return { stap: 'stukken', sinds: zaak.stukkenGevraagdOp };
+    // Na de stukken begint het voorbereiden opnieuw: het wachten daarvoor was niet aan de consulent.
+    return { stap: 'voorbereiden', sinds: laatsteDag(sinds, zaak.stilstandTot) };
   }
   if (zaak.verslagOp !== null) return { stap: 'aanvraag', sinds: zaak.verslagOp };
   return { stap: 'onderzoek', sinds: zaak.eersteConsulentOp ?? zaak.ontvangenOp };

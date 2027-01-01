@@ -31,12 +31,23 @@ interface Props {
   consulenten: readonly Lijstkeuze[];
   /** Wie er in dit domein aan zet kan zijn. */
   wachtOp: readonly string[];
+  jeugd?: boolean | undefined;
   geblokkeerd: boolean;
   kies: (selectie: Teamselectie) => void;
 }
 
 /** Zoeken en filteren in de teamwerkvoorraad, in elk domein gelijk (`./teamlijst.ts`). */
-export function Teamfilters({ regels, keuze, teams, termijnen, consulenten, wachtOp, geblokkeerd, kies }: Props) {
+export function Teamfilters({
+  regels,
+  keuze,
+  teams,
+  termijnen,
+  consulenten,
+  wachtOp,
+  jeugd = false,
+  geblokkeerd,
+  kies,
+}: Props) {
   const zoekveld = useRef<HTMLInputElement>(null);
   const bekend = new Set(consulenten.map((c) => c.waarde));
   const iemandAnders = regels.some((r) => consulentkeuze(r.toegewezenAan, bekend) === IEMAND_ANDERS);
@@ -84,7 +95,7 @@ export function Teamfilters({ regels, keuze, teams, termijnen, consulenten, wach
         id="filter-wacht-op"
         label="Wacht op"
         leeg="Iedereen"
-        opties={wachtOpKeuzes(wachtOp)}
+        opties={wachtOpKeuzes(wachtOp, false, jeugd)}
         aantal={aantal('wachtOp', (r) => r.wachtOp)}
         gekozen={keuze.wachtOp}
         onKies={zet('wachtOp')}

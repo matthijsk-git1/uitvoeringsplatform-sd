@@ -1,6 +1,6 @@
 import type { Begin } from '../../doorlooptijd/domain/stap.js';
 import { dagenPerStap, type Traject } from '../../doorlooptijd/domain/terugblik.js';
-import { metWissels, naAanbieden } from '../../doorlooptijd/domain/verloop.js';
+import { metStukken, metWissels, naAanbieden, type Stukkenperiode } from '../../doorlooptijd/domain/verloop.js';
 import { dagenTussen, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Inkomensstap } from './stap.js';
 
@@ -12,29 +12,11 @@ export interface AfgerondeAanvraag {
   readonly ontvangenOp: Kalenderdatum;
   readonly eersteConsulentOp: Kalenderdatum | null;
   /** De vraag om stukken, en tot wanneer de termijn daarvoor stilstond (R-063). */
-  readonly stukken: { readonly gevraagdOp: Kalenderdatum; readonly einde: Kalenderdatum } | null;
+  readonly stukken: Stukkenperiode | null;
   /** Op volgorde van tijd. */
   readonly aanbiedingen: readonly { readonly op: Kalenderdatum; readonly teruggestuurdOp: Kalenderdatum | null }[];
   readonly vastgesteldOp: Kalenderdatum;
   readonly bekendOp: Kalenderdatum;
-}
-
-/**
- * Legt het wachten op stukken over het voorbereiden. De consulent kan om stukken vragen na het terugsturen, en een besluit aanbieden terwijl de vraag nog
- * loopt. Een aangeboden besluit ligt bij de besluitvormer, ook als de vraag dan nog loopt: zo telt de stand van nu ook. `verloop` staat op volgorde van tijd.
- */
-function metStukken(
-  verloop: readonly Begin<Inkomensstap>[],
-  stukken: AfgerondeAanvraag['stukken'],
-): Begin<Inkomensstap>[] {
-  if (stukken === null) return [...verloop];
-  const { gevraagdOp, einde } = stukken;
-  const dagen = [...new Set([...verloop.map((b) => b.sinds), gevraagdOp, einde])].sort();
-  return dagen.map((sinds) => {
-    const stap = verloop.findLast((b) => b.sinds <= sinds)?.stap ?? 'voorbereiden';
-    const wacht = stap === 'voorbereiden' && gevraagdOp <= sinds && sinds < einde;
-    return { stap: wacht ? 'stukken' : stap, sinds };
-  });
 }
 
 /** Van de ontvangst tot het besluit bekend was. */
@@ -48,7 +30,11 @@ export function trajectTotBesluit(zaak: AfgerondeAanvraag): Traject<Inkomensstap
     ...(zaak.bekendOp > zaak.vastgesteldOp ? [{ stap: 'versturen', sinds: zaak.vastgesteldOp } as const] : []),
   ];
   const wissels = zaak.eersteConsulentOp === null ? [] : [{ op: zaak.eersteConsulentOp, metConsulent: true }];
-  const metAlles = metWissels(metStukken(verloop, zaak.stukken), wissels, 'toewijzen');
+  const metAlles = metWissels(
+    metStukken<Inkomensstap>(verloop, zaak.stukken, { voorbereiden: 'voorbereiden', stukken: 'stukken' }),
+    wissels,
+    'toewijzen',
+  );
   return { klaarOp: zaak.bekendOp, dagen: dagenPerStap(metAlles, zaak.bekendOp) };
 }
 

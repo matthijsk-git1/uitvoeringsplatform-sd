@@ -29,7 +29,7 @@ const DAG = 'reactie-dag';
 const WEG = 'reactie-weg-keuze';
 const INHOUD = 'reactie-inhoud';
 
-const WEGNAMEN: Record<Reactieweg, string> = {
+export const WEGNAMEN: Record<Reactieweg, string> = {
   brief: 'Per brief',
   'e-mail': 'Per e-mail',
   telefoon: 'Per telefoon',

@@ -1,6 +1,7 @@
 import type { TermijnstatusBeslistermijn } from '../../wmo-aanvraag/domain/termijnstatus-beslistermijn.js';
 import { binnenDeTabel, BuitenFeestdagentabel, uitlegBuitenDeTabel } from '../../kalender/domain/feestdagen.js';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { standVanDeAanvulling } from '../../afwijzen/domain/aanvulling.js';
 import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import { bepaalLopendeTermijn, looptBeslistermijn, type NaamLopendeTermijn } from '../domain/lopende-termijn.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
@@ -24,7 +25,7 @@ export interface WerkvoorraadRegel {
   readonly status: Status;
   /** Welke termijn nu loopt: zonder aanvraag de onderzoekstermijn, met een aanvraag de beslistermijn (R-027). */
   readonly termijn: NaamLopendeTermijn;
-  /** Het einde van de lopende termijn; null als de feestdagentabel het jaar niet dekt (ADR-0015). */
+  /** Het einde van de lopende termijn; null als de feestdagentabel het jaar niet dekt (ADR-0015), of als de beslistermijn stilstaat (`staat stil`). */
   readonly einddatum: Kalenderdatum | null;
   readonly termijnstatus: Termijnstatus | TermijnstatusBeslistermijn | null;
   readonly resterendeDagen: number | null;
@@ -74,6 +75,7 @@ export function regelVoor(
         ? null
         : kalenderdatum(melding.aanvraagdatum),
     uitstel: melding.uitstel,
+    aanvulling: melding.aanvulling,
   };
   const vast = { id: melding.id, zaaknummer: melding.zaaknummer, meldingsdatum, status: melding.status };
   try {
@@ -103,13 +105,15 @@ export function regelVoor(
 }
 
 /** Wie nu aan zet is (R-004): de stand van nu, los van de peildatum. */
-export const wachtOpBij = (melding: MeldingGegevens): WachtOp =>
+export const wachtOpBij = (melding: MeldingGegevens, vandaag: Kalenderdatum): WachtOp =>
   wachtOp({
     toegewezen: melding.toegewezenAan !== null,
     openTaak: melding.openTaak === true || (melding.openTaken ?? []).length > 0,
     verslagVerstrekt: (melding.eersteVerstrekking ?? null) !== null,
     aanvraag: (melding.aanvraagdatum ?? null) !== null,
     besluitWachtOp: melding.besluitWachtOp ?? null,
+    wachtOpAanvulling:
+      melding.aanvulling !== undefined && standVanDeAanvulling(melding.aanvulling, vandaag).stand === 'wacht',
   });
 
 const opMeldingsdatumEnId = <T extends WerkvoorraadRegel>(a: T, b: T): number =>

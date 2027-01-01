@@ -188,7 +188,7 @@ describe('zoeken, filters en bladeren in de lijsten van Jeugd (AUD-063, AUD-068)
       within(eigen)
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['Iedereen', 'Jou (17)', 'Besluitvormer (3)', 'Aanbieder (0)']);
+    ).toEqual(['Iedereen', 'Jou (17)', 'Besluitvormer (3)', 'Aanbieder (0)', 'Ouder (0)']);
     fireEvent.change(eigen, { target: { value: 'besluitvormer' } });
     expect(screen.getByText(/^3 van 20 aanvragen/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Alles wissen' }));

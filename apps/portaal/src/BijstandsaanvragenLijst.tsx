@@ -4,8 +4,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
 import { type EigenBijstandsaanvraag, haalBijstandsformulier, haalEigenBijstandsaanvragen } from './bff';
-import { beslissingUiterlijk } from './BijstandsaanvraagScherm';
-import { datum } from './opmaak';
+import { beslissingUiterlijk, datum } from './opmaak';
 
 // Het deel "Bijzondere bijstand" op Mijn zaken (R-060 van inkomen). Een eigen verzoek naast de andere domeinen: valt het ene uit, dan blijft het andere
 // staan. Kan aanvragen in deze gemeente niet en vroeg de inwoner nog niets aan, dan staat het deel er niet.
@@ -55,7 +54,7 @@ export function BijstandsaanvragenLijst() {
                 <dt>Zaaknummer</dt>
                 <dd>{a.zaaknummer}</dd>
                 <dt>{a.beslotenOp === null ? 'Beslissing uiterlijk op' : 'Besluit bekendgemaakt op'}</dt>
-                <dd>{a.beslotenOp === null ? beslissingUiterlijk(a.beslissing) : datum(a.beslotenOp)}</dd>
+                <dd>{a.beslotenOp === null ? beslissingUiterlijk(a.beslissing, 'uw stukken') : datum(a.beslotenOp)}</dd>
               </dl>
             </li>
           ))}

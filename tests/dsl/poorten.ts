@@ -419,6 +419,12 @@ export interface ReactievraagVoorDeInwoner {
   readonly uiterlijk: string;
 }
 
+/** Het bericht `aanvulling gevraagd` zoals de inwoner het leest (R-090): wat er ontbreekt, en tot en met wanneer (JJJJ-MM-DD). */
+export interface AanvulvraagVoorDeInwoner {
+  readonly stukken: readonly string[];
+  readonly uiterlijk: string;
+}
+
 /** Het bericht `ontvangstbevestiging aanvraag` zoals de inwoner het leest. */
 export interface BevestigingVanDeAanvraag {
   readonly bericht: string;
@@ -683,6 +689,12 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract legReactieVast(melding: string, dag: string, inhoud: string): Promise<void>;
   /** De inwoner stemde op de eerste dag per e-mail in met uitstel; geeft de nieuwe uiterste datum van de beslissing (R-089). */
   abstract legUitstelVast(melding: string, eersteDag: string, laatsteDag: string): Promise<string>;
+  /** Vraagt de inwoner om wat er nog ontbreekt bij de aanvraag (R-090). */
+  abstract vraagAanvulling(melding: string, vraag: AanvulvraagVoorDeInwoner): Promise<void>;
+  /** Legt vast dat het enige gevraagde stuk op deze dag per e-mail binnenkwam (R-090). */
+  abstract legAanvullingVast(melding: string, dag: string): Promise<void>;
+  /** Slaat een concept op om de aanvraag niet te behandelen; of waarom dat niet past (R-090). */
+  abstract bereidNietBehandelenVoor(melding: string, motivering: string): Promise<UitkomstBesluit>;
   abstract biedConceptAan(melding: string): Promise<UitkomstBesluit>;
   abstract conceptbeschikking(melding: string): Promise<Conceptstand>;
   /** De lijst Besluiten; alleen de meldingen van dit scenario. */
@@ -846,6 +858,8 @@ export abstract class GebruikHetPortaal extends Ability {
   abstract beschikkingBij(melding: string): Promise<BeschikkingVoorDeInwoner | null>;
   /** Het bericht met de vraag om een reactie; null als dat er niet is (R-089). */
   abstract reactievraagBij(melding: string): Promise<ReactievraagVoorDeInwoner | null>;
+  /** Het bericht met de vraag om een aanvulling; null als dat er niet is (R-090). */
+  abstract aanvulvraagBij(melding: string): Promise<AanvulvraagVoorDeInwoner | null>;
   /** De dag van intrekken (JJJJ-MM-DD) in het bericht `aanvraag ingetrokken`; null als dat bericht er niet is (R-048). */
   abstract ingetrokkenVolgensHetBericht(melding: string): Promise<string | null>;
   /** Wat "mijn zaak" zegt over hoe lang de gemeente bewaart (R-034); null zolang de zaak geen categorie heeft. */
@@ -1111,6 +1125,8 @@ export abstract class BeheerTestgegevens extends Ability {
    * aanvragen kan zonder verslag (R-016). Als testgegeven, zonder auditregel (ADR-0015).
    */
   abstract laatOnderzoekstermijnVerstrijken(melding: string): Promise<void>;
+  /** Zet de vraag om een aanvulling zo ver terug dat de laatste dag gisteren was (R-090). Als testgegeven, zonder auditregel. */
+  abstract laatAanvultermijnVerstrijken(melding: string): Promise<void>;
   /** Het ID van het bericht van deze soort bij de melding, of null. */
   abstract berichtBij(gemeente: string, melding: string, soort: string): Promise<string | null>;
   /** Welke toets er gold toen de beschikking werd vastgesteld (`altijd` of `nooit`), of null zonder beschikking. */

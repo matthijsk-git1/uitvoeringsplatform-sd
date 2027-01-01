@@ -33,7 +33,7 @@ function opzet() {
   return {
     ...o,
     instemmen: new AlsnogInstemmen(portaal, o.opslag, () => o.klok.nu),
-    inzien: new EigenAanvraagInzien(portaal, o.opslag),
+    inzien: new EigenAanvraagInzien(portaal, o.opslag, () => o.klok.nu),
   };
 }
 

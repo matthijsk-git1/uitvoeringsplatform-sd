@@ -98,17 +98,19 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     (ADR-0015, aanvulling 2026-12-22).
   - Wachten op de andere ouder (R-040) of op een document schort de termijn niet vanzelf op. De termijn blijft
     zichtbaar.
+  - Vroeg de gemeente de ouder om een aanvulling (R-094), dan staat de termijn stil zolang ze daarop wacht (B-007 art. 4:15 lid 1 onder a [F]; GC-317). Zolang is er
+    geen uiterste beslisdatum. Daarna komen de dagen erbij, zoals bij uitstel.
   - Stemde de ouder schriftelijk in met uitstel (B-007 art. 4:15 lid 2 onder a [F]; R-094), dan komen die dagen bij de acht weken. Pas daarna telt of
     het einde op een werkdag valt. Overal waar de datum staat, staat dan ook waarom ze later is.
   - De werkvoorraad, de teamlijst en de aanvraag tonen een **termijnstatus**, uit de resterende kalenderdagen tot de uiterste beslisdatum: `ruim`
-    (meer dan 14), `let op` (1 tot en met 14), `vandaag` (0) of `verstreken` (minder dan 0). Dat zijn de grenzen van R-002 van wmo-melding. [P]
+    (meer dan 14), `let op` (1 tot en met 14), `vandaag` (0) of `verstreken` (minder dan 0). Wacht de gemeente op een aanvulling, dan is het `staat stil`, zonder dagen. Dat zijn de grenzen van R-002 van wmo-melding. [P]
     (AUD-068, akkoord 2026-12-26) De 14 dagen gelden als de gemeente niets instelde; de beheerder kan een ander getal kiezen (R-077 van wmo-melding).
   - Zonder lopende termijn is er geen termijnstatus: na het bekendmaken (R-043), na het intrekken (R-049), bij een gesloten dossier (R-046), en
     als de uiterste beslisdatum onbekend is. [P]
 - Open vragen:
   - [Q] Een verordening kan een kortere termijn stellen. De fictieve gemeenten hebben geen verordening jeugdhulp.
-  - [Q] Uitstel melden (B-007 art. 4:14 lid 3) en opschorten door een vraag om aanvulling (4:15 lid 1; R-094) zijn niet gebouwd.
-- Golden cases: GC-253 en GC-315. Concept-cases: V-J1, V-J2.
+  - [Q] Uitstel melden (B-007 art. 4:14 lid 3) is niet gebouwd.
+- Golden cases: GC-253, GC-315 en GC-317. Concept-cases: V-J1, V-J2.
 - Code: `apps/api/src/jeugd/domain/beslistermijn.ts` en `termijnstatus.ts`, op de gedeelde kalender in `apps/api/src/kalender/` (J3).
 
 ## R-039 De bevoegdheid om voor een kind te handelen
@@ -270,15 +272,15 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     heeft opgepakt. Oppakken hoort bij één toewijzing: na herverdelen pakt de nieuwe consulent haar zelf op.
   - **Wacht op** [P] (AUD-065, akkoord 2026-12-26). Het systeem leidt af wie nu aan zet is, zoals bij R-004 van wmo-melding. De eerste regel die
     past, geldt: zonder consulent de `teamleider`; met een open taak of nog niet opgepakt de `consulent`; als het besluit wacht op vaststellen
-    (R-043) de `besluitvormer`; als het besluit is bekendgemaakt en het antwoord op de toewijzing nog niet binnen is (R-044, R-045) de `aanbieder`;
-    en anders de `consulent`. De ouder staat er niet bij: na de aanvraag wacht een besluit bij Jeugd niet op de ouder.
+    (R-043) de `besluitvormer`; als de gemeente op een aanvulling wacht (R-094) de `inwoner`: dat is de ouder die aanvroeg, en zo staat het op het scherm; als het besluit is bekendgemaakt en het antwoord op de toewijzing nog niet binnen is (R-044, R-045) de `aanbieder`;
+    en anders de `consulent`.
   - Na herverdelen heeft de vorige consulent direct geen toegang meer; opslaan wat nog openstond, wordt geweigerd. Open
     taken horen bij de nieuwe consulent (afgeleid, ADR-0029).
   - Na een herstel uit een back-up blijft een herverdeelde zaak bij wie haar vlak ervoor had, en heeft een oud-lid geen toegang tot het
     team (ADR-0021 en ADR-0035, aanvullingen 2026-12-23). [P] (akkoord 2026-12-23) Ook het team blijft dat van vlak ervoor (GC-239).
   - De jeugdbesluitvormer ziet alleen wat ter vaststelling is aangeboden, van de hele gemeente en zonder toewijzing (ADR-0042, J6).
 - Open vragen: geen.
-- Golden cases: GC-238 (naar een ander Jeugdteam); GC-242 (in één keer overdragen); GC-256 (wacht op).
+- Golden cases: GC-238 (naar een ander Jeugdteam); GC-242 (in één keer overdragen); GC-256 (wacht op); GC-317 (wacht op de ouder).
 - Concept-cases: V-J11, V-J21, V-J23.
 - Code: het domein van een team in migratie `0044-domein-bij-team`; welke rol bij welk domein past, het Jeugdteam bij een aanvraag, de
   toewijzingen en het oppakken in `0046-jeugd-toewijzen`, naar een ander team in `0075-ander-team`; `apps/api/src/autorisatie/domain/teamrollen.ts`;
@@ -334,7 +336,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Twee mensen voor voorbereiden en vaststellen: eigen productregel [P].
 - Geldig: zie boven.
 - Regel:
-  - De jeugdconsulent bereidt een toekenning of een afwijzing (R-093) voor. Wat hieronder over de hulp, de aanbieder, het product en de toewijzing staat,
+  - De jeugdconsulent bereidt een toekenning of een afwijzing (R-093) voor, of het besluit om de aanvraag niet te behandelen (R-094). Wat hieronder over de hulp, de aanbieder, het product en de toewijzing staat,
     geldt alleen bij een toekenning. Daarbij hoort: de voorziening in natura, de aanbieder, de periode, de omvang en de
     motivering. De eenheid en de frequentie komen uit de lijsten van iJw (B-062).
   - [P] Een ingangsdatum of einddatum vóór 2015-01-01 is `422` (`ingangsdatum voor 2015`, `einddatum voor 2015`; GC-219): toen gold de
@@ -679,7 +681,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 | --- | --- | --- |
 | Toewijzen | teamleider | de ontvangst, of de dag waarop een ander team haar zonder consulent kreeg |
 | Taak afhandelen | consulent | de dag waarop de oudste open taak ontstond |
-| Besluit voorbereiden | consulent | de eerste consulent; na terugsturen die dag |
+| Besluit voorbereiden | consulent | de eerste consulent; na terugsturen die dag; na het wachten op stukken de dag waarop dat ophield |
+| Stukken aanleveren | inwoner (de ouder) | de vraag om een aanvulling (R-094) |
 | Vaststellen | besluitvormer | het aanbieden |
 | Versturen per post | consulent | het vaststellen |
 | Antwoord van de aanbieder | aanbieder | het laatste bericht aan de aanbieder |
@@ -693,8 +696,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     de dagen en de termijn. **Nooit bij wie de zaak ligt, en geen naam van een kind of ouder.** Geen cijfer per medewerker, geen filter op consulent en geen export.
   - Zonder die rol: 403. Een team waarvan je geen teamleider bent, ook in een andere gemeente: 404, met een auditregel `stappen raadplegen geweigerd` op dat team.
   - De aantallen geven één auditregel `stappen raadplegen` per team, een geopende stap één auditregel `raadplegen` per getoonde aanvraag.
-  - Hoelang de stappen duurden in de laatste drie maanden, telt zoals bij de Wmo (R-086 van wmo-melding; GC-300). Een aanvraag is klaar als het besluit bekend is (R-043). Geen stap
-    wacht hier op de inwoner, dus er is geen splitsing tussen gemeente en inwoner.
+  - Hoelang de stappen duurden in de laatste drie maanden, telt zoals bij de Wmo (R-086 van wmo-melding; GC-300). Een aanvraag is klaar als het besluit bekend is (R-043). Alleen
+    het wachten op stukken telt als tijd bij de ouder.
 - Gevolgen om te kennen:
   - De dagen zeggen niet of er iemand aan de zaak werkt.
   - Of de nieuwe consulent de aanvraag al oppakte, verandert de stap niet. De kolom "Wacht op" in de teamwerkvoorraad kan dan iets anders zeggen.
@@ -706,8 +709,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 
 ## Een zaak anders laten eindigen (R-093 tot en met R-096)
 
-Besloten door Matthijs op 2026-12-31 (ADR-0055). R-093 en het eerste deel van R-094 (laten reageren en uitstel) zijn gebouwd. **Nog niet gebouwd**:
-de rest van R-094 (stap 4), en R-095 en R-096 (stap 6). Tot dan gelden R-038, R-043, R-046 en R-047 zoals ze er staan; hun tekst verandert in de
+Besloten door Matthijs op 2026-12-31 (ADR-0055). R-093 en R-094 zijn gebouwd (stap 3 en 4). **Nog niet gebouwd**:
+R-095 en R-096 (stap 6). Tot dan gelden R-043, R-046 en R-047 zoals ze er staan; hun tekst verandert in de
 pull request van de bouwstap.
 De wettelijke delen zijn gelezen op 2026-12-31 (Jeugdwet `2026-01-01_0`, Awb `2026-12-17_0`).
 
@@ -775,12 +778,22 @@ Wat voor de Wmo en Jeugd gelijk is, staat bij R-088 tot en met R-092 van wmo-aan
     brief niet meer open; dan is een nieuwe vraag nodig [P]. Wordt het kind vóór of op de laatste dag twaalf, dan is het altijd een brief.
   - Wat de ouder zei en het uitstel vastleggen, toetst het gezag niet: er gaat niets naar de ouder [P].
   - Audit: `reactie vragen`, `reactiebrief openen`, `reactie vastleggen` en `uitstel vastleggen`, elk ook geweigerd, zonder de inhoud.
-  - Aanvullen en niet behandelen (R-090) zijn nog niet gebouwd.
+  - **Om een aanvulling vragen** gaat zoals bij de reactie: het systeem toetst het gezag bij de vraag en bij elke keer dat de brief opengaat. Wordt het kind vóór of op
+    de laatste dag twaalf, dan is het een brief.
+  - Een vraag per post telt vanaf de eerste dag waarop de consulent de brief kon openen. Die dag staat op de brief, en vanaf de dag erna staat de termijn stil [P]:
+    eerder wist de ouder het niet. Op en na de laatste dag gaat de brief niet meer open. Ging ze nooit open, dan mag de consulent het opnieuw vragen; anders is
+    het één keer, zoals bij de Wmo.
+  - Dat een stuk binnenkwam, legt de consulent vast zonder toets op het gezag: er gaat niets naar de ouder [P].
+  - **Niet behandelen** vraagt geen beoordeling, geen uitkomst over de woonplaats of de andere ouder, en geen aanbieder [P]: de gemeente beslist niet over de hulp. Er
+    komt geen toewijzing. De rest van het besluit loopt zoals bij een afwijzing: een ander stelt vast, en het gezag wordt opnieuw getoetst.
+  - Audit: `aanvulling vragen`, `aanvulbrief openen` en `aanvulling vastleggen`, elk ook geweigerd, zonder wat er ontbreekt.
   - Bij Jeugd is er geen onderzoek vóór de aanvraag. Een vraag om aanvulling komt hier dus vaker voor dan bij de Wmo.
-- Golden cases: GC-313, GC-314 en GC-315. Concept-case: V-J30.
+- Golden cases: GC-313, GC-314, GC-315 en GC-317.
 - Code: `apps/api/src/afwijzen/domain/reactieverzoek.ts` en `uitstel.ts`, gedeeld met de Wmo; in `apps/api/src/jeugd/` `application/reactie-en-uitstel.ts`,
   `reactievragen.ts` en `gezag-vragen.ts`, en `domain/reactievraag.ts`; de dagen tellen mee in `domain/beslistermijn.ts`; migratie 0132. In de werkplek
-  `JeugdReactie.tsx`, in het portaal `Reactievraag.tsx`
+  `JeugdReactie.tsx`, in het portaal `Reactievraag.tsx`. Aanvullen en niet behandelen: `afwijzen/domain/aanvulling.ts` en `stilstand.ts`, gedeeld met de Wmo; in
+  `apps/api/src/jeugd/` `application/aanvullen.ts` en `domain/aanvulvraag.ts`; migratie 0134; in de werkplek `Aanvulkaart.tsx` en `JeugdAanvulling.tsx`, in het
+  portaal `Aanvulvraag.tsx`
 
 ## R-095 Een aanvraag jeugdhulp doorsturen
 

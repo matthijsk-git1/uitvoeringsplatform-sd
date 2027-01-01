@@ -1,7 +1,13 @@
 import { schrijfAanvulbrief } from '../../../api/src/inkomen/domain/aanvulbrief';
 import { kalenderdatum } from '../../../api/src/kalender/domain/kalenderdatum';
 import { VOORKEUR_OPNIEUW_INSTELLEN } from '../../../api/src/wmo-melding/domain/bericht';
-import { berichtSchema, bijstandsbesluittekstSchema, type Bijstandsbericht, type Jeugdbericht } from '../bff';
+import {
+  berichtSchema,
+  bijstandsbesluittekstSchema,
+  type Bijstandsbericht,
+  type Jeugdbericht,
+  type WmoBericht,
+} from '../bff';
 import { bijstandAangevraagd } from './bijstand-aangevraagd';
 import { bijstandToegekend } from './bijstandsbesluit';
 import { ingediend } from './ingediend';
@@ -169,6 +175,54 @@ export const reactieGevraagd = {
   },
 } as const;
 
+/** De gemeente vraagt om wat er nog ontbreekt (R-090). */
+export const aanvullingGevraagd = {
+  domein: 'wmo',
+  id: 'B-AANVULLING-1',
+  melding: zaak.id,
+  soort: 'aanvulling gevraagd',
+  toegankelijkOp: '2026-11-19T10:00:00.000Z',
+  inhoud: {
+    aanvraagdatum: '2026-11-17',
+    voorziening: { naam: 'hulp bij het huishouden' },
+    aanleiding: 'De gemeente kan nog niet op uw aanvraag beslissen. Wij missen dit van u:',
+    stukken: ['Synthetisch: een offerte voor de traplift', 'Synthetisch: toestemming van uw verhuurder'],
+    uiterlijk: '2026-11-26',
+    hoe: 'U kunt het geven tot en met 26 november 2026: met een brief of e-mail, per telefoon of aan de balie.',
+    termijn:
+      'Zolang de gemeente wacht, staat de termijn om te beslissen stil. Die dagen komen erbij (Algemene wet bestuursrecht, art. 4:15).',
+    gevolg:
+      'Krijgen wij het niet op tijd, dan kan de gemeente besluiten uw aanvraag niet te behandelen (Algemene wet bestuursrecht, art. 4:5).',
+  },
+} satisfies WmoBericht;
+
+/** Het besluit om de aanvraag niet te behandelen (R-090): wat er ontbreekt, en dat een nieuwe aanvraag kan. */
+export const nietBehandeld = {
+  domein: 'wmo',
+  id: 'B-NIET-BEHANDELD-1',
+  melding: zaak.id,
+  soort: 'beschikking',
+  toegankelijkOp: '2026-11-30T10:00:00.000Z',
+  inhoud: {
+    uitkomst: 'niet behandelen',
+    dagtekening: '2026-11-30',
+    aanvraagdatum: '2026-11-17',
+    voorziening: { naam: 'hulp bij het huishouden' },
+    besluit:
+      'Wij behandelen uw aanvraag van 17 november 2026 voor hulp bij het huishouden niet, omdat wij niet alles hebben wat daarvoor nodig is.',
+    ontbreekt: ['Synthetisch: toestemming van uw verhuurder'],
+    gevraagdOp: '2026-11-19',
+    uiterlijk: '2026-11-26',
+    nieuweAanvraag: 'U kunt opnieuw een aanvraag doen. Dan telt de dag van uw nieuwe aanvraag.',
+    motivering: 'Synthetisch: zonder toestemming van de verhuurder kunnen wij niet bepalen of een traplift kan.',
+    wettelijkVoorschrift: 'Algemene wet bestuursrecht, art. 4:5',
+    rechtsmiddelen: beschikking.inhoud.rechtsmiddelen,
+    bezwaarTot: '2027-01-11',
+    namens: beschikking.inhoud.namens,
+    mandaatbesluit: beschikking.inhoud.mandaatbesluit,
+  },
+} satisfies WmoBericht;
+
 /** De bevestiging dat de aanvraag is ingetrokken (R-048 van wmo-aanvraag). */
 export const aanvraagIngetrokken = {
   domein: 'wmo',
@@ -280,6 +334,52 @@ export const jeugdreactieGevraagd = {
     gevolg: reactieGevraagd.inhoud.gevolg,
   },
 } as const satisfies Jeugdbericht;
+
+/** De gemeente vraagt de ouder om wat er nog ontbreekt (R-094 van jeugd). */
+export const jeugdaanvullingGevraagd = {
+  domein: 'jeugd',
+  id: 'JB-6',
+  aanvraag: jeugdhulpAangevraagd.id,
+  soort: 'aanvulling gevraagd',
+  toegankelijkOp: '2026-11-23T10:00:00.000Z',
+  inhoud: {
+    ...aanvullingGevraagd.inhoud,
+    aanvraagdatum: '2026-11-16',
+    voorziening: 'ambulante jeugdhulp',
+    kind: 'Kyona Synthetisch',
+    stukken: ['Synthetisch: het laatste verslag van school'],
+    uiterlijk: '2026-12-07',
+    hoe: 'U kunt het geven tot en met 7 december 2026: met een brief of e-mail, per telefoon of aan de balie.',
+  },
+} satisfies Jeugdbericht;
+
+/** Het besluit om de aanvraag voor jeugdhulp niet te behandelen (R-094 van jeugd). */
+export const jeugdhulpNietBehandeld = {
+  domein: 'jeugd',
+  id: 'JB-7',
+  aanvraag: jeugdhulpAangevraagd.id,
+  soort: 'besluit',
+  toegankelijkOp: '2026-12-14T10:00:00.000Z',
+  inhoud: {
+    uitkomst: 'niet behandelen',
+    dagtekening: '2026-12-14',
+    aanvraagdatum: '2026-11-16',
+    voorziening: 'ambulante jeugdhulp',
+    kind: 'Kyona Synthetisch',
+    besluit:
+      'Wij behandelen uw aanvraag van 16 november 2026 om ambulante jeugdhulp voor Kyona Synthetisch niet, omdat wij niet alles hebben wat daarvoor nodig is.',
+    ontbreekt: ['Synthetisch: het laatste verslag van school'],
+    gevraagdOp: '2026-11-23',
+    uiterlijk: '2026-12-07',
+    nieuweAanvraag: nietBehandeld.inhoud.nieuweAanvraag,
+    motivering: 'Synthetisch: zonder dit verslag kunnen wij niet bepalen welke hulp past.',
+    wettelijkVoorschrift: nietBehandeld.inhoud.wettelijkVoorschrift,
+    rechtsmiddelen: jeugdafwijzing.inhoud.rechtsmiddelen,
+    bezwaarTot: '2027-01-25',
+    namens: jeugdafwijzing.inhoud.namens,
+    mandaatbesluit: jeugdafwijzing.inhoud.mandaatbesluit,
+  },
+} satisfies Jeugdbericht;
 
 /** De bevestiging dat de aanvraag voor jeugdhulp is ingetrokken (R-049 van jeugd). */
 export const jeugdaanvraagIngetrokken: Jeugdbericht = {

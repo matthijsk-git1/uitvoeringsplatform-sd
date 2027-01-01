@@ -30,7 +30,7 @@ beforeEach(() => {
   s.lopend[ONDERZOEK] = ['2027-01-11', '2027-01-21', '2027-02-08'].map((dag) => ({
     begindag: kalenderdatum(dag),
     aanvulling: null,
-    dagenUitstel: 0,
+    uitstel: [],
     aantal: 1,
   }));
 });

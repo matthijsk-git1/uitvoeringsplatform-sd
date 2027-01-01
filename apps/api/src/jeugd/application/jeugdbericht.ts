@@ -1,4 +1,5 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Jeugdaanvulvraag } from '../domain/aanvulvraag.js';
 import type { Jeugdbesluit } from '../domain/besluit.js';
 import type { Jeugdintrekkingsbevestiging } from '../domain/intrekking.js';
 import type { Jeugdreactievraag } from '../domain/reactievraag.js';
@@ -12,6 +13,7 @@ export const JEUGDBERICHTSOORTEN = [
   'besluit',
   'aanvraag ingetrokken',
   'reactie gevraagd',
+  'aanvulling gevraagd',
 ] as const;
 export type Jeugdberichtsoort = (typeof JEUGDBERICHTSOORTEN)[number];
 
@@ -31,9 +33,10 @@ export type Jeugdbericht = Basis &
     | { readonly soort: 'besluit'; readonly inhoud: Jeugdbesluit }
     | { readonly soort: 'aanvraag ingetrokken'; readonly inhoud: Jeugdintrekkingsbevestiging }
     | { readonly soort: 'reactie gevraagd'; readonly inhoud: Jeugdreactievraag }
+    | { readonly soort: 'aanvulling gevraagd'; readonly inhoud: Jeugdaanvulvraag }
   );
 
-/** De datum die de mail noemt: tot wanneer de gemeente beslist, tot wanneer bezwaar kan, of tot wanneer de ouder kan reageren. Null als de mail er geen noemt. */
+/** De datum die de mail noemt: tot wanneer de gemeente beslist, tot wanneer bezwaar kan, of tot wanneer de ouder kan reageren of aanvullen. Null als de mail er geen noemt. */
 export function datumVoorDeMail(bericht: Jeugdbericht): Kalenderdatum | null {
   switch (bericht.soort) {
     case 'ontvangstbevestiging':
@@ -41,6 +44,7 @@ export function datumVoorDeMail(bericht: Jeugdbericht): Kalenderdatum | null {
     case 'besluit':
       return bericht.inhoud.bezwaarTot;
     case 'reactie gevraagd':
+    case 'aanvulling gevraagd':
       return bericht.inhoud.uiterlijk;
     case 'aanvraag ingetrokken':
       return null;

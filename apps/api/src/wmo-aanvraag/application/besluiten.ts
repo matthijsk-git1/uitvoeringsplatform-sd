@@ -3,7 +3,9 @@ import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-b
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import type { Medewerker } from '../../wmo-melding/application/poorten.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
+import { nietBehandelenOp } from '../../afwijzen/domain/aanvulling.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { Onderwerp } from '../../wmo-melding/domain/verslag.js';
 import type { Bekendmakingskanaal } from '../domain/beschikking.js';
@@ -16,9 +18,12 @@ import {
 } from '../domain/conceptbeschikking.js';
 import { standVanAangeboden } from './aangeboden.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
-import type { Beschikkingopslag, Beschikkingtransacties } from './beschikkingopslag.js';
+import type { AangebodenAanvraag, Beschikkingopslag, Beschikkingtransacties } from './beschikkingopslag.js';
 import {
   AANBOD_VELDEN,
+  AANVULLING_VELDEN,
+  type AanvullingInBeschikking,
+  aanvullingOmTeTonen,
   type AanbodInBeschikking,
   aanbodOmTeTonen,
   type AanvraagInBeschikking,
@@ -69,7 +74,10 @@ export interface BesluitInDeLijst {
   /** Het zaaknummer (R-051). */
   readonly zaaknummer: string;
   readonly voorziening: string;
-  /** Het einde van de beslistermijn (R-026), of null als het niet te bepalen is (ADR-0015, aanvulling 2026-12-22). */
+  /**
+   * Het einde van de beslistermijn (R-026), of null als het niet te bepalen is (ADR-0015, aanvulling 2026-12-22) of de termijn stilstaat (R-090). Bij
+   * niet behandelen de laatste dag waarop dat nog kan, als die eerder is.
+   */
   readonly uitersteDatum: string | null;
   readonly stand: 'wacht op toets' | 'wacht op vaststellen';
 }
@@ -91,10 +99,12 @@ export interface Besluit {
   readonly stand: Stand;
   readonly vast: VasteBlokken;
   readonly concept: ConceptInBeschikking;
-  /** Wie de hulp gaat leveren, met welk product (R-028): daar gaat de toewijzing na het bekendmaken heen. Null bij een afwijzing (R-088). */
+  /** Wie de hulp gaat leveren, met welk product (R-028): daar gaat de toewijzing na het bekendmaken heen. Null bij een afwijzing (R-088) en bij niet behandelen (R-090). */
   readonly aanbod: AanbodInBeschikking | null;
   /** Bij een afwijzing: wat de cliënt is gevraagd en wat hij antwoordde (R-089). Leeg als er niets is gevraagd, en bij een toekenning. */
   readonly reactieverzoeken: readonly ReactieverzoekInBeschikking[];
+  /** De vraag om aanvulling met wat er binnenkwam (R-090); null als die er niet is. */
+  readonly aanvulling: AanvullingInBeschikking | null;
   /** De laatst verstrekte versie van het verslag, of null als er geen is. */
   readonly verslag: {
     readonly versie: number;
@@ -119,6 +129,7 @@ export const BESLUIT_VELDEN = {
     'concept',
     'aanbod',
     'reactieverzoeken',
+    'aanvulling',
     'verslag',
     'openCorrectieverzoeken',
     'kanaal',
@@ -126,8 +137,17 @@ export const BESLUIT_VELDEN = {
   verslag: ['versie', 'verstrektOp', 'onderwerpen'],
   aanbod: AANBOD_VELDEN,
   reactieverzoek: REACTIEVERZOEK_VELDEN.verzoek,
+  aanvulling: AANVULLING_VELDEN.aanvulling,
   onderwerp: ['letter', 'inhoud', 'nietVanToepassingReden', 'herkomst'],
 } as const;
+
+function uitersteDagVan(a: AangebodenAanvraag, vandaag: Kalenderdatum): Kalenderdatum | null {
+  const { einddatum } = beslistermijnOmTeTonen(a, vandaag);
+  const totEnMet =
+    a.besluit === 'niet behandelen' ? (nietBehandelenOp(a.aanvulling, vandaag)?.bekendTotEnMet ?? null) : null;
+  if (einddatum === null || totEnMet === null) return einddatum ?? totEnMet;
+  return totEnMet < einddatum ? totEnMet : einddatum;
+}
 
 type Uitkomst = { readonly gelukt: Besluit } | { readonly weigering: Error };
 
@@ -148,12 +168,13 @@ export class Besluiten {
     return this.transacties.binnen(medewerker.gemeente, async (opslag) => {
       const instelling = await opslag.instelling();
       if (instelling === undefined) return { besluiten: [] };
+      const vandaag = dagInNederland(this.nu());
       const regels: (BesluitInDeLijst & { readonly doel: Doel })[] = [];
       const aangeboden = await opslag.aangebodenAanvragen();
       const verslagversies = await opslag.laatsteVerslagversies(aangeboden.map((a) => a.melding));
       const zaaknummers = await opslag.zaaknummers(aangeboden.map((a) => a.melding));
       for (const a of aangeboden) {
-        const stand = standVanAangeboden(a, instelling, verslagversies.get(a.melding));
+        const stand = standVanAangeboden(a, instelling, verslagversies.get(a.melding), vandaag);
         const doel = doelBij(medewerker, stand);
         if (doel === undefined || (stand !== 'wacht op toets' && stand !== 'wacht op vaststellen')) continue;
         regels.push({
@@ -161,7 +182,7 @@ export class Besluiten {
           melding: a.melding,
           zaaknummer: zaaknummers.get(a.melding) ?? '',
           voorziening: a.voorziening,
-          uitersteDatum: beslistermijnOmTeTonen(a.aanvraagdatum, a.uitstel).einddatum,
+          uitersteDatum: uitersteDagVan(a, vandaag),
           stand,
           doel,
         });
@@ -202,7 +223,7 @@ export class Besluiten {
       };
       if (beideNiet) return weiger(new GeenRol());
       const aanvraag = await opslag.aanvraag(aanvraagId);
-      const dossier = aanvraag && (await leesDossier(opslag, aanvraag));
+      const dossier = aanvraag && (await leesDossier(opslag, aanvraag, dagInNederland(this.nu())));
       const doel = dossier && doelBij(medewerker, dossier.stand);
       if (dossier === undefined || doel === undefined) return weiger(new MeldingNietGevonden());
       await opslag.schrijfAudit(this.#regel(medewerker, doel)('raadplegen', aanvraagId));
@@ -241,6 +262,7 @@ export class Besluiten {
     reden: string | null,
   ): Promise<Besluit> {
     const tijdstip = this.nu();
+    const vandaag = dagInNederland(tijdstip);
     const regel = this.#regel(medewerker, TOETSEN);
     const { gemeente } = medewerker;
     if (!isToetser(medewerker)) {
@@ -265,7 +287,7 @@ export class Besluiten {
         this.transacties.binnen(gemeente, async (opslag): Promise<Uitkomst> => {
           await opslag.vergrendelMelding(bekend.melding);
           const gedaan = await (async (): Promise<Uitkomst> => {
-            const dossier = await leesDossier(opslag, bekend);
+            const dossier = await leesDossier(opslag, bekend, vandaag);
             if (dossier === undefined) return { weigering: new BeschikkingGeweigerd('gemeente niet ingesteld') };
             if (dossier.instelling.toets === 'nooit') {
               return { weigering: new BeschikkingGeweigerd('geen toets in deze gemeente') };
@@ -297,7 +319,7 @@ export class Besluiten {
               op: tijdstip,
             });
             await opslag.schrijfAudit(regel(handeling, bekend.id));
-            const opnieuw = await leesDossier(opslag, bekend);
+            const opnieuw = await leesDossier(opslag, bekend, vandaag);
             if (opnieuw === undefined) throw new Error('De instelling van de gemeente verdween in de transactie');
             return { gelukt: await this.#beeld(medewerker, opslag, opnieuw) };
           })();
@@ -320,8 +342,9 @@ export class Besluiten {
       stand: dossier.stand,
       vast: blokkenVoor(medewerker.gemeente, dossier),
       concept: conceptInBeschikking(dossier.laatste),
-      aanbod: isAfwijzing ? null : await aanbodOmTeTonen(opslag, dossier),
-      reactieverzoeken: isAfwijzing ? reactieverzoekenOmTeTonen(dossier, dagInNederland(this.nu())) : [],
+      aanbod: dossier.laatste.uitkomst === 'toekenning' ? await aanbodOmTeTonen(opslag, dossier) : null,
+      reactieverzoeken: isAfwijzing ? reactieverzoekenOmTeTonen(dossier, dossier.vandaag) : [],
+      aanvulling: aanvullingOmTeTonen(dossier),
       verslag:
         verslag === undefined
           ? null

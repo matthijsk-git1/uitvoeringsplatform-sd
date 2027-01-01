@@ -16,6 +16,8 @@ const binnen: Stapgegevens = {
   zonderConsulentSinds: null,
   verslagOp: null,
   aanvraagOp: null,
+  stukkenGevraagdOp: null,
+  stilstandTot: null,
   besluitWachtOp: null,
   aanbiedingOp: null,
   teVersturenSinds: null,
@@ -73,6 +75,17 @@ describe('ligtIn (R-083)', () => {
     expect(ligt(afgerond)).toBeNull();
   });
 
+  it('wacht de gemeente op een aanvulling, dan ligt ze bij de inwoner, en daarna begint het voorbereiden opnieuw', () => {
+    const wacht: Stapgegevens = { ...metAanvraag, stukkenGevraagdOp: d('2027-03-12') };
+    expect(ligt(wacht)).toEqual(['stukken', 19]);
+    expect(ligt({ ...wacht, openTaakSinds: d('2027-03-15') })).toEqual(['taak', 16]);
+    expect(ligt({ ...metAanvraag, stilstandTot: d('2027-03-19') })).toEqual(['voorbereiden', 12]);
+    expect(ligt({ ...metAanvraag, stilstandTot: d('2027-03-19'), aanbiedingOp: d('2027-03-25') })).toEqual([
+      'voorbereiden',
+      6,
+    ]);
+  });
+
   it('nog nooit een consulent: vanaf de ontvangst, ook in een ander team', () => {
     expect(ligt({ ...binnen, zonderConsulentSinds: d('2027-03-21') })).toEqual(['toewijzen', 58]);
   });
@@ -88,15 +101,18 @@ describe('ligtIn (R-083)', () => {
       for (const verslag of janee)
         for (const aanvraag of janee)
           for (const taak of janee)
-            for (const besluitWachtOp of [null, 'toetser', 'besluitvormer'] as const) {
+            for (const besluitWachtOp of [null, 'aanvulling', 'toetser', 'besluitvormer'] as const) {
               if (besluitWachtOp !== null && !aanvraag) continue;
+              const wachtOpAanvulling = besluitWachtOp === 'aanvulling';
+              const bij = besluitWachtOp === 'aanvulling' ? null : besluitWachtOp;
               const plek = ligtIn({
                 ...binnen,
                 toegewezen: heeftConsulent,
                 verslagOp: dag(verslag),
                 aanvraagOp: dag(aanvraag),
-                besluitWachtOp,
-                aanbiedingOp: dag(besluitWachtOp !== null),
+                besluitWachtOp: bij,
+                stukkenGevraagdOp: dag(wachtOpAanvulling),
+                aanbiedingOp: dag(bij !== null),
                 openTaakSinds: dag(taak),
               });
               expect(plek && WACHT_OP_PER_STAP[plek.stap]).toBe(
@@ -105,7 +121,8 @@ describe('ligtIn (R-083)', () => {
                   openTaak: taak,
                   verslagVerstrekt: verslag,
                   aanvraag,
-                  besluitWachtOp,
+                  besluitWachtOp: bij,
+                  wachtOpAanvulling,
                 }),
               );
             }

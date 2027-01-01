@@ -82,8 +82,8 @@ export async function dossierVan(
     return { geslotenOp, openstaand, bezwaarTot, bewaring: null };
   }
   const bewaring = bewaringVanDossier(
-    zaak.ingetrokken || besluit?.uitkomst === 'afwijzing',
-    besluit === undefined || besluit.uitkomst === 'afwijzing' ? null : besluit.einddatum,
+    zaak.ingetrokken || besluit?.uitkomst !== undefined,
+    besluit?.uitkomst === undefined ? (besluit?.einddatum ?? null) : null,
     await opslag.sporen(id),
     await opslag.bewaarcategorieen(),
     vandaag,

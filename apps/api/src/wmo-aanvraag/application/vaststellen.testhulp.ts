@@ -5,6 +5,7 @@ import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 import { OngeldigBericht } from '../../berichtenverkeer/application/berichtenformaat.js';
 import type { Toewijzingsbericht } from '../../berichtenverkeer/domain/toewijzingsbericht.js';
 import type { Berichtenformaat } from './berichtenformaat.js';
+import { AanvraagAanvullen } from './aanvullen.js';
 import { BeschikkingPerPost } from './beschikking-per-post.js';
 import { type BeschikkingVoorDeConsulent, BeschikkingVoorbereiden } from './beschikking-voorbereiden.js';
 import { Besluiten } from './besluiten.js';
@@ -139,6 +140,11 @@ export function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
       opslag,
       () => klok.nu,
       () => 'BER-R',
+    ),
+    aanvullen: new AanvraagAanvullen(
+      opslag,
+      () => klok.nu,
+      () => 'BER-A',
     ),
     perPost: new BeschikkingPerPost(opslag, () => klok.nu, nieuwId, bron, formaat),
     audit: () =>

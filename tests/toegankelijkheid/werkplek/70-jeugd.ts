@@ -12,7 +12,7 @@ import { type Scherm, TESTGEBRUIKERS, url, zoekZaak } from './scherm.ts';
 
 // De werkplek van Jeugd (R-041 van jeugd): Joost wijst een aanvraag van deze run toe aan Jasmijn, die haar opent, oppakt en
 // behandelt: de andere ouder, een blokkade, de beoordeling en een document (R-039, R-040, R-042), de woonplaats en het besluit
-// tot en met aanbieden (R-047, R-043). Vóór dat aanbieden loopt ze langs een afwijzing en het uitstel (R-093, R-094). De vraag om een reactie gaat niet
+// tot en met aanbieden (R-047, R-043). Vóór dat aanbieden loopt ze langs een afwijzing en het uitstel (R-093, R-094). De vraag om een reactie en die om een aanvulling (R-094) gaan niet
 // uit, want zonder BSN is het gezag niet te bepalen: hier staat dus de weigering, en wat er na een vraag komt, staat bij de Wmo en in het schermenboek. Jamila opent het besluit tot en met de vraag; vaststellen doet de check niet, want het
 // kind en de ouder hebben geen BSN; het vastgestelde besluit per post en de toewijzing aan de aanbieder (R-044) komen daarom als testgegeven. De brief zelf staat in het schermenboek. Tot slot sluit Jasmijn
 // het dossier (R-046). Een eigen Jeugdteam met een unieke naam per run (LES-0011). Leeg en de weigeringen staan in de componenttests
@@ -269,7 +269,7 @@ export const scherm: Scherm = {
       async zet(pagina) {
         await pagina.goto(url(`/jeugd/aanvragen/${aanvraag}/besluit`));
         await pagina.getByRole('button', { name: 'Concept opslaan', exact: true }).click();
-        await pagina.getByText('Kies of de gemeente toekent of afwijst.', { exact: true }).waitFor();
+        await pagina.getByText('Kies wat de gemeente besluit.', { exact: true }).waitFor();
       },
     },
     {
@@ -338,6 +338,33 @@ export const scherm: Scherm = {
         await formulier.getByLabel('Laatste dag van het uitstel').fill(dagErna(vandaag(), 6));
         await formulier.getByRole('button', { name: 'Uitstel vastleggen', exact: true }).click();
         await pagina.getByRole('button', { name: 'Ja, leg het uitstel vast', exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: om een aanvulling vragen, zonder invoer de fout bij het veld',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        // De vraag over het uitstel gaat eerst weg.
+        await pagina.getByRole('button', { name: 'Annuleren', exact: true }).click();
+        await pagina.locator('summary', { hasText: 'Om een aanvulling van de aanvraag vragen' }).click();
+        await pagina.getByRole('button', { name: 'Om een aanvulling vragen', exact: true }).click();
+        await pagina.getByText('Schrijf op wat er ontbreekt.', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: de vraag om een aanvulling gaat niet uit, met waarom',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByLabel('Wat ontbreekt er?').fill('Synthetisch: een verslag van school.');
+        await pagina.getByLabel('Laatste dag om aan te vullen').fill(dagErna(vandaag(), 7));
+        await pagina.getByRole('button', { name: 'Om een aanvulling vragen', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Ja, vraag om een aanvulling', exact: true }).click();
+        // De eerste melding hoort bij de vraag om een reactie.
+        await pagina
+          .getByRole('alert')
+          .getByText(/^De vraag is niet gesteld\./)
+          .nth(1)
+          .waitFor();
       },
     },
     {

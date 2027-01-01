@@ -1,6 +1,11 @@
 import { jeugdconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import {
   aangebodenJeugdbesluit,
+  aanvulbriefNogNietOpDePost,
+  aanvulbriefNooitGeopend,
+  aanvullingVanDeOuderAfwachten,
+  aanvullingVanDeOuderNietOpTijd,
+  bekendgemaaktNietBehandelen,
   afwijzendJeugdbesluit,
   afwijzingZonderPassendeWoonplaats,
   bekendgemaakteJeugdafwijzing,
@@ -22,6 +27,7 @@ import {
   teVersturenJeugdbesluit,
 } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit.ts';
 import { jeugdafwijzingsbrief, jeugdbesluitBrief } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit-brief.ts';
+import { jeugdaanvulbrief } from '../../../apps/werkplek/src/voorbeelden/jeugdaanvulbrief.ts';
 import { jeugdreactiebrief } from '../../../apps/werkplek/src/voorbeelden/jeugdreactiebrief.ts';
 import { ok, type Scherm } from '../scherm.ts';
 import { jeugdbesluitMetKop } from '../koppen.ts';
@@ -35,6 +41,7 @@ const OPSLAAN = 'PUT /api/jeugd/aanvragen/JA-1/besluit';
 const AANBIEDEN = 'POST /api/jeugd/aanvragen/JA-1/besluit/aanbieden';
 const BRIEF = 'POST /api/jeugd/aanvragen/JA-1/besluit/brief';
 const REACTIEBRIEF = 'POST /api/jeugd/aanvragen/JA-1/besluit/reactieverzoek/brief';
+const AANVULBRIEF = 'POST /api/jeugd/aanvragen/JA-1/besluit/aanvulverzoek/brief';
 const VERZENDING = 'POST /api/jeugd/aanvragen/JA-1/besluit/verzending';
 const geweigerd = (status: number, reden: string, extra: object = {}) => ({
   status,
@@ -225,6 +232,48 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [BESLUIT]: ok(jeugdbesluitMetKop(bekendgemaakteJeugdafwijzing)) },
       klaar: (pagina) => pagina.getByText(/^Wij wijzen uw aanvraag van/),
+    },
+    {
+      naam: 'aanvulling-afwachten',
+      beschrijving: 'De gemeente wacht op de ouder: de termijn staat stil, en vastleggen wat er binnenkomt (R-094)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(aanvullingVanDeOuderAfwachten)) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Aanvulling vastleggen' }),
+    },
+    {
+      naam: 'aanvulling-brief',
+      beschrijving: 'Per post: de vraag om een aanvulling om af te drukken; pas daarna telt ze (R-094)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(aanvulbriefNogNietOpDePost)), [AANVULBRIEF]: ok(jeugdaanvulbrief) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }).click(),
+      klaar: (pagina) => pagina.getByRole('article', { name: 'Wij hebben nog iets van u nodig' }),
+    },
+    {
+      naam: 'aanvulling-opnieuw-vragen',
+      beschrijving: 'De brief ging niet op tijd open: de ouder kreeg de vraag niet, en vragen kan opnieuw (R-094)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(aanvulbriefNooitGeopend)) },
+      handeling: async (pagina) => {
+        const vragen = pagina.getByLabel('Wat ontbreekt er?');
+        if (!(await vragen.isVisible()))
+          await pagina.getByText('Om een aanvulling van de aanvraag vragen', { exact: true }).click();
+      },
+      klaar: (pagina) => pagina.getByLabel('Wat ontbreekt er?'),
+    },
+    {
+      naam: 'niet-behandelen',
+      beschrijving: 'De aanvulling kwam niet op tijd: nu kan de consulent ook kiezen voor niet behandelen (R-094)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(aanvullingVanDeOuderNietOpTijd)) },
+      handeling: (pagina) => pagina.getByRole('radio', { name: 'Niet behandelen' }).check(),
+      klaar: (pagina) => pagina.getByLabel('Motivering'),
+    },
+    {
+      naam: 'niet-behandelen-bekendgemaakt',
+      beschrijving: 'Het besluit om de aanvraag niet te behandelen is bekendgemaakt: wat er ontbrak (R-094)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(bekendgemaaktNietBehandelen)) },
+      klaar: (pagina) => pagina.getByRole('region', { name: 'Aanvulling van de aanvraag' }),
     },
     {
       naam: 'nog-te-versturen',

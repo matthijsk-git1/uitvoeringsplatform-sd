@@ -50,7 +50,8 @@ async function metAfwijzing(): Promise<Opzet> {
 const beslisdatum = (o: Opzet, id: string) => {
   const { aanvraag } = o.opslag.aanvragen.find((a) => a.aanvraag.id === id) ?? {};
   if (aanvraag === undefined) throw new Error('geen aanvraag');
-  return beslissingVoor({ ...aanvraag, uitstel: o.opslag.uitstel.filter((u) => u.aanvraag === id) }).einddatum;
+  const uitstel = o.opslag.uitstel.filter((u) => u.aanvraag === id);
+  return beslissingVoor({ ...aanvraag, uitstel }, kalenderdatum('2027-02-17')).einddatum;
 };
 
 describe('R-094 eerst laten reageren', () => {
@@ -145,6 +146,17 @@ describe('R-094 eerst laten reageren', () => {
     o.klok.nu = '2027-02-25T10:00:00.000Z';
     expect(await weigering(brief())).toBe('termijn om te reageren voorbij');
     expect(await biedAan()).toBe('geslaagd');
+  });
+
+  it('na het besluit gaat er geen brief meer uit die belooft dat de ouder eerst nog kan reageren', async () => {
+    const o = await metAfwijzing();
+    await o.reactieEnUitstel.vraagReactie(JASMIJN, 'JA-2', VRAAG);
+    await o.reactieEnUitstel.openBrief(JASMIJN, 'JA-2');
+    o.klok.nu = '2027-02-18T10:00:00.000Z';
+    await o.reactieEnUitstel.legReactieVast(JASMIJN, 'JA-2', REACTIE);
+    await o.voorbereiden.biedAan(JASMIJN, 'JA-2', 1);
+    await o.besluiten.stelVast(JAMILA, 'JA-2', { versie: 1, beoordelingsversie: 1 });
+    expect(await weigering(o.reactieEnUitstel.openBrief(JASMIJN, 'JA-2'))).toBe('al vastgesteld');
   });
 
   it('ging de brief niet op tijd open, dan is er een nieuwe vraag nodig', async () => {
@@ -319,14 +331,12 @@ describe('R-094 de toegang', () => {
     await o.reactieEnUitstel.vraagReactie(JASMIJN, 'JA-2', VRAAG);
     Object.assign(o.opslag, { bezet: true, audit: [] });
     const doen = [
-      o.reactieEnUitstel.vraagReactie(JASMIJN, 'JA-1', VRAAG),
-      o.reactieEnUitstel.openBrief(JASMIJN, 'JA-2'),
-      o.reactieEnUitstel.legReactieVast(JASMIJN, 'JA-2', REACTIE),
-      o.reactieEnUitstel.legUitstelVast(JASMIJN, 'JA-1', UITSTEL),
+      () => o.reactieEnUitstel.vraagReactie(JASMIJN, 'JA-1', VRAAG),
+      () => o.reactieEnUitstel.openBrief(JASMIJN, 'JA-2'),
+      () => o.reactieEnUitstel.legReactieVast(JASMIJN, 'JA-2', REACTIE),
+      () => o.reactieEnUitstel.legUitstelVast(JASMIJN, 'JA-1', UITSTEL),
     ];
-    for (const werk of await Promise.allSettled(doen)) {
-      expect(werk).toMatchObject({ status: 'rejected', reason: expect.any(MeldingBezet) });
-    }
+    for (const werk of doen) await expect(werk()).rejects.toBeInstanceOf(MeldingBezet);
     expect(o.opslag.audit.map(({ regel }) => regel.handeling).sort()).toEqual([
       'reactie vastleggen bezet',
       'reactie vragen bezet',

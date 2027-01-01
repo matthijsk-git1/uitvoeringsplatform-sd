@@ -2,9 +2,10 @@ import type { Beschikking, BeschikkingMetKop } from '../../apps/werkplek/src/bff
 import type { BeoordelingMetKop, Jeugdbeoordeling } from '../../apps/werkplek/src/bff/jeugdbeoordeling.ts';
 import type { BesluitMetKop, JeugdbesluitVoorbereiden } from '../../apps/werkplek/src/bff/jeugdbesluit.ts';
 import type { Verslag, VerslagMetKop } from '../../apps/werkplek/src/bff/verslag.ts';
-import { kai, kaiGesloten, kaiZonderTermijn } from '../../apps/werkplek/src/voorbeelden/jeugdzaakkop.ts';
+import { kai, kaiGesloten, kaiStaatStil, kaiZonderTermijn } from '../../apps/werkplek/src/voorbeelden/jeugdzaakkop.ts';
 import {
   beslistermijnLoopt,
+  beslistermijnStaatStil,
   inOnderzoek,
   onderzoekUitgevoerd,
   zaakAfgerond,
@@ -21,7 +22,8 @@ export const verslagMetKop = (verslag: Verslag): VerslagMetKop => ({
 export function beschikkingMetKop(beschikking: Beschikking): BeschikkingMetKop {
   if (beschikking.aanvraag === null) return { ...beschikking, zaakkop: onderzoekUitgevoerd };
   const klaar = beschikking.intrekking !== null || (beschikking.vastgesteld?.bekendgemaaktOp ?? null) !== null;
-  return { ...beschikking, zaakkop: klaar ? zaakAfgerond : beslistermijnLoopt };
+  const loopt = beschikking.aanvraag.beslistermijn.staatStil ? beslistermijnStaatStil : beslistermijnLoopt;
+  return { ...beschikking, zaakkop: klaar ? zaakAfgerond : loopt };
 }
 
 export const beoordelingMetKop = (beoordeling: Jeugdbeoordeling): BeoordelingMetKop => ({
@@ -31,5 +33,6 @@ export const beoordelingMetKop = (beoordeling: Jeugdbeoordeling): BeoordelingMet
 
 export function jeugdbesluitMetKop(besluit: JeugdbesluitVoorbereiden): BesluitMetKop {
   if (besluit.stand === 'ingetrokken') return { ...besluit, zaakkop: kaiGesloten };
-  return { ...besluit, zaakkop: besluit.stand === 'bekendgemaakt' ? kaiZonderTermijn : kai };
+  if (besluit.stand === 'bekendgemaakt') return { ...besluit, zaakkop: kaiZonderTermijn };
+  return { ...besluit, zaakkop: besluit.beslissing.staatStil ? kaiStaatStil : kai };
 }

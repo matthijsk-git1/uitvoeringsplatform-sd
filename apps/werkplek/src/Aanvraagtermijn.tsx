@@ -7,9 +7,13 @@ import { TermijnBadge } from './Termijn';
 /** Wat een lijst van een aanvraag nodig heeft om de termijn te tonen. */
 export interface MetTermijn {
   datumVanOntvangst: string;
-  beslissing: { einddatum: string | null; uitleg: string };
+  /** `staatStil` alleen bij Jeugd; bij bijzondere bijstand zegt de stand het. */
+  beslissing: { einddatum: string | null; uitleg: string; staatStil?: boolean };
   /** Null als er nu niets te tellen is. */
-  termijn: { status: 'ruim' | 'let op' | 'vandaag' | 'verstreken'; resterendeDagen: number } | null;
+  termijn: {
+    status: 'ruim' | 'let op' | 'vandaag' | 'verstreken' | 'staat stil';
+    resterendeDagen: number | null;
+  } | null;
 }
 
 /** `geen` na het bekendmaken en na het sluiten; `staat stil` zolang de gemeente op stukken wacht. */
@@ -29,12 +33,13 @@ export function Aanvraagtermijn({
   stand: Termijnstand;
   metUitleg: boolean;
 }) {
+  const staatStil = stand === 'staat stil' || termijn?.status === 'staat stil';
   return (
     <>
-      {termijn && (
+      {termijn && !staatStil && (
         <TermijnBadge melding={{ termijnstatus: termijn.status, resterendeDagen: termijn.resterendeDagen }} />
       )}
-      {stand === 'staat stil' && 'staat stil, wacht op stukken'}
+      {staatStil && 'staat stil, wacht op stukken'}
       {stand === 'geen' && 'geen lopende termijn'}
       {(metUitleg || (!termijn && stand === 'loopt')) && (
         <p className="uitvoeringsplatform-uitleg">
@@ -48,9 +53,9 @@ export function Aanvraagtermijn({
 
 /** De cel Besluit uiterlijk. Zolang de termijn stilstaat, is de laatste dag nog niet bekend. */
 export function BesluitUiterlijk({
-  beslissing: { einddatum },
+  beslissing: { einddatum, staatStil = false },
   stand,
 }: Pick<MetTermijn, 'beslissing'> & { stand: Termijnstand }) {
-  if (stand === 'staat stil') return 'nog niet bekend';
+  if (staatStil || stand === 'staat stil') return 'nog niet bekend';
   return einddatum === null ? 'onbekend' : <time dateTime={einddatum}>{datum(einddatum)}</time>;
 }

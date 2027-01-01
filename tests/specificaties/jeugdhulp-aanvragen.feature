@@ -24,6 +24,8 @@
 # Aangevuld op 2026-12-30 met twee scenario's over waar het werk ligt (R-084; ADR-0053).
 # Aangevuld op 2026-12-31 met vier scenario's over afwijzen, eerst laten reageren en uitstel (R-093 en R-094; ADR-0055). De bestaande scenario's zijn
 #   niet veranderd.
+# Aangevuld op 2027-01-01 met twee scenario's over een aanvulling vragen en niet behandelen (R-094; ADR-0055; GC-317). De bestaande scenario's zijn
+#   niet veranderd.
 
 Functionaliteit: Jeugdhulp aanvragen voor een kind
   Een ouder met gezag vraagt jeugdhulp aan voor een kind. De gemeente beoordeelt en besluit, en de aanbieder krijgt de
@@ -212,6 +214,31 @@ Functionaliteit: Jeugdhulp aanvragen voor een kind
     Als "Jasmijn" vastlegt dat de ouder vandaag per e-mail instemde met een week uitstel
     Dan leest "Karolien" bij haar aanvraag jeugdhulp een uiterste beslisdatum van een week later
     En staat in de audittrail van gemeente "Vlietdorp" dat "Jasmijn" bij de aanvraag jeugdhulp een "uitstel" vastlegde
+
+  # --- Om een aanvulling vragen en niet behandelen (R-094) --------------------------------
+
+  # R-094, R-038; B-007 art. 4:5 en 4:15 lid 1 onder a [F]; ADR-0055 [P]. GC-317. Alleen via de API.
+  Scenario: Ontbreekt er iets bij de aanvraag jeugdhulp, dan staat de termijn stil tot de ouder het geeft
+    Gegeven "Jasmijn" beoordeelt de aanvraag van "Karolien" voor "Kyona"
+    Als "Jasmijn" de ouder vraagt om de aanvraag jeugdhulp binnen een week aan te vullen
+    Dan leest "Karolien" bij haar aanvraag jeugdhulp nog geen uiterste beslisdatum
+    Als "Jasmijn" vastlegt dat de aanvulling van de ouder vandaag per e-mail binnenkwam
+    Dan leest "Karolien" bij haar aanvraag jeugdhulp weer de uiterste beslisdatum
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Jasmijn" bij de aanvraag jeugdhulp een "aanvulling" vastlegde
+
+  # R-094, R-043; B-007 art. 4:5 en 3:45 [F]; ADR-0055 [P]. GC-317. API en browser. De laatste dag is als testgegeven voorbij.
+  Scenario: Komt de aanvulling van de ouder niet, dan kan de gemeente de aanvraag jeugdhulp niet behandelen
+    Gegeven "Jasmijn" beoordeelt de aanvraag van "Karolien" voor "Kyona"
+    Als "Jasmijn" de ouder vraagt om de aanvraag jeugdhulp binnen een week aan te vullen
+    Dan leest "Karolien" in een bericht over de aanvraag jeugdhulp wat er ontbreekt en dat aanvullen een week kan
+    En leest "Karolien" bij haar aanvraag jeugdhulp nog geen uiterste beslisdatum
+    Als er niets binnenkomt en de tijd om aan te vullen voorbij is
+    En "Jasmijn" voorbereidt om de aanvraag jeugdhulp niet te behandelen en dat aanbiedt
+    Dan ziet "Jamila" bij het besluit over jeugdhulp wat er ontbreekt
+    Als "Jamila" vaststelt dat de aanvraag jeugdhulp niet wordt behandeld
+    Dan leest "Karolien" dat de aanvraag jeugdhulp niet wordt behandeld, met wat er ontbreekt en dat opnieuw aanvragen kan
+    En heeft "Karolien" een bericht met het besluit voor "Kyona" en de laatste dag voor bezwaar
+    En heeft de jeugdhulpaanbieder nog geen toewijzing voor die aanvraag
 
   # --- Intrekken (R-049) ------------------------------------------------------------------
 

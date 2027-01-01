@@ -17,6 +17,7 @@ const DOMEINEN = {
       'aanvraag',
       'taak',
       'voorbereiden',
+      'stukken',
       'toetsen',
       'vaststellen',
       'versturen',
@@ -26,7 +27,7 @@ const DOMEINEN = {
   Jeugd: {
     overzicht: '/api/jeugd/teams/stappen',
     teams: '/api/jeugd/teams',
-    stappen: ['toewijzen', 'taak', 'voorbereiden', 'vaststellen', 'versturen', 'antwoord'],
+    stappen: ['toewijzen', 'taak', 'voorbereiden', 'stukken', 'vaststellen', 'versturen', 'antwoord'],
   },
   'Bijzondere bijstand': {
     overzicht: '/api/inkomen/teams/stappen',
@@ -37,7 +38,7 @@ const DOMEINEN = {
 export type Stapdomein = keyof typeof DOMEINEN;
 export type Stap = (typeof DOMEINEN)[Stapdomein]['stappen'][number];
 
-const stapSchema = z.enum([...DOMEINEN.Wmo.stappen, 'stukken', 'betalen']);
+const stapSchema = z.enum([...DOMEINEN.Wmo.stappen, 'betalen']);
 
 /** Bij minder dan vijf zaken null (R-086 van wmo-melding). In dagen. */
 const duurSchema = z

@@ -18,6 +18,7 @@ const JEUGD: Werkdomein<Jeugdwerkvoorraad[number]> = {
   pakOp: pakJeugdaanvraagOp,
   adres: jeugdaanvraagscherm,
   wachtOp: JEUGD_WACHT_OP,
+  jeugd: true,
   termijnstand: (a) => termijnstandVanJeugd(a.stand, a.besluit === 'bekendgemaakt'),
   standVan: (a) => standVanJeugdwerk(a.stand, a.besluit === 'bekendgemaakt'),
   standen: [

@@ -1,6 +1,11 @@
 import { type JeugdbesluitTerVaststelling, jeugdbesluitTerVaststellingSchema } from '../bff/jeugdbesluit';
 import { volledigeBeoordeling } from './jeugdbeoordeling';
-import { afwijzendJeugdbesluit, conceptJeugdbesluit, reactieVanDeOuderVastgelegd } from './jeugdbesluit';
+import {
+  afwijzendJeugdbesluit,
+  conceptJeugdbesluit,
+  jeugdaanvraagNietBehandelen,
+  reactieVanDeOuderVastgelegd,
+} from './jeugdbesluit';
 import { jeugdzaakMetBezwaar, jeugdzaakMetWoonplaats, jeugdzaakZonderBezwaar } from './jeugdzaak';
 
 // Eén besluit zoals de jeugdbesluitvormer het leest (`GET /api/jeugd/besluiten/:id`, R-043 van jeugd). Alleen synthetisch. Elke
@@ -24,6 +29,7 @@ export const terVaststelling: JeugdbesluitTerVaststelling = {
   versie: conceptJeugdbesluit.versie,
   beoordelingsversie: volledigeBeoordeling.versie,
   reactieverzoeken: [],
+  aanvulling: null,
   concept: {
     uitkomst: 'toekenning',
     afwijzing: null,
@@ -93,4 +99,21 @@ export const afwijzingTerVaststelling: JeugdbesluitTerVaststelling = {
   },
   reactieverzoeken: reactieVanDeOuderVastgelegd.reactieverzoeken,
   vast: afwijzendJeugdbesluit.vast,
+};
+
+/** Voorgesteld is de aanvraag niet te behandelen (R-094): de beoordeling kan dan nog leeg zijn. */
+export const nietBehandelenTerVaststelling: JeugdbesluitTerVaststelling = {
+  ...terVaststelling,
+  beslissing: jeugdaanvraagNietBehandelen.beslissing,
+  concept: {
+    ...terVaststelling.concept,
+    uitkomst: 'niet behandelen',
+    aanbieder: null,
+    motivering: jeugdaanvraagNietBehandelen.motivering,
+    ingangsdatum: null,
+    einddatum: null,
+    omvang: jeugdaanvraagNietBehandelen.omvang,
+  },
+  aanvulling: jeugdaanvraagNietBehandelen.aanvulling,
+  vast: jeugdaanvraagNietBehandelen.vast,
 };

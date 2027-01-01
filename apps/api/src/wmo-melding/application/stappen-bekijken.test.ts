@@ -54,6 +54,7 @@ const klaarNa = (team: string, dag: string) => ({
   wissels: [{ op: d('2027-03-02'), metConsulent: true }],
   verslagen: [d('2027-03-03')],
   aanvraagOp: d('2027-03-04'),
+  stukken: null,
   aanbiedingen: [{ op: d(dag), toetsen: false, toets: null }],
   vastgesteldOp: d(dag),
   bekendOp: d(dag),

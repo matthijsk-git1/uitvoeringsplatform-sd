@@ -6,11 +6,12 @@ import { type Dringendheid, dringendheid } from '../../signaalgrens/domain/signa
 // beslistermijn (R-026, dus na een eventuele verschuiving door de Atw), op de peildatum. De signaalgrens is krapper
 // dan bij de onderzoekstermijn (R-002), omdat de termijn twee weken is en geen zes; de gemeente kan haar wijzigen (R-077 van wmo-melding).
 
-export type TermijnstatusBeslistermijn = Dringendheid;
+/** `staat stil` zolang de gemeente op een aanvulling wacht (R-090): dan is het einde niet bekend. */
+export type TermijnstatusBeslistermijn = Dringendheid | 'staat stil';
 
 export interface TermijnstatusBeslistermijnUitkomst {
   readonly regel: 'R-027';
-  readonly status: TermijnstatusBeslistermijn;
+  readonly status: Dringendheid;
   readonly resterendeDagen: number;
 }
 

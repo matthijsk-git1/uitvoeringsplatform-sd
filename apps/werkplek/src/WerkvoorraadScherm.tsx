@@ -21,7 +21,7 @@ import {
   Zoekveld,
 } from './Lijstdelen';
 import { useFocusNa } from './focus-na';
-import { datum, taaksoort } from './opmaak';
+import { datum, taaksoort, uitersteBeslisdatum } from './opmaak';
 import { pakOpMetMelding } from './oppakken';
 import { TermijnBadge } from './Termijn';
 import { Werkvoorraadtabs } from './Werkvoorraadtabs';
@@ -365,7 +365,7 @@ function Werkvoorraadtabel({
               {datum(m.einddatum)}
             </time>
           ) : (
-            'onbekend'
+            uitersteBeslisdatum({ einddatum: null, staatStil: m.termijnstatus === 'staat stil' })
           ),
           <WachtOp key="wacht-op" wie={m.wachtOp} eigen />,
           m.taken.length === 0 ? 'geen' : m.taken.map((soort) => taaksoort[soort]).join(', '),

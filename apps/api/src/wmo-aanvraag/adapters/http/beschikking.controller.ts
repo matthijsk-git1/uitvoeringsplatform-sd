@@ -22,6 +22,12 @@ import {
   leesPeildatum,
 } from '../../../wmo-melding/adapters/http/werkvoorraad.controller.js';
 import {
+  type AanvullingGevraagd,
+  type Aanvulbrief,
+  AanvraagAanvullen,
+  type StukVastgelegd,
+} from '../../application/aanvullen.js';
+import {
   type Beschikkingbrief,
   BeschikkingPerPost,
   type BeschikkingVerzonden,
@@ -47,6 +53,7 @@ import {
 } from '../../application/reactie-en-uitstel.js';
 import { BeschikkingVaststellen, type Vastgesteld } from '../../application/vaststellen.js';
 import { AFWIJZINGSGRONDEN, GEVRAAGD_MAX, GEVRAAGD_OP_MAX } from '../../../afwijzen/domain/gronden.js';
+import { STUK_MAX, STUKKEN_MAX } from '../../../afwijzen/domain/aanvulling.js';
 import { AFWIJKING_MAX, REACTIE_MAX } from '../../../afwijzen/domain/reactieverzoek.js';
 import { MOTIVERING_MAX, REDEN_NIET_VIA_BERICHTENVERKEER_MAX } from '../../domain/conceptbeschikking.js';
 import { REDEN_NIET_OPNIEUW_VERSTUREN_MAX } from '../../domain/opnieuw-versturen.js';
@@ -120,6 +127,20 @@ const reactieSchema = z.strictObject({
     .max(REACTIE_MAX * 2)
     .optional(),
 });
+// R-090, zoals hierboven: de use case toetst de inhoud.
+const aanvulverzoekSchema = z.strictObject({
+  stukken: z
+    .array(z.string().max(STUK_MAX * 2))
+    .max(STUKKEN_MAX * 2)
+    .optional(),
+  uiterlijk: z.string().max(100).optional(),
+});
+const ontvangstSchema = z.strictObject({
+  /** Het hoeveelste stuk uit de vraag. */
+  stuk: z.int().positive(),
+  dag: z.string().max(100).optional(),
+  weg: z.string().max(100).optional(),
+});
 const uitstelSchema = z.strictObject({
   ingestemdOp: z.string().max(100).optional(),
   weg: z.string().max(100).optional(),
@@ -183,6 +204,7 @@ export class BeschikkingController {
     @Inject(BeschikkingVoorbereiden) private readonly voorbereiden: BeschikkingVoorbereiden,
     @Inject(BeschikkingPerPost) private readonly perPost: BeschikkingPerPost,
     @Inject(ReactieEnUitstel) private readonly reactieEnUitstel: ReactieEnUitstel,
+    @Inject(AanvraagAanvullen) private readonly aanvullen: AanvraagAanvullen,
   ) {}
 
   @Get('momenten')
@@ -318,6 +340,46 @@ export class BeschikkingController {
     const melding = leesMeldingId(id);
     const invoer = leesBody(uitstelSchema, body);
     return uitvoeren(() => this.reactieEnUitstel.legUitstelVast(gebruiker, melding, invoer));
+  }
+
+  /**
+   * De cliënt vragen om wat er ontbreekt (R-090); de beslistermijn staat stil zolang de gemeente wacht. `kanaal` is `portaal` (een bericht) of `post` (een
+   * brief, zie hieronder). 422 met `reden` als een veld niet klopt; 409 als er al om een aanvulling is gevraagd of het besluit bij een ander ligt.
+   */
+  @Post('aanvulverzoek')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async vraagAanvulling(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<AanvullingGevraagd> {
+    const melding = leesMeldingId(id);
+    const invoer = leesBody(aanvulverzoekSchema, body);
+    return uitvoeren(() => this.aanvullen.vraag(gebruiker, melding, invoer));
+  }
+
+  /** De brief met de vraag om aanvulling, om af te drukken. POST, zoals de brief met een besluit. 409 als de vraag geen brief is. */
+  @Post('aanvulverzoek/brief')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async openAanvulbrief(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<Aanvulbrief> {
+    const melding = leesMeldingId(id);
+    return uitvoeren(() => this.aanvullen.openBrief(gebruiker, melding));
+  }
+
+  /** Dat een gevraagd stuk er is (R-090), één keer per stuk. 422 met `reden` als een veld niet klopt; 409 als het er al is of er niets is gevraagd. */
+  @Post('aanvulling')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async legStukVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<StukVastgelegd> {
+    const melding = leesMeldingId(id);
+    const invoer = leesBody(ontvangstSchema, body);
+    return uitvoeren(() => this.aanvullen.legStukVast(gebruiker, melding, invoer));
   }
 }
 

@@ -4,16 +4,20 @@ import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
 import {
   aanvraagIngetrokken,
+  aanvullingGevraagd,
   afwijzing,
   beschikking,
   bijstandsaanvullingGevraagd,
   bijstandsbesluit,
   bijstandsontvangstbevestiging,
   jeugdaanvraagIngetrokken,
+  jeugdaanvullingGevraagd,
   jeugdafwijzing,
   jeugdbesluit,
+  jeugdhulpNietBehandeld,
   jeugdontvangstbevestiging,
   jeugdreactieGevraagd,
+  nietBehandeld,
   ontvangstbevestigingAanvraag,
   reactieGevraagd,
   verslagVersie1,
@@ -23,6 +27,8 @@ import {
 import { bijstandAangevraagd } from './voorbeelden/bijstand-aangevraagd';
 import {
   berichtenMetAanvraag,
+  berichtenMetAanvulvraag,
+  berichtenMetAanvulvraagJeugd,
   berichtenMetBeschikking,
   berichtenMetIntrekking,
   berichtenMetReactievraag,
@@ -625,5 +631,72 @@ describe('een afwijzing en de vraag om een reactie (R-088, R-089)', () => {
     expect(screen.getByRole('link', { name: 'Bekijk uw aanvraag' }).getAttribute('href')).toBe(
       `/jeugd/aanvragen/${jeugdreactieGevraagd.aanvraag}`,
     );
+  });
+});
+
+describe('de vraag om een aanvulling, en een aanvraag die de gemeente niet behandelt (R-090)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  function openBericht(bericht: { id: string }): ReturnType<typeof render> {
+    window.history.replaceState({}, '', `/berichten/${bericht.id}`);
+    bff.routes[`GET /api/portaal/berichten/${bericht.id}`] = () => ({ status: 200, lichaam: bericht });
+    return render(<App />);
+  }
+  async function openLijst(lichaam: unknown, naam: string, id: string): Promise<void> {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam });
+    render(<App />);
+    expect((await screen.findByRole('link', { name: naam })).getAttribute('href')).toBe(`/berichten/${id}`);
+  }
+
+  it('de vraag: in de lijst, en geopend met wat er ontbreekt, hoe het kan en wat er met de aanvraag gebeurt', async () => {
+    const naam = 'Vraag om uw aanvraag aan te vullen van 19 november 2026';
+    await openLijst(berichtenMetAanvulvraag, naam, aanvullingGevraagd.id);
+    cleanup();
+
+    openBericht(aanvullingGevraagd);
+    const kop = { level: 1, name: 'Wij hebben nog iets van u nodig' } as const;
+    expect(await screen.findByRole('heading', kop)).toBeTruthy();
+    const { aanleiding, stukken, hoe, termijn, gevolg } = aanvullingGevraagd.inhoud;
+    for (const tekst of [aanleiding, ...stukken, hoe, termijn, gevolg]) expect(screen.getByText(tekst)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Bekijk uw melding' })).toBeTruthy();
+  });
+
+  it('opmaak of script in wat er ontbreekt, staat er als gewone tekst', async () => {
+    const stuk = 'Een <b>offerte</b><script>document.title=2</script>';
+    const { container } = openBericht({
+      ...aanvullingGevraagd,
+      inhoud: { ...aanvullingGevraagd.inhoud, stukken: [stuk] },
+    } as never);
+    expect(await screen.findByText(stuk)).toBeTruthy();
+    expect(container.querySelector('b, script')).toBeNull();
+  });
+
+  it('niet behandeld: wat er ontbreekt, de motivering, hoe bezwaar kan, en waar een nieuwe aanvraag begint', async () => {
+    openBericht(nietBehandeld);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Besluit op uw aanvraag' })).toBeTruthy();
+    const { besluit, ontbreekt, motivering, rechtsmiddelen, nieuweAanvraag } = nietBehandeld.inhoud;
+    for (const tekst of [besluit, ...ontbreekt, motivering, rechtsmiddelen, nieuweAanvraag, 'Niet behandeld'])
+      expect(screen.getByText(tekst)).toBeTruthy();
+    expect(screen.getByText(/op 19 november 2026 om uw aanvraag aan te vullen.*26 november 2026/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'een nieuwe melding' }).getAttribute('href')).toBe('/melden');
+    for (const kop of ['Toegekend', 'Afgewezen', 'Omvang', 'Van']) expect(screen.queryByText(kop)).toBeNull();
+  });
+
+  it('Jeugd: in de lijst staat niet over welk kind het gaat; geopend wel (R-094 van jeugd)', async () => {
+    const naam = 'Vraag om uw aanvraag voor jeugdhulp aan te vullen van 23 november 2026';
+    await openLijst(berichtenMetAanvulvraagJeugd, naam, jeugdaanvullingGevraagd.id);
+    expect(document.body.textContent).not.toContain('Kyona');
+    cleanup();
+
+    const vraag = openBericht(jeugdaanvullingGevraagd);
+    expect(await screen.findByText('Synthetisch: het laatste verslag van school')).toBeTruthy();
+    expect(screen.getByText(/voor ambulante jeugdhulp voor Kyona Synthetisch\.$/)).toBeTruthy();
+    vraag.unmount();
+
+    openBericht(jeugdhulpNietBehandeld);
+    expect(await screen.findByText(jeugdhulpNietBehandeld.inhoud.besluit)).toBeTruthy();
+    for (const kop of ['Toegekend', 'Aanbieder']) expect(screen.queryByText(kop)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Jeugdhulp aanvragen' }).getAttribute('href')).toBe('/jeugd/aanvragen');
   });
 });

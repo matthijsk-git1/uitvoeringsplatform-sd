@@ -1,5 +1,6 @@
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import type { ReactNode } from 'react';
 import type { Besluittekst as Tekst } from './bff';
 import { datum } from './opmaak';
 
@@ -13,6 +14,7 @@ export function Besluittekst({
   voorziening,
   jeugdige,
   aanbieder,
+  opnieuw,
 }: {
   besluit: Tekst;
   /** De wet waar de artikelen bij de gronden van een afwijzing in staan. */
@@ -20,6 +22,8 @@ export function Besluittekst({
   voorziening: string;
   jeugdige?: string;
   aanbieder?: string;
+  /** Waar een nieuwe aanvraag in dit domein begint; hoort niet bij de momentopname. */
+  opnieuw: ReactNode;
 }) {
   return (
     <>
@@ -38,6 +42,11 @@ export function Besluittekst({
         {'gronden' in besluit ? (
           <>
             <dt>Afgewezen</dt>
+            <dd>{voorziening}</dd>
+          </>
+        ) : 'ontbreekt' in besluit ? (
+          <>
+            <dt>Niet behandeld</dt>
             <dd>{voorziening}</dd>
           </>
         ) : (
@@ -78,9 +87,28 @@ export function Besluittekst({
             <Paragraph className="uitvoeringsplatform-vrije-tekst">{besluit.gevraagd}</Paragraph>
           </>
         )}
+        {'ontbreekt' in besluit && (
+          <>
+            <Paragraph>
+              Wij vroegen u op {datum(besluit.gevraagdOp)} om uw aanvraag aan te vullen. Dat kon tot en met{' '}
+              {datum(besluit.uiterlijk)}. Dit ontbreekt nog:
+            </Paragraph>
+            <ul>
+              {besluit.ontbreekt.map((stuk) => (
+                <li key={stuk}>{stuk}</li>
+              ))}
+            </ul>
+          </>
+        )}
         <Paragraph className="uitvoeringsplatform-vrije-tekst">{besluit.motivering}</Paragraph>
         <Paragraph>Dit besluit is genomen op grond van: {besluit.wettelijkVoorschrift}.</Paragraph>
       </Kaart>
+      {'ontbreekt' in besluit && (
+        <Kaart titel="Wilt u het opnieuw aanvragen?">
+          <Paragraph>{besluit.nieuweAanvraag}</Paragraph>
+          <Paragraph>{opnieuw}</Paragraph>
+        </Kaart>
+      )}
       <Kaart titel="Bent u het niet eens met dit besluit?">
         <Paragraph>{besluit.rechtsmiddelen}</Paragraph>
         <Paragraph>Bezwaar maken kan tot en met {datum(besluit.bezwaarTot)}.</Paragraph>

@@ -34,7 +34,7 @@ export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
   'besluit opnieuw aanbieden': {
     naam: 'Besluit opnieuw aanbieden',
     uitleg:
-      'De gemeente wijzigde na het aanbieden wie het besluit ondertekent of het artikel uit haar verordening, of de aanbieder of het product stopt vóór de ingangsdatum. Het besluit wacht daardoor niet meer op vaststellen. Controleer het concept en bied het opnieuw aan.',
+      'Na het aanbieden is er iets veranderd, zoals wie het besluit ondertekent, de aanbieder of een aanvulling van de aanvraag. Het besluit wacht daardoor niet meer op vaststellen. Open het besluit om te zien wat, en bied het opnieuw aan.',
   },
   'besluit versturen': {
     naam: 'Besluit versturen',

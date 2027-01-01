@@ -14,11 +14,14 @@ export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
     einddatum: '2027-04-05',
     uitleg:
       'De gemeente beslist uiterlijk op 5 april 2027: acht weken na de aanvraag van 8 februari 2027 (Algemene wet bestuursrecht, art. 4:13).',
+    staatStil: false,
   },
   stand: 'geen concept',
   inrichtingVeranderd: false,
   aanbodVeranderd: false,
   productBeeindigd: false,
+  aanvullingOntvangen: false,
+  nietBehandelenVoorbij: false,
   teruggestuurd: null,
   versie: 0,
   opgeslagenOp: null,
@@ -36,6 +39,7 @@ export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
   ],
   reactieverzoeken: [],
   eerstReageren: null,
+  aanvulling: null,
   uitstel: [],
   aanbieder: null,
   motivering: null,
@@ -268,6 +272,7 @@ export const reactieVanDeOuderVastgelegd: JeugdbesluitVoorbereiden = {
     einddatum: '2027-04-19',
     uitleg:
       'De gemeente beslist uiterlijk op 19 april 2027: acht weken en 14 dagen na de aanvraag van 8 februari 2027. De 14 dagen tellen erbij, omdat er schriftelijk is ingestemd met uitstel (Algemene wet bestuursrecht, art. 4:13 en 4:15).',
+    staatStil: false,
   },
   uitstel: [{ ingestemdOp: '2027-02-17', weg: 'e-mail', eersteDag: '2027-03-01', laatsteDag: '2027-03-14' }],
 };
@@ -311,4 +316,123 @@ export const bekendgemaakteJeugdafwijzing: JeugdbesluitVoorbereiden = {
 export const teVersturenJeugdafwijzing: JeugdbesluitVoorbereiden = {
   ...afwijzendJeugdbesluit,
   stand: 'vastgesteld, nog te versturen',
+};
+
+const gevraagd = { ontvangenOp: null, weg: null };
+const verslag = { stuk: 1, omschrijving: 'Synthetisch: het laatste verslag van school', ...gevraagd };
+const medicijnen = { stuk: 2, omschrijving: 'Synthetisch: welke medicijnen Kai gebruikt', ...gevraagd };
+const wachtend: NonNullable<JeugdbesluitVoorbereiden['aanvulling']> = {
+  stand: 'wacht',
+  stukken: [verslag, medicijnen],
+  gevraagdOp: '2027-02-17',
+  uiterlijk: '2027-02-24',
+  kanaal: 'portaal',
+  verstuurd: true,
+  opnieuw: false,
+  nietBehandelenTotEnMet: null,
+};
+
+/** De gemeente vroeg de ouder om twee dingen en wacht nog (R-094): de beslistermijn staat stil. */
+export const aanvullingVanDeOuderAfwachten: JeugdbesluitVoorbereiden = {
+  ...leegJeugdbesluit,
+  beslissing: {
+    einddatum: null,
+    uitleg:
+      'De gemeente wacht op een aanvulling van de aanvraag. Daarom staat de termijn om te beslissen stil vanaf 18 februari 2027. De dagen waarop de gemeente wacht, komen erbij (Algemene wet bestuursrecht, art. 4:15).',
+    staatStil: true,
+  },
+  aanvulling: wachtend,
+};
+
+/** Per post, en de brief is nog niet geopend: de vraag telt nog niet en de termijn loopt door. */
+export const aanvulbriefNogNietOpDePost: JeugdbesluitVoorbereiden = {
+  ...leegJeugdbesluit,
+  aanvulling: { ...wachtend, kanaal: 'post', verstuurd: false },
+};
+
+/** De brief ging niet op tijd open: de ouder kreeg de vraag niet, en de consulent mag haar opnieuw stellen. */
+export const aanvulbriefNooitGeopend: JeugdbesluitVoorbereiden = {
+  ...leegJeugdbesluit,
+  aanvulling: { ...wachtend, stand: 'termijn verstreken', kanaal: 'post', verstuurd: false, opnieuw: true },
+};
+
+/** De laatste dag is voorbij en er ontbreekt nog iets: besluiten de aanvraag niet te behandelen kan. */
+export const aanvullingVanDeOuderNietOpTijd: JeugdbesluitVoorbereiden = {
+  ...leegJeugdbesluit,
+  beslissing: {
+    einddatum: '2027-04-12',
+    uitleg:
+      'De gemeente beslist uiterlijk op 12 april 2027: acht weken en 7 dagen na de aanvraag van 8 februari 2027. De 7 dagen tellen erbij, omdat de gemeente zo lang op een aanvulling van de aanvraag wachtte (Algemene wet bestuursrecht, art. 4:13 en 4:15).',
+    staatStil: false,
+  },
+  aanvulling: {
+    ...wachtend,
+    stand: 'termijn verstreken',
+    stukken: [{ ...verslag, ontvangenOp: '2027-02-22', weg: 'e-mail' }, medicijnen],
+    nietBehandelenTotEnMet: '2027-03-24',
+  },
+};
+
+/** Een opgeslagen concept om de aanvraag niet te behandelen: de beoordeling en de woonplaats houden het niet tegen. */
+export const jeugdaanvraagNietBehandelen: JeugdbesluitVoorbereiden = {
+  ...aanvullingVanDeOuderNietOpTijd,
+  stand: 'concept',
+  versie: 1,
+  opgeslagenOp: '2027-02-25T10:30:00.000Z',
+  uitkomst: 'niet behandelen',
+  motivering: 'Synthetisch: zonder deze gegevens kunnen wij niet bepalen welke hulp past.',
+  vast: { ...leegJeugdbesluit.vast, wettelijkVoorschrift: 'Algemene wet bestuursrecht, art. 4:5' },
+  ontbreekt: [],
+  beoordelingOntbreekt: [],
+  woonplaatsHoudtTegen: null,
+};
+
+/** Na het aanbieden kwam er nog iets binnen: de consulent biedt het opnieuw aan. */
+export const aanvullingNaHetAanbiedenJeugd: JeugdbesluitVoorbereiden = {
+  ...conceptJeugdbesluit,
+  aanvulling: {
+    ...wachtend,
+    stand: 'compleet',
+    stukken: [
+      { ...verslag, ontvangenOp: '2027-02-22', weg: 'e-mail' },
+      { ...medicijnen, ontvangenOp: '2027-02-23', weg: 'telefoon' },
+    ],
+  },
+  aanvullingOntvangen: true,
+};
+
+/** Het voorstel om niet te behandelen kan niet meer worden vastgesteld: de vier weken zijn voorbij. */
+export const nietBehandelenVoorbijJeugd: JeugdbesluitVoorbereiden = {
+  ...jeugdaanvraagNietBehandelen,
+  aanvulling: jeugdaanvraagNietBehandelen.aanvulling && {
+    ...jeugdaanvraagNietBehandelen.aanvulling,
+    nietBehandelenTotEnMet: null,
+  },
+  nietBehandelenVoorbij: true,
+};
+
+/** Vastgesteld en bekendgemaakt dat de gemeente de aanvraag niet behandelt. */
+export const bekendgemaaktNietBehandelen: JeugdbesluitVoorbereiden = {
+  ...jeugdaanvraagNietBehandelen,
+  stand: 'bekendgemaakt',
+  besluit: {
+    sjabloonversie: 'niet behandelen 2026-12',
+    uitkomst: 'niet behandelen',
+    dagtekening: '2027-02-26',
+    aanvraagdatum: '2027-02-08',
+    voorziening: 'ambulante jeugdhulp',
+    kind: 'Kai Synthetisch',
+    besluit:
+      'Wij behandelen uw aanvraag van 8 februari 2027 om ambulante jeugdhulp voor Kai Synthetisch niet, omdat wij niet alles hebben wat daarvoor nodig is.',
+    ontbreekt: ['Synthetisch: welke medicijnen Kai gebruikt'],
+    gevraagdOp: '2027-02-17',
+    uiterlijk: '2027-02-24',
+    nieuweAanvraag: 'U kunt opnieuw een aanvraag doen. Dan telt de dag van uw nieuwe aanvraag.',
+    motivering: 'Synthetisch: zonder deze gegevens kunnen wij niet bepalen welke hulp past.',
+    wettelijkVoorschrift: 'Algemene wet bestuursrecht, art. 4:5',
+    rechtsmiddelen: leegJeugdbesluit.vast.rechtsmiddelen,
+    bezwaarTot: '2027-04-09',
+    namens: 'namens het college van burgemeester en wethouders van Vlietdorp, teammanager sociaal domein',
+    mandaatbesluit: 'Mandaatbesluit sociaal domein Vlietdorp 2026 (synthetisch)',
+  },
 };

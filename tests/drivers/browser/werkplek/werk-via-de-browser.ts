@@ -3,6 +3,7 @@ import {
   type Beheerweigering,
   type AfgerondeZaak,
   type Afwijzingsconcept,
+  type AanvulvraagVoorDeInwoner,
   type BesluitInDeLijst,
   type BesluitVoorDeToets,
   type Conceptstand,
@@ -484,6 +485,18 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   legUitstelVast(melding: string, eersteDag: string, laatsteDag: string): Promise<string> {
     return besluitscherm.legUitstelVast(this.#ingelogd, melding, eersteDag, laatsteDag);
+  }
+
+  vraagAanvulling(melding: string, vraag: AanvulvraagVoorDeInwoner): Promise<void> {
+    return besluitscherm.vraagAanvulling(this.#ingelogd, melding, vraag);
+  }
+
+  legAanvullingVast(melding: string, dag: string): Promise<void> {
+    return besluitscherm.legAanvullingVast(this.#ingelogd, melding, dag);
+  }
+
+  bereidNietBehandelenVoor(melding: string, motivering: string): Promise<UitkomstBesluit> {
+    return besluitscherm.bereidNietBehandelenVoor(this.#ingelogd, melding, motivering);
   }
 
   biedConceptAan(melding: string): Promise<UitkomstBesluit> {

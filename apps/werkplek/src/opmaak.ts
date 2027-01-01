@@ -34,6 +34,10 @@ export function plusMaanden(eersteDag: string, maanden: number): string {
 export const datumOfOnbekend = (kalenderdatum: string | null): string =>
   kalenderdatum === null ? 'onbekend' : datum(kalenderdatum);
 
+/** Zolang de gemeente op een aanvulling van de aanvraag wacht, is er nog geen uiterste beslisdatum (R-090 van wmo-aanvraag, R-094 van jeugd). */
+export const uitersteBeslisdatum = (termijn: { einddatum: string | null; staatStil: boolean }): string =>
+  termijn.staatStil ? 'nog niet bekend' : datumOfOnbekend(termijn.einddatum);
+
 // Een tijdstip (ISO, met tijdzone) in Nederlandse tijd, met de dag en het uur: "12 november 2026 om 10:15".
 const tijdstipOpmaak = new Intl.DateTimeFormat('nl-NL', {
   dateStyle: 'long',
@@ -67,6 +71,8 @@ export function termijn({
 }: Pick<Werkvoorraadregel, 'termijnstatus' | 'resterendeDagen'>): string {
   // Na de eerste verstrekking loopt de termijn niet meer; de API geeft dan geen resterende dagen (besluit 9).
   if (termijnstatus === 'onderzoek uitgevoerd') return 'onderzoek uitgevoerd';
+  // De gemeente wacht op een aanvulling van de aanvraag (R-090 van wmo-aanvraag, R-094 van jeugd).
+  if (termijnstatus === 'staat stil') return 'staat stil, wacht op stukken';
   if (termijnstatus === null || resterendeDagen === null) return 'onbekend';
   if (termijnstatus === 'vandaag') return 'vandaag';
   if (termijnstatus === 'verstreken')
@@ -94,7 +100,7 @@ export const aanleiding: Record<Exclude<Taak['soort'], 'overdracht'>, string> = 
   'mogelijke dubbele persoon': 'Een persoon zonder BSN bij deze melding lijkt op een persoon die de gemeente al kent.',
   'besluit teruggestuurd': 'Pas het concept aan en bied het opnieuw aan.',
   'besluit opnieuw aanbieden':
-    'De gemeente wijzigde na het aanbieden de toets of wie er ondertekent, of het product stopt vóór de ingangsdatum. Controleer het concept en bied het opnieuw aan.',
+    'Na het aanbieden is er iets veranderd, zoals wie er ondertekent, het product of een aanvulling van de aanvraag. Open het besluit om te zien wat, en bied het opnieuw aan.',
   'besluit versturen':
     'De beschikking is vastgesteld. Druk de brief af, verstuur hem en leg vast wanneer hij op de post ging.',
   correctieverzoek: 'De inwoner vraagt een correctie op het verslag.',

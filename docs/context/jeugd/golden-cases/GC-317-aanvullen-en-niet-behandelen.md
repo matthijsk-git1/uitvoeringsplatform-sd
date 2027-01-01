@@ -1,4 +1,4 @@
-# V-J30: Een verslag van school blijft uit
+# GC-317: Een verslag van school blijft uit
 
 - Regel: R-094; R-038; R-039
 - Bron: B-007 art. 4:5 en 4:15 lid 1 onder a [F]; [P] ADR-0055.
@@ -12,5 +12,5 @@
   3. Verloor Olga het gezag vóór de vraag, dan gaat er geen brief of bericht uit, ontstaat de taak `bevoegdheid veranderd` en staat de termijn
      niet stil.
 - Toelichting:
-  - Concept, opgesteld door Claude Code voor de eigenaar. Alle personen en nummers zijn verzonnen.
-- Opgesteld door / datum: voorstel van Claude Code / 2026-12-31 (nog niet beoordeeld)
+  - Bij 2: eerder of later is het `422`. Bij 3: ook `422`, en er blijft geen vraag staan.
+- Opgesteld door / datum: Claude Code / 2026-12-31

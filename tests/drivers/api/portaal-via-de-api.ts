@@ -14,6 +14,7 @@ import {
   type Reactieantwoorden,
   type ReactieOpHetVerslag,
   type RaadplegingVoorDeInwoner,
+  type AanvulvraagVoorDeInwoner,
   type ReactievraagVoorDeInwoner,
   type UitkomstInzien,
   type UitkomstKennisgeving,
@@ -359,6 +360,13 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     if (bericht === null) return null;
     const { afwijking, uiterlijk } = (JSON.parse(bericht.tekst) as { inhoud: ReactievraagVoorDeInwoner }).inhoud;
     return { afwijking, uiterlijk };
+  }
+
+  async aanvulvraagBij(melding: string): Promise<AanvulvraagVoorDeInwoner | null> {
+    const bericht = await this.#bericht(melding, 'aanvulling gevraagd');
+    if (bericht === null) return null;
+    const { stukken, uiterlijk } = (JSON.parse(bericht.tekst) as { inhoud: AanvulvraagVoorDeInwoner }).inhoud;
+    return { stukken, uiterlijk };
   }
 
   async ingetrokkenVolgensHetBericht(melding: string): Promise<string | null> {

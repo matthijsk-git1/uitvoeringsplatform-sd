@@ -1,5 +1,5 @@
 import { type Beschikkingbrief, beschikkingbriefSchema } from '../bff/besluit';
-import { afwijzing, vastgesteldTeVersturen } from './beschikking';
+import { afwijzing, nietBehandelen, vastgesteldTeVersturen } from './beschikking';
 
 // De brief met een vastgestelde beschikking (`POST /api/meldingen/:id/beschikking/brief`, R-030). Alleen synthetisch. Elke
 // andere export dan `schema` is een voorbeeld.
@@ -57,4 +57,19 @@ export const afwijzingsBrief: Beschikkingbrief = {
     },
   ],
   gevraagd: 'Synthetisch: een gesprek bij u thuis.',
+};
+
+/** De gemeente behandelt de aanvraag niet (R-090): wat er ontbreekt, en dat een nieuwe aanvraag kan. */
+export const nietBehandelenBrief: Beschikkingbrief = {
+  ...gedeeld,
+  sjabloonversie: nietBehandelen.vast.sjabloonversie,
+  uitkomst: 'niet behandelen',
+  besluit:
+    'Wij behandelen uw aanvraag van 17 november 2026 voor hulp bij het huishouden niet, omdat wij niet alles hebben wat daarvoor nodig is.',
+  motivering: 'Synthetisch: zonder toestemming van de verhuurder kunnen wij niet bepalen of een traplift kan.',
+  wettelijkVoorschrift: nietBehandelen.vast.wettelijkVoorschrift,
+  ontbreekt: ['Synthetisch: toestemming van uw verhuurder'],
+  gevraagdOp: '2026-11-19',
+  uiterlijk: '2026-11-26',
+  nieuweAanvraag: 'U kunt opnieuw een aanvraag doen. Dan telt de dag van uw nieuwe aanvraag.',
 };

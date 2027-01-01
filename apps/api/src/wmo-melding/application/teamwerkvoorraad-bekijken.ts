@@ -122,7 +122,7 @@ export class TeamwerkvoorraadBekijken {
           : regelVoor(melding, peildatum, grenzen)),
         team: melding.team,
         toegewezenAan: melding.toegewezenAan,
-        wachtOp: wachtOpBij(melding),
+        wachtOp: wachtOpBij(melding, this.vandaag()),
         waaromBijTeam: melding.waaromBijTeam ?? null,
       })),
     );

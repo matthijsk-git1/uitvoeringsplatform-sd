@@ -61,7 +61,7 @@ export class WerkvoorraadBekijken {
         .filter((melding) => inWerkvoorraad(melding.status))
         .map((melding) => ({
           ...regelVoor(melding, peildatum, grenzen),
-          wachtOp: wachtOpBij(melding),
+          wachtOp: wachtOpBij(melding, this.vandaag()),
           taken: melding.openTaken ?? [],
         })),
     );

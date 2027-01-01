@@ -13,7 +13,7 @@ const ACHT_WEKEN_IN_DAGEN = 56;
 
 export interface TermijnVanAchtWeken {
   readonly datumVanOntvangst: Kalenderdatum;
-  /** Datum van ontvangst + 56 dagen, vóór uitstel en vóór een eventuele verschuiving door de Atw. */
+  /** Datum van ontvangst + 56 dagen, vóór de dagen stilstand en vóór een eventuele verschuiving door de Atw. */
   readonly achtWekenNaOntvangst: Kalenderdatum;
   readonly einddatum: Kalenderdatum;
   /** Waarom het einde verschoof; null als acht weken na ontvangst een werkdag is. */
@@ -24,23 +24,18 @@ export interface TermijnVanAchtWeken {
 
 export function achtWekenNaDeAanvraag(
   datumVanOntvangst: Kalenderdatum,
-  /**
-   * Zoveel dagen stond de termijn stil, omdat de aanvrager schriftelijk instemde met uitstel (B-007, Awb art. 4:15 lid 2 onder a [F]). Ze komen bij de
-   * acht weken, en pas daarna schuift het einde volgens de Atw.
-   */
-  dagenUitstel = 0,
+  /** Zoveel dagen stond de termijn stil (B-007, Awb art. 4:15 [F]). Ze komen bij de acht weken, en pas daarna schuift het einde volgens de Atw. */
+  stilgestaan: { readonly dagen: number; readonly omdat: string } = { dagen: 0, omdat: '' },
 ): TermijnVanAchtWeken {
+  const { dagen, omdat } = stilgestaan;
   const achtWekenNaOntvangst = plusDagen(datumVanOntvangst, ACHT_WEKEN_IN_DAGEN);
-  const einde = plusDagen(achtWekenNaOntvangst, dagenUitstel);
+  const einde = plusDagen(achtWekenNaOntvangst, dagen);
   const reden = geenWerkdagVolgensAtw(einde);
   const einddatum = eersteWerkdagVanaf(einde);
-  const zoveel = dagenUitstel === 1 ? '1 dag' : `${dagenUitstel} dagen`;
-  const duur = dagenUitstel === 0 ? 'acht weken' : `acht weken en ${zoveel}`;
-  const waarom =
-    dagenUitstel === 0
-      ? ''
-      : `. De ${zoveel} ${dagenUitstel === 1 ? 'telt' : 'tellen'} erbij, omdat er schriftelijk is ingestemd met uitstel`;
-  const wet = `Algemene wet bestuursrecht, art. 4:13${dagenUitstel === 0 ? '' : ' en 4:15'}`;
+  const zoveel = dagen === 1 ? '1 dag' : `${dagen} dagen`;
+  const duur = dagen === 0 ? 'acht weken' : `acht weken en ${zoveel}`;
+  const waarom = dagen === 0 ? '' : `. De ${zoveel} ${dagen === 1 ? 'telt' : 'tellen'} erbij, omdat ${omdat}`;
+  const wet = `Algemene wet bestuursrecht, art. 4:13${dagen === 0 ? '' : ' en 4:15'}`;
   const begin =
     `De gemeente beslist uiterlijk op ${formatteerLang(einddatum)}: ${duur} na de aanvraag van ` +
     formatteerLang(datumVanOntvangst);

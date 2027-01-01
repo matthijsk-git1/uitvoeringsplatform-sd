@@ -4,7 +4,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
 import { type EigenJeugdaanvraag, haalEigenJeugdaanvragen } from './bff';
-import { datum, datumOfOnbekend } from './opmaak';
+import { beslissingUiterlijk, datum } from './opmaak';
 
 // Het deel "Jeugdhulp voor uw kind" op Mijn zaken (R-039): de aanvragen die deze ouder deed, voor kinderen voor wie
 // hij nu mag handelen. Een eigen verzoek naast de Wmo-meldingen: valt het ene domein uit, dan blijft het andere staan.
@@ -69,7 +69,7 @@ function Uitkomst({ intrekking, besluit, beslissing }: EigenJeugdaanvraag) {
       ? ['Ingetrokken op', datum(intrekking.ingetrokkenOp)]
       : besluit !== null
         ? ['Besluit van', datum(besluit.dagtekening)]
-        : ['Beslissing uiterlijk op', datumOfOnbekend(beslissing.einddatum)];
+        : ['Beslissing uiterlijk op', beslissingUiterlijk(beslissing, 'iets van u')];
   return (
     <>
       <dt>{wat}</dt>

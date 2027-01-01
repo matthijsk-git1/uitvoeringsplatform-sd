@@ -18,7 +18,14 @@ import { haal } from '../sessie';
 // De stand en de beslisdatum komen uit de API; de werkplek rekent niets uit.
 
 /** De uiterste beslisdatum met uitleg (R-038 van jeugd); null als ze niet te berekenen is (ADR-0015). */
-export const beslissingSchema = z.object({ einddatum: z.string().nullable(), uitleg: z.string() }).strict();
+export const beslissingSchema = z
+  .object({
+    einddatum: z.string().nullable(),
+    uitleg: z.string(),
+    /** De gemeente wacht op een aanvulling (R-094 van jeugd): er is dan nog geen einddatum. */
+    staatStil: z.boolean(),
+  })
+  .strict();
 // De vaste waarden hieronder zijn die van de API; `jeugdeisen.test.ts` legt ze ernaast (ADR-0028).
 export const JEUGDSTANDEN = ['nog niet toegewezen', 'toegewezen', 'in behandeling', 'gesloten'] as const;
 const standSchema = z.enum(JEUGDSTANDEN);
@@ -81,12 +88,16 @@ export const WOONPLAATS_GRONDEN = [
 
 /** Hoe de beslistermijn ervoor staat (R-038 van jeugd); null als er geen loopt of de einddatum niet te berekenen is. */
 const lopendeTermijnSchema = z
-  .object({ status: z.enum(['ruim', 'let op', 'vandaag', 'verstreken']), resterendeDagen: z.number().int() })
+  .object({
+    status: z.enum(['ruim', 'let op', 'vandaag', 'verstreken', 'staat stil']),
+    /** Null zolang de termijn stilstaat (R-094 van jeugd). */
+    resterendeDagen: z.number().int().nullable(),
+  })
   .strict()
   .nullable();
 
 /** Op wie een aanvraag wacht (R-041 van jeugd, AUD-065); de API leidt het af. */
-export const JEUGD_WACHT_OP = ['consulent', 'besluitvormer', 'aanbieder', 'teamleider'] as const;
+export const JEUGD_WACHT_OP = ['consulent', 'besluitvormer', 'aanbieder', 'inwoner', 'teamleider'] as const;
 const wachtOpSchema = z.enum(JEUGD_WACHT_OP);
 
 const jeugdwerkregelSchema = z

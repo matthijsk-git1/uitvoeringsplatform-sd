@@ -3,7 +3,15 @@ import { perSleutel } from '../../../database/per-sleutel.js';
 import type { Schema } from '../../../database/schema.js';
 import { dagInNederland } from '../../../kalender/domain/dag-in-nederland.js';
 import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { type Aanvulling, wachtOpStukken } from '../../../afwijzen/domain/aanvulling.js';
+import { aanvullingBij } from '../../../wmo-aanvraag/adapters/database/aanvulling-lezen.js';
 import type { AfgerondeZaken } from '../../application/stappen-bekijken.js';
+
+/** Wachtte de gemeente bij het vaststellen nog, dan hield het toen op. */
+function stukkenVan(aanvulling: Aanvulling | undefined, vastgesteldOp: Kalenderdatum) {
+  const wacht = wachtOpStukken(aanvulling, vastgesteldOp);
+  return wacht && { gevraagdOp: wacht.gevraagdOp, einde: wacht.einde ?? vastgesteldOp };
+}
 
 const dag = (tijdstip: Date) => dagInNederland(tijdstip.toISOString());
 
@@ -59,6 +67,7 @@ export async function leesAfgerondeZaken(
       .orderBy('ab.volgnummer')
       .execute(),
   );
+  const aanvullingen = await aanvullingBij(db, meldingen);
   const antwoorden = await db
     .selectFrom('retourbericht as r')
     .innerJoin('uitgaand_bericht as u', 'u.id', 'r.bericht')
@@ -84,6 +93,7 @@ export async function leesAfgerondeZaken(
               wissels: wissels(b.melding).map((w) => ({ op: dag(w.tijdstip), metConsulent: w.consulent !== null })),
               verslagen: verslagen(b.melding).map((v) => dag(v.verstrekt_op)),
               aanvraagOp: kalenderdatum(b.aanvraagdatum),
+              stukken: stukkenVan(aanvullingen.get(b.melding), kalenderdatum(b.dagtekening)),
               aanbiedingen: aanbiedingen(b.aanvraag).map((ab) => ({
                 op: dag(ab.aangeboden_op),
                 toetsen: ab.toets === 'altijd' || ab.getoetst_op !== null,

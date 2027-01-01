@@ -385,6 +385,7 @@ describe('wat klaar is, voor de terugblik (R-086)', () => {
         ],
         verslagen: ['2027-03-01'],
         aanvraagOp: '2027-03-10',
+        stukken: null,
         aanbiedingen: [
           { op: '2027-03-15', toetsen: true, toets: { op: '2027-03-17', goedgekeurd: false } },
           { op: '2027-03-18', toetsen: true, toets: { op: '2027-03-20', goedgekeurd: true } },

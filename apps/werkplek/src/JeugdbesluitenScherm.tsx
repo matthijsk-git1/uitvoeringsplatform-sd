@@ -6,7 +6,7 @@ import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { useEffect, useState } from 'react';
 import { Schermkop } from './Schermkop';
 import { haalJeugdbesluiten, type Jeugdbesluiten } from './bff/jeugdbesluit';
-import { datum, datumOfOnbekend } from './opmaak';
+import { datum, uitersteBeslisdatum } from './opmaak';
 import './werkvoorraad.css';
 
 // De besluiten van Jeugd die op vaststellen wachten (R-043 van jeugd), voor de jeugdbesluitvormer. Vaste velden zonder naam van
@@ -66,7 +66,7 @@ export function JeugdbesluitenScherm() {
                     <time key="ontvangen" dateTime={b.datumVanOntvangst}>
                       {datum(b.datumVanOntvangst)}
                     </time>,
-                    datumOfOnbekend(b.beslissing.einddatum),
+                    uitersteBeslisdatum(b.beslissing),
                   ],
                 }))}
               />

@@ -23,6 +23,7 @@ import * as m0073 from './migraties/0073-jeugdbesluit-terugsturen.js';
 import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import * as m0119 from './migraties/0119-aanbod-met-ingangsdag.js';
 import * as m0132 from './migraties/0132-jeugd-reactie-en-uitstel.js';
+import * as m0134 from './migraties/0134-jeugd-aanvulling-en-niet-behandelen.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0045 (R-037 en R-039 in docs/context/jeugd/regels.md; ADR-0042, ADR-0043): de rechten per rol, de grenzen van de
@@ -214,6 +215,7 @@ describe('migratie 0045: de tabellen van Jeugd', () => {
       // De tabellen van 0046 tot en met 0052 verwijzen naar die van 0045: die migraties gaan eerst terug.
       await maakJeugdLeeg(trx);
       await geefPogingenEenUitkomst(trx);
+      await m0134.down(trx);
       await m0132.down(trx);
       await m0119.down(trx);
       await m0117.down(trx);

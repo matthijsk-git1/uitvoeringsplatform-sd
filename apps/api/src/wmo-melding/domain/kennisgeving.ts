@@ -8,7 +8,7 @@ import type { Berichtsoort } from './bericht.js';
 /**
  * Wat de kennisgever van een bericht weet: de soort en, bij een ontvangstbevestiging, de twee datums uit de
  * momentopname, bij een verslag het versienummer, bij de ontvangstbevestiging van een aanvraag het einde van de
- * beslistermijn, en bij een vraag om een reactie de laatste dag. Niet de rest van de inhoud (dreigingsmodel KG2).
+ * beslistermijn, en bij een vraag om een reactie of een aanvulling de laatste dag. Niet de rest van de inhoud (dreigingsmodel KG2).
  */
 export type BerichtVoorDeMail =
   | {
@@ -21,7 +21,8 @@ export type BerichtVoorDeMail =
   | { readonly soort: 'ontvangstbevestiging aanvraag'; readonly beslissingTot: Kalenderdatum }
   | { readonly soort: 'beschikking'; readonly bezwaarTot: Kalenderdatum }
   | { readonly soort: 'aanvraag ingetrokken' }
-  | { readonly soort: 'reactie gevraagd'; readonly reactieTot: Kalenderdatum };
+  | { readonly soort: 'reactie gevraagd'; readonly reactieTot: Kalenderdatum }
+  | { readonly soort: 'aanvulling gevraagd'; readonly aanvullenTot: Kalenderdatum };
 
 type TekstPerSoort = {
   readonly [S in Berichtsoort]: (bericht: Extract<BerichtVoorDeMail, { soort: S }>) => Kennisgevingstekst;
@@ -104,6 +105,14 @@ export const KENNISGEVINGSTEKST: TekstPerSoort = {
       'De gemeente wil graag uw reactie voordat zij beslist. In het bericht leest u waarover, en hoe u kunt reageren.',
     termijn: `Reageren kan tot en met ${formatteerLang(reactieTot)} (Awb, art. 4:7).`,
   }),
+  // R-090 [P]: de mail zegt niet wat er ontbreekt; dat leest de cliënt na het inloggen (ADR-0055).
+  'aanvulling gevraagd': ({ aanvullenTot }) => ({
+    watHetIs: 'Een vraag van de gemeente bij uw aanvraag voor ondersteuning.',
+    watHetBetekent:
+      'De gemeente heeft nog iets van u nodig voordat zij kan beslissen. In het bericht leest u wat, hoe u het kunt geven, en wat er kan ' +
+      'gebeuren als het niet komt.',
+    termijn: `U kunt het geven tot en met ${formatteerLang(aanvullenTot)} (Awb, art. 4:5).`,
+  }),
 };
 
 export function tekstVoor(bericht: BerichtVoorDeMail): Kennisgevingstekst {
@@ -122,5 +131,7 @@ export function tekstVoor(bericht: BerichtVoorDeMail): Kennisgevingstekst {
       return KENNISGEVINGSTEKST['aanvraag ingetrokken'](bericht);
     case 'reactie gevraagd':
       return KENNISGEVINGSTEKST['reactie gevraagd'](bericht);
+    case 'aanvulling gevraagd':
+      return KENNISGEVINGSTEKST['aanvulling gevraagd'](bericht);
   }
 }

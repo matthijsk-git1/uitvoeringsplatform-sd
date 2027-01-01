@@ -33,6 +33,7 @@ export const aanvraagGedaan: EigenAanvraag = {
       einddatum: '2026-12-01',
       uitleg:
         'De gemeente beslist uiterlijk op 1 december 2026: twee weken na de aanvraag van 17 november 2026 (Wmo 2015, art. 2.3.5 lid 2).',
+      staatStil: false,
     },
     besluit: null,
     intrekking: null,
@@ -97,6 +98,21 @@ export const oudeAanvraag: EigenAanvraag = {
     beslistermijn: {
       einddatum: null,
       uitleg: 'De uiterste datum voor het besluit is voor deze aanvraag niet te berekenen.',
+      staatStil: false,
+    },
+  },
+};
+
+/** De gemeente vroeg om een aanvulling en wacht (R-090): er is nog geen uiterste beslisdatum. */
+export const aanvraagWachtOpAanvulling: EigenAanvraag = {
+  ...aanvraagGedaan,
+  aanvraag: aanvraagGedaan.aanvraag && {
+    ...aanvraagGedaan.aanvraag,
+    beslistermijn: {
+      einddatum: null,
+      uitleg:
+        'De gemeente wacht op een aanvulling van de aanvraag. Daarom staat de termijn om te beslissen stil vanaf 20 november 2026. De dagen waarop de gemeente wacht, komen erbij (Algemene wet bestuursrecht, art. 4:15).',
+      staatStil: true,
     },
   },
 };

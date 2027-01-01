@@ -17,6 +17,7 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
       einddatum: '2027-03-30',
       uitleg:
         'De gemeente beslist uiterlijk op 30 maart 2027: acht weken na de aanvraag van 2 februari 2027 (Algemene wet bestuursrecht, art. 4:13).',
+      staatStil: false,
     },
     termijn: { status: 'let op', resterendeDagen: 14 },
     stand: 'in behandeling',
@@ -33,6 +34,7 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
       einddatum: '2027-04-05',
       uitleg:
         'De gemeente beslist uiterlijk op 5 april 2027: acht weken na de aanvraag van 8 februari 2027 (Algemene wet bestuursrecht, art. 4:13).',
+      staatStil: false,
     },
     termijn: { status: 'ruim', resterendeDagen: 20 },
     stand: 'toegewezen',
@@ -48,6 +50,7 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
     beslissing: {
       einddatum: null,
       uitleg: 'De uiterste datum van het besluit is voor deze aanvraag niet te berekenen.',
+      staatStil: false,
     },
     termijn: null,
     stand: 'toegewezen',
@@ -56,6 +59,20 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
     wachtOp: 'consulent',
   },
 ];
+
+/** De gemeente vroeg de ouder om een aanvulling (R-094): de termijn staat stil en de ouder is aan zet. */
+export const jeugdwerkvoorraadStaatStil: Jeugdwerkvoorraad = jeugdwerkvoorraad.slice(1, 2).map((a) => ({
+  ...a,
+  beslissing: {
+    einddatum: null,
+    uitleg:
+      'De gemeente wacht op een aanvulling van de aanvraag. Daarom staat de termijn om te beslissen stil vanaf 18 februari 2027. De dagen waarop de gemeente wacht, komen erbij (Algemene wet bestuursrecht, art. 4:15).',
+    staatStil: true,
+  },
+  termijn: { status: 'staat stil', resterendeDagen: null },
+  stand: 'in behandeling',
+  wachtOp: 'inwoner',
+}));
 
 /** Eén aanvraag waarover al is besloten, met de twee taken die de consulent zelf afsluit. */
 export const jeugdwerkvoorraadMetBesluit: Jeugdwerkvoorraad = jeugdwerkvoorraad.slice(0, 1).map((a) => ({
@@ -75,6 +92,7 @@ const regelVoorDag = (nummer: number, uiterlijk: string, ontvangen: string) => (
   beslissing: {
     einddatum: uiterlijk,
     uitleg: 'De gemeente beslist uiterlijk acht weken na de aanvraag. (synthetisch)',
+    staatStil: false,
   },
 });
 

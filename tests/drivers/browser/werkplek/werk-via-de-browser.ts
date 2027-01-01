@@ -4,6 +4,8 @@ import {
   type AfgerondeZaak,
   type Afwijzingsconcept,
   type AanvulvraagVoorDeInwoner,
+  type Doorsturing,
+  type Sluitwijze,
   type BesluitInDeLijst,
   type BesluitVoorDeToets,
   type Conceptstand,
@@ -68,6 +70,7 @@ import * as beheerscherm from './beheer.ts';
 import * as aanbodscherm from './aanbod.ts';
 import * as inrichtingscherm from './inrichting.ts';
 import * as besluitscherm from './besluit.ts';
+import * as zaakeinde from './zaakeinde.ts';
 import { logIn, nieuweContext } from './browser.ts';
 import * as contactmomentscherm from './contactmoment.ts';
 import * as documentenscherm from './documenten.ts';
@@ -533,6 +536,18 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   trekAanvraagIn(melding: string, dag: string): Promise<void> {
     return besluitscherm.trekAanvraagIn(this.#ingelogd, melding, dag);
+  }
+
+  stuurDoor(melding: string, doorsturing: Doorsturing): Promise<UitkomstBesluit> {
+    return zaakeinde.stuurDoor(this.#ingelogd, melding, doorsturing);
+  }
+
+  sluitZaak(melding: string, waarom: Sluitwijze): Promise<void> {
+    return zaakeinde.sluitZaak(this.#ingelogd, melding, waarom);
+  }
+
+  heropenZaak(melding: string): Promise<void> {
+    return zaakeinde.heropenZaak(this.#ingelogd, melding);
   }
 
   openOmVastTeStellen(aanvraag: string): Promise<void> {

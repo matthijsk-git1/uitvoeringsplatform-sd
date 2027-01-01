@@ -110,9 +110,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ### Werkvoorraad, afgerond
 
-#### Eén melding met een bekendgemaakt besluit en één met een ingetrokken aanvraag
+#### De vier manieren waarop een zaak klaar is: besluit, ingetrokken, doorgestuurd en gesloten
 
-![Werkvoorraad, afgerond, Eén melding met een bekendgemaakt besluit en één met een ingetrokken aanvraag](werkplek/afgerond--vol.png)
+![Werkvoorraad, afgerond, De vier manieren waarop een zaak klaar is: besluit, ingetrokken, doorgestuurd en gesloten](werkplek/afgerond--vol.png)
 
 #### Achttien afgeronde meldingen, vijftien per pagina
 
@@ -185,6 +185,18 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### In behandeling met documentmomenten, reacties op het verslag en een afgehandeld en een open correctieverzoek
 
 ![Zaak, In behandeling met documentmomenten, reacties op het verslag en een afgehandeld en een open correctieverzoek](werkplek/zaak--hulpvraag-taken-onderzoek-uitgevoerd.png)
+
+#### De zaak is gesloten zonder besluit: dat staat bovenaan, en er loopt geen termijn (R-092 van wmo-aanvraag)
+
+![Zaak, De zaak is gesloten zonder besluit: dat staat bovenaan, en er loopt geen termijn (R-092 van wmo-aanvraag)](werkplek/zaak--gesloten.png)
+
+#### De zaak is doorgestuurd naar wie erover gaat (R-091 van wmo-aanvraag)
+
+![Zaak, De zaak is doorgestuurd naar wie erover gaat (R-091 van wmo-aanvraag)](werkplek/zaak--doorgestuurd.png)
+
+#### De aanvraag kwam meer dan een half jaar na het verslag: ga na of het nog klopt (R-092 van wmo-aanvraag)
+
+![Zaak, De aanvraag kwam meer dan een half jaar na het verslag: ga na of het nog klopt (R-092 van wmo-aanvraag)](werkplek/zaak--oud-verslag.png)
 
 #### Ook het eerdere correctieverzoek blijft te openen bij de afgehandelde taken
 
@@ -584,6 +596,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, De brief met een afwijzing om af te drukken (R-088)](werkplek/besluit-voorbereiden--afwijzing-brief.png)
 
+#### De zaak is gesloten: er komt geen besluit, tenzij ze weer opengaat (R-092)
+
+![Besluit voorbereiden, De zaak is gesloten: er komt geen besluit, tenzij ze weer opengaat (R-092)](werkplek/besluit-voorbereiden--zaak-gesloten.png)
+
 #### Er ontbreekt iets bij de aanvraag: wat, tot wanneer, en de vraag met het gevolg (R-090)
 
 ![Besluit voorbereiden, Er ontbreekt iets bij de aanvraag: wat, tot wanneer, en de vraag met het gevolg (R-090)](werkplek/besluit-voorbereiden--aanvulling-vragen.png)
@@ -627,6 +643,56 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De aanvraag en het besluit konden niet worden opgehaald
 
 ![Besluit voorbereiden, De aanvraag en het besluit konden niet worden opgehaald](werkplek/besluit-voorbereiden--fout.png)
+
+### Doorsturen of sluiten
+
+#### Nog geen aanvraag: de melding doorsturen, of de zaak sluiten om een van vier redenen
+
+![Doorsturen of sluiten, Nog geen aanvraag: de melding doorsturen, of de zaak sluiten om een van vier redenen](werkplek/doorsturen-sluiten--zonder-aanvraag.png)
+
+#### Naar wie, wanneer en waarom, met de vraag en het gevolg (R-091)
+
+![Doorsturen of sluiten, Naar wie, wanneer en waarom, met de vraag en het gevolg (R-091)](werkplek/doorsturen-sluiten--doorsturen-bevestigen.png)
+
+#### Het besluit ligt bij de toetser: doorsturen kan dan niet, sluiten wel
+
+![Doorsturen of sluiten, Het besluit ligt bij de toetser: doorsturen kan dan niet, sluiten wel](werkplek/doorsturen-sluiten--besluit-bij-een-ander.png)
+
+#### Dubbel, zonder het nummer van de andere zaak: een fout bij het veld
+
+![Doorsturen of sluiten, Dubbel, zonder het nummer van de andere zaak: een fout bij het veld](werkplek/doorsturen-sluiten--sluiten-zonder-invoer.png)
+
+#### Het nummer klopt niet (422): wat er mis is bij het veld
+
+![Doorsturen of sluiten, Het nummer klopt niet (422): wat er mis is bij het veld](werkplek/doorsturen-sluiten--andere-zaak-niet-gevonden.png)
+
+#### De inwoner is overleden: er gaat niets meer uit, en dat staat bij de vraag (R-092)
+
+![Doorsturen of sluiten, De inwoner is overleden: er gaat niets meer uit, en dat staat bij de vraag (R-092)](werkplek/doorsturen-sluiten--sluiten-bevestigen.png)
+
+#### Gesloten, met waarom, wat er eerder gebeurde en de weg om de zaak weer te openen
+
+![Doorsturen of sluiten, Gesloten, met waarom, wat er eerder gebeurde en de weg om de zaak weer te openen](werkplek/doorsturen-sluiten--gesloten.png)
+
+#### Zonder instemming met het portaal: de bevestiging van het sluiten om af te drukken
+
+![Doorsturen of sluiten, Zonder instemming met het portaal: de bevestiging van het sluiten om af te drukken](werkplek/doorsturen-sluiten--gesloten-brief.png)
+
+#### Doorgestuurd: naar wie, wanneer en waarom; er kan niets meer
+
+![Doorsturen of sluiten, Doorgestuurd: naar wie, wanneer en waarom; er kan niets meer](werkplek/doorsturen-sluiten--doorgestuurd.png)
+
+#### Zonder instemming met het portaal: de bevestiging van het doorsturen om af te drukken
+
+![Doorsturen of sluiten, Zonder instemming met het portaal: de bevestiging van het doorsturen om af te drukken](werkplek/doorsturen-sluiten--doorgestuurd-brief.png)
+
+#### Het besluit is al vastgesteld: doorsturen of sluiten kan niet
+
+![Doorsturen of sluiten, Het besluit is al vastgesteld: doorsturen of sluiten kan niet](werkplek/doorsturen-sluiten--al-vastgesteld.png)
+
+#### De melding is er niet, of is van een ander (404)
+
+![Doorsturen of sluiten, De melding is er niet, of is van een ander (404)](werkplek/doorsturen-sluiten--niet-gevonden.png)
 
 ### Teamleider en zonder rol
 
@@ -2830,6 +2896,26 @@ Laptop:
 
 ![Eén eigen melding, Het plan kon niet worden verstuurd (laptop)](portaal/zaak--plan-fout--laptop.png)
 
+#### De gemeente sloot de zaak; een aanvraag kan nog, en dan gaat ze weer open (R-092 van wmo-aanvraag)
+
+Telefoon:
+
+![Eén eigen melding, De gemeente sloot de zaak; een aanvraag kan nog, en dan gaat ze weer open (R-092 van wmo-aanvraag) (telefoon)](portaal/zaak--gesloten--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, De gemeente sloot de zaak; een aanvraag kan nog, en dan gaat ze weer open (R-092 van wmo-aanvraag) (laptop)](portaal/zaak--gesloten--laptop.png)
+
+#### De gemeente stuurde de aanvraag door: geen beslisdatum meer (R-091 van wmo-aanvraag)
+
+Telefoon:
+
+![Eén eigen melding, De gemeente stuurde de aanvraag door: geen beslisdatum meer (R-091 van wmo-aanvraag) (telefoon)](portaal/zaak--doorgestuurd--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, De gemeente stuurde de aanvraag door: geen beslisdatum meer (R-091 van wmo-aanvraag) (laptop)](portaal/zaak--doorgestuurd--laptop.png)
+
 #### De melding wel, de documenten niet opgehaald
 
 Telefoon:
@@ -2961,6 +3047,16 @@ Telefoon:
 Laptop:
 
 ![Aanvraag doen, Er is al een aanvraag bij deze melding: geen formulier (laptop)](portaal/aanvragen--al-aangevraagd--laptop.png)
+
+#### De gemeente stuurde de melding door: hier kan geen aanvraag meer (R-091)
+
+Telefoon:
+
+![Aanvraag doen, De gemeente stuurde de melding door: hier kan geen aanvraag meer (R-091) (telefoon)](portaal/aanvragen--doorgestuurd--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De gemeente stuurde de melding door: hier kan geen aanvraag meer (R-091) (laptop)](portaal/aanvragen--doorgestuurd--laptop.png)
 
 #### Niet gevonden, of niet van u (404)
 
@@ -3198,6 +3294,16 @@ Laptop:
 
 ![Berichten, Met een bericht bij elke verstrekte versie van het verslag (R-014) (laptop)](portaal/berichten--met-verslag--laptop.png)
 
+#### De gemeente stuurde een melding door en sloot een zaak: van beide een bericht (R-091 en R-092 van wmo-aanvraag)
+
+Telefoon:
+
+![Berichten, De gemeente stuurde een melding door en sloot een zaak: van beide een bericht (R-091 en R-092 van wmo-aanvraag) (telefoon)](portaal/berichten--met-einde--telefoon.png)
+
+Laptop:
+
+![Berichten, De gemeente stuurde een melding door en sloot een zaak: van beide een bericht (R-091 en R-092 van wmo-aanvraag) (laptop)](portaal/berichten--met-einde--laptop.png)
+
 #### Berichten van de Wmo en van Jeugd in één lijst, zonder naam van het kind
 
 Telefoon:
@@ -3399,6 +3505,26 @@ Telefoon:
 Laptop:
 
 ![Bericht, De gemeente behandelt de aanvraag niet: wat er ontbreekt, en waar een nieuwe begint (R-090) (laptop)](portaal/bericht--niet-behandeld--laptop.png)
+
+#### De gemeente stuurde de melding door: naar wie en waarom (R-091)
+
+Telefoon:
+
+![Bericht, De gemeente stuurde de melding door: naar wie en waarom (R-091) (telefoon)](portaal/bericht--doorgestuurd--telefoon.png)
+
+Laptop:
+
+![Bericht, De gemeente stuurde de melding door: naar wie en waarom (R-091) (laptop)](portaal/bericht--doorgestuurd--laptop.png)
+
+#### De gemeente sloot de zaak zonder besluit: waarom, en wat er nog kan (R-092)
+
+Telefoon:
+
+![Bericht, De gemeente sloot de zaak zonder besluit: waarom, en wat er nog kan (R-092) (telefoon)](portaal/bericht--zaak-gesloten--telefoon.png)
+
+Laptop:
+
+![Bericht, De gemeente sloot de zaak zonder besluit: waarom, en wat er nog kan (R-092) (laptop)](portaal/bericht--zaak-gesloten--laptop.png)
 
 #### De bevestiging dat de aanvraag is ingetrokken (R-048)
 

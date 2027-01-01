@@ -14,6 +14,7 @@ import {
   conceptOnvolledig,
   conceptVolledig,
   eerstLatenReageren,
+  geslotenAanvraag,
   ingetrokken,
   ingetrokkenPerPost,
   nietBehandelen,
@@ -448,6 +449,13 @@ export const scherm: Scherm = {
       },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }).click(),
       klaar: (pagina) => pagina.getByRole('article', { name: 'Besluit op uw aanvraag' }),
+    },
+    {
+      naam: 'zaak-gesloten',
+      beschrijving: 'De zaak is gesloten: er komt geen besluit, tenzij ze weer opengaat (R-092)',
+      adres,
+      bff: { [BESCHIKKING]: ok(beschikkingMetKop(geslotenAanvraag)) },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Bekijk waarom, of open de zaak weer' }),
     },
     {
       naam: 'aanvulling-vragen',

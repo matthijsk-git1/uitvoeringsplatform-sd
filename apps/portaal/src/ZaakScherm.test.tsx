@@ -34,6 +34,7 @@ describe('mijn zaken (P3)', () => {
         aanvragenMogelijk: { mogelijk: false, reden: null },
         persoonlijkPlan: { totEnMet: '2026-10-27', ontvangen: [] },
         bewaartermijn: null,
+        einde: null,
       },
     });
     render(<App />);
@@ -61,6 +62,7 @@ describe('mijn zaken (P3)', () => {
         aanvragenMogelijk: { mogelijk: false, reden: null },
         persoonlijkPlan: { totEnMet: '2026-10-27', ontvangen: [] },
         bewaartermijn: null,
+        einde: null,
       },
     });
     bff.routes['GET /api/portaal/meldingen/M-1/documenten'] = () => ({ status: 200, lichaam: documenten });
@@ -86,6 +88,7 @@ describe('mijn zaken (P3)', () => {
         aanvragenMogelijk: { mogelijk: false, reden: null },
         persoonlijkPlan: { totEnMet: '2026-11-27', ontvangen: [] },
         bewaartermijn: null,
+        einde: null,
       },
     });
     bff.routes['POST /api/portaal/meldingen/M-1/persoonlijk-plan'] = () => ({
@@ -130,6 +133,7 @@ describe('mijn zaken (P3)', () => {
         aanvragenMogelijk: { mogelijk: false, reden: null },
         persoonlijkPlan: { totEnMet: '2026-11-27', ontvangen: [] },
         bewaartermijn: null,
+        einde: null,
       },
     });
     bff.routes['POST /api/portaal/meldingen/M-1/persoonlijk-plan'] = () => ({ status: 422 });
@@ -160,6 +164,7 @@ describe('mijn zaken (P3)', () => {
         aanvragenMogelijk: { mogelijk: false, reden: null },
         persoonlijkPlan: { totEnMet: '2026-10-27', ontvangen: [] },
         bewaartermijn: null,
+        einde: null,
       },
     });
     bff.routes['GET /api/portaal/meldingen/M-1/documenten'] = () => ({ status: 200, lichaam: [] });
@@ -183,6 +188,7 @@ describe('mijn zaken (P3)', () => {
         aanvragenMogelijk: { mogelijk: true, reden: 'onderzoek uitgevoerd' },
         persoonlijkPlan: { totEnMet: '2026-10-27', ontvangen: [] },
         bewaartermijn: null,
+        einde: null,
       },
     });
     render(<App />);
@@ -228,6 +234,7 @@ describe('even bezet (503)', () => {
         aanvragenMogelijk: { mogelijk: false, reden: null },
         persoonlijkPlan: { totEnMet: '2026-11-27', ontvangen: [] },
         bewaartermijn: null,
+        einde: null,
       },
     });
     bff.routes['GET /api/portaal/meldingen/M-1/documenten'] = () => ({ status: 200, lichaam: [] });

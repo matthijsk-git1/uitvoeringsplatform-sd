@@ -63,6 +63,8 @@ const GEBRUIKT_BESTANDEN: Readonly<Record<Module, readonly string[]>> = {
     // De taak `retourbericht`, voor de verzender: die draait met een eigen databaserol en kan de poort niet gebruiken.
     'adapters/database/retourtaak-opslag.js',
     'adapters/database/verslagversies-lezen.js',
+    // Of een zaak gesloten is (R-092), voor de lijst Besluiten.
+    'adapters/database/zaakeinde.js',
     'adapters/http/werkvoorraad.controller.js',
   ],
 };

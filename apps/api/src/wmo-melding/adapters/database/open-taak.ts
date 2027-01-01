@@ -1,6 +1,7 @@
 import { type ExpressionBuilder, sql } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
 import { TAAKSOORTEN } from '../../domain/taak.js';
+import { nietStilgelegd } from './zaakeinde.js';
 
 /**
  * Is een nieuwere overdracht niet in de plaats van deze taak gekomen (R-010, AUD-067; ADR-0029, aanvulling 2026-12-25)? Dezelfde volgorde als
@@ -21,7 +22,7 @@ export const nietVervallen = (eb: ExpressionBuilder<Schema, 'taak'>) =>
     ),
   ]);
 
-/** Heeft de melding een open taak? Die telt ook bij een afgeronde melding (ADR-0038, optie 6A). */
+/** Heeft de melding een open taak? Die telt ook bij een afgeronde melding (ADR-0038, optie 6A), en bij een gesloten zaak als ze na het sluiten ontstond. */
 export const heeftOpenTaak = (eb: ExpressionBuilder<Schema, 'melding'>) =>
   eb.exists(
     eb
@@ -31,5 +32,6 @@ export const heeftOpenTaak = (eb: ExpressionBuilder<Schema, 'melding'>) =>
       .whereRef('taak.melding', '=', 'melding.id')
       .where('taakafhandeling.taak', 'is', null)
       .where('taak.soort', 'in', TAAKSOORTEN)
-      .where(nietVervallen),
+      .where(nietVervallen)
+      .where(nietStilgelegd),
   );

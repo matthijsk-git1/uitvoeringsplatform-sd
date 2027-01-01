@@ -1,6 +1,7 @@
 import { actorVanInwoner } from '../../personen/application/actor-van-inwoner.js';
 import type { PortaalLezer } from '../../wmo-melding/application/eigen-zaak-inzien.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';
+import { EINDE_VELDEN, type EindeZonderBesluit } from '../../wmo-melding/application/poorten.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { stilstandVan } from '../../afwijzen/domain/aanvulling.js';
@@ -51,17 +52,20 @@ export interface EigenAanvraag {
   readonly voorzieningen: readonly Voorziening[];
   /** Stemde de cliënt in met berichten via het portaal (B-007 art. 2:8)? */
   readonly instemmingPortaal: boolean;
-  /** Kan de cliënt na het aanvragen nog alsnog instemmen? Tot het besluit is vastgesteld of de aanvraag is ingetrokken (R-025). */
+  /** Kan de cliënt na het aanvragen nog alsnog instemmen? Tot het besluit is vastgesteld of de zaak zonder besluit eindigde (R-025). */
   readonly kanNogInstemmen: boolean;
+  /** De zaak is doorgestuurd (R-091) of gesloten (R-092): dan loopt de beslistermijn niet. Anders null. */
+  readonly einde: EindeZonderBesluit | null;
 }
 
 /** Vaste velden, ook genest; een test bewaakt dat er niets bij komt (zoals ADR-0024 P6). */
 export const EIGEN_AANVRAAG_VELDEN = {
-  antwoord: ['aanvraag', 'voorzieningen', 'instemmingPortaal', 'kanNogInstemmen'],
+  antwoord: ['aanvraag', 'voorzieningen', 'instemmingPortaal', 'kanNogInstemmen', 'einde'],
   aanvraag: ['id', 'aanvraagdatum', 'voorziening', 'beslistermijn', 'besluit', 'intrekking'],
   beslistermijn: ['einddatum', 'uitleg', 'staatStil'],
   besluit: ['dagtekening', 'bekendgemaaktOp', 'kanaal'],
   intrekking: ['ingetrokkenOp', 'kanaal'],
+  einde: EINDE_VELDEN,
 } as const;
 
 /** [P] De tekst voor de inwoner, zonder de reden in het systeem. */
@@ -106,6 +110,7 @@ export class EigenAanvraagInzien {
         const vaststelling = aanvraag && (await opslag.vaststelling(aanvraag.id));
         const intrekking = aanvraag && (await opslag.intrekking(aanvraag.id));
         const instemmingPortaal = await opslag.heeftInstemming(cliënt);
+        const einde = await opslag.eindeVan(melding);
         const uitstel = aanvraag === undefined ? [] : await opslag.uitstel(aanvraag.id);
         const aanvulling = aanvraag && (await opslag.aanvulling(aanvraag.id));
         const stilstand = aanvulling === undefined ? null : stilstandVan(aanvulling, vandaag);
@@ -143,7 +148,12 @@ export class EigenAanvraagInzien {
           voorzieningen: (await opslag.voorzieningen()).map(({ id, naam }) => ({ id, naam })),
           instemmingPortaal,
           kanNogInstemmen:
-            aanvraag !== undefined && !instemmingPortaal && vaststelling === undefined && intrekking === undefined,
+            aanvraag !== undefined &&
+            !instemmingPortaal &&
+            vaststelling === undefined &&
+            intrekking === undefined &&
+            einde === null,
+          einde,
         };
       }
     });

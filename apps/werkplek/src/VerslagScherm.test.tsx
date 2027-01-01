@@ -785,6 +785,18 @@ describe('delen met de inwoner (R-014; plan stap 3)', () => {
       expect(screen.queryByRole('button', { name: 'Opslaan' })).toBeNull();
     });
 
+    it('de zaak is gesloten (409, R-092 van wmo-aanvraag): eerst weer openen', async () => {
+      deelt(() => ({ status: 409, lichaam: { statusCode: 409, reden: 'zaak gesloten' } }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Het verslag is niet gedeeld: de zaak is gesloten. Open haar eerst weer, vanaf het overzicht.',
+      );
+    });
+
     it('even bezet (503 met Retry-After): niet gedeeld, opnieuw proberen over zoveel seconden', async () => {
       deelt(() => ({ status: 503, lichaam: { statusCode: 503 }, headers: { 'Retry-After': '2' } }));
       await open();

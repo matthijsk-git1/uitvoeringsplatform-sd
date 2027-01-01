@@ -52,6 +52,7 @@ it('eerst wat nodig is en de termijnen, daarna het werk, ook in de volgorde voor
     'Zaakverloop',
     'Taken',
     'Bewaren en vernietigen',
+    'Minder vaak nodig',
   ]);
 });
 

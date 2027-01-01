@@ -450,6 +450,7 @@ describe('GET /portaal/meldingen/:id/aanvraag (R-025, R-030)', () => {
       ],
       instemmingPortaal: true,
       kanNogInstemmen: false,
+      einde: null,
     });
     expect(Object.keys(lichaam).sort()).toEqual([...EIGEN_AANVRAAG_VELDEN.antwoord].sort());
     expect(

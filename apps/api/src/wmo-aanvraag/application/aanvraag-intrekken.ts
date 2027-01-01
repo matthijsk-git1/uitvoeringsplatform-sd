@@ -79,6 +79,10 @@ export class AanvraagIntrekken {
     const tijdstip = this.nu();
     return this.#bijAanvraag(medewerker, melding, INTREKKEN, async (opslag, aanvraag, cliënt) => {
       if ((await opslag.intrekking(aanvraag.id)) !== undefined) return { weigering: new StandVeranderd('ingetrokken') };
+      const einde = await opslag.eindeVan(melding);
+      if (einde !== null) {
+        return { weigering: new StandVeranderd(einde.soort === 'gesloten' ? 'zaak gesloten' : 'doorgestuurd') };
+      }
       const vaststelling = await opslag.vaststelling(aanvraag.id);
       if (vaststelling !== undefined) {
         const reden = vaststelling.bekendgemaaktOp === null ? 'al vastgesteld' : 'al bekendgemaakt';

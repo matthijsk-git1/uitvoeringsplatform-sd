@@ -274,6 +274,14 @@ async function maakVolleZaak(persoon: string): Promise<Zaak> {
   );
   await sql`insert into aanvulontvangst (aanvraag, stuk, ontvangen_op, weg, actor, tijdstip)
     values (${aanvraag}, 1, '2011-02-15', 'balie', ${id('C-15')}, ${OP})`.execute(vd);
+  await sql`insert into doorsturing (melding, soort, naar, doorgestuurd_op, reden, actor, tijdstip)
+    values (${melding}, 'andere gemeente', 'Gemeente Heuvelstad', '2011-02-15', 'Synthetische reden', ${id('C-15')}, ${OP})`.execute(
+    vd,
+  );
+  await sql`insert into zaaksluiting (melding, volgnummer, handeling, reden, actor, tijdstip)
+    values (${melding}, 1, 'gesloten', 'overleden', ${id('C-15')}, ${OP}), (${melding}, 2, 'heropend', null, ${id('C-15')}, ${OP})`.execute(
+    vd,
+  );
   await sql`insert into nagebootste_keten_aanwijzing (aanvraag, gedrag) values (${aanvraag}, 'afkeuren')`.execute(vd);
   await sql`insert into toewijzing_aanbieder (id, aanvraag, melding, toewijzingsnummer, aanbieder, categorie, code,
       toegewezen_op, ingangsdatum, einddatum, omvang_volume, omvang_eenheid, omvang_frequentie)
@@ -350,6 +358,8 @@ async function rijenVan(z: Zaak, persoon: string): Promise<Record<string, number
     union all select 'beslisuitstel', count(*) from beslisuitstel where aanvraag = ${z.aanvraag}
     union all select 'aanvulverzoek', count(*) from aanvulverzoek where aanvraag = ${z.aanvraag}
     union all select 'aanvulontvangst', count(*) from aanvulontvangst where aanvraag = ${z.aanvraag}
+    union all select 'doorsturing', count(*) from doorsturing where melding = ${z.melding}
+    union all select 'zaaksluiting', count(*) from zaaksluiting where melding = ${z.melding}
     union all select 'nagebootste_keten_aanwijzing', count(*) from nagebootste_keten_aanwijzing
       where aanvraag = ${z.aanvraag}
     union all select 'toewijzing_aanbieder', count(*) from toewijzing_aanbieder where id = ${z.toewijzing}
@@ -546,6 +556,48 @@ describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
     expect(verslag.geweigerd).toEqual([{ zaak: zaak.melding, reden: 'niet aan de beurt', zonderTeamleider: false }]);
     expect(await bestaat(vd, zaak.melding)).toBe(true);
   });
+
+  // R-091 en R-092 van wmo-aanvraag, GC-321: zonder bekendgemaakt besluit is er geen categorie, hoe lang geleden de zaak ook eindigde.
+  it.each(['doorgestuurd', 'gesloten'] as const)(
+    'een zaak die is %s zonder besluit, komt niet op de lijst: geen akkoord mogelijk, en de zaak blijft',
+    async (einde) => {
+      teller += 1;
+      const melding = id(`M-${teller}`);
+      const status = einde === 'doorgestuurd' ? 'afgerond' : 'in behandeling';
+      await vd
+        .insertInto('melding')
+        .values({ id: melding, meldingsdatum: '2011-01-11', toegewezen_aan: id('C-15'), status, team: TEAM })
+        .execute();
+      const van = { melding, actor: id('C-15'), tijdstip: OP };
+      if (einde === 'doorgestuurd') {
+        await vd
+          .insertInto('doorsturing')
+          .values({
+            ...van,
+            soort: 'andere gemeente',
+            naar: 'Gemeente Heuvelstad',
+            doorgestuurd_op: '2011-02-15',
+            reden: 'Synthetische reden',
+          })
+          .execute();
+      } else {
+        await vd
+          .insertInto('zaaksluiting')
+          .values({ ...van, volgnummer: 1, handeling: 'gesloten', reden: 'overleden' })
+          .execute();
+      }
+      await expect(geefAkkoord(melding)).rejects.toThrow('niet op de lijst');
+
+      const verslag = await vernietigen().ronde(vlietdorp, { voerUit: true, zaken: [melding] });
+
+      // Ook geen weigering: de zaak is niet eens een kandidaat.
+      expect(verslag).toMatchObject({ vernietigd: [], geweigerd: [] });
+      expect(await bestaat(vd, melding)).toBe(true);
+      // De tests van migratie 0135 willen terug kunnen: dat kan alleen zonder doorsturing of sluiting.
+      await vd.deleteFrom('doorsturing').where('melding', '=', melding).execute();
+      await vd.deleteFrom('zaaksluiting').where('melding', '=', melding).execute();
+    },
+  );
 
   it('zonder `voerUit` verandert er niets: alleen een auditregel `raadplegen` van beheer', async () => {
     const { persoon } = await maakPersoon();

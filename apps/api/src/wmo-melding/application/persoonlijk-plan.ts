@@ -23,6 +23,7 @@ import { MeldingNietGevonden } from './melding-inzien.js';
 // consulent (ADR-0033): eerst de toegang en de inhoud, zonder lock; dan de inhoud naar de objectopslag,
 // buiten de transactie; dan de transactie: lock op de melding, opnieuw toetsen of de persoon nog de cliënt
 // is, en het document met één auditregel `toevoegen` (ADR-0030). Zo staat er geen trage stap onder de lock.
+// Is de zaak doorgestuurd of gesloten (R-091 en R-092 van wmo-aanvraag), dan is er geen onderzoek waar een plan bij hoort: `409` met de reden.
 // Weigeren: niet de cliënt `404`; geen PDF, JPEG of PNG, of groter dan 5 MB `422`; met een auditregel. Nooit
 // om de datum (R-VB3). Is de persoon na de eerste toets geen cliënt meer, dan `404`; het object blijft los
 // in de bucket, dat accepteert ADR-0030.
@@ -37,6 +38,14 @@ export interface PlanOntvangen {
   readonly document: string;
   /** ISO-tijdstip van ontvangst. */
   readonly ontvangenOp: string;
+}
+
+/** De zaak is doorgestuurd of gesloten, en er loopt geen onderzoek meer (R-091 en R-092 van wmo-aanvraag). */
+export class ZaakGeeindigd extends Error {
+  constructor(readonly reden: 'doorgestuurd' | 'zaak gesloten') {
+    super(reden === 'doorgestuurd' ? 'De zaak is doorgestuurd' : 'De zaak is gesloten');
+    this.name = 'ZaakGeeindigd';
+  }
 }
 
 type Uitkomst<T> = { readonly gelukt: T } | { readonly weigering: Error };
@@ -98,6 +107,13 @@ export class PersoonlijkPlanIndienen {
         : { weigering };
     };
 
+    /** Een weigering als de zaak zonder besluit eindigde, of niets. */
+    const alsGeeindigd = async (opslag: Documentopslag) => {
+      const einde = await opslag.eindeVan(melding);
+      if (einde === null) return undefined;
+      return weiger(opslag)(new ZaakGeeindigd(einde.soort === 'gesloten' ? 'zaak gesloten' : 'doorgestuurd'));
+    };
+
     // 1. De toegang en de inhoud, zonder lock.
     const getoetst = uit(
       await this.transacties.binnen(
@@ -110,7 +126,7 @@ export class PersoonlijkPlanIndienen {
           if (!toets.geldig) return weiger(opslag)(new OngeldigeInvoer(toets.fout));
           const al = await eerder(opslag, persoon);
           if (al !== undefined) return 'gelukt' in al ? { gelukt: { eerder: al.gelukt } } : al;
-          return { gelukt: { persoon, mediatype: toets.mediatype } };
+          return (await alsGeeindigd(opslag)) ?? { gelukt: { persoon, mediatype: toets.mediatype } };
         },
       ),
     );
@@ -136,6 +152,8 @@ export class PersoonlijkPlanIndienen {
             }
             const al = await eerder(opslag, getoetst.persoon);
             if (al !== undefined) return al;
+            const geeindigd = await alsGeeindigd(opslag);
+            if (geeindigd !== undefined) return geeindigd;
             const id = this.nieuwId();
             await opslag.voegDocumentToe({
               id,

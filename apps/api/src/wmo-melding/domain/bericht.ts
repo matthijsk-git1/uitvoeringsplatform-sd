@@ -19,6 +19,8 @@
 // - R-090: is de aanvraag niet compleet, dan krijgt de cliënt een termijn om haar aan te vullen (art. 4:5 lid 1) [F]; met instemming vraagt het bericht
 //   `aanvulling gevraagd` daarom [P] (ADR-0055).
 // - R-048: trok de cliënt de aanvraag in, dan bevestigt het bericht `aanvraag ingetrokken` dat [P] (ADR-0045).
+// - R-091: stuurt de gemeente de melding of aanvraag door, dan krijgt de afzender daar bericht van (art. 2:3 lid 1) [F]: `doorgestuurd`.
+// - R-092: sluit de consulent de zaak zonder besluit, dan zegt het bericht `zaak gesloten` waarom, en wat de cliënt kan doen [P] (ADR-0055).
 
 export const BERICHTSOORTEN = [
   'ontvangstbevestiging',
@@ -29,6 +31,8 @@ export const BERICHTSOORTEN = [
   'aanvraag ingetrokken',
   'reactie gevraagd',
   'aanvulling gevraagd',
+  'doorgestuurd',
+  'zaak gesloten',
 ] as const;
 export type Berichtsoort = (typeof BERICHTSOORTEN)[number];
 

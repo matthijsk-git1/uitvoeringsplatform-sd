@@ -13,14 +13,14 @@ import { datum } from './opmaak';
 // Vastleggen dat iemand zijn aanvraag intrekt (R-048 van wmo-aanvraag, R-049 van jeugd; ADR-0045): de dag en de manier, zonder reden
 // en zonder vrije tekst. Het is niet terug te draaien, dus eerst een bevestiging die het gevolg noemt.
 
-const KEUZEN: Record<Intrekweg, string> = {
+export const WEGNAAM: Record<Intrekweg, string> = {
   brief: 'Per brief',
   'e-mail': 'Per e-mail',
   telefoon: 'Per telefoon',
   balie: 'Aan de balie',
 };
 /** In een zin: "ingetrokken op 9 februari 2027, per telefoon". */
-export const intrekwegInWoorden = (weg: Intrekweg): string => KEUZEN[weg].toLowerCase();
+export const intrekwegInWoorden = (weg: Intrekweg): string => WEGNAAM[weg].toLowerCase();
 
 const DAG = 'intrekdag';
 type Velden = { dag?: string; weg?: string };
@@ -116,7 +116,7 @@ export function Intrekformulier({
           id="intrekweg"
           legenda={`Hoe liet de ${wie} dit weten?`}
           fout={velden.weg}
-          opties={INTREKWEGEN.map((w) => ({ waarde: w, label: KEUZEN[w] }))}
+          opties={INTREKWEGEN.map((w) => ({ waarde: w, label: WEGNAAM[w] }))}
           gekozen={weg}
           onKies={(gekozen) => {
             if (!bezig && !vraag) zetWeg(gekozen);

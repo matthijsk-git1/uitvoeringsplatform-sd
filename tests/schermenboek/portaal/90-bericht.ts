@@ -13,6 +13,7 @@ import {
   jeugdhulpNietBehandeld,
   jeugdontvangstbevestiging,
   jeugdreactieGevraagd,
+  meldingDoorgestuurd,
   nietBehandeld,
   ontvangstbevestiging,
   ontvangstbevestigingAanvraag,
@@ -21,6 +22,7 @@ import {
   verslagVersie1Vervangen,
   verslagVersie2,
   voorkeurOpnieuwInstellen,
+  zaakGesloten,
 } from '../../../apps/portaal/src/voorbeelden/bericht.ts';
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import { nietGevonden, ok, type Scherm } from '../scherm.ts';
@@ -102,6 +104,20 @@ export const scherm: Scherm = {
       adres: `/berichten/${nietBehandeld.id}`,
       bff: { [api(nietBehandeld.id)]: ok(nietBehandeld) },
       klaar: (pagina) => pagina.getByText('Niet behandeld', { exact: true }),
+    },
+    {
+      naam: 'doorgestuurd',
+      beschrijving: 'De gemeente stuurde de melding door: naar wie en waarom (R-091)',
+      adres: `/berichten/${meldingDoorgestuurd.id}`,
+      bff: { [api(meldingDoorgestuurd.id)]: ok(meldingDoorgestuurd) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw melding is doorgestuurd' }),
+    },
+    {
+      naam: 'zaak-gesloten',
+      beschrijving: 'De gemeente sloot de zaak zonder besluit: waarom, en wat er nog kan (R-092)',
+      adres: `/berichten/${zaakGesloten.id}`,
+      bff: { [api(zaakGesloten.id)]: ok(zaakGesloten) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw zaak is gesloten' }),
     },
     {
       naam: 'aanvraag-ingetrokken',

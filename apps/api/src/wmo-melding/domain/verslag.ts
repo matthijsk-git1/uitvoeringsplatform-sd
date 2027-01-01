@@ -1,5 +1,5 @@
 import { meldingsdatumUit } from './meldingsdatum.js';
-import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { type Kalenderdatum, plusMaanden } from '../../kalender/domain/kalenderdatum.js';
 
 // Het verslag van het onderzoek (docs/context/wmo-melding/regels.md R-012 t/m R-014; besluiten-briefing-d.md;
 // ADR-0028).
@@ -136,6 +136,10 @@ export function toetsVerstrekken(
     ? { geldig: true }
     : { geldig: false, leeg: leegLetters, fout: `onderwerp ${leegLetters.join(', ')} leeg` };
 }
+
+/** [P] Ouder dan een half jaar (R-092 van wmo-aanvraag): de situatie van de cliënt kan dan veranderd zijn. */
+export const isVerouderd = (laatsteVerslagOp: Kalenderdatum, aanvraagdatum: Kalenderdatum): boolean =>
+  aanvraagdatum > plusMaanden(laatsteVerslagOp, 6);
 
 export interface OnderzoekUitgevoerd {
   /** ISO-tijdstip van de eerste verstrekte versie, of null. */

@@ -154,6 +154,11 @@ describe('dekking van de routes', () => {
       'WerkvoorraadController.inzien',
       'WerkvoorraadController.naarAnderTeam',
       'WerkvoorraadController.pakOp',
+      'ZaakeindeController.heropen',
+      'ZaakeindeController.openBrief',
+      'ZaakeindeController.sluit',
+      'ZaakeindeController.stuurDoor',
+      'ZaakeindeController.zaakeinde',
     ]);
   });
 });

@@ -38,6 +38,7 @@ import {
   type GezieneVersies,
   kanaalVan,
   leesDossier,
+  nietMeerTeWijzigen,
   REACTIEVERZOEK_VELDEN,
   type ReactieverzoekInBeschikking,
   reactieverzoekenOmTeTonen,
@@ -292,7 +293,8 @@ export class Besluiten {
             if (dossier.instelling.toets === 'nooit') {
               return { weigering: new BeschikkingGeweigerd('geen toets in deze gemeente') };
             }
-            if (dossier.stand === 'ingetrokken') return { weigering: new StandVeranderd('ingetrokken') };
+            const vast = nietMeerTeWijzigen(dossier);
+            if (vast !== undefined && dossier.vaststelling === undefined) return { weigering: vast };
             // Vóór de andere standen: de toetser hoort wat er veranderde, en niet alleen "niet in deze stand".
             if (dossier.vervallenDoor !== null) return { weigering: new StandVeranderd(dossier.vervallenDoor) };
             if (dossier.stand !== 'wacht op toets' || dossier.laatste === undefined) {

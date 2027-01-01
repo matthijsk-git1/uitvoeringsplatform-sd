@@ -15,7 +15,8 @@ export const werkvoorraadregelSchema = z.object({
   /** Het nummer waaronder inwoner en gemeente de zaak kennen (R-051); alleen om te tonen. */
   zaaknummer: z.string(),
   meldingsdatum: z.string(),
-  status: z.enum(['nieuw', 'in behandeling', 'afgerond']),
+  /** `gesloten` is afgeleid (R-092 van wmo-aanvraag): na het weer openen staat de zaak waar ze stond. */
+  status: z.enum(['nieuw', 'in behandeling', 'afgerond', 'gesloten']),
   /** Welke termijn `einddatum`, `termijnstatus` en `uitleg` beschrijven: met een aanvraag de beslistermijn (R-027). */
   termijn: z.enum(['onderzoekstermijn', 'beslistermijn']),
   einddatum: z.string().nullable(),
@@ -23,6 +24,10 @@ export const werkvoorraadregelSchema = z.object({
   resterendeDagen: z.number().int().nullable(),
   uitleg: z.string(),
 });
+
+/** Is er aan de zaak zelf niets meer te doen? Dan loopt er ook geen termijn. */
+export const isKlaar = ({ status }: { status: Meldingsregel['status'] }): boolean =>
+  status === 'afgerond' || status === 'gesloten';
 
 export type Meldingsregel = z.infer<typeof werkvoorraadregelSchema>;
 
@@ -65,7 +70,7 @@ export const afgerondSchema = z.object({
         zaaknummer: z.string(),
         meldingsdatum: z.string(),
         afgerondOp: z.string(),
-        wijze: z.enum(['besluit bekendgemaakt', 'aanvraag ingetrokken']),
+        wijze: z.enum(['besluit bekendgemaakt', 'aanvraag ingetrokken', 'doorgestuurd', 'zaak gesloten']),
       })
       .strict(),
   ),

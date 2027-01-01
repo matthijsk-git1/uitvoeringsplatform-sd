@@ -4,12 +4,12 @@ import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { type OpenKennisgeving, zakenZonderEmail } from '../../kennisgeving/domain/kennisgeving.js';
 import type { Zaakverwijzing } from '../../zaakverwijzing.js';
-import { inTeamwerkvoorraad } from '../domain/status.js';
+import { inTeamwerkvoorraad, isKlaar, toonstatus } from '../domain/status.js';
 import { teamsAlsTeamleider } from '../domain/team.js';
 import type { AuditSchrijver, MeldingenLezer, MeldingGegevens, Medewerker, TeamsLezer } from './poorten.js';
 import type { WachtOp } from '../domain/wacht-op.js';
 import type { WaaromBijTeam } from '../domain/wijkteam.js';
-import { regelVoor, sorteer, wachtOpBij, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
+import { GEEN_TERMIJN_MEER, regelVoor, sorteer, wachtOpBij, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
 
 /** Een melding zoals de teamleider hem ziet: de regel van de consulent, plus team en toewijzing. */
 export interface TeamwerkvoorraadRegel extends WerkvoorraadRegel {
@@ -69,17 +69,17 @@ const DOEL: Doel = 'termijnen bewaken';
 
 /**
  * [P] Een afgeronde melding met een open taak (ADR-0038, optie 6A): er loopt geen termijn meer, want het besluit is
- * bekendgemaakt (R-030 van wmo-aanvraag). De regel noemt daarom geen einddatum en geen termijnstatus, en komt
+ * bekendgemaakt (R-030 van wmo-aanvraag). Zo ook een gesloten zaak waarbij daarna nog iets binnenkwam (R-092). De regel noemt daarom geen einddatum en geen termijnstatus, en komt
  * onderaan (R-003: zonder einddatum). De naam van de termijn blijft die van de laatste die liep.
  */
-function afgerondMetOpenTaak(melding: MeldingGegevens, peildatum: Kalenderdatum): WerkvoorraadRegel {
+function klaarMetOpenTaak(melding: MeldingGegevens, peildatum: Kalenderdatum): WerkvoorraadRegel {
   return {
     // De signaalgrens doet er niet toe: de termijnstatus valt hieronder weg.
     ...regelVoor(melding, peildatum, []),
-    einddatum: null,
-    termijnstatus: null,
-    resterendeDagen: null,
-    uitleg: 'De melding is afgerond: er loopt geen termijn. Ze staat hier omdat er nog een taak open is.',
+    ...GEEN_TERMIJN_MEER,
+    uitleg:
+      `De ${melding.gesloten === true ? 'zaak is gesloten' : 'melding is afgerond'}: er loopt geen termijn. ` +
+      'Ze staat hier omdat er nog een taak open is.',
   };
 }
 
@@ -112,13 +112,13 @@ export class TeamwerkvoorraadBekijken {
     if (teams.length === 0) return { peildatum, meldingen: [], emailNietVerstuurd: [] };
 
     const meldingen = (await this.lezer.bijTeams(teamleider.gemeente, teams)).filter(
-      (melding) => teams.includes(melding.team) && inTeamwerkvoorraad(melding.status, melding.openTaak === true),
+      (melding) => teams.includes(melding.team) && inTeamwerkvoorraad(toonstatus(melding), melding.openTaak === true),
     );
     const grenzen = await this.lezer.signaalgrenzen(teamleider.gemeente);
     const regels = sorteer(
       meldingen.map((melding): TeamwerkvoorraadRegel => ({
-        ...(melding.status === 'afgerond'
-          ? afgerondMetOpenTaak(melding, peildatum)
+        ...(isKlaar(toonstatus(melding))
+          ? klaarMetOpenTaak(melding, peildatum)
           : regelVoor(melding, peildatum, grenzen)),
         team: melding.team,
         toegewezenAan: melding.toegewezenAan,

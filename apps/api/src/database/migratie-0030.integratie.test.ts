@@ -6,6 +6,7 @@ import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import * as m0030 from './migraties/0030-bericht-bij-de-aanvraag.js';
 import * as m0031 from './migraties/0031-bericht-beschikking.js';
 import type { Schema } from './schema.js';
+import { haalLatereBerichtenWeg } from '../testhulp/latere-berichten.testhulp.js';
 
 // Migratie 0030 (R-025, R-021; ADR-0031, aanvulling 2026-12-10): een bericht `ontvangstbevestiging aanvraag` met het
 // einde van de beslistermijn. De database is al gemigreerd; alles in één transactie als beheerrol, die altijd
@@ -149,13 +150,7 @@ describe('migratie 0030: de ontvangstbevestiging van een aanvraag als bericht', 
       // Terug naar de stand van 0030: 0030 kent de soort van 0031 niet, en up zet een check die elke bestaande rij
       // toetst. Beschikkingen van andere tests in dezelfde database (LES-0011) gaan daarom eerst weg; de transactie
       // gaat aan het eind terug.
-      await sql`delete from kennisgevingverzending where bericht in
-        (select id from bericht where soort in ('beschikking', 'aanvraag ingetrokken', 'reactie gevraagd', 'aanvulling gevraagd'))`.execute(
-        trx,
-      );
-      await sql`delete from bericht where soort in ('beschikking', 'aanvraag ingetrokken', 'reactie gevraagd', 'aanvulling gevraagd')`.execute(
-        trx,
-      );
+      await haalLatereBerichtenWeg(trx, 'ontvangstbevestiging aanvraag');
       await m0031.down(trx);
       await m0030.up(trx);
       await m0030.up(trx);

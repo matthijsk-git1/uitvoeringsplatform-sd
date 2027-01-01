@@ -70,6 +70,10 @@ export interface Schema {
   beschikking_verzending: BeschikkingVerzendingTabel;
   aanvraagintrekking: AanvraagintrekkingTabel;
   reactieverzoek: ReactieverzoekTabel;
+  doorsturing: DoorsturingTabel;
+  zaaksluiting: ZaaksluitingTabel;
+  gesloten_melding: GeslotenMeldingView;
+  bericht_zonder_mail: BerichtZonderMailView;
   aanvulverzoek: AanvulverzoekTabel;
   aanvulontvangst: AanvulontvangstTabel;
   reactie_op_verzoek: ReactieOpVerzoekTabel;
@@ -1794,6 +1798,53 @@ export interface ReactieOpVerzoekTabel {
   /** Intern ID van de consulent. */
   actor: string;
   tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Dat de gemeente een melding of aanvraag doorstuurde (R-091; migratie 0135). Alleen toevoegen; hoogstens één per melding. */
+export interface DoorsturingTabel {
+  melding: string;
+  /** 'andere gemeente' of 'andere instantie'. */
+  soort: string;
+  /** De naam van een organisatie. */
+  naar: string;
+  doorgestuurd_op: string;
+  /** Vrije tekst van de consulent, ook voor de cliënt. */
+  reden: string;
+  /** Intern ID van de consulent. */
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Elke keer dat een zaak zonder besluit dichtging of weer openging (R-092; migratie 0135). Alleen toevoegen; de laatste rij telt. */
+export interface ZaaksluitingTabel {
+  melding: string;
+  /** Oneven is sluiten, even is heropenen. */
+  volgnummer: number;
+  /** 'gesloten' of 'heropend'. */
+  handeling: string;
+  reden: string | null;
+  /** Bij 'cliënt wil niet verder': wanneer en hoe hij dat liet weten. */
+  laten_weten_op: string | null;
+  weg: string | null;
+  /** Bij 'dubbel': het zaaknummer van de zaak die doorloopt. */
+  andere_zaak: string | null;
+  /** De zaak ging open doordat er alsnog een aanvraag kwam. */
+  bij_aanvraag: Generated<boolean>;
+  /** Intern ID van de consulent, of bij een aanvraag in het portaal van de cliënt. */
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** De zaken die nu gesloten zijn (migratie 0135): de ene plek die dat zegt. Een view. */
+export interface GeslotenMeldingView {
+  melding: ColumnType<string, never, never>;
+  reden: ColumnType<string, never, never>;
+  gesloten_op: ColumnType<Date, never, never>;
+}
+
+/** De berichten waarover geen mail meer uitgaat (R-092; migratie 0135). Een view, alleen voor de kennisgever. */
+export interface BerichtZonderMailView {
+  bericht: ColumnType<string, never, never>;
 }
 
 /** Dat de gemeente om een aanvulling vroeg (R-090; migratie 0133). Alleen toevoegen; hoogstens één per aanvraag. */

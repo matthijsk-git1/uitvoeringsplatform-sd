@@ -24,6 +24,7 @@ export const zaak: EigenZaak = {
   aanvragenMogelijk: { mogelijk: true, reden: 'onderzoek uitgevoerd' },
   persoonlijkPlan: { totEnMet: '2026-10-27', ontvangen: [] },
   bewaartermijn: null,
+  einde: null,
 };
 
 /** Nog zonder verslag: een aanvraag kan pas als het onderzoek klaar is. */
@@ -47,6 +48,20 @@ export const afgerondeZaak: EigenZaak = {
   ...zaak,
   status: 'afgerond',
   bewaartermijn: { jaren: 15, grondslag: 'Wmo 2015 art. 5.3.4' },
+};
+
+/** Gesloten omdat er na het onderzoek geen aanvraag kwam (R-092 van wmo-aanvraag): een aanvraag kan nog. */
+export const geslotenZaak: EigenZaak = {
+  ...zaak,
+  status: 'gesloten',
+  einde: { soort: 'gesloten', op: '2027-01-11' },
+};
+
+/** Doorgestuurd naar een andere gemeente (R-091 van wmo-aanvraag): hier kan niets meer. */
+export const doorgestuurdeZaak: EigenZaak = {
+  ...zaakZonderVerslag,
+  status: 'afgerond',
+  einde: { soort: 'doorgestuurd', op: '2026-11-19' },
 };
 
 /** Een oude zaak buiten de feestdagentabel (#505): de uiterste datum en de plangelegenheid zijn niet te bepalen. */

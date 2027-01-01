@@ -170,6 +170,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - `vandaag`: 0 dagen
     - `verstreken`: minder dan 0 dagen
     - `staat stil`: de gemeente wacht op een aanvulling (R-090). Er zijn dan geen resterende dagen, en de melding staat na de zaken met een einddatum.
+  - Een gesloten zaak (R-092) staat niet in deze lijsten en heeft geen termijnstatus. Gaat ze weer open, dan geldt dezelfde einddatum als ervoor.
   - De 5 dagen gelden als de gemeente niets instelde. De beheerder kan een ander getal kiezen (R-077 van wmo-melding).
   - Een overschreden onderzoekstermijn blijft zichtbaar in de zaak, niet in de lijst.
   - De sortering (R-003) gebruikt de einddatum van de lopende termijn. Een melding met een aanvraag komt dus weer
@@ -178,7 +179,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Na bekendmaken is de melding `afgerond` en uit beide lijsten (R-030, R-004).
   - De teamleider ziet hetzelfde in de teamwerkvoorraad, met vaste velden en zonder inhoud (T4, GC-016).
   - De grenzen zijn een voorstel en worden later per gemeente instelbaar, zoals bij R-002.
-- Golden cases: GC-141, GC-142 en GC-143; GC-157; GC-316
+- Golden cases: GC-141, GC-142 en GC-143; GC-157; GC-316; GC-319 en GC-320
 - Code: de termijnstatus in `apps/api/src/wmo-aanvraag/domain/termijnstatus-beslistermijn.ts` en de lopende termijn in
   `apps/api/src/wmo-melding/domain/lopende-termijn.ts`; de regel per melding in
   `apps/api/src/wmo-melding/application/werkvoorraad-regel.ts`, met het veld `termijn` in `GET /werkvoorraad`,
@@ -449,7 +450,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     met een van beide rollen samen met `inwoner` of `beheerder` is ongeldig.
   - Alleen de cliënt leest de beschikking in het portaal; een ander krijgt `404` met een auditregel.
   - Afronden op "ziet af" bestaat niet: zo'n melding blijft in de werkvoorraad met `onderzoek uitgevoerd` (besluit 4;
-    R-027).
+    R-027), tot de consulent de zaak sluit (R-092).
 - Open vragen:
   - [Q] Voor het klantpanel: hoeveel gemeenten hebben de uitzondering nodig dat wie voorbereidde ook vaststelt?
   - [Q] Voor de privacy officer: namen van medewerkers op de beschikking (besluit 6).
@@ -458,8 +459,6 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Jurist: aangetekend versturen, of ander bewijs dat de brief is verstuurd en aangekomen.
   - [Q] Privacy officer: het adres op de brief, ook bij een geheim adres.
   - [Q] Een vergissing in de verzenddag is in het systeem niet te herstellen.
-  - Hoe een zaak met "ziet af" de werkvoorraad uit kan zonder een latere aanvraag te blokkeren (besluit 4): besloten op 2026-12-31 (R-092,
-    ADR-0055), nog niet gebouwd.
 - Golden cases: GC-144, GC-145 en GC-151 tot en met GC-157; GC-192 tot en met GC-194; GC-199; GC-201; GC-223; GC-250
 - Code: het domein in `apps/api/src/wmo-aanvraag/domain/beschikking.ts` (de tekst van de beschikking, wat ontbreekt
   en de laatste dag van de bezwaartermijn); de use case in `apps/api/src/wmo-aanvraag/application/vaststellen.ts`
@@ -739,9 +738,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 
 ## Een zaak anders laten eindigen (R-088 tot en met R-092)
 
-Besloten door Matthijs op 2026-12-31 (ADR-0055). R-088 en R-089 zijn gebouwd in stap 2, R-090 in stap 4. **Nog niet gebouwd**: R-091 en R-092 (stap 5). Tot
-dan gelden R-026, R-028 en R-030 zoals ze er staan; hun tekst verandert in de pull request van de bouwstap. De wettelijke delen zijn gelezen op 2026-12-31
-(Wmo `2026-07-01_0`, Awb `2026-12-17_0`). De concept-cases van wat nog niet is gebouwd, staan in `wacht-op-plan/`.
+Besloten door Matthijs op 2026-12-31 (ADR-0055). R-088 en R-089 zijn gebouwd in stap 2, R-090 in stap 4, en R-091 en R-092 in stap 5.
+De wettelijke delen zijn gelezen op 2026-12-31 (Wmo `2026-07-01_0`, Awb `2026-12-17_0`).
 
 ## R-088 Een aanvraag afwijzen
 
@@ -890,8 +888,20 @@ dan gelden R-026, R-028 en R-030 zoals ze er staan; hun tekst verandert in de pu
   - De cliënt krijgt een bericht of een brief: naar wie, op welke dag, waarom, en wat hij kan doen als het niet klopt.
   - Doorsturen is niet terug te draaien. Het scherm vraagt eerst om een bevestiging.
   - Audit: `doorsturen`, ook geweigerd, zonder de naam van de ontvanger.
+- Keuzes bij het bouwen (stap 5) [P]:
+  - "Aangeboden" gaat over nu: het besluit ligt bij de toetser of de besluitvormer, of is vastgesteld. Is het teruggestuurd of is de aanbieding vervallen, dan
+    kan doorsturen weer.
+  - De naam van de ontvanger is hoogstens 200 tekens, waarom hoogstens 2000. Het scherm vraagt om de naam van een organisatie, niet van een persoon.
+  - Het bericht heet `doorgestuurd`. Stemde de cliënt niet in met berichten via het portaal, dan opent de consulent een brief met dezelfde inhoud, zonder adres.
+    De mail zegt alleen dat er een bericht is over de zaak, niet dat ze is doorgestuurd.
+  - Het portaal toont op de zaak dat ze is doorgestuurd en op welke dag. Waarheen en waarom staat alleen in het bericht of de brief.
+  - Wat de cliënt daarna bij deze melding wil doen, zoals een aanvraag, geeft `409`, `doorgestuurd`. Hij kan een nieuwe melding doen.
 - Open vragen: [Q] Jurist: mag de gemeente nog doorsturen als ze al weken met de zaak bezig is?
-- Concept-cases: V-Z7.
+- Golden cases: GC-318
+- Code: `apps/api/src/zaakeinde/domain/doorsturen.ts` (wat er wordt vastgelegd, te delen met Jeugd); in `apps/api/src/wmo-aanvraag/` `domain/zaakeinde.ts` (de
+  bevestiging), `application/zaak-doorsturen.ts`, `werk-aan-zaakeinde.ts` en `zaakeinde-inzien.ts`; migratie 0135, tabel `doorsturing`. In de werkplek
+  `ZaakeindeScherm.tsx` (`/meldingen/:id/einde`); in het portaal `Eindebevestiging.tsx` en `ZaakScherm.tsx`. De specificatie:
+  `tests/specificaties/aanvragen-en-beschikken.feature`
 
 ## R-092 Een zaak sluiten zonder besluit
 
@@ -925,4 +935,22 @@ dan gelden R-026, R-028 en R-030 zoals ze er staan; hun tekst verandert in de pu
 - Open vragen:
   - [Q] Jurist: mag een open aanvraag bij overlijden zonder besluit dicht, of moeten de erfgenamen iets horen?
   - [Q] Archivaris: welke termijn krijgt een gesloten zaak? Tot dan geen categorie (R-034).
-- Concept-cases: V-Z8, V-Z9 en V-Z10. GC-157 verandert in de pull request van stap 5: die zaak kan dan wel uit de werkvoorraad.
+- Keuzes bij het bouwen (stap 5) [P]:
+  - Zolang de zaak gesloten is, kan er niets aan gebeuren: opslaan, aanbieden, toetsen, vaststellen, intrekken, doorsturen en een verslag verstrekken geven `409`,
+    `zaak gesloten`. Een correctieverzoek van de cliënt (R-017 van wmo-melding) kan de consulent wel afhandelen.
+  - Taken van vóór het sluiten staan niet meer op de lijst en komen bij het heropenen terug. Komt er daarna nog iets binnen dat een taak geeft, dan ziet de
+    consulent die taak wel, en staat de zaak onderaan in de teamwerkvoorraad.
+  - Een gesloten zaak gaat bij het overdragen van werk mee naar de andere consulent, zonder taak `overdracht`.
+  - De beheerder ziet hoeveel besluiten op een antwoord wachten en hoeveel aanvragen nog geen besluit hebben (R-074, R-075 en R-078 van wmo-melding). Een gesloten
+    of doorgestuurde zaak telt daar niet mee.
+  - Over het heropenen krijgt de cliënt geen bericht.
+  - De dag van overlijden wordt niet gevraagd. Dat er na een overlijden niets uitgaat, geldt voor de berichten van deze zaak, niet voor andere zaken van dezelfde
+    cliënt. Wat al in het portaal stond, blijft staan; alleen de mail die nog klaarstond, gaat niet weg.
+  - De gesloten zaak staat zes weken bij Afgerond (R-004 van wmo-melding). Daarna is ze alleen nog te vinden met de link naar de zaak.
+  - Het bericht heet `zaak gesloten`; zonder instemming is het een brief, zoals bij R-091. De mail zegt niet dat de zaak is gesloten.
+  - "Ouder dan een half jaar" telt van de dag van het laatst verstrekte verslag tot de dag van de aanvraag.
+- Golden cases: GC-319, GC-320 en GC-321. GC-157 zegt sinds stap 5 dat zo'n zaak dicht kan met R-092.
+- Code: `apps/api/src/zaakeinde/domain/sluiten.ts` (de redenen en de toets, te delen met Jeugd); in `apps/api/src/wmo-aanvraag/` `domain/zaakeinde.ts`,
+  `application/zaak-sluiten.ts`, `werk-aan-zaakeinde.ts` en `zaakeinde-inzien.ts`, en het heropenen bij een aanvraag in `aanvraag-vastleggen.ts`; migratie 0135, tabel
+  `zaaksluiting` met de views `gesloten_melding`, `beeindigde_aanvraag` en `bericht_zonder_mail`. In de werkplek `ZaakeindeScherm.tsx`; in het portaal `Eindebevestiging.tsx` en
+  `ZaakScherm.tsx`. De specificatie: `tests/specificaties/aanvragen-en-beschikken.feature`

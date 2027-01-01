@@ -55,8 +55,13 @@ export function MijnZakenScherm() {
                 <dd>{m.zaaknummer}</dd>
                 <dt>Status</dt>
                 <dd>{m.status}</dd>
-                <dt>Onderzoek uiterlijk klaar op</dt>
-                <dd>{datumOfOnbekend(m.onderzoekstermijn.einddatum)}</dd>
+                {/* Is de zaak klaar of zonder besluit gesloten (R-091 en R-092 van wmo-aanvraag), dan loopt er geen onderzoek meer. */}
+                {m.status !== 'afgerond' && m.status !== 'gesloten' && (
+                  <>
+                    <dt>Onderzoek uiterlijk klaar op</dt>
+                    <dd>{datumOfOnbekend(m.onderzoekstermijn.einddatum)}</dd>
+                  </>
+                )}
               </dl>
             </li>
           ))}

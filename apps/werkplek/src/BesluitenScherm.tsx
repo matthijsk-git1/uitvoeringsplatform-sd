@@ -179,6 +179,8 @@ function weigering(u: Geweigerd, handeling: 'goedgekeurd' | 'teruggestuurd' | 'v
     if (u.reden === 'niet behandelen kan niet meer')
       return `De aanvraag niet behandelen kan niet meer: alles is er, of de vier weken na de laatste dag om aan te vullen zijn voorbij. ${niet} ${handeling === 'vastgesteld' ? 'De consulent kiest een ander besluit en biedt het opnieuw aan.' : 'Stuur het concept terug, of wacht tot de consulent het aanpast.'}`;
     if (u.reden === 'ingetrokken') return `De inwoner trok de aanvraag in. ${niet} Er komt geen besluit.`;
+    if (u.reden === 'doorgestuurd') return `De consulent stuurde de aanvraag door. ${niet} Er komt geen besluit.`;
+    if (u.reden === 'zaak gesloten') return `De consulent sloot de zaak. ${niet}`;
     if (u.reden === 'al vastgesteld') return 'De beschikking is al vastgesteld. De consulent verstuurt haar per post.';
     if (u.reden === 'al bekendgemaakt') return 'De beschikking is al vastgesteld en bekendgemaakt.';
     return `De conceptbeschikking wacht hier niet meer op. ${niet} Vernieuw de pagina om de stand te zien.`;

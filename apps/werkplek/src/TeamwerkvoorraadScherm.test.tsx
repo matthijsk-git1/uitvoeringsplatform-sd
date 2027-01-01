@@ -173,6 +173,17 @@ describe('teamwerkvoorraad (ingelogd als teamleider)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Herverdelen melding 2026-000010' }));
     expect(screen.getByText(/De melding blijft afgerond/)).toBeDefined();
   });
+
+  it('gesloten met een open taak ook (R-092 van wmo-aanvraag)', async () => {
+    const meldingen = metOpenTaak.meldingen.map((m) => (m.status === 'afgerond' ? { ...m, status: 'gesloten' } : m));
+    bff.routes['GET /api/teamwerkvoorraad'] = ok({ ...metOpenTaak, meldingen });
+    render(<App />);
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Termijn' }), { target: { value: 'afgerond' } });
+    expect(await nummers()).toEqual(['2026-000010']);
+    expect(screen.getByRole('heading', { level: 2, name: /Afgerond of gesloten met open taak/ })).toBeDefined();
+    fireEvent.click(await screen.findByRole('button', { name: 'Herverdelen melding 2026-000010' }));
+    expect(screen.getByText(/De melding blijft gesloten/)).toBeDefined();
+  });
   it('noemt de peildatum', async () => {
     render(<App />);
 

@@ -1,6 +1,8 @@
 import { type BerichtInDeLijst, berichtenSchema } from '../bff';
 import {
   aanvraagIngetrokken,
+  meldingDoorgestuurd,
+  zaakGesloten,
   aanvullingGevraagd,
   beschikking,
   bijstandsaanvullingGevraagd,
@@ -77,6 +79,13 @@ export const berichtenMetAanvulvraag: BerichtInDeLijst[] = [inDeLijst(aanvulling
 
 /** Na het intrekken van de aanvraag (R-048): ook de bevestiging, bovenaan. */
 export const berichtenMetIntrekking: BerichtInDeLijst[] = [inDeLijst(aanvraagIngetrokken), ...berichtenMetAanvraag];
+
+/** De gemeente stuurde de melding door (R-091) en sloot een andere keer de zaak (R-092): de nieuwste eerst. */
+export const berichtenMetEinde: BerichtInDeLijst[] = [
+  inDeLijst(zaakGesloten),
+  inDeLijst(meldingDoorgestuurd),
+  ...berichtenMetAanvraag,
+];
 
 /** Berichten van twee domeinen door elkaar, de nieuwste eerst (ADR-0031, aanvulling 2026-12-22). */
 export const berichtenVanTweeDomeinen: BerichtInDeLijst[] = [

@@ -247,6 +247,37 @@ describe('R-027 de lopende termijn in de werkvoorraad', () => {
   });
 });
 
+describe('R-092 van wmo-aanvraag: een gesloten zaak', () => {
+  it('staat niet in de werkvoorraad of de teamwerkvoorraad, tenzij er na het sluiten nog een taak bij kwam', async () => {
+    const dicht = { ...M1, gesloten: true };
+    const { werkvoorraad, teamwerkvoorraad } = opzet([dicht, M2]);
+    expect((await werkvoorraad.voor(FATIMA)).meldingen.map((m) => m.id)).toEqual(['M-2']);
+    expect((await teamwerkvoorraad.voor(TARA)).meldingen.map((m) => m.id)).toEqual(['M-2']);
+
+    const metTaak = opzet([{ ...dicht, openTaak: true }]);
+    expect((await metTaak.teamwerkvoorraad.voor(TARA)).meldingen).toMatchObject([
+      {
+        id: 'M-1',
+        status: 'gesloten',
+        einddatum: null,
+        termijnstatus: null,
+        uitleg: expect.stringContaining('gesloten'),
+      },
+    ]);
+  });
+
+  it('de zaak zelf toont gesloten en geen termijn', async () => {
+    const { inzien } = opzet([{ ...M1, gesloten: true }]);
+    expect(await inzien.inzien(FATIMA, 'M-1')).toMatchObject({
+      status: 'gesloten',
+      termijn: 'beslistermijn',
+      einddatum: null,
+      termijnstatus: null,
+      resterendeDagen: null,
+    });
+  });
+});
+
 describe('R-027 de zaak', () => {
   it('toont de beslistermijn als lopende termijn, en het einde van de onderzoekstermijn ernaast', async () => {
     const { inzien } = opzet([M1]);

@@ -93,6 +93,13 @@ export class StandVeranderd extends Error {
       | 'al ingestemd'
       /** De cliënt trok de aanvraag in; er verandert niets meer (R-048). */
       | 'ingetrokken'
+      /** Doorsturen kan niet meer: het besluit ligt bij een ander (R-091). */
+      | 'besluit aangeboden'
+      /** De gemeente stuurde de zaak door (R-091); er verandert niets meer. */
+      | 'doorgestuurd'
+      /** De zaak is gesloten (R-092); eerst heropenen. */
+      | 'zaak gesloten'
+      | 'zaak niet gesloten'
       /** Er loopt al een vraag om een reactie (R-089). */
       | 'reactie al gevraagd'
       /** Er is geen vraag, of de reactie is al vastgelegd (R-089). */
@@ -155,7 +162,7 @@ export interface Dossier {
   readonly vandaag: Kalenderdatum;
   /** Gaat de aanvraag over opvang of beschermd wonen, volgens het product van nu (R-088)? */
   readonly opvang: boolean;
-  /** Null zolang er geen concept is en de aanvraag niet is ingetrokken. */
+  /** Null zolang er geen concept is en de aanvraag niet is ingetrokken, doorgestuurd of gesloten. */
   readonly stand: Stand | null;
   /** Alleen in de stand `aanbieding vervallen`: waarom (`redenVervallen`). */
   readonly vervallenDoor: Vervalreden | null;
@@ -189,6 +196,7 @@ export async function leesDossier(
   const toetsen = await opslag.toetsen(aanvraag.id);
   const vaststelling = await opslag.vaststelling(aanvraag.id);
   const intrekking = await opslag.intrekking(aanvraag.id);
+  const einde = (await opslag.eindeVan(aanvraag.melding))?.soort ?? null;
   const reactieverzoeken = await opslag.reactieverzoeken(aanvraag.id);
   const uitstel = await opslag.uitstel(aanvraag.id);
   const aanvulling = await opslag.aanvulling(aanvraag.id);
@@ -215,11 +223,12 @@ export async function leesDossier(
   const stand =
     laatste === undefined
       ? intrekking === undefined
-        ? null
+        ? einde
         : 'ingetrokken'
       : standVan({
           toets: instelling.toets,
           ingetrokken: intrekking !== undefined,
+          einde,
           vastgesteld: vaststelling !== undefined,
           bekendgemaakt: vaststelling?.bekendgemaaktOp != null,
           aangeboden: aanbieding !== undefined,
@@ -327,9 +336,11 @@ export async function kanaalVan(opslag: Beschikkingopslag, dossier: Dossier): Pr
   return cliënt !== undefined && (await opslag.heeftInstemming(cliënt)) ? 'portaal' : 'post';
 }
 
-/** Waarom er aan de beschikking niets meer verandert: ze is vastgesteld, of de aanvraag is ingetrokken. Anders undefined. */
+/** Waarom er aan de beschikking niets verandert: ze is vastgesteld, of de zaak eindigde zonder besluit. Anders undefined. */
 export function nietMeerTeWijzigen(dossier: Dossier): StandVeranderd | undefined {
   if (dossier.stand === 'ingetrokken') return new StandVeranderd('ingetrokken');
+  if (dossier.stand === 'doorgestuurd') return new StandVeranderd('doorgestuurd');
+  if (dossier.stand === 'gesloten') return new StandVeranderd('zaak gesloten');
   if (dossier.stand === 'bekendgemaakt') return new StandVeranderd('al bekendgemaakt');
   if (dossier.stand === 'vastgesteld, nog te versturen') return new StandVeranderd('al vastgesteld');
   return undefined;

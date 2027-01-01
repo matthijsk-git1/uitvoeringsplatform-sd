@@ -5,6 +5,7 @@ import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configurat
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import * as m0031 from './migraties/0031-bericht-beschikking.js';
 import type { Schema } from './schema.js';
+import { haalLatereBerichtenWeg } from '../testhulp/latere-berichten.testhulp.js';
 
 // Migratie 0031 (R-030, R-021; ADR-0031, aanvulling 2026-12-10): een bericht `beschikking` met de laatste dag van de
 // bezwaartermijn. De database is al gemigreerd; alles in één transactie als beheerrol, die altijd teruggaat
@@ -159,14 +160,8 @@ describe('migratie 0031: de beschikking als bericht', () => {
 
   it('up mag twee keer; down en weer up met een bestaand bericht: up vult de datum uit de inhoud (LES-0014)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      // De soort van migratie 0061 kent 0031 niet.
-      await sql`delete from kennisgevingverzending where bericht in
-        (select id from bericht where soort in ('aanvraag ingetrokken', 'reactie gevraagd', 'aanvulling gevraagd'))`.execute(
-        trx,
-      );
-      await sql`delete from bericht where soort in ('aanvraag ingetrokken', 'reactie gevraagd', 'aanvulling gevraagd')`.execute(
-        trx,
-      );
+      // De soorten van latere migraties kent 0031 niet.
+      await haalLatereBerichtenWeg(trx, 'beschikking');
       await m0031.up(trx);
       await m0031.up(trx);
       const melding = id('M');

@@ -3,11 +3,17 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { type Aanbod, periodenUit, type Productrij, voorHulpOp } from '../../berichtenverkeer/domain/aanbod.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { vandaagInNederland } from '../../klok.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
-import type { NieuwBerichtVanDeAanvraag, VerstrektVerslag } from '../../wmo-melding/application/meldingpoort.js';
-import type { MeldingGegevens } from '../../wmo-melding/application/poorten.js';
+import type {
+  NieuwBerichtVanDeAanvraag,
+  Sluithandeling,
+  VastgelegdeDoorsturing,
+  VerstrektVerslag,
+} from '../../wmo-melding/application/meldingpoort.js';
+import type { EindeZonderBesluit, MeldingGegevens } from '../../wmo-melding/application/poorten.js';
 import type { AanleidingRetourtaak } from '../../wmo-melding/domain/taak.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import { type Toetsinstelling } from '../domain/conceptbeschikking.js';
@@ -173,6 +179,10 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   openCorrectieverzoeken = new Map<string, number>();
   /** Melding naar wie aan het verslag schreef. */
   verslagauteurs = new Map<string, readonly string[]>();
+  doorsturingen: (VastgelegdeDoorsturing & { readonly melding: string })[] = [];
+  sluithandelingen: (Sluithandeling & { readonly melding: string })[] = [];
+  /** Medewerker naar weergavenaam. */
+  medewerkers = new Map<string, string>();
   berichten: NieuwBerichtVanDeAanvraag[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   /** Meldingen waarvan de lock bezet blijft: `vergrendelMelding` geeft dan `MeldingBezet`. */
@@ -185,6 +195,13 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
     const { dagtekening, kanaal } = b;
     const verzonden = this.verzendingen.find((v) => v.aanvraag === aanvraag)?.verzondenOp ?? null;
     return { dagtekening, kanaal, bekendgemaaktOp: kanaal === 'post' ? verzonden : dagtekening };
+  }
+
+  eindeVan(melding: string): EindeZonderBesluit | null {
+    const doorsturing = this.doorsturingen.find((d) => d.melding === melding);
+    if (doorsturing !== undefined) return { soort: 'doorgestuurd', op: doorsturing.doorgestuurdOp };
+    const laatste = this.sluithandelingen.filter((h) => h.melding === melding).at(-1);
+    return laatste?.handeling === 'gesloten' ? { soort: 'gesloten', op: dagInNederland(laatste.op) } : null;
   }
 
   aanvullingBij(aanvraag: string): VastgelegdeAanvulling | undefined {
@@ -209,6 +226,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       uitstel: [...this.uitstel],
       aanvulverzoeken: [...this.aanvulverzoeken],
       ontvangsten: [...this.ontvangsten],
+      doorsturingen: [...this.doorsturingen],
+      sluithandelingen: [...this.sluithandelingen],
       meldingen: [...this.meldingen],
       berichten: [...this.berichten],
       toewijzingen: [...this.toewijzingen],
@@ -237,7 +256,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
           if (vast.size === 0) kopie = momentopname();
           vast.add(id);
         }
-        return this.meldingen.find((m) => m.id === id);
+        const gevonden = this.meldingen.find((m) => m.id === id);
+        return gevonden && { ...gevonden, gesloten: this.eindeVan(id)?.soort === 'gesloten' };
       },
       zaaknummers: async (meldingen) =>
         new Map(this.meldingen.filter((m) => meldingen.includes(m.id)).map((m) => [m.id, m.zaaknummer])),
@@ -264,6 +284,45 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       },
       heeftIntrekkingsbericht: async (melding) =>
         this.berichten.some((b) => b.melding === melding && b.soort === 'aanvraag ingetrokken'),
+      eindeVan: async (melding) => this.eindeVan(melding),
+      doorsturing: async (melding) => {
+        const gevonden = this.doorsturingen.find((d) => d.melding === melding);
+        if (gevonden === undefined) return undefined;
+        const { soort, naar, doorgestuurdOp, reden, door, op } = gevonden;
+        return { soort, naar, doorgestuurdOp, reden, door, op };
+      },
+      voegDoorsturingToe: async (melding, doorsturing) => {
+        eisLock(melding);
+        if (this.doorsturingen.some((d) => d.melding === melding)) {
+          throw new Error('deze melding is al doorgestuurd (primaire sleutel in de database)');
+        }
+        this.doorsturingen.push({ ...doorsturing, melding });
+      },
+      sluithandelingen: async (melding) => this.sluithandelingen.filter((h) => h.melding === melding),
+      voegSluithandelingToe: async (melding, handeling) => {
+        eisLock(melding);
+        const eerder = this.sluithandelingen.filter((h) => h.melding === melding);
+        // Zoals de sleutel en de controle in de database: sluiten en heropenen wisselen elkaar af.
+        if (
+          handeling.volgnummer !== eerder.length + 1 ||
+          handeling.handeling === (eerder.at(-1)?.handeling ?? 'heropend')
+        ) {
+          throw new Error('sluiten en heropenen wisselen elkaar af (controle in de database)');
+        }
+        this.sluithandelingen.push({ ...handeling, melding });
+      },
+      zaakLooptDoor: async (zaaknummer, cliënt, nietDeze) => {
+        const zaak = this.meldingen.find(
+          (m) => m.zaaknummer === zaaknummer && m.id !== nietDeze && this.cliënten.get(m.id) === cliënt,
+        );
+        if (zaak === undefined) return false;
+        // Zoals `nowait` in de echte opslag.
+        if (this.bezet.has(zaak.id) || this.#locks.has(zaak.id)) throw new MeldingBezet();
+        return zaak.status !== 'afgerond' && this.eindeVan(zaak.id) === null;
+      },
+      heeftEindebericht: async (melding, soort, op) =>
+        this.berichten.some((b) => b.melding === melding && b.soort === soort && b.toegankelijkOp === op),
+      naamVanMedewerker: async (medewerker) => this.medewerkers.get(medewerker) ?? null,
       laatsteVerstrekteVersie: async (melding) => this.verslagen.get(melding),
       laatsteVerslagversies: async (meldingen) =>
         new Map(
@@ -349,7 +408,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
             laatste === undefined ||
             aanbieding === undefined ||
             this.beschikkingen.some((b) => b.aanvraag === a.id) ||
-            this.intrekkingen.some((i) => i.aanvraag === a.id)
+            this.intrekkingen.some((i) => i.aanvraag === a.id) ||
+            this.eindeVan(a.melding) !== null
           ) {
             return [];
           }
@@ -559,6 +619,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       this.uitstel = kopie.uitstel;
       this.aanvulverzoeken = kopie.aanvulverzoeken;
       this.ontvangsten = kopie.ontvangsten;
+      this.doorsturingen = kopie.doorsturingen;
+      this.sluithandelingen = kopie.sluithandelingen;
       this.meldingen = kopie.meldingen;
       this.berichten = kopie.berichten;
       this.toewijzingen = kopie.toewijzingen;

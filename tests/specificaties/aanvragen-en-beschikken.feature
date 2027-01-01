@@ -56,6 +56,8 @@
 #   en uitstel". De bestaande scenario's zijn niet veranderd; in de browser kiest de consulent nu eerst toekennen of afwijzen.
 # Toegevoegd op 2027-01-01 (AUD-003; R-090, ADR-0055; GC-316): de drie scenario's onder "Om een aanvulling vragen en niet behandelen". De bestaande
 #   scenario's zijn niet veranderd.
+# Toegevoegd op 2027-01-01 (AUD-003; R-091 en R-092, ADR-0055; GC-318, GC-319, GC-320 en GC-321): de vijf scenario's onder "Doorsturen, sluiten en
+#   weer openen". De bestaande scenario's zijn niet veranderd.
 # [Q] Open bij dit concept, voor Matthijs:
 #   1. Het doel `aanvraag doen` voor de inwoner (R-025) is een voorstel.
 #   2. Of de kennisgeving de laatste dag van de bezwaartermijn noemt of alleen "zes weken" (R-030). Het scenario
@@ -360,6 +362,58 @@ Functionaliteit: Aanvragen en beschikken
     Als "Fatima" probeert voor te bereiden om de aanvraag niet te behandelen
     Dan wordt dat geweigerd omdat de tijd om aan te vullen nog loopt
 
+  # --- Doorsturen, sluiten en weer openen (R-091 en R-092) -----------------------------
+
+  # R-091, R-004; B-007 art. 2:3 lid 1 [F]; ADR-0055 [P]. GC-318. API en browser.
+  Scenario: Gaat een andere gemeente erover, dan stuurt de consulent de aanvraag door
+    Gegeven "Kees" heeft een aanvraag gedaan voor "hulp bij het huishouden" bij een melding van "Fatima"
+    Als "Fatima" vastlegt dat zij de aanvraag van "Kees" vandaag naar een andere gemeente doorstuurde
+    Dan leest "Kees" in een bericht naar welke gemeente zijn aanvraag ging en waarom
+    En leest "Kees" bij zijn melding geen uiterste datum meer
+    En is de melding van "Kees" afgerond en staat ze niet meer in de werkvoorraad van "Fatima"
+    En staat de melding van "Kees" in de lijst Afgerond van "Fatima", met vandaag en "doorgestuurd"
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" het doorsturen heeft vastgelegd, met doel "besluit voorbereiden"
+
+  # R-091; ADR-0055 [P]. GC-318. Alleen via de API.
+  Scenario: Ligt het besluit bij een ander, dan kan doorsturen niet
+    Gegeven een conceptbeschikking voor "Kees" van "Fatima" wacht op de toets
+    Als "Fatima" probeert de aanvraag van "Kees" door te sturen
+    Dan wordt dat geweigerd omdat het besluit bij een ander ligt
+    En is de melding van "Kees" nog niet afgerond
+
+  # R-092, R-004, R-027; B-001 art. 2.3.2 lid 9 [F]; ADR-0055 [P]. GC-319. API en browser.
+  Scenario: Wil de inwoner niet verder, dan sluit de zaak, en een latere aanvraag opent haar weer
+    Gegeven "Kees" heeft zich gemeld en ingestemd met berichten via het portaal
+    En de melding van "Kees" is toegewezen aan "Fatima"
+    En "Fatima" heeft het verslag verstrekt
+    Als "Fatima" de zaak van "Kees" sluit omdat hij vandaag per telefoon zei dat hij niet verder wil
+    Dan leest "Kees" in een bericht waarom de zaak is gesloten en dat een aanvraag nog kan
+    En staat de melding van "Kees" niet meer in de werkvoorraad van "Fatima"
+    Als "Kees" een aanvraag doet voor "hulp bij het huishouden"
+    En "Fatima" haar werkvoorraad bekijkt
+    Dan staat de melding van "Kees" erin met de termijn "beslistermijn" en de uiterste datum van de beslissing
+    En staat in de audittrail van gemeente "Vlietdorp" dat de zaak door de aanvraag van "Kees" weer openging
+
+  # R-092, R-030; ADR-0055 [P]. GC-321. Alleen via de API.
+  Scenario: Is de inwoner overleden, dan gaat er niets meer uit
+    Gegeven een conceptbeschikking voor "Kees" van "Fatima" is goedgekeurd door "Tara"
+    En "Tara" heeft de beschikking open om haar vast te stellen
+    En "Fatima" heeft de zaak van "Kees" gesloten omdat hij is overleden
+    Als "Tara" vanaf dat scherm probeert de beschikking vast te stellen en bekend te maken
+    Dan wordt dat geweigerd omdat de zaak is gesloten
+    En ziet "Tara" de zaak van "Kees" niet in de lijst Besluiten
+    En heeft "Kees" geen bericht "beschikking"
+    En heeft "Kees" geen bericht dat de zaak is gesloten
+
+  # R-092, R-027; ADR-0055 [P]. GC-320. Alleen via de API.
+  Scenario: Was sluiten een vergissing, dan gaat de zaak weer open met dezelfde uiterste datum
+    Gegeven "Kees" heeft een aanvraag gedaan voor "hulp bij het huishouden" bij een melding van "Fatima"
+    En "Fatima" heeft de zaak van "Kees" gesloten omdat hij is overleden
+    Als "Fatima" de zaak van "Kees" weer opent
+    En "Fatima" haar werkvoorraad bekijkt
+    Dan staat de melding van "Kees" erin met de termijn "beslistermijn" en de uiterste datum van de beslissing
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" de zaak heeft gesloten en weer geopend
+
   # R-028, R-029, R-030; ADR-0037, aanvulling 2026-12-23 [P]. GC-192. API en browser: Tara heeft het scherm al open.
   Scenario: Een nieuwe versie van het verslag laat de goedkeuring vervallen
     Gegeven een conceptbeschikking voor "Kees" van "Fatima" is goedgekeurd door "Tara"
@@ -430,4 +484,6 @@ Functionaliteit: Aanvragen en beschikken
   # - Afwijzen omdat de inwoner niet meewerkt (GC-306) of in een andere gemeente woont (GC-307), en de vaste datums bij het uitstel (GC-309): in de
   #   unittests en de componenttests.
   # - De vaste datums bij een aanvulling, een stuk dat na het aanbieden komt en een tweede vraag (GC-316): in de unittests en de integratietests.
+  # - Sluiten omdat er zes weken geen aanvraag kwam, op vaste dagen (GC-319), een dubbele zaak (GC-320) en de mail die na een overlijden niet weggaat
+  #   (GC-321): in de unittests, de componenttests en de integratietests.
   # - Twee verzoeken tegelijk: in de `*-gelijktijdig`-tests (ADR-0033), niet in een specificatie.

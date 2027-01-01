@@ -13,9 +13,22 @@ export function parseStatus(waarde: string): Status {
   return status;
 }
 
-/** De werkvoorraad bevat de meldingen die nog niet zijn afgerond (woordenlijst; S2). */
-export function inWerkvoorraad(status: Status): boolean {
-  return status !== 'afgerond';
+/**
+ * Zoals een zaak zich toont. `gesloten` (R-092 van wmo-aanvraag) is geen status van de melding maar afgeleid: de bewaarde status blijft staan,
+ * en na het heropenen telt ze weer.
+ */
+export type Toonstatus = Status | 'gesloten';
+
+export const toonstatus = (melding: { readonly status: Status; readonly gesloten?: boolean }): Toonstatus =>
+  melding.gesloten === true ? 'gesloten' : melding.status;
+
+/** Is er aan de zaak zelf niets meer te doen? Dan loopt er ook geen termijn. */
+export const isKlaar = (status: Toonstatus): status is 'afgerond' | 'gesloten' =>
+  status === 'afgerond' || status === 'gesloten';
+
+/** De werkvoorraad bevat de meldingen die nog niet zijn afgerond (woordenlijst; S2) of gesloten. */
+export function inWerkvoorraad(status: Toonstatus): boolean {
+  return !isKlaar(status);
 }
 
 /**
@@ -24,7 +37,7 @@ export function inWerkvoorraad(status: Status): boolean {
  * taak een eigenaar houdt (R-010; R-032 van wmo-aanvraag). De eigen werkvoorraad van de consulent niet: die ziet de
  * taak in mijn taken.
  */
-export function inTeamwerkvoorraad(status: Status, heeftOpenTaak: boolean): boolean {
+export function inTeamwerkvoorraad(status: Toonstatus, heeftOpenTaak: boolean): boolean {
   return inWerkvoorraad(status) || heeftOpenTaak;
 }
 
@@ -38,7 +51,15 @@ export interface OppakkenUitkomst {
 }
 
 /** Oppakken: nieuw -> in behandeling (S3). Wie mag oppakken, regelt de applicatielaag. */
-export function pakOp(status: Status): OppakkenUitkomst {
+export function pakOp(status: Status, gesloten = false): OppakkenUitkomst {
+  if (gesloten) {
+    return {
+      regel: 'R-004',
+      uitkomst: 'geweigerd',
+      status,
+      uitleg: 'De zaak is gesloten en kan pas na het heropenen worden opgepakt.',
+    };
+  }
   switch (status) {
     case 'nieuw':
       return {

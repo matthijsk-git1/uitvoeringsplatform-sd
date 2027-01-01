@@ -56,6 +56,8 @@ function voorDeMail(rij: {
   if (rij.soort === 'aanvulling gevraagd' && rij.reactie_tot !== null) {
     return { soort: 'aanvulling gevraagd', aanvullenTot: kalenderdatum(rij.reactie_tot) };
   }
+  if (rij.soort === 'doorgestuurd') return { soort: 'doorgestuurd' };
+  if (rij.soort === 'zaak gesloten') return { soort: 'zaak gesloten' };
   throw new Error('Onbekende soort of ontbrekende datums of versie van een bericht in de database');
 }
 
@@ -106,6 +108,10 @@ export class KennisgevingOpslag implements Kennisgevingsbron {
         'b.reactie_tot',
       ])
       .where('b.toegankelijk_op', '<=', new Date(nu))
+      // R-092 van wmo-aanvraag: na een overlijden gaat er geen mail meer uit, ook niet wat nog klaarstond. Waarom, ziet deze rol niet.
+      .where(({ exists, not, selectFrom }) =>
+        not(exists(selectFrom('bericht_zonder_mail as z').select('z.bericht').whereRef('z.bericht', '=', 'b.id'))),
+      )
       .where(({ exists, not, selectFrom }) =>
         not(
           exists(
@@ -139,7 +145,14 @@ export class KennisgevingOpslag implements Kennisgevingsbron {
       .voor(gemeente)
       .transaction()
       .execute(async (trx) => {
-        return (await krijgtSlot(trx, bericht)) ? werk(opslagIn(trx, gemeente)) : undefined;
+        if (!(await krijgtSlot(trx, bericht))) return undefined;
+        // Nog eens, vlak voor het versturen: de zaak kan dicht zijn gegaan sinds deze ronde de berichten las.
+        const zonderMail = await trx
+          .selectFrom('bericht_zonder_mail')
+          .select('bericht')
+          .where('bericht', '=', bericht)
+          .executeTakeFirst();
+        return zonderMail === undefined ? werk(opslagIn(trx, gemeente)) : undefined;
       });
   }
 }

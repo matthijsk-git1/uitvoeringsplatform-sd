@@ -94,6 +94,7 @@ describe('de lijst van de werkplek is die van de API', () => {
         'TakenScherm',
         'Verzendingformulier',
         'ZaakUitzonderen',
+        'Zaakeindeformulieren',
       ],
     };
     const zonder = readdirSync(new URL('.', import.meta.url))

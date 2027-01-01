@@ -116,6 +116,9 @@ const standSchema = z.enum([
   'bekendgemaakt',
   /** De inwoner trok de aanvraag in: er komt geen besluit (R-048). */
   'ingetrokken',
+  /** De gemeente stuurde de zaak door, of sloot haar (R-091 en R-092): er komt geen besluit. */
+  'doorgestuurd',
+  'gesloten',
 ]);
 
 /** Hoe de beschikking de inwoner bereikt (R-030): als bericht in het portaal, of per post zonder instemming daarmee. */
@@ -316,7 +319,7 @@ export type OntbrekendDeel = z.infer<typeof ontbrekendSchema>;
 
 const weigeringSchema = z.object({ reden: z.string().optional(), ontbreekt: z.array(ontbrekendSchema).optional() });
 
-async function uitkomst<T>(verzoek: Promise<Response>, schema: z.ZodType<T>): Promise<Uitkomst<T>> {
+export async function uitkomst<T>(verzoek: Promise<Response>, schema: z.ZodType<T>): Promise<Uitkomst<T>> {
   let antwoord: Response;
   try {
     antwoord = await verzoek;
@@ -333,10 +336,10 @@ async function uitkomst<T>(verzoek: Promise<Response>, schema: z.ZodType<T>): Pr
   };
 }
 
-const post = (pad: string, body: unknown): Promise<Response> =>
+export const post = (pad: string, body: unknown): Promise<Response> =>
   haal(pad, { method: 'POST', headers: { ...CSRF, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-const vanMelding = (melding: string) => `/api/meldingen/${encodeURIComponent(melding)}`;
+export const vanMelding = (melding: string) => `/api/meldingen/${encodeURIComponent(melding)}`;
 const vanAanvraag = (aanvraag: string) => `/api/besluiten/${encodeURIComponent(aanvraag)}`;
 
 /** De beschikking bij een melding; undefined als de melding niet bestaat of niet aan jou is toegewezen (404). */

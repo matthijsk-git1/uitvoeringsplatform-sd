@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CSRF, json, opnieuwNa } from './basis';
+import { CSRF, json, opnieuwNa, redenVan422 } from './basis';
 import { metPeildatum } from '../adres';
 import { cliëntSchema } from './client';
 import { zaakkopSchema } from './werkvoorraad';
@@ -240,6 +240,8 @@ export type Delen =
    * of door een collega (besluit B5, #257; ADR-0028, aanvulling 2026-12-04). Er is niets gedeeld.
    */
   | { uitkomst: 'concept veranderd' }
+  /** 409 met de reden `zaak gesloten` (R-092 van wmo-aanvraag): eerst weer openen. */
+  | { uitkomst: 'zaak gesloten' }
   | { uitkomst: 'niet gevonden' }
   /** 503 met Retry-After: de melding is even bezet (ADR-0033, aanvulling 2026-11-14); niets is gedeeld. */
   | { uitkomst: 'bezet'; opnieuwNa: number | null }
@@ -288,7 +290,9 @@ export async function deelVerslag(id: string, bijgewerkt: string | null): Promis
   if (ONZEKER.includes(antwoord.status)) return { uitkomst: 'onzeker' };
   if (antwoord.status === 404) return { uitkomst: 'niet gevonden' };
   if (antwoord.status === 409) {
-    return (await isConceptVeranderd(antwoord)) ? { uitkomst: 'concept veranderd' } : { uitkomst: 'al gedeeld' };
+    const reden = await redenVan422(antwoord);
+    if (reden === 'concept veranderd' || reden === 'zaak gesloten') return { uitkomst: reden };
+    return { uitkomst: 'al gedeeld' };
   }
   if (antwoord.status === 401) return { uitkomst: 'sessie verlopen' };
   if (antwoord.status === 503) return { uitkomst: 'bezet', opnieuwNa: opnieuwNa(antwoord) };

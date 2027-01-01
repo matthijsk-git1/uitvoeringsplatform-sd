@@ -109,6 +109,9 @@ const KOLOMMEN_VAN_0061: Record<string, string> = { aanvraagintrekking: 'aanvraa
 const VAN_0130: Record<string, string> = { beslisuitstel: 'D', reactie_op_verzoek: 'D', reactieverzoek: 'D' };
 /** En die van migratie 0133: de vraag om aanvulling en wat er binnenkwam (R-090). */
 const VAN_0133: Record<string, string> = { aanvulontvangst: 'D', aanvulverzoek: 'D' };
+/** En die van migratie 0135: het doorsturen, sluiten en heropenen (R-091, R-092). */
+const VAN_0135: Record<string, string> = { doorsturing: 'D', zaaksluiting: 'D' };
+const KOLOMMEN_VAN_0135: Record<string, string> = { doorsturing: 'melding', zaaksluiting: 'melding' };
 const KOLOMMEN_VAN_0133: Record<string, string> = { aanvulontvangst: 'aanvraag', aanvulverzoek: 'aanvraag' };
 const KOLOMMEN_VAN_0130: Record<string, string> = {
   beslisuitstel: 'aanvraag',
@@ -145,6 +148,7 @@ const LEESBARE_KOLOMMEN: Record<string, string> = {
   correctieverzoek: 'id,persoon,verslag',
   document: 'id,melding,objectsleutel',
   documentvrijgave: 'document',
+  doorsturing: 'melding',
   herkomst: 'id',
   instemming_portaal: 'persoon',
   kennisgeving_opnieuw_instellen: 'bericht,persoon',
@@ -171,6 +175,7 @@ const LEESBARE_KOLOMMEN: Record<string, string> = {
   verslagconcept: 'verslag',
   verslagversie: 'verslag,verstrekt_aan',
   verzendpoging: 'bericht',
+  zaaksluiting: 'melding',
 };
 
 /** Per tabel in het schema de rechten van de rol op de hele tabel, als `S`, `I`, `U`, `D` en `T`; zonder recht niets. */
@@ -229,6 +234,7 @@ describe('migratie 0039: wat de vernietiger mag', () => {
         ...VAN_0061,
         ...VAN_0130,
         ...VAN_0133,
+        ...VAN_0135,
       };
 
       expect(zonderInkomen(await tabelrechten(trx, ROL))).toEqual(verwacht);
@@ -373,6 +379,7 @@ describe('migratie 0039: herhaalbaar (LES-0014)', () => {
         ...VAN_0061,
         ...VAN_0130,
         ...VAN_0133,
+        ...VAN_0135,
       });
       expect(zonderInkomen(await kolomrechten(trx, ROL, 'SELECT'))).toEqual({
         ...KOLOMMEN_VAN_0059,
@@ -381,6 +388,7 @@ describe('migratie 0039: herhaalbaar (LES-0014)', () => {
         ...KOLOMMEN_VAN_0069,
         ...KOLOMMEN_VAN_0130,
         ...KOLOMMEN_VAN_0133,
+        ...KOLOMMEN_VAN_0135,
       });
       const { rows } = await sql<{ aantal: string }>`
         select count(*) as aantal from pg_proc where proname = 'vergrendel_melding_voor_vernietigen'`.execute(trx);

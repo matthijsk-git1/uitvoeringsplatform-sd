@@ -7,7 +7,7 @@ export const schema = afgerondSchema;
 
 const peildatum = '2026-11-16';
 
-/** Eén met een besluit en één waarvan de aanvraag is ingetrokken; het laatst afgerond bovenaan. */
+/** Met een besluit, ingetrokken, doorgestuurd en gesloten; het laatst afgerond bovenaan. */
 export const afgerond: Afgerond = {
   peildatum,
   zaken: [
@@ -24,6 +24,20 @@ export const afgerond: Afgerond = {
       meldingsdatum: '2026-09-07',
       afgerondOp: '2026-10-29',
       wijze: 'aanvraag ingetrokken',
+    },
+    {
+      id: 'M-20',
+      zaaknummer: '2026-000020',
+      meldingsdatum: '2026-10-19',
+      afgerondOp: '2026-10-22',
+      wijze: 'doorgestuurd',
+    },
+    {
+      id: 'M-19',
+      zaaknummer: '2026-000019',
+      meldingsdatum: '2026-07-06',
+      afgerondOp: '2026-10-08',
+      wijze: 'zaak gesloten',
     },
   ],
 };

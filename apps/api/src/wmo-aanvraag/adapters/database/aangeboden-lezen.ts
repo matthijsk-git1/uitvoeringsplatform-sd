@@ -18,6 +18,7 @@ import {
 import { laatsteDagVanAanbieders, leesProductperioden } from './producten-lezen.js';
 import { aanvullingBij } from './aanvulling-lezen.js';
 import { uitstelBij } from './uitstel-lezen.js';
+import { isGesloten } from '../../../wmo-melding/adapters/database/zaakeinde.js';
 
 // De aangeboden besluiten (R-029), voor de lijst Besluiten en voor "wacht op" in de werkvoorraden (R-004 van wmo-melding). Zonder inhoud.
 
@@ -108,6 +109,8 @@ export async function aangebodenAanvragen(
         eb.exists(eb.selectFrom('aanvraagintrekking as i').select('i.aanvraag').whereRef('i.aanvraag', '=', 'a.id')),
       ),
     )
+    // Een gesloten zaak (R-092) gaat van de lijst, tot ze weer opengaat. Een doorgestuurde zaak heeft nooit een aangeboden besluit.
+    .where((eb) => eb.not(isGesloten('a.melding')))
     .orderBy('a.id')
     .execute();
   if (rijen.length === 0) return [];

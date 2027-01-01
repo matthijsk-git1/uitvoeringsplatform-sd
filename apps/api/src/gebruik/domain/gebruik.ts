@@ -39,6 +39,7 @@ export const SCHERMEN = {
     '/meldingen/:id/verslag',
     '/meldingen/:id/documenten',
     '/meldingen/:id/besluit',
+    '/meldingen/:id/einde',
   ],
   teamleider: [
     '/team',

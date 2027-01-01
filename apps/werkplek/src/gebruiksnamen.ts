@@ -10,6 +10,7 @@ export const SCHERMNAAM: Readonly<Record<string, string>> = {
   '/meldingen/:id/verslag': 'Verslag',
   '/meldingen/:id/documenten': 'Documenten',
   '/meldingen/:id/besluit': 'Besluit voorbereiden',
+  '/meldingen/:id/einde': 'Doorsturen of sluiten',
   '/team': 'Teamwerkvoorraad',
   '/team/waar-ligt-het-werk': 'Waar ligt het werk',
   '/team/waar-ligt-het-werk/:team/:stap': 'Zaken in een stap',

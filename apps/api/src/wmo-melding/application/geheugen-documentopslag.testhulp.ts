@@ -5,7 +5,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Documentopslag, Documenttransacties, OpgeslagenDocument } from './documentopslag.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
-import type { MeldingGegevens } from './poorten.js';
+import type { EindeZonderBesluit, MeldingGegevens } from './poorten.js';
 import type { Betrokkenheidsrol } from './zaakopslag.js';
 
 /**
@@ -27,6 +27,8 @@ export class GeheugenDocumentopslag implements Documenttransacties, Inhoudsopsla
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   /** Per gemeente de objecten: sleutel en versie naar inhoud. */
   objecten = new Map<string, Uint8Array>();
+  /** Meldingen die zonder besluit eindigden (R-091 en R-092 van wmo-aanvraag). */
+  eindes = new Map<string, EindeZonderBesluit>();
   /** Weigert schrijven op een melding zonder lock (ADR-0033). */
   eisLock = true;
   /** Meldingen waarvan de lock bezet blijft: `vergrendelMelding` geeft dan `MeldingBezet`. */
@@ -87,6 +89,7 @@ export class GeheugenDocumentopslag implements Documenttransacties, Inhoudsopsla
       },
       rollenBij: async (melding, persoon) =>
         this.betrokkenheden.filter((b) => b.melding === melding && b.persoon === persoon).map((b) => b.rol),
+      eindeVan: async (melding) => this.eindes.get(melding) ?? null,
       documenten: async (melding) => this.documenten.filter((d) => d.melding === melding),
       document: async (id) => this.documenten.find((d) => d.id === id),
       documentBijInzending: async (inzending) => this.documenten.find((d) => d.inzending === inzending),

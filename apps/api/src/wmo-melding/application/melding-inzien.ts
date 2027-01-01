@@ -4,9 +4,11 @@ import { kalenderdatum, type Kalenderdatum } from '../../kalender/domain/kalende
 import { type VorigeConsulent, vorigeConsulent } from '../domain/herverdelen.js';
 import { type Taak, taakVan, zonderVervallenOverdracht } from '../domain/taak.js';
 import { CLIËNT_VELDEN, type CliëntVanDeZaak, cliëntOmTeTonen } from './client-van-de-zaak.js';
-import { type OnderzoekUitgevoerd, onderzoekUitgevoerd } from '../domain/verslag.js';
+import { isVerouderd, type OnderzoekUitgevoerd, onderzoekUitgevoerd } from '../domain/verslag.js';
 import {
   type AuditSchrijver,
+  EINDE_VELDEN,
+  type EindeZonderBesluit,
   type MeldingenLezer,
   type MeldingInhoud,
   type MeldingInhoudLezer,
@@ -99,6 +101,10 @@ export interface MeldingDetail extends WerkvoorraadRegel {
   /** Van wie de melding kwam (R-010, AUD-067), of null als er nog niemand was. */
   readonly vorigeConsulent: VorigeConsulent | null;
   readonly taken: readonly Taak[];
+  /** Doorgestuurd of gesloten zonder besluit (R-091 en R-092 van wmo-aanvraag), of null. */
+  readonly einde: EindeZonderBesluit | null;
+  /** [P] Is het verslag op de dag van de aanvraag ouder dan een half jaar (R-092)? Dan gaat de consulent na of het nog klopt. */
+  readonly verslagVerouderd: boolean;
 }
 
 /**
@@ -117,7 +123,10 @@ export const MELDING_DETAIL_VELDEN = {
     'onderzoek',
     'vorigeConsulent',
     'taken',
+    'einde',
+    'verslagVerouderd',
   ],
+  einde: EINDE_VELDEN,
   cliënt: CLIËNT_VELDEN,
   documentmoment: ['dag', 'soort'],
   verslagmoment: ['dag', 'soort'],
@@ -132,6 +141,7 @@ export const MELDING_DETAIL_VELDEN = {
   readonly onderzoek: readonly (keyof OnderzoekUitgevoerd)[];
   readonly vorigeConsulent: readonly (keyof VorigeConsulent)[];
   readonly taak: readonly (keyof Taak)[];
+  readonly einde: readonly (keyof EindeZonderBesluit)[];
 };
 
 /** Eén melding inzien: alleen met de rol consulent en als die melding aan jou is toegewezen. Elke poging wordt geaudit. */
@@ -187,6 +197,11 @@ export class MeldingInzien {
       onderzoek: onderzoekUitgevoerd(eersteVerstrekking, eindeOnderzoek),
       vorigeConsulent: vorigeConsulent(inhoud.toewijzingen, melding.toegewezenAan),
       taken: zonderVervallenOverdracht(taken).map((t) => taakVan(t, melding.toegewezenAan)),
+      einde: inhoud.einde ?? null,
+      verslagVerouderd:
+        inhoud.laatsteVerstrekking != null &&
+        melding.aanvraagdatum != null &&
+        isVerouderd(dagInNederland(inhoud.laatsteVerstrekking), kalenderdatum(melding.aanvraagdatum)),
     };
   }
 }

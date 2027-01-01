@@ -628,7 +628,8 @@ Besluit: optie 1.
   - uit de applicatielaag: `meldingpoort` (vergrendelen, lezen, en alles wat de aanvraag in de melding laat schrijven), en voor de toegang en de kop van de zaak
     `client-van-de-zaak`, `eigen-zaak-inzien`, `melding-herverdelen`, `melding-inzien`, `poorten`, `werkvoorraad-regel` en `zaakkop`;
   - uit de adapters: `meldingpoort`, `portaal-opslag`, `retourtaak-opslag` en `verslagversies-lezen`, en `werkvoorraad.controller` voor het lezen van het ID en
-    het vertalen van een fout naar HTTP.
+    het vertalen van een fout naar HTTP. Erbij sinds ADR-0055: de adapter `zaakeinde`, want een gesloten zaak staat niet op de lijst Besluiten (R-092). Doorsturen en
+    sluiten kunnen ook zonder aanvraag, dus de tabellen `doorsturing` en `zaaksluiting` zijn van `wmo-melding`.
 - **De test.** `apps/api/src/wmo-aanvraag/grenzen.test.ts` heeft dezelfde lijsten. Ze faalt bij iets wat er niet op staat, en ook bij iets op de lijst dat niemand meer
   gebruikt. Een uitbreiding van de lijst is een regel in de test en hier, in dezelfde pull request. Testbestanden vallen erbuiten.
 

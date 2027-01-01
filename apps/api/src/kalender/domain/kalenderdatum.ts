@@ -44,6 +44,15 @@ export function kalenderdatum(tekst: string): Kalenderdatum {
   return tekst as Kalenderdatum;
 }
 
+/** Invoer van een mens: met spaties eromheen mag, en undefined als het geen datum is. */
+export function leesKalenderdatum(invoer: string | undefined): Kalenderdatum | undefined {
+  try {
+    return kalenderdatum((invoer ?? '').trim());
+  } catch {
+    return undefined;
+  }
+}
+
 export function plusDagen(datum: Kalenderdatum, dagen: number): Kalenderdatum {
   return uitUtc(new Date(alsUtc(datum).getTime() + dagen * DAG_IN_MS));
 }

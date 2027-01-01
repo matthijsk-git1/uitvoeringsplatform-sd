@@ -49,6 +49,8 @@ const GEDEELD = [
   'programmaversie.ts',
   'signaalgrens',
   'volgorde.ts',
+  // Doorsturen en sluiten zonder besluit (ADR-0055).
+  'zaakeinde',
   'zaakverwijzing.ts',
   'wachtrij',
   // De wijk bij een adres (R-081): elk domein kan haar gebruiken.

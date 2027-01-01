@@ -805,7 +805,7 @@ Wat voor de Wmo en Jeugd gelijk is, staat bij R-088 tot en met R-092 van wmo-aan
   - In dezelfde transactie gaat het dossier dicht, en vervalt elke open taak, zoals bij intrekken (R-049). Het krijgt geen categorie.
   - De ouder krijgt een bericht of een brief, na de toets van R-039. Is hij niet bevoegd, dan kan doorsturen wel, en gaat er niets uit.
 - Open vragen: [Q] Jurist: mag de gemeente nog doorsturen als ze al weken met de aanvraag bezig is?
-- Concept-cases: V-J31.
+- Golden case: GC-322.
 
 ## R-096 Een Jeugdzaak sluiten zonder besluit
 
@@ -819,4 +819,4 @@ Wat voor de Wmo en Jeugd gelijk is, staat bij R-088 tot en met R-092 van wmo-aan
   - `overleden` gaat over het kind. Er gaat niets uit.
   - Het dossier is dan gesloten zonder categorie. **Heropenen** kan hier wel, anders dan na R-046, want er is geen besluit.
 - Open vragen: [Q] Jurist: mag een open aanvraag bij overlijden zonder besluit dicht?
-- Concept-cases: V-J32.
+- Golden case: GC-323.

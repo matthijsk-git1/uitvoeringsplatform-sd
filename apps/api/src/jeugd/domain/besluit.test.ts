@@ -114,6 +114,7 @@ describe('de stand', () => {
     vastgesteld: false,
     bekendgemaakt: false,
     ingetrokken: false,
+    einde: null,
   };
 
   it.each([
@@ -128,6 +129,9 @@ describe('de stand', () => {
     // R-049: ingetrokken gaat voor elk concept, ook als het al was aangeboden.
     [{ ingetrokken: true }, 'ingetrokken'],
     [{ versie: 2, aangeboden: true, ingetrokken: true }, 'ingetrokken'],
+    // R-095 en R-096: ook als het besluit al was aangeboden.
+    [{ einde: 'doorgestuurd' }, 'doorgestuurd'],
+    [{ versie: 2, aangeboden: true, einde: 'gesloten' }, 'gesloten'],
     [{ versie: 2, aangeboden: true, teruggestuurd: true, ingetrokken: true }, 'ingetrokken'],
   ] as const)('%j is "%s"', (verloop, stand) => {
     expect(standVanBesluit({ ...NIETS, ...verloop })).toBe(stand);

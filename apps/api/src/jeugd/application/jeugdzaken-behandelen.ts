@@ -1,7 +1,7 @@
 import { wachtOpStukken } from '../../afwijzen/domain/aanvulling.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
-import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 import { naamVan } from '../../personen/domain/naam.js';
 import {
   andereOuderNodig,
@@ -10,15 +10,17 @@ import {
   type UitkomstOverDeAndereOuder,
 } from '../domain/andere-ouder.js';
 import { geldendeAanvulling } from '../domain/aanvulvraag.js';
-import type { Besluitstand } from '../domain/besluit.js';
+import { type Besluitstand, eindigdeZonderBesluit } from '../domain/besluit.js';
 import type { Blokkade } from '../domain/blokkade.js';
 import { LEEFTIJDSGRENS } from '../domain/bevoegdheid.js';
+import { ZES_WEKEN_IN_DAGEN } from '../../kalender/domain/zes-weken.js';
+import type { Jeugdsluitreden } from '../domain/zaakeinde.js';
 import { leeftijdOp, verjaardag } from '../../kalender/domain/leeftijd.js';
 import { type Jeugdtaak, openTaken } from '../domain/taken.js';
 import type { LopendeTermijn } from '../domain/termijnstatus.js';
 import { type Jeugdstand, opBeslisdatum, standVan } from '../domain/toewijzen.js';
 import { type RedenWoonplaats, type Woonplaats, woonplaatsHoudtTegen } from '../domain/woonplaats.js';
-import { JEUGDVOORZIENINGEN } from '../domain/voorziening.js';
+import { naamVanVoorziening } from '../domain/voorziening.js';
 import { wachtOp, type WachtOp } from '../domain/wacht-op.js';
 import { type Beslissing, beslissingVoor } from './beslissing.js';
 import { leesBesluit } from './besluitstukken.js';
@@ -138,6 +140,22 @@ export const JEUGDZAAK_VELDEN = [
   'dossier',
 ] as const satisfies readonly (keyof JeugdzaakVoorDeConsulent)[];
 
+/** Een zaak die zonder besluit dicht is (R-096). */
+export interface GeslotenJeugdzaak {
+  readonly id: string;
+  readonly zaaknummer: string;
+  readonly voorziening: string;
+  readonly geslotenOp: Kalenderdatum;
+  readonly reden: Jeugdsluitreden;
+}
+export const GESLOTEN_JEUGDZAAK_VELDEN = [
+  'id',
+  'zaaknummer',
+  'voorziening',
+  'geslotenOp',
+  'reden',
+] as const satisfies readonly (keyof GeslotenJeugdzaak)[];
+
 export type Zaakdeel = Omit<JeugdzaakVoorDeConsulent, 'hulpvraag'>;
 
 /** Waar een aanvraag staat: het besluit, de toewijzing aan de aanbieder en de open taken. */
@@ -239,7 +257,7 @@ export async function zaakdeelVan(
     id: aanvraag.id,
     zaaknummer: aanvraag.zaaknummer,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
-    voorziening: JEUGDVOORZIENINGEN.find((v) => v.id === aanvraag.voorziening)?.naam ?? aanvraag.voorziening,
+    voorziening: naamVanVoorziening(aanvraag.voorziening),
     beslissing: beslissingVoor(aanvraag, vandaag),
     termijn: termijnVan(aanvraag, besluit, vandaag, await opslag.signaalgrenzen()),
     stand: standVan(aanvraag.toewijzing, geslotenOp),
@@ -274,7 +292,7 @@ export async function zaakdeelVan(
       aanvraag,
       {
         bekendmaking: stukken.bekendmaking,
-        ingetrokken: stukken.intrekking !== undefined,
+        zonderBesluit: eindigdeZonderBesluit(besluit),
         toewijzing: toewijzing?.stand ?? null,
         taken,
       },
@@ -332,6 +350,37 @@ export class JeugdzakenBehandelen {
         await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', id, DOEL));
       }
       return regels;
+    });
+  }
+
+  /**
+   * De eigen zaken die de laatste zes weken zonder besluit dichtgingen (R-096), het nieuwste eerst; een auditregel per zaak. Ze staan in geen andere
+   * lijst, en heropenen kan altijd.
+   */
+  async geslotenZonderBesluit(consulent: Jeugdmedewerker): Promise<GeslotenJeugdzaak[]> {
+    if (!heeftDoel(consulent, 'jeugdconsulent', DOEL)) throw new GeenJeugdrol();
+    const vanaf = plusDagen(this.#vandaag(), -ZES_WEKEN_IN_DAGEN);
+    return this.transacties.binnen(consulent.gemeente, async (opslag) => {
+      const zaken = (await opslag.aanvragenBij(consulent.id))
+        .flatMap(({ id, zaaknummer, voorziening, geslotenOp, geslotenZonderBesluit: reden }) =>
+          geslotenOp === null || reden === null
+            ? []
+            : [
+                {
+                  id,
+                  zaaknummer,
+                  voorziening: naamVanVoorziening(voorziening),
+                  geslotenOp: dagInNederland(geslotenOp),
+                  reden,
+                },
+              ],
+        )
+        .filter((z) => z.geslotenOp >= vanaf)
+        .sort((a, b) => b.geslotenOp.localeCompare(a.geslotenOp) || a.zaaknummer.localeCompare(b.zaaknummer));
+      for (const { id } of zaken) {
+        await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', id, DOEL));
+      }
+      return zaken;
     });
   }
 

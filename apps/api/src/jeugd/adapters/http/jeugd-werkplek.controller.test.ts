@@ -28,11 +28,15 @@ import { JeugdstappenBekijken } from '../../application/jeugdstappen-bekijken.js
 import { JeugdwerkVerdelen } from '../../application/jeugdwerk-verdelen.js';
 import type { KinderenToetsen } from '../../application/kinderen-toetsen.js';
 import { BesluitPerPost } from '../../application/besluit-per-post.js';
-import { JeugdzakenBehandelen } from '../../application/jeugdzaken-behandelen.js';
+import { GESLOTEN_JEUGDZAAK_VELDEN, JeugdzakenBehandelen } from '../../application/jeugdzaken-behandelen.js';
 import { toewijzingsberichtenInDeTest } from '../../application/geheugen-toewijzing.testhulp.js';
 import { ToewijzingOpnieuwVersturen, ToewijzingZelfAfronden } from '../../application/toewijzing-volgen.js';
 import { DossierSluiten } from '../../application/dossier-sluiten.js';
 import { JEUGDAANVULBRIEF_VELDEN, JeugdaanvraagAanvullen } from '../../application/aanvullen.js';
+import { JeugdaanvraagDoorsturen } from '../../application/aanvraag-doorsturen.js';
+import { JeugdzaakSluiten } from '../../application/jeugdzaak-sluiten.js';
+import { JeugdzaakeindeInzien } from '../../application/jeugdzaakeinde-inzien.js';
+import { JeugdzaakeindeController } from './jeugdzaakeinde.controller.js';
 import { JeugdaanvraagIntrekken } from '../../application/jeugdaanvraag-intrekken.js';
 import { JEUGDREACTIEBRIEF_VELDEN, ReactieEnUitstel } from '../../application/reactie-en-uitstel.js';
 import { WoonplaatsVastleggen } from '../../application/woonplaats-vastleggen.js';
@@ -74,7 +78,7 @@ const toets: Pick<KinderenToetsen, 'vanDeAanvrager'> = {
 };
 
 @Module({
-  controllers: [JeugdWerkplekController, JeugdbesluitController, JeugddocumentenController],
+  controllers: [JeugdWerkplekController, JeugdzaakeindeController, JeugdbesluitController, JeugddocumentenController],
   providers: [
     { provide: JeugdzakenBehandelen, useValue: new JeugdzakenBehandelen(transacties, () => NU) },
     { provide: JeugdwerkVerdelen, useValue: new JeugdwerkVerdelen(transacties, () => NU) },
@@ -128,6 +132,25 @@ const toets: Pick<KinderenToetsen, 'vanDeAanvrager'> = {
     },
     { provide: GezagBehandelen, useValue: new GezagBehandelen(transacties, () => NU) },
     { provide: DossierSluiten, useValue: new DossierSluiten(transacties, () => NU) },
+    {
+      provide: JeugdaanvraagDoorsturen,
+      useValue: new JeugdaanvraagDoorsturen(
+        transacties,
+        toets,
+        () => NU,
+        () => 'bericht-5',
+      ),
+    },
+    {
+      provide: JeugdzaakSluiten,
+      useValue: new JeugdzaakSluiten(
+        transacties,
+        toets,
+        () => NU,
+        () => 'bericht-6',
+      ),
+    },
+    { provide: JeugdzaakeindeInzien, useValue: new JeugdzaakeindeInzien(transacties, toets, () => NU) },
     {
       provide: JeugdaanvraagIntrekken,
       useValue: new JeugdaanvraagIntrekken(
@@ -237,6 +260,7 @@ function zetVastgesteldBesluitNeer(): void {
 const PDF = Buffer.from('%PDF-1.7 synthetisch').toString('base64');
 const EERSTE = { van: null, naar: 'u-jasmijn' };
 const OVERDRACHT = { van: 'u-jasmijn', naar: 'u-jelle', reden: 'afwezig' };
+const DOORSTURING = { soort: 'andere instantie', naar: 'Instantie X', dag: '2027-02-22', reden: 'Synthetisch' };
 const OP_EEN_AANVRAAG: [string, string, unknown?][] = [
   ['GET', ''],
   ['POST', '/oppakken'],
@@ -274,9 +298,15 @@ const OP_EEN_AANVRAAG: [string, string, unknown?][] = [
   ['POST', '/sluiten'],
   ['POST', '/intrekking', { dag: '2027-02-22', weg: 'telefoon' }],
   ['POST', '/intrekking/brief'],
+  ['GET', '/einde'],
+  ['POST', '/doorsturen', DOORSTURING],
+  ['POST', '/sluiten-zonder-besluit', { reden: 'overleden' }],
+  ['POST', '/heropenen'],
+  ['POST', '/einde/brief'],
 ];
 const ROUTES: [string, string, unknown?][] = [
   ['GET', '/werkvoorraad'],
+  ['GET', '/werkvoorraad/gesloten'],
   ['GET', '/teams'],
   ['GET', '/mijn-teams'],
   ['POST', '/teams/jeugd/overdragen', OVERDRACHT],
@@ -721,6 +751,49 @@ describe('de route van de medewerkers van Jeugd', () => {
     expect(brief).toMatchObject({ status: 200, body: { zaaknummer: '2027-000001', dagtekening: '2027-02-22' } });
     expect(brief.kop.get('cache-control')).toBe('no-store');
     expect(await doe('', invoer)).toMatchObject({ status: 409, body: { reden: 'dossier gesloten' } });
+  });
+
+  it('sluiten, heropenen en doorsturen (R-095, R-096): de reden als het niet kan, en de brief', async () => {
+    const wie = await jasmijn();
+    const doe = (pad: string, body?: unknown) => vraag('POST', `/aanvragen/JA-1${pad}`, wie, body);
+    const einde = () => vraag('GET', '/aanvragen/JA-1/einde', wie);
+    const lijst = () => vraag('GET', '/werkvoorraad/gesloten', wie);
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    expect(await doe('/doorsturen', DOORSTURING)).toMatchObject({ status: 409, body: { reden: 'nog niet opgepakt' } });
+    await vraag('POST', '/aanvragen/JA-1/oppakken', wie);
+    expect(await einde()).toMatchObject({ status: 200, body: { sluitenKanNiet: null, heropenenKan: false } });
+
+    expect((await doe('/sluiten-zonder-besluit', { reden: 'overleden', dag: '2027-02-22' })).status).toBe(400);
+    expect(await doe('/sluiten-zonder-besluit', { reden: 'dubbel', andereZaak: '2027-999999' })).toMatchObject({
+      status: 422,
+      body: { reden: 'andere zaak niet gevonden' },
+    });
+    expect(await doe('/heropenen')).toMatchObject({ status: 409, body: { reden: 'zaak niet gesloten' } });
+    expect(await doe('/sluiten-zonder-besluit', { reden: 'overleden' })).toMatchObject({
+      status: 201,
+      body: { id: 'JA-1', geslotenOp: '2027-02-22', reden: 'overleden', kanaal: null },
+    });
+    const dicht = await lijst();
+    expect(dicht).toMatchObject({ status: 200, body: [{ id: 'JA-1', reden: 'overleden', geslotenOp: '2027-02-22' }] });
+    expect(dicht.kop.get('cache-control')).toBe('no-store');
+    expect(Object.keys((dicht.body as object[])[0] ?? {}).sort()).toEqual([...GESLOTEN_JEUGDZAAK_VELDEN].sort());
+    expect(await vraag('GET', '/werkvoorraad', wie)).toMatchObject({ body: [] });
+    expect(await doe('/heropenen')).toMatchObject({ status: 201, body: { id: 'JA-1', heropendOp: '2027-02-22' } });
+    expect((await lijst()).body).toEqual([]);
+
+    expect((await doe('/doorsturen', { ...DOORSTURING, aan: 'x' })).status).toBe(400);
+    expect(await doe('/doorsturen', { ...DOORSTURING, soort: 'andere gemeente' })).toMatchObject({
+      status: 422,
+      body: { reden: 'woonplaats niet in een andere gemeente' },
+    });
+    expect(await doe('/doorsturen', DOORSTURING)).toMatchObject({
+      status: 201,
+      body: { id: 'JA-1', doorgestuurdOp: '2027-02-22', kanaal: 'post' },
+    });
+    const brief = await doe('/einde/brief');
+    expect(brief).toMatchObject({ status: 200, body: { zaaknummer: '2027-000001', sluiting: null } });
+    expect(brief.kop.get('cache-control')).toBe('no-store');
+    expect((await lijst()).body).toEqual([]);
   });
 
   it('een document: toevoegen, ophalen als bijlage en vrijgeven', async () => {

@@ -11,6 +11,7 @@ import {
   JeugdwerkVerdelen,
 } from '../../application/jeugdwerk-verdelen.js';
 import {
+  type GeslotenJeugdzaak,
   type JeugdwerkRegel,
   type JeugdzaakVoorDeConsulent,
   JeugdzakenBehandelen,
@@ -89,6 +90,13 @@ export class JeugdWerkplekController {
   @Rollen('jeugdconsulent')
   werkvoorraad(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<JeugdwerkRegel[]> {
     return metHttpFout(() => this.zaken.werkvoorraad(gebruiker));
+  }
+
+  /** De eigen zaken die de laatste zes weken zonder besluit dichtgingen (R-096): die staan in geen andere lijst. */
+  @Get('werkvoorraad/gesloten')
+  @Rollen('jeugdconsulent')
+  gesloten(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<GeslotenJeugdzaak[]> {
+    return metHttpFout(() => this.zaken.geslotenZonderBesluit(gebruiker));
   }
 
   @Get('teams')

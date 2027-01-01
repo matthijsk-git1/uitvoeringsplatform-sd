@@ -406,6 +406,19 @@ describe('het werk van een consulent in één keer overdragen (R-041, AUD-069)',
   const allesNaarJelle = (anders: object = {}, m = JOOST, team = 'jeugd') =>
     werk.draagOver(m, team, { van: 'u-jasmijn', naar: 'u-jelle', reden: 'afwezig', ...anders });
 
+  it('een zaak die zonder besluit dicht is, gaat mee: alleen wie haar heeft, kan haar heropenen (R-096)', async () => {
+    await geefAan('u-jasmijn');
+    opslag.sluithandelingen.push({
+      ...{ aanvraag: 'JA-1', volgnummer: 1, handeling: 'gesloten', reden: 'overleden' },
+      ...{ andereZaak: null, kanaal: null, door: 'u-jasmijn', op: NU },
+    });
+    expect(await zaken.geslotenZonderBesluit(JASMIJN)).toMatchObject([{ id: 'JA-1', reden: 'overleden' }]);
+    expect((await allesNaarJelle()).aanvragen.map((a) => a.id)).toEqual(['JA-1']);
+    expect(await zaken.geslotenZonderBesluit(JASMIJN)).toEqual([]);
+    expect(await zaken.geslotenZonderBesluit(JELLE)).toMatchObject([{ id: 'JA-1' }]);
+    await expect(zaken.geslotenZonderBesluit(JOOST)).rejects.toBeInstanceOf(GeenJeugdrol);
+  });
+
   it('GC-242: alles van Jasmijn wat niet is afgedaan, gaat naar Jelle; wat dicht is en wat bij een ander ligt niet', async () => {
     opslag.aanvragen.push(
       { gemeente: 'vlietdorp', aanvraag: jeugdaanvraag('JA-4') },

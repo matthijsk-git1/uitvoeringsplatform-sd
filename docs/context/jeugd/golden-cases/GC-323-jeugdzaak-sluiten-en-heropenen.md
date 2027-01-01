@@ -1,4 +1,4 @@
-# V-J32: Een Jeugdzaak sluiten als dubbel of na overlijden
+# GC-323: Een Jeugdzaak sluiten als dubbel of na overlijden
 
 - Regel: R-096; R-040; R-046
 - Bron: [P] ADR-0055; [Q] jurist.
@@ -14,5 +14,6 @@
   4. Bij `overleden` gaat er geen bericht, brief of mail uit.
   5. Jasmijn kan `JA-1` heropenen. De uiterste beslisdatum is dan nog steeds 2027-04-05.
 - Toelichting:
-  - Concept, opgesteld door Claude Code voor de eigenaar. Alle personen en nummers zijn verzonnen.
-- Opgesteld door / datum: voorstel van Claude Code / 2026-12-31 (nog niet beoordeeld)
+  - Bij 2: `422`, hetzelfde als bij een nummer dat niet bestaat.
+  - Alle personen en nummers zijn verzonnen.
+- Opgesteld door / datum: Claude Code / 2027-01-01

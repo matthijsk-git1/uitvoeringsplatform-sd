@@ -15,3 +15,6 @@ export interface Jeugdvoorziening {
 export function jeugdvoorziening(id: string | undefined): Jeugdvoorziening | undefined {
   return JEUGDVOORZIENINGEN.find((v) => v.id === id);
 }
+
+/** Zoals ze op het scherm en in een brief staat. */
+export const naamVanVoorziening = (id: string): string => JEUGDVOORZIENINGEN.find((v) => v.id === id)?.naam ?? id;

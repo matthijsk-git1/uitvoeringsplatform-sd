@@ -109,6 +109,13 @@ export interface IngetrokkenAanvraag {
   readonly ingetrokkenOp: string;
 }
 
+/** Zonder reden: waarom een zaak dicht is, staat alleen in het bericht of de brief aan de ouder. */
+export interface Jeugdeinde {
+  readonly soort: 'doorgestuurd' | 'gesloten';
+  /** ISO-tijdstip. */
+  readonly op: string;
+}
+
 /** Een auditregel bij een aanvraag, voor "Wie zag mijn gegevens" (R-024 van wmo-melding); alleen interne ID's. */
 export interface Jeugdspoor extends Pick<
   Auditspoor,
@@ -149,6 +156,8 @@ export interface Jeugdopslag extends Voorkeuropslag {
   isVastgesteld(aanvraag: string): Promise<boolean>;
   /** Undefined zolang de aanvraag niet is ingetrokken. */
   intrekking(aanvraag: string): Promise<IngetrokkenAanvraag | undefined>;
+  /** Hoe de zaak anders zonder besluit eindigde, zolang dat zo is (R-095, R-096), met het ISO-tijdstip van vastleggen; undefined zolang ze loopt. */
+  einde(aanvraag: string): Promise<Jeugdeinde | undefined>;
   voegInstemmingToe(instemming: LatereInstemming): Promise<void>;
   voegBerichtToe(bericht: Jeugdbericht): Promise<void>;
   /** Elke auditregel bij deze aanvragen, in willekeurige volgorde. */

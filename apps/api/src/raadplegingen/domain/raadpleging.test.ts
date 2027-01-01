@@ -145,6 +145,9 @@ describe('R-024 bekeken of vastgelegd (WZ3 B)', () => {
     ['brief openen', 'bekeken'],
     // De brief over een ingetrokken aanvraag jeugdhulp (R-049 van jeugd): hij laat zien wat al vastligt.
     ['intrekkingsbrief openen', 'bekeken'],
+    ['reactiebrief openen', 'bekeken'],
+    ['aanvulbrief openen', 'bekeken'],
+    ['eindebrief openen', 'bekeken'],
     ['stand geweigerd', 'vastgelegd'],
   ] as const)('%s is %s', (handeling, wat) => {
     expect(watGebeurde(handeling)).toBe(wat);

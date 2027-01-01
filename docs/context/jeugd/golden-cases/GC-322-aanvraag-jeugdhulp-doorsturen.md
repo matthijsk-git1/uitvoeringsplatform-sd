@@ -1,4 +1,4 @@
-# V-J31: Een aanvraag jeugdhulp doorsturen
+# GC-322: Een aanvraag jeugdhulp doorsturen
 
 - Regel: R-095; R-047; R-039
 - Bron: B-007 art. 2:3 lid 1 [F]; B-024 art. 1.1 [F]; [P] ADR-0055.
@@ -12,5 +12,6 @@
      categorie.
   3. Olga krijgt een bericht met naar wie, wanneer en waarom. Is ze niet meer bevoegd, dan lukt het doorsturen wel en gaat er niets uit.
 - Toelichting:
-  - Concept, opgesteld door Claude Code voor de eigenaar. Alle personen en nummers zijn verzonnen.
-- Opgesteld door / datum: voorstel van Claude Code / 2026-12-31 (nog niet beoordeeld)
+  - Bij 1: `422`. Naar een andere instantie kan dan wel.
+  - Alle personen en nummers zijn verzonnen.
+- Opgesteld door / datum: Claude Code / 2027-01-01

@@ -14,6 +14,7 @@ import type {
   BesluitPerPostVerzonden,
   Bevoegdheidsvaststelling,
   Jeugdaanvraag,
+  Jeugdeinde,
   Jeugdopslag,
   Jeugdspoor,
   Jeugdtransacties,
@@ -41,6 +42,8 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
   instemmingen: LatereInstemming[] = [];
   /** De dag waarop een aanvraag is ingetrokken. */
   ingetrokken = new Map<string, string>();
+  /** Hoe een zaak anders zonder besluit eindigde. */
+  einden = new Map<string, Jeugdeinde>();
   /** Aanvragen waarvan de lock bezet blijft: `vergrendelAanvraag` geeft dan `MeldingBezet`. */
   bezet = new Set<string>();
   /** Een ander verzoek houdt de voorkeur van deze ouder vast. */
@@ -159,6 +162,7 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
       },
       vergrendelBlokkade: async ({ ouder, jeugdige }) => void this.sloten.push(`blokkade:${ouder}:${jeugdige}`),
       isVastgesteld: async (aanvraag) => this.vastgesteld.has(aanvraag),
+      einde: async (aanvraag) => this.einden.get(aanvraag),
       intrekking: async (aanvraag) => {
         const ingetrokkenOp = this.ingetrokken.get(aanvraag);
         return ingetrokkenOp === undefined ? undefined : { ingetrokkenOp };

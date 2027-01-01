@@ -896,6 +896,7 @@ describe('de eigen aanvragen', () => {
         beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('5 april 2027'), staatStil: false },
         besluit: null,
         intrekking: null,
+        einde: null,
       },
     ]);
     const heel = await eigen.inzien(KAROLIEN, id);
@@ -1120,6 +1121,26 @@ describe('later alsnog instemmen met berichten via het portaal (R-037; AUD-004)'
     expect(await eigen.bekijk(KAROLIEN)).toMatchObject([
       { besluit: null, intrekking: { ingetrokkenOp: '2027-02-09', bericht: 'bericht-in' } },
     ]);
+  });
+
+  it.each([
+    ['doorgestuurd', 'doorgestuurd', 'doorgestuurd'],
+    ['gesloten', 'zaak gesloten', 'zaak gesloten'],
+  ] as const)('een zaak die is %s (R-095, R-096): de dag en het bericht van die keer', async (soort, bij, reden) => {
+    const { id, ouder } = await zonderInstemming();
+    opslag.einden.set(id, { soort, op: '2027-02-09T23:30:00.000Z' });
+    const bericht = { aanvraag: id, persoon: ouder, soort: bij, inhoud: {} as never };
+    // Een bericht van een eerdere keer hoort er niet bij: na een overlijden gaat er geen uit.
+    opslag.berichten.push({ ...bericht, id: 'bericht-eerder', toegankelijkOp: '2027-02-08T12:00:00.000Z' });
+    expect(await eigen.inzien(KAROLIEN, id)).toMatchObject({
+      einde: { soort, op: '2027-02-10', bericht: null },
+      kanNogInstemmen: false,
+    });
+    await expect(instemmen.stemIn(KAROLIEN, id)).rejects.toMatchObject({ reden });
+    expect(opslag.instemmingen).toEqual([]);
+
+    opslag.berichten.push({ ...bericht, id: 'bericht-nu', toegankelijkOp: '2027-02-09T23:30:00.000Z' });
+    expect(await eigen.bekijk(KAROLIEN)).toMatchObject([{ einde: { soort, op: '2027-02-10', bericht: 'bericht-nu' } }]);
   });
 
   it('een blokkade, een andere gemeente en een onbekend nummer: hetzelfde antwoord', async () => {

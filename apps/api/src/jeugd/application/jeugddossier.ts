@@ -63,7 +63,7 @@ export async function dossierVan(
   { id, geslotenOp }: Pick<JeugdaanvraagMetToewijzing, 'id' | 'geslotenOp'>,
   zaak: {
     readonly bekendmaking: Jeugdbesluit | undefined;
-    readonly ingetrokken: boolean;
+    readonly zonderBesluit: boolean;
     readonly toewijzing: Toewijzingsstand | null;
     readonly taken: readonly Jeugdtaak[];
   },
@@ -82,7 +82,7 @@ export async function dossierVan(
     return { geslotenOp, openstaand, bezwaarTot, bewaring: null };
   }
   const bewaring = bewaringVanDossier(
-    zaak.ingetrokken || besluit?.uitkomst !== undefined,
+    zaak.zonderBesluit || besluit?.uitkomst !== undefined,
     besluit?.uitkomst === undefined ? (besluit?.einddatum ?? null) : null,
     await opslag.sporen(id),
     await opslag.bewaarcategorieen(),

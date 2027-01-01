@@ -777,6 +777,9 @@ describe('de route van de medewerkers van Jeugd', () => {
     expect(dicht).toMatchObject({ status: 200, body: [{ id: 'JA-1', reden: 'overleden', geslotenOp: '2027-02-22' }] });
     expect(dicht.kop.get('cache-control')).toBe('no-store');
     expect(Object.keys((dicht.body as object[])[0] ?? {}).sort()).toEqual([...GESLOTEN_JEUGDZAAK_VELDEN].sort());
+    // Dezelfde medewerker met een token van een andere gemeente ziet de gesloten zaak niet.
+    const elders = await token('u-jasmijn', ['jeugdconsulent'], 'heuvelstad');
+    expect(await vraag('GET', '/werkvoorraad/gesloten', elders)).toMatchObject({ status: 200, body: [] });
     expect(await vraag('GET', '/werkvoorraad', wie)).toMatchObject({ body: [] });
     expect(await doe('/heropenen')).toMatchObject({ status: 201, body: { id: 'JA-1', heropendOp: '2027-02-22' } });
     expect((await lijst()).body).toEqual([]);

@@ -19,6 +19,7 @@ import {
   type WmoBericht,
 } from './bff';
 import { BIJSTANDSBERICHT, BijstandsberichtInhoud } from './BijstandsberichtInhoud';
+import { Eindebevestiging } from './Eindebevestiging';
 import { Intrekkingsbevestiging } from './Intrekkingsbevestiging';
 import { JEUGDBERICHT, JeugdberichtInhoud } from './JeugdberichtInhoud';
 import { dagVan, datum } from './opmaak';
@@ -43,6 +44,8 @@ const TITEL: Record<WmoBericht['soort'], string> = {
   'aanvraag ingetrokken': 'Bevestiging: uw aanvraag is ingetrokken',
   'reactie gevraagd': 'Vraag om uw reactie',
   'aanvulling gevraagd': 'Vraag om uw aanvraag aan te vullen',
+  doorgestuurd: 'Uw zaak is doorgestuurd',
+  'zaak gesloten': 'Uw zaak is gesloten',
 };
 function titelInDeLijst(b: BerichtInDeLijst): string {
   if (b.domein === 'jeugd') return JEUGDBERICHT[b.soort].inDeLijst;
@@ -72,6 +75,10 @@ function kopVan(bericht: Bericht): string {
       return 'U kunt reageren voordat wij beslissen';
     case 'aanvulling gevraagd':
       return 'Wij hebben nog iets van u nodig';
+    case 'doorgestuurd':
+      return `Uw ${bericht.inhoud.betreft} is doorgestuurd`;
+    case 'zaak gesloten':
+      return 'Uw zaak is gesloten';
   }
 }
 
@@ -371,6 +378,16 @@ function Inhoud({ bericht }: { bericht: WmoBericht }) {
       return (
         <>
           <Aanvulvraag vraag={bericht.inhoud} waarvoor={bericht.inhoud.voorziening.naam} />
+          <Paragraph>
+            <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
+          </Paragraph>
+        </>
+      );
+    case 'doorgestuurd':
+    case 'zaak gesloten':
+      return (
+        <>
+          <Eindebevestiging inhoud={bericht.inhoud} />
           <Paragraph>
             <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
           </Paragraph>

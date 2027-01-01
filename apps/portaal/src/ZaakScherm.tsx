@@ -63,16 +63,24 @@ export function ZaakScherm({ id }: { id: string }) {
             <dd>{stand.zaak.zaaknummer}</dd>
             <dt>Status</dt>
             <dd>{stand.zaak.status}</dd>
-            <dt>Onderzoek uiterlijk klaar op</dt>
-            <dd>{datumOfOnbekend(stand.zaak.onderzoekstermijn.einddatum)}</dd>
+            {stand.zaak.einde === null && (
+              <>
+                <dt>Onderzoek uiterlijk klaar op</dt>
+                <dd>{datumOfOnbekend(stand.zaak.onderzoekstermijn.einddatum)}</dd>
+              </>
+            )}
           </dl>
-          <Paragraph>{stand.zaak.onderzoekstermijn.uitleg}</Paragraph>
+          {stand.zaak.einde === null ? (
+            <Paragraph>{stand.zaak.onderzoekstermijn.uitleg}</Paragraph>
+          ) : (
+            <Einde einde={stand.zaak.einde} />
+          )}
           <Kaart titel="Uw hulpvraag">
             <Paragraph className="uitvoeringsplatform-vrije-tekst">
               {stand.zaak.hulpvraag ?? 'Geen hulpvraag.'}
             </Paragraph>
           </Kaart>
-          <Aanvraag id={stand.zaak.id} mogelijk={stand.zaak.aanvragenMogelijk.mogelijk} />
+          <Aanvraag id={stand.zaak.id} mogelijk={stand.zaak.aanvragenMogelijk.mogelijk} einde={stand.zaak.einde} />
           <Kaart titel="Verslag">
             {stand.zaak.verslagVerstrekt ? (
               <Paragraph>
@@ -84,7 +92,7 @@ export function ZaakScherm({ id }: { id: string }) {
               <Paragraph>Er is nog geen verslag.</Paragraph>
             )}
           </Kaart>
-          <PersoonlijkPlan id={stand.zaak.id} plan={stand.zaak.persoonlijkPlan} />
+          <PersoonlijkPlan id={stand.zaak.id} plan={stand.zaak.persoonlijkPlan} open={stand.zaak.einde === null} />
           <GedeeldeDocumenten
             zaak={stand.zaak.id}
             haal={haalEigenDocumenten}
@@ -95,6 +103,19 @@ export function ZaakScherm({ id }: { id: string }) {
         </>
       )}
     </>
+  );
+}
+
+// R-091 en R-092 van wmo-aanvraag: er komt geen besluit. Waarheen of waarom staat in de bevestiging, niet hier.
+function Einde({ einde }: { einde: NonNullable<EigenZaak['einde']> }) {
+  return (
+    <Mededeling soort="info">
+      {einde.soort === 'doorgestuurd'
+        ? `De gemeente heeft deze zaak op ${datum(einde.op)} doorgestuurd en behandelt haar niet verder.`
+        : `De gemeente heeft deze zaak op ${datum(einde.op)} gesloten.`}{' '}
+      U krijgt er geen besluit over. Waarom, leest u in de bevestiging: bij uw <Link href="/berichten">berichten</Link>{' '}
+      of in de brief die u kreeg.
+    </Mededeling>
   );
 }
 
@@ -117,7 +138,7 @@ function Bewaren({ bewaartermijn }: { bewaartermijn: EigenZaak['bewaartermijn'] 
 // uiterste beslisdatum en, na het bekendmaken, de verwijzing naar het besluit bij de berichten. Is ze ingetrokken (R-048),
 // dan staat dat er in plaats van de beslisdatum. Pas als vaststaat dat er geen aanvraag is, zegt het of aanvragen nu kan
 // (R-016, uit "mijn zaak"), met de link om haar te doen (LES-0030).
-function Aanvraag({ id, mogelijk }: { id: string; mogelijk: boolean }) {
+function Aanvraag({ id, mogelijk, einde }: { id: string; mogelijk: boolean; einde: EigenZaak['einde'] }) {
   const [aanvraag, zetAanvraag] = useState<EigenAanvraag['aanvraag'] | 'laden' | 'fout'>('laden');
   const [instemmen, zetInstemmen] = useState<'kan' | 'gedaan' | null>(null);
 
@@ -138,7 +159,7 @@ function Aanvraag({ id, mogelijk }: { id: string; mogelijk: boolean }) {
           <Paragraph>
             U heeft op {datum(aanvraag.aanvraagdatum)} {aanvraag.voorziening.naam} aangevraagd.
           </Paragraph>
-          {aanvraag.besluit === null && aanvraag.intrekking === null && (
+          {aanvraag.besluit === null && aanvraag.intrekking === null && einde === null && (
             <Paragraph>{aanvraag.beslistermijn.uitleg}</Paragraph>
           )}
           {aanvraag.intrekking && (
@@ -182,9 +203,13 @@ function Aanvraag({ id, mogelijk }: { id: string; mogelijk: boolean }) {
       {aanvraag === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {aanvraag === null && (
         <Paragraph>
-          {mogelijk
-            ? 'U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 lid 9).'
-            : 'U kunt een aanvraag doen zodra het onderzoek klaar is.'}
+          {einde?.soort === 'doorgestuurd'
+            ? 'U kunt hier geen aanvraag meer doen.'
+            : mogelijk
+              ? `U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 lid 9).${einde === null ? '' : ' De gemeente opent uw zaak dan weer.'}`
+              : einde === null
+                ? 'U kunt een aanvraag doen zodra het onderzoek klaar is.'
+                : 'Wilt u toch verder? Neem dan contact op met de gemeente.'}
         </Paragraph>
       )}
       {aanvraag === 'fout' && (
@@ -209,13 +234,15 @@ const SOORT: Record<EigenDocument['soort'], string> = {
 };
 const naamVanDocument = (d: EigenDocument) => `${SOORT[d.soort]}: ${d.onderwerp}`;
 
-// R-020: de inwoner dient een persoonlijk plan in, ook na de wettelijke plangelegenheid (R-VB3).
-function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlijkPlan'] }) {
+// R-020: de inwoner dient een persoonlijk plan in, ook na de wettelijke plangelegenheid (R-VB3). Is de zaak doorgestuurd of gesloten, dan loopt
+// er geen onderzoek waar een plan bij hoort; wat er al lag, blijft staan.
+function PersoonlijkPlan({ id, plan, open }: { id: string; plan: EigenZaak['persoonlijkPlan']; open: boolean }) {
   const [ontvangen, zetOntvangen] = useState<readonly string[]>(plan.ontvangen);
 
+  if (!open && ontvangen.length === 0) return null;
   return (
     <Kaart titel="Persoonlijk plan">
-      {plan.totEnMet === null ? (
+      {!open ? null : plan.totEnMet === null ? (
         <Paragraph>
           U kunt een persoonlijk plan indienen: wat u zelf nodig vindt. We nemen uw plan altijd aan en betrekken het bij
           het onderzoek.
@@ -233,18 +260,20 @@ function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlij
           ))}
         </ul>
       )}
-      <BestandVersturen
-        id="plan"
-        label="Kies uw plan"
-        knop="Plan versturen"
-        wat="plan"
-        waar="Uw melding"
-        gelukt="Uw persoonlijk plan is verstuurd."
-        verstuur={async (bestand, inzending) => {
-          const op = await dienPlanIn(id, bestand, inzending);
-          zetOntvangen((eerder) => [...eerder, op]);
-        }}
-      />
+      {open && (
+        <BestandVersturen
+          id="plan"
+          label="Kies uw plan"
+          knop="Plan versturen"
+          wat="plan"
+          waar="Uw melding"
+          gelukt="Uw persoonlijk plan is verstuurd."
+          verstuur={async (bestand, inzending) => {
+            const op = await dienPlanIn(id, bestand, inzending);
+            zetOntvangen((eerder) => [...eerder, op]);
+          }}
+        />
+      )}
     </Kaart>
   );
 }

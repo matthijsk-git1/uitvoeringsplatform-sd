@@ -241,6 +241,44 @@ export const aanvraagIngetrokken = {
   },
 } as const;
 
+/** De gemeente stuurde de melding door naar een andere gemeente (R-091). */
+export const meldingDoorgestuurd = {
+  domein: 'wmo',
+  id: 'B-DOORGESTUURD-1',
+  melding: zaak.id,
+  soort: 'doorgestuurd',
+  toegankelijkOp: '2026-11-20T10:00:00.000Z',
+  inhoud: {
+    betreft: 'melding',
+    ontvangenOp: zaak.meldingsdatum,
+    naar: 'Gemeente Heuvelstad',
+    doorgestuurdOp: '2026-11-19',
+    reden: 'U woont sinds 1 november in Heuvelstad. Die gemeente gaat over uw ondersteuning.',
+    gevolg:
+      'Wij stuurden alleen uw melding door, niet de rest van uw gegevens. Onze gemeente behandelt uw melding niet verder. U krijgt er van ons geen besluit over.',
+    daarna:
+      'Klopt dit niet, of bent u het er niet mee eens? Neem dan contact op met onze gemeente. Wilt u toch ondersteuning van onze gemeente, dan kunt u een nieuwe melding doen.',
+  },
+} as const;
+
+/** De gemeente sloot de zaak omdat er na het onderzoek geen aanvraag kwam (R-092). */
+export const zaakGesloten = {
+  domein: 'wmo',
+  id: 'B-GESLOTEN-1',
+  melding: zaak.id,
+  soort: 'zaak gesloten',
+  toegankelijkOp: '2027-01-11T10:00:00.000Z',
+  inhoud: {
+    betreft: 'melding',
+    ontvangenOp: zaak.meldingsdatum,
+    geslotenOp: '2027-01-11',
+    reden: 'Het onderzoek naar uw situatie is klaar. U deed daarna binnen zes weken geen aanvraag.',
+    gevolg: 'De gemeente doet niets meer met deze melding. U krijgt er geen besluit over.',
+    daarna:
+      'Wilt u toch ondersteuning? Dan kunt u nog steeds een aanvraag doen. U hoeft niet opnieuw te melden. Klopt dit niet? Neem dan contact op met de gemeente. Wij kunnen uw zaak weer openen.',
+  },
+} as const;
+
 /** De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd). */
 export const jeugdontvangstbevestiging: Jeugdbericht = {
   domein: 'jeugd',

@@ -401,7 +401,10 @@ describe('R-092 een zaak sluiten zonder besluit', () => {
     }
     expect(o.regels()).toHaveLength(9);
     expect(o.regels().every((r) => r.handeling.endsWith(' geweigerd'))).toBe(true);
-    expect(await o.eigen.inzien(KEES, 'M-1')).toMatchObject({ kanNogInstemmen: false });
+    expect(await o.eigen.inzien(KEES, 'M-1')).toMatchObject({
+      kanNogInstemmen: false,
+      einde: { soort: 'gesloten' },
+    });
     expect(await o.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({ stand: 'gesloten' });
 
     await o.sluiten.heropen(FATIMA, 'M-1');

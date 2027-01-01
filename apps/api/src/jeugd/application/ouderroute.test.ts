@@ -893,7 +893,7 @@ describe('de eigen aanvragen', () => {
         voornaam: 'Kyona',
         voorziening: 'ambulante jeugdhulp',
         datumVanOntvangst: '2027-02-08',
-        beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('5 april 2027') },
+        beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('5 april 2027'), staatStil: false },
         besluit: null,
         intrekking: null,
       },

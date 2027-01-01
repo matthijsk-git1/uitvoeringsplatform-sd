@@ -2,8 +2,10 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Bewaarcategorie } from '../../archief/domain/bewaartermijn.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
+import type { Jeugdaanvulling } from '../domain/aanvulvraag.js';
 import { type Jeugdbesluit, maakBekend } from '../domain/besluit.js';
 import { GETOETSTE_GEMEENTEHANDELINGEN } from '../domain/taken.js';
 import { Geheugentoewijzingen } from './geheugen-toewijzing.testhulp.js';
@@ -42,6 +44,7 @@ export const jeugdaanvraag = (id: string, anders: Partial<Jeugdaanvraag> = {}): 
   jeugdige: 'p-kind',
   aanvrager: 'p-ouder',
   uitstel: [],
+  aanvulling: null,
   ...anders,
 });
 
@@ -68,6 +71,8 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   reactieverzoeken: Parameters<Jeugdwerkopslag['voegReactieverzoekToe']>[0][] = [];
   reacties: Parameters<Jeugdwerkopslag['voegReactieToe']>[0][] = [];
   uitstel: Parameters<Jeugdwerkopslag['voegUitstelToe']>[0][] = [];
+  aanvulverzoeken: Parameters<Jeugdwerkopslag['voegAanvulverzoekToe']>[0][] = [];
+  aanvulontvangsten: Parameters<Jeugdwerkopslag['voegOntvangstToe']>[0][] = [];
   aanbiedingen: (Aanbieding & { readonly aanvraag: string; readonly actor: string })[] = [];
   terugsturingen: Parameters<Jeugdwerkopslag['voegTerugsturingToe']>[0][] = [];
   besluiten: Parameters<Jeugdwerkopslag['voegBesluitToe']>[0][] = [];
@@ -115,6 +120,8 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       reactieverzoeken: [...this.reactieverzoeken],
       reacties: [...this.reacties],
       uitstel: [...this.uitstel],
+      aanvulverzoeken: [...this.aanvulverzoeken],
+      aanvulontvangsten: [...this.aanvulontvangsten],
       aanbiedingen: [...this.aanbiedingen],
       terugsturingen: [...this.terugsturingen],
       besluiten: [...this.besluiten],
@@ -146,6 +153,26 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
     return [...this.toewijzingen, ...this.teamoverdrachten.map((o) => ({ ...o, consulent: null }))];
   }
 
+  /** Zoals `aanvulling-opslag.ts`: de laatste vraag, met de eerste dag waarop de brief openging. */
+  aanvullingVan(aanvraag: string): Jeugdaanvulling | null {
+    const verzoek = this.aanvulverzoeken.filter((v) => v.aanvraag === aanvraag).at(-1);
+    if (verzoek === undefined) return null;
+    const geopend = this.vaststellingen.find(
+      (v) =>
+        v.aanvraag === aanvraag &&
+        v.handeling === 'aanvulbrief openen' &&
+        v.uitkomst === 'bevoegd' &&
+        v.tijdstip >= verzoek.tijdstip,
+    );
+    return {
+      verzoek,
+      geopendOp: verzoek.kanaal === 'post' && geopend ? kalenderdatum(dagInNederland(geopend.tijdstip)) : null,
+      ontvangen: this.aanvulontvangsten
+        .filter((o) => o.aanvraag === aanvraag && o.volgnummer === verzoek.volgnummer)
+        .map(({ stuk, ontvangenOp, weg, tijdstip }) => ({ stuk, ontvangenOp, weg, op: tijdstip })),
+    };
+  }
+
   #opslag(gemeente: GemeenteId): Jeugdwerkopslag {
     const sloten = new Set<string>();
     const vergrendel = async (slot: string) => {
@@ -166,6 +193,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         return {
           ...aanvraag,
           uitstel: [...aanvraag.uitstel, ...this.uitstel.filter((u) => u.aanvraag === aanvraag.id)],
+          aanvulling: this.aanvullingVan(aanvraag.id) ?? aanvraag.aanvulling,
           toewijzing: laatste?.consulent
             ? {
                 nummer: laatste.nummer,
@@ -346,6 +374,14 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       voegUitstelToe: async (uitstel) => {
         eis(`aanvraag:${uitstel.aanvraag}`);
         this.uitstel.push(uitstel);
+      },
+      voegAanvulverzoekToe: async (verzoek) => {
+        eis(`aanvraag:${verzoek.aanvraag}`);
+        this.aanvulverzoeken.push(verzoek);
+      },
+      voegOntvangstToe: async (ontvangst) => {
+        eis(`aanvraag:${ontvangst.aanvraag}`);
+        this.aanvulontvangsten.push(ontvangst);
       },
       signaalgrenzen: async () => this.signaalgrenzen,
       besluitstukken: async (aanvraag) => {

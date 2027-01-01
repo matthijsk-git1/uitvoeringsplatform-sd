@@ -5,23 +5,27 @@ import type { Schema } from '../database/schema.js';
 import { leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import { beheerdatabase, nietInDeLijst, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
 import { JeugdwerkOpslag } from './adapters/database/jeugdwerk-opslag.js';
+import { JeugdaanvraagAanvullen } from './application/aanvullen.js';
 import { Beoordelen } from './application/beoordelen.js';
 import { BesluitPerPost } from './application/besluit-per-post.js';
 import { BesluitVoorbereiden } from './application/besluit-voorbereiden.js';
-import { afwijzing, BEOORDELING, weigering } from './application/besluitroute.testhulp.js';
+import { afwijzing, BEOORDELING, NIET_BEHANDELEN, weigering } from './application/besluitroute.testhulp.js';
 import { toewijzingsberichtenInDeTest } from './application/geheugen-toewijzing.testhulp.js';
 import { Jeugdbesluiten } from './application/jeugdbesluiten.js';
 import type { Jeugdmedewerker } from './application/jeugdmedewerker.js';
 import { JeugdwerkVerdelen } from './application/jeugdwerk-verdelen.js';
+import { JeugdstappenBekijken } from './application/jeugdstappen-bekijken.js';
 import { JeugdzakenBehandelen } from './application/jeugdzaken-behandelen.js';
 import type { KinderenToetsen } from './application/kinderen-toetsen.js';
 import { ReactieEnUitstel } from './application/reactie-en-uitstel.js';
 import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
 
-// Afwijzen, eerst laten reageren en uitstel bij Jeugd op een echte database (R-093, R-094 in docs/context/jeugd/regels.md; migraties 0131 en 0132;
-// ADR-0055), met de rechten van de app-rol. De regels zelf staan in afwijzen.test.ts en reactie-en-uitstel.test.ts. Eigen team, gezin en aanvraag per
+// Afwijzen, eerst laten reageren, uitstel, aanvullen en niet behandelen bij Jeugd op een echte database (R-093, R-094 in docs/context/jeugd/regels.md;
+// migraties 0131, 0132 en 0134; ADR-0055), met de rechten van de app-rol. De regels zelf staan in afwijzen.test.ts, reactie-en-uitstel.test.ts en
+// aanvullen.test.ts. Eigen team, gezin en aanvraag per
 // test (LES-0011). Een toekenning, met haar bericht aan de aanbieder, staat in jeugdverzending.integratie.test.ts.
 const configuratie = leesConfiguratie(process.env);
 const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
@@ -37,6 +41,8 @@ let voorbereiden: BesluitVoorbereiden;
 let besluiten: Jeugdbesluiten;
 let perPost: BesluitPerPost;
 let reactieEnUitstel: ReactieEnUitstel;
+let aanvullen: JeugdaanvraagAanvullen;
+let stappen: JeugdstappenBekijken;
 
 let nu: string;
 let run: string;
@@ -77,6 +83,8 @@ beforeAll(async () => {
   besluiten = new Jeugdbesluiten(opslag, toets, berichten, klok, randomUUID, 'proefversie');
   perPost = new BesluitPerPost(opslag, toets, berichten, klok);
   reactieEnUitstel = new ReactieEnUitstel(opslag, toets, klok, randomUUID);
+  aanvullen = new JeugdaanvraagAanvullen(opslag, toets, klok, randomUUID);
+  stappen = new JeugdstappenBekijken(opslag, klok);
   const { jeugd_verordening_artikel } = await beheer
     .selectFrom('gemeente_instelling')
     .select('jeugd_verordening_artikel')
@@ -228,6 +236,88 @@ describe('een aanvraag jeugdhulp afwijzen (R-093, R-094)', () => {
         .where('handeling', 'like', 'uitstel%')
         .execute();
     expect(await audit(HEUVELSTAD)).toEqual([{ handeling: 'uitstel vastleggen geweigerd' }]);
+    expect(await audit(VLIETDORP)).toEqual([]);
+  });
+});
+
+describe('een aanvulling vragen en een aanvraag jeugdhulp niet behandelen (R-094)', () => {
+  const VRAAG = { stukken: ['Synthetisch verslag', 'Synthetisch plan'], uiterlijk: '2027-03-08' };
+  const bijDeTeamleider = async () => (await verdelen.teams(JOOST)).flatMap((t) => t.aanvragen);
+  const stukkenstap = async () =>
+    (await stappen.overzicht(JOOST)).teams[0]?.stappen.find((stap) => stap.stap === 'stukken');
+
+  it('via het portaal: de termijn staat stil, er komt te weinig, en het besluit noemt wat er ontbreekt (GC-317)', async () => {
+    await zetKlaar(true);
+    nu = '2027-02-15T10:00:00.000Z';
+    expect(await aanvullen.vraag(JASMIJN, aanvraag, VRAAG)).toMatchObject({ kanaal: 'portaal' });
+    expect(await weigering(aanvullen.vraag(JASMIJN, aanvraag, VRAAG))).toBe('aanvulling al gevraagd');
+    nu = '2027-02-20T10:00:00.000Z';
+    await aanvullen.legStukVast(JASMIJN, aanvraag, { stuk: 2, dag: '2027-02-19', weg: 'e-mail' });
+    const stil = { termijn: { status: 'staat stil', resterendeDagen: null }, wachtOp: 'inwoner' };
+    expect(await zaken.werkvoorraad(JASMIJN)).toMatchObject([{ id: aanvraag, ...stil }]);
+    expect(await bijDeTeamleider()).toMatchObject([{ id: aanvraag, ...stil }]);
+    expect(await stukkenstap()).toMatchObject({ aantal: 1, langstWachtend: 5, wachtOp: 'inwoner' });
+
+    nu = '2027-03-09T10:00:00.000Z';
+    expect(await zaken.inzien(JASMIJN, aanvraag)).toMatchObject({ beslissing: { einddatum: '2027-04-26' } });
+    await voorbereiden.slaOp(JASMIJN, aanvraag, 0, NIET_BEHANDELEN);
+    expect(await voorbereiden.biedAan(JASMIJN, aanvraag, 1)).toMatchObject({
+      uitkomst: 'niet behandelen',
+      aanvulling: { stand: 'termijn verstreken', nietBehandelenTotEnMet: '2027-04-05' },
+    });
+    await besluiten.stelVast(JAMILA, aanvraag, VERSIES);
+    const { inhoud } = await beheer
+      .selectFrom('jeugdbesluit')
+      .select('inhoud')
+      .where('aanvraag', '=', aanvraag)
+      .executeTakeFirstOrThrow();
+    expect(inhoud).toMatchObject({ uitkomst: 'niet behandelen', ontbreekt: ['Synthetisch verslag'] });
+    expect(await berichtsoorten()).toEqual(['aanvulling gevraagd', 'besluit']);
+    expect(await toewijzingen()).toEqual([]);
+    expect(await zaken.inzien(JASMIJN, aanvraag)).toMatchObject({ besluit: 'bekendgemaakt', taken: [] });
+    // In de terugblik duurde het wachten op de ouder 21 dagen.
+    const { besluiten: afgerond } = await new JeugdwerkOpslag(databases).binnen(VLIETDORP, (opslag) =>
+      opslag.afgerondeAanvragen([`jeugd-${run}`], kalenderdatum('2027-03-01')),
+    );
+    expect(afgerond).toMatchObject([{ stukken: { gevraagdOp: '2027-02-15', einde: '2027-03-08' } }]);
+  });
+
+  it('per post staat de termijn stil vanaf de eerste keer dat de brief openging; een stuk na het aanbieden trekt dat terug', async () => {
+    await zetKlaar(false);
+    expect(await aanvullen.vraag(JASMIJN, aanvraag, VRAAG)).toMatchObject({ kanaal: 'post' });
+    nu = '2027-02-18T10:00:00.000Z';
+    expect(await zaken.inzien(JASMIJN, aanvraag)).toMatchObject({ beslissing: { einddatum: '2027-04-05' } });
+    expect(await aanvullen.openBrief(JASMIJN, aanvraag)).toMatchObject({
+      aan: 'Olga Synthetisch',
+      dagtekening: '2027-02-18',
+    });
+    nu = '2027-02-22T10:00:00.000Z';
+    await aanvullen.openBrief(JASMIJN, aanvraag);
+    expect(await zaken.inzien(JASMIJN, aanvraag)).toMatchObject({
+      beslissing: { staatStil: true, uitleg: expect.stringContaining('19 februari 2027') },
+    });
+    nu = '2027-03-09T10:00:00.000Z';
+    await voorbereiden.slaOp(JASMIJN, aanvraag, 0, NIET_BEHANDELEN);
+    await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
+    for (const stuk of [1, 2])
+      await aanvullen.legStukVast(JASMIJN, aanvraag, { stuk, dag: '2027-03-09', weg: 'brief' });
+    expect(await weigering(besluiten.stelVast(JAMILA, aanvraag, VERSIES))).toBe('niet behandelen kan niet meer');
+    expect(await berichtsoorten()).toEqual([]);
+  });
+
+  it('een andere gemeente kan er niet bij: geweigerd, met een auditregel daar', async () => {
+    await zetKlaar(true);
+    const elders = { ...JASMIJN, gemeente: HEUVELSTAD };
+    await expect(aanvullen.vraag(elders, aanvraag, VRAAG)).rejects.toThrow();
+    const audit = (gemeente: GemeenteId) =>
+      databases
+        .voor(gemeente)
+        .selectFrom('audit')
+        .select('handeling')
+        .where('object_id', '=', aanvraag)
+        .where('handeling', 'like', 'aanvulling%')
+        .execute();
+    expect(await audit(HEUVELSTAD)).toEqual([{ handeling: 'aanvulling vragen geweigerd' }]);
     expect(await audit(VLIETDORP)).toEqual([]);
   });
 });

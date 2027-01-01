@@ -39,6 +39,15 @@ export function tekstBij(soort: Jeugdberichtsoort, datum: Kalenderdatum | null):
           'De gemeente wil graag uw reactie voordat zij beslist. In het bericht leest u waarover, en hoe u kunt reageren.',
         termijn: `Reageren kan tot en met ${formatteerLang(datum)} (Awb, art. 4:7).`,
       };
+    // R-094 [P]: de mail zegt niet wat er ontbreekt, en ook niet over wie het gaat.
+    case 'aanvulling gevraagd':
+      return {
+        watHetIs: 'Een vraag van de gemeente bij een aanvraag van u.',
+        watHetBetekent:
+          'De gemeente heeft nog iets van u nodig voordat zij kan beslissen. In het bericht leest u wat, hoe u het kunt geven, en wat er kan ' +
+          'gebeuren als het niet komt.',
+        termijn: `U kunt het geven tot en met ${formatteerLang(datum)} (Awb, art. 4:5).`,
+      };
     case 'besluit':
       return {
         watHetIs: 'Een besluit van de gemeente op een aanvraag van u.',

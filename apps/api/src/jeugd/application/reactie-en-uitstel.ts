@@ -11,10 +11,12 @@ import { binnenDeTabel } from '../../kalender/domain/feestdagen.js';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { leeftijdOp } from '../../kalender/domain/leeftijd.js';
 import { naamVan } from '../../personen/domain/naam.js';
+import { stilstandVan } from '../../afwijzen/domain/aanvulling.js';
+import { geldendeAanvulling } from '../domain/aanvulvraag.js';
 import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
 import { type Bekendmakingskanaal, kanaalVoor, redenVoorBevoegdheid } from '../domain/besluit.js';
 import { type Jeugdreactievraag, JEUGDREACTIEVRAAG_VELDEN, stelJeugdreactievraagOp } from '../domain/reactievraag.js';
-import { JEUGDBESLUIT, leesBesluit, redenNietMeerTeWijzigen } from './besluitstukken.js';
+import { JEUGDBESLUIT, leesBesluit, redenNietMeerTeWijzigen, waaromVast } from './besluitstukken.js';
 import { JeugdinvoerGeweigerd, JeugdstandPastNiet, werkAanEigenAanvraag } from './eigen-aanvraag.js';
 import { gezagOnderSlot, type Toets, vraagGezag } from './gezag-vragen.js';
 import type { Jeugdmedewerker } from './jeugdmedewerker.js';
@@ -96,8 +98,8 @@ export class ReactieEnUitstel {
     const tijdstip = this.nu();
     const vandaag = kalenderdatum(dagInNederland(tijdstip));
 
-    const kan: Toets<{ readonly verzoek: Reactieverzoek; readonly volgnummer: number }> = async (opslag) => {
-      const { stukken, stand } = await leesBesluit(opslag, id);
+    const kan: Toets<{ readonly verzoek: Reactieverzoek; readonly volgnummer: number }> = async (opslag, aanvraag) => {
+      const { stukken, stand } = await leesBesluit(opslag, aanvraag, vandaag);
       const vast = redenNietMeerTeWijzigen(stand);
       if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
       if (stand === 'wacht op vaststellen') return { weigering: new JeugdstandPastNiet('al aangeboden') };
@@ -167,7 +169,7 @@ export class ReactieEnUitstel {
     const vandaag = kalenderdatum(dagInNederland(tijdstip));
     const kan: Toets<VastgelegdReactieverzoek> = async (opslag) => {
       // De brief belooft dat de ouder nog kan reageren voordat er wordt besloten.
-      const vast = redenNietMeerTeWijzigen((await leesBesluit(opslag, id)).stand);
+      const vast = await waaromVast(opslag, id);
       if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
       const vraag = (await opslag.reactieverzoeken(id)).at(-1);
       if (vraag === undefined) return { weigering: new JeugdstandPastNiet('geen reactie gevraagd') };
@@ -221,7 +223,7 @@ export class ReactieEnUitstel {
       id,
       VASTLEGGEN,
       async (opslag) => {
-        const vast = redenNietMeerTeWijzigen((await leesBesluit(opslag, id)).stand);
+        const vast = await waaromVast(opslag, id);
         if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
         const vraag = (await opslag.reactieverzoeken(id)).at(-1);
         if (vraag === undefined || vraag.reactie !== null) {
@@ -247,19 +249,21 @@ export class ReactieEnUitstel {
     const tijdstip = this.nu();
     const vandaag = kalenderdatum(dagInNederland(tijdstip));
     return werkAanEigenAanvraag(this.transacties, consulent, id, UITSTELLEN, async (opslag, aanvraag) => {
-      const vast = redenNietMeerTeWijzigen((await leesBesluit(opslag, id)).stand);
+      const vast = await waaromVast(opslag, id);
       if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
       const { datumVanOntvangst, uitstel } = aanvraag;
+      const aanvulling = geldendeAanvulling(aanvraag.aanvulling);
+      const stilstand = aanvulling === undefined ? null : stilstandVan(aanvulling, vandaag);
       const toets = toetsUitstel(invoer, {
         aanvraagdatum: datumVanOntvangst,
         vandaag,
-        einddatum: bepaalBeslistermijn(datumVanOntvangst, uitstel).einddatum,
+        einddatum: bepaalBeslistermijn(datumVanOntvangst, uitstel, stilstand).einddatum,
       });
       if (!toets.geldig) return { weigering: new JeugdinvoerGeweigerd(toets.fout) };
       const volgnummer = uitstel.length + 1;
       await opslag.voegUitstelToe({ ...toets.uitstel, aanvraag: id, volgnummer, actor: consulent.id, tijdstip });
       const uitersteDatum = binnenDeTabel(
-        () => bepaalBeslistermijn(datumVanOntvangst, [...uitstel, toets.uitstel]).einddatum,
+        () => bepaalBeslistermijn(datumVanOntvangst, [...uitstel, toets.uitstel], stilstand).einddatum,
         () => null,
       );
       return { klaar: { id, uitersteDatum } };
@@ -267,7 +271,8 @@ export class ReactieEnUitstel {
   }
 }
 
-const overAanvraag = (zaak: Awaited<ReturnType<typeof zaakdeelVan>>) => ({
+/** De namen zoals ze in een vraag aan de ouder staan. */
+export const overAanvraag = (zaak: Awaited<ReturnType<typeof zaakdeelVan>>) => ({
   aanvraagdatum: zaak.datumVanOntvangst,
   voorziening: zaak.voorziening,
   kind: zaak.kind.naam,

@@ -17,6 +17,7 @@ import {
   stelBesluitOp,
   toetsBesluitinvoer,
   toetsVerzenddag,
+  VASTGESTELD_NIET_BEHANDELEN_VELDEN,
   VASTGESTELDE_AFWIJZING_VELDEN,
   vasteTekst,
 } from './besluit.js';
@@ -258,6 +259,41 @@ describe('de tekst van het besluit', () => {
     expect(controlegetal).toBe(vastgelegd[sjabloonversie]);
   });
 
+  it('niet behandelen (R-094): wat er ontbreekt, wanneer de gemeente erom vroeg, art. 4:5 en dat een nieuwe aanvraag kan', () => {
+    const invoer = { ...AFWIJZING, uitkomst: 'niet behandelen', afwijzing: null };
+    const toets = toetsBesluitinvoer(invoer, FEITEN);
+    if (!toets.geldig) throw new Error(toets.fout);
+    const { inhoud } = toets;
+    expect(inhoud).toEqual({ ...LEGE_BESLUITINHOUD, uitkomst: 'niet behandelen', motivering: AFWIJZING.motivering });
+    expect(ontbreektInBesluit(inhoud)).toEqual([]);
+    expect(ontbreektInBesluit({ ...inhoud, motivering: null })).toEqual(['motivering']);
+    for (const anders of [{ afwijzing: {} }, { aanbieder: 'aanbieder-a' }, { omvang: { volume: 1 } }]) {
+      expect(fout({ ...invoer, ...anders })).toBe('niet behandelen met andere gegevens');
+    }
+    const over = { ...aanvraag, aanbieder: null };
+    const waarom = {
+      stukken: ['Verslag van school'],
+      gevraagdOp: kalenderdatum('2027-02-15'),
+      uiterlijk: kalenderdatum('2027-03-08'),
+      bekendTotEnMet: kalenderdatum('2027-04-05'),
+    };
+    const dag = kalenderdatum('2027-03-10');
+    const besluit = stelBesluitOp(vast({ concept: inhoud }), over, inhoud, dag, waarom);
+    expect(Object.keys(besluit ?? {}).sort()).toEqual([...VASTGESTELD_NIET_BEHANDELEN_VELDEN].sort());
+    expect(besluit).toMatchObject({
+      sjabloonversie: 'niet behandelen 2026-12',
+      uitkomst: 'niet behandelen',
+      besluit:
+        'Wij behandelen uw aanvraag van 8 februari 2027 om ambulante jeugdhulp voor Kai Synthetisch niet, omdat wij niet alles hebben wat ' +
+        'daarvoor nodig is.',
+      ontbreekt: ['Verslag van school'],
+      gevraagdOp: '2027-02-15',
+      uiterlijk: '2027-03-08',
+      wettelijkVoorschrift: 'Algemene wet bestuursrecht, art. 4:5',
+    });
+    expect(stelBesluitOp(vast({ concept: inhoud }), over, inhoud, dag)).toBeUndefined();
+  });
+
   describe('een afwijzing (R-093)', () => {
     const inhoud = (anders: object = {}): Besluitinhoud => {
       const toets = toetsBesluitinvoer(
@@ -274,7 +310,7 @@ describe('de tekst van het besluit', () => {
           gemeente: 'Vlietdorp',
           functie: 'teammanager',
           mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)',
-          afwijzing: wat.afwijzing,
+          concept: wat,
           artikelVerordening: ARTIKEL_VERORDENING,
         }),
         over,

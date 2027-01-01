@@ -76,7 +76,11 @@ describe('de route: toewijzen, zien, oppakken', () => {
       zaaknummer: '2027-000001',
       datumVanOntvangst: '2027-02-08',
       voorziening: 'ambulante jeugdhulp',
-      beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('Algemene wet bestuursrecht') },
+      beslissing: {
+        einddatum: '2027-04-05',
+        uitleg: expect.stringContaining('Algemene wet bestuursrecht'),
+        staatStil: false,
+      },
       termijn: { status: 'ruim', resterendeDagen: 42 },
       besluit: 'geen concept',
       wachtOp: 'consulent',

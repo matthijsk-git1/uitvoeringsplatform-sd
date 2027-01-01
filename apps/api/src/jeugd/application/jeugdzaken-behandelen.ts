@@ -1,3 +1,4 @@
+import { wachtOpStukken } from '../../afwijzen/domain/aanvulling.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
@@ -8,6 +9,7 @@ import {
   type RedenAndereOuder,
   type UitkomstOverDeAndereOuder,
 } from '../domain/andere-ouder.js';
+import { geldendeAanvulling } from '../domain/aanvulvraag.js';
 import type { Besluitstand } from '../domain/besluit.js';
 import type { Blokkade } from '../domain/blokkade.js';
 import { LEEFTIJDSGRENS } from '../domain/bevoegdheid.js';
@@ -149,10 +151,11 @@ export async function voortgangVan(
   const geboren = kind?.geboortedatum ? kalenderdatum(kind.geboortedatum) : null;
   const leeftijd = geboren && leeftijdOp(geboren, vandaag);
   const gezag = (await opslag.laatsteAntwoordOverGezag(paar)) ?? null;
-  const besluit = await leesBesluit(opslag, aanvraag.id);
-  // Bij een afwijzing komt er geen hulp waar de andere ouder bezwaar tegen kan hebben (R-093).
-  const afwijzing = besluit.stukken.laatste?.inhoud.afwijzing ?? null;
-  const andereOuder = afwijzing === null && gezag !== null && andereOuderNodig(gezag.antwoord);
+  const besluit = await leesBesluit(opslag, aanvraag, vandaag);
+  // Bij een afwijzing (R-093) en bij niet behandelen (R-094) komt er geen hulp waar de andere ouder bezwaar tegen kan hebben.
+  const concept = besluit.stukken.laatste?.inhoud ?? null;
+  const andereOuder =
+    (concept === null || concept.uitkomst === 'toekenning') && gezag !== null && andereOuderNodig(gezag.antwoord);
   const uitkomsten = [...(await opslag.uitkomstenAndereOuder(aanvraag.id))].sort((a, b) => b.nummer - a.nummer);
   const laatsteUitkomst = uitkomsten[0]?.uitkomst;
   const afgesloten = await opslag.taakafsluitingen(aanvraag.id);
@@ -167,7 +170,12 @@ export async function voortgangVan(
           laatsteUitkomst,
           leeftijd,
           teruggestuurd: besluit.teruggestuurd !== null,
-          opnieuwAanbieden: besluit.inrichtingVeranderd || besluit.aanbodVeranderd || besluit.productBeeindigd,
+          opnieuwAanbieden:
+            besluit.inrichtingVeranderd ||
+            besluit.aanbodVeranderd ||
+            besluit.productBeeindigd ||
+            besluit.aanvullingOntvangen ||
+            besluit.nietBehandelenVoorbij,
           teVersturen: besluit.stand === 'vastgesteld, nog te versturen',
           bekendgemaakt: besluit.stand === 'bekendgemaakt',
           toetsen,
@@ -183,7 +191,7 @@ export async function voortgangVan(
     uitkomsten,
     laatsteUitkomst,
     besluit,
-    afwijzing,
+    concept,
     naarAanbieder: naarAanbieder.toewijzing,
     vastgelegd,
     toetsen,
@@ -193,6 +201,7 @@ export async function voortgangVan(
       stand: standVan(aanvraag.toewijzing, aanvraag.geslotenOp),
       openTaak: taken.length > 0,
       besluit: besluit.stand,
+      wachtOpAanvulling: wachtOpStukken(geldendeAanvulling(aanvraag.aanvulling), vandaag)?.einde === null,
       toewijzing: naarAanbieder.toewijzing?.stand ?? null,
     }),
   };
@@ -231,7 +240,7 @@ export async function zaakdeelVan(
     zaaknummer: aanvraag.zaaknummer,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
     voorziening: JEUGDVOORZIENINGEN.find((v) => v.id === aanvraag.voorziening)?.naam ?? aanvraag.voorziening,
-    beslissing: beslissingVoor(aanvraag),
+    beslissing: beslissingVoor(aanvraag, vandaag),
     termijn: termijnVan(aanvraag, besluit, vandaag, await opslag.signaalgrenzen()),
     stand: standVan(aanvraag.toewijzing, geslotenOp),
     besluit,
@@ -254,7 +263,7 @@ export async function zaakdeelVan(
     blokkade: (await opslag.laatsteBlokkade(paar))?.blokkade ?? null,
     intrekking: stukken.intrekking ?? null,
     woonplaats: {
-      houdtTegen: woonplaatsHoudtTegen(woonplaats?.uitkomst, voortgang.afwijzing),
+      houdtTegen: woonplaatsHoudtTegen(woonplaats?.uitkomst, voortgang.concept),
       vastgelegd: woonplaats
         ? { uitkomst: woonplaats.uitkomst, grond: woonplaats.grond, vastgelegdOp: woonplaats.tijdstip }
         : null,

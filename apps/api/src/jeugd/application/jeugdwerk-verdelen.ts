@@ -1,3 +1,4 @@
+import { wachtOpStukken } from '../../afwijzen/domain/aanvulling.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { type Teamoverdrachtfout, toetsTeamoverdracht } from '../../herverdeling/domain/ander-team.js';
@@ -6,6 +7,7 @@ import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalende
 import { zakenZonderEmail } from '../../kennisgeving/domain/kennisgeving.js';
 import { opId, opNaamDanId } from '../../volgorde.js';
 import { type Zaakverwijzing, zaakverwijzingen } from '../../zaakverwijzing.js';
+import { geldendeAanvulling } from '../domain/aanvulvraag.js';
 import {
   type Jeugdstand,
   opBeslisdatum,
@@ -188,12 +190,15 @@ export class JeugdwerkVerdelen {
       const zonderEmail = zakenZonderEmail(await opslag.openKennisgevingen(ids), this.nu());
       const aanvragen = await zonderAfgedane(opslag, alle);
       const bekendgemaakt = await opslag.bekendgemaakt(aanvragen.map((a) => a.id));
-      // Alleen wat bij een ander kan liggen, hoeft helemaal te worden gelezen; de rest wacht op de consulent of op de teamleider zelf.
+      // Alleen wat bij een ander of bij de ouder kan liggen, hoeft helemaal te worden gelezen; de rest wacht op de consulent of op de teamleider zelf.
       const kandidaten = await opslag.misschienBijEenAnder(
         aanvragen.filter((a) => a.toewijzing?.opgepakt && a.geslotenOp === null).map((a) => a.id),
       );
+      const bijDeOuder = (a: JeugdaanvraagMetToewijzing) =>
+        a.toewijzing?.opgepakt === true && wachtOpStukken(geldendeAanvulling(a.aanvulling), vandaag)?.einde === null;
       const anderen = new Map<string, WachtOp>();
-      for (const a of aanvragen) if (kandidaten.has(a.id)) anderen.set(a.id, await wachtOpBij(opslag, a, vandaag));
+      for (const a of aanvragen)
+        if (kandidaten.has(a.id) || bijDeOuder(a)) anderen.set(a.id, await wachtOpBij(opslag, a, vandaag));
       const grenzen = await opslag.signaalgrenzen();
       const uit = teams.map((team): JeugdteamMetWerk => ({
         id: team.id,
@@ -202,14 +207,14 @@ export class JeugdwerkVerdelen {
         aanvragen: aanvragen
           .filter((a) => a.team === team.id)
           .map((a) => {
-            const beslissing = beslissingVoor(a);
+            const beslissing = beslissingVoor(a, vandaag);
             const loopt = !bekendgemaakt.has(a.id) && a.geslotenOp === null;
             return {
               id: a.id,
               zaaknummer: a.zaaknummer,
               datumVanOntvangst: a.datumVanOntvangst,
               beslissing,
-              termijn: lopendeTermijn({ einddatum: beslissing.einddatum, loopt }, vandaag, grenzen),
+              termijn: lopendeTermijn({ ...beslissing, loopt }, vandaag, grenzen),
               stand: standVan(a.toewijzing, a.geslotenOp),
               bekendgemaakt: bekendgemaakt.has(a.id),
               consulent: a.toewijzing?.consulent ?? null,

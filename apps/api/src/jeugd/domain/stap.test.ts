@@ -19,6 +19,8 @@ const binnen: Stapgegevens = {
   aangebodenOp: null,
   teruggestuurdOp: null,
   vastgesteldOp: null,
+  stukkenGevraagdOp: null,
+  stilstandTot: null,
   openTaakSinds: null,
   wachtOpAanbiederSinds: null,
 };
@@ -71,6 +73,15 @@ describe('ligtIn (R-084)', () => {
     expect(ligt({ ...bekend, gesloten: true })).toBeNull();
   });
 
+  it('een vraag om aanvulling ligt bij de ouder, en daarna begint het voorbereiden opnieuw (R-094)', () => {
+    const gevraagd: Stapgegevens = { ...toegewezen, besluit: 'concept', stukkenGevraagdOp: d('2027-03-15') };
+    expect(ligt(gevraagd)).toEqual(['stukken', 16]);
+    expect(ligt({ ...gevraagd, openTaakSinds: d('2027-03-22') })).toEqual(['taak', 9]);
+    expect(ligt({ ...toegewezen, stilstandTot: d('2027-03-24') })).toEqual(['voorbereiden', 7]);
+    // Het besluit ligt al bij de besluitvormer.
+    expect(ligt({ ...aangeboden, stukkenGevraagdOp: d('2027-03-01') })).toEqual(['vaststellen', 23]);
+  });
+
   it('wisselde ze van team voordat iemand haar had, dan wacht ze vanaf de ontvangst', () => {
     expect(ligt({ ...binnen, zonderConsulentSinds: d('2027-03-01') })).toEqual(['toewijzen', 51]);
   });
@@ -83,9 +94,14 @@ describe('ligtIn (R-084)', () => {
   it('zegt over wie aan zet is hetzelfde als R-041, zolang het besluit niet bekend is', () => {
     for (const besluit of BESLUITSTANDEN.filter((b) => b !== 'bekendgemaakt' && b !== 'ingetrokken')) {
       for (const openTaak of [false, true]) {
-        const plek = ligtIn({ ...aangeboden, besluit, openTaakSinds: openTaak ? PEILDATUM : null });
-        const wie = wachtOp({ stand: 'in behandeling', openTaak, besluit, toewijzing: null });
-        expect([besluit, plek && WACHT_OP_PER_STAP[plek.stap]]).toEqual([besluit, wie]);
+        // Na een terugsturing ligt het bij de consulent: die vraag was al beantwoord of verstreken toen het werd aangeboden.
+        for (const wachtOpAanvulling of besluit === 'teruggestuurd' ? [false] : [false, true]) {
+          const stukkenGevraagdOp = wachtOpAanvulling ? PEILDATUM : null;
+          const openTaakSinds = openTaak ? PEILDATUM : null;
+          const plek = ligtIn({ ...aangeboden, besluit, openTaakSinds, stukkenGevraagdOp });
+          const wie = wachtOp({ stand: 'in behandeling', openTaak, besluit, wachtOpAanvulling, toewijzing: null });
+          expect([besluit, plek && WACHT_OP_PER_STAP[plek.stap]]).toEqual([besluit, wie]);
+        }
       }
     }
   });

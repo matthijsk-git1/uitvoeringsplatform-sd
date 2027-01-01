@@ -247,6 +247,7 @@ export const FORMULIEREN = {
     ],
     redenen: redenen<JeugdBesluitfout>({
       'onbekende uitkomst': true,
+      'niet behandelen met andere gegevens': true,
       'toekenning met gegevens van een afwijzing': true,
       'afwijzing met gegevens van een toekenning': true,
       'grond staat niet in de lijst': true,

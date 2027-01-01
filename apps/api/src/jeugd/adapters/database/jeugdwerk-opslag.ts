@@ -1,6 +1,6 @@
 import { leesSignaalgrenzen } from '../../../signaalgrens/adapters/database/signaalgrens-lezen.js';
 import { type Selectable, sql, type Transaction } from 'kysely';
-import { AFWIJZINGSGRONDEN, type Afwijzingskeuze } from '../../../afwijzen/domain/gronden.js';
+import { AFWIJZINGSGRONDEN, type Afwijzingskeuze, UITKOMSTEN } from '../../../afwijzen/domain/gronden.js';
 import { auditrij } from '../../../audit/audittrail.js';
 import type { JeugdbesluitconceptTabel, Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
@@ -30,6 +30,7 @@ import { AF_TE_SLUITEN_TAKEN, GETOETSTE_GEMEENTEHANDELINGEN } from '../../domain
 import { WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from '../../domain/woonplaats.js';
 import { aanbiedertoewijzingsopslagIn } from './aanbiedertoewijzing-opslag.js';
 import { jeugddossieropslagIn } from './jeugddossier-opslag.js';
+import { aanvulopslagIn } from './aanvulling-opslag.js';
 import { reactieopslagIn } from './reactie-en-uitstel-opslag.js';
 import { leesProductenPerAanbieder } from './producten-lezen.js';
 import {
@@ -100,7 +101,7 @@ function bekendgemaakt(rij: {
   return maakBekend(rij.inhoud as VastgesteldJeugdbesluit, kalenderdatum(rij.verzonden_op));
 }
 
-/** De check van migratie 0131 houdt de kolommen bij de uitkomst. */
+/** De check van migratie 0134 houdt de kolommen bij de uitkomst. */
 const afwijzingUit = (rij: Selectable<JeugdbesluitconceptTabel>): Afwijzingskeuze | null =>
   rij.uitkomst !== 'afwijzing'
     ? null
@@ -114,7 +115,7 @@ const afwijzingUit = (rij: Selectable<JeugdbesluitconceptTabel>): Afwijzingskeuz
 const conceptUit = (rij: Selectable<JeugdbesluitconceptTabel>): Besluitconcept => ({
   versie: rij.versie,
   inhoud: {
-    uitkomst: rij.uitkomst === 'afwijzing' ? 'afwijzing' : 'toekenning',
+    uitkomst: uitLijst(UITKOMSTEN, rij.uitkomst),
     afwijzing: afwijzingUit(rij),
     aanbieder: rij.aanbieder,
     motivering: rij.motivering,
@@ -147,6 +148,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
     ...aanbiedertoewijzingsopslagIn(trx),
     ...jeugddossieropslagIn(trx, gemeente),
     ...reactieopslagIn(trx),
+    ...aanvulopslagIn(trx),
     artikelVerordening: async () =>
       (await trx.selectFrom('gemeente_instelling').select('jeugd_verordening_artikel').executeTakeFirst())
         ?.jeugd_verordening_artikel ?? null,

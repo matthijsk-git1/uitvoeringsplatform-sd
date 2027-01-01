@@ -1,5 +1,5 @@
 import { toetsWoonplaats, type Woonplaatsuitkomst } from '../domain/woonplaats.js';
-import { leesBesluit, redenNietMeerTeWijzigen } from './besluitstukken.js';
+import { waaromVast } from './besluitstukken.js';
 import { JeugdinvoerGeweigerd, JeugdstandPastNiet, werkAanEigenAanvraag } from './eigen-aanvraag.js';
 import type { Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Jeugdwerktransacties } from './jeugdwerkopslag.js';
@@ -22,7 +22,7 @@ export class WoonplaatsVastleggen {
     return werkAanEigenAanvraag(this.transacties, consulent, id, 'woonplaats vastleggen', async (opslag) => {
       const toets = toetsWoonplaats(invoer);
       if (!toets.geldig) return { weigering: new JeugdinvoerGeweigerd(toets.fout) };
-      const vast = redenNietMeerTeWijzigen((await leesBesluit(opslag, id)).stand);
+      const vast = await waaromVast(opslag, id);
       if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
       await opslag.voegWoonplaatsToe({
         aanvraag: id,

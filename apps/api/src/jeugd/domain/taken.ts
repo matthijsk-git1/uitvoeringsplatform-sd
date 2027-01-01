@@ -47,6 +47,8 @@ export const GETOETSTE_GEMEENTEHANDELINGEN = [
   'intrekkingsbrief openen',
   'reactie vragen',
   'reactiebrief openen',
+  'aanvulling vragen',
+  'aanvulbrief openen',
 ] as const;
 export type GetoetsteGemeentehandeling = (typeof GETOETSTE_GEMEENTEHANDELINGEN)[number];
 
@@ -83,7 +85,10 @@ export function openTaken(zaak: {
   readonly toetsen: readonly ToetsBijHandeling[];
   /** Stuurde de jeugdbesluitvormer de laatste aanbieding terug (R-043)? Opslaan is nog geen antwoord: de taak blijft tot er opnieuw is aangeboden. */
   readonly teruggestuurd: boolean;
-  /** Geldt de laatste aanbieding niet meer, omdat de gemeente daarna wijzigde wie er ondertekent (R-043)? */
+  /**
+   * Geldt de laatste aanbieding niet meer, omdat de gemeente daarna iets aan haar inrichting wijzigde (R-043), of omdat er nog een gevraagd stuk
+   * binnenkwam of niet behandelen niet meer kan (R-094)?
+   */
   readonly opnieuwAanbieden: boolean;
   /** Is het besluit vastgesteld, en moet het nog per post worden verstuurd (R-043)? */
   readonly teVersturen: boolean;

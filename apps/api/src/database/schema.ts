@@ -171,6 +171,8 @@ export interface Schema {
   jeugdintrekking: JeugdintrekkingTabel;
   jeugdreactieverzoek: ReactieverzoekTabel;
   jeugdreactie: ReactieOpVerzoekTabel;
+  jeugdaanvulverzoek: JeugdaanvulverzoekTabel;
+  jeugdaanvulontvangst: JeugdaanvulontvangstTabel;
   jeugdbeslisuitstel: BeslisuitstelTabel;
   jeugdaanbiedertoewijzing: JeugdaanbiedertoewijzingTabel;
   jeugduitgaandbericht: Omit<UitgaandBerichtTabel, 'id' | 'soort'> & { id: string };
@@ -1820,6 +1822,16 @@ export interface AanvulontvangstTabel {
   /** Intern ID van de consulent. */
   actor: string;
   tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Bij Jeugd telt de laatste vraag (R-094 van jeugd; migratie 0134): een vorige kan er alleen zijn als die brief nooit openging. */
+export interface JeugdaanvulverzoekTabel extends AanvulverzoekTabel {
+  /** Begint bij 1. */
+  volgnummer: number;
+}
+
+export interface JeugdaanvulontvangstTabel extends AanvulontvangstTabel {
+  volgnummer: number;
 }
 
 /** Uitstel van de beslistermijn waarmee de cliënt schriftelijk instemde (R-089; migratie 0130). Alleen toevoegen; elk uitstel telt. */

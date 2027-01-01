@@ -52,6 +52,10 @@ insert into jeugdreactieverzoek (aanvraag, volgnummer, afwijking, gevraagd_op, u
   values ('$m-JA', 1, 'Synthetisch', '2027-02-12', '2027-02-19', 'portaal', '$m-U2', '2027-02-12T11:00:00Z');
 insert into jeugdreactie (aanvraag, volgnummer, gereageerd_op, weg, inhoud, actor, tijdstip)
   values ('$m-JA', 1, '2027-02-13', 'telefoon', 'Synthetisch', '$m-U2', '2027-02-13T09:00:00Z');
+insert into jeugdaanvulverzoek (aanvraag, volgnummer, stukken, gevraagd_op, uiterlijk, kanaal, actor, tijdstip)
+  values ('$m-JA', 1, array['Synthetisch'], '2027-02-12', '2027-02-26', 'portaal', '$m-U2', '2027-02-12T11:30:00Z');
+insert into jeugdaanvulontvangst (aanvraag, volgnummer, stuk, ontvangen_op, weg, actor, tijdstip)
+  values ('$m-JA', 1, 1, '2027-02-13', 'telefoon', '$m-U2', '2027-02-13T09:30:00Z');
 insert into jeugdbeslisuitstel (aanvraag, volgnummer, ingestemd_op, weg, eerste_dag, laatste_dag, actor, tijdstip)
   values ('$m-JA', 1, '2027-02-12', 'e-mail', '2027-02-15', '2027-02-19', '$m-U2', '2027-02-12T12:00:00Z');
 insert into jeugdbesluitconcept (aanvraag, versie, aanbieder, motivering, ingangsdatum, einddatum, omvang_volume, omvang_eenheid,
@@ -102,7 +106,7 @@ jeugdzaak_weg_sql() { # merkteken
     delete from jeugdtoewijzingstaak where id = '$m-JTT'; delete from jeugdretourbericht where bericht = '$m-JU';
     delete from jeugdverzendpoging where bericht = '$m-JU'; delete from jeugduitgaandbericht where id = '$m-JU';
     delete from jeugdkennisgeving where bericht = '$m-JB'; delete from jeugddocumentvrijgave where document = '$m-JD';"
-  for tabel in jeugdreactie jeugdreactieverzoek jeugdbeslisuitstel jeugdaanbiedertoewijzing jeugdketen_aanwijzing jeugdbericht jeugdbesluit_verzending jeugdbesluit \
+  for tabel in jeugdaanvulontvangst jeugdaanvulverzoek jeugdreactie jeugdreactieverzoek jeugdbeslisuitstel jeugdaanbiedertoewijzing jeugdketen_aanwijzing jeugdbericht jeugdbesluit_verzending jeugdbesluit \
     jeugdterugsturing jeugdaanbieding jeugdbesluitconcept jeugdwoonplaats jeugdbeoordeling jeugddocument \
     jeugdandereouder jeugdblokkade \
     jeugdoppakking jeugdtoewijzing jeugdinstemming jeugdbevoegdheid jeugdbetrokkenheid; do

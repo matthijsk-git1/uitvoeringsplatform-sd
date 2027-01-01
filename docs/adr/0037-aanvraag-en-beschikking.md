@@ -620,7 +620,9 @@ Besluit: optie 1.
   bestand naast de poort, omdat de verzender met een eigen databaserol draait (ADR-0038, optie 4A). De rechten van die rol veranderen niet.
 - **De melding leest van de aanvraag** deze tabellen: `aanvraag`, `aanvraagintrekking`, `conceptbeschikking`, `aanbieding`, `toets`, `beschikking`,
   `beschikking_verzending`, `toewijzing_aanbieder`, `uitgaand_bericht` en `retourbericht`. Verder gebruikt ze vijf bestanden: `domain/beslistermijn`,
-  `domain/conceptbeschikking`, `domain/termijnstatus-beslistermijn`, en de adapters `aangeboden-lezen` en `producten-lezen`.
+  `domain/conceptbeschikking`, `domain/termijnstatus-beslistermijn`, en de adapters `aangeboden-lezen` en `producten-lezen`. Erbij sinds ADR-0055, omdat de
+  beslistermijn in de werkvoorraad ermee rekent: de adapter `uitstel-lezen` (R-089), en de adapter `aanvulling-lezen` met de tabellen `aanvulverzoek` en
+  `aanvulontvangst` (R-090).
 - **De aanvraag leest van de melding** geen enkele tabel zelf. Ze gebruikt deze bestanden:
   - uit het domein: `meldingsdatum`, `reactie`, `taak` en `verslag`;
   - uit de applicatielaag: `meldingpoort` (vergrendelen, lezen, en alles wat de aanvraag in de melding laat schrijven), en voor de toegang en de kop van de zaak

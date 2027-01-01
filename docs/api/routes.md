@@ -300,7 +300,7 @@ De conceptbeschikking (R-028), voor de consulent van de melding:
   `ontbreekt`, of met `reden` `bericht niet geldig`, `cliënt zonder BSN`, `cliënt niet in de BRP` of `gemeente niet ingesteld` als er geen
   geldig bericht naar de aanbieder kan, AUD-024; 409 met `reden` `concept veranderd`, `verslag veranderd` of `aanbod veranderd`). Kan ook in de stand `aanbieding vervallen`:
   dezelfde inhoud wordt dan een nieuwe versie van het concept. Bij een afwijzing 422 met `reden` `reactie nog niet gevraagd` of `reactie afwachten` zolang de
-  inwoner eerst mag reageren (R-089)
+  inwoner eerst mag reageren (R-089). Bij `niet behandelen` 422 `niet behandelen past niet` buiten de vier weken, of als er niets meer ontbreekt (R-090)
 - `POST /meldingen/:id/beschikking/reactieverzoek` (R-089, migratie 0130: de inwoner om een reactie vragen, met `afwijking` en `uiterlijk`, JJJJ-MM-DD; geeft
   `gevraagdOp`, `uiterlijk` en `kanaal`: `portaal` is een bericht `reactie gevraagd`, `post` een brief. 422 met `reden`, ook als het opgeslagen concept geen
   afwijzing op afwijkende gegevens is; 409 `reactie al gevraagd` zolang er een vraag loopt, en `al aangeboden`)
@@ -309,10 +309,19 @@ De conceptbeschikking (R-028), voor de consulent van de melding:
 - `POST /meldingen/:id/beschikking/reactie` (wat de inwoner zei, één keer per vraag: `vraag` (de hoeveelste vraag, 1 is de eerste), `dag`, `weg` (`brief`, `e-mail`, `telefoon` of `balie`) en `inhoud`; 422 met
   `reden`; 409 `geen reactie verwacht`, en `er is een nieuwere vraag` als de reactie bij een eerdere vraag hoort)
 - `POST /meldingen/:id/beschikking/uitstel` (uitstel waarmee de inwoner schriftelijk instemde, bij elke aanvraag tot het besluit is vastgesteld: `ingestemdOp`, `weg`
-  (`brief` of `e-mail`), `eersteDag` en `laatsteDag`; geeft de nieuwe `uitersteDatum`; 422 met `reden`)
+  (`brief` of `e-mail`), `eersteDag` en `laatsteDag`; geeft de nieuwe `uitersteDatum`, of null zolang de termijn stilstaat; 422 met `reden`)
+- `POST /meldingen/:id/beschikking/aanvulverzoek` (R-090, migratie 0133: de inwoner één keer vragen om wat er ontbreekt, met `stukken` (een tot tien teksten) en
+  `uiterlijk`; geeft `uiterlijk` en `kanaal`: `portaal` is een bericht `aanvulling gevraagd`, `post` een brief. De beslistermijn staat stil vanaf de dag erna.
+  422 met `reden`; 409 `aanvulling al gevraagd` en `al aangeboden`)
+- `POST /meldingen/:id/beschikking/aanvulverzoek/brief` (de vraag om af te drukken, zonder adres; 409 `niet in deze stand` als er geen vraag
+  is, of als ze in het portaal staat)
+- `POST /meldingen/:id/beschikking/aanvulling` (dat een gevraagd stuk er is: `stuk` (het hoeveelste, 1 is het eerste), `dag` en `weg` (`brief`, `e-mail`, `telefoon` of
+  `balie`); geeft `ontvangenOp` en `stand`: `wacht`, `compleet` of `termijn verstreken`. Niet terug te draaien. Kan tot het besluit is vastgesteld; een aangeboden
+  besluit vervalt ervan. 422 met `reden`; 409 `stuk is er al` en `geen aanvulling gevraagd`)
 
 `GET /meldingen/:id/beschikking` noemt daarvoor ook `afwijzingsgronden` (met het artikel, en of de grond bij deze voorziening kan), `reactieverzoeken`,
-`eerstReageren` (waarom aanbieden nog niet kan, of null) en `uitstel`; `GET /besluiten/:aanvraag` noemt `reactieverzoeken`.
+`eerstReageren` (waarom aanbieden nog niet kan, of null), `uitstel` en `aanvulling` (de stukken met wat er binnenkwam, en tot en met wanneer niet behandelen kan);
+`GET /besluiten/:aanvraag` noemt `reactieverzoeken` en `aanvulling`. Het concept heeft als `uitkomst` ook `niet behandelen`, met alleen een motivering.
 
 Aanbieden, goedkeuren, terugsturen en vaststellen dragen `versie` (het concept) en `verslagversie` (het verslag) zoals ze
 op het scherm stonden; `verslagversie` is `null` als er geen verslag stond. Is er intussen een andere versie van het
@@ -323,7 +332,8 @@ Stopt het product of de aanbieder vóór de ingangsdatum, dan is de reden `produ
 Wijzigde de gemeente de aanbieder of het product van de voorziening, dan is de reden `aanbod veranderd` (ADR-0052, aanvulling 2026-12-28, migratie 0118).
 De consulent, de toetser en de besluitvormer lezen in `aanbod` wie de hulp levert (`aanbieder`, `naam`, `categorie` en `code`), na het vaststellen zoals het
 toen was; `null` als de gemeente er geen heeft ingesteld. Stuurt de consulent bij het aanbieden geen `aanbod` mee, dan vergelijkt het systeem het niet.
-Het antwoord aan de consulent noemt in `vervallenDoor` welke van de vier redenen het is, en in `laatsteDag` de laatste dag waarop de voorziening nog kan ingaan (`null` zonder einde).
+Kwam er na het aanbieden een gevraagd stuk binnen, dan is de reden `aanvulling ontvangen`; kan niet behandelen niet meer, dan `niet behandelen kan niet meer` (R-090).
+Het antwoord aan de consulent noemt in `vervallenDoor` welke van deze redenen het is, en in `laatsteDag` de laatste dag waarop de voorziening nog kan ingaan (`null` zonder einde).
 
 De toets (R-029; rollen `toetser` en `besluitvormer`, op rol en doel zonder toewijzing):
 
@@ -631,7 +641,7 @@ Het besluit (R-043 en R-047 van jeugd, migraties 0049 tot en met 0051), voor de 
 - `GET` en `PUT .../besluit` (met `versie`). Een concept heeft een `uitkomst`: `toekenning` of `afwijzing`, en bij een afwijzing `gronden`, wat de gemeente
   vroeg (`gevraagd`, `gevraagdOp`) en `steuntOpAfwijkendeGegevens` in plaats van wat bij de hulp hoort (R-093 van jeugd, migratie 0131). 422 met `reden`,
   zoals `artikel verordening ontbreekt`. `GET` noemt ook `afwijzingsgronden` (met het artikel, en of de grond nu kan), `reactieverzoeken`, `eerstReageren`
-  (waarom aanbieden nog niet kan, of null) en `uitstel`
+  (waarom aanbieden nog niet kan, of null), `uitstel` en `aanvulling`. De derde `uitkomst` is `niet behandelen`, met alleen een motivering (R-094)
 - `POST .../besluit/aanbieden` (422 met `ontbreekt`, of met `reden` zonder woonplaats in deze gemeente of als de gemeente voor Jeugd geen
   functie en mandaatbesluit instelde (`gemeente niet ingesteld`, migratie 0068); 409 als het concept veranderde). Bij een afwijzing 422 met `reden` `grond past niet bij
   de woonplaats`, en `reactie nog niet gevraagd`, `reactiebrief nog niet geopend` of `reactie afwachten` zolang de ouder eerst mag reageren
@@ -643,7 +653,13 @@ Het besluit (R-043 en R-047 van jeugd, migraties 0049 tot en met 0051), voor de 
 - `POST .../besluit/reactie` (wat de ouder zei, één keer per vraag: `vraag` (de hoeveelste vraag, 1 is de eerste), `dag`, `weg` (`brief`, `e-mail`, `telefoon`
   of `balie`) en `inhoud`; 422 met `reden`; 409 `geen reactie verwacht`, en `er is een nieuwere vraag` als de reactie bij een eerdere vraag hoort)
 - `POST .../besluit/uitstel` (uitstel waarmee de ouder schriftelijk instemde, tot het besluit is vastgesteld: `ingestemdOp`, `weg` (`brief` of `e-mail`),
-  `eersteDag` en `laatsteDag`; geeft de nieuwe `uitersteDatum`; 422 met `reden`)
+  `eersteDag` en `laatsteDag`; geeft de nieuwe `uitersteDatum`, of null zolang de termijn stilstaat; 422 met `reden`)
+- `POST .../besluit/aanvulverzoek` (R-094 van jeugd, migratie 0134: de ouder om een aanvulling vragen, met `stukken` en `uiterlijk` zoals bij de Wmo; geeft `id`,
+  `uiterlijk` en `kanaal`. Toetst het gezag opnieuw: 422 `aanvrager niet bevoegd`, en dan gaat er niets uit. 409 `aanvulling al gevraagd` en `al aangeboden`)
+- `POST .../besluit/aanvulverzoek/brief` (de vraag om af te drukken, zonder adres; toetst het gezag opnieuw. Vanaf de eerste keer telt de vraag en staat de termijn
+  stil. 409 `geen aanvulling gevraagd`, `staat in het portaal` of `termijn om aan te vullen voorbij`)
+- `POST .../besluit/aanvulling` (dat een gevraagd stuk er is, met `stuk`, `dag` en `weg` zoals bij de Wmo; geeft `id`, `ontvangenOp` en `stand`. 409 ook
+  `aanvulbrief nog niet geopend`)
 - `POST .../taken/afhandelen` (`taak`; gaat ze over de toewijzing, dan ook `uitkomst`: `hulp op een andere manier toegewezen`, `hulp gaat
   niet door` of `anders`, en `toelichting`, hoogstens 500 tekens; 422 met `reden` als er een ontbreekt of als ze niet bij de taak past; 409
   `taak verdwijnt vanzelf` zolang het bericht aan de aanbieder nog wacht; R-044 en R-045)
@@ -663,8 +679,9 @@ Vaststellen:
   consulent leest dat in `inrichtingVeranderd`. 409
   `product beëindigd` als de aanbieder of het product vóór de ingangsdatum stopt; de consulent leest dat in `productBeeindigd`, en elke aanbieder in
   `aanbieders` draagt `laatsteDag` (AUD-071). Aanbieden geeft dan 422 met dezelfde reden. 409 `aanbod veranderd` als de gemeente na het aanbieden de
-  productcode wijzigde; de consulent leest dat in `aanbodVeranderd` (migratie 0118). Een afwijzing maakt geen toewijzing en vraagt geen uitkomst over de
-  andere ouder. `GET /jeugd/besluiten` noemt bij elk besluit `beslissing` (de uiterste datum met de uitleg), en `GET /jeugd/besluiten/:id` de `reactieverzoeken`
+  productcode wijzigde; de consulent leest dat in `aanbodVeranderd` (migratie 0118). Een afwijzing en `niet behandelen` maken geen toewijzing en vragen geen uitkomst over de
+  andere ouder. 409 `aanvulling ontvangen` als er na het aanbieden een gevraagd stuk binnenkwam, en `niet behandelen kan niet meer` na de vier weken (R-094). `GET /jeugd/besluiten` noemt bij elk besluit `beslissing` (de uiterste datum met de uitleg), en `GET /jeugd/besluiten/:id` de `reactieverzoeken`
+  en de `aanvulling`
 - `POST /jeugd/besluiten/:id/terugsturen` (`versie`, `beoordelingsversie` en `reden`; rol `jeugdbesluitvormer`; nooit wie voorbereidde):
   terug naar de consulent, 200 met `id`. 422 `reden ontbreekt`, `reden te lang` of `eigen zaak`; 409 als het niet meer wacht of een
   versie veranderde, met `teruggestuurd` als een ander het al terugstuurde. De consulent leest de reden in `teruggestuurd` bij `GET

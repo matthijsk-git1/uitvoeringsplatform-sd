@@ -13,7 +13,7 @@ voorstel [P] tot ADR-0037 en ADR-0038 besloten zijn.
 | Aanvragen | `aanvragen` | De handeling waarmee de cliënt in het portaal een aanvraag doet. De reactie "wil aanvragen" op het verslag is dat niet. | R-025 [P] |
 | Aanvraag registreren | `registreerAanvraag` | De consulent legt een aanvraag vast die per post, per mail of aan de balie binnenkwam, met de dag van ontvangst. | R-025 [P] |
 | Aanvraag intrekken | `trekIn` | De cliënt laat weten dat hij niet verder wil; de consulent legt de dag en de manier vast. Er komt dan geen besluit. | B-007 art. 1:3 lid 3 [F]; R-048 [P] |
-| Uitkomst | `uitkomst` | Wat het besluit zegt: `toekenning`, `afwijzing` of `niet behandelen`. De laatste is nog niet gebouwd. | B-007 art. 1:3 lid 2 en 4:5 [F]; R-088, R-090 [P] |
+| Uitkomst | `uitkomst` | Wat het besluit zegt: `toekenning`, `afwijzing` of `niet behandelen`. | B-007 art. 1:3 lid 2 en 4:5 [F]; R-088, R-090 [P] |
 | Afwijzen | `afwijzing` | Besluiten dat de gevraagde voorziening er niet komt, op een of meer gronden, met een motivering. | B-001 art. 2.3.5 [F]; R-088 |
 | Grond | `Afwijzingsgrond` | De reden uit een vaste lijst waarop een afwijzing rust, met haar wetsartikel. | R-088 [P] |
 | Laten reageren | `reactieverzoek` | De aanvrager kan zijn zienswijze geven voordat de gemeente afwijst op gegevens die afwijken van wat hij gaf. Niet de reactie op het verslag (R-015). | B-007 art. 4:7 [F]; R-089 |

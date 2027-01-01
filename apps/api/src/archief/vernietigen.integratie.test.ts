@@ -274,6 +274,14 @@ async function maakVolleZaak(persoon: string): Promise<Zaak> {
   );
   await sql`insert into aanvulontvangst (aanvraag, stuk, ontvangen_op, weg, actor, tijdstip)
     values (${aanvraag}, 1, '2011-02-15', 'balie', ${id('C-15')}, ${OP})`.execute(vd);
+  await sql`insert into doorsturing (melding, soort, naar, doorgestuurd_op, reden, actor, tijdstip)
+    values (${melding}, 'andere gemeente', 'Gemeente Heuvelstad', '2011-02-15', 'Synthetische reden', ${id('C-15')}, ${OP})`.execute(
+    vd,
+  );
+  await sql`insert into zaaksluiting (melding, volgnummer, handeling, reden, actor, tijdstip)
+    values (${melding}, 1, 'gesloten', 'overleden', ${id('C-15')}, ${OP}), (${melding}, 2, 'heropend', null, ${id('C-15')}, ${OP})`.execute(
+    vd,
+  );
   await sql`insert into nagebootste_keten_aanwijzing (aanvraag, gedrag) values (${aanvraag}, 'afkeuren')`.execute(vd);
   await sql`insert into toewijzing_aanbieder (id, aanvraag, melding, toewijzingsnummer, aanbieder, categorie, code,
       toegewezen_op, ingangsdatum, einddatum, omvang_volume, omvang_eenheid, omvang_frequentie)
@@ -350,6 +358,8 @@ async function rijenVan(z: Zaak, persoon: string): Promise<Record<string, number
     union all select 'beslisuitstel', count(*) from beslisuitstel where aanvraag = ${z.aanvraag}
     union all select 'aanvulverzoek', count(*) from aanvulverzoek where aanvraag = ${z.aanvraag}
     union all select 'aanvulontvangst', count(*) from aanvulontvangst where aanvraag = ${z.aanvraag}
+    union all select 'doorsturing', count(*) from doorsturing where melding = ${z.melding}
+    union all select 'zaaksluiting', count(*) from zaaksluiting where melding = ${z.melding}
     union all select 'nagebootste_keten_aanwijzing', count(*) from nagebootste_keten_aanwijzing
       where aanvraag = ${z.aanvraag}
     union all select 'toewijzing_aanbieder', count(*) from toewijzing_aanbieder where id = ${z.toewijzing}

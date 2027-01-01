@@ -67,6 +67,8 @@ async function verwijderRijenVanZaak(trx: Trx, zaak: string): Promise<{ personen
     sql`delete from contactmomentmelding where melding = ${zaak}`,
     sql`delete from signaal where melding = ${zaak}`,
     sql`delete from toewijzing where melding = ${zaak}`,
+    sql`delete from doorsturing where melding = ${zaak}`,
+    sql`delete from zaaksluiting where melding = ${zaak}`,
   ];
   for (const stap of stappen) await stap.execute(trx);
 

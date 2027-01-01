@@ -941,6 +941,8 @@ De wettelijke delen zijn gelezen op 2026-12-31 (Wmo `2026-07-01_0`, Awb `2026-12
   - Taken van vóór het sluiten staan niet meer op de lijst en komen bij het heropenen terug. Komt er daarna nog iets binnen dat een taak geeft, dan ziet de
     consulent die taak wel, en staat de zaak onderaan in de teamwerkvoorraad.
   - Een gesloten zaak gaat bij het overdragen van werk mee naar de andere consulent, zonder taak `overdracht`.
+  - De beheerder ziet hoeveel besluiten op een antwoord wachten en hoeveel aanvragen nog geen besluit hebben (R-074, R-075 en R-078 van wmo-melding). Een gesloten
+    of doorgestuurde zaak telt daar niet mee.
   - Over het heropenen krijgt de cliënt geen bericht.
   - De dag van overlijden wordt niet gevraagd. Dat er na een overlijden niets uitgaat, geldt voor de berichten van deze zaak, niet voor andere zaken van dezelfde
     cliënt. Wat al in het portaal stond, blijft staan; alleen de mail die nog klaarstond, gaat niet weg.
@@ -950,5 +952,5 @@ De wettelijke delen zijn gelezen op 2026-12-31 (Wmo `2026-07-01_0`, Awb `2026-12
 - Golden cases: GC-319, GC-320 en GC-321. GC-157 zegt sinds stap 5 dat zo'n zaak dicht kan met R-092.
 - Code: `apps/api/src/zaakeinde/domain/sluiten.ts` (de redenen en de toets, te delen met Jeugd); in `apps/api/src/wmo-aanvraag/` `domain/zaakeinde.ts`,
   `application/zaak-sluiten.ts`, `werk-aan-zaakeinde.ts` en `zaakeinde-inzien.ts`, en het heropenen bij een aanvraag in `aanvraag-vastleggen.ts`; migratie 0135, tabel
-  `zaaksluiting` met de views `gesloten_melding` en `bericht_zonder_mail`. In de werkplek `ZaakeindeScherm.tsx`; in het portaal `Eindebevestiging.tsx` en
+  `zaaksluiting` met de views `gesloten_melding`, `beeindigde_aanvraag` en `bericht_zonder_mail`. In de werkplek `ZaakeindeScherm.tsx`; in het portaal `Eindebevestiging.tsx` en
   `ZaakScherm.tsx`. De specificatie: `tests/specificaties/aanvragen-en-beschikken.feature`

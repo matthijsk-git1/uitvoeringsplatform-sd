@@ -6,6 +6,8 @@ import { type Kysely, sql } from 'kysely';
 // - `zaaksluiting`: elke keer sluiten en elke keer heropenen is een rij; de laatste telt. `andere_zaak` is het zaaknummer van de zaak die
 //   doorloopt, zonder verwijzing: die zaak kan eerder worden vernietigd dan deze. `bij_aanvraag`: de zaak ging open doordat er alsnog een aanvraag kwam.
 // - `gesloten_melding`: de ene plek die zegt of een zaak gesloten is. Elke lijst leest haar, en `lopende_termijnen` (0134) ook.
+// - `beeindigde_aanvraag`: elke aanvraag waar geen besluit meer op komt: ingetrokken, doorgestuurd of nu gesloten. De tellingen voor de beheerder (0117,
+//   0119 en 0122) keken tot nu alleen naar ingetrokken, en zouden zo'n zaak blijven meetellen.
 // - `bericht_zonder_mail`: waarover geen mail meer uitgaat, omdat de cliënt is overleden. De kennisgever ziet alleen welke berichten, niet bij
 //   welke zaak en niet waarom.
 // - `bericht`: twee nieuwe soorten, `doorgestuurd` en `zaak gesloten`.
@@ -43,6 +45,33 @@ const inLopendeTermijnen = (van: string, naar: string, kentGesloten: boolean) =>
     if (position('gesloten_melding' in oud) > 0) = ${kentGesloten} then
       if nieuw = oud then raise exception 'lopende_termijnen is anders dan verwacht'; end if;
       execute nieuw;
+    end if;
+  end
+  $buiten$`;
+
+// De views en de functie van 0117, 0119 en 0122 blijven zoals ze waren, met dezelfde rechten; alleen welke aanvragen eraf vallen, verandert.
+const TELLINGEN = ['aangeboden_ondertekening', 'aangeboden_product', 'aanvraag_per_voorziening'];
+const inTellingen = (van: string, naar: string) => `do $buiten$
+  declare
+    telling text;
+    oud text;
+    nieuw text;
+  begin
+    foreach telling in array array[${lijst(TELLINGEN)}] loop
+      oud := pg_get_viewdef(telling::regclass);
+      nieuw := replace(oud, 'FROM ${van} i', 'FROM ${naar} i');
+      if nieuw <> oud then
+        execute format('create or replace view %I with (security_barrier = true) as %s', telling, nieuw);
+      elsif position('FROM ${naar} i' in oud) = 0 then
+        raise exception '% is anders dan verwacht', telling;
+      end if;
+    end loop;
+    oud := pg_get_functiondef('public.aangeboden_per_toets()'::regprocedure);
+    nieuw := replace(oud, 'public.${van} i', 'public.${naar} i');
+    if nieuw <> oud then
+      execute nieuw;
+    elsif position('public.${naar} i' in oud) = 0 then
+      raise exception 'aangeboden_per_toets is anders dan verwacht';
     end if;
   end
   $buiten$`;
@@ -89,6 +118,13 @@ const OPDRACHTEN = [
     from zaaksluiting s
     where s.handeling = 'gesloten'
       and not exists (select 1 from zaaksluiting l where l.melding = s.melding and l.volgnummer > s.volgnummer)`,
+  `create or replace view beeindigde_aanvraag with (security_barrier = true) as
+    select i.aanvraag from aanvraagintrekking i
+    union
+    select a.id from aanvraag a
+    where exists (select 1 from doorsturing d where d.melding = a.melding)
+      or exists (select 1 from gesloten_melding g where g.melding = a.melding)`,
+  inTellingen('aanvraagintrekking', 'beeindigde_aanvraag'),
   `create or replace view bericht_zonder_mail with (security_barrier = true) as
     select b.id as bericht from bericht b join gesloten_melding g on g.melding = b.melding where g.reden = 'overleden'`,
   ...soortcheck([...SOORTEN, ...ERBIJ]),
@@ -126,6 +162,8 @@ const TERUG = [
    end
    $$`,
   inLopendeTermijnen(LOOPT_EN_IS_OPEN, LOOPT, true),
+  inTellingen('beeindigde_aanvraag', 'aanvraagintrekking'),
+  `drop view if exists beeindigde_aanvraag`,
   `drop view if exists bericht_zonder_mail`,
   `drop view if exists gesloten_melding`,
   `drop table if exists zaaksluiting`,

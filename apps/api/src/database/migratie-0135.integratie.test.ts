@@ -201,6 +201,49 @@ describe('migratie 0135: doorsturen, en sluiten zonder besluit', () => {
     });
   });
 
+  it('de tellingen voor de beheerder slaan een gesloten of doorgestuurde zaak over, tot ze weer opengaat', async () => {
+    await inTransactie(async (trx) => {
+      await sql`insert into voorziening (id, naam) values ('proef-0135', 'Proef')`.execute(trx);
+      await sql`insert into aanbieder (id, naam, agb_code) values ('proef-0135', 'Proef', '00000135')`.execute(trx);
+      await sql`insert into aanvraag (id, melding, voorziening, aanvraagdatum, weg, ontvangen_op)
+        values ('A-0135', 'M-0135', 'proef-0135', '2027-02-08', 'portaal', '2027-02-08T09:15:00Z')`.execute(trx);
+      await sql`insert into conceptbeschikking (aanvraag, volgnummer, motivering, ingangsdatum, opgeslagen_door, opgeslagen_op)
+        values ('A-0135', 1, 'Synthetisch', '2027-03-01', 'C-15', ${VAN.tijdstip})`.execute(trx);
+      await sql`insert into verslag (id, melding) values ('V-0135', 'M-0135')`.execute(trx);
+      await sql`insert into verslagversie (verslag, versie, verstrekt_op, verstrekt_aan, verstrekt_door)
+        values ('V-0135', 1, '2027-02-01T09:00:00Z', 'P-0135', 'C-15')`.execute(trx);
+      await sql`insert into aanbieding (aanvraag, volgnummer, verslagversie, aangeboden_door, aangeboden_op, toets, functie, aanbieder, categorie, code)
+        values ('A-0135', 1, 1, 'C-15', ${VAN.tijdstip}, 'nooit', 'proef-0135', 'proef-0135', '02', 'PROEF')`.execute(
+        trx,
+      );
+      const getal = async (vraag: ReturnType<typeof sql<{ aantal: number }>>) =>
+        Number((await vraag.execute(trx)).rows[0]?.aantal ?? 0);
+      const nooit = () =>
+        getal(sql`select coalesce(sum(aantal), 0) as aantal from aangeboden_per_toets() where toets = 'nooit'`);
+      const tellingen = async () => [
+        await getal(
+          sql`select coalesce(sum(aantal), 0) as aantal from aangeboden_ondertekening where functie = 'proef-0135'`,
+        ),
+        await getal(
+          sql`select coalesce(sum(aantal), 0) as aantal from aangeboden_product where voorziening = 'proef-0135'`,
+        ),
+        await getal(
+          sql`select zonder_besluit as aantal from aanvraag_per_voorziening where voorziening = 'proef-0135'`,
+        ),
+        // Ook van andere tests: daarom het verschil.
+        (await nooit()) - voor,
+      ];
+      const voor = (await nooit()) - 1;
+      expect(await tellingen()).toEqual([1, 1, 1, 1]);
+      await sluiting(trx, { reden: 'overleden' });
+      expect(await tellingen()).toEqual([0, 0, 0, 0]);
+      await heropening(trx);
+      expect(await tellingen()).toEqual([1, 1, 1, 1]);
+      await doorsturing(trx);
+      expect(await tellingen()).toEqual([0, 0, 0, 0]);
+    });
+  });
+
   it('een bericht over doorsturen of sluiten heeft een melding, en over doorsturen gaat er één', async () => {
     await inTransactie(async (trx) => {
       for (const soort of ['doorgestuurd', 'zaak gesloten']) {

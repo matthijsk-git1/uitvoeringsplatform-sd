@@ -25,6 +25,7 @@ import * as m0119 from './migraties/0119-aanbod-met-ingangsdag.js';
 import * as m0122 from './migraties/0122-controle.js';
 import * as m0130 from './migraties/0130-reactie-en-uitstel.js';
 import * as m0133 from './migraties/0133-aanvulling-en-niet-behandelen.js';
+import * as m0135 from './migraties/0135-doorsturen-en-sluiten.js';
 import { controlesVandaag } from '../controle/adapters/database/controle-lezen.js';
 import { leesOndertekening } from '../ondertekening/adapters/database/ondertekening-lezen.js';
 import type { Schema } from './schema.js';
@@ -435,6 +436,9 @@ describe('migratie 0029: aanvraag en beschikking', () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       // Een vraag om een reactie, uitstel (migratie 0130) en een vraag om aanvulling (0133) verwijzen naar de aanvraag; 0133 weigert zolang er niet behandeld is.
       await sql`truncate reactieverzoek, beslisuitstel, aanvulverzoek, conceptbeschikking cascade`.execute(trx);
+      // Migratie 0135 leest de intrekkingen in een eigen view, voor de tellingen van 0117, 0119 en 0122; terug gaat ze dus als eerste.
+      await sql`truncate doorsturing, zaaksluiting`.execute(trx);
+      await m0135.down(trx);
       await m0133.down(trx);
       await m0130.down(trx);
       // De migraties 0117 en 0122 vervingen de functie, het mandaatbesluit en de toets die deze migratie neerzet.

@@ -172,6 +172,9 @@ export interface Schema {
   jeugdbericht_voor_kennisgeving: JeugdberichtVoorKennisgevingView;
   jeugdtaakafsluiting: JeugdtaakafsluitingTabel;
   jeugdsluiting: JeugdsluitingTabel;
+  jeugddoorsturing: JeugddoorsturingTabel;
+  jeugdzaaksluiting: JeugdzaaksluitingTabel;
+  gesloten_jeugddossier: GeslotenJeugddossierView;
   jeugdintrekking: JeugdintrekkingTabel;
   jeugdreactieverzoek: ReactieverzoekTabel;
   jeugdreactie: ReactieOpVerzoekTabel;
@@ -2502,6 +2505,51 @@ export interface JeugdsluitingTabel {
   tijdstip: ColumnType<Date, string, never>;
   /** Hoeveel antwoorden van de aanbieder er bij het sluiten waren; wat er later bij komt, is een taak. */
   retouren_gezien: number;
+}
+
+/** Dat de gemeente een aanvraag jeugdhulp doorstuurde (R-095; migratie 0136). Alleen toevoegen; hoogstens één per aanvraag. */
+export interface JeugddoorsturingTabel {
+  aanvraag: string;
+  /** 'andere gemeente' of 'andere instantie'. */
+  soort: string;
+  /** De naam van een organisatie. */
+  naar: string;
+  doorgestuurd_op: string;
+  /** Vrije tekst van de consulent, ook voor de ouder. */
+  reden: string;
+  /** 'portaal' of 'post'; leeg als er niets uitgaat, omdat de ouder niet meer bevoegd is. */
+  kanaal: string | null;
+  /** Intern ID van de consulent. */
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Elke keer dat een Jeugdzaak zonder besluit dichtging of weer openging (R-096; migratie 0136). Alleen toevoegen; de laatste rij telt. */
+export interface JeugdzaaksluitingTabel {
+  aanvraag: string;
+  /** Oneven is sluiten, even is heropenen. */
+  volgnummer: number;
+  /** 'gesloten' of 'heropend'. */
+  handeling: string;
+  /** 'dubbel' of 'overleden'. */
+  reden: string | null;
+  /** Bij 'dubbel': het zaaknummer van de zaak die doorloopt, en of dezelfde ouder die zaak aanvroeg (R-040). */
+  andere_zaak: string | null;
+  zelfde_ouder: boolean | null;
+  /** 'portaal' of 'post'; leeg als er niets uitgaat. */
+  kanaal: string | null;
+  /** Intern ID van de consulent. */
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** De dossiers van Jeugd die nu dicht zijn (migratie 0136): de ene plek die dat zegt. Een view. */
+export interface GeslotenJeugddossierView {
+  aanvraag: ColumnType<string, never, never>;
+  /** De reden van sluiten zonder besluit (R-096); leeg bij het gewone sluiten (R-046), intrekken en doorsturen. */
+  reden: ColumnType<string | null, never, never>;
+  gesloten_op: ColumnType<Date, never, never>;
+  retouren_gezien: ColumnType<number, never, never>;
 }
 
 /** De ouder trok de aanvraag in (R-049 van jeugd; migratie 0062); alleen toevoegen. */

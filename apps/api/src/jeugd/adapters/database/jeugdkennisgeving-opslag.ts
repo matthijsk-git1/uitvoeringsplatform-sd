@@ -50,7 +50,7 @@ const opslagIn = (
       .executeTakeFirst();
     // `metSlot` keek al, maar een zaak kan daarna nog sluiten (R-096). Dan gaat er niets uit.
     if (rij === undefined) throw new Error('Een bericht van Jeugd zonder open kennisgeving');
-    return magNogZien(
+    const mag = await magNogZien(
       bron,
       { voegVaststellingToe: async (v) => void openToetsen.set(bericht, v) },
       gemeente,
@@ -66,6 +66,13 @@ const opslagIn = (
       nu,
       nieuwId,
     );
+    // Het antwoord van de bron kan even duren. Sloot de zaak in die tijd, dan gaat er niets uit en ligt er niets vast; de volgende ronde ziet het
+    // bericht niet meer.
+    if (!(await staatOpen(trx, bericht))) {
+      openToetsen.delete(bericht);
+      throw new Error('De zaak sloot tijdens de toets van het gezag');
+    }
+    return mag;
   },
   // De toets gaat samen met de poging de database in. Lukt dat na een verstuurde mail niet, dan komt de volgende ronde met dezelfde
   // poging terug, zonder nieuwe toets: dan ligt de toets hier nog (R-039).

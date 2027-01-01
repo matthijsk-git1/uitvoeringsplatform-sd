@@ -1,3 +1,4 @@
+import type { Afwijzingskeuze } from '../../afwijzen/domain/gronden.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { isGestopt, isOpHuidigAanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import { LEGE_BEOORDELING, type NaamVanDeel, ontbreektInBeoordeling } from '../domain/beoordeling.js';
@@ -9,6 +10,7 @@ import {
   type VasteTekst,
   vasteTekst,
 } from '../domain/besluit.js';
+import { magZonderVolledigeBeoordeling } from '../domain/afwijzing.js';
 import type { Berichtgebrek } from '../domain/aanbiedertoewijzing.js';
 import { JeugdinvoerGeweigerd } from './eigen-aanvraag.js';
 import type {
@@ -39,7 +41,8 @@ export interface Besluitoverzicht {
   /** Deze versie van het concept is met deze beoordeling al eens aangeboden, ook als die aanbieding niet meer geldt. */
   readonly eerderAangeboden: boolean;
   /**
-   * De laatste aanbieding geldt niet meer, omdat de gemeente daarna de ondertekening wijzigde. De consulent biedt opnieuw aan; hij kan
+   * De laatste aanbieding geldt niet meer, omdat de gemeente daarna de ondertekening wijzigde, of het artikel uit de verordening waarop de
+   * afwijzing steunt (R-093). De consulent biedt opnieuw aan; hij kan
    * niet weten dat het nodig is, dus is het ook een taak.
    */
   readonly inrichtingVeranderd: boolean;
@@ -57,7 +60,7 @@ export interface Besluitoverzicht {
   readonly teruggestuurd: Terugsturing | null;
   /** De laatste versie van de beoordeling. */
   readonly beoordeling: Beoordelingsrij | undefined;
-  /** Wat er nog in de beoordeling moet (V-J12). */
+  /** Wat er nog in de beoordeling moet (V-J12); leeg als de beoordeling onvolledig mag zijn, omdat het gezin niet meewerkt (R-093). */
   readonly beoordelingOntbreekt: readonly NaamVanDeel[];
 }
 
@@ -66,21 +69,23 @@ const stopt = (a: AanbiedingMetUitkomst): boolean => isGestopt(a.laatsteDag, a.i
 
 /** Alles wat over het besluit is vastgelegd, en de stand die daaruit volgt. */
 export async function leesBesluit(
-  opslag: Pick<Jeugdwerkopslag, 'besluitstukken' | 'laatsteBeoordeling' | 'ondertekening'>,
+  opslag: Pick<Jeugdwerkopslag, 'besluitstukken' | 'laatsteBeoordeling' | 'ondertekening' | 'artikelVerordening'>,
   aanvraag: string,
 ): Promise<Besluitoverzicht> {
   const stukken = await opslag.besluitstukken(aanvraag);
   const beoordeling = await opslag.laatsteBeoordeling(aanvraag);
   const versie = stukken.laatste?.versie ?? 0;
   const ondertekening = await opslag.ondertekening();
+  const artikel = await opslag.artikelVerordening();
+  const opHuidigeInrichting = (a: AanbiedingMetUitkomst): boolean =>
+    isOpHuidigeOndertekening(a.ondertekening, ondertekening) &&
+    (a.artikelVerordening === null || a.artikelVerordening === artikel);
   const vanNu = stukken.aanbiedingen.filter((a) => a.concept === versie && a.beoordeling === beoordeling?.versie);
   const laatsteAanbieding = stukken.aanbiedingen.at(-1);
   const terug = laatsteAanbieding?.teruggestuurd ?? null;
   const stand = standVanBesluit({
     versie,
-    aangeboden: vanNu.some(
-      (a) => !stopt(a) && isZelfdeProduct(a) && isOpHuidigeOndertekening(a.ondertekening, ondertekening),
-    ),
+    aangeboden: vanNu.some((a) => !stopt(a) && isZelfdeProduct(a) && opHuidigeInrichting(a)),
     teruggestuurd: vanNu.some((a) => a.teruggestuurd !== null),
     vastgesteld: stukken.vastgesteld !== undefined,
     bekendgemaakt: stukken.bekendmaking !== undefined,
@@ -89,7 +94,9 @@ export async function leesBesluit(
   return {
     stukken,
     beoordeling,
-    beoordelingOntbreekt: ontbreektInBeoordeling(beoordeling?.beoordeling ?? LEGE_BEOORDELING),
+    beoordelingOntbreekt: magZonderVolledigeBeoordeling(stukken.laatste?.inhoud.afwijzing ?? null)
+      ? []
+      : ontbreektInBeoordeling(beoordeling?.beoordeling ?? LEGE_BEOORDELING),
     stand,
     eerderAangeboden: vanNu.length > 0,
     teruggestuurd: stand === 'concept' || stand === 'teruggestuurd' ? terug : null,
@@ -101,7 +108,7 @@ export async function leesBesluit(
       stand === 'concept' &&
       terug === null &&
       laatsteAanbieding !== undefined &&
-      !isOpHuidigeOndertekening(laatsteAanbieding.ondertekening, ondertekening),
+      !opHuidigeInrichting(laatsteAanbieding),
   };
 }
 
@@ -113,6 +120,14 @@ export const redenNietMeerTeWijzigen = (stand: Besluitstand): string | null => {
 };
 
 export const vasteTekstVan = async (
-  opslag: Pick<Jeugdwerkopslag, 'ondertekening'>,
+  opslag: Pick<Jeugdwerkopslag, 'ondertekening' | 'artikelVerordening'>,
   gemeente: GemeenteId,
-): Promise<VasteTekst> => vasteTekst({ gemeente: naamVanGemeente(gemeente), ...(await opslag.ondertekening()) });
+  /** Van het laatste concept, of null bij een toekenning. */
+  afwijzing: Afwijzingskeuze | null,
+): Promise<VasteTekst> =>
+  vasteTekst({
+    gemeente: naamVanGemeente(gemeente),
+    ...(await opslag.ondertekening()),
+    afwijzing,
+    artikelVerordening: await opslag.artikelVerordening(),
+  });

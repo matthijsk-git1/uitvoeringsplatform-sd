@@ -4,9 +4,25 @@ import {
   FREQUENTIES,
   type Frequentie,
 } from '../../berichtenverkeer/domain/toewijzingsbericht.js';
+import {
+  type Afwijzingsinvoer,
+  type Afwijzingskeuze,
+  type DeelVanEenAfwijzing,
+  type Grondtekst,
+  ontbrekendBijAfwijzing,
+  type Uitkomst,
+  UITKOMSTEN,
+} from '../../afwijzen/domain/gronden.js';
 import { formatteerLang, type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { toetsVerzenddag as toetsVerzenddagVanBrief, type Verzenddagfout } from '../../kalender/domain/verzenddag.js';
 import { zesWekenVanaf } from '../../kalender/domain/zes-weken.js';
+import {
+  grondenInHetBesluit,
+  type Jeugdafwijzingsfout,
+  toetsJeugdafwijzing,
+  type Verordeningsartikel,
+  voorschriftBijAfwijzing,
+} from './afwijzing.js';
 import type { RedenAndereOuder } from './andere-ouder.js';
 import { type Gezagsuitkomst, LEEFTIJDSGRENS } from './bevoegdheid.js';
 import type { RedenWoonplaats } from './woonplaats.js';
@@ -21,10 +37,11 @@ import type { RedenWoonplaats } from './woonplaats.js';
 // - De eenheden en frequenties: B-062, basisschema iJw 3.2.0 [F].
 // - B-061 OP003 [F]: geen berichtenverkeer als dat de veiligheid ernstig in gevaar brengt; OP130 [F]: een telefoonnummer van de
 //   ouder is als contactgegeven genoeg (R-044).
-// - Alleen toekennen, in natura, en twee mensen voor voorbereiden en vaststellen: eigen productregel [P].
+// - Toekennen, in natura, of afwijzen (R-093; ADR-0055, optie 1A), en twee mensen voor voorbereiden en vaststellen: eigen productregel [P].
 
 /** De versie van de vaste tekst; ze gaat mee in het besluit. */
 export const SJABLOONVERSIE = '2026-12';
+export const SJABLOONVERSIE_AFWIJZING = 'afwijzing 2026-12';
 
 /** [F] B-062, `LDT_Eenheid` en `LDT_Frequentie`: dezelfde lijsten als bij de Wmo. */
 export { EENHEDEN, FREQUENTIES };
@@ -38,6 +55,9 @@ const VOLUME_MAX = 9999;
 
 /** Wat de jeugdconsulent invult; een concept mag onvolledig zijn. */
 export interface Besluitinhoud {
+  readonly uitkomst: Uitkomst;
+  /** Niet null als de uitkomst `afwijzing` is; dan is alles hieronder leeg, behalve de motivering (R-093). */
+  readonly afwijzing: Afwijzingskeuze | null;
   readonly aanbieder: string | null;
   /** Vrije tekst over een kind: nooit loggen, nooit in de audit. */
   readonly motivering: string | null;
@@ -55,6 +75,8 @@ export interface Besluitinhoud {
 }
 
 export const LEGE_BESLUITINHOUD: Besluitinhoud = {
+  uitkomst: 'toekenning',
+  afwijzing: null,
   aanbieder: null,
   motivering: null,
   ingangsdatum: null,
@@ -65,6 +87,9 @@ export const LEGE_BESLUITINHOUD: Besluitinhoud = {
 };
 
 export interface Besluitinvoer {
+  /** Zonder uitkomst is het een toekenning, zoals vóór R-093. */
+  readonly uitkomst?: string | undefined;
+  readonly afwijzing?: Afwijzingsinvoer | null | undefined;
   readonly aanbieder: string;
   readonly motivering: string;
   readonly ingangsdatum: string;
@@ -88,6 +113,10 @@ const EERSTE_DAG_JEUGDWET = kalenderdatum('2015-01-01');
 
 /** De invoerfouten, als vaste waarden (422 met `reden`). */
 export type Besluitfout =
+  | 'onbekende uitkomst'
+  | 'toekenning met gegevens van een afwijzing'
+  | 'afwijzing met gegevens van een toekenning'
+  | Jeugdafwijzingsfout
   | 'onbekende aanbieder'
   | 'motivering te lang'
   | 'ingangsdatum is geen datum'
@@ -132,17 +161,56 @@ export function leesTelefoonnummer(waarde: string | undefined): string | null | 
   return /^0[1-9]\d{8}$/.test(cijfers) ? cijfers : undefined;
 }
 
-/** De vorm van een concept: leeg mag, fout niet. */
-export function toetsBesluitinvoer(
-  invoer: Besluitinvoer,
+/** Waar het systeem de invoer mee vergelijkt. */
+export interface Besluitfeiten {
   /** De aanbieders met een product bij deze voorziening. */
+  readonly aanbieders: readonly string[];
+  readonly aanvraagdatum: Kalenderdatum;
+  readonly vandaag: Kalenderdatum;
+  readonly artikelVerordening: Verordeningsartikel;
+}
+
+type Besluittoets =
+  { readonly geldig: true; readonly inhoud: Besluitinhoud } | { readonly geldig: false; readonly fout: Besluitfout };
+
+/** Staat er iets in dat alleen bij een toekenning hoort? */
+const heeftDelenVanEenToekenning = (invoer: Besluitinvoer): boolean =>
+  [
+    invoer.aanbieder,
+    invoer.ingangsdatum,
+    invoer.einddatum,
+    invoer.omvang.eenheid,
+    invoer.omvang.frequentie,
+    invoer.telefoonOuder,
+  ].some((waarde) => tekst(waarde) !== null) ||
+  (invoer.omvang.volume ?? null) !== null ||
+  invoer.nietViaBerichtenverkeer === true;
+
+/** De vorm van een concept: leeg mag, fout niet. */
+export function toetsBesluitinvoer(invoer: Besluitinvoer, feiten: Besluitfeiten): Besluittoets {
+  const fout = (f: Besluitfout) => ({ geldig: false, fout: f }) as const;
+  const uitkomst = kies(UITKOMSTEN, invoer.uitkomst);
+  if (uitkomst === undefined) return fout('onbekende uitkomst');
+  const motivering = tekst(invoer.motivering);
+  if (motivering !== null && motivering.length > MOTIVERING_MAX) return fout('motivering te lang');
+  if (uitkomst !== 'afwijzing') {
+    if (invoer.afwijzing != null) return fout('toekenning met gegevens van een afwijzing');
+    return toetsToekenning(invoer, motivering, feiten.aanbieders);
+  }
+  if (heeftDelenVanEenToekenning(invoer)) return fout('afwijzing met gegevens van een toekenning');
+  const toets = toetsJeugdafwijzing(invoer.afwijzing ?? {}, feiten);
+  if (!toets.geldig) return toets;
+  return { geldig: true, inhoud: { ...LEGE_BESLUITINHOUD, uitkomst, afwijzing: toets.afwijzing, motivering } };
+}
+
+function toetsToekenning(
+  invoer: Besluitinvoer,
+  motivering: string | null,
   aanbieders: readonly string[],
-): { readonly geldig: true; readonly inhoud: Besluitinhoud } | { readonly geldig: false; readonly fout: Besluitfout } {
+): Besluittoets {
   const fout = (f: Besluitfout) => ({ geldig: false, fout: f }) as const;
   const aanbieder = kies(aanbieders, invoer.aanbieder);
   if (aanbieder === undefined) return fout('onbekende aanbieder');
-  const motivering = tekst(invoer.motivering);
-  if (motivering !== null && motivering.length > MOTIVERING_MAX) return fout('motivering te lang');
   const ingangsdatum = leesDag(invoer.ingangsdatum);
   if (ingangsdatum === undefined) return fout('ingangsdatum is geen datum');
   if (ingangsdatum !== null && ingangsdatum < EERSTE_DAG_JEUGDWET) return fout('ingangsdatum voor 2015');
@@ -168,6 +236,8 @@ export function toetsBesluitinvoer(
   return {
     geldig: true,
     inhoud: {
+      uitkomst: 'toekenning',
+      afwijzing: null,
       aanbieder,
       motivering,
       ingangsdatum,
@@ -180,13 +250,15 @@ export function toetsBesluitinvoer(
 }
 
 const VERPLICHT = ['aanbieder', 'ingangsdatum', 'einddatum', 'omvang', 'motivering'] as const;
-export type Besluitdeel = (typeof VERPLICHT)[number];
+export type Besluitdeel = (typeof VERPLICHT)[number] | DeelVanEenAfwijzing;
 
 /** Wat er nog moet voordat aanbieden kan, in de volgorde van het scherm. */
 export const ontbreektInBesluit = (inhoud: Besluitinhoud): Besluitdeel[] =>
-  VERPLICHT.filter((deel) =>
-    deel === 'omvang' ? Object.values(inhoud.omvang).some((w) => w === null) : inhoud[deel] === null,
-  );
+  inhoud.afwijzing !== null
+    ? ontbrekendBijAfwijzing(inhoud.motivering, inhoud.afwijzing)
+    : VERPLICHT.filter((deel) =>
+        deel === 'omvang' ? Object.values(inhoud.omvang).some((w) => w === null) : inhoud[deel] === null,
+      );
 
 export const BESLUITSTANDEN = [
   'geen concept',
@@ -300,10 +372,15 @@ export function vasteTekst(gegevens: {
   readonly gemeente: string;
   readonly functie: string | null;
   readonly mandaatbesluit: string | null;
+  /** Van het laatste concept, of null bij een toekenning en zolang er geen concept is. */
+  readonly afwijzing?: Pick<Afwijzingskeuze, 'gronden'> | null;
+  readonly artikelVerordening?: Verordeningsartikel;
 }): VasteTekst {
   const college = `het college van burgemeester en wethouders van ${gegevens.gemeente}`;
   return {
-    wettelijkVoorschrift: 'Jeugdwet, art. 2.3',
+    wettelijkVoorschrift: gegevens.afwijzing
+      ? voorschriftBijAfwijzing(gegevens.afwijzing, gegevens.artikelVerordening ?? null)
+      : 'Jeugdwet, art. 2.3',
     rechtsmiddelen: `U kunt binnen zes weken na de dag waarop dit besluit is bekendgemaakt bezwaar maken bij ${college} (Awb, art. 6:7 en 3:45).`,
     namens: gegevens.functie === null ? null : `namens ${college}, ${gegevens.functie}`,
     mandaatbesluit: gegevens.mandaatbesluit,
@@ -325,20 +402,16 @@ export const kanaalVoor = (feiten: {
 }): Bekendmakingskanaal =>
   feiten.instemming && feiten.leeftijd !== null && feiten.leeftijd < LEEFTIJDSGRENS ? 'portaal' : 'post';
 
-/** De vastgestelde tekst: een momentopname die nooit verandert. Zonder naam of ID van een medewerker. */
-export interface VastgesteldJeugdbesluit {
+/** Wat elk besluit heeft, wat ook de uitkomst is. */
+interface Besluitdelen {
   readonly sjabloonversie: string;
   /** De dag van vaststellen, in Nederlandse tijd; via het portaal ook de dag van bekendmaken. */
   readonly dagtekening: Kalenderdatum;
   readonly aanvraagdatum: Kalenderdatum;
   readonly voorziening: string;
   readonly kind: string;
-  readonly aanbieder: string;
   /** De beslissing in één zin. */
   readonly besluit: string;
-  readonly ingangsdatum: Kalenderdatum;
-  readonly einddatum: Kalenderdatum;
-  readonly omvang: { readonly volume: number; readonly eenheid: Eenheid; readonly frequentie: Frequentie };
   readonly motivering: string;
   readonly wettelijkVoorschrift: string;
   readonly rechtsmiddelen: string;
@@ -346,12 +419,33 @@ export interface VastgesteldJeugdbesluit {
   readonly mandaatbesluit: string;
 }
 
-/** Het besluit zoals het is bekendgemaakt. */
-export interface Jeugdbesluit extends VastgesteldJeugdbesluit {
-  /** De laatste dag waarop bezwaar kan. */
-  readonly bezwaarTot: Kalenderdatum;
+/** Een toekenning noemt haar uitkomst niet: zo staan ook de besluiten van vóór R-093 vast. */
+export interface Jeugdtoekenning extends Besluitdelen {
+  readonly uitkomst?: undefined;
+  readonly aanbieder: string;
+  readonly ingangsdatum: Kalenderdatum;
+  readonly einddatum: Kalenderdatum;
+  readonly omvang: { readonly volume: number; readonly eenheid: Eenheid; readonly frequentie: Frequentie };
 }
 
+/** Een afwijzing (R-093): zonder aanbieder, periode en omvang. */
+export interface Jeugdafwijzing extends Besluitdelen {
+  readonly uitkomst: 'afwijzing';
+  readonly gronden: readonly Grondtekst[];
+  /** Alleen bij `werkt niet mee`: wat de gemeente vroeg. Vrije tekst: nooit loggen. */
+  readonly gevraagd: string | null;
+}
+
+/** De vastgestelde tekst: een momentopname die nooit verandert. Zonder naam of ID van een medewerker. */
+export type VastgesteldJeugdbesluit = Jeugdtoekenning | Jeugdafwijzing;
+
+/** Het besluit zoals het is bekendgemaakt. */
+export type Jeugdbesluit = VastgesteldJeugdbesluit & {
+  /** De laatste dag waarop bezwaar kan. */
+  readonly bezwaarTot: Kalenderdatum;
+};
+
+/** De velden van een toekenning. */
 export const VASTGESTELD_BESLUIT_VELDEN = [
   'sjabloonversie',
   'dagtekening',
@@ -368,12 +462,29 @@ export const VASTGESTELD_BESLUIT_VELDEN = [
   'rechtsmiddelen',
   'namens',
   'mandaatbesluit',
-] as const satisfies readonly (keyof VastgesteldJeugdbesluit)[];
+] as const satisfies readonly (keyof Jeugdtoekenning)[];
+
+export const VASTGESTELDE_AFWIJZING_VELDEN = [
+  'sjabloonversie',
+  'uitkomst',
+  'dagtekening',
+  'aanvraagdatum',
+  'voorziening',
+  'kind',
+  'besluit',
+  'gronden',
+  'gevraagd',
+  'motivering',
+  'wettelijkVoorschrift',
+  'rechtsmiddelen',
+  'namens',
+  'mandaatbesluit',
+] as const satisfies readonly (keyof Jeugdafwijzing)[];
 
 export const JEUGDBESLUIT_VELDEN = [
   ...VASTGESTELD_BESLUIT_VELDEN,
   'bezwaarTot',
-] as const satisfies readonly (keyof Jeugdbesluit)[];
+] as const satisfies readonly (keyof (Jeugdtoekenning & Jeugdbesluit))[];
 
 /** [F] B-007 art. 6:8 lid 1: de termijn voor bezwaar begint na de dag van bekendmaken. */
 export const maakBekend = (besluit: VastgesteldJeugdbesluit, dag: Kalenderdatum): Jeugdbesluit => ({
@@ -410,23 +521,45 @@ export function stelBesluitOp(
     readonly datumVanOntvangst: Kalenderdatum;
     readonly voorziening: string;
     readonly kind: string;
-    readonly aanbieder: string;
+    /** Null bij een afwijzing. */
+    readonly aanbieder: string | null;
+    readonly artikelVerordening: Verordeningsartikel;
   },
   inhoud: Besluitinhoud,
   dagtekening: Kalenderdatum,
 ): VastgesteldJeugdbesluit | undefined {
-  const { motivering, ingangsdatum, einddatum } = inhoud;
+  const { motivering, ingangsdatum, einddatum, afwijzing } = inhoud;
   const { volume, eenheid, frequentie } = inhoud.omvang;
-  const { namens, mandaatbesluit } = vast;
-  if (motivering === null || ingangsdatum === null || einddatum === null) return undefined;
-  if (volume === null || eenheid === null || frequentie === null) return undefined;
-  if (inhoud.aanbieder === null || namens === null || mandaatbesluit === null) return undefined;
-  return {
-    sjabloonversie: SJABLOONVERSIE,
+  const { namens, mandaatbesluit, wettelijkVoorschrift, rechtsmiddelen } = vast;
+  if (motivering === null || namens === null || mandaatbesluit === null) return undefined;
+  const { datumVanOntvangst: aanvraagdatum, voorziening, kind } = over;
+  const deel = {
     dagtekening,
-    aanvraagdatum: over.datumVanOntvangst,
-    voorziening: over.voorziening,
-    kind: over.kind,
+    aanvraagdatum,
+    voorziening,
+    kind,
+    motivering,
+    wettelijkVoorschrift,
+    rechtsmiddelen,
+    namens,
+    mandaatbesluit,
+  };
+  if (afwijzing !== null) {
+    if (ontbreektInBesluit(inhoud).length > 0) return undefined;
+    return {
+      ...deel,
+      sjabloonversie: SJABLOONVERSIE_AFWIJZING,
+      uitkomst: 'afwijzing',
+      besluit: `Wij wijzen uw aanvraag van ${formatteerLang(aanvraagdatum)} om ${voorziening} voor ${kind} af.`,
+      gronden: grondenInHetBesluit(afwijzing, over.artikelVerordening),
+      gevraagd: afwijzing.gevraagd,
+    };
+  }
+  if (ingangsdatum === null || einddatum === null || over.aanbieder === null) return undefined;
+  if (volume === null || eenheid === null || frequentie === null || inhoud.aanbieder === null) return undefined;
+  return {
+    ...deel,
+    sjabloonversie: SJABLOONVERSIE,
     aanbieder: over.aanbieder,
     besluit:
       `Op uw aanvraag van ${formatteerLang(over.datumVanOntvangst)} kennen wij ${over.voorziening} toe voor ` +
@@ -435,10 +568,5 @@ export function stelBesluitOp(
     ingangsdatum,
     einddatum,
     omvang: { volume, eenheid, frequentie },
-    motivering,
-    wettelijkVoorschrift: vast.wettelijkVoorschrift,
-    rechtsmiddelen: vast.rechtsmiddelen,
-    namens,
-    mandaatbesluit,
   };
 }

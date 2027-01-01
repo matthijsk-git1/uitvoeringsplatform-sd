@@ -15,6 +15,15 @@ import { beoordelingsdelenSchema } from './jeugdbeoordeling';
 import { stuurHandeling } from './handeling';
 import type { Jeugdhandeling } from './jeugdhandeling';
 import { haal } from '../sessie';
+import {
+  AFWIJZINGSGRONDEN,
+  type Afwijzingsgrond,
+  type Reactieweg,
+  REACTIEWEGEN,
+  UITKOMSTEN,
+  type Uitstelweg,
+  UITSTELWEGEN,
+} from './besluit';
 
 // Het besluit bij een aanvraag voor jeugdhulp (R-043 van jeugd): de jeugdconsulent bereidt het voor en biedt het aan
 // (`/api/jeugd/aanvragen/:id/besluit`), de jeugdbesluitvormer stelt het vast en maakt het bekend (`/api/jeugd/besluiten`).
@@ -28,7 +37,20 @@ export const FREQUENTIES = ['per dag', 'per week', 'per maand', 'totaal'] as con
 export const MOTIVERING_MAX = 10_000;
 export const REDEN_MAX = 500;
 
+const grondSchema = z.enum(AFWIJZINGSGRONDEN);
+const kanaalSchema = z.enum(['portaal', 'post']);
+
 const inhoud = {
+  /** Alleen bij een afwijzing (R-093); de aanbieder, de datums en de omvang hieronder zijn dan leeg. */
+  afwijzing: z
+    .object({
+      gronden: z.array(grondSchema),
+      gevraagd: z.string().nullable(),
+      gevraagdOp: z.array(z.string()),
+      steuntOpAfwijkendeGegevens: z.boolean().nullable(),
+    })
+    .strict()
+    .nullable(),
   aanbieder: z.string().nullable(),
   motivering: z.string().nullable(),
   ingangsdatum: z.string().nullable(),
@@ -55,19 +77,33 @@ const vastSchema = z
   })
   .strict();
 
-/** Het besluit zoals het is vastgesteld: een momentopname. */
-const vastgesteldBesluitSchema = z
+/** Een vraag aan de ouder om te reageren vóór een afwijzing, met zijn reactie (R-094). */
+const reactieverzoekSchema = z
+  .object({
+    afwijking: z.string(),
+    gevraagdOp: z.string(),
+    uiterlijk: z.string(),
+    kanaal: kanaalSchema,
+    /** Er is nog geen reactie, en de laatste dag is niet voorbij. */
+    open: z.boolean(),
+    /** Bij een brief: kon de consulent haar op tijd openen? Zo niet, dan telt de vraag niet. */
+    verstuurd: z.boolean(),
+    reactie: z
+      .object({ gereageerdOp: z.string(), weg: z.enum(REACTIEWEGEN), inhoud: z.string() })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+
+/** Het besluit zoals het is vastgesteld: een momentopname. Wat elk besluit heeft, wat ook de uitkomst is. */
+const besluitdelenSchema = z
   .object({
     sjabloonversie: z.string(),
     dagtekening: z.string(),
     aanvraagdatum: z.string(),
     voorziening: z.string(),
     kind: z.string(),
-    aanbieder: z.string(),
     besluit: z.string(),
-    ingangsdatum: z.string(),
-    einddatum: z.string(),
-    omvang: z.object({ volume: z.number(), eenheid: z.string(), frequentie: z.string() }).strict(),
     motivering: z.string(),
     wettelijkVoorschrift: z.string(),
     rechtsmiddelen: z.string(),
@@ -75,12 +111,37 @@ const vastgesteldBesluitSchema = z
     mandaatbesluit: z.string(),
   })
   .strict();
+/** Een toekenning noemt haar uitkomst niet: zo staan ook de besluiten van vóór R-093 vast. */
+const toekenningSchema = besluitdelenSchema
+  .extend({
+    uitkomst: z.undefined().optional(),
+    aanbieder: z.string(),
+    ingangsdatum: z.string(),
+    einddatum: z.string(),
+    omvang: z.object({ volume: z.number(), eenheid: z.string(), frequentie: z.string() }).strict(),
+  })
+  .strict();
+const afwijzingSchema = besluitdelenSchema
+  .extend({
+    uitkomst: z.literal('afwijzing'),
+    gronden: z.array(z.object({ grond: grondSchema, artikel: z.string(), uitleg: z.string() }).strict()),
+    gevraagd: z.string().nullable(),
+  })
+  .strict();
 
 /** De laatste dag voor bezwaar is er pas als het besluit is bekendgemaakt. */
-const bekendgemaaktBesluitSchema = vastgesteldBesluitSchema.extend({ bezwaarTot: z.string() }).strict();
+const bezwaar = { bezwaarTot: z.string() };
+const bekendgemaaktBesluitSchema = z.union([
+  toekenningSchema.extend(bezwaar).strict(),
+  afwijzingSchema.extend(bezwaar).strict(),
+]);
 
-/** De brief met een vastgesteld besluit (`BRIEF_VELDEN` in de API): zonder adres, en nog zonder laatste dag voor bezwaar. */
-export const besluitbriefSchema = vastgesteldBesluitSchema.extend({ zaaknummer: z.string(), aan: z.string() }).strict();
+/** De brief met een vastgesteld besluit (`BRIEF_VELDEN` en `AFWIJZINGSBRIEF_VELDEN` in de API): zonder adres, en nog zonder laatste dag voor bezwaar. */
+const kop = { zaaknummer: z.string(), aan: z.string() };
+export const besluitbriefSchema = z.union([
+  toekenningSchema.extend(kop).strict(),
+  afwijzingSchema.extend(kop).strict(),
+]);
 
 /** `BESLUIT_VOORBEREIDEN_VELDEN` in de API. */
 export const jeugdbesluitVoorbereidenSchema = z
@@ -88,6 +149,8 @@ export const jeugdbesluitVoorbereidenSchema = z
     aanvraag: z.string(),
     zaaknummer: z.string(),
     datumVanOntvangst: z.string(),
+    /** De uiterste beslisdatum, met het uitstel erbij (R-038, R-094). */
+    beslissing: beslissingSchema,
     stand: besluitstandSchema,
     /** Het concept was aangeboden, maar daarna wijzigde de gemeente wie er ondertekent: opnieuw aanbieden (R-043). */
     inrichtingVeranderd: z.boolean(),
@@ -112,7 +175,23 @@ export const jeugdbesluitVoorbereidenSchema = z
         })
         .strict(),
     ),
+    /** Null zolang er niets is opgeslagen: het systeem stelt geen uitkomst voor (R-093). */
+    uitkomst: z.enum(UITKOMSTEN).nullable(),
     ...inhoud,
+    /** De gronden voor een afwijzing met hun artikel, en of ze hier kunnen (R-093). */
+    afwijzingsgronden: z.array(z.object({ grond: grondSchema, artikel: z.string(), kan: z.boolean() }).strict()),
+    /** De oudste eerst (R-094). */
+    reactieverzoeken: z.array(reactieverzoekSchema),
+    /** Waarom de afwijzing nog niet kan worden aangeboden (R-094). */
+    eerstReageren: z
+      .enum(['reactie nog niet gevraagd', 'reactiebrief nog niet geopend', 'reactie afwachten'])
+      .nullable(),
+    /** Het uitstel waarmee de ouder instemde: op die dagen staat de beslistermijn stil (R-094). */
+    uitstel: z.array(
+      z
+        .object({ ingestemdOp: z.string(), weg: z.enum(UITSTELWEGEN), eersteDag: z.string(), laatsteDag: z.string() })
+        .strict(),
+    ),
     /** Alleen voor het bericht aan de aanbieder; de besluitvormer ziet het niet. */
     telefoonOuder: z.string().nullable(),
     vast: vastSchema,
@@ -139,12 +218,14 @@ const regelSchema = z
   .strict();
 export const jeugdbesluitenSchema = z.array(regelSchema);
 
-/** `JEUGDBESLUIT_TER_VASTSTELLING_VELDEN` in de API; de aanbieder is hier een naam. */
+/** `JEUGDBESLUIT_TER_VASTSTELLING_VELDEN` in de API; de aanbieder is hier een naam, en null bij een afwijzing. */
 export const jeugdbesluitTerVaststellingSchema = regelSchema
   .extend({
     versie: z.number().int(),
     beoordelingsversie: z.number().int(),
-    concept: z.object({ ...inhoud, aanbieder: z.string() }).strict(),
+    concept: z.object({ uitkomst: z.enum(UITKOMSTEN), ...inhoud }).strict(),
+    /** Wat de consulent aan de ouder vroeg, en wat die zei (R-094). */
+    reactieverzoeken: z.array(reactieverzoekSchema),
     vast: vastSchema,
     beoordeling: beoordelingsdelenSchema,
     kind: kindSchema,
@@ -153,7 +234,7 @@ export const jeugdbesluitTerVaststellingSchema = regelSchema
     andereOuder: andereOuderSchema,
     woonplaats: woonplaatsSchema,
     /** Per post maakt vaststellen het besluit nog niet bekend. */
-    kanaal: z.enum(['portaal', 'post']),
+    kanaal: kanaalSchema,
     /** Waarom vaststellen nu niet kan; een vaste reden, of null. Het gezag van dit moment staat er niet in. */
     houdtTegen: z.string().nullable(),
   })
@@ -181,7 +262,10 @@ export type BekendgemaaktBesluit = z.infer<typeof bekendgemaaktBesluitSchema>;
 export type VasteTekst = z.infer<typeof vastSchema>;
 
 /** Wat de consulent invult; leeg mag. */
-export interface Besluitinvoer {
+export type Besluitinvoer = Toekenningsinvoer | Afwijzingsinvoer;
+
+export interface Toekenningsinvoer {
+  uitkomst: 'toekenning';
   aanbieder: string;
   motivering: string;
   ingangsdatum: string;
@@ -190,6 +274,20 @@ export interface Besluitinvoer {
   telefoonOuder: string;
   /** Leeg: de toewijzing gaat als bericht naar de aanbieder. */
   redenNietViaBerichtenverkeer: string;
+  /** Aan als er een reden is ingevuld (R-044). */
+  nietViaBerichtenverkeer: boolean;
+}
+
+export interface Afwijzingsinvoer {
+  uitkomst: 'afwijzing';
+  motivering: string;
+  afwijzing: {
+    gronden: Afwijzingsgrond[];
+    /** Alleen bij `werkt niet mee`. */
+    gevraagd?: string;
+    gevraagdOp?: string[];
+    steuntOpAfwijkendeGegevens: boolean | null;
+  };
 }
 
 const pad = (aanvraag: string) => `${jeugdaanvraagPad(aanvraag)}/besluit`;
@@ -208,12 +306,7 @@ export const slaBesluitOp = (
   versie: number,
   invoer: Besluitinvoer,
 ): Promise<Jeugdhandeling<JeugdbesluitVoorbereiden>> =>
-  stuurHandeling(
-    'PUT',
-    pad(aanvraag),
-    { versie, ...invoer, nietViaBerichtenverkeer: invoer.redenNietViaBerichtenverkeer.trim() !== '' },
-    jeugdbesluitVoorbereidenSchema,
-  );
+  stuurHandeling('PUT', pad(aanvraag), { versie, ...invoer }, jeugdbesluitVoorbereidenSchema);
 
 export const biedBesluitAan = (aanvraag: string, versie: number): Promise<Jeugdhandeling<JeugdbesluitVoorbereiden>> =>
   stuurHandeling('POST', `${pad(aanvraag)}/aanbieden`, { versie }, jeugdbesluitVoorbereidenSchema);
@@ -225,6 +318,52 @@ export const openBesluitbrief = (aanvraag: string): Promise<Jeugdhandeling<Beslu
 /** De dag waarop de brief op de post ging; daarmee is het besluit bekendgemaakt. Niet terug te draaien. */
 export const legVerzendingVast = (aanvraag: string, dag: string): Promise<Jeugdhandeling<JeugdbesluitVerzonden>> =>
   stuurHandeling('POST', `${pad(aanvraag)}/verzending`, { dag }, jeugdbesluitVerzondenSchema);
+
+/** De ouder is om een reactie gevraagd (`REACTIE_GEVRAAGD_VELDEN` in de API). */
+export const jeugdreactieGevraagdSchema = z
+  .object({ id: z.string(), uiterlijk: z.string(), kanaal: kanaalSchema })
+  .strict();
+export const jeugdreactieVastgelegdSchema = z.object({ id: z.string(), gereageerdOp: z.string() }).strict();
+/** De datum is null als het nieuwe einde niet te bepalen is (ADR-0015). */
+export const jeugduitstelVastgelegdSchema = z.object({ id: z.string(), uitersteDatum: z.string().nullable() }).strict();
+
+/** De vraag om een reactie om af te drukken (`JEUGDREACTIEBRIEF_VELDEN` in de API): zonder adres. */
+export const jeugdreactiebriefSchema = z
+  .object({
+    zaaknummer: z.string(),
+    aan: z.string(),
+    dagtekening: z.string(),
+    aanleiding: z.string(),
+    afwijking: z.string(),
+    uiterlijk: z.string(),
+    hoe: z.string(),
+    gevolg: z.string(),
+    aanvraagdatum: z.string(),
+    voorziening: z.string(),
+    kind: z.string(),
+  })
+  .strict();
+export type Jeugdreactiebrief = z.infer<typeof jeugdreactiebriefSchema>;
+
+/** De ouder vragen te reageren op gegevens die afwijken van wat hij zelf gaf (R-094); de API vraagt eerst opnieuw wie het gezag heeft. */
+export const vraagJeugdreactie = (aanvraag: string, invoer: { afwijking: string; uiterlijk: string }) =>
+  stuurHandeling('POST', `${pad(aanvraag)}/reactieverzoek`, invoer, jeugdreactieGevraagdSchema);
+
+/** De vraag openen om af te drukken; ook hier eerst de toets op het gezag. */
+export const openJeugdreactiebrief = (aanvraag: string) =>
+  stuurHandeling('POST', `${pad(aanvraag)}/reactieverzoek/brief`, undefined, jeugdreactiebriefSchema);
+
+/** `vraag` is de hoeveelste vraag het scherm toonde; is er een nieuwere, dan weigert de API. */
+export const legJeugdreactieVast = (
+  aanvraag: string,
+  invoer: { vraag: number; dag: string; weg: Reactieweg; inhoud: string },
+) => stuurHandeling('POST', `${pad(aanvraag)}/reactie`, invoer, jeugdreactieVastgelegdSchema);
+
+/** De ouder stemde schriftelijk in met uitstel: de beslistermijn staat op die dagen stil (R-094). */
+export const legJeugduitstelVast = (
+  aanvraag: string,
+  invoer: { ingestemdOp: string; weg: Uitstelweg; eersteDag: string; laatsteDag: string },
+) => stuurHandeling('POST', `${pad(aanvraag)}/uitstel`, invoer, jeugduitstelVastgelegdSchema);
 
 /** Wat nu op vaststellen wacht; een auditregel per aanvraag met het doel `jeugdbesluit nemen`. */
 export async function haalJeugdbesluiten(): Promise<Jeugdbesluiten> {

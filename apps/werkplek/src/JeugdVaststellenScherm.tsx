@@ -8,6 +8,9 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Schermkop } from './Schermkop';
+import { Afwijzingsregels } from './Afwijzingvelden';
+import { JEUGD_AFWIJZING, JEUGD_REACTIE } from './JeugdReactie';
+import { Reactieverzoeken } from './Reactiekaart';
 import { BEOORDELINGSDELEN } from './bff/jeugdbeoordeling';
 import {
   haalJeugdbesluit,
@@ -118,7 +121,7 @@ export function JeugdVaststellenScherm({ id }: { id: string }) {
       return `${nietGedaan}: de consulent heeft het concept intussen veranderd. Lees de laatste versie als die is aangeboden.`;
     }
     if (uitkomst.soort === 'past niet' && uitkomst.reden === 'inrichting veranderd') {
-      return `${nietGedaan}: de gemeente heeft intussen gewijzigd wie het besluit ondertekent. De consulent biedt het opnieuw aan; daarna staat het weer bij de besluiten.`;
+      return `${nietGedaan}: de gemeente heeft intussen gewijzigd wie het besluit ondertekent, of het artikel uit haar verordening. De consulent biedt het opnieuw aan; daarna staat het weer bij de besluiten.`;
     }
     if (uitkomst.soort === 'past niet' && uitkomst.reden === 'aanbod veranderd') {
       return `${nietGedaan}: de gemeente heeft intussen het product van de aanbieder gewijzigd. De consulent biedt het opnieuw aan; daarna staat het weer bij de besluiten.`;
@@ -250,7 +253,8 @@ function TerVaststelling({
 
   const { concept } = b;
   const perPost = b.kanaal === 'post';
-  const metBericht = concept.redenNietViaBerichtenverkeer === null;
+  const { afwijzing } = concept;
+  const metBericht = afwijzing === null && concept.redenNietViaBerichtenverkeer === null;
   const dag = (waarde: string | null) => (waarde === null ? 'niet ingevuld' : datum(waarde));
   return (
     <>
@@ -280,28 +284,47 @@ function TerVaststelling({
         }
       >
         <Kaart titel="Wat de consulent voorstelt">
-          <Paragraph>Toekennen, in natura. Versie {b.versie} van het concept.</Paragraph>
+          <Paragraph>
+            {afwijzing === null ? 'Toekennen, in natura.' : 'Afwijzen.'} Versie {b.versie} van het concept.
+          </Paragraph>
           <dl className="uitvoeringsplatform-gegevens">
-            <dt>Aanbieder</dt>
-            <dd>{concept.aanbieder}</dd>
-            <dt>Ingangsdatum</dt>
-            <dd>{dag(concept.ingangsdatum)}</dd>
-            <dt>Einddatum</dt>
-            <dd>{dag(concept.einddatum)}</dd>
-            <dt>Omvang</dt>
-            <dd>{omvangInWoorden(concept.omvang)}</dd>
+            {afwijzing !== null ? (
+              <Afwijzingsregels taal={JEUGD_AFWIJZING} afwijzing={afwijzing} />
+            ) : (
+              <>
+                {' '}
+                <dt>Aanbieder</dt>
+                <dd>{concept.aanbieder}</dd>
+                <dt>Ingangsdatum</dt>
+                <dd>{dag(concept.ingangsdatum)}</dd>
+                <dt>Einddatum</dt>
+                <dd>{dag(concept.einddatum)}</dd>
+                <dt>Omvang</dt>
+                <dd>{omvangInWoorden(concept.omvang)}</dd>
+              </>
+            )}
             <dt>Motivering</dt>
             <dd className="uitvoeringsplatform-vrije-tekst">{concept.motivering ?? 'niet ingevuld'}</dd>
-            <dt>Toewijzing aan de aanbieder</dt>
-            {metBericht ? (
-              <dd>Na het {perPost ? 'versturen van het besluit' : 'vaststellen'} als bericht naar de aanbieder.</dd>
-            ) : (
-              <dd className="uitvoeringsplatform-vrije-tekst">
-                Zonder bericht. Reden van de consulent: {concept.redenNietViaBerichtenverkeer}
-              </dd>
+            {afwijzing === null && (
+              <>
+                {' '}
+                <dt>Toewijzing aan de aanbieder</dt>
+                {metBericht ? (
+                  <dd>Na het {perPost ? 'versturen van het besluit' : 'vaststellen'} als bericht naar de aanbieder.</dd>
+                ) : (
+                  <dd className="uitvoeringsplatform-vrije-tekst">
+                    Zonder bericht. Reden van de consulent: {concept.redenNietViaBerichtenverkeer}
+                  </dd>
+                )}
+              </>
             )}
           </dl>
         </Kaart>
+        {b.reactieverzoeken.length > 0 && (
+          <Kaart titel="Reactie van de ouder">
+            <Reactieverzoeken taal={JEUGD_REACTIE} verzoeken={b.reactieverzoeken} />
+          </Kaart>
+        )}
         <Kaart titel="Beoordeling">
           <dl className="uitvoeringsplatform-gegevens">
             {BEOORDELINGSDELEN.flatMap((deel) => [

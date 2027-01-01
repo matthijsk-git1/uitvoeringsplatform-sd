@@ -205,6 +205,20 @@ function Onderdelen({
         )}
         <NaarDeControles wat="Controle op melden voor iemand anders bekijken of wijzigen" />
       </Onderdeel>
+      {instelling?.eigenMogelijkheden && (
+        <Onderdeel titel="Jeugdhulp afwijzen" gewijzigd={gewijzigd.afwijzen}>
+          <dl className="uitvoeringsplatform-gegevens">
+            <dt>Artikel in de verordening over eigen mogelijkheden</dt>
+            <dd>{instelling.eigenMogelijkheden.artikel ?? NIET_INGESTELD}</dd>
+          </dl>
+          <Paragraph>
+            {instelling.eigenMogelijkheden.artikel === null
+              ? 'Zolang dit artikel er niet staat, kan een consulent jeugdhulp niet afwijzen omdat het gezin het zelf kan oplossen.'
+              : 'Dit artikel staat in het besluit als een consulent jeugdhulp afwijst omdat het gezin het zelf kan oplossen. Of de verordening genoeg uitwerkt, toetst het systeem niet.'}{' '}
+            Wijzigen kan nog niet op dit scherm.
+          </Paragraph>
+        </Onderdeel>
+      )}
       <Onderdeel titel="Voorzieningen" gewijzigd={gewijzigd.voorzieningen}>
         <Paragraph>De voorzieningen van Jeugd zijn voor elke gemeente gelijk.</Paragraph>
         <NaarHetAanbod wat="Voorzieningen" />

@@ -274,6 +274,8 @@ for gemeente in $gemeenten; do
            where not exists (select 1 from wijkteam where wijkcode = '051890');
          $(jeugdteam "$ID_JOOST" jeugdteamleider "$ID_JASMIJN" jeugdconsulent "$ID_JELLE" jeugdconsulent)
          $(inkomensteam "$ID_IMKE" inkomensteamleider "$ID_IVO" inkomensconsulent "$ID_ILONA" inkomensconsulent)
+         -- Het artikel uit de verordening waar een afwijzing op eigen mogelijkheden op steunt (R-093 van jeugd): verzonnen, en alleen in Vlietdorp.
+         update gemeente_instelling set jeugd_verordening_artikel = 'Verordening jeugdhulp Vlietdorp 2027 (synthetisch), art. 5';
          $(inkomensbeleid 12000 5000 0)
          $namen" \
         "$(demomelding DEMO-VD-001 2 "${ID_FATIMA:-}" nieuw demo-noord)" \

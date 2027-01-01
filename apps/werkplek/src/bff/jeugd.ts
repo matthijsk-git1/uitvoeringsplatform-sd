@@ -133,7 +133,11 @@ export const REDENEN_ANDERE_OUDER = [
   'andere ouder niet bereikt',
   'bezwaar van de andere ouder',
 ] as const;
-export const REDENEN_WOONPLAATS = ['woonplaats niet vastgelegd', 'woonplaats in een andere gemeente'] as const;
+export const REDENEN_WOONPLAATS = [
+  'woonplaats niet vastgelegd',
+  'woonplaats in een andere gemeente',
+  'grond past niet bij de woonplaats',
+] as const;
 export const andereOuderSchema = z
   .object({
     nodig: z.boolean(),

@@ -70,10 +70,16 @@ describe('een geplande grens intrekken (R-077)', () => {
 });
 
 describe('de gevolgen vooraf (R-077)', () => {
-  const zaken = (begindag: string, aantal: number, aanvulling: LopendeZaken['aanvulling'] = null): LopendeZaken => ({
+  const zaken = (
+    begindag: string,
+    aantal: number,
+    aanvulling: LopendeZaken['aanvulling'] = null,
+    dagenUitstel = 0,
+  ): LopendeZaken => ({
     begindag: kalenderdatum(begindag),
     aantal,
     aanvulling,
+    dagenUitstel,
   });
   const GRENS = { nu: 14, straks: 21 };
 
@@ -115,6 +121,14 @@ describe('de gevolgen vooraf (R-077)', () => {
     expect([bij(vroeg('2027-01-14'), 16).letOpStraks, bij(vroeg('2027-01-14'), 17).letOpStraks]).toEqual([0, 1]);
     // De termijn om aan te vullen ging ongebruikt voorbij, ook na tien dagen.
     expect(bij(vroeg(null, '2027-01-14'), 17)).toEqual({ lopend: 1, letOpNu: 0, letOpStraks: 1 });
+  });
+
+  it('uitstel waarmee de aanvrager instemde, komt bij de termijn (R-089 van wmo-aanvraag, R-094 van jeugd)', () => {
+    // Na 8 februari nog 7 dagen bij de Wmo en 49 bij Jeugd; met veertien dagen uitstel 21 en 63.
+    const straks = (termijn: Parameters<typeof signaalgevolgen>[0], dagen: number) =>
+      signaalgevolgen(termijn, [zaken('2027-02-08', 1, null, 14)], { nu: 1, straks: dagen }, VANDAAG).letOpStraks;
+    expect([straks('wmo-beslissen', 20), straks('wmo-beslissen', 21)]).toEqual([0, 1]);
+    expect([straks('jeugd-beslissen', 62), straks('jeugd-beslissen', 63)]).toEqual([0, 1]);
   });
 
   it('een einde buiten de feestdagentabel telt niet mee, en geeft geen fout', () => {

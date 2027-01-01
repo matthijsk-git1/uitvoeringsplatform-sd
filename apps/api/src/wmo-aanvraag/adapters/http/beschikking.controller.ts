@@ -46,8 +46,8 @@ import {
   type UitstelVastgelegd,
 } from '../../application/reactie-en-uitstel.js';
 import { BeschikkingVaststellen, type Vastgesteld } from '../../application/vaststellen.js';
-import { AFWIJZINGSGRONDEN, GEVRAAGD_MAX, GEVRAAGD_OP_MAX } from '../../domain/afwijzing.js';
-import { AFWIJKING_MAX, REACTIE_MAX } from '../../domain/reactieverzoek.js';
+import { AFWIJZINGSGRONDEN, GEVRAAGD_MAX, GEVRAAGD_OP_MAX } from '../../../afwijzen/domain/gronden.js';
+import { AFWIJKING_MAX, REACTIE_MAX } from '../../../afwijzen/domain/reactieverzoek.js';
 import { MOTIVERING_MAX, REDEN_NIET_VIA_BERICHTENVERKEER_MAX } from '../../domain/conceptbeschikking.js';
 import { REDEN_NIET_OPNIEUW_VERSTUREN_MAX } from '../../domain/opnieuw-versturen.js';
 import type { MetZaakkop } from '../../../wmo-melding/application/zaakkop.js';
@@ -111,6 +111,8 @@ const reactieverzoekSchema = z.strictObject({
   uiterlijk: z.string().max(100).optional(),
 });
 const reactieSchema = z.strictObject({
+  /** De hoeveelste vraag, zoals het scherm haar toonde. */
+  vraag: z.int().positive(),
   dag: z.string().max(100).optional(),
   weg: z.string().max(100).optional(),
   inhoud: z

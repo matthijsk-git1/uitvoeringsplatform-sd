@@ -1,3 +1,4 @@
+import type { Uitstelperiode } from '../../afwijzen/domain/uitstel.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { InzendingBestaatAl } from '../../inzending/inzending.js';
@@ -50,6 +51,8 @@ export interface Jeugdaanvraag extends Omit<NieuweJeugdaanvraag, 'inzending'> {
   /** De interne ID's van het kind en van de ouder die aanvroeg. */
   readonly jeugdige: string;
   readonly aanvrager: string;
+  /** Uitstel waarmee de aanvrager instemde, het oudste eerst (R-094): de uiterste beslisdatum telt het mee. */
+  readonly uitstel: readonly Uitstelperiode[];
 }
 
 export interface NieuweJeugdbetrokkenheid {

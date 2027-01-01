@@ -2,15 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
   AFWIJZINGSGRONDEN,
-  type Afwijzing,
   type Afwijzingsinvoer,
-  artikelBij,
   GEVRAAGD_MAX,
   GEVRAAGD_OP_MAX,
+  ontbrekendBijAfwijzing,
+} from '../../afwijzen/domain/gronden.js';
+import {
+  type Afwijzing,
+  artikelBij,
   grondenInHetBesluit,
   isOpvangOfBeschermdWonen,
   mogelijkeGronden,
-  ontbrekendBijAfwijzing,
   toetsAfwijzing,
   voorschriftBijAfwijzing,
   zelfdeAfwijzing,

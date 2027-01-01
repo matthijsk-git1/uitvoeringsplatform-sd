@@ -404,7 +404,7 @@ describe('de beheerder', () => {
   it('de signaalgrenzen: de gevolgen, vastleggen, bekijken en intrekken, alleen in de eigen gemeente (R-077)', async () => {
     const token = await tokenVan(['beheerder']);
     opslag.stand(vlietdorp).lopend['wmo-onderzoek'] = [
-      { begindag: kalenderdatum('2027-01-21'), aanvulling: null, aantal: 2 },
+      { begindag: kalenderdatum('2027-01-21'), aanvulling: null, dagenUitstel: 0, aantal: 2 },
     ];
     const gevolgen = await vraag('POST', `${SIGNAALGRENS}/gevolgen`, token, DRIE_WEKEN);
     expect([gevolgen.status, await gevolgen.json()]).toEqual([200, { lopend: 2, letOpNu: 0, letOpStraks: 2 }]);

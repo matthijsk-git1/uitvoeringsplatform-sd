@@ -33,6 +33,7 @@ import { toewijzingsberichtenInDeTest } from '../../application/geheugen-toewijz
 import { ToewijzingOpnieuwVersturen, ToewijzingZelfAfronden } from '../../application/toewijzing-volgen.js';
 import { DossierSluiten } from '../../application/dossier-sluiten.js';
 import { JeugdaanvraagIntrekken } from '../../application/jeugdaanvraag-intrekken.js';
+import { JEUGDREACTIEBRIEF_VELDEN, ReactieEnUitstel } from '../../application/reactie-en-uitstel.js';
 import { WoonplaatsVastleggen } from '../../application/woonplaats-vastleggen.js';
 import { type Besluitinhoud, stelBesluitOp, vasteTekst } from '../../domain/besluit.js';
 import { JeugdbesluitController } from './jeugdbesluit.controller.js';
@@ -106,6 +107,15 @@ const toets: Pick<KinderenToetsen, 'vanDeAanvrager'> = {
       ),
     },
     { provide: BesluitPerPost, useValue: new BesluitPerPost(transacties, toets, berichten, () => NU) },
+    {
+      provide: ReactieEnUitstel,
+      useValue: new ReactieEnUitstel(
+        transacties,
+        toets,
+        () => NU,
+        () => 'bericht-3',
+      ),
+    },
     { provide: GezagBehandelen, useValue: new GezagBehandelen(transacties, () => NU) },
     { provide: DossierSluiten, useValue: new DossierSluiten(transacties, () => NU) },
     {
@@ -177,6 +187,8 @@ async function vraag(methode: string, pad: string, bearer?: string, body?: unkno
 /** Jamila stelde het besluit van JA-1 vast, voor een ouder die niet instemde met het portaal. */
 function zetVastgesteldBesluitNeer(): void {
   const inhoud: Besluitinhoud = {
+    uitkomst: 'toekenning',
+    afwijzing: null,
     aanbieder: 'aanbieder-a',
     motivering: 'x',
     ingangsdatum: kalenderdatum('2027-04-01'),
@@ -187,7 +199,13 @@ function zetVastgesteldBesluitNeer(): void {
   };
   const besluit = stelBesluitOp(
     vasteTekst({ gemeente: 'Vlietdorp', functie: 'teammanager', mandaatbesluit: 'Mandaatbesluit (synthetisch)' }),
-    { datumVanOntvangst: kalenderdatum('2027-02-08'), voorziening: 'x', kind: 'Kai', aanbieder: 'Aanbieder A' },
+    {
+      datumVanOntvangst: kalenderdatum('2027-02-08'),
+      voorziening: 'x',
+      kind: 'Kai',
+      aanbieder: 'Aanbieder A',
+      artikelVerordening: null,
+    },
     inhoud,
     kalenderdatum('2027-02-22'),
   );
@@ -225,6 +243,14 @@ const OP_EEN_AANVRAAG: [string, string, unknown?][] = [
   ['POST', '/besluit/aanbieden', { versie: 0 }],
   ['POST', '/besluit/brief'],
   ['POST', '/besluit/verzending', { dag: '2027-02-22' }],
+  ['POST', '/besluit/reactieverzoek', { afwijking: 'x', uiterlijk: '2027-03-08' }],
+  ['POST', '/besluit/reactieverzoek/brief'],
+  ['POST', '/besluit/reactie', { vraag: 1, dag: '2027-02-22', weg: 'telefoon', inhoud: 'x' }],
+  [
+    'POST',
+    '/besluit/uitstel',
+    { ingestemdOp: '2027-02-22', weg: 'brief', eersteDag: '2027-02-22', laatsteDag: '2027-02-28' },
+  ],
   ['POST', '/taken/afhandelen', { taak: 'bevoegdheid veranderd' }],
   ['POST', '/toewijzing/opnieuw-versturen', {}],
   ['POST', '/toewijzing/zelf-afronden', { uitkomst: 'anders', toelichting: 'Synthetisch' }],
@@ -534,6 +560,96 @@ describe('de route van de medewerkers van Jeugd', () => {
     });
   });
 
+  describe('afwijzen, eerst laten reageren en uitstel (R-093, R-094)', () => {
+    const AFWIJZING = {
+      uitkomst: 'afwijzing',
+      motivering: 'Synthetische motivering.',
+      afwijzing: { gronden: ['andere wet'], steuntOpAfwijkendeGegevens: true },
+    };
+    const VRAAG = { afwijking: 'Synthetische afwijking.', uiterlijk: '2027-03-01' };
+    const opgepakt = async () => {
+      const wie = await jasmijn();
+      await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+      await vraag('POST', '/aanvragen/JA-1/oppakken', wie);
+      return (methode: string, pad: string, body?: unknown) => vraag(methode, `/aanvragen/JA-1${pad}`, wie, body);
+    };
+
+    it('van het concept via de vraag en de reactie naar de besluitvormer', async () => {
+      const doe = await opgepakt();
+      const delen = ['hulpvraag', 'problemen', 'nodigeHulp', 'eigenMogelijkheden', 'andereWet', 'betrokkenheidKind'];
+      const volledig = { ...Object.fromEntries(delen.map((d) => [d, 'x'])), verantwoordelijke: 'jeugdprofessional' };
+      await doe('PUT', '/beoordeling', { versie: 0, ...volledig });
+      await doe('POST', '/woonplaats', { uitkomst: 'in deze gemeente', grond: 'woonadres' });
+      expect(await doe('PUT', '/besluit', { versie: 0, ...AFWIJZING })).toMatchObject({
+        status: 200,
+        body: { versie: 1, uitkomst: 'afwijzing', eerstReageren: 'reactie nog niet gevraagd' },
+      });
+      expect(await doe('POST', '/besluit/aanbieden', { versie: 1 })).toMatchObject({
+        status: 422,
+        body: { reden: 'reactie nog niet gevraagd' },
+      });
+
+      expect(await doe('POST', '/besluit/reactieverzoek/brief')).toMatchObject({
+        status: 409,
+        body: { reden: 'geen reactie gevraagd' },
+      });
+      expect(await doe('POST', '/besluit/reactieverzoek', VRAAG)).toMatchObject({
+        status: 200,
+        body: { id: 'JA-1', uiterlijk: '2027-03-01', kanaal: 'post' },
+      });
+      expect(await doe('POST', '/besluit/reactieverzoek', VRAAG)).toMatchObject({
+        status: 409,
+        body: { reden: 'reactie al gevraagd' },
+      });
+      const brief = await doe('POST', '/besluit/reactieverzoek/brief');
+      expect(brief.status).toBe(200);
+      expect(brief.kop.get('cache-control')).toBe('no-store');
+      expect(Object.keys(brief.body as object).sort()).toEqual([...JEUGDREACTIEBRIEF_VELDEN].sort());
+
+      const reactie = { vraag: 1, dag: '2027-02-22', weg: 'balie', inhoud: 'Synthetische reactie.' };
+      expect(await doe('POST', '/besluit/reactie', reactie)).toMatchObject({
+        status: 200,
+        body: { id: 'JA-1', gereageerdOp: '2027-02-22' },
+      });
+      expect(await doe('POST', '/besluit/reactie', reactie)).toMatchObject({
+        status: 409,
+        body: { reden: 'geen reactie verwacht' },
+      });
+      expect((await doe('POST', '/besluit/aanbieden', { versie: 1 })).status).toBe(200);
+    });
+
+    it('uitstel: het nieuwe einde; een manier die niet kan 422', async () => {
+      const doe = await opgepakt();
+      const uitstel = { ingestemdOp: '2027-02-22', weg: 'e-mail', eersteDag: '2027-02-22', laatsteDag: '2027-02-28' };
+      expect(await doe('POST', '/besluit/uitstel', uitstel)).toMatchObject({
+        status: 200,
+        body: { id: 'JA-1', uitersteDatum: '2027-04-12' },
+      });
+      expect(await doe('POST', '/besluit/uitstel', { ...uitstel, weg: 'telefoon' })).toMatchObject({
+        status: 422,
+        body: { reden: 'onbekende manier van instemmen' },
+      });
+    });
+
+    it('een onbekend veld of een verkeerd type 400, een lege invoer 422', async () => {
+      const doe = await opgepakt();
+      for (const [methode, pad, body] of [
+        ['PUT', '', { versie: 0, ...AFWIJZING, afwijzing: { gronden: 'andere wet' } }],
+        ['PUT', '', { versie: 0, ...AFWIJZING, afwijzing: { opvang: true } }],
+        ['POST', '/reactieverzoek', { ...VRAAG, extra: 1 }],
+        ['POST', '/reactie', { dag: 1 }],
+        ['POST', '/uitstel', { eersteDag: null }],
+      ] as const) {
+        expect((await doe(methode, `/besluit${pad}`, body)).status).toBe(400);
+      }
+      expect(opslag.concepten).toEqual([]);
+      await doe('PUT', '/besluit', { versie: 0, ...AFWIJZING });
+      for (const pad of ['reactieverzoek', 'uitstel']) {
+        expect((await doe('POST', `/besluit/${pad}`, {})).status).toBe(422);
+      }
+    });
+  });
+
   it('een aanvraag intrekken (R-049): de brief, en de reden als het niet kan', async () => {
     const wie = await jasmijn();
     const doe = (pad: string, body?: unknown) => vraag('POST', `/aanvragen/JA-1/intrekking${pad}`, wie, body);
@@ -689,7 +805,16 @@ describe('elke route met elke rol (V-J21, V-J23)', () => {
   ])('%s in %s: een aangeboden besluit bestaat niet, met één auditregel per poging', async (rol, realm) => {
     const actor = 'u-jasmijn';
     opslag.aanbiedingen = [
-      { aanvraag: 'JA-1', concept: 1, beoordeling: 1, ondertekening: null, aanbod: null, actor, tijdstip: NU },
+      {
+        aanvraag: 'JA-1',
+        concept: 1,
+        beoordeling: 1,
+        ondertekening: null,
+        aanbod: null,
+        artikelVerordening: null,
+        actor,
+        tijdstip: NU,
+      },
     ];
     const wie = await token('u-ander', [rol ?? ''], realm);
     for (const [methode, pad, body] of [

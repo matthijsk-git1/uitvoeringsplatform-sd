@@ -1,6 +1,6 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
-import type { Uitstelperiode } from '../../wmo-aanvraag/domain/uitstel.js';
+import type { Uitstelperiode } from '../../afwijzen/domain/uitstel.js';
 import type { MeldingGegevens } from './poorten.js';
 import { regelVoor, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
 

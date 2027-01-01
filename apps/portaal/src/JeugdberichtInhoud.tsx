@@ -5,9 +5,10 @@ import type { Jeugdbericht } from './bff';
 import { Intrekkingsbevestiging } from './Intrekkingsbevestiging';
 import { Vervolg } from './JeugdaanvraagScherm';
 import { datum } from './opmaak';
+import { Reactievraag } from './Reactievraag';
 
-// Een bericht over een aanvraag voor jeugdhulp (R-037, R-043 en R-049 van jeugd). In de lijst staat niet over welk kind het
-// gaat; in het besluit en in de bevestiging van een intrekking wel.
+// Een bericht over een aanvraag voor jeugdhulp (R-037, R-043, R-049, R-093 en R-094 van jeugd). In de lijst staat niet over welk kind het
+// gaat; in het besluit, in de bevestiging van een intrekking en in de vraag om te reageren wel.
 
 export const JEUGDBERICHT: Record<Jeugdbericht['soort'], { inDeLijst: string; kop: string }> = {
   ontvangstbevestiging: {
@@ -18,6 +19,10 @@ export const JEUGDBERICHT: Record<Jeugdbericht['soort'], { inDeLijst: string; ko
   'aanvraag ingetrokken': {
     inDeLijst: 'Bevestiging: uw aanvraag voor jeugdhulp is ingetrokken',
     kop: 'Uw aanvraag voor jeugdhulp is ingetrokken',
+  },
+  'reactie gevraagd': {
+    inDeLijst: 'Vraag om uw reactie over uw aanvraag voor jeugdhulp',
+    kop: 'U kunt reageren voordat wij beslissen',
   },
 };
 
@@ -38,9 +43,10 @@ export function JeugdberichtInhoud({ bericht }: { bericht: Jeugdbericht }) {
       {bericht.soort === 'besluit' && (
         <Besluittekst
           besluit={bericht.inhoud}
+          wet="Jeugdwet"
           voorziening={bericht.inhoud.voorziening}
           jeugdige={bericht.inhoud.kind}
-          aanbieder={bericht.inhoud.aanbieder}
+          {...(bericht.inhoud.uitkomst !== 'afwijzing' && { aanbieder: bericht.inhoud.aanbieder })}
         />
       )}
       {bericht.soort === 'aanvraag ingetrokken' && (
@@ -49,6 +55,9 @@ export function JeugdberichtInhoud({ bericht }: { bericht: Jeugdbericht }) {
           voorziening={bericht.inhoud.voorziening}
           jeugdige={bericht.inhoud.kind}
         />
+      )}
+      {bericht.soort === 'reactie gevraagd' && (
+        <Reactievraag vraag={bericht.inhoud} waarvoor={`${bericht.inhoud.voorziening} voor ${bericht.inhoud.kind}`} />
       )}
       <Paragraph>
         <Link href={`/jeugd/aanvragen/${encodeURIComponent(bericht.aanvraag)}`}>Bekijk uw aanvraag</Link>

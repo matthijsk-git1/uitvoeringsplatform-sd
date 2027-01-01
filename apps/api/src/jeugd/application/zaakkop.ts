@@ -41,14 +41,14 @@ export const JEUGDZAAKKOP_VELDEN = {
 
 /** De beslistermijn zoals ze nu loopt: niet na het bekendmaken en niet na het sluiten (R-038). */
 export const termijnVan = (
-  aanvraag: Pick<EigenAanvraag, 'datumVanOntvangst' | 'geslotenOp'>,
+  aanvraag: Pick<EigenAanvraag, 'datumVanOntvangst' | 'uitstel' | 'geslotenOp'>,
   besluit: Besluitstand,
   vandaag: Kalenderdatum,
   grenzen: readonly Signaalgrensrij[],
 ): LopendeTermijn | null =>
   lopendeTermijn(
     {
-      einddatum: beslissingVoor(aanvraag.datumVanOntvangst).einddatum,
+      einddatum: beslissingVoor(aanvraag).einddatum,
       loopt: besluit !== 'bekendgemaakt' && aanvraag.geslotenOp === null,
     },
     vandaag,

@@ -10,6 +10,8 @@ export const TEKSTEN = {
   beoordeling: 'Synthetisch: BEOORDELINGSTEKST van de consulent.',
   motivering: 'Synthetisch: MOTIVERINGSTEKST van de consulent.',
   toelichting: 'Synthetisch: TOELICHTINGSTEKST van de consulent.',
+  afwijking: 'Synthetisch: AFWIJKINGSTEKST van de consulent.',
+  reactie: 'Synthetisch: REACTIETEKST van een ouder.',
 } as const;
 
 /** Geweigerd, met de reden zoals het platform hem noemt. */
@@ -18,6 +20,12 @@ export interface Geweigerd {
 }
 
 export type AndereOuderUitkomst = 'geen bezwaar gebleken' | 'bezwaar' | 'niet bereikt';
+
+/** Wat de gemeente de ouder vraagt voordat zij afwijst (R-094): wat er afwijkt, en tot en met wanneer (JJJJ-MM-DD). */
+export interface JeugdreactievraagVoorDeOuder {
+  readonly afwijking: string;
+  readonly uiterlijk: string;
+}
 
 /** Hoe het met de toegekende hulp verder gaat als de toewijzing niet als bericht slaagde (R-044, R-045). */
 export interface JeugdhulpAfronding {
@@ -61,6 +69,18 @@ export abstract class WerkMetJeugd extends Ability {
   abstract deelDocument(aanvraag: string): Promise<string>;
   /** De woonplaats, een volledige beoordeling en een volledig concept, en dan aanbieden. */
   abstract bereidToekenningVoorEnBiedAan(aanvraag: string): Promise<void>;
+  /** De woonplaats, een volledige beoordeling en een concept dat afwijst omdat het gezin het zelf of met anderen oplost (R-093). */
+  abstract bereidAfwijzingVoor(aanvraag: string, steuntOpAfwijkendeGegevens: boolean): Promise<void>;
+  /** Biedt het laatste concept aan; of waarom het niet mag. */
+  abstract biedBesluitAan(aanvraag: string): Promise<'aangeboden' | Geweigerd>;
+  /** Vraagt de ouder om te reageren voordat de gemeente afwijst; of waarom de vraag niet uitgaat (R-094). */
+  abstract vraagReactie(aanvraag: string, vraag: JeugdreactievraagVoorDeOuder): Promise<'gevraagd' | Geweigerd>;
+  /** Wat de ouder op `dag` (JJJJ-MM-DD) per telefoon zei. */
+  abstract legReactieVast(aanvraag: string, dag: string, inhoud: string): Promise<void>;
+  /** De ouder stemde op `eersteDag` per e-mail in met uitstel; geeft de nieuwe uiterste beslisdatum (alle JJJJ-MM-DD). */
+  abstract legUitstelVast(aanvraag: string, eersteDag: string, laatsteDag: string): Promise<string>;
+  /** Wat de besluitvormer bij het aangeboden besluit leest, als tekst. */
+  abstract besluitTerVaststelling(aanvraag: string): Promise<string>;
   /** Geeft de laatste dag voor bezwaar (JJJJ-MM-DD; null als het besluit nog op de post moet), of waarom het niet mag. */
   abstract stelVast(aanvraag: string): Promise<{ readonly bezwaarTot: string | null } | Geweigerd>;
   /** Stuurt het aangeboden besluit terug naar de consulent (R-043). */
@@ -97,6 +117,8 @@ export interface JeugdbesluitVoorDeOuder {
   readonly kind: string;
   /** JJJJ-MM-DD */
   readonly bezwaarTot: string;
+  /** Het hele bericht. */
+  readonly tekst: string;
 }
 
 /** De bevestiging dat de aanvraag is ingetrokken, zoals de ouder die in het bericht leest (R-049). */
@@ -122,6 +144,10 @@ export abstract class VraagJeugdhulpInHetPortaal extends Ability {
   /** De soorten berichten over deze aanvraag, de nieuwste eerst. */
   abstract berichtenOver(aanvraag: string): Promise<readonly string[]>;
   abstract besluitBij(aanvraag: string): Promise<JeugdbesluitVoorDeOuder | null>;
+  /** De vraag om een reactie bij de berichten, of null (R-094). */
+  abstract reactievraagBij(aanvraag: string): Promise<JeugdreactievraagVoorDeOuder | null>;
+  /** De uiterste beslisdatum volgens de eigen aanvraag (JJJJ-MM-DD), of null. */
+  abstract beslissingUiterlijk(aanvraag: string): Promise<string | null>;
   /** De dag waarop het besluit volgens de eigen aanvraag op de post ging (JJJJ-MM-DD), of null. */
   abstract besluitVerstuurdOp(aanvraag: string): Promise<string | null>;
   /** De bevestiging van het intrekken bij de berichten, of null. */

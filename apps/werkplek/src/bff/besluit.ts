@@ -535,9 +535,10 @@ export function openReactiebrief(melding: string): Promise<Uitkomst<Reactiebrief
   return uitkomst(post(`${vanMelding(melding)}/beschikking/reactieverzoek/brief`, {}), reactiebriefSchema);
 }
 
+/** `vraag` is de hoeveelste vraag het scherm toonde; is er een nieuwere, dan weigert de API. */
 export function legReactieVast(
   melding: string,
-  invoer: { dag: string; weg: Reactieweg; inhoud: string },
+  invoer: { vraag: number; dag: string; weg: Reactieweg; inhoud: string },
 ): Promise<Uitkomst<z.infer<typeof reactieVastgelegdSchema>>> {
   return uitkomst(post(`${vanMelding(melding)}/beschikking/reactie`, invoer), reactieVastgelegdSchema);
 }

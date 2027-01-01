@@ -46,7 +46,7 @@ const kolommen = async (trx: Transaction<Schema>): Promise<string[]> =>
   (
     await sql<{ tabel: string }>`select table_name as tabel from information_schema.columns
       where table_schema = 'public' and column_name = 'laatste_dag'
-        and table_name <> 'beslisuitstel' order by 1`.execute(trx)
+        and table_name not in ('beslisuitstel', 'jeugdbeslisuitstel') order by 1`.execute(trx)
   ).rows.map((r) => r.tabel);
 
 /** Een eigen aanbieder en voorziening met een product in beide domeinen, los van wat andere tests gebruiken. */

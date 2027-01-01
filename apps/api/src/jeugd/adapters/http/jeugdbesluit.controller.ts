@@ -1,5 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
 import { z } from 'zod';
+import { AFWIJZINGSGRONDEN, GEVRAAGD_MAX, GEVRAAGD_OP_MAX } from '../../../afwijzen/domain/gronden.js';
+import { AFWIJKING_MAX, REACTIE_MAX } from '../../../afwijzen/domain/reactieverzoek.js';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { type Besluitbrief, BesluitPerPost, type JeugdbesluitVerzonden } from '../../application/besluit-per-post.js';
@@ -10,6 +12,13 @@ import {
   type JeugdbesluitInDeLijst,
   type JeugdbesluitTerVaststelling,
 } from '../../application/jeugdbesluiten.js';
+import {
+  type Jeugdreactiebrief,
+  ReactieEnUitstel,
+  type ReactieGevraagd,
+  type ReactieVastgelegd,
+  type UitstelVastgelegd,
+} from '../../application/reactie-en-uitstel.js';
 import type { Toewijzingsstand } from '../../domain/aanbiedertoewijzing.js';
 import { ToewijzingOpnieuwVersturen, ToewijzingZelfAfronden } from '../../application/toewijzing-volgen.js';
 import { lees, leesId, metHttpFout } from './werkplek-verzoek.js';
@@ -19,6 +28,26 @@ const versie = z.number().int().min(0);
 const keuze = z.string().trim().max(100).default('');
 const conceptSchema = z.strictObject({
   versie,
+  // Zonder uitkomst een toekenning (R-093).
+  uitkomst: keuze,
+  afwijzing: z
+    .strictObject({
+      gronden: z
+        .array(keuze)
+        .max(AFWIJZINGSGRONDEN.length * 2)
+        .default([]),
+      gevraagd: z
+        .string()
+        .max(GEVRAAGD_MAX * 2)
+        .default(''),
+      gevraagdOp: z
+        .array(keuze)
+        .max(GEVRAAGD_OP_MAX * 2)
+        .default([]),
+      steuntOpAfwijkendeGegevens: z.boolean().nullable().default(null),
+    })
+    .nullable()
+    .default(null),
   aanbieder: keuze,
   // Ruimer dan de grens van het domein: te lang geeft daar 422 met de reden.
   motivering: z.string().max(20_000).default(''),
@@ -31,6 +60,25 @@ const conceptSchema = z.strictObject({
   redenNietViaBerichtenverkeer: z.string().max(2_000).default(''),
   telefoonOuder: keuze,
 });
+// Wat er niet klopt, zegt het domein (R-094): 422 met de reden.
+const reactieverzoekSchema = z.strictObject({
+  afwijking: z
+    .string()
+    .max(AFWIJKING_MAX * 2)
+    .default(''),
+  uiterlijk: keuze,
+});
+const reactieSchema = z.strictObject({
+  /** De hoeveelste vraag, zoals het scherm haar toonde. */
+  vraag: z.int().positive(),
+  dag: keuze,
+  weg: keuze,
+  inhoud: z
+    .string()
+    .max(REACTIE_MAX * 2)
+    .default(''),
+});
+const uitstelSchema = z.strictObject({ ingestemdOp: keuze, weg: keuze, eersteDag: keuze, laatsteDag: keuze });
 const versieSchema = z.strictObject({ versie });
 const gezienSchema = z.strictObject({ versie, beoordelingsversie: versie });
 // Ruimer dan de grens van het domein: te lang geeft daar 422 met de reden.
@@ -56,6 +104,7 @@ export class JeugdbesluitController {
     @Inject(BesluitPerPost) private readonly perPost: BesluitPerPost,
     @Inject(ToewijzingOpnieuwVersturen) private readonly opnieuw: ToewijzingOpnieuwVersturen,
     @Inject(ToewijzingZelfAfronden) private readonly zelfAfronden: ToewijzingZelfAfronden,
+    @Inject(ReactieEnUitstel) private readonly reactieEnUitstel: ReactieEnUitstel,
   ) {}
 
   /** Het concept met wat er nog ontbreekt; versie 0 als er nog geen is. */
@@ -120,6 +169,61 @@ export class JeugdbesluitController {
     const aanvraag = leesId(id);
     const { dag } = lees(verzendingSchema, body);
     return metHttpFout(() => this.perPost.legVerzendingVast(gebruiker, aanvraag, dag));
+  }
+
+  /**
+   * De ouder om een reactie vragen voordat de gemeente afwijst (R-094); het gezag wordt nu opnieuw opgevraagd. `kanaal` is `portaal` (een bericht)
+   * of `post` (een brief, zie hieronder). 422 met `reden` als het concept geen afwijzing op afwijkende gegevens is, een veld niet klopt of de ouder
+   * het gezag niet heeft; 409 als er al een vraag loopt.
+   */
+  @Post('aanvragen/:id/besluit/reactieverzoek')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  vraagReactie(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<ReactieGevraagd> {
+    const aanvraag = leesId(id);
+    const invoer = lees(reactieverzoekSchema, body);
+    return metHttpFout(() => this.reactieEnUitstel.vraagReactie(gebruiker, aanvraag, invoer));
+  }
+
+  /** De brief met de laatste vraag, om af te drukken; het gezag wordt nu opnieuw opgevraagd. 409 als er geen brief meer te versturen is. */
+  @Post('aanvragen/:id/besluit/reactieverzoek/brief')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  openReactiebrief(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<Jeugdreactiebrief> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.reactieEnUitstel.openBrief(gebruiker, aanvraag));
+  }
+
+  /** Wat de ouder antwoordde (R-094), één keer per vraag. 422 met `reden` als een veld niet klopt; 409 als er geen vraag openstaat. */
+  @Post('aanvragen/:id/besluit/reactie')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legReactieVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<ReactieVastgelegd> {
+    const aanvraag = leesId(id);
+    const invoer = lees(reactieSchema, body);
+    return metHttpFout(() => this.reactieEnUitstel.legReactieVast(gebruiker, aanvraag, invoer));
+  }
+
+  /** Uitstel waarmee de ouder schriftelijk instemde (R-094). Geeft het nieuwe einde van de beslistermijn. 422 met `reden` als het niet kan. */
+  @Post('aanvragen/:id/besluit/uitstel')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legUitstelVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<UitstelVastgelegd> {
+    const aanvraag = leesId(id);
+    const invoer = lees(uitstelSchema, body);
+    return metHttpFout(() => this.reactieEnUitstel.legUitstelVast(gebruiker, aanvraag, invoer));
   }
 
   /** Een nieuw bericht voor de aanbieder bij dezelfde toewijzing (R-045); 409 als er niets te versturen is. */

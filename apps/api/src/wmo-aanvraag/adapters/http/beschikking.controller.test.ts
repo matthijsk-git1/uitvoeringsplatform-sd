@@ -1102,7 +1102,7 @@ describe('een aanvraag afwijzen en eerst laten reageren over HTTP (R-088, R-089)
     expect(brief.headers.get('cache-control')).toBe('no-store');
     expect(Object.keys((await brief.json()) as object).sort()).toEqual([...REACTIEBRIEF_VELDEN].sort());
 
-    const reactie = { dag: '2027-02-09', weg: 'balie', inhoud: 'Synthetische reactie.' };
+    const reactie = { vraag: 1, dag: '2027-02-09', weg: 'balie', inhoud: 'Synthetische reactie.' };
     expect((await vraag('POST', `${pad}/reactie`, wie, reactie)).status).toBe(200);
     expect((await vraag('POST', `${pad}/reactie`, wie, reactie)).status).toBe(409);
     expect((await vraag('POST', `${pad}/aanbieden`, wie, versies)).status).toBe(200);
@@ -1124,7 +1124,8 @@ describe('een aanvraag afwijzen en eerst laten reageren over HTTP (R-088, R-089)
       ['concept', { ...AFWIJZING, afwijzing: { gronden: 'eigen mogelijkheden' } }],
       ['concept', { ...AFWIJZING, afwijzing: { opvang: true } }],
       ['reactieverzoek', { ...VRAAG, extra: 1 }],
-      ['reactie', { dag: 1 }],
+      ['reactie', { vraag: 1, dag: 1 }],
+      ['reactie', { dag: '2027-02-12' }],
       ['uitstel', { eersteDag: null }],
     ] as const) {
       expect((await vraag(route === 'concept' ? 'PUT' : 'POST', `${pad}/${route}`, wie, body)).status).toBe(400);
@@ -1139,13 +1140,14 @@ describe('een aanvraag afwijzen en eerst laten reageren over HTTP (R-088, R-089)
   it.each(['reactieverzoek', 'reactieverzoek/brief', 'reactie', 'uitstel'])(
     '%s: zonder token 401; een ander dan de consulent van de melding en een andere gemeente 404, met een auditregel',
     async (route) => {
+      const body = route === 'reactie' ? { vraag: 1 } : {};
       expect((await vraag('POST', `${pad}/${route}`, undefined, {})).status).toBe(401);
       for (const wie of [
         await tara(),
         await token('u-daan', ['consulent']),
         await token('u-fatima', ['consulent'], 'heuvelstad'),
       ]) {
-        expect((await vraag('POST', `${pad}/${route}`, wie, {})).status).toBe(404);
+        expect((await vraag('POST', `${pad}/${route}`, wie, body)).status).toBe(404);
       }
       expect(handelingen()).toHaveLength(3);
       expect(handelingen().every((r) => r.includes(' geweigerd melding M-1'))).toBe(true);

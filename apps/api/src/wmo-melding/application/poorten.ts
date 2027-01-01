@@ -1,4 +1,4 @@
-import type { Uitstelperiode } from '../../wmo-aanvraag/domain/uitstel.js';
+import type { Uitstelperiode } from '../../afwijzen/domain/uitstel.js';
 import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';

@@ -116,7 +116,9 @@ describe('migratie 0068 (AUD-030)', () => {
       await m0068.down(trx);
       await m0068.down(trx);
       const { rows } = await sql<{ kolom: string }>`select column_name as kolom from information_schema.columns
-        where table_name = 'gemeente_instelling' and column_name like 'jeugd\\_%'`.execute(trx);
+        where table_name = 'gemeente_instelling' and column_name in ('jeugd_functie', 'jeugd_mandaatbesluit')`.execute(
+        trx,
+      );
       expect(rows).toEqual([]);
     });
   });

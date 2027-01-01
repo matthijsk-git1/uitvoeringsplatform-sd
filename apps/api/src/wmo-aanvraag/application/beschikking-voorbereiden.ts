@@ -12,8 +12,8 @@ import { magBehandelen, type Medewerker, type MeldingGegevens } from '../../wmo-
 import { type MetZaakkop, zaakkopVan } from '../../wmo-melding/application/zaakkop.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Voorziening } from '../domain/aanvraag.js';
-import { redenEerstReageren } from '../domain/reactieverzoek.js';
-import type { Uitstel } from '../domain/uitstel.js';
+import { redenEerstReageren } from '../../afwijzen/domain/reactieverzoek.js';
+import type { Uitstel } from '../../afwijzen/domain/uitstel.js';
 import type { Bekendmakingskanaal } from '../domain/beschikking.js';
 import {
   type Conceptinvoer,

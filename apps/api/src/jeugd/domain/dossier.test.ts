@@ -82,7 +82,7 @@ describe('de bewaartermijn (V-J20)', () => {
     expect(bewaring('2027-09-30', '2027-03-22', [])).toBe('geen categorie');
   });
 
-  it('een ingetrokken aanvraag heeft geen categorie, ook niet die van verstrekt (R-049)', () => {
+  it('zonder toekenning is er geen categorie, ook niet die van verstrekt (R-049, R-093)', () => {
     expect(bewaringVanDossier(true, null, [spoor('2027-03-22')], [JEUGD], vandaag)).toBe('geen categorie');
   });
 

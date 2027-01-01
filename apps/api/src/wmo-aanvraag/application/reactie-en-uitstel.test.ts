@@ -7,7 +7,7 @@ import type { PortaalLezer } from '../../wmo-melding/application/eigen-zaak-inzi
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { regelVoor } from '../../wmo-melding/application/werkvoorraad-regel.js';
 import { tekstVoor } from '../../wmo-melding/domain/kennisgeving.js';
-import { REACTIEVRAAG_VELDEN } from '../domain/reactieverzoek.js';
+import { REACTIEVRAAG_VELDEN } from '../domain/reactievraag.js';
 import { REACTIEVERZOEK_VELDEN, StandVeranderd } from './dossier.js';
 import { EigenAanvraagInzien } from './eigen-aanvraag.js';
 import { REACTIE_GEVRAAGD_VELDEN, REACTIEBRIEF_VELDEN } from './reactie-en-uitstel.js';
@@ -33,7 +33,7 @@ const OP_AFWIJKENDE_GEGEVENS = {
   afwijzing: { ...AFWIJZING.afwijzing, steuntOpAfwijkendeGegevens: true },
 };
 const VRAAG = { afwijking: AFWIJKING, uiterlijk: '2027-02-17' };
-const REACTIE = { dag: '2027-02-12', weg: 'telefoon', inhoud: 'Mijn dochter stopt ermee.' };
+const REACTIE = { vraag: 1, dag: '2027-02-12', weg: 'telefoon', inhoud: 'Mijn dochter stopt ermee.' };
 const UITSTEL = { ingestemdOp: '2027-02-10', weg: 'brief', eersteDag: '2027-02-10', laatsteDag: '2027-02-16' };
 
 /** Fatima sloeg op 2027-02-10 een afwijzing op die steunt op gegevens die afwijken. */
@@ -157,7 +157,11 @@ describe('R-089 eerst laten reageren', () => {
     await o.reactieEnUitstel.vraagReactie(FATIMA, 'M-1', { ...VRAAG, uiterlijk: '2027-02-24' });
     expect(o.opslag.reactieverzoeken.map((v) => v.volgnummer)).toEqual([1, 2]);
     expect((await zoalsFatimaHetZiet(o)).eerstReageren).toBe('reactie afwachten');
-    await o.reactieEnUitstel.legReactieVast(FATIMA, 'M-1', { ...REACTIE, dag: '2027-02-18' });
+    // Een antwoord op de oude vraag komt niet bij de nieuwe terecht.
+    expect(
+      await fout(o.reactieEnUitstel.legReactieVast(FATIMA, 'M-1', { ...REACTIE, dag: '2027-02-18' })),
+    ).toMatchObject({ reden: 'er is een nieuwere vraag' });
+    await o.reactieEnUitstel.legReactieVast(FATIMA, 'M-1', { ...REACTIE, vraag: 2, dag: '2027-02-18' });
     expect(o.opslag.reacties).toMatchObject([{ volgnummer: 2 }]);
     await o.voorbereiden.aanbieden(FATIMA, 'M-1', { versie: 3, verslagversie: 1 });
     expect(await vraag()).toMatchObject({ reden: 'al aangeboden' });

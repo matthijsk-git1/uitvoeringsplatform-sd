@@ -3,10 +3,16 @@ import '@nl-design-system-candidate/button-css/button.css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld, type Veldkoppeling } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type Afwijzingformulier, type Afwijzingveld, Afwijzingvelden, AFWIJZINGVELD_ID } from './Afwijzingvelden';
+import { type Besluituitkomst, UITKOMSTEN } from './bff/besluit';
+import { JEUGD_AFWIJZING, JEUGD_REACTIE, JeugdReactiekaart, JeugdUitstelformulier } from './JeugdReactie';
+import { REACTIE, Reactieverzoeken } from './Reactiekaart';
+import { uitstelInWoorden } from './Uitstelformulier';
 import { type JeugdzaakInDeKop, JeugdZaakkop } from './Zaakkop';
 import type { Besluitstand } from './bff/jeugd';
 import {
@@ -28,7 +34,7 @@ import { Opslagbalk, Schrijfindeling, Veldenrij } from './Schrijfscherm';
 import { BekendgemaaktJeugdbesluit, VasteDelen } from './Jeugdbesluitdelen';
 import { JeugdBesluitVersturen } from './JeugdBesluitVersturen';
 import { TELEFOON_FOUT, waaromNietVaststellen, watOntbreekt, weigering } from './jeugdeisen';
-import { datum, tijdstip } from './opmaak';
+import { datum, datumOfOnbekend, tijdstip } from './opmaak';
 import { telt } from './gebruik';
 
 // Het besluit voorbereiden (R-043 van jeugd): de jeugdconsulent vult het concept in, slaat het op en biedt het aan. Een ander
@@ -61,10 +67,10 @@ const standInWoorden = (b: JeugdbesluitVoorbereiden): string =>
     : STANDEN[b.stand];
 
 /** Wat er eerst moet gebeuren voordat het besluit verder kan (R-043), met de weg erheen. */
-function watEerstMoet(b: JeugdbesluitVoorbereiden, ga: (veld: Veldnaam) => void): Punt[] {
+function watEerstMoet(b: JeugdbesluitVoorbereiden, ga: (id: string) => void): Punt[] {
   const houdtTegen = { soort: 'houdt tegen', houdt: 'het besluit' } as const;
-  const naar = (veld: Veldnaam, tekst: string) => (
-    <Button purpose="secondary" onClick={() => ga(veld)}>
+  const naar = (id: string, tekst: string) => (
+    <Button purpose="secondary" onClick={() => ga(id)}>
       {tekst}
     </Button>
   );
@@ -81,7 +87,7 @@ function watEerstMoet(b: JeugdbesluitVoorbereiden, ga: (veld: Veldnaam) => void)
           het opnieuw aan.
         </>
       ),
-      actie: naar('motivering', 'Naar de motivering'),
+      actie: naar(veldId('motivering'), 'Naar de motivering'),
     });
   }
   if (b.productBeeindigd) {
@@ -92,7 +98,7 @@ function watEerstMoet(b: JeugdbesluitVoorbereiden, ga: (veld: Veldnaam) => void)
       naam: 'aanbieding vervallen',
       tekst:
         'De aanbieder of het product stopt vóór de ingangsdatum. Kies een eerdere ingangsdatum of een andere aanbieder, sla het concept op en bied het opnieuw aan.',
-      actie: naar('aanbieder', 'Naar de aanbieder'),
+      actie: naar(veldId('aanbieder'), 'Naar de aanbieder'),
     });
   } else if (b.aanbodVeranderd) {
     // Aangeboden, en daarna wijzigde de gemeente de productcode van de gekozen aanbieder.
@@ -104,13 +110,15 @@ function watEerstMoet(b: JeugdbesluitVoorbereiden, ga: (veld: Veldnaam) => void)
         'De gemeente wijzigde na het aanbieden het product van deze aanbieder. Controleer het concept en bied het opnieuw aan.',
     });
   } else if (b.inrichtingVeranderd) {
-    // Aangeboden, en daarna wijzigde de gemeente wie er ondertekent.
+    // Aangeboden, en daarna wijzigde de gemeente wie er ondertekent, of het artikel waar de afwijzing op steunt.
     punten.push({
       sleutel: 'inrichting',
       ...houdtTegen,
       naam: 'aanbieding vervallen',
       tekst:
-        'De gemeente wijzigde na het aanbieden wie het besluit ondertekent. Controleer het concept en bied het opnieuw aan.',
+        b.uitkomst === 'afwijzing'
+          ? 'De gemeente wijzigde na het aanbieden wie het besluit ondertekent, of het artikel uit haar verordening. Controleer het concept en bied het opnieuw aan.'
+          : 'De gemeente wijzigde na het aanbieden wie het besluit ondertekent. Controleer het concept en bied het opnieuw aan.',
     });
   }
   if (b.beoordelingOntbreekt.length > 0) {
@@ -128,9 +136,15 @@ function watEerstMoet(b: JeugdbesluitVoorbereiden, ga: (veld: Veldnaam) => void)
       ...houdtTegen,
       naam: 'woonplaats van het kind',
       tekst: `${waaromNietVaststellen(b.woonplaatsHoudtTegen)} Zo kan het besluit niet worden aangeboden.`,
-      actie: <Link href={zaak}>Naar het overzicht</Link>,
+      actie:
+        b.woonplaatsHoudtTegen === 'grond past niet bij de woonplaats' ? (
+          naar(veldId('gronden'), 'Naar de gronden')
+        ) : (
+          <Link href={zaak}>Naar het overzicht</Link>
+        ),
     });
   }
+  if (b.eerstReageren !== null) punten.push({ ...houdtTegen, ...eerstReageren(b, b.eerstReageren, naar) });
   if (b.vast.namens === null || b.vast.mandaatbesluit === null) {
     punten.push({
       sleutel: 'ondertekening',
@@ -142,10 +156,72 @@ function watEerstMoet(b: JeugdbesluitVoorbereiden, ga: (veld: Veldnaam) => void)
   return punten;
 }
 
-type Formulier = Omit<Besluitinvoer, 'omvang'> & { volume: string; eenheid: string; frequentie: string };
-type Veldnaam = keyof Formulier;
+/** De ouder mag eerst reageren (R-094): wat er nu moet, en waar. */
+function eerstReageren(
+  b: JeugdbesluitVoorbereiden,
+  reden: NonNullable<JeugdbesluitVoorbereiden['eerstReageren']>,
+  naar: (id: string, tekst: string) => ReactNode,
+): Pick<Punt, 'sleutel' | 'naam' | 'tekst' | 'actie'> {
+  const dag = datumOfOnbekend(b.reactieverzoeken.at(-1)?.uiterlijk ?? null);
+  const delen = { sleutel: 'eerst reageren', actie: naar(REACTIE, 'Naar de reactie') };
+  switch (reden) {
+    case 'reactie nog niet gevraagd':
+      return {
+        ...delen,
+        naam: 'de ouder mag eerst reageren',
+        tekst: `${waaromNietVaststellen(reden)} (Awb, art. 4:7)`,
+      };
+    case 'reactiebrief nog niet geopend':
+      return {
+        ...delen,
+        naam: 'de vraag aan de ouder moet nog op de post',
+        tekst: `De ouder krijgt de vraag om een reactie per post en kan reageren tot en met ${dag}. Open de brief, druk hem af en verstuur hem. Zolang de brief niet is geopend, telt de vraag niet.`,
+      };
+    case 'reactie afwachten':
+      return {
+        ...delen,
+        naam: 'de ouder kan nog reageren',
+        tekst: `De ouder kan reageren tot en met ${dag}. Leg de reactie vast als ze er is. Aanbieden kan daarna, of vanaf de dag erna. De beslistermijn loopt door.`,
+      };
+  }
+}
+
+type Formulier = Afwijzingformulier &
+  Record<
+    | 'aanbieder'
+    | 'ingangsdatum'
+    | 'einddatum'
+    | 'volume'
+    | 'eenheid'
+    | 'frequentie'
+    | 'motivering'
+    | 'telefoonOuder'
+    | 'redenNietViaBerichtenverkeer',
+    string
+  > & {
+    /** Leeg zolang de consulent niet koos (R-093). */
+    uitkomst: Besluituitkomst | '';
+  };
+type Tekstveld = Exclude<keyof Formulier, 'uitkomst' | keyof Afwijzingformulier>;
+type Veldnaam = Tekstveld | 'uitkomst' | Afwijzingveld;
+
+/** Waar de focus heen gaat bij dit veld. */
+const veldId = (veld: Veldnaam): string => {
+  if (veld === 'uitkomst') return 'jeugdbesluit-uitkomst-keuze';
+  return veld === 'gronden' || veld === 'gevraagd' || veld === 'vraagdag'
+    ? AFWIJZINGVELD_ID[veld]
+    : `jeugdbesluit-${veld}`;
+};
+
+const UITKOMSTNAAM: Record<Besluituitkomst, string> = { toekenning: 'Toekennen', afwijzing: 'Afwijzen' };
+const JA_NEE = { true: 'ja', false: 'nee', null: '' } as const;
 
 const formulierVan = (b: JeugdbesluitVoorbereiden): Formulier => ({
+  uitkomst: b.uitkomst ?? '',
+  gronden: b.afwijzing?.gronden ?? [],
+  gevraagd: b.afwijzing?.gevraagd ?? '',
+  gevraagdOp: b.afwijzing?.gevraagdOp ?? [],
+  steuntOpAfwijkendeGegevens: JA_NEE[`${b.afwijzing?.steuntOpAfwijkendeGegevens ?? null}`],
   aanbieder: b.aanbieder ?? '',
   ingangsdatum: b.ingangsdatum ?? '',
   einddatum: b.einddatum ?? '',
@@ -157,10 +233,60 @@ const formulierVan = (b: JeugdbesluitVoorbereiden): Formulier => ({
   redenNietViaBerichtenverkeer: b.redenNietViaBerichtenverkeer ?? '',
 });
 
+const ingevuldeDagen = (f: Formulier): string[] => f.gevraagdOp.filter((dag) => dag !== '');
+/** Een leeg veld voor nog een dag is geen wijziging. */
+const alsTekst = (f: Formulier): string => JSON.stringify({ ...f, gevraagdOp: ingevuldeDagen(f) });
+
+/** Wat bij de andere uitkomst hoort, gaat niet mee: de API weigert het (R-093). */
+function invoerVan(f: Formulier, uitkomst: Besluituitkomst): Besluitinvoer | 'geen volume' {
+  const { motivering } = f;
+  if (uitkomst === 'afwijzing') {
+    const nietMee = f.gronden.includes('werkt niet mee');
+    return {
+      uitkomst,
+      motivering,
+      afwijzing: {
+        gronden: [...f.gronden],
+        ...(nietMee ? { gevraagd: f.gevraagd, gevraagdOp: ingevuldeDagen(f) } : {}),
+        steuntOpAfwijkendeGegevens: f.steuntOpAfwijkendeGegevens === '' ? null : f.steuntOpAfwijkendeGegevens === 'ja',
+      },
+    };
+  }
+  const volume = f.volume.trim() === '' ? null : Number(f.volume.trim());
+  if (volume !== null && !Number.isFinite(volume)) return 'geen volume';
+  const { aanbieder, ingangsdatum, einddatum, eenheid, frequentie, telefoonOuder, redenNietViaBerichtenverkeer } = f;
+  return {
+    uitkomst,
+    motivering,
+    aanbieder,
+    ingangsdatum,
+    einddatum,
+    omvang: { volume, eenheid, frequentie },
+    telefoonOuder,
+    redenNietViaBerichtenverkeer,
+    nietViaBerichtenverkeer: redenNietViaBerichtenverkeer.trim() !== '',
+  };
+}
+
 const VOOR_2015 = 'Deze dag ligt vóór 2015, en toen gold de Jeugdwet nog niet. Controleer het jaartal.';
 
 /** De fouten van de API (`Besluitfout`), bij het veld waar ze over gaan. */
 const VELDFOUTEN: Readonly<Record<string, { veld: Veldnaam; tekst: string }>> = {
+  'onbekende uitkomst': { veld: 'uitkomst', tekst: 'Kies of de gemeente toekent of afwijst.' },
+  'grond staat niet in de lijst': { veld: 'gronden', tekst: 'Kies een grond uit de lijst.' },
+  'grond dubbel': { veld: 'gronden', tekst: 'Kies elke grond één keer.' },
+  'artikel verordening ontbreekt': { veld: 'gronden', tekst: waaromNietVaststellen('artikel verordening ontbreekt') },
+  'wat er gevraagd is te lang': { veld: 'gevraagd', tekst: 'De tekst is te lang: hoogstens 2.000 tekens.' },
+  'te veel dagen': { veld: 'vraagdag', tekst: 'Vul hoogstens 20 dagen in.' },
+  'dag van vragen is geen datum': { veld: 'vraagdag', tekst: 'Een van de dagen is geen datum.' },
+  'dag van vragen voor de aanvraag': {
+    veld: 'vraagdag',
+    tekst: 'Een van de dagen ligt vóór de aanvraag. Controleer de dagen.',
+  },
+  'dag van vragen in de toekomst': {
+    veld: 'vraagdag',
+    tekst: 'Een van de dagen ligt in de toekomst. Controleer de dagen.',
+  },
   'onbekende aanbieder': { veld: 'aanbieder', tekst: 'Kies een aanbieder uit de lijst.' },
   'motivering te lang': { veld: 'motivering', tekst: `De motivering is langer dan ${MOTIVERING_MAX} tekens.` },
   'ingangsdatum is geen datum': { veld: 'ingangsdatum', tekst: 'Vul een bestaande dag in.' },
@@ -210,7 +336,7 @@ export function JeugdbesluitScherm({ id }: { id: string }) {
     };
   }, [laad]);
 
-  async function naVersturen(bericht: { soort: 'info' | 'fout'; tekst: string }) {
+  async function naAfloop(bericht: { soort: 'info' | 'fout'; tekst: string }) {
     await laad();
     zetVerstuurd(bericht);
     focusNa(VERSTUURD);
@@ -242,7 +368,8 @@ export function JeugdbesluitScherm({ id }: { id: string }) {
         <Besluit
           besluit={stand.besluit}
           onVeranderd={(besluit) => zetStand({ ...stand, besluit })}
-          onVerstuurd={(bericht) => void naVersturen(bericht)}
+          onAfgerond={naAfloop}
+          herlaad={laad}
         />
       )}
     </>
@@ -252,17 +379,27 @@ export function JeugdbesluitScherm({ id }: { id: string }) {
 function Besluit({
   besluit,
   onVeranderd,
-  onVerstuurd,
+  onAfgerond,
+  herlaad,
 }: {
   besluit: JeugdbesluitVoorbereiden;
   onVeranderd: (besluit: JeugdbesluitVoorbereiden) => void;
-  onVerstuurd: (bericht: { soort: 'info' | 'fout'; tekst: string }) => void;
+  /** Er is iets vastgelegd: het scherm haalt alles opnieuw op. */
+  onAfgerond: (bericht: { soort: 'info' | 'fout'; tekst: string }) => Promise<void>;
+  /** Alleen de stand opnieuw, zonder melding. */
+  herlaad: () => Promise<unknown>;
 }) {
+  const reacties = besluit.reactieverzoeken.length > 0 && (
+    <Kaart titel="Reactie van de ouder">
+      <Reactieverzoeken taal={JEUGD_REACTIE} verzoeken={besluit.reactieverzoeken} />
+    </Kaart>
+  );
   if (besluit.besluit) {
     return (
       <>
         <Paragraph>{STANDEN.bekendgemaakt}</Paragraph>
         <BekendgemaaktJeugdbesluit besluit={besluit.besluit} verzondenOp={besluit.verzondenOp} />
+        {reacties}
       </>
     );
   }
@@ -270,29 +407,49 @@ function Besluit({
     return (
       <>
         <Paragraph>{STANDEN[besluit.stand]}</Paragraph>
-        <JeugdBesluitVersturen aanvraag={besluit.aanvraag} onAfloop={onVerstuurd} />
+        <JeugdBesluitVersturen
+          aanvraag={besluit.aanvraag}
+          afwijzing={besluit.uitkomst === 'afwijzing'}
+          onAfloop={(bericht) => void onAfgerond(bericht)}
+        />
+        {reacties}
       </>
     );
   }
   if (besluit.stand === 'ingetrokken') return <Paragraph>{STANDEN.ingetrokken}</Paragraph>;
-  return <Voorbereiden besluit={besluit} onVeranderd={onVeranderd} />;
+  return (
+    <Voorbereiden
+      besluit={besluit}
+      onVeranderd={onVeranderd}
+      onVastgelegd={(tekst) => onAfgerond({ soort: 'info', tekst })}
+      herlaad={herlaad}
+    />
+  );
 }
 
 function Voorbereiden({
   besluit,
   onVeranderd,
+  onVastgelegd,
+  herlaad,
 }: {
   besluit: JeugdbesluitVoorbereiden;
   onVeranderd: (besluit: JeugdbesluitVoorbereiden) => void;
+  /** Een vraag, een reactie of uitstel: dat verandert het concept niet. */
+  onVastgelegd: (tekst: string) => Promise<void>;
+  herlaad: () => Promise<unknown>;
 }) {
-  const { aanvraag, versie } = besluit;
+  const { aanvraag } = besluit;
+  // De versie waar dit formulier op verder schrijft. Na een reactie of uitstel haalt het scherm alles opnieuw op; sloeg een ander scherm intussen op,
+  // dan zegt de API dat bij het opslaan, en gaat die versie niet ongemerkt verloren.
+  const [versie, zetVersie] = useState(besluit.versie);
   const [formulier, zetFormulier] = useState(() => formulierVan(besluit));
   const [fout, zetFout] = useState<{ veld: Veldnaam; tekst: string }>();
   const [bericht, zetBericht] = useState<{ soort: 'info' | 'fout'; tekst: string }>();
   const [bezig, zetBezig] = useState(false);
   const focusNa = useFocusNa();
   const opgeslagen = formulierVan(besluit);
-  const gewijzigd = (Object.keys(opgeslagen) as Veldnaam[]).some((v) => formulier[v] !== opgeslagen[v]);
+  const gewijzigd = alsTekst(formulier) !== alsTekst(opgeslagen);
   const nogTeDoen = [...besluit.beoordelingOntbreekt, ...besluit.ontbreekt];
 
   // Wie wegklikt met wijzigingen op het scherm, krijgt eerst de vraag van de browser, zoals bij de beoordeling.
@@ -317,7 +474,7 @@ function Voorbereiden({
     if (bijVeld) {
       zetFout(bijVeld);
       zetBericht({ soort: 'fout', tekst: `${nietGedaan}. Kijk bij het veld wat er mis is.` });
-      return focusNa(`jeugdbesluit-${bijVeld.veld}`);
+      return focusNa(veldId(bijVeld.veld));
     }
     if (uitkomst.reden === 'onvolledig') {
       return meld('fout', `${nietGedaan}. ${watOntbreekt(uitkomst.ontbreekt)}`);
@@ -340,21 +497,23 @@ function Voorbereiden({
     if (uitkomst === undefined) return meld('fout', `${nietGedaan}. Probeer het opnieuw.`);
     if (uitkomst.soort !== 'gedaan') return weiger(uitkomst, nietGedaan);
     zetFormulier(formulierVan(uitkomst.antwoord));
+    zetVersie(uitkomst.antwoord.versie);
     onVeranderd(uitkomst.antwoord);
     meld('info', gedaan(uitkomst.antwoord));
   }
 
   function opslaan(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
-    const { volume, eenheid, frequentie, ...rest } = formulier;
-    const getal = volume.trim() === '' ? null : Number(volume.trim());
     const nietGedaan = 'Het concept is niet opgeslagen';
+    const klopt = (reden: string) => weiger({ soort: 'ongeldig', reden, ontbreekt: [] }, nietGedaan);
+    if (bezig) return;
+    zetFout(undefined);
+    if (formulier.uitkomst === '') return klopt('onbekende uitkomst');
+    const invoer = invoerVan(formulier, formulier.uitkomst);
     // Een getal dat geen getal is, kan niet eens naar de API; de rest toetst zij.
-    if (getal !== null && !Number.isFinite(getal)) {
-      return weiger({ soort: 'ongeldig', reden: VOLUME_FOUT, ontbreekt: [] }, nietGedaan);
-    }
+    if (invoer === 'geen volume') return klopt(VOLUME_FOUT);
     void doe(
-      () => slaBesluitOp(aanvraag, versie, { ...rest, omvang: { volume: getal, eenheid, frequentie } }),
+      () => slaBesluitOp(aanvraag, versie, invoer),
       (nieuw) => `Het concept is opgeslagen als versie ${nieuw.versie}.`,
       nietGedaan,
     );
@@ -370,17 +529,17 @@ function Voorbereiden({
     );
   }
 
-  const zet = (veld: Veldnaam) => (waarde: string) => {
+  const zet = (veld: Tekstveld) => (waarde: string) => {
     if (!bezig) zetFormulier((f) => ({ ...f, [veld]: waarde }));
   };
   const veld = (
-    naam: Veldnaam,
+    naam: Tekstveld,
     label: string,
     invoer: (koppeling: Veldkoppeling) => ReactNode,
     uitleg?: string,
   ): ReactNode => (
     <Veld
-      id={`jeugdbesluit-${naam}`}
+      id={veldId(naam)}
       label={label}
       {...(uitleg === undefined ? {} : { uitleg })}
       fout={fout?.veld === naam ? fout.tekst : undefined}
@@ -388,7 +547,7 @@ function Voorbereiden({
       {invoer}
     </Veld>
   );
-  const kort = (naam: Veldnaam, type: 'date' | 'text' | 'tel') => (koppeling: Veldkoppeling) => (
+  const kort = (naam: Tekstveld, type: 'date' | 'text' | 'tel') => (koppeling: Veldkoppeling) => (
     <input
       type={type}
       {...(type === 'text' ? { inputMode: 'numeric' } : {})}
@@ -400,7 +559,7 @@ function Voorbereiden({
       onChange={(e) => zet(naam)(e.target.value)}
     />
   );
-  const tekstvak = (naam: Veldnaam, regels: number) => (koppeling: Veldkoppeling) => (
+  const tekstvak = (naam: Tekstveld, regels: number) => (koppeling: Veldkoppeling) => (
     <textarea
       {...koppeling}
       rows={regels}
@@ -410,7 +569,7 @@ function Voorbereiden({
     />
   );
   const lijst =
-    (naam: Veldnaam, leeg: string, opties: readonly { waarde: string; label: string }[]) =>
+    (naam: Tekstveld, leeg: string, opties: readonly { waarde: string; label: string }[]) =>
     (koppeling: Veldkoppeling) => (
       <Keuzelijst koppeling={koppeling} leeg={leeg} opties={opties} gekozen={formulier[naam]} onKies={zet(naam)} />
     );
@@ -418,7 +577,7 @@ function Voorbereiden({
 
   return (
     <>
-      <EerstNodig punten={watEerstMoet(besluit, (naam) => focusNa(`jeugdbesluit-${naam}`))} />
+      <EerstNodig punten={watEerstMoet(besluit, focusNa)} />
       <Schrijfindeling
         ernaast={
           <>
@@ -427,6 +586,22 @@ function Voorbereiden({
                 {standInWoorden(besluit)}
                 {besluit.opgeslagenOp !== null && ` Versie ${versie}, opgeslagen op ${tijdstip(besluit.opgeslagenOp)}.`}
               </Paragraph>
+              <dl className="uitvoeringsplatform-gegevens">
+                <dt>Besluit uiterlijk</dt>
+                <dd>{datumOfOnbekend(besluit.beslissing.einddatum)}</dd>
+                {besluit.uitstel.length > 0 && (
+                  <>
+                    <dt>Uitstel</dt>
+                    <dd>
+                      {besluit.uitstel.map((u) => (
+                        <div key={`${u.eersteDag} ${u.laatsteDag} ${u.ingestemdOp}`}>
+                          {uitstelInWoorden(u, 'ouder')}
+                        </div>
+                      ))}
+                    </dd>
+                  </>
+                )}
+              </dl>
               {nogTeDoen.length > 0 && <Paragraph>{watOntbreekt(nogTeDoen)}</Paragraph>}
             </Kaart>
             <VasteDelen kort vast={besluit.vast} />
@@ -434,63 +609,100 @@ function Voorbereiden({
         }
       >
         <Kaart titel="Wat je invult">
-          <Paragraph>
-            Deze proof of concept kent alleen toekennen, in natura. Je kunt opslaan als nog niet alles is ingevuld.
-          </Paragraph>
+          <Paragraph>Je kunt opslaan als nog niet alles is ingevuld. Toekennen kan alleen in natura.</Paragraph>
           <form {...telt('jeugdbesluit')} noValidate onSubmit={opslaan} aria-label="Besluit">
-            {veld(
-              'aanbieder',
-              'Aanbieder',
-              lijst(
-                'aanbieder',
-                'Kies een aanbieder',
-                besluit.aanbieders.map((a) => ({
-                  waarde: a.id,
-                  label: [
-                    a.naam,
-                    a.eersteDag && `vanaf ${datum(a.eersteDag)}`,
-                    a.laatsteDag && `tot en met ${datum(a.laatsteDag)}`,
-                  ]
-                    .filter(Boolean)
-                    .join(', '),
-                })),
-              ),
+            <div id={veldId('uitkomst')} tabIndex={-1}>
+              <Keuzegroep
+                id="jeugdbesluit-uitkomst"
+                legenda="Wat besluit de gemeente?"
+                indeling="horizontaal"
+                fout={fout?.veld === 'uitkomst' ? fout.tekst : undefined}
+                opties={UITKOMSTEN.map((u) => ({ waarde: u, label: UITKOMSTNAAM[u] }))}
+                gekozen={formulier.uitkomst || undefined}
+                onKies={(uitkomst) => {
+                  if (!bezig) zetFormulier((f) => ({ ...f, uitkomst }));
+                }}
+              />
+            </div>
+            {besluit.uitkomst !== null && formulier.uitkomst !== besluit.uitkomst && (
+              <Mededeling soort="neutraal">
+                {formulier.uitkomst === 'afwijzing'
+                  ? 'Sla je de afwijzing op, dan vervallen de aanbieder, de ingangsdatum, de einddatum en de omvang in het concept.'
+                  : 'Sla je de toekenning op, dan vervallen de gronden van de afwijzing in het concept.'}
+              </Mededeling>
             )}
-            <Veldenrij>
-              {veld('ingangsdatum', 'Ingangsdatum', kort('ingangsdatum', 'date'))}
-              {veld('einddatum', 'Einddatum', kort('einddatum', 'date'))}
-            </Veldenrij>
-            <Datumcontrole
-              ingangsdatum={formulier.ingangsdatum}
-              einddatum={formulier.einddatum}
-              aanvraagdatum={besluit.datumVanOntvangst}
-            />
-            <Veldenrij>
-              {veld('volume', 'Omvang: volume', kort('volume', 'text'), 'Een heel getal, zoals 2.')}
-              {veld('eenheid', 'Omvang: eenheid', lijst('eenheid', 'Kies een eenheid', alsOpties(EENHEDEN)))}
-              {veld(
-                'frequentie',
-                'Omvang: frequentie',
-                lijst('frequentie', 'Kies een frequentie', alsOpties(FREQUENTIES)),
-              )}
-            </Veldenrij>
+            {formulier.uitkomst === 'afwijzing' && (
+              <Afwijzingvelden
+                taal={JEUGD_AFWIJZING}
+                mogelijk={besluit.afwijzingsgronden}
+                formulier={formulier}
+                fout={fout}
+                onWijzig={(deel) => {
+                  if (!bezig) zetFormulier((f) => ({ ...f, ...deel }));
+                }}
+              />
+            )}
+            {formulier.uitkomst === 'toekenning' && (
+              <>
+                {veld(
+                  'aanbieder',
+                  'Aanbieder',
+                  lijst(
+                    'aanbieder',
+                    'Kies een aanbieder',
+                    besluit.aanbieders.map((a) => ({
+                      waarde: a.id,
+                      label: [
+                        a.naam,
+                        a.eersteDag && `vanaf ${datum(a.eersteDag)}`,
+                        a.laatsteDag && `tot en met ${datum(a.laatsteDag)}`,
+                      ]
+                        .filter(Boolean)
+                        .join(', '),
+                    })),
+                  ),
+                )}
+                <Veldenrij>
+                  {veld('ingangsdatum', 'Ingangsdatum', kort('ingangsdatum', 'date'))}
+                  {veld('einddatum', 'Einddatum', kort('einddatum', 'date'))}
+                </Veldenrij>
+                <Datumcontrole
+                  ingangsdatum={formulier.ingangsdatum}
+                  einddatum={formulier.einddatum}
+                  aanvraagdatum={besluit.datumVanOntvangst}
+                />
+                <Veldenrij>
+                  {veld('volume', 'Omvang: volume', kort('volume', 'text'), 'Een heel getal, zoals 2.')}
+                  {veld('eenheid', 'Omvang: eenheid', lijst('eenheid', 'Kies een eenheid', alsOpties(EENHEDEN)))}
+                  {veld(
+                    'frequentie',
+                    'Omvang: frequentie',
+                    lijst('frequentie', 'Kies een frequentie', alsOpties(FREQUENTIES)),
+                  )}
+                </Veldenrij>
+              </>
+            )}
             {veld(
               'motivering',
               'Motivering',
               tekstvak('motivering', 8),
               'Waarom de gemeente dit besluit neemt. De ouder leest dit in het besluit. Schrijf niets op over de andere ouder.',
             )}
-            {veld(
-              'telefoonOuder',
-              'Telefoonnummer van de ouder voor de aanbieder (optioneel)',
-              kort('telefoonOuder', 'tel'),
-              'Na het besluit krijgt de aanbieder een bericht met de ouder als gezagsdrager. Deelt de ouder een adres met het kind, dan gaat dat adres mee en is een nummer niet nodig. Vul alleen een nummer in dat nodig en veilig is om te delen.',
-            )}
-            {veld(
-              'redenNietViaBerichtenverkeer',
-              'Reden om geen bericht naar de aanbieder te sturen (optioneel)',
-              tekstvak('redenNietViaBerichtenverkeer', 3),
-              'Alleen als een bericht de veiligheid ernstig in gevaar brengt. Vul je een reden in, dan gaat er na het besluit geen bericht en laat je de aanbieder zelf weten welke hulp is toegekend. De ouder leest de reden niet in het besluit.',
+            {formulier.uitkomst === 'toekenning' && (
+              <>
+                {veld(
+                  'telefoonOuder',
+                  'Telefoonnummer van de ouder voor de aanbieder (optioneel)',
+                  kort('telefoonOuder', 'tel'),
+                  'Na het besluit krijgt de aanbieder een bericht met de ouder als gezagsdrager. Deelt de ouder een adres met het kind, dan gaat dat adres mee en is een nummer niet nodig. Vul alleen een nummer in dat nodig en veilig is om te delen.',
+                )}
+                {veld(
+                  'redenNietViaBerichtenverkeer',
+                  'Reden om geen bericht naar de aanbieder te sturen (optioneel)',
+                  tekstvak('redenNietViaBerichtenverkeer', 3),
+                  'Alleen als een bericht de veiligheid ernstig in gevaar brengt. Vul je een reden in, dan gaat er na het besluit geen bericht en laat je de aanbieder zelf weten welke hulp is toegekend. De ouder leest de reden niet in het besluit.',
+                )}
+              </>
             )}
             <Opslagbalk
               opgeslagenOp={besluit.opgeslagenOp}
@@ -512,7 +724,14 @@ function Voorbereiden({
             </Opslagbalk>
           </form>
         </Kaart>
+        <JeugdReactiekaart besluit={besluit} onVeranderd={onVastgelegd} herlaad={herlaad} />
       </Schrijfindeling>
+      <Kaart titel="Minder vaak nodig">
+        <details>
+          <summary>Uitstel met instemming van de ouder</summary>
+          <JeugdUitstelformulier besluit={besluit} onVeranderd={onVastgelegd} />
+        </details>
+      </Kaart>
     </>
   );
 }

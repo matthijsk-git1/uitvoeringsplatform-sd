@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { type Afwijzing } from './afwijzing.js';
+import type { Afwijzing } from './afwijzing.js';
 import {
   AFWIJZINGSTEKST_VELDEN,
   bepaalBezwaartermijn,

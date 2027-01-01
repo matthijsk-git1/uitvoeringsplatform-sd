@@ -1,9 +1,9 @@
 import { type Kalenderdatum, dagenTussen, kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 
-// R-089 Uitstel met instemming (docs/context/wmo-aanvraag/regels.md; ADR-0055).
+// R-089 van wmo-aanvraag en R-094 van jeugd: uitstel met instemming (docs/context/wmo-aanvraag/regels.md; ADR-0055). Voor elk domein gelijk.
 // - B-007, Awb art. 4:15 lid 2 onder a [F]: de beslistermijn staat stil gedurende het uitstel waarmee de aanvrager schriftelijk instemde.
 // - Een e-mail telt als schriftelijk [A], [Q] jurist. Hoogstens een jaar, en geen uitstel van een termijn die al voorbij is [P].
-// Hoe de dagen in de beslistermijn tellen, staat in `beslistermijn.ts` (R-026).
+// Hoe de dagen in de beslistermijn tellen, staat bij elk domein in `beslistermijn.ts` (R-026 van wmo-aanvraag, R-038 van jeugd).
 
 export const UITSTELWEGEN = ['brief', 'e-mail'] as const;
 export type Uitstelweg = (typeof UITSTELWEGEN)[number];
@@ -54,7 +54,7 @@ export function toetsUitstel(
   feiten: {
     readonly aanvraagdatum: Kalenderdatum;
     readonly vandaag: Kalenderdatum;
-    /** Het einde van de beslistermijn zoals het nu is, met eerder uitstel (R-026). */
+    /** Het einde van de beslistermijn zoals het nu is, met eerder uitstel. */
     readonly einddatum: Kalenderdatum;
   },
 ): { readonly geldig: true; readonly uitstel: Uitstel } | { readonly geldig: false; readonly fout: Uitstelfout } {

@@ -23,6 +23,8 @@ export const inrichtingSchema = z
         ondertekening: z.array(z.object({ domein, functie: tekstOfNiets, mandaatbesluit: tekstOfNiets }).strict()),
         meldenNamensAnder: z.boolean(),
         gemeentecode: tekstOfNiets,
+        /** null: de gemeente gebruikt Jeugd niet. Het artikel is null als het nog niet is ingevuld (R-093 van jeugd). */
+        eigenMogelijkheden: z.object({ artikel: tekstOfNiets }).strict().nullable(),
       })
       .strict()
       .nullable(),
@@ -88,6 +90,7 @@ export const inrichtingSchema = z
         toets: tijdstip,
         ondertekening: tijdstip,
         melden: tijdstip,
+        afwijzen: tijdstip,
         voorzieningen: tijdstip,
         producten: tijdstip,
         aanbieders: tijdstip,

@@ -6,11 +6,14 @@ import {
   zetJeugdaanvraagKlaarAlsTestgegeven,
 } from '../../drivers/database/testgegevens-via-de-database.ts';
 import { zaaknummerVan } from '../../drivers/database/zaaknummers.ts';
+import { dagErna } from '../../dsl/portaal.ts';
+import { vandaag } from '../../dsl/raadplegingen.ts';
 import { type Scherm, TESTGEBRUIKERS, url, zoekZaak } from './scherm.ts';
 
 // De werkplek van Jeugd (R-041 van jeugd): Joost wijst een aanvraag van deze run toe aan Jasmijn, die haar opent, oppakt en
 // behandelt: de andere ouder, een blokkade, de beoordeling en een document (R-039, R-040, R-042), de woonplaats en het besluit
-// tot en met aanbieden (R-047, R-043). Jamila opent het besluit tot en met de vraag; vaststellen doet de check niet, want het
+// tot en met aanbieden (R-047, R-043). Vóór dat aanbieden loopt ze langs een afwijzing en het uitstel (R-093, R-094). De vraag om een reactie gaat niet
+// uit, want zonder BSN is het gezag niet te bepalen: hier staat dus de weigering, en wat er na een vraag komt, staat bij de Wmo en in het schermenboek. Jamila opent het besluit tot en met de vraag; vaststellen doet de check niet, want het
 // kind en de ouder hebben geen BSN; het vastgestelde besluit per post en de toewijzing aan de aanbieder (R-044) komen daarom als testgegeven. De brief zelf staat in het schermenboek. Tot slot sluit Jasmijn
 // het dossier (R-046). Een eigen Jeugdteam met een unieke naam per run (LES-0011). Leeg en de weigeringen staan in de componenttests
 // (`apps/werkplek/src/Jeugdschermen.test.tsx`) en het schermenboek. De doelbalk moet het doel van Jeugd noemen.
@@ -261,10 +264,19 @@ export const scherm: Scherm = {
       },
     },
     {
-      naam: 'jeugd: het besluit voorbereiden, een leeg concept opgeslagen',
+      naam: 'jeugd: het besluit voorbereiden, zonder keuze de fout bij de vraag',
       wie: 'jeugdconsulent',
       async zet(pagina) {
         await pagina.goto(url(`/jeugd/aanvragen/${aanvraag}/besluit`));
+        await pagina.getByRole('button', { name: 'Concept opslaan', exact: true }).click();
+        await pagina.getByText('Kies of de gemeente toekent of afwijst.', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: het besluit voorbereiden, een leeg concept opgeslagen',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByRole('radio', { name: 'Toekennen', exact: true }).check();
         await pagina.getByRole('button', { name: 'Concept opslaan', exact: true }).click();
         await pagina.getByText('Het concept is opgeslagen als versie 1.', { exact: true }).waitFor();
       },
@@ -278,10 +290,62 @@ export const scherm: Scherm = {
       },
     },
     {
+      naam: 'jeugd: afwijzen, met de gronden en wat de gemeente vroeg',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByRole('radio', { name: 'Afwijzen', exact: true }).check();
+        await pagina.getByRole('checkbox', { name: 'Het gezin werkt niet mee aan het onderzoek' }).check();
+        await pagina.getByLabel('Wat vroeg de gemeente?').fill('Synthetisch: een gesprek.');
+        await pagina.getByLabel('Op welke dag vroeg de gemeente dit?').fill(vandaag());
+        await pagina.getByRole('button', { name: 'Nog een dag toevoegen' }).click();
+        await pagina.getByLabel('Op welke dag nog meer? (2)').waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: de ouder eerst laten reageren, zonder invoer de fout bij het veld',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByRole('radio', { name: 'Ja', exact: true }).check();
+        await pagina.getByRole('button', { name: 'Concept opslaan', exact: true }).click();
+        await pagina.getByText('Het concept is opgeslagen als versie 2.', { exact: true }).waitFor();
+        await pagina.getByRole('button', { name: 'Om een reactie vragen', exact: true }).click();
+        await pagina.getByText('Schrijf op welke gegevens afwijken.', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: de vraag gaat niet uit, met waarom',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByLabel('Welke gegevens wijken af?').fill('Synthetisch: school schrijft iets anders.');
+        await pagina.getByLabel('Laatste dag om te reageren').fill(dagErna(vandaag(), 1));
+        await pagina.getByRole('button', { name: 'Om een reactie vragen', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Ja, vraag om een reactie', exact: true }).click();
+        await pagina
+          .getByRole('alert')
+          .getByText(/^De vraag is niet gesteld\./)
+          .waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: uitstel vastleggen, met de vraag en het gevolg',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.locator('summary', { hasText: 'Uitstel met instemming' }).click();
+        const formulier = pagina.getByRole('form', { name: 'Uitstel vastleggen', exact: true });
+        await formulier.getByLabel('Dag waarop de ouder instemde').fill(vandaag());
+        await formulier.getByRole('radio', { name: 'Per e-mail', exact: true }).check();
+        await formulier.getByLabel('Eerste dag van het uitstel').fill(vandaag());
+        await formulier.getByLabel('Laatste dag van het uitstel').fill(dagErna(vandaag(), 6));
+        await formulier.getByRole('button', { name: 'Uitstel vastleggen', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Ja, leg het uitstel vast', exact: true }).waitFor();
+      },
+    },
+    {
       naam: 'jeugd: het besluit aangeboden',
       wie: 'jeugdconsulent',
       async zet(pagina) {
         const besluit = pagina.getByRole('form', { name: 'Besluit', exact: true });
+        await besluit.getByRole('radio', { name: 'Toekennen', exact: true }).check();
         await besluit.getByLabel('Aanbieder', { exact: true }).selectOption('aanbieder-vlietdorp');
         await besluit.getByLabel('Ingangsdatum', { exact: true }).fill('2027-02-01');
         await besluit.getByLabel('Einddatum', { exact: true }).fill('2027-07-31');
@@ -294,7 +358,7 @@ export const scherm: Scherm = {
           .getByLabel('Reden om geen bericht naar de aanbieder te sturen (optioneel)', { exact: true })
           .fill('Synthetische reden.');
         await besluit.getByRole('button', { name: 'Concept opslaan', exact: true }).click();
-        await pagina.getByText('Het concept is opgeslagen als versie 2.', { exact: true }).waitFor();
+        await pagina.getByText('Het concept is opgeslagen als versie 3.', { exact: true }).waitFor();
         await besluit.getByRole('button', { name: 'Aanbieden om vast te stellen', exact: true }).click();
         await pagina.getByText(/^Het besluit is aangeboden\. Een ander stelt het vast/).waitFor();
       },

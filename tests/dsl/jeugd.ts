@@ -13,7 +13,7 @@ import {
   WerkMetJeugd,
 } from './poorten-jeugd.ts';
 import { BeheerTestgegevens } from './poorten.ts';
-import { hoortBij } from './portaal.ts';
+import { dagErna, hoortBij } from './portaal.ts';
 import { vandaag } from './raadplegingen.ts';
 import { WACHT_OP_DE_VERZENDER_MS } from './toewijzing.ts';
 
@@ -210,6 +210,76 @@ export const BiedEenToekenningVanJeugdhulpAan = () =>
   Interaction.where(`#actor bereidt een toekenning van jeugdhulp voor en biedt haar aan`, (actor) =>
     WerkMetJeugd.as(actor).bereidToekenningVoorEnBiedAan(nummerVanDeAanvraag()),
   );
+
+/** Omdat het gezin het zelf of met anderen kan oplossen (R-093). */
+export const BereidEenAfwijzingVanJeugdhulpVoor = (steuntOpAfwijkendeGegevens: boolean) =>
+  Interaction.where(`#actor bereidt een afwijzing van jeugdhulp voor`, (actor) =>
+    WerkMetJeugd.as(actor).bereidAfwijzingVoor(nummerVanDeAanvraag(), steuntOpAfwijkendeGegevens),
+  );
+
+export const BiedDeAfwijzingVanJeugdhulpAan = () =>
+  Interaction.where(`#actor biedt de afwijzing van jeugdhulp aan`, async (actor) => {
+    const uitkomst = await WerkMetJeugd.as(actor).biedBesluitAan(nummerVanDeAanvraag());
+    if (uitkomst !== 'aangeboden') throw new Error(`Aanbieden is geweigerd: ${uitkomst.geweigerd}`);
+  });
+
+export const ProbeerDeAfwijzingVanJeugdhulpAanTeBieden = () =>
+  Interaction.where(`#actor probeert de afwijzing van jeugdhulp aan te bieden`, async (actor) => {
+    const uitkomst = await WerkMetJeugd.as(actor).biedBesluitAan(nummerVanDeAanvraag());
+    weigering = uitkomst === 'aangeboden' ? { geweigerd: '(niet geweigerd)' } : uitkomst;
+  });
+
+/** De ouder krijgt tot en met morgen (R-094: na vandaag). */
+const reactievraag = () => ({ afwijking: TEKSTEN.afwijking, uiterlijk: dagErna(vandaag(), 1) });
+
+export const VraagDeOuderOmEenReactie = () =>
+  Interaction.where(`#actor vraagt de ouder om uiterlijk morgen te reageren`, async (actor) => {
+    const uitkomst = await WerkMetJeugd.as(actor).vraagReactie(nummerVanDeAanvraag(), reactievraag());
+    if (uitkomst !== 'gevraagd') throw new Error(`De vraag is niet gesteld: ${uitkomst.geweigerd}`);
+  });
+
+export const ProbeerDeOuderOmEenReactieTeVragen = () =>
+  Interaction.where(`#actor probeert de ouder om een reactie te vragen`, async (actor) => {
+    const uitkomst = await WerkMetJeugd.as(actor).vraagReactie(nummerVanDeAanvraag(), reactievraag());
+    weigering = uitkomst === 'gevraagd' ? { geweigerd: '(niet geweigerd)' } : uitkomst;
+  });
+
+/** Zoals de ouder haar hoort te lezen. */
+export const deReactievraag = reactievraag;
+
+export const DeReactievraagOverJeugdhulp = () =>
+  Question.about('de vraag om een reactie over de aanvraag jeugdhulp', (actor) =>
+    VraagJeugdhulpInHetPortaal.as(actor).reactievraagBij(nummerVanDeAanvraag()),
+  );
+
+export const LegDeReactieVanDeOuderVast = () =>
+  Interaction.where(`#actor legt vast wat de ouder vandaag per telefoon zei`, (actor) =>
+    WerkMetJeugd.as(actor).legReactieVast(nummerVanDeAanvraag(), vandaag(), TEKSTEN.reactie),
+  );
+
+/** De zeven dagen vanaf vandaag tellen niet mee in de beslistermijn (R-094). */
+export const LegEenWeekUitstelBijJeugdhulpVast = () =>
+  Interaction.where(`#actor legt vast dat de ouder instemde met een week uitstel`, async (actor) => {
+    const eersteDag = vandaag();
+    await WerkMetJeugd.as(actor).legUitstelVast(nummerVanDeAanvraag(), eersteDag, dagErna(eersteDag, 6));
+  });
+
+/** Negen weken na de ontvangst, of de eerste werkdag daarna; de vaste dagen staan in GC-315. */
+export const DeOuderLeestEenWeekLater = () =>
+  Question.about('of de eigen aanvraag een uiterste beslisdatum van een week later noemt', async (actor) => {
+    const uiterlijk = await VraagJeugdhulpInHetPortaal.as(actor).beslissingUiterlijk(nummerVanDeAanvraag());
+    return uiterlijk !== null && hoortBij(deAanvraag().ontvangenOp, uiterlijk, 63);
+  });
+
+export const HetAangebodenBesluitOverJeugdhulp = () =>
+  Question.about('wat de besluitvormer bij het besluit over jeugdhulp leest', (actor) =>
+    WerkMetJeugd.as(actor).besluitTerVaststelling(nummerVanDeAanvraag()),
+  );
+
+export const DeTekstVanHetBesluitOverJeugdhulp = () =>
+  Question.about('de tekst van het besluit bij de berichten', async (actor) => {
+    return (await VraagJeugdhulpInHetPortaal.as(actor).besluitBij(nummerVanDeAanvraag()))?.tekst ?? '';
+  });
 
 export const StelDeToekenningVanJeugdhulpVast = () =>
   Interaction.where(`#actor stelt de toekenning van jeugdhulp vast`, async (actor) => {

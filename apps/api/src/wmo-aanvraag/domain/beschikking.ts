@@ -2,7 +2,8 @@ import type { GeenWerkdag } from '../../kalender/domain/feestdagen.js';
 import { type Kalenderdatum, formatteerLang } from '../../kalender/domain/kalenderdatum.js';
 import { zesWekenVanaf } from '../../kalender/domain/zes-weken.js';
 import type { Voorziening } from './aanvraag.js';
-import { grondenInHetBesluit, type Grondtekst } from './afwijzing.js';
+import { grondenInHetBesluit } from './afwijzing.js';
+import type { Grondtekst } from '../../afwijzen/domain/gronden.js';
 import {
   type Conceptinhoud,
   ontbrekendeDelen,

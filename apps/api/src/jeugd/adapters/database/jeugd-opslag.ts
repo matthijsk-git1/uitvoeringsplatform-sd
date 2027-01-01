@@ -1,4 +1,5 @@
 import { sql, type Transaction } from 'kysely';
+import type { Uitstelperiode } from '../../../afwijzen/domain/uitstel.js';
 import { auditrij } from '../../../audit/audittrail.js';
 import { databasefoutZonderInhoud, vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import type { Schema } from '../../../database/schema.js';
@@ -37,6 +38,8 @@ interface AanvraagRij {
   instemming_portaal_op: Date | null;
   jeugdige: string;
   aanvrager: string;
+  /** Als JSON uit de database, of null zonder uitstel. */
+  uitstel: Record<keyof Uitstelperiode, string>[] | null;
 }
 
 export function aanvraagUit(rij: AanvraagRij): Jeugdaanvraag {
@@ -53,6 +56,11 @@ export function aanvraagUit(rij: AanvraagRij): Jeugdaanvraag {
     instemmingPortaalOp: rij.instemming_portaal_op?.toISOString() ?? null,
     jeugdige: rij.jeugdige,
     aanvrager: rij.aanvrager,
+    uitstel: (rij.uitstel ?? []).map((u) => ({
+      ingestemdOp: kalenderdatum(u.ingestemdOp),
+      eersteDag: kalenderdatum(u.eersteDag),
+      laatsteDag: kalenderdatum(u.laatsteDag),
+    })),
   };
 }
 
@@ -74,6 +82,11 @@ export const aanvragenVanJeugd = (trx: Transaction<Schema>) =>
       eb.fn.coalesce('a.instemming_portaal_op', 'i.tijdstip').as('instemming_portaal_op'),
       'j.persoon as jeugdige',
       'o.persoon as aanvrager',
+      // Het uitstel telt in elke beslistermijn (R-094), dus het hoort bij de aanvraag zelf.
+      sql<AanvraagRij['uitstel']>`(
+        select json_agg(json_build_object(
+          'ingestemdOp', u.ingestemd_op, 'eersteDag', u.eerste_dag, 'laatsteDag', u.laatste_dag) order by u.volgnummer)
+        from jeugdbeslisuitstel u where u.aanvraag = a.id)`.as('uitstel'),
     ]);
 
 /** De lock van elke schrijvende handeling op een aanvraag. De app-rol wijzigt hier niets, dus geen rij-lock. */

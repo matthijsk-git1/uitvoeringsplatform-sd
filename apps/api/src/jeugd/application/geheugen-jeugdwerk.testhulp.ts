@@ -41,6 +41,7 @@ export const jeugdaanvraag = (id: string, anders: Partial<Jeugdaanvraag> = {}): 
   instemmingPortaalOp: null,
   jeugdige: 'p-kind',
   aanvrager: 'p-ouder',
+  uitstel: [],
   ...anders,
 });
 
@@ -63,6 +64,10 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   documenten: Jeugddocument[] = [];
   woonplaatsen: Parameters<Jeugdwerkopslag['voegWoonplaatsToe']>[0][] = [];
   concepten: Parameters<Jeugdwerkopslag['voegBesluitconceptToe']>[0][] = [];
+  artikelVerordening: string | null = null;
+  reactieverzoeken: Parameters<Jeugdwerkopslag['voegReactieverzoekToe']>[0][] = [];
+  reacties: Parameters<Jeugdwerkopslag['voegReactieToe']>[0][] = [];
+  uitstel: Parameters<Jeugdwerkopslag['voegUitstelToe']>[0][] = [];
   aanbiedingen: (Aanbieding & { readonly aanvraag: string; readonly actor: string })[] = [];
   terugsturingen: Parameters<Jeugdwerkopslag['voegTerugsturingToe']>[0][] = [];
   besluiten: Parameters<Jeugdwerkopslag['voegBesluitToe']>[0][] = [];
@@ -107,6 +112,9 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       documenten: [...this.documenten],
       woonplaatsen: [...this.woonplaatsen],
       concepten: [...this.concepten],
+      reactieverzoeken: [...this.reactieverzoeken],
+      reacties: [...this.reacties],
+      uitstel: [...this.uitstel],
       aanbiedingen: [...this.aanbiedingen],
       terugsturingen: [...this.terugsturingen],
       besluiten: [...this.besluiten],
@@ -157,6 +165,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         const sluiting = this.sluitingen.find((s) => s.aanvraag === aanvraag.id);
         return {
           ...aanvraag,
+          uitstel: [...aanvraag.uitstel, ...this.uitstel.filter((u) => u.aanvraag === aanvraag.id)],
           toewijzing: laatste?.consulent
             ? {
                 nummer: laatste.nummer,
@@ -317,6 +326,27 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         return product && { ...product, eersteDag, laatsteDag };
       },
       ondertekening: async () => this.ondertekening,
+      artikelVerordening: async () => this.artikelVerordening,
+      reactieverzoeken: async (aanvraag) =>
+        this.reactieverzoeken
+          .filter((v) => v.aanvraag === aanvraag)
+          .map((v) => ({
+            ...v,
+            reactie: this.reacties.find((r) => r.aanvraag === aanvraag && r.volgnummer === v.volgnummer) ?? null,
+          })),
+      voegReactieverzoekToe: async (verzoek) => {
+        eis(`aanvraag:${verzoek.aanvraag}`);
+        this.reactieverzoeken.push(verzoek);
+      },
+      voegReactieToe: async (reactie) => {
+        eis(`aanvraag:${reactie.aanvraag}`);
+        this.reacties.push(reactie);
+      },
+      uitstel: async (aanvraag) => this.uitstel.filter((u) => u.aanvraag === aanvraag),
+      voegUitstelToe: async (uitstel) => {
+        eis(`aanvraag:${uitstel.aanvraag}`);
+        this.uitstel.push(uitstel);
+      },
       signaalgrenzen: async () => this.signaalgrenzen,
       besluitstukken: async (aanvraag) => {
         const concepten = this.concepten.filter((c) => c.aanvraag === aanvraag);

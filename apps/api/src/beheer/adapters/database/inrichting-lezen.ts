@@ -25,7 +25,10 @@ function domeinUit(waarde: string): Domein {
 }
 
 async function instelling(trx: Transaction<Schema>): Promise<Instelling | null> {
-  const rij = await trx.selectFrom('gemeente_instelling').select('gemeentecode').executeTakeFirst();
+  const rij = await trx
+    .selectFrom('gemeente_instelling')
+    .select(['gemeentecode', 'jeugdteam', 'jeugd_verordening_artikel'])
+    .executeTakeFirst();
   if (rij === undefined) return null;
   const staatAan = await controlesVandaag(trx);
   const ondertekening = [];
@@ -36,6 +39,7 @@ async function instelling(trx: Transaction<Schema>): Promise<Instelling | null> 
     ondertekening,
     meldenNamensAnder: !staatAan('alleen-voor-jezelf'),
     gemeentecode: rij.gemeentecode,
+    eigenMogelijkheden: rij.jeugdteam === null ? null : { artikel: rij.jeugd_verordening_artikel },
   };
 }
 

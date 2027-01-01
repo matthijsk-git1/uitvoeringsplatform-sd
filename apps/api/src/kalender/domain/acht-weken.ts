@@ -13,7 +13,7 @@ const ACHT_WEKEN_IN_DAGEN = 56;
 
 export interface TermijnVanAchtWeken {
   readonly datumVanOntvangst: Kalenderdatum;
-  /** Datum van ontvangst + 56 dagen, vóór een eventuele verschuiving door de Atw. */
+  /** Datum van ontvangst + 56 dagen, vóór uitstel en vóór een eventuele verschuiving door de Atw. */
   readonly achtWekenNaOntvangst: Kalenderdatum;
   readonly einddatum: Kalenderdatum;
   /** Waarom het einde verschoof; null als acht weken na ontvangst een werkdag is. */
@@ -22,23 +22,38 @@ export interface TermijnVanAchtWeken {
   readonly bronnen: readonly string[];
 }
 
-export function achtWekenNaDeAanvraag(datumVanOntvangst: Kalenderdatum): TermijnVanAchtWeken {
+export function achtWekenNaDeAanvraag(
+  datumVanOntvangst: Kalenderdatum,
+  /**
+   * Zoveel dagen stond de termijn stil, omdat de aanvrager schriftelijk instemde met uitstel (B-007, Awb art. 4:15 lid 2 onder a [F]). Ze komen bij de
+   * acht weken, en pas daarna schuift het einde volgens de Atw.
+   */
+  dagenUitstel = 0,
+): TermijnVanAchtWeken {
   const achtWekenNaOntvangst = plusDagen(datumVanOntvangst, ACHT_WEKEN_IN_DAGEN);
-  const reden = geenWerkdagVolgensAtw(achtWekenNaOntvangst);
-  const einddatum = eersteWerkdagVanaf(achtWekenNaOntvangst);
+  const einde = plusDagen(achtWekenNaOntvangst, dagenUitstel);
+  const reden = geenWerkdagVolgensAtw(einde);
+  const einddatum = eersteWerkdagVanaf(einde);
+  const zoveel = dagenUitstel === 1 ? '1 dag' : `${dagenUitstel} dagen`;
+  const duur = dagenUitstel === 0 ? 'acht weken' : `acht weken en ${zoveel}`;
+  const waarom =
+    dagenUitstel === 0
+      ? ''
+      : `. De ${zoveel} ${dagenUitstel === 1 ? 'telt' : 'tellen'} erbij, omdat er schriftelijk is ingestemd met uitstel`;
+  const wet = `Algemene wet bestuursrecht, art. 4:13${dagenUitstel === 0 ? '' : ' en 4:15'}`;
   const begin =
-    `De gemeente beslist uiterlijk op ${formatteerLang(einddatum)}: acht weken na de aanvraag van ` +
+    `De gemeente beslist uiterlijk op ${formatteerLang(einddatum)}: ${duur} na de aanvraag van ` +
     formatteerLang(datumVanOntvangst);
   return {
     datumVanOntvangst,
     achtWekenNaOntvangst,
     einddatum,
-    verschuiving: reden === null ? null : { van: achtWekenNaOntvangst, reden },
+    verschuiving: reden === null ? null : { van: einde, reden },
     uitleg:
       reden === null
-        ? `${begin} (Algemene wet bestuursrecht, art. 4:13).`
-        : `${begin} valt op een ${reden.soort}, daarom schuift het einde naar de eerstvolgende werkdag ` +
-          '(Algemene wet bestuursrecht, art. 4:13; Algemene termijnenwet, art. 1).',
+        ? `${begin}${waarom} (${wet}).`
+        : `${begin} valt op een ${reden.soort}, daarom schuift het einde naar de eerstvolgende werkdag` +
+          `${waarom} (${wet}; Algemene termijnenwet, art. 1).`,
     bronnen: reden === null ? ['B-007'] : ['B-007', 'B-006'],
   };
 }

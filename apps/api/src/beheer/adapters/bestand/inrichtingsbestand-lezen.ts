@@ -35,7 +35,7 @@ const bestandSchema = z.strictObject({
     voorbereiderMagVaststellen: z.boolean(),
     meldenNamensAnder: z.boolean(),
     wmo: domeininstelling,
-    jeugd: domeininstelling.nullable(),
+    jeugd: domeininstelling.extend({ artikelVerordening: gevuld.max(300).nullable().default(null) }).nullable(),
     inkomen: domeininstelling.extend({ beleid: z.array(parameterinvoerSchema) }).nullable(),
   }),
   aanbieders: z

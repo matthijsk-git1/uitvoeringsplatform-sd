@@ -30,7 +30,7 @@ import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { besluitenBijEenAnder } from '../../../wmo-aanvraag/adapters/database/aangeboden-lezen.js';
 import { productenInPerioden, type ProductInPeriode } from '../../../wmo-aanvraag/adapters/database/producten-lezen.js';
 import { uitstelBij } from '../../../wmo-aanvraag/adapters/database/uitstel-lezen.js';
-import type { Uitstelperiode } from '../../../wmo-aanvraag/domain/uitstel.js';
+import type { Uitstelperiode } from '../../../afwijzen/domain/uitstel.js';
 import { vandaagInNederland } from '../../../klok.js';
 import type { Toetsinstelling } from '../../../wmo-aanvraag/domain/conceptbeschikking.js';
 import { wieIsCliënt } from './client-lezen.js';

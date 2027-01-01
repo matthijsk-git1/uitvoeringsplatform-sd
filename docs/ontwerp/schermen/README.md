@@ -1294,6 +1294,38 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden (jeugd), Het besluit zoals de ouder het kreeg, om te lezen](werkplek/jeugd-besluit--bekendgemaakt.png)
 
+#### Een afwijzing: de gronden met hun artikel, wat er is gevraagd en wanneer (R-093)
+
+![Besluit voorbereiden (jeugd), Een afwijzing: de gronden met hun artikel, wat er is gevraagd en wanneer (R-093)](werkplek/jeugd-besluit--afwijzen.png)
+
+#### De gemeente vulde het artikel uit haar verordening niet in: eigen mogelijkheden is geen grond (R-093)
+
+![Besluit voorbereiden (jeugd), De gemeente vulde het artikel uit haar verordening niet in: eigen mogelijkheden is geen grond (R-093)](werkplek/jeugd-besluit--afwijzen-zonder-artikel.png)
+
+#### De gronden passen niet bij de vastgelegde woonplaats: dat houdt het besluit tegen (R-093)
+
+![Besluit voorbereiden (jeugd), De gronden passen niet bij de vastgelegde woonplaats: dat houdt het besluit tegen (R-093)](werkplek/jeugd-besluit--gronden-en-woonplaats.png)
+
+#### De afwijzing steunt op gegevens die afwijken: de ouder mag eerst reageren (R-094)
+
+![Besluit voorbereiden (jeugd), De afwijzing steunt op gegevens die afwijken: de ouder mag eerst reageren (R-094)](werkplek/jeugd-besluit--eerst-laten-reageren.png)
+
+#### De ouder kan nog reageren: de vraag, en het formulier om de reactie vast te leggen (R-094)
+
+![Besluit voorbereiden (jeugd), De ouder kan nog reageren: de vraag, en het formulier om de reactie vast te leggen (R-094)](werkplek/jeugd-besluit--reactie-afwachten.png)
+
+#### Per post: de vraag om een reactie om af te drukken; pas daarna telt ze (R-094)
+
+![Besluit voorbereiden (jeugd), Per post: de vraag om een reactie om af te drukken; pas daarna telt ze (R-094)](werkplek/jeugd-besluit--reactie-brief.png)
+
+#### De brief met een afwijzing om af te drukken (R-093)
+
+![Besluit voorbereiden (jeugd), De brief met een afwijzing om af te drukken (R-093)](werkplek/jeugd-besluit--afwijzing-brief.png)
+
+#### Een bekendgemaakte afwijzing: de gronden om te lezen, zonder aanbieder (R-093)
+
+![Besluit voorbereiden (jeugd), Een bekendgemaakte afwijzing: de gronden om te lezen, zonder aanbieder (R-093)](werkplek/jeugd-besluit--afwijzing-bekendgemaakt.png)
+
 #### Vastgesteld voor een ouder zonder berichten via het portaal: het besluit moet nog op de post
 
 ![Besluit voorbereiden (jeugd), Vastgesteld voor een ouder zonder berichten via het portaal: het besluit moet nog op de post](werkplek/jeugd-besluit--nog-te-versturen.png)
@@ -1353,6 +1385,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Vastgesteld en bekendgemaakt, met de dagtekening en de laatste dag voor bezwaar
 
 ![Besluit vaststellen (jeugd), Vastgesteld en bekendgemaakt, met de dagtekening en de laatste dag voor bezwaar](werkplek/jeugd-vaststellen--bekendgemaakt.png)
+
+#### Een afwijzing: de gronden, en wat de ouder op de afwijkende gegevens zei (R-093, R-094)
+
+![Besluit vaststellen (jeugd), Een afwijzing: de gronden, en wat de ouder op de afwijkende gegevens zei (R-093, R-094)](werkplek/jeugd-vaststellen--afwijzing.png)
 
 #### De ouder stemde niet in met het portaal: vaststellen maakt het besluit nog niet bekend
 
@@ -3313,6 +3349,26 @@ Telefoon:
 Laptop:
 
 ![Bericht, Het besluit op een aanvraag voor jeugdhulp, met voor wie, de aanbieder en bezwaar (R-043 van jeugd) (laptop)](portaal/bericht--jeugd-besluit--laptop.png)
+
+#### Een afwijzing: de gronden, ook met het artikel uit de verordening (R-093 van jeugd)
+
+Telefoon:
+
+![Bericht, Een afwijzing: de gronden, ook met het artikel uit de verordening (R-093 van jeugd) (telefoon)](portaal/bericht--jeugd-afwijzing--telefoon.png)
+
+Laptop:
+
+![Bericht, Een afwijzing: de gronden, ook met het artikel uit de verordening (R-093 van jeugd) (laptop)](portaal/bericht--jeugd-afwijzing--laptop.png)
+
+#### De ouder kan reageren voordat de gemeente afwijst (R-094 van jeugd)
+
+Telefoon:
+
+![Bericht, De ouder kan reageren voordat de gemeente afwijst (R-094 van jeugd) (telefoon)](portaal/bericht--jeugd-reactie-gevraagd--telefoon.png)
+
+Laptop:
+
+![Bericht, De ouder kan reageren voordat de gemeente afwijst (R-094 van jeugd) (laptop)](portaal/bericht--jeugd-reactie-gevraagd--laptop.png)
 
 #### De bevestiging dat de aanvraag voor jeugdhulp is ingetrokken (R-049 van jeugd)
 

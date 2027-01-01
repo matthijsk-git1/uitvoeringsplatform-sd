@@ -5,15 +5,15 @@ import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { type FormEvent, useState } from 'react';
-import { type BeschikkingMetAanvraag, legUitstelVast, UITSTELWEGEN, type Uitstelweg } from './bff/besluit';
-import { bijVeld, type Veldfout, waarom } from './besluitweigering';
+import { type BeschikkingMetAanvraag, UITSTELWEGEN, type Uitstelweg } from './bff/besluit';
+import type { Formulieruitkomst, Veldfout } from './besluitweigering';
 import { useFocusNa } from './focus-na';
 import { telt } from './gebruik';
 import { Datumveld } from './Invoervelden';
 import { datum } from './opmaak';
 import { Veldenrij } from './Schrijfscherm';
 
-// Uitstel met instemming (R-089; ADR-0055): stemde de inwoner er schriftelijk mee in, dan staat de beslistermijn op de afgesproken dagen stil
+// Uitstel met instemming (R-089, en R-094 van jeugd; ADR-0055): stemde de aanvrager er schriftelijk mee in, dan staat de beslistermijn op de afgesproken dagen stil
 // (Awb art. 4:15 lid 2 onder a). Het geldt voor elke aanvraag. Het is niet terug te draaien, dus eerst een bevestiging.
 
 const INGESTEMD = 'uitstel-ingestemd';
@@ -23,8 +23,10 @@ const LAATSTE = 'uitstel-laatste-dag';
 
 const WEGNAMEN: Record<Uitstelweg, string> = { brief: 'Per brief', 'e-mail': 'Per e-mail' };
 
-const FOUTEN: Readonly<Record<string, Veldfout>> = {
-  'dag van instemmen is geen datum': { veld: INGESTEMD, tekst: 'Vul de dag in waarop de inwoner instemde.' },
+type Wie = 'inwoner' | 'ouder';
+
+const foutenVoor = (wie: Wie): Readonly<Record<string, Veldfout>> => ({
+  'dag van instemmen is geen datum': { veld: INGESTEMD, tekst: `Vul de dag in waarop de ${wie} instemde.` },
   'dag van instemmen in de toekomst': {
     veld: INGESTEMD,
     tekst: 'De dag ligt in de toekomst. Kies vandaag of een eerdere dag.',
@@ -33,11 +35,11 @@ const FOUTEN: Readonly<Record<string, Veldfout>> = {
     veld: INGESTEMD,
     tekst: 'Op die dag was er nog geen aanvraag. Kies een latere dag.',
   },
-  'onbekende manier van instemmen': { veld: WEG, tekst: 'Kies hoe de inwoner instemde.' },
+  'onbekende manier van instemmen': { veld: WEG, tekst: `Kies hoe de ${wie} instemde.` },
   'eerste dag is geen datum': { veld: EERSTE, tekst: 'Vul de eerste dag van het uitstel in.' },
   'eerste dag voor de dag van instemmen': {
     veld: EERSTE,
-    tekst: 'Het uitstel kan niet beginnen vóór de dag waarop de inwoner instemde.',
+    tekst: `Het uitstel kan niet beginnen vóór de dag waarop de ${wie} instemde.`,
   },
   'eerste dag na het einde van de termijn': {
     veld: EERSTE,
@@ -46,20 +48,28 @@ const FOUTEN: Readonly<Record<string, Veldfout>> = {
   'laatste dag is geen datum': { veld: LAATSTE, tekst: 'Vul de laatste dag van het uitstel in.' },
   'laatste dag voor de eerste dag': { veld: LAATSTE, tekst: 'De laatste dag ligt vóór de eerste dag.' },
   'laatste dag te ver weg': { veld: LAATSTE, tekst: 'Het uitstel duurt meer dan een jaar. Controleer het jaartal.' },
-};
+});
 
 /** Eén keer uitstel in woorden, voor de consulent. */
-export const uitstelInWoorden = (u: BeschikkingMetAanvraag['uitstel'][number]): string =>
-  `${datum(u.eersteDag)} tot en met ${datum(u.laatsteDag)}. De inwoner stemde in op ${datum(u.ingestemdOp)}, ${WEGNAMEN[u.weg].toLowerCase()}.`;
+export const uitstelInWoorden = (u: BeschikkingMetAanvraag['uitstel'][number], wie: Wie): string =>
+  `${datum(u.eersteDag)} tot en met ${datum(u.laatsteDag)}. De ${wie} stemde in op ${datum(u.ingestemdOp)}, ${WEGNAMEN[u.weg].toLowerCase()}.`;
 
 export function Uitstelformulier({
-  melding,
+  wie,
   einddatum,
+  vastleggen,
   onVeranderd,
 }: {
-  melding: string;
+  /** Wie met het uitstel instemde. */
+  wie: Wie;
   /** Het einde van de beslistermijn zoals het nu is; null als het niet te bepalen is. */
   einddatum: string | null;
+  vastleggen: (invoer: {
+    ingestemdOp: string;
+    weg: Uitstelweg;
+    eersteDag: string;
+    laatsteDag: string;
+  }) => Promise<Formulieruitkomst<{ uitersteDatum: string | null }>>;
   onVeranderd: (tekst: string) => Promise<void>;
 }) {
   const [ingestemdOp, zetIngestemdOp] = useState('');
@@ -72,13 +82,14 @@ export function Uitstelformulier({
   const [bezig, zetBezig] = useState(false);
   const focusNa = useFocusNa();
   const vast = bezig || vraag;
+  const fouten = foutenVoor(wie);
   const foutBij = (veld: string) => (veldfout?.veld === veld ? veldfout.tekst : undefined);
   const zet = (doe: (waarde: string) => void) => (waarde: string) => {
     if (!vast) doe(waarde);
   };
 
   function wijs(reden: string): void {
-    const gevonden = FOUTEN[reden];
+    const gevonden = fouten[reden];
     zetVeldfout(gevonden);
     if (gevonden) focusNa(gevonden.veld);
   }
@@ -98,7 +109,7 @@ export function Uitstelformulier({
   async function ja() {
     if (bezig || weg === undefined) return;
     zetBezig(true);
-    const uitkomst = await legUitstelVast(melding, { ingestemdOp, weg, eersteDag, laatsteDag });
+    const uitkomst = await vastleggen({ ingestemdOp, weg, eersteDag, laatsteDag });
     if ('gelukt' in uitkomst) {
       const { uitersteDatum } = uitkomst.gelukt;
       zetIngestemdOp('');
@@ -110,9 +121,9 @@ export function Uitstelformulier({
           ? 'Het uitstel is vastgelegd. De nieuwe uiterste beslisdatum is nog niet te bepalen.'
           : `Het uitstel is vastgelegd. De gemeente beslist nu uiterlijk op ${datum(uitersteDatum)}.`,
       );
-    } else if (bijVeld(FOUTEN, uitkomst)) wijs(uitkomst.reden);
+    } else if (fouten[uitkomst.reden]) wijs(uitkomst.reden);
     else {
-      zetFout(`Het uitstel is niet vastgelegd. ${waarom(uitkomst)}`);
+      zetFout(uitkomst.tekst);
       focusNa(INGESTEMD);
     }
     zetVraag(false);
@@ -122,7 +133,7 @@ export function Uitstelformulier({
   return (
     <>
       <Paragraph>
-        Stemde de inwoner er schriftelijk mee in dat de gemeente later beslist? Dan staat de beslistermijn op de
+        Stemde de {wie} er schriftelijk mee in dat de gemeente later beslist? Dan staat de beslistermijn op de
         afgesproken dagen stil (Awb, art. 4:15 lid 2 onder a). Zonder die instemming loopt ze door.
       </Paragraph>
       {fout && (
@@ -130,10 +141,15 @@ export function Uitstelformulier({
           {fout}
         </Mededeling>
       )}
-      <form {...telt('uitstel')} noValidate aria-label="Uitstel vastleggen" onSubmit={controleer}>
+      <form
+        {...telt(wie === 'ouder' ? 'jeugduitstel' : 'uitstel')}
+        noValidate
+        aria-label="Uitstel vastleggen"
+        onSubmit={controleer}
+      >
         <Datumveld
           id={INGESTEMD}
-          label="Dag waarop de inwoner instemde"
+          label={`Dag waarop de ${wie} instemde`}
           fout={foutBij(INGESTEMD)}
           waarde={ingestemdOp}
           onWijzig={zet(zetIngestemdOp)}
@@ -141,7 +157,7 @@ export function Uitstelformulier({
         <div id={WEG} tabIndex={-1}>
           <Keuzegroep
             id="uitstel-weg"
-            legenda="Hoe stemde de inwoner in?"
+            legenda={`Hoe stemde de ${wie} in?`}
             fout={foutBij(WEG)}
             opties={UITSTELWEGEN.map((w) => ({ waarde: w, label: WEGNAMEN[w] }))}
             gekozen={weg}
@@ -184,7 +200,7 @@ export function Uitstelformulier({
             focusNa(INGESTEMD);
           }}
         >
-          Je legt vast dat de inwoner op {datum(ingestemdOp)} instemde, {WEGNAMEN[weg].toLowerCase()}. De beslistermijn
+          Je legt vast dat de {wie} op {datum(ingestemdOp)} instemde, {WEGNAMEN[weg].toLowerCase()}. De beslistermijn
           staat stil van {datum(eersteDag)} tot en met {datum(laatsteDag)}.{' '}
           {einddatum !== null && `Nu is de uiterste beslisdatum ${datum(einddatum)}; die schuift op. `}
           Dit kan niet worden teruggedraaid.

@@ -3,7 +3,7 @@ import {
   bepaalTermijnstatusBeslistermijn,
   type TermijnstatusBeslistermijn,
 } from '../../wmo-aanvraag/domain/termijnstatus-beslistermijn.js';
-import type { Uitstelperiode } from '../../wmo-aanvraag/domain/uitstel.js';
+import type { Uitstelperiode } from '../../afwijzen/domain/uitstel.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { grensOp, type Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import { bepaalOnderzoekstermijn } from './onderzoekstermijn.js';

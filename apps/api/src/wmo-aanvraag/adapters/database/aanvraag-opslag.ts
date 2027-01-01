@@ -18,9 +18,10 @@ import type {
   Vaststelling,
 } from '../../application/beschikkingopslag.js';
 import { WEGEN_BIJ_REGISTREREN, type Weg } from '../../domain/aanvraag.js';
-import type { Afwijzing, Afwijzingsgrond } from '../../domain/afwijzing.js';
-import { AFWIJZINGSGRONDEN } from '../../domain/afwijzing.js';
-import { REACTIEWEGEN } from '../../domain/reactieverzoek.js';
+import type { Afwijzing } from '../../domain/afwijzing.js';
+import type { Afwijzingsgrond } from '../../../afwijzen/domain/gronden.js';
+import { AFWIJZINGSGRONDEN } from '../../../afwijzen/domain/gronden.js';
+import { REACTIEWEGEN } from '../../../afwijzen/domain/reactieverzoek.js';
 import type { Bekendmakingskanaal, Beschikkingtekst } from '../../domain/beschikking.js';
 import { eenheidUitOpslag, frequentieUitOpslag } from '../../domain/conceptbeschikking.js';
 import { INTREKWEGEN, type Intrekweg } from '../../../intrekking/domain/intrekking.js';

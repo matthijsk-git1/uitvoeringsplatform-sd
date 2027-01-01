@@ -303,6 +303,10 @@ export const UITGEVOERD: readonly string[] = [
   'Een besluit over jeugdhulp per post bekendmaken',
   'Een ouder kiest alsnog voor het portaal voordat het besluit er is',
   'Een kind wordt twaalf voordat het besluit over jeugdhulp er is',
+  'Een aanvraag jeugdhulp afwijzen: de ouder leest waarom en de aanbieder krijgt niets',
+  'Wijken de gegevens af, dan mag de ouder eerst reageren',
+  'Een ouder die geen gezag meer heeft, krijgt geen vraag om te reageren',
+  'Stemt de ouder in met uitstel, dan beslist de gemeente later over jeugdhulp',
   'Een ouder trekt de aanvraag jeugdhulp in voordat het besluit er is',
   'Een van twee ouders met gezag kan de aanvraag jeugdhulp niet alleen intrekken',
   'De aanbieder krijgt alleen wat nodig is',
@@ -497,6 +501,21 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
     'vaststellen en per post versturen',
     'Een besluit over jeugdhulp per post bekendmaken',
     'R-039 en R-043',
+  ),
+  'Een aanvraag jeugdhulp afwijzen: de ouder leest waarom en de aanbieder krijgt niets': jeugdLooptAl(
+    'afwijzen',
+    'Wijken de gegevens af, dan mag de ouder eerst reageren',
+    'R-093',
+  ),
+  'Een ouder die geen gezag meer heeft, krijgt geen vraag om te reageren': jeugdLooptAl(
+    'om een reactie vragen',
+    'Wijken de gegevens af, dan mag de ouder eerst reageren',
+    'R-094',
+  ),
+  'Stemt de ouder in met uitstel, dan beslist de gemeente later over jeugdhulp': jeugdLooptAl(
+    'uitstel vastleggen, met hetzelfde formulier,',
+    'Stemt de inwoner in met uitstel, dan beslist de gemeente later',
+    'R-094',
   ),
   'Een van twee ouders met gezag kan de aanvraag jeugdhulp niet alleen intrekken': jeugdLooptAl(
     'intrekken',

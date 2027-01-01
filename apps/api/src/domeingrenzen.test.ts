@@ -20,6 +20,8 @@ const MODULES: Readonly<Record<Domein, readonly string[]>> = {
 
 /** Wat onder `src` geen enkel domein kent. */
 const GEDEELD = [
+  // Afwijzen, eerst laten reageren en uitstel (ADR-0055); de artikelen en de zinnen staan bij elk domein.
+  'afwijzen',
   'app-instellingen.ts',
   'audit',
   'authenticatie',
@@ -150,6 +152,9 @@ const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
     'jeugdbesluitconcept',
     'jeugdaanbieding',
     'jeugdterugsturing',
+    'jeugdreactieverzoek',
+    'jeugdreactie',
+    'jeugdbeslisuitstel',
     'jeugdbesluit',
     'jeugdbesluit_verzending',
     'jeugdbericht',

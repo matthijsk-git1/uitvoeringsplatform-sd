@@ -107,6 +107,7 @@ interface Schema {
   team: { id: string; naam: string; domein?: string };
   gemeente_instelling: {
     jeugdteam: string | null;
+    jeugd_verordening_artikel: string | null;
     inkomensteam: string | null;
     gebruik_tellen: boolean;
   };
@@ -431,7 +432,13 @@ export async function stelJeugdteamInAlsTestgegeven(gemeente: string): Promise<v
     .values({ id: 'jeugd', naam: 'Team Jeugd', domein: 'jeugd' })
     .onConflict((c) => c.column('id').doNothing())
     .execute();
-  await db.updateTable('gemeente_instelling').set({ jeugdteam: 'jeugd' }).execute();
+  await db
+    .updateTable('gemeente_instelling')
+    .set({
+      jeugdteam: 'jeugd',
+      jeugd_verordening_artikel: `Verordening jeugdhulp ${gemeente} 2027 (synthetisch), art. 5`,
+    })
+    .execute();
 }
 
 /**

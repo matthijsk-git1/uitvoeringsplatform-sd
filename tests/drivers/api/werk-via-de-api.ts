@@ -1203,7 +1203,7 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   }
 
   async legReactieVast(melding: string, dag: string, inhoud: string): Promise<void> {
-    await this.#bijDeBeschikking(melding, 'reactie', { dag, weg: 'telefoon', inhoud });
+    await this.#bijDeBeschikking(melding, 'reactie', { vraag: 1, dag, weg: 'telefoon', inhoud });
   }
 
   async legUitstelVast(melding: string, eersteDag: string, laatsteDag: string): Promise<string> {

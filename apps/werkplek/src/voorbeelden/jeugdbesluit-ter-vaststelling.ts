@@ -1,6 +1,6 @@
 import { type JeugdbesluitTerVaststelling, jeugdbesluitTerVaststellingSchema } from '../bff/jeugdbesluit';
 import { volledigeBeoordeling } from './jeugdbeoordeling';
-import { conceptJeugdbesluit } from './jeugdbesluit';
+import { afwijzendJeugdbesluit, conceptJeugdbesluit, reactieVanDeOuderVastgelegd } from './jeugdbesluit';
 import { jeugdzaakMetBezwaar, jeugdzaakMetWoonplaats, jeugdzaakZonderBezwaar } from './jeugdzaak';
 
 // Eén besluit zoals de jeugdbesluitvormer het leest (`GET /api/jeugd/besluiten/:id`, R-043 van jeugd). Alleen synthetisch. Elke
@@ -23,7 +23,10 @@ export const terVaststelling: JeugdbesluitTerVaststelling = {
   beslissing,
   versie: conceptJeugdbesluit.versie,
   beoordelingsversie: volledigeBeoordeling.versie,
+  reactieverzoeken: [],
   concept: {
+    uitkomst: 'toekenning',
+    afwijzing: null,
     aanbieder: 'Jeugdhulp De Vlinder (synthetisch)',
     motivering,
     ingangsdatum,
@@ -70,4 +73,24 @@ export const terVaststellingPerPost: JeugdbesluitTerVaststelling = { ...terVasts
 export const terVaststellingNaTwaalf: JeugdbesluitTerVaststelling = {
   ...terVaststellingPerPost,
   kind: { naam: 'Kai Synthetisch', leeftijd: 12 },
+};
+
+/** Een afwijzing (R-093): zonder aanbieder en toewijzing. De ouder reageerde eerst (R-094). */
+export const afwijzingTerVaststelling: JeugdbesluitTerVaststelling = {
+  ...terVaststelling,
+  concept: {
+    ...terVaststelling.concept,
+    uitkomst: 'afwijzing',
+    afwijzing: afwijzendJeugdbesluit.afwijzing && {
+      ...afwijzendJeugdbesluit.afwijzing,
+      steuntOpAfwijkendeGegevens: true,
+    },
+    aanbieder: null,
+    motivering: afwijzendJeugdbesluit.motivering,
+    ingangsdatum: null,
+    einddatum: null,
+    omvang: afwijzendJeugdbesluit.omvang,
+  },
+  reactieverzoeken: reactieVanDeOuderVastgelegd.reactieverzoeken,
+  vast: afwijzendJeugdbesluit.vast,
 };

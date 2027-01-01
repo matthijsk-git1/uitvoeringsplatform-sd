@@ -2,7 +2,7 @@ import { stilstandVan } from '../../inkomen/domain/aanvulling.js';
 import { bepaalBeslistermijn as beslistermijnInkomen } from '../../inkomen/domain/beslistermijn.js';
 import { bepaalBeslistermijn as beslistermijnJeugd } from '../../jeugd/domain/beslistermijn.js';
 import { binnenDeTabel } from '../../kalender/domain/feestdagen.js';
-import { dagenTussen, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { dagenTussen, type Kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 import {
   dringendheid,
   geplandeGrenzen,
@@ -74,22 +74,28 @@ export interface LopendeZaken {
     /** De dag waarop alles er was; null als er nog iets ontbreekt. */
     readonly aangevuldOp: Kalenderdatum | null;
   } | null;
+  /** Zoveel dagen kwamen erbij door uitstel waarmee de aanvrager instemde (R-089 van wmo-aanvraag, R-094 van jeugd); bij de andere termijnen 0. */
+  readonly dagenUitstel: number;
   readonly aantal: number;
 }
+
+/** De termijn telt alleen hoeveel dagen het zijn, niet welke. */
+const inEenKeer = (begindag: Kalenderdatum, dagen: number) =>
+  dagen === 0 ? [] : [{ eersteDag: begindag, laatsteDag: plusDagen(begindag, dagen - 1) }];
 
 /** De laatste dag van de termijn, zoals het domein haar uitrekent; null als ze nu stilstaat. */
 function einddatumVan(
   termijn: Termijn,
-  { begindag, aanvulling }: LopendeZaken,
+  { begindag, aanvulling, dagenUitstel }: LopendeZaken,
   vandaag: Kalenderdatum,
 ): Kalenderdatum | null {
   switch (termijn) {
     case 'wmo-onderzoek':
       return bepaalOnderzoekstermijn(begindag).einddatum;
     case 'wmo-beslissen':
-      return beslistermijnWmo(begindag).einddatum;
+      return beslistermijnWmo(begindag, inEenKeer(begindag, dagenUitstel)).einddatum;
     case 'jeugd-beslissen':
-      return beslistermijnJeugd(begindag).einddatum;
+      return beslistermijnJeugd(begindag, inEenKeer(begindag, dagenUitstel)).einddatum;
     case 'inkomen-beslissen': {
       const stilstand = aanvulling && stilstandVan(aanvulling, aanvulling.aangevuldOp, vandaag);
       const { einddatum, staatStil } = beslistermijnInkomen(

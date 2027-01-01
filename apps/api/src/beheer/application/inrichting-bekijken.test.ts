@@ -43,6 +43,7 @@ describe('de inrichting bekijken (R-050)', () => {
         ],
         meldenNamensAnder: true,
         gemeentecode: '0518',
+        eigenMogelijkheden: { artikel: 'Verordening jeugdhulp, artikel 6 (synthetisch)' },
       },
       voorzieningen: [
         { domein: 'jeugd', naam: 'ambulante jeugdhulp' },

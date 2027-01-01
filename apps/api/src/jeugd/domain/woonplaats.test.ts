@@ -24,4 +24,14 @@ describe('R-047 de woonplaats van het kind', () => {
     expect(woonplaatsHoudtTegen('in een andere gemeente')).toBe('woonplaats in een andere gemeente');
     expect(woonplaatsHoudtTegen('in deze gemeente')).toBeNull();
   });
+
+  it('een afwijzing kan ook voor een kind uit een andere gemeente, als de gronden dat zeggen (R-093)', () => {
+    const andereGemeente = { gronden: ['andere gemeente'] } as const;
+    const andereWet = { gronden: ['andere wet'] } as const;
+    expect(woonplaatsHoudtTegen(undefined, andereGemeente)).toBe('woonplaats niet vastgelegd');
+    expect(woonplaatsHoudtTegen('in een andere gemeente', andereGemeente)).toBeNull();
+    expect(woonplaatsHoudtTegen('in een andere gemeente', andereWet)).toBe('grond past niet bij de woonplaats');
+    expect(woonplaatsHoudtTegen('in deze gemeente', andereGemeente)).toBe('grond past niet bij de woonplaats');
+    expect(woonplaatsHoudtTegen('in deze gemeente', andereWet)).toBeNull();
+  });
 });

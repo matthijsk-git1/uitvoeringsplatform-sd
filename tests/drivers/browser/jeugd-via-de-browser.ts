@@ -7,6 +7,7 @@ import type {
   JeugddossierVoorDeConsulent,
   JeugdhulpAfronding,
   JeugdintrekkingVoorDeOuder,
+  JeugdreactievraagVoorDeOuder,
   JeugdzaakVoorDeConsulent,
 } from '../../dsl/poorten-jeugd.ts';
 import { TEKSTEN } from '../../dsl/poorten-jeugd.ts';
@@ -50,6 +51,13 @@ const TAKEN: Readonly<Record<string, string>> = {
 /** De reden van een weigering zoals de specificatie haar noemt. Een andere zin blijft zoals hij er staat. */
 const REDENEN: Readonly<Record<string, string>> = {
   'De andere ouder met gezag heeft bezwaar.': 'bezwaar van de andere ouder',
+};
+
+/** Een deel van de zin waarmee het scherm van het besluit iets weigert (R-094), en de reden zoals de API haar noemt. */
+const BIJ_EEN_AFWIJZING: Readonly<Record<string, string>> = {
+  'Vraag de ouder eerst om een reactie': 'reactie nog niet gevraagd',
+  'de ouder kan nog reageren': 'reactie afwachten',
+  'heeft volgens de gezagsbron nu geen gezag': 'aanvrager niet bevoegd',
 };
 
 export class VraagJeugdhulpInHetPortaalViaDeBrowser extends VraagJeugdhulpInHetPortaalViaDeApi {
@@ -131,7 +139,32 @@ export class VraagJeugdhulpInHetPortaalViaDeBrowser extends VraagJeugdhulpInHetP
       bericht: decodeURIComponent(new URL(pagina.url()).pathname.split('/').at(-1) ?? ''),
       kind: await waardeBij(pagina, 'Voor'),
       bezwaarTot: kalenderdatum(bezwaar.replace(/^Bezwaar maken kan tot en met /, '').replace(/\.$/, '')),
+      tekst: await pagina.getByRole('main').innerText(),
     };
+  }
+
+  /** Van de lijst met berichten naar de vraag; het nummer van het bericht komt van de API. */
+  override async reactievraagBij(aanvraag: string): Promise<JeugdreactievraagVoorDeOuder | null> {
+    if (!(await this.berichtenOver(aanvraag)).includes('reactie gevraagd')) return null;
+    const pagina = await this.#open('/berichten');
+    // De nieuwste staat bovenaan: die van dit scenario.
+    await pagina
+      .getByRole('link', { name: /^Vraag om uw reactie over uw aanvraag voor jeugdhulp van / })
+      .first()
+      .click();
+    await pagina.getByRole('heading', { level: 1, name: 'U kunt reageren voordat wij beslissen' }).waitFor();
+    const kaart = (naam: string) => pagina.getByRole('region', { name: naam }).getByRole('paragraph').first();
+    const hoe = await kaart('Hoe kunt u reageren?').innerText();
+    const link = await pagina.getByRole('link', { name: 'Bekijk uw aanvraag' }).getAttribute('href');
+    if (link !== pad('/jeugd/aanvragen', aanvraag)) throw new Error(`De vraag hoort bij een andere aanvraag: ${link}`);
+    return {
+      afwijking: (await kaart('Welke gegevens zijn anders?').innerText()).trim(),
+      uiterlijk: kalenderdatum(/tot en met (\d{1,2} \p{L}+ \d{4})/u.exec(hoe)?.[1] ?? ''),
+    };
+  }
+
+  override async beslissingUiterlijk(aanvraag: string): Promise<string | null> {
+    return datumAlsErStaat(await this.#aanvraag(aanvraag), 'Beslissing uiterlijk op');
   }
 
   /** De eigen aanvraag, als het portaal haar toont. */
@@ -259,6 +292,72 @@ export class WerkMetJeugdViaDeBrowser extends WerkMetJeugdViaDeApi {
     const pagina = await this.#open('/jeugd/besluiten');
     await pagina.getByRole('link', { name: await nummerOpHetScherm(pagina, aanvraag), exact: true }).click();
     return pagina;
+  }
+
+  /** Het scherm waar de consulent het besluit voorbereidt. */
+  async #voorbereiden(aanvraag: string): Promise<Page> {
+    const pagina = await this.#open(`${pad('/jeugd/aanvragen', aanvraag)}/besluit`);
+    await pagina.getByRole('form', { name: 'Besluit', exact: true }).waitFor();
+    return pagina;
+  }
+
+  /** Wacht op de zin dat iets is gelukt; anders de reden van de weigering. */
+  async #ofWeigering(pagina: Page, gelukt: RegExp): Promise<Geweigerd | null> {
+    const status = pagina.getByRole('status').getByText(gelukt);
+    // Bij het concept staat de weigering in dezelfde melding, bij de vraag om een reactie in een eigen melding.
+    const geweigerd = pagina.getByText(/^(Het besluit|De vraag) is niet (aangeboden|gesteld)\./);
+    await status.or(geweigerd).waitFor();
+    if (await status.isVisible()) return null;
+    const zin = (await geweigerd.innerText()).trim();
+    const reden = Object.entries(BIJ_EEN_AFWIJZING).find(([deel]) => zin.includes(deel))?.[1];
+    return { geweigerd: reden ?? zin };
+  }
+
+  override async bereidAfwijzingVoor(aanvraag: string, steuntOpAfwijkendeGegevens: boolean): Promise<void> {
+    await this.bereidBesluitVoor(aanvraag);
+    const pagina = await this.#voorbereiden(aanvraag);
+    const formulier = pagina.getByRole('form', { name: 'Besluit', exact: true });
+    // Het scherm kiest geen uitkomst vooraf (R-093).
+    await formulier.getByRole('radio', { name: 'Afwijzen', exact: true }).check();
+    await formulier.getByRole('checkbox', { name: 'Het gezin kan het zelf of met anderen oplossen' }).check();
+    await formulier.getByRole('radio', { name: steuntOpAfwijkendeGegevens ? 'Ja' : 'Nee', exact: true }).check();
+    await formulier.getByLabel('Motivering').fill(TEKSTEN.motivering);
+    await formulier.getByRole('button', { name: 'Concept opslaan', exact: true }).click();
+    await this.#klaar(pagina, /^Het concept is opgeslagen als versie /);
+  }
+
+  override async biedBesluitAan(aanvraag: string): Promise<'aangeboden' | Geweigerd> {
+    const pagina = await this.#voorbereiden(aanvraag);
+    await pagina.getByRole('button', { name: 'Aanbieden om vast te stellen', exact: true }).click();
+    return (await this.#ofWeigering(pagina, /^Het besluit is aangeboden\./)) ?? 'aangeboden';
+  }
+
+  override async vraagReactie(
+    aanvraag: string,
+    { afwijking, uiterlijk }: JeugdreactievraagVoorDeOuder,
+  ): Promise<'gevraagd' | Geweigerd> {
+    const pagina = await this.#voorbereiden(aanvraag);
+    await pagina.getByLabel('Welke gegevens wijken af?').fill(afwijking);
+    await pagina.getByLabel('Laatste dag om te reageren').fill(uiterlijk);
+    await pagina.getByRole('button', { name: 'Om een reactie vragen', exact: true }).click();
+    await pagina.getByRole('button', { name: 'Ja, vraag om een reactie', exact: true }).click();
+    return (await this.#ofWeigering(pagina, /^De ouder kan reageren tot en met /)) ?? 'gevraagd';
+  }
+
+  override async legReactieVast(aanvraag: string, dag: string, inhoud: string): Promise<void> {
+    const pagina = await this.#voorbereiden(aanvraag);
+    const formulier = pagina.getByRole('form', { name: 'Reactie vastleggen', exact: true });
+    await formulier.getByLabel('Dag waarop de ouder reageerde').fill(dag);
+    await formulier.getByRole('radio', { name: 'Per telefoon', exact: true }).check();
+    await formulier.getByLabel('Wat zei de ouder?').fill(inhoud);
+    await formulier.getByRole('button', { name: 'Reactie vastleggen', exact: true }).click();
+    await this.#klaar(pagina, /^De reactie van de ouder is vastgelegd\./);
+  }
+
+  override async besluitTerVaststelling(aanvraag: string): Promise<string> {
+    const pagina = await this.#besluitTerVaststelling(aanvraag);
+    await pagina.getByRole('region', { name: 'Wat de consulent voorstelt', exact: true }).waitFor();
+    return pagina.getByRole('main').innerText();
   }
 
   /** Houdt er iets tegen, dan staat er waarom, en is er geen knop. Gaat het besluit per post, dan is het nog niet bekendgemaakt. */

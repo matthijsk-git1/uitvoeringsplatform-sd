@@ -3,6 +3,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useState } from 'react';
 import { type Beschikkingbrief, legVerzendingVast, openBrief, type Uitkomst } from './bff/besluit';
+import { Grondenregels } from './Afwijzingvelden';
 import { Briefkaart } from './Briefkaart';
 import { useFocusNa } from './focus-na';
 import { datum, tijdstip } from './opmaak';
@@ -93,20 +94,7 @@ function Brieftekst({ brief, kopId }: { brief: Beschikkingbrief; kopId: string }
           <>
             <dt>Afgewezen</dt>
             <dd>{brief.voorziening.naam}</dd>
-            <dt>Reden</dt>
-            <dd>
-              {brief.gronden.map((g) => (
-                <div key={g.grond}>
-                  {g.uitleg} (Wmo 2015, {g.artikel})
-                </div>
-              ))}
-            </dd>
-            {brief.gevraagd !== null && (
-              <>
-                <dt>Wat wij u vroegen</dt>
-                <dd className="uitvoeringsplatform-vrije-tekst">{brief.gevraagd}</dd>
-              </>
-            )}
+            <Grondenregels wet="Wmo 2015" gronden={brief.gronden} gevraagd={brief.gevraagd} inDeBrief />
           </>
         ) : (
           <>

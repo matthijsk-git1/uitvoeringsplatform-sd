@@ -57,6 +57,8 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
   /** Een ander maakt deze persoon aan terwijl de eerste poging loopt (RG2). */
   tegelijkAangemaakt: NieuwePersoon | undefined;
   /** Loopt er een transactie? De bron wordt nooit binnen een transactie gevraagd (ADR-0043). */
+  /** Voor elke aanvraag gelijk. */
+  uitstel: Jeugdaanvraag['uitstel'] = [];
   inTransactie = false;
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Jeugdopslag) => Promise<T>): Promise<T> {
@@ -92,6 +94,7 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
     const heel = (a: NieuweJeugdaanvraag): Jeugdaanvraag => ({
       ...a,
       zaaknummer: zaaknummerBij(a.id),
+      uitstel: this.uitstel,
       instemmingPortaalOp:
         a.instemmingPortaalOp ?? this.instemmingen.find((i) => i.aanvraag === a.id)?.tijdstip ?? null,
       jeugdige: rol(a.id, 'jeugdige'),

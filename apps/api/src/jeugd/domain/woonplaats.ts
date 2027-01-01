@@ -1,3 +1,6 @@
+import type { Afwijzingskeuze } from '../../afwijzen/domain/gronden.js';
+import { pastBijDeWoonplaats } from './afwijzing.js';
+
 // R-047 De woonplaats van het kind (docs/context/jeugd/regels.md).
 // - B-024, Jeugdwet art. 2.3 lid 1 [F]: het college treft voorzieningen voor een jeugdige met zijn woonplaats in de gemeente.
 // - B-024 art. 1.1, `woonplaats` [F]: het woonadres; bij verblijf het woonadres daarvóór; anders de inschrijving van de moeder
@@ -40,10 +43,18 @@ export function toetsWoonplaats(invoer: {
   return { geldig: true, woonplaats: { uitkomst, grond } };
 }
 
-export type RedenWoonplaats = 'woonplaats niet vastgelegd' | 'woonplaats in een andere gemeente';
+export type RedenWoonplaats =
+  'woonplaats niet vastgelegd' | 'woonplaats in een andere gemeente' | 'grond past niet bij de woonplaats';
 
-/** Waarom deze gemeente niet kan besluiten, of null. De laatste vastlegging telt. */
-export function woonplaatsHoudtTegen(laatste: Woonplaatsuitkomst | undefined): RedenWoonplaats | null {
+/**
+ * Waarom deze gemeente dit niet kan besluiten, of null. De laatste vastlegging telt. Afwijzen kan ook voor een kind uit een andere gemeente, als de
+ * gronden dat zeggen (R-093).
+ */
+export function woonplaatsHoudtTegen(
+  laatste: Woonplaatsuitkomst | undefined,
+  afwijzing: Pick<Afwijzingskeuze, 'gronden'> | null = null,
+): RedenWoonplaats | null {
   if (laatste === undefined) return 'woonplaats niet vastgelegd';
+  if (afwijzing !== null) return pastBijDeWoonplaats(afwijzing, laatste) ? null : 'grond past niet bij de woonplaats';
   return laatste === 'in deze gemeente' ? null : 'woonplaats in een andere gemeente';
 }

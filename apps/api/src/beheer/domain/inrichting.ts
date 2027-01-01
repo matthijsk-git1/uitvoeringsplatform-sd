@@ -5,6 +5,7 @@ export const ONDERDELEN = [
   'toets',
   'ondertekening',
   'melden',
+  'afwijzen',
   'voorzieningen',
   'producten',
   'aanbieders',
@@ -46,6 +47,8 @@ const PLEK: Readonly<Record<Onderdeel, readonly string[]>> = {
     'gemeente_instelling.melden_namens_ander',
     'gemeente_instelling.gemeentecode',
   ],
+  // R-093 van jeugd: het artikel uit de verordening over eigen mogelijkheden.
+  afwijzen: ['gemeente_instelling.jeugd_verordening_artikel'],
   voorzieningen: ['voorziening'],
   producten: ['voorziening_product', 'jeugdproduct'],
   aanbieders: ['aanbieder'],

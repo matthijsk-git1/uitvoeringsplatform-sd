@@ -1,8 +1,8 @@
 import { type Kalenderdatum, formatteerLang, kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
-import type { Voorziening } from './aanvraag.js';
-import type { Afwijzing } from './afwijzing.js';
+import type { Afwijzingskeuze } from './gronden.js';
 
-// R-089 Eerst laten reageren (docs/context/wmo-aanvraag/regels.md; ADR-0055).
+// R-089 van wmo-aanvraag en R-094 van jeugd: eerst laten reageren (docs/context/wmo-aanvraag/regels.md; ADR-0055). Voor elk domein gelijk; de cliënt is
+// bij Jeugd de ouder die aanvroeg.
 // - B-007, Awb art. 4:7 lid 1 [F]: steunt een afwijzing op gegevens over de aanvrager die afwijken van wat hij zelf gaf, dan kan hij eerst zijn
 //   zienswijze geven. Art. 4:9 [F]: naar keuze schriftelijk of mondeling.
 // - De termijn die de consulent kiest, hoogstens acht weken, en het vastleggen van de reactie [P]. De beslistermijn loopt door.
@@ -105,7 +105,7 @@ export const isReactieOpen = (
  * aan zet. De laatste vraag telt.
  */
 export function redenEerstReageren(
-  afwijzing: Pick<Afwijzing, 'steuntOpAfwijkendeGegevens'> | null,
+  afwijzing: Pick<Afwijzingskeuze, 'steuntOpAfwijkendeGegevens'> | null,
   laatste: { readonly uiterlijk: Kalenderdatum; readonly reactie: Reactie | null } | undefined,
   vandaag: Kalenderdatum,
 ): 'reactie nog niet gevraagd' | 'reactie afwachten' | null {
@@ -114,12 +114,10 @@ export function redenEerstReageren(
   return isReactieOpen(laatste, vandaag) ? 'reactie afwachten' : null;
 }
 
-/** De vraag aan de cliënt: de inhoud van het bericht (momentopname, B-007 art. 2:25) en van de brief. */
-export interface Reactievraag {
+/** De tekst van de vraag, voor het bericht (momentopname, B-007 art. 2:25) en de brief; een domein zet de aanvraag erbij. */
+export interface Reactietekst {
   /** De dag waarop de gemeente het vroeg. */
   readonly dagtekening: Kalenderdatum;
-  readonly aanvraagdatum: Kalenderdatum;
-  readonly voorziening: Voorziening;
   readonly aanleiding: string;
   readonly afwijking: string;
   readonly uiterlijk: Kalenderdatum;
@@ -129,16 +127,14 @@ export interface Reactievraag {
   readonly gevolg: string;
 }
 
-export const REACTIEVRAAG_VELDEN = [
+export const REACTIETEKST_VELDEN = [
   'dagtekening',
-  'aanvraagdatum',
-  'voorziening',
   'aanleiding',
   'afwijking',
   'uiterlijk',
   'hoe',
   'gevolg',
-] as const satisfies readonly (keyof Reactievraag)[];
+] as const satisfies readonly (keyof Reactietekst)[];
 
 /** [P] De drie teksten; Matthijs stelt ze vast met de pull request. */
 const AANLEIDING =
@@ -146,19 +142,11 @@ const AANLEIDING =
   'Voordat de gemeente beslist, mag u hierop reageren (Algemene wet bestuursrecht, art. 4:7).';
 const GEVOLG = 'Horen wij niets van u, dan beslissen wij met de gegevens die wij hebben.';
 
-export function stelReactievraagOp(
-  { afwijking, gevraagdOp, uiterlijk }: Reactieverzoek,
-  aanvraag: { readonly aanvraagdatum: Kalenderdatum; readonly voorziening: Voorziening },
-): Reactievraag {
-  const { id, naam } = aanvraag.voorziening;
-  return {
-    dagtekening: gevraagdOp,
-    aanvraagdatum: aanvraag.aanvraagdatum,
-    voorziening: { id, naam },
-    aanleiding: AANLEIDING,
-    afwijking,
-    uiterlijk,
-    hoe: `Dat kan tot en met ${formatteerLang(uiterlijk)}: met een brief of e-mail, per telefoon of aan de balie. U kiest zelf hoe.`,
-    gevolg: GEVOLG,
-  };
-}
+export const stelReactietekstOp = ({ afwijking, gevraagdOp, uiterlijk }: Reactieverzoek): Reactietekst => ({
+  dagtekening: gevraagdOp,
+  aanleiding: AANLEIDING,
+  afwijking,
+  uiterlijk,
+  hoe: `Dat kan tot en met ${formatteerLang(uiterlijk)}: met een brief of e-mail, per telefoon of aan de balie. U kiest zelf hoe.`,
+  gevolg: GEVOLG,
+});

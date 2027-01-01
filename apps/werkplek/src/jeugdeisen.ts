@@ -66,7 +66,18 @@ const NIET_VASTSTELLEN: Readonly<Record<string, string>> = {
   'andere ouder niet bereikt': 'De andere ouder met gezag is niet bereikt. Geen antwoord is geen instemming.',
   'bezwaar van de andere ouder': 'De andere ouder met gezag heeft bezwaar.',
   'woonplaats niet vastgelegd': 'Er is nog niet vastgelegd in welke gemeente het kind zijn woonplaats heeft.',
-  'woonplaats in een andere gemeente': 'Het kind heeft zijn woonplaats in een andere gemeente.',
+  'woonplaats in een andere gemeente':
+    'Het kind heeft zijn woonplaats in een andere gemeente. Toekennen kan dan niet; afwijzen op die grond wel.',
+  'grond past niet bij de woonplaats':
+    'De gronden van de afwijzing passen niet bij de vastgelegde woonplaats van het kind. Kies de grond over een andere gemeente als het kind daar woont, en anders niet.',
+  'artikel verordening ontbreekt':
+    'De gemeente vulde het artikel uit haar verordening over eigen mogelijkheden niet in. Zonder dat artikel kan die grond niet.',
+  'reactie nog niet gevraagd':
+    'De afwijzing steunt op gegevens die afwijken van wat de ouder zelf gaf. Vraag de ouder eerst om een reactie.',
+  'reactiebrief nog niet geopend': 'De vraag om een reactie gaat per post, en de brief is nog niet geopend.',
+  'reactie afwachten': 'De ouder kan nog reageren. Leg de reactie vast, of wacht tot de laatste dag voorbij is.',
+  'geen afwijzing op afwijkende gegevens':
+    'In het opgeslagen concept staat geen afwijzing die steunt op afwijkende gegevens. Sla het concept eerst op.',
 };
 
 export const waaromNietVaststellen = (reden: string): string =>
@@ -97,9 +108,16 @@ const GEEN_BERICHT: Readonly<Record<string, string>> = {
   'bericht niet geldig': 'Met deze gegevens is geen geldig bericht te maken. Neem contact op met beheer.',
 };
 
+/** De delen die de API korter noemt dan het scherm (R-093). */
+const DEELNAMEN: Readonly<Record<string, string>> = {
+  gevraagd: 'wat de gemeente vroeg',
+  gevraagdOp: 'wanneer de gemeente dat vroeg',
+  steuntOpAfwijkendeGegevens: 'of de afwijzing steunt op gegevens die afwijken van wat de ouder zelf gaf',
+};
+
 /** Wat er mist: eerst wat nog niet is ingevuld, dan waarom er geen bericht voor de aanbieder te maken is. */
 export function watOntbreekt(ontbreekt: readonly string[]): string {
-  const velden = ontbreekt.filter((o) => uit(GEEN_BERICHT, o) === undefined);
+  const velden = ontbreekt.filter((o) => uit(GEEN_BERICHT, o) === undefined).map((o) => uit(DEELNAMEN, o) ?? o);
   const zinnen = velden.length === 0 ? [] : [`Nog niet ingevuld: ${velden.join(', ')}.`];
   return [...zinnen, ...ontbreekt.flatMap((o) => uit(GEEN_BERICHT, o) ?? [])].join(' ');
 }
@@ -118,7 +136,13 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'al bekendgemaakt': 'Het besluit is al vastgesteld en bekendgemaakt.',
   ingetrokken: 'De ouder heeft de aanvraag ingetrokken. Er komt geen besluit.',
   'niet ingetrokken': 'De aanvraag is niet ingetrokken.',
-  'staat in het portaal': 'De ouder kreeg de bevestiging als bericht in het portaal.',
+  'staat in het portaal': 'De ouder kreeg dit als bericht in het portaal.',
+  'reactie al gevraagd': 'De ouder is al om een reactie gevraagd.',
+  'geen reactie gevraagd': 'Er is nog geen reactie gevraagd.',
+  'geen reactie verwacht': 'De reactie is al vastgelegd.',
+  'er is een nieuwere vraag':
+    'Er is intussen een nieuwe vraag aan de ouder gesteld. Vernieuw de pagina om haar te zien.',
+  'termijn om te reageren voorbij': 'De laatste dag om te reageren is voorbij. Vraag zo nodig opnieuw om een reactie.',
   'taak staat niet open': 'De taak was al afgehandeld of is niet meer nodig.',
   'taak verdwijnt vanzelf':
     'Het bericht staat nog klaar. De taak verdwijnt vanzelf zodra het bericht bij de aanbieder is.',

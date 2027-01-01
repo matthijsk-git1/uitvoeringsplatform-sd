@@ -6,6 +6,7 @@ import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
 import * as m0119 from './migraties/0119-aanbod-met-ingangsdag.js';
 import * as m0135 from './migraties/0135-doorsturen-en-sluiten.js';
 import type { Schema } from './schema.js';
+import { haalLatereBerichtenWeg } from '../testhulp/latere-berichten.testhulp.js';
 
 // Migratie 0061 (R-048 in docs/context/wmo-aanvraag/regels.md; ADR-0045): wat een intrekking vastlegt, wie haar ziet, schrijft en
 // vernietigt, de nieuwe soort bericht, en dat up en down herhaalbaar zijn (LES-0014). Als beheerrol in een transactie die altijd
@@ -107,11 +108,8 @@ describe('migratie 0061: een aanvraag voor de Wmo intrekken', () => {
 
   it('up mag twee keer; down weigert zolang er iets is ingetrokken, en laat een bericht staan', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      // Een soort van migratie 0130, van andere tests in deze database (LES-0011).
-      await sql`delete from kennisgevingverzending where bericht in (select id from bericht where soort in ('reactie gevraagd', 'aanvulling gevraagd'))`.execute(
-        trx,
-      );
-      await sql`delete from bericht where soort in ('reactie gevraagd', 'aanvulling gevraagd')`.execute(trx);
+      // De soorten van latere migraties, van andere tests in deze database (LES-0011).
+      await haalLatereBerichtenWeg(trx, 'aanvraag ingetrokken');
       await m0061.up(trx);
       await trekIn(trx);
       expect(await foutVan(trx, () => m0061.down(trx))).toContain('er is een aanvraag ingetrokken');

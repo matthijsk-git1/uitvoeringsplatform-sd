@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0133 from './migraties/0133-aanvulling-en-niet-behandelen.js';
 import type { Schema } from './schema.js';
+import { haalLatereBerichtenWeg } from '../testhulp/latere-berichten.testhulp.js';
 
 // Migratie 0133 (R-090 in docs/context/wmo-aanvraag/regels.md; ADR-0055): de vraag om aanvulling, wat er binnenkwam, de nieuwe soort bericht en de
 // uitkomst `niet behandelen`: wat de database zelf afdwingt en wat elke rol mag. Als beheerrol in een transactie die altijd teruggaat (LES-0011).
@@ -189,6 +190,8 @@ describe('migratie 0133: om aanvulling vragen, en niet behandelen', () => {
 
   it('up en down mogen twee keer; down weigert zolang er om een aanvulling is gevraagd, en een bericht houdt zijn dag', async () => {
     await inTransactie(async (trx) => {
+      // De soorten van migratie 0135 kent 0133 niet.
+      await haalLatereBerichtenWeg(trx, 'aanvulling gevraagd');
       await m0133.up(trx);
       await sql`savepoint vol`.execute(trx);
       await vraag(trx);

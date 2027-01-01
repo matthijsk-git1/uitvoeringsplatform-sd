@@ -387,7 +387,11 @@ function Inhoud({ bericht }: { bericht: WmoBericht }) {
     case 'zaak gesloten':
       return (
         <>
-          <Eindebevestiging inhoud={bericht.inhoud} />
+          <Eindebevestiging
+            inhoud={bericht.inhoud}
+            betreft={bericht.inhoud.betreft}
+            gegevens={[[`Uw ${bericht.inhoud.betreft} van`, datum(bericht.inhoud.ontvangenOp)]]}
+          />
           <Paragraph>
             <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
           </Paragraph>

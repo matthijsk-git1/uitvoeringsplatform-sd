@@ -8,10 +8,12 @@ import {
   bijstandsaanvullingGevraagd,
   bijstandsbesluit,
   bijstandsontvangstbevestiging,
+  jeugdaanvraagDoorgestuurd,
   jeugdaanvullingGevraagd,
   jeugdbesluit,
   jeugdontvangstbevestiging,
   jeugdreactieGevraagd,
+  jeugdzaakGesloten,
   ontvangstbevestiging,
   ontvangstbevestigingAanvraag,
   reactieGevraagd,
@@ -124,6 +126,11 @@ export const berichtenVanDrieDomeinen: BerichtInDeLijst[] = [
   },
   ...berichtenVanTweeDomeinen,
 ];
+
+/** De gemeente sloot een zaak als dubbel (R-096 van jeugd) en stuurde een aanvraag door (R-095): de nieuwste eerst. */
+export const berichtenMetJeugdeinde: BerichtInDeLijst[] = [jeugdzaakGesloten, jeugdaanvraagDoorgestuurd].map(
+  ({ domein, id, aanvraag, soort, toegankelijkOp }) => ({ domein, id, aanvraag, soort, toegankelijkOp }),
+);
 
 /** De gemeente vroeg de ouder om een reactie (R-094 van jeugd). */
 export const berichtenMetReactievraagJeugd: BerichtInDeLijst[] = [

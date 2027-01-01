@@ -1,36 +1,40 @@
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
-import type { Doorstuurbevestiging, Sluitbevestiging } from './bff';
+import type { Einde } from './bff';
 import { datum } from './opmaak';
 
-// De bevestiging dat de gemeente de melding of aanvraag doorstuurde (R-091 van wmo-aanvraag) of de zaak sloot (R-092): wat, wanneer en waarom. De
-// reden bij doorsturen schreef de consulent; React toont hem als tekst, nooit als HTML. De andere zinnen komen uit de API.
+// De bevestiging dat de gemeente de melding of aanvraag doorstuurde (R-091 van wmo-aanvraag, R-095 van jeugd) of de zaak sloot (R-092, R-096): wat,
+// wanneer en waarom. De reden bij doorsturen schreef de consulent; React toont hem als tekst, nooit als HTML. De andere zinnen komen uit de API.
 
-export function Eindebevestiging({ inhoud }: { inhoud: Doorstuurbevestiging | Sluitbevestiging }) {
-  const doorgestuurd = 'naar' in inhoud;
+export function Eindebevestiging({
+  inhoud,
+  betreft,
+  gegevens,
+}: {
+  inhoud: Einde;
+  /** Wat de gemeente doorstuurde. */
+  betreft: 'melding' | 'aanvraag';
+  /** Waar het over gaat, als naam en waarde. */
+  gegevens: readonly (readonly [string, string])[];
+}) {
+  const wanneer: typeof gegevens =
+    'naar' in inhoud
+      ? [
+          ['Doorgestuurd naar', inhoud.naar],
+          ['Doorgestuurd op', datum(inhoud.doorgestuurdOp)],
+        ]
+      : [['Gesloten op', datum(inhoud.geslotenOp)]];
   return (
     <>
       <Paragraph>
-        {doorgestuurd
-          ? `Wij hebben uw ${inhoud.betreft} doorgestuurd. Die hoort bij een andere gemeente of instantie.`
+        {'naar' in inhoud
+          ? `Wij hebben uw ${betreft} doorgestuurd. Die hoort bij een andere gemeente of instantie.`
           : 'Wij hebben uw zaak gesloten, zonder besluit.'}
       </Paragraph>
       <dl className="uitvoeringsplatform-gegevens">
-        <dt>{inhoud.betreft === 'melding' ? 'Uw melding van' : 'Uw aanvraag van'}</dt>
-        <dd>{datum(inhoud.ontvangenOp)}</dd>
-        {doorgestuurd ? (
-          <>
-            <dt>Doorgestuurd naar</dt>
-            <dd>{inhoud.naar}</dd>
-            <dt>Doorgestuurd op</dt>
-            <dd>{datum(inhoud.doorgestuurdOp)}</dd>
-          </>
-        ) : (
-          <>
-            <dt>Gesloten op</dt>
-            <dd>{datum(inhoud.geslotenOp)}</dd>
-          </>
-        )}
+        {[...gegevens, ...wanneer].map(([naam, waarde]) => (
+          <Gegeven key={naam} naam={naam} waarde={waarde} />
+        ))}
       </dl>
       <Kaart titel="Waarom?">
         <Paragraph className="uitvoeringsplatform-vrije-tekst">{inhoud.reden}</Paragraph>
@@ -42,3 +46,10 @@ export function Eindebevestiging({ inhoud }: { inhoud: Doorstuurbevestiging | Sl
     </>
   );
 }
+
+const Gegeven = ({ naam, waarde }: { naam: string; waarde: string }) => (
+  <>
+    <dt>{naam}</dt>
+    <dd>{waarde}</dd>
+  </>
+);

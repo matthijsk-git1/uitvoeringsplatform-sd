@@ -20,6 +20,7 @@ export const jeugdaanvraag: Jeugdaanvraag = {
   beslissing: { ...beslissing, staatStil: false },
   besluit: null,
   intrekking: null,
+  einde: null,
   hulpvraag: 'Mijn kind slaapt slecht en wil niet naar school. (synthetisch)',
   instemmingPortaal: true,
   kanNogInstemmen: false,
@@ -72,4 +73,22 @@ export const jeugdaanvraagWachtOpAanvulling: Jeugdaanvraag = {
       'De gemeente wacht op een aanvulling van de aanvraag. Daarom staat de termijn om te beslissen stil vanaf 24 november 2026. De dagen waarop de gemeente wacht, komen erbij (Algemene wet bestuursrecht, art. 4:15).',
     staatStil: true,
   },
+};
+
+/** De gemeente stuurde de aanvraag door (R-095): de bevestiging staat bij de berichten. */
+export const jeugdaanvraagDoorgestuurd: Jeugdaanvraag = {
+  ...jeugdaanvraag,
+  einde: { soort: 'doorgestuurd', op: '2026-11-20', bericht: 'JB-DOORGESTUURD-1' },
+};
+
+/** De gemeente sloot de zaak als dubbel (R-096). */
+export const jeugdaanvraagGesloten: Jeugdaanvraag = {
+  ...jeugdaanvraag,
+  einde: { soort: 'gesloten', op: '2026-11-23', bericht: 'JB-GESLOTEN-1' },
+};
+
+/** Gesloten zonder bericht: na een overlijden, of als de ouder een brief kreeg. Waarom, zegt de API niet. */
+export const jeugdaanvraagGeslotenZonderBericht: Jeugdaanvraag = {
+  ...jeugdaanvraag,
+  einde: { soort: 'gesloten', op: '2026-11-23', bericht: null },
 };

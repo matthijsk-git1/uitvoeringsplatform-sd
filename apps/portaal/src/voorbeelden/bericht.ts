@@ -419,6 +419,45 @@ export const jeugdhulpNietBehandeld = {
   },
 } satisfies Jeugdbericht;
 
+/** De gemeente stuurde de aanvraag voor jeugdhulp door naar een andere gemeente (R-095 van jeugd). */
+export const jeugdaanvraagDoorgestuurd = {
+  domein: 'jeugd',
+  id: 'JB-DOORGESTUURD-1',
+  aanvraag: jeugdhulpAangevraagd.id,
+  soort: 'doorgestuurd',
+  toegankelijkOp: '2026-11-20T10:00:00.000Z',
+  inhoud: {
+    aanvraagdatum: '2026-11-16',
+    voorziening: 'ambulante jeugdhulp',
+    kind: 'Kyona Synthetisch',
+    naar: 'Gemeente Heuvelstad',
+    doorgestuurdOp: '2026-11-19',
+    reden: 'Uw kind woont sinds 1 november in Heuvelstad. Die gemeente gaat over de jeugdhulp.',
+    gevolg:
+      'Wij stuurden alleen uw aanvraag door, niet de rest van de gegevens. Onze gemeente behandelt uw aanvraag niet verder. U krijgt er van ons geen besluit over.',
+    daarna:
+      'Klopt dit niet, of bent u het er niet mee eens? Neem dan contact op met onze gemeente. Wilt u toch jeugdhulp van onze gemeente, dan kunt u opnieuw een aanvraag doen.',
+  },
+} as const;
+
+/** De gemeente sloot de zaak als dubbel (R-096 van jeugd); deze ouder vroeg de andere zaak ook zelf aan. */
+export const jeugdzaakGesloten = {
+  domein: 'jeugd',
+  id: 'JB-GESLOTEN-1',
+  aanvraag: jeugdhulpAangevraagd.id,
+  soort: 'zaak gesloten',
+  toegankelijkOp: '2026-11-23T10:00:00.000Z',
+  inhoud: {
+    aanvraagdatum: '2026-11-16',
+    voorziening: 'ambulante jeugdhulp',
+    kind: 'Kyona Synthetisch',
+    geslotenOp: '2026-11-23',
+    reden: 'U vroeg deze jeugdhulp ook aan in de zaak met zaaknummer 2026-000019. Met die aanvraag gaan wij verder.',
+    gevolg: 'De gemeente doet niets meer met deze aanvraag. U krijgt er geen besluit over.',
+    daarna: 'Klopt dit niet? Neem dan contact op met de gemeente. Wij kunnen uw zaak weer openen.',
+  },
+} as const;
+
 /** De bevestiging dat de aanvraag voor jeugdhulp is ingetrokken (R-049 van jeugd). */
 export const jeugdaanvraagIngetrokken: Jeugdbericht = {
   domein: 'jeugd',

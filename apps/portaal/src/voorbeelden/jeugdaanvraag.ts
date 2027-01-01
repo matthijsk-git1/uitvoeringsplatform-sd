@@ -17,7 +17,7 @@ export const jeugdaanvraag: Jeugdaanvraag = {
   voornaam: eenKind[0]?.voornaam ?? '',
   voorziening: 'ambulante jeugdhulp',
   datumVanOntvangst,
-  beslissing,
+  beslissing: { ...beslissing, staatStil: false },
   besluit: null,
   intrekking: null,
   hulpvraag: 'Mijn kind slaapt slecht en wil niet naar school. (synthetisch)',
@@ -61,4 +61,15 @@ export const jeugdaanvraagIngetrokkenPerPost: Jeugdaanvraag = {
   ...jeugdaanvraag,
   instemmingPortaal: false,
   intrekking: { ingetrokkenOp: '2026-11-27', bericht: null },
+};
+
+/** De gemeente vroeg om een aanvulling en wacht (R-094): er is nog geen uiterste beslisdatum. */
+export const jeugdaanvraagWachtOpAanvulling: Jeugdaanvraag = {
+  ...jeugdaanvraag,
+  beslissing: {
+    einddatum: null,
+    uitleg:
+      'De gemeente wacht op een aanvulling van de aanvraag. Daarom staat de termijn om te beslissen stil vanaf 24 november 2026. De dagen waarop de gemeente wacht, komen erbij (Algemene wet bestuursrecht, art. 4:15).',
+    staatStil: true,
+  },
 };

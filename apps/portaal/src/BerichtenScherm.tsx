@@ -4,6 +4,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useRef, useState } from 'react';
+import { Aanvulvraag } from './Aanvulvraag';
 import { Besluittekst } from './Besluittekst';
 import { Bevestiging } from './BevestigingScherm';
 import {
@@ -41,6 +42,7 @@ const TITEL: Record<WmoBericht['soort'], string> = {
   beschikking: 'Besluit op uw aanvraag',
   'aanvraag ingetrokken': 'Bevestiging: uw aanvraag is ingetrokken',
   'reactie gevraagd': 'Vraag om uw reactie',
+  'aanvulling gevraagd': 'Vraag om uw aanvraag aan te vullen',
 };
 function titelInDeLijst(b: BerichtInDeLijst): string {
   if (b.domein === 'jeugd') return JEUGDBERICHT[b.soort].inDeLijst;
@@ -68,6 +70,8 @@ function kopVan(bericht: Bericht): string {
       return 'Uw aanvraag is ingetrokken';
     case 'reactie gevraagd':
       return 'U kunt reageren voordat wij beslissen';
+    case 'aanvulling gevraagd':
+      return 'Wij hebben nog iets van u nodig';
   }
 }
 
@@ -330,7 +334,16 @@ function Inhoud({ bericht }: { bericht: WmoBericht }) {
     case 'beschikking':
       return (
         <>
-          <Besluittekst besluit={bericht.inhoud} wet="Wmo 2015" voorziening={bericht.inhoud.voorziening.naam} />
+          <Besluittekst
+            besluit={bericht.inhoud}
+            wet="Wmo 2015"
+            voorziening={bericht.inhoud.voorziening.naam}
+            opnieuw={
+              <>
+                Dat begint met <Link href="/melden">een nieuwe melding</Link>.
+              </>
+            }
+          />
           <Paragraph>
             <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
           </Paragraph>
@@ -349,6 +362,15 @@ function Inhoud({ bericht }: { bericht: WmoBericht }) {
       return (
         <>
           <Reactievraag vraag={bericht.inhoud} waarvoor={bericht.inhoud.voorziening.naam} />
+          <Paragraph>
+            <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
+          </Paragraph>
+        </>
+      );
+    case 'aanvulling gevraagd':
+      return (
+        <>
+          <Aanvulvraag vraag={bericht.inhoud} waarvoor={bericht.inhoud.voorziening.naam} />
           <Paragraph>
             <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
           </Paragraph>

@@ -14,6 +14,7 @@ import {
   eigenJeugdaanvragen,
   eigenJeugdaanvragenIngetrokken,
   eigenJeugdaanvragenMetBesluit,
+  eigenJeugdaanvragenWachtOpAanvulling,
   geenJeugdaanvragen,
 } from './voorbeelden/eigen-jeugdaanvragen';
 
@@ -88,6 +89,15 @@ describe('jeugdhulp voor uw kind, op Mijn zaken (R-039)', () => {
     const lijst = await screen.findByRole('list', { name: 'Uw aanvragen voor jeugdhulp' });
     expect(within(lijst).getByText('Besluit van').nextElementSibling?.textContent).toBe('14 december 2026');
     expect(within(lijst).queryByText('Beslissing uiterlijk op')).toBeNull();
+  });
+
+  it('wacht de gemeente op een aanvulling, dan is de laatste dag nog niet bekend (R-094)', async () => {
+    bff.routes['GET /api/portaal/jeugd/aanvragen'] = () => ({
+      status: 200,
+      lichaam: eigenJeugdaanvragenWachtOpAanvulling,
+    });
+    render(<App />);
+    expect(await screen.findByText('nog niet bekend, de gemeente wacht op iets van u')).toBeTruthy();
   });
 
   it('na het intrekken: die dag in plaats van de uiterste datum (R-049)', async () => {

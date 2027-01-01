@@ -20,6 +20,13 @@ export const maand = (kalenderdatum: string): string => maandOpmaak.format(new D
 export const datumOfOnbekend = (kalenderdatum: string | null): string =>
   kalenderdatum === null ? 'onbekend' : datum(kalenderdatum);
 
+/** Zolang de gemeente op een aanvulling van de aanvraag wacht, is er nog geen uiterste dag (R-094 van jeugd, R-061 van inkomen). */
+export const beslissingUiterlijk = (
+  beslissing: { einddatum: string | null; staatStil: boolean },
+  op: string,
+): string =>
+  beslissing.staatStil ? `nog niet bekend, de gemeente wacht op ${op}` : datumOfOnbekend(beslissing.einddatum);
+
 const dagOpmaak = new Intl.DateTimeFormat('nl-NL', {
   day: 'numeric',
   month: 'long',

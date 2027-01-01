@@ -1,10 +1,12 @@
 import { type BerichtInDeLijst, berichtenSchema } from '../bff';
 import {
   aanvraagIngetrokken,
+  aanvullingGevraagd,
   beschikking,
   bijstandsaanvullingGevraagd,
   bijstandsbesluit,
   bijstandsontvangstbevestiging,
+  jeugdaanvullingGevraagd,
   jeugdbesluit,
   jeugdontvangstbevestiging,
   jeugdreactieGevraagd,
@@ -70,6 +72,9 @@ export const berichtenMetBeschikking: BerichtInDeLijst[] = [inDeLijst(beschikkin
 /** De gemeente vroeg om een reactie (R-089): bovenaan. */
 export const berichtenMetReactievraag: BerichtInDeLijst[] = [inDeLijst(reactieGevraagd), ...berichtenMetAanvraag];
 
+/** De gemeente vroeg om een aanvulling (R-090): bovenaan. */
+export const berichtenMetAanvulvraag: BerichtInDeLijst[] = [inDeLijst(aanvullingGevraagd), ...berichtenMetAanvraag];
+
 /** Na het intrekken van de aanvraag (R-048): ook de bevestiging, bovenaan. */
 export const berichtenMetIntrekking: BerichtInDeLijst[] = [inDeLijst(aanvraagIngetrokken), ...berichtenMetAanvraag];
 
@@ -119,6 +124,17 @@ export const berichtenMetReactievraagJeugd: BerichtInDeLijst[] = [
     aanvraag: jeugdreactieGevraagd.aanvraag,
     soort: jeugdreactieGevraagd.soort,
     toegankelijkOp: jeugdreactieGevraagd.toegankelijkOp,
+  },
+];
+
+/** De gemeente vroeg de ouder om een aanvulling (R-094 van jeugd). */
+export const berichtenMetAanvulvraagJeugd: BerichtInDeLijst[] = [
+  {
+    domein: jeugdaanvullingGevraagd.domein,
+    id: jeugdaanvullingGevraagd.id,
+    aanvraag: jeugdaanvullingGevraagd.aanvraag,
+    soort: jeugdaanvullingGevraagd.soort,
+    toegankelijkOp: jeugdaanvullingGevraagd.toegankelijkOp,
   },
 ];
 

@@ -16,7 +16,7 @@ import {
   voegBijstandsdocumentToe,
 } from './bff';
 import { Bijstandsbesluit } from './Bijstandsbesluit';
-import { dagVan, datum, maand } from './opmaak';
+import { beslissingUiterlijk, dagVan, datum, maand } from './opmaak';
 import { Schermkop } from './Schermkop';
 
 // Eén eigen aanvraag voor bijzondere bijstand (R-060 tot en met R-062 en R-068 van inkomen). Bestaat ze niet of is ze van een ander, dan staat er hetzelfde.
@@ -80,10 +80,6 @@ export function BijstandsaanvraagScherm({ id }: { id: string }) {
   );
 }
 
-/** Zolang de gemeente op stukken wacht, staat de termijn stil en is de laatste dag nog niet bekend (R-061). */
-export const beslissingUiterlijk = ({ einddatum, staatStil }: Bijstandsaanvraag['beslissing']): string =>
-  staatStil ? 'nog niet bekend, de gemeente wacht op uw stukken' : datum(einddatum);
-
 function Aanvraag({ aanvraag, ververs }: { aanvraag: Bijstandsaanvraag; ververs: () => Promise<void> }) {
   const [ingestemd, zetIngestemd] = useState(false);
   const { aanvulling, besluiten, beslotenOp } = aanvraag;
@@ -102,7 +98,7 @@ function Aanvraag({ aanvraag, ververs }: { aanvraag: Bijstandsaanvraag; ververs:
         <dt>Ontvangen op</dt>
         <dd>{datum(aanvraag.datumVanOntvangst)}</dd>
         <dt>{loopt ? 'Beslissing uiterlijk op' : 'Besluit bekendgemaakt op'}</dt>
-        <dd>{loopt ? beslissingUiterlijk(aanvraag.beslissing) : datum(beslotenOp)}</dd>
+        <dd>{loopt ? beslissingUiterlijk(aanvraag.beslissing, 'uw stukken') : datum(beslotenOp)}</dd>
         <dt>Berichten via dit portaal</dt>
         <dd>{aanvraag.instemmingPortaal || ingestemd ? 'ja' : 'nee'}</dd>
       </dl>

@@ -1,5 +1,10 @@
 import { type EigenJeugdaanvraag, eigenJeugdaanvragenSchema } from '../bff';
-import { jeugdaanvraag, jeugdaanvraagIngetrokken, jeugdaanvraagMetBesluit } from './jeugdaanvraag';
+import {
+  jeugdaanvraag,
+  jeugdaanvraagIngetrokken,
+  jeugdaanvraagMetBesluit,
+  jeugdaanvraagWachtOpAanvulling,
+} from './jeugdaanvraag';
 
 // De aanvragen voor jeugdhulp die een ouder deed (`GET /api/portaal/jeugd/aanvragen`, R-039).
 // Alleen synthetisch, met vaste datums. De componenttests (`../*.test.tsx`) en het schermenboek
@@ -29,6 +34,11 @@ export const eigenJeugdaanvragenMetBesluit: EigenJeugdaanvraag[] = [
 
 export const eigenJeugdaanvragenIngetrokken: EigenJeugdaanvraag[] = [
   { ...aanvraag, intrekking: jeugdaanvraagIngetrokken.intrekking },
+];
+
+/** De gemeente wacht op een aanvulling (R-094). */
+export const eigenJeugdaanvragenWachtOpAanvulling: EigenJeugdaanvraag[] = [
+  { ...aanvraag, beslissing: jeugdaanvraagWachtOpAanvulling.beslissing },
 ];
 
 export const geenJeugdaanvragen: EigenJeugdaanvraag[] = [];

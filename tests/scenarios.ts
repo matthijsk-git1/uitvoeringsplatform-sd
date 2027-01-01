@@ -253,6 +253,11 @@ export const UITGEVOERD: readonly string[] = [
   'Ontbreekt er iets, dan staat de beslistermijn stil tot de inwoner het geeft',
   'Komt de aanvulling niet, dan kan de gemeente de aanvraag niet behandelen',
   'Zolang de inwoner kan aanvullen, blijft niet behandelen dicht',
+  'Gaat een andere gemeente erover, dan stuurt de consulent de aanvraag door',
+  'Ligt het besluit bij een ander, dan kan doorsturen niet',
+  'Wil de inwoner niet verder, dan sluit de zaak, en een latere aanvraag opent haar weer',
+  'Is de inwoner overleden, dan gaat er niets meer uit',
+  'Was sluiten een vergissing, dan gaat de zaak weer open met dezelfde uiterste datum',
   'Een nieuwe versie van het verslag laat de goedkeuring vervallen',
   'Na een nieuwe versie van het verslag biedt de consulent opnieuw aan',
   'Een andere aanbieder laat de goedkeuring vervallen',
@@ -443,6 +448,8 @@ const AFWIJZEN_LOOPT_AL =
   'afwijzen loopt via de browser in "Wijken de gegevens af, dan mag de inwoner eerst reageren"; wat het scherm bij een ontbrekende grond zegt, toetst de componenttest, en dezelfde voorgeschiedenis kost de job omgeving-browser een minuut (R-088, ADR-0021)';
 const NIET_BEHANDELEN_BIJ_JEUGD =
   'niet behandelen loopt via de browser in "Komt de aanvulling van de ouder niet, dan kan de gemeente de aanvraag jeugdhulp niet behandelen"; wat bij de Wmo anders is, toetsen de API-run, de componenttest en het schermenboek (R-090, ADR-0021)';
+const ZAAKEINDE_LOOPT_AL =
+  'doorsturen en sluiten lopen via de browser in "Gaat een andere gemeente erover, dan stuurt de consulent de aanvraag door" en "Wil de inwoner niet verder, dan sluit de zaak, en een latere aanvraag opent haar weer"; de weigering, de andere redenen en weer openen toetsen de componenttests (R-091 en R-092, ADR-0021)';
 const ANDERE_AANBIEDER_IN_DE_COMPONENTTEST =
   'de weigering, de reden en de aanbieder op het scherm toetsen de componenttests van Besluit voorbereiden en Besluiten; dezelfde voorgeschiedenis kost de job omgeving-browser een minuut (R-028, ADR-0021)';
 
@@ -616,6 +623,9 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Zonder grond kan een afwijzing niet worden aangeboden': AFWIJZEN_LOOPT_AL,
   'Komt de aanvulling niet, dan kan de gemeente de aanvraag niet behandelen': NIET_BEHANDELEN_BIJ_JEUGD,
   'Zolang de inwoner kan aanvullen, blijft niet behandelen dicht': NIET_BEHANDELEN_BIJ_JEUGD,
+  'Ligt het besluit bij een ander, dan kan doorsturen niet': ZAAKEINDE_LOOPT_AL,
+  'Is de inwoner overleden, dan gaat er niets meer uit': ZAAKEINDE_LOOPT_AL,
+  'Was sluiten een vergissing, dan gaat de zaak weer open met dezelfde uiterste datum': ZAAKEINDE_LOOPT_AL,
   'Een andere aanbieder laat de goedkeuring vervallen': ANDERE_AANBIEDER_IN_DE_COMPONENTTEST,
   'Bij de beschikking krijgt de inwoner een e-mail zonder de voorziening of de uitkomst':
     KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,

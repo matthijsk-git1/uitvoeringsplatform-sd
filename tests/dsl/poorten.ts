@@ -419,6 +419,23 @@ export interface ReactievraagVoorDeInwoner {
   readonly uiterlijk: string;
 }
 
+/** Waarheen de gemeente de zaak doorstuurde, op welke dag (JJJJ-MM-DD) en waarom (R-091). */
+export interface Doorsturing {
+  readonly naar: string;
+  readonly op: string;
+  readonly reden: string;
+}
+
+/** Waarom de consulent de zaak sluit (R-092). */
+export type Sluitwijze = { readonly reden: 'wil niet verder'; readonly dag: string } | { readonly reden: 'overleden' };
+
+/** Het bericht `zaak gesloten` zoals de inwoner het leest (R-092): wanneer, waarom en wat er nog kan. */
+export interface SluitingVoorDeInwoner {
+  readonly geslotenOp: string;
+  readonly reden: string;
+  readonly daarna: string;
+}
+
 /** Het bericht `aanvulling gevraagd` zoals de inwoner het leest (R-090): wat er ontbreekt, en tot en met wanneer (JJJJ-MM-DD). */
 export interface AanvulvraagVoorDeInwoner {
   readonly stukken: readonly string[];
@@ -709,6 +726,12 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract verstuurBeschikkingPerPost(melding: string, dag: string): Promise<string>;
   /** Legt vast dat de inwoner de aanvraag op deze dag per telefoon introk (R-048). */
   abstract trekAanvraagIn(melding: string, dag: string): Promise<void>;
+  /** Legt vast dat de melding of aanvraag naar een andere gemeente is doorgestuurd; of waarom dat niet kan (R-091). */
+  abstract stuurDoor(melding: string, doorsturing: Doorsturing): Promise<UitkomstBesluit>;
+  /** Sluit de zaak zonder besluit (R-092). Een dag hoort alleen bij `wil niet verder`: toen liet de inwoner het per telefoon weten. */
+  abstract sluitZaak(melding: string, waarom: Sluitwijze): Promise<void>;
+  /** Opent een gesloten zaak weer (R-092). */
+  abstract heropenZaak(melding: string): Promise<void>;
   /** Opent de beschikking en laat haar open staan; wat er daarna verandert, staat niet op dat scherm. */
   abstract openOmVastTeStellen(aanvraag: string): Promise<void>;
   /** Vaststellen en bekendmaken vanaf het scherm van `openOmVastTeStellen`, zonder opnieuw te openen. */
@@ -750,7 +773,8 @@ export interface Ontvangstbevestiging {
 export interface EigenZaak {
   readonly melding: string;
   readonly status: string;
-  readonly onderzoekUiterlijk: string;
+  /** Null als de zaak klaar of gesloten is: dan noemt het scherm geen dag. */
+  readonly onderzoekUiterlijk: string | null;
 }
 
 export type UitkomstMelden = Ontvangstbevestiging | 'geweigerd';
@@ -858,6 +882,10 @@ export abstract class GebruikHetPortaal extends Ability {
   abstract beschikkingBij(melding: string): Promise<BeschikkingVoorDeInwoner | null>;
   /** Het bericht met de vraag om een reactie; null als dat er niet is (R-089). */
   abstract reactievraagBij(melding: string): Promise<ReactievraagVoorDeInwoner | null>;
+  /** Het bericht dat de zaak is doorgestuurd; null als dat er niet is (R-091). */
+  abstract doorsturingBij(melding: string): Promise<Doorsturing | null>;
+  /** Het bericht dat de zaak is gesloten; null als dat er niet is (R-092). */
+  abstract sluitingBij(melding: string): Promise<SluitingVoorDeInwoner | null>;
   /** Het bericht met de vraag om een aanvulling; null als dat er niet is (R-090). */
   abstract aanvulvraagBij(melding: string): Promise<AanvulvraagVoorDeInwoner | null>;
   /** De dag van intrekken (JJJJ-MM-DD) in het bericht `aanvraag ingetrokken`; null als dat bericht er niet is (R-048). */

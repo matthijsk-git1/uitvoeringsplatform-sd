@@ -30,6 +30,12 @@ export const REACTIE = 'Synthetisch: dat klopt, maar ik had het niet als hulp ge
 export const STUK = 'Synthetisch: een offerte van de leverancier';
 export const MOTIVERING_NIET_BEHANDELEN = 'Synthetisch: zonder offerte kunnen wij niet bepalen wat u nodig heeft.';
 
+/** Waarom de gemeente doorstuurt, en naar wie (R-091). */
+export const DOORGESTUURD = {
+  naar: 'Gemeente Duinrade (synthetisch)',
+  reden: 'Synthetisch: u woont sinds deze maand in die gemeente.',
+};
+
 interface Aangevraagd {
   readonly aanvraag: string;
   readonly voorziening: string;
@@ -303,6 +309,46 @@ export function deVerstuurdeBeschikking(inwoner: string): { readonly dag: string
 export const LegVastDatDeAanvraagIsIngetrokken = (inwoner: string) =>
   Interaction.where(`#actor legt vast dat ${inwoner} de aanvraag vandaag per telefoon introk`, (actor) =>
     WerkMetHetPlatform.as(actor).trekAanvraagIn(meldingVan(inwoner), vandaag()),
+  );
+
+// --- Doorsturen, sluiten en weer openen (R-091 en R-092) ---
+
+/** Wat de consulent vandaag vastlegt, en de inwoner hoort te lezen. */
+export const deDoorsturing = () => ({ ...DOORGESTUURD, op: vandaag() });
+
+export const LegHetDoorsturenVast = (inwoner: string) =>
+  Interaction.where(`#actor legt vast dat de zaak van ${inwoner} vandaag is doorgestuurd`, async (actor) => {
+    gelukt(await WerkMetHetPlatform.as(actor).stuurDoor(meldingVan(inwoner), deDoorsturing()), 'Doorsturen');
+  });
+
+export const ProbeerHetDoorsturenVastTeLeggen = (inwoner: string) =>
+  Interaction.where(`#actor probeert de zaak van ${inwoner} door te sturen`, async (actor) => {
+    besluitpogingen.set(actor.name, await WerkMetHetPlatform.as(actor).stuurDoor(meldingVan(inwoner), deDoorsturing()));
+  });
+
+export const SluitDeZaakOmdatDeInwonerNietVerderWil = (inwoner: string) =>
+  Interaction.where(`#actor sluit de zaak van ${inwoner}, die vandaag per telefoon afzag`, (actor) =>
+    WerkMetHetPlatform.as(actor).sluitZaak(meldingVan(inwoner), { reden: 'wil niet verder', dag: vandaag() }),
+  );
+
+export const SluitDeZaakNaOverlijden = (inwoner: string) =>
+  Interaction.where(`#actor sluit de zaak van ${inwoner}, die is overleden`, (actor) =>
+    WerkMetHetPlatform.as(actor).sluitZaak(meldingVan(inwoner), { reden: 'overleden' }),
+  );
+
+export const OpenDeZaakWeer = (inwoner: string) =>
+  Interaction.where(`#actor opent de zaak van ${inwoner} weer`, (actor) =>
+    WerkMetHetPlatform.as(actor).heropenZaak(meldingVan(inwoner)),
+  );
+
+export const DeDoorsturingBijDeBerichten = () =>
+  Question.about('het bericht dat de zaak is doorgestuurd', (actor) =>
+    GebruikHetPortaal.as(actor).doorsturingBij(meldingVan(actor.name)),
+  );
+
+export const DeSluitingBijDeBerichten = () =>
+  Question.about('het bericht dat de zaak is gesloten', (actor) =>
+    GebruikHetPortaal.as(actor).sluitingBij(meldingVan(actor.name)),
   );
 
 /** De dag van intrekken in het bericht aan de inwoner, of null als dat bericht er niet is. */

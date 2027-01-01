@@ -48,6 +48,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad, Op wie elke melding wacht en welke taken er openstaan, met een teruggestuurd besluit (R-004)](werkplek/werkvoorraad--wacht-op.png)
 
+#### De inwoner geeft nog een aanvulling: de beslistermijn staat stil, zonder uiterste datum (R-090)
+
+![Werkvoorraad, De inwoner geeft nog een aanvulling: de beslistermijn staat stil, zonder uiterste datum (R-090)](werkplek/werkvoorraad--staat-stil.png)
+
 #### Alleen de meldingen die op de toetser wachten
 
 ![Werkvoorraad, Alleen de meldingen die op de toetser wachten](werkplek/werkvoorraad--wacht-op-toetser.png)
@@ -580,6 +584,30 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, De brief met een afwijzing om af te drukken (R-088)](werkplek/besluit-voorbereiden--afwijzing-brief.png)
 
+#### Er ontbreekt iets bij de aanvraag: wat, tot wanneer, en de vraag met het gevolg (R-090)
+
+![Besluit voorbereiden, Er ontbreekt iets bij de aanvraag: wat, tot wanneer, en de vraag met het gevolg (R-090)](werkplek/besluit-voorbereiden--aanvulling-vragen.png)
+
+#### De gemeente wacht: de beslistermijn staat stil, en vastleggen wat er binnenkomt (R-090)
+
+![Besluit voorbereiden, De gemeente wacht: de beslistermijn staat stil, en vastleggen wat er binnenkomt (R-090)](werkplek/besluit-voorbereiden--aanvulling-afwachten.png)
+
+#### Zonder instemming met het portaal: de vraag om een aanvulling om af te drukken (R-090)
+
+![Besluit voorbereiden, Zonder instemming met het portaal: de vraag om een aanvulling om af te drukken (R-090)](werkplek/besluit-voorbereiden--aanvulling-brief.png)
+
+#### De aanvulling kwam niet op tijd: nu kan de consulent ook kiezen voor niet behandelen (R-090)
+
+![Besluit voorbereiden, De aanvulling kwam niet op tijd: nu kan de consulent ook kiezen voor niet behandelen (R-090)](werkplek/besluit-voorbereiden--niet-behandelen.png)
+
+#### Het besluit om de aanvraag niet te behandelen is bekendgemaakt: wat er ontbrak, om te lezen
+
+![Besluit voorbereiden, Het besluit om de aanvraag niet te behandelen is bekendgemaakt: wat er ontbrak, om te lezen](werkplek/besluit-voorbereiden--niet-behandelen-bekendgemaakt.png)
+
+#### De brief met het besluit om de aanvraag niet te behandelen, om af te drukken (R-090)
+
+![Besluit voorbereiden, De brief met het besluit om de aanvraag niet te behandelen, om af te drukken (R-090)](werkplek/besluit-voorbereiden--niet-behandelen-brief.png)
+
 #### De inwoner trekt de aanvraag in: de dag, de manier en de vraag met het gevolg (R-048)
 
 ![Besluit voorbereiden, De inwoner trekt de aanvraag in: de dag, de manier en de vraag met het gevolg (R-048)](werkplek/besluit-voorbereiden--intrekken-bevestigen.png)
@@ -838,6 +866,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluiten, Een afwijzing die op vaststellen wacht: de gronden, en wat de inwoner antwoordde (R-088, R-089)](werkplek/besluiten--afwijzing.png)
 
+#### Niet behandelen wacht op vaststellen: wat er ontbreekt, en tot wanneer het nog kan (R-090)
+
+![Besluiten, Niet behandelen wacht op vaststellen: wat er ontbreekt, en tot wanneer het nog kan (R-090)](werkplek/besluiten--niet-behandelen.png)
+
 #### De vraag of je het zeker weet: vaststellen en bekendmaken kan niet terug
 
 ![Besluiten, De vraag of je het zeker weet: vaststellen en bekendmaken kan niet terug](werkplek/besluiten--vaststellen-bevestigen.png)
@@ -927,6 +959,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Drie aanvragen: in behandeling, nog op te pakken, en één zonder te berekenen beslisdatum
 
 ![Werkvoorraad Jeugd, Drie aanvragen: in behandeling, nog op te pakken, en één zonder te berekenen beslisdatum](werkplek/jeugd-werkvoorraad--vol.png)
+
+#### De ouder geeft nog een aanvulling: de termijn staat stil, zonder uiterste datum (R-094)
+
+![Werkvoorraad Jeugd, De ouder geeft nog een aanvulling: de termijn staat stil, zonder uiterste datum (R-094)](werkplek/jeugd-werkvoorraad--staat-stil.png)
 
 #### 2026-000041 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop
 
@@ -1326,6 +1362,26 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden (jeugd), Een bekendgemaakte afwijzing: de gronden om te lezen, zonder aanbieder (R-093)](werkplek/jeugd-besluit--afwijzing-bekendgemaakt.png)
 
+#### De gemeente wacht op de ouder: de termijn staat stil, en vastleggen wat er binnenkomt (R-094)
+
+![Besluit voorbereiden (jeugd), De gemeente wacht op de ouder: de termijn staat stil, en vastleggen wat er binnenkomt (R-094)](werkplek/jeugd-besluit--aanvulling-afwachten.png)
+
+#### Per post: de vraag om een aanvulling om af te drukken; pas daarna telt ze (R-094)
+
+![Besluit voorbereiden (jeugd), Per post: de vraag om een aanvulling om af te drukken; pas daarna telt ze (R-094)](werkplek/jeugd-besluit--aanvulling-brief.png)
+
+#### De brief ging niet op tijd open: de ouder kreeg de vraag niet, en vragen kan opnieuw (R-094)
+
+![Besluit voorbereiden (jeugd), De brief ging niet op tijd open: de ouder kreeg de vraag niet, en vragen kan opnieuw (R-094)](werkplek/jeugd-besluit--aanvulling-opnieuw-vragen.png)
+
+#### De aanvulling kwam niet op tijd: nu kan de consulent ook kiezen voor niet behandelen (R-094)
+
+![Besluit voorbereiden (jeugd), De aanvulling kwam niet op tijd: nu kan de consulent ook kiezen voor niet behandelen (R-094)](werkplek/jeugd-besluit--niet-behandelen.png)
+
+#### Het besluit om de aanvraag niet te behandelen is bekendgemaakt: wat er ontbrak (R-094)
+
+![Besluit voorbereiden (jeugd), Het besluit om de aanvraag niet te behandelen is bekendgemaakt: wat er ontbrak (R-094)](werkplek/jeugd-besluit--niet-behandelen-bekendgemaakt.png)
+
 #### Vastgesteld voor een ouder zonder berichten via het portaal: het besluit moet nog op de post
 
 ![Besluit voorbereiden (jeugd), Vastgesteld voor een ouder zonder berichten via het portaal: het besluit moet nog op de post](werkplek/jeugd-besluit--nog-te-versturen.png)
@@ -1389,6 +1445,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Een afwijzing: de gronden, en wat de ouder op de afwijkende gegevens zei (R-093, R-094)
 
 ![Besluit vaststellen (jeugd), Een afwijzing: de gronden, en wat de ouder op de afwijkende gegevens zei (R-093, R-094)](werkplek/jeugd-vaststellen--afwijzing.png)
+
+#### Niet behandelen wacht op vaststellen: wat er ontbreekt, en tot wanneer het nog kan (R-094)
+
+![Besluit vaststellen (jeugd), Niet behandelen wacht op vaststellen: wat er ontbreekt, en tot wanneer het nog kan (R-094)](werkplek/jeugd-vaststellen--niet-behandelen.png)
 
 #### De ouder stemde niet in met het portaal: vaststellen maakt het besluit nog niet bekend
 
@@ -3320,6 +3380,26 @@ Laptop:
 
 ![Bericht, De inwoner kan reageren voordat de gemeente afwijst (R-089) (laptop)](portaal/bericht--reactie-gevraagd--laptop.png)
 
+#### De gemeente vraagt om wat er bij de aanvraag ontbreekt; zolang staat de termijn stil (R-090)
+
+Telefoon:
+
+![Bericht, De gemeente vraagt om wat er bij de aanvraag ontbreekt; zolang staat de termijn stil (R-090) (telefoon)](portaal/bericht--aanvulling-gevraagd--telefoon.png)
+
+Laptop:
+
+![Bericht, De gemeente vraagt om wat er bij de aanvraag ontbreekt; zolang staat de termijn stil (R-090) (laptop)](portaal/bericht--aanvulling-gevraagd--laptop.png)
+
+#### De gemeente behandelt de aanvraag niet: wat er ontbreekt, en waar een nieuwe begint (R-090)
+
+Telefoon:
+
+![Bericht, De gemeente behandelt de aanvraag niet: wat er ontbreekt, en waar een nieuwe begint (R-090) (telefoon)](portaal/bericht--niet-behandeld--telefoon.png)
+
+Laptop:
+
+![Bericht, De gemeente behandelt de aanvraag niet: wat er ontbreekt, en waar een nieuwe begint (R-090) (laptop)](portaal/bericht--niet-behandeld--laptop.png)
+
 #### De bevestiging dat de aanvraag is ingetrokken (R-048)
 
 Telefoon:
@@ -3369,6 +3449,26 @@ Telefoon:
 Laptop:
 
 ![Bericht, De ouder kan reageren voordat de gemeente afwijst (R-094 van jeugd) (laptop)](portaal/bericht--jeugd-reactie-gevraagd--laptop.png)
+
+#### De gemeente vraagt de ouder om wat er bij de aanvraag ontbreekt (R-094 van jeugd)
+
+Telefoon:
+
+![Bericht, De gemeente vraagt de ouder om wat er bij de aanvraag ontbreekt (R-094 van jeugd) (telefoon)](portaal/bericht--jeugd-aanvulling-gevraagd--telefoon.png)
+
+Laptop:
+
+![Bericht, De gemeente vraagt de ouder om wat er bij de aanvraag ontbreekt (R-094 van jeugd) (laptop)](portaal/bericht--jeugd-aanvulling-gevraagd--laptop.png)
+
+#### De gemeente behandelt de aanvraag voor jeugdhulp niet (R-094 van jeugd)
+
+Telefoon:
+
+![Bericht, De gemeente behandelt de aanvraag voor jeugdhulp niet (R-094 van jeugd) (telefoon)](portaal/bericht--jeugd-niet-behandeld--telefoon.png)
+
+Laptop:
+
+![Bericht, De gemeente behandelt de aanvraag voor jeugdhulp niet (R-094 van jeugd) (laptop)](portaal/bericht--jeugd-niet-behandeld--laptop.png)
 
 #### De bevestiging dat de aanvraag voor jeugdhulp is ingetrokken (R-049 van jeugd)
 
@@ -3939,6 +4039,16 @@ Telefoon:
 Laptop:
 
 ![Aanvraag voor jeugdhulp, De gemeente deelde een document (R-042) (laptop)](portaal/jeugdaanvraag--met-document--laptop.png)
+
+#### De gemeente wacht op een aanvulling: de laatste dag is nog niet bekend, met waarom (R-094)
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, De gemeente wacht op een aanvulling: de laatste dag is nog niet bekend, met waarom (R-094) (telefoon)](portaal/jeugdaanvraag--wacht-op-aanvulling--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, De gemeente wacht op een aanvulling: de laatste dag is nog niet bekend, met waarom (R-094) (laptop)](portaal/jeugdaanvraag--wacht-op-aanvulling--laptop.png)
 
 #### Het besluit is bekendgemaakt: de dag en een link naar het bericht (R-043)
 

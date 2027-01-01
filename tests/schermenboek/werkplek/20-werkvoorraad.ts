@@ -5,6 +5,7 @@ import {
   werkvoorraad,
   werkvoorraadMetAlleTermijnstatussen,
   werkvoorraadMetBeslistermijn,
+  werkvoorraadStaatStil,
   werkvoorraadWachtOp,
   werkvoorraadZonderEinddatum,
 } from '../../../apps/werkplek/src/voorbeelden/werkvoorraad.ts';
@@ -32,6 +33,13 @@ export const scherm: Scherm = {
       adres: '/?peildatum=2026-11-23',
       bff: { [LIJST]: ok(werkvoorraadWachtOp) },
       klaar: (pagina) => pagina.getByRole('link', { name: 'Bekijk besluit bij melding 2026-000012' }),
+    },
+    {
+      naam: 'staat-stil',
+      beschrijving: 'De inwoner geeft nog een aanvulling: de beslistermijn staat stil, zonder uiterste datum (R-090)',
+      adres: '/?peildatum=2026-11-23',
+      bff: { [LIJST]: ok(werkvoorraadStaatStil) },
+      klaar: (pagina) => pagina.getByText('beslistermijn: staat stil, wacht op stukken'),
     },
     {
       naam: 'wacht-op-toetser',

@@ -37,7 +37,7 @@ import { vandaagInNederland } from '../../../klok.js';
 import type { Toetsinstelling } from '../../../wmo-aanvraag/domain/conceptbeschikking.js';
 import { wieIsCliënt } from './client-lezen.js';
 import { heeftOpenTaak, nietVervallen } from './open-taak.js';
-import { eindeVan, isGesloten, nietStilgelegd } from './zaakeinde.js';
+import { eindeVan, isDoorgestuurd, isGesloten, nietStilgelegd } from './zaakeinde.js';
 import { toewijzingenVan } from './toewijzingen-lezen.js';
 
 export interface MeldingRecord {
@@ -126,8 +126,8 @@ function teruggestuurd(db: Kysely<Schema>) {
       )
       .select(['a.melding', 'ab.volgnummer', 't.getoetst_op'])
       .where('t.uitkomst', '=', 'teruggestuurd')
-      // Een gesloten zaak vraagt niets meer (R-092 van wmo-aanvraag), tot ze weer opengaat.
-      .where((eb) => eb.not(isGesloten('a.melding')))
+      // Een doorgestuurde zaak vraagt niets meer (R-091 van wmo-aanvraag), en een gesloten zaak niet tot ze weer opengaat (R-092).
+      .where((eb) => eb.and([eb.not(isDoorgestuurd(eb)), eb.not(isGesloten('a.melding'))]))
       // Na een intrekking valt er niets meer aan te passen (R-048 van wmo-aanvraag).
       .where((eb) =>
         eb.not(
@@ -254,8 +254,8 @@ function opnieuwAanTeBieden(
       .where(({ not, exists, selectFrom }) =>
         not(exists(selectFrom('aanvraagintrekking as w').select('w.aanvraag').whereRef('w.aanvraag', '=', 'a.id'))),
       )
-      // Een gesloten zaak vraagt niets meer (R-092 van wmo-aanvraag), tot ze weer opengaat.
-      .where((eb) => eb.not(isGesloten('a.melding')))
+      // Een doorgestuurde zaak vraagt niets meer (R-091 van wmo-aanvraag), en een gesloten zaak niet tot ze weer opengaat (R-092).
+      .where((eb) => eb.and([eb.not(isDoorgestuurd(eb)), eb.not(isGesloten('a.melding'))]))
   );
 }
 

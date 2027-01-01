@@ -21,6 +21,10 @@ const MELDINGKOLOM = { 'melding.id': sql`melding.id`, 'm.id': sql`m.id`, 'a.meld
 export const isGesloten = (kolom: keyof typeof MELDINGKOLOM) =>
   sql<boolean>`exists (select 1 from gesloten_melding g where g.melding = ${MELDINGKOLOM[kolom]})`;
 
+/** Is de zaak van deze aanvraag doorgestuurd? Dan vraagt haar besluit niets meer. */
+export const isDoorgestuurd = (eb: ExpressionBuilder<Schema & { a: Schema['aanvraag'] }, 'a'>) =>
+  eb.exists(eb.selectFrom('doorsturing as d').select('d.melding').whereRef('d.melding', '=', 'a.melding'));
+
 /**
  * Ontstond deze taak na het sluiten? Wat er vóór het sluiten openstond, hoeft niet meer, tot de zaak weer opengaat. Wat er daarna nog binnenkomt,
  * zoals een correctieverzoek van de cliënt, telt wel. Zonder sluiting telt elke taak.

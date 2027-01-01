@@ -216,6 +216,29 @@ describe('doorsturen (R-091)', () => {
     expect(await fout(doorsturen().stuurDoor(FATIMA, melding, DOORSTUREN))).toMatchObject({ reden: 'doorgestuurd' });
   });
 
+  it.each(['teruggestuurd', 'vervallen'] as const)(
+    'een besluit dat is %s, vraagt na het doorsturen niets meer van de consulent',
+    async (wat) => {
+      const { melding, aanvraag } = await maakZaak(await maakPersoon(), true);
+      await sql`insert into conceptbeschikking (aanvraag, volgnummer, uitkomst, motivering, opgeslagen_door, opgeslagen_op)
+        values (${aanvraag}, 1, 'toekenning', 'Synthetisch', ${FATIMA.id}, ${nu})`.execute(vd);
+      // Een andere functie dan de gemeente nu heeft: dan is de aanbieding vervallen (R-028).
+      await sql`insert into aanbieding (aanvraag, volgnummer, verslagversie, aangeboden_door, aangeboden_op, toets, functie, mandaatbesluit)
+        values (${aanvraag}, 1, 1, ${FATIMA.id}, ${nu}, 'altijd', 'een oude functie', 'een oud besluit')`.execute(vd);
+      if (wat === 'teruggestuurd') {
+        await sql`insert into toets (aanvraag, volgnummer, uitkomst, reden, getoetst_door, getoetst_op)
+          values (${aanvraag}, 1, 'teruggestuurd', 'Synthetisch', ${TARA.id}, ${nu})`.execute(vd);
+      }
+      const openTaken = async () => [
+        (await meldingen().openTakenVan(vlietdorp, FATIMA.id)).filter((t) => t.melding === melding).length,
+        (await meldingen().inhoud(vlietdorp, melding)).taken.length,
+      ];
+      expect(await openTaken()).toEqual([1, 1]);
+      await doorsturen().stuurDoor(FATIMA, melding, DOORSTUREN);
+      expect(await openTaken()).toEqual([0, 0]);
+    },
+  );
+
   it('twee keer tegelijk geeft één doorsturing en één bericht', async () => {
     const { melding } = await maakZaak(await maakPersoon());
     const uitkomsten = await Promise.allSettled([1, 2].map(() => doorsturen().stuurDoor(FATIMA, melding, DOORSTUREN)));

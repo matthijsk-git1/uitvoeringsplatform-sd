@@ -14,6 +14,7 @@ import { StappenOpslag } from '../wmo-melding/adapters/database/stappen-opslag.j
 import { MeldingBezet } from '../bezet/melding-bezet.js';
 import type { Zaakmomenten } from '../wmo-melding/application/stappen-bekijken.js';
 import { toonstatus } from '../wmo-melding/domain/status.js';
+import { aangebodenAanvragen } from './adapters/database/aangeboden-lezen.js';
 import { AanvraagOpslag } from './adapters/database/aanvraag-opslag.js';
 import { AanvraagRegistreren } from './application/aanvraag-registreren.js';
 import { Besluiten } from './application/besluiten.js';
@@ -234,8 +235,11 @@ describe('doorsturen (R-091)', () => {
         (await meldingen().inhoud(vlietdorp, melding)).taken.length,
       ];
       expect(await openTaken()).toEqual([1, 1]);
+      expect(await aangebodenAanvragen(vd, [melding])).toHaveLength(1);
       await doorsturen().stuurDoor(FATIMA, melding, DOORSTUREN);
       expect(await openTaken()).toEqual([0, 0]);
+      // Zet de gemeente de oude functie terug, dan geldt een vervallen aanbieding weer: ook dan staat de zaak niet in de lijst Besluiten.
+      expect(await aangebodenAanvragen(vd, [melding])).toEqual([]);
     },
   );
 

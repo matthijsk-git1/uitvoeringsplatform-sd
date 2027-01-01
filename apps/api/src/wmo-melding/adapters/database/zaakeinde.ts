@@ -11,12 +11,15 @@ import type { EindeZonderBesluit } from '../../application/poorten.js';
 // Doorsturen, sluiten en heropenen in de database (R-091 en R-092 van wmo-aanvraag; migratie 0135). Of een zaak nu gesloten is, zegt alleen de
 // view `gesloten_melding`; elke lijst gebruikt `isGesloten`.
 
+/** De kolom met de melding, per query die `isGesloten` gebruikt. Vaste tekst: er komt nooit een waarde in. */
+const MELDINGKOLOM = { 'melding.id': sql`melding.id`, 'm.id': sql`m.id`, 'a.melding': sql`a.melding` } as const;
+
 /**
  * Is de melding in deze kolom nu gesloten? Ook voor de rol teambeheer_<gemeente>, die van de view alleen de melding en het tijdstip leest, en voor
  * de lijst Besluiten van wmo-aanvraag.
  */
-export const isGesloten = (kolom: 'melding.id' | 'm.id' | 'a.melding') =>
-  sql<boolean>`exists (select 1 from gesloten_melding g where g.melding = ${sql.ref(kolom)})`;
+export const isGesloten = (kolom: keyof typeof MELDINGKOLOM) =>
+  sql<boolean>`exists (select 1 from gesloten_melding g where g.melding = ${MELDINGKOLOM[kolom]})`;
 
 /**
  * Ontstond deze taak na het sluiten? Wat er vóór het sluiten openstond, hoeft niet meer, tot de zaak weer opengaat. Wat er daarna nog binnenkomt,

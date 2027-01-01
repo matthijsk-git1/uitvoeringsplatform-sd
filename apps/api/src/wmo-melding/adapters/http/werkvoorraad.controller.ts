@@ -94,8 +94,13 @@ export function alsHttpFout(fout: unknown): unknown {
   const status = statusVoorWeigering(fout);
   if (status === 404) return new NotFoundException();
   // Herverdelen op een verouderde lijst (besluit 11; ADR-0027, aanvulling 2026-12-06), reageren op een verouderd verslag
-  // (GC-209) of een gewijzigde inzending met dezelfde sleutel (ADR-0046): de reden als veld naast de zin.
-  if (fout instanceof ToewijzingVeranderd || fout instanceof VerslagVeranderd || fout instanceof InzendingAlOntvangen) {
+  // (GC-209), een gewijzigde inzending met dezelfde sleutel (ADR-0046) of een gesloten zaak (R-092 van wmo-aanvraag): de reden als veld naast de zin.
+  if (
+    fout instanceof ToewijzingVeranderd ||
+    fout instanceof VerslagVeranderd ||
+    fout instanceof InzendingAlOntvangen ||
+    fout instanceof ZaakGesloten
+  ) {
     return new ConflictException({
       ...(new ConflictException(fout.message).getResponse() as object),
       reden: fout.reden,

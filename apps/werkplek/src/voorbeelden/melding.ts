@@ -15,6 +15,8 @@ const nogNietUitgevoerd = { uitgevoerdOp: null, dag: null, binnenTermijn: null }
 export const nieuweMelding: Melding = {
   cliënt: kees,
   bewaring: null,
+  einde: null,
+  verslagVerouderd: false,
   ...nieuweRegel,
   verslagmomenten: [],
   documentmomenten: [],
@@ -34,6 +36,8 @@ export const nieuweMelding: Melding = {
 export const meldingInBehandeling: Melding = {
   cliënt: kees,
   bewaring: null,
+  einde: null,
+  verslagVerouderd: false,
   ...regelInBehandeling,
   termijnstatus: 'onderzoek uitgevoerd',
   resterendeDagen: null,
@@ -66,6 +70,8 @@ export const meldingInBehandeling: Melding = {
 /** In behandeling, zonder hulpvraag, zonder onderzoek en zonder taken. */
 export const meldingZonderHulpvraag: Melding = {
   bewaring: null,
+  einde: null,
+  verslagVerouderd: false,
   ...regelInBehandeling,
   verslagmomenten: [],
   documentmomenten: [],
@@ -86,6 +92,8 @@ export const meldingZonderHulpvraag: Melding = {
  */
 export const meldingNaDeTermijn: Melding = {
   bewaring: null,
+  einde: null,
+  verslagVerouderd: false,
   id: 'M-7',
   zaaknummer: '2026-000007',
   cliënt: kees,
@@ -119,6 +127,8 @@ export const onderzoekNogOpen: Melding = {
 export const meldingZonderEinddatum: Melding = {
   cliënt: kees,
   bewaring: null,
+  einde: null,
+  verslagVerouderd: false,
   ...regelZonderEinddatum,
   termijnstatus: 'onderzoek uitgevoerd',
   verslagmomenten: [],
@@ -139,6 +149,8 @@ export const meldingZonderEinddatum: Melding = {
 export const meldingMetAanvraag: Melding = {
   cliënt: kees,
   bewaring: null,
+  einde: null,
+  verslagVerouderd: false,
   ...regelMetBeslistermijn,
   hulpvraag: 'Synthetisch: hulp bij het huishouden',
   verslagmomenten: [],
@@ -180,4 +192,27 @@ export const afgerondeMeldingMetBewaring: Melding = {
     laatsteWijziging: '2027-02-15',
     vroegsteDagVanVernietigen: '2042-02-15',
   },
+  einde: null,
+  verslagVerouderd: false,
 };
+
+/** Gesloten zonder besluit (R-092 van wmo-aanvraag): er loopt geen termijn, en de consulent kan haar weer openen. */
+export const geslotenMelding: Melding = {
+  ...meldingInBehandeling,
+  status: 'gesloten',
+  termijnstatus: null,
+  taken: [],
+  uitleg: 'De zaak is gesloten: er loopt geen termijn.',
+  einde: { soort: 'gesloten', op: '2026-12-28' },
+};
+
+/** Doorgestuurd naar een andere gemeente (R-091 van wmo-aanvraag). */
+export const doorgestuurdeMelding: Melding = {
+  ...geslotenMelding,
+  status: 'afgerond',
+  uitleg: 'De melding is afgerond: er loopt geen termijn.',
+  einde: { soort: 'doorgestuurd', op: '2026-11-20' },
+};
+
+/** De aanvraag kwam meer dan een half jaar na het verslag (R-092 van wmo-aanvraag). */
+export const meldingMetOudVerslag: Melding = { ...meldingMetAanvraag, verslagVerouderd: true };

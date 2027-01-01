@@ -44,6 +44,7 @@ export class AlVerstrekt extends Error {
 
 /** De zaak is gesloten (R-092 van wmo-aanvraag): eerst heropenen. */
 export class ZaakGesloten extends Error {
+  readonly reden = 'zaak gesloten';
   constructor() {
     super('De zaak is gesloten');
     this.name = 'ZaakGesloten';

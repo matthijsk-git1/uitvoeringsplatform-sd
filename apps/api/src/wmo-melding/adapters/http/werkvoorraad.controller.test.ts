@@ -15,6 +15,7 @@ import type { Bewaringlezer } from '../../application/bewaring.js';
 import type { MeldingInzien } from '../../application/melding-inzien.js';
 import type { MeldingOppakken } from '../../application/melding-oppakken.js';
 import type { TeamwerkvoorraadBekijken } from '../../application/teamwerkvoorraad-bekijken.js';
+import { ZaakGesloten } from '../../application/verslag-verstrekken.js';
 import { WerkOverdragen } from '../../application/werk-overdragen.js';
 import { WerkvoorraadBekijken } from '../../application/werkvoorraad-bekijken.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
@@ -159,6 +160,12 @@ describe('herverdelen: vormfout 400 zonder auditregel, inhoudsfout 422 met (ADR-
     expect(opslag.audit.map((a) => [a.regel.handeling, a.regel.objectId])).toEqual([['herverdelen geweigerd', 'M-1']]);
     expect(opslag.meldingen[0]?.toegewezenAan).toBe('C-15');
   });
+});
+
+it('verstrekken bij een gesloten zaak (R-092 van wmo-aanvraag): 409 met de reden zaak gesloten', () => {
+  const weigering = alsHttpFout(new ZaakGesloten());
+  expect(weigering).toBeInstanceOf(ConflictException);
+  expect((weigering as ConflictException).getResponse()).toMatchObject({ statusCode: 409, reden: 'zaak gesloten' });
 });
 
 describe('overdragen: vormfout 400 zonder auditregel, inhoudsfout 422 met (ADR-0020, aanvulling 2026-11-13)', () => {

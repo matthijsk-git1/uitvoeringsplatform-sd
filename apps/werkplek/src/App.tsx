@@ -64,6 +64,7 @@ import { AFGEROND_ANKER, leesTermijnkeuze } from './werkvoorraadselectie';
 import { useSessieVerlopen } from './sessie';
 import { useStoringsnummer } from './storing';
 import { leesZaakdoel } from './zaakdoel';
+import { ZaakeindeScherm } from './ZaakeindeScherm';
 import { ZaakScherm } from './ZaakScherm';
 import { ZakenInStapScherm } from './ZakenInStapScherm';
 import './werkplek.css';
@@ -174,6 +175,10 @@ const SCHERMEN: readonly Scherm[] = [
   )),
   scherm('/meldingen/:id/besluit', null, DOELEN.besluitVoorbereiden, ({ parameters, peildatum }) => (
     <BesluitVoorbereidenScherm id={parameters.id} peildatum={peildatum} />
+  )),
+  // Doorsturen, of sluiten zonder besluit (R-091 en R-092 van wmo-aanvraag).
+  scherm('/meldingen/:id/einde', null, DOELEN.zaakeinde, ({ parameters, peildatum }) => (
+    <ZaakeindeScherm id={parameters.id} peildatum={peildatum} />
   )),
   // Besluiten (PL6): voor de toetser en de besluitvormer, elk met het doel van de eigen rol. Wie beide rollen heeft,
   // krijgt de eerste regel; de balk noemt daar ook het tweede doel.

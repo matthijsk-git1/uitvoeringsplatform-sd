@@ -21,6 +21,7 @@ import { ConceptVergelijken, sessieVerlopen, toegangVerloren } from './ConceptVe
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
@@ -102,7 +103,10 @@ const bezet = (opnieuwNa: number | null): string =>
 
 /** Een weigering van registreren in een zin; het scherm leest de vaste reden, nooit de zin van de API. */
 function registreerfout(u: Exclude<Uitkomst<unknown>, { gelukt: unknown }>): string {
-  if (u.status === 409) return 'Er is al een aanvraag bij deze melding.';
+  if (u.status === 409)
+    return u.reden === 'doorgestuurd'
+      ? 'De zaak is doorgestuurd. De aanvraag is niet geregistreerd; de inwoner kan een nieuwe melding doen.'
+      : 'Er is al een aanvraag bij deze melding.';
   if (u.status === 404) return 'Deze melding is niet gevonden of niet (meer) aan jou toegewezen.';
   if (u.status === 503) return `${bezet(u.opnieuwNa)} De aanvraag is niet geregistreerd.`;
   if (u.status === 422) {
@@ -188,6 +192,8 @@ function conceptfout(
     if (u.reden === 'al bekendgemaakt') return `De beschikking is al vastgesteld en bekendgemaakt. ${niet}`;
     if (u.reden === 'al vastgesteld') return `De beschikking is al vastgesteld. ${niet} Vernieuw de pagina.`;
     if (u.reden === 'ingetrokken') return `De aanvraag is ingetrokken. ${niet} Vernieuw de pagina.`;
+    if (u.reden === 'doorgestuurd') return `De aanvraag is doorgestuurd. ${niet} Vernieuw de pagina.`;
+    if (u.reden === 'zaak gesloten') return `De zaak is gesloten. ${niet} Vernieuw de pagina.`;
     if (u.reden === 'al aangeboden') return 'Deze versie is al aangeboden.';
     if (u.reden === 'concept veranderd')
       return 'Het concept is intussen veranderd. Vernieuw de pagina om de laatste versie te zien; daarna kun je aanbieden.';
@@ -269,6 +275,7 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
         <AanvraagRegistreren
           melding={id}
           voorzieningen={stand.beschikking.voorzieningen}
+          status={zaak?.zaakkop.status}
           onGeregistreerd={async (tekst) => {
             await laad();
             meld(tekst);
@@ -300,10 +307,12 @@ export function BesluitVoorbereidenScherm({ id, peildatum }: { id: string; peild
 function AanvraagRegistreren({
   melding,
   voorzieningen,
+  status,
   onGeregistreerd,
 }: {
   melding: string;
   voorzieningen: readonly Voorziening[];
+  status: WmozaakInDeKop['zaakkop']['status'] | undefined;
   onGeregistreerd: (tekst: string) => Promise<void>;
 }) {
   const [voorziening, zetVoorziening] = useState<string | undefined>();
@@ -337,8 +346,22 @@ function AanvraagRegistreren({
     zetBezig(false);
   }
 
+  // Zonder aanvraag is een zaak alleen afgerond als de consulent haar doorstuurde (R-091).
+  if (status === 'afgerond') {
+    return (
+      <Paragraph>
+        Deze zaak is doorgestuurd. Een aanvraag kan hier niet meer. Wil de inwoner toch ondersteuning van de gemeente,
+        dan is een nieuwe melding nodig.
+      </Paragraph>
+    );
+  }
   return (
     <>
+      {status === 'gesloten' && (
+        <Mededeling soort="info">
+          Deze zaak is gesloten. Registreer je een aanvraag, dan gaat ze vanzelf weer open.
+        </Mededeling>
+      )}
       <Paragraph>
         Er is nog geen aanvraag bij deze melding. De inwoner kan de aanvraag zelf doen in Mijn Wmo. Kwam ze per post,
         per e-mail of aan de balie binnen, registreer haar dan hier (R-025).
@@ -501,6 +524,10 @@ function standInWoorden(b: BeschikkingMetAanvraag): string {
   switch (b.stand) {
     case 'ingetrokken':
       return `De aanvraag is ingetrokken${b.intrekking ? ` op ${datum(b.intrekking.ingetrokkenOp)}, ${intrekwegInWoorden(b.intrekking.weg)}` : ''}. Er komt geen besluit. ${b.kanaal === 'portaal' ? 'De inwoner kreeg de bevestiging als bericht in Mijn Wmo.' : 'De inwoner krijgt de bevestiging per post.'}`;
+    case 'doorgestuurd':
+      return 'De aanvraag is doorgestuurd. Er komt geen besluit.';
+    case 'gesloten':
+      return 'De zaak is gesloten. Er komt geen besluit, tenzij je de zaak weer opent.';
     case null:
       return 'Er is nog geen concept opgeslagen.';
     case 'concept':
@@ -643,7 +670,10 @@ function Voorbereiden({
   const [bericht, zetBericht] = useState('');
   const [bezig, zetBezig] = useState(false);
   const ingetrokken = b.stand === 'ingetrokken';
-  const afgerond = b.vastgesteld !== null || ingetrokken;
+  /** Doorgestuurd of gesloten: waarom, staat op het scherm daarvan. */
+  const einde = b.stand === 'doorgestuurd' || b.stand === 'gesloten';
+  const zonderBesluit = ingetrokken || einde;
+  const afgerond = b.vastgesteld !== null || zonderBesluit;
   useWaarschuwBijVertrek(!afgerond && !zelfde(formulier, opgeslagen));
   const zet = (veld: Exclude<keyof Formulier, 'uitkomst' | keyof Afwijzingformulier>) => (waarde: string) =>
     zetFormulier((f) => ({ ...f, [veld]: waarde }));
@@ -778,6 +808,13 @@ function Voorbereiden({
   const stand = (
     <Kaart titel="Stand">
       <Paragraph>{standInWoorden(b)}</Paragraph>
+      {einde && (
+        <Paragraph>
+          <Link href={`/meldingen/${encodeURIComponent(melding)}/einde`}>
+            {b.stand === 'gesloten' ? 'Bekijk waarom, of open de zaak weer' : 'Bekijk waarheen en waarom'}
+          </Link>
+        </Paragraph>
+      )}
       {b.concept && b.concept.ontbreekt.length > 0 && !afgerond && (
         <Paragraph>Nog niet ingevuld: {b.concept.ontbreekt.map((d) => DEELNAMEN[d]).join(', ')}.</Paragraph>
       )}
@@ -789,12 +826,12 @@ function Voorbereiden({
         <dl className="uitvoeringsplatform-gegevens">
           <dt>Voorziening</dt>
           <dd>{b.aanvraag.voorziening.naam}</dd>
-          {!ingetrokken && !zonderAanbieder && <Aanbodregels aanbod={b.aanbod} />}
+          {!zonderBesluit && !zonderAanbieder && <Aanbodregels aanbod={b.aanbod} />}
           <dt>Aanvraagdatum</dt>
           <dd>{datum(b.aanvraag.aanvraagdatum)}</dd>
           <dt>Binnengekomen</dt>
           <dd>{b.aanvraag.weg === 'portaal' ? 'Via Mijn Wmo' : (WEGNAMEN[b.aanvraag.weg as Weg] ?? b.aanvraag.weg)}</dd>
-          {!ingetrokken && (
+          {!zonderBesluit && (
             <>
               <dt>Uiterste beslisdatum</dt>
               <dd>{uitersteBeslisdatum(b.aanvraag.beslistermijn)}</dd>
@@ -819,10 +856,10 @@ function Voorbereiden({
             </>
           )}
         </dl>
-        {!ingetrokken && <p className="uitvoeringsplatform-uitleg">{b.aanvraag.beslistermijn.uitleg}</p>}
+        {!zonderBesluit && <p className="uitvoeringsplatform-uitleg">{b.aanvraag.beslistermijn.uitleg}</p>}
       </Kaart>
 
-      {!ingetrokken && <Beschikkingdelen kort vast={b.vast} vastgesteld={b.vastgesteld !== null} />}
+      {!zonderBesluit && <Beschikkingdelen kort vast={b.vast} vastgesteld={b.vastgesteld !== null} />}
     </>
   );
   if (afgerond) {

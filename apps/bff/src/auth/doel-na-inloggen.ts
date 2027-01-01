@@ -15,6 +15,7 @@ export const ZAAKSCHERMEN: ReadonlyMap<string, string> = new Map([
   ['verslag', '/meldingen/:nummer/verslag'],
   ['documenten', '/meldingen/:nummer/documenten'],
   ['besluit', '/meldingen/:nummer/besluit'],
+  ['zaakeinde', '/meldingen/:nummer/einde'],
   ['besluit-nemen', '/besluiten/:nummer'],
   ['jeugdaanvraag', '/jeugd/aanvragen/:nummer'],
   ['jeugdbeoordeling', '/jeugd/aanvragen/:nummer/beoordeling'],

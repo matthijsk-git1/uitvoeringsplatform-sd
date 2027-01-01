@@ -22,7 +22,16 @@ export type BerichtVoorDeMail =
   | { readonly soort: 'beschikking'; readonly bezwaarTot: Kalenderdatum }
   | { readonly soort: 'aanvraag ingetrokken' }
   | { readonly soort: 'reactie gevraagd'; readonly reactieTot: Kalenderdatum }
-  | { readonly soort: 'aanvulling gevraagd'; readonly aanvullenTot: Kalenderdatum };
+  | { readonly soort: 'aanvulling gevraagd'; readonly aanvullenTot: Kalenderdatum }
+  | { readonly soort: 'doorgestuurd' }
+  | { readonly soort: 'zaak gesloten' };
+
+const EINDE_ZONDER_BESLUIT: Kennisgevingstekst = {
+  watHetIs: 'Een bericht over uw zaak bij de gemeente.',
+  watHetBetekent:
+    'In het bericht leest u wat de gemeente met uw melding of aanvraag doet, en wat u kunt doen als dat niet klopt.',
+  termijn: null,
+};
 
 type TekstPerSoort = {
   readonly [S in Berichtsoort]: (bericht: Extract<BerichtVoorDeMail, { soort: S }>) => Kennisgevingstekst;
@@ -113,6 +122,9 @@ export const KENNISGEVINGSTEKST: TekstPerSoort = {
       'gebeuren als het niet komt.',
     termijn: `U kunt het geven tot en met ${formatteerLang(aanvullenTot)} (Awb, art. 4:5).`,
   }),
+  // R-091 en R-092 [P]: de mail zegt niet dat de zaak is doorgestuurd of gesloten; dat leest de cliënt na het inloggen (ADR-0055).
+  doorgestuurd: () => EINDE_ZONDER_BESLUIT,
+  'zaak gesloten': () => EINDE_ZONDER_BESLUIT,
 };
 
 export function tekstVoor(bericht: BerichtVoorDeMail): Kennisgevingstekst {
@@ -133,5 +145,9 @@ export function tekstVoor(bericht: BerichtVoorDeMail): Kennisgevingstekst {
       return KENNISGEVINGSTEKST['reactie gevraagd'](bericht);
     case 'aanvulling gevraagd':
       return KENNISGEVINGSTEKST['aanvulling gevraagd'](bericht);
+    case 'doorgestuurd':
+      return KENNISGEVINGSTEKST.doorgestuurd(bericht);
+    case 'zaak gesloten':
+      return KENNISGEVINGSTEKST['zaak gesloten'](bericht);
   }
 }

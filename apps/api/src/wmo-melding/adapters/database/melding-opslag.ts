@@ -37,6 +37,7 @@ import { vandaagInNederland } from '../../../klok.js';
 import type { Toetsinstelling } from '../../../wmo-aanvraag/domain/conceptbeschikking.js';
 import { wieIsCliënt } from './client-lezen.js';
 import { heeftOpenTaak, nietVervallen } from './open-taak.js';
+import { eindeVan, isGesloten, nietStilgelegd } from './zaakeinde.js';
 import { toewijzingenVan } from './toewijzingen-lezen.js';
 
 export interface MeldingRecord {
@@ -48,6 +49,8 @@ export interface MeldingRecord {
   /** Intern ID van de consulent. */
   toegewezenAan: string | null;
   status: Status;
+  /** Is de zaak gesloten zonder besluit (R-092 van wmo-aanvraag)? */
+  gesloten?: boolean;
   /** Het team waar de melding ligt (ADR-0020). */
   team: string;
   /** ISO-tijdstip van de eerste verstrekking van het verslag, of null (R-013; voor de termijnstatus, besluit 9). */
@@ -70,6 +73,7 @@ type MeldingRij = Selectable<MeldingTabel> & {
   eerste_verstrekking: Date | string | null;
   aanvraagdatum: string | null;
   open_taak: unknown;
+  gesloten: unknown;
 };
 
 const naarRecord = (rij: MeldingRij): MeldingRecord => ({
@@ -78,6 +82,7 @@ const naarRecord = (rij: MeldingRij): MeldingRecord => ({
   meldingsdatum: rij.meldingsdatum,
   toegewezenAan: rij.toegewezen_aan,
   status: parseStatus(rij.status),
+  gesloten: Boolean(rij.gesloten),
   team: rij.team,
   eersteVerstrekking: rij.eerste_verstrekking === null ? null : new Date(rij.eerste_verstrekking).toISOString(),
   aanvraagdatum: rij.aanvraagdatum,
@@ -107,7 +112,7 @@ const meldingen = (db: Kysely<Schema>) =>
         .as('aanvraagdatum'),
     )
     // Een open taak telt, ook bij een afgeronde melding (ADR-0038, optie 6A).
-    .select((eb) => heeftOpenTaak(eb).as('open_taak'));
+    .select((eb) => [heeftOpenTaak(eb).as('open_taak'), isGesloten('melding.id').as('gesloten')]);
 
 // AUD-020: alleen de toets van de hoogste aangeboden versie telt. Een tussentijds
 // opgeslagen concept laat het werk open. De reden blijft achter de aparte raadpleging.
@@ -121,6 +126,8 @@ function teruggestuurd(db: Kysely<Schema>) {
       )
       .select(['a.melding', 'ab.volgnummer', 't.getoetst_op'])
       .where('t.uitkomst', '=', 'teruggestuurd')
+      // Een gesloten zaak vraagt niets meer (R-092 van wmo-aanvraag), tot ze weer opengaat.
+      .where((eb) => eb.not(isGesloten('a.melding')))
       // Na een intrekking valt er niets meer aan te passen (R-048 van wmo-aanvraag).
       .where((eb) =>
         eb.not(
@@ -166,86 +173,90 @@ function opnieuwAanTeBieden(
     sql`p(voorziening text, aanbieder text, categorie text, code text, van date, tot_en_met date, laatste_dag date)`,
   );
   const ingang = sql<string>`coalesce(c.ingangsdatum, ${vandaag}::date)`;
-  return db
-    .selectFrom('aanvraag as a')
-    .innerJoin('aanbieding as ab', 'ab.aanvraag', 'a.id')
-    .innerJoin('conceptbeschikking as c', (j) =>
-      j.onRef('c.aanvraag', '=', 'ab.aanvraag').onRef('c.volgnummer', '=', 'ab.volgnummer'),
-    )
-    .leftJoin(product, (j) =>
-      j
-        .onRef('p.voorziening', '=', 'a.voorziening')
-        .on((eb) => eb.or([eb('p.van', 'is', null), eb('p.van', '<=', ingang)]))
-        .on((eb) => eb.or([eb('p.tot_en_met', 'is', null), eb('p.tot_en_met', '>=', ingang)])),
-    )
-    .select(['a.melding', 'ab.volgnummer', 'ab.aangeboden_op'])
-    .where((eb) =>
-      eb.or([
-        eb.and([
-          eb('ab.toets', 'is not', null),
-          eb.or([
-            eb('ab.toets', 'is distinct from', toets),
-            eb('ab.functie', 'is distinct from', functie),
-            eb('ab.mandaatbesluit', 'is distinct from', mandaatbesluit),
+  return (
+    db
+      .selectFrom('aanvraag as a')
+      .innerJoin('aanbieding as ab', 'ab.aanvraag', 'a.id')
+      .innerJoin('conceptbeschikking as c', (j) =>
+        j.onRef('c.aanvraag', '=', 'ab.aanvraag').onRef('c.volgnummer', '=', 'ab.volgnummer'),
+      )
+      .leftJoin(product, (j) =>
+        j
+          .onRef('p.voorziening', '=', 'a.voorziening')
+          .on((eb) => eb.or([eb('p.van', 'is', null), eb('p.van', '<=', ingang)]))
+          .on((eb) => eb.or([eb('p.tot_en_met', 'is', null), eb('p.tot_en_met', '>=', ingang)])),
+      )
+      .select(['a.melding', 'ab.volgnummer', 'ab.aangeboden_op'])
+      .where((eb) =>
+        eb.or([
+          eb.and([
+            eb('ab.toets', 'is not', null),
+            eb.or([
+              eb('ab.toets', 'is distinct from', toets),
+              eb('ab.functie', 'is distinct from', functie),
+              eb('ab.mandaatbesluit', 'is distinct from', mandaatbesluit),
+            ]),
           ]),
-        ]),
-        eb.and([
-          eb('ab.aanbieder', 'is not', null),
-          eb.or([
-            eb('ab.aanbieder', 'is distinct from', eb.ref('p.aanbieder')),
-            eb('ab.categorie', 'is distinct from', eb.ref('p.categorie')),
-            eb('ab.code', 'is distinct from', eb.ref('p.code')),
+          eb.and([
+            eb('ab.aanbieder', 'is not', null),
+            eb.or([
+              eb('ab.aanbieder', 'is distinct from', eb.ref('p.aanbieder')),
+              eb('ab.categorie', 'is distinct from', eb.ref('p.categorie')),
+              eb('ab.code', 'is distinct from', eb.ref('p.code')),
+            ]),
           ]),
-        ]),
-        eb('c.ingangsdatum', '>', eb.ref('p.laatste_dag')),
-        // R-090 van wmo-aanvraag: er kwam na het aanbieden een gevraagd stuk binnen (`isAangevuldNa`), of de vier weken om de aanvraag niet te
-        // behandelen zijn voorbij (`nietBehandelenOp`).
-        eb.exists(
-          eb
-            .selectFrom('aanvulontvangst as o')
-            .select('o.aanvraag')
-            .whereRef('o.aanvraag', '=', 'ab.aanvraag')
-            .whereRef('o.tijdstip', '>', 'ab.aangeboden_op'),
-        ),
-        eb.and([
-          eb('c.uitkomst', '=', 'niet behandelen'),
+          eb('c.ingangsdatum', '>', eb.ref('p.laatste_dag')),
+          // R-090 van wmo-aanvraag: er kwam na het aanbieden een gevraagd stuk binnen (`isAangevuldNa`), of de vier weken om de aanvraag niet te
+          // behandelen zijn voorbij (`nietBehandelenOp`).
           eb.exists(
             eb
-              .selectFrom('aanvulverzoek as v')
-              .select('v.aanvraag')
-              .whereRef('v.aanvraag', '=', 'ab.aanvraag')
-              .where('v.uiterlijk', '<', plusDagen(vandaag, -DAGEN_OM_NIET_TE_BEHANDELEN)),
+              .selectFrom('aanvulontvangst as o')
+              .select('o.aanvraag')
+              .whereRef('o.aanvraag', '=', 'ab.aanvraag')
+              .whereRef('o.tijdstip', '>', 'ab.aangeboden_op'),
           ),
+          eb.and([
+            eb('c.uitkomst', '=', 'niet behandelen'),
+            eb.exists(
+              eb
+                .selectFrom('aanvulverzoek as v')
+                .select('v.aanvraag')
+                .whereRef('v.aanvraag', '=', 'ab.aanvraag')
+                .where('v.uiterlijk', '<', plusDagen(vandaag, -DAGEN_OM_NIET_TE_BEHANDELEN)),
+            ),
+          ]),
         ]),
-      ]),
-    )
-    .where(({ not, exists, selectFrom }) =>
-      not(
-        exists(
-          selectFrom('aanbieding as later')
-            .select('later.volgnummer')
-            .whereRef('later.aanvraag', '=', 'ab.aanvraag')
-            .whereRef('later.volgnummer', '>', 'ab.volgnummer'),
+      )
+      .where(({ not, exists, selectFrom }) =>
+        not(
+          exists(
+            selectFrom('aanbieding as later')
+              .select('later.volgnummer')
+              .whereRef('later.aanvraag', '=', 'ab.aanvraag')
+              .whereRef('later.volgnummer', '>', 'ab.volgnummer'),
+          ),
         ),
-      ),
-    )
-    .where(({ not, exists, selectFrom }) =>
-      not(
-        exists(
-          selectFrom('toets as t')
-            .select('t.aanvraag')
-            .whereRef('t.aanvraag', '=', 'ab.aanvraag')
-            .whereRef('t.volgnummer', '=', 'ab.volgnummer')
-            .where('t.uitkomst', '=', 'teruggestuurd'),
+      )
+      .where(({ not, exists, selectFrom }) =>
+        not(
+          exists(
+            selectFrom('toets as t')
+              .select('t.aanvraag')
+              .whereRef('t.aanvraag', '=', 'ab.aanvraag')
+              .whereRef('t.volgnummer', '=', 'ab.volgnummer')
+              .where('t.uitkomst', '=', 'teruggestuurd'),
+          ),
         ),
-      ),
-    )
-    .where(({ not, exists, selectFrom }) =>
-      not(exists(selectFrom('beschikking as b').select('b.aanvraag').whereRef('b.aanvraag', '=', 'a.id'))),
-    )
-    .where(({ not, exists, selectFrom }) =>
-      not(exists(selectFrom('aanvraagintrekking as w').select('w.aanvraag').whereRef('w.aanvraag', '=', 'a.id'))),
-    );
+      )
+      .where(({ not, exists, selectFrom }) =>
+        not(exists(selectFrom('beschikking as b').select('b.aanvraag').whereRef('b.aanvraag', '=', 'a.id'))),
+      )
+      .where(({ not, exists, selectFrom }) =>
+        not(exists(selectFrom('aanvraagintrekking as w').select('w.aanvraag').whereRef('w.aanvraag', '=', 'a.id'))),
+      )
+      // Een gesloten zaak vraagt niets meer (R-092 van wmo-aanvraag), tot ze weer opengaat.
+      .where((eb) => eb.not(isGesloten('a.melding')))
+  );
 }
 
 function opnieuwAanbiedenTaak(rij: { melding: string; volgnummer: number }) {
@@ -278,7 +289,9 @@ function besluitTaak(rij: { melding: string; volgnummer: number }) {
 
 /** Bij wie een aangeboden besluit nu ligt (R-004), het uitstel van de termijn en de vraag om aanvulling: in een paar queries voor de hele lijst, alleen voor wat een aanvraag heeft en nog loopt. */
 async function metBesluit(db: Kysely<Schema>, rijen: readonly MeldingRij[]): Promise<MeldingRecord[]> {
-  const lopend = rijen.filter((rij) => rij.aanvraagdatum !== null && rij.status !== 'afgerond').map((rij) => rij.id);
+  const lopend = rijen
+    .filter((rij) => rij.aanvraagdatum !== null && rij.status !== 'afgerond' && !rij.gesloten)
+    .map((rij) => rij.id);
   const bijEenAnder = await besluitenBijEenAnder(db, lopend);
   const uitstel = await uitstelBij(db, lopend);
   const aanvulling = await aanvullingBij(db, lopend);
@@ -353,7 +366,10 @@ export class MeldingOpslag
     const eerste = await db
       .selectFrom('verslagversie')
       .innerJoin('verslag', 'verslag.id', 'verslagversie.verslag')
-      .select((eb) => eb.fn.min('verslagversie.verstrekt_op').as('eerste'))
+      .select((eb) => [
+        eb.fn.min('verslagversie.verstrekt_op').as('eerste'),
+        eb.fn.max('verslagversie.verstrekt_op').as('laatste'),
+      ])
       .where('verslag.melding', '=', id)
       .executeTakeFirst();
     // Eén verslag per melding. Lees alleen wat nodig is om per versie en peildatum de laatste reactie te kiezen.
@@ -390,6 +406,8 @@ export class MeldingOpslag
       ])
       .where('taak.melding', '=', id)
       .where('taak.soort', 'in', TAAKSOORTEN)
+      // Wat er openstond toen de zaak dichtging, staat er pas weer na het heropenen.
+      .where((eb) => eb.or([eb('taakafhandeling.taak', 'is not', null), nietStilgelegd(eb)]))
       .orderBy('taak.aangemaakt')
       .orderBy('taak.id')
       .execute();
@@ -407,6 +425,8 @@ export class MeldingOpslag
       })),
       hulpvraag: melding?.hulpvraag ?? null,
       eersteVerstrekking: eerste?.eerste ? new Date(eerste.eerste).toISOString() : null,
+      laatsteVerstrekking: eerste?.laatste ? new Date(eerste.laatste).toISOString() : null,
+      einde: await eindeVan(db, id),
       taken: [
         ...(terug ? [{ ...besluitTaak(terug), afgehandeld: null }] : []),
         ...(opnieuw ? [{ ...opnieuwAanbiedenTaak(opnieuw), afgehandeld: null }] : []),
@@ -467,6 +487,7 @@ export class MeldingOpslag
       .where('taakafhandeling.taak', 'is', null)
       .where('taak.soort', 'in', TAAKSOORTEN)
       .where(nietVervallen)
+      .where(nietStilgelegd)
       .orderBy('taak.aangemaakt')
       .orderBy('taak.id')
       .execute();
@@ -527,30 +548,44 @@ export class MeldingOpslag
 
   /**
    * De afgeronde meldingen van deze consulent, afgerond op of na `vanaf` (R-004): bekendgemaakt, via het portaal op de dagtekening en per
-   * post op de dag van verzending (R-030), of ingetrokken op de dag van vastleggen (R-048 van wmo-aanvraag).
+   * post op de dag van verzending (R-030), of ingetrokken, doorgestuurd of gesloten op de dag van vastleggen (R-048, R-091 en R-092 van
+   * wmo-aanvraag).
    */
   async afgerondeVan(gemeente: GemeenteId, consulentId: string, vanaf: Kalenderdatum): Promise<AfgerondeZaak[]> {
     const rijen = await this.#databases
       .voor(gemeente)
       .selectFrom('melding as m')
-      .innerJoin('aanvraag as a', 'a.melding', 'm.id')
+      .leftJoin('aanvraag as a', 'a.melding', 'm.id')
       .leftJoin('beschikking as b', 'b.aanvraag', 'a.id')
       .leftJoin('beschikking_verzending as v', 'v.aanvraag', 'a.id')
       .leftJoin('aanvraagintrekking as i', 'i.aanvraag', 'a.id')
-      .select(['m.id', 'm.zaaknummer', 'm.meldingsdatum', 'b.dagtekening', 'b.kanaal', 'v.verzonden_op', 'i.tijdstip'])
+      .leftJoin('doorsturing as d', 'd.melding', 'm.id')
+      .leftJoin('gesloten_melding as g', 'g.melding', 'm.id')
+      .select(['m.id', 'm.zaaknummer', 'm.meldingsdatum', 'b.dagtekening', 'b.kanaal', 'v.verzonden_op'])
+      .select(['i.tijdstip as ingetrokken', 'd.tijdstip as doorgestuurd', 'g.gesloten_op as gesloten'])
       .where('m.toegewezen_aan', '=', consulentId)
-      .where('m.status', '=', 'afgerond')
+      .where((eb) => eb.or([eb('m.status', '=', 'afgerond'), eb('g.melding', 'is not', null)]))
       .where((eb) =>
         eb.or([
           eb.and([eb('b.kanaal', '=', 'portaal'), eb('b.dagtekening', '>=', vanaf)]),
           eb('v.verzonden_op', '>=', vanaf),
-          eb('i.tijdstip', '>=', new Date(`${vanaf}T00:00:00Z`)),
+          ...(['i.tijdstip', 'd.tijdstip', 'g.gesloten_op'] as const).map((op) =>
+            eb(op, '>=', new Date(`${vanaf}T00:00:00Z`)),
+          ),
         ]),
       )
       .execute();
     return rijen.flatMap((rij) => {
+      const vastgelegd = (
+        [
+          ['zaak gesloten', rij.gesloten],
+          ['doorgestuurd', rij.doorgestuurd],
+          ['aanvraag ingetrokken', rij.ingetrokken],
+        ] as const
+      ).find(([, op]) => op !== null);
       const bekendgemaaktOp = rij.kanaal === 'post' ? rij.verzonden_op : rij.dagtekening;
-      const afgerondOp = rij.tijdstip === null ? bekendgemaaktOp : dagInNederland(rij.tijdstip.toISOString());
+      const tijdstip = vastgelegd?.[1] ?? null;
+      const afgerondOp = tijdstip === null ? bekendgemaaktOp : dagInNederland(new Date(tijdstip).toISOString());
       if (afgerondOp === null) return [];
       return [
         {
@@ -558,7 +593,7 @@ export class MeldingOpslag
           zaaknummer: rij.zaaknummer,
           meldingsdatum: kalenderdatum(rij.meldingsdatum),
           afgerondOp: kalenderdatum(afgerondOp),
-          wijze: rij.tijdstip === null ? 'besluit bekendgemaakt' : 'aanvraag ingetrokken',
+          wijze: vastgelegd?.[0] ?? 'besluit bekendgemaakt',
         },
       ];
     });
@@ -609,6 +644,17 @@ export class MeldingOpslag
       .innerJoin('melding as m', 'm.id', 'b.melding')
       .select(['m.id', 'm.zaaknummer', 'b.toegankelijk_op'])
       .where('m.team', 'in', teams)
+      // Na een overlijden gaat er geen mail meer uit (R-092 van wmo-aanvraag): daar is niets te melden.
+      .where(({ exists, not, selectFrom }) =>
+        not(
+          exists(
+            selectFrom('gesloten_melding as g')
+              .select('g.melding')
+              .whereRef('g.melding', '=', 'm.id')
+              .where('g.reden', '=', 'overleden'),
+          ),
+        ),
+      )
       .where(({ exists, not, selectFrom }) =>
         not(
           exists(

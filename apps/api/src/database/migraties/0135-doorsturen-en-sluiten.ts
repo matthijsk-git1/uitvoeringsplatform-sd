@@ -6,7 +6,8 @@ import { type Kysely, sql } from 'kysely';
 // - `zaaksluiting`: elke keer sluiten en elke keer heropenen is een rij; de laatste telt. `andere_zaak` is het zaaknummer van de zaak die
 //   doorloopt, zonder verwijzing: die zaak kan eerder worden vernietigd dan deze. `bij_aanvraag`: de zaak ging open doordat er alsnog een aanvraag kwam.
 // - `gesloten_melding`: de ene plek die zegt of een zaak gesloten is. Elke lijst leest haar, en `lopende_termijnen` (0134) ook.
-// - `melding_zonder_bericht`: waarvan geen mail meer uitgaat, omdat de cliënt is overleden. De kennisgever ziet alleen welke meldingen, niet waarom.
+// - `bericht_zonder_mail`: waarover geen mail meer uitgaat, omdat de cliënt is overleden. De kennisgever ziet alleen welke berichten, niet bij
+//   welke zaak en niet waarom.
 // - `bericht`: twee nieuwe soorten, `doorgestuurd` en `zaak gesloten`.
 //
 // De app-rol leest en voegt toe, en wijzigt niets. De vernietiger verwijdert ze met de zaak.
@@ -88,8 +89,8 @@ const OPDRACHTEN = [
     from zaaksluiting s
     where s.handeling = 'gesloten'
       and not exists (select 1 from zaaksluiting l where l.melding = s.melding and l.volgnummer > s.volgnummer)`,
-  `create or replace view melding_zonder_bericht with (security_barrier = true) as
-    select g.melding from gesloten_melding g where g.reden = 'overleden'`,
+  `create or replace view bericht_zonder_mail with (security_barrier = true) as
+    select b.id as bericht from bericht b join gesloten_melding g on g.melding = b.melding where g.reden = 'overleden'`,
   ...soortcheck([...SOORTEN, ...ERBIJ]),
   `alter table bericht drop constraint if exists bericht_einde_bij_melding`,
   `alter table bericht add constraint bericht_einde_bij_melding check (soort not in (${lijst(ERBIJ)}) or melding is not null)`,
@@ -100,9 +101,9 @@ const OPDRACHTEN = [
      gemeente text := substring(current_database() from '^gemeente_(.+)$');
    begin
      execute format('grant select, insert on ${TABELLEN.join(', ')} to %I', 'app_' || gemeente);
-     execute format('grant select on gesloten_melding, melding_zonder_bericht to %I', 'app_' || gemeente);
+     execute format('grant select on gesloten_melding to %I', 'app_' || gemeente);
      execute format('grant select (melding, gesloten_op) on gesloten_melding to %I', 'teambeheer_' || gemeente);
-     execute format('grant select on melding_zonder_bericht to %I', 'kennisgever_' || gemeente);
+     execute format('grant select on bericht_zonder_mail to %I', 'kennisgever_' || gemeente);
      execute format('grant delete on ${TABELLEN.join(', ')} to %I', 'vernietiger_' || gemeente);
      ${TABELLEN.map((t) => `execute format('grant select (melding) on ${t} to %I', 'vernietiger_' || gemeente);`).join('\n     ')}
    end
@@ -125,7 +126,7 @@ const TERUG = [
    end
    $$`,
   inLopendeTermijnen(LOOPT_EN_IS_OPEN, LOOPT, true),
-  `drop view if exists melding_zonder_bericht`,
+  `drop view if exists bericht_zonder_mail`,
   `drop view if exists gesloten_melding`,
   `drop table if exists zaaksluiting`,
   `drop table if exists doorsturing`,

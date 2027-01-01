@@ -5,8 +5,16 @@ import { ZES_WEKEN_IN_DAGEN, zesWekenVanaf } from '../../kalender/domain/zes-wek
 // R-004 Een afgeronde zaak blijft voor de consulent nog zes weken in een aparte lijst staan (docs/context/wmo-melding/regels.md). Eigen
 // productregel [P] (AUD-065): zo lang duurt de bezwaartermijn (B-007, Awb art. 6:7 en 6:8 lid 1 [F]), geteld zoals in R-030.
 
-/** Hoe een melding werd afgerond: het besluit is bekendgemaakt (R-030), of de cliënt trok de aanvraag in (R-048). */
-export const WIJZEN_VAN_AFRONDEN = ['besluit bekendgemaakt', 'aanvraag ingetrokken'] as const;
+/**
+ * Hoe een zaak eindigde: het besluit is bekendgemaakt (R-030 van wmo-aanvraag), de cliënt trok de aanvraag in (R-048), de gemeente stuurde haar door
+ * (R-091) of de consulent sloot haar (R-092). Alleen een gesloten zaak kan weer open.
+ */
+export const WIJZEN_VAN_AFRONDEN = [
+  'besluit bekendgemaakt',
+  'aanvraag ingetrokken',
+  'doorgestuurd',
+  'zaak gesloten',
+] as const;
 export type WijzeVanAfronden = (typeof WIJZEN_VAN_AFRONDEN)[number];
 
 /** De laatste dag in de lijst. Dekt de feestdagentabel die dag niet, dan zonder verschuiving: het is geen wettelijke termijn. */

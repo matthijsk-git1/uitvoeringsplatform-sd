@@ -1,6 +1,6 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Afwezigheid, isAfwezigOp } from './afwezigheid.js';
-import type { Status } from './status.js';
+import { isKlaar, type Toonstatus } from './status.js';
 
 // R-009 Verdelen (docs/context/wmo-melding/regels.md; besluiten-briefing-c.md punt 1 t/m 3; ADR-0027).
 // Eigen productregel [P]: de Wmo regelt niet hoe een gemeente werk verdeelt (bronnen-briefing-c.md).
@@ -27,7 +27,7 @@ export interface Verdeelsituatie {
   /** Wie van de consulenten nog nooit inlogde (AUD-018). */
   readonly nooitIngelogd: readonly string[];
   /** De andere meldingen in het team, vlak vóór deze toewijzing. */
-  readonly meldingenInTeam: readonly { readonly toegewezenAan: string | null; readonly status: Status }[];
+  readonly meldingenInTeam: readonly { readonly toegewezenAan: string | null; readonly status: Toonstatus }[];
   /** Tijdstip (ISO) van de laatste toewijzing per consulent; ontbreekt of null: nooit. */
   readonly laatsteToewijzing: ReadonlyMap<string, string | null>;
 }
@@ -56,7 +56,7 @@ function beschikbaar(situatie: Verdeelsituatie): string[] {
 function opCaseload(situatie: Verdeelsituatie): Verdeeluitkomst {
   const kandidaten = beschikbaar(situatie).map((consulent) => ({
     consulent,
-    caseload: situatie.meldingenInTeam.filter((m) => m.toegewezenAan === consulent && m.status !== 'afgerond').length,
+    caseload: situatie.meldingenInTeam.filter((m) => m.toegewezenAan === consulent && !isKlaar(m.status)).length,
     // Nooit toegewezen telt als het langst geleden: de lege tekst komt vóór elk tijdstip.
     laatste: situatie.laatsteToewijzing.get(consulent) ?? '',
   }));

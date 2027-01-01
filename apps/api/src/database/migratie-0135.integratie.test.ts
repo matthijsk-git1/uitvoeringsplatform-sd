@@ -74,7 +74,7 @@ describe('migratie 0135: doorsturen, en sluiten zonder besluit', () => {
   it('de app-rol leest en voegt toe; de vernietiger verwijdert; de kennisgever ziet niet waarom er geen mail meer uitgaat', async () => {
     const { rows } = await sql<{ recht: string }>`
       select t || ': ' || r || ' ' || lower(p) as recht
-      from unnest(array['doorsturing', 'zaaksluiting', 'gesloten_melding', 'melding_zonder_bericht']) with ordinality x(t, o),
+      from unnest(array['doorsturing', 'zaaksluiting', 'gesloten_melding', 'bericht_zonder_mail']) with ordinality x(t, o),
         unnest(array['app', 'vernietiger', 'kennisgever', 'ketenverzender', 'teambeheer', 'inkomen', 'betaler']) with ordinality y(r, q),
         unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) with ordinality z(p, s)
       where has_table_privilege(r || '_vlietdorp', t, p) order by o, q, s`.execute(db);
@@ -86,8 +86,7 @@ describe('migratie 0135: doorsturen, en sluiten zonder besluit', () => {
       'zaaksluiting: app insert',
       'zaaksluiting: vernietiger delete',
       'gesloten_melding: app select',
-      'melding_zonder_bericht: app select',
-      'melding_zonder_bericht: kennisgever select',
+      'bericht_zonder_mail: kennisgever select',
     ]);
     const { rows: kolommen } = await sql<{ recht: string }>`
       select r || ': ' || t || '.' || a.attname as recht
@@ -164,17 +163,18 @@ describe('migratie 0135: doorsturen, en sluiten zonder besluit', () => {
     });
   });
 
-  it('zonder bericht is alleen een zaak die nu gesloten is omdat de cliënt is overleden', async () => {
+  it('zonder mail blijft alleen een bericht bij een zaak die nu gesloten is omdat de cliënt is overleden', async () => {
     await inTransactie(async (trx) => {
-      const zonderBericht = async () =>
-        (await trx.selectFrom('melding_zonder_bericht').selectAll().where('melding', '=', 'M-0135').execute()).length;
+      await bericht(trx, 'zaak gesloten');
+      const zonderMail = async () =>
+        (await trx.selectFrom('bericht_zonder_mail').selectAll().where('bericht', '=', 'B-0135').execute()).length;
       await sluiting(trx);
-      expect(await zonderBericht()).toBe(0);
+      expect(await zonderMail()).toBe(0);
       await heropening(trx);
       await sluiting(trx, { volgnummer: 3, reden: 'overleden' });
-      expect(await zonderBericht()).toBe(1);
+      expect(await zonderMail()).toBe(1);
       await heropening(trx, { volgnummer: 4 });
-      expect(await zonderBericht()).toBe(0);
+      expect(await zonderMail()).toBe(0);
     });
   });
 
@@ -182,7 +182,9 @@ describe('migratie 0135: doorsturen, en sluiten zonder besluit', () => {
     await inTransactie(async (trx) => {
       const lopend = async (termijn: string, begindag: string) =>
         (
-          await sql<{ aantal: number }>`select coalesce(sum(aantal), 0)::int as aantal from lopende_termijnen(${termijn})
+          await sql<{
+            aantal: number;
+          }>`select coalesce(sum(aantal), 0)::int as aantal from lopende_termijnen(${termijn})
             where begindag = ${begindag}`.execute(trx)
         ).rows[0]?.aantal;
       const voor = (await lopend('wmo-onderzoek', '2019-02-08')) ?? 0;
@@ -216,8 +218,11 @@ describe('migratie 0135: doorsturen, en sluiten zonder besluit', () => {
   it('up en down mogen twee keer; down weigert zolang er een zaak is doorgestuurd of gesloten, en laat de termijnen heel', async () => {
     await inTransactie(async (trx) => {
       const functie = async () =>
-        (await sql<{ tekst: string }>`select pg_get_functiondef('lopende_termijnen(text)'::regprocedure) as tekst`.execute(trx))
-          .rows[0]?.tekst;
+        (
+          await sql<{
+            tekst: string;
+          }>`select pg_get_functiondef('lopende_termijnen(text)'::regprocedure) as tekst`.execute(trx)
+        ).rows[0]?.tekst;
       const na = await functie();
       await m0135.up(trx);
       expect(await functie()).toBe(na);

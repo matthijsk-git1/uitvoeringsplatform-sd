@@ -2,6 +2,7 @@ import type { Aanvulling } from '../../afwijzen/domain/aanvulling.js';
 import type { Uitstelperiode } from '../../afwijzen/domain/uitstel.js';
 import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
@@ -24,6 +25,8 @@ export interface MeldingGegevens {
   /** Intern ID van de consulent (sub uit het token). */
   readonly toegewezenAan: string | null;
   readonly status: Status;
+  /** Is de zaak gesloten zonder besluit (R-092 van wmo-aanvraag)? Weggelaten: nee. De opslag vult het altijd. */
+  readonly gesloten?: boolean;
   /** Het team waar de melding ligt (ADR-0020). */
   readonly team: string;
   /**
@@ -75,11 +78,24 @@ export interface MeldingInhoud {
   readonly hulpvraag: string | null;
   /** ISO-tijdstip van de eerste verstrekte versie van het verslag, of null. */
   readonly eersteVerstrekking: string | null;
+  /** ISO-tijdstip van de laatste verstrekte versie van het verslag. Null of weggelaten: geen. De opslag vult het altijd. */
+  readonly laatsteVerstrekking?: string | null;
+  /** Hoe de zaak zonder besluit eindigde, zolang dat zo is (R-091 en R-092 van wmo-aanvraag). Null of weggelaten: niet. De opslag vult het altijd. */
+  readonly einde?: EindeZonderBesluit | null;
   /** Wie de melding had en heeft, op volgorde van toewijzen, zonder de rijen zonder consulent (R-010, AUD-067). */
   readonly toewijzingen: readonly EerderToegewezen[];
   /** De taken bij de melding (TAAKSOORTEN) op volgorde van ontstaan, zonder eigenaar: die wordt afgeleid (ADR-0029). */
   readonly taken: readonly OpgeslagenTaak[];
 }
+
+/** De zaak is doorgestuurd (R-091 van wmo-aanvraag) of nu gesloten (R-092). Zonder de ontvanger of de reden. */
+export interface EindeZonderBesluit {
+  readonly soort: 'doorgestuurd' | 'gesloten';
+  /** De dag van doorsturen of van sluiten. */
+  readonly op: Kalenderdatum;
+}
+
+export const EINDE_VELDEN = ['soort', 'op'] as const satisfies readonly (keyof EindeZonderBesluit)[];
 
 export interface MeldingInhoudLezer {
   inhoud(gemeente: GemeenteId, id: string): Promise<MeldingInhoud>;

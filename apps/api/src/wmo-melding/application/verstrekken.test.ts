@@ -11,7 +11,7 @@ import { OngeldigeInvoer } from './melding-herverdelen.js';
 import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import { NietVerstrekt } from './niet-verstrekt.js';
 import { ConceptInzien } from './verslag-opstellen.js';
-import { VERSTREKT_VELDEN, VerslagVerstrekken } from './verslag-verstrekken.js';
+import { VERSTREKT_VELDEN, VerslagVerstrekken, ZaakGesloten } from './verslag-verstrekken.js';
 import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 
 // Golden cases GC-054 t/m GC-056 en GC-063 t/m GC-066: verstrekken, de termijn en het verslag in het
@@ -149,6 +149,18 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
       doel: 'onderzoek',
     });
     expect(regels(opslag).filter((r) => r.handeling === 'verstrekken')).toHaveLength(1);
+  });
+
+  it('van een gesloten zaak is het verslag niet te verstrekken: 409 (R-092 van wmo-aanvraag)', async () => {
+    const { opslag, verstrekken } = opzet();
+    opslag.meldingen = opslag.meldingen.map((m) => ({ ...m, gesloten: true }));
+
+    const weigering = await fout(verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1')));
+
+    expect(weigering).toBeInstanceOf(ZaakGesloten);
+    expect(statusVoorWeigering(weigering)).toBe(409);
+    expect(opslag.versies.get('V-1')).toBeUndefined();
+    expect(regels(opslag)).toMatchObject([{ handeling: 'verstrekken geweigerd', objecttype: 'melding' }]);
   });
 
   it('GC-055: een leeg onderwerp d: 422 met alleen de letter, V-1 blijft concept, verstrekken geweigerd', async () => {

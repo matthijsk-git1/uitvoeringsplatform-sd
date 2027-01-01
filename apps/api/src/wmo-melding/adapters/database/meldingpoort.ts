@@ -4,6 +4,7 @@ import type { Meldingpoort } from '../../application/meldingpoort.js';
 import { parseStatus } from '../../domain/status.js';
 import { alsRetourtaak } from '../../domain/taak.js';
 import { cliëntVan } from './client-lezen.js';
+import { isGesloten, zaakeindepoortIn } from './zaakeinde.js';
 import { onderwerpenVan, versiesVan } from './verslag-opslag.js';
 import { laatsteVerslagversies } from './verslagversies-lezen.js';
 
@@ -13,6 +14,7 @@ import { laatsteVerslagversies } from './verslagversies-lezen.js';
  */
 export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
   return {
+    ...zaakeindepoortIn(trx),
     // ADR-0033: `for no key update`, zoals in de verslagopslag; een insert met een foreign key naar de melding (de
     // aanvraag) wacht er niet op.
     vergrendelMelding: async (id) => {
@@ -29,12 +31,19 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
         .select((eb) => eb.fn.min('verslagversie.verstrekt_op').as('eerste'))
         .where('verslag.melding', '=', id)
         .executeTakeFirst();
+      // Pas na de lock gelezen: daarvóór kan een ander de zaak net sluiten.
+      const gesloten = await trx
+        .selectFrom('melding')
+        .select(isGesloten('melding.id').as('gesloten'))
+        .where('id', '=', id)
+        .executeTakeFirst();
       return {
         id: rij.id,
         zaaknummer: rij.zaaknummer,
         meldingsdatum: rij.meldingsdatum,
         toegewezenAan: rij.toegewezen_aan,
         status: parseStatus(rij.status),
+        gesloten: gesloten !== undefined && Boolean(gesloten.gesloten),
         team: rij.team,
         eersteVerstrekking: eerste?.eerste ? new Date(eerste.eerste).toISOString() : null,
       };

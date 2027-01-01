@@ -73,7 +73,7 @@ export interface Schema {
   doorsturing: DoorsturingTabel;
   zaaksluiting: ZaaksluitingTabel;
   gesloten_melding: GeslotenMeldingView;
-  melding_zonder_bericht: MeldingZonderBerichtView;
+  bericht_zonder_mail: BerichtZonderMailView;
   aanvulverzoek: AanvulverzoekTabel;
   aanvulontvangst: AanvulontvangstTabel;
   reactie_op_verzoek: ReactieOpVerzoekTabel;
@@ -1842,9 +1842,9 @@ export interface GeslotenMeldingView {
   gesloten_op: ColumnType<Date, never, never>;
 }
 
-/** De meldingen waarvan geen mail meer uitgaat (R-092; migratie 0135). Een view. */
-export interface MeldingZonderBerichtView {
-  melding: ColumnType<string, never, never>;
+/** De berichten waarover geen mail meer uitgaat (R-092; migratie 0135). Een view, alleen voor de kennisgever. */
+export interface BerichtZonderMailView {
+  bericht: ColumnType<string, never, never>;
 }
 
 /** Dat de gemeente om een aanvulling vroeg (R-090; migratie 0133). Alleen toevoegen; hoogstens één per aanvraag. */

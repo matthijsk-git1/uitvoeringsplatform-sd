@@ -39,7 +39,7 @@ import {
   type Teamwerkvoorraad,
   TeamwerkvoorraadBekijken,
 } from '../../application/teamwerkvoorraad-bekijken.js';
-import { AlVerstrekt } from '../../application/verslag-verstrekken.js';
+import { AlVerstrekt, ZaakGesloten } from '../../application/verslag-verstrekken.js';
 import { GeenConsulent, type Werkvoorraad, WerkvoorraadBekijken } from '../../application/werkvoorraad-bekijken.js';
 import { type Overgedragen, TeamNietGevonden, WerkOverdragen } from '../../application/werk-overdragen.js';
 import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
@@ -76,6 +76,7 @@ export function statusVoorWeigering(fout: unknown): 404 | 409 | 422 | undefined 
   if (fout instanceof MeldingNietGevonden || fout instanceof TeamNietGevonden) return 404;
   if (
     fout instanceof AlVerstrekt ||
+    fout instanceof ZaakGesloten ||
     fout instanceof AlAfgehandeld ||
     fout instanceof AlVrijgegeven ||
     fout instanceof AlGeregistreerd ||

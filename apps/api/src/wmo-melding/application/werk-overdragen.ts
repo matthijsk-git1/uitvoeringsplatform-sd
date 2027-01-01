@@ -1,6 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
-import { overdrachtAanZelfde, teOverdragen, toetsReden } from '../domain/herverdelen.js';
+import { krijgtOverdrachtstaak, overdrachtAanZelfde, teOverdragen, toetsReden } from '../domain/herverdelen.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { isTeamleiderVanTeam } from '../domain/team.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
@@ -96,7 +96,8 @@ export class WerkOverdragen {
           if (!(await opslag.teamrollenVan(team, naar)).includes('consulent')) return weiger('niet gevonden');
 
           const meldingen = teOverdragen(await opslag.meldingenVan(team, van));
-          for (const id of meldingen.map((m) => m.id).sort()) {
+          for (const melding of [...meldingen].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+            const { id } = melding;
             // Alles of niets: is één melding intussen gewijzigd, dan draait de fout de hele opdracht terug.
             if (!(await opslag.herverdeel(id, van, naar)))
               throw new Error('Een toewijzing veranderde tijdens het overdragen');
@@ -109,7 +110,7 @@ export class WerkOverdragen {
               tijdstip,
               actor: teamleider.id,
             });
-            await opslag.voegTaakToe({ soort: 'overdracht', melding: id });
+            if (krijgtOverdrachtstaak(melding)) await opslag.voegTaakToe({ soort: 'overdracht', melding: id });
             await opslag.schrijfAudit(regel('overdragen', 'melding', id));
           }
           return { overgedragen: { team, consulent: naar, meldingen: zaakverwijzingen(meldingen) } };

@@ -1,6 +1,8 @@
+import type { Doorsturing } from '../../zaakeinde/domain/doorsturen.js';
+import type { Sluiting } from '../../zaakeinde/domain/sluiten.js';
 import type { AanleidingRetourtaak } from '../domain/taak.js';
 import type { Onderwerp } from '../domain/verslag.js';
-import type { MeldingGegevens } from './poorten.js';
+import type { EindeZonderBesluit, MeldingGegevens } from './poorten.js';
 
 // Wat de context wmo-melding aanbiedt aan de context wmo-aanvraag (ADR-0037, optie 1A): de melding lezen en
 // vergrendelen, de cliënt, de instemming met het portaal, en een bericht voor de cliënt. De aanvraag schrijft nooit
@@ -68,8 +70,57 @@ export interface NieuwVraagbericht {
   readonly reactieTot: string;
 }
 
+/** Dat de gemeente de zaak doorstuurde (R-091) of sloot (R-092), als momentopname (migratie 0135). */
+export interface NieuwEindebericht {
+  readonly id: string;
+  readonly persoon: string;
+  readonly melding: string;
+  readonly soort: Eindeberichtsoort;
+  readonly inhoud: unknown;
+  /** ISO-tijdstip; gelijk aan dat van de handeling. */
+  readonly toegankelijkOp: string;
+}
+export type Eindeberichtsoort = 'doorgestuurd' | 'zaak gesloten';
+
 export type NieuwBerichtVanDeAanvraag =
-  NieuwAanvraagbericht | NieuwBeschikkingbericht | NieuwIntrekkingsbericht | NieuwVraagbericht;
+  NieuwAanvraagbericht | NieuwBeschikkingbericht | NieuwIntrekkingsbericht | NieuwVraagbericht | NieuwEindebericht;
+
+interface Vastlegging {
+  /** Intern ID van wie het deed. */
+  readonly door: string;
+  /** ISO-tijdstip. */
+  readonly op: string;
+}
+
+export interface VastgelegdeDoorsturing extends Doorsturing, Vastlegging {}
+
+/** Eén keer sluiten of heropenen (R-092); de laatste telt. */
+export type Sluithandeling = Vastlegging & { readonly volgnummer: number } & (
+    | { readonly handeling: 'gesloten'; readonly sluiting: Sluiting }
+    /** `bijAanvraag`: de zaak ging open doordat er alsnog een aanvraag kwam. */
+    | { readonly handeling: 'heropend'; readonly bijAanvraag: boolean }
+  );
+
+/** Doorsturen, sluiten en heropenen (R-091, R-092). Wie schrijft, houdt de lock op de melding vast. */
+export interface Zaakeindepoort {
+  /** Doorgestuurd of nu gesloten, of null. */
+  eindeVan(melding: string): Promise<EindeZonderBesluit | null>;
+  doorsturing(melding: string): Promise<VastgelegdeDoorsturing | undefined>;
+  /** Eén doorsturing per melding (primaire sleutel). */
+  voegDoorsturingToe(melding: string, doorsturing: VastgelegdeDoorsturing): Promise<void>;
+  /** Elke keer sluiten en heropenen, de oudste eerst. */
+  sluithandelingen(melding: string): Promise<readonly Sluithandeling[]>;
+  voegSluithandelingToe(melding: string, handeling: Sluithandeling): Promise<void>;
+  /**
+   * Is er een andere zaak van deze cliënt met dit zaaknummer die nog loopt? Neemt er een lock op, zodat ze niet intussen dichtgaat; houdt
+   * een ander haar vast, dan is ze bezet (ADR-0033).
+   */
+  zaakLooptDoor(zaaknummer: string, cliënt: string, nietDeze: string): Promise<boolean>;
+  /** Staat de bevestiging van deze handeling bij de berichten van de cliënt? Anders gaat ze per post. */
+  heeftEindebericht(melding: string, soort: Eindeberichtsoort, op: string): Promise<boolean>;
+  /** De weergavenaam, of null als de gemeente haar niet (meer) kent. */
+  naamVanMedewerker(medewerker: string): Promise<string | null>;
+}
 
 /** Een verstrekte versie van het verslag zoals de cliënt haar kreeg (R-014). */
 export interface VerstrektVerslag {
@@ -89,7 +140,7 @@ export interface Retourtaakverwijzing {
   readonly afgehandeld: boolean;
 }
 
-export interface Meldingpoort {
+export interface Meldingpoort extends Zaakeindepoort {
   /**
    * De eerste stap van elke schrijvende transactie op een melding (ADR-0033): een rij-lock tot het einde van de
    * transactie. Geeft de melding met het tijdstip van de eerste verstrekking van het verslag (R-013), of undefined

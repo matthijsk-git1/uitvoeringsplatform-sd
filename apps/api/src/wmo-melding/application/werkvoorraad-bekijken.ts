@@ -1,7 +1,7 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
-import { inWerkvoorraad } from '../domain/status.js';
+import { inWerkvoorraad, toonstatus } from '../domain/status.js';
 import type { Taaksoort } from '../domain/taak.js';
 import type { WachtOp } from '../domain/wacht-op.js';
 import type { AuditSchrijver, MeldingenLezer, Medewerker } from './poorten.js';
@@ -58,7 +58,7 @@ export class WerkvoorraadBekijken {
     const grenzen = await this.lezer.signaalgrenzen(consulent.gemeente);
     const regels = sorteer(
       meldingen
-        .filter((melding) => inWerkvoorraad(melding.status))
+        .filter((melding) => inWerkvoorraad(toonstatus(melding)))
         .map((melding) => ({
           ...regelVoor(melding, peildatum, grenzen),
           wachtOp: wachtOpBij(melding, this.vandaag()),

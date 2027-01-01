@@ -49,13 +49,17 @@ export function vorigeConsulent(
 
 /**
  * De meldingen die bij overdragen meegaan: alles wat niet afgerond is (C-R06, 4b), en een afgeronde melding met een
- * open taak (ADR-0038, optie 6A).
+ * open taak (ADR-0038, optie 6A). Een gesloten zaak (R-092 van wmo-aanvraag) gaat ook mee: alleen wie haar heeft, kan haar heropenen.
  */
 export function teOverdragen<M extends { readonly status: Status; readonly openTaak?: boolean }>(
   meldingen: readonly M[],
 ): M[] {
   return meldingen.filter((m) => m.status !== 'afgerond' || m.openTaak === true);
 }
+
+/** Een gesloten zaak zonder open taak vraagt niets van de nieuwe consulent: die krijgt er geen taak `overdracht` bij. */
+export const krijgtOverdrachtstaak = (melding: { readonly gesloten?: boolean; readonly openTaak?: boolean }): boolean =>
+  melding.gesloten !== true || melding.openTaak === true;
 
 /**
  * R-010 [P]: herverdelen naar de consulent die de melding al heeft, is een invoerfout (besluit 2026-11-13). Een

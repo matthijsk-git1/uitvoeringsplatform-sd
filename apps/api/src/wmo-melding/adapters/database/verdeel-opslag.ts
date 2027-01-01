@@ -9,13 +9,14 @@ import { heeftWijktabel, wijkBij } from '../../../wijk/adapters/database/wijktab
 import type { Onverdeeld, OnverdeeldLezer } from '../../application/onverdeeld-verdelen.js';
 import type { Verdeelopslag, Verdeeltransacties } from '../../application/verdeelopslag.js';
 import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
-import { parseStatus } from '../../domain/status.js';
+import { parseStatus, toonstatus } from '../../domain/status.js';
 import { parseTeamrol } from '../../domain/team.js';
 import { geldendeVersie, soortOp } from '../../domain/verdeelregel.js';
 import { geldendWijkteam } from '../../domain/wijkteam.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { cliëntVan } from './client-lezen.js';
 import { heeftOpenTaak } from './open-taak.js';
+import { isGesloten } from './zaakeinde.js';
 import { perTeam, regelversies, wijkteams } from './verdeelregel-lezen.js';
 
 // Verdelen, herverdelen en overdragen in één transactie per gemeente (R-009, R-010; ADR-0027). De lock op het team is een advisory lock
@@ -108,10 +109,14 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
         await trx
           .selectFrom('melding')
           .select(['toegewezen_aan', 'status'])
+          .select(isGesloten('melding.id').as('gesloten'))
           .where('team', '=', team)
           .where('id', '<>', behalve)
           .execute()
-      ).map((r) => ({ toegewezenAan: r.toegewezen_aan, status: parseStatus(r.status) })),
+      ).map((r) => ({
+        toegewezenAan: r.toegewezen_aan,
+        status: toonstatus({ status: parseStatus(r.status), gesloten: Boolean(r.gesloten) }),
+      })),
     laatsteToewijzingen: async (consulenten) => {
       const rijen =
         consulenten.length === 0
@@ -188,7 +193,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
           .selectFrom('melding')
           .select(['id', 'zaaknummer', 'status'])
           // Een open taak telt, ook bij een afgeronde melding (ADR-0038, optie 6A).
-          .select((eb) => heeftOpenTaak(eb).as('open_taak'))
+          .select((eb) => [heeftOpenTaak(eb).as('open_taak'), isGesloten('melding.id').as('gesloten')])
           .where('team', '=', team)
           .where('toegewezen_aan', '=', consulent)
           .execute()
@@ -196,6 +201,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
         id: r.id,
         zaaknummer: r.zaaknummer,
         status: parseStatus(r.status),
+        gesloten: Boolean(r.gesloten),
         openTaak: Boolean(r.open_taak),
       })),
     voegTaakToe: async (taak) => {
@@ -250,6 +256,7 @@ export class VerdeelOpslag implements Verdeeltransacties, OnverdeeldLezer {
       .where(({ exists, not, selectFrom }) =>
         not(exists(selectFrom('toewijzing as t').select('t.id').whereRef('t.melding', '=', 'm.id'))),
       )
+      .where((eb) => eb.not(isGesloten('m.id')))
       // Ook zonder verdeelregel, als de wijk nog niet is opgezocht (R-081).
       .where((eb) =>
         eb.or([

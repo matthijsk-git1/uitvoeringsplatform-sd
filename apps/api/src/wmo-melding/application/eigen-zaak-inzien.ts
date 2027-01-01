@@ -11,7 +11,7 @@ import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { actorVanInwoner } from '../../personen/application/actor-van-inwoner.js';
 import { GeenInwoner, type Inwoner } from '../../personen/application/inwoner.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
-import type { AuditSchrijver } from './poorten.js';
+import type { AuditSchrijver, EindeZonderBesluit } from './poorten.js';
 import type { Betrokkenheidsrol } from './zaakopslag.js';
 
 // R-007: de inhoud van een melding ziet in het portaal alleen de cliënt (ADR-0024 P3, P6). Doel
@@ -32,6 +32,7 @@ export interface EigenZaak {
   readonly zaaknummer: string;
   /** JJJJ-MM-DD */
   readonly meldingsdatum: string;
+  /** Ook `gesloten` (R-092 van wmo-aanvraag). */
   readonly status: string;
   readonly onderzoekstermijn: TermijnVoorDeInwoner;
   readonly hulpvraag: string | null;
@@ -44,6 +45,8 @@ export interface EigenZaak {
    * toch aangenomen, R-VB3), of null als dat niet te bepalen is, en wanneer de eigen plannen binnenkwamen (ISO).
    */
   readonly persoonlijkPlan: { readonly totEnMet: Kalenderdatum | null; readonly ontvangen: readonly string[] };
+  /** De gemeente stuurde de zaak door of sloot haar (R-091 en R-092 van wmo-aanvraag), of null. Waarom, staat in het bericht of de brief. */
+  readonly einde: EindeZonderBesluit | null;
 }
 
 /** Vaste velden; een test bewaakt dat er geen bij komt (P6). */
@@ -57,6 +60,7 @@ export const EIGEN_ZAAK_VELDEN = [
   'verslagVerstrekt',
   'aanvragenMogelijk',
   'persoonlijkPlan',
+  'einde',
 ] as const satisfies readonly (keyof EigenZaak)[];
 
 /** Een regel in de lijst van eigen meldingen (P3 Mijn zaak), zonder hulpvraag of verslag. */
@@ -90,6 +94,8 @@ export interface OpgeslagenZaak {
   readonly eersteVerstrekking: string | null;
   /** Wanneer de persoonlijke plannen van de inwoner binnenkwamen (ISO), oudste eerst. */
   readonly persoonlijkePlannen: readonly string[];
+  /** Null of weggelaten: niet doorgestuurd of gesloten. De opslag vult het altijd. */
+  readonly einde?: EindeZonderBesluit | null;
 }
 export type OpgeslagenMelding = Omit<EigenMelding, 'onderzoekstermijn'>;
 
@@ -157,15 +163,20 @@ export class EigenZaakInzien {
       onderzoekstermijn: termijn(zaak.meldingsdatum),
       hulpvraag: zaak.hulpvraag,
       verslagVerstrekt: zaak.eersteVerstrekking !== null,
-      aanvragenMogelijk: aanvragenMogelijk(
-        zaak.eersteVerstrekking === null ? null : meldingsdatumUit(zaak.eersteVerstrekking),
-        termijn(zaak.meldingsdatum).einddatum,
-        this.vandaag(),
-      ),
+      // Na het doorsturen kan dat hier niet meer; bij een gesloten zaak wel, en dan gaat ze weer open.
+      aanvragenMogelijk:
+        zaak.einde?.soort === 'doorgestuurd'
+          ? { mogelijk: false, reden: null }
+          : aanvragenMogelijk(
+              zaak.eersteVerstrekking === null ? null : meldingsdatumUit(zaak.eersteVerstrekking),
+              termijn(zaak.meldingsdatum).einddatum,
+              this.vandaag(),
+            ),
       persoonlijkPlan: {
         totEnMet: eindePlangelegenheid(zaak.meldingsdatum),
         ontvangen: zaak.persoonlijkePlannen,
       },
+      einde: zaak.einde ?? null,
     };
   }
 }

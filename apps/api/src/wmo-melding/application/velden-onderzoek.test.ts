@@ -168,12 +168,15 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
         'onderzoek',
         'vorigeConsulent',
         'taken',
+        'einde',
+        'verslagVerouderd',
       ],
       cliënt: ['naam', 'geboortedatum'],
       documentmoment: ['dag', 'soort'],
       verslagmoment: ['dag', 'soort'],
       onderzoek: ['uitgevoerdOp', 'dag', 'binnenTermijn'],
       vorigeConsulent: ['naam'],
+      einde: ['soort', 'op'],
       taak: ['id', 'soort', 'correctieverzoek', 'retourbericht', 'status', 'eigenaar'],
     });
   });

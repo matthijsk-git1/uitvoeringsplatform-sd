@@ -31,7 +31,7 @@ export const WMO_TABELLEN = {
     'doorsturing',
     'zaaksluiting',
     'gesloten_melding',
-    'melding_zonder_bericht',
+    'bericht_zonder_mail',
   ],
   'wmo-aanvraag': [
     'voorziening',

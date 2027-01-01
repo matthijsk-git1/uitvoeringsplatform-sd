@@ -26,3 +26,22 @@ export async function haalLatereBerichtenWeg(
     where bericht in (select id from bericht where soort not in (${sql.join(bekend)}))`.execute(trx);
   await sql`delete from bericht where soort not in (${sql.join(bekend)})`.execute(trx);
 }
+
+const JEUGDSOORTEN = [
+  'ontvangstbevestiging',
+  'besluit',
+  'aanvraag ingetrokken',
+  'reactie gevraagd',
+  'aanvulling gevraagd',
+] as const;
+
+/** Hetzelfde voor `jeugdbericht`. */
+export async function haalLatereJeugdberichtenWeg(
+  trx: Transaction<Schema>,
+  laatste: (typeof JEUGDSOORTEN)[number],
+): Promise<void> {
+  const bekend = JEUGDSOORTEN.slice(0, JEUGDSOORTEN.indexOf(laatste) + 1);
+  await sql`delete from jeugdkennisgeving
+    where bericht in (select id from jeugdbericht where soort not in (${sql.join(bekend)}))`.execute(trx);
+  await sql`delete from jeugdbericht where soort not in (${sql.join(bekend)})`.execute(trx);
+}

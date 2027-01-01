@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beheerdatabase, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
 import * as m0134 from './migraties/0134-jeugd-aanvulling-en-niet-behandelen.js';
 import type { Schema } from './schema.js';
+import { haalLatereJeugdberichtenWeg } from '../testhulp/latere-berichten.testhulp.js';
 
 // Migratie 0134 (R-094 in docs/context/jeugd/regels.md; ADR-0055): de vraag om aanvulling bij Jeugd, wat er binnenkwam, de nieuwe soort bericht, de
 // uitkomst `niet behandelen`, en de aanvulling in `lopende_termijnen` (R-077). Als beheerrol in een transactie die altijd teruggaat (LES-0011).
@@ -258,13 +259,10 @@ describe('migratie 0134: om aanvulling vragen en niet behandelen bij Jeugd', () 
 
   it('up en down mogen twee keer; down weigert zolang er om een aanvulling is gevraagd', async () => {
     await inTransactie(async (trx) => {
+      // Ook wat andere tests in deze database achterlieten; latere soorten kent 0134 niet.
+      await haalLatereJeugdberichtenWeg(trx, 'reactie gevraagd');
       await m0134.up(trx);
-      // Ook wat andere tests in deze database achterlieten.
       await sql`truncate jeugdaanvulverzoek cascade`.execute(trx);
-      await sql`delete from jeugdkennisgeving where bericht in (select id from jeugdbericht where soort = 'aanvulling gevraagd')`.execute(
-        trx,
-      );
-      await sql`delete from jeugdbericht where soort = 'aanvulling gevraagd'`.execute(trx);
       await sql`truncate jeugdbesluitconcept cascade`.execute(trx);
       await sql`savepoint vol`.execute(trx);
       await vraag(trx);

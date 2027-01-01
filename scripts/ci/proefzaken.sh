@@ -106,6 +106,11 @@ insert into aanvulverzoek (aanvraag, stukken, gevraagd_op, uiterlijk, kanaal, ac
   values ('$m-A', array['Synthetische offerte'], '2027-02-09', '2027-02-16', 'post', '$m-U1', '2027-02-09T08:30:00Z');
 insert into aanvulontvangst (aanvraag, stuk, ontvangen_op, weg, actor, tijdstip)
   values ('$m-A', 1, '2027-02-09', 'balie', '$m-U1', '2027-02-09T08:45:00Z');
+insert into doorsturing (melding, soort, naar, doorgestuurd_op, reden, actor, tijdstip)
+  values ('$m-M', 'andere gemeente', 'Proefgemeente', '2027-02-10', 'Synthetisch', '$m-U1', '2027-02-10T11:00:00Z');
+insert into zaaksluiting (melding, volgnummer, handeling, reden, laten_weten_op, weg, actor, tijdstip) values
+  ('$m-M', 1, 'gesloten', 'cliënt wil niet verder', '2027-02-01', 'telefoon', '$m-U1', '2027-02-01T09:00:00Z'),
+  ('$m-M', 2, 'heropend', null, null, null, '$m-U1', '2027-02-02T09:00:00Z');
 insert into bericht (id, persoon, melding, soort, inhoud, toegankelijk_op, bezwaar_tot) values
   ('$m-B', '$m-P', '$m-M', 'beschikking', '{"synthetisch": true}', '2027-02-15T10:00:00Z', '2027-03-29'),
   ('$m-B2', '$m-P', null, 'voorkeur opnieuw instellen', '{"synthetisch": true}', '2027-02-15T10:00:00Z', null);

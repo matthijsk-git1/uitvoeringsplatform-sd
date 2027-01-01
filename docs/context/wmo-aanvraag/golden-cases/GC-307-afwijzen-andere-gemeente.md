@@ -11,5 +11,5 @@
      geweigerd.
   3. De gemeente wijzigt de aanbieder van hulp bij het huishouden terwijl de afwijzing van `A-1` bij de toets ligt. De aanbieding blijft staan.
 - Toelichting:
-  - Is het duidelijk dat de andere gemeente erover gaat en vindt de cliënt dat ook, dan kan doorsturen (V-Z7).
+  - Is het duidelijk dat de andere gemeente erover gaat en vindt de cliënt dat ook, dan kan doorsturen (GC-318).
 - Opgesteld door / datum: Claude Code / 2026-12-31

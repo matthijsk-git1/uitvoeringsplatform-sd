@@ -80,8 +80,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     geschiedenis van teams. Archiefcollega (`contactmoment.md` CA3, `beheer.md` BE-A5).
   - [Q] De categorieën voor afwijzen, intrekken en "ziet af" (B-052: 8.2 met vijf jaar, 8.4.1 met zes weken).
     Intrekken bestaat sinds R-048 van wmo-aanvraag en R-049 van jeugd; tot de archivaris antwoordt, heeft zo'n zaak geen
-    categorie. Dat geldt ook voor een aanvraag die is afgewezen (R-088 van wmo-aanvraag, R-093 van jeugd) of niet is behandeld (R-090 van wmo-aanvraag, R-094 van jeugd). De andere uitkomsten zijn besloten op 2026-12-31
-    (ADR-0055) en nog niet gebouwd; ook zij krijgen geen categorie tot dat antwoord er is. 8.2 is korter dan de vijftien jaar van de Wmo.
+    categorie. Dat geldt ook voor een aanvraag die is afgewezen (R-088 van wmo-aanvraag, R-093 van jeugd) of niet is behandeld (R-090 van wmo-aanvraag, R-094 van jeugd), en voor een Wmo-zaak die is doorgestuurd of gesloten zonder besluit (R-091 en
+    R-092 van wmo-aanvraag). Bij Jeugd zijn die twee besloten op 2026-12-31 (ADR-0055) en nog niet gebouwd; ook daar komt er geen categorie tot dat antwoord er is. 8.2 is korter dan de vijftien jaar van de Wmo.
   - [Q] "Of zoveel langer als nodig": wie bepaalt dat, en hoe? Nu alleen per zaak, met de uitzondering van R-035.
   - [Q] Is er een Selectiebesluit 2027 vastgesteld, en verandert het procestype 8? Archiefcollega.
   - [F] Een zaak blijft langer dan de feestdagentabel reikt. Opgelost op 2026-12-22 (#505; ADR-0015, aanvulling): elk

@@ -20,9 +20,9 @@ voorstel [P] tot ADR-0037 en ADR-0038 besloten zijn.
 | Uitstel met instemming | `uitstel` | Dagen waarin de beslistermijn stilstaat omdat de aanvrager daar schriftelijk mee instemde. | B-007 art. 4:15 lid 2 onder a [F]; R-089 |
 | Aanvulling vragen | `aanvulverzoek` | Eén keer vragen om wat er ontbreekt, met een laatste dag. De beslistermijn staat dan stil. | B-007 art. 4:5 en 4:15 [F]; R-090 |
 | Niet behandelen | `niet behandelen` | Het besluit om niet inhoudelijk op de aanvraag te beslissen, omdat gevraagde gegevens uitbleven. Geen afwijzing. | B-007 art. 4:5 [F]; R-090 |
-| Doorsturen | `doorzending` | De melding of aanvraag gaat naar het bestuursorgaan dat er duidelijk over gaat, met bericht aan de cliënt. Niet het overdragen van een zaak aan een collega. | B-007 art. 2:3 [F]; R-091 |
-| Sluiten zonder besluit | `sluiting` | De consulent legt met een vaste reden vast dat er niets meer is om over te beslissen. Kan terug. Niet hetzelfde als `afgerond`. | R-092 [P] |
-| Heropenen | `heropening` | Het terugdraaien van een sluiting; de termijnen schuiven niet op. | R-092 [P] |
+| Doorsturen | `doorsturing` | De melding of aanvraag gaat naar het bestuursorgaan dat er duidelijk over gaat, met bericht aan de cliënt. Niet het overdragen van een zaak aan een collega. | B-007 art. 2:3 [F]; R-091 |
+| Sluiten zonder besluit | `zaaksluiting` | De consulent legt met een vaste reden vast dat er niets meer is om over te beslissen. Kan terug. Niet hetzelfde als `afgerond`. | R-092 [P] |
+| Heropenen | `heropend` | Het terugdraaien van een sluiting; de termijnen schuiven niet op. | R-092 [P] |
 | Aanvraagdatum | `aanvraagdatum` | De dag waarop de aanvraag de gemeente bereikt, in Nederlandse tijd; niet de dag van registratie. Start van de beslistermijn. | B-001 art. 2.3.5 lid 2; B-007 art. 2:20 [F]; R-025 |
 | Voorziening | `Voorziening` | Een maatwerkvoorziening uit de korte synthetische lijst van de gemeente, zoals hulp bij het huishouden. De inwoner vraagt er één aan; de lijst levert ook het product voor de toewijzing. | B-001 art. 2.3.5 [F]; R-025, R-028 [P] |
 | Beslistermijn | `Beslistermijn` | Twee weken na ontvangst van de aanvraag: de aanvraagdatum is dag 0, het einde dag 14, verschoven volgens de Algemene termijnenwet. | B-001 art. 2.3.5 lid 2; B-006 art. 1 [F]; R-026 |

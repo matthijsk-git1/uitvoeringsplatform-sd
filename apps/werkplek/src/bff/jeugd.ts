@@ -38,6 +38,8 @@ export const BESLUITSTANDEN = [
   'vastgesteld, nog te versturen',
   'bekendgemaakt',
   'ingetrokken',
+  'doorgestuurd',
+  'gesloten',
 ] as const;
 export const besluitstandSchema = z.enum(BESLUITSTANDEN);
 /** Een taak over de toewijzing noemt meteen waarom (R-044 en R-045 van jeugd; `TOEWIJZINGSREDENEN` in de API). */
@@ -352,6 +354,14 @@ export type Besluitstand = Jeugdzaak['besluit'];
 /** Vastgesteld is vast, ook als het besluit nog op de post moet. */
 export const isVastgesteld = (besluit: Besluitstand): boolean =>
   besluit === 'vastgesteld, nog te versturen' || besluit === 'bekendgemaakt';
+
+/** Er komt geen besluit: de ouder trok de aanvraag in (R-049), of de gemeente stuurde haar door of sloot de zaak (R-095, R-096). */
+export const eindigdeZonderBesluit = (besluit: Besluitstand): boolean =>
+  besluit === 'ingetrokken' || besluit === 'doorgestuurd' || besluit === 'gesloten';
+
+/** Kan er nog een besluit komen? */
+export const wachtOpBesluit = ({ besluit }: Pick<Jeugdzaak, 'besluit'>): boolean =>
+  !eindigdeZonderBesluit(besluit) && !isVastgesteld(besluit);
 
 /** Het adres van het scherm met het overzicht; een onderdeel komt erachter. */
 export const jeugdaanvraagscherm = (id: string): string => `/jeugd/aanvragen/${encodeURIComponent(id)}`;

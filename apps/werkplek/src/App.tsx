@@ -50,6 +50,7 @@ import { JeugddocumentenScherm } from './JeugddocumentenScherm';
 import { JeugdteamScherm } from './JeugdteamScherm';
 import { JeugdVaststellenScherm } from './JeugdVaststellenScherm';
 import { JeugdwerkvoorraadScherm } from './JeugdwerkvoorraadScherm';
+import { JeugdzaakeindeScherm } from './JeugdzaakeindeScherm';
 import { JeugdzaakScherm } from './JeugdzaakScherm';
 import { Kop } from './Kop';
 import { OverdragenScherm } from './OverdragenScherm';
@@ -232,6 +233,9 @@ const SCHERMEN: readonly Scherm[] = [
   )),
   scherm('/jeugd/aanvragen/:id/besluit', null, DOELEN.jeugdbesluitVoorbereiden, ({ parameters }) => (
     <JeugdbesluitScherm id={parameters.id} />
+  )),
+  scherm('/jeugd/aanvragen/:id/einde', null, DOELEN.jeugdzaakeinde, ({ parameters }) => (
+    <JeugdzaakeindeScherm id={parameters.id} />
   )),
   scherm('/', 'jeugdbesluitvormer', DOELEN.jeugdbesluitNemen, () => <JeugdbesluitenScherm />, '/jeugd/besluiten'),
   scherm('/jeugd/besluiten', 'jeugdbesluitvormer', DOELEN.jeugdbesluitNemen, () => <JeugdbesluitenScherm />),

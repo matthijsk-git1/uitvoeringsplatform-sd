@@ -494,6 +494,15 @@ export const DOELEN = {
     audit:
       'Openen, elke keer opslaan, aanbieden en per post versturen komen met dit doel in de audittrail, zonder wat je schreef.',
   },
+  // `GET /jeugd/aanvragen/:id/einde` en wat daaronder valt (jeugdzaakeinde.controller.ts). Nagekeken op 2027-01-01.
+  jeugdzaakeinde: {
+    code: 'jeugdhulp beoordelen',
+    uitleg:
+      'Je ziet hoe deze zaak eindigde en legt vast dat je haar doorstuurt, sluit of weer opent (Jeugdwet, art. 7.4.0 lid 1, voor ' +
+      'art. 2.3).',
+    audit:
+      'Openen, doorsturen, sluiten, weer openen en een brief openen komen met dit doel in de audittrail, zonder de reden of de ontvanger.',
+  },
   jeugdbesluitNemen: {
     code: 'jeugdbesluit nemen',
     uitleg:

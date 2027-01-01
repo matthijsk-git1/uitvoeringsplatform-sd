@@ -29,7 +29,7 @@ import { JEUGD_AFWIJZING, JEUGD_REACTIE, JeugdReactiekaart, JeugdUitstelformulie
 import { REACTIE, Reactieverzoeken } from './Reactiekaart';
 import { uitstelInWoorden } from './Uitstelformulier';
 import { type JeugdzaakInDeKop, JeugdZaakkop } from './Zaakkop';
-import type { Besluitstand } from './bff/jeugd';
+import { type Besluitstand, jeugdaanvraagscherm } from './bff/jeugd';
 import {
   biedBesluitAan,
   type Besluitinvoer,
@@ -74,6 +74,8 @@ const STANDEN: Record<Besluitstand, string> = {
   'vastgesteld, nog te versturen': 'Het besluit is vastgesteld, en moet nog per post naar de ouder.',
   bekendgemaakt: 'Het besluit is vastgesteld en bekendgemaakt.',
   ingetrokken: 'De ouder heeft de aanvraag ingetrokken. Er komt geen besluit.',
+  doorgestuurd: 'De aanvraag is doorgestuurd. Er komt geen besluit.',
+  gesloten: 'De zaak is gesloten. Er komt geen besluit, tenzij je de zaak weer opent.',
 };
 
 const standInWoorden = (b: JeugdbesluitVoorbereiden): string =>
@@ -471,6 +473,18 @@ function Besluit({
     );
   }
   if (besluit.stand === 'ingetrokken') return <Paragraph>{STANDEN.ingetrokken}</Paragraph>;
+  if (besluit.stand === 'doorgestuurd' || besluit.stand === 'gesloten') {
+    return (
+      <>
+        <Paragraph>{STANDEN[besluit.stand]}</Paragraph>
+        <Paragraph>
+          <Link href={`${jeugdaanvraagscherm(besluit.aanvraag)}/einde`}>
+            {besluit.stand === 'gesloten' ? 'Bekijk waarom, of open de zaak weer' : 'Bekijk waarheen en waarom'}
+          </Link>
+        </Paragraph>
+      </>
+    );
+  }
   return (
     <Voorbereiden
       besluit={besluit}

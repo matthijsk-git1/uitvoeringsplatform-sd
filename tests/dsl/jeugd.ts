@@ -264,6 +264,44 @@ export const LegEenWeekUitstelBijJeugdhulpVast = () =>
     await WerkMetJeugd.as(actor).legUitstelVast(nummerVanDeAanvraag(), eersteDag, dagErna(eersteDag, 6));
   });
 
+/** De ouder krijgt een week (R-094). Ook zoals de ouder haar hoort te lezen. */
+export const deAanvulvraag = () => ({ stukken: [TEKSTEN.stuk], uiterlijk: dagErna(vandaag(), 7) });
+
+export const VraagDeOuderOmEenAanvulling = () =>
+  Interaction.where(`#actor vraagt de ouder om de aanvraag binnen een week aan te vullen`, (actor) =>
+    WerkMetJeugd.as(actor).vraagAanvulling(nummerVanDeAanvraag(), deAanvulvraag()),
+  );
+
+export const DeAanvulvraagOverJeugdhulp = () =>
+  Question.about('de vraag om een aanvulling over de aanvraag jeugdhulp', (actor) =>
+    VraagJeugdhulpInHetPortaal.as(actor).aanvulvraagBij(nummerVanDeAanvraag()),
+  );
+
+/** Testgegeven: de laatste dag om aan te vullen was gisteren (R-094). */
+export const LaatDeTijdOmAanTeVullenVerstrijken = (gemeente: string) =>
+  Interaction.where(`#actor laat de tijd om aan te vullen van de ouder verstrijken`, (actor) =>
+    BeheerJeugdtestgegevens.as(actor).laatAanvultermijnVerstrijken(gemeente, nummerVanDeAanvraag()),
+  );
+
+export const LegDeAanvullingVanDeOuderVast = () =>
+  Interaction.where(`#actor legt vast dat de aanvulling van de ouder vandaag binnenkwam`, (actor) =>
+    WerkMetJeugd.as(actor).legAanvullingVast(nummerVanDeAanvraag(), vandaag()),
+  );
+
+export const BereidVoorOmJeugdhulpNietTeBehandelen = () =>
+  Interaction.where(`#actor bereidt voor om de aanvraag jeugdhulp niet te behandelen`, (actor) =>
+    WerkMetJeugd.as(actor).bereidNietBehandelenVoor(nummerVanDeAanvraag()),
+  );
+
+/** De laatste dag zoals de eigen aanvraag hem noemt (JJJJ-MM-DD), of null zolang die niet bekend is. */
+export const DeUitersteBeslisdatumVolgensDeOuder = () =>
+  Question.about('de uiterste beslisdatum bij de eigen aanvraag', (actor) =>
+    VraagJeugdhulpInHetPortaal.as(actor).beslissingUiterlijk(nummerVanDeAanvraag()),
+  );
+
+/** Wat de bevestiging bij het aanvragen noemde. */
+export const beslisdatumBijHetAanvragen = (): string => deAanvraag().beslissingUiterlijk;
+
 /** Negen weken na de ontvangst, of de eerste werkdag daarna; de vaste dagen staan in GC-315. */
 export const DeOuderLeestEenWeekLater = () =>
   Question.about('of de eigen aanvraag een uiterste beslisdatum van een week later noemt', async (actor) => {

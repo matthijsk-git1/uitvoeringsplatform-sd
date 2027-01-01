@@ -8,7 +8,9 @@ import { idsBijNummers } from './browser.ts';
 // knop voor de uitleg bij alle termijnen (AUD-063).
 
 // Met een aanvraag loopt de beslistermijn (R-027): de badge begint dan met "beslistermijn: ".
-const TERMIJNSTATUS = /^(beslistermijn: )?(ruim|let op|vandaag|verstreken)\b/;
+const TERMIJNSTATUS = /^(beslistermijn: )?(ruim|let op|vandaag|verstreken|staat stil)\b/;
+/** `nog niet bekend` zolang de gemeente op een aanvulling wacht (R-090). */
+const ZONDER_EINDDATUM = new Set(['onbekend', 'Geen termijn', 'nog niet bekend']);
 
 /** Bladert verder; geeft false als dit de laatste pagina is. */
 export async function volgendePagina(pagina: Page): Promise<boolean> {
@@ -50,7 +52,7 @@ export async function leesLijst(pagina: Page, tabel: Locator): Promise<readonly 
         melding: idUitSpecificatie(melding),
         termijnstatus: TERMIJNSTATUS.exec(uitleg)?.[2] ?? null,
         uitleg,
-        einddatum: rij[einde] === 'onbekend' || rij[einde] === 'Geen termijn' ? null : kalenderdatum(rij[einde] ?? ''),
+        einddatum: ZONDER_EINDDATUM.has(rij[einde] ?? '') ? null : kalenderdatum(rij[einde] ?? ''),
         termijn: TERMIJNSTATUS.exec(uitleg)?.[1] ? 'beslistermijn' : null,
         // De eigen lijst zegt "jou" waar de API de consulent bedoelt.
         wachtOp: rij[wachtOp] === 'jou' ? 'consulent' : (rij[wachtOp] ?? ''),

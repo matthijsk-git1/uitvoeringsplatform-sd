@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { type ColumnType, type Generated, Kysely, PostgresDialect, sql } from 'kysely';
+import { type ColumnType, type Generated, Kysely, PostgresDialect, type RawBuilder, sql } from 'kysely';
 import pg from 'pg';
 import type {
   InkomensaanvraagTabel,
@@ -2171,6 +2171,15 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     if (gewijzigd.numAffectedRows !== 1n) throw new Error(`${melding} bestaat niet in ${gemeente}`);
   }
 
+  async laatAanvultermijnVerstrijken(melding: string): Promise<void> {
+    const gemeente = await gemeenteVanMelding(melding);
+    await laatAanvulvraagVerstrijken(
+      gemeente,
+      'aanvulverzoek',
+      sql`aanvraag in (select id from aanvraag where melding = ${melding})`,
+    );
+  }
+
   async berichtBij(gemeente: string, melding: string, soort: string): Promise<string | null> {
     const rij = await database(gemeentecode(gemeente))
       .selectFrom('bericht')
@@ -2579,6 +2588,28 @@ const hulpvraagBij = (melding: string): string =>
   `Synthetisch: hulp bij het huishouden, gevraagd bij ${uniekId(melding)}.`;
 
 /** De gemeente waar een melding van dit scenario staat. */
+/**
+ * De laatste dag om aan te vullen was gisteren (R-090; R-094 van jeugd): de vraag schuift in haar geheel terug. Het tijdstip schuift mee in Nederlandse
+ * tijd, want de dag van vragen hoort erbij. Als beheerrol: de app-rol mag een vraag niet wijzigen.
+ */
+export async function laatAanvulvraagVerstrijken(
+  gemeente: string,
+  tabel: 'aanvulverzoek' | 'jeugdaanvulverzoek',
+  welke: RawBuilder<unknown>,
+): Promise<void> {
+  const gewijzigd = await sql`
+    with terug as (
+      select (uiterlijk - (now() at time zone 'Europe/Amsterdam')::date + 1) as dagen from ${sql.table(tabel)} where ${welke}
+    )
+    update ${sql.table(tabel)}
+    set gevraagd_op = gevraagd_op - dagen,
+      uiterlijk = uiterlijk - dagen,
+      tijdstip = ((tijdstip at time zone 'Europe/Amsterdam') - make_interval(days => dagen)) at time zone 'Europe/Amsterdam'
+    from terug
+    where ${welke}`.execute(alsBeheerder(gemeente));
+  if (gewijzigd.numAffectedRows !== 1n) throw new Error(`Geen vraag om een aanvulling in ${gemeente}`);
+}
+
 async function gemeenteVanMelding(id: string): Promise<string> {
   for (const gemeente of omgeving('GEMEENTEN').split(',')) {
     const rij = await alsBeheerder(gemeente).selectFrom('melding').select('id').where('id', '=', id).executeTakeFirst();

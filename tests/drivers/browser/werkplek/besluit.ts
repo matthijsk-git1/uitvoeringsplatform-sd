@@ -178,6 +178,43 @@ export const legUitstelVast: Handeling<'legUitstelVast'> = async (ingelogd, meld
   return kalenderdatum(uiterlijk);
 };
 
+export const vraagAanvulling: Handeling<'vraagAanvulling'> = async (ingelogd, melding, { stukken, uiterlijk }) => {
+  const pagina = await openVoorbereiden(ingelogd, melding);
+  await pagina.locator('summary', { hasText: 'Om een aanvulling van de aanvraag vragen' }).click();
+  await pagina.getByLabel('Wat ontbreekt er?').fill(stukken[0] ?? '');
+  await pagina.getByLabel('Laatste dag om aan te vullen').fill(uiterlijk);
+  await pagina.getByRole('button', { name: 'Om een aanvulling vragen', exact: true }).click();
+  await pagina.getByRole('button', { name: 'Ja, vraag om een aanvulling' }).click();
+  await gelukt(pagina, /^De inwoner kan de aanvraag aanvullen tot en met/, 'Om een aanvulling vragen');
+};
+
+export const legAanvullingVast: Handeling<'legAanvullingVast'> = async (ingelogd, melding, dag) => {
+  const pagina = await openVoorbereiden(ingelogd, melding);
+  const formulier = pagina.getByRole('form', { name: 'Aanvulling vastleggen' });
+  await formulier.getByLabel('Dag waarop het binnenkwam').fill(dag);
+  await formulier.getByRole('radio', { name: 'Per e-mail' }).check();
+  await formulier.getByRole('button', { name: 'Aanvulling vastleggen' }).click();
+  await pagina.getByRole('button', { name: 'Ja, leg dit vast' }).click();
+  await gelukt(pagina, /De aanvraag is nu aangevuld/, 'De aanvulling vastleggen');
+};
+
+/** Zolang het niet past, biedt het scherm de keuze niet aan (R-090). */
+export const bereidNietBehandelenVoor: Handeling<'bereidNietBehandelenVoor'> = async (
+  ingelogd,
+  melding,
+  motivering,
+) => {
+  const pagina = await openVoorbereiden(ingelogd, melding);
+  const formulier = pagina.getByRole('region', { name: 'Wat je invult' });
+  await formulier.waitFor();
+  const keuze = formulier.getByRole('radio', { name: 'Niet behandelen' });
+  if ((await keuze.count()) === 0) return { geweigerd: 'niet behandelen past niet', ontbreekt: [] };
+  await keuze.check();
+  await formulier.getByLabel('Motivering').fill(motivering);
+  await slaConceptOp(pagina, formulier);
+  return { stand: 'concept' };
+};
+
 export const biedConceptAan: Handeling<'biedConceptAan'> = async (ingelogd, melding) => {
   const pagina = await openVoorbereiden(ingelogd, melding);
   const knop = pagina.getByRole('button', { name: /^Aanbieden (voor de toets|om vast te stellen)$/ });

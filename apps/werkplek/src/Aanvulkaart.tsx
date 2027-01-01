@@ -255,6 +255,8 @@ export function AanvullingVragen({
     zetBezig(true);
     const uitkomst = await stelVraag({ stukken: ingevuld, uiterlijk });
     if ('gelukt' in uitkomst) {
+      // Samen met de velden leeg: de bevestiging noemt de dag, en een lege dag is geen datum (LES-0041).
+      zetVraag(false);
       zetStukken(['']);
       zetUiterlijk('');
       await onVeranderd(

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import { uitkomstMetFocus } from './test/uitkomst';
@@ -96,6 +96,28 @@ describe('om een aanvulling vragen (R-090)', () => {
     expect((await kaart('Aanvraag')).textContent).toContain('nog niet bekend');
     // Het kan één keer per aanvraag.
     expect(screen.queryByLabelText(STUK)).toBeNull();
+  });
+
+  it('laat de nieuwe stand op zich wachten, dan blijft het scherm staan (LES-0041)', async () => {
+    bff.routes[BESCHIKKING] = ok(zonderConcept);
+    bff.routes[VRAGEN] = ok(aanvullingMetBericht);
+    await open();
+    const wachtend: (() => void)[] = [];
+    const nep = globalThis.fetch;
+    vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+      if (args[1]?.method === undefined) await new Promise<void>((r) => wachtend.push(r));
+      return nep(...args);
+    });
+    stelDeVraag('Synthetisch: een offerte');
+    klik('Ja, vraag om een aanvulling');
+
+    await waitFor(() => expect(wachtend.length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.queryByText(/^Je vraagt om één ding/)).toBeNull());
+    expect(screen.getByRole('region', { name: 'Aanvraag' })).toBeDefined();
+
+    bff.routes[BESCHIKKING] = ok(aanvullingAfwachten);
+    for (const los of wachtend) los();
+    await uitkomstMetFocus('De inwoner kan de aanvraag aanvullen tot en met 26 november 2026.');
   });
 
   it('zonder stuk of zonder dag: de fout bij het veld, met de focus erop, en geen verzoek', async () => {

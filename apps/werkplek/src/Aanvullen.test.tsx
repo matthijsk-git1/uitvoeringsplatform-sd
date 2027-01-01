@@ -318,6 +318,7 @@ describe('de aanvraag niet behandelen (R-090)', () => {
     });
     bff.routes['POST /api/meldingen/M-6/beschikking/brief'] = ok(nietBehandelenBrief);
     await open();
+    expect(await screen.findByText('Verstuur deze brief uiterlijk op 24 december 2026.')).toBeDefined();
     klik('Brief openen');
     const brief = await screen.findByRole('article');
     for (const deel of [

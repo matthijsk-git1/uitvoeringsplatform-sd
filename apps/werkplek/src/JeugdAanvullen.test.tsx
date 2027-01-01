@@ -206,6 +206,7 @@ describe('de aanvraag niet behandelen (R-094)', () => {
     bff.routes[BESLUIT] = ok({ ...jeugdaanvraagNietBehandelen, stand: 'vastgesteld, nog te versturen' });
     bff.routes[`POST ${PAD}/brief`] = ok(jeugdNietBehandelenBrief);
     render(<App />);
+    expect(await screen.findByText('Verstuur deze brief uiterlijk op 24 maart 2027.')).toBeDefined();
     fireEvent.click(await screen.findByRole('button', { name: 'Brief openen' }));
     expect((await screen.findByRole('article')).textContent).toContain('Synthetisch: welke medicijnen Kai gebruikt');
   });

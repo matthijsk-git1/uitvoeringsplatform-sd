@@ -15,6 +15,7 @@ import {
   NIET_BEHANDELEN_KAN_NIET,
   NietBehandelenUitleg,
   puntBijDeAanvulling,
+  VerstuurUiterlijk,
 } from './Aanvulkaart';
 import {
   JEUGD_AANVULLING,
@@ -459,6 +460,7 @@ function Besluit({
     return (
       <>
         <Paragraph>{STANDEN[besluit.stand]}</Paragraph>
+        <VerstuurUiterlijk nietBehandelen={besluit.uitkomst === 'niet behandelen'} aanvulling={besluit.aanvulling} />
         <JeugdBesluitVersturen
           aanvraag={besluit.aanvraag}
           zonderAanbieder={besluit.uitkomst !== 'toekenning'}

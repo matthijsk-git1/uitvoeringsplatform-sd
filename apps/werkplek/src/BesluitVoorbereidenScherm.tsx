@@ -8,6 +8,7 @@ import {
   NIET_BEHANDELEN_KAN_NIET,
   NietBehandelenUitleg,
   puntBijDeAanvulling,
+  VerstuurUiterlijk,
 } from './Aanvulkaart';
 import {
   isAangeboden,
@@ -829,7 +830,10 @@ function Voorbereiden({
       <Schrijfindeling ernaast={vastligt}>
         {stand}
         {b.stand === 'vastgesteld, nog te versturen' && (
-          <BesluitVersturen melding={melding} zonderAanbieder={zonderAanbieder} onVerstuurd={onAfgerond} />
+          <>
+            <VerstuurUiterlijk nietBehandelen={b.concept?.uitkomst === 'niet behandelen'} aanvulling={b.aanvulling} />
+            <BesluitVersturen melding={melding} zonderAanbieder={zonderAanbieder} onVerstuurd={onAfgerond} />
+          </>
         )}
         {ingetrokken && b.kanaal === 'post' && <Intrekkingsbrief melding={melding} />}
         {b.toewijzing && <ToewijzingAanAanbieder toewijzing={b.toewijzing} />}

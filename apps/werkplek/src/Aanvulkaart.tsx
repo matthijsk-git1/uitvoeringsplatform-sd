@@ -99,6 +99,24 @@ export const AanvullingLezen = ({
   </Kaart>
 );
 
+/** Bij de brief: een besluit om niet te behandelen per post is pas bekend op de dag van versturen (B-007 art. 4:5 lid 4). Niets bij een ander besluit. */
+export const VerstuurUiterlijk = ({
+  nietBehandelen,
+  aanvulling,
+}: {
+  nietBehandelen: boolean;
+  aanvulling: Pick<GetoondeAanvulling, 'nietBehandelenTotEnMet'> | null;
+}) =>
+  nietBehandelen &&
+  aanvulling !== null &&
+  aanvulling.nietBehandelenTotEnMet !== null && (
+    <Mededeling>
+      <strong>Verstuur deze brief uiterlijk op {datum(aanvulling.nietBehandelenTotEnMet)}.</strong> Een besluit om een
+      aanvraag niet te behandelen moet binnen vier weken na de laatste dag om aan te vullen bekend zijn (Algemene wet
+      bestuursrecht, art. 4:5).
+    </Mededeling>
+  );
+
 /** Hoe de vraag ervoor staat en wat de consulent nu kan, in een paar zinnen. */
 export function aanvulstand({
   taal,

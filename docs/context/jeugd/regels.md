@@ -569,7 +569,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Een open dossier heeft geen categorie. Heeft de gemeente geen rij voor Jeugd, dan staat er "geen categorie, wordt niet
     vernietigd". Het systeem neemt nooit de termijn van de Wmo over.
   - Trekt de ouder de aanvraag in, dan sluit diezelfde handeling het dossier (R-049). Er is dan niets verstrekt, dus het krijgt geen categorie
-    en wordt niet vernietigd. [P] (akkoord 2026-12-23) Hetzelfde geldt voor een dossier na een afwijzing (R-093).
+    en wordt niet vernietigd. [P] (akkoord 2026-12-23) Hetzelfde geldt voor een dossier na een afwijzing (R-093), na doorsturen (R-095) en na sluiten zonder
+    besluit (R-096).
   - Bij het gesloten dossier staat wat nog kan komen: bezwaar tot de genoemde dag, en "start door de aanbieder: niet bekend
     in dit systeem".
   - Jeugdzaken komen niet op de vernietigingslijst en worden niet vernietigd (de grenzen in het plan).
@@ -588,13 +589,14 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Een lopende bezwaartermijn houdt niets tegen. Het scherm noemt de dag.
   - Heropenen kan niet. Aan een gesloten dossier verandert niets meer (409 `dossier gesloten`), op twee dingen na: de ouder blokkeren of een
     blokkade opheffen, want die geldt voor het kind en ook voor een andere aanvraag, en de taak `retourbericht na sluiten` afsluiten. De brief
-    over een intrekking openen kan ook nog; die verandert niets aan het dossier (R-049).
+    over een intrekking, een doorsturing of een sluiting openen kan ook nog; die verandert niets aan het dossier (R-049, R-095, R-096).
+  - Uitzondering: een zaak die **zonder besluit** is gesloten, kan de consulent wel heropenen (R-096).
   - Het blokkeren en die taak schuiven de laatste wijziging op, net als het late antwoord zelf. De dag wordt dus hoogstens later, nooit eerder.
   - Een gesloten dossier staat in geen lijst met werk en telt niet als open werk bij het beheer van teams. Komt er een laat antwoord, dan staat
-    het weer in de lijst van de consulent en van het team, tot de taak dicht is.
+    het weer in de lijst van de consulent en van het team, tot de taak dicht is. Wat zonder besluit is gesloten, staat nog zes weken in een aparte lijst (R-096).
   - Laat is elk antwoord dat er bij het sluiten nog niet was. Het systeem telt de antwoorden en vergelijkt geen tijdstippen: de verzender
     werkt naast het sluiten, en zijn ronde kan eerder zijn begonnen.
-  - De ouder ziet in het portaal niets van het sluiten; het besluit en de gedeelde documenten blijven te zien zolang hij bevoegd is.
+  - De ouder ziet in het portaal niets van het sluiten na een besluit; het besluit en de gedeelde documenten blijven te zien zolang hij bevoegd is.
 - [Q] Wie leest een gesloten dossier als de consulent uit het team gaat? Herverdelen kan alleen met een open taak. Voor de PoC niet geregeld.
 - Concept-cases: V-J14, V-J20, V-J22.
 - Code: `apps/api/src/jeugd/domain/dossier.ts` (wat openstaat en de bewaring), `application/dossier-sluiten.ts` en `application/jeugddossier.ts`,
@@ -621,7 +623,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Vastleggen kan zodra de consulent de zaak heeft opgepakt, tot het besluit is bekendgemaakt.
 - Open vragen:
   - [Q] Wat gebeurt er met de aanvraag als een andere gemeente verantwoordelijk is: doorsturen (B-007 art. 2:3), afwijzen of overdragen?
-    Besloten op 2026-12-31: afwijzen (R-093) of, als het duidelijk is, doorsturen (R-095). Doorsturen is nog niet gebouwd.
+    Besloten op 2026-12-31: afwijzen (R-093) of, als het duidelijk is, doorsturen (R-095; GC-322).
 - Golden case: GC-311. Concept-case: V-J14.
 - Code: `apps/api/src/jeugd/domain/woonplaats.ts`, `application/woonplaats-vastleggen.ts`, migratie `0049-jeugdbesluit` (J6).
 
@@ -709,9 +711,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 
 ## Een zaak anders laten eindigen (R-093 tot en met R-096)
 
-Besloten door Matthijs op 2026-12-31 (ADR-0055). R-093 en R-094 zijn gebouwd (stap 3 en 4). **Nog niet gebouwd**:
-R-095 en R-096 (stap 6). Tot dan gelden R-043, R-046 en R-047 zoals ze er staan; hun tekst verandert in de
-pull request van de bouwstap.
+Besloten door Matthijs op 2026-12-31 (ADR-0055). R-093 is gebouwd in stap 3, R-094 in stap 3 en 4, en R-095 en R-096 in stap 6.
 De wettelijke delen zijn gelezen op 2026-12-31 (Jeugdwet `2026-01-01_0`, Awb `2026-12-17_0`).
 
 Wat voor de Wmo en Jeugd gelijk is, staat bij R-088 tot en met R-092 van wmo-aanvraag. Hieronder staat wat bij Jeugd anders is.
@@ -804,8 +804,23 @@ Wat voor de Wmo en Jeugd gelijk is, staat bij R-088 tot en met R-092 van wmo-aan
   - R-091 van wmo-aanvraag geldt ook hier, voor de aanvraag. Gaat ze naar een andere gemeente, dan is de woonplaats eerst zo vastgelegd (R-047).
   - In dezelfde transactie gaat het dossier dicht, en vervalt elke open taak, zoals bij intrekken (R-049). Het krijgt geen categorie.
   - De ouder krijgt een bericht of een brief, na de toets van R-039. Is hij niet bevoegd, dan kan doorsturen wel, en gaat er niets uit.
+  - Audit: `doorsturen` en `eindebrief openen`, elk ook geweigerd, met het doel `jeugdhulp beoordelen`. Naar wie en waarom staat er niet in.
+- Keuzes bij het bouwen (stap 6) [P]:
+  - Ligt het besluit bij de jeugdbesluitvormer, dan kan doorsturen niet (`409`, `besluit aangeboden`). Is het teruggestuurd of is de aanbieding vervallen, dan
+    kan het weer.
+  - Is de woonplaats niet vastgelegd als `in een andere gemeente`, dan is doorsturen naar een andere gemeente `422`, `woonplaats niet in een andere gemeente`. Naar
+    een andere instantie kan dan wel.
+  - Antwoordt de gezagsbron niet, dan legt het systeem niets vast (`422`, `gezagsbron niet bereikbaar`). De consulent probeert het later opnieuw.
+  - Het portaal toont op de aanvraag dat ze is doorgestuurd en op welke dag. Waarheen en waarom staat alleen in het bericht of de brief. De mail zegt niet dat er
+    is doorgestuurd.
+  - Een doorgestuurde aanvraag staat niet in de lijst Gesloten zonder besluit (R-096), want er is niets terug te draaien. De consulent vindt haar met de link
+    naar de zaak.
 - Open vragen: [Q] Jurist: mag de gemeente nog doorsturen als ze al weken met de aanvraag bezig is?
 - Golden case: GC-322.
+- Code: `apps/api/src/zaakeinde/domain/doorsturen.ts`, gedeeld met de Wmo; in `apps/api/src/jeugd/` `domain/zaakeinde.ts` (de woonplaats en de bevestiging),
+  `application/aanvraag-doorsturen.ts`, `werk-aan-zaakeinde.ts` en `jeugdzaakeinde-inzien.ts`, en `adapters/database/jeugdzaakeinde-opslag.ts`; migratie 0136, tabel
+  `jeugddoorsturing`. In de werkplek `JeugdzaakeindeScherm.tsx` (`/jeugd/aanvragen/:id/einde`), met de formulieren van de Wmo in `Zaakeindeformulieren.tsx`; in
+  het portaal `Eindebevestiging.tsx` en `JeugdaanvraagScherm.tsx`. De specificatie: `tests/specificaties/jeugdhulp-aanvragen.feature`
 
 ## R-096 Een Jeugdzaak sluiten zonder besluit
 
@@ -818,5 +833,23 @@ Wat voor de Wmo en Jeugd gelijk is, staat bij R-088 tot en met R-092 van wmo-aan
     haar nummer niet in de brief: R-040 zegt dat de ene ouder niet ziet wat de andere doet.
   - `overleden` gaat over het kind. Er gaat niets uit.
   - Het dossier is dan gesloten zonder categorie. **Heropenen** kan hier wel, anders dan na R-046, want er is geen besluit.
+  - Audit: `zaak sluiten`, `zaak heropenen` en `eindebrief openen`, elk ook geweigerd, met het doel `jeugdhulp beoordelen` en zonder de reden.
+- Keuzes bij het bouwen (stap 6) [P]:
+  - Anders dan doorsturen kan sluiten ook als het besluit bij de jeugdbesluitvormer ligt. Het gaat dan van zijn lijst, en de link naar dat besluit geeft
+    `404`. Heropent de consulent de zaak, dan staat het er weer.
+  - Staat het nummer van de andere zaak niet in de brief, dan zegt die wel dat de gemeente de hulpvraag al in een andere zaak behandelt. Van wie die zaak is,
+    staat er niet.
+  - Bij `dubbel` toetst het systeem het gezag (R-039). Is de ouder niet bevoegd, dan gaat de zaak dicht en gaat er niets uit. Zwijgt de bron, dan gebeurt er niets
+    (`422`). Bij `overleden` vraagt het systeem de bron niet.
+  - Na `overleden` ziet de ouder in het portaal dat de zaak is gesloten en op welke dag, zonder reden, en met de verwijzing naar de gemeente. Een mail die nog
+    klaarstond, gaat niet weg.
+  - Heropenen kan altijd, ook na zes weken. De beslistermijn schuift niet op, en de ouder krijgt er geen bericht over.
+  - Onder de werkvoorraad staan de eigen zaken die in de laatste zes weken zonder besluit zijn gesloten. Het scherm haalt ze pas op als de consulent erom vraagt:
+    elke zaak in die lijst is een raadpleging.
+  - Een gesloten zaak gaat bij het overdragen van werk mee naar de andere consulent, want alleen wie haar heeft, kan haar heropenen.
 - Open vragen: [Q] Jurist: mag een open aanvraag bij overlijden zonder besluit dicht?
 - Golden case: GC-323.
+- Code: `apps/api/src/zaakeinde/domain/sluiten.ts`, gedeeld met de Wmo; in `apps/api/src/jeugd/` `domain/zaakeinde.ts`, `application/jeugdzaak-sluiten.ts`,
+  `werk-aan-zaakeinde.ts` en `jeugdzaakeinde-inzien.ts`, en de lijst in `application/jeugdzaken-behandelen.ts`; migratie 0136, tabel `jeugdzaaksluiting` met de view
+  `gesloten_jeugddossier`. In de werkplek `JeugdzaakeindeScherm.tsx` en `JeugdGesloten.tsx`; in het portaal `Eindebevestiging.tsx` en `JeugdaanvraagScherm.tsx`. De
+  specificatie: `tests/specificaties/jeugdhulp-aanvragen.feature`

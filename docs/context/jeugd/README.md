@@ -1,6 +1,6 @@
 # Context: jeugd (jeugdhulp aanvragen, besluiten en inzetten)
 
-Stand 2026-12-31. De regels R-037 tot en met R-047, R-049, R-084 en R-093 tot en met R-096 staan in `regels.md`, als concept. De golden cases zijn GC-196, GC-198, GC-200, GC-202, GC-204 en GC-206; de latere staan in `golden-cases/`. De module `apps/api/src/jeugd/` bestaat sinds J3: een ouder met gezag vraagt aan en ziet de aanvraag; een ouder zonder
+Stand 2027-01-01. De regels R-037 tot en met R-047, R-049, R-084 en R-093 tot en met R-096 staan in `regels.md`, als concept. De golden cases zijn GC-196, GC-198, GC-200, GC-202, GC-204 en GC-206; de latere staan in `golden-cases/`. De module `apps/api/src/jeugd/` bestaat sinds J3: een ouder met gezag vraagt aan en ziet de aanvraag; een ouder zonder
 gezag krijgt niets. Sinds J4 verdeelt een jeugdteamleider de aanvragen en pakt een jeugdconsulent ze op; wie alleen voor de Wmo
 werkt, ziet er niets van. Sinds J5 legt de jeugdconsulent bij gezamenlijk gezag de uitkomst over de andere ouder vast, blokkeert zo
 nodig de aanvrager, beoordeelt en deelt documenten. Sinds J6 legt hij de woonplaats vast en biedt hij een besluit aan, stelt de
@@ -12,7 +12,9 @@ het kind tijdens de behandeling twaalf, dan gaat het portaal voor die aanvraag d
 beoordeelt, kent toe, wijst toe aan een nagebootste aanbieder en sluit het dossier. Of ze wijst de aanvraag af (R-093, ADR-0055); dan is er geen
 toewijzing, en mag de ouder zo nodig eerst reageren (R-094). Ontbreekt er iets, dan vraagt ze de ouder om een aanvulling; blijft die uit, dan kan de gemeente
 besluiten de aanvraag niet te behandelen (R-094).
-Wil de ouder niet verder, dan legt de consulent dat vast en gaat het dossier dicht zonder besluit. Wat er niet in zit, staat in het plan onder "Grenzen".
+Wil de ouder niet verder, dan legt de consulent dat vast en gaat het dossier dicht zonder besluit. Hoort de aanvraag bij
+een ander, dan kan de consulent vastleggen dat ze is doorgestuurd (R-095). Is ze dubbel of is het kind overleden, dan sluit hij de zaak zonder besluit; dat is terug te
+draaien (R-096). Wat er niet in zit, staat in het plan onder "Grenzen".
 
 | Bestand | Wat erin staat |
 | --- | --- |

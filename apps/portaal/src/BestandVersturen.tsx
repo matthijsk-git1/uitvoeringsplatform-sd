@@ -35,7 +35,7 @@ export function BestandVersturen({
   verstuur: (bestand: Blob, inzending: string) => Promise<void>;
 }) {
   const [melding, zetMelding] = useState<
-    'verstuurd' | 'kies' | 'bestand' | 'al ontvangen' | 'fout' | { bezet: string } | null
+    'verstuurd' | 'kies' | 'bestand' | 'al ontvangen' | 'zaak geëindigd' | 'fout' | { bezet: string } | null
   >(null);
   const [inzending, vernieuwInzending] = useInzending();
   const { bezig, verzend } = useVerzending();
@@ -55,6 +55,11 @@ export function BestandVersturen({
         zetMelding('verstuurd');
         if (veld.current) veld.current.value = '';
       } catch (fout) {
+        if (fout instanceof BffFout && (fout.reden === 'doorgestuurd' || fout.reden === 'zaak gesloten')) {
+          // De zaak eindigde terwijl dit scherm openstond (R-091 en R-092 van wmo-aanvraag).
+          zetMelding('zaak geëindigd');
+          return;
+        }
         if (fout instanceof BffFout && fout.status === 409) {
           // De eerste poging kwam aan, en daarna koos de inwoner een ander bestand: een nieuwe sleutel, zodat nog een keer dit verstuurt.
           vernieuwInzending();
@@ -96,6 +101,12 @@ export function BestandVersturen({
         <Mededeling soort="fout" rol="alert">
           Uw vorige {wat} was al ontvangen. Dit bestand is nog niet verstuurd. Wilt u dit ook versturen? Kies dan nog
           een keer &quot;{knop}&quot;.
+        </Mededeling>
+      )}
+      {melding === 'zaak geëindigd' && (
+        <Mededeling soort="fout" rol="alert">
+          Uw {wat} is niet verstuurd. De gemeente behandelt deze zaak niet meer. Heeft u een vraag? Neem dan contact op
+          met de gemeente.
         </Mededeling>
       )}
       {typeof melding === 'object' && melding !== null && (

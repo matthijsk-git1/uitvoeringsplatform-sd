@@ -410,7 +410,8 @@ Portaal (rol `inwoner`, BSN uit de claim `bsn` van de gesimuleerde DigiD, ADR-00
 - `GET /portaal/meldingen/:id/documenten` en `.../documenten/:doc` (alleen de cliënt, alleen wat is vrijgegeven, de
   inhoud als bijlage; anders 404, R-018)
 - `POST /portaal/meldingen/:id/persoonlijk-plan` (alleen de cliënt; nooit geweigerd om de datum, R-020, R-VB3; optioneel
-  `inzending`, een uuid: hetzelfde bestand nog een keer geeft hetzelfde antwoord, een ander bestand 409 `al ontvangen`, ADR-0046)
+  `inzending`, een uuid: hetzelfde bestand nog een keer geeft hetzelfde antwoord, een ander bestand 409 `al ontvangen`, ADR-0046;
+  409 `doorgestuurd` of `zaak gesloten` als de zaak zonder besluit eindigde, R-091 en R-092)
 - `GET /portaal/berichten` en `GET /portaal/berichten/:id` (de eigen berichten, zoals de ontvangstbevestiging en het
   bericht bij elke verstrekte versie van het verslag, met `nieuwereVersie`; R-014, R-021)
 - `GET` en `PUT /portaal/kennisgeving` (e-mailadres en aan of uit voor de kennisgeving, Awb 2:10, ADR-0031)

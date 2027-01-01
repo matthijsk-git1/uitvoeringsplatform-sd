@@ -3,7 +3,7 @@ import type { Mediatype } from '../../documentinhoud/domain/inhoud.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Documentsoort, Herkomst } from '../domain/document.js';
-import type { MeldingGegevens } from './poorten.js';
+import type { EindeZonderBesluit, MeldingGegevens } from './poorten.js';
 import type { Betrokkenheidsrol } from './zaakopslag.js';
 import type { Termijnfeiten } from './zaakkop.js';
 
@@ -47,6 +47,8 @@ export interface Documentopslag {
   termijnfeiten(melding: string): Promise<Termijnfeiten>;
   /** De rollen van de persoon bij de melding, gelezen in deze transactie (na de lock: vers). */
   rollenBij(melding: string, persoon: string): Promise<Betrokkenheidsrol[]>;
+  /** Hoe de zaak zonder besluit eindigde, zolang dat zo is (R-091 en R-092 van wmo-aanvraag), gelezen in deze transactie; anders null. */
+  eindeVan(melding: string): Promise<EindeZonderBesluit | null>;
   /** De documenten bij de melding, in volgorde van toevoegen. */
   documenten(melding: string): Promise<OpgeslagenDocument[]>;
   document(id: string): Promise<OpgeslagenDocument | undefined>;

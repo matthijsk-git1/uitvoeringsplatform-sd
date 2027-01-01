@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseGemeente } from '../../gemeente/gemeente.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js';
@@ -87,6 +87,43 @@ describe('het persoonlijk plan (golden case GC-037)', () => {
     expect(opslag.audit.map((a) => [a.regel.actor, a.regel.handeling, a.regel.objecttype, a.regel.doel])).toEqual([
       ['P-1', 'toevoegen', 'document', 'persoonlijk plan indienen'],
     ]);
+  });
+});
+
+describe('een persoonlijk plan bij een zaak die zonder besluit eindigde (R-091 en R-092 van wmo-aanvraag)', () => {
+  it.each([
+    ['doorgestuurd', 'doorgestuurd'],
+    ['gesloten', 'zaak gesloten'],
+  ] as const)('%s: geweigerd, niets bewaard, met een auditregel', async (soort, reden) => {
+    const { opslag, indienen } = opzet();
+    opslag.eindes.set('M-1', { soort, op: kalenderdatum('2026-11-30') });
+
+    expect(await fout(indienen.indienen(KEES, 'M-1', plan))).toMatchObject({ name: 'ZaakGeeindigd', reden });
+    expect(opslag.documenten).toEqual([]);
+    expect(opslag.objecten.size).toBe(0);
+    expect(opslag.audit.map((a) => [a.regel.actor, a.regel.handeling, a.regel.objectId])).toEqual([
+      ['P-1', 'toevoegen geweigerd', 'M-1'],
+    ]);
+  });
+
+  it('doorgestuurd terwijl het plan naar de opslag ging: onder de lock alsnog geweigerd', async () => {
+    const { opslag, indienen } = opzet();
+    const vrij = await opslag.neemLock('M-1');
+    const bezig = fout(indienen.indienen(KEES, 'M-1', plan));
+    await vi.waitFor(() => expect(opslag.objecten.size).toBe(1));
+    opslag.eindes.set('M-1', { soort: 'doorgestuurd', op: kalenderdatum('2026-12-01') });
+    vrij();
+
+    expect(await bezig).toMatchObject({ reden: 'doorgestuurd' });
+    expect(opslag.documenten).toEqual([]);
+  });
+
+  it('het plan was al ontvangen vóór het doorsturen: nog een keer geeft hetzelfde antwoord', async () => {
+    const { opslag, indienen } = opzet();
+    const sleutel = '5b0c6a52-9a0e-4d0e-8a51-2f6f0a7c1d33';
+    const eerste = await indienen.indienen(KEES, 'M-1', plan, sleutel);
+    opslag.eindes.set('M-1', { soort: 'doorgestuurd', op: kalenderdatum('2026-12-01') });
+    expect(await indienen.indienen(KEES, 'M-1', plan, sleutel)).toEqual(eerste);
   });
 });
 

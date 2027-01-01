@@ -864,6 +864,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     geweigerd`; het portaal zegt dat het vorige plan is ontvangen en verstuurt dit bij een volgende klik (GC-217).
   - Weigeren: niet de cliënt `404`; een ander type of te groot `422`; met een auditregel `toevoegen
     geweigerd`.
+  - Is de zaak doorgestuurd of gesloten (R-091 en R-092 van wmo-aanvraag), dan is er geen onderzoek waar het plan bij hoort: `409`, met de reden en een
+    auditregel. Het portaal zegt dat het plan niet is verstuurd. Gaat de zaak weer open, dan kan het weer [P].
 - Open vragen:
   - [Q] Een virusscan: nu komt een bestand van de inwoner bij de consulent (dreigingsmodel documenten,
     DOC9).

@@ -278,10 +278,11 @@ describe('migratie 0137', () => {
       const na = await standen();
       await m0137.up(trx);
       expect(await standen()).toBe(na);
+      // Eerst weg wat andere tests in deze database achterlieten.
+      await sql`truncate jeugdontvangenbericht cascade`.execute(trx);
       expect(await foutVan(trx, () => m0137.down(trx))).toContain('zonder aanvrager');
       await ontvangen(trx, 'OB-1');
       expect(await foutVan(trx, () => m0137.down(trx))).toContain('berichten van aanbieders ontvangen');
-      // Ook wat andere tests in deze database achterlieten.
       await sql`truncate jeugdaanvraag, jeugdontvangenbericht cascade`.execute(trx);
       await m0137.down(trx);
       await m0137.down(trx);

@@ -989,10 +989,11 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     const soorten = await new JeugdwerkOpslag(databases).binnen(VLIETDORP, async (o) =>
       (await o.sporen(aanvraag)).map((s) => s.objecttype),
     );
-    const zonderMailEnDocument = OBJECTTYPES_VAN_HET_DOSSIER.filter(
-      (o) => !['jeugdbericht', 'jeugddocument'].includes(o),
+    // Hier is geen mail en geen document, en geen verzoek van een aanbieder: een ouder vroeg aan.
+    const inDitDossier = OBJECTTYPES_VAN_HET_DOSSIER.filter(
+      (o) => !['jeugdbericht', 'jeugddocument', 'jeugdontvangenbericht'].includes(o),
     );
-    expect(new Set(soorten)).toEqual(new Set(zonderMailEnDocument));
+    expect(new Set(soorten)).toEqual(new Set(inDitDossier));
     // V-J26: de ouder ziet dezelfde regels, met de naam van de aanbieder bij de toewijzing en het bericht.
     const inDeLijst = await new JeugdOpslag(databases).binnen(VLIETDORP, (o) => o.sporenBij([aanvraag]));
     expect(inDeLijst.map((s) => s.objecttype).sort()).toEqual([...soorten].sort());

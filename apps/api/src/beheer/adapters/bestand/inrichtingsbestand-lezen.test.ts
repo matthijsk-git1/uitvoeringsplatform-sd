@@ -58,7 +58,7 @@ describe('het inrichtingsbestand lezen (R-050, AUD-050)', () => {
     ['teams.0.domein', 'schuldhulp'],
     ['instelling.inkomen.beleid', undefined],
     ['instelling.inkomen.beleid.0.waarde', 110.5],
-    ['instelling.inkomen.beleid.0.naam', 'norm gehuwden'],
+    ['instelling.inkomen.beleid.0.naam', 'norm samenwonenden'],
     ['voorzieningen', []],
     ['verdeelregels.0.soort', 'wijk'],
     ['wijkteams', undefined],

@@ -24,6 +24,8 @@ describe('de landelijke bedragen lezen', () => {
     expect(gelezen.normen.map(({ naam, waarde, geldtVan, bron }) => [naam, waarde, geldtVan, bron])).toEqual([
       ['norm alleenstaande', 144_805, '2027-01-01', 'B-076'],
       ['vermogensgrens alleenstaande', 826_500, '2027-01-01', 'B-076'],
+      ['norm gehuwden', 206_863, '2027-01-01', 'B-076'],
+      ['vermogensgrens gehuwden', 1_653_000, '2027-01-01', 'B-076'],
       ['drempelbedrag', 18_100, '2027-01-01', 'B-076'],
     ]);
   });
@@ -31,7 +33,7 @@ describe('de landelijke bedragen lezen', () => {
   it.each([
     ['geen JSON', '{', 'het bestand is geen geldige JSON'],
     ['een bedrag met een komma', eerste({ waarde: 1448.05 }), 'normen.0.waarde: '],
-    ['een onbekende naam', eerste({ naam: 'norm gehuwden' }), 'normen.0.naam: '],
+    ['een onbekende naam', eerste({ naam: 'norm samenwonenden' }), 'normen.0.naam: '],
     ['een dag die niet bestaat', eerste({ geldtTotEnMet: '2027-06-31' }), 'normen.0.geldtTotEnMet: '],
     ['zonder bron uit het register', eerste({ bron: 'de krant' }), 'normen.0.bron: een bron uit het bronregister'],
     ['een interne bron', eerste({ bron: 'I-024' }), 'normen.0.bron: een bron uit het bronregister'],

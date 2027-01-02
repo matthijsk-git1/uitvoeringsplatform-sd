@@ -4,6 +4,7 @@ import {
   eersteDagVanDeMaand,
   geldendeEnKomendeParameters,
   kiesParameters,
+  normIn,
   PARAMETERNAMEN,
   parameterfout,
   type Parameterrij,
@@ -25,7 +26,7 @@ describe('kiesParameters (R-065, ADR-0048)', () => {
 
   it('een rij in een berekening heeft precies de velden die de API laat zien, zonder `vervalt`', () => {
     const keuze = kiesParameters(VLIETDORP, FEBRUARI);
-    const velden = keuze.soort === 'compleet' ? Object.keys(keuze.parameters['norm alleenstaande']) : [];
+    const velden = keuze.soort === 'compleet' ? Object.keys(normIn(keuze.parameters)) : [];
     expect(velden).toEqual(['id', 'naam', 'waarde', 'geldtVan', 'geldtTotEnMet', 'bron', 'geregistreerdOp']);
   });
 
@@ -71,7 +72,9 @@ describe('kiesParameters (R-065, ADR-0048)', () => {
   it('noemt alles wat ontbreekt, en niet wat mag ontbreken', () => {
     expect(kiesParameters([], FEBRUARI)).toMatchObject({
       soort: 'ontbreekt',
-      namen: PARAMETERNAMEN.filter((naam) => naam !== 'eigen drempelbedrag' && naam !== 'aanvraagtermijn'),
+      namen: PARAMETERNAMEN.filter(
+        (naam) => naam !== 'eigen drempelbedrag' && naam !== 'aanvraagtermijn' && !naam.endsWith('gehuwden'),
+      ),
     });
   });
 

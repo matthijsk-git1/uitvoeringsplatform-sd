@@ -7,6 +7,8 @@ import { eersteDagVanDeMaand } from './parameters.js';
 // - B-073 art. 35 lid 1 [F]: het college bepaalt begin en duur van de periode.
 // - B-098 art. 8 [F]: een voorbeeld van een gemeente die de draagkracht één keer per periode aftrekt.
 // - Begin op de eerste dag van de maand van aanvraag, en geen nieuwe periode zolang er een loopt: eigen productregel [P] (U4).
+// - Een periode hoort bij de aanvrager en de partner samen (R-099; ADR-0056, optie 4A): hetzelfde inkomen telt nooit twee keer, wie van de twee ook aanvraagt.
+//   Heeft een van beiden een periode alleen of met een ander, dan rekent het systeem niet [P] ([Q] J23).
 // - Binnen een periode gaat de draagkracht op verzoek omlaag en nooit omhoog [P] (J6).
 
 export interface Draagkrachtperiode {
@@ -36,6 +38,21 @@ export interface VastgesteldePeriode extends Draagkrachtperiode {
   readonly vaststelling: number;
   readonly bedrag: Centen;
   readonly verbruik: readonly Draagkrachtverbruik[];
+}
+
+/** Een bewaarde periode met van wie ze is: de aanvrager, of die en de partner samen. */
+export interface PeriodeVanPersonen extends VastgesteldePeriode {
+  readonly personen: readonly string[];
+}
+
+/** De perioden van precies deze mensen samen, en die waarin maar een deel van hen staat of ook een ander. */
+export function verdeelPerioden(
+  perioden: readonly PeriodeVanPersonen[],
+  personen: readonly string[],
+): { readonly eigen: readonly PeriodeVanPersonen[]; readonly andere: readonly PeriodeVanPersonen[] } {
+  const isEigen = (p: PeriodeVanPersonen) =>
+    p.personen.length === personen.length && p.personen.every((persoon) => personen.includes(persoon));
+  return { eigen: perioden.filter(isEigen), andere: perioden.filter((p) => !isEigen(p)) };
 }
 
 /** De draagkracht van een lopende periode zoals een berekening haar gebruikte. */

@@ -6,6 +6,7 @@ import { leesBeoordeling } from './beoordeling-lezen.js';
 import { InkomensstandPastNiet } from './inkomensfouten.js';
 import type { Inkomensaanvraag } from './inkomensopslag.js';
 import type { BewaardeBerekening, Inkomenswerkopslag } from './inkomenswerkopslag.js';
+import { personenBij } from './partner.js';
 import { type Opgave, rekenMetFeiten, type Rekenpoging } from './rekeninvoer.js';
 
 // R-067 De vastgelegde berekening, en of ze nog klopt met wat er nu bekend is (docs/context/inkomen/regels.md). Alleen lezen: vastleggen doet
@@ -25,7 +26,7 @@ export async function rekenNu(
     aanvraag,
     await opslag.feiten(aanvraag.id),
     await opslag.parameters(),
-    await opslag.draagkrachtperioden(aanvraag.persoon),
+    await opslag.draagkrachtperioden(personenBij(aanvraag)),
     { andereKosten, eerdereKosten, verlaging },
     vandaag,
   );

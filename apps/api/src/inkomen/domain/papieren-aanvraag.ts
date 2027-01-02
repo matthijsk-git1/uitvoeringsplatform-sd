@@ -2,7 +2,7 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { inkomensmaand } from './aanvraagformulier.js';
 import { type Centen, centen } from './centen.js';
 import type { Feitwaarde, Inkomensfeit } from './inkomensfeit.js';
-import { type Parameterrij, parameterVoor } from './parameters.js';
+import { type Huishouden, type Parameterrij, parameterVoor } from './parameters.js';
 import type { Leefvorm } from './route.js';
 
 // R-097 Een aanvraag op papier aannemen (docs/context/inkomen/regels.md; akkoord van Matthijs op 2027-01-02).
@@ -31,6 +31,8 @@ export interface Briefgegevens {
   readonly maandinkomen: Centen | null;
   /** `bedrag` is null als het vermogen niet boven de grens ligt. */
   readonly vermogen: { readonly getoondeGrens: Centen; readonly bedrag: Centen | null } | null;
+  /** De partner tekende mee: dan is er schriftelijke toestemming (R-098; B-073 art. 43 lid 2 [F]). */
+  readonly partnerStemtIn: boolean;
 }
 
 export type Papierfout =
@@ -68,11 +70,17 @@ export function papierfout(
 
 /** Wat de brief zei, terug uit de feiten die eruit kwamen. */
 export function gegevensUitDeBrief(feiten: readonly Inkomensfeit[]): Briefgegevens {
-  const gegevens = { leefvorm: null, maandinkomen: null, vermogen: null } satisfies Briefgegevens;
+  const gegevens = {
+    leefvorm: null,
+    maandinkomen: null,
+    vermogen: null,
+    partnerStemtIn: false,
+  } satisfies Briefgegevens;
   return feiten.reduce<Briefgegevens>((tot, feit) => {
     if (feit.soort === 'inkomen') return { ...tot, maandinkomen: feit.bedrag };
     if (feit.soort === 'vermogen')
       return { ...tot, vermogen: { getoondeGrens: feit.getoondeGrens, bedrag: feit.bedrag } };
+    if (feit.soort === 'toestemming partner') return { ...tot, partnerStemtIn: feit.toestemming === 'ja' };
     return feit.soort === 'leefvorm' ? { ...tot, leefvorm: feit.leefvorm } : tot;
   }, gegevens);
 }
@@ -82,17 +90,22 @@ export const zijnDezelfdeGegevens = (a: Briefgegevens, b: Briefgegevens): boolea
   a.leefvorm === b.leefvorm &&
   a.maandinkomen === b.maandinkomen &&
   a.vermogen?.getoondeGrens === b.vermogen?.getoondeGrens &&
-  a.vermogen?.bedrag === b.vermogen?.bedrag;
+  a.vermogen?.bedrag === b.vermogen?.bedrag &&
+  a.partnerStemtIn === b.partnerStemtIn;
 
-/** De vermogensgrens op een dag (R-065), of null als ze dan niet bekend is. */
-export function vermogensgrensOp(parameters: readonly Parameterrij[], dag: Kalenderdatum): Centen | null {
-  const grens = parameterVoor(parameters, 'vermogensgrens alleenstaande', dag);
+/** De vermogensgrens op een dag (R-065), of null als ze dan niet bekend is. Met de partner bij de aanvraag geldt die voor gehuwden (R-099). */
+export function vermogensgrensOp(
+  parameters: readonly Parameterrij[],
+  dag: Kalenderdatum,
+  huishouden: Huishouden,
+): Centen | null {
+  const grens = parameterVoor(parameters, `vermogensgrens ${huishouden}`, dag);
   return grens === null ? null : centen(grens.waarde);
 }
 
 /** De feiten uit de brief, in de volgorde van het formulier; leeg als ze niets zegt. De gemeente wist ze op de dag van ontvangst. */
 export function feitenUitDeBrief(
-  { leefvorm, maandinkomen, vermogen }: Briefgegevens,
+  { leefvorm, maandinkomen, vermogen, partnerStemtIn }: Briefgegevens,
   ontvangenOp: Kalenderdatum,
 ): readonly Inkomensfeit[] {
   const waarden: (Feitwaarde & { readonly geldtVanaf: Kalenderdatum })[] = [
@@ -101,6 +114,8 @@ export function feitenUitDeBrief(
       : [{ soort: 'inkomen', bedrag: maandinkomen, geldtVanaf: inkomensmaand(ontvangenOp) } as const]),
     ...(vermogen === null ? [] : [{ soort: 'vermogen', ...vermogen, geldtVanaf: ontvangenOp } as const]),
     ...(leefvorm === null ? [] : [{ soort: 'leefvorm', leefvorm, geldtVanaf: ontvangenOp } as const]),
+    // Zonder handtekening is er nog geen antwoord: de consulent vraagt erom.
+    ...(partnerStemtIn ? [{ soort: 'toestemming partner', toestemming: 'ja', geldtVanaf: ontvangenOp } as const] : []),
   ];
   return waarden.map((waarde, i) => ({ ...waarde, volgnummer: i + 1, bekendOp: ontvangenOp, vervangt: null }));
 }

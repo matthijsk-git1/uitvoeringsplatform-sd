@@ -36,7 +36,8 @@ async function verwijderPersoonZonderZaak(
 async function verwijderLozeHerkomst(trx: Trx, personen: Personenverwijderaar, herkomst: string): Promise<void> {
   const { rows } = await sql<{ koppelt: boolean }>`
     select exists (select 1 from betrokkenheid b where b.koppelherkomst = ${herkomst})
-      or exists (select 1 from inkomensaanvraag a where a.koppelherkomst = ${herkomst}) as koppelt`.execute(trx);
+      or exists (select 1 from inkomensaanvraag a where a.koppelherkomst = ${herkomst})
+      or exists (select 1 from inkomenspartner p where p.koppelherkomst = ${herkomst}) as koppelt`.execute(trx);
   if (rows[0]?.koppelt === false) await personen.verwijderHerkomstZonderPersoon(herkomst);
 }
 

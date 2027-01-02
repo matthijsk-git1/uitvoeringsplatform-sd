@@ -32,6 +32,7 @@ import type {
   Inkomenswerktransacties,
 } from './inkomenswerkopslag.js';
 import { leesOpenBesluit, type OpenBesluit } from './vervolgbesluitstukken.js';
+import { personenBij } from './partner.js';
 
 // R-068 Vaststellen of terugsturen, door de inkomensbesluitvormer (docs/context/inkomen/regels.md; ADR-0047). Hij werkt op rol en doel, zonder toewijzing, en
 // ziet alleen wat nu ter vaststelling is aangeboden. Elke weigering op een nummer is "bestaat niet", met één auditregel (V-I14).
@@ -240,14 +241,15 @@ export class Bijstandsbesluiten {
   async #verbruikDraagkracht(
     opslag: Inkomenswerkopslag,
     besluitvormer: Inkomensmedewerker,
-    { id, persoon }: AanvraagMetToewijzing,
+    aanvraag: AanvraagMetToewijzing,
     { berekening, rustOp, concept }: Besluitoverzicht,
   ): Promise<void> {
     if (berekening === null || rustOp.berekening === null || concept === undefined) return;
     const { kern } = concept;
+    const { id } = aanvraag;
     await opslag.voegDraagkrachtverbruikToe({
       aanvraag: id,
-      persoon,
+      personen: personenBij(aanvraag),
       periode: berekening.periode,
       besluit: EERSTE_BESLUIT,
       berekening: rustOp.berekening,
@@ -345,10 +347,11 @@ export class Bijstandsbesluiten {
       regel,
       handeling,
       async (opslag) => {
-        // De inwoner van een aanvraag verandert nooit. Eerst zijn lock, dan die op de aanvraag: twee besluiten over dezelfde inwoner wachten op elkaar.
-        const persoon = heeftDoel(besluitvormer, ROL, DOEL) ? (await opslag.aanvraag(id))?.persoon : undefined;
-        if (persoon === undefined) return { weigering: new InkomensaanvraagNietGevonden() };
-        await opslag.vergrendelInwoner(persoon);
+        // De inwoner en de partner van een aanvraag veranderen nooit. Eerst hun locks, altijd in dezelfde volgorde, dan die op de aanvraag: twee besluiten over
+        // dezelfde inwoner wachten op elkaar, ook als de een nu de aanvrager is en straks de partner (R-099).
+        const aanvraag = heeftDoel(besluitvormer, ROL, DOEL) ? await opslag.aanvraag(id) : undefined;
+        if (aanvraag === undefined) return { weigering: new InkomensaanvraagNietGevonden() };
+        for (const persoon of [...personenBij(aanvraag)].sort()) await opslag.vergrendelInwoner(persoon);
         await opslag.vergrendelAanvraag(id);
         return this.#aangeboden(opslag, besluitvormer, id, volgnummer);
       },

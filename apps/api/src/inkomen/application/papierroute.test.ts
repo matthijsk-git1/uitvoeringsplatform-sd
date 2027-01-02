@@ -84,6 +84,7 @@ describe('het formulier (R-097)', () => {
     expect(await papier.formulier(IVO, kalenderdatum('2027-01-31'))).toEqual({
       inkomensmaand: '2026-12-01',
       vermogensgrens: 826_500,
+      vermogensgrensMetPartner: 1_653_000,
     });
     expect(opslag.audit).toEqual([]);
   });

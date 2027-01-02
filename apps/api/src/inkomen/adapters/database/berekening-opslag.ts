@@ -163,9 +163,7 @@ function parametersetUit(rijen: readonly Parameterrij[]): Parameterset {
     if (gevonden === undefined) throw new Error(`Bij een berekening ontbreekt de parameter ${naam}`);
     return zonderVervalt(gevonden);
   };
-  return {
-    'norm alleenstaande': rij('norm alleenstaande'),
-    'vermogensgrens alleenstaande': rij('vermogensgrens alleenstaande'),
+  const gedeeld = {
     drempelbedrag: rij('drempelbedrag'),
     'vrijgesteld percentage': rij('vrijgesteld percentage'),
     draagkrachtpercentage: rij('draagkrachtpercentage'),
@@ -173,6 +171,18 @@ function parametersetUit(rijen: readonly Parameterrij[]): Parameterset {
     'drempelbedrag toepassen': rij('drempelbedrag toepassen'),
     'eigen drempelbedrag': zonderVervalt(rijen.find((r) => r.naam === 'eigen drempelbedrag') ?? null),
   };
+  // Voor wie er gerekend is, blijkt uit de norm die erbij staat (R-099).
+  return rijen.some((r) => r.naam === 'norm gehuwden')
+    ? {
+        ...gedeeld,
+        'norm gehuwden': rij('norm gehuwden'),
+        'vermogensgrens gehuwden': rij('vermogensgrens gehuwden'),
+      }
+    : {
+        ...gedeeld,
+        'norm alleenstaande': rij('norm alleenstaande'),
+        'vermogensgrens alleenstaande': rij('vermogensgrens alleenstaande'),
+      };
 }
 
 function drempelUit(uitkomst: string, drempelbedrag: Centen | null): Drempeluitkomst {

@@ -78,6 +78,7 @@ const TABELLEN: Readonly<Record<Domein, readonly string[]>> = {
   inkomen: [
     'parameter',
     'inkomensaanvraag',
+    'inkomenspartner',
     'inkomensfeit',
     'inkomensafhandeling',
     'inkomensstukafhandeling',

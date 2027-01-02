@@ -3,7 +3,7 @@ import { type Insertable, type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DATABASEROLLEN } from '../gemeente/configuratie.js';
 import { LEEFVORMEN, REDENEN_BUITEN_DE_ROUTE } from '../inkomen/domain/route.js';
-import { haalAanvraagtermijnWeg } from '../testhulp/inkomen.testhulp.js';
+import { haalNieuweParametersWeg } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0089 from './migraties/0089-inkomensaanvraag.js';
 import * as m0090 from './migraties/0090-inkomensdocument.js';
@@ -30,6 +30,7 @@ import * as m0112 from './migraties/0112-betaling-buiten-het-systeem.js';
 import * as m0115 from './migraties/0115-verzenddag-verbeteren.js';
 import * as m0116 from './migraties/0116-stuk-na-het-besluit.js';
 import * as m0117 from './migraties/0117-ondertekening-met-ingangsdag.js';
+import * as m0138 from './migraties/0138-partner-bij-bijstand.js';
 import type { InkomensaanvraagTabel, InkomensfeitTabel, InkomensrekeningTabel, Schema } from './schema.js';
 
 // Migratie 0089 (R-060 en R-062 van inkomen; ADR-0047, ADR-0050): de aanvraag, de feiten en het rekeningnummer. Als beheerrol in een transactie
@@ -119,8 +120,9 @@ describe('migratie 0089: de aanvraag bijzondere bijstand', () => {
           .insertInto('inkomensaanvraag')
           .values({ ...rij(run), id: `IA-2-${run}`, buiten_de_route: redenen })
           .execute();
-      // `kantoor vraagt betaling` komt alleen van papier (migratie 0137).
-      const vanHetPortaal = REDENEN_BUITEN_DE_ROUTE.filter((reden) => reden !== 'kantoor vraagt betaling');
+      // `kantoor vraagt betaling` komt alleen van papier (migratie 0137). De laatste twee volgen uit de feiten en staan nooit bij de aanvraag (R-098).
+      const ergensAnders = ['kantoor vraagt betaling', 'leefvorm past niet bij partner', 'partner stemt niet in'];
+      const vanHetPortaal = REDENEN_BUITEN_DE_ROUTE.filter((reden) => !ergensAnders.includes(reden));
       expect(await fout(trx, () => met(vanHetPortaal))).toBe('');
       expect(await fout(trx, () => met(['iets anders']))).toContain('inkomensaanvraag_buiten_de_route_geldig');
       for (const leefvorm of LEEFVORMEN) {
@@ -259,7 +261,8 @@ describe('migratie 0089: de aanvraag bijzondere bijstand', () => {
       await m0089.up(trx);
       expect(await fout(trx, () => m0089.down(trx))).toContain('de tabellen gaan niet weg');
       await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
-      await haalAanvraagtermijnWeg(trx);
+      await haalNieuweParametersWeg(trx);
+      await m0138.down(trx);
       await m0117.down(trx);
       await m0116.down(trx);
       await m0115.down(trx);

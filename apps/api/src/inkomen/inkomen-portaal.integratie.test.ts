@@ -82,7 +82,11 @@ const invoer = (over: Partial<Aanvraaginvoer> = {}): Aanvraaginvoer => ({
 describe('bijzondere bijstand aanvragen, met de rol inkomen_<gemeente>', () => {
   it('V-I1: het formulier, de aanvraag en het terugzien', async () => {
     const nora = nieuweInwoner();
-    expect(await aanvragen.formulier(nora)).toEqual({ inkomensmaand: '2027-01-01', vermogensgrens: 826_500 });
+    expect(await aanvragen.formulier(nora)).toEqual({
+      inkomensmaand: '2027-01-01',
+      vermogensgrens: 826_500,
+      vermogensgrensMetPartner: 1_653_000,
+    });
     const { id, zaaknummer, ontvangstbevestiging } = await aanvragen.vraagAan(nora, invoer());
     expect(zaaknummer).toMatch(/^\d{4}-\d{6,}$/);
     expect(ontvangstbevestiging.beslissing.einddatum).toBe('2027-04-05');

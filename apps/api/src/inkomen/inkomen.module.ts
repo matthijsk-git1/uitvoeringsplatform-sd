@@ -34,6 +34,7 @@ import { PapierenAanvraagAannemen } from './application/papieren-aanvraag-aannem
 import { StukNaBesluitToevoegen } from './application/stuk-na-besluit-toevoegen.js';
 import { VervolgbesluitVoorbereiden } from './application/vervolgbesluit-voorbereiden.js';
 import { RekeningnummerWijzigen } from './application/rekeningnummer-wijzigen.js';
+import { PartnertoestemmingGeven } from './application/partnertoestemming-geven.js';
 import { BijstandInstemmen } from './application/bijstand-instemmen.js';
 import { BijstandsbesluitVersturen } from './application/bijstandsbesluit-versturen.js';
 import { Bijstandsbesluiten } from './application/bijstandsbesluiten.js';
@@ -110,6 +111,11 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
     {
       provide: BijstandInstemmen,
       useFactory: (opslag: InkomensOpslag) => new BijstandInstemmen(opslag, () => nuAlsTijdstip()),
+      inject: [InkomensOpslag],
+    },
+    {
+      provide: PartnertoestemmingGeven,
+      useFactory: (opslag: InkomensOpslag) => new PartnertoestemmingGeven(opslag, () => nuAlsTijdstip()),
       inject: [InkomensOpslag],
     },
     {

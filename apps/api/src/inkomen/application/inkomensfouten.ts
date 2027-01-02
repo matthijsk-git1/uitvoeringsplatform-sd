@@ -1,6 +1,7 @@
 import type { Inhoudfout } from '../../documentinhoud/domain/inhoud.js';
 import type { Uitzonderingsfout } from '../../archief/domain/vernietigingslijst.js';
 import type { Verzenddagfout } from '../../kalender/domain/verzenddag.js';
+import type { Partnerfout } from '../domain/aanvraagformulier.js';
 import type { Aanvulfout } from '../domain/aanvulling.js';
 import type { Beoordelingsfout } from '../domain/beoordeling.js';
 import type { Verbeterfout } from '../domain/bekendmaking.js';
@@ -30,6 +31,10 @@ export type Invoerreden =
   | Papierfout
   | 'bsn klopt niet'
   | 'bsn onbekend'
+  | Partnerfout
+  | 'bsn partner klopt niet'
+  | 'bsn partner onbekend'
+  | 'geen partner bij de aanvraag'
   | Verbeterfout
   | Aanvulfout
   | Besluitfout

@@ -35,11 +35,13 @@ export async function zetInkomensteam(beheer: Kysely<Schema>): Promise<void> {
 /** De vermogensgrens van B-076 voor de eerste helft van 2027, als het commando `normen` nog niet draaide. */
 export async function zetVermogensgrens(beheer: Kysely<Schema>): Promise<void> {
   await zetParameter(beheer, 'vermogensgrens alleenstaande', 826_500);
+  await zetParameter(beheer, 'vermogensgrens gehuwden', 1_653_000);
 }
 
 /** De bedragen van B-076 en het verzonnen beleid van Vlietdorp (R-065), voor zover ze er nog niet staan. */
 export async function zetBedragenEnBeleid(beheer: Kysely<Schema>): Promise<void> {
   await zetParameter(beheer, 'norm alleenstaande', 144_805);
+  await zetParameter(beheer, 'norm gehuwden', 206_863);
   await zetVermogensgrens(beheer);
   await zetParameter(beheer, 'drempelbedrag', 18_100);
   await zetParameter(beheer, 'vrijgesteld percentage', 12_000);
@@ -145,6 +147,23 @@ export async function zetBijstandsaanvraagKlaar(
     })
     .execute();
   return { team, aanvraag, persoon };
+}
+
+/** Een verzonnen partner zonder BSN bij een aanvraag (R-098). Geeft het nummer van de persoon; met `persoon` een inwoner die er al is. */
+export async function zetPartner(trx: Transaction<Schema>, aanvraag: string, persoon?: string): Promise<string> {
+  const [run, wie] = [randomUUID(), persoon ?? `sam-${randomUUID()}`];
+  /* eslint-disable no-restricted-syntax -- testgegevens als beheerrol; de poort Personenopslag is voor de API zelf */
+  await sql`insert into herkomst (id, soort) values (${`h-${run}`}, 'invoer')`.execute(trx);
+  if (persoon === undefined) {
+    await sql`insert into persoon (id, voornamen, achternaam, geboortedatum, gegevens_herkomst)
+      values (${wie}, 'Sam', 'Synthetisch', '1990-03-02', ${`h-${run}`})`.execute(trx);
+  }
+  /* eslint-enable no-restricted-syntax */
+  await trx
+    .insertInto('inkomenspartner')
+    .values({ aanvraag, persoon: wie, koppelgrond: 'gelijk BSN', koppelherkomst: `h-${run}` })
+    .execute();
+  return wie;
 }
 
 /** Het rekeningnummer dat de inwoner bij de aanvraag opgaf. Zonder is een toekenning niet aan te bieden (R-097). */
@@ -253,7 +272,12 @@ export async function zetInkomensbesluit(
       .insertInto('inkomensberekening_feit')
       .values(feiten.filter((f) => f.soort !== 'leefvorm').map((f) => ({ ...berekening, feit: f.volgnummer })))
       .execute();
-    const parameters = await trx.selectFrom('parameter').select('id').where('geldt_van', '=', '2027-01-01').execute();
+    const parameters = await trx
+      .selectFrom('parameter')
+      .select('id')
+      .where('geldt_van', '=', '2027-01-01')
+      .where('naam', 'not like', '% gehuwden')
+      .execute();
     await trx
       .insertInto('inkomensberekening_parameter')
       .values(parameters.map((p) => ({ ...berekening, parameter: p.id })))
@@ -299,12 +323,12 @@ export async function zetInkomensbesluit(
 }
 
 /**
- * Alleen in een transactie die teruggaat, zonder aanvragen: migratie 0093 weigert terug te gaan zolang er een aanvraagtermijn is, en een andere test kan er een
- * hebben laten goedkeuren (R-080 van wmo-melding).
+ * Alleen in een transactie die teruggaat, zonder aanvragen: de migraties 0093 en 0138 weigeren terug te gaan zolang hun namen er zijn. Een andere test kan een
+ * aanvraagtermijn hebben laten goedkeuren (R-080 van wmo-melding), en de bedragen voor een stel staan er altijd (R-099).
  */
-export async function haalAanvraagtermijnWeg(trx: Transaction<Schema>): Promise<void> {
+export async function haalNieuweParametersWeg(trx: Transaction<Schema>): Promise<void> {
   await sql`alter table parameter disable trigger user`.execute(trx);
-  await sql`delete from parameter where naam = 'aanvraagtermijn'`.execute(trx);
+  await sql`delete from parameter where naam = 'aanvraagtermijn' or naam like '% gehuwden'`.execute(trx);
   await sql`alter table parameter enable trigger user`.execute(trx);
 }
 
@@ -314,7 +338,7 @@ export async function haalAanvraagtermijnWeg(trx: Transaction<Schema>): Promise<
  */
 export async function maakInkomenLeeg(trx: Transaction<Schema>): Promise<void> {
   await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
-  await haalAanvraagtermijnWeg(trx);
+  await haalNieuweParametersWeg(trx);
   await trx.updateTable('gemeente_instelling').set({ inkomensteam: null }).execute();
   await sql`delete from teamlid where team in (select id from team where domein = 'inkomen')`.execute(trx);
   await sql`delete from team where domein = 'inkomen'`.execute(trx);

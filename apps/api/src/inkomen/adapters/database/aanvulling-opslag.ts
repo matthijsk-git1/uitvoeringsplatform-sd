@@ -7,7 +7,8 @@ import { AANVULSTUKKEN, INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js
 import { uitLijst } from './uit-lijst.js';
 
 // Waar de consulent om vroeg, en wat er binnenkwam (migratie 0095; R-061 en R-063): voor het portaal en voor de medewerkers hetzelfde.
-// Een besluit van de Raad waarvan de eigen bijdrage is overgenomen, was er op de dag waarop de gemeente dat feit hoorde.
+// Een besluit van de Raad waarvan de eigen bijdrage is overgenomen, was er op de dag waarop de gemeente dat feit hoorde. Het antwoord van de partner ook, hoe het ook
+// binnenkwam (R-098).
 
 export async function leesAanvullingen(
   trx: Transaction<Schema>,
@@ -29,9 +30,9 @@ export async function leesAanvullingen(
   const ontvangsten = await trx.selectFrom('inkomensontvangst').selectAll().where('aanvraag', 'in', ids).execute();
   const overgenomen = await trx
     .selectFrom('inkomensfeit')
-    .select(['aanvraag', 'bekend_op', 'vastgelegd_op'])
+    .select(['aanvraag', 'soort', 'bekend_op', 'vastgelegd_op'])
     .where('aanvraag', 'in', ids)
-    .where('soort', '=', 'eigen bijdrage')
+    .where('soort', 'in', ['eigen bijdrage', 'toestemming partner'])
     .execute();
 
   const stukken: (OntvangenStuk & { readonly aanvraag: string })[] = [
@@ -49,7 +50,7 @@ export async function leesAanvullingen(
     })),
     ...overgenomen.map((f) => ({
       aanvraag: f.aanvraag,
-      soort: 'besluit van de Raad' as const,
+      soort: f.soort === 'toestemming partner' ? ('toestemming partner' as const) : ('besluit van de Raad' as const),
       ontvangenOp: kalenderdatum(f.bekend_op),
       vastgelegdOp: f.vastgelegd_op.toISOString(),
     })),

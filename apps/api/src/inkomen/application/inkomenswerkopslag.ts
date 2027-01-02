@@ -13,7 +13,7 @@ import type { Inkomenscategorie } from '../domain/bewaring.js';
 import type { Bijstandsberekening, OpgegevenBedrag } from '../domain/bijstandsberekening.js';
 import type { Centen } from '../domain/centen.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
-import type { Draagkrachtperiode, VastgesteldePeriode } from '../domain/draagkrachtperiode.js';
+import type { Draagkrachtperiode, PeriodeVanPersonen } from '../domain/draagkrachtperiode.js';
 import type { Besluitkern, Besluitkeuzes, Ondertekening, VastgesteldBesluit } from '../domain/inkomensbesluit.js';
 import type { Inkomensfeit, VastgelegdFeit } from '../domain/inkomensfeit.js';
 import type { Parameterrij } from '../domain/parameters.js';
@@ -147,7 +147,8 @@ export interface NieuweVerzendverbetering extends NieuweBekendmaking {
 
 /** Wat een vastgesteld besluit met de draagkracht van de inwoner doet (R-065): alles samen, in de transactie van het besluit. */
 export interface NieuwDraagkrachtverbruik {
-  readonly persoon: string;
+  /** De aanvrager, en de partner als die bij de aanvraag staat: de periode is van beiden samen (R-099). */
+  readonly personen: readonly string[];
   readonly periode: Draagkrachtperiode;
   /** Het volgnummer van het besluit, en de berekening waar het op rust. */
   readonly besluit: number;
@@ -286,7 +287,7 @@ export interface Inkomenswerkopslag extends Aanvullingenlezer, Betalingopslag, V
   laatsteBerekening(aanvraag: string): Promise<BewaardeBerekening | undefined>;
   voegBerekeningToe(vastgelegd: Vastgelegd, berekening: NieuweBerekening): Promise<void>;
   /** Elke periode waarvoor de draagkracht van deze inwoner is vastgesteld, met wat besluiten ervan verbruikten. */
-  draagkrachtperioden(persoon: string): Promise<readonly VastgesteldePeriode[]>;
+  draagkrachtperioden(personen: readonly string[]): Promise<readonly PeriodeVanPersonen[]>;
   /** Hoort bij een besluit dat er al staat. */
   voegDraagkrachtverbruikToe(verbruik: Vastgelegd & NieuwDraagkrachtverbruik): Promise<void>;
   /** Namens wie de gemeente over bijstand besluit. */

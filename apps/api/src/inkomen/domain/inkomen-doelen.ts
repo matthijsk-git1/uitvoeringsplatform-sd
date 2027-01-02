@@ -16,6 +16,12 @@ export const INKOMEN_DOELEN = [
     omschrijving: 'Een inwoner ziet de eigen aanvragen bijzondere bijstand.',
   },
   {
+    code: 'bijstand toestemming geven',
+    domein: 'inkomen',
+    grondslag: 'B-073, art. 43 lid 2',
+    omschrijving: 'De partner stemt in met een aanvraag bijzondere bijstand waar die bij staat, of niet.',
+  },
+  {
     code: 'bijstandsaanvraag aannemen',
     domein: 'inkomen',
     grondslag: 'B-073, art. 41 lid 2 en 43 lid 1; B-007, art. 4:1',
@@ -75,7 +81,7 @@ type InkomenDoel = (typeof INKOMEN_DOELEN)[number]['code'];
 
 /** De doelen van Inkomen per rol. */
 export const INKOMEN_DOELEN_PER_ROL = {
-  inwoner: ['bijstand aanvragen', 'bijstand zaak volgen'],
+  inwoner: ['bijstand aanvragen', 'bijstand zaak volgen', 'bijstand toestemming geven'],
   inkomensconsulent: ['bijstand beoordelen', 'bijstandsaanvraag aannemen'],
   inkomensteamleider: [
     'inkomen werk verdelen',

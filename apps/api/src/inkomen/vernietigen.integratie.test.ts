@@ -352,7 +352,7 @@ describe('het commando op een echte database (R-073)', () => {
     expect(await bestaat('persoon', persoon)).toBe(true);
     expect(await draagkrachtVan(persoon)).toEqual([{ door: 10_500, aanvraag: null, bedrag: 37_404, reden: null }]);
     // Een volgende berekening van deze inwoner telt mee wat het vernietigde dossier verbruikte.
-    const perioden = await new InkomenswerkOpslag(inkomen).binnen(VLIETDORP, (o) => o.draagkrachtperioden(persoon));
+    const perioden = await new InkomenswerkOpslag(inkomen).binnen(VLIETDORP, (o) => o.draagkrachtperioden([persoon]));
     expect(perioden.map((p) => p.verbruik)).toEqual([
       [
         { aanvraag: null, bedrag: 10_500, herkomst: null },

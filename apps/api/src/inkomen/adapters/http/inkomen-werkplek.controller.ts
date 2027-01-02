@@ -53,7 +53,7 @@ import { INKOMENSSTAPPEN } from '../../domain/stap.js';
 import { ANTWOORDEN } from '../../domain/beoordeling.js';
 import { centen, HOOGSTE_BEDRAG } from '../../domain/centen.js';
 import { AANVULSTUKKEN, STUKKEN_NA_BESLUIT } from '../../domain/document.js';
-import { INTREKKINGSREDENEN, TERUGBETALERS } from '../../domain/inkomensfeit.js';
+import { INTREKKINGSREDENEN, TERUGBETALERS, TOESTEMMINGEN } from '../../domain/inkomensfeit.js';
 import { TOEVOEGINGSOORTEN } from '../../domain/raadsbesluit.js';
 import { LEEFVORMEN } from '../../domain/route.js';
 import type { Inkomensstand } from '../../domain/toewijzen.js';
@@ -94,6 +94,8 @@ const feitSchema = z.strictObject({
     z.strictObject({ soort: z.literal('inkomen'), bedrag, overDrieMaanden: z.literal(true).optional() }),
     z.strictObject({ soort: z.literal('vermogen'), getoondeGrens: bedrag, bedrag: bedrag.nullable() }),
     z.strictObject({ soort: z.literal('leefvorm'), leefvorm: z.enum(LEEFVORMEN) }),
+    /** Van papier: de consulent neemt het getekende antwoord over (R-098). */
+    z.strictObject({ soort: z.literal('toestemming partner'), toestemming: z.enum(TOESTEMMINGEN) }),
   ]),
 });
 

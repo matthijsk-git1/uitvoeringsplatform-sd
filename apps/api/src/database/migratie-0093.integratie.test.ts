@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DATABASEROLLEN } from '../gemeente/configuratie.js';
 import { ANTWOORDEN } from '../inkomen/domain/beoordeling.js';
 import { TOEVOEGINGSOORTEN } from '../inkomen/domain/raadsbesluit.js';
-import { haalAanvraagtermijnWeg, zetBijstandsaanvraagKlaar } from '../testhulp/inkomen.testhulp.js';
+import { haalNieuweParametersWeg, zetBijstandsaanvraagKlaar } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0093 from './migraties/0093-inkomen-beoordelen.js';
 import * as m0096 from './migraties/0096-inkomensbesluit-voorbereiden.js';
@@ -199,7 +199,7 @@ describe('migratie 0093: een aanvraag bijzondere bijstand beoordelen', () => {
   it('up mag twee keer; down weigert zolang er iets is beoordeeld, en mag daarna twee keer', async () => {
     await inTransactie(async (trx) => {
       await sql`truncate inkomensaanvraag, draagkrachtperiode, betaalopdracht cascade`.execute(trx);
-      await haalAanvraagtermijnWeg(trx);
+      await haalNieuweParametersWeg(trx);
       const { aanvraag } = await zetBijstandsaanvraagKlaar(trx, randomUUID());
       await m0093.up(trx);
       await m0093.up(trx);

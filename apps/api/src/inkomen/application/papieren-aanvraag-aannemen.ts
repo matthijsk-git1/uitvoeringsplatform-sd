@@ -10,7 +10,7 @@ import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalende
 import type { Brp, BrpPersoon } from '../../personen/application/brp.js';
 import { BsnNietBevestigd, koppelOpBsn } from '../../personen/application/koppel-op-bsn.js';
 import { type Bsn, isBsn, parseBsn } from '../../personen/domain/koppelen.js';
-import { inkomensmaand } from '../domain/aanvraagformulier.js';
+import { inkomensmaand, partnerfout, type Partnerkeuze } from '../domain/aanvraagformulier.js';
 import { AANVRAAG_OP_PAPIER } from '../domain/document.js';
 import { INKOMEN_TEAMROLLEN } from '../domain/inkomensteam.js';
 import {
@@ -26,6 +26,7 @@ import {
 import { leesRekeningnummer, type Rekeningnummer } from '../domain/rekeningnummer.js';
 import { buitenDeRoute } from '../domain/route.js';
 import type { Formuliergegevens } from './bijstand-aanvragen.js';
+import { OPZOEKING } from './aanvrager.js';
 import { InkomensinvoerGeweigerd, type Invoerreden } from './inkomensfouten.js';
 import { auditregelVanMedewerker, GeenInkomensrol, heeftDoel, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import {
@@ -33,17 +34,19 @@ import {
   type Inkomensopslag,
   type Inkomenstransacties,
   metNieuwePogingBijBotsing,
+  type NieuwePartner,
 } from './inkomensopslag.js';
+import { beletVan, geboortedatumVan, heeftAnderePeriode, isZelfdePartner, koppelPartner } from './partner.js';
 
 // R-097 Een aanvraag bijzondere bijstand op papier aannemen (docs/context/inkomen/regels.md; akkoord van Matthijs op 2027-01-02).
 // - Een inkomensconsulent of inkomensteamleider die in een team van Inkomen zit. Een rol zonder team is niet genoeg (403, met een auditregel).
 // - Eerst het BSN opzoeken: de medewerker vergelijkt de naam, het adres en de geboortedatum uit de BRP met de brief. Er ontstaat dan nog niets.
 // - Dan in één transactie de aanvraag, de scan, en wat de brief zegt. Herkomst `op papier`, met de medewerker die het overnam (R-068: die stelt niet vast).
 // - De inwoner stemde niet in met berichten via het portaal (B-007 art. 2:8); dat kan later alsnog in het portaal.
+// - Staat er een partner in de brief, dan hoort die bij de aanvraag (R-098). Tekende die mee, dan is er toestemming; anders vraagt de consulent erom.
 // - Het BSN, een bedrag, het rekeningnummer en het kantoor staan nooit in een foutmelding of in de audit (R-072).
 
 const HANDELING = 'aannemen';
-const OPZOEKING = 'inkomensopzoeking';
 const DOCUMENT = 'inkomensdocument';
 
 /** Het doel volgt uit de rol: zo noemt "Wie zag mijn gegevens" de juiste rol (ADR-0036). */
@@ -65,8 +68,10 @@ export const GEVONDEN_AANVRAGER_VELDEN = [
   'adres',
 ] as const satisfies readonly (keyof GevondenAanvrager)[];
 
-export interface Papierinvoer extends Briefgegevens {
+export interface Papierinvoer extends Omit<Briefgegevens, 'partnerStemtIn'> {
   readonly bsn: string;
+  /** Alleen bij de leefvorm `met partner`. `toestemming` is waar als de partner meetekende. */
+  readonly partner?: Partnerkeuze<{ readonly bsn: string; readonly toestemming: boolean }> | null | undefined;
   readonly weg: Papierweg;
   /** De dag waarop de gemeente de brief ontving. */
   readonly ontvangenOp: Kalenderdatum;
@@ -84,8 +89,9 @@ export interface PapierenAanvraagAangenomen {
   readonly zaaknummer: string;
 }
 
-interface Getoetst extends Omit<Papierinvoer, 'bsn' | 'rekeningnummer'> {
+interface Getoetst extends Omit<Papierinvoer, 'bsn' | 'rekeningnummer' | 'partner'>, Briefgegevens {
   readonly bsn: Bsn;
+  readonly partner: Partnerkeuze<{ readonly bsn: Bsn }> | undefined;
   readonly rekeningnummer: Rekeningnummer | null;
   readonly mediatype: Mediatype;
 }
@@ -109,11 +115,14 @@ export class PapierenAanvraagAannemen {
   async formulier(medewerker: Inkomensmedewerker, ontvangenOp: Kalenderdatum): Promise<Formuliergegevens> {
     eisDoelen(medewerker);
     if (ontvangenOp > this.#vandaag()) throw new InkomensinvoerGeweigerd('datum in de toekomst');
-    const grens = await this.transacties.binnen(medewerker.gemeente, async (opslag) =>
-      vermogensgrensOp(await opslag.parameters(), ontvangenOp),
-    );
+    const parameters = await this.transacties.binnen(medewerker.gemeente, (opslag) => opslag.parameters());
+    const grens = vermogensgrensOp(parameters, ontvangenOp, 'alleenstaande');
     if (grens === null) throw new InkomensinvoerGeweigerd('geen vermogensgrens bekend');
-    return { inkomensmaand: inkomensmaand(ontvangenOp), vermogensgrens: grens };
+    return {
+      inkomensmaand: inkomensmaand(ontvangenOp),
+      vermogensgrens: grens,
+      vermogensgrensMetPartner: vermogensgrensOp(parameters, ontvangenOp, 'gehuwden'),
+    };
   }
 
   /** Wie er bij het BSN hoort. Elke keer een auditregel, ook als er niemand is; er ontstaat geen persoon en geen aanvraag. */
@@ -172,11 +181,18 @@ export class PapierenAanvraagAannemen {
     if (!inhoud.geldig) return geweigerd(inhoud.fout);
     const rekeningnummer = invoer.rekeningnummer === null ? null : leesRekeningnummer(invoer.rekeningnummer);
     if (invoer.rekeningnummer !== null && rekeningnummer === null) return geweigerd('rekeningnummer klopt niet');
-    const grens = vermogensgrensOp(await opslag.parameters(), invoer.ontvangenOp);
-    const fout = papierfout(invoer, this.#vandaag(), grens);
+    const gegeven = invoer.partner?.soort === 'gegevens' ? invoer.partner : undefined;
+    if (gegeven !== undefined && !isBsn(gegeven.bsn)) return geweigerd('bsn partner klopt niet');
+    const huishouden = gegeven === undefined ? 'alleenstaande' : 'gehuwden';
+    const grens = vermogensgrensOp(await opslag.parameters(), invoer.ontvangenOp, huishouden);
+    const fout =
+      partnerfout(invoer.leefvorm, invoer.partner ?? undefined, invoer.bsn) ??
+      papierfout(invoer, this.#vandaag(), grens);
     if (fout !== null) return geweigerd(fout);
     const nieuw: Getoetst = {
       ...invoer,
+      partner: gegeven ? { soort: 'gegevens', bsn: parseBsn(gegeven.bsn) } : belet(invoer.partner),
+      partnerStemtIn: gegeven?.toestemming === true,
       bsn: parseBsn(invoer.bsn),
       rekeningnummer,
       mediatype: inhoud.mediatype,
@@ -209,7 +225,10 @@ export class PapierenAanvraagAannemen {
       bsn: brief.bsn,
       herkomst: 'invoer',
     });
-    const geboortedatum = (await opslag.personen.wieIs(aanvrager.persoon))?.geboortedatum ?? null;
+    const partner =
+      brief.partner?.soort === 'gegevens'
+        ? await this.#koppelPartner(opslag, medewerker, doel, brief.partner.bsn)
+        : null;
     const id = `IA-${this.nieuwId()}`;
     const zaaknummer = await opslag.voegAanvraagToe({
       id,
@@ -219,10 +238,19 @@ export class PapierenAanvraagAannemen {
       persoon: aanvrager.persoon,
       grond: aanvrager.grond,
       koppelherkomst: aanvrager.koppelherkomst,
+      partner,
       buitenDeRoute: buitenDeRoute(
         {
           leefvorm: brief.leefvorm,
-          geboortedatum: geboortedatum === null ? null : kalenderdatum(geboortedatum),
+          geboortedatum: await geboortedatumVan(opslag, aanvrager.persoon),
+          partner: partner
+            ? { geboortedatum: await geboortedatumVan(opslag, partner.persoon) }
+            : beletVan(brief.partner),
+          andereDraagkrachtperiode: await heeftAnderePeriode(
+            opslag,
+            partner ? [aanvrager.persoon, partner.persoon] : [aanvrager.persoon],
+            brief.ontvangenOp,
+          ),
           kantoorWilBetaling: brief.kantoor?.wilBetaling,
         },
         brief.ontvangenOp,
@@ -257,6 +285,25 @@ export class PapierenAanvraagAannemen {
     });
     await opslag.schrijfAudit(auditregelVanMedewerker(medewerker, 'toevoegen', document, doel, DOCUMENT));
     return { id, zaaknummer };
+  }
+
+  async #koppelPartner(
+    opslag: Inkomensopslag,
+    medewerker: Inkomensmedewerker,
+    doel: Doel,
+    bsn: Bsn,
+  ): Promise<NieuwePartner> {
+    const gekoppeld = await koppelPartner(
+      { brp: this.brp, nieuwId: this.nieuwId },
+      medewerker.gemeente,
+      opslag,
+      bsn,
+    ).catch((fout: unknown) => {
+      throw fout instanceof BsnNietBevestigd ? new InkomensinvoerGeweigerd('bsn partner onbekend') : fout;
+    });
+    const { persoon, grond, koppelherkomst } = gekoppeld;
+    await opslag.schrijfAudit(auditregelVanMedewerker(medewerker, 'partner opzoeken', persoon, doel, OPZOEKING));
+    return { persoon, grond, koppelherkomst };
   }
 
   /** Eén transactie; elke weigering krijgt één auditregel, ook als de database bezet is. */
@@ -313,6 +360,11 @@ async function doelInHetTeam(opslag: Inkomensopslag, medewerker: Inkomensmedewer
   return DOELEN.find(([rol, doel]) => inHetTeam.includes(rol) && heeftDoel(medewerker, rol, doel))?.[1];
 }
 
+const belet = (partner: Papierinvoer['partner']): Getoetst['partner'] => {
+  const soort = beletVan(partner ?? undefined);
+  return soort && { soort };
+};
+
 const toonAanvrager = (p: BrpPersoon): GevondenAanvrager => ({
   naam: `${p.voornamen} ${p.achternaam}`,
   geboortedatum: kalenderdatum(p.geboortedatum),
@@ -330,6 +382,7 @@ async function isDezelfde(opslag: Inkomensopslag, eerder: Inkomensaanvraag, brie
     eerder.kantoor?.naam === brief.kantoor?.naam &&
     eerder.kantoor?.wilBetaling === brief.kantoor?.wilBetaling &&
     rekeningnummer === brief.rekeningnummer &&
+    (await isZelfdePartner(opslag, eerder, brief.partner)) &&
     zijnDezelfdeGegevens(gegevensUitDeBrief(feiten), brief) &&
     scan?.sha256 === createHash('sha256').update(brief.scan).digest('hex')
   );

@@ -42,7 +42,7 @@ export interface Vastlegverzoek {
 
 export interface NieuwFeit extends Vastlegverzoek {
   /** De eigen bijdrage loopt via `legRaadsbesluitVast`: die komt altijd uit een besluit. */
-  readonly waarde: Extract<Feitwaarde, { readonly soort: 'inkomen' | 'vermogen' | 'leefvorm' }>;
+  readonly waarde: Extract<Feitwaarde, { readonly soort: 'inkomen' | 'vermogen' | 'leefvorm' | 'toestemming partner' }>;
   readonly geldtVanaf: Kalenderdatum;
 }
 
@@ -140,6 +140,10 @@ export class BijstandBeoordelen {
       if (feit.waarde.soort === 'vermogen') {
         const fout = vermogensfout(feit.waarde, await vermogensgrens(opslag, aanvraag));
         if (fout !== null) return new InkomensinvoerGeweigerd(fout);
+      }
+      // De partner antwoordde op papier (R-098); in het portaal antwoordt die zelf.
+      if (feit.waarde.soort === 'toestemming partner' && aanvraag.partner === null) {
+        return new InkomensinvoerGeweigerd('geen partner bij de aanvraag');
       }
       return voegFeitToe(opslag, this.#vastgelegd(consulent, id), feit, {
         ...feit.waarde,

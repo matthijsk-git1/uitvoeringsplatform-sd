@@ -5,6 +5,7 @@ import {
   beoordelingMetGemiddelde,
   beoordelingMetMelding,
   beoordelingMetRaadsbesluit,
+  beoordelingNaPapier,
   beoordelingTeLaat,
   beoordelingVastgesteld,
   legeBeoordeling,
@@ -49,6 +50,13 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [LEZEN]: ok(beoordelingMetRaadsbesluit) },
       klaar: (pagina) => pagina.getByText('SYN-0001'),
+    },
+    {
+      naam: 'na-papier',
+      beschrijving: 'Na een aanvraag op papier die alleen het inkomen noemt: wat nog onbekend is, en vastleggen',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(beoordelingNaPapier) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Leefvorm vastleggen' }),
     },
     {
       naam: 'klaar',

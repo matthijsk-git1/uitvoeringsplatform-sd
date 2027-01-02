@@ -11,9 +11,9 @@ import { type Centen, centen } from './centen.js';
 import {
   type Draagkrachtperiode,
   geldendeDraagkracht,
+  kiesPeriode,
   type LopendeDraagkracht,
   lopendeDraagkracht,
-  lopendePeriode,
   nieuwePeriode,
   type VastgesteldePeriode,
 } from './draagkrachtperiode.js';
@@ -91,8 +91,8 @@ export function berekenAanvraag(
   if (poging.soort !== 'berekend') return poging;
   const { regels, parameters } = poging.berekening;
   const nieuw = nieuwePeriode(aangevraagdOp, parameters.draagkrachtperiode.waarde);
-  if (lopendePeriode(andere, nieuw) !== null) return { soort: 'andere draagkrachtperiode' };
-  const gevonden = lopendePeriode(perioden, nieuw);
+  const gevonden = kiesPeriode({ eigen: perioden, andere }, nieuw);
+  if (gevonden === 'andere') return { soort: 'andere draagkrachtperiode' };
   const lopend = gevonden && lopendeDraagkracht(gevonden);
   return { soort: 'berekend', berekening: rekenNa({ regels, parameters, invoer, lopend }, aangevraagdOp, versies) };
 }

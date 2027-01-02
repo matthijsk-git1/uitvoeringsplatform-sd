@@ -602,6 +602,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De draagkrachtperiode is van de twee samen. Vraagt later de ander iets aan, dan telt wat over is van dezelfde periode [P].
   - Heeft een van beiden een lopende periode alleen of met een ander, dan rekent het systeem niet en valt de aanvraag buiten de route. Dat geldt ook als iemand na een periode samen weer alleen aanvraagt [P] ([Q] J23). De
     database weigert twee perioden met dezelfde persoon die elkaar overlappen.
+  - Alleen de tijd die echt telt, doet mee: van de maand van aanvraag tot het einde van de periode die voor deze aanvraag geldt. Een periode die een van beiden pas daarna begon, houdt een oudere aanvraag niet tegen [P].
   - Ontbreekt de norm of de vermogensgrens voor een stel, dan kan de inwoner geen partner opgeven, en wordt er niet gerekend. Alleenstaanden merken daar niets van.
 - Open vragen: J23 (uit elkaar gaan of gaan samenwonen binnen de periode).
 - Concept-cases: V-I40.

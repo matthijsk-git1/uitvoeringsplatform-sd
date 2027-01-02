@@ -135,6 +135,24 @@ describe('de draagkracht van een stel (R-099)', () => {
       'berekend',
     );
   });
+
+  it('een oude aanvraag telt binnen de periode van het stel; wat een van beiden daarna alleen begon, houdt haar niet tegen', () => {
+    const van = (personen: string[], begin: string, einde: string) =>
+      periode(personen, { begin: kalenderdatum(begin), einde: kalenderdatum(einde) });
+    const poging = (...perioden: PeriodeVanPersonen[]) => {
+      const { eigen, andere } = verdeelPerioden(perioden, ['P-A', 'P-B']);
+      return berekenAanvraag(invoer(), FEBRUARI, VLIETDORP, eigen, { huishouden: 'gehuwden', andere });
+    };
+    const samen = van(['P-A', 'P-B'], '2027-01-01', '2027-12-31');
+    expect(poging(samen, van(['P-A'], '2028-01-01', '2028-12-31'))).toMatchObject({
+      berekening: { periode: { begin: '2027-01-01', einde: '2027-12-31' } },
+    });
+    // Zonder periode samen zou de nieuwe die van later wel raken.
+    expect(poging(van(['P-A'], '2028-01-01', '2028-12-31')).soort).toBe('andere draagkrachtperiode');
+    // Op de dag van aanvraag liep er nog een alleen, en pas daarna begon die samen.
+    const alleen = van(['P-A'], '2026-06-01', '2027-05-31');
+    expect(poging(alleen, van(['P-A', 'P-B'], '2027-06-01', '2028-05-31')).soort).toBe('andere draagkrachtperiode');
+  });
 });
 
 describe('de uitleg voor een stel (R-067)', () => {

@@ -5,7 +5,7 @@ import { type Bsn, isBsn, parseBsn } from '../../personen/domain/koppelen.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { feitenVoorDeBeoordeling } from '../domain/inkomensfeit.js';
-import { lopendePeriode, nieuwePeriode, verdeelPerioden } from '../domain/draagkrachtperiode.js';
+import { kiesPeriode, nieuwePeriode, verdeelPerioden } from '../domain/draagkrachtperiode.js';
 import type { Huishouden } from '../domain/parameters.js';
 import { parameterVoor } from '../domain/parameters.js';
 import type { Partnerkeuze } from '../domain/aanvraagformulier.js';
@@ -54,8 +54,8 @@ export async function heeftAnderePeriode(
   const duur = parameterVoor(await opslag.parameters(), 'draagkrachtperiode', aangevraagdOp);
   // Zonder die duur is er niet te rekenen; dat blijkt bij de berekening.
   if (duur === null) return false;
-  const { andere } = verdeelPerioden(await opslag.draagkrachtperioden(personen), personen);
-  return lopendePeriode(andere, nieuwePeriode(aangevraagdOp, duur.waarde)) !== null;
+  const perioden = verdeelPerioden(await opslag.draagkrachtperioden(personen), personen);
+  return kiesPeriode(perioden, nieuwePeriode(aangevraagdOp, duur.waarde)) === 'andere';
 }
 
 /** Waarom er geen partner bij de aanvraag staat, als de inwoner dat opgaf. */

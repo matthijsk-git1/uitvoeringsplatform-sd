@@ -76,6 +76,19 @@ export function lopendePeriode<P extends Draagkrachtperiode>(
   return eerste ?? null;
 }
 
+/**
+ * De periode van precies deze mensen die voor de aanvraag telt, of `andere` als een van hen in die tijd al een periode alleen of met een ander heeft (R-099).
+ * Geteld vanaf de maand van aanvraag tot het einde van de periode die echt telt: wat pas daarna begint, raakt deze aanvraag niet.
+ */
+export function kiesPeriode<P extends Draagkrachtperiode>(
+  { eigen, andere }: { readonly eigen: readonly P[]; readonly andere: readonly Draagkrachtperiode[] },
+  nieuw: Draagkrachtperiode,
+): P | null | 'andere' {
+  const gevonden = lopendePeriode(eigen, nieuw);
+  const einde = gevonden?.einde ?? nieuw.einde;
+  return lopendePeriode(andere, { begin: nieuw.begin, einde }) === null ? gevonden : 'andere';
+}
+
 export const lopendeDraagkracht = ({ begin, einde, vaststelling, bedrag, verbruik }: VastgesteldePeriode) =>
   ({ begin, einde, vaststelling, bedrag, verbruikt: som(verbruik.map((v) => v.bedrag)) }) satisfies LopendeDraagkracht;
 

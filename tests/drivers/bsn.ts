@@ -34,6 +34,16 @@ export function brpGegevensBij(bsn: string) {
   return { voornamen, achternaam, geboortedatum, postcode, huisnummer };
 }
 
+/** Wat een inwoner over een andere testinwoner als partner opgeeft (R-098 van inkomen), met de eigen geboortedatum of die van een dag later. */
+export function partnergegevens(naam: string, geboortedatumKlopt: boolean): { bsn: string; geboortedatum: string } {
+  const bsn = bsnVan(naam);
+  const { geboortedatum } = brpGegevensBij(bsn);
+  if (geboortedatumKlopt) return { bsn, geboortedatum };
+  const anders = new Date(`${geboortedatum}T00:00:00Z`);
+  anders.setUTCDate(anders.getUTCDate() + 1);
+  return { bsn, geboortedatum: anders.toISOString().slice(0, 10) };
+}
+
 /** Het BSN bij een contactmoment, of undefined bij een anoniem contactmoment. */
 export function bsnBij(bij: ContactmomentBij): string | undefined {
   if (bij === 'niemand') return undefined;

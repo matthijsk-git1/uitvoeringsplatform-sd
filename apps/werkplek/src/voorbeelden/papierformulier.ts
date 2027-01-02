@@ -5,4 +5,8 @@ import { type Papierformulier, papierformulierSchema } from '../bff/papierenaanv
 
 export const schema = papierformulierSchema;
 
-export const papierformulier: Papierformulier = { inkomensmaand: '2027-01-01', vermogensgrens: 826_500 };
+export const papierformulier: Papierformulier = {
+  inkomensmaand: '2027-01-01',
+  vermogensgrens: 826_500,
+  vermogensgrensMetPartner: 1_653_000,
+};

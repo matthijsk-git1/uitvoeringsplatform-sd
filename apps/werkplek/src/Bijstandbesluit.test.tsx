@@ -19,6 +19,7 @@ import {
   besluitVerstuurd,
   besluitZonderBerekening,
   besluitZonderOndertekening,
+  besluitZonderToestemming,
   nietBehandelenNogTeVersturen,
   nogGeenBesluit,
 } from './voorbeelden/bijstandsbesluit';
@@ -190,6 +191,14 @@ describe('voorbereiden (R-068)', () => {
     expect(screen.getByText('Houdt het besluit tegen: rekeningnummer niet bekend.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Naar de beoordeling' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Naar de betaling' })).toBeTruthy();
+  });
+
+  it('R-098: zonder antwoord van de partner is er geen besluit, met de weg naar het vragen', async () => {
+    await openMet(besluitZonderToestemming);
+    expect(screen.getByText('Houdt het besluit tegen: antwoord van de partner niet bekend.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Naar de aanvraag' }).getAttribute('href')).toBe(
+      '/bijstand/aanvragen/IA-1',
+    );
   });
 
   it('teruggestuurd: de reden van de besluitvormer staat boven het formulier', async () => {

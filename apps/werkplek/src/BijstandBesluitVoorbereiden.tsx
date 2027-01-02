@@ -148,7 +148,7 @@ function watEerstMoet(b: Bijstandsbesluit, naarDeMotivering: () => void): Punt[]
       naam: 'antwoord van de partner niet bekend',
       tekst:
         'De gemeente weet nog niet of de partner het eens is met de aanvraag. Vraag om de toestemming. Komt die niet, dan kun je voorstellen de aanvraag niet te behandelen.',
-      actie: <Link href={`${adres}/stukken`}>Naar de stukken</Link>,
+      actie: <Link href={adres}>Naar de aanvraag</Link>,
     });
   }
   if (b.ontbreekt.includes('rekeningnummer')) {

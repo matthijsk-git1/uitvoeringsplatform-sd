@@ -349,6 +349,13 @@ export const UITGEVOERD: readonly string[] = [
   'Een aanvraag voor bijzondere bijstand op papier aannemen, en vragen wat erin ontbreekt',
   'Een consulent van de Wmo kan geen aanvraag voor bijzondere bijstand op papier aannemen',
   'De inwoner ziet dat een medewerker zijn brief over bijzondere bijstand overnam',
+  // bijzondere-bijstand-met-partner.feature (R-098 en R-099 van inkomen; ADR-0056)
+  'Bijzondere bijstand voor een stel, nadat de partner toestemming gaf',
+  'De partner geeft geen toestemming voor de aanvraag bijzondere bijstand',
+  'De aanvrager kan niet voor de partner toestemming geven',
+  'De gegevens van de partner kloppen niet',
+  'Bij een rechtszaak tussen partners krijgt de partner niets te zien van de aanvraag bijzondere bijstand',
+  'In een brief over bijzondere bijstand ontbreekt de handtekening van de partner',
   // bijzondere-bijstand-besluiten.feature (R-068 van inkomen; ADR-0047)
   'Een besluit over bijzondere bijstand vaststellen en bekendmaken',
   'Een besluit over bijzondere bijstand per post',
@@ -501,6 +508,10 @@ const JEUGD_ZONDER_SCHERM =
 const STAPPEN_VIA_DE_WMO =
   'hetzelfde scherm loopt al via de browser in waar-ligt-het-werk.feature; wat er bij dit domein anders is, toetsen de componenttest, axe en het schermenboek (R-084 van jeugd, R-085 van inkomen, ADR-0021)';
 
+/** Een partner opgeven en zelf antwoorden (ADR-0056): eerst de API, daarna de schermen. */
+const PARTNER_NOG_ZONDER_SCHERM =
+  'er is nog geen scherm om een partner op te geven of te antwoorden; dat toetst nu alleen de API-run (R-098 van inkomen, ADR-0056)';
+
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   // jeugdhulp-aanvragen.feature. Elk scenario dat hier niet staat, loopt ook via de browser: in het portaal aanvragen, zien of juist niet zien, en
   // alsnog instemmen; in de werkplek de andere ouder, vaststellen, terugsturen, per post versturen, intrekken, doorsturen, de zaak sluiten en weer
@@ -594,6 +605,15 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
     'de werkplek biedt hem het scherm niet aan; dat toetst de componenttest, en de weigering van de API alleen de API-run (R-097 van inkomen)',
   'De inwoner ziet dat een medewerker zijn brief over bijzondere bijstand overnam':
     'dezelfde lijst loopt al via de browser in wie-zag-mijn-gegevens.feature; de tekst van dit doel toetst de componenttest (R-072 van inkomen, ADR-0021)',
+  // bijzondere-bijstand-met-partner.feature. Nog geen enkele via de browser: het portaal en het formulier voor een brief vragen nog niet naar een partner. De volgende
+  // stap van ADR-0056 maakt die schermen en haalt de scenario's met een scherm hier weg.
+  'Bijzondere bijstand voor een stel, nadat de partner toestemming gaf': PARTNER_NOG_ZONDER_SCHERM,
+  'De partner geeft geen toestemming voor de aanvraag bijzondere bijstand': PARTNER_NOG_ZONDER_SCHERM,
+  'De aanvrager kan niet voor de partner toestemming geven': PARTNER_NOG_ZONDER_SCHERM,
+  'De gegevens van de partner kloppen niet': PARTNER_NOG_ZONDER_SCHERM,
+  'Bij een rechtszaak tussen partners krijgt de partner niets te zien van de aanvraag bijzondere bijstand':
+    PARTNER_NOG_ZONDER_SCHERM,
+  'In een brief over bijzondere bijstand ontbreekt de handtekening van de partner': PARTNER_NOG_ZONDER_SCHERM,
   // bijzondere-bijstand-besluiten.feature. Via de browser loopt "Een besluit over bijzondere bijstand vaststellen en bekendmaken" (werkplek en portaal).
   'Een besluit over bijzondere bijstand per post':
     'de verzending vastleggen loopt via de browser in "Een dossier bijzondere bijstand sluiten kan pas als er is betaald" (R-068 van inkomen)',

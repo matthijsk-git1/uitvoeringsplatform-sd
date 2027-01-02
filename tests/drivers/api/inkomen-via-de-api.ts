@@ -7,14 +7,16 @@ import {
   type Bijstandsstuk,
   type GelezenBesluit,
   type GevraagdeStukken,
+  type Partneropgave,
+  type Toestemming,
   VraagBijstandInHetPortaal,
   type UitzonderingVanVernietigen,
 } from '../../dsl/poorten-inkomen.ts';
-import { bsnVan } from '../bsn.ts';
+import { bsnVan, partnergegevens } from '../bsn.ts';
 import { gemeenteVan } from '../context.ts';
 import { betaalkenmerkVan } from '../database/inkomenstestgegevens.ts';
 import { medewerkerId } from '../database/testgegevens-via-de-database.ts';
-import { alsTekst, gelukt, metToken, type Verzoek } from './verzoek.ts';
+import { alsTekst, type Antwoord, gelukt, metToken, type Verzoek } from './verzoek.ts';
 import { aanvraagInStap } from './waar-ligt-het-werk.ts';
 
 // API-driver van Inkomen (ADR-0016): alle paden, statuscodes en velden staan hier. Met een eigen token, of door de BFF heen met de sessie van een
@@ -56,6 +58,11 @@ const gelezen = ({ besluit, motivering, berekening, uitleg, bezwaarTot }: Beslui
   bezwaarTot,
 });
 
+const opgave = (partner: Partneropgave): object =>
+  'naam' in partner
+    ? { soort: 'gegevens', ...partnergegevens(partner.naam, partner.geboortedatumKlopt) }
+    : { soort: partner.nietGenoemdOm };
+
 export class VraagBijstandInHetPortaalViaDeApi extends VraagBijstandInHetPortaal {
   readonly #verzoek: Verzoek;
 
@@ -64,27 +71,54 @@ export class VraagBijstandInHetPortaalViaDeApi extends VraagBijstandInHetPortaal
     this.#verzoek = verzoek;
   }
 
-  async vraagAan({ metPartner, berichtenViaHetPortaal }: Bijstandskeuzes): Promise<BijstandBevestigd> {
-    const { formulier } = await gelukt<{ formulier: { inkomensmaand: string; vermogensgrens: number } | null }>(
-      this.#verzoek,
-      'GET',
-      '/portaal/inkomen/formulier',
-    );
+  async #verstuur({ metPartner, berichtenViaHetPortaal, partner, maandinkomen }: Bijstandskeuzes): Promise<Antwoord> {
+    interface Formulier {
+      inkomensmaand: string;
+      vermogensgrens: number;
+      vermogensgrensMetPartner: number | null;
+    }
+    const pad = '/portaal/inkomen/formulier';
+    const { formulier } = await gelukt<{ formulier: Formulier | null }>(this.#verzoek, 'GET', pad);
     if (formulier === null) throw new Error('Aanvragen kan nu niet in deze gemeente');
-    const { id, ontvangstbevestiging: bevestiging } = await gelukt<{ id: string; ontvangstbevestiging: Bevestiging }>(
-      this.#verzoek,
-      'POST',
-      AANVRAGEN,
-      {
-        leefvorm: metPartner ? 'met partner' : 'alleen',
-        inkomensmaand: formulier.inkomensmaand,
-        maandinkomen: Math.round(Number(INGEVULD.maandinkomen.replace(',', '.')) * 100),
-        getoondeGrens: formulier.vermogensgrens,
-        vermogen: null,
-        rekeningnummer: INGEVULD.rekeningnummer,
-        instemmingPortaal: berichtenViaHetPortaal,
-      },
-    );
+    const samen = partner !== undefined && 'naam' in partner;
+    return this.#verzoek('POST', AANVRAGEN, {
+      leefvorm: metPartner ? 'met partner' : 'alleen',
+      inkomensmaand: formulier.inkomensmaand,
+      maandinkomen: maandinkomen ?? Math.round(Number(INGEVULD.maandinkomen.replace(',', '.')) * 100),
+      getoondeGrens: samen ? formulier.vermogensgrensMetPartner : formulier.vermogensgrens,
+      vermogen: null,
+      rekeningnummer: INGEVULD.rekeningnummer,
+      instemmingPortaal: berichtenViaHetPortaal,
+      ...(partner !== undefined && { partner: opgave(partner) }),
+    });
+  }
+
+  async redenVanWeigeren(keuzes: Bijstandskeuzes): Promise<string> {
+    const { status, tekst } = await this.#verstuur(keuzes);
+    if (status !== 422) throw new Error(`De aanvraag is niet geweigerd: ${status}`);
+    return (JSON.parse(tekst) as { reden: string }).reden;
+  }
+
+  #geefToestemming(aanvraag: string, toestemming: Toestemming): Promise<Antwoord> {
+    return this.#verzoek('POST', `${aanvraagpad(aanvraag)}/toestemming`, { toestemming });
+  }
+
+  async antwoordAlsPartner(aanvraag: string, toestemming: Toestemming): Promise<void> {
+    const { status } = await this.#geefToestemming(aanvraag, toestemming);
+    if (status !== 204) throw new Error(`Het antwoord van de partner is niet vastgelegd: ${status}`);
+  }
+
+  async antwoordOpToestemming(aanvraag: string): Promise<string> {
+    return alsTekst(await this.#geefToestemming(aanvraag, 'ja'));
+  }
+
+  async vraagAan(keuzes: Bijstandskeuzes): Promise<BijstandBevestigd> {
+    const { status, tekst } = await this.#verstuur(keuzes);
+    if (status !== 201) throw new Error(`De aanvraag is niet ontvangen: ${status}`);
+    const { id, ontvangstbevestiging: bevestiging } = JSON.parse(tekst) as {
+      id: string;
+      ontvangstbevestiging: Bevestiging;
+    };
     return {
       aanvraag: id,
       ontvangenOp: bevestiging.datumVanOntvangst,
@@ -95,6 +129,10 @@ export class VraagBijstandInHetPortaalViaDeApi extends VraagBijstandInHetPortaal
 
   async staatBijDeZaken(aanvraag: string): Promise<boolean> {
     return (await gelukt<{ id: string }[]>(this.#verzoek, 'GET', AANVRAGEN)).some(({ id }) => id === aanvraag);
+  }
+
+  async aantalAanvragen(): Promise<number> {
+    return (await gelukt<unknown[]>(this.#verzoek, 'GET', AANVRAGEN)).length;
   }
 
   async antwoordOpAanvraag(aanvraag: string): Promise<string> {
@@ -206,12 +244,17 @@ export class BehandelBijstandViaDeApi extends BehandelBijstand {
     return aanvraagInStap(this.#verzoek, '/inkomen', this.#medewerker, aanvraag, stap);
   }
 
-  async neemBriefOver({ inwoner, ontvangenOp }: Bijstandsbrief): Promise<{ aanvraag: string } | 'geweigerd'> {
+  async neemBriefOver({ inwoner, ontvangenOp, partner }: Bijstandsbrief): Promise<{ aanvraag: string } | 'geweigerd'> {
     const antwoord = await this.#verzoek('POST', '/inkomen/papieren-aanvragen', {
       bsn: bsnVan(inwoner),
       weg: 'post',
       ontvangenOp,
-      leefvorm: 'alleen',
+      ...(partner === undefined
+        ? { leefvorm: 'alleen' }
+        : {
+            leefvorm: 'met partner',
+            partner: { soort: 'gegevens', bsn: bsnVan(partner), toestemming: false },
+          }),
       maandinkomen: Math.round(Number(INGEVULD.maandinkomen.replace(',', '.')) * 100),
       vermogen: null,
       rekeningnummer: null,
@@ -277,14 +320,39 @@ export class BehandelBijstandViaDeApi extends BehandelBijstand {
     return this.#biedAan(aanvraag, { motivering, nietBehandelen: true });
   }
 
-  async neemRaadsbesluitOver(aanvraag: string, eigenBijdrage: number, dag: string): Promise<void> {
-    const { feiten } = await gelukt<{ feiten: { volgnummer: number }[] }>(
+  async redenenBuitenDeRoute(aanvraag: string): Promise<readonly string[]> {
+    return (await gelukt<{ buitenDeRoute: string[] }>(this.#verzoek, 'GET', werkpad(aanvraag))).buitenDeRoute;
+  }
+
+  /** Het volgnummer van het laatste feit dat de consulent ziet. */
+  async #laatsteFeit(aanvraag: string): Promise<number> {
+    const pad = werkpad(aanvraag, '/beoordeling');
+    return hoogste((await gelukt<{ feiten: { volgnummer: number }[] }>(this.#verzoek, 'GET', pad)).feiten);
+  }
+
+  async legToestemmingVast(aanvraag: string, toestemming: Toestemming, dag: string): Promise<void> {
+    await gelukt(this.#verzoek, 'POST', werkpad(aanvraag, '/feiten'), {
+      gezien: await this.#laatsteFeit(aanvraag),
+      bekendOp: dag,
+      vervangt: null,
+      geldtVanaf: dag,
+      waarde: { soort: 'toestemming partner', toestemming },
+    });
+  }
+
+  async ontbreektVoorDeBerekening(aanvraag: string): Promise<readonly string[]> {
+    const proef = await gelukt<{ soort: string; feiten?: string[] }>(
       this.#verzoek,
-      'GET',
-      werkpad(aanvraag, '/beoordeling'),
+      'POST',
+      werkpad(aanvraag, '/proefberekening'),
+      { andereKosten: [], eerdereKosten: null, verlaging: null },
     );
+    return proef.feiten ?? [];
+  }
+
+  async neemRaadsbesluitOver(aanvraag: string, eigenBijdrage: number, dag: string): Promise<void> {
     await gelukt(this.#verzoek, 'POST', werkpad(aanvraag, '/raadsbesluit'), {
-      gezien: hoogste(feiten),
+      gezien: await this.#laatsteFeit(aanvraag),
       bekendOp: dag,
       vervangt: null,
       eigenBijdrage,

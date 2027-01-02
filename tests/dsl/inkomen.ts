@@ -6,6 +6,7 @@ import {
   type BijstandBevestigd,
   type Bijstandsbrief,
   type Bijstandsstuk,
+  type Toestemming,
   VraagBijstandInHetPortaal,
   type UitzonderingVanVernietigen,
 } from './poorten-inkomen.ts';
@@ -61,6 +62,54 @@ export const VraagBijstandAan = (keuzes: Partial<Bijstandskeuzes> = {}) =>
       ...keuzes,
     });
     aanvraag = { ...bevestigd, dagen: [voor, vandaag()] };
+  });
+
+// bijzondere-bijstand-met-partner.feature (R-098)
+
+/** Een poging met gegevens van de partner die niet bij elkaar horen. */
+export const WaaromAanvragenNietKanMet = (partner: string) =>
+  Question.about(`waarom aanvragen niet kan met een verkeerde geboortedatum van ${partner}`, async (actor) => {
+    const portaal = VraagBijstandInHetPortaal.as(actor);
+    const aantal = await portaal.aantalAanvragen();
+    const reden = await portaal.redenVanWeigeren({
+      metPartner: true,
+      berichtenViaHetPortaal: true,
+      partner: { naam: partner, geboortedatumKlopt: false },
+    });
+    return { reden, erbij: (await portaal.aantalAanvragen()) - aantal };
+  });
+
+export const AntwoordAlsPartner = (toestemming: Toestemming) =>
+  Interaction.where(`#actor antwoordt als partner ${toestemming}`, (actor) =>
+    VraagBijstandInHetPortaal.as(actor).antwoordAlsPartner(deAanvraag().aanvraag, toestemming),
+  );
+
+export const HetAntwoordOpToestemming = (nummer: 'die aanvraag' | 'een onbekende') =>
+  Question.about(`het antwoord op toestemming geven voor ${nummer}`, (actor) =>
+    VraagBijstandInHetPortaal.as(actor).antwoordOpToestemming(
+      nummer === 'die aanvraag' ? deAanvraag().aanvraag : ONBEKEND_NUMMER,
+    ),
+  );
+
+export const WaaromBuitenDeRoute = () =>
+  Question.about('waarom een medewerker de aanvraag buiten het systeem behandelt', (actor) =>
+    BehandelBijstand.as(actor).redenenBuitenDeRoute(deAanvraag().aanvraag),
+  );
+
+export const WatDeBerekeningMist = () =>
+  Question.about('wat er voor de berekening nog niet bekend is', (actor) =>
+    BehandelBijstand.as(actor).ontbreektVoorDeBerekening(deAanvraag().aanvraag),
+  );
+
+export const LegToestemmingOpPapierVast = () =>
+  Interaction.where(`#actor legt vast dat de partner op papier toestemming gaf`, (actor) =>
+    BehandelBijstand.as(actor).legToestemmingVast(deAanvraag().aanvraag, 'ja', vandaag()),
+  );
+
+export const DeBerekeningIsVanSamen = () =>
+  Question.about('of de berekening in het besluit over beide partners gaat', async (actor) => {
+    const tekst = (await VraagBijstandInHetPortaal.as(actor).besluitBij(deAanvraag().aanvraag))?.tekst ?? '';
+    return tekst.includes('u en uw partner samen');
   });
 
 export const VoegBesluitVanDeRaadToe = () =>
@@ -159,9 +208,9 @@ function deBrief(): Bijstandsbrief {
 }
 
 /** Nog geen handeling in het systeem: de brief ligt op een bureau. */
-export const ErKwamGisterenEenBrief = (inwoner: string) =>
+export const ErKwamGisterenEenBrief = (inwoner: string, partner?: string) =>
   Interaction.where(`#actor weet dat er gisteren een brief van ${inwoner} kwam`, () => {
-    brief = { inwoner, ontvangenOp: overDagen(-1) };
+    brief = { inwoner, ontvangenOp: overDagen(-1), ...(partner !== undefined && { partner }) };
   });
 
 export const NeemDeBriefOver = () =>

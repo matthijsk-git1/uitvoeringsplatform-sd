@@ -35,6 +35,13 @@ export const proefOpVerzoekVerlaagd: Proefberekening = {
   soort: 'berekend',
   berekening: berekeningen.opVerzoekVerlaagd,
 };
+/** V-I40: met de norm en de vermogensgrens voor een stel. */
+export const proefVoorEenStel: Proefberekening = {
+  soort: 'berekend',
+  berekening: berekeningen.voorEenStel,
+};
+/** R-099: een van beide partners heeft al een periode alleen of met een ander; er is niet gerekend. */
+export const proefAnderePeriode: Proefberekening = { soort: 'andere draagkrachtperiode' };
 /** V-I19: het beleid van de gemeente ontbreekt; er is niet gerekend. */
 export const proefZonderParameters: Proefberekening = {
   soort: 'parameters ontbreken',

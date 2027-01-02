@@ -20,7 +20,14 @@ export const GEEN_TEAM = 'niet in een team van Inkomen';
 const PAD = '/api/inkomen/papieren-aanvragen';
 
 export const aanvragerSchema = z.object({ naam: z.string(), geboortedatum: z.string(), adres: z.string() }).strict();
-export const papierformulierSchema = z.object({ inkomensmaand: z.string(), vermogensgrens: centenSchema }).strict();
+export const papierformulierSchema = z
+  .object({
+    inkomensmaand: z.string(),
+    vermogensgrens: centenSchema,
+    /** De grens voor de inwoner en een partner samen (R-099); null als die niet bekend is. */
+    vermogensgrensMetPartner: centenSchema.nullable(),
+  })
+  .strict();
 const aangenomenSchema = z.object({ id: z.string(), zaaknummer: z.string() }).strict();
 
 export type Aanvrager = z.infer<typeof aanvragerSchema>;

@@ -380,6 +380,24 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
     expect(await vraag(`${pad}/beoordeling`, await ivo())).toMatchObject({ status: 200, body: { versie: 1 } });
   });
 
+  it('R-098: de consulent legt het getekende antwoord van de partner vast, als er een partner bij de aanvraag staat', async () => {
+    const pad = '/aanvragen/IA-1/feiten';
+    const feit = (toestemming: string) => ({
+      gezien: 3,
+      bekendOp: '2027-02-22',
+      vervangt: null,
+      geldtVanaf: '2027-02-22',
+      waarde: { soort: 'toestemming partner', toestemming },
+    });
+    await vraag('/aanvragen/IA-1/toewijzen', await tessa(), { van: null, naar: 'u-ivo' });
+    await vraag('/aanvragen/IA-1/oppakken', await ivo(), {});
+    expect(await vraag(pad, await ivo(), feit('ja'))).toMatchObject({
+      status: 422,
+      body: { reden: 'geen partner bij de aanvraag' },
+    });
+    expect((await vraag(pad, await ivo(), feit('misschien'))).status).toBe(400);
+  });
+
   it('om stukken vragen kan één keer, en wat per post komt, legt de consulent vast', async () => {
     await vraag('/aanvragen/IA-1/toewijzen', await tessa(), { van: null, naar: 'u-ivo' });
     await vraag('/aanvragen/IA-1/oppakken', await ivo(), {});

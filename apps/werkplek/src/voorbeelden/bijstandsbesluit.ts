@@ -254,3 +254,9 @@ export const besluitMetOnbekendeGegevens: Bijstandsbesluit = {
   ...nogGeenBesluit,
   ontbreekt: ['woonsituatie', 'rekeningnummer', 'motivering'],
 };
+
+/** De partner bij de aanvraag antwoordde nog niet (R-098). */
+export const besluitZonderToestemming: Bijstandsbesluit = {
+  ...nogGeenBesluit,
+  ontbreekt: ['toestemming partner', 'motivering'],
+};

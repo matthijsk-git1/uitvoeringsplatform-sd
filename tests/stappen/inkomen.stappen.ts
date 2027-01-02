@@ -54,6 +54,13 @@ import {
   DeVraagStaatBijDeBerichten,
   ErKwamGisterenEenBrief,
   NeemDeBriefOver,
+  AntwoordAlsPartner,
+  DeBerekeningIsVanSamen,
+  HetAntwoordOpToestemming,
+  LegToestemmingOpPapierVast,
+  WaaromAanvragenNietKanMet,
+  WaaromBuitenDeRoute,
+  WatDeBerekeningMist,
 } from '../dsl/inkomen.ts';
 import { IdVanMedewerker } from '../dsl/archief.ts';
 import { TESTBEHEER, TIMEOUT_PER_INLOG_MS } from './serenity.ts';
@@ -242,6 +249,124 @@ Then(
 
 Then('kan consulent {string} die brief met een aanvraag voor bijzondere bijstand niet overnemen', (consulent: string) =>
   actorCalled(consulent).attemptsTo(Ensure.that(DeBriefOvernemen(), equals('geweigerd'))),
+);
+
+// bijzondere-bijstand-met-partner.feature (R-098 en R-099)
+
+Given(
+  '{string} heeft bijzondere bijstand aangevraagd met {string} als partner en samen {int} euro inkomen',
+  (inwoner: string, partner: string, euro: number) =>
+    actorCalled(inwoner).attemptsTo(
+      VraagBijstandAan({
+        metPartner: true,
+        partner: { naam: partner, geboortedatumKlopt: true },
+        maandinkomen: euro * 100,
+        berichtenViaHetPortaal: true,
+      }),
+    ),
+);
+
+Given(
+  '{string} heeft bijzondere bijstand aangevraagd, en gezegd dat de rechtszaak tussen haar en haar partner is',
+  (inwoner: string) =>
+    actorCalled(inwoner).attemptsTo(
+      VraagBijstandAan({ metPartner: true, partner: { nietGenoemdOm: 'zaak tussen partners' } }),
+    ),
+);
+
+Given(
+  'van {string} kwam gisteren een brief met een aanvraag voor bijzondere bijstand, met {string} als partner die niet meetekende',
+  (inwoner: string, partner: string) => testbeheer().attemptsTo(ErKwamGisterenEenBrief(inwoner, partner)),
+);
+
+Then(
+  'kan {string} de bijzondere bijstand nog niet berekenen, omdat de partner niet heeft geantwoord',
+  (consulent: string) =>
+    actorCalled(consulent).attemptsTo(
+      Ensure.that(WatDeBerekeningMist(), equals<readonly string[]>(['toestemming partner'])),
+    ),
+);
+
+When('{string} toestemming geeft voor die aanvraag bijzondere bijstand', (partner: string) =>
+  actorCalled(partner).attemptsTo(AntwoordAlsPartner('ja')),
+);
+
+When('{string} geen toestemming geeft voor die aanvraag bijzondere bijstand', (partner: string) =>
+  actorCalled(partner).attemptsTo(AntwoordAlsPartner('nee')),
+);
+
+Then('staat in die berekening voor {string} het inkomen van haar en haar partner samen', (inwoner: string) =>
+  actorCalled(inwoner).attemptsTo(Ensure.that(DeBerekeningIsVanSamen(), isTrue())),
+);
+
+// Er kan nog een reden bij staan: kreeg dit stel eerder samen bijstand, dan loopt er ook een draagkrachtperiode van allebei.
+const buitenDeRouteOm = (consulent: string, reden: string) =>
+  actorCalled(consulent).attemptsTo(Ensure.that(WaaromBuitenDeRoute(), contain(reden)));
+Then(
+  'ziet {string} dat een medewerker die aanvraag buiten het systeem behandelt, omdat de partner niet instemt',
+  (consulent: string) => buitenDeRouteOm(consulent, 'partner stemt niet in'),
+);
+Then(
+  'ziet {string} dat een medewerker die aanvraag buiten het systeem behandelt, omdat de rechtszaak tussen de partners is',
+  (consulent: string) => buitenDeRouteOm(consulent, 'zaak tussen partners'),
+);
+
+// De poging zelf; de stap erna vergelijkt het antwoord.
+const probeertToestemmingTeGeven = async (inwoner: string) => {
+  await actorCalled(inwoner).answer(HetAntwoordOpToestemming('die aanvraag'));
+};
+When('{string} zelf toestemming probeert te geven voor die aanvraag bijzondere bijstand', probeertToestemmingTeGeven);
+When('{string} toestemming probeert te geven voor die aanvraag bijzondere bijstand', probeertToestemmingTeGeven);
+
+Then(
+  'krijgt {string} hetzelfde antwoord als bij toestemming voor een aanvraag bijzondere bijstand die niet bestaat',
+  async (inwoner: string) =>
+    actorCalled(inwoner).attemptsTo(
+      Ensure.that(
+        HetAntwoordOpToestemming('die aanvraag'),
+        equals(await actorCalled(inwoner).answer(HetAntwoordOpToestemming('een onbekende'))),
+      ),
+    ),
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} geen toestemming mocht geven voor die aanvraag',
+  (gemeente: string, wie: string) =>
+    testbeheer().attemptsTo(
+      Ensure.that(
+        AuditOverDeBijstandsaanvraag(gemeente, wie),
+        contain({ handeling: 'toestemming geven geweigerd', doel: 'bijstand toestemming geven' }),
+      ),
+    ),
+);
+
+// De reden van de weigering zegt niet welk van de twee gegevens niet klopt, en noemt niets over de partner.
+let weigering: { readonly reden: string; readonly erbij: number };
+When(
+  '{string} bijzondere bijstand probeert aan te vragen met een verkeerde geboortedatum van {string}',
+  async (inwoner: string, partner: string) => {
+    weigering = await actorCalled(inwoner).answer(WaaromAanvragenNietKanMet(partner));
+  },
+);
+Then(
+  'hoort {string} alleen dat de gegevens van de partner niet bij elkaar horen, en is er niets aangevraagd',
+  (inwoner: string) =>
+    actorCalled(inwoner).attemptsTo(Ensure.that(weigering, equals({ reden: 'partner niet gevonden', erbij: 0 }))),
+);
+
+When(
+  '{string} de inwoner vraagt om een opgave van het vermogen en om de toestemming van de partner',
+  (consulent: string) => actorCalled(consulent).attemptsTo(VraagOmStukken(['opgave vermogen', 'toestemming partner'])),
+);
+
+When('{string} vastlegt dat de partner op papier toestemming gaf', (consulent: string) =>
+  actorCalled(consulent).attemptsTo(LegToestemmingOpPapierVast()),
+);
+
+Then(
+  'ziet {string} dat de toestemming van de partner er is en de opgave van het vermogen nog niet',
+  (consulent: string) =>
+    actorCalled(consulent).attemptsTo(Ensure.that(OntvangenStukken(), equals(['toestemming partner']))),
 );
 
 // bijzondere-bijstand-besluiten.feature

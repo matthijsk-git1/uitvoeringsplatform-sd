@@ -453,18 +453,19 @@ als de zaak daarna verandert. De API vernietigt niets (R-036).
 Bijzondere bijstand, voor de eigen bijdrage bij een toevoeging (R-060 tot en met R-062 en R-072 van inkomen, ADR-0047 en ADR-0050; module `inkomen`, rol
 `inwoner`). De module werkt als `inkomen_<gemeente>` (`INKOMEN_<NAAM>_PASSWORD`); zonder die wachtwoorden start de API niet. Alle bedragen zijn hele centen.
 
-- `GET /portaal/inkomen/formulier` (`formulier` met `inkomensmaand` en `vermogensgrens`, of null als aanvragen in deze gemeente nu niet kan: geen team van Inkomen
+- `GET /portaal/inkomen/formulier` (`formulier` met `inkomensmaand`, `vermogensgrens` en `vermogensgrensMetPartner` (null als die niet bekend is), of null als aanvragen in deze gemeente nu niet kan: geen team van Inkomen
   of geen vermogensgrens voor vandaag; geen persoonsgegevens, dus geen auditregel)
-- `POST /portaal/inkomen/aanvragen` (`leefvorm`, `inkomensmaand` en `getoondeGrens` zoals het scherm ze toonde, `maandinkomen`, `vermogen` of null, `rekeningnummer`, `instemmingPortaal`, optioneel `inzending`; 201
+- `POST /portaal/inkomen/aanvragen` (`leefvorm`, `inkomensmaand` en `getoondeGrens` zoals het scherm ze toonde, `maandinkomen`, `vermogen` of null, `rekeningnummer`, `instemmingPortaal`, optioneel `inzending` en, alleen bij de leefvorm `met partner`, `partner`: `soort` `gegevens` met `bsn` en `geboortedatum`, of `soort` `zaak tussen partners` of `eerst een gesprek`; 201
   met het zaaknummer en de ontvangstbevestiging, ook voor wie buiten de route valt; 422 met `reden`: `gemeente niet ingesteld`, `geen geldig rekeningnummer`,
-  `andere maand`, `grens gewijzigd` of `vermogen niet boven de grens`; 409 `al ontvangen` zoals bij een melding; 400 bij een extra veld)
+  `andere maand`, `grens gewijzigd`, `vermogen niet boven de grens`, `partner niet gevonden` (het BSN en de geboortedatum horen niet bij elkaar), `partner past niet bij de leefvorm` of `partner is de aanvrager`; 409 `al ontvangen` zoals bij een melding; 400 bij een extra veld)
 - `GET /portaal/inkomen/aanvragen` en `GET /portaal/inkomen/aanvragen/:id` (alleen wie aanvroeg; anders 404 zonder reden, met een auditregel). `beslissing` heeft `staatStil` zolang de gemeente op stukken
   wacht; bij `:id` staat de `weg` waarlangs de aanvraag kwam, zijn de antwoorden null waar een brief niets zegt (R-097), en staat in `aanvulling` waar ze om vroeg, `uiterlijk` wanneer en wat er al is, of null.
   `beslotenOp` is de dag van de laatste bekendmaking, of null; bij `:id` staan in `besluiten` de bekendgemaakte besluiten met de hele tekst, de berekening, `kanaal`, `bekendgemaaktOp` en `bezwaarTot`,
   en zegt `kanNogInstemmen` of de inwoner nog voor het portaal kan kiezen. `stukkenNaBesluit` is wat de inwoner na een toekenning nog kan sturen, leeg na een ander besluit, en null zolang er geen besluit is
 - `POST /portaal/inkomen/aanvragen/:id/instemming` (later alsnog instemmen met berichten via het portaal, zonder inhoud; 204. 409 met `al ingestemd` of `al vastgesteld`, anders 404. Migratie 0099)
+- `POST /portaal/inkomen/aanvragen/:id/toestemming` (alleen wie als partner bij de aanvraag staat: `toestemming` is `ja` of `nee`; 204, ook bij hetzelfde antwoord nog een keer. 409 met `al vastgesteld`; voor ieder ander, ook de aanvrager, 404 met een auditregel. R-098, migratie 0138)
 - `POST /portaal/inkomen/aanvragen/:id/documenten` (een stuk bij de eigen aanvraag: `inhoud` als base64, optioneel `inzending` en `soort`: `besluit van de Raad` (ook zonder `soort`),
-  `bewijs van inkomen`, `nota van de advocaat`, `opgave woonsituatie`, `opgave vermogen` of `opgave rekeningnummer`, die laatste vijf alleen als de gemeente erom vroeg, anders 422 `stuk niet gevraagd`. Na een toekenning alleen `besluit van de Raad` of `bewijs van teruggave`, en na een ander besluit niets: 422 `stuk past niet bij dit besluit` (R-070). PDF, JPEG of
+  `bewijs van inkomen`, `nota van de advocaat`, `opgave woonsituatie`, `opgave vermogen`, `opgave rekeningnummer` of `toestemming partner`, die laatste zes alleen als de gemeente erom vroeg, anders 422 `stuk niet gevraagd`. Na een toekenning alleen `besluit van de Raad` of `bewijs van teruggave`, en na een ander besluit niets: 422 `stuk past niet bij dit besluit` (R-070). PDF, JPEG of
   PNG tot 5 MB; 201 met `id`, `soort` en `toegevoegdOp`; 422 met `reden`, 409 `al ontvangen`, anders 404). Het staat daarna zonder inhoud in `documenten` bij de aanvraag. De inhoud
   gaat naar de bucket van Inkomen, met de sleutel `inkomen_<gemeente>` (`OBJECTOPSLAG_INKOMEN_<NAAM>_PASSWORD`); zonder die geheimen start de API niet
 
@@ -486,11 +487,11 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   `GET /teamwerkvoorraad/stappen`, met dezelfde velden; één auditregel `stappen raadplegen` per team; R-085, ADR-0053)
 - `GET /inkomen/teams/:team/stappen/:stap` (rol `inkomensteamleider`; de aanvragen in de stap, zoals `GET /teams/:team/stappen/:stap`; audit per aanvraag; 404 met
   een auditregel op het team als je er geen teamleider van bent; R-085)
-- `GET /inkomen/papieren-aanvragen/formulier/:dag` (rol `inkomensconsulent` of `inkomensteamleider`: de `inkomensmaand` en de `vermogensgrens` bij een dag van ontvangst; 422 met `datum in de toekomst` of `geen vermogensgrens bekend`; R-097)
+- `GET /inkomen/papieren-aanvragen/formulier/:dag` (rol `inkomensconsulent` of `inkomensteamleider`: de `inkomensmaand`, de `vermogensgrens` en de `vermogensgrensMetPartner` (of null) bij een dag van ontvangst; 422 met `datum in de toekomst` of `geen vermogensgrens bekend`; R-097)
 - `POST /inkomen/aanvragers/opzoeken` (dezelfde rollen, en in een team van Inkomen, anders 403 met een auditregel. `bsn` in de body, nooit in de URL. 200 met `naam`, `geboortedatum` en `adres` uit de BRP; 422 met `bsn klopt niet` of
   `bsn onbekend`. Elke keer een auditregel `inkomensopzoeking`, zonder het BSN; er ontstaat niets; R-097)
 - `POST /inkomen/papieren-aanvragen` (idem: een aanvraag die per post kwam of aan de balie is afgegeven. `bsn`, `weg` (`post` of `balie`), `ontvangenOp`, de `scan` in base64 tot 5 MB en `inzending`; en `leefvorm`, `maandinkomen`,
-  `vermogen`, `rekeningnummer` en `kantoor` (`naam` en `wilBetaling`), elk null als de brief het niet zegt. 201 met `id` en `zaaknummer`; 409 `al ontvangen` als er met die sleutel iets anders kwam; 422 met de reden; R-097, migratie 0137)
+  `vermogen`, `rekeningnummer` en `kantoor` (`naam` en `wilBetaling`), elk null als de brief het niet zegt; optioneel `partner`: `soort` `gegevens` met `bsn` en `toestemming` (waar als de partner meetekende), of `soort` `zaak tussen partners` (R-098; 422 ook met `bsn partner klopt niet` of `bsn partner onbekend`). 201 met `id` en `zaaknummer`; 409 `al ontvangen` als er met die sleutel iets anders kwam; 422 met de reden; R-097, migratie 0137)
 - `GET /inkomen/aanvragen/:id` (de consulent van nu: de inwoner, de `weg` waarlangs de aanvraag kwam, het `kantoor` of null, de antwoorden (null waar een brief niets zegt), de documenten zonder inhoud, de `aanvulling` of null en
   waarom de aanvraag buiten de route valt; geen BSN en geen rekeningnummer)
 - `GET /inkomen/aanvragen/:id/documenten/:document` (de consulent van nu: de inhoud als bijlage, met een auditregel op het document)
@@ -500,7 +501,7 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
 - `PUT /inkomen/aanvragen/:id/beoordeling` (`versie` zoals het scherm haar toonde, en `kosten`, `noodzaak`, `omstandigheden` en `uitzondering`, elk met `antwoord` (`ja`, `nee` of null) en
   `toelichting`; onvolledig mag)
 - `POST /inkomen/aanvragen/:id/raadsbesluit` (`eigenBijdrage` en in `besluit` de `datum`, het `kenmerk`, de `soort`, `verlaging` en `ontvangenDoorAdvocaat` of null)
-- `POST /inkomen/aanvragen/:id/feiten` (`waarde` met `soort` `inkomen`, `vermogen` of `leefvorm`, en `geldtVanaf`)
+- `POST /inkomen/aanvragen/:id/feiten` (`waarde` met `soort` `inkomen`, `vermogen`, `leefvorm` of `toestemming partner`, en `geldtVanaf`; dat laatste met `toestemming` `ja` of `nee`, alleen met een partner bij de aanvraag, R-098)
 - `POST /inkomen/aanvragen/:id/melding` (`gemeldOp` vóór de dag van de aanvraag, en `reden`)
 - `POST /inkomen/aanvragen/:id/aanvulling` (R-063, migratie 0095: `stukken` en `uiterlijk`; één keer per aanvraag. Geeft `stand` (`wacht`, `compleet` of `termijn verstreken`), per
   stuk `ontvangenOp`, de `brief`, en `viaPortaal`: zo niet, dan stuurt de consulent haar per post)
@@ -514,7 +515,7 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   mag zien, met een auditregel per aanvraag; migratie 0098)
 - `POST /inkomen/aanvragen/:id/proefberekening` (`andereKosten`, elk met `bedrag` en `herkomst`, `eerdereKosten` of null, en `verlaging`: waarom de inwoner om een lagere draagkracht
   vraagt, of null; legt niets vast. Het antwoord is `soort` `berekend` met de `berekening`, of
-  wat er ontbreekt, zoals `parameters ontbreken` met de `namen`)
+  wat er ontbreekt, zoals `parameters ontbreken` met de `namen`, of `andere draagkrachtperiode` als een van beide partners al een periode alleen of met een ander heeft, R-099)
 - `POST /inkomen/aanvragen/:id/berekening` (hetzelfde, met `gezien` en de `bijstand` van de proefberekening op het scherm; geeft terug wat `GET` geeft, migratie 0094)
 - `GET /inkomen/aanvragen/:id/besluit` (de naam van de inwoner in `aan`, voor de brief; het `voorstel` dat uit de beoordeling en de berekening volgt, het laatst opgeslagen concept met zijn `versie`, waar het op `rustOp`, de `stand`, wat er
   `ontbreekt`, de `tekst` van de brief en de `bekendmaking` of null; `veranderd` of `inrichtingVeranderd` als het daardoor opnieuw moet; in `kanNietBehandelen` welke

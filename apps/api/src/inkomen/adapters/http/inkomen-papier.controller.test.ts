@@ -69,7 +69,7 @@ describe('een aanvraag op papier (R-097)', () => {
     for (const wie of [ivo, imke]) {
       expect(await api.vraag('GET', FORMULIER, wie)).toMatchObject({
         status: 200,
-        body: { inkomensmaand: '2027-01-01', vermogensgrens: 826_500 },
+        body: { inkomensmaand: '2027-01-01', vermogensgrens: 826_500, vermogensgrensMetPartner: 1_653_000 },
       });
       expect(await api.vraag('POST', OPZOEKEN, wie, { bsn: BSN })).toMatchObject({
         status: 200,
@@ -104,7 +104,30 @@ describe('een aanvraag op papier (R-097)', () => {
     });
   });
 
+  it('R-098: met een partner in de brief; een fout daarin is 422 met een reden, zonder een van de nummers', async () => {
+    const bsn = String(TESTINWONERS.kees.bsn);
+    const met = (partner: object) => brief({ leefvorm: 'met partner', partner });
+    const gegevens = { soort: 'gegevens', bsn, toestemming: true };
+    expect((await api.vraag('POST', AANNEMEN, ivo, met(gegevens))).status).toBe(201);
+    expect((await api.vraag('POST', AANNEMEN, ivo, met({ soort: 'zaak tussen partners' }))).status).toBe(201);
+    expect(opslag.vlietdorp.aanvragen.map((a) => a.partner?.persoon ?? null)).toEqual([expect.any(String), null]);
+    for (const [anders, reden] of [
+      [{ bsn: '123456789' }, 'bsn partner klopt niet'],
+      [{ bsn: BSN }, 'partner is de aanvrager'],
+    ] as const) {
+      const antwoord = await api.vraag('POST', AANNEMEN, ivo, met({ ...gegevens, ...anders }));
+      expect(antwoord).toMatchObject({ status: 422, body: { reden } });
+      expect(JSON.stringify(antwoord.body)).not.toContain(anders.bsn);
+    }
+    expect(await api.vraag('POST', AANNEMEN, ivo, brief({ leefvorm: 'alleen', partner: gegevens }))).toMatchObject({
+      status: 422,
+      body: { reden: 'partner past niet bij de leefvorm' },
+    });
+  });
+
   it.each([
+    ['een partner zonder te zeggen of die meetekende', { partner: { soort: 'gegevens', bsn: BSN } }],
+    ['een naam bij de partner', { partner: { soort: 'zaak tussen partners', naam: 'x' } }],
     ['een onbekend veld', { toelichting: 'x' }],
     ['het portaal als weg', { weg: 'portaal' }],
     ['een dag die niet bestaat', { ontvangenOp: '2027-02-30' }],

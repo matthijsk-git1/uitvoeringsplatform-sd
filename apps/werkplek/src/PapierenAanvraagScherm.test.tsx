@@ -191,6 +191,7 @@ describe('de brief overnemen', () => {
     bff.routes['GET /api/inkomen/papieren-aanvragen/formulier/2027-07-02'] = ok({
       inkomensmaand: '2027-06-01',
       vermogensgrens: 830_000,
+      vermogensgrensMetPartner: null,
     });
     await metDag();
     kies('Met wie woont de inwoner?', 'Woont alleen');

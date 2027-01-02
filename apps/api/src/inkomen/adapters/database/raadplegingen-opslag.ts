@@ -35,7 +35,7 @@ export const NIET_IN_DE_LIJST = {
   inkomensteam: 'een team, geen inwoner; per aanvraag die de teamleider zag, staat er een eigen regel',
   inkomensbetaalstop: 'het hervatten van alle betalingen na een herstel, geen inwoner',
   inkomensopzoeking:
-    'een medewerker zocht een BSN op bij een aanvraag op papier, en er is nog geen aanvraag; of de inwoner dit moet zien, is vraag P10',
+    'een medewerker zocht een BSN op bij een aanvraag op papier, of een inwoner gaf een partner op (R-098), en er is nog geen aanvraag; of die persoon dit moet zien, is vraag P10',
   inkomensaansluiting: 'aantallen en totalen van een maand, geen inwoner',
 } as const;
 

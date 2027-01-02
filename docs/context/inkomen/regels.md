@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. De nummers R-050 tot en met R-059 zijn
 vrijgelaten voor het lopende werk aan Wmo en Jeugd.
 
-Stand 2027-01-02: **gebouwd, niet nagelezen door een jurist of uitkeringsadministrateur.** R-060 tot en met R-073, R-085 en R-097 werken in de API, het portaal en de werkplek. Het financiële systeem is nagebootst: er gaat geen geld ergens heen. Wat bewezen is en wat niet, staat in het [bewijsrapport](../../reviews/2026-12-27-bewijsrapport-bijzondere-bijstand.md). De keuzes met [P]
+Stand 2027-01-02: **gebouwd, niet nagelezen door een jurist of uitkeringsadministrateur.** R-060 tot en met R-073, R-085 en R-097 werken in de API, het portaal en de werkplek. R-098 en R-099 (een partner) werken in de API en bij het behandelen in de werkplek; een scherm om een partner op te geven of toestemming te geven is er nog niet. Het financiële systeem is nagebootst: er gaat geen geld ergens heen. Wat bewezen is en wat niet, staat in het [bewijsrapport](../../reviews/2026-12-27-bewijsrapport-bijzondere-bijstand.md). De keuzes met [P]
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
@@ -31,7 +31,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Eén kostensoort: eigen productregel [P] (IB1, IB2). Een aanvraag op papier staat in R-097.
   - B-103 art. 2 onder 15, art. 9 en de bijlage, en B-104 [F]: een rekening in euro's heeft een IBAN met een controlegetal, en wie betaalt, bepaalt niet in welk land van de EU de rekening is.
 - Regel:
-  - De inwoner vraagt zelf aan, ingelogd, voor één kostensoort: de eigen bijdrage bij één toevoeging. Hij voegt het besluit van de Raad
+  - De inwoner vraagt zelf aan, ingelogd, voor één kostensoort: de eigen bijdrage bij één toevoeging. Woont die met een partner, dan geldt ook R-098. Hij voegt het besluit van de Raad
     voor Rechtsbijstand toe en vult inkomen, vermogen, leefvorm en rekeningnummer in.
   - **Is er nog geen besluit van de Raad, dan komt de aanvraag toch binnen.** De consulent vraagt het besluit als aanvulling (B-007 art. 4:5 en 4:15 [F]), en
     stelt de aanvraag niet buiten behandeling zolang de Raad nog niet besliste [P].
@@ -81,17 +81,19 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Bron:
   - B-073 art. 11, 13 en 40 [F]: rechthebbenden, uitsluitingen en de gemeente van de woonplaats.
   - B-073 art. 3, 4, 11 lid 4 en 43 lid 2 [F]: echtgenoten en wie een gezamenlijke huishouding voert, hebben samen recht en vragen samen aan.
-  - Alleen alleenstaanden vanaf 21 jaar tot de pensioenleeftijd, zonder kostendelende medebewoners: eigen productregel [P] (IB2). Zo geldt er
-    één norm.
+  - Alleenstaanden vanaf 21 jaar tot de pensioenleeftijd, zonder kostendelende medebewoners: eigen productregel [P] (IB2). Sinds 2027-01-02 ook een stel van wie beiden in die leeftijd zijn, zonder kinderen of
+    anderen in huis [P] (ADR-0056). Zo geldt er altijd één norm.
   - B-106, B-101 en B-102 [F]: de pensioenleeftijd is 67 jaar in 2026 en 2027, en 67 jaar en drie maanden in 2028.
 - Regel:
-  - Het formulier vraagt met wie de inwoner woont: alleen, met een partner, met een kind of met anderen. Alleen het eerste past. Over de ander vraagt het niets [P].
+  - Het formulier vraagt met wie de inwoner woont: alleen, met een partner, met een kind of met anderen. Alleen past. Met een partner past als die bij de aanvraag staat (R-098). Met een kind of met
+    anderen past niet, en over hen vraagt het systeem niets [P].
+  - Voor de partner gelden dezelfde grenzen aan de leeftijd. Heeft een van beiden al een draagkrachtperiode alleen of met een ander, dan past de aanvraag ook niet (R-099) [P].
   - De leeftijd komt uit de BRP, op de dag van aanvraag. Staat er geen geboortedatum, of is de pensioenleeftijd van dat jaar niet bekend in het systeem, dan is er twijfel.
   - Wil het kantoor van de advocaat het geld zelf krijgen, dan past de aanvraag ook niet in de route (R-097; V-I12) [P].
   - Past iemand niet in de route, of is er twijfel, dan wijst het systeem **niet** af. De aanvraag krijgt de stand `buiten de route` met de
     reden, en een medewerker behandelt haar buiten het systeem. De beslistermijn loopt door.
   - Een afwijzing omdat iemand geen recht heeft, is altijd een besluit van een mens, met motivering (R-068).
-- Concept-cases: V-I12, V-I16.
+- Concept-cases: V-I12, V-I16, V-I40.
 
 ## R-063 De volgorde van de beoordeling
 
@@ -103,6 +105,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   3. Komen ze voort uit bijzondere omstandigheden?
   4. Welk deel kan de inwoner zelf dragen (R-065)? Niets of een deel: toekenning van de rest. Alles: afwijzing wegens draagkracht.
   - Wie aan de voorwaarden voldoet, heeft recht. Het systeem kent dus geen budgetplafond en geen reden "geen geld".
+  - Staat er een partner bij de aanvraag die nog niet antwoordde, dan kan de consulent ook om de getekende toestemming vragen (R-098).
   - Ontbreekt er iets, dan vraagt de consulent één keer om aanvulling, met een termijn. Wijkt de gemeente af van wat de inwoner zelf opgaf en
     leidt dat tot een afwijzing, dan krijgt hij eerst gelegenheid te reageren.
   - De consulent kiest welke stukken en de laatste dag om ze te sturen: na vandaag en hoogstens acht weken weg, tegen een tikfout in het jaar [P]. Een vraag verandert daarna niet meer [P].
@@ -159,7 +162,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - B-073 art. 35 lid 1 [F]: vermogen, en inkomen boven de bijstandsnorm, tellen mee; het college bepaalt begin en duur van de periode. De gewone
     vrijlatingen van art. 31 lid 2 en 34 lid 2 gelden hier niet.
   - B-080 r.o. 4.2, 4.6.1 en 4.7.2 [F]: het college heeft ruimte in wat het als draagkracht telt, maar niet om budgettaire redenen.
-  - B-076 [F]: norm alleenstaande € 1.448,05 per maand en vermogensgrens € 8.265,00 vanaf 2027-01-01.
+  - B-076 [F]: norm alleenstaande € 1.448,05 per maand en vermogensgrens € 8.265,00 vanaf 2027-01-01. De bedragen voor een stel staan in R-099.
   - B-073 art. 19 lid 3 [F]: de bijstandsnorm is inclusief vakantietoeslag.
   - B-087 art. 5, 6 en 7, en B-098 art. 8 [F]: voorbeelden van zulk beleid.
   - De percentages van onze twee gemeenten zijn verzonnen [A] (IB4).
@@ -256,6 +259,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     aanvragen. Het verbruikt geen draagkracht en er volgt geen betaling [P]. Komt een stuk alsnog binnen of zijn de vier weken voorbij, dan vervalt de aanbieding.
     Een stuk toevoegen en vaststellen wachten op elkaar, zodat het besluit nooit langs een ontvangen stuk gaat. De lijst van de besluitvormer noemt de vroegste dag: het einde van de
     beslistermijn of van de vier weken [P].
+  - Staat er een partner bij de aanvraag die nog niet antwoordde, dan is alleen `niet behandelen` aan te bieden, als het gevraagde antwoord uitbleef (R-098) [P].
   - De consulent schrijft altijd een motivering (B-007 art. 3:46 [F]). Ligt het totaal niet boven het drempelbedrag, dan kiest hij of de gemeente daarom weigert (R-066); het systeem kiest niet.
   - Afwijken van het eigen beleid kan, met de reden in de brief (B-007 art. 4:84 [F]). Hier is dat alleen een hoger bedrag dan berekend, tot en met de noodzakelijke kosten [P].
   - Elke keer opslaan is een nieuwe versie. Aanbieden geldt voor precies die versie. Komt er daarna een feit, een beoordeling, een berekening of een gecorrigeerd bedrag bij, dan vervalt de aanbieding en biedt
@@ -539,7 +543,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Een overgenomen feit heeft de herkomst `op papier`. Voor de vraag wie mag vaststellen (R-068) en vrijgeven (R-069) telt de medewerker die het overnam als voorbereider.
   - De aanvraag komt bij het team zonder consulent, zoals een aanvraag uit het portaal. De teamleider verdeelt haar (R-072).
   - De inwoner ziet de aanvraag ook in het portaal, met wat er uit de brief is overgenomen en wat er niet in stond. Daar kan hij alsnog instemmen met berichten (R-060). Tot dan gaat alles per post.
-  - **Wat ontbreekt**, vraagt de consulent met de gewone brief (R-063). Daarvoor zijn er drie stukken bij: een opgave van de woonsituatie, van het vermogen en van het rekeningnummer. Hij kan er alleen om vragen zolang
+  - **Wat ontbreekt**, vraagt de consulent met de gewone brief (R-063). Daarvoor zijn er drie stukken bij: een opgave van de woonsituatie, van het vermogen en van het rekeningnummer. Staat er een partner in de brief die niet meetekende, dan kan hij ook de toestemming vragen (R-098). Hij kan er alleen om vragen zolang
     het antwoord er niet is. Het inkomen vraagt hij met een bewijs van inkomen. Het antwoord legt hij vast als feit of rekeningnummer.
     - Zonder woonsituatie is er geen inhoudelijk besluit: het systeem kan dan niet weten of iemand in de route past (R-062) [P].
     - Zonder rekeningnummer is er geen toekenning, want die is niet te betalen; een afwijzing kan wel [P].
@@ -554,3 +558,51 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Open vragen: J21 (een brief zonder handtekening), P10 (opzoeken zonder dat er een aanvraag komt).
 - Concept-cases: V-I12, V-I39. De specificatie: `tests/specificaties/bijzondere-bijstand-op-papier.feature`.
 - Code: `apps/api/src/inkomen/domain/papieren-aanvraag.ts`, `application/papieren-aanvraag-aannemen.ts` en migratie 0137; `apps/werkplek/src/PapierenAanvraagScherm.tsx` (`/bijstand/papieren-aanvraag`).
+
+## R-098 Een partner bij de aanvraag
+
+- Bron:
+  - B-073 art. 3 lid 2 tot en met 4 en art. 11 lid 4 [F]: echtgenoten hebben samen recht, tenzij een van hen geen recht heeft. Wie ongehuwd samen een huishouding voert, telt als gehuwd.
+  - B-073 art. 43 lid 2 [F]: echtgenoten vragen samen aan, of een van hen vraagt aan met schriftelijke toestemming van de ander.
+  - B-073 art. 43 lid 3 [F]: stemt een van hen niet in, dan kan de gemeente het recht toch vaststellen als de belangen van andere gezinsleden dat vragen.
+  - B-073 art. 17 en 53a, en B-020 art. 5 lid 1 onder c [F]: niet meer vragen dan nodig, en niet wat de gemeente zelf kan weten.
+  - Hoe de partner erbij komt, bevestigt en wat de aanvrager over die hoort: eigen productregel [P] (akkoord van Matthijs op 2027-01-02; ADR-0056).
+- Regel:
+  - Wie met een partner woont, noemt het BSN en de geboortedatum van die partner. Horen die volgens de BRP bij elkaar, dan hoort de partner bij de aanvraag. Anders hoort de inwoner alleen dat ze niet bij elkaar
+    horen: niet welk van de twee niet klopt, en nooit een naam of adres. Het is hetzelfde antwoord voor iemand die de gemeente al kent.
+  - Gaat de zaak waarvoor de advocaat nodig is tussen de partners zelf, of wil de inwoner eerst met een medewerker praten, dan zegt die dat in plaats van het BSN. Het systeem legt dan niets over de partner vast, en
+    een medewerker behandelt de aanvraag buiten het systeem (R-062) [P].
+  - **De partner bevestigt zelf**, ingelogd met de eigen DigiD, met ja of nee [P] ([Q] J22). Op papier tekent de partner mee; de medewerker die de brief overneemt, legt dat vast. Tekende die niet mee, dan vraagt de
+    consulent erom (R-063), en legt die het getekende antwoord vast als feit `toestemming partner`.
+  - Alleen wie als partner bij de aanvraag staat, kan antwoorden. Ieder ander, ook de aanvrager, krijgt hetzelfde antwoord als bij een aanvraag die niet bestaat, met een auditregel.
+  - Een ander antwoord komt erbij, en het laatste geldt. Na het vaststellen kan het niet meer. Vanaf een nieuw antwoord zijn een berekening en een aangeboden besluit verouderd.
+  - Zonder antwoord rekent het systeem niet, en is er geen toekenning en ook geen afwijzing aan te bieden. Blijft het gevraagde antwoord uit, dan beslist een mens of de gemeente de aanvraag niet behandelt (R-063) [P].
+  - Bij nee gaat de aanvraag buiten de route: een medewerker kijkt of artikel 43 lid 3 past.
+  - De partner kan alleen bij het aanvragen erbij komen. Blijkt later dat iemand samenwoont, dan valt de aanvraag buiten de route (R-063). Blijkt dat de inwoner toch alleen woont terwijl er een partner bij staat, dan ook [P].
+  - Het systeem vergelijkt de adressen van de twee niet. Of ze samen een huishouding voeren en of ze allebei recht hebben, beoordeelt de consulent [P].
+- Gevolgen om te kennen:
+  - De partner weet na de aanvraag dat er een advocaat is.
+  - Nog niet gebouwd: de schermen waarin de aanvrager de partner noemt en de partner antwoordt, wat de partner verder van de aanvraag ziet, en het besluit aan allebei. Tot dan valt wie in het portaal "met een partner" kiest
+    buiten de route, zoals eerst.
+- Open vragen: J22 (DigiD als schriftelijke toestemming), P11 (een partner die niet wist dat er is aangevraagd).
+- Concept-cases: V-I16, V-I40. De specificatie: `tests/specificaties/bijzondere-bijstand-met-partner.feature`.
+- Code: `apps/api/src/inkomen/domain/route.ts`, `application/partner.ts`, `bijstand-aanvragen.ts`, `partnertoestemming-geven.ts` en migratie 0138.
+
+## R-099 Rekenen voor een stel
+
+- Bron:
+  - B-073 art. 21 onder b, 31, 32 en 34 lid 3 onder c [F]: een eigen norm en een eigen vermogensgrens voor gehuwden; het inkomen en het vermogen van allebei telt.
+  - B-076 onderdeel J [F]: de norm voor gehuwden is € 2.068,63 per maand en de vermogensgrens € 16.530,00, vanaf 2027-01-01.
+  - B-073 art. 35 lid 1 en 2 [F]: het college bepaalt begin en duur van de periode. Het drempelbedrag maakt geen verschil tussen een alleenstaande en een stel.
+  - Eén draagkracht voor twee mensen samen: eigen productregel [P] (akkoord van Matthijs op 2027-01-02; ADR-0056).
+- Regel:
+  - Met een partner bij de aanvraag gaan het inkomen en het vermogen over allebei samen, als één bedrag. De consulent ziet niet wie wat verdient [P].
+  - De som is die van R-065, met de norm en de vermogensgrens voor gehuwden, en met hetzelfde beleid van de gemeente. R-066 en R-067 veranderen niet.
+  - Voor een alleenstaande verandert er niets: de rekenregels voor een stel zijn een eigen versie ernaast, en elke bewaarde berekening blijft gelijk (ADR-0048).
+  - De draagkrachtperiode is van de twee samen. Vraagt later de ander iets aan, dan telt wat over is van dezelfde periode [P].
+  - Heeft een van beiden een lopende periode alleen of met een ander, dan rekent het systeem niet en valt de aanvraag buiten de route. Dat geldt ook als iemand na een periode samen weer alleen aanvraagt [P] ([Q] J23). De
+    database weigert twee perioden met dezelfde persoon die elkaar overlappen.
+  - Ontbreekt de norm of de vermogensgrens voor een stel, dan kan de inwoner geen partner opgeven, en wordt er niet gerekend. Alleenstaanden merken daar niets van.
+- Open vragen: J23 (uit elkaar gaan of gaan samenwonen binnen de periode).
+- Concept-cases: V-I40.
+- Code: `apps/api/src/inkomen/domain/rekenregels-2027-gehuwden-uitgave-1.ts`, `parameters.ts` en `draagkrachtperiode.ts`; `application/rekeninvoer.ts`.

@@ -647,3 +647,42 @@ export const opVerzoekVerlaagd: Bijstandsberekening = {
   zelfTeDragen: 0,
   bijstand: 42400,
 };
+
+const {
+  'norm alleenstaande': norm,
+  'vermogensgrens alleenstaande': grens,
+  ...overig
+} = deelZelfDragen.parameters as Extract<Bijstandsberekening['parameters'], { 'norm alleenstaande': unknown }>;
+/** V-I40: Nora en haar partner Sam, met één gezamenlijk inkomen en vermogen en de norm voor een stel. */
+export const voorEenStel: Bijstandsberekening = {
+  ...deelZelfDragen,
+  regels: '2027-01-01, gehuwden, uitgave 1',
+  invoer: {
+    ...deelZelfDragen.invoer,
+    noodzakelijkeKosten: 49_600,
+    maandinkomen: 250_000,
+    vermogen: { bovenDeGrens: false, getoondeGrens: 1_653_000 },
+  },
+  parameters: {
+    ...overig,
+    'norm gehuwden': { ...norm, id: 'rij-norm-gehuwden', naam: 'norm gehuwden', waarde: 206_863 },
+    'vermogensgrens gehuwden': {
+      ...grens,
+      id: 'rij-vermogensgrens-gehuwden',
+      naam: 'vermogensgrens gehuwden',
+      waarde: 1_653_000,
+    },
+  },
+  stappen: {
+    ...deelZelfDragen.stappen,
+    vrijgesteldInkomenInTienduizendsten: 2_482_356_000,
+    inkomenDaarbovenInTienduizendsten: 17_644_000,
+    uitInkomenVoorAfronden: '10586.4',
+    uitInkomen: 10_586,
+  },
+  draagkracht: 10_586,
+  geldendeDraagkracht: 10_586,
+  draagkrachtNogOver: 10_586,
+  zelfTeDragen: 10_586,
+  bijstand: 39_014,
+};

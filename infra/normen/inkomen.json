@@ -15,6 +15,20 @@
       "bron": "B-076"
     },
     {
+      "naam": "norm gehuwden",
+      "waarde": 206863,
+      "geldtVan": "2027-01-01",
+      "geldtTotEnMet": "2027-06-30",
+      "bron": "B-076"
+    },
+    {
+      "naam": "vermogensgrens gehuwden",
+      "waarde": 1653000,
+      "geldtVan": "2027-01-01",
+      "geldtTotEnMet": "2027-06-30",
+      "bron": "B-076"
+    },
+    {
       "naam": "drempelbedrag",
       "waarde": 18100,
       "geldtVan": "2027-01-01",

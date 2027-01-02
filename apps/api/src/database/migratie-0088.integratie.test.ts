@@ -86,7 +86,7 @@ describe('migratie 0088: de bedragen van Inkomen', () => {
           'parameter_soort_geldig',
         );
       }
-      expect(await fout(trx, () => voegToe(trx, { naam: 'norm gehuwden' }))).toContain('parameter_soort_geldig');
+      expect(await fout(trx, () => voegToe(trx, { naam: 'norm samenwonenden' }))).toContain('parameter_soort_geldig');
     });
   });
 

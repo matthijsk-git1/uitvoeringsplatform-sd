@@ -20,6 +20,8 @@ export function rij(naam: Parameternaam, waarde: number, over: Partial<Parameter
 const LANDELIJK = [
   rij('norm alleenstaande', 144_805),
   rij('vermogensgrens alleenstaande', 826_500),
+  rij('norm gehuwden', 206_863),
+  rij('vermogensgrens gehuwden', 1_653_000),
   rij('drempelbedrag', 18_100),
 ];
 

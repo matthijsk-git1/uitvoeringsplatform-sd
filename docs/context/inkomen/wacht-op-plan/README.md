@@ -1,10 +1,10 @@
 # Concept-cases: inkomen
 
-Voorstellen van Claude Code (2026-12-24, aangevuld tot en met 2027-01-02) bij de regels R-060 tot en met R-073, R-085 en R-097. Dit zijn geen golden cases: de regels zijn niet nagelezen door
+Voorstellen van Claude Code (2026-12-24, aangevuld tot en met 2027-01-02) bij de regels R-060 tot en met R-073, R-085 en R-097 tot en met R-099. Dit zijn geen golden cases: de regels zijn niet nagelezen door
 een jurist of uitkeringsadministrateur. De bedragen van V-I1, V-I3 tot en met V-I7, V-I17, V-I19 en V-I22 staan in de unittests van de rekenregels.
 
 De landelijke bedragen komen uit B-076 en B-079. Het beleid van Vlietdorp en Heuvelstad is verzonnen; het staat in de tabel bij R-065. De
-personen zijn verzonnen: Nora (inwoner), Ivo (inkomensconsulent), Ines (inkomensbesluitvormer), Udo (uitkeringsadministrateur), Iris
+personen zijn verzonnen: Nora (inwoner), Sam (haar partner in V-I40), Ivo (inkomensconsulent), Ines (inkomensbesluitvormer), Udo (uitkeringsadministrateur), Iris
 (inkomensconsulent in Heuvelstad) en Wim (Wmo-consulent).
 
 | Case | Wat ze toont | Regels |
@@ -24,7 +24,7 @@ personen zijn verzonnen: Nora (inwoner), Ivo (inkomensconsulent), Ines (inkomens
 | V-I13 | Aanvragen nadat de toevoeging er al was | R-064 |
 | V-I14 | Wmo en Jeugd zien niets van een inkomenszaak | R-072 |
 | V-I15 | Sluiten, bewaren en een openstaande vordering | R-071 |
-| V-I16 | Een aanvrager met een partner past niet in de route | R-062 |
+| V-I16 | Een aanvrager die geen partner opgeeft maar wel samenwoont, past niet in de route | R-062, R-098 |
 | V-I17 | Vermogen boven de grens, inkomen eronder | R-065, R-067 |
 | V-I18 | Twee keer een lagere eigen bijdrage, en nooit meer terug dan toegekend | R-068, R-070 |
 | V-I19 | Zonder norm voor de maand van aanvraag wordt er niet gerekend | R-065 |
@@ -48,3 +48,4 @@ personen zijn verzonnen: Nora (inwoner), Ivo (inkomensconsulent), Ines (inkomens
 | V-I37 | In welke stap een aanvraag ligt, en hoelang | R-085 |
 | V-I38 | Hoelang elke stap duurde bij een aanvraag die klaar is | R-085 |
 | V-I39 | Een aanvraag op papier waarin iets ontbreekt | R-061, R-063, R-097 |
+| V-I40 | Een stel met één gezamenlijke draagkracht, en de toestemming van de partner | R-062, R-063, R-065, R-098, R-099 |

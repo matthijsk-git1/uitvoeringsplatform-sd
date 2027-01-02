@@ -3,6 +3,7 @@ import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { berekeningsfout, type Bijstandsberekening } from '../domain/bijstandsberekening.js';
 import type { Centen } from '../domain/centen.js';
+import { verdeelPerioden } from '../domain/draagkrachtperiode.js';
 import { leesBerekening, rekenNu } from './berekening-lezen.js';
 import { vergrendelOpgepakte } from './bijstand-beoordelen.js';
 import {
@@ -15,6 +16,7 @@ import {
 import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
 import { auditregelVanMedewerker, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { Inkomenswerkopslag, Inkomenswerktransacties } from './inkomenswerkopslag.js';
+import { personenBij } from './partner.js';
 import type { NietTeBerekenen, Opgave } from './rekeninvoer.js';
 import { bijstandszaakkopVan, type MetBijstandszaakkop } from './zaakkop.js';
 
@@ -160,19 +162,24 @@ export class BijstandBerekenen {
   async #eerderVerbruik(
     opslag: Inkomenswerkopslag,
     consulent: Inkomensmedewerker,
-    { id, persoon }: EigenAanvraag,
+    aanvraagNu: EigenAanvraag,
     begin: Kalenderdatum,
   ): Promise<readonly EerderVerbruik[]> {
-    const periode = (await opslag.draagkrachtperioden(persoon)).find((p) => p.begin === begin);
+    const { id } = aanvraagNu;
+    const personen = personenBij(aanvraagNu);
+    const { eigen } = verdeelPerioden(await opslag.draagkrachtperioden(personen), personen);
+    const periode = eigen.find((p) => p.begin === begin);
     // Van een vernietigd dossier is alleen het bedrag over (R-073): dat telt mee in de berekening, en er valt niets bij te tonen.
     const andere = (periode?.verbruik ?? []).flatMap(({ aanvraag, ...v }) =>
       aanvraag === null || aanvraag === id ? [] : [{ aanvraag, ...v }],
     );
     const gezien: EerderVerbruik[] = [];
     for (const nummer of new Set(andere.map((v) => v.aanvraag))) {
-      const eigen = await eigenAanvraag(opslag, consulent, nummer);
-      if (eigen === undefined) continue;
-      gezien.push(...andere.filter((v) => v.aanvraag === nummer).map((v) => ({ ...v, zaaknummer: eigen.zaaknummer })));
+      const gevonden = await eigenAanvraag(opslag, consulent, nummer);
+      if (gevonden === undefined) continue;
+      gezien.push(
+        ...andere.filter((v) => v.aanvraag === nummer).map((v) => ({ ...v, zaaknummer: gevonden.zaaknummer })),
+      );
       await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', nummer, BEOORDELEN, DRAAGKRACHT));
     }
     return gezien;

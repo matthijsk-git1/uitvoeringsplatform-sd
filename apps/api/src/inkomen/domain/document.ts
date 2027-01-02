@@ -5,6 +5,7 @@
 // (`documentinhoud/`).
 // - Op een aanvraag op papier (R-097) kan iets ontbreken wat het portaal altijd vraagt: dan vraagt de consulent om een opgave. De scan van de brief zelf voegt de
 //   medewerker toe die haar aanneemt.
+// - Staat er een partner bij de aanvraag die nog niet antwoordde, dan kan de consulent om de getekende toestemming vragen (R-098; B-073 art. 43 lid 2 [F]).
 
 /** Waar de consulent om kan vragen. */
 export const AANVULSTUKKEN = [
@@ -14,12 +15,19 @@ export const AANVULSTUKKEN = [
   'opgave woonsituatie',
   'opgave vermogen',
   'opgave rekeningnummer',
+  'toestemming partner',
 ] as const;
 export type Aanvulstuk = (typeof AANVULSTUKKEN)[number];
 
-/** Wat de inwoner in het portaal altijd invult, en alleen op een aanvraag op papier kan ontbreken. */
-export type Opgavestuk = Extract<Aanvulstuk, `opgave ${string}`>;
-export const isOpgave = (stuk: Aanvulstuk): stuk is Opgavestuk => stuk.startsWith('opgave ');
+/** Waar de consulent alleen om kan vragen zolang het antwoord er niet is: wat op een aanvraag op papier kan ontbreken, en de toestemming van de partner. */
+export const OPGAVESTUKKEN = [
+  'opgave woonsituatie',
+  'opgave vermogen',
+  'opgave rekeningnummer',
+  'toestemming partner',
+] as const satisfies readonly Aanvulstuk[];
+export type Opgavestuk = (typeof OPGAVESTUKKEN)[number];
+export const isOpgave = (stuk: Aanvulstuk): stuk is Opgavestuk => OPGAVESTUKKEN.some((o) => o === stuk);
 
 /** De scan van de brief of het formulier waarmee de inwoner aanvroeg. */
 export const AANVRAAG_OP_PAPIER = 'aanvraag op papier' satisfies Inkomensdocumentsoort;
@@ -35,6 +43,7 @@ export const INKOMENSDOCUMENTSOORTEN = [
   'opgave woonsituatie',
   'opgave vermogen',
   'opgave rekeningnummer',
+  'toestemming partner',
   'aanvraag op papier',
   'bewijs van teruggave',
 ] as const;

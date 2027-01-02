@@ -1,13 +1,16 @@
 # Woordenlijst: inkomen
 
-Voorstel bij de regels R-060 tot en met R-073, R-085 en R-097. De namen in de kolom Code zijn het voorstel van vóór de bouw [P]; de meeste staan zo in de code, een paar niet. Een begrip uit de
+Voorstel bij de regels R-060 tot en met R-073, R-085 en R-097 tot en met R-099. De namen in de kolom Code zijn het voorstel van vóór de bouw [P]; de meeste staan zo in de code, een paar niet. Een begrip uit de
 Wmo of Jeugd geldt hier niet vanzelf: een aanvraag bijzondere bijstand is geen melding en geen aanvraag om een voorziening.
 
 | Begrip | Code | Betekenis | Bron |
 | --- | --- | --- | --- |
 | Bijzondere bijstand | `bijzondereBijstand` | Bijstand voor noodzakelijke kosten uit bijzondere omstandigheden die iemand niet zelf kan dragen. | B-073 art. 35 lid 1 [F] |
 | Belanghebbende | `belanghebbende` | Degene om wiens recht het gaat. In deze route ook de aanvrager. | B-007 art. 1:2 [F] |
-| Alleenstaande | `alleenstaande` | Ongehuwd, geen kind ten laste en geen gezamenlijke huishouding, met uitzonderingen voor naaste familie. De enige leefvorm in deze route; bij twijfel beoordeelt een mens. | B-073 art. 3 en 4 [F] |
+| Alleenstaande | `alleenstaande` | Ongehuwd, geen kind ten laste en geen gezamenlijke huishouding, met uitzonderingen voor naaste familie. Bij twijfel beoordeelt een mens. | B-073 art. 3 en 4 [F] |
+| Partner | `partner` | De echtgenoot, of wie ongehuwd samen met de aanvrager een huishouding voert. In de wet is dat hetzelfde: gehuwd. Staat met een eigen koppeling bij de aanvraag; de aanvrager blijft één persoon. | B-073 art. 3 [F], R-098 [P] |
+| Stel | `gehuwden` | De aanvrager en de partner samen. De code en de bedragen volgen het woord van de wet. | B-073 art. 21 onder b [F] |
+| Toestemming van de partner | `toestemming partner` | Het antwoord van de partner op de vraag of die instemt met de aanvraag: ja of nee. Het laatste antwoord geldt. Iets anders dan instemmen met berichten via het portaal. | B-073 art. 43 lid 2 [F] |
 | Kostensoort | `kostensoort` | Waarvoor de bijstand bedoeld is. Deze route kent er één: `eigen bijdrage rechtsbijstand`. | R-060 [P] |
 | Toevoeging | `toevoeging` | Het besluit van de Raad voor Rechtsbijstand dat iemand gesubsidieerde rechtsbijstand krijgt. | B-077 [F] |
 | Eigen bijdrage | `eigenBijdrage` | Wat de inwoner bij een toevoeging zelf betaalt, volgens het besluit van de Raad. | B-077 art. 35, B-078 [F] |
@@ -16,7 +19,7 @@ Wmo of Jeugd geldt hier niet vanzelf: een aanvraag bijzondere bijstand is geen m
 | Voorliggende voorziening | `voorliggendeVoorziening` | Een andere regeling die eerst komt en passend en toereikend is. | B-073 art. 15 [F] |
 | Noodzakelijke kosten | `noodzakelijkeKosten` | Het deel van de kosten dat meetelt, nog vóór draagkracht en drempel. | B-080, B-082 [F] |
 | Draagkracht | `draagkracht` | Wat iemand volgens het beleid van de gemeente zelf kan bijdragen, over de draagkrachtperiode. | B-073 art. 35 lid 1, B-080 [F] |
-| Draagkrachtperiode | `draagkrachtperiode` | De periode waarover inkomen en vermogen tellen. Het college bepaalt begin en duur. | B-073 art. 35 lid 1 [F] |
+| Draagkrachtperiode | `draagkrachtperiode` | De periode waarover inkomen en vermogen tellen, van de aanvrager of van de aanvrager en de partner samen (R-099). Het college bepaalt begin en duur. | B-073 art. 35 lid 1 [F] |
 | Verbruikte draagkracht | `draagkrachtverbruik` | Het deel van de draagkracht dat in dezelfde periode al voor andere kosten is gebruikt. | R-065 [P] |
 | Melding | `gemeldOp` | De dag waarop de inwoner liet weten dat hij bijstand wil aanvragen. Iets anders dan een Wmo-melding. | B-073 art. 44 lid 2 [F] |
 | Aanvraag op papier | `papierenAanvraag` | Een aanvraag die per post kwam of aan de balie is afgegeven, en die een medewerker invoert. | B-073 art. 41 lid 2 en 43 lid 1, B-007 art. 4:1 [F] |

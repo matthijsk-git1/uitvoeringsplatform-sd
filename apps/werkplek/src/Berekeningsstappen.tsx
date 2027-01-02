@@ -13,12 +13,18 @@ const toonPrecies = (tienduizendsten: number) => precies.format(tienduizendsten 
 
 export function Berekeningsstappen({ berekening: b }: { berekening: Bijstandsberekening }) {
   const { invoer, parameters: p, stappen, lopend } = b;
-  const vrijgesteld = `${procent(p['vrijgesteld percentage'].waarde)} van de norm van ${toonBedrag(p['norm alleenstaande'].waarde)}`;
+  // Voor een stel gelden een eigen norm en een eigen vermogensgrens, en tellen inkomen en vermogen van beiden samen (R-099).
+  const stel = 'norm gehuwden' in p;
+  const [norm, grens] = stel
+    ? [p['norm gehuwden'], p['vermogensgrens gehuwden']]
+    : [p['norm alleenstaande'], p['vermogensgrens alleenstaande']];
+  const samen = stel ? ' van de inwoner en de partner samen' : '';
+  const vrijgesteld = `${procent(p['vrijgesteld percentage'].waarde)} van de norm van ${toonBedrag(norm.waarde)}`;
   const deel = `${procent(p.draagkrachtpercentage.waarde)} daarvan over ${p.draagkrachtperiode.waarde} maanden`;
   return (
     <>
       <dl className="uitvoeringsplatform-gegevens">
-        <dt>Inkomen per maand</dt>
+        <dt>Inkomen per maand{samen}</dt>
         <dd>{toonBedrag(invoer.maandinkomen)}</dd>
         <dt>Vrijgesteld: {vrijgesteld}</dt>
         <dd>{toonPrecies(stappen.vrijgesteldInkomenInTienduizendsten)}</dd>
@@ -26,13 +32,13 @@ export function Berekeningsstappen({ berekening: b }: { berekening: Bijstandsber
         <dd>{toonPrecies(stappen.inkomenDaarbovenInTienduizendsten)}</dd>
         <dt>Draagkracht uit inkomen: {deel}, naar beneden afgerond</dt>
         <dd>{toonBedrag(stappen.uitInkomen)}</dd>
-        <dt>Vermogen</dt>
+        <dt>Vermogen{samen}</dt>
         <dd>
           {invoer.vermogen.bovenDeGrens
             ? toonBedrag(invoer.vermogen.bedrag)
             : `niet meer dan ${toonBedrag(invoer.vermogen.getoondeGrens)}`}
         </dd>
-        <dt>Draagkracht uit vermogen: wat boven {toonBedrag(p['vermogensgrens alleenstaande'].waarde)} ligt</dt>
+        <dt>Draagkracht uit vermogen: wat boven {toonBedrag(grens.waarde)} ligt</dt>
         <dd>{toonBedrag(stappen.uitVermogen)}</dd>
         {lopend && (
           <>
@@ -95,10 +101,7 @@ export function Berekeningsstappen({ berekening: b }: { berekening: Bijstandsber
   );
 }
 
-function waardeInWoorden({
-  naam,
-  waarde,
-}: NonNullable<Bijstandsberekening['parameters'][keyof Bijstandsberekening['parameters']]>) {
+function waardeInWoorden({ naam, waarde }: Bijstandsberekening['parameters']['drempelbedrag']) {
   switch (naam) {
     case 'vrijgesteld percentage':
     case 'draagkrachtpercentage':

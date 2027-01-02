@@ -293,7 +293,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
     },
     laatsteBerekening: (aanvraag) => leesBerekening(trx, aanvraag),
     voegBerekeningToe: (vastgelegd, berekening) => schrijfBerekening(trx, vastgelegd, berekening),
-    draagkrachtperioden: (persoon) => leesDraagkrachtperioden(trx, persoon),
+    draagkrachtperioden: (personen) => leesDraagkrachtperioden(trx, personen),
     voegDraagkrachtverbruikToe: (verbruik) => schrijfDraagkrachtverbruik(trx, verbruik),
     ondertekening: () => leesOndertekening(trx, 'inkomen'),
     signaalgrenzen: () => leesSignaalgrenzen(trx),

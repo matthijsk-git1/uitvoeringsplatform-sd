@@ -29,6 +29,8 @@ export const RAADSBESLUITSIGNALEN = [
 export const REKENPARAMETERS = [
   'norm alleenstaande',
   'vermogensgrens alleenstaande',
+  'norm gehuwden',
+  'vermogensgrens gehuwden',
   'drempelbedrag',
   'vrijgesteld percentage',
   'draagkrachtpercentage',
@@ -59,7 +61,8 @@ const vastgelegd = {
   bekendOp: z.string(),
   /** Bij een correctie: het volgnummer van het gegeven dat niet klopte. */
   vervangt: z.number().int().nullable(),
-  herkomst: z.enum(['inwoner', 'medewerker', 'op papier']),
+  /** `partner`: de partner gaf zelf antwoord in het portaal (R-098). */
+  herkomst: z.enum(['inwoner', 'medewerker', 'op papier', 'partner']),
   vastgelegdOp: z.string(),
   /** Rust de beoordeling erop? */
   telt: z.boolean(),
@@ -85,6 +88,7 @@ const feitSchema = z.discriminatedUnion('soort', [
     })
     .strict(),
   z.object({ ...vastgelegd, soort: z.literal('leefvorm'), leefvorm: z.enum(LEEFVORMEN) }).strict(),
+  z.object({ ...vastgelegd, soort: z.literal('toestemming partner'), toestemming: z.enum(ANTWOORDEN) }).strict(),
 ]);
 
 const uitkomstSchema = z.discriminatedUnion('uitkomst', [
@@ -107,9 +111,11 @@ export const bijstandsbeoordelingSchema = z
     uitkomst: uitkomstSchema.nullable(),
     buitenDeRoute: z.array(z.enum(REDENEN_BUITEN_DE_ROUTE)),
     feiten: z.array(feitSchema),
-    /** Wat een aanvraag op papier niet zei; `geldtVanaf` is de dag waarvoor het nodig is (R-097). */
+    /** Wat een aanvraag op papier niet zei, en het antwoord van de partner; `geldtVanaf` is de dag waarvoor het nodig is (R-097, R-098). */
     nogOnbekend: z.array(
-      z.object({ soort: z.enum(['inkomen', 'vermogen', 'leefvorm']), geldtVanaf: z.string() }).strict(),
+      z
+        .object({ soort: z.enum(['inkomen', 'vermogen', 'leefvorm', 'toestemming partner']), geldtVanaf: z.string() })
+        .strict(),
     ),
     /** Null zolang de eigen bijdrage niet uit een besluit van de Raad is overgenomen. */
     raadsbesluit: z
@@ -156,6 +162,14 @@ const parameterSchema = z
     geregistreerdOp: z.string(),
   })
   .strict();
+const GEDEELDE_PARAMETERS = {
+  drempelbedrag: parameterSchema,
+  'vrijgesteld percentage': parameterSchema,
+  draagkrachtpercentage: parameterSchema,
+  draagkrachtperiode: parameterSchema,
+  'drempelbedrag toepassen': parameterSchema,
+  'eigen drempelbedrag': parameterSchema.nullable(),
+};
 const opgegevenSchema = z.object({ bedrag: centenSchema, herkomst: z.string() }).strict();
 
 export const bijstandsberekeningSchema = z
@@ -176,18 +190,23 @@ export const bijstandsberekeningSchema = z
         verlaging: z.string().nullable(),
       })
       .strict(),
-    parameters: z
-      .object({
-        'norm alleenstaande': parameterSchema,
-        'vermogensgrens alleenstaande': parameterSchema,
-        drempelbedrag: parameterSchema,
-        'vrijgesteld percentage': parameterSchema,
-        draagkrachtpercentage: parameterSchema,
-        draagkrachtperiode: parameterSchema,
-        'drempelbedrag toepassen': parameterSchema,
-        'eigen drempelbedrag': parameterSchema.nullable(),
-      })
-      .strict(),
+    /** Met de norm en de vermogensgrens van een alleenstaande, of die van een stel (R-099). */
+    parameters: z.union([
+      z
+        .object({
+          'norm alleenstaande': parameterSchema,
+          'vermogensgrens alleenstaande': parameterSchema,
+          ...GEDEELDE_PARAMETERS,
+        })
+        .strict(),
+      z
+        .object({
+          'norm gehuwden': parameterSchema,
+          'vermogensgrens gehuwden': parameterSchema,
+          ...GEDEELDE_PARAMETERS,
+        })
+        .strict(),
+    ]),
     periode: z.object({ begin: z.string(), einde: z.string() }).strict(),
     /** Wat eerdere besluiten voor deze periode vaststelden en verbruikten; null als de aanvraag een nieuwe opent. */
     lopend: z
@@ -262,7 +281,7 @@ export const proefberekeningSchema = z.discriminatedUnion('soort', [
   z
     .object({
       soort: z.literal('feiten ontbreken'),
-      feiten: z.array(z.enum(['eigen bijdrage', 'inkomen', 'vermogen', 'leefvorm'])),
+      feiten: z.array(z.enum(['eigen bijdrage', 'inkomen', 'vermogen', 'leefvorm', 'toestemming partner'])),
     })
     .strict(),
   z
@@ -271,6 +290,7 @@ export const proefberekeningSchema = z.discriminatedUnion('soort', [
   z.object({ soort: z.literal('eigen drempelbedrag te hoog'), dag: z.string() }).strict(),
   z.object({ soort: z.literal('geen rekenregels'), dag: z.string() }).strict(),
   z.object({ soort: z.literal('vermogen opnieuw vragen'), grens: centenSchema }).strict(),
+  z.object({ soort: z.literal('andere draagkrachtperiode') }).strict(),
 ]);
 
 export type Bijstandsberekening = z.infer<typeof bijstandsberekeningSchema>;
@@ -292,7 +312,8 @@ export type NieuwFeit = Vastlegging & {
   waarde:
     | { soort: 'inkomen'; bedrag: number; overDrieMaanden?: true }
     | { soort: 'vermogen'; getoondeGrens: number; bedrag: number | null }
-    | { soort: 'leefvorm'; leefvorm: (typeof LEEFVORMEN)[number] };
+    | { soort: 'leefvorm'; leefvorm: (typeof LEEFVORMEN)[number] }
+    | { soort: 'toestemming partner'; toestemming: (typeof ANTWOORDEN)[number] };
 };
 
 export type NieuwRaadsbesluit = Vastlegging & {

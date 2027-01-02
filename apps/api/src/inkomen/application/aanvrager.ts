@@ -26,15 +26,20 @@ export const persoonVan = async (opslag: Inkomensopslag, inwoner: Inwoner): Prom
 export const AANVRAAG = 'inkomensaanvraag';
 const DOCUMENT = 'inkomensdocument';
 const BERICHT = 'inkomensbericht';
+/** Iemand zocht een ander op, voor een aanvraag die er nog niet is. */
+export const OPZOEKING = 'inkomensopzoeking';
 
 /** Waar een auditregel over gaat; een document of bericht gaat vóór de aanvraag. */
 interface Auditobject {
   readonly aanvraag?: string | undefined;
   readonly document?: string | undefined;
   readonly bericht?: string | undefined;
+  /** De partner die de aanvrager opgaf: het interne ID, of een los nummer als de gemeente die niet kent. Nooit het BSN. */
+  readonly opgezocht?: string | undefined;
 }
 
-const objectVan = ({ document, bericht, aanvraag }: Auditobject) => {
+const objectVan = ({ document, bericht, aanvraag, opgezocht }: Auditobject) => {
+  if (opgezocht !== undefined) return { objecttype: OPZOEKING, objectId: opgezocht };
   if (bericht !== undefined) return { objecttype: BERICHT, objectId: bericht };
   if (document !== undefined) return { objecttype: DOCUMENT, objectId: document };
   return aanvraag === undefined ? undefined : { objecttype: AANVRAAG, objectId: aanvraag };

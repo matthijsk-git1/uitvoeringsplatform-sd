@@ -141,6 +141,16 @@ function watEerstMoet(b: Bijstandsbesluit, naarDeMotivering: () => void): Punt[]
       actie: <Link href={`${adres}/beoordeling`}>Naar de beoordeling</Link>,
     });
   }
+  if (b.ontbreekt.includes('toestemming partner')) {
+    punten.push({
+      sleutel: 'toestemming',
+      ...houdtTegen,
+      naam: 'antwoord van de partner niet bekend',
+      tekst:
+        'De gemeente weet nog niet of de partner het eens is met de aanvraag. Vraag om de toestemming. Komt die niet, dan kun je voorstellen de aanvraag niet te behandelen.',
+      actie: <Link href={adres}>Naar de aanvraag</Link>,
+    });
+  }
   if (b.ontbreekt.includes('rekeningnummer')) {
     punten.push({
       sleutel: 'rekeningnummer',

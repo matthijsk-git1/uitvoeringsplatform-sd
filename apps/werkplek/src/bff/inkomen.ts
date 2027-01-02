@@ -22,12 +22,25 @@ export const REDENEN_BUITEN_DE_ROUTE = [
   'pensioenleeftijd',
   'leeftijd niet te bepalen',
   'kantoor vraagt betaling',
+  'partner jonger dan 21',
+  'partner pensioenleeftijd',
+  'leeftijd partner niet te bepalen',
+  'zaak tussen partners',
+  'eerst een gesprek',
+  'andere draagkrachtperiode',
+  'leefvorm past niet bij partner',
+  'partner stemt niet in',
 ] as const;
 export const LEEFVORMEN = ['alleen', 'met partner', 'met kind', 'met anderen'] as const;
 /** Hoe de aanvraag binnenkwam (R-097). */
 export const AANVRAAGWEGEN = ['portaal', 'post', 'balie'] as const;
-/** Wat de inwoner nog moet opgeven als een aanvraag op papier het niet zei (R-097). */
-export const OPGAVEN = ['opgave woonsituatie', 'opgave vermogen', 'opgave rekeningnummer'] as const;
+/** Wat de inwoner nog moet opgeven als een aanvraag op papier het niet zei (R-097), en het antwoord van de partner (R-098). */
+export const OPGAVEN = [
+  'opgave woonsituatie',
+  'opgave vermogen',
+  'opgave rekeningnummer',
+  'toestemming partner',
+] as const;
 /** Waar de consulent vóór het besluit om kan vragen (R-063). */
 export const AANVULSTUKKEN = [
   'besluit van de Raad',
@@ -36,6 +49,7 @@ export const AANVULSTUKKEN = [
   'opgave woonsituatie',
   'opgave vermogen',
   'opgave rekeningnummer',
+  'toestemming partner',
 ] as const;
 /** Wat er na een toekenning nog bij kan (V-I34). */
 export const STUKKEN_NA_BESLUIT = ['besluit van de Raad', 'bewijs van teruggave'] as const;
@@ -46,6 +60,7 @@ export const DOCUMENTSOORTEN = [
   'opgave woonsituatie',
   'opgave vermogen',
   'opgave rekeningnummer',
+  'toestemming partner',
   'aanvraag op papier',
   'bewijs van teruggave',
 ] as const;
@@ -142,7 +157,7 @@ export const bijstandszaakSchema = werkregelSchema
         vermogen: centenSchema.nullable(),
       })
       .strict(),
-    /** Wat een brief niet zei en de gemeente nog niet weet. */
+    /** Wat een brief niet zei en de gemeente nog niet weet, en of de partner al antwoordde. */
     ontbrekendeOpgaven: z.array(z.enum(OPGAVEN)),
     instemmingPortaal: z.boolean(),
     documenten: z.array(

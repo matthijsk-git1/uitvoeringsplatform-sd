@@ -26,6 +26,13 @@ const aanvraagSchema = z.strictObject({
   weg: z.enum(PAPIERWEGEN),
   ontvangenOp: datum,
   leefvorm: z.enum(LEEFVORMEN).nullable(),
+  /** De partner in de brief (R-098); `toestemming` is waar als die meetekende. */
+  partner: z
+    .union([
+      z.strictObject({ soort: z.literal('gegevens'), bsn, toestemming: z.boolean() }),
+      z.strictObject({ soort: z.literal('zaak tussen partners') }),
+    ])
+    .nullish(),
   maandinkomen: bedrag.nullable(),
   vermogen: z.strictObject({ getoondeGrens: bedrag, bedrag: bedrag.nullable() }).nullable(),
   rekeningnummer: z.string().trim().min(1).max(64).nullable(),

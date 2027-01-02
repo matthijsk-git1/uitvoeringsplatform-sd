@@ -6,7 +6,7 @@ import { standVanDeAanvulling, stilstandVan } from '../inkomen/domain/aanvulling
 import { kalenderdatum, plusDagen } from '../kalender/domain/kalenderdatum.js';
 import { vandaagInNederland } from '../klok.js';
 import { KADERS, TERMIJNEN } from '../signaalgrens/domain/signaalgrens.js';
-import { zetBijstandsaanvraagKlaar } from '../testhulp/inkomen.testhulp.js';
+import { zetBijstandsaanvraagKlaar, zetPartner } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase, zetJeugdaanvraagKlaar, zetJeugdbesluitKlaar } from '../testhulp/jeugd.testhulp.js';
 import * as m0121 from './migraties/0121-signaalgrens.js';
 import type { Schema } from './schema.js';
@@ -282,11 +282,17 @@ describe('migratie 0121: van hoeveel zaken een termijn loopt', () => {
   it('Inkomen: het wachten op stukken telt zoals in het domein', async () => {
     await inTransactie(async (trx) => {
       const BESLUIT = 'besluit van de Raad';
+      const TOESTEMMING = 'toestemming partner';
       const { team, persoon } = await zetBijstandsaanvraagKlaar(trx, `basis-${run}`);
       const op = (dagen: number, uur = '09') => `${over(dagen)}T${uur}:00:00Z`;
       /** Elke aanvraag op een eigen dag, zodat haar regel terug te vinden is. */
       let dagen = -400;
-      const aanvraagMet = async (uiterlijk: number, soorten: string[], ontvangen: [string, number][]) => {
+      const aanvraagMet = async (
+        uiterlijk: number,
+        soorten: string[],
+        ontvangen: [string, number][],
+        antwoordVanDePartner?: number,
+      ) => {
         dagen -= 1;
         const dag = over(dagen);
         const { aanvraag } = await zetBijstandsaanvraagKlaar(trx, `${-dagen}-${run}`, { team, persoon, dag });
@@ -300,6 +306,14 @@ describe('migratie 0121: van hoeveel zaken een termijn loopt', () => {
             .insertInto('inkomensontvangst')
             .values({ aanvraag, soort, ontvangen_op: over(wanneer), actor: 'u-ivo', tijdstip: op(wanneer, '10') })
             .execute();
+        }
+        if (antwoordVanDePartner !== undefined) {
+          const bekend_op = over(antwoordVanDePartner);
+          await zetPartner(trx, aanvraag);
+          await sql`insert into inkomensfeit (aanvraag, volgnummer, soort, toestemming, geldt_vanaf, bekend_op, herkomst, vastgelegd_door, vastgelegd_op)
+            values (${aanvraag}, 9, ${TOESTEMMING}, 'ja', ${bekend_op}, ${bekend_op}, 'partner', 'p-proef', ${op(antwoordVanDePartner, '10')})`.execute(
+            trx,
+          );
         }
         const rij = (await lopend(trx, 'inkomen-beslissen')).find((r) => r.begindag === dag);
         const gelezen = (await leesAanvullingen(trx, [aanvraag])).get(aanvraag);
@@ -326,6 +340,10 @@ describe('migratie 0121: van hoeveel zaken een termijn loopt', () => {
       // Te laat, of helemaal niet: dan stopt het wachten na de laatste dag om aan te vullen.
       expect(await aanvraagMet(-8, twee, beide)).toEqual([over(-4), over(-8)]);
       expect(await aanvraagMet(-8, [BESLUIT], [])).toEqual([null, over(-8)]);
+      // Het antwoord van de partner in het portaal is ook een gevraagd stuk dat binnen is (R-098 van inkomen).
+      expect(await aanvraagMet(5, [TOESTEMMING], [])).toEqual([null, null]);
+      expect(await aanvraagMet(5, [TOESTEMMING], [], -6)).toEqual([over(-6), over(-6)]);
+      expect(await aanvraagMet(5, [BESLUIT, TOESTEMMING], [[BESLUIT, -10]], -6)).toEqual([over(-6), over(-6)]);
     });
   });
 });

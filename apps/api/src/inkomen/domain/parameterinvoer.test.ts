@@ -30,6 +30,8 @@ const staand = (i: Parameterinvoer, id: string, geregistreerdOp = '2026-12-20T09
 const LANDELIJK = [
   invoer('norm alleenstaande', 144_805),
   invoer('vermogensgrens alleenstaande', 826_500),
+  invoer('norm gehuwden', 206_863),
+  invoer('vermogensgrens gehuwden', 1_653_000),
   invoer('drempelbedrag', 18_100),
 ];
 

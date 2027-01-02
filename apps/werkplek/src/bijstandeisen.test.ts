@@ -41,7 +41,7 @@ const nietTeBerekenen = [
   ...new Set(
     bronnen
       .flatMap((b) => [...b.matchAll(/readonly soort: '([^']*)'/g)].map((m) => m[1] ?? ''))
-      .filter((s) => /ontbreken$|te hoog$|^geen rekenregels$|^vermogen opnieuw/.test(s)),
+      .filter((s) => /ontbreken$|te hoog$|^geen rekenregels$|^vermogen opnieuw|^andere draagkrachtperiode$/.test(s)),
   ),
 ];
 
@@ -53,7 +53,7 @@ describe('elke reden van de API heeft een tekst', () => {
   });
 
   it('past niet bij de stand (409)', () => {
-    expect(nietTeBerekenen).toHaveLength(5);
+    expect(nietTeBerekenen).toHaveLength(6);
     const alle = [...redenen('Standreden'), ...nietTeBerekenen].filter((r) => r !== 'soort');
     expect(alle).toContain('beoordeling veranderd');
     expect(alle.filter((r) => bijstandsstand(r) === undefined)).toEqual([]);

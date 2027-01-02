@@ -16,8 +16,10 @@ import {
   beoordelingKlaar,
   beoordelingMetGemiddelde,
   beoordelingMetMelding,
+  beoordelingMetPartner,
   beoordelingMetRaadsbesluit,
   beoordelingNaPapier,
+  beoordelingPartnerStemdeIn,
   beoordelingTeLaat,
   beoordelingVastgesteld,
   legeBeoordeling,
@@ -35,12 +37,14 @@ import { kopBekendgemaakt } from './voorbeelden/bijstandszaakkop';
 import { inkomensconsulent } from './voorbeelden/ik';
 import {
   proefAllesZelfDragen,
+  proefAnderePeriode,
   proefDeelZelfDragen,
   proefEerdereKostenNodig,
   proefLopendePeriode,
   proefMetAndereKosten,
   proefOnderDeDrempel,
   proefOpVerzoekVerlaagd,
+  proefVoorEenStel,
   proefZonderParameters,
 } from './voorbeelden/proefberekening';
 
@@ -532,6 +536,70 @@ describe('wat een aanvraag op papier niet zei (R-097)', () => {
       },
     ]);
     expect(await screen.findByText('Met wie de inwoner woont is vastgelegd.')).toBeTruthy();
+  });
+});
+
+describe('een partner bij de aanvraag (R-098 en R-099)', () => {
+  const KNOP = 'Antwoord van de partner vastleggen';
+  it('het antwoord ontbreekt: de consulent legt vast wat de partner tekende, en vult niets in', async () => {
+    bff.routes[BEOORDELING] = ok(beoordelingMetPartner);
+    bff.routes[FEITEN] = ok(beoordelingPartnerStemdeIn);
+    open('/beoordeling');
+    fireEvent.click(await screen.findByRole('button', { name: KNOP }));
+    expect(bij('Toestemming van de partner')).toContain('nog niet bekend');
+    const f = formulier(KNOP);
+    expect(f.queryByRole('radio', { checked: true })).toBeNull();
+    fireEvent.click(f.getByRole('button', { name: 'Vastleggen' }));
+    expect(lichamen(FEITEN)).toEqual([]);
+    kies(f, 'Wat schreef de partner?', 'De partner is het eens met de aanvraag');
+    vul(f, /te weten kwam/, '2027-02-12');
+    fireEvent.click(f.getByRole('button', { name: 'Vastleggen' }));
+    await waitFor(() =>
+      expect(lichamen(FEITEN)).toEqual([
+        {
+          gezien: 3,
+          bekendOp: '2027-02-12',
+          vervangt: null,
+          geldtVanaf: '2027-02-12',
+          waarde: { soort: 'toestemming partner', toestemming: 'ja' },
+        },
+      ]),
+    );
+  });
+
+  it('een ander antwoord komt naast het eerste, en vervangt het niet', async () => {
+    bff.routes[BEOORDELING] = ok(beoordelingPartnerStemdeIn);
+    bff.routes[FEITEN] = ok(beoordelingPartnerStemdeIn);
+    open('/beoordeling');
+    fireEvent.click(await screen.findByRole('button', { name: KNOP }));
+    expect(bij('Toestemming van de partner')).toContain('Door de partner zelf geantwoord in het portaal');
+    kies(formulier(KNOP), 'Wat schreef de partner?', 'De partner is het niet eens met de aanvraag');
+    vul(formulier(KNOP), /te weten kwam/, '2027-02-15');
+    fireEvent.click(formulier(KNOP).getByRole('button', { name: 'Vastleggen' }));
+    await waitFor(() =>
+      expect(lichamen(FEITEN)).toEqual([
+        expect.objectContaining({ vervangt: null, waarde: { soort: 'toestemming partner', toestemming: 'nee' } }),
+      ]),
+    );
+  });
+
+  it('V-I40: de berekening noemt de norm voor een stel, en dat inkomen en vermogen van beiden zijn', async () => {
+    bff.routes[PROEF] = ok(proefVoorEenStel);
+    open('/berekening');
+    fireEvent.click(await screen.findByRole('button', { name: 'Rekenen' }));
+    await screen.findByRole('region', { name: 'Proefberekening' });
+    expect(bij('Inkomen per maand van de inwoner en de partner samen')).toBe('€ 2.500,00');
+    expect(bij(/^Vrijgesteld: 120% van de norm van €\s2\.068,63/)).toBe('€ 2.482,356');
+    expect(bij('Vermogen van de inwoner en de partner samen')).toBe('niet meer dan € 16.530,00');
+    expect(screen.getByText(/voorstel om €\s390,14 toe te kennen/)).toBeTruthy();
+  });
+
+  it('heeft een van beiden al een andere periode, dan is er niet gerekend', async () => {
+    bff.routes[PROEF] = ok(proefAnderePeriode);
+    open('/berekening');
+    fireEvent.click(await screen.findByRole('button', { name: 'Rekenen' }));
+    expect(await screen.findByText(/heeft al een draagkrachtperiode die nog loopt/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Deze berekening vastleggen' })).toBeNull();
   });
 });
 

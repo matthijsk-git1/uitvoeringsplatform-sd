@@ -10,6 +10,7 @@ import { type Aanvulstuk, type Inkomensdocumentsoort, stukkenNa, type StukNaBesl
 import { type Aanvraagweg, vermogensgrensOp } from '../domain/papieren-aanvraag.js';
 import { MEDEWERKER_BEHANDELT } from '../domain/ontvangstbevestiging.js';
 import { auditregelVanAanvrager, eisAanvrager, InkomensaanvraagNietGevonden, persoonVan } from './aanvrager.js';
+import { huishoudenBij } from './partner.js';
 import type { BekendgemaaktBesluit, Inkomensaanvraag, Inkomenstransacties } from './inkomensopslag.js';
 
 // R-060 tot en met R-062 en R-072 De eigen aanvragen bijzondere bijstand van een inwoner (docs/context/inkomen/regels.md). Alleen wie aanvroeg,
@@ -163,7 +164,7 @@ export class EigenBijstandsaanvragen {
       const besluiten = (await opslag.bekendgemaakteBesluiten([id])).get(id) ?? [];
       const vandaag = dagInNederland(this.nu());
       const [eerste] = besluiten;
-      const grens = vermogensgrensOp(await opslag.parameters(), aanvraag.datumVanOntvangst);
+      const grens = vermogensgrensOp(await opslag.parameters(), aanvraag.datumVanOntvangst, huishoudenBij(aanvraag));
       return {
         ...kort(aanvraag, aanvulling, besluiten, vandaag),
         ...antwoordenUit(await opslag.feiten(id)),

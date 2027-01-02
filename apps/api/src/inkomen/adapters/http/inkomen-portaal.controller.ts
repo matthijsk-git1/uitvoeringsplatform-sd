@@ -11,6 +11,7 @@ import {
   type BijstandAangevraagd,
   type Formuliergegevens,
 } from '../../application/bijstand-aanvragen.js';
+import { PartnertoestemmingGeven } from '../../application/partnertoestemming-geven.js';
 import { BijstandInstemmen } from '../../application/bijstand-instemmen.js';
 import {
   type EigenBijstandsaanvraag,
@@ -19,17 +20,29 @@ import {
 } from '../../application/eigen-bijstandsaanvragen.js';
 import { centen, HOOGSTE_BEDRAG } from '../../domain/centen.js';
 import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
-import { LEEFVORMEN } from '../../domain/route.js';
-import { leesId, metHttpFout } from './inkomen-verzoek.js';
+import { TOESTEMMINGEN } from '../../domain/inkomensfeit.js';
+import { LEEFVORMEN, PARTNERBELETTEN } from '../../domain/route.js';
+import { lees, leesId, metHttpFout } from './inkomen-verzoek.js';
 
-// Invoer aan de grens altijd met Zod (security.md). Een extra veld geeft 400, dus ook gegevens over een partner (V-I16). De fout noemt nooit een
+// Invoer aan de grens altijd met Zod (security.md). Een extra veld geeft 400, dus ook meer over een partner dan nodig (V-I16). De fout noemt nooit een
 // waarde (R-072).
 const bedrag = z.number().int().min(0).max(HOOGSTE_BEDRAG).transform(centen);
 const aanvraagSchema = z.strictObject({
   leefvorm: z.enum(LEEFVORMEN),
+  /** Alleen bij `met partner` (R-098). De use case toetst het BSN met de geboortedatum in de BRP (422 met een auditregel). */
+  partner: z
+    .union([
+      z.strictObject({
+        soort: z.literal('gegevens'),
+        bsn: z.string().trim().max(20),
+        geboortedatum: z.iso.date().transform(kalenderdatum),
+      }),
+      z.strictObject({ soort: z.enum(PARTNERBELETTEN) }),
+    ])
+    .optional(),
   /** De eerste dag van de maand waarover het scherm het inkomen vroeg. */
   inkomensmaand: z.iso.date().transform(kalenderdatum),
-  /** Netto, met vakantietoeslag, in centen, over de kalendermaand vóór de aanvraag. */
+  /** Netto, met vakantietoeslag, in centen, over de kalendermaand vóór de aanvraag; met een partner van beiden samen, net als het vermogen. */
   maandinkomen: bedrag,
   /** De grens die op het scherm stond, in centen. */
   getoondeGrens: bedrag,
@@ -42,6 +55,7 @@ const aanvraagSchema = z.strictObject({
   /** Dezelfde sleutel nog een keer is hetzelfde verzoek (ADR-0046). */
   inzending: z.uuid().optional(),
 });
+const toestemmingSchema = z.strictObject({ toestemming: z.enum(TOESTEMMINGEN) });
 // De inhoud komt als base64 in JSON; alleen deze route mag een grote body hebben (`app-instellingen.ts`).
 const documentSchema = z.strictObject({
   /** Een ander stuk dan het besluit van de Raad kan alleen als de gemeente erom vroeg (422 `stuk niet gevraagd`). */
@@ -58,6 +72,7 @@ export class InkomenPortaalController {
     @Inject(InkomensdocumentToevoegen) private readonly documenten: InkomensdocumentToevoegen,
     @Inject(EigenBijstandsaanvragen) private readonly eigen: EigenBijstandsaanvragen,
     @Inject(BijstandInstemmen) private readonly instemmen: BijstandInstemmen,
+    @Inject(PartnertoestemmingGeven) private readonly toestemming: PartnertoestemmingGeven,
   ) {}
 
   /** De maand en de vermogensgrens voor het formulier; `formulier` is null als aanvragen in deze gemeente nu niet kan. */
@@ -122,5 +137,19 @@ export class InkomenPortaalController {
   stemIn(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') waarde: unknown): Promise<void> {
     const id = leesId(waarde);
     return metHttpFout(() => this.instemmen.stemIn(alsInwoner(gebruiker), id));
+  }
+
+  /** De partner bij deze aanvraag stemt in of niet (R-098); 404 voor ieder ander, ook voor de aanvrager; 409 als het besluit er al is. */
+  @Post('aanvragen/:id/toestemming')
+  @HttpCode(204)
+  @Rollen('inwoner')
+  geefToestemming(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') waarde: unknown,
+    @Body() body: unknown,
+  ): Promise<void> {
+    const id = leesId(waarde);
+    const { toestemming } = lees(toestemmingSchema, body);
+    return metHttpFout(() => this.toestemming.antwoord(alsInwoner(gebruiker), id, toestemming));
   }
 }

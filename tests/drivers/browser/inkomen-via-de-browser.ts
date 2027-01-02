@@ -197,6 +197,7 @@ const STUK: Readonly<Record<Bijstandsstuk, string>> = {
   'bewijs van inkomen': 'Bewijs van inkomen',
   'opgave vermogen': 'Opgave van het vermogen',
   'opgave rekeningnummer': 'Opgave van het rekeningnummer',
+  'toestemming partner': 'Toestemming van de partner',
 };
 
 const inEuros = (centen: number): string => (centen / 100).toFixed(2).replace('.', ',');

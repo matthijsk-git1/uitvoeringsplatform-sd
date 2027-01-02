@@ -8,6 +8,7 @@ import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../pers
 import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 import type { Auditspoor } from '../../raadplegingen/domain/raadpleging.js';
 import type { Aanvulverzoek } from '../domain/aanvulling.js';
+import type { PeriodeVanPersonen } from '../domain/draagkrachtperiode.js';
 import type { Inkomensfeit } from '../domain/inkomensfeit.js';
 import type { Parameterrij } from '../domain/parameters.js';
 import type { Rekeningnummer } from '../domain/rekeningnummer.js';
@@ -34,6 +35,14 @@ export const VERMOGENSGRENS_2027: Parameterrij = {
   geregistreerdOp: new Date('2026-12-26T12:00:00Z'),
 };
 
+/** En die voor een stel. */
+export const VERMOGENSGRENS_STEL_2027: Parameterrij = {
+  ...VERMOGENSGRENS_2027,
+  id: '2',
+  naam: 'vermogensgrens gehuwden',
+  waarde: 1_653_000,
+};
+
 /** De opslag van één gemeente in het geheugen, voor unittests: alles of niets, zoals een transactie. */
 export class GeheugenInkomensopslag implements Inkomenstransacties {
   personen: NieuwePersoon[] = [];
@@ -57,7 +66,9 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
   /** De auditregels over de aanvragen van een persoon; hoe de database ze vindt, toetst raadplegingen.integratie.test.ts. */
   sporen = new Map<string, readonly Auditspoor[]>();
   team: string | undefined = 'team-inkomen';
-  normen: readonly Parameterrij[] = [VERMOGENSGRENS_2027];
+  normen: readonly Parameterrij[] = [VERMOGENSGRENS_2027, VERMOGENSGRENS_STEL_2027];
+  /** Van wie al een draagkracht vaststaat (R-099). */
+  perioden: readonly PeriodeVanPersonen[] = [];
   /** Een ander verzoek houdt een lock te lang vast. */
   bezet = false;
   /** De andere transactie met dezelfde sleutel is nog niet gecommit: eerst niet te vinden, wel een botsing (ADR-0046). */
@@ -91,6 +102,7 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
       ontvangenOp,
       datumVanOntvangst,
       persoon,
+      partner,
       buitenDeRoute,
       instemmingPortaalOp,
       weg,
@@ -101,6 +113,7 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
       ontvangenOp,
       datumVanOntvangst,
       persoon,
+      partner: partner?.persoon ?? null,
       buitenDeRoute,
       instemmingPortaalOp: instemmingPortaalOp ?? this.instemmingen.get(id) ?? null,
       weg,
@@ -127,6 +140,8 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
       inkomensteam: async () => this.team,
       rollenBijInkomen: async (medewerker) => this.teamrollen[medewerker] ?? [],
       parameters: async () => this.normen,
+      draagkrachtperioden: async (personen) =>
+        this.perioden.filter((p) => p.personen.some((persoon) => personen.includes(persoon))),
       voegAanvraagToe: async (aanvraag) => {
         if (this.bezet) throw new MeldingBezet();
         if (aanvraag.inzending !== undefined && this.aanvragen.some((a) => a.inzending === aanvraag.inzending)) {
@@ -186,13 +201,22 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
               aanvraag,
               {
                 verzoek,
-                ontvangen: this.documenten
-                  .filter((d) => d.aanvraag === aanvraag)
-                  .map((d) => ({
-                    soort: d.soort,
-                    ontvangenOp: dagInNederland(d.toegevoegdOp),
-                    vastgelegdOp: d.toegevoegdOp,
-                  })),
+                ontvangen: [
+                  ...this.documenten
+                    .filter((d) => d.aanvraag === aanvraag)
+                    .map((d) => ({
+                      soort: d.soort,
+                      ontvangenOp: dagInNederland(d.toegevoegdOp),
+                      vastgelegdOp: d.toegevoegdOp,
+                    })),
+                  ...this.feiten
+                    .filter((f) => f.vastlegging.aanvraag === aanvraag && f.feit.soort === 'toestemming partner')
+                    .map(({ feit, vastlegging }) => ({
+                      soort: 'toestemming partner' as const,
+                      ontvangenOp: feit.bekendOp,
+                      vastgelegdOp: vastlegging.op,
+                    })),
+                ],
               },
             ]),
         ),

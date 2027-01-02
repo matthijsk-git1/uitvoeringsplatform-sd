@@ -33,11 +33,13 @@ import {
   type Inkomensfeit,
   INTREKKINGSREDENEN,
   TERUGBETALERS,
+  TOESTEMMINGEN,
   type VastgelegdFeit,
 } from '../../domain/inkomensfeit.js';
 import { AANVRAAGWEGEN } from '../../domain/papieren-aanvraag.js';
 import { leesRekeningnummer } from '../../domain/rekeningnummer.js';
 import { LEEFVORMEN, REDENEN_BUITEN_DE_ROUTE } from '../../domain/route.js';
+import { leesDraagkrachtperioden } from './draagkracht-opslag.js';
 import { leesAanvullingen } from './aanvulling-opslag.js';
 import { heeftBesluit, leesBekendgemaakteBesluiten } from './bekendmaking-opslag.js';
 import { leesParameters } from './parameters.js';
@@ -63,6 +65,7 @@ export const aanvragenVanInkomen = (trx: Transaction<Schema>) =>
   trx
     .selectFrom('inkomensaanvraag as a')
     .leftJoin('inkomensinstemming as later', 'later.aanvraag', 'a.id')
+    .leftJoin('inkomenspartner as met', 'met.aanvraag', 'a.id')
     .select([
       'a.id',
       'a.zaaknummer',
@@ -76,6 +79,7 @@ export const aanvragenVanInkomen = (trx: Transaction<Schema>) =>
       'a.kantoor',
       'a.kantoor_wil_betaling',
       'later.tijdstip as later_ingestemd_op',
+      'met.persoon as partner',
     ]);
 
 type Aanvraagrij = Awaited<ReturnType<ReturnType<typeof aanvragenVanInkomen>['execute']>>[number];
@@ -87,6 +91,7 @@ export const aanvraagUit = (rij: Aanvraagrij): Inkomensaanvraag => ({
   ontvangenOp: rij.ontvangen_op.toISOString(),
   datumVanOntvangst: kalenderdatum(rij.datum_van_ontvangst),
   persoon: rij.persoon,
+  partner: rij.partner,
   buitenDeRoute: rij.buiten_de_route.map((reden) => uitLijst(REDENEN_BUITEN_DE_ROUTE, reden)),
   instemmingPortaalOp: (rij.instemming_portaal_op ?? rij.later_ingestemd_op)?.toISOString() ?? null,
   weg: uitLijst(AANVRAAGWEGEN, rij.weg),
@@ -229,6 +234,7 @@ const kolommenVan = (waarde: Feitwaarde) => ({
   betaald_door: waarde.soort === 'teruggave' ? waarde.betaaldDoor : null,
   stuk: waarde.soort === 'teruggave' ? waarde.stuk : null,
   intrekkingsreden: waarde.soort === 'toevoeging ingetrokken' ? waarde.reden : null,
+  toestemming: waarde.soort === 'toestemming partner' ? waarde.toestemming : null,
 });
 
 function waardeUit(rij: {
@@ -240,6 +246,7 @@ function waardeUit(rij: {
   betaald_door: string | null;
   stuk: string | null;
   intrekkingsreden: string | null;
+  toestemming: string | null;
 }): Feitwaarde {
   switch (rij.soort) {
     case 'eigen bijdrage':
@@ -267,6 +274,8 @@ function waardeUit(rij: {
       };
     case 'toevoeging ingetrokken':
       return { soort: rij.soort, reden: uitLijst(INTREKKINGSREDENEN, rij.intrekkingsreden) };
+    case 'toestemming partner':
+      return { soort: rij.soort, toestemming: uitLijst(TOESTEMMINGEN, rij.toestemming) };
     default:
       throw new Error('Onbekende soort feit in een tabel van Inkomen');
   }
@@ -339,6 +348,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopsla
           .execute()
       ).map((rij) => rij.rol),
     parameters: () => leesParameters(trx),
+    draagkrachtperioden: (personen) => leesDraagkrachtperioden(trx, personen),
     voegAanvraagToe: async (a) => {
       const { zaaknummer } = await trx
         .insertInto('inkomensaanvraag')
@@ -361,6 +371,13 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopsla
         })
         .returning('zaaknummer')
         .executeTakeFirstOrThrow();
+      if (a.partner !== null) {
+        const { persoon, grond, koppelherkomst } = a.partner;
+        await trx
+          .insertInto('inkomenspartner')
+          .values({ aanvraag: a.id, persoon, koppelgrond: grond, koppelherkomst })
+          .execute();
+      }
       return zaaknummer;
     },
     voegFeitenToe: (v, feiten) => schrijfFeiten(trx, v, feiten),

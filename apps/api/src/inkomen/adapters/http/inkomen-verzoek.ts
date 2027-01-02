@@ -18,6 +18,7 @@ import {
   InkomensstandPastNiet,
 } from '../../application/inkomensfouten.js';
 import { InstemmenPastNiet } from '../../application/bijstand-instemmen.js';
+import { ToestemmingPastNiet } from '../../application/partnertoestemming-geven.js';
 import { InkomensdossierNietTeSluiten } from '../../application/dossier-sluiten.js';
 import { InkomensbesluitOnvolledig } from '../../application/bijstandsbesluit-voorbereiden.js';
 import { GeenInkomensrol } from '../../application/inkomensmedewerker.js';
@@ -59,7 +60,8 @@ function alsHttpFout(fout: unknown): unknown {
     fout instanceof InzendingAlOntvangen ||
     fout instanceof ToewijzingVeranderd ||
     fout instanceof InkomensstandPastNiet ||
-    fout instanceof InstemmenPastNiet
+    fout instanceof InstemmenPastNiet ||
+    fout instanceof ToestemmingPastNiet
   ) {
     return metReden(ConflictException, fout);
   }

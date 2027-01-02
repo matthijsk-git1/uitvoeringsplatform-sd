@@ -20,6 +20,7 @@ import {
 } from '../domain/raadsbesluit.js';
 import { buitenDeRouteNu, type RedenBuitenDeRoute } from '../domain/route.js';
 import type { EigenAanvraag } from './eigen-aanvraag.js';
+import { huishoudenBij, partnerstand } from './partner.js';
 import type { Inkomensaanvraag } from './inkomensopslag.js';
 import type { EerdereMelding, Inkomenswerkopslag } from './inkomenswerkopslag.js';
 
@@ -54,7 +55,7 @@ export interface BeoordelingVoorDeConsulent {
   readonly buitenDeRoute: readonly RedenBuitenDeRoute[];
   /** Alle feiten op volgorde van vastleggen; `telt` als de beoordeling erop rust. */
   readonly feiten: readonly (VastgelegdFeit & { readonly telt: boolean })[];
-  /** Leeg bij een aanvraag via het portaal: daar is alles ingevuld. */
+  /** Bij een aanvraag via het portaal hoogstens de toestemming van de partner (R-098): de rest is daar ingevuld. */
   readonly nogOnbekend: readonly NogOnbekend[];
   /** Null zolang de eigen bijdrage niet uit een besluit van de Raad is overgenomen. */
   readonly raadsbesluit: OvergenomenRaadsbesluit | null;
@@ -86,9 +87,9 @@ export const hoogste = (feiten: readonly Inkomensfeit[]): number => Math.max(0, 
 
 export function grensUit(
   parameters: Awaited<ReturnType<Inkomenswerkopslag['parameters']>>,
-  aanvraag: Pick<EigenAanvraag, 'datumVanOntvangst'>,
+  aanvraag: Pick<EigenAanvraag, 'datumVanOntvangst' | 'partner'>,
 ): Centen | null {
-  return vermogensgrensOp(parameters, aanvraag.datumVanOntvangst);
+  return vermogensgrensOp(parameters, aanvraag.datumVanOntvangst, huishoudenBij(aanvraag));
 }
 
 /** De beoordeling zoals ze nu is; ook de berekening rust hierop (R-067). */
@@ -118,7 +119,11 @@ export async function leesBeoordeling(
         termijnInMaanden: parameterVoor(parameters, 'aanvraagtermijn', datumVanOntvangst)?.waarde ?? null,
       })
     : null;
-  const buitenDeRoute = buitenDeRouteNu(aanvraag.buitenDeRoute, tellend.leefvorm?.leefvorm ?? null);
+  const buitenDeRoute = buitenDeRouteNu(
+    aanvraag.buitenDeRoute,
+    tellend.leefvorm?.leefvorm ?? null,
+    partnerstand(aanvraag, tellend),
+  );
   const antwoorden = versie?.beoordeling ?? LEGE_BEOORDELING;
   return {
     aanvraag: id,
@@ -141,6 +146,9 @@ export async function leesBeoordeling(
         : []),
       ...(tellend.vermogen === null ? [{ soort: 'vermogen', geldtVanaf: datumVanOntvangst } as const] : []),
       ...(tellend.leefvorm === null ? [{ soort: 'leefvorm', geldtVanaf: datumVanOntvangst } as const] : []),
+      ...(aanvraag.partner !== null && tellend['toestemming partner'] === null
+        ? [{ soort: 'toestemming partner', geldtVanaf: vandaag } as const]
+        : []),
     ],
     raadsbesluit: besluit
       ? {

@@ -13,6 +13,7 @@ import {
   besluitTeruggestuurd,
   besluitVerouderd,
   besluitVerstuurd,
+  besluitZonderToestemming,
   nogGeenBesluit,
 } from '../../../apps/werkplek/src/voorbeelden/bijstandsbesluit.ts';
 import { inkomensconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
@@ -48,6 +49,13 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [LEZEN]: ok(besluitMetOnbekendeGegevens) },
       klaar: (pagina) => pagina.getByText(/rekeningnummer/).first(),
+    },
+    {
+      naam: 'zonder-antwoord-van-de-partner',
+      beschrijving: 'De partner antwoordde nog niet: zonder dat antwoord geen inhoudelijk besluit (R-098)',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(besluitZonderToestemming) },
+      klaar: (pagina) => pagina.getByText(/antwoord van de partner niet bekend/),
     },
     {
       naam: 'drempelkeuze',

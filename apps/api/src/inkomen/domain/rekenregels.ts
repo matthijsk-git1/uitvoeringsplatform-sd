@@ -1,6 +1,6 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Centen } from './centen.js';
-import type { Parameterset } from './parameters.js';
+import type { Huishouden, Parameterset, ParametersetVoor } from './parameters.js';
 
 // R-065, R-066 en R-067 Wat elke versie van de rekenregels levert (docs/context/inkomen/regels.md; ADR-0048). De som zelf staat per versie in
 // een eigen bestand. Verandert deze vorm, dan blijven de bewaarde berekeningen van oudere versies hetzelfde geven [P].
@@ -55,23 +55,32 @@ export type Drempeluitkomst =
   /** `weigeren kan` is geen weigering: een mens besluit (R-066). */
   | { readonly uitkomst: 'erboven' | 'eerdere kosten nodig' | 'weigeren kan'; readonly drempelbedrag: Centen };
 
-export interface Rekenregels {
+/** Elk huishouden heeft eigen regels (ADR-0056, optie 3A): zo verandert er niets voor wie alleen woont. */
+export interface Rekenregels<P extends Parameterset = ParametersetVoor<'alleenstaande'>> {
   readonly ingangsdatum: `${number}-${number}-${number}`;
   readonly uitgave: number;
-  draagkracht(invoer: Draagkrachtinvoer, parameters: Parameterset): Draagkrachtuitkomst;
+  /** Leeg is voor een alleenstaande. */
+  readonly voor?: Huishouden;
+  draagkracht(invoer: Draagkrachtinvoer, parameters: P): Draagkrachtuitkomst;
   bijstand(invoer: Bijstandsinvoer): Bijstandsuitkomst;
-  drempel(invoer: Drempelinvoer, parameters: Parameterset): Drempeluitkomst;
+  drempel(invoer: Drempelinvoer, parameters: P): Drempeluitkomst;
 }
 
-/** De naam die bij een bewaarde berekening staat, bijvoorbeeld "2027-01-01, uitgave 1". */
-export function naamVan(regels: Rekenregels): string {
-  return `${regels.ingangsdatum}, uitgave ${regels.uitgave}`;
+export type Rekenversie = Rekenregels<Parameterset>;
+
+/** De naam die bij een bewaarde berekening staat, bijvoorbeeld "2027-01-01, uitgave 1" of "2027-01-01, gehuwden, uitgave 1". */
+export function naamVan({ ingangsdatum, uitgave, voor = 'alleenstaande' }: Rekenversie): string {
+  return [ingangsdatum, ...(voor === 'alleenstaande' ? [] : [voor]), `uitgave ${uitgave}`].join(', ');
 }
 
-/** De regels die gelden op deze dag: de laatste ingangsdatum, en daarvan de hoogste uitgave. Null als er nog geen regels waren. */
-export function regelsVoor(versies: readonly Rekenregels[], dag: Kalenderdatum): Rekenregels | null {
+/** De regels die op deze dag voor dit huishouden gelden: de laatste ingangsdatum, en daarvan de hoogste uitgave. Null als er nog geen regels waren. */
+export function regelsVoor(
+  versies: readonly Rekenversie[],
+  dag: Kalenderdatum,
+  huishouden: Huishouden = 'alleenstaande',
+): Rekenversie | null {
   const [laatste] = versies
-    .filter((v) => v.ingangsdatum <= dag)
+    .filter((v) => v.ingangsdatum <= dag && (v.voor ?? 'alleenstaande') === huishouden)
     .sort((a, b) =>
       a.ingangsdatum === b.ingangsdatum ? b.uitgave - a.uitgave : a.ingangsdatum < b.ingangsdatum ? 1 : -1,
     );

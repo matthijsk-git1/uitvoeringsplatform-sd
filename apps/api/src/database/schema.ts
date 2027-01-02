@@ -91,6 +91,7 @@ export interface Schema {
   bewaarcategorie: BewaarcategorieTabel;
   parameter: ParameterTabel;
   inkomensaanvraag: InkomensaanvraagTabel;
+  inkomenspartner: InkomenspartnerTabel;
   inkomensfeit: InkomensfeitTabel;
   inkomensrekening: InkomensrekeningTabel;
   inkomensdocument: InkomensdocumentTabel;
@@ -548,11 +549,19 @@ export interface InkomensaanvraagTabel {
   kantoor_wil_betaling: ColumnType<boolean | null, boolean | null | undefined, never>;
 }
 
+/** De partner bij een aanvraag (R-098; ADR-0056; migratie 0138). Hoogstens één, en nooit de aanvrager zelf. */
+export interface InkomenspartnerTabel {
+  aanvraag: ColumnType<string, string, never>;
+  persoon: ColumnType<string, string, never>;
+  koppelgrond: ColumnType<string, string, never>;
+  koppelherkomst: ColumnType<string, string, never>;
+}
+
 /** Een feit bij een aanvraag, met twee data (ADR-0047, optie 3A; migratie 0089). Groeit alleen; een correctie wijst aan wat ze vervangt. */
 export interface InkomensfeitTabel {
   aanvraag: ColumnType<string, string, never>;
   volgnummer: ColumnType<number, number, never>;
-  /** eigen bijdrage | inkomen | vermogen | leefvorm; na een toekenning ook teruggave | toevoeging ingetrokken (migratie 0107) */
+  /** eigen bijdrage | inkomen | vermogen | leefvorm | toestemming partner; na een toekenning ook teruggave | toevoeging ingetrokken (migratie 0107) */
   soort: ColumnType<string, string, never>;
   /** In centen. Nooit loggen (R-072). */
   bedrag: ColumnType<number | null, number | null, never>;
@@ -567,6 +576,8 @@ export interface InkomensfeitTabel {
   stuk: ColumnType<string | null, string | null | undefined, never>;
   /** Alleen bij een ingetrokken toevoeging (B-077 art. 33, 34a en 34g). */
   intrekkingsreden: ColumnType<string | null, string | null | undefined, never>;
+  /** Alleen bij de toestemming van de partner: ja | nee (migratie 0138). */
+  toestemming: ColumnType<string | null, string | null | undefined, never>;
   geldt_vanaf: ColumnType<string, string, never>;
   bekend_op: ColumnType<string, string, never>;
   vervangt: ColumnType<number | null, number | null, never>;
@@ -1073,6 +1084,8 @@ export interface InkomensterugsturingTabel {
 /** Een periode waarvoor de draagkracht van een inwoner vaststaat (R-065; migratie 0098). */
 export interface DraagkrachtperiodeTabel {
   persoon: ColumnType<string, string, never>;
+  /** De partner, als de periode van twee mensen samen is (R-099; migratie 0138). Bij een volgende aanvraag kan die de aanvrager zijn. */
+  partner: ColumnType<string | null, string | null | undefined, never>;
   vanaf: ColumnType<string, string, never>;
   /** De laatste dag. */
   tot_en_met: ColumnType<string, string, never>;

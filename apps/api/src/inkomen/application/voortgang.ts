@@ -14,6 +14,7 @@ import { wachtOp, type WachtOp } from '../domain/wacht-op.js';
 import { leesDossierstand } from './dossierstand.js';
 import { EERSTE_BESLUIT, leesBesluit } from './inkomensbesluitstukken.js';
 import type { AanvraagMetToewijzing, Inkomenswerkopslag } from './inkomenswerkopslag.js';
+import { partnerstand } from './partner.js';
 import { leesVervolg } from './vervolg-lezen.js';
 import { leesVervolgbesluit } from './vervolgbesluitstukken.js';
 
@@ -71,7 +72,7 @@ export function regelVan(
   vandaag: Kalenderdatum,
   grenzen: readonly Signaalgrensrij[],
 ): BijstandswerkRegel {
-  const { leefvorm } = feitenVoorDeBeoordeling(feiten, aanvraag.datumVanOntvangst, vandaag);
+  const tellend = feitenVoorDeBeoordeling(feiten, aanvraag.datumVanOntvangst, vandaag);
   const beslissing = beslissingOver(aanvraag.datumVanOntvangst, aanvulling, vandaag);
   const loopt = voortgang.besluit !== 'bekendgemaakt' && aanvraag.geslotenOp === null;
   return {
@@ -80,7 +81,11 @@ export function regelVan(
     datumVanOntvangst: aanvraag.datumVanOntvangst,
     ...termijnNu(beslissing, loopt, vandaag, grenzen),
     stand: standVan(aanvraag.toewijzing),
-    buitenDeRoute: buitenDeRouteNu(aanvraag.buitenDeRoute, leefvorm?.leefvorm ?? null),
+    buitenDeRoute: buitenDeRouteNu(
+      aanvraag.buitenDeRoute,
+      tellend.leefvorm?.leefvorm ?? null,
+      partnerstand(aanvraag, tellend),
+    ),
     ...voortgang,
   };
 }

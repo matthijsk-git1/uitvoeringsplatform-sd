@@ -129,25 +129,28 @@ inkomenszaak_sql() { # merkteken
   local m="$1"
   cat <<SQL
 insert into team (id, naam, domein) values ('$m-IT', 'Proefteam Inkomen', 'inkomen');
-insert into herkomst (id, soort) values ('$m-IH', 'brp');
+insert into herkomst (id, soort) values ('$m-IH', 'brp'), ('$m-IHP', 'invoer');
 insert into persoon (id, voornamen, achternaam, geboortedatum, gegevens_herkomst) values
-  ('$m-NORA', 'Nora', 'Synthetisch', '1985-03-01', '$m-IH');
+  ('$m-NORA', 'Nora', 'Synthetisch', '1985-03-01', '$m-IH'), ('$m-SAM', 'Sam', 'Synthetisch', '1984-05-02', '$m-IHP');
 insert into inkomensaanvraag (id, team, weg, kostensoort, ontvangen_op, datum_van_ontvangst, persoon, koppelgrond, koppelherkomst,
     buiten_de_route, instemming_portaal_op, inzending)
   values ('$m-IA', '$m-IT', 'portaal', 'eigen bijdrage rechtsbijstand', '2027-02-08T09:15:00Z', '2027-02-08', '$m-NORA', 'gelijk BSN',
-    '$m-IH', '{"niet alleenstaand"}', '2027-02-08T09:15:00Z', gen_random_uuid());
+    '$m-IH', '{"partner pensioenleeftijd"}', '2027-02-08T09:15:00Z', gen_random_uuid());
+insert into inkomenspartner (aanvraag, persoon, koppelgrond, koppelherkomst) values ('$m-IA', '$m-SAM', 'gelijk BSN', '$m-IHP');
 insert into inkomensfeit (aanvraag, volgnummer, soort, bedrag, getoonde_grens, leefvorm, geldt_vanaf, bekend_op, vervangt, herkomst,
     vastgelegd_door, vastgelegd_op) values
   ('$m-IA', 1, 'inkomen', 144805, null, null, '2027-01-01', '2027-02-08', null, 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z'),
   ('$m-IA', 2, 'vermogen', null, 826500, null, '2027-02-08', '2027-02-08', null, 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z'),
   ('$m-IA', 3, 'leefvorm', null, null, 'met partner', '2027-02-08', '2027-02-08', null, 'inwoner', '$m-NORA', '2027-02-08T09:15:00Z'),
-  ('$m-IA', 4, 'inkomen', 150000, null, null, '2027-01-01', '2027-02-10', 1, 'medewerker', '$m-U4', '2027-02-10T09:15:00Z'),
-  ('$m-IA', 5, 'eigen bijdrage', 19600, null, null, '2027-02-01', '2027-02-10', null, 'medewerker', '$m-U4', '2027-02-10T09:20:00Z');
+  ('$m-IA', 5, 'inkomen', 150000, null, null, '2027-01-01', '2027-02-10', 1, 'medewerker', '$m-U4', '2027-02-10T09:15:00Z'),
+  ('$m-IA', 6, 'eigen bijdrage', 19600, null, null, '2027-02-01', '2027-02-10', null, 'medewerker', '$m-U4', '2027-02-10T09:20:00Z');
+insert into inkomensfeit (aanvraag, volgnummer, soort, toestemming, geldt_vanaf, bekend_op, herkomst, vastgelegd_door, vastgelegd_op) values
+  ('$m-IA', 4, 'toestemming partner', 'ja', '2027-02-09', '2027-02-09', 'partner', '$m-SAM', '2027-02-09T09:15:00Z');
 insert into inkomensraadsbesluit (aanvraag, volgnummer, datum, kenmerk, toevoeging, verlaging) values
-  ('$m-IA', 5, '2027-02-01', '$m-RB', 'gewone toevoeging', true);
+  ('$m-IA', 6, '2027-02-01', '$m-RB', 'gewone toevoeging', true);
 insert into inkomensfeit (aanvraag, volgnummer, soort, bedrag, betaald_door, stuk, geldt_vanaf, bekend_op, herkomst, vastgelegd_door, vastgelegd_op) values
-  ('$m-IA', 6, 'teruggave', 100, 'Raad', 'Synthetisch', '2027-05-03', '2027-05-10', 'medewerker', '$m-U4', '2027-05-10T09:00:00Z');
-insert into inkomensafhandeling (aanvraag, feit, toelichting, actor, tijdstip) values ('$m-IA', 6, 'Synthetisch', '$m-U4', '2027-05-10T09:05:00Z');
+  ('$m-IA', 7, 'teruggave', 100, 'Raad', 'Synthetisch', '2027-05-03', '2027-05-10', 'medewerker', '$m-U4', '2027-05-10T09:00:00Z');
+insert into inkomensafhandeling (aanvraag, feit, toelichting, actor, tijdstip) values ('$m-IA', 7, 'Synthetisch', '$m-U4', '2027-05-10T09:05:00Z');
 insert into inkomensmelding (aanvraag, volgnummer, gemeld_op, reden, actor, tijdstip) values
   ('$m-IA', 1, '2027-02-01', 'Synthetisch', '$m-U4', '2027-02-10T09:25:00Z');
 insert into inkomensaanvulling (aanvraag, stukken, gevraagd_op, uiterlijk, actor, tijdstip) values
@@ -161,15 +164,15 @@ insert into inkomensberekening (aanvraag, volgnummer, regels, eerdere_kosten, ee
     draagkracht_nog_over, zelf_te_dragen, bijstand, drempel, drempelbedrag, actor, tijdstip) values
   ('$m-IA', 1, '2027-01-01, uitgave 1', 0, 'Synthetisch', 0, 1737660000, 0, '0', 0, 0, 0, 0, 19600, 'erboven', 18100, '$m-U4',
     '2027-02-10T09:35:00Z');
-insert into inkomensberekening_feit (aanvraag, berekening, feit) values ('$m-IA', 1, 2), ('$m-IA', 1, 4), ('$m-IA', 1, 5);
+insert into inkomensberekening_feit (aanvraag, berekening, feit) values ('$m-IA', 1, 2), ('$m-IA', 1, 4), ('$m-IA', 1, 5), ('$m-IA', 1, 6);
 -- Een berekening rust op een parameter. Is er nog geen, dan komt er een voor een dag waarop niemand aanvraagt: een parameter gaat nooit meer weg.
 insert into parameter (naam, niveau, eenheid, waarde, geldt_van, geldt_tot_en_met, bron)
   select 'norm alleenstaande', 'landelijk', 'centen', 0, '1999-01-01', '1999-01-01', 'Proef (synthetisch)' where not exists (select 1 from parameter);
 insert into inkomensberekening_parameter (aanvraag, berekening, parameter) select '$m-IA', 1, min(id) from parameter;
 insert into inkomensberekening_andere_kosten (aanvraag, berekening, nummer, bedrag, herkomst) values ('$m-IA', 1, 1, 0, 'Synthetisch');
 insert into inkomensbesluitconcept (aanvraag, volgnummer, versie, soort, bedrag, beoordeling, berekening, feit, motivering, actor, tijdstip) values
-  ('$m-IA', 1, 1, 'toekenning', 19600, 1, 1, 5, 'Synthetisch', '$m-U4', '2027-02-11T09:00:00Z'),
-  ('$m-IA', 1, 2, 'toekenning', 19600, 1, 1, 5, 'Synthetisch', '$m-U4', '2027-02-12T09:00:00Z');
+  ('$m-IA', 1, 1, 'toekenning', 19600, 1, 1, 6, 'Synthetisch', '$m-U4', '2027-02-11T09:00:00Z'),
+  ('$m-IA', 1, 2, 'toekenning', 19600, 1, 1, 6, 'Synthetisch', '$m-U4', '2027-02-12T09:00:00Z');
 insert into inkomensaanbieding (aanvraag, volgnummer, versie, functie, mandaatbesluit, actor, tijdstip) values
   ('$m-IA', 1, 1, 'Synthetisch', 'Synthetisch', '$m-U4', '2027-02-11T09:00:00Z'),
   ('$m-IA', 1, 2, 'Synthetisch', 'Synthetisch', '$m-U4', '2027-02-12T09:00:00Z');
@@ -179,7 +182,7 @@ insert into inkomensbesluit (aanvraag, volgnummer, versie, soort, bedrag, kenmer
     programmaversie, rol) select '$m-IA', 1, 2, 'toekenning', 19600,
   'B-2027-' || lpad(nextval('inkomensbesluitkenmerk_reeks')::text, 6, '0'), '2027-02-12', '{"synthetisch": true}', '$m-U5', '2027-02-12T10:00:00Z',
   'proef', 'inkomensbesluitvormer';
-insert into draagkrachtperiode (persoon, vanaf, tot_en_met) values ('$m-NORA', '2027-02-01', '2028-01-31');
+insert into draagkrachtperiode (persoon, partner, vanaf, tot_en_met) values ('$m-NORA', '$m-SAM', '2027-02-01', '2028-01-31');
 insert into draagkrachtvaststelling (persoon, vanaf, volgnummer, bedrag, reden, aanvraag, berekening, actor, tijdstip) values
   ('$m-NORA', '2027-02-01', 1, 100, null, '$m-IA', 1, '$m-U5', '2027-02-12T10:00:00Z'),
   ('$m-NORA', '2027-02-01', 2, 0, 'Synthetisch', '$m-IA', 1, '$m-U5', '2027-02-12T10:00:00Z');
@@ -204,7 +207,7 @@ insert into inkomensbekendmaking (aanvraag, volgnummer, kanaal, bekendgemaakt_op
   ('$m-IA', 1, 'portaal', '2027-02-12', '2027-03-26', '$m-U5', '2027-02-12T10:00:00Z');
 -- Het tweede besluit in de reeks: het rust op het eerste, dat al is bekendgemaakt.
 insert into inkomensbesluitconcept (aanvraag, volgnummer, versie, soort, bedrag, hoogstens, berekening, feit, motivering, actor, tijdstip) values
-  ('$m-IA', 2, 1, 'terugvordering', 100, 100, 1, 6, 'Synthetisch', '$m-U4', '2027-05-10T09:10:00Z');
+  ('$m-IA', 2, 1, 'terugvordering', 100, 100, 1, 7, 'Synthetisch', '$m-U4', '2027-05-10T09:10:00Z');
 insert into inkomensaanbieding (aanvraag, volgnummer, versie, functie, mandaatbesluit, actor, tijdstip) values
   ('$m-IA', 2, 1, 'Synthetisch', 'Synthetisch', '$m-U4', '2027-05-10T09:10:00Z');
 insert into inkomensbesluit (aanvraag, volgnummer, vorig, versie, soort, bedrag, kenmerk, dagtekening, tekst, vastgesteld_door, vastgesteld_op,
@@ -231,7 +234,7 @@ insert into betaalantwoord (kenmerk, volgnummer, poging, soort, reden, ontvangen
 insert into inkomensbericht (id, aanvraag, soort, besluit, inhoud, datum, toegankelijk_op) values
   ('$m-IB2', '$m-IA', 'besluit', 1, '{"synthetisch": true}', '2027-02-12', '2027-02-12T10:00:00Z');
 insert into inkomenssluiting (aanvraag, volgnummer, feit, betaling, actor, tijdstip) values
-  ('$m-IA', 1, 6, md5('$m'), '$m-U4', '2027-06-10T09:00:00Z');
+  ('$m-IA', 1, 7, md5('$m'), '$m-U4', '2027-06-10T09:00:00Z');
 insert into inkomensvernietigingsoordeel (aanvraag, oordeel, gesloten_op, geen_bezwaar, reden, einddatum, actor, tijdstip) values
   ('$m-IA', 'uitzondering', '2027-06-10T09:00:00Z', false, 'Synthetisch', '2037-12-31', '$m-U5', '2037-06-11T09:00:00Z');
 insert into kennisgevingvoorkeur (id, persoon, adres, wil_kennisgeving, tijdstip)
@@ -282,8 +285,9 @@ inkomenszaak_weg_sql() { # merkteken
     delete from inkomensraadsbesluit where aanvraag = '$m-IA'; delete from inkomensfeit where aanvraag = '$m-IA';
     delete from inkomensdocument where aanvraag = '$m-IA'; delete from inkomensoppakking where aanvraag = '$m-IA';
     delete from inkomenstoewijzing where aanvraag = '$m-IA';
-    delete from inkomensaanvraag where id = '$m-IA'; delete from persoon where id = '$m-NORA';
-    delete from herkomst where id = '$m-IH'; delete from team where id = '$m-IT'"
+    delete from inkomenspartner where aanvraag = '$m-IA';
+    delete from inkomensaanvraag where id = '$m-IA'; delete from persoon where id in ('$m-NORA', '$m-SAM');
+    delete from herkomst where id in ('$m-IH', '$m-IHP'); delete from team where id = '$m-IT'"
 }
 
 # Per tabel een regel `<tabel> <aantal> <vingerafdruk>` over de rijen waar het merkteken of de md5 ervan (het kenmerk van een betaling) in staat. Zonder tweede argument elke

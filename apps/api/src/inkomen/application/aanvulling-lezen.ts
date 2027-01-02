@@ -51,16 +51,20 @@ export const leesAanvulling = async (
   aanvraag: string,
 ): Promise<Aanvulling | undefined> => (await opslag.aanvullingen([aanvraag])).get(aanvraag);
 
-/** Wat op een aanvraag op papier ontbrak en nog niet bekend is (R-097). Leeg bij een aanvraag via het portaal: daar is alles ingevuld. */
+/**
+ * Wat op een aanvraag op papier ontbrak en nog niet bekend is (R-097), en de toestemming van een partner die nog niet antwoordde (R-098). In het portaal vult de
+ * inwoner de rest altijd in.
+ */
 export async function ontbrekendeOpgaven(
   opslag: Pick<Inkomenswerkopslag, 'feiten' | 'inkomensrekening'>,
-  { id, datumVanOntvangst }: Pick<EigenAanvraag, 'id' | 'datumVanOntvangst'>,
+  { id, datumVanOntvangst, partner }: Pick<EigenAanvraag, 'id' | 'datumVanOntvangst' | 'partner'>,
   vandaag: Kalenderdatum,
 ): Promise<readonly Opgavestuk[]> {
-  const { leefvorm, vermogen } = feitenVoorDeBeoordeling(await opslag.feiten(id), datumVanOntvangst, vandaag);
+  const tellend = feitenVoorDeBeoordeling(await opslag.feiten(id), datumVanOntvangst, vandaag);
   return [
-    ...(leefvorm === null ? (['opgave woonsituatie'] as const) : []),
-    ...(vermogen === null ? (['opgave vermogen'] as const) : []),
+    ...(tellend.leefvorm === null ? (['opgave woonsituatie'] as const) : []),
+    ...(tellend.vermogen === null ? (['opgave vermogen'] as const) : []),
     ...((await opslag.inkomensrekening(id)) === undefined ? (['opgave rekeningnummer'] as const) : []),
+    ...(partner !== null && tellend['toestemming partner'] === null ? (['toestemming partner'] as const) : []),
   ];
 }

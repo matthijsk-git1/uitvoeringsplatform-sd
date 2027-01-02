@@ -117,6 +117,7 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   // De doelen van Inkomen (R-072 van inkomen). [P] Idem. Alleen Inkomen zelf leest deze regels (ADR-0050, migratie 0086).
   'bijstand aanvragen': 'bijzondere bijstand aanvragen',
   'bijstand zaak volgen': 'uw eigen aanvragen bijzondere bijstand volgen',
+  'bijstand toestemming geven': 'als partner antwoorden op een aanvraag voor bijzondere bijstand',
   'bijstand beoordelen': 'een aanvraag voor bijzondere bijstand beoordelen',
   'bijstandsaanvraag aannemen': 'een aanvraag voor bijzondere bijstand invoeren die op papier binnenkwam',
   'bijstandsaanvraag aannemen als teamleider':

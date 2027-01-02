@@ -2,12 +2,13 @@ import { type Kalenderdatum, plusMaanden } from '../../kalender/domain/kalenderd
 import type { Centen } from './centen.js';
 import type { Inkomensfeit, VastgelegdFeit } from './inkomensfeit.js';
 import { eersteDagVanDeMaand } from './parameters.js';
-import type { Leefvorm } from './route.js';
+import type { Leefvorm, Partnerbelet } from './route.js';
 
 // R-060 en R-065 Wat het formulier vraagt, en welke feiten daaruit komen (docs/context/inkomen/regels.md; ADR-0047).
 // - B-020 art. 5 lid 1 onder c [F]: niet meer dan nodig. Bij vermogen vraagt het formulier eerst of het boven de grens ligt, en alleen bij ja het
 //   bedrag [P] (P1).
 // - Het inkomen is netto, met vakantietoeslag, over de kalendermaand vóór de aanvraag [P] (U3). Het feit geldt daarom vanaf het begin van die maand.
+// - Met een partner gaan inkomen en vermogen over beiden samen, als één bedrag [P] (R-098; B-073 art. 31, 32 en 34 [F]).
 // - De eigen bijdrage komt niet van de inwoner: de consulent neemt haar over uit het besluit van de Raad.
 
 /** De eerste dag van de maand waarover het formulier het inkomen vraagt. */
@@ -26,6 +27,22 @@ export interface Antwoorden {
 }
 
 export type Antwoordfout = 'andere maand' | 'grens gewijzigd' | 'vermogen niet boven de grens';
+
+/** De partner die bij de aanvraag komt, of waarom die er niet bij staat (R-098). */
+export type Partnerkeuze<Gegevens> = ({ readonly soort: 'gegevens' } & Gegevens) | { readonly soort: Partnerbelet };
+
+export type Partnerfout = 'partner past niet bij de leefvorm' | 'partner is de aanvrager';
+
+/** Waarom deze partner niet bij de aanvraag kan, of null. */
+export function partnerfout(
+  leefvorm: Leefvorm | null,
+  partner: Partnerkeuze<{ readonly bsn: string }> | undefined,
+  bsnVanDeAanvrager: string,
+): Partnerfout | null {
+  if (partner === undefined) return null;
+  if (leefvorm !== 'met partner') return 'partner past niet bij de leefvorm';
+  return partner.soort === 'gegevens' && partner.bsn === bsnVanDeAanvrager ? 'partner is de aanvrager' : null;
+}
 
 /**
  * Waarom deze antwoorden niet kunnen, of null. `grens` is de vermogensgrens die op die dag geldt. Bleef het scherm openstaan tot in een nieuwe maand,

@@ -19,6 +19,7 @@ import { TESTINWONERS } from '../../../personen/adapters/testinwoners.js';
 import { GeheugenInhoudsopslag } from '../../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
 import { InkomensdocumentToevoegen } from '../../application/inkomensdocument-toevoegen.js';
 import { BijstandAanvragen } from '../../application/bijstand-aanvragen.js';
+import { PartnertoestemmingGeven } from '../../application/partnertoestemming-geven.js';
 import { BijstandInstemmen } from '../../application/bijstand-instemmen.js';
 import { EIGEN_BIJSTANDSAANVRAAG_VELDEN, EigenBijstandsaanvragen } from '../../application/eigen-bijstandsaanvragen.js';
 import { GeheugenInkomensopslag } from '../../application/geheugen-inkomensopslag.testhulp.js';
@@ -63,6 +64,7 @@ const inhoud = new GeheugenInhoudsopslag();
     },
     { provide: EigenBijstandsaanvragen, useValue: new EigenBijstandsaanvragen(transacties, () => NU) },
     { provide: BijstandInstemmen, useValue: new BijstandInstemmen(transacties, () => NU) },
+    { provide: PartnertoestemmingGeven, useValue: new PartnertoestemmingGeven(transacties, () => NU) },
   ],
 })
 class TestModule {}
@@ -114,6 +116,11 @@ async function vraag(pad: string, token: string | undefined, body?: unknown) {
   };
 }
 
+const VAN_KAREL = {
+  soort: 'gegevens',
+  bsn: TESTINWONERS.karel.bsn,
+  geboortedatum: TESTINWONERS.karel.geboortedatum,
+};
 const AANVRAAG = {
   leefvorm: 'alleen',
   inkomensmaand: '2027-01-01',
@@ -164,7 +171,10 @@ describe('/portaal/inkomen', () => {
   });
 
   it.each([
-    ['gegevens over een partner (V-I16, punt 3)', { partner: { naam: 'Synthetisch' } }],
+    ['de naam van een partner (V-I16, punt 3)', { partner: { naam: 'Synthetisch' } }],
+    ['meer over een partner dan nodig', { partner: { ...VAN_KAREL, naam: 'Synthetisch' } }],
+    ['een partner zonder geboortedatum', { partner: { soort: 'gegevens', bsn: TESTINWONERS.karel.bsn } }],
+    ['een reden van een medewerker', { partner: { soort: 'pensioenleeftijd' } }],
     ['een BSN', { bsn: TESTINWONERS.karel.bsn }],
     ['een bedrag met een komma', { maandinkomen: 1448.05 }],
     ['een negatief bedrag', { vermogen: -1 }],
@@ -255,6 +265,41 @@ describe('/portaal/inkomen', () => {
     });
   });
 
+  it('V-I40: alleen de partner geeft toestemming: 204, en ieder ander krijgt de 404 van een nummer dat niet bestaat (R-098)', async () => {
+    const met = { ...AANVRAAG, leefvorm: 'met partner', getoondeGrens: 1_653_000, partner: VAN_KAREL };
+    const ingediend = await vraag('/aanvragen', await inwoner('karolien'), met);
+    expect(ingediend.status).toBe(201);
+    const pad = `/aanvragen/${(ingediend.body as { id: string }).id}/toestemming`;
+    const ja = { toestemming: 'ja' };
+    const bestaatNiet = await vraag('/aanvragen/IA-bestaat-niet/toestemming', await inwoner('karel'), ja);
+    expect(bestaatNiet.status).toBe(404);
+    for (const ander of [await inwoner('karolien'), await inwoner('karel', 'heuvelstad'), await inwoner('anita')]) {
+      const antwoord = await vraag(pad, ander, ja);
+      expect([antwoord.status, antwoord.body]).toEqual([404, bestaatNiet.body]);
+    }
+    expect((await vraag(pad, await inwoner('karel'), { toestemming: 'misschien' })).status).toBe(400);
+    expect(await vraag(pad, await inwoner('karel'), ja)).toMatchObject({ status: 204, body: undefined });
+    opslag.vastgesteld.add((ingediend.body as { id: string }).id);
+    expect(await vraag(pad, await inwoner('karel'), { toestemming: 'nee' })).toMatchObject({
+      status: 409,
+      body: { reden: 'al vastgesteld' },
+    });
+  });
+
+  it('klopt het BSN van de partner niet met de geboortedatum, dan 422 zonder te zeggen wat er mis is (R-098)', async () => {
+    const met = { ...AANVRAAG, leefvorm: 'met partner', getoondeGrens: 1_653_000 };
+    const partners = [
+      { ...VAN_KAREL, geboortedatum: '1990-01-01' },
+      { ...VAN_KAREL, bsn: '123' },
+    ];
+    for (const partner of partners) {
+      const antwoord = await vraag('/aanvragen', await inwoner('karolien'), { ...met, partner });
+      expect(antwoord).toMatchObject({ status: 422, body: { reden: 'partner niet gevonden' } });
+      expect(JSON.stringify(antwoord.body)).not.toMatch(/1990|999|123/);
+    }
+    expect(opslag.aanvragen).toEqual([]);
+  });
+
   it('een ander, een andere gemeente en een nummer dat niet bestaat geven precies dezelfde 404', async () => {
     const { body } = await vraag('/aanvragen', await inwoner('karolien'), AANVRAAG);
     const { id } = body as { id: string };
@@ -275,6 +320,7 @@ describe('/portaal/inkomen', () => {
     ['GET', '/aanvragen/IA-1', undefined],
     ['POST', '/aanvragen/IA-1/documenten', { inhoud: 'JVBERi0=' }],
     ['POST', '/aanvragen/IA-1/instemming', {}],
+    ['POST', '/aanvragen/IA-1/toestemming', { toestemming: 'ja' }],
   ])('%s %s: zonder token 401, en voor een medewerker 403, ook van Inkomen zelf', async (_, pad, body) => {
     expect((await vraag(pad, undefined, body)).status).toBe(401);
     for (const rol of ['inkomensconsulent', 'consulent', 'beheerder']) {

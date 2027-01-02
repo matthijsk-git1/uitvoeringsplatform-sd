@@ -154,10 +154,10 @@ describe('migratie 0098: draagkracht per periode', () => {
       const ander = await zetBijstandsaanvraagKlaar(trx, randomUUID());
       await zetInkomensbesluit(trx, ander.aanvraag);
       expect(await fout(trx, () => verbruikt(trx, nora, 100, { aanvraag: ander.aanvraag }))).toContain(
-        'van_de_inwoner',
+        'niet van de mensen van de aanvraag',
       );
       expect(await fout(trx, () => steltVast(trx, nora, 2, 100, { aanvraag: ander.aanvraag }))).toContain(
-        'van_de_inwoner',
+        'niet van de mensen van de aanvraag',
       );
     });
   });

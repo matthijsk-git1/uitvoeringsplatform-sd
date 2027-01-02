@@ -51,7 +51,10 @@ export async function laatAanvragenVoorBijstandToeAlsTestgegeven(gemeente: strin
   for (const dagen of [0, 1]) {
     await vulParametersAan(
       gemeente,
-      [{ naam: 'vermogensgrens alleenstaande', niveau: 'landelijk', eenheid: 'centen', waarde: 826_500 }],
+      [
+        { naam: 'vermogensgrens alleenstaande', niveau: 'landelijk', eenheid: 'centen', waarde: 826_500 },
+        { naam: 'vermogensgrens gehuwden', niveau: 'landelijk', eenheid: 'centen', waarde: 1_653_000 },
+      ],
       dagInNederland(-dagen),
     );
   }
@@ -64,9 +67,10 @@ interface Testparameter {
   readonly waarde: number;
 }
 
-/** De bedragen van V-I1, en het beleid van Vlietdorp daarin: 120% van de norm vrij, en van wat daarboven ligt de helft over twaalf maanden. */
+/** De bedragen van V-I1 en V-I40, en het beleid van Vlietdorp daarin: 120% van de norm vrij, en van wat daarboven ligt de helft over twaalf maanden. */
 const REKENPARAMETERS: readonly Testparameter[] = [
   { naam: 'norm alleenstaande', niveau: 'landelijk', eenheid: 'centen', waarde: 144_805 },
+  { naam: 'norm gehuwden', niveau: 'landelijk', eenheid: 'centen', waarde: 206_863 },
   { naam: 'drempelbedrag', niveau: 'landelijk', eenheid: 'centen', waarde: 18_100 },
   { naam: 'vrijgesteld percentage', niveau: 'gemeente', eenheid: 'honderdste procent', waarde: 12_000 },
   { naam: 'draagkrachtpercentage', niveau: 'gemeente', eenheid: 'honderdste procent', waarde: 5_000 },

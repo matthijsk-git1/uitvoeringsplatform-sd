@@ -7,6 +7,7 @@ import type { Leefvorm } from './route.js';
 // - `geldtVanaf` is de dag waarop iets waar werd, `bekendOp` de dag waarop de gemeente het wist. Zo is later te zeggen wat er bij een besluit bekend was.
 // - Een verandering is een nieuw feit met een nieuwe `geldtVanaf`. Een correctie wijst het feit aan dat ze vervangt.
 // - B-020 art. 5 lid 1 onder c [F]: bij vermogen staat er alleen een bedrag als het boven de getoonde grens ligt.
+// - `toestemming partner`: of de partner met de aanvraag instemt (R-098; ADR-0056, optie 2A; B-073 art. 43 lid 2 [F]). Het laatste antwoord geldt.
 // - `teruggave` en `toevoeging ingetrokken` komen pas na een toekenning (R-070). Bij een teruggave staat wie betaalde en welk stuk dat laat zien. Waarom de
 //   toevoeging is ingetrokken staat er ook bij, want het gevolg verschilt (B-077 art. 33, 34a en 34g [F]).
 
@@ -23,12 +24,18 @@ export const INTREKKINGSREDENEN = [
 ] as const;
 export type Intrekkingsreden = (typeof INTREKKINGSREDENEN)[number];
 
+/** Het antwoord van de partner op de vraag of die met de aanvraag instemt. */
+export const TOESTEMMINGEN = ['ja', 'nee'] as const;
+export type Toestemming = (typeof TOESTEMMINGEN)[number];
+
 export type Feitwaarde =
   | { readonly soort: 'eigen bijdrage'; readonly bedrag: Centen }
   /** Netto per maand, met vakantietoeslag (U3). Wisselt het sterk, dan is het bedrag het gemiddelde van drie maanden, en is `geldtVanaf` de eerste. */
   | { readonly soort: 'inkomen'; readonly bedrag: Centen; readonly overDrieMaanden?: true | undefined }
   | { readonly soort: 'vermogen'; readonly getoondeGrens: Centen; readonly bedrag: Centen | null }
   | { readonly soort: 'leefvorm'; readonly leefvorm: Leefvorm }
+  /** `geldtVanaf` is de dag waarop de partner het antwoord gaf. */
+  | { readonly soort: 'toestemming partner'; readonly toestemming: Toestemming }
   /** `geldtVanaf` is de dag waarop de inwoner het geld kreeg. `stuk` is vrije tekst over een inwoner: nooit loggen. */
   | {
       readonly soort: 'teruggave';
@@ -73,8 +80,9 @@ export function geldendFeit<S extends Feitsoort>(
     );
 }
 
-/** Van wie een feit of een rekeningnummer komt. `op papier`: de inwoner gaf het zelf op, en een medewerker nam het over uit de brief (R-097). */
-export const FEITHERKOMSTEN = ['inwoner', 'op papier', 'medewerker'] as const;
+/** Van wie een feit of een rekeningnummer komt. `op papier`: de inwoner gaf het zelf op, en een medewerker nam het over uit de brief (R-097). `partner`: alleen
+ * voor de eigen toestemming, in het portaal (R-098). */
+export const FEITHERKOMSTEN = ['inwoner', 'op papier', 'medewerker', 'partner'] as const;
 export type Feitherkomst = (typeof FEITHERKOMSTEN)[number];
 
 /** Een feit zoals het in de zaak staat: ook van wie het komt, en wanneer het is vastgelegd. */
@@ -86,7 +94,7 @@ export type VastgelegdFeit = Inkomensfeit & {
 
 /**
  * De feiten waar de beoordeling van deze aanvraag op rust, voor zover vandaag bekend. Inkomen, vermogen en leefvorm tellen zoals ze waren op de dag van
- * aanvraag (R-065). De eigen bijdrage kan van later zijn: aanvragen vóór het besluit van de Raad mag (V-I25).
+ * aanvraag (R-065). De eigen bijdrage kan van later zijn: aanvragen vóór het besluit van de Raad mag (V-I25). De toestemming van de partner ook.
  */
 export function feitenVoorDeBeoordeling(
   feiten: readonly Inkomensfeit[],
@@ -98,6 +106,7 @@ export function feitenVoorDeBeoordeling(
     inkomen: geldendFeit(feiten, 'inkomen', aangevraagdOp, vandaag),
     vermogen: geldendFeit(feiten, 'vermogen', aangevraagdOp, vandaag),
     leefvorm: geldendFeit(feiten, 'leefvorm', aangevraagdOp, vandaag),
+    'toestemming partner': geldendFeit(feiten, 'toestemming partner', vandaag, vandaag),
   };
 }
 
@@ -125,8 +134,11 @@ export function feitfout(
   if (nieuw.soort === 'inkomen' && !nieuw.geldtVanaf.endsWith('-01')) {
     return 'inkomen niet vanaf de eerste dag van een maand';
   }
-  if (nieuw.soort === 'teruggave' || nieuw.soort === 'toevoeging ingetrokken') {
-    if (nieuw.geldtVanaf > vandaag) return 'datum in de toekomst';
+  if (
+    ['teruggave', 'toevoeging ingetrokken', 'toestemming partner'].includes(nieuw.soort) &&
+    nieuw.geldtVanaf > vandaag
+  ) {
+    return 'datum in de toekomst';
   }
   if (nieuw.soort === 'teruggave') {
     // Een correctie naar nul zegt dat de teruggave er niet was.

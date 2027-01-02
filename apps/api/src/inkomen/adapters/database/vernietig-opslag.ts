@@ -24,8 +24,13 @@ import { leesGeslotenZaken, leesVernietigingsoordelen } from './vernietigingslij
 
 type Trx = Transaction<Schema>;
 
-/** Verwijdert alles van het dossier. De verklaring moet er al zijn: zonder haar blijft de draagkracht staan. */
-async function verwijderRijen(trx: Trx, aanvraag: string): Promise<{ persoon: string; koppelherkomst: string }> {
+interface Gekoppeld {
+  readonly persoon: string;
+  readonly koppelherkomst: string;
+}
+
+/** Verwijdert alles van het dossier, en geeft de aanvrager en de partner die erbij stonden. De verklaring moet er al zijn: zonder haar blijft de draagkracht staan. */
+async function verwijderRijen(trx: Trx, aanvraag: string): Promise<readonly Gekoppeld[]> {
   const betaling = sql`(select o.kenmerk from betaalopdracht o where o.aanvraag = ${aanvraag})`;
   const gevonden = sql`(select u.kenmerk from gevonden_betaling_uitkomst u where u.aanvraag = ${aanvraag})`;
   const bericht = sql`(select b.id from inkomensbericht b where b.aanvraag = ${aanvraag})`;
@@ -73,16 +78,21 @@ async function verwijderRijen(trx: Trx, aanvraag: string): Promise<{ persoon: st
     sql`delete from inkomenstoewijzing where aanvraag = ${aanvraag}`,
   ];
   for (const stap of stappen) await stap.execute(trx);
-  const { rows } = await sql<{ persoon: string; koppelherkomst: string }>`
+  const { rows: partner } = await sql<Gekoppeld>`
+    delete from inkomenspartner where aanvraag = ${aanvraag} returning persoon, koppelherkomst`.execute(trx);
+  const { rows } = await sql<Gekoppeld>`
     delete from inkomensaanvraag where id = ${aanvraag} returning persoon, koppelherkomst`.execute(trx);
-  const [rij] = rows;
-  if (rij === undefined) throw new Error('De aanvraag was er niet meer bij het vernietigen');
-  return rij;
+  if (rows.length === 0) throw new Error('De aanvraag was er niet meer bij het vernietigen');
+  return [...rows, ...partner];
 }
 
 export async function verwijderDossierMetPersoon(trx: Trx, aanvraag: string): Promise<{ readonly personen: number }> {
-  const { persoon, koppelherkomst } = await verwijderRijen(trx, aanvraag);
-  return ruimPersonenOp(trx, [persoon], [koppelherkomst]);
+  const gekoppeld = await verwijderRijen(trx, aanvraag);
+  return ruimPersonenOp(
+    trx,
+    gekoppeld.map((g) => g.persoon),
+    gekoppeld.map((g) => g.koppelherkomst),
+  );
 }
 
 function opslagIn(trx: Trx, gemeente: GemeenteId): InkomensVernietigopslag {

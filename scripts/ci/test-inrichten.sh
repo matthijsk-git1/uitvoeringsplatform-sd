@@ -234,15 +234,15 @@ node -e "const b = JSON.parse(require('node:fs').readFileSync('$landelijk', 'utf
 normen 2 "$map/komma.json" --voer-uit
 geval "na de proef en drie geweigerde opdrachten is niets veranderd" "$(alles)" "$daarna"
 normen 0 "$landelijk" --voer-uit
-bevat "elk landelijk bedrag is toegevoegd" "klaar: toegevoegd 3, ongewijzigd 0"
+bevat "elk landelijk bedrag is toegevoegd" "klaar: toegevoegd 5, ongewijzigd 0"
 normen 0 "$landelijk" --voer-uit
-bevat "nog een keer: niets te doen" "klaar: toegevoegd 0, ongewijzigd 3"
+bevat "nog een keer: niets te doen" "klaar: toegevoegd 0, ongewijzigd 5"
 sed 's/144805/144905/' "$landelijk" >"$map/correctie.json"
 normen 0 "$map/correctie.json" --voer-uit
 bevat "een correctie noemt wat er tot nu toe gold" "€ 1.449,05, bron B-076; vervangt 2027-01-01 tot en met 2027-06-30: € 1.448,05"
 geval "het oude bedrag staat er nog, en elke rij heeft een auditregel" \
   "$(sql_proef "select string_agg(waarde::text, ' ' order by id) || ' ' || (select count(*) from audit where objecttype = 'parameter') from parameter where naam = 'norm alleenstaande'")" \
-  "144805 144905 11"
+  "144805 144905 13"
 richt_in 2 polderveen "$(bestand_met drempel "b.instelling.inkomen.beleid.push({ ...b.instelling.inkomen.beleid[0], naam: 'drempelbedrag' })")" --voer-uit
 bevat "een gemeente vult geen landelijk bedrag in" "drempelbedrag is van niveau landelijk, niet gemeente"
 

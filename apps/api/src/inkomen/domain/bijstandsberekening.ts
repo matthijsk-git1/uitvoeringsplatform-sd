@@ -11,19 +11,19 @@ import { type Centen, centen } from './centen.js';
 import {
   type Draagkrachtperiode,
   geldendeDraagkracht,
+  kiesPeriode,
   type LopendeDraagkracht,
   lopendeDraagkracht,
-  lopendePeriode,
   nieuwePeriode,
   type VastgesteldePeriode,
 } from './draagkrachtperiode.js';
-import type { Parameterrij, Parameterset } from './parameters.js';
+import type { Huishouden, Parameterrij, Parameterset } from './parameters.js';
 import type {
   Bijstandsuitkomst,
   Draagkrachtinvoer,
   Draagkrachtuitkomst,
   Drempeluitkomst,
-  Rekenregels,
+  Rekenversie,
 } from './rekenregels.js';
 
 // R-065, R-066 en R-067 De hele berekening bij één aanvraag: de draagkracht, wat er van over is, de drempel en het bedrag
@@ -65,22 +65,34 @@ export interface Bijstandsberekening extends Draagkrachtuitkomst, Bijstandsuitko
 
 export type Berekeningspoging =
   | { readonly soort: 'berekend'; readonly berekening: Bijstandsberekening }
+  /** Een van beiden heeft een lopende periode alleen of met een ander: dezelfde maanden zouden dan twee keer tellen (R-099). */
+  | { readonly soort: 'andere draagkrachtperiode' }
   | Exclude<Draagkrachtpoging, { readonly soort: 'berekend' }>;
+
+/** Voor wie er gerekend wordt. Zonder opgave een alleenstaande die nooit met een ander een periode had. */
+interface Rekenkeuzes {
+  readonly huishouden?: Huishouden;
+  /** Perioden van een van beiden alleen, of met een ander. */
+  readonly andere?: readonly Draagkrachtperiode[];
+  readonly versies?: readonly Rekenversie[];
+}
 
 /** Rekent met wat gold op de eerste dag van de maand van aanvraag. */
 export function berekenAanvraag(
   invoer: Bijstandsinvoer,
   aangevraagdOp: Kalenderdatum,
   rijen: readonly Parameterrij[],
-  /** Wat er voor deze inwoner al is vastgesteld. */
+  /** Wat er voor deze inwoner, of voor dit stel samen, al is vastgesteld. */
   perioden: readonly VastgesteldePeriode[] = [],
-  versies: readonly Rekenregels[] = REKENREGELS,
+  { huishouden = 'alleenstaande', andere = [], versies = REKENREGELS }: Rekenkeuzes = {},
 ): Berekeningspoging {
   const { maandinkomen, vermogen } = invoer;
-  const poging = berekenDraagkracht({ maandinkomen, vermogen }, aangevraagdOp, rijen, versies);
+  const poging = berekenDraagkracht({ maandinkomen, vermogen }, aangevraagdOp, rijen, versies, huishouden);
   if (poging.soort !== 'berekend') return poging;
   const { regels, parameters } = poging.berekening;
-  const gevonden = lopendePeriode(perioden, nieuwePeriode(aangevraagdOp, parameters.draagkrachtperiode.waarde));
+  const nieuw = nieuwePeriode(aangevraagdOp, parameters.draagkrachtperiode.waarde);
+  const gevonden = kiesPeriode({ eigen: perioden, andere }, nieuw);
+  if (gevonden === 'andere') return { soort: 'andere draagkrachtperiode' };
   const lopend = gevonden && lopendeDraagkracht(gevonden);
   return { soort: 'berekend', berekening: rekenNa({ regels, parameters, invoer, lopend }, aangevraagdOp, versies) };
 }
@@ -89,7 +101,7 @@ export function berekenAanvraag(
 export function rekenNa(
   { regels, parameters, invoer, lopend }: Pick<Bijstandsberekening, 'regels' | 'parameters' | 'invoer' | 'lopend'>,
   aangevraagdOp: Kalenderdatum,
-  versies: readonly Rekenregels[] = REKENREGELS,
+  versies: readonly Rekenversie[] = REKENREGELS,
 ): Bijstandsberekening {
   const { maandinkomen, vermogen, noodzakelijkeKosten, andereKosten, eerdereKosten } = invoer;
   const { stappen, draagkracht } = opnieuwUitvoeren(

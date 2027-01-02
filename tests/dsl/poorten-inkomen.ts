@@ -15,12 +15,28 @@ export interface BijstandBevestigd {
 export interface Bijstandskeuzes {
   readonly metPartner: boolean;
   readonly berichtenViaHetPortaal: boolean;
+  /** Wat de inwoner over de partner zegt (R-098); zonder dit noemt die niemand. */
+  readonly partner?: Partneropgave;
+  /** In centen, met een partner van allebei samen; anders het bedrag van V-I1. */
+  readonly maandinkomen?: number;
 }
+
+/** De partner bij naam, met de eigen geboortedatum of een andere; of waarom de inwoner niemand noemt. */
+export type Partneropgave =
+  { readonly naam: string; readonly geboortedatumKlopt: boolean } | { readonly nietGenoemdOm: 'zaak tussen partners' };
+export type Toestemming = 'ja' | 'nee';
 
 /** Wat een inwoner in het portaal met Inkomen doet. */
 export abstract class VraagBijstandInHetPortaal extends Ability {
   abstract vraagAan(keuzes: Bijstandskeuzes): Promise<BijstandBevestigd>;
+  /** Een poging die niet mag lukken: waarom het systeem de aanvraag weigert. */
+  abstract redenVanWeigeren(keuzes: Bijstandskeuzes): Promise<string>;
+  /** Als partner bij deze aanvraag (R-098). */
+  abstract antwoordAlsPartner(aanvraag: string, toestemming: Toestemming): Promise<void>;
+  /** Alles wat er op toestemming geven terugkomt, als tekst; zie `antwoordOpAanvraag`. */
+  abstract antwoordOpToestemming(aanvraag: string): Promise<string>;
   abstract staatBijDeZaken(aanvraag: string): Promise<boolean>;
+  abstract aantalAanvragen(): Promise<number>;
   /** Alles wat er op dit nummer terugkomt, als tekst: zo is het antwoord te vergelijken met dat op een ander nummer. */
   abstract antwoordOpAanvraag(aanvraag: string): Promise<string>;
   /** Een klein synthetisch bestand als het besluit van de Raad. */
@@ -50,14 +66,17 @@ export interface GelezenBesluit {
   readonly bezwaarTot: string;
 }
 
-/** De stukken die de specificatie noemt. Een opgave is er alleen voor wat een brief niet zei (R-097). */
-export type Bijstandsstuk = 'besluit van de Raad' | 'bewijs van inkomen' | 'opgave vermogen' | 'opgave rekeningnummer';
+/** De stukken die de specificatie noemt. Een opgave is er alleen voor wat een brief niet zei (R-097), de toestemming als de partner nog niet antwoordde (R-098). */
+export type Bijstandsstuk =
+  'besluit van de Raad' | 'bewijs van inkomen' | 'opgave vermogen' | 'opgave rekeningnummer' | 'toestemming partner';
 
 /** Een aanvraag op papier die per post kwam (R-097): ze noemt met wie de inwoner woont en het inkomen, maar geen vermogen en geen rekeningnummer. */
 export interface Bijstandsbrief {
   readonly inwoner: string;
   /** JJJJ-MM-DD. */
   readonly ontvangenOp: string;
+  /** De partner in de brief, die niet meetekende (R-098). */
+  readonly partner?: string;
 }
 
 export interface GevraagdeStukken {
@@ -97,6 +116,12 @@ export abstract class BehandelBijstand extends Ability {
   abstract legVerzendingVast(aanvraag: string, dag: string): Promise<void>;
   /** Het eerste besluit van de Raad met deze eigen bijdrage, van deze dag en die dag ontvangen. */
   abstract neemRaadsbesluitOver(aanvraag: string, eigenBijdrage: number, dag: string): Promise<void>;
+  /** Waarom een medewerker deze aanvraag buiten het systeem behandelt (R-062); leeg als ze in de route past. */
+  abstract redenenBuitenDeRoute(aanvraag: string): Promise<readonly string[]>;
+  /** Wat de partner op papier schreef (R-098). */
+  abstract legToestemmingVast(aanvraag: string, toestemming: Toestemming, dag: string): Promise<void>;
+  /** Een poging om te rekenen: wat er nog niet bekend is; leeg als het kan. */
+  abstract ontbreektVoorDeBerekening(aanvraag: string): Promise<readonly string[]>;
   /** Ja op elke vraag van de beoordeling (R-063). */
   abstract beantwoordAllesMetJa(aanvraag: string): Promise<void>;
   /** Rekenen zonder andere kosten, en de uitkomst vastleggen. Geeft de bijstand (R-067). */

@@ -40,6 +40,9 @@ function uitlegBij(soort: Aanvulstuk, maand: string, grens: Centen | null): stri
             'Is het meer, schrijf dan ook hoe hoog het is.';
     case 'opgave rekeningnummer':
       return 'Het rekeningnummer (IBAN) waarop u het geld wilt krijgen.';
+    // B-073 art. 43 lid 2 [F]: schriftelijke toestemming. Wie met DigiD antwoordt, hoeft niets te sturen (R-098).
+    case 'toestemming partner':
+      return 'Een briefje van uw partner waarin staat dat uw partner het eens is met deze aanvraag, met de naam, de datum en een handtekening.';
   }
 }
 
@@ -54,6 +57,7 @@ export const STUK_IN_DE_BRIEF: Readonly<Record<Exclude<Aanvulstuk, 'besluit van 
   'opgave woonsituatie': 'uw antwoord op de vraag met wie u woont',
   'opgave vermogen': 'uw opgave van uw vermogen',
   'opgave rekeningnummer': 'uw rekeningnummer',
+  'toestemming partner': 'de toestemming van uw partner',
 };
 
 export function schrijfAanvulbrief(

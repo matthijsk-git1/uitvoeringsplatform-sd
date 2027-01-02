@@ -7,6 +7,8 @@ import { eersteDagVanDeMaand } from './parameters.js';
 // - B-073 art. 35 lid 1 [F]: het college bepaalt begin en duur van de periode.
 // - B-098 art. 8 [F]: een voorbeeld van een gemeente die de draagkracht één keer per periode aftrekt.
 // - Begin op de eerste dag van de maand van aanvraag, en geen nieuwe periode zolang er een loopt: eigen productregel [P] (U4).
+// - Een periode hoort bij de aanvrager en de partner samen (R-099; ADR-0056, optie 4A): hetzelfde inkomen telt nooit twee keer, wie van de twee ook aanvraagt.
+//   Heeft een van beiden een periode alleen of met een ander, dan rekent het systeem niet [P] ([Q] J23).
 // - Binnen een periode gaat de draagkracht op verzoek omlaag en nooit omhoog [P] (J6).
 
 export interface Draagkrachtperiode {
@@ -38,6 +40,21 @@ export interface VastgesteldePeriode extends Draagkrachtperiode {
   readonly verbruik: readonly Draagkrachtverbruik[];
 }
 
+/** Een bewaarde periode met van wie ze is: de aanvrager, of die en de partner samen. */
+export interface PeriodeVanPersonen extends VastgesteldePeriode {
+  readonly personen: readonly string[];
+}
+
+/** De perioden van precies deze mensen samen, en die waarin maar een deel van hen staat of ook een ander. */
+export function verdeelPerioden(
+  perioden: readonly PeriodeVanPersonen[],
+  personen: readonly string[],
+): { readonly eigen: readonly PeriodeVanPersonen[]; readonly andere: readonly PeriodeVanPersonen[] } {
+  const isEigen = (p: PeriodeVanPersonen) =>
+    p.personen.length === personen.length && p.personen.every((persoon) => personen.includes(persoon));
+  return { eigen: perioden.filter(isEigen), andere: perioden.filter((p) => !isEigen(p)) };
+}
+
 /** De draagkracht van een lopende periode zoals een berekening haar gebruikte. */
 export interface LopendeDraagkracht extends Draagkrachtperiode {
   readonly vaststelling: number;
@@ -57,6 +74,19 @@ export function lopendePeriode<P extends Draagkrachtperiode>(
     .filter((p) => p.begin <= nieuw.einde && nieuw.begin <= p.einde)
     .sort((a, b) => (a.begin < b.begin ? -1 : 1));
   return eerste ?? null;
+}
+
+/**
+ * De periode van precies deze mensen die voor de aanvraag telt, of `andere` als een van hen in die tijd al een periode alleen of met een ander heeft (R-099).
+ * Geteld vanaf de maand van aanvraag tot het einde van de periode die echt telt: wat pas daarna begint, raakt deze aanvraag niet.
+ */
+export function kiesPeriode<P extends Draagkrachtperiode>(
+  { eigen, andere }: { readonly eigen: readonly P[]; readonly andere: readonly Draagkrachtperiode[] },
+  nieuw: Draagkrachtperiode,
+): P | null | 'andere' {
+  const gevonden = lopendePeriode(eigen, nieuw);
+  const einde = gevonden?.einde ?? nieuw.einde;
+  return lopendePeriode(andere, { begin: nieuw.begin, einde }) === null ? gevonden : 'andere';
 }
 
 export const lopendeDraagkracht = ({ begin, einde, vaststelling, bedrag, verbruik }: VastgesteldePeriode) =>

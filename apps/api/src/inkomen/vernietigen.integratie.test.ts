@@ -24,6 +24,7 @@ import {
   zetBetaalopdrachtKlaar,
   zetBewaartermijnen,
   zetBijstandsaanvraagKlaar,
+  zetPartner,
 } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import { InkomenswerkOpslag } from './adapters/database/inkomenswerk-opslag.js';
@@ -205,7 +206,7 @@ describe('alles van een dossier (migratie 0114)', () => {
 
       await sql`set local role vernietiger_vlietdorp`.execute(trx);
       await verklaar(trx, `${m}-IA`);
-      expect(await verwijderDossierMetPersoon(trx, `${m}-IA`)).toEqual({ personen: 1 });
+      expect(await verwijderDossierMetPersoon(trx, `${m}-IA`)).toEqual({ personen: 2 });
       await sql`reset role`.execute(trx);
 
       expect(await tabellenMet(trx, m)).toEqual([
@@ -352,7 +353,7 @@ describe('het commando op een echte database (R-073)', () => {
     expect(await bestaat('persoon', persoon)).toBe(true);
     expect(await draagkrachtVan(persoon)).toEqual([{ door: 10_500, aanvraag: null, bedrag: 37_404, reden: null }]);
     // Een volgende berekening van deze inwoner telt mee wat het vernietigde dossier verbruikte.
-    const perioden = await new InkomenswerkOpslag(inkomen).binnen(VLIETDORP, (o) => o.draagkrachtperioden(persoon));
+    const perioden = await new InkomenswerkOpslag(inkomen).binnen(VLIETDORP, (o) => o.draagkrachtperioden([persoon]));
     expect(perioden.map((p) => p.verbruik)).toEqual([
       [
         { aanvraag: null, bedrag: 10_500, herkomst: null },
@@ -377,6 +378,53 @@ describe('het commando op een echte database (R-073)', () => {
     expect(await ronde([eerste, tweede])).toMatchObject({ vernietigd: [tweede.aanvraag], geweigerd: [], personen: 1 });
     expect(await draagkrachtVan(persoon)).toEqual([]);
     expect(await tabellenMet(beheer, persoon)).toEqual([]);
+  });
+
+  it('V-I40: de partner gaat pas mee weg als die geen eigen dossier meer heeft, en zo lang blijft ook hun gezamenlijke draagkracht', async () => {
+    const samen = await maakDossier();
+    const vanDePartner = await maakDossier();
+    const { persoon } = samen;
+    const partner = vanDePartner.persoon;
+    // Eerst vroeg de een aan, later de ander: twee dossiers, één periode.
+    await beheer.transaction().execute(async (trx) => {
+      await zetPartner(trx, samen.aanvraag, partner);
+      await zetPartner(trx, vanDePartner.aanvraag, persoon);
+    });
+    const periode = { persoon, vanaf: '2027-02-01' };
+    await beheer
+      .insertInto('draagkrachtperiode')
+      .values({ ...periode, partner, tot_en_met: '2028-01-31' })
+      .execute();
+    await beheer
+      .insertInto('draagkrachtvaststelling')
+      .values({
+        ...periode,
+        volgnummer: 1,
+        bedrag: 10_586,
+        reden: null,
+        aanvraag: samen.aanvraag,
+        berekening: 1,
+        actor: 'u-ines',
+        tijdstip: GESLOTEN,
+      })
+      .execute();
+    await beheer
+      .insertInto('draagkrachtverbruik')
+      .values([
+        { ...periode, aanvraag: samen.aanvraag, besluit: 1, nummer: 0, bedrag: 10_000, herkomst: null },
+        { ...periode, aanvraag: vanDePartner.aanvraag, besluit: 1, nummer: 0, bedrag: 586, herkomst: null },
+      ])
+      .execute();
+
+    await geefAkkoord(samen);
+    expect(await ronde([samen])).toMatchObject({ vernietigd: [samen.aanvraag], personen: 0 });
+    for (const wie of [persoon, partner]) expect(await bestaat('persoon', wie)).toBe(true);
+    expect(await draagkrachtVan(persoon)).toEqual([{ door: 10_000, aanvraag: null, bedrag: 10_586, reden: null }]);
+
+    await geefAkkoord(vanDePartner);
+    expect(await ronde([vanDePartner])).toMatchObject({ vernietigd: [vanDePartner.aanvraag], personen: 2 });
+    expect(await draagkrachtVan(persoon)).toEqual([]);
+    for (const wie of [persoon, partner]) expect(await tabellenMet(beheer, wie)).toEqual([]);
   });
 
   it('V-I32, punt 7: twee runs tegelijk vernietigen het dossier één keer', async () => {

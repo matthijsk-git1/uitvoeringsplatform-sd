@@ -9,6 +9,7 @@ import type { Auditspoor } from '../../raadplegingen/domain/raadpleging.js';
 import type { Aanvulling } from '../domain/aanvulling.js';
 import type { GeldendeBekendmaking } from '../domain/bekendmaking.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
+import type { PeriodeVanPersonen } from '../domain/draagkrachtperiode.js';
 import type { VastgesteldBesluit } from '../domain/inkomensbesluit.js';
 import type { Feitherkomst, Inkomensfeit, VastgelegdFeit } from '../domain/inkomensfeit.js';
 import type { Aanvraagweg, Kantoor } from '../domain/papieren-aanvraag.js';
@@ -20,6 +21,14 @@ import type { Inkomensbericht, NieuwInkomensbericht } from './inkomensbericht.js
 // Poort naar de tabellen van Inkomen in de database van één gemeente (R-060; ADR-0047, ADR-0050). Alleen lezen en toevoegen, met de eigen rol
 // inkomen_<gemeente>. De personen komen via hun eigen poort, in dezelfde transactie.
 
+/** De partner bij een aanvraag (R-098; ADR-0056), en waarop die koppeling rust. */
+export interface NieuwePartner {
+  /** Het interne ID. */
+  readonly persoon: string;
+  readonly grond: Koppelgrond;
+  readonly koppelherkomst: string;
+}
+
 export interface NieuweInkomensaanvraag {
   readonly id: string;
   readonly team: string;
@@ -30,6 +39,8 @@ export interface NieuweInkomensaanvraag {
   readonly persoon: string;
   readonly grond: Koppelgrond;
   readonly koppelherkomst: string;
+  /** Null zonder partner bij de aanvraag. Later komt er geen partner bij. */
+  readonly partner: NieuwePartner | null;
   /** Leeg als de inwoner in de route past (R-062). */
   readonly buitenDeRoute: readonly RedenBuitenDeRoute[];
   /** Wanneer de inwoner instemde met berichten via het portaal: bij het aanvragen, of later; anders null (B-007 art. 2:8). */
@@ -45,8 +56,10 @@ export interface NieuweInkomensaanvraag {
 
 export interface Inkomensaanvraag extends Omit<
   NieuweInkomensaanvraag,
-  'inzending' | 'grond' | 'koppelherkomst' | 'ingevoerdDoor'
+  'inzending' | 'grond' | 'koppelherkomst' | 'ingevoerdDoor' | 'partner'
 > {
+  /** Het interne ID van de partner bij de aanvraag, of null. */
+  readonly partner: string | null;
   /** Van de database, uit dezelfde reeks als de andere domeinen (R-051 van wmo-melding). */
   readonly zaaknummer: string;
 }
@@ -96,6 +109,8 @@ export interface Inkomensopslag extends Aanvullingenlezer {
   /** De rollen van deze medewerker in de teams van Inkomen; leeg als die in geen enkel team zit. */
   rollenBijInkomen(medewerker: string): Promise<readonly string[]>;
   parameters(): Promise<readonly Parameterrij[]>;
+  /** Elke draagkrachtperiode waar een van deze mensen bij hoort, met van wie ze is (R-099). */
+  draagkrachtperioden(personen: readonly string[]): Promise<readonly PeriodeVanPersonen[]>;
   /** Geeft het zaaknummer dat de database de aanvraag gaf. */
   voegAanvraagToe(aanvraag: NieuweInkomensaanvraag): Promise<string>;
   voegFeitenToe(vastlegging: Vastlegging, feiten: readonly Inkomensfeit[]): Promise<void>;

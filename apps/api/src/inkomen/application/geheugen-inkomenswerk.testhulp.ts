@@ -72,6 +72,7 @@ export const bijstandsaanvraag = (id: string, anders: Partial<Inkomensaanvraag> 
   ontvangenOp: '2027-02-08T09:15:00.000Z',
   datumVanOntvangst: kalenderdatum('2027-02-08'),
   persoon: 'p-nora',
+  partner: null,
   buitenDeRoute: [],
   instemmingPortaalOp: null,
   weg: 'portaal',
@@ -226,6 +227,13 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
 
   #ontvangen(aanvraag: string): readonly OntvangenStuk[] {
     return [
+      ...this.#feitenVan(aanvraag)
+        .filter((f) => f.soort === 'toestemming partner')
+        .map((f) => ({
+          soort: 'toestemming partner' as const,
+          ontvangenOp: f.bekendOp,
+          vastgelegdOp: f.vastgelegdOp,
+        })),
       ...this.documenten
         .filter((d) => d.aanvraag === aanvraag)
         .map((d) => ({
@@ -475,16 +483,17 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
         eis(vastgelegd.aanvraag);
         this.berekeningen.push({ ...vastgelegd, ...berekening });
       },
-      draagkrachtperioden: async (persoon) => {
-        const vanHaar = this.draagkracht.filter((d) => d.persoon === persoon);
-        return [...new Set(vanHaar.map((d) => d.periode.begin))].map((begin) => {
-          const bij = vanHaar.filter((d) => d.periode.begin === begin);
+      draagkrachtperioden: async (personen) => {
+        const vanHen = this.draagkracht.filter((d) => d.personen.some((persoon) => personen.includes(persoon)));
+        const sleutel = (d: (typeof vanHen)[number]) => `${d.periode.begin} ${[...d.personen].sort().join(' ')}`;
+        return [...new Set(vanHen.map(sleutel))].map((periode) => {
+          const bij = vanHen.filter((d) => sleutel(d) === periode);
           const laatste = bij.flatMap((d) => d.vaststelling ?? []).at(-1);
-          const einde = bij[0]?.periode.einde;
-          if (laatste === undefined || einde === undefined) throw new Error('een periode zonder vaststelling');
+          const [eerste] = bij;
+          if (laatste === undefined || eerste === undefined) throw new Error('een periode zonder vaststelling');
           return {
-            begin,
-            einde,
+            ...eerste.periode,
+            personen: eerste.personen,
             vaststelling: laatste.volgnummer,
             bedrag: laatste.bedrag,
             verbruik: bij.flatMap(({ aanvraag, eigenKosten, andereKosten }): Draagkrachtverbruik[] =>
@@ -496,7 +505,7 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
         });
       },
       voegDraagkrachtverbruikToe: async (verbruik) => {
-        eis(`inwoner ${verbruik.persoon}`);
+        for (const persoon of verbruik.personen) eis(`inwoner ${persoon}`);
         eis(verbruik.aanvraag);
         this.draagkracht.push(verbruik);
       },

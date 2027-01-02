@@ -21,6 +21,9 @@ interface Parametersoort {
 export const PARAMETERS = {
   'norm alleenstaande': { niveau: 'landelijk', eenheid: 'centen', magOntbreken: false },
   'vermogensgrens alleenstaande': { niveau: 'landelijk', eenheid: 'centen', magOntbreken: false },
+  // B-073 art. 21 onder b en 34 lid 3 onder c [F]; ook voor wie ongehuwd samen een huishouding voert (art. 3 lid 2). ADR-0056.
+  'norm gehuwden': { niveau: 'landelijk', eenheid: 'centen', magOntbreken: false },
+  'vermogensgrens gehuwden': { niveau: 'landelijk', eenheid: 'centen', magOntbreken: false },
   drempelbedrag: { niveau: 'landelijk', eenheid: 'centen', magOntbreken: false },
   'vrijgesteld percentage': { niveau: 'gemeente', eenheid: 'honderdste procent', magOntbreken: false },
   draagkrachtpercentage: { niveau: 'gemeente', eenheid: 'honderdste procent', magOntbreken: false },
@@ -59,10 +62,35 @@ const REKENPARAMETERS = PARAMETERNAMEN.filter((naam): naam is Rekenparameter => 
 /** Een rij die geldt. Dat ze niet vervalt, staat er niet bij: anders kwam het in elke berekening die de API laat zien. */
 export type GeldendeRij = Omit<Parameterrij, 'vervalt'>;
 
-/** De rijen die op één dag gelden, een per naam. */
-export type Parameterset = Readonly<
-  Record<Exclude<Rekenparameter, 'eigen drempelbedrag'>, GeldendeRij> & { 'eigen drempelbedrag': GeldendeRij | null }
+/** Voor wie de norm en de vermogensgrens gelden. `gehuwden` is ook wie ongehuwd samen een huishouding voert (B-073 art. 3 lid 2 [F]; R-099). */
+export const HUISHOUDENS = ['alleenstaande', 'gehuwden'] as const;
+export type Huishouden = (typeof HUISHOUDENS)[number];
+
+const PER_HUISHOUDEN = ['norm', 'vermogensgrens'] as const;
+type PerHuishouden<H extends Huishouden> = `${(typeof PER_HUISHOUDEN)[number]} ${H}`;
+
+/** De rijen die op één dag voor dit huishouden gelden, een per naam. */
+export type ParametersetVoor<H extends Huishouden> = Readonly<
+  Record<Exclude<Rekenparameter, 'eigen drempelbedrag' | PerHuishouden<Huishouden>> | PerHuishouden<H>, GeldendeRij> & {
+    'eigen drempelbedrag': GeldendeRij | null;
+  }
 >;
+export type Parameterset = ParametersetVoor<'alleenstaande'> | ParametersetVoor<'gehuwden'>;
+
+/** De namen waarmee de berekening voor dit huishouden rekent. */
+export const rekenparametersVoor = (huishouden: Huishouden): readonly Rekenparameter[] =>
+  REKENPARAMETERS.filter((naam) =>
+    HUISHOUDENS.every((h) => h === huishouden || !PER_HUISHOUDEN.some((deel) => naam === `${deel} ${h}`)),
+  );
+
+export const huishoudenVan = (parameters: Parameterset): Huishouden =>
+  'norm gehuwden' in parameters ? 'gehuwden' : 'alleenstaande';
+
+export const normIn = (parameters: Parameterset): GeldendeRij =>
+  'norm gehuwden' in parameters ? parameters['norm gehuwden'] : parameters['norm alleenstaande'];
+
+export const vermogensgrensIn = (parameters: Parameterset): GeldendeRij =>
+  'norm gehuwden' in parameters ? parameters['vermogensgrens gehuwden'] : parameters['vermogensgrens alleenstaande'];
 
 export type Parameterkeuze =
   | { readonly soort: 'compleet'; readonly dag: Kalenderdatum; readonly parameters: Parameterset }
@@ -96,10 +124,15 @@ export function eersteDagVanDeMaand(datum: Kalenderdatum): Kalenderdatum {
  * De rijen voor een aanvraag van deze dag: wat gold op de eerste dag van die maand. Van twee rijen voor dezelfde dag telt de laatst
  * geregistreerde.
  */
-export function kiesParameters(rijen: readonly Parameterrij[], aangevraagdOp: Kalenderdatum): Parameterkeuze {
+export function kiesParameters(
+  rijen: readonly Parameterrij[],
+  aangevraagdOp: Kalenderdatum,
+  huishouden: Huishouden = 'alleenstaande',
+): Parameterkeuze {
   const dag = eersteDagVanDeMaand(aangevraagdOp);
-  const gekozen = new Map(REKENPARAMETERS.map((naam) => [naam, zonderVervalt(laatsteRij(rijen, naam, dag))]));
-  const namen = REKENPARAMETERS.filter((naam) => gekozen.get(naam) === null && !PARAMETERS[naam].magOntbreken);
+  const nodig = rekenparametersVoor(huishouden);
+  const gekozen = new Map(nodig.map((naam) => [naam, zonderVervalt(laatsteRij(rijen, naam, dag))]));
+  const namen = nodig.filter((naam) => gekozen.get(naam) === null && !PARAMETERS[naam].magOntbreken);
   if (namen.length > 0) return { soort: 'ontbreekt', dag, namen };
 
   const parameters = Object.fromEntries(gekozen) as unknown as Parameterset;

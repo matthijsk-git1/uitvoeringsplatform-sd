@@ -92,3 +92,12 @@ teller:
   stap kan achterlaten, en blijft falen op wat ze moet tegenhouden.
 - **Borging.** De controle zelf: in `scripts/cluster/controleer-inloglimiet.sh` staat bij de pogingen waarom
   het er 42 zijn. Daarnaast is de regel in `.claude/rules/testen.md` aangevuld met tellers en limieten.
+
+## Herhaling (partner bij bijzondere bijstand, PR #698, 2027-01-02)
+
+De specificatie over een aanvraag met een partner was lokaal groen en in de pipeline rood. De integratietest van de Wmo-aanvraag maakte Marieke zelf aan als zij nog
+niet bestond, zonder naam en geboortedatum. Liep die test als eerste, dan vond de API daarna deze persoon en vroeg de BRP niet meer. Zonder geboortedatum is de leeftijd
+niet te bepalen, dus behandelde een medewerker de aanvraag buiten het systeem (R-062 van inkomen). Welke test eerst loopt, kiest Vitest zelf.
+
+De test geeft Kees en Marieke nu de gegevens die de API ook opslaat. De les erbij: wie een gedeelde testinwoner zelf in de database zet, zet hem er neer zoals de API dat
+doet.

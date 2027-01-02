@@ -67,7 +67,11 @@ const PERSOON = () => opslag.personen[0]?.id ?? '';
 
 describe('het formulier (R-060)', () => {
   it('geeft de maand en de vermogensgrens die nu gelden', async () => {
-    expect(await aanvragen.formulier(KAROLIEN)).toEqual({ inkomensmaand: '2027-01-01', vermogensgrens: 826_500 });
+    expect(await aanvragen.formulier(KAROLIEN)).toEqual({
+      inkomensmaand: '2027-01-01',
+      vermogensgrens: 826_500,
+      vermogensgrensMetPartner: 1_653_000,
+    });
     expect(opslag.audit).toEqual([]);
   });
 
@@ -106,6 +110,7 @@ describe('aanvragen (R-060)', () => {
         persoon: PERSOON(),
         grond: 'geen bestaande persoon met dit BSN',
         koppelherkomst: expect.any(String),
+        partner: null,
         buitenDeRoute: [],
         instemmingPortaalOp: nu,
         weg: 'portaal',

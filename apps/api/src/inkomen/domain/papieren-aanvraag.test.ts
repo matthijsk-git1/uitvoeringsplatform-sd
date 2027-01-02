@@ -14,7 +14,7 @@ import { VERMOGENSGRENS_2027 } from '../application/geheugen-inkomensopslag.test
 const VANDAAG = kalenderdatum('2027-02-10');
 const DAG = kalenderdatum('2027-02-08');
 const GRENS = centen(826_500);
-const LEEG: Briefgegevens = { leefvorm: null, maandinkomen: null, vermogen: null };
+const LEEG: Briefgegevens = { leefvorm: null, maandinkomen: null, vermogen: null, partnerStemtIn: false };
 const KANTOOR = { naam: 'Kantoor Voorbeeld', wilBetaling: false };
 const BRIEF = { ontvangenOp: DAG, vermogen: null, kantoor: null };
 
@@ -24,6 +24,7 @@ describe('een aanvraag op papier (R-097)', () => {
       leefvorm: 'alleen',
       maandinkomen: centen(144_805),
       vermogen: { getoondeGrens: GRENS, bedrag: null },
+      partnerStemtIn: false,
     };
     expect(feitenUitDeBrief(brief, DAG)).toEqual([
       { soort: 'inkomen', bedrag: 144_805, geldtVanaf: '2027-01-01', bekendOp: DAG, volgnummer: 1, vervangt: null },
@@ -74,7 +75,8 @@ describe('een aanvraag op papier (R-097)', () => {
   });
 
   it('de grens hoort bij de dag van ontvangst', () => {
-    expect(vermogensgrensOp([VERMOGENSGRENS_2027], DAG)).toBe(826_500);
-    expect(vermogensgrensOp([VERMOGENSGRENS_2027], kalenderdatum('2026-12-31'))).toBeNull();
+    expect(vermogensgrensOp([VERMOGENSGRENS_2027], DAG, 'alleenstaande')).toBe(826_500);
+    expect(vermogensgrensOp([VERMOGENSGRENS_2027], DAG, 'gehuwden')).toBeNull();
+    expect(vermogensgrensOp([VERMOGENSGRENS_2027], kalenderdatum('2026-12-31'), 'alleenstaande')).toBeNull();
   });
 });

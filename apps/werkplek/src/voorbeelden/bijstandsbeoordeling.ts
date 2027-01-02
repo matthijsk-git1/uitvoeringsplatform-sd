@@ -56,6 +56,44 @@ export const beoordelingNaPapier: Bijstandsbeoordeling = {
   ],
 };
 
+/** Met een partner bij de aanvraag die nog niet antwoordde (V-I40). */
+export const beoordelingMetPartner: Bijstandsbeoordeling = {
+  ...legeBeoordeling,
+  feiten: [
+    { ...opgegeven, volgnummer: 1, soort: 'leefvorm', leefvorm: 'met partner', geldtVanaf: '2027-02-08' },
+    { ...opgegeven, volgnummer: 2, soort: 'inkomen', bedrag: 250_000, geldtVanaf: '2027-01-01' },
+    {
+      ...opgegeven,
+      volgnummer: 3,
+      soort: 'vermogen',
+      getoondeGrens: 1_653_000,
+      bedrag: null,
+      geldtVanaf: '2027-02-08',
+    },
+  ],
+  nogOnbekend: [{ soort: 'toestemming partner', geldtVanaf: '2027-02-08' }],
+  vermogensgrens: 1_653_000,
+};
+
+/** De partner stemde zelf in via het portaal. */
+export const beoordelingPartnerStemdeIn: Bijstandsbeoordeling = {
+  ...beoordelingMetPartner,
+  feiten: [
+    ...beoordelingMetPartner.feiten,
+    {
+      ...opgegeven,
+      volgnummer: 4,
+      soort: 'toestemming partner',
+      toestemming: 'ja',
+      geldtVanaf: '2027-02-10',
+      bekendOp: '2027-02-10',
+      herkomst: 'partner',
+      vastgelegdOp: '2027-02-10T18:40:00.000Z',
+    },
+  ],
+  nogOnbekend: [],
+};
+
 /** Het besluit van de Raad is overgenomen, op tijd en zonder signalen (V-I3). */
 export const beoordelingMetRaadsbesluit: Bijstandsbeoordeling = {
   ...legeBeoordeling,

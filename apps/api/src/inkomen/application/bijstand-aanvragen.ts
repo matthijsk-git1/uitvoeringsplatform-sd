@@ -3,10 +3,11 @@ import { metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { InzendingAlOntvangen } from '../../inzending/inzending.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
-import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Brp } from '../../personen/application/brp.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';
 import { koppelOpBsn } from '../../personen/application/koppel-op-bsn.js';
+import { isBsn, parseBsn } from '../../personen/domain/koppelen.js';
 import {
   type Antwoorden,
   antwoordenUit,
@@ -14,12 +15,16 @@ import {
   antwoordfout,
   feitenUitHetFormulier,
   inkomensmaand,
+  partnerfout,
+  type Partnerfout,
+  type Partnerkeuze,
   zijnDezelfdeAntwoorden,
 } from '../domain/aanvraagformulier.js';
 import type { Centen } from '../domain/centen.js';
 import { bevestigOntvangst, type Ontvangstbevestiging } from '../domain/ontvangstbevestiging.js';
 import { vermogensgrensOp } from '../domain/papieren-aanvraag.js';
 import { leesRekeningnummer, type Rekeningnummer } from '../domain/rekeningnummer.js';
+import type { Huishouden } from '../domain/parameters.js';
 import { buitenDeRoute } from '../domain/route.js';
 import { auditregelVanAanvrager, eisAanvrager, persoonVan } from './aanvrager.js';
 import {
@@ -27,11 +32,15 @@ import {
   type Inkomensopslag,
   type Inkomenstransacties,
   metNieuwePogingBijBotsing,
+  type NieuwePartner,
 } from './inkomensopslag.js';
+import { beletVan, geboortedatumVan, heeftAnderePeriode, isZelfdePartner, koppelPartner } from './partner.js';
 
 // R-060 Bijzondere bijstand aanvragen (docs/context/inkomen/regels.md; ADR-0047, ADR-0050). De inwoner vraagt voor zichzelf aan, met het BSN van
 // de inlog. In één transactie ontstaan de aanvraag bij het team van Inkomen, de feiten met hun twee data en het rekeningnummer.
 // - Wie niet in de route past, wordt niet geweigerd: de aanvraag komt binnen, met de reden voor de medewerker (R-062).
+// - Met een partner (R-098; ADR-0056) geeft de inwoner het BSN en de geboortedatum van die partner op. Klopt dat niet samen met de BRP, dan volgt één algemene weigering:
+//   niemand hoort zo iets over een ander. Gaat de zaak tussen partners of wil de inwoner eerst een gesprek, dan legt het systeem over de partner niets vast.
 // - Een aanvraag zonder het besluit van de Raad komt ook binnen (V-I25).
 // - Kwam er al een aanvraag binnen met dezelfde sleutel (RG13, ADR-0046), dan komt er geen tweede.
 // - Stemde de inwoner in met het portaal, dan staat de ontvangstbevestiging daar ook als bericht klaar (ADR-0031).
@@ -39,8 +48,14 @@ import {
 
 const DOEL: Doel = 'bijstand aanvragen';
 const HANDELING = 'aanvragen';
+const PARTNER_OPZOEKEN = 'partner opzoeken';
+
+/** Wat de inwoner over de partner opgaf. */
+export type Partneropgave = Partnerkeuze<{ readonly bsn: string; readonly geboortedatum: Kalenderdatum }>;
 
 export interface Aanvraaginvoer extends Antwoorden {
+  /** Alleen bij de leefvorm `met partner`. Zonder partner behandelt een medewerker zo'n aanvraag. */
+  readonly partner?: Partneropgave | undefined;
   /** Zoals de inwoner het intypte. */
   readonly rekeningnummer: string;
   readonly instemmingPortaal: boolean;
@@ -60,9 +75,12 @@ export interface Formuliergegevens {
   /** De eerste dag van de maand waarover het inkomen gevraagd wordt. */
   readonly inkomensmaand: Kalenderdatum;
   readonly vermogensgrens: Centen;
+  /** De grens voor de inwoner en de partner samen; null als ze niet bekend is, en dan kan de partner niet bij de aanvraag. */
+  readonly vermogensgrensMetPartner: Centen | null;
 }
 
-export type RedenNietAangevraagd = 'gemeente niet ingesteld' | 'geen geldig rekeningnummer' | Antwoordfout;
+export type RedenNietAangevraagd =
+  'gemeente niet ingesteld' | 'geen geldig rekeningnummer' | 'partner niet gevonden' | Antwoordfout | Partnerfout;
 
 const UITLEG: Readonly<Record<RedenNietAangevraagd, string>> = {
   'gemeente niet ingesteld': 'In deze gemeente kunt u hier nu geen bijzondere bijstand aanvragen',
@@ -70,6 +88,9 @@ const UITLEG: Readonly<Record<RedenNietAangevraagd, string>> = {
   'andere maand': 'De vraag over uw inkomen gaat nu over een andere maand',
   'grens gewijzigd': 'Het bedrag bij de vraag over uw vermogen is veranderd',
   'vermogen niet boven de grens': 'Uw vermogen ligt niet boven het bedrag in de vraag',
+  'partner past niet bij de leefvorm': 'U kunt alleen een partner opgeven als u met een partner woont',
+  'partner is de aanvrager': 'U gaf uw eigen burgerservicenummer op bij uw partner',
+  'partner niet gevonden': 'Het burgerservicenummer en de geboortedatum van uw partner horen niet bij elkaar',
 };
 
 /** De aanvraag kan zo niet. De tekst noemt nooit wat de inwoner invulde. */
@@ -86,9 +107,9 @@ type Uitkomst =
   | { readonly weigering: Error; readonly aanvraag?: string };
 
 /** Het team en de vermogensgrens van deze dag; undefined als de gemeente het domein niet gebruikt of er geen grens bekend is. */
-async function instelling(opslag: Inkomensopslag, dag: Kalenderdatum) {
+async function instelling(opslag: Inkomensopslag, dag: Kalenderdatum, huishouden: Huishouden) {
   const team = await opslag.inkomensteam();
-  const grens = vermogensgrensOp(await opslag.parameters(), dag);
+  const grens = vermogensgrensOp(await opslag.parameters(), dag, huishouden);
   return team === undefined || grens === null ? undefined : { team, grens };
 }
 
@@ -105,8 +126,16 @@ export class BijstandAanvragen {
   async formulier(inwoner: Inwoner): Promise<Formuliergegevens | null> {
     eisAanvrager(inwoner, DOEL);
     const dag = dagInNederland(this.nu());
-    const gevonden = await this.transacties.binnen(inwoner.gemeente, (opslag) => instelling(opslag, dag));
-    return gevonden === undefined ? null : { inkomensmaand: inkomensmaand(dag), vermogensgrens: gevonden.grens };
+    return this.transacties.binnen(inwoner.gemeente, async (opslag) => {
+      const gevonden = await instelling(opslag, dag, 'alleenstaande');
+      if (gevonden === undefined) return null;
+      const samen = await instelling(opslag, dag, 'gehuwden');
+      return {
+        inkomensmaand: inkomensmaand(dag),
+        vermogensgrens: gevonden.grens,
+        vermogensgrensMetPartner: samen?.grens ?? null,
+      };
+    });
   }
 
   async vraagAan(inwoner: Inwoner, invoer: Aanvraaginvoer): Promise<BijstandAangevraagd> {
@@ -137,15 +166,30 @@ export class BijstandAanvragen {
     if (eerder !== undefined) return this.#herhaald(opslag, inwoner, invoer, eerder);
 
     const datumVanOntvangst = dagInNederland(tijdstip);
-    const gemeente = await instelling(opslag, datumVanOntvangst);
+    const { partner } = invoer;
+    const metPartner = partner?.soort === 'gegevens';
+    const gemeente = await instelling(opslag, datumVanOntvangst, metPartner ? 'gehuwden' : 'alleenstaande');
     if (gemeente === undefined) return { weigering: new BijstandsaanvraagGeweigerd('gemeente niet ingesteld') };
-    const fout = antwoordfout(invoer, datumVanOntvangst, gemeente.grens);
+    const fout =
+      partnerfout(invoer.leefvorm, partner, inwoner.bsn) ?? antwoordfout(invoer, datumVanOntvangst, gemeente.grens);
     if (fout !== null) return { weigering: new BijstandsaanvraagGeweigerd(fout) };
+    if (metPartner && !(await this.#kentPartner(opslag, inwoner, partner))) {
+      return { weigering: new BijstandsaanvraagGeweigerd('partner niet gevonden') };
+    }
 
     const aanvrager = await this.#koppel(opslag, inwoner.gemeente, inwoner);
-    const geboortedatum = (await opslag.personen.wieIs(aanvrager.persoon))?.geboortedatum ?? null;
+    const ander = metPartner ? await this.#koppelPartner(opslag, inwoner, partner.bsn) : null;
     const buiten = buitenDeRoute(
-      { leefvorm: invoer.leefvorm, geboortedatum: geboortedatum === null ? null : kalenderdatum(geboortedatum) },
+      {
+        leefvorm: invoer.leefvorm,
+        geboortedatum: await geboortedatumVan(opslag, aanvrager.persoon),
+        partner: ander ? { geboortedatum: await geboortedatumVan(opslag, ander.persoon) } : beletVan(partner),
+        andereDraagkrachtperiode: await heeftAnderePeriode(
+          opslag,
+          ander ? [aanvrager.persoon, ander.persoon] : [aanvrager.persoon],
+          datumVanOntvangst,
+        ),
+      },
       datumVanOntvangst,
     );
     const id = `IA-${this.nieuwId()}`;
@@ -157,6 +201,7 @@ export class BijstandAanvragen {
       persoon: aanvrager.persoon,
       grond: aanvrager.grond,
       koppelherkomst: aanvrager.koppelherkomst,
+      partner: ander,
       buitenDeRoute: buiten,
       instemmingPortaalOp: invoer.instemmingPortaal ? tijdstip : null,
       weg: 'portaal',
@@ -191,6 +236,38 @@ export class BijstandAanvragen {
     });
   }
 
+  /**
+   * Horen het BSN en de geboortedatum van de partner bij elkaar? Ook een bekende persoon gaat langs de BRP: wat de gemeente al weet, maakt geen verschil in het
+   * antwoord. Een auditregel bij elke vraag.
+   */
+  async #kentPartner(
+    opslag: Inkomensopslag,
+    inwoner: Inwoner,
+    { bsn, geboortedatum }: { readonly bsn: string; readonly geboortedatum: Kalenderdatum },
+  ): Promise<boolean> {
+    const geldig = isBsn(bsn) ? parseBsn(bsn) : undefined;
+    const gevonden = geldig && (await this.brp.bevraag(inwoner.gemeente, geldig));
+    const klopt = gevonden !== undefined && gevonden.geboortedatum === geboortedatum;
+    if (!klopt) {
+      const bekend = geldig && (await opslag.personen.metBsn(geldig))[0]?.id;
+      const opgezocht = bekend ?? this.nieuwId();
+      await this.#schrijfOpzoeking(opslag, inwoner, `${PARTNER_OPZOEKEN} geweigerd`, opgezocht);
+    }
+    return klopt;
+  }
+
+  async #koppelPartner(opslag: Inkomensopslag, inwoner: Inwoner, bsn: string): Promise<NieuwePartner> {
+    const bronnen = { brp: this.brp, nieuwId: this.nieuwId };
+    const { persoon, grond, koppelherkomst } = await koppelPartner(bronnen, inwoner.gemeente, opslag, parseBsn(bsn));
+    await this.#schrijfOpzoeking(opslag, inwoner, PARTNER_OPZOEKEN, persoon);
+    return { persoon, grond, koppelherkomst };
+  }
+
+  async #schrijfOpzoeking(opslag: Inkomensopslag, inwoner: Inwoner, handeling: string, opgezocht: string) {
+    const persoon = await persoonVan(opslag, inwoner);
+    await opslag.schrijfAudit(auditregelVanAanvrager(inwoner, persoon, { handeling, doel: DOEL, opgezocht }));
+  }
+
   /** Dezelfde inwoner met dezelfde antwoorden krijgt het antwoord van de eerste keer. Elk ander verzoek met die sleutel wordt geweigerd. */
   async #herhaald(
     opslag: Inkomensopslag,
@@ -206,6 +283,7 @@ export class BijstandAanvragen {
       eerder.weg === 'portaal' &&
       zijnDezelfdeAntwoorden(antwoordenUit(await opslag.feiten(eerder.id)), invoer) &&
       (await opslag.rekeningnummers(eerder.id))[0] === invoer.rekeningnummer &&
+      (await isZelfdePartner(opslag, eerder, invoer.partner)) &&
       // Later alsnog instemmen heeft een eigen tijdstip en telt hier niet.
       (eerder.instemmingPortaalOp === eerder.ontvangenOp) === invoer.instemmingPortaal;
     if (!zelfde) return { weigering, aanvraag: eerder.id };

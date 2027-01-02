@@ -132,6 +132,8 @@ export async function leesBesluit(
     voorstel,
     bekend: {
       woonsituatie: beoordeling.feiten.some((f) => f.soort === 'leefvorm' && f.telt),
+      toestemmingPartner:
+        aanvraag.partner === null || beoordeling.feiten.some((f) => f.soort === 'toestemming partner' && f.telt),
       rekeningnummer: (await opslag.inkomensrekening(aanvraag.id)) !== undefined,
     },
     kern,

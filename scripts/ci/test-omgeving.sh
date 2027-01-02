@@ -5,7 +5,7 @@
 # integratietests van de API tegen deze omgeving (ADR-0012), het herstel uit een oudere back-up (LES-0014), de clients werkplek en portaal met een
 # wegwerpsecret, de integratietests en een startcontrole van de BFF (ADR-0018, ADR-0026), een
 # startcontrole van de kennisgever (ADR-0031) en dezelfde specificaties via de werkplek in Chromium
-# (ADR-0006), met axe op de werkplek en het portaal (ADR-0026) en Terug na uitloggen (VS8). Ruimt altijd op. Vereist Docker, jq,
+# (ADR-0006), met het betaalproces ernaast (ADR-0049), met axe op de werkplek en het portaal (ADR-0026) en Terug na uitloggen (VS8). Ruimt altijd op. Vereist Docker, jq,
 # `pnpm install` en de poorten 5173 en 5174 vrij.
 #
 # OMGEVING_DEEL kiest wat er draait (ADR-0021, aanvulling 2026-12-21). Zonder, of met `alles`: alles, zoals
@@ -132,6 +132,57 @@ verzender_naast_stoppen() { # omschrijving van de run
     ok "geen mislukte ronde van de ketenverzender naast de specificaties ($1)"
   fi
   rm -f "$verzender_log"
+}
+vrije_poort() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"; }
+
+# Het betaalproces en het nagebootste financiële systeem naast de specificaties (ADR-0049): de scenario's van
+# bijzondere-bijstand-toekennen.feature wachten tot een vrijgegeven betaling is uitgevoerd. Elke seconde een ronde, en het
+# systeem voert een opdracht na een seconde uit, zodat een stap binnen zijn time-out klaar is (LES-0016). Ook naast de
+# browserrun. Er gaat geen geld ergens heen. Daarna: geen BSN of rekeningnummer in de logs en geen mislukte ronde.
+betaler_naast_starten() { # naam van de run
+  local poort_systeem
+  poort_systeem=$(vrije_poort)
+  betaler_log="$envbestand.betaler-$1.log"
+  financieel_log="$envbestand.financieel-$1.log"
+  node apps/api/dist/financieel-nagebootst/inrichten-cli.js >/dev/null || {
+    nok "database van het nagebootste financiële systeem ingericht, naast de specificaties ($1)"
+    return
+  }
+  FINANCIEEL_NAGEBOOTST_PORT="$poort_systeem" FINANCIEEL_NAGEBOOTST_UITVOEREN_NA_SECONDEN=1 \
+    node apps/api/dist/financieel-nagebootst/main.js >"$financieel_log" 2>&1 &
+  financieel_pid=$!
+  if ! curl -s -f -o /dev/null --max-time 5 --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$poort_systeem/health"; then
+    nok "het nagebootste financiële systeem antwoordt, naast de specificaties ($1)"
+    tail -20 "$financieel_log"
+  fi
+  FINANCIEEL_SYSTEEM_URL="http://127.0.0.1:$poort_systeem" BETALER_INTERVAL_SECONDEN=1 BETALER_NAVRAAG_NA_SECONDEN=1 \
+    node apps/api/dist/betaler/main.js >"$betaler_log" 2>&1 &
+  betaler_pid=$!
+}
+betaler_naast_stoppen() { # omschrijving van de run
+  # Het betaalproces eerst: anders mislukt zijn laatste ronde op een systeem dat er niet meer is.
+  if [ -n "$betaler_pid" ]; then
+    kill "$betaler_pid" >/dev/null 2>&1
+    wait "$betaler_pid" 2>/dev/null
+    betaler_pid=
+    if grep -Eq "ronde mislukt|betaling [^ ]+ mislukt" "$betaler_log"; then
+      nok "geen mislukte ronde van het betaalproces naast de specificaties ($1)"
+      tail -5 "$betaler_log"
+    else
+      ok "geen mislukte ronde van het betaalproces naast de specificaties ($1)"
+    fi
+  fi
+  if [ -n "$financieel_pid" ]; then
+    kill "$financieel_pid" >/dev/null 2>&1
+    wait "$financieel_pid" 2>/dev/null
+    financieel_pid=
+  fi
+  if cat "$betaler_log" "$financieel_log" 2>/dev/null | grep -Eq "(^|[^0-9a-f-])[0-9]{9}([^0-9a-f-]|$)|[A-Z]{2}[0-9]{2}[A-Z]{4}[0-9]"; then
+    nok "geen BSN of rekeningnummer in de logs van de betaling naast de specificaties ($1)"
+  else
+    ok "geen BSN of rekeningnummer in de logs van de betaling naast de specificaties ($1)"
+  fi
+  rm -f "$betaler_log" "$financieel_log"
 }
 opruimen() {
   [ -n "$api_pid" ] && kill "$api_pid" >/dev/null 2>&1
@@ -332,12 +383,14 @@ if pnpm --silent --filter @uitvoeringsplatform/api build; then
         node apps/api/dist/kennisgever/main.js >"$envbestand.kennisgever-specificaties.log" 2>&1 &
       kennisgever_pid=$!
       verzender_naast_starten api
+      betaler_naast_starten api
       if pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
         ok "acceptatietests (specificaties)"
       else
         nok "acceptatietests (specificaties)"
       fi
       verzender_naast_stoppen "via de API"
+      betaler_naast_stoppen "via de API"
       kill "$kennisgever_pid" >/dev/null 2>&1
       wait "$kennisgever_pid" 2>/dev/null
       kennisgever_pid=
@@ -395,6 +448,7 @@ werkplek_in_de_browser() {
   if in_browser; then
     # Ook het portaal (portaal_starten draait eerst): melden is een kernhandeling via het portaal (ADR-0006).
     verzender_naast_starten browser
+    betaler_naast_starten browser
     if DRIVER=browser WERKPLEK_URL=http://localhost:5173 PORTAAL_URL=http://localhost:5174 \
       pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
       ok "acceptatietests via de browser (specificaties)"
@@ -402,6 +456,7 @@ werkplek_in_de_browser() {
       nok "acceptatietests via de browser (specificaties)"
     fi
     verzender_naast_stoppen "via de browser"
+    betaler_naast_stoppen "via de browser"
   fi
   if in_basis; then
     # Toegankelijkheid van de werkplek met axe (WCAG A en AA), op dezelfde draaiende werkplek. Met de ketenverzender
@@ -479,8 +534,6 @@ portaal_toegankelijkheid() {
 
 # Een regel in de log van een proces: JSON, met de gemeente en de tekst naast elkaar (ADR-0003, aanvulling 2026-12-25).
 meldt() { grep -qF "\"gemeente\":\"$1\",\"tekst\":\"$2" "$3"; } # gemeente of -, begin van de tekst, logbestand
-
-vrije_poort() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"; }
 
 # De gebouwde kennisgever (ADR-0031): start als de eigen rol, rondt per gemeente een ronde af, schrijft
 # geen adres in de log en stopt netjes bij SIGTERM. Wat hij verstuurt, toetsen de integratietests.

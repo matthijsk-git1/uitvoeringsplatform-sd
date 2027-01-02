@@ -4,8 +4,7 @@
 #   Concept-cases: V-I14 en V-I25 in docs/context/inkomen/wacht-op-plan/. Een jurist heeft ze nog niet bevestigd.
 # De mensen: Kees is een gefingeerd persoon uit de testset van RvIG (B-030). Imke, Ivo en Daan zijn testgebruikers.
 # Het team van Inkomen en de vermogensgrens voor vandaag zijn een testgegeven, zoals in bijzondere-bijstand-aanvragen.feature.
-# Rekenen staat hier niet: de rekenregels gelden vanaf 1 januari 2027 en de API leest de echte klok (ADR-0015). Een scenario kan pas
-#   daarna. Tot dan toetsen de unittests van de rekenregels, de integratietests en de componenttests het.
+# Beoordelen en rekenen staan in bijzondere-bijstand-toekennen.feature.
 # Via de browser (ADR-0006): het eerste scenario. De andere alleen via de API; de redenen staan in tests/scenarios.ts.
 
 Functionaliteit: Een aanvraag voor bijzondere bijstand behandelen

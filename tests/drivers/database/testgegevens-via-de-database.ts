@@ -136,6 +136,8 @@ interface Schema {
   inkomensaanvraag: InkomensaanvraagTabel;
   inkomensfeit: InkomensfeitTabel;
   inkomensaanvulling: InkomensaanvullingTabel;
+  /** Alleen gelezen (ADR-0049, migratie 0100). */
+  betaalopdracht: { kenmerk: string; aanvraag: string; klaargezet_op: Date };
   inkomensdocument: InkomensdocumentTabel;
   teamlid: { team: string; medewerker: string; rol: string };
   medewerker: { id: string; weergavenaam: string };

@@ -1,4 +1,4 @@
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import type {
   BijstandBevestigd,
   Bijstandskeuzes,
@@ -10,10 +10,14 @@ import type {
 import {
   BehandelBijstandViaDeApi,
   BESLUIT_VAN_DE_RAAD,
+  BEWIJS_VAN_TERUGGAVE,
   INGEVULD,
+  NIEUW_KENMERK,
+  RAADSBESLUIT,
   VraagBijstandInHetPortaalViaDeApi,
 } from '../api/inkomen-via-de-api.ts';
 import { gemeenteVan } from '../context.ts';
+import { betaalkenmerkVan } from '../database/inkomenstestgegevens.ts';
 import { zaaknummerVan } from '../database/zaaknummers.ts';
 import { kalenderdatum } from './datum.ts';
 import { pad, sessieVan, waardeBij } from './sessie.ts';
@@ -145,7 +149,16 @@ export class VraagBijstandInHetPortaalViaDeBrowser extends VraagBijstandInHetPor
   override async besluitBij(aanvraag: string): Promise<GelezenBesluit | null> {
     const pagina = await this.#aanvraag(aanvraag);
     const besluit = pagina.getByRole('heading', { level: 2, name: 'Het besluit van de gemeente' });
-    return (await besluit.count()) === 0 ? null : leesBesluit(pagina);
+    return (await besluit.count()) === 0
+      ? null
+      : leesBesluit(pagina.getByRole('region', { name: 'Het besluit van de gemeente' }));
+  }
+
+  override async laterBesluitBij(aanvraag: string): Promise<GelezenBesluit | null> {
+    const pagina = await this.#aanvraag(aanvraag);
+    // Het nieuwste staat bovenaan.
+    const later = pagina.getByRole('region', { name: /^Later besluit van / });
+    return (await later.count()) === 0 ? null : leesBesluit(later.first());
   }
 
   override async besluitberichtBij(aanvraag: string): Promise<GelezenBesluit | null> {
@@ -155,15 +168,15 @@ export class VraagBijstandInHetPortaalViaDeBrowser extends VraagBijstandInHetPor
       'Bekijk uw aanvraag',
       aanvraag,
     );
-    return pagina && leesBesluit(pagina);
+    return pagina && leesBesluit(pagina.getByRole('main'));
   }
 }
 
-/** De tekst van het besluit op dit scherm, met de laatste dag voor bezwaar. */
-async function leesBesluit(pagina: Page): Promise<GelezenBesluit> {
-  const bezwaar = await pagina.getByText(/^Bezwaar maken kan tot en met /).innerText();
+/** De tekst van één besluit, met de laatste dag voor bezwaar. */
+async function leesBesluit(besluit: Locator): Promise<GelezenBesluit> {
+  const bezwaar = await besluit.getByText(/^Bezwaar maken kan tot en met /).innerText();
   return {
-    tekst: await pagina.getByRole('main').innerText(),
+    tekst: await besluit.innerText(),
     bezwaarTot: kalenderdatum(/tot en met (.+)\.$/.exec(bezwaar.trim())?.[1] ?? ''),
   };
 }
@@ -173,6 +186,27 @@ const STUK: Readonly<Record<Bijstandsstuk, string>> = {
   'besluit van de Raad': 'Besluit van de Raad voor Rechtsbijstand',
   'bewijs van inkomen': 'Bewijs van inkomen',
 };
+
+const inEuros = (centen: number): string => (centen / 100).toFixed(2).replace('.', ',');
+/** Het bedrag in een zin: "€ 1.448,05" -> 144805. */
+const inCenten = (tekst: string): number => Number(/€\s*([\d.]+,\d{2})/.exec(tekst)?.[1]?.replace(/[.,]/g, ''));
+
+/** Wat bij een eerste en een nieuw besluit van de Raad hetzelfde heet. */
+async function vulRaadsbesluit(formulier: Locator, kenmerk: string, dag: string): Promise<void> {
+  await formulier.getByRole('radio', { name: 'Gewone toevoeging' }).check();
+  await formulier
+    .getByRole('group', { name: 'Staat in het besluit dat de verlaging is toegepast?' })
+    .getByRole('radio', { name: 'Nee' })
+    .check();
+  await formulier.getByLabel('Datum van het besluit').fill(dag);
+  await formulier.getByLabel('Kenmerk van de Raad').fill(kenmerk);
+}
+
+async function biedAan(pagina: Page, motivering: string): Promise<void> {
+  await pagina.getByLabel('Motivering').fill(motivering);
+  await pagina.getByRole('button', { name: 'Ter vaststelling aanbieden' }).click();
+  await pagina.getByRole('status').getByText('Het besluit is aangeboden. Een ander stelt het vast.').waitFor();
+}
 
 export class BehandelBijstandViaDeBrowser extends BehandelBijstandViaDeApi {
   readonly #sessie: ReturnType<typeof sessieVan>;
@@ -208,9 +242,155 @@ export class BehandelBijstandViaDeBrowser extends BehandelBijstandViaDeApi {
     await pagina.goto(this.#sessie.url(pad('/bijstand/aanvragen', aanvraag)));
     await pagina.getByRole('link', { name: 'Besluit', exact: true }).click();
     await pagina.getByText('Afwijzen: de inwoner heeft deze kosten niet', { exact: true }).waitFor();
-    await pagina.getByLabel('Motivering').fill(motivering);
-    await pagina.getByRole('button', { name: 'Ter vaststelling aanbieden' }).click();
-    await pagina.getByRole('status').getByText('Het besluit is aangeboden. Een ander stelt het vast.').waitFor();
+    await biedAan(pagina, motivering);
+  }
+
+  async #open(aanvraag: string, deel = ''): Promise<Page> {
+    const pagina = await this.#sessie.pagina();
+    await pagina.goto(this.#sessie.url(`${pad('/bijstand/aanvragen', aanvraag)}${deel}`));
+    return pagina;
+  }
+
+  override async neemRaadsbesluitOver(aanvraag: string, eigenBijdrage: number, dag: string): Promise<void> {
+    const pagina = await this.#open(aanvraag, '/beoordeling');
+    await pagina.getByRole('button', { name: 'Besluit overnemen' }).click();
+    const formulier = pagina.getByRole('form', { name: 'Besluit van de Raad overnemen' });
+    await formulier.getByLabel('Eigen bijdrage').fill(inEuros(eigenBijdrage));
+    await vulRaadsbesluit(formulier, RAADSBESLUIT.kenmerk, dag);
+    await formulier.getByLabel('Dag waarop de gemeente het besluit ontving').fill(dag);
+    await formulier.getByRole('button', { name: 'Overnemen' }).click();
+    await pagina.getByRole('status').getByText('Het besluit van de Raad is overgenomen.').waitFor();
+  }
+
+  /** Elke vraag komt pas als die ervoor met ja is beantwoord. */
+  override async beantwoordAllesMetJa(aanvraag: string): Promise<void> {
+    const pagina = await this.#open(aanvraag, '/beoordeling');
+    const vragen = pagina.getByRole('form', { name: 'De vragen van de beoordeling' });
+    for (const vraag of [/^1\. Doen de kosten zich voor/, /^2\. Zijn de kosten/, /^3\. Komen de kosten voort/]) {
+      await vragen.getByRole('group', { name: vraag }).getByRole('radio', { name: 'Ja' }).check();
+    }
+    await vragen.getByRole('button', { name: 'Beoordeling opslaan' }).click();
+    await pagina
+      .getByRole('status')
+      .getByText(/^De beoordeling is opgeslagen als versie /)
+      .waitFor();
+  }
+
+  override async bereken(aanvraag: string): Promise<number> {
+    const pagina = await this.#open(aanvraag, '/berekening');
+    await pagina.getByRole('button', { name: 'Rekenen', exact: true }).click();
+    const proef = pagina.getByRole('region', { name: 'Proefberekening' });
+    const voorstel = await proef.getByText(/^Daaruit volgt een voorstel om .+ toe te kennen\.$/).innerText();
+    await proef.getByRole('button', { name: 'Deze berekening vastleggen' }).click();
+    await pagina
+      .getByRole('status')
+      .getByText(/^De berekening is vastgelegd als nummer /)
+      .waitFor();
+    return inCenten(voorstel);
+  }
+
+  override async biedToekenningAan(aanvraag: string, motivering: string): Promise<void> {
+    const pagina = await this.#open(aanvraag, '/besluit');
+    await pagina.getByText(/^Toekennen: /).waitFor();
+    await biedAan(pagina, motivering);
+  }
+
+  override async geefBetalingVrij(aanvraag: string): Promise<void> {
+    const kenmerk = await betaalkenmerkVan(gemeenteVan(this.#medewerker), aanvraag);
+    const pagina = await this.#sessie.pagina();
+    await pagina.goto(this.#sessie.url('/bijstand/betalingen'));
+    await pagina.getByRole('searchbox', { name: 'Zoek op naam, rekeningnummer of kenmerk' }).fill(kenmerk);
+    await pagina.getByRole('button', { name: /^Vrijgeven: / }).click();
+    await pagina.getByRole('button', { name: 'Ja, vrijgeven' }).click();
+    await pagina
+      .getByRole('status')
+      .getByText(/^Vrijgegeven: /)
+      .waitFor();
+  }
+
+  override async betaalstand(aanvraag: string): Promise<string | null> {
+    const pagina = await this.#open(aanvraag, '/betaling');
+    // De zaakkop heeft ook een "Stand": die van de aanvraag.
+    const kaart = pagina.getByRole('region', { name: 'Hoe het ervoor staat' });
+    const geen = kaart.getByText(/^Er is nog geen betaling\./);
+    await geen.or(kaart.getByRole('term').filter({ hasText: /^Stand$/ })).waitFor();
+    // "uitgevoerd. Het geld is afgeschreven."
+    return (await geen.isVisible()) ? null : ((await waardeBij(kaart, 'Stand')).split('.')[0] ?? null);
+  }
+
+  override async aantalTeBeoordelenStukken(aanvraag: string): Promise<number> {
+    const pagina = await this.#open(aanvraag, '/vervolg');
+    await pagina.getByRole('heading', { name: 'Stukken van na het besluit' }).waitFor();
+    return pagina.getByRole('button', { name: 'Vastleggen wat erin staat' }).count();
+  }
+
+  override async neemNieuwRaadsbesluitOver(aanvraag: string, eigenBijdrage: number, dag: string): Promise<void> {
+    const pagina = await this.#open(aanvraag, '/vervolg');
+    await pagina.getByRole('button', { name: 'Vastleggen wat erin staat' }).click();
+    const formulier = pagina.getByRole('form', { name: 'Vastleggen wat er veranderde' });
+    await formulier.getByLabel('Nieuwe eigen bijdrage').fill(inEuros(eigenBijdrage));
+    await vulRaadsbesluit(formulier, NIEUW_KENMERK, dag);
+    await this.#legVervolgVast(pagina, formulier, dag);
+  }
+
+  override async legTeruggaveVast(aanvraag: string, bedrag: number, dag: string): Promise<void> {
+    const pagina = await this.#open(aanvraag, '/vervolg');
+    await pagina.getByRole('button', { name: 'Iets vastleggen' }).click();
+    const formulier = pagina.getByRole('form', { name: 'Vastleggen wat er veranderde' });
+    await formulier.getByRole('radio', { name: 'De inwoner kreeg geld terug' }).check();
+    await formulier.getByLabel('Bedrag dat de inwoner terugkreeg').fill(inEuros(bedrag));
+    await formulier.getByRole('radio', { name: 'De Raad', exact: true }).check();
+    await formulier.getByLabel('Dag waarop de inwoner het geld kreeg').fill(dag);
+    await formulier.getByLabel('Uit welk stuk blijkt dit?').fill(BEWIJS_VAN_TERUGGAVE);
+    await this.#legVervolgVast(pagina, formulier, dag);
+  }
+
+  async #legVervolgVast(pagina: Page, formulier: Locator, dag: string): Promise<void> {
+    await formulier.getByLabel('Dag waarop de gemeente dit hoorde').fill(dag);
+    await formulier.getByRole('button', { name: 'Vastleggen' }).click();
+    await pagina
+      .getByRole('status')
+      .getByText(/^Vastgelegd\./)
+      .waitFor();
+  }
+
+  override async biedTerugvorderingAan(aanvraag: string, bedrag: number, motivering: string): Promise<void> {
+    const pagina = await this.#open(aanvraag, '/vervolgbesluit');
+    await pagina.getByRole('radio', { name: 'De gemeente vordert terug' }).check();
+    await pagina.getByLabel('Bedrag dat de inwoner terugbetaalt').fill(inEuros(bedrag));
+    await biedAan(pagina, motivering);
+  }
+
+  override async legVerzendingVast(aanvraag: string, dag: string): Promise<void> {
+    const pagina = await this.#open(aanvraag, '/besluit');
+    await pagina.getByLabel('Dag waarop de brief is verstuurd').fill(dag);
+    await pagina.getByRole('button', { name: 'Verzending vastleggen' }).click();
+    await pagina.getByRole('button', { name: 'Ja, het besluit is verstuurd' }).click();
+    await pagina
+      .getByRole('status')
+      .getByText(/^Vastgelegd: het besluit is verstuurd op /)
+      .waitFor();
+  }
+
+  override async watSluitenTegenhoudt(aanvraag: string): Promise<readonly string[]> {
+    const pagina = await this.#open(aanvraag, '/dossier');
+    const kanNiet = pagina.getByText('Sluiten kan nog niet:', { exact: true });
+    await kanNiet.or(pagina.getByText(/^Er staat niets meer open\./)).waitFor();
+    if (!(await kanNiet.isVisible())) return [];
+    const redenen = await kanNiet.locator('xpath=following::ul[1]').getByRole('listitem').allInnerTexts();
+    return redenen.map((reden) =>
+      reden.startsWith('De betaling is nog niet uitgevoerd.') ? 'betaling niet uitgevoerd' : reden,
+    );
+  }
+
+  override async sluitDossier(aanvraag: string): Promise<void> {
+    const pagina = await this.#open(aanvraag, '/dossier');
+    await pagina.getByRole('button', { name: 'Dossier sluiten', exact: true }).click();
+    await pagina.getByRole('button', { name: 'Ja, dossier sluiten' }).click();
+    await pagina
+      .getByRole('status')
+      .getByText(/^Het dossier is gesloten\./)
+      .waitFor();
   }
 
   /** Vanuit de lijst: daar begint een besluitvormer. */
@@ -218,11 +398,12 @@ export class BehandelBijstandViaDeBrowser extends BehandelBijstandViaDeApi {
     const pagina = await this.#sessie.pagina();
     await pagina.goto(this.#sessie.url('/bijstand/besluiten'));
     await pagina.locator(`a[href="${pad('/bijstand/besluiten', aanvraag)}"]`).click();
-    await pagina.getByRole('button', { name: 'Vaststellen en bekendmaken', exact: true }).click();
-    await pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken' }).click();
+    // Zonder berichten via het portaal maakt pas de brief het besluit bekend: dan heet de knop anders.
+    await pagina.getByRole('button', { name: /^Vaststellen( en bekendmaken)?$/ }).click();
+    await pagina.getByRole('button', { name: /^Ja, vaststellen( en bekendmaken)?$/ }).click();
     await pagina
       .getByRole('status')
-      .getByText(/^Het besluit is vastgesteld en bekendgemaakt op /)
+      .getByText(/^Het besluit is vastgesteld (en bekendgemaakt )?op /)
       .waitFor();
   }
 

@@ -60,3 +60,6 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0053](0053-waar-ligt-het-werk.md) | Waar ligt het werk, per stap en per team | besloten |
 | [0054](0054-gebruik-van-schermen-tellen.md) | Tellen of schermen en formulieren gebruikt worden, zonder te volgen wie dat doet | besloten |
 | [0055](0055-zaken-anders-laten-eindigen.md) | Een zaak anders laten eindigen dan met een toekenning | besloten |
+| [0058](0058-verzoek-van-een-aanbieder.md) | Jeugd: een verzoek van een aanbieder ontvangen, en een zaak zonder aanvrager | besloten |
+| [0059](0059-hulp-voor-het-besluit.md) | Jeugd: spoedhulp die begint vóór het besluit | besloten |
+| [0060](0060-persoonsgebonden-budget-jeugd.md) | Jeugd: een persoonsgebonden budget toekennen en melden bij de SVB | besloten |

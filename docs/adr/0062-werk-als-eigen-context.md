@@ -1,8 +1,8 @@
 # ADR-0062: Werk als eigen context, met eigen rollen en een eigen databaserol
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2027-01-02
-- Beslisser: Matthijs. Dit ADR werkt WB4 en WB5 uit `docs/ontwerp/plan-hulp-bij-werk.md` uit (adviezen akkoord op 2027-01-02). Het is geen besluit om te bouwen.
+- Beslisser: Matthijs (akkoord op 2027-01-02). Dit ADR werkt WB4 en WB5 uit `docs/ontwerp/plan-hulp-bij-werk.md` uit. Het is geen besluit om te bouwen.
 
 ## Context
 
@@ -52,7 +52,7 @@ Hulp bij werk wordt het vierde domein. Het rust op dezelfde wet als bijzondere b
 
 ## Besluit
 
-**Voorstel: 1B, 2C en 3A.**
+**1B, 2C en 3A.** Akkoord van Matthijs op 2027-01-02.
 
 ### Context en rollen
 

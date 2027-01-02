@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { type INestApplication, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { GEEN_GEZAGSVRAAG } from '../../application/besluitroute.testhulp.js';
 import { pasInstellingenToe } from '../../../app-instellingen.js';
 import { AuthenticatieModule } from '../../../authenticatie/authenticatie.module.js';
 import { leesAuthenticatieConfiguratie } from '../../../authenticatie/configuratie.js';
@@ -41,7 +42,13 @@ import { JeugdaanvraagIntrekken } from '../../application/jeugdaanvraag-intrekke
 import { JEUGDREACTIEBRIEF_VELDEN, ReactieEnUitstel } from '../../application/reactie-en-uitstel.js';
 import { WoonplaatsVastleggen } from '../../application/woonplaats-vastleggen.js';
 import { type Besluitinhoud, stelBesluitOp, vasteTekst } from '../../domain/besluit.js';
+import { BriefNaVerwijzing } from '../../application/brief-na-verwijzing.js';
+import { GezagOpvragen } from '../../application/gezag-opvragen.js';
+import { GezagsdragersVragen } from '../../application/gezagsdragers-vragen.js';
+import { VerwijzingToetsen } from '../../application/verwijzing-toetsen.js';
+import { VerzoekenZonderZaak } from '../../application/verzoeken-zonder-zaak.js';
 import { JeugdbesluitController } from './jeugdbesluit.controller.js';
+import { JeugdverwijzingController } from './jeugdverwijzing.controller.js';
 import { JeugddocumentenController } from './jeugddocumenten.controller.js';
 import { JeugdWerkplekController } from './jeugd-werkplek.controller.js';
 
@@ -77,9 +84,27 @@ const toets: Pick<KinderenToetsen, 'vanDeAanvrager'> = {
   }),
 };
 
+/** De bron die zegt wie het gezag heeft, zwijgt hier: dat is ook een antwoord. */
+const gezagsdragers = new GezagsdragersVragen(
+  { naam: 'test', gezagOver: () => Promise.reject(new Error('stil')), kinderenVan: async () => [] },
+  { bevraag: async () => undefined },
+  transacties,
+  () => 'JG-1',
+);
+
 @Module({
-  controllers: [JeugdWerkplekController, JeugdzaakeindeController, JeugdbesluitController, JeugddocumentenController],
+  controllers: [
+    JeugdWerkplekController,
+    JeugdzaakeindeController,
+    JeugdbesluitController,
+    JeugddocumentenController,
+    JeugdverwijzingController,
+  ],
   providers: [
+    { provide: VerzoekenZonderZaak, useValue: new VerzoekenZonderZaak(transacties, () => NU) },
+    { provide: VerwijzingToetsen, useValue: new VerwijzingToetsen(transacties, () => NU) },
+    { provide: GezagOpvragen, useValue: new GezagOpvragen(transacties, gezagsdragers, () => NU) },
+    { provide: BriefNaVerwijzing, useValue: new BriefNaVerwijzing(transacties, gezagsdragers, () => NU) },
     { provide: JeugdzakenBehandelen, useValue: new JeugdzakenBehandelen(transacties, () => NU) },
     { provide: JeugdwerkVerdelen, useValue: new JeugdwerkVerdelen(transacties, () => NU) },
     { provide: JeugdstappenBekijken, useValue: new JeugdstappenBekijken(transacties, () => NU) },
@@ -105,6 +130,7 @@ const toets: Pick<KinderenToetsen, 'vanDeAanvrager'> = {
       useValue: new Jeugdbesluiten(
         transacties,
         toets,
+        GEEN_GEZAGSVRAAG,
         berichten,
         () => NU,
         () => 'bericht-1',
@@ -229,6 +255,7 @@ function zetVastgesteldBesluitNeer(): void {
     omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
     redenNietViaBerichtenverkeer: null,
     telefoonOuder: null,
+    gezagsdrager: null,
   };
   const besluit = stelBesluitOp(
     vasteTekst({ gemeente: 'Vlietdorp', functie: 'teammanager', mandaatbesluit: 'Mandaatbesluit (synthetisch)' }),
@@ -276,6 +303,10 @@ const OP_EEN_AANVRAAG: [string, string, unknown?][] = [
   ['PUT', '/besluit', { versie: 0 }],
   ['POST', '/besluit/aanbieden', { versie: 0 }],
   ['POST', '/besluit/brief'],
+  ['POST', '/besluit/brief/p-ouder'],
+  ['GET', '/verwijzing'],
+  ['PUT', '/verwijzing', { versie: 0 }],
+  ['POST', '/gezag'],
   ['POST', '/besluit/verzending', { dag: '2027-02-22' }],
   ['POST', '/besluit/reactieverzoek', { afwijking: 'x', uiterlijk: '2027-03-08' }],
   ['POST', '/besluit/reactieverzoek/brief'],
@@ -310,6 +341,7 @@ const ROUTES: [string, string, unknown?][] = [
   ['GET', '/teams'],
   ['GET', '/mijn-teams'],
   ['POST', '/teams/jeugd/overdragen', OVERDRACHT],
+  ['GET', '/verzoeken-zonder-zaak'],
   ['GET', '/besluiten'],
   ['GET', '/besluiten/JA-1'],
   ['POST', '/besluiten/JA-1/vaststellen', { versie: 1, beoordelingsversie: 1 }],
@@ -799,6 +831,83 @@ describe('de route van de medewerkers van Jeugd', () => {
     expect((await lijst()).body).toEqual([]);
   });
 
+  it('na een verwijzing: de toets met versie, het gezag opvragen, en een brief pas als er iets te versturen is (R-113, R-114)', async () => {
+    const aanvraag = { ...jeugdaanvraag('JA-1'), weg: 'verwijzing', hulpvraag: null, aanvrager: null } as const;
+    opslag.aanvragen = [{ gemeente: 'vlietdorp', aanvraag }];
+    opslag.personen = { 'p-kind': { voornamen: 'Kai', achternaam: 'Synthetisch', geboortedatum: '2018-05-01' } };
+    opslag.verwijzingen = {
+      'JA-1': {
+        aanbieder: 'aanbieder-a',
+        naamAanbieder: 'De Brug (synthetisch)',
+        gezagsdragerBekend: false,
+        referentie: 'DB-77',
+        categorie: null,
+        code: null,
+        ingangsdatum: kalenderdatum('2027-02-15'),
+        einddatum: null,
+        omvang: null,
+        budget: null,
+        verwijzer: { type: 'huisarts', naam: null, code: '01234567' },
+        commentaar: null,
+      },
+    };
+    const wie = await jasmijn();
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    await vraag('POST', '/aanvragen/JA-1/oppakken', wie);
+    const pad = '/aanvragen/JA-1/verwijzing';
+    expect(await vraag('GET', pad, wie)).toMatchObject({
+      status: 200,
+      body: { versie: 0, zaakkop: { aanvrager: null } },
+    });
+    const toets = { versie: 0, woonplaats: { uitkomst: 'in deze gemeente', grond: 'woonadres' }, contract: true };
+    const na = await vraag('PUT', pad, wie, toets);
+    expect(na).toMatchObject({ status: 200, body: { versie: 1, onbeantwoord: ['toets verwijzing'] } });
+    expect(await vraag('PUT', pad, wie, toets)).toMatchObject({
+      status: 409,
+      body: { reden: 'beoordeling veranderd' },
+    });
+    expect(await vraag('PUT', pad, wie, { ...toets, versie: 1, contractToelichting: 'x'.repeat(2001) })).toMatchObject({
+      status: 422,
+      body: { reden: 'toelichting te lang' },
+    });
+    expect((await vraag('PUT', pad, wie, { ...toets, hulpNodig: true })).status).toBe(400);
+    expect(await vraag('POST', '/aanvragen/JA-1/gezag', wie)).toMatchObject({
+      status: 200,
+      body: { id: 'JA-1', uitkomst: 'bron niet bereikbaar' },
+    });
+    expect((await vraag('POST', '/aanvragen/JA-1/besluit/brief/p-ouder', wie)).status).toBe(409);
+    expect((await vraag('POST', '/aanvragen/JA-1/besluit/brief/p%20ouder', wie)).status).toBe(400);
+  });
+
+  it('bij een aanvraag van een ouder is er geen toets van een verwijzing', async () => {
+    const wie = await jasmijn();
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    await vraag('POST', '/aanvragen/JA-1/oppakken', wie);
+    expect((await vraag('GET', '/aanvragen/JA-1/verwijzing', wie)).status).toBe(404);
+    for (const [methode, pad, body] of [
+      ['PUT', '/verwijzing', { versie: 0 }],
+      ['POST', '/gezag', undefined],
+      ['POST', '/besluit/brief/p-ouder', undefined],
+    ] as const) {
+      expect(await vraag(methode, `/aanvragen/JA-1${pad}`, wie, body)).toMatchObject({
+        status: 409,
+        body: { reden: 'geen zaak na een verwijzing' },
+      });
+    }
+  });
+
+  it('verzoeken zonder zaak: alleen de teamleider, met vier velden (R-110)', async () => {
+    const rij = { naamAanbieder: 'De Brug', referentie: 'DB-78', reden: 'kind onbekend' } as const;
+    opslag.verzoekenZonderZaak = [{ ...rij, bericht: 'JO-1', ontvangenOp: NU }];
+    expect(await vraag('GET', '/verzoeken-zonder-zaak', await joost())).toMatchObject({
+      status: 200,
+      body: [{ ontvangenOp: '2027-02-22', aanbieder: 'De Brug', referentie: 'DB-78', reden: 'kind onbekend' }],
+    });
+    for (const rol of ['jeugdconsulent', 'jeugdbesluitvormer', 'teamleider']) {
+      expect((await vraag('GET', '/verzoeken-zonder-zaak', await token('u-joost', [rol]))).status).toBe(403);
+    }
+  });
+
   it('een document: toevoegen, ophalen als bijlage en vrijgeven', async () => {
     const wie = await jasmijn();
     await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
@@ -872,7 +981,7 @@ describe('elke route met elke rol (V-J21, V-J23)', () => {
   const WMO = [['consulent'], ['teamleider'], ['toetser'], ['besluitvormer'], ['beheerder']];
 
   it.each(WMO)('met alleen de rol %s: de lijsten 403', async (rol) => {
-    for (const pad of ['/werkvoorraad', '/teams', '/mijn-teams', '/besluiten']) {
+    for (const pad of ['/werkvoorraad', '/teams', '/mijn-teams', '/besluiten', '/verzoeken-zonder-zaak']) {
       expect((await vraag('GET', pad, await token('u-jasmijn', [rol]))).status).toBe(403);
     }
     expect((await vraag('POST', '/teams/jeugd/overdragen', await token('u-joost', [rol]), OVERDRACHT)).status).toBe(

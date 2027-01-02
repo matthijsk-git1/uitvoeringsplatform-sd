@@ -12,6 +12,7 @@ import { JeugdwerkOpslag } from './adapters/database/jeugdwerk-opslag.js';
 import { JeugdPortaalController } from './adapters/http/jeugd-portaal.controller.js';
 import { JeugdWerkplekController } from './adapters/http/jeugd-werkplek.controller.js';
 import { JeugdbesluitController } from './adapters/http/jeugdbesluit.controller.js';
+import { JeugdverwijzingController } from './adapters/http/jeugdverwijzing.controller.js';
 import { JeugddocumentenController } from './adapters/http/jeugddocumenten.controller.js';
 import { IjwBerichten } from './adapters/ijw/ijw-berichten.js';
 import { IjwXsd } from './adapters/ijw/xsd.js';
@@ -61,6 +62,7 @@ import { leesVerzoekeninterval, Verzoekenronde } from './verzoekenronde.js';
     JeugdWerkplekController,
     JeugdzaakeindeController,
     JeugdbesluitController,
+    JeugdverwijzingController,
     JeugddocumentenController,
   ],
   providers: [

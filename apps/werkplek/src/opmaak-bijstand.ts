@@ -43,6 +43,17 @@ export const BUITEN_DE_ROUTE: Readonly<Record<Bijstandszaak['buitenDeRoute'][num
   pensioenleeftijd: 'De inwoner had op de dag van aanvraag de pensioenleeftijd.',
   'leeftijd niet te bepalen': 'De leeftijd op de dag van aanvraag is niet te bepalen.',
   'kantoor vraagt betaling': 'Het kantoor van de advocaat vraagt om het geld zelf te krijgen.',
+  'partner jonger dan 21': 'De partner was op de dag van aanvraag jonger dan 21 jaar.',
+  'partner pensioenleeftijd': 'De partner had op de dag van aanvraag de pensioenleeftijd.',
+  'leeftijd partner niet te bepalen': 'De leeftijd van de partner op de dag van aanvraag is niet te bepalen.',
+  'zaak tussen partners':
+    'De rechtszaak is tussen de inwoner en de partner. Over de partner is niets vastgelegd, en die krijgt geen bericht.',
+  'eerst een gesprek':
+    'De inwoner wil eerst met een medewerker praten over de partner. Over de partner is niets vastgelegd, en die krijgt geen bericht.',
+  'andere draagkrachtperiode':
+    'De inwoner of de partner heeft al een lopende draagkrachtperiode, alleen of met iemand anders.',
+  'leefvorm past niet bij partner': 'Er staat een partner bij de aanvraag, maar de inwoner woont niet met een partner.',
+  'partner stemt niet in': 'De partner is het niet eens met de aanvraag.',
 };
 
 /** Hoe de aanvraag binnenkwam (R-097). */
@@ -59,6 +70,7 @@ export const DOCUMENTTEKST: Readonly<Record<Documentsoort, string>> = {
   'opgave woonsituatie': 'Opgave van de woonsituatie',
   'opgave vermogen': 'Opgave van het vermogen',
   'opgave rekeningnummer': 'Opgave van het rekeningnummer',
+  'toestemming partner': 'Toestemming van de partner',
   'aanvraag op papier': 'Aanvraag op papier',
   'bewijs van teruggave': 'Bewijs dat de inwoner geld terugkreeg',
 };

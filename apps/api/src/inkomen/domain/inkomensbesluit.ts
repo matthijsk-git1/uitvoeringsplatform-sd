@@ -170,17 +170,26 @@ export function isZelfdeKern(a: Besluitkern, b: Besluitkern): boolean {
   }
 }
 
-export type Besluitdeel = 'woonsituatie' | 'rekeningnummer' | 'motivering' | 'keuze over het drempelbedrag';
+export type Besluitdeel =
+  | 'woonsituatie'
+  | 'toestemming partner'
+  | 'rekeningnummer'
+  | 'motivering'
+  | 'keuze over het drempelbedrag';
 
-/** Wat op een aanvraag op papier kan ontbreken (R-097), en voor een besluit bekend moet zijn. */
+/** Wat op een aanvraag op papier kan ontbreken (R-097) of nog van de partner moet komen (R-098), en voor een besluit bekend moet zijn. */
 export interface Bekend {
   readonly woonsituatie: boolean;
+  /** Ook waar zonder partner bij de aanvraag. */
+  readonly toestemmingPartner: boolean;
   readonly rekeningnummer: boolean;
 }
 
 /**
  * Wat er nog moet voordat aanbieden kan, in de volgorde van het scherm.
  * - Zonder de woonsituatie is niet te zeggen of de inwoner alleen aanvraagt (B-073 art. 3, 11 lid 4 en 43 lid 2 [F]; R-062).
+ * - Zonder toestemming van de partner is de aanvraag niet compleet (B-073 art. 43 lid 2 [F]; R-098). Blijft die uit, dan kan de gemeente besluiten haar niet
+ *   te behandelen.
  * - Zonder rekeningnummer is een toekenning niet te betalen [P] (R-069).
  */
 export const ontbreektInBesluit = (
@@ -189,6 +198,9 @@ export const ontbreektInBesluit = (
   bekend: Bekend,
 ): readonly Besluitdeel[] => [
   ...(!keuzes.nietBehandelen && voorstel.soort !== 'geen' && !bekend.woonsituatie ? (['woonsituatie'] as const) : []),
+  ...(!keuzes.nietBehandelen && voorstel.soort !== 'geen' && !bekend.toestemmingPartner
+    ? (['toestemming partner'] as const)
+    : []),
   ...(!bekend.rekeningnummer && wordtToekenning(voorstel, keuzes) ? (['rekeningnummer'] as const) : []),
   ...(!keuzes.nietBehandelen && voorstel.soort !== 'geen' && voorstel.drempelkeuze && keuzes.weigertOmDrempel === null
     ? (['keuze over het drempelbedrag'] as const)

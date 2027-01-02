@@ -332,6 +332,13 @@ const STUK: Readonly<Record<Documentsoort, Stuktekst>> = {
     knop: 'Rekeningnummer versturen',
     veld: 'opgave-rekeningnummer',
   },
+  'toestemming partner': {
+    naam: 'Toestemming van uw partner',
+    kort: 'De toestemming van uw partner',
+    kies: 'Kies het bestand met de toestemming van uw partner',
+    knop: 'Toestemming van uw partner versturen',
+    veld: 'toestemming-partner',
+  },
   // Alleen om te tonen: een medewerker voegt de scan toe.
   'aanvraag op papier': {
     naam: 'Uw aanvraag op papier',

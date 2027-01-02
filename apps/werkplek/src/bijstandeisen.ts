@@ -98,6 +98,20 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
     veld: 'bsn',
     tekst: 'Bij dit BSN is niemand gevonden. Kijk het na in de brief, of vraag het na bij de inwoner.',
   },
+  'bsn partner klopt niet': {
+    veld: 'bsnPartner',
+    tekst: 'Het BSN van de partner klopt niet. Kijk het na in de brief en typ het opnieuw.',
+  },
+  'bsn partner onbekend': {
+    veld: 'bsnPartner',
+    tekst: 'Bij het BSN van de partner is niemand gevonden. Kijk het na in de brief, of vraag het na bij de inwoner.',
+  },
+  'partner is de aanvrager': { veld: 'bsnPartner', tekst: 'Dit is het BSN van de inwoner zelf.' },
+  'partner past niet bij de leefvorm': {
+    veld: 'leefvorm',
+    tekst: 'Een partner hoort alleen bij de aanvraag van wie met een partner woont.',
+  },
+  'geen partner bij de aanvraag': { veld: 'keuze', tekst: 'Er staat geen partner bij deze aanvraag.' },
   'geen naam van het kantoor': { veld: 'kantoor', tekst: 'Vul de naam van het kantoor in.' },
   'naam van het kantoor te lang': {
     veld: 'kantoor',
@@ -236,6 +250,8 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'uitzondering geldt niet meer':
     'Deze uitzondering is intussen gewijzigd of voorbij, of het dossier ging weer open. Vernieuw de pagina.',
   'al akkoord': 'Er is al akkoord gegeven op het vernietigen van dit dossier. Vernieuw de pagina.',
+  'andere draagkrachtperiode':
+    'De inwoner of de partner heeft al een draagkrachtperiode die nog loopt, alleen of met iemand anders. Behandel de aanvraag buiten dit systeem.',
   'vermogen opnieuw vragen': 'De inwoner zag een andere vermogensgrens. Leg het vermogen opnieuw vast.',
 };
 

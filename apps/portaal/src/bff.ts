@@ -596,6 +596,7 @@ const bijstandsdocumentsoortSchema = z.enum([
   'opgave woonsituatie',
   'opgave vermogen',
   'opgave rekeningnummer',
+  'toestemming partner',
   'aanvraag op papier',
   'bewijs van teruggave',
 ]);

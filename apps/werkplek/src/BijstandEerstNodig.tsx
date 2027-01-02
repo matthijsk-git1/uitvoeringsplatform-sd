@@ -53,9 +53,10 @@ const OPGAVE: Readonly<Record<Opgave, string>> = {
   'opgave woonsituatie': 'met wie de inwoner woont',
   'opgave vermogen': 'het vermogen',
   'opgave rekeningnummer': 'het rekeningnummer',
+  'toestemming partner': 'of de partner het eens is met de aanvraag',
 };
 
-/** Een aanvraag op papier zei niet alles (R-097). Invullen doet niemand voor de inwoner: de consulent vraagt erom. */
+/** Een aanvraag op papier zei niet alles (R-097), of de partner antwoordde nog niet (R-098). Invullen doet niemand voor de inwoner: de consulent vraagt erom. */
 function puntOnbekend(zaak: Bijstandszaak): Punt[] {
   const { ontbrekendeOpgaven: open, aanvulling, id } = zaak;
   if (open.length === 0 || zaak.buitenDeRoute.length > 0 || isVastgesteld(zaak)) return [];

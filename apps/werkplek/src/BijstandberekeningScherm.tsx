@@ -427,5 +427,7 @@ function nietTeBerekenen(uitkomst: Exclude<Proefberekening, { soort: 'berekend' 
       return `Er is niet gerekend. Voor ${datum(uitkomst.dag)} zijn er geen rekenregels.`;
     case 'vermogen opnieuw vragen':
       return `Er is niet gerekend. De inwoner zag een hogere vermogensgrens dan ${toonBedrag(uitkomst.grens)}, de grens die geldt. Vraag het vermogen opnieuw en leg het vast bij de beoordeling.`;
+    case 'andere draagkrachtperiode':
+      return 'Er is niet gerekend. De inwoner of de partner heeft al een draagkrachtperiode die nog loopt, alleen of met iemand anders. Behandel de aanvraag buiten dit systeem.';
   }
 }

@@ -5,7 +5,7 @@ import { leesBedrag, toonBedrag } from '@uitvoeringsplatform/design-system/bedra
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { type FormEvent, useState } from 'react';
-import { type Bijstandsfeit, legFeitVast, type NieuwFeit } from './bff/bijstandsbeoordeling';
+import { ANTWOORDEN, type Bijstandsfeit, legFeitVast, type NieuwFeit } from './bff/bijstandsbeoordeling';
 import { LEEFVORMEN } from './bff/inkomen';
 import type { Blokprops } from './BijstandbeoordelingScherm';
 import { useBijstandshandeling } from './Bijstandhandeling';
@@ -17,8 +17,8 @@ import { isVastgesteld, LEEFVORMTEKST } from './opmaak-bijstand';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import { telt } from './gebruik';
 
-// Het inkomen, het vermogen en de leefvorm waar de beoordeling op rust (R-065 van inkomen). Ze tellen zoals ze waren op de dag van aanvraag. De consulent
-// verbetert een gegeven; wat er stond, blijft bewaard en leesbaar. De eigen bijdrage komt alleen uit het besluit van de Raad.
+// Het inkomen, het vermogen, de leefvorm en de toestemming van de partner waar de beoordeling op rust (R-065 van inkomen). Ze tellen zoals ze waren op de dag van aanvraag. De consulent
+// verbetert een gegeven; van de toestemming geldt het laatste antwoord (R-098); wat er stond, blijft bewaard en leesbaar. De eigen bijdrage komt alleen uit het besluit van de Raad.
 
 type Inkomstenfeit = Exclude<Bijstandsfeit, { soort: 'eigen bijdrage' }>;
 type Soort = Inkomstenfeit['soort'];
@@ -41,13 +41,21 @@ function feitInWoorden(feit: Inkomstenfeit): string {
       return feit.bedrag === null ? `niet meer dan ${toonBedrag(feit.getoondeGrens)}` : toonBedrag(feit.bedrag);
     case 'leefvorm':
       return LEEFVORMTEKST[feit.leefvorm];
+    case 'toestemming partner':
+      return TOESTEMMING[feit.toestemming];
   }
 }
+
+const TOESTEMMING: Readonly<Record<(typeof ANTWOORDEN)[number], string>> = {
+  ja: 'de partner is het eens met de aanvraag',
+  nee: 'de partner is het niet eens met de aanvraag',
+};
 
 const NAAM: Readonly<Record<Soort, string>> = {
   inkomen: 'Inkomen per maand',
   vermogen: 'Vermogen',
   leefvorm: 'Met wie de inwoner woont',
+  'toestemming partner': 'Toestemming van de partner',
 };
 
 /** Wat het formulier vastlegt: een verbetering van `oud`, of wat een aanvraag op papier niet zei (R-097). */
@@ -67,9 +75,11 @@ const teVerbeteren = (oud: Inkomstenfeit): VastTeLeggen => ({
 });
 
 const naamVanDeHandeling = ({ soort, oud }: VastTeLeggen): string =>
-  `${hoofdletter(soort)} ${oud === undefined ? 'vastleggen' : 'verbeteren'}`;
+  soort === 'toestemming partner'
+    ? 'Antwoord van de partner vastleggen'
+    : `${hoofdletter(soort)} ${oud === undefined ? 'vastleggen' : 'verbeteren'}`;
 
-const knopId = (soort: Soort) => `feit-${soort}`;
+const knopId = (soort: Soort) => `feit-${soort.replace(' ', '-')}`;
 const FORMULIER = 'feit-formulier';
 
 export function BijstandFeiten(props: Blokprops) {
@@ -101,7 +111,11 @@ export function BijstandFeiten(props: Blokprops) {
           <dd key={soort}>
             nog niet bekend
             <br />
-            <span className="uitvoeringsplatform-uitleg">Het staat niet in de aanvraag. Vraag de inwoner erom.</span>
+            <span className="uitvoeringsplatform-uitleg">
+              {soort === 'toestemming partner'
+                ? 'De partner kan in het portaal antwoorden, of een getekende verklaring sturen.'
+                : 'Het staat niet in de aanvraag. Vraag de inwoner erom.'}
+            </span>
           </dd>,
         ])}
       </dl>
@@ -155,9 +169,41 @@ export function BijstandFeiten(props: Blokprops) {
 const herkomst = (feit: Bijstandsfeit): string =>
   feit.herkomst === 'inwoner'
     ? 'Opgegeven door de inwoner.'
-    : feit.herkomst === 'op papier'
-      ? 'Overgenomen uit de aanvraag op papier.'
-      : `Vastgelegd door een medewerker, bekend sinds ${datum(feit.bekendOp)}.`;
+    : feit.herkomst === 'partner'
+      ? `Door de partner zelf geantwoord in het portaal, op ${datum(feit.bekendOp)}.`
+      : feit.herkomst === 'op papier'
+        ? 'Overgenomen uit de aanvraag op papier.'
+        : `Vastgelegd door een medewerker, bekend sinds ${datum(feit.bekendOp)}.`;
+
+/** De vraag bij alles behalve de leefvorm. */
+function keuzevraag({ soort, laatsteMaand: laatste }: VastTeLeggen, vermogensgrens: number | null) {
+  switch (soort) {
+    case 'inkomen':
+      return {
+        legenda: 'Welk inkomen telt?',
+        uitleg: 'Wisselt het inkomen sterk, neem dan het gemiddelde van drie maanden.',
+        opties: [
+          { waarde: 'een maand', label: `Het inkomen in ${maand(laatste)}` },
+          { waarde: 'drie maanden', label: `Het gemiddelde van ${drieMaanden(laatste)}` },
+        ],
+      };
+    case 'toestemming partner':
+      return {
+        legenda: 'Wat schreef de partner?',
+        uitleg: 'Leg alleen vast wat de partner zelf heeft getekend.',
+        opties: ANTWOORDEN.map((a) => ({ waarde: a, label: hoofdletter(TOESTEMMING[a]) })),
+      };
+    default:
+      return {
+        legenda: 'Hoeveel vermogen was er?',
+        uitleg: 'Vraag het bedrag alleen als het boven de grens ligt.',
+        opties: [
+          { waarde: 'niet boven', label: `Niet meer dan ${toonBedrag(vermogensgrens ?? 0)}` },
+          { waarde: 'boven', label: `Meer dan ${toonBedrag(vermogensgrens ?? 0)}` },
+        ],
+      };
+  }
+}
 
 const VELDEN = ['vervangt', 'leefvorm', 'keuze', 'bedrag', 'bekendOp'] as const;
 
@@ -178,18 +224,18 @@ function Formulier({
 
   const centen = leesBedrag(bedrag);
   const metBedrag = soort === 'inkomen' || (soort === 'vermogen' && keuze === 'boven');
-  const opties =
-    soort === 'inkomen'
-      ? [
-          { waarde: 'een maand', label: `Het inkomen in ${maand(wat.laatsteMaand)}` },
-          { waarde: 'drie maanden', label: `Het gemiddelde van ${drieMaanden(wat.laatsteMaand)}` },
-        ]
-      : [
-          { waarde: 'niet boven', label: `Niet meer dan ${toonBedrag(vermogensgrens ?? 0)}` },
-          { waarde: 'boven', label: `Meer dan ${toonBedrag(vermogensgrens ?? 0)}` },
-        ];
+  const { legenda, uitleg, opties } = keuzevraag(wat, vermogensgrens);
 
-  function nieuw(): Pick<NieuwFeit, 'geldtVanaf' | 'waarde'> {
+  function nieuw(): Pick<NieuwFeit, 'geldtVanaf' | 'waarde' | 'vervangt'> {
+    return { vervangt: oud?.volgnummer ?? null, ...nieuweWaarde() };
+  }
+  function nieuweWaarde(): Pick<NieuwFeit, 'geldtVanaf' | 'waarde'> & { vervangt?: null } {
+    if (soort === 'toestemming partner') {
+      const toestemming = ANTWOORDEN.find((a) => a === keuze);
+      if (toestemming === undefined) throw new Error('Vastleggen zonder keuze');
+      // Een later antwoord vervangt niets: de partner mag van gedachten veranderen.
+      return { geldtVanaf: bekendOp, waarde: { soort, toestemming }, vervangt: null };
+    }
     if (soort === 'leefvorm') {
       if (leefvorm === undefined) throw new Error('Vastleggen zonder keuze');
       return { geldtVanaf: wat.geldtVanaf, waarde: { soort, leefvorm } };
@@ -218,7 +264,6 @@ function Formulier({
         legFeitVast(aanvraag, {
           gezien: Math.max(0, ...feiten.map((f) => f.volgnummer)),
           bekendOp,
-          vervangt: oud?.volgnummer ?? null,
           ...nieuw(),
         }),
       `${NAAM[soort]} is niet vastgelegd`,
@@ -260,12 +305,8 @@ function Formulier({
         <div data-veld="keuze">
           <Keuzegroep
             id="feit-keuze"
-            legenda={soort === 'inkomen' ? 'Welk inkomen telt?' : 'Hoeveel vermogen was er?'}
-            uitleg={
-              soort === 'inkomen'
-                ? 'Wisselt het inkomen sterk, neem dan het gemiddelde van drie maanden.'
-                : 'Vraag het bedrag alleen als het boven de grens ligt.'
-            }
+            legenda={legenda}
+            uitleg={uitleg}
             opties={opties}
             gekozen={keuze}
             fout={foutBij('keuze')}

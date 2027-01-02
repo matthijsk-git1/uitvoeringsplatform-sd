@@ -90,7 +90,7 @@ const afwijking = (bedrag: number, reden = 'Onevenredig voor deze inwoner'): Bes
 });
 
 /** Zoals na een aanvraag via het portaal. */
-const BEKEND = { woonsituatie: true, rekeningnummer: true };
+const BEKEND = { woonsituatie: true, toestemmingPartner: true, rekeningnummer: true };
 
 describe('wat er uit de beoordeling en de berekening volgt', () => {
   it('V-I1 en V-I3: een toekenning van het berekende bedrag', () => {
@@ -180,7 +180,7 @@ describe('wat de consulent kiest', () => {
 });
 
 describe('R-097: na een aanvraag op papier kan er iets ontbreken', () => {
-  const zonder = (wat: 'woonsituatie' | 'rekeningnummer') => ({ ...BEKEND, [wat]: false });
+  const zonder = (wat: keyof typeof BEKEND) => ({ ...BEKEND, [wat]: false });
   const afwijzing = voorstelUit({ uitkomst: 'afwijzen', wegens: 'kosten' }, null);
 
   it('zonder woonsituatie is er geen inhoudelijk besluit', () => {
@@ -197,8 +197,13 @@ describe('R-097: na een aanvraag op papier kan er iets ontbreken', () => {
     expect(ontbreektInBesluit(uit(V_I4), meer, zonder('rekeningnummer'))).toEqual(['rekeningnummer']);
   });
 
-  it('niet behandelen kan ook zonder allebei', () => {
-    const geen = { woonsituatie: false, rekeningnummer: false };
+  it('zonder antwoord van de partner is er geen inhoudelijk besluit (R-098)', () => {
+    expect(ontbreektInBesluit(uit(V_I1), keuzes(), zonder('toestemmingPartner'))).toEqual(['toestemming partner']);
+    expect(ontbreektInBesluit(afwijzing, keuzes(), zonder('toestemmingPartner'))).toEqual(['toestemming partner']);
+  });
+
+  it('niet behandelen kan ook zonder dit alles', () => {
+    const geen = { woonsituatie: false, toestemmingPartner: false, rekeningnummer: false };
     expect(ontbreektInBesluit(uit(V_I1), keuzes({ nietBehandelen: true }), geen)).toEqual([]);
   });
 });

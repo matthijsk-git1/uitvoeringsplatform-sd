@@ -1,8 +1,8 @@
 # ADR-0061: Werk: een plan met versies naast een reeks besluiten, en een evaluatie die terugkomt
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2027-01-02
-- Beslisser: Matthijs. Dit ADR werkt WB3 uit `docs/ontwerp/plan-hulp-bij-werk.md` uit (advies akkoord op 2027-01-02). Het is geen besluit om te bouwen.
+- Beslisser: Matthijs (akkoord op 2027-01-02). Dit ADR werkt WB3 uit `docs/ontwerp/plan-hulp-bij-werk.md` uit. Het is geen besluit om te bouwen.
 
 ## Context
 
@@ -55,7 +55,7 @@ Bij hulp bij werk begint het belangrijkste deel na het besluit: inwoner en consu
 
 ## Besluit
 
-**Voorstel: 1B, 2A en 3A.**
+**1B, 2A en 3A.** Akkoord van Matthijs op 2027-01-02.
 
 ### De besluiten
 

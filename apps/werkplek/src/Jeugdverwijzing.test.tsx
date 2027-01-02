@@ -67,7 +67,7 @@ describe('het overzicht na een verwijzing (R-111, R-114)', () => {
     open();
 
     expect(await screen.findByText('Kind: Kai Synthetisch, 7 jaar · na een verwijzing')).toBeTruthy();
-    expect(screen.getByText('Huisarts (Huisartsenpraktijk De Linde (synthetisch))')).toBeTruthy();
+    expect(screen.getByText('Huisarts, Huisartsenpraktijk De Linde (synthetisch)')).toBeTruthy();
     expect(screen.getByText('2 uur per week')).toBeTruthy();
     expect(screen.getByText('DV-2027-77')).toBeTruthy();
     expect(screen.getByText('Antwoord aan de aanbieder uiterlijk')).toBeTruthy();

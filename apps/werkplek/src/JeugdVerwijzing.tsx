@@ -1,7 +1,6 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
-import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { useState } from 'react';
 import { jeugdaanvraagscherm, type Jeugdzaak, wachtOpBesluit } from './bff/jeugd';
@@ -64,7 +63,7 @@ export function Verwijzingskaart({ verwijzing: v, variant }: { verwijzing: Verwi
         <dt>Verwezen door</dt>
         <dd>
           {hoofdletter(verwijzerInWoorden(v.verwijzer.type))}
-          {wie !== '' && ` (${wie})`}
+          {wie !== '' && `, ${wie}`}
         </dd>
         <dt>Aanbieder die erom vroeg</dt>
         <dd>{v.aanbieder}</dd>
@@ -255,10 +254,10 @@ export const uiterlijkKop = (naVerwijzing: boolean): string =>
 /** Het besluit gaat altijd per post (R-114), zodat de consulent het niet pas op het eind hoort. */
 export function BrievenNaVerwijzing() {
   return (
-    <Paragraph className="uitvoeringsplatform-uitleg">
+    <p className="uitvoeringsplatform-uitleg">
       Na een verwijzing gaat het besluit per post naar elke ouder met gezag. Na het vaststellen open je elke brief, druk
       je hem af en leg je vast wanneer de brieven zijn verstuurd.
-    </Paragraph>
+    </p>
   );
 }
 

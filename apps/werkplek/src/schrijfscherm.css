@@ -20,8 +20,15 @@
   max-inline-size: none;
 }
 
-.schrijfindeling__ernaast .uitvoeringsplatform-gegevens {
+/* Een lange vraag als kop laat het antwoord de helft over. */
+.schrijfindeling .uitvoeringsplatform-gegevens {
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
   overflow-wrap: anywhere;
+}
+
+/* Twee antwoorden bij één kop staan onder elkaar, niet onder de kop. */
+.schrijfindeling .uitvoeringsplatform-gegevens dd + dd {
+  grid-column: 2;
 }
 
 .schrijfindeling__ernaast details {

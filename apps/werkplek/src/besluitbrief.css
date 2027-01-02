@@ -20,3 +20,17 @@
     border: 0;
   }
 }
+
+/* Na een verwijzing een brief per ouder (R-114 van jeugd): elke knop hoort zichtbaar bij de ouder erboven. */
+.brief-per-ouder {
+  margin-block: 0 1rem;
+  padding-inline-start: 1.25rem;
+}
+
+.brief-per-ouder > li + li {
+  margin-block-start: 1rem;
+}
+
+.brief-per-ouder .nl-paragraph {
+  margin-block-end: 0.5rem;
+}

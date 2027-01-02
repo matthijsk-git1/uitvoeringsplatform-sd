@@ -93,7 +93,7 @@ function Brief({ aanvraag, ouders, onBriefGeopend }: Versturenprops) {
         </Mededeling>
       )}
       {ouders !== null && (
-        <ul aria-label="Brief per ouder met gezag">
+        <ul className="brief-per-ouder" aria-label="Brief per ouder met gezag">
           {ouders.map((ouder) => (
             <li key={ouder.id}>
               <Paragraph>

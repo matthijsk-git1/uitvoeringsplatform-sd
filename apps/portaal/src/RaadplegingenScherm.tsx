@@ -103,8 +103,9 @@ export function RaadplegingenScherm() {
         <p>Namen van medewerkers staan hier niet. Wat u zelf in het portaal deed, staat hier ook niet.</p>
         <p>Een aanvraag voor jeugdhulp staat hier alleen als u die zelf deed en nu voor het kind mag handelen.</p>
         <p>
-          Deed een andere ouder de aanvraag, is het kind twaalf jaar of ouder, of weten we niet zeker of u voor het kind
-          mag handelen? Dan staat de aanvraag er niet in. De gemeente helpt u dan verder.
+          Deed een andere ouder de aanvraag, vroeg een aanbieder om de hulp na een verwijzing van een arts, is het kind
+          twaalf jaar of ouder, of weten we niet zeker of u voor het kind mag handelen? Dan staat de hulp er niet in. De
+          gemeente helpt u dan verder.
         </p>
         <p>De gemeente maakt reservekopieën van alle gegevens; die staan ook niet in deze lijst.</p>
         <p>

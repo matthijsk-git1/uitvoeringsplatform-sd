@@ -29,6 +29,14 @@ export interface Doel {
   auditKort?: string;
 }
 
+/** Een aanvraag op papier aannemen (R-097 van inkomen): hetzelfde werk voor twee rollen, elk met een eigen doel. */
+const AANNEMEN = {
+  uitleg:
+    'Je neemt een aanvraag voor bijzondere bijstand aan die op papier binnenkwam (Participatiewet, art. 41 lid 2). Je ziet alleen de naam, de geboortedatum en het adres van de aanvrager.',
+  audit:
+    'Opzoeken en aannemen komen met dit doel in de audittrail, ook als er niemand is gevonden. Het BSN en wat de brief zegt staan er niet in.',
+} as const;
+
 export const DOELEN = {
   werkvoorraad: {
     code: 'onderzoek',
@@ -443,6 +451,9 @@ export const DOELEN = {
       'van welke consulent ze zijn (R-085 van inkomen).',
     audit: 'Elke aanvraag in de lijst komt met dit doel in de audittrail.',
   },
+  // `POST /inkomen/aanvragers/opzoeken` en `POST /inkomen/papieren-aanvragen` (papieren-aanvraag-aannemen.ts, R-097). Nagekeken op 2027-01-02.
+  papierenAanvraag: { code: 'bijstandsaanvraag aannemen', ...AANNEMEN },
+  papierenAanvraagAlsTeamleider: { code: 'bijstandsaanvraag aannemen als teamleider', ...AANNEMEN },
   // `GET /inkomen/vernietigingslijst`, akkoord geven en uitzonderen (vernietigingslijst.ts van inkomen, R-073). Nagekeken op 2026-12-27.
   bijstandsvernietigingslijst: {
     code: 'bewaartermijn inkomen bewaken',

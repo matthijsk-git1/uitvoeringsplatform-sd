@@ -2,10 +2,12 @@ import type { Doel } from '../../autorisatie/domain/doel.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';
-import { type Antwoorden, antwoordenUit } from '../domain/aanvraagformulier.js';
+import { antwoordenUit, type Opgegeven } from '../domain/aanvraagformulier.js';
 import { uitlegVanStuk } from '../domain/aanvulbrief.js';
 import { type Aanvulling, type Beslissing, beslissingOver, standVanDeAanvulling } from '../domain/aanvulling.js';
+import type { Centen } from '../domain/centen.js';
 import { type Aanvulstuk, type Inkomensdocumentsoort, stukkenNa, type StukNaBesluit } from '../domain/document.js';
+import { type Aanvraagweg, vermogensgrensOp } from '../domain/papieren-aanvraag.js';
 import { MEDEWERKER_BEHANDELT } from '../domain/ontvangstbevestiging.js';
 import { auditregelVanAanvrager, eisAanvrager, InkomensaanvraagNietGevonden, persoonVan } from './aanvrager.js';
 import type { BekendgemaaktBesluit, Inkomensaanvraag, Inkomenstransacties } from './inkomensopslag.js';
@@ -47,9 +49,10 @@ export interface GevraagdeAanvulling {
   }[];
 }
 
-/** Een aanvraag met wat de inwoner zelf invulde. */
-export interface EigenBijstandsaanvraagDetail extends EigenBijstandsaanvraag, Antwoorden {
-  readonly rekeningnummer: string;
+/** Een aanvraag met wat de inwoner zelf opgaf; null waar een brief niets zegt (R-097). */
+export interface EigenBijstandsaanvraagDetail extends EigenBijstandsaanvraag, Opgegeven {
+  readonly weg: Aanvraagweg;
+  readonly rekeningnummer: string | null;
   readonly instemmingPortaal: boolean;
   /** Tot het besluit is vastgesteld (R-060). */
   readonly kanNogInstemmen: boolean;
@@ -70,6 +73,7 @@ export const EIGEN_BIJSTANDSAANVRAAG_VELDEN = [
   'beslissing',
   'behandeling',
   'beslotenOp',
+  'weg',
   'leefvorm',
   'maandinkomen',
   'inkomensmaand',
@@ -103,12 +107,13 @@ function kort(
 const gevraagd = (
   { datumVanOntvangst }: Inkomensaanvraag,
   aanvulling: Aanvulling,
+  grens: Centen | null,
   vandaag: Kalenderdatum,
 ): GevraagdeAanvulling => ({
   uiterlijk: aanvulling.verzoek.uiterlijk,
   stukken: standVanDeAanvulling(aanvulling, vandaag).stukken.map(({ soort, ontvangenOp }) => ({
     soort,
-    uitleg: uitlegVanStuk(soort, datumVanOntvangst),
+    uitleg: uitlegVanStuk(soort, datumVanOntvangst, grens),
     ontvangenOp,
   })),
 });
@@ -154,15 +159,16 @@ export class EigenBijstandsaanvragen {
       );
       if (!eigen) return undefined;
       const [rekeningnummer] = (await opslag.rekeningnummers(id)).slice(-1);
-      if (rekeningnummer === undefined) throw new Error('Bij de aanvraag ontbreekt een rekeningnummer');
       const aanvulling = (await opslag.aanvullingen([id])).get(id);
       const besluiten = (await opslag.bekendgemaakteBesluiten([id])).get(id) ?? [];
       const vandaag = dagInNederland(this.nu());
       const [eerste] = besluiten;
+      const grens = vermogensgrensOp(await opslag.parameters(), aanvraag.datumVanOntvangst);
       return {
         ...kort(aanvraag, aanvulling, besluiten, vandaag),
         ...antwoordenUit(await opslag.feiten(id)),
-        rekeningnummer,
+        weg: aanvraag.weg,
+        rekeningnummer: rekeningnummer ?? null,
         instemmingPortaal: aanvraag.instemmingPortaalOp !== null,
         kanNogInstemmen: aanvraag.instemmingPortaalOp === null && !(await opslag.heeftBesluit(id)),
         documenten: (await opslag.documenten(id)).map((d) => ({
@@ -170,7 +176,7 @@ export class EigenBijstandsaanvragen {
           soort: d.soort,
           toegevoegdOp: d.toegevoegdOp,
         })),
-        aanvulling: aanvulling ? gevraagd(aanvraag, aanvulling, vandaag) : null,
+        aanvulling: aanvulling ? gevraagd(aanvraag, aanvulling, grens, vandaag) : null,
         stukkenNaBesluit: eerste === undefined ? null : stukkenNa(eerste.kern.soort === 'toekenning'),
         besluiten,
       };

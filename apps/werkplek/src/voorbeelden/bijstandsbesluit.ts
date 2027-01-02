@@ -248,3 +248,9 @@ export const besluitDagVerbeterd: Bijstandsbesluit = {
     ],
   },
 };
+
+/** Een aanvraag op papier noemde de woonsituatie en het rekeningnummer niet, en ze zijn nog niet bekend (R-097). */
+export const besluitMetOnbekendeGegevens: Bijstandsbesluit = {
+  ...nogGeenBesluit,
+  ontbreekt: ['woonsituatie', 'rekeningnummer', 'motivering'],
+};

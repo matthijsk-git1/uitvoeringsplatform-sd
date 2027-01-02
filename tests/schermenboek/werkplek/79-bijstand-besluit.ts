@@ -6,6 +6,7 @@ import {
   besluitInConcept,
   besluitMetAfwijking,
   besluitMetDrempelkeuze,
+  besluitMetOnbekendeGegevens,
   besluitNietBehandelen,
   besluitNogTeVersturen,
   besluitStukkenUitgebleven,
@@ -40,6 +41,13 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [LEZEN]: ok(besluitInConcept) },
       klaar: (pagina) => pagina.getByRole('article'),
+    },
+    {
+      naam: 'nog-onbekend',
+      beschrijving: 'Een aanvraag op papier noemde niet alles: toekennen kan pas als dat bekend is (R-097)',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(besluitMetOnbekendeGegevens) },
+      klaar: (pagina) => pagina.getByText(/rekeningnummer/).first(),
     },
     {
       naam: 'drempelkeuze',

@@ -1,5 +1,6 @@
 import {
   buitenHetSysteem,
+  rekeningnummerOnbekend,
   teruggeboekt,
   vervangen,
   vrijgegeven,
@@ -17,6 +18,13 @@ export const scherm: Scherm = {
   titel: 'Betaling bij een aanvraag',
   wie: inkomensconsulent,
   toestanden: [
+    {
+      naam: 'eerste-rekeningnummer',
+      beschrijving: 'Een aanvraag op papier noemde geen rekeningnummer: de consulent legt het eerste vast (R-097)',
+      adres: ADRES,
+      bff: { [BETALING]: ok(rekeningnummerOnbekend) },
+      klaar: (pagina) => pagina.getByLabel('Rekeningnummer (IBAN)'),
+    },
     {
       naam: 'vrijgegeven',
       beschrijving: 'De betaling is vrijgegeven; een ander rekeningnummer laat dat vervallen',

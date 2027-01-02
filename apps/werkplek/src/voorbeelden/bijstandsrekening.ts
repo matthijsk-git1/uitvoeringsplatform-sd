@@ -25,6 +25,8 @@ export const nogGeenBetaling: Bijstandsrekening = {
   stand: null,
   uiterlijk: null,
 };
+/** Een aanvraag op papier noemde geen rekeningnummer (R-097). */
+export const rekeningnummerOnbekend: Bijstandsrekening = { ...nogGeenBetaling, rekening: 0 };
 export const vrijgegeven: Bijstandsrekening = { ...klaargezet, stand: 'vrijgegeven' };
 export const uitgevoerd: Bijstandsrekening = { ...klaargezet, stand: 'uitgevoerd', mogelijk: null };
 export const teruggeboekt: Bijstandsrekening = {

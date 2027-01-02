@@ -1752,6 +1752,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Aanvraag bijzondere bijstand, Past niet in de route: waarom, en dat het geen reden is om af te wijzen](werkplek/bijstand-aanvraag--buiten-de-route.png)
 
+#### Een aanvraag op papier van het kantoor van de advocaat: hoe ze binnenkwam, wat de brief niet zei en de vraag erom
+
+![Aanvraag bijzondere bijstand, Een aanvraag op papier van het kantoor van de advocaat: hoe ze binnenkwam, wat de brief niet zei en de vraag erom](werkplek/bijstand-aanvraag--op-papier.png)
+
 #### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
 
 ![Aanvraag bijzondere bijstand, Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin](werkplek/bijstand-aanvraag--niet-gevonden.png)
@@ -1761,6 +1765,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 ![Aanvraag bijzondere bijstand, De aanvraag is niet op te halen](werkplek/bijstand-aanvraag--niet-opgehaald.png)
 
 ### Betaling bij een aanvraag
+
+#### Een aanvraag op papier noemde geen rekeningnummer: de consulent legt het eerste vast (R-097)
+
+![Betaling bij een aanvraag, Een aanvraag op papier noemde geen rekeningnummer: de consulent legt het eerste vast (R-097)](werkplek/bijstand-betaling--eerste-rekeningnummer.png)
 
 #### De betaling is vrijgegeven; een ander rekeningnummer laat dat vervallen
 
@@ -1777,6 +1785,44 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De gemeente betaalde op een andere manier: wanneer en hoe
 
 ![Betaling bij een aanvraag, De gemeente betaalde op een andere manier: wanneer en hoe](werkplek/bijstand-betaling--buiten-het-systeem.png)
+
+### Aanvraag op papier aannemen
+
+#### De eerste stap: het BSN uit de brief overtypen
+
+![Aanvraag op papier aannemen, De eerste stap: het BSN uit de brief overtypen](werkplek/bijstand-papieren-aanvraag--leeg.png)
+
+#### Hetzelfde scherm voor de teamleider, met het doel dat bij die rol hoort
+
+![Aanvraag op papier aannemen, Hetzelfde scherm voor de teamleider, met het doel dat bij die rol hoort](werkplek/bijstand-papieren-aanvraag--teamleider.png)
+
+#### De gemeente kent dit BSN niet, of de inwoner woont ergens anders
+
+![Aanvraag op papier aannemen, De gemeente kent dit BSN niet, of de inwoner woont ergens anders](werkplek/bijstand-papieren-aanvraag--niet-gevonden.png)
+
+#### Wat de BRP zegt, om met de brief te vergelijken; het BSN staat er niet meer
+
+![Aanvraag op papier aannemen, Wat de BRP zegt, om met de brief te vergelijken; het BSN staat er niet meer](werkplek/bijstand-papieren-aanvraag--vergelijken.png)
+
+#### De brief overnemen: eerst de scan, hoe ze binnenkwam en de dag; zonder die drie verstuurd
+
+![Aanvraag op papier aannemen, De brief overnemen: eerst de scan, hoe ze binnenkwam en de dag; zonder die drie verstuurd](werkplek/bijstand-papieren-aanvraag--zonder-dag.png)
+
+#### Met de dag komen de vragen; er is niets vooraf gekozen, en bij elke vraag kan "niet in de brief"
+
+![Aanvraag op papier aannemen, Met de dag komen de vragen; er is niets vooraf gekozen, en bij elke vraag kan "niet in de brief"](werkplek/bijstand-papieren-aanvraag--vragen.png)
+
+#### Een brief van het kantoor van de advocaat, met het inkomen en zonder vermogen en rekeningnummer
+
+![Aanvraag op papier aannemen, Een brief van het kantoor van de advocaat, met het inkomen en zonder vermogen en rekeningnummer](werkplek/bijstand-papieren-aanvraag--ingevuld.png)
+
+#### Aangenomen, met het zaaknummer; het scherm staat klaar voor de volgende brief
+
+![Aanvraag op papier aannemen, Aangenomen, met het zaaknummer; het scherm staat klaar voor de volgende brief](werkplek/bijstand-papieren-aanvraag--aangenomen.png)
+
+#### Er kwam geen duidelijk antwoord: nog een keer aannemen geeft geen tweede aanvraag
+
+![Aanvraag op papier aannemen, Er kwam geen duidelijk antwoord: nog een keer aannemen geeft geen tweede aanvraag](werkplek/bijstand-papieren-aanvraag--onzeker.png)
 
 ### Teamwerkvoorraad bijzondere bijstand
 
@@ -1841,6 +1887,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Het besluit van de Raad is overgenomen, en er was op tijd aangevraagd
 
 ![Bijzondere bijstand beoordelen, Het besluit van de Raad is overgenomen, en er was op tijd aangevraagd](werkplek/bijstand-beoordeling--met-raadsbesluit.png)
+
+#### Na een aanvraag op papier die alleen het inkomen noemt: wat nog onbekend is, en vastleggen
+
+![Bijzondere bijstand beoordelen, Na een aanvraag op papier die alleen het inkomen noemt: wat nog onbekend is, en vastleggen](werkplek/bijstand-beoordeling--na-papier.png)
 
 #### Elke vraag is ja: door naar de berekening
 
@@ -1945,6 +1995,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Een opgeslagen concept, met de brief zoals ze wordt
 
 ![Besluit over bijzondere bijstand voorbereiden, Een opgeslagen concept, met de brief zoals ze wordt](werkplek/bijstand-besluit--concept.png)
+
+#### Een aanvraag op papier noemde niet alles: toekennen kan pas als dat bekend is (R-097)
+
+![Besluit over bijzondere bijstand voorbereiden, Een aanvraag op papier noemde niet alles: toekennen kan pas als dat bekend is (R-097)](werkplek/bijstand-besluit--nog-onbekend.png)
 
 #### De kosten komen niet boven het drempelbedrag uit: aanbieden zonder keuze en motivering kan niet
 
@@ -4059,6 +4113,16 @@ Telefoon:
 Laptop:
 
 ![Aanvraag voor bijzondere bijstand, De inwoner koos niet voor het portaal, en kan dat nog doen tot het besluit is vastgesteld (R-060) (laptop)](portaal/bijstandsaanvraag--zonder-portaal--laptop.png)
+
+#### Een aanvraag op papier die bijna niets zei: wat er niet in stond, en wat de gemeente nog moet weten (R-097, V-I39)
+
+Telefoon:
+
+![Aanvraag voor bijzondere bijstand, Een aanvraag op papier die bijna niets zei: wat er niet in stond, en wat de gemeente nog moet weten (R-097, V-I39) (telefoon)](portaal/bijstandsaanvraag--op-papier--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor bijzondere bijstand, Een aanvraag op papier die bijna niets zei: wat er niet in stond, en wat de gemeente nog moet weten (R-097, V-I39) (laptop)](portaal/bijstandsaanvraag--op-papier--laptop.png)
 
 #### Het besluit is bekendgemaakt: het bedrag, de berekening en hoe bezwaar kan (R-068)
 

@@ -1,10 +1,12 @@
 import { uitlegVanStuk } from '../../../api/src/inkomen/domain/aanvulbrief';
+import { centen } from '../../../api/src/inkomen/domain/centen';
+import type { Aanvulstuk } from '../../../api/src/inkomen/domain/document';
 import { beslissingOver } from '../../../api/src/inkomen/domain/aanvulling';
 import { kalenderdatum } from '../../../api/src/kalender/domain/kalenderdatum';
 import { type Bijstandsaanvraag, bijstandsaanvraagSchema } from '../bff';
 import { bijstandAangevraagd, bijstandAangevraagdBijMedewerker } from './bijstand-aangevraagd';
 import { bijstandAfgewezen, bijstandDagVerbeterd, bijstandToegekend } from './bijstandsbesluit';
-import { besluitVanDeRaad, bewijsVanInkomen, bewijsVanTeruggave } from './bijstandsdocument';
+import { aanvraagOpPapier, besluitVanDeRaad, bewijsVanInkomen, bewijsVanTeruggave } from './bijstandsdocument';
 
 // Eén eigen aanvraag voor bijzondere bijstand (`GET /api/portaal/inkomen/aanvragen/:id`, R-060 van inkomen; Nora uit V-I1). Het rekeningnummer
 // is een voorbeeld uit het register van IBAN's (B-104).
@@ -19,6 +21,7 @@ export const bijstandsaanvraag: Bijstandsaanvraag = {
   zaaknummer: bijstandAangevraagd.zaaknummer,
   ...bijstandAangevraagd.ontvangstbevestiging,
   beslissing: { ...bijstandAangevraagd.ontvangstbevestiging.beslissing, staatStil: false },
+  weg: 'portaal',
   leefvorm: 'alleen',
   inkomensmaand: '2027-01-01',
   maandinkomen: 144_805,
@@ -63,9 +66,9 @@ const verzoek = {
   tijdstip: '2027-02-15T09:00:00.000Z',
   uiterlijk: kalenderdatum('2027-03-01'),
 } as const;
-const stuk = (soort: (typeof GEVRAAGD)[number], ontvangenOp: string | null) => ({
+const stuk = (soort: Aanvulstuk, ontvangenOp: string | null) => ({
   soort,
-  uitleg: uitlegVanStuk(soort, datumVanOntvangst),
+  uitleg: uitlegVanStuk(soort, datumVanOntvangst, centen(826_500)),
   ontvangenOp,
 });
 
@@ -74,6 +77,26 @@ export const bijstandsaanvraagDieWacht: Bijstandsaanvraag = {
   ...bijstandsaanvraag,
   beslissing: beslissingOver(datumVanOntvangst, { verzoek, ontvangen: [] }, kalenderdatum('2027-02-20')),
   aanvulling: { uiterlijk: verzoek.uiterlijk, stukken: GEVRAAGD.map((soort) => stuk(soort, null)) },
+};
+
+/** Op papier, en de brief zei bijna niets; de gemeente vroeg om wat er ontbreekt (R-097; V-I39). */
+export const bijstandsaanvraagOpPapier: Bijstandsaanvraag = {
+  ...bijstandsaanvraagDieWacht,
+  weg: 'post',
+  leefvorm: null,
+  inkomensmaand: null,
+  maandinkomen: null,
+  getoondeGrens: null,
+  rekeningnummer: null,
+  instemmingPortaal: false,
+  kanNogInstemmen: true,
+  documenten: [aanvraagOpPapier],
+  aanvulling: {
+    uiterlijk: verzoek.uiterlijk,
+    stukken: (['bewijs van inkomen', 'opgave woonsituatie', 'opgave vermogen', 'opgave rekeningnummer'] as const).map(
+      (soort) => stuk(soort, null),
+    ),
+  },
 };
 
 /** Beide stukken zijn binnen, het laatste op 22 februari: de zeven dagen komen bij de termijn. */

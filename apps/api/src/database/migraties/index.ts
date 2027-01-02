@@ -135,6 +135,7 @@ import * as m0133 from './0133-aanvulling-en-niet-behandelen.js';
 import * as m0134 from './0134-jeugd-aanvulling-en-niet-behandelen.js';
 import * as m0135 from './0135-doorsturen-en-sluiten.js';
 import * as m0136 from './0136-jeugd-doorsturen-en-sluiten.js';
+import * as m0137 from './0137-bijstand-op-papier.js';
 import * as m0138 from './0138-jeugd-verzoek-van-een-aanbieder.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
@@ -275,6 +276,7 @@ const alle: Record<string, Migration> = {
   '0134-jeugd-aanvulling-en-niet-behandelen': m0134,
   '0135-doorsturen-en-sluiten': m0135,
   '0136-jeugd-doorsturen-en-sluiten': m0136,
+  '0137-bijstand-op-papier': m0137,
   '0138-jeugd-verzoek-van-een-aanbieder': m0138,
 };
 

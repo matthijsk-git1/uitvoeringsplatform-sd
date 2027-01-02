@@ -336,21 +336,22 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomenswerko
           )
           .execute()
       ).map(uitRij),
-    feitBijBesluit: async (aanvraag) =>
-      (
-        await trx
-          .selectFrom('inkomensbesluit as b')
-          .innerJoin('inkomensbesluitconcept as c', (join) =>
-            join
-              .onRef('c.aanvraag', '=', 'b.aanvraag')
-              .onRef('c.volgnummer', '=', 'b.volgnummer')
-              .onRef('c.versie', '=', 'b.versie'),
-          )
-          .select('c.feit')
-          .where('b.aanvraag', '=', aanvraag)
-          .where('b.volgnummer', '=', 1)
-          .executeTakeFirst()
-      )?.feit,
+    feitBijBesluit: async (aanvraag) => {
+      const rij = await trx
+        .selectFrom('inkomensbesluit as b')
+        .innerJoin('inkomensbesluitconcept as c', (join) =>
+          join
+            .onRef('c.aanvraag', '=', 'b.aanvraag')
+            .onRef('c.volgnummer', '=', 'b.volgnummer')
+            .onRef('c.versie', '=', 'b.versie'),
+        )
+        .select('c.feit')
+        .where('b.aanvraag', '=', aanvraag)
+        .where('b.volgnummer', '=', 1)
+        .executeTakeFirst();
+      // Een besluit zonder feit is er ook een (R-097).
+      return rij && (rij.feit ?? 0);
+    },
     afhandelingen: async (aanvraag) => {
       const rijen = await trx
         .selectFrom('inkomensafhandeling')

@@ -6,6 +6,7 @@ import { leeftijdOp, verjaardag } from '../../kalender/domain/leeftijd.js';
 //   geldt er één norm.
 // - B-073 art. 3, 4, 11 lid 4 en 43 lid 2 [F]: echtgenoten en wie een gezamenlijke huishouding voert, hebben samen recht en vragen samen aan.
 // - B-106, B-101 en B-102 [F]: de pensioenleeftijd is 67 jaar in 2026 en 2027, en 67 jaar en drie maanden in 2028.
+// - Wil het kantoor van de advocaat zelf betaald worden, dan gaat de aanvraag buiten het systeem om (V-I12): betalen gaat hier alleen aan de inwoner [P].
 // - Past iemand niet, of is er twijfel, dan wijst het systeem niet af: een medewerker behandelt de aanvraag, en de termijn loopt door.
 
 /** Met wie iemand woont, zoals het formulier het vraagt. Over een ander vraagt het niets (V-I16). */
@@ -17,13 +18,17 @@ export const REDENEN_BUITEN_DE_ROUTE = [
   'jonger dan 21',
   'pensioenleeftijd',
   'leeftijd niet te bepalen',
+  'kantoor vraagt betaling',
 ] as const;
 export type RedenBuitenDeRoute = (typeof REDENEN_BUITEN_DE_ROUTE)[number];
 
 export interface Aanvrager {
-  readonly leefvorm: Leefvorm;
+  /** Null als een brief het niet zegt (R-097): dan is er nog geen reden. */
+  readonly leefvorm: Leefvorm | null;
   /** Uit de BRP; null als die er niet staat. */
   readonly geboortedatum: Kalenderdatum | null;
+  /** Het kantoor van de advocaat wil het geld zelf krijgen. */
+  readonly kantoorWilBetaling?: boolean | undefined;
 }
 
 const JONGSTE = 21;
@@ -39,8 +44,9 @@ const PENSIOENLEEFTIJD: Readonly<Record<number, { readonly jaren: number; readon
 export function buitenDeRoute(aanvrager: Aanvrager, aangevraagdOp: Kalenderdatum): readonly RedenBuitenDeRoute[] {
   const leeftijd = leeftijdsreden(aanvrager.geboortedatum, aangevraagdOp);
   return [
-    ...(aanvrager.leefvorm === 'alleen' ? [] : (['niet alleenstaand'] as const)),
+    ...(aanvrager.leefvorm === 'alleen' || aanvrager.leefvorm === null ? [] : (['niet alleenstaand'] as const)),
     ...(leeftijd === null ? [] : [leeftijd]),
+    ...(aanvrager.kantoorWilBetaling === true ? (['kantoor vraagt betaling'] as const) : []),
   ];
 }
 

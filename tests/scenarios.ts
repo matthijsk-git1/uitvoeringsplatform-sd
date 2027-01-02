@@ -350,6 +350,10 @@ export const UITGEVOERD: readonly string[] = [
   'Een consulent van de Wmo ziet niets van de aanvraag bijzondere bijstand',
   'De teamleider van Inkomen ziet dat een aanvraag op de inwoner wacht',
   'Een consulent van Inkomen ziet niet waar het werk van het team ligt',
+  // bijzondere-bijstand-op-papier.feature (R-097, R-061 en R-063 van inkomen; ADR-0050)
+  'Een aanvraag voor bijzondere bijstand op papier aannemen, en vragen wat erin ontbreekt',
+  'Een consulent van de Wmo kan geen aanvraag voor bijzondere bijstand op papier aannemen',
+  'De inwoner ziet dat een medewerker zijn brief over bijzondere bijstand overnam',
   // bijzondere-bijstand-besluiten.feature (R-068 van inkomen; ADR-0047)
   'Een besluit over bijzondere bijstand vaststellen en bekendmaken',
   'Een besluit over bijzondere bijstand per post',
@@ -595,6 +599,12 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'De teamleider van Inkomen ziet dat een aanvraag op de inwoner wacht': STAPPEN_VIA_DE_WMO,
   'Een consulent van Inkomen ziet niet waar het werk van het team ligt':
     'de werkplek biedt een consulent dat scherm niet aan; de weigering van de API toetst alleen de API-run (R-085 van inkomen)',
+  // bijzondere-bijstand-op-papier.feature. Via de browser loopt "Een aanvraag voor bijzondere bijstand op papier aannemen, en vragen wat erin ontbreekt"
+  // (werkplek en portaal).
+  'Een consulent van de Wmo kan geen aanvraag voor bijzondere bijstand op papier aannemen':
+    'de werkplek biedt hem het scherm niet aan; dat toetst de componenttest, en de weigering van de API alleen de API-run (R-097 van inkomen)',
+  'De inwoner ziet dat een medewerker zijn brief over bijzondere bijstand overnam':
+    'dezelfde lijst loopt al via de browser in wie-zag-mijn-gegevens.feature; de tekst van dit doel toetst de componenttest (R-072 van inkomen, ADR-0021)',
   // bijzondere-bijstand-besluiten.feature. Via de browser loopt "Een besluit over bijzondere bijstand vaststellen en bekendmaken" (werkplek en portaal).
   'Een besluit over bijzondere bijstand per post':
     'de verzending vastleggen loopt via de browser in "Een dossier bijzondere bijstand sluiten kan pas als er is betaald" (R-068 van inkomen)',
@@ -766,6 +776,8 @@ export const IN_HET_CLUSTER: readonly string[] = [
   'Het besluit van de Raad voor Rechtsbijstand komt later',
   // bijzondere-bijstand-behandelen.feature: verdelen, oppakken en om stukken vragen als de databaserol van Inkomen, met het bericht in het portaal.
   'De gemeente vraagt om stukken die ontbreken',
+  // bijzondere-bijstand-op-papier.feature: de brief met een scan door nginx en de BFF, en een aanvraag van een medewerker als de databaserol van Inkomen.
+  'Een aanvraag voor bijzondere bijstand op papier aannemen, en vragen wat erin ontbreekt',
   // bijzondere-bijstand-besluiten.feature: vaststellen en bekendmaken als de databaserol van Inkomen, met het besluit in het portaal.
   'Een besluit over bijzondere bijstand vaststellen en bekendmaken',
   // bijzondere-bijstand-toekennen.feature: rekenen en vrijgeven als de databaserol van Inkomen, en het betaalproces tot de betaling is uitgevoerd.

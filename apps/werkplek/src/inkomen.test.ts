@@ -27,6 +27,7 @@ import { VERVOLGBELETTEN } from './bff/bijstandsvervolgbesluit';
 import { INTREKKINGSREDENEN, MAX_STUK, TERUGBETALERS, VERVOLGTAAKSOORTEN } from './bff/bijstandsvervolg';
 import {
   AANVULSTANDEN,
+  AANVRAAGWEGEN,
   AANVULSTUKKEN,
   BESLUITSTANDEN,
   BIJSTAND_WACHT_OP,
@@ -36,6 +37,7 @@ import {
   REDENEN_BUITEN_DE_ROUTE,
   STUKKEN_NA_BESLUIT,
 } from './bff/inkomen';
+import { MAX_KANTOOR, PAPIERWEGEN } from './bff/papierenaanvraag';
 
 // De vaste waarden van de werkplek zijn die van de API (ADR-0028). Als tekst gelezen, niet geïmporteerd: de werkplek hangt niet aan de code van de API.
 const domein = (bestand: string) =>
@@ -55,6 +57,8 @@ describe('de vaste waarden van bijzondere bijstand', () => {
     ['wacht-op', 'WACHT_OP', BIJSTAND_WACHT_OP],
     ['route', 'REDENEN_BUITEN_DE_ROUTE', REDENEN_BUITEN_DE_ROUTE],
     ['route', 'LEEFVORMEN', LEEFVORMEN],
+    ['papieren-aanvraag', 'AANVRAAGWEGEN', AANVRAAGWEGEN],
+    ['papieren-aanvraag', 'PAPIERWEGEN', PAPIERWEGEN],
     ['document', 'INKOMENSDOCUMENTSOORTEN', DOCUMENTSOORTEN],
     ['document', 'AANVULSTUKKEN', AANVULSTUKKEN],
     ['document', 'STUKKEN_NA_BESLUIT', STUKKEN_NA_BESLUIT],
@@ -94,6 +98,7 @@ describe('de vaste waarden van bijzondere bijstand', () => {
     ['inkomensbesluit', 'MAX_MOTIVERING', MAX_MOTIVERING],
     ['inkomensbesluit', 'MAX_AFWIJKREDEN', MAX_AFWIJKREDEN],
     ['inkomensbesluit', 'MAX_TERUGSTUURREDEN', MAX_TERUGSTUURREDEN],
+    ['papieren-aanvraag', 'MAX_KANTOOR', MAX_KANTOOR],
     ['vervolg', 'MAX_TOELICHTING', MAX_AFHANDELTOELICHTING],
     ['inkomensfeit', 'MAX_STUK', MAX_STUK],
   ])('%s: %s', (bestand, naam, grens) => {

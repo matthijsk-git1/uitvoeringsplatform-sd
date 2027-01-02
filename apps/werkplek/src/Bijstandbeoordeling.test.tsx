@@ -17,6 +17,7 @@ import {
   beoordelingMetGemiddelde,
   beoordelingMetMelding,
   beoordelingMetRaadsbesluit,
+  beoordelingNaPapier,
   beoordelingTeLaat,
   beoordelingVastgesteld,
   legeBeoordeling,
@@ -26,6 +27,7 @@ import {
   bijstandszaakBesloten,
   bijstandszaakBuitenDeRoute,
   bijstandszaakInBehandeling,
+  bijstandszaakOpPapier,
   bijstandszaakStukkenPerPost,
   bijstandszaakWachtOpStukken,
 } from './voorbeelden/bijstandszaak';
@@ -503,6 +505,36 @@ describe('de berekening (R-065 tot en met R-067)', () => {
   });
 });
 
+describe('wat een aanvraag op papier niet zei (R-097)', () => {
+  it('staat er als nog niet bekend, en is voor het eerst vast te leggen', async () => {
+    bff.routes[BEOORDELING] = ok(beoordelingNaPapier);
+    bff.routes[FEITEN] = ok(legeBeoordeling);
+    open('/beoordeling');
+    await screen.findByRole('button', { name: 'Leefvorm vastleggen' });
+    expect(bij('Inkomen per maand')).toContain('Overgenomen uit de aanvraag op papier.');
+    expect(bij('Vermogen')).toContain('nog niet bekend');
+    expect(screen.getByRole('button', { name: 'Inkomen verbeteren' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Vermogen vastleggen' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Leefvorm vastleggen' }));
+    const f = formulier('Leefvorm vastleggen');
+    fireEvent.click(f.getByRole('radio', { name: 'Woont alleen' }));
+    vul(f, 'Dag waarop de gemeente dit te weten kwam', '2027-02-20');
+    fireEvent.click(f.getByRole('button', { name: 'Vastleggen' }));
+    await waitFor(() => expect(lichamen(FEITEN)).toHaveLength(1));
+    expect(lichamen(FEITEN)).toEqual([
+      {
+        gezien: 1,
+        bekendOp: '2027-02-20',
+        vervangt: null,
+        geldtVanaf: '2027-02-08',
+        waarde: { soort: 'leefvorm', leefvorm: 'alleen' },
+      },
+    ]);
+    expect(await screen.findByText('Met wie de inwoner woont is vastgelegd.')).toBeTruthy();
+  });
+});
+
 describe('om stukken vragen (R-061 en R-063)', () => {
   it('één keer, met de stukken en een laatste dag; daarna staat de termijn stil', async () => {
     bff.routes[ZAAK] = ok({ ...bijstandszaakInBehandeling, documenten: [] });
@@ -523,6 +555,26 @@ describe('om stukken vragen (R-061 en R-063)', () => {
     ]);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Om stukken vragen' })).toBeNull());
     expect(screen.queryByRole('heading', { name: 'Brief aan de inwoner' })).toBeNull();
+  });
+
+  it('na een aanvraag op papier: ook om een opgave van wat de brief niet zei, en van niets anders (R-097)', async () => {
+    bff.routes[ZAAK] = ok({ ...bijstandszaakOpPapier, ontbrekendeOpgaven: ['opgave vermogen'] });
+    bff.routes[AANVULLING] = () => ({ status: 200, lichaam: aanvullingPerPost });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Om stukken vragen' }));
+    const f = formulier('Om stukken vragen');
+    expect(f.getAllByRole<HTMLInputElement>('checkbox').map((v) => [v.parentElement?.textContent, v.checked])).toEqual([
+      ['Besluit van de Raad voor Rechtsbijstand', true],
+      ['Bewijs van inkomen', true],
+      ['Nota van de advocaat', false],
+      ['Opgave van het vermogen', true],
+    ]);
+    vul(f, 'Laatste dag om ze te sturen', '2027-03-15');
+    fireEvent.click(f.getByRole('button', { name: 'Vraag versturen' }));
+    await waitFor(() => expect(lichamen(AANVULLING)).toHaveLength(1));
+    expect(lichamen(AANVULLING)[0]).toMatchObject({
+      stukken: ['besluit van de Raad', 'bewijs van inkomen', 'opgave vermogen'],
+    });
   });
 
   it('per post: de brief is af te drukken, en noemt de stukken en de laatste dag', async () => {

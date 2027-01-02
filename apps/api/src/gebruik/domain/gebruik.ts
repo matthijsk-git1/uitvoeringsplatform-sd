@@ -4,6 +4,7 @@ import type { Beoordelingsfout as BijstandBeoordelingsfout } from '../../inkomen
 import type { Berekeningsfout } from '../../inkomen/domain/bijstandsberekening.js';
 import type { Besluitfout as BijstandBesluitfout } from '../../inkomen/domain/inkomensbesluit.js';
 import type { Feitfout } from '../../inkomen/domain/inkomensfeit.js';
+import type { Papierfout } from '../../inkomen/domain/papieren-aanvraag.js';
 import type { Vervolgbesluitfout } from '../../inkomen/domain/vervolgbesluit.js';
 import type { Beoordelingsfout as JeugdBeoordelingsfout } from '../../jeugd/domain/beoordeling.js';
 import type { Besluitfout as JeugdBesluitfout } from '../../jeugd/domain/besluit.js';
@@ -75,6 +76,8 @@ export const SCHERMEN = {
     '/bijstand/aanvragen/:id/vervolg',
     '/bijstand/aanvragen/:id/vervolgbesluit',
     '/bijstand/aanvragen/:id/dossier',
+    // Ook voor de inkomensteamleider (R-097); een scherm telt bij één rol.
+    '/bijstand/papieren-aanvraag',
   ],
   inkomensteamleider: [
     '/bijstand/team',
@@ -385,6 +388,30 @@ export const FORMULIEREN = {
     rol: 'jeugdconsulent',
     onderdelen: ['bestand', 'soort'],
     redenen: redenen<Inhoudfout>({
+      'het document is leeg': true,
+      'het document is groter dan 5 MB': true,
+      'alleen PDF, JPEG of PNG': true,
+    }),
+  },
+  'papieren aanvraag': {
+    rol: 'inkomensconsulent',
+    onderdelen: [
+      'scan',
+      'manier',
+      'dag van ontvangst',
+      'leefvorm',
+      'inkomen',
+      'vermogen',
+      'rekeningnummer',
+      'afzender',
+    ],
+    redenen: redenen<Papierfout | Inhoudfout>({
+      'datum in de toekomst': true,
+      'geen vermogensgrens bekend': true,
+      'grens gewijzigd': true,
+      'vermogen niet boven de grens': true,
+      'geen naam van het kantoor': true,
+      'naam van het kantoor te lang': true,
       'het document is leeg': true,
       'het document is groter dan 5 MB': true,
       'alleen PDF, JPEG of PNG': true,

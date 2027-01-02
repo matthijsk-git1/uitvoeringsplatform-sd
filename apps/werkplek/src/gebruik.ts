@@ -170,6 +170,23 @@ export const FORMULIEREN = {
     opslaan: ['POST /api/jeugd/aanvragen/*/documenten'],
     velden: { 'jeugddocument-bestand': 'bestand', 'jeugddocument-soort': 'soort' },
   },
+  'papieren aanvraag': {
+    opslaan: ['POST /api/inkomen/papieren-aanvragen'],
+    velden: {
+      'papier-scan': 'scan',
+      'papier-weg': 'manier',
+      'papier-dag': 'dag van ontvangst',
+      'papier-leefvorm': 'leefvorm',
+      'papier-inkomen': 'inkomen',
+      'papier-bedrag-inkomen': 'inkomen',
+      'papier-vermogen': 'vermogen',
+      'papier-bedrag-vermogen': 'vermogen',
+      'papier-rekening': 'rekeningnummer',
+      'papier-afzender': 'afzender',
+      'papier-kantoor': 'afzender',
+      'papier-betaling': 'afzender',
+    },
+  },
   bijstandsbeoordeling: {
     opslaan: ['PUT /api/inkomen/aanvragen/*/beoordeling'],
     velden: {

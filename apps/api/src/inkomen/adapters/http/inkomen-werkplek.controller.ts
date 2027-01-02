@@ -189,7 +189,7 @@ const aanvulSchema = z.strictObject({ stukken: z.array(soort).max(AANVULSTUKKEN.
 const ontvangstSchema = z.strictObject({ soort, ontvangenOp: datum });
 
 /** De use case toetst het nummer (422 met een auditregel); het komt nooit in een foutmelding. */
-const rekeningSchema = z.strictObject({ gezien: z.int().min(1), rekeningnummer: z.string().trim().min(1).max(64) });
+const rekeningSchema = z.strictObject({ gezien: z.int().min(0), rekeningnummer: z.string().trim().min(1).max(64) });
 
 const meldingSchema = z.strictObject({ gemeldOp: datum, reden: tekst });
 

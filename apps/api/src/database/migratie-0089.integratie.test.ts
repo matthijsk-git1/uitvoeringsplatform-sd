@@ -119,7 +119,9 @@ describe('migratie 0089: de aanvraag bijzondere bijstand', () => {
           .insertInto('inkomensaanvraag')
           .values({ ...rij(run), id: `IA-2-${run}`, buiten_de_route: redenen })
           .execute();
-      expect(await fout(trx, () => met([...REDENEN_BUITEN_DE_ROUTE]))).toBe('');
+      // `kantoor vraagt betaling` komt alleen van papier (migratie 0137).
+      const vanHetPortaal = REDENEN_BUITEN_DE_ROUTE.filter((reden) => reden !== 'kantoor vraagt betaling');
+      expect(await fout(trx, () => met(vanHetPortaal))).toBe('');
       expect(await fout(trx, () => met(['iets anders']))).toContain('inkomensaanvraag_buiten_de_route_geldig');
       for (const leefvorm of LEEFVORMEN) {
         expect(await fout(trx, () => voegFeitToe(trx, run, { soort: 'leefvorm', bedrag: null, leefvorm }))).toBe('');

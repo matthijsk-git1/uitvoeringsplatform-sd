@@ -101,7 +101,7 @@ insert into jeugdzaaksluiting (aanvraag, volgnummer, handeling, reden, actor, ti
   ('$m-JA', 2, 'heropend', null, '$m-U2', '2027-02-09T12:40:00Z');
 insert into jeugdsluiting (aanvraag, actor, tijdstip, retouren_gezien) values ('$m-JA', '$m-U2', '2027-02-18T09:00:00Z', 1);
 insert into jeugdontvangenbericht (id, soort, afzender, identificatie, dagtekening, inhoud, uitkomst, ontvangen_op)
-  values ('$m-JO', 'JW315', '00000000', right(md5('$m-JO'), 12), '2027-02-08', '<proef/>', 'goedgekeurd', '2027-02-08T09:15:00Z');
+  values ('$m-JO', 'JW315', '00000000', (('x' || left(md5('$m-JO'), 6))::bit(24)::int % 9000000 + 1000000)::text, '2027-02-08', '<proef/>', 'goedgekeurd', '2027-02-08T09:15:00Z');
 insert into jeugdverzoek (id, bericht, volgnummer, aanvraag, aanbieder, referentie, verwijzer_type, ingangsdatum, verwerkt_op)
   values ('$m-JVZ', '$m-JO', 1, '$m-JA', '$aanbieder', 'PROEF', 'huisarts', '2027-04-01', '2027-02-08T09:16:00Z');
 insert into jeugdverwijzingstoets (aanvraag, versie, verwijzing, contract) values ('$m-JA', 1, true, true);

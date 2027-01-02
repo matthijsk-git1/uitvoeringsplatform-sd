@@ -39,6 +39,8 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
   personen: NieuwePersoon[] = [];
   herkomsten = new Map<string, Herkomstsoort>();
   aanvragen: NieuweInkomensaanvraag[] = [];
+  /** De rollen in een team van Inkomen, per medewerker. */
+  teamrollen: Record<string, readonly string[]> = {};
   feiten: { vastlegging: Vastlegging; feit: Inkomensfeit }[] = [];
   rekeningen: { vastlegging: Vastlegging; volgnummer: number; nummer: Rekeningnummer }[] = [];
   documenten: (Inkomensdocument & { readonly inzending?: string | undefined })[] = [];
@@ -91,6 +93,8 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
       persoon,
       buitenDeRoute,
       instemmingPortaalOp,
+      weg,
+      kantoor,
     }: NieuweInkomensaanvraag): Inkomensaanvraag => ({
       id,
       team,
@@ -99,6 +103,8 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
       persoon,
       buitenDeRoute,
       instemmingPortaalOp: instemmingPortaalOp ?? this.instemmingen.get(id) ?? null,
+      weg,
+      kantoor,
       zaaknummer: zaaknummerBij(id),
     });
     const metPersoon = (bericht: NieuwInkomensbericht): Inkomensbericht => ({
@@ -119,6 +125,7 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
         wieIs: async (persoon) => this.personen.find((p) => p.id === persoon) ?? null,
       },
       inkomensteam: async () => this.team,
+      rollenBijInkomen: async (medewerker) => this.teamrollen[medewerker] ?? [],
       parameters: async () => this.normen,
       voegAanvraagToe: async (aanvraag) => {
         if (this.bezet) throw new MeldingBezet();
@@ -153,7 +160,10 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
       },
       heeftBesluit: async (aanvraag) => this.vastgesteld.has(aanvraag) || this.besluiten.has(aanvraag),
       bekendgemaakteBesluiten: async (ids) => new Map([...this.besluiten].filter(([id]) => ids.includes(id))),
-      feiten: async (aanvraag) => this.feiten.filter((f) => f.vastlegging.aanvraag === aanvraag).map((f) => f.feit),
+      feiten: async (aanvraag) =>
+        this.feiten
+          .filter((f) => f.vastlegging.aanvraag === aanvraag)
+          .map(({ feit, vastlegging: { herkomst, op } }) => ({ ...feit, herkomst, vastgelegdOp: op })),
       rekeningnummers: async (aanvraag) =>
         this.rekeningen.filter((r) => r.vastlegging.aanvraag === aanvraag).map((r) => r.nummer),
       voegDocumentToe: async (document) => {

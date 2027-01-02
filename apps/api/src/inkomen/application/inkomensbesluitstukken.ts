@@ -5,6 +5,7 @@ import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Bijstandsberekening } from '../domain/bijstandsberekening.js';
 import type { Centen } from '../domain/centen.js';
 import {
+  type Bekend,
   type Besluitstand,
   type Besluittekst,
   type Besluitvoorstel,
@@ -78,6 +79,8 @@ export interface Besluitoverzicht extends Besluitverloop {
   readonly buitenDeRoute: boolean;
   readonly beoordeling: Beoordeling;
   readonly voorstel: Besluitvoorstel;
+  /** Wat op papier kan ontbreken en voor dit besluit nodig kan zijn (R-097). */
+  readonly bekend: Bekend;
   /** Wat het besluit met het laatste concept wordt; null zonder concept, of als het niet meer past. */
   readonly kern: Eerstekern | null;
   /** Of niet behandelen nu kan, en is er al een besluit, of het toen kon (B-007 art. 4:5). */
@@ -127,6 +130,10 @@ export async function leesBesluit(
     buitenDeRoute: beoordeling.buitenDeRoute.length > 0,
     beoordeling: beoordeling.antwoorden,
     voorstel,
+    bekend: {
+      woonsituatie: beoordeling.feiten.some((f) => f.soort === 'leefvorm' && f.telt),
+      rekeningnummer: (await opslag.inkomensrekening(aanvraag.id)) !== undefined,
+    },
     kern,
     kanNietBehandelen,
     rustOp,

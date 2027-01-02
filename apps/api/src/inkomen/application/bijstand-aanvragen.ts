@@ -16,9 +16,9 @@ import {
   inkomensmaand,
   zijnDezelfdeAntwoorden,
 } from '../domain/aanvraagformulier.js';
-import { type Centen, centen } from '../domain/centen.js';
+import type { Centen } from '../domain/centen.js';
 import { bevestigOntvangst, type Ontvangstbevestiging } from '../domain/ontvangstbevestiging.js';
-import { parameterVoor } from '../domain/parameters.js';
+import { vermogensgrensOp } from '../domain/papieren-aanvraag.js';
 import { leesRekeningnummer, type Rekeningnummer } from '../domain/rekeningnummer.js';
 import { buitenDeRoute } from '../domain/route.js';
 import { auditregelVanAanvrager, eisAanvrager, persoonVan } from './aanvrager.js';
@@ -88,8 +88,8 @@ type Uitkomst =
 /** Het team en de vermogensgrens van deze dag; undefined als de gemeente het domein niet gebruikt of er geen grens bekend is. */
 async function instelling(opslag: Inkomensopslag, dag: Kalenderdatum) {
   const team = await opslag.inkomensteam();
-  const grens = parameterVoor(await opslag.parameters(), 'vermogensgrens alleenstaande', dag);
-  return team === undefined || grens === null ? undefined : { team, grens: centen(grens.waarde) };
+  const grens = vermogensgrensOp(await opslag.parameters(), dag);
+  return team === undefined || grens === null ? undefined : { team, grens };
 }
 
 export class BijstandAanvragen {
@@ -159,6 +159,9 @@ export class BijstandAanvragen {
       koppelherkomst: aanvrager.koppelherkomst,
       buitenDeRoute: buiten,
       instemmingPortaalOp: invoer.instemmingPortaal ? tijdstip : null,
+      weg: 'portaal',
+      kantoor: null,
+      ingevoerdDoor: null,
       inzending: invoer.inzending,
     });
     const ontvangstbevestiging = bevestigOntvangst({ datumVanOntvangst, buitenDeRoute: buiten });
@@ -200,6 +203,7 @@ export class BijstandAanvragen {
     // De audit koppelt de aanvraag van een ander niet aan deze inwoner.
     if (persoon !== eerder.persoon) return { weigering };
     const zelfde =
+      eerder.weg === 'portaal' &&
       zijnDezelfdeAntwoorden(antwoordenUit(await opslag.feiten(eerder.id)), invoer) &&
       (await opslag.rekeningnummers(eerder.id))[0] === invoer.rekeningnummer &&
       // Later alsnog instemmen heeft een eigen tijdstip en telt hier niet.

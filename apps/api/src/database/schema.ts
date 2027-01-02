@@ -530,10 +530,11 @@ export interface InkomensaanvraagTabel {
   /** Het nummer voor mensen (R-051 van wmo-melding). De database geeft het; het geeft nooit toegang. */
   zaaknummer: ColumnType<string, string | undefined, never>;
   team: string;
-  /** portaal */
+  /** portaal | post | balie (migratie 0137) */
   weg: ColumnType<string, string, never>;
   /** eigen bijdrage rechtsbijstand */
   kostensoort: ColumnType<string, string, never>;
+  /** Uit het portaal het tijdstip van ontvangst; op papier het tijdstip van invoeren. */
   ontvangen_op: ColumnType<Date, string, never>;
   /** Kalenderdatum JJJJ-MM-DD in Nederlandse tijd; dag 0 van de beslistermijn (R-061). */
   datum_van_ontvangst: ColumnType<string, string, never>;
@@ -546,6 +547,12 @@ export interface InkomensaanvraagTabel {
   instemming_portaal_op: ColumnType<Date | null, string | null, never>;
   /** De sleutel van de inzending uit het portaal (ADR-0046); uniek, of null. */
   inzending: ColumnType<string | null, string | null | undefined, never>;
+  /** Intern ID van de medewerker die een aanvraag op papier aannam (R-097); null uit het portaal. */
+  ingevoerd_door: ColumnType<string | null, string | null | undefined, never>;
+  /** Het kantoor van de advocaat die de brief stuurde. Nooit loggen: het zegt dat de inwoner een rechtszaak heeft. */
+  kantoor: ColumnType<string | null, string | null | undefined, never>;
+  /** Wil dat kantoor het geld zelf krijgen? Null zonder kantoor. */
+  kantoor_wil_betaling: ColumnType<boolean | null, boolean | null | undefined, never>;
 }
 
 /** Een feit bij een aanvraag, met twee data (ADR-0047, optie 3A; migratie 0089). Groeit alleen; een correctie wijst aan wat ze vervangt. */
@@ -944,8 +951,8 @@ export interface InkomensstukafhandelingTabel {
 export interface InkomenssluitingTabel {
   aanvraag: ColumnType<string, string, never>;
   volgnummer: ColumnType<number, number, never>;
-  /** Het laatste feit bij het sluiten. */
-  feit: ColumnType<number, number, never>;
+  /** Het laatste feit bij het sluiten; null als er op papier niets was opgegeven (R-097). */
+  feit: ColumnType<number | null, number | null, never>;
   /** Het kenmerk van de laatste betaalopdracht bij het sluiten; null als er niets te betalen was. */
   betaling: ColumnType<string | null, string | null, never>;
   /** Intern ID van de inkomensconsulent. */
@@ -1022,8 +1029,8 @@ export interface InkomensbesluitconceptTabel {
   beoordeling: ColumnType<number | null, number | null, never>;
   /** Het volgnummer van de berekening; null als er niets te rekenen was. */
   berekening: ColumnType<number | null, number | null, never>;
-  /** Het laatste feit dat er toen was. */
-  feit: ColumnType<number, number, never>;
+  /** Het laatste feit dat er toen was; null bij niet behandelen als er op papier niets was opgegeven (R-097). */
+  feit: ColumnType<number | null, number | null, never>;
   weigert_om_drempel: ColumnType<boolean | null, boolean | null, never>;
   /** Waarom de gemeente van haar beleid afwijkt; dan is `bedrag` hoger dan berekend. */
   afwijking_reden: ColumnType<string | null, string | null, never>;

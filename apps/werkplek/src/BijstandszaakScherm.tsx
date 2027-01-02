@@ -12,7 +12,7 @@ import { bijstandsdocumentAdres, type Bijstandszaak, haalBijstandszaak, pakBijst
 import { Documentenlijst } from './BijstandDocumentenlijst';
 import { useFocusNa } from './focus-na';
 import { datum, maand, tijdstip } from './opmaak';
-import { besluitUiterlijk, LEEFVORMTEKST } from './opmaak-bijstand';
+import { besluitUiterlijk, LEEFVORMTEKST, WEGTEKST } from './opmaak-bijstand';
 import { BijstandZaakkop } from './Zaakkop';
 import './zaak.css';
 import './bijstand.css';
@@ -105,6 +105,14 @@ export function BijstandszaakScherm({ id }: { id: string }) {
                 <dl className="uitvoeringsplatform-gegevens">
                   <dt>Aangevraagd</dt>
                   <dd>eigen bijdrage bij een toevoeging</dd>
+                  <dt>Kwam binnen</dt>
+                  <dd>{WEGTEKST[zaak.weg]}</dd>
+                  {zaak.kantoor !== null && (
+                    <>
+                      <dt>Gestuurd door</dt>
+                      <dd>{zaak.kantoor.naam}</dd>
+                    </>
+                  )}
                   <dt>Ontvangen op</dt>
                   <dd>{datum(zaak.datumVanOntvangst)}</dd>
                   {!besloten && (
@@ -142,6 +150,7 @@ export function BijstandszaakScherm({ id }: { id: string }) {
 
 function Opgegeven({ zaak: { inwoner, antwoorden, instemmingPortaal } }: { zaak: Bijstandszaak }) {
   const { leefvorm, inkomensmaand, maandinkomen, vermogen, getoondeGrens } = antwoorden;
+  const ONBEKEND = 'staat niet in de aanvraag';
   return (
     <Kaart variant="overzicht" titel="Wat de inwoner opgaf">
       <dl className="uitvoeringsplatform-gegevens">
@@ -150,11 +159,17 @@ function Opgegeven({ zaak: { inwoner, antwoorden, instemmingPortaal } }: { zaak:
         <dt>Leeftijd bij de aanvraag</dt>
         <dd>{inwoner.leeftijd === null ? 'onbekend' : `${inwoner.leeftijd} jaar`}</dd>
         <dt>Met wie de inwoner woont</dt>
-        <dd>{LEEFVORMTEKST[leefvorm]}</dd>
-        <dt>Inkomen in {maand(inkomensmaand)}</dt>
-        <dd>{toonBedrag(maandinkomen)}</dd>
+        <dd>{leefvorm === null ? ONBEKEND : LEEFVORMTEKST[leefvorm]}</dd>
+        <dt>{inkomensmaand === null ? 'Inkomen per maand' : `Inkomen in ${maand(inkomensmaand)}`}</dt>
+        <dd>{maandinkomen === null ? ONBEKEND : toonBedrag(maandinkomen)}</dd>
         <dt>Vermogen</dt>
-        <dd>{vermogen === null ? `niet meer dan ${toonBedrag(getoondeGrens)}` : toonBedrag(vermogen)}</dd>
+        <dd>
+          {vermogen !== null
+            ? toonBedrag(vermogen)
+            : getoondeGrens === null
+              ? ONBEKEND
+              : `niet meer dan ${toonBedrag(getoondeGrens)}`}
+        </dd>
         <dt>Berichten via het portaal</dt>
         <dd>{instemmingPortaal ? 'ja' : 'nee, per post'}</dd>
       </dl>

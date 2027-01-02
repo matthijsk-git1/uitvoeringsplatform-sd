@@ -8,6 +8,7 @@ import type { Berekeningsfout } from '../domain/bijstandsberekening.js';
 import type { Centen } from '../domain/centen.js';
 import type { Besluitfout, Voorstelreden } from '../domain/inkomensbesluit.js';
 import type { Feitfout } from '../domain/inkomensfeit.js';
+import type { Papierfout } from '../domain/papieren-aanvraag.js';
 import type { Raadsbesluitfout } from '../domain/raadsbesluit.js';
 import type { Vervolgbelet, Vervolgbesluitfout } from '../domain/vervolgbesluit.js';
 import type { NietTeBerekenen } from './rekeninvoer.js';
@@ -26,6 +27,9 @@ export type Invoerreden =
   | 'melding niet vóór de aanvraag'
   | 'feit hoort bij het besluit'
   | 'geen toelichting'
+  | Papierfout
+  | 'bsn klopt niet'
+  | 'bsn onbekend'
   | Verbeterfout
   | Aanvulfout
   | Besluitfout

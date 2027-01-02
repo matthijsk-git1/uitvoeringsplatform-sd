@@ -16,6 +16,19 @@ export const INKOMEN_DOELEN = [
     omschrijving: 'Een inwoner ziet de eigen aanvragen bijzondere bijstand.',
   },
   {
+    code: 'bijstandsaanvraag aannemen',
+    domein: 'inkomen',
+    grondslag: 'B-073, art. 41 lid 2 en 43 lid 1; B-007, art. 4:1',
+    omschrijving: 'De inkomensconsulent voert een aanvraag bijzondere bijstand in die op papier binnenkwam.',
+  },
+  {
+    // Een eigen doel, omdat de rol in "Wie zag mijn gegevens" uit het doel volgt (ADR-0036).
+    code: 'bijstandsaanvraag aannemen als teamleider',
+    domein: 'inkomen',
+    grondslag: 'B-073, art. 41 lid 2 en 43 lid 1; B-007, art. 4:1',
+    omschrijving: 'De inkomensteamleider voert een aanvraag bijzondere bijstand in die op papier binnenkwam.',
+  },
+  {
     code: 'bijstand beoordelen',
     domein: 'inkomen',
     grondslag: 'B-073, art. 35 lid 1',
@@ -63,8 +76,12 @@ type InkomenDoel = (typeof INKOMEN_DOELEN)[number]['code'];
 /** De doelen van Inkomen per rol. */
 export const INKOMEN_DOELEN_PER_ROL = {
   inwoner: ['bijstand aanvragen', 'bijstand zaak volgen'],
-  inkomensconsulent: ['bijstand beoordelen'],
-  inkomensteamleider: ['inkomen werk verdelen', 'bewaartermijn inkomen bewaken'],
+  inkomensconsulent: ['bijstand beoordelen', 'bijstandsaanvraag aannemen'],
+  inkomensteamleider: [
+    'inkomen werk verdelen',
+    'bewaartermijn inkomen bewaken',
+    'bijstandsaanvraag aannemen als teamleider',
+  ],
   inkomensbesluitvormer: ['inkomensbesluit nemen'],
   uitkeringsadministrateur: ['bijstand betalen'],
   /** De beheerrol: het commando dat vernietigt (ADR-0041, aanvulling 2026-12-27). */

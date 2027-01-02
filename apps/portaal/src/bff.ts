@@ -593,6 +593,10 @@ const bijstandsdocumentsoortSchema = z.enum([
   'besluit van de Raad',
   'bewijs van inkomen',
   'nota van de advocaat',
+  'opgave woonsituatie',
+  'opgave vermogen',
+  'opgave rekeningnummer',
+  'aanvraag op papier',
   'bewijs van teruggave',
 ]);
 /** Een document dat de inwoner toevoegde, zonder de inhoud. */
@@ -619,13 +623,16 @@ export const bijstandsbesluittekstSchema = z.object({
   mandaatbesluit: z.string(),
 });
 export const bijstandsaanvraagSchema = eigenBijstandsaanvraagSchema.extend({
-  leefvorm: z.enum(LEEFVORMEN),
-  inkomensmaand: z.string(),
-  maandinkomen: centenSchema,
-  getoondeGrens: centenSchema,
-  /** Null als het niet boven de getoonde grens ligt. */
+  /** Hoe de aanvraag binnenkwam. Op papier is hieronder null wat er niet in de brief stond (R-097). */
+  weg: z.enum(['portaal', 'post', 'balie']),
+  leefvorm: z.enum(LEEFVORMEN).nullable(),
+  inkomensmaand: z.string().nullable(),
+  maandinkomen: centenSchema.nullable(),
+  getoondeGrens: centenSchema.nullable(),
+  /** Null als het niet boven de getoonde grens ligt, of als de grens null is. */
   vermogen: centenSchema.nullable(),
-  rekeningnummer: z.string(),
+  /** Null zolang de gemeente het niet weet. */
+  rekeningnummer: z.string().nullable(),
   instemmingPortaal: z.boolean(),
   /** Kan de inwoner nog alsnog instemmen? Tot het besluit is vastgesteld. */
   kanNogInstemmen: z.boolean(),

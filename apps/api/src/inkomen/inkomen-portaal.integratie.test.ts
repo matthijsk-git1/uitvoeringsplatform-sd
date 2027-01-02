@@ -23,6 +23,7 @@ import { BijstandAanvullen } from './application/bijstand-aanvullen.js';
 import { InkomensdocumentToevoegen } from './application/inkomensdocument-toevoegen.js';
 import { EigenBijstandsaanvragen } from './application/eigen-bijstandsaanvragen.js';
 import { Inkomensberichten } from './application/inkomensberichten.js';
+import { PapierenAanvraagAannemen, type Papierinvoer } from './application/papieren-aanvraag-aannemen.js';
 import { centen } from './domain/centen.js';
 
 // Bijzondere bijstand aanvragen tegen een echte database, met de rol inkomen_<gemeente> (R-060 tot en met R-062; ADR-0046, ADR-0047, ADR-0050). De
@@ -320,5 +321,123 @@ describe('bijzondere bijstand aanvragen, met de rol inkomen_<gemeente>', () => {
       if (rol === 'inkomen') expect(await lezen).toMatchObject([{ id }]);
       else await expect(lezen, rol).rejects.toThrow('permission denied');
     }
+  });
+});
+
+// R-097: een aanvraag op papier, met dezelfde databaserol. De medewerker zit in het team van Inkomen.
+describe('een aanvraag op papier aannemen, met de rol inkomen_<gemeente>', () => {
+  const imke = { id: `u-imke-${randomUUID().slice(0, 8)}`, rollen: ['inkomensteamleider'] };
+  const medewerker = () => {
+    const [gemeente] = databases.gemeenten.filter((g) => g === 'vlietdorp');
+    if (gemeente === undefined) throw new Error('Geen verbinding voor vlietdorp');
+    return { ...imke, gemeente };
+  };
+  const papier = () =>
+    new PapierenAanvraagAannemen(
+      new InkomensOpslag(databases),
+      new GeheugenInhoudsopslag(randomUUID),
+      { bevraag: async () => alsBrpPersoon(TESTINWONERS.karolien) },
+      () => NU,
+      randomUUID,
+    );
+  const brief = (bsn: string, over: Partial<Papierinvoer> = {}): Papierinvoer => ({
+    bsn,
+    weg: 'post',
+    ontvangenOp: kalenderdatum('2027-02-05'),
+    leefvorm: null,
+    maandinkomen: null,
+    vermogen: null,
+    rekeningnummer: null,
+    kantoor: null,
+    scan: Buffer.from('%PDF-1.7 synthetisch'),
+    inzending: randomUUID(),
+    ...over,
+  });
+
+  beforeAll(async () => {
+    await beheer
+      .insertInto('teamlid')
+      .values({ team: TESTTEAM_INKOMEN, medewerker: imke.id, rol: 'inkomensteamleider' })
+      .execute();
+  });
+  afterAll(async () => {
+    await beheer.deleteFrom('teamlid').where('medewerker', '=', imke.id).execute();
+  });
+
+  it('V-I39: wat in de brief staat komt precies zo terug, en de inwoner vindt haar in het portaal', async () => {
+    const nora = nieuweInwoner();
+    const invoer = brief(nora.bsn, {
+      weg: 'balie',
+      leefvorm: 'alleen',
+      maandinkomen: centen(144_805),
+      vermogen: { getoondeGrens: centen(826_500), bedrag: null },
+      rekeningnummer: 'NL91ABNA0417164300',
+      kantoor: { naam: 'Synthetisch Advocaten', wilBetaling: false },
+    });
+    // Drie keer tegelijk hetzelfde verzoek is één aanvraag (ADR-0046).
+    const antwoorden = await Promise.all([1, 2, 3].map(() => papier().neemAan(medewerker(), invoer)));
+    expect(new Set(antwoorden.map((a) => a.id)).size).toBe(1);
+    const id = antwoorden[0]?.id ?? '';
+    expect(await eigen.inzien(nora, id)).toMatchObject({
+      weg: 'balie',
+      leefvorm: 'alleen',
+      maandinkomen: 144_805,
+      vermogen: null,
+      rekeningnummer: 'NL91ABNA0417164300',
+    });
+    const rij = await beheer
+      .selectFrom('inkomensaanvraag')
+      .select(['weg', 'datum_van_ontvangst', 'ingevoerd_door', 'kantoor', 'kantoor_wil_betaling', 'buiten_de_route'])
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow();
+    expect(rij).toEqual({
+      weg: 'balie',
+      datum_van_ontvangst: '2027-02-05',
+      ingevoerd_door: imke.id,
+      kantoor: 'Synthetisch Advocaten',
+      kantoor_wil_betaling: false,
+      buiten_de_route: [],
+    });
+    const documenten = await beheer
+      .selectFrom('inkomensdocument')
+      .select(['soort', 'herkomst', 'toegevoegd_door'])
+      .where('aanvraag', '=', id)
+      .execute();
+    expect(documenten).toEqual([{ soort: 'aanvraag op papier', herkomst: 'medewerker', toegevoegd_door: imke.id }]);
+  });
+
+  it('een lege brief geeft een aanvraag zonder feiten; vraagt het kantoor zelf geld, dan buiten de route', async () => {
+    const nora = nieuweInwoner();
+    const { id } = await papier().neemAan(
+      medewerker(),
+      brief(nora.bsn, { kantoor: { naam: 'Synthetisch Advocaten', wilBetaling: true } }),
+    );
+    expect(await eigen.inzien(nora, id)).toMatchObject({
+      weg: 'post',
+      leefvorm: null,
+      maandinkomen: null,
+      rekeningnummer: null,
+    });
+    const { buiten_de_route } = await beheer
+      .selectFrom('inkomensaanvraag')
+      .select('buiten_de_route')
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow();
+    expect(buiten_de_route).toEqual(['kantoor vraagt betaling']);
+  });
+
+  it('opzoeken maakt niets aan, en het BSN staat niet in de audit', async () => {
+    const nora = nieuweInwoner();
+    expect(Object.keys(await papier().zoekOp(medewerker(), nora.bsn))).toEqual(['naam', 'geboortedatum', 'adres']);
+    expect(await beheer.selectFrom('persoon').select('id').where('bsn', '=', nora.bsn).execute()).toEqual([]);
+    const regels = await beheer
+      .selectFrom('audit')
+      .select(['handeling', 'objecttype', 'object_id'])
+      .where('actor', '=', imke.id)
+      .where('objecttype', '=', 'inkomensopzoeking')
+      .execute();
+    expect(regels).toHaveLength(1);
+    expect(regels[0]).toMatchObject({ handeling: 'raadplegen' });
+    expect(regels[0]?.object_id).not.toContain(nora.bsn);
   });
 });

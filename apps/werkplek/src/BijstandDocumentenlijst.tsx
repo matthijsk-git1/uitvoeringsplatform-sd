@@ -22,7 +22,9 @@ export const Documentenlijst = ({
             {DOCUMENTTEKST[d.soort]}
           </Link>
           <span>
-            Ontvangen op {dagVan(d.toegevoegdOp)}. {bestandInWoorden(d)}.
+            {/* De brief kwam misschien eerder: de dag van ontvangst staat bij de aanvraag (R-097). */}
+            {d.soort === 'aanvraag op papier' ? 'Toegevoegd' : 'Ontvangen'} op {dagVan(d.toegevoegdOp)}.{' '}
+            {bestandInWoorden(d)}.
           </span>
         </li>
       ))}

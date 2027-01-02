@@ -9,7 +9,7 @@ import {
   zijnDezelfdeAntwoorden,
 } from './aanvraagformulier.js';
 import { centen } from './centen.js';
-import { geldendFeit } from './inkomensfeit.js';
+import { type Feitherkomst, geldendFeit } from './inkomensfeit.js';
 
 // R-060 en R-065: Nora uit V-I1 (docs/context/inkomen/wacht-op-plan/). Verzonnen gegevens.
 const DAG = kalenderdatum('2027-02-08');
@@ -21,6 +21,13 @@ const NORA: Antwoorden = {
   getoondeGrens: GRENS,
   vermogen: null,
 };
+
+const ingevuld = (antwoorden: Antwoorden, herkomst: Feitherkomst = 'inwoner') =>
+  feitenUitHetFormulier(antwoorden, DAG).map((feit) => ({
+    ...feit,
+    herkomst,
+    vastgelegdOp: '2027-02-08T09:15:00.000Z',
+  }));
 
 describe('het aanvraagformulier (R-060)', () => {
   it.each([
@@ -57,12 +64,29 @@ describe('het aanvraagformulier (R-060)', () => {
   });
 
   it('de antwoorden zijn terug te lezen, ook als er later een feit bij komt', () => {
-    const feiten = feitenUitHetFormulier({ ...NORA, vermogen: centen(900_000) }, DAG);
-    const [inkomen] = feiten;
-    const later = { ...inkomen, volgnummer: 4, bedrag: centen(1), vervangt: 1 };
-    expect(antwoordenUit([later, ...feiten])).toEqual({ ...NORA, vermogen: 900_000 });
-    expect(zijnDezelfdeAntwoorden(antwoordenUit(feitenUitHetFormulier(NORA, DAG)), NORA)).toBe(true);
-    expect(() => antwoordenUit([later])).toThrow('ontbreekt een feit: vermogen');
+    const feiten = ingevuld({ ...NORA, vermogen: centen(900_000) });
+    const later = ingevuld({ ...NORA, maandinkomen: centen(1) }, 'medewerker').map((f) => ({ ...f, volgnummer: 4 }));
+    expect(antwoordenUit([...later, ...feiten])).toEqual({ ...NORA, vermogen: 900_000 });
+    expect(zijnDezelfdeAntwoorden(antwoordenUit(ingevuld(NORA)), NORA)).toBe(true);
+  });
+
+  it('R-097: uit een brief zijn ook de antwoorden te lezen, en wat ontbreekt is onbekend', () => {
+    const [inkomen] = ingevuld(NORA, 'op papier');
+    const leeg = {
+      leefvorm: null,
+      inkomensmaand: null,
+      maandinkomen: null,
+      getoondeGrens: null,
+      vermogen: null,
+    };
+    expect(antwoordenUit([])).toEqual(leeg);
+    expect(antwoordenUit(inkomen ? [inkomen] : [])).toEqual({
+      ...leeg,
+      inkomensmaand: NORA.inkomensmaand,
+      maandinkomen: NORA.maandinkomen,
+    });
+    // Wat de consulent zelf vastlegde, gaf de inwoner niet op.
+    expect(antwoordenUit(ingevuld(NORA, 'medewerker'))).toEqual(leeg);
   });
 
   it.each<Partial<Antwoorden>>([

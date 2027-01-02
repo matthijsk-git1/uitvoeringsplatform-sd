@@ -55,6 +55,7 @@ import { JeugdzaakeindeScherm } from './JeugdzaakeindeScherm';
 import { JeugdzaakScherm } from './JeugdzaakScherm';
 import { Kop } from './Kop';
 import { OverdragenScherm } from './OverdragenScherm';
+import { PapierenAanvraagScherm } from './PapierenAanvraagScherm';
 import { type Inlogmelding, Startscherm } from './Startscherm';
 import { StappenScherm } from './StappenScherm';
 import { TakenScherm } from './TakenScherm';
@@ -274,6 +275,11 @@ const SCHERMEN: readonly Scherm[] = [
   ),
   scherm('/bijstand/vernietigingslijst', 'inkomensteamleider', DOELEN.bijstandsvernietigingslijst, () => (
     <BijstandvernietigingslijstScherm />
+  )),
+  // Een aanvraag op papier aannemen (R-097 van inkomen): elke rol met het eigen doel, want daaruit volgt wie de inwoner ziet.
+  scherm('/bijstand/papieren-aanvraag', 'inkomensconsulent', DOELEN.papierenAanvraag, () => <PapierenAanvraagScherm />),
+  scherm('/bijstand/papieren-aanvraag', 'inkomensteamleider', DOELEN.papierenAanvraagAlsTeamleider, () => (
+    <PapierenAanvraagScherm />
   )),
   scherm('/bijstand/aanvragen/:id', null, DOELEN.bijstandszaak, ({ parameters }) => (
     <BijstandszaakScherm id={parameters.id} />

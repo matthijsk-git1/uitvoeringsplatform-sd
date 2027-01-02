@@ -15,3 +15,4 @@ De voorstellen zijn van Claude Code (2027-01-02). "Zekerheid" is hoog als een we
 | W7 | Consulent werk | Kloppen de vijf vragen, en hoe vaak evalueren consulenten echt? | De vijf vragen, en elke dertien weken. Nadeel: dertien weken is een eigen keuze zonder bron | Laag | R-133, R-136 |
 | W8 | Archivaris | Onder welk resultaat valt hulp bij werk, en wanneer begint de termijn? | 8.1, tien jaar na het sluiten. Nadeel: de lijst noemt deze hulp niet, en tien jaar is lang voor iemand die kort hulp kreeg | Middel | R-137 |
 | W9 | Privacyfunctionaris | Is een eigen DPIA nodig voor dit domein? | Ja. Voor verzonnen gegevens niet. Nadeel: een extra stap vóór gebruik | Middel | gebruik met echte gegevens |
+| W10 | Jurist | Kan iemand bij een wijziging ook bezwaar maken over het deel dat gelijk bleef? | De brief bevat de hele nieuwe stand en zegt wat er is veranderd. Nadeel: over het ongewijzigde deel kan opnieuw discussie ontstaan | Laag | R-134, ADR-0061 |

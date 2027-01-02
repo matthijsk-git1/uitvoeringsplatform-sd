@@ -1,7 +1,7 @@
 # Plan: hulp bij werk aanvragen, met een plan van aanpak
 
 - Datum: 2027-01-02
-- **Status: voorstel.** Matthijs koos op 2027-01-02 deze route als eerste flow voor het domein Werk, alleen als ontwerp. WB1 tot en met WB7 wachten op zijn akkoord. Er is niets gebouwd.
+- **Status: akkoord op hoofdlijnen (Matthijs, 2027-01-02, WB1 tot en met WB7).** De twee ontwerpvoorstellen zijn uitgewerkt en besloten in ADR-0061 en ADR-0062. Er is niets gebouwd, en er is geen besluit om te bouwen.
 - Onderzochte commit: `a79b396e` (`main`). Er is niets gedraaid tegen een database, Keycloak of cluster.
 - Peildatum van de bronnen: 2027-01-02. Het recht dat telt, is dat vanaf 2027-01-01.
 
@@ -67,7 +67,7 @@ Wat niet in de route zit, staat in [`docs/context/werk/README.md`](../context/we
 
 ## Twee ontwerpvoorstellen, op hoofdlijnen
 
-Elk voorstel wordt na akkoord een eigen ADR, met een eigen akkoord. De nummers beginnen bij ADR-0061. Alle keuzes hieronder zijn [P].
+O1 is ADR-0061 en O2 is ADR-0062, elk met een eigen akkoord. Wijkt een ADR af van de hoofdlijn hieronder, dan geldt het ADR. Alle keuzes hieronder zijn [P].
 
 ### O1. Plan, besluit en evaluatie
 
@@ -164,3 +164,6 @@ gebruikt hetzelfde besluit, plan en dezelfde evaluatie.
 | --- | --- | --- |
 | 2027-01-02 | Eerste flow voor Werk: "Hulp bij werk aanvragen, met plan". Alleen ontwerp | Matthijs |
 | 2027-01-02 | Bronnen, regels, concept-cases, open vragen en dit plan opgesteld; wacht op WB1 tot en met WB7 | Claude Code |
+| 2027-01-02 | Akkoord op alle adviezen, WB1 tot en met WB7. Geen besluit om te bouwen | Matthijs |
+| 2027-01-02 | ADR-0061 en ADR-0062 voorgesteld; nieuw daarin is de soort besluit `wijziging` | Claude Code |
+| 2027-01-02 | ADR-0061 en ADR-0062 besloten, elk met een eigen akkoord. Geen besluit om te bouwen | Matthijs |

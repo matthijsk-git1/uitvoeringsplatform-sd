@@ -19,6 +19,7 @@ Voorstel bij de regels R-130 tot en met R-138. De namen in de kolom Code zijn ee
 | Verplichting | `verplichting` | Wat de inwoner moet doen. Staat altijd in een bekendgemaakt besluit. | B-073 art. 9 en 44a, B-153 [F]; R-135 [P] |
 | Evaluatie | `evaluatie` | Het moment waarop inwoner en consulent het plan samen bekijken. | B-073 art. 44a lid 2 [F] |
 | Evaluatiedag | `evaluatiedag` | De dag waarop dat uiterlijk gebeurt. Geen wettelijke termijn. | R-136 [P] |
+| Wijziging | `wijziging` | Een besluit na een toekenning, als de hulp of een verplichting verandert. Bevat de hele nieuwe stand. | R-134 [P] |
 | Beëindiging | `beeindiging` | Een besluit waarmee de gemeente de hulp eerder stopt dan is toegekend. Iets anders dan afronden. | R-134 [P] |
 | Afronden | `afronden` | De route eindigt met een reden, zonder dat de gemeente iets afneemt. | R-137 [P] |
 | Werkconsulent | `werkconsulent` | De medewerker die onderzoekt, het plan maakt en evalueert. | R-138 [P] |

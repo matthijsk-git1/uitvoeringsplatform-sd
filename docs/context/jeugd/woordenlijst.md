@@ -3,7 +3,7 @@
 Gebruik deze begrippen ook in code. Wijzigingen via een pull request met bron. Een begrip uit de Wmo geldt hier niet
 vanzelf: een aanvraag jeugdhulp is geen melding, en een ouder is geen cliënt.
 
-Stand 2026-12-22: voorstel bij de regels R-037 tot en met R-047; gebouwd tot en met R-043 en R-047. De namen in de kolom Code zijn een
+Stand 2027-01-02. De begrippen vanaf `Weg` horen bij R-110 tot en met R-124 en staan nog niet in de code. Stand 2026-12-22 voor de rest: voorstel bij de regels R-037 tot en met R-047; gebouwd tot en met R-043 en R-047. De namen in de kolom Code zijn een
 voorstel [P] tot ze in de code staan; ADR-0042 en ADR-0043 zijn besloten.
 
 | Begrip | Code | Betekenis | Bron |
@@ -40,3 +40,22 @@ voorstel [P] tot ze in de code staan; ADR-0042 en ADR-0043 zijn besloten.
 | Dossier | `Jeugddossier` | De aanvraag met alles wat erbij is vastgelegd. De eenheid van bewaren. | R-046 [P] |
 | Sluiten | `sluit` | De handeling waarmee een consulent vastlegt dat er niets meer openstaat. Kan niet terug. | R-046 [P] |
 | Gesloten | `gesloten` | De stand van een dossier na het sluiten. Pas dan heeft het een bewaarcategorie, behalve als er niets is verstrekt: na een afwijzing, een intrekking, doorsturen of sluiten zonder besluit. | R-046 [P] |
+| Weg | `weg` | Hoe een zaak begon: `portaal`, `verwijzing` of `spoed`. | R-111 [P] |
+| Verwijzing | `verwijzing` | Een arts stuurt een kind door naar jeugdhulp. Geeft toegang zonder aanvraag bij de gemeente. | B-024 art. 2.6 lid 1 onder e [F]; R-111 |
+| Verwijzer | `verwijzer` | Wie verwees: huisarts, jeugdarts of medisch specialist. Andere typen gaan buiten het platform. | B-062 [F]; R-111 |
+| Verzoek | `Toewijzingsverzoek` | Wat een aanbieder in een JW315 vraagt, per product. Geen aanvraag van een ouder. | B-061 OP307 [F]; R-110 |
+| Antwoord op een verzoek | `JW319` | Het bericht waarmee de gemeente zegt dat het verzoek is afgewezen of in onderzoek is. Een toekenning gaat met een JW301. | B-061 OP274 [F]; R-112, R-115 |
+| Uiterste antwoorddag | `uitersteAntwoorddag` | De laatste dag om de aanbieder te antwoorden. Een termijn uit de standaard, geen wettelijke. | B-061 OP274 [F]; R-112 |
+| In onderzoek (verzoek) | `verzoekInOnderzoek` | De gemeente heeft meer tijd nodig voor een verzoek. Niet verwarren met gezag in onderzoek. | B-061 TR360 [F]; R-112 |
+| Zaak zonder aanvrager | | Een zaak na een verwijzing of spoed. Er is geen ouder die aanvroeg; de brief gaat naar wie het gezag heeft. | R-111, R-114 [P] |
+| Buiten het platform afhandelen | `buitenPlatform` | Een mens handelt het verzoek zelf af en legt de uitkomst vast. Geen afwijzing. | R-116 [P] |
+| Spoedstart | `Spoedstart` | De vastlegging waarmee een consulent hulp laat beginnen vóór het besluit. | B-024 art. 2.6 lid 1 onder b [F]; R-117 |
+| Tijdelijke hulp | `tijdelijkeHulp` | De hulp uit een spoedstart, met een vaste einddatum. | B-135 art. 4 lid 7 [F]; R-118, R-119 |
+| Vervolghulp | `vervolghulp` | Hulp die aansluit op de tijdelijke hulp, na een volledige beoordeling. | R-119 [P] |
+| Leveringsvorm | `leveringsvorm` | `natura` of `pgb`. | B-024 art. 8.1.1 [F]; R-123 |
+| Persoonsgebonden budget (pgb) | `pgb` | Een bedrag waarmee de ouder de hulp zelf inkoopt. De SVB betaalt uit. | B-024 art. 8.1.1 en 8.1.8 [F]; R-120 |
+| Budgetplan | `Budgetplan` | Wat de ouder met het pgb wil doen, en waarom. Heeft versies. | R-120 [P]; B-135 art. 16 als voorbeeld |
+| Budgethouder | `budgethouder` | Van wie het budget is. Hier altijd het kind. | B-131 OP516 [F]; R-124 |
+| Vertegenwoordiger | `vertegenwoordiger` | Wie namens de budgethouder handelt. Hier de ouder die aanvroeg. | B-131 OP516 en OP532 [F]; R-124 |
+| Eigen netwerk | `eigenNetwerk` | Een hulpverlener uit de omgeving van het gezin, tegenover een `professional`. Alleen met een artikel uit de verordening. | B-024 art. 8.1.1 lid 3 [F]; R-121 |
+| Toekenningsbericht | `JW501` | Het iPgb-bericht waarmee de gemeente een pgb aan de SVB meldt. De JW502 is het antwoord. | B-131, B-132 [F]; R-124 |

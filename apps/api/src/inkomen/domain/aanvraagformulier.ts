@@ -1,6 +1,6 @@
 import { type Kalenderdatum, plusMaanden } from '../../kalender/domain/kalenderdatum.js';
 import type { Centen } from './centen.js';
-import type { Inkomensfeit } from './inkomensfeit.js';
+import type { Inkomensfeit, VastgelegdFeit } from './inkomensfeit.js';
 import { eersteDagVanDeMaand } from './parameters.js';
 import type { Leefvorm } from './route.js';
 
@@ -63,30 +63,32 @@ export function feitenUitHetFormulier(
   ];
 }
 
+/** Wat de inwoner opgaf; null waar een brief niets over zei (R-097). Zonder `getoondeGrens` is de vraag over het vermogen niet beantwoord. */
+export type Opgegeven = { readonly [Veld in keyof Antwoorden]: Antwoorden[Veld] | null };
+
 /** Dezelfde antwoorden als eerder? Voor een herhaling van dezelfde inzending (ADR-0046). */
-export const zijnDezelfdeAntwoorden = (a: Antwoorden, b: Antwoorden): boolean =>
+export const zijnDezelfdeAntwoorden = (a: Opgegeven, b: Antwoorden): boolean =>
   a.leefvorm === b.leefvorm &&
   a.inkomensmaand === b.inkomensmaand &&
   a.maandinkomen === b.maandinkomen &&
   a.getoondeGrens === b.getoondeGrens &&
   a.vermogen === b.vermogen;
 
-/** De antwoorden die de inwoner zelf gaf: het eerste feit van elke soort. */
-export function antwoordenUit(feiten: readonly Inkomensfeit[]): Antwoorden {
-  const eerste = <S extends Inkomensfeit['soort']>(soort: S) => {
-    const [feit] = feiten
-      .filter((f): f is Extract<Inkomensfeit, { soort: S }> => f.soort === soort)
-      .sort((a, b) => a.volgnummer - b.volgnummer);
-    if (feit === undefined) throw new Error(`Bij de aanvraag ontbreekt een feit: ${soort}`);
-    return feit;
-  };
+/** Wat de inwoner zelf opgaf, in het portaal of op papier: het eerste feit van elke soort dat niet van de gemeente komt. */
+export function antwoordenUit(feiten: readonly VastgelegdFeit[]): Opgegeven {
+  const eerste = <S extends Inkomensfeit['soort']>(soort: S) =>
+    feiten
+      .filter(
+        (f): f is Extract<VastgelegdFeit, { soort: S }> => f.soort === soort && f.herkomst !== 'medewerker',
+      )
+      .sort((a, b) => a.volgnummer - b.volgnummer)[0];
   const inkomen = eerste('inkomen');
   const vermogen = eerste('vermogen');
   return {
-    leefvorm: eerste('leefvorm').leefvorm,
-    inkomensmaand: inkomen.geldtVanaf,
-    maandinkomen: inkomen.bedrag,
-    getoondeGrens: vermogen.getoondeGrens,
-    vermogen: vermogen.bedrag,
+    leefvorm: eerste('leefvorm')?.leefvorm ?? null,
+    inkomensmaand: inkomen?.geldtVanaf ?? null,
+    maandinkomen: inkomen?.bedrag ?? null,
+    getoondeGrens: vermogen?.getoondeGrens ?? null,
+    vermogen: vermogen?.bedrag ?? null,
   };
 }

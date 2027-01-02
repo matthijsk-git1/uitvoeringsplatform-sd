@@ -1,4 +1,5 @@
 import { formatteerLang, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { type Centen, formatteerBedrag } from './centen.js';
 import { inkomensmaand } from './aanvraagformulier.js';
 import type { Aanvulverzoek } from './aanvulling.js';
 import type { Aanvulstuk } from './document.js';
@@ -20,8 +21,8 @@ export interface Aanvulbrief {
 
 const WEGLAKKEN = 'De omschrijving van uw rechtszaak mag u onleesbaar maken.';
 
-/** Wat de inwoner stuurt; `maand` is de maand waarover het formulier het inkomen vroeg (R-065). */
-function uitlegBij(soort: Aanvulstuk, maand: string): string {
+/** Wat de inwoner stuurt; `maand` is de maand waarover het formulier het inkomen vroeg (R-065), en `grens` de vermogensgrens op de dag van aanvraag. */
+function uitlegBij(soort: Aanvulstuk, maand: string, grens: Centen | null): string {
   switch (soort) {
     case 'besluit van de Raad':
       return `Het besluit van de Raad voor Rechtsbijstand op de aanvraag van uw advocaat. Daarin staat hoe hoog uw eigen bijdrage is. ${WEGLAKKEN}`;
@@ -29,29 +30,44 @@ function uitlegBij(soort: Aanvulstuk, maand: string): string {
       return `Een bewijs van uw inkomen in ${maand}, bijvoorbeeld een loonstrook of een specificatie van uw uitkering.`;
     case 'nota van de advocaat':
       return `De nota van uw advocaat voor de eigen bijdrage. ${WEGLAKKEN}`;
+    // Dezelfde vragen als in het portaal: niet meer dan nodig (B-020 art. 5 lid 1 onder c; P1).
+    case 'opgave woonsituatie':
+      return 'Met wie u woont: alleen, met een partner, met een kind, of met anderen. Namen zijn niet nodig.';
+    case 'opgave vermogen':
+      return grens === null
+        ? 'Hoe hoog uw vermogen is. Dat is wat u heeft aan spaargeld en andere bezittingen, min uw schulden.'
+        : `Of uw vermogen meer is dan ${formatteerBedrag(grens)}. Uw vermogen is wat u heeft aan spaargeld en andere bezittingen, min uw schulden. ` +
+            'Is het meer, schrijf dan ook hoe hoog het is.';
+    case 'opgave rekeningnummer':
+      return 'Het rekeningnummer (IBAN) waarop u het geld wilt krijgen.';
   }
 }
 
 /** Wat de inwoner bij dit stuk leest, ook bij de aanvraag in het portaal. */
-export const uitlegVanStuk = (soort: Aanvulstuk, aangevraagdOp: Kalenderdatum): string =>
-  uitlegBij(soort, formatteerLang(inkomensmaand(aangevraagdOp)).replace(/^\d+ /, ''));
+export const uitlegVanStuk = (soort: Aanvulstuk, aangevraagdOp: Kalenderdatum, grens: Centen | null = null): string =>
+  uitlegBij(soort, formatteerLang(inkomensmaand(aangevraagdOp)).replace(/^\d+ /, ''), grens);
 
 /** Hoe een stuk heet in een brief; het besluit van de Raad heeft een eigen zin. */
 export const STUK_IN_DE_BRIEF: Readonly<Record<Exclude<Aanvulstuk, 'besluit van de Raad'>, string>> = {
   'bewijs van inkomen': 'uw bewijs van inkomen',
   'nota van de advocaat': 'de nota van uw advocaat',
+  'opgave woonsituatie': 'uw antwoord op de vraag met wie u woont',
+  'opgave vermogen': 'uw opgave van uw vermogen',
+  'opgave rekeningnummer': 'uw rekeningnummer',
 };
 
 export function schrijfAanvulbrief(
   { stukken, gevraagdOp, uiterlijk }: Pick<Aanvulverzoek, 'stukken' | 'gevraagdOp' | 'uiterlijk'>,
   aangevraagdOp: Kalenderdatum,
+  /** De vermogensgrens op de dag van aanvraag; null als ze niet bekend is. */
+  grens: Centen | null = null,
 ): Aanvulbrief {
   const anders = stukken.flatMap((soort) => (soort === 'besluit van de Raad' ? [] : STUK_IN_DE_BRIEF[soort]));
   return {
     regel: 'R-063',
     gevraagdOp,
     uiterlijk,
-    stukken: stukken.map((soort) => ({ soort, uitleg: uitlegVanStuk(soort, aangevraagdOp) })),
+    stukken: stukken.map((soort) => ({ soort, uitleg: uitlegVanStuk(soort, aangevraagdOp, grens) })),
     uitleg: [
       `De gemeente heeft deze stukken nodig om op uw aanvraag te beslissen. U kunt ze sturen tot en met ${formatteerLang(uiterlijk)}.`,
       'Zolang de gemeente wacht, staat de termijn om te beslissen stil. Die dagen komen erbij (Algemene wet bestuursrecht, art. 4:15).',

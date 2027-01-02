@@ -147,6 +147,21 @@ export async function zetBijstandsaanvraagKlaar(
   return { team, aanvraag, persoon };
 }
 
+/** Het rekeningnummer dat de inwoner bij de aanvraag opgaf. Zonder is een toekenning niet aan te bieden (R-097). */
+export async function zetRekeningnummer(trx: Transaction<Schema>, aanvraag: string, persoon: string): Promise<void> {
+  await trx
+    .insertInto('inkomensrekening')
+    .values({
+      aanvraag,
+      volgnummer: 1,
+      rekeningnummer: 'NL91ABNA0417164300',
+      herkomst: 'inwoner',
+      vastgelegd_door: persoon,
+      vastgelegd_op: '2027-02-08T09:15:00Z',
+    })
+    .execute();
+}
+
 /**
  * Het besluit van de Raad als vierde feit: € 301,00. Doe dit vóór `zetInkomensbesluit` als de test ook de kop van de zaak leest: dan legt die de hele berekening
  * vast, met de feiten en parameters waarop ze rust.

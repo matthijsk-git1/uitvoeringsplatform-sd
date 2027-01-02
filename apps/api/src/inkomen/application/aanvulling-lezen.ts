@@ -1,6 +1,7 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Aanvulbrief, schrijfAanvulbrief } from '../domain/aanvulbrief.js';
 import { type Aanvulling, standVanDeAanvulling, type StandVanDeAanvulling } from '../domain/aanvulling.js';
+import type { Centen } from '../domain/centen.js';
 import type { EigenAanvraag } from './eigen-aanvraag.js';
 import type { Inkomenswerkopslag } from './inkomenswerkopslag.js';
 
@@ -27,6 +28,8 @@ export const AANVULLING_VELDEN = [
 export const toonAanvulling = (
   aanvraag: Pick<EigenAanvraag, 'datumVanOntvangst' | 'instemmingPortaalOp'>,
   aanvulling: Aanvulling,
+  /** De vermogensgrens van de dag van aanvraag: die staat in de vraag om een opgave van het vermogen. */
+  grens: Centen | null,
   vandaag: Kalenderdatum,
 ): AanvullingVoorDeConsulent => {
   const { stand, stukken } = standVanDeAanvulling(aanvulling, vandaag);
@@ -37,7 +40,7 @@ export const toonAanvulling = (
     stukken,
     // Wie later instemde, kreeg deze brief nog per post.
     viaPortaal: aanvraag.instemmingPortaalOp !== null && aanvraag.instemmingPortaalOp <= aanvulling.verzoek.tijdstip,
-    brief: schrijfAanvulbrief(aanvulling.verzoek, aanvraag.datumVanOntvangst),
+    brief: schrijfAanvulbrief(aanvulling.verzoek, aanvraag.datumVanOntvangst, grens),
   };
 };
 

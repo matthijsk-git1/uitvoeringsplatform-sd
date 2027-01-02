@@ -1,8 +1,9 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Beoordeling, type Beoordelingsuitkomst, LEGE_BEOORDELING, uitkomstVan } from '../domain/beoordeling.js';
-import { centen, type Centen } from '../domain/centen.js';
+import type { Centen } from '../domain/centen.js';
 import { feitenVoorDeBeoordeling, type Inkomensfeit, type VastgelegdFeit } from '../domain/inkomensfeit.js';
 import { isOpTijd, type OpTijd } from '../domain/op-tijd.js';
+import { vermogensgrensOp } from '../domain/papieren-aanvraag.js';
 import { parameterVoor } from '../domain/parameters.js';
 import {
   kostenOntstaanOp,
@@ -72,8 +73,7 @@ export function grensUit(
   parameters: Awaited<ReturnType<Inkomenswerkopslag['parameters']>>,
   aanvraag: Pick<EigenAanvraag, 'datumVanOntvangst'>,
 ): Centen | null {
-  const rij = parameterVoor(parameters, 'vermogensgrens alleenstaande', aanvraag.datumVanOntvangst);
-  return rij && centen(rij.waarde);
+  return vermogensgrensOp(parameters, aanvraag.datumVanOntvangst);
 }
 
 /** De beoordeling zoals ze nu is; ook de berekening rust hierop (R-067). */

@@ -202,7 +202,7 @@ export async function toonBesluit(
     draagkrachtNu: overzicht.draagkrachtNu,
     inrichtingVeranderd: overzicht.inrichtingVeranderd,
     ingesteld: isIngesteld(overzicht.ondertekening),
-    ontbreekt: ontbreektInBesluit(voorstel, keuzes),
+    ontbreekt: ontbreektInBesluit(voorstel, keuzes, overzicht.bekend),
     eerstLatenReageren: await eerstLatenReageren(opslag, aanvraag, overzicht, vandaag),
     teruggestuurd: terugsturing ? { reden: terugsturing.reden, op: terugsturing.tijdstip } : null,
     tekst: tekstVan(overzicht, aanvraag, gemeente),
@@ -220,7 +220,7 @@ function waaromNiet(nu: Besluitoverzicht, nieuw: OpTeSlaan): Error | null {
   const fout = besluitfout(nu, nieuw.keuzes);
   if (fout !== null) return new InkomensinvoerGeweigerd(fout);
   if (!nieuw.aanbieden) return null;
-  const ontbreekt = ontbreektInBesluit(nu.voorstel, nieuw.keuzes);
+  const ontbreekt = ontbreektInBesluit(nu.voorstel, nieuw.keuzes, nu.bekend);
   if (ontbreekt.length > 0) return new InkomensbesluitOnvolledig(ontbreekt);
   return isIngesteld(nu.ondertekening) ? null : new InkomensinvoerGeweigerd('gemeente niet ingesteld');
 }

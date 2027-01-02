@@ -91,6 +91,8 @@ describe('toewijzen, zien en oppakken', () => {
         getoondeGrens: 826_500,
         vermogen: null,
       },
+      weg: 'portaal',
+      kantoor: null,
       instemmingPortaal: false,
       documenten: [],
       aanvulling: null,

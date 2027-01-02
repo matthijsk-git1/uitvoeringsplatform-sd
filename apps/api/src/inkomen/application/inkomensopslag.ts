@@ -10,7 +10,8 @@ import type { Aanvulling } from '../domain/aanvulling.js';
 import type { GeldendeBekendmaking } from '../domain/bekendmaking.js';
 import type { Inkomensdocumentsoort } from '../domain/document.js';
 import type { VastgesteldBesluit } from '../domain/inkomensbesluit.js';
-import type { Inkomensfeit } from '../domain/inkomensfeit.js';
+import type { Feitherkomst, Inkomensfeit, VastgelegdFeit } from '../domain/inkomensfeit.js';
+import type { Aanvraagweg, Kantoor } from '../domain/papieren-aanvraag.js';
 import type { Parameterrij } from '../domain/parameters.js';
 import type { Rekeningnummer } from '../domain/rekeningnummer.js';
 import type { RedenBuitenDeRoute } from '../domain/route.js';
@@ -22,7 +23,7 @@ import type { Inkomensbericht, NieuwInkomensbericht } from './inkomensbericht.js
 export interface NieuweInkomensaanvraag {
   readonly id: string;
   readonly team: string;
-  /** ISO-tijdstip. */
+  /** ISO-tijdstip; bij een aanvraag op papier dat van het invoeren (R-097). */
   readonly ontvangenOp: string;
   readonly datumVanOntvangst: Kalenderdatum;
   /** Het interne ID van de inwoner die aanvraagt, en waarop die koppeling rust. */
@@ -33,19 +34,27 @@ export interface NieuweInkomensaanvraag {
   readonly buitenDeRoute: readonly RedenBuitenDeRoute[];
   /** Wanneer de inwoner instemde met berichten via het portaal: bij het aanvragen, of later; anders null (B-007 art. 2:8). */
   readonly instemmingPortaalOp: string | null;
-  /** De sleutel van de inzending uit het portaal (ADR-0046); zonder sleutel leeg. */
+  readonly weg: Aanvraagweg;
+  /** Van welk kantoor de brief kwam; null uit het portaal, en als de inwoner zelf schreef. */
+  readonly kantoor: Kantoor | null;
+  /** Het interne ID van de medewerker die haar op papier aannam; null uit het portaal. */
+  readonly ingevoerdDoor: string | null;
+  /** De sleutel van de inzending (ADR-0046); zonder sleutel leeg. */
   readonly inzending?: string | undefined;
 }
 
-export interface Inkomensaanvraag extends Omit<NieuweInkomensaanvraag, 'inzending' | 'grond' | 'koppelherkomst'> {
+export interface Inkomensaanvraag extends Omit<
+  NieuweInkomensaanvraag,
+  'inzending' | 'grond' | 'koppelherkomst' | 'ingevoerdDoor'
+> {
   /** Van de database, uit dezelfde reeks als de andere domeinen (R-051 van wmo-melding). */
   readonly zaaknummer: string;
 }
 
-/** Wie een feit of rekeningnummer vastlegde: het interne ID, en of dat de inwoner zelf was. */
+/** Wie een feit of rekeningnummer vastlegde: het interne ID, en van wie het kwam. */
 export interface Vastlegging {
   readonly aanvraag: string;
-  readonly herkomst: 'inwoner' | 'medewerker';
+  readonly herkomst: Feitherkomst;
   readonly door: string;
   /** ISO-tijdstip. */
   readonly op: string;
@@ -84,6 +93,8 @@ export interface Inkomensopslag extends Aanvullingenlezer {
   readonly personen: Personenopslag;
   /** Het team waar een aanvraag terechtkomt, of undefined als de gemeente het domein niet gebruikt. */
   inkomensteam(): Promise<string | undefined>;
+  /** De rollen van deze medewerker in de teams van Inkomen; leeg als die in geen enkel team zit. */
+  rollenBijInkomen(medewerker: string): Promise<readonly string[]>;
   parameters(): Promise<readonly Parameterrij[]>;
   /** Geeft het zaaknummer dat de database de aanvraag gaf. */
   voegAanvraagToe(aanvraag: NieuweInkomensaanvraag): Promise<string>;
@@ -103,7 +114,7 @@ export interface Inkomensopslag extends Aanvullingenlezer {
   /** Per aanvraag de besluiten die zijn bekendgemaakt, op volgorde. */
   bekendgemaakteBesluiten(aanvragen: readonly string[]): Promise<ReadonlyMap<string, readonly BekendgemaaktBesluit[]>>;
   /** Op volgorde van vastleggen. */
-  feiten(aanvraag: string): Promise<readonly Inkomensfeit[]>;
+  feiten(aanvraag: string): Promise<readonly VastgelegdFeit[]>;
   /** Op volgorde van vastleggen; het laatste geldt. */
   rekeningnummers(aanvraag: string): Promise<readonly Rekeningnummer[]>;
   voegDocumentToe(document: Inkomensdocument & { readonly inzending?: string | undefined }): Promise<void>;

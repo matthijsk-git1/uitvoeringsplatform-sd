@@ -74,6 +74,8 @@ export const bijstandsaanvraag = (id: string, anders: Partial<Inkomensaanvraag> 
   persoon: 'p-nora',
   buitenDeRoute: [],
   instemmingPortaalOp: null,
+  weg: 'portaal',
+  kantoor: null,
   ...anders,
 });
 

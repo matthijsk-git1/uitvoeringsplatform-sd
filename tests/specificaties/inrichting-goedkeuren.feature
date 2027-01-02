@@ -9,7 +9,7 @@
 #   een maand niemand meer. Wat er op de ingangsdag gebeurt: GC-279 en migratie-0123.integratie.test.ts.
 
 # Goedgekeurd beleid blijft staan, want een bedrag gaat nooit weg (ADR-0048). Het geldt hier voor één maand die nog komt. Een berekening met nieuw beleid:
-#   GC-281 en migratie-0124.integratie.test.ts, want rekenen kan pas vanaf 1 januari 2027.
+#   GC-281 en migratie-0124.integratie.test.ts.
 
 Functionaliteit: Een tweede persoon keurt goed dat een controle uitgaat en dat het beleid wijzigt
   Als gemeente willen wij dat een beheerder een controle niet alleen kan uitzetten, zodat niemand in zijn eentje het toezicht op

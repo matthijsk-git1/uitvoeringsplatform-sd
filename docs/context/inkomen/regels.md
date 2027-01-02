@@ -10,8 +10,10 @@ zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere
 Bijgewerkt op 2026-12-26 met de antwoordvoorstellen op de open vragen. Matthijs koos ze dezelfde dag allemaal als uitgangspunt voor het ontwerp. Het zijn geen antwoorden van een deskundige: een vraag blijft
 [Q] tot die haar bevestigt.
 
-Geldigheid, voor alle regels hieronder: [P] aanvragen vanaf 2027-01-01. De Participatiewet is gelezen in de versie van 2026-07-01, met de
-vastgestelde wijzigingen per 2027-01-01 ernaast (B-074, B-075, B-076). Vóór de bouw lezen we de artikelen opnieuw in de versie van 2027. Welk recht geldt voor kosten of besluiten uit 2026, is vraag J13.
+Geldigheid, voor alle regels hieronder: [P] aanvragen vanaf 2027-01-01. De wetten zijn op 2027-01-02 nagelezen in de
+versie van 2027-01-01 (B-007, B-073, B-077 en B-078) [F]: alleen bedragen wijzigden, en die stonden al in B-076 en B-079. Geen regel hieronder verandert.
+In de doorlopende tekst van de Participatiewet staan art. 17, 54, 58 en 60 nog in de oude versie. Voor die artikelen telt het Staatsblad (B-074 en B-075) [F], en
+lezen we de doorlopende tekst opnieuw als zij is bijgewerkt. Welk recht geldt voor kosten of besluiten uit 2026, is vraag J13.
 
 Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] open vraag.
 

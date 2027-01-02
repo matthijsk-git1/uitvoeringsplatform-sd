@@ -334,9 +334,8 @@ SQL
                           inwoner of de bedragen, om toe te wijzen of te herverdelen
   vlietdorp    ivo        inkomensconsulent in Team Inkomen: ziet een aanvraag pas als imke haar toewijst; ilona ook
   vlietdorp    ines       inkomensbesluitvormer: stelt een besluit over bijzondere bijstand vast dat ivo of ilona aanbood
-  vlietdorp    udo        uitkeringsadministrateur: nog zonder scherm
-  vlietdorp    kees       inwoner: in het portaal melden, en vanaf 1 januari 2027 bijzondere bijstand aanvragen (de landelijke bedragen
-                          beginnen dan)
+  vlietdorp    udo        uitkeringsadministrateur: geeft in de werkplek een betaling vrij of houdt haar tegen (nagebootst, er gaat geen geld)
+  vlietdorp    kees       inwoner: in het portaal melden, en bijzondere bijstand aanvragen
   vlietdorp    bram       beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer) en welk team een wijk heeft
                           (/beheer/inrichting/wijken) en hoe vaak de schermen gebruikt worden (/beheer/inrichting/gebruik), geen werkvoorraad
   vlietdorp    gijs       goedkeurder (ADR-0052): keurt een voorstel van bram goed of wijst het af (/beheer/goedkeuren)

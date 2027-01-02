@@ -4,8 +4,10 @@ import {
   beoordelingKlaar,
   beoordelingMetGemiddelde,
   beoordelingMetMelding,
+  beoordelingMetPartner,
   beoordelingMetRaadsbesluit,
   beoordelingNaPapier,
+  beoordelingPartnerStemdeIn,
   beoordelingTeLaat,
   beoordelingVastgesteld,
   legeBeoordeling,
@@ -57,6 +59,24 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [LEZEN]: ok(beoordelingNaPapier) },
       klaar: (pagina) => pagina.getByRole('button', { name: 'Leefvorm vastleggen' }),
+    },
+    {
+      naam: 'antwoord-van-de-partner',
+      beschrijving: 'De partner antwoordde nog niet: de consulent legt vast wat op papier kwam (R-098)',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(beoordelingMetPartner) },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: 'Antwoord van de partner vastleggen' }).click();
+        await pagina.getByRole('button', { name: 'Vastleggen', exact: true }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('group', { name: 'Wat schreef de partner?' }),
+    },
+    {
+      naam: 'partner-stemde-in',
+      beschrijving: 'De partner is het eens met de aanvraag, en antwoordde zelf',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(beoordelingPartnerStemdeIn) },
+      klaar: (pagina) => pagina.getByText(/^Door de partner zelf geantwoord/),
     },
     {
       naam: 'klaar',

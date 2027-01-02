@@ -8,10 +8,12 @@ import { kopBekendgemaakt } from '../../../apps/werkplek/src/voorbeelden/bijstan
 import { inkomensconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import {
   proefAllesZelfDragen,
+  proefAnderePeriode,
   proefDeelZelfDragen,
   proefEerdereKostenNodig,
   proefLopendePeriode,
   proefOnderDeDrempel,
+  proefVoorEenStel,
   proefZonderParameters,
 } from '../../../apps/werkplek/src/voorbeelden/proefberekening.ts';
 import { ok, type Scherm, type Toestand } from '../scherm.ts';
@@ -106,6 +108,22 @@ export const scherm: Scherm = {
       bff: { [LEZEN]: ok(nogGeenBerekening), [PROEF]: ok(proefZonderParameters) },
       handeling: reken,
       klaar: (pagina) => pagina.getByText(/^Er is niet gerekend/),
+    },
+    {
+      naam: 'voor-een-stel',
+      beschrijving: 'Met een partner: één berekening met de norm voor een stel en het inkomen van beiden (R-099)',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(nogGeenBerekening), [PROEF]: ok(proefVoorEenStel) },
+      handeling: reken,
+      klaar: (pagina) => pagina.getByText('Inkomen per maand van de inwoner en de partner samen'),
+    },
+    {
+      naam: 'andere-periode',
+      beschrijving: 'Een van beiden heeft al een eigen draagkrachtperiode: het systeem rekent niet',
+      adres: ADRES,
+      bff: { [LEZEN]: ok(nogGeenBerekening), [PROEF]: ok(proefAnderePeriode) },
+      handeling: reken,
+      klaar: (pagina) => pagina.getByText(/heeft al een draagkrachtperiode die nog loopt/),
     },
     {
       naam: 'vastgelegd',

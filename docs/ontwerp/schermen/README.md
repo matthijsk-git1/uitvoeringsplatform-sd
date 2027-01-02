@@ -1814,6 +1814,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Bijzondere bijstand beoordelen, Na een aanvraag op papier die alleen het inkomen noemt: wat nog onbekend is, en vastleggen](werkplek/bijstand-beoordeling--na-papier.png)
 
+#### De partner antwoordde nog niet: de consulent legt vast wat op papier kwam (R-098)
+
+![Bijzondere bijstand beoordelen, De partner antwoordde nog niet: de consulent legt vast wat op papier kwam (R-098)](werkplek/bijstand-beoordeling--antwoord-van-de-partner.png)
+
+#### De partner is het eens met de aanvraag, en antwoordde zelf
+
+![Bijzondere bijstand beoordelen, De partner is het eens met de aanvraag, en antwoordde zelf](werkplek/bijstand-beoordeling--partner-stemde-in.png)
+
 #### Elke vraag is ja: door naar de berekening
 
 ![Bijzondere bijstand beoordelen, Elke vraag is ja: door naar de berekening](werkplek/bijstand-beoordeling--klaar.png)
@@ -1892,6 +1900,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Bijzondere bijstand berekenen, Het beleid van de gemeente ontbreekt: geen bedrag, wel wat er mist](werkplek/bijstand-berekening--niet-gerekend.png)
 
+#### Met een partner: één berekening met de norm voor een stel en het inkomen van beiden (R-099)
+
+![Bijzondere bijstand berekenen, Met een partner: één berekening met de norm voor een stel en het inkomen van beiden (R-099)](werkplek/bijstand-berekening--voor-een-stel.png)
+
+#### Een van beiden heeft al een eigen draagkrachtperiode: het systeem rekent niet
+
+![Bijzondere bijstand berekenen, Een van beiden heeft al een eigen draagkrachtperiode: het systeem rekent niet](werkplek/bijstand-berekening--andere-periode.png)
+
 #### De berekening is vastgelegd, met de gebruikte regels en bedragen open
 
 ![Bijzondere bijstand berekenen, De berekening is vastgelegd, met de gebruikte regels en bedragen open](werkplek/bijstand-berekening--vastgelegd.png)
@@ -1921,6 +1937,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Een aanvraag op papier noemde niet alles: toekennen kan pas als dat bekend is (R-097)
 
 ![Besluit over bijzondere bijstand voorbereiden, Een aanvraag op papier noemde niet alles: toekennen kan pas als dat bekend is (R-097)](werkplek/bijstand-besluit--nog-onbekend.png)
+
+#### De partner antwoordde nog niet: zonder dat antwoord geen inhoudelijk besluit (R-098)
+
+![Besluit over bijzondere bijstand voorbereiden, De partner antwoordde nog niet: zonder dat antwoord geen inhoudelijk besluit (R-098)](werkplek/bijstand-besluit--zonder-antwoord-van-de-partner.png)
 
 #### De kosten komen niet boven het drempelbedrag uit: aanbieden zonder keuze en motivering kan niet
 

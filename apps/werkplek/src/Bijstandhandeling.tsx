@@ -13,9 +13,10 @@ export interface Bericht {
 
 /**
  * `V` zijn de velden van dit formulier; elk staat in `<div data-veld="...">`. Bij een fout blijft het formulier open met wat er is ingevuld.
- * `nietGevonden` is wat een 404 betekent, als het niet over een toegewezen aanvraag gaat.
+ * `nietGevonden` is wat een 404 betekent, als het niet over een toegewezen aanvraag gaat; `onzeker` wat te doen zonder duidelijk antwoord, als opnieuw
+ * versturen kan.
  */
-export function useBijstandshandeling<V extends string>(velden: readonly V[], nietGevonden?: string) {
+export function useBijstandshandeling<V extends string>(velden: readonly V[], nietGevonden?: string, onzeker?: string) {
   const [bezig, zetBezig] = useState(false);
   const [fouten, zetFouten] = useState<Partial<Record<V, string>>>({});
   const [mededeling, zetMededeling] = useState('');
@@ -59,6 +60,10 @@ export function useBijstandshandeling<V extends string>(velden: readonly V[], ni
           ? `${nietGedaan}. Kijk bij het veld wat er mis is.`
           : `${nietGedaan}. ${fout?.tekst ?? 'De invoer klopt niet.'}`,
       );
+      return undefined;
+    }
+    if (uitkomst?.soort === 'onzeker' && onzeker !== undefined) {
+      toon({}, onzeker);
       return undefined;
     }
     toon({}, uitkomst ? bijstandsweigering(uitkomst, nietGedaan, nietGevonden) : `${nietGedaan}. Probeer het opnieuw.`);

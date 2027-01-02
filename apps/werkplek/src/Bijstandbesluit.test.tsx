@@ -9,6 +9,7 @@ import {
   besluitDagVerbeterd,
   besluitInConcept,
   besluitMetAfwijking,
+  besluitMetOnbekendeGegevens,
   besluitMetDrempelkeuze,
   besluitNietBehandelen,
   besluitNogTeVersturen,
@@ -181,6 +182,14 @@ describe('voorbereiden (R-068)', () => {
     expect(document.body.textContent.replace(/\s/g, ' ')).toMatch(tekst);
     expect(screen.getByRole('link', { name: link })).toBeTruthy();
     expect(screen.queryByRole('form', { name: FORMULIER })).toBeNull();
+  });
+
+  it('R-097: wat een aanvraag op papier niet zei, houdt het besluit tegen, met de weg naar het vastleggen', async () => {
+    await openMet(besluitMetOnbekendeGegevens);
+    expect(screen.getByText('Houdt het besluit tegen: woonsituatie niet bekend.')).toBeTruthy();
+    expect(screen.getByText('Houdt het besluit tegen: rekeningnummer niet bekend.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Naar de beoordeling' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Naar de betaling' })).toBeTruthy();
   });
 
   it('teruggestuurd: de reden van de besluitvormer staat boven het formulier', async () => {

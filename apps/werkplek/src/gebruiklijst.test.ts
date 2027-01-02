@@ -30,7 +30,8 @@ describe('de lijst van de werkplek is die van de API', () => {
     const hier = app
       .filter(([, pad, rol]) => (rol === undefined || TELROLLEN.includes(rol)) && (pad !== '/' || rol === 'consulent'))
       .map(([, pad]) => pad);
-    expect([...schermenApi.values()].flat().sort()).toEqual(hier.sort());
+    // Een scherm voor twee rollen telt bij één ervan.
+    expect([...schermenApi.values()].flat().sort()).toEqual([...new Set(hier)].sort());
   });
 
   it('elk scherm en elk formulier heeft een naam voor de beheerder', () => {
@@ -91,6 +92,7 @@ describe('de lijst van de werkplek is die van de API', () => {
         'JeugdToewijzing',
         'JeugdWoonplaats',
         'OverdragenScherm',
+        'PapierenAanvragerZoeken',
         'TakenScherm',
         'Verzendingformulier',
         'ZaakUitzonderen',

@@ -76,7 +76,11 @@ describe('de lijst', () => {
     expect(within(tabel).queryAllByRole('link')).toEqual([]);
     expect(screen.getByText('Doel: bewaartermijn inkomen bewaken.')).toBeTruthy();
     const links = within(screen.getByRole('navigation', { name: 'Werkplek' })).getAllByRole('link');
-    expect(links.map((l) => l.textContent)).toEqual(['Teamwerkvoorraad', 'Vernietigingslijst']);
+    expect(links.map((l) => l.textContent)).toEqual([
+      'Teamwerkvoorraad',
+      'Aanvraag op papier aannemen',
+      'Vernietigingslijst',
+    ]);
   });
 
   it('filtert op de controle en zoekt op zaaknummer, zonder nieuwe raadpleging', async () => {

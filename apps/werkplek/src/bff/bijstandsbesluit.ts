@@ -26,7 +26,7 @@ export const AFWIJZINGSGRONDEN = [
   'draagkracht',
   'drempelbedrag',
 ] as const;
-export const BESLUITDELEN = ['motivering', 'keuze over het drempelbedrag'] as const;
+export const BESLUITDELEN = ['woonsituatie', 'rekeningnummer', 'motivering', 'keuze over het drempelbedrag'] as const;
 export const VOORSTELREDENEN = ['beoordeling niet klaar', 'berekening nodig', 'berekening verouderd'] as const;
 export const BEKENDMAKINGSKANALEN = ['portaal', 'post'] as const;
 /** De grenzen van de API, hier alleen voor de uitleg; de API toetst. */

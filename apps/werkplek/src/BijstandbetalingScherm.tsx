@@ -146,6 +146,9 @@ function Rekeningnummer({
   const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling(['rekeningnummer']);
   const [nummer, zetNummer] = useState('');
   const vervangen = betaling.mogelijk === 'vervangen';
+  // Een aanvraag op papier noemde het nummer niet (R-097).
+  const eerste = betaling.rekening === 0;
+  const titel = eerste ? 'Rekeningnummer' : 'Ander rekeningnummer';
 
   async function verstuur(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
@@ -161,26 +164,30 @@ function Rekeningnummer({
       nieuw,
       vervangen
         ? 'Er staat een nieuwe betaling klaar. Een uitkeringsadministrateur geeft haar vrij.'
-        : `Vastgelegd: er geldt een ander rekeningnummer.${nieuw.stand === null ? '' : ' Een uitkeringsadministrateur geeft de betaling vrij.'}`,
+        : eerste
+          ? 'Het rekeningnummer is vastgelegd.'
+          : `Vastgelegd: er geldt een ander rekeningnummer.${nieuw.stand === null ? '' : ' Een uitkeringsadministrateur geeft de betaling vrij.'}`,
     );
   }
 
   return (
-    <Kaart variant="overzicht" titel="Ander rekeningnummer">
+    <Kaart variant="overzicht" titel={titel}>
       <p className="uitvoeringsplatform-uitleg">
         {vervangen
           ? 'Leg vast wat de inwoner doorgaf. Er komt dan een nieuwe betaling van hetzelfde bedrag. Jij kunt haar niet zelf vrijgeven.'
-          : 'Geeft de inwoner een ander nummer door, leg het dan hier vast.'}
+          : eerste
+            ? 'Het rekeningnummer van de inwoner is nog niet bekend. Zonder nummer kan de gemeente geen bijstand toekennen.'
+            : 'Geeft de inwoner een ander nummer door, leg het dan hier vast.'}
         {betaling.stand === 'teruggeboekt' && ' Klopt het oude nummer toch, vul dat dan opnieuw in.'}
         {betaling.stand === 'vrijgegeven' && ' De betaling is al vrijgegeven; dat vervalt, en moet daarna opnieuw.'}
       </p>
-      <form ref={formulier} noValidate aria-label="Ander rekeningnummer" onSubmit={(e) => void verstuur(e)}>
+      <form ref={formulier} noValidate aria-label={titel} onSubmit={(e) => void verstuur(e)}>
         {melding}
         <div data-veld="rekeningnummer">
           <Veld
             id="rekeningnummer"
             label="Rekeningnummer (IBAN)"
-            uitleg="Ga na dat het van de inwoner is. Je ziet hier niet welk nummer er nu staat."
+            uitleg={`Ga na dat het van de inwoner is.${eerste ? '' : ' Je ziet hier niet welk nummer er nu staat.'}`}
             fout={foutBij('rekeningnummer')}
           >
             {(koppeling) => (

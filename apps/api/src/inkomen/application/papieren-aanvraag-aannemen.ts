@@ -11,7 +11,6 @@ import type { Brp, BrpPersoon } from '../../personen/application/brp.js';
 import { BsnNietBevestigd, koppelOpBsn } from '../../personen/application/koppel-op-bsn.js';
 import { type Bsn, isBsn, parseBsn } from '../../personen/domain/koppelen.js';
 import { inkomensmaand } from '../domain/aanvraagformulier.js';
-import type { Centen } from '../domain/centen.js';
 import { AANVRAAG_OP_PAPIER } from '../domain/document.js';
 import { INKOMEN_TEAMROLLEN } from '../domain/inkomensteam.js';
 import {

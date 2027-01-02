@@ -14,7 +14,8 @@ paths:
 # Processen en commando's van de API
 
 De API zelf en al haar routes: `docs/api/routes.md`. Voeg een nieuwe of gewijzigde route daar toe. In het proces van de API loopt ook elke vijf
-minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo-melding/verdeelronde.ts`; ADR-0027, aanvulling 2026-12-25).
+minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo-melding/verdeelronde.ts`; ADR-0027, aanvulling 2026-12-25), en elke
+`JEUGDVERZOEKEN_INTERVAL_SECONDEN` (standaard 60) een ronde die van de verzoeken van aanbieders zaken maakt (`jeugd/verzoekenronde.ts`; R-110 van jeugd, ADR-0058).
 
 - `pnpm --filter @uitvoeringsplatform/api migreer`: migraties per gemeente als beheerrol
   (ADR-0012); leest `.env` (`DB_HOST`, `DB_PORT`, `GEMEENTEN`, `APP_<NAAM>_PASSWORD`,
@@ -50,7 +51,8 @@ minuten een ronde langs meldingen die na de ontvangst niet verdeeld werden (`wmo
   `niet verzonden` (migratie 0042); opnieuw versturen kan vanuit die taak niet (409), afhandelen met een reden wel. Leest de XSD's bij de start (eerst
   `bash scripts/ci/iwmo-xsd.sh` en `bash scripts/ci/ijw-xsd.sh`). Verzendt ook de toewijzingen van Jeugd (JW301, R-044 en R-045 van
   jeugd, ADR-0044; eigen wachtrij, migratie 0052, doel `jeugdhulp laten leveren`): vlak voor elke poging toetst ze het gezag opnieuw,
-  dus ze start niet zonder `GEZAGSBRON=nagebootst`; mag het niet, dan blijft het bericht liggen met een taak die de reden noemt. Stopt netjes bij SIGTERM; optioneel `KETENVERZENDER_HARTSLAG` met de probe
+  dus ze start niet zonder `GEZAGSBRON=nagebootst`; mag het niet, dan blijft het bericht liggen met een taak die de reden noemt. Ontvangt ook de verzoeken van aanbieders na
+  een verwijzing (JW315, R-110 van jeugd, ADR-0058) uit `nagebootst_verzoekbericht` (alleen de beheerrol zet er iets in; migratie 0137) en zet er een JW316 tegenover. Stopt netjes bij SIGTERM; optioneel `KETENVERZENDER_HARTSLAG` met de probe
   `dist/ketenverzender/probe.js`. In het cluster een eigen Deployment met het image van de API, alleen naar postgres
   (ADR-0038, aanvulling C7)
 - `pnpm --filter @uitvoeringsplatform/api betaler`: het betaalproces van Inkomen na `pnpm build` (R-069 van inkomen, ADR-0049): elke `BETALER_INTERVAL_SECONDEN`

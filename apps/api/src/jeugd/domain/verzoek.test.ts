@@ -9,7 +9,7 @@ import {
   type Verzoekbericht,
 } from './verzoek.js';
 
-// R-110 tot en met R-112 (docs/context/jeugd/regels.md); concept-cases V-J33 en V-J34.
+// R-110 tot en met R-112 (docs/context/jeugd/regels.md); concept-cases GC-350 en GC-351.
 
 const dag = kalenderdatum;
 const PRODUCT: GevraagdProduct = {
@@ -75,7 +75,7 @@ describe('wat deze ronde niet in het platform kan (R-111)', () => {
 
 describe('de uiterste antwoorddag (R-112)', () => {
   it.each([
-    ['woensdag: de woensdag erna (V-J33)', '2027-02-03', '2027-02-10'],
+    ['woensdag: de woensdag erna (GC-350)', '2027-02-03', '2027-02-10'],
     ['zaterdag: de vrijdag erna', '2027-02-06', '2027-02-12'],
     ['Goede Vrijdag en tweede paasdag tellen niet mee', '2027-03-24', '2027-04-02'],
   ])('ontvangen op %s', (_, ontvangen, uiterst) => {

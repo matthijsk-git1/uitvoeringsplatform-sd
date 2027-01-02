@@ -14,7 +14,7 @@ import {
   VerzoekenVerwerken,
 } from './verzoeken-verwerken.js';
 
-// R-110 en R-111: van een goedgekeurd verzoek zaken maken (V-J33 punt 2, 4, 7 en 8; V-J34 punt 4).
+// R-110 en R-111: van een goedgekeurd verzoek zaken maken (GC-350 punt 2, 4, 7 en 8; GC-351 punt 4).
 
 const VLIETDORP = parseGemeente('vlietdorp', ['vlietdorp']);
 const KIND = { voornamen: 'Kai', geboortedatum: '2018-05-01' } as BrpPersoon;

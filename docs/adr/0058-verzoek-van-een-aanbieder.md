@@ -97,6 +97,9 @@ Het datamodel:
 | Uitgaande berichten | De wachtrij van Jeugd kent ook JW316 en JW319, bij een ontvangen bericht of een verzoek in plaats van bij een toewijzing | 2 en 3 |
 | Het antwoord aan de aanbieder, en afhandelen buiten het platform | Eigen tabellen, alleen toevoegen | 3 |
 
+Stap 2 is gebouwd op 2027-01-02 (migratie 0137). Daarbij gekozen [P]: van een afgekeurd bericht blijft de inhoud niet bewaard, en klopt de geboortedatum niet met de BRP,
+dan geldt het kind als onbekend. De ronde in de API loopt elke `JEUGDVERZOEKEN_INTERVAL_SECONDEN` (standaard 60).
+
 De stappen zijn pull requests: 2 is ontvangen en toekennen, 3 is afwijzen, onderzoeken en buiten het platform afhandelen. De regels zijn R-110 tot en met R-116
 in `docs/context/jeugd/regels.md`.
 

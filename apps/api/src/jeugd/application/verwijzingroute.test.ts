@@ -28,7 +28,7 @@ import {
 import { VERWIJZINGSTOETS_VELDEN, VerwijzingToetsen } from './verwijzing-toetsen.js';
 import { VERZOEK_ZONDER_ZAAK_VELDEN, VerzoekenZonderZaak } from './verzoeken-zonder-zaak.js';
 
-// R-111 tot en met R-114: van een zaak na een verwijzing tot de toewijzing (V-J33 punt 5, V-J34 punt 4, V-J35 en V-J38). De huisarts verwees Kai, en De Brug vroeg op
+// R-111 tot en met R-114: van een zaak na een verwijzing tot de toewijzing (GC-350 punt 5, GC-351 punt 4, GC-352 en V-J38). De huisarts verwees Kai, en De Brug vroeg op
 // 2027-02-03 om 2 uur per week met referentie DB-77. Olga en Pim hebben samen het gezag; Kai woont bij Olga. Synthetische gegevens.
 
 const BSN = { olga: parseBsn(TESTBSN_A), kai: parseBsn(TESTBSN_B), pim: parseBsn(TESTBSN_ANDERE_GEMEENTE) };
@@ -189,7 +189,7 @@ const totVersturen = async (invoer: object = INVOER) => {
 const verstuur = (dag = '2027-02-09') => perPost.legVerzendingVast(JASMIJN, 'JA-1', dag);
 const bericht = () => JSON.parse(opslag.aanbieder.berichten.at(-1)?.inhoud ?? '{}') as Toewijzingsbericht;
 
-describe('V-J33: wat de consulent ziet', () => {
+describe('GC-350: wat de consulent ziet', () => {
   it('de verwijzing in plaats van een hulpvraag, zonder aanvrager, met de antwoorddag als termijn', async () => {
     const gezien = await zaak();
     expect(Object.keys(gezien).sort()).toEqual([...JEUGDZAAK_VELDEN].sort());
@@ -352,7 +352,7 @@ describe('R-114 wie het gezag heeft', () => {
   });
 });
 
-describe('V-J35: toekennen na een verwijzing', () => {
+describe('GC-352: toekennen na een verwijzing', () => {
   it('het concept begint met wat er is gevraagd, zonder motivering', async () => {
     await vraagGezag();
     const concept = await voorbereiden.inzien(JASMIJN, 'JA-1');
@@ -514,7 +514,7 @@ describe('R-114 een blokkade, en gezag dat verandert', () => {
   });
 });
 
-describe('V-J34 punt 4: verzoeken zonder zaak', () => {
+describe('GC-351 punt 4: verzoeken zonder zaak', () => {
   it('de teamleider ziet ze acht weken, zonder iets over het kind; een consulent niet', async () => {
     const lijst = new VerzoekenZonderZaak(opslag, () => nu);
     const verzoek = { naamAanbieder: 'De Brug (synthetisch)', referentie: 'DB-78', reden: 'kind onbekend' } as const;

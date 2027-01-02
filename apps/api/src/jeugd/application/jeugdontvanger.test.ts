@@ -12,7 +12,7 @@ import {
   type Verzoekformaat,
 } from './jeugdontvanger.js';
 
-// R-110: ontvangen is bewaren en antwoorden, hoogstens één keer per bericht (V-J33 punt 1 en 7, V-J34). De echte XML staat in `adapters/ijw`.
+// R-110: ontvangen is bewaren en antwoorden, hoogstens één keer per bericht (GC-350 punt 1 en 7, GC-351). De echte XML staat in `adapters/ijw`.
 
 const VLIETDORP = parseGemeente('vlietdorp', ['vlietdorp', 'heuvelstad']);
 const NU = '2027-02-03T23:30:00+01:00';

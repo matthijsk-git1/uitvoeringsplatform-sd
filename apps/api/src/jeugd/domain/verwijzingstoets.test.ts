@@ -8,7 +8,7 @@ import {
   type Toetsinvoer,
 } from './verwijzingstoets.js';
 
-// R-113: drie vragen, en geen vraag of de hulp nodig is (V-J35, V-J36).
+// R-113: drie vragen, en geen vraag of de hulp nodig is (GC-352, V-J36).
 const LEEG: Toetsinvoer = {
   woonplaats: { uitkomst: '', grond: '' },
   woonplaatsToelichting: '',

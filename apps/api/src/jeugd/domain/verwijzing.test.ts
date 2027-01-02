@@ -3,7 +3,7 @@ import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { LEGE_BESLUITINHOUD } from './besluit.js';
 import { afwijkingVan, conceptUitVerzoek, productstandVan, type Verwijzing } from './verwijzing.js';
 
-// R-113 en R-114: van wat de aanbieder vroeg naar het besluit (V-J35).
+// R-113 en R-114: van wat de aanbieder vroeg naar het besluit (GC-352).
 const GEVRAAGD: Verwijzing = {
   aanbieder: 'de-brug',
   naamAanbieder: 'De Brug (synthetisch)',

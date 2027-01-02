@@ -42,7 +42,7 @@ import { VerzoekenVerwerken } from './application/verzoeken-verwerken.js';
 import { VerzoekenZonderZaak } from './application/verzoeken-zonder-zaak.js';
 
 // Van het verzoek van een aanbieder tot de toewijzing op een echte database (R-110 tot en met R-114 in docs/context/jeugd/regels.md; ADR-0058; migratie 0137), met
-// concept-cases V-J33, V-J34 en V-J35: ontvangen als ketenverzender_<gemeente>, verwerken en behandelen als app_<gemeente>, met de echte XSD's van iJw 3.2. De regels
+// concept-cases GC-350, GC-351 en GC-352: ontvangen als ketenverzender_<gemeente>, verwerken en behandelen als app_<gemeente>, met de echte XSD's van iJw 3.2. De regels
 // zelf staan in application/verwijzingroute.test.ts. Eigen team en gezin per test (LES-0011); elke ronde doet alleen de eigen berichten.
 const configuratie = leesConfiguratie(process.env);
 const VLIETDORP: GemeenteId = parseGemeente(
@@ -228,7 +228,7 @@ const ontvangen = () =>
     .where('o.identificatie', '=', run)
     .execute();
 
-describe('een verzoek van een aanbieder ontvangen (V-J33, V-J34)', () => {
+describe('een verzoek van een aanbieder ontvangen (GC-350, GC-351)', () => {
   it('wordt een zaak bij het Jeugdteam, met één antwoord in goede orde; hetzelfde bericht nog eens geeft niets nieuws', async () => {
     const { ontvangst, verwerking } = await stuur(verzoek());
     expect(ontvangst).toMatchObject({ goedgekeurd: 1, afgekeurd: 0 });
@@ -285,7 +285,7 @@ describe('een verzoek van een aanbieder ontvangen (V-J33, V-J34)', () => {
   });
 });
 
-describe('van de zaak tot de toewijzing (V-J35)', () => {
+describe('van de zaak tot de toewijzing (GC-352)', () => {
   const DRIE_KEER_JA = {
     woonplaats: { uitkomst: 'in deze gemeente', grond: 'woonadres' },
     woonplaatsToelichting: '',

@@ -6,7 +6,7 @@ import { IjwBerichten } from './ijw-berichten.js';
 import type { VerzoekVanAanbieder } from './verzoek-315.js';
 import { IjwXsd } from './xsd.js';
 
-// R-110 van jeugd, concept-cases V-J33 en V-J34: de JW315 lezen en met een JW316 beantwoorden, tegen de XSD's van iJw 3.2 (B-062).
+// R-110 van jeugd, concept-cases GC-350 en GC-351: de JW315 lezen en met een JW316 beantwoorden, tegen de XSD's van iJw 3.2 (B-062).
 
 const kind = Object.values(TESTKINDEREN)[0] as (typeof TESTKINDEREN)[keyof typeof TESTKINDEREN];
 const VJ33: VerzoekVanAanbieder = {

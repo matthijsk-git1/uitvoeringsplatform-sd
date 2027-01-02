@@ -109,7 +109,7 @@ describe('de JW301 (R-044, V-J16)', () => {
     },
   );
 
-  it('na een verzoek gaat de referentie van de aanbieder mee, en kent hij de gezagsdrager, dan staat die er niet in (R-114, V-J35)', () => {
+  it('na een verzoek gaat de referentie van de aanbieder mee, en kent hij de gezagsdrager, dan staat die er niet in (R-114, GC-352)', () => {
     const product = { ...VJ16.product, referentieAanbieder: 'DB-77' };
     const xml = berichten.maakToewijzingsbericht({ ...VJ16, product, relaties: [], gezagsdragerBekend: true });
     expect(xml).toContain('</ToewijzingNummer><ReferentieAanbieder>DB-77</ReferentieAanbieder><Product>');

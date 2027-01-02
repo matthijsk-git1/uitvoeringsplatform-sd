@@ -10,7 +10,7 @@ import {
   stelGezagVast,
 } from './gezagsdragers.js';
 
-// R-114: wie het gezag heeft als er geen aanvrager is (V-J35).
+// R-114: wie het gezag heeft als er geen aanvrager is (GC-352).
 const vraag = (id: string, anders: Partial<Gezagsvraagrij> = {}): Gezagsvraagrij => ({
   id,
   handeling: 'gezag opvragen',

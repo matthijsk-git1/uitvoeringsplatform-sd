@@ -98,7 +98,11 @@ beforeAll(async () => {
     randomUUID,
   );
   eigen = new EigenBijstandsaanvragen(opslag, () => NU);
-  const gebruikt = new Set((await beheer.selectFrom('persoon').select('bsn').execute()).map((p) => p.bsn));
+  // Ook vrij in Heuvelstad: daar mag bij deze inwoners niets staan, en een andere test kan hetzelfde nummer hebben gebruikt.
+  const elders = beheerdatabase('heuvelstad');
+  const personen = await Promise.all([beheer, elders].map((db) => db.selectFrom('persoon').select('bsn').execute()));
+  await elders.destroy();
+  const gebruikt = new Set(personen.flat().map((p) => p.bsn));
   vrij = vrijeTestnummers().filter((n) => !gebruikt.has(n));
 });
 afterAll(async () => {

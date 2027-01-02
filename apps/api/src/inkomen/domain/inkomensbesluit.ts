@@ -171,11 +171,7 @@ export function isZelfdeKern(a: Besluitkern, b: Besluitkern): boolean {
 }
 
 export type Besluitdeel =
-  | 'woonsituatie'
-  | 'toestemming partner'
-  | 'rekeningnummer'
-  | 'motivering'
-  | 'keuze over het drempelbedrag';
+  'woonsituatie' | 'toestemming partner' | 'rekeningnummer' | 'motivering' | 'keuze over het drempelbedrag';
 
 /** Wat op een aanvraag op papier kan ontbreken (R-097) of nog van de partner moet komen (R-098), en voor een besluit bekend moet zijn. */
 export interface Bekend {

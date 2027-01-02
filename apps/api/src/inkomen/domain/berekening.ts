@@ -28,10 +28,7 @@ import { REKENREGELS_2027_UITGAVE_1 } from './rekenregels-2027-uitgave-1.js';
 // - Opnieuw uitvoeren geeft hetzelfde bedrag, ook als er nieuwe parameters of regels zijn: eigen productregel [P] (O2).
 
 /** Elke versie die er is geweest. Een versie gaat er pas uit als geen berekening haar meer gebruikt. */
-export const REKENREGELS: readonly Rekenversie[] = [
-  REKENREGELS_2027_UITGAVE_1,
-  REKENREGELS_2027_GEHUWDEN_UITGAVE_1,
-];
+export const REKENREGELS: readonly Rekenversie[] = [REKENREGELS_2027_UITGAVE_1, REKENREGELS_2027_GEHUWDEN_UITGAVE_1];
 
 /** De vastgestelde draagkracht voor één periode. */
 export interface Draagkrachtberekening extends Draagkrachtuitkomst {

@@ -57,13 +57,17 @@ export function legBerekeningUit(
     stap(`Samen, ${dagen}`, berekening.draagkracht),
   ];
   return [
-    ...(lopend === null ? [] : [stap(`Wat ${u} volgens een eerder besluit zelf ${kunt} betalen, ${dagen}`, lopend.bedrag)]),
+    ...(lopend === null
+      ? []
+      : [stap(`Wat ${u} volgens een eerder besluit zelf ${kunt} betalen, ${dagen}`, lopend.bedrag)]),
     ...(opnieuwBepaald ? uitInkomenEnVermogen : []),
     ...(lopend !== null && opnieuwBepaald
       ? [stap('Wij rekenen op uw verzoek met het lagere bedrag', berekening.geldendeDraagkracht)]
       : []),
     ...(lopend === null ? [] : [stap('Daarvan ging al op aan eerdere kosten', lopend.verbruikt)]),
-    ...(invoer.andereKosten.length === 0 ? [] : [stap(`Daarvan ${samen ? 'betaalden u en uw partner' : 'betaalde u'} al andere bijzondere kosten`, anders)]),
+    ...(invoer.andereKosten.length === 0
+      ? []
+      : [stap(`Daarvan ${samen ? 'betaalden u en uw partner' : 'betaalde u'} al andere bijzondere kosten`, anders)]),
     ...(lopend === null && invoer.andereKosten.length === 0
       ? []
       : [stap('Dit is er nog over', berekening.draagkrachtNogOver)]),

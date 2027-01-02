@@ -100,7 +100,10 @@ describe('rekenen voor een stel (R-099)', () => {
   it('elk huishouden mist alleen zijn eigen norm', () => {
     const zonder = VLIETDORP.filter((r) => r.naam !== 'norm gehuwden');
     expect(kiesParameters(zonder, FEBRUARI).soort).toBe('compleet');
-    expect(kiesParameters(zonder, FEBRUARI, 'gehuwden')).toMatchObject({ soort: 'ontbreekt', namen: ['norm gehuwden'] });
+    expect(kiesParameters(zonder, FEBRUARI, 'gehuwden')).toMatchObject({
+      soort: 'ontbreekt',
+      namen: ['norm gehuwden'],
+    });
     const zonderAlleen = VLIETDORP.filter((r) => r.naam !== 'norm alleenstaande');
     expect(kiesParameters(zonderAlleen, FEBRUARI, 'gehuwden').soort).toBe('compleet');
   });
@@ -144,7 +147,10 @@ describe('de uitleg voor een stel (R-067)', () => {
         stap: 'Wat u en uw partner samen uit dat inkomen kunnen betalen: 50% daarvan, over 12 maanden',
         uitkomst: '€ 105,86',
       },
-      { stap: 'Wat u en uw partner samen uit het vermogen kunnen betalen: alles boven € 16.530,00', uitkomst: '€ 0,00' },
+      {
+        stap: 'Wat u en uw partner samen uit het vermogen kunnen betalen: alles boven € 16.530,00',
+        uitkomst: '€ 0,00',
+      },
       { stap: 'Samen, voor 1 februari 2027 tot en met 31 januari 2028', uitkomst: '€ 105,86' },
       { stap: 'Uw eigen bijdrage voor de advocaat', uitkomst: '€ 496,00' },
       { stap: 'Dit deel betaalt u zelf', uitkomst: '€ 105,86' },

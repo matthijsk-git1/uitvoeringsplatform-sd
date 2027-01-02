@@ -9,6 +9,7 @@ import { type Kysely, sql } from 'kysely';
 //   partner van toen kan de aanvrager van nu zijn: een trigger doet het.
 // - `draagkracht_zonder_dossier` kijkt naar de perioden van beiden.
 // - `parameter`: twee landelijke bedragen voor een stel.
+// - `lopende_termijnen` (0134): het antwoord van de partner is ook een gevraagd stuk dat binnen is, zoals het domein het telt (R-063, R-077 van wmo-melding).
 //
 // Herhaalbaar en zonder eigen transactie (LES-0014).
 
@@ -177,6 +178,23 @@ const zonderDossier = (
    end
    $$`;
 
+// Het antwoord van de partner is een stuk dat binnen is. De rest van de functie blijft zoals 0134 tot en met 0136 haar maakten, met dezelfde rechten.
+const RAADSBESLUIT = `select f.aanvraag, 'besluit van de Raad', f.bekend_op, f.vastgelegd_op from public.inkomensfeit f where f.soort = 'eigen bijdrage'`;
+const MET_ANTWOORD = `${RAADSBESLUIT}
+    union all
+    select f.aanvraag, f.soort, f.bekend_op, f.vastgelegd_op from public.inkomensfeit f where f.soort = ${TOESTEMMING}`;
+const inLopendeTermijnen = (van: string, naar: string, kentAntwoord: boolean) => `do $buiten$
+  declare
+    oud text := pg_get_functiondef('public.lopende_termijnen(text)'::regprocedure);
+    nieuw text := replace(oud, $van$${van}$van$, $naar$${naar}$naar$);
+  begin
+    if (position('''toestemming partner''' in oud) > 0) = ${kentAntwoord} then
+      if nieuw = oud then raise exception 'lopende_termijnen is anders dan verwacht'; end if;
+      execute nieuw;
+    end if;
+  end
+  $buiten$`;
+
 const VAN_DE_AANVRAAG = ['draagkrachtvaststelling', 'draagkrachtverbruik', 'inkomensberekening_draagkracht'] as const;
 
 const STAPPEN_UP = [
@@ -238,6 +256,7 @@ const STAPPEN_UP = [
     `create or replace trigger ${tabel}_van_de_aanvraag before insert on ${tabel}
      for each row execute function draagkracht_van_de_aanvraag()`,
   ]),
+  inLopendeTermijnen(RAADSBESLUIT, MET_ANTWOORD, false),
   zonderDossier(`select a.persoon from inkomensaanvraag a where a.id = _aanvraag
        union select i.persoon from inkomenspartner i where i.aanvraag = _aanvraag`),
   `do $$
@@ -267,6 +286,7 @@ const STAPPEN_DOWN = [
      end if;
    end
    $$`,
+  inLopendeTermijnen(MET_ANTWOORD, RAADSBESLUIT, true),
   zonderDossier(`select a.persoon from inkomensaanvraag a where a.id = _aanvraag`),
   ...VAN_DE_AANVRAAG.flatMap((tabel) => [
     `drop trigger if exists ${tabel}_van_de_aanvraag on ${tabel}`,

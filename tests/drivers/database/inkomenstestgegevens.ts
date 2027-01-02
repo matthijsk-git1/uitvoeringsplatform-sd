@@ -47,26 +47,62 @@ export async function laatAanvragenVoorBijstandToeAlsTestgegeven(gemeente: strin
       })
       .execute();
   }
-  // De stand op de eerste dag van de maand telt (R-065).
+  await vulParametersAan(gemeente, [
+    { naam: 'vermogensgrens alleenstaande', niveau: 'landelijk', eenheid: 'centen', waarde: 826_500 },
+  ]);
+}
+
+interface Testparameter {
+  readonly naam: string;
+  readonly niveau: 'landelijk' | 'gemeente';
+  readonly eenheid: string;
+  readonly waarde: number;
+}
+
+/** De bedragen van V-I1, en het beleid van Vlietdorp daarin: 120% van de norm vrij, en van wat daarboven ligt de helft over twaalf maanden. */
+const REKENPARAMETERS: readonly Testparameter[] = [
+  { naam: 'norm alleenstaande', niveau: 'landelijk', eenheid: 'centen', waarde: 144_805 },
+  { naam: 'drempelbedrag', niveau: 'landelijk', eenheid: 'centen', waarde: 18_100 },
+  { naam: 'vrijgesteld percentage', niveau: 'gemeente', eenheid: 'honderdste procent', waarde: 12_000 },
+  { naam: 'draagkrachtpercentage', niveau: 'gemeente', eenheid: 'honderdste procent', waarde: 5_000 },
+  { naam: 'draagkrachtperiode', niveau: 'gemeente', eenheid: 'maanden', waarde: 12 },
+  { naam: 'drempelbedrag toepassen', niveau: 'gemeente', eenheid: 'ja of nee', waarde: 0 },
+];
+
+/** Alleen wat voor vandaag ontbreekt, voor dit halve jaar. De stand op de eerste dag van de maand telt (R-065). */
+async function vulParametersAan(gemeente: string, parameters: readonly Testparameter[]): Promise<void> {
+  const db = alsBeheerder(gemeentecode(gemeente));
   const peildag = `${dagInNederland().slice(0, 7)}-01`;
-  const grens = { naam: 'vermogensgrens alleenstaande', niveau: 'landelijk', eenheid: 'centen' } as const;
-  const geldt = await db
+  const geldend = await db
     .selectFrom('parameter')
-    .select('id')
-    .where('naam', '=', grens.naam)
+    .select('naam')
     .where('geldt_van', '<=', peildag)
     .where('geldt_tot_en_met', '>=', peildag)
-    .executeTakeFirst();
-  if (geldt !== undefined) return;
+    .execute();
+  const ontbreekt = parameters.filter(({ naam }) => !geldend.some((g) => g.naam === naam));
+  if (ontbreekt.length === 0) return;
   await db
     .insertInto('parameter')
-    .values({
-      ...grens,
-      waarde: 826_500,
-      ...halfjaarVan(peildag),
-      bron: 'testgegeven, geen landelijk bedrag',
-    })
+    .values(
+      ontbreekt.map((p) => ({
+        ...p,
+        ...halfjaarVan(peildag),
+        bron:
+          p.niveau === 'landelijk' ? 'testgegeven, geen landelijk bedrag' : 'testgegeven, geen beleid van een gemeente',
+      })),
+    )
     .execute();
+}
+
+/** Het kenmerk van de laatste betaalopdracht bij deze aanvraag. De lijst van de uitkeringsadministrateur noemt de aanvraag niet (R-069). */
+export async function betaalkenmerkVan(gemeente: string, aanvraag: string): Promise<string> {
+  const { kenmerk } = await alsBeheerder(gemeentecode(gemeente))
+    .selectFrom('betaalopdracht')
+    .select('kenmerk')
+    .where('aanvraag', '=', aanvraag)
+    .orderBy('klaargezet_op', 'desc')
+    .executeTakeFirstOrThrow(() => new Error('Er is geen betaling bij deze aanvraag'));
+  return kenmerk;
 }
 
 /** Een team van Inkomen van deze run met deze leden, voor de toegankelijkheidscheck van de werkplek (LES-0011). Geeft het ID. */
@@ -211,6 +247,10 @@ export async function vraagOmStukkenAlsTestgegeven(
 export class BeheerInkomenstestgegevensViaDeDatabase extends BeheerInkomenstestgegevens {
   laatAanvragenToe(gemeente: string): Promise<void> {
     return laatAanvragenVoorBijstandToeAlsTestgegeven(gemeente);
+  }
+
+  legRekenbeleidVast(gemeente: string): Promise<void> {
+    return vulParametersAan(gemeente, REKENPARAMETERS);
   }
 
   /** Eerst `laatAanvragenToe`, dat het team maakt. Wie al lid is (`pnpm lokaal`), blijft het ook na het scenario. */

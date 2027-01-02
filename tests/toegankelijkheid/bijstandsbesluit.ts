@@ -8,7 +8,7 @@ import { BeheerInkomenstestgegevensViaDeDatabase } from '../drivers/database/ink
 // Een aanvraag voor bijzondere bijstand waarover een besluit kan komen (R-068 van inkomen), voor de toegankelijkheidscheck van de werkplek en van het
 // portaal. Via de browser, zoals de scenario's: een besluit rust op te veel gegevens om het in de database na te bouwen, en in het cluster is de API van
 // buiten niet bereikbaar en is er geen testclient (dreigingsmodel M2; scripts/ci/test-axe-formaten.mjs bewaakt dat). Het besluit is een afwijzing om de
-// kosten, want rekenen kan pas vanaf 2027 (zie bijzondere-bijstand-besluiten.feature). Alles is synthetisch, met een motivering en een toelichting die dat zeggen.
+// kosten: die vraagt geen berekening. Een toekenning loopt in bijzondere-bijstand-toekennen.feature. Alles is synthetisch, met een motivering en een toelichting die dat zeggen.
 
 const GEMEENTE = 'Vlietdorp';
 export const TOELICHTING = 'Synthetisch: er is geen besluit van de Raad met een eigen bijdrage.';

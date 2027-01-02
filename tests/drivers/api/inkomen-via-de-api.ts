@@ -8,6 +8,8 @@ import {
   VraagBijstandInHetPortaal,
   type UitzonderingVanVernietigen,
 } from '../../dsl/poorten-inkomen.ts';
+import { gemeenteVan } from '../context.ts';
+import { betaalkenmerkVan } from '../database/inkomenstestgegevens.ts';
 import { medewerkerId } from '../database/testgegevens-via-de-database.ts';
 import { alsTekst, gelukt, metToken, type Verzoek } from './verzoek.ts';
 import { aanvraagInStap } from './waar-ligt-het-werk.ts';
@@ -39,11 +41,12 @@ interface Gevraagd {
 interface Besluit {
   besluit: string;
   motivering: string;
+  berekening: readonly { stap: string; uitkomst: string }[];
   uitleg: readonly string[];
   bezwaarTot: string;
 }
-const gelezen = ({ besluit, motivering, uitleg, bezwaarTot }: Besluit): GelezenBesluit => ({
-  tekst: [besluit, motivering, ...uitleg].join('\n'),
+const gelezen = ({ besluit, motivering, berekening, uitleg, bezwaarTot }: Besluit): GelezenBesluit => ({
+  tekst: [besluit, motivering, ...berekening.flatMap(({ stap, uitkomst }) => [stap, uitkomst]), ...uitleg].join('\n'),
   bezwaarTot,
 });
 
@@ -134,9 +137,18 @@ export class VraagBijstandInHetPortaalViaDeApi extends VraagBijstandInHetPortaal
   }
 
   async besluitBij(aanvraag: string): Promise<GelezenBesluit | null> {
-    const { besluiten } = await gelukt<{ besluiten: Besluit[] }>(this.#verzoek, 'GET', aanvraagpad(aanvraag));
-    const laatste = besluiten.at(-1);
+    const [eerste] = await this.#besluiten(aanvraag);
+    return eerste === undefined ? null : gelezen(eerste);
+  }
+
+  async laterBesluitBij(aanvraag: string): Promise<GelezenBesluit | null> {
+    const laatste = (await this.#besluiten(aanvraag)).slice(1).at(-1);
     return laatste === undefined ? null : gelezen(laatste);
+  }
+
+  /** Op volgorde; het eerste blijft staan als er een later besluit naast komt (R-070). */
+  async #besluiten(aanvraag: string): Promise<readonly Besluit[]> {
+    return (await gelukt<{ besluiten: Besluit[] }>(this.#verzoek, 'GET', aanvraagpad(aanvraag))).besluiten;
   }
 
   async besluitberichtBij(aanvraag: string): Promise<GelezenBesluit | null> {
@@ -149,7 +161,21 @@ export class VraagBijstandInHetPortaalViaDeApi extends VraagBijstandInHetPortaal
   }
 }
 
+/** Wat er verder in een besluit van de Raad staat; synthetisch. */
+export const RAADSBESLUIT = { kenmerk: 'synthetisch-1', soort: 'gewone toevoeging', verlaging: false } as const;
+/** Van het besluit van de Raad dat later kwam. */
+export const NIEUW_KENMERK = 'synthetisch-2';
+export const BEWIJS_VAN_TERUGGAVE = 'Synthetische brief van de Raad over de teruggave';
+const BETALINGEN = '/inkomen/betalingen';
 const VERNIETIGINGSLIJST = '/inkomen/vernietigingslijst';
+/** Wat er na het besluit bekend werd, voor zover de driver het leest. */
+interface Vervolg {
+  /** Het volgnummer van het laatste feit. */
+  gezien: number;
+  stukken: { id: string; afgehandeld: object | null }[];
+}
+const hoogste = (feiten: readonly { volgnummer: number }[]): number =>
+  Math.max(0, ...feiten.map(({ volgnummer }) => volgnummer));
 interface Uitgezonderd {
   readonly id: string;
   readonly uitgezonderdTotEnMet: string;
@@ -217,6 +243,127 @@ export class BehandelBijstandViaDeApi extends BehandelBijstand {
 
   biedNietBehandelenAan(aanvraag: string, motivering: string): Promise<void> {
     return this.#biedAan(aanvraag, { motivering, nietBehandelen: true });
+  }
+
+  async neemRaadsbesluitOver(aanvraag: string, eigenBijdrage: number, dag: string): Promise<void> {
+    const { feiten } = await gelukt<{ feiten: { volgnummer: number }[] }>(
+      this.#verzoek,
+      'GET',
+      werkpad(aanvraag, '/beoordeling'),
+    );
+    await gelukt(this.#verzoek, 'POST', werkpad(aanvraag, '/raadsbesluit'), {
+      gezien: hoogste(feiten),
+      bekendOp: dag,
+      vervangt: null,
+      eigenBijdrage,
+      besluit: { ...RAADSBESLUIT, datum: dag, ontvangenDoorAdvocaat: null },
+    });
+  }
+
+  async beantwoordAllesMetJa(aanvraag: string): Promise<void> {
+    const ja = { antwoord: 'ja', toelichting: '' };
+    await gelukt(this.#verzoek, 'PUT', werkpad(aanvraag, '/beoordeling'), {
+      versie: 0,
+      kosten: ja,
+      noodzaak: ja,
+      omstandigheden: ja,
+      // Die vraag is er alleen als de aanvraag te laat was (R-064).
+      uitzondering: { antwoord: null, toelichting: '' },
+    });
+  }
+
+  async bereken(aanvraag: string): Promise<number> {
+    const opgave = { andereKosten: [], eerdereKosten: null, verlaging: null };
+    const proef = await gelukt<{ soort: string; berekening?: { bijstand: number } }>(
+      this.#verzoek,
+      'POST',
+      werkpad(aanvraag, '/proefberekening'),
+      opgave,
+    );
+    if (proef.berekening === undefined) throw new Error(`Er is niet gerekend: ${proef.soort}`);
+    const { bijstand } = proef.berekening;
+    await gelukt(this.#verzoek, 'POST', werkpad(aanvraag, '/berekening'), { ...opgave, gezien: 0, bijstand });
+    return bijstand;
+  }
+
+  biedToekenningAan(aanvraag: string, motivering: string): Promise<void> {
+    return this.#biedAan(aanvraag, { motivering, nietBehandelen: false });
+  }
+
+  async geefBetalingVrij(aanvraag: string): Promise<void> {
+    const kenmerk = await betaalkenmerkVan(gemeenteVan(this.#medewerker), aanvraag);
+    const { betalingen } = await gelukt<{ betalingen: { kenmerk: string; rekening: number }[] }>(
+      this.#verzoek,
+      'GET',
+      BETALINGEN,
+    );
+    const betaling = betalingen.find((b) => b.kenmerk === kenmerk);
+    if (betaling === undefined) throw new Error('De betaling staat niet in de lijst');
+    await gelukt(this.#verzoek, 'POST', `${BETALINGEN}/${kenmerk}/vrijgeven`, { rekening: betaling.rekening });
+  }
+
+  async betaalstand(aanvraag: string): Promise<string | null> {
+    return (await gelukt<{ stand: string | null }>(this.#verzoek, 'GET', werkpad(aanvraag, '/betaling'))).stand;
+  }
+
+  #vervolg(aanvraag: string): Promise<Vervolg> {
+    return gelukt<Vervolg>(this.#verzoek, 'GET', werkpad(aanvraag, '/vervolg'));
+  }
+
+  async aantalTeBeoordelenStukken(aanvraag: string): Promise<number> {
+    return (await this.#vervolg(aanvraag)).stukken.filter((s) => s.afgehandeld === null).length;
+  }
+
+  async #legVervolgVast(aanvraag: string, dag: string, nieuw: object, uitStuk?: string): Promise<void> {
+    const { gezien } = await this.#vervolg(aanvraag);
+    await gelukt(this.#verzoek, 'POST', werkpad(aanvraag, '/vervolg/feiten'), {
+      gezien,
+      bekendOp: dag,
+      vervangt: null,
+      nieuw,
+      ...(uitStuk !== undefined && { uitStuk }),
+    });
+  }
+
+  async neemNieuwRaadsbesluitOver(aanvraag: string, eigenBijdrage: number, dag: string): Promise<void> {
+    const stuk = (await this.#vervolg(aanvraag)).stukken.find((s) => s.afgehandeld === null);
+    if (stuk === undefined) throw new Error('Er is geen stuk om te beoordelen');
+    const besluit = { ...RAADSBESLUIT, kenmerk: NIEUW_KENMERK, datum: dag };
+    await this.#legVervolgVast(aanvraag, dag, { soort: 'besluit van de Raad', eigenBijdrage, besluit }, stuk.id);
+  }
+
+  async legTeruggaveVast(aanvraag: string, bedrag: number, dag: string): Promise<void> {
+    await this.#legVervolgVast(aanvraag, dag, {
+      soort: 'teruggave',
+      bedrag,
+      betaaldDoor: 'Raad',
+      stuk: BEWIJS_VAN_TERUGGAVE,
+      geldtVanaf: dag,
+    });
+  }
+
+  async biedTerugvorderingAan(aanvraag: string, bedrag: number, motivering: string): Promise<void> {
+    const pad = werkpad(aanvraag, '/vervolgbesluit');
+    const { volgnummer, versie, feit } = await gelukt<{ volgnummer: number; versie: number; feit: number }>(
+      this.#verzoek,
+      'GET',
+      pad,
+    );
+    await gelukt(this.#verzoek, 'PUT', pad, { volgnummer, versie, feit, bedrag, motivering, aanbieden: true });
+  }
+
+  async watSluitenTegenhoudt(aanvraag: string): Promise<readonly string[]> {
+    return (await gelukt<{ openstaand: string[] }>(this.#verzoek, 'GET', werkpad(aanvraag, '/dossier'))).openstaand;
+  }
+
+  async sluitDossier(aanvraag: string): Promise<void> {
+    await gelukt(this.#verzoek, 'POST', werkpad(aanvraag, '/sluiting'));
+  }
+
+  async inDeEigenWerkvoorraad(aanvraag: string): Promise<boolean> {
+    return (await gelukt<{ id: string }[]>(this.#verzoek, 'GET', '/inkomen/werkvoorraad')).some(
+      ({ id }) => id === aanvraag,
+    );
   }
 
   async #biedAan(aanvraag: string, keuzes: { motivering: string; nietBehandelen: boolean }): Promise<void> {

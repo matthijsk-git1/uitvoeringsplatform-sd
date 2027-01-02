@@ -351,6 +351,10 @@ export const UITGEVOERD: readonly string[] = [
   'Een voorstel voor bijzondere bijstand terugsturen naar de consulent',
   'Een aanvraag voor bijzondere bijstand niet behandelen omdat een stuk uitbleef',
   'De consulent stelt het eigen voorstel voor bijzondere bijstand niet vast',
+  // bijzondere-bijstand-toekennen.feature (R-063 tot en met R-071 van inkomen; ADR-0047 tot en met ADR-0050)
+  'Bijzondere bijstand toekennen, van de aanvraag tot de betaling',
+  'Een lagere eigen bijdrage na de toekenning van bijzondere bijstand',
+  'Een dossier bijzondere bijstand sluiten kan pas als er is betaald',
   // bijzondere-bijstand-vernietigen.feature (R-073 van inkomen; ADR-0041)
   'De teamleider van Inkomen geeft akkoord op het vernietigen van een dossier',
   'Geen akkoord op het vernietigen zonder na te gaan of er bezwaar loopt',
@@ -582,7 +586,7 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
     'de werkplek biedt een consulent dat scherm niet aan; de weigering van de API toetst alleen de API-run (R-085 van inkomen)',
   // bijzondere-bijstand-besluiten.feature. Via de browser loopt "Een besluit over bijzondere bijstand vaststellen en bekendmaken" (werkplek en portaal).
   'Een besluit over bijzondere bijstand per post':
-    'de verzending vastleggen toetsen de componenttest, axe en het schermenboek (R-068 van inkomen, ADR-0021)',
+    'de verzending vastleggen loopt via de browser in "Een dossier bijzondere bijstand sluiten kan pas als er is betaald" (R-068 van inkomen)',
   'Een voorstel voor bijzondere bijstand terugsturen naar de consulent':
     'terugsturen en de reden lezen toetsen de componenttesten en het schermenboek (R-068 van inkomen, ADR-0021)',
   'Een aanvraag voor bijzondere bijstand niet behandelen omdat een stuk uitbleef':
@@ -751,6 +755,8 @@ export const IN_HET_CLUSTER: readonly string[] = [
   'De gemeente vraagt om stukken die ontbreken',
   // bijzondere-bijstand-besluiten.feature: vaststellen en bekendmaken als de databaserol van Inkomen, met het besluit in het portaal.
   'Een besluit over bijzondere bijstand vaststellen en bekendmaken',
+  // bijzondere-bijstand-toekennen.feature: rekenen en vrijgeven als de databaserol van Inkomen, en het betaalproces tot de betaling is uitgevoerd.
+  'Bijzondere bijstand toekennen, van de aanvraag tot de betaling',
   // bijzondere-bijstand-vernietigen.feature: de vernietigingslijst met een akkoord als de databaserol van Inkomen.
   'De teamleider van Inkomen geeft akkoord op het vernietigen van een dossier',
   // afwezigheid.feature: de app-rol schrijft in een tabel waar ze tot migratie 0076 alleen in las.

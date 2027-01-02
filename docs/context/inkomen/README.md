@@ -34,4 +34,4 @@ invordering en beslag, een voorschot (B-073 art. 52 lid 3), Suwinet en andere br
 2. Een jurist en een uitkeringsadministrateur lezen `regels.md`, de rekenvoorbeelden en de voorstellen in `open-vragen.md` na.
 3. De vier ontwerpvoorstellen zijn uitgewerkt en besloten: ADR-0047 tot en met ADR-0050 (2026-12-24), met aanvullingen op
    de eerste drie (2026-12-26).
-4. Matthijs besloot op 2026-12-26 om te bouwen. Alle stappen uit het plan zijn klaar. Zodra de Participatiewet in de versie van 2027-01-01 te lezen is, lezen we de artikelen opnieuw.
+4. Matthijs besloot op 2026-12-26 om te bouwen. Alle stappen uit het plan zijn klaar. Op 2027-01-02 zijn de wetsartikelen nagelezen in de versie van 2027-01-01: geen regel verandert. De Participatiewet lezen we nog een keer, zodra ook art. 17, 54, 58 en 60 in de doorlopende tekst zijn bijgewerkt (B-073).

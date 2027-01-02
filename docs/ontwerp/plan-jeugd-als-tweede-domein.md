@@ -86,6 +86,9 @@ huisarts ([F] B-024 art. 2.6 lid 1 onder e) is niet gekozen: ze begint bij de aa
 
 ### Grenzen
 
+Aanvulling 2027-01-02: de verwijzing door huisarts, jeugdarts en medisch specialist, spoedhulp en het pgb zijn ontworpen in ADR-0058, ADR-0059 en ADR-0060, en nog niet
+gebouwd. Afwijzen en post kwamen er eerder al bij (ADR-0055 en ADR-0043). De tekst hieronder is die van 2026-12-22.
+
 Niet gebouwd: andere verwijzers, gedwongen kader, spoed, pgb, declaraties, bezwaarafhandeling, afwijzen, een breed
 gezinsdossier, start- en stopberichten van de aanbieder, kinderen vanaf twaalf jaar, een zelfstandig handelende
 jeugdige, machtigingen, een voogd die een instelling is, post, vernietigen van Jeugdzaken, en delen tussen Wmo en Jeugd.
@@ -828,6 +831,9 @@ Deze blokkeren alleen het genoemde onderdeel. Met synthetische gegevens kan de P
   Jeugdregio" naast het college. Raakt de route niet; wel later de vraag wie contracteert.
 - [F] Awb art. 2:10 lid 2 over de inhoud van de kennisgeving (B-007), en de Archiefwet 2026 (B-022). Beide gelden al voor de Wmo in deze repository.
 - [P] In de eerste bouwstap na 2027-01-01 lees ik deze artikelen opnieuw, in de versie die dan geldt. J1 is van vóór die datum.
+  - Gedaan op 2027-01-02. Van de gelezen artikelen van de Jeugdwet veranderden alleen art. 7.2.6, 7.4.0 en 8.1.4. Geen van drie verandert een regel die al gebouwd is. In art. 7.4.0
+    lid 1 staat de Jeugdregio nu naast het college. Art. 8.1.4 telt pas bij het terugvorderen van een pgb, en dat hoort niet bij ADR-0060. Het bronregister noemt de gelezen versie (B-024,
+    B-059 en B-060).
 
 ## Wat het bewijsrapport straks moet zeggen
 
@@ -892,3 +898,4 @@ Voorlopige hypothesen, niet onderzocht en niet gebouwd [A]:
 | 2026-12-22 | Grens: verandert het gezag, dan merkt het systeem dat pas bij de volgende handeling. Een abonnement op wijzigingen in de BRP hoort niet bij deze route | Claude Code |
 | 2026-12-22 | Buiten de route, als vervolg: een verzoek van de aanbieder om de toewijzing te wijzigen (JW317), en de controle daarop. Start- en stopberichten staan al bij de grenzen | Claude Code |
 | 2026-12-30 | Vraag 7: jeugdhulp staat in "wie zag mijn gegevens", alleen bij aanvragen die de ouder zelf deed en zolang hij gezag heeft (ADR-0036 en ADR-0043, aanvullingen van die dag) | Matthijs |
+| 2027-01-02 | Verwijzing door een arts, spoedhulp en pgb: akkoord op alle tien de adviezen, de nieuwe ADR's, de rechten en het datamodel (ADR-0058, ADR-0059, ADR-0060; R-110 tot en met R-124). Later die dag: de bouw in vier pull requests na dit ontwerp, in plaats van zeven | Matthijs |

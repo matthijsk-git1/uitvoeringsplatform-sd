@@ -206,6 +206,22 @@ aanvragen vraagt de API de gezagsbron opnieuw en zoekt het kind waarvan de sleut
   - Onder de lijst staat één vaste zin, voor iedereen gelijk. Wie geen gezag meer heeft, leest dus niet waarom zijn aanvraag ontbreekt.
   - Elk openen bevraagt de bron over elk kind met een aanvraag. Dat is een bevraging over een gezin, en ze staat in de audit.
 
+## Aanvulling: het gezag als er geen aanvrager is (2027-01-02)
+
+- Status: besloten. Akkoord van Matthijs op 2027-01-02 (ADR-0058 en ADR-0059).
+- [F] Tot nu toe was de vraag altijd: mag deze ouder nu voor dit kind handelen? Na een verwijzing of bij spoed is er geen ouder die aanvroeg. De poort kan de
+  vraag andersom al stellen: wie heeft het gezag over dit kind (`gezagOver`)?
+- Besluit: bij een zaak zonder aanvrager is de vraag **wie de brief krijgt**. Dat is iedereen die volgens de bron op dat moment het ouderlijk gezag heeft, bij
+  `eenhoofdig ouderlijk gezag` één ouder en bij `gezamenlijk ouderlijk gezag` beide. [P]
+  - Elk ander antwoord, gezag in onderzoek en een bron die zwijgt, tellen als niet vastgesteld: dan is er geen brief en geen besluit.
+  - Een blokkade geldt voor deze ouder en dit kind, wat de weg van de zaak ook is. Geldt er een, dan gaat de brief niet vanzelf: de consulent krijgt een taak.
+  - De leeftijd telt niet: dit zijn handelingen van de gemeente, zoals in de aanvulling van 2026-12-23.
+- Opgevraagd wordt pas als de consulent de zaak behandelt, en opnieuw bij vaststellen, bij het openen van de brieven en vlak voor een bericht met een ouder erin. Elke
+  bevraging geeft een vaststelling en een auditregel, zoals altijd. De vaststelling noemt dan het kind en wie het gezag heeft, zonder een ouder die iets vroeg.
+- **Eén uitzondering:** de tijdelijke toewijzing bij spoed mag weg zonder dat het gezag vaststaat, met een verplichte reden en een taak (ADR-0059). Het besluit niet.
+- Nadeel: bij gezamenlijk gezag dat de bron verkeerd heeft, gaat er een brief naar iemand die hem niet hoort te krijgen. De blokkade helpt alleen als de gemeente het weet.
+- [Q] Privacyfunctionaris: mag de gemeente het gezag opvragen na een verzoek van een aanbieder?
+
 ## Open punten
 
 - [Q] Mag een gemeente het gezag bevragen voordat er een aanvraag is? Privacy officer (vraag 2 in het plan).

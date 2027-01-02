@@ -5,6 +5,9 @@ Stand 2026-12-22, bij ADR-0042, ADR-0043 en ADR-0044 (besloten) en de regels R-0
 "gebouwd" bij de stap staat in de code met een test; elke andere is een voorstel [P], met de stap erbij uit
 `docs/ontwerp/plan-jeugd-als-tweede-domein.md`.
 
+Aangevuld op 2027-01-02 bij ADR-0058, ADR-0059 en ADR-0060 en de regels R-110 tot en met R-124: de grenzen G7, G8 en G9, en JG-S7 tot en met S9, T10 tot en met T12, R7, I23 tot
+en met I27, D4 en E4. Daarvan is nog niets gebouwd. Het nummer bij de stap is daar de bouwstap uit die drie ADR's.
+
 Methode: STRIDE per vertrouwensgrens. Wat al in `portaal.md`, `documenten.md`, `kennisgeving.md`, `besluit.md`, `ketenbericht.md`,
 `beheer.md` en `vernietigen.md` staat, geldt hier ook en wordt niet herhaald. Alleen synthetische data. Labels: [F] feit, [P]
 voorstel, [A] aanname, [Q] open vraag.
@@ -27,6 +30,9 @@ voorstel, [A] aanname, [Q] open vraag.
 | G4 kennisgever → mailbox | Dat er een bericht klaarstaat | Wie de mailbox kan lezen |
 | G5 verzender → aanbieder | Kind, gezagsdrager, product | Nagebootst; in het echt VECOZO en de aanbieder |
 | G6 gedeelde modules → Jeugd | "Is er nog werk?", "wijst er nog iets naar deze persoon?" | Beheer en vernietigen, die ook voor de Wmo werken |
+| G7 aanbieder → ontvanger | Het verzoek met kind, verwijzer en product; het antwoord terug | Nagebootst; in het echt VECOZO en elke aanbieder die daarop is aangesloten |
+| G8 beller → consulent | Een verhaal over een kind, aan de telefoon | Iedereen die kan bellen, ook een ouder zonder gezag |
+| G9 verzender → SVB | Kind, vertegenwoordiger, bedrag en periode | Nagebootst; in het echt de SVB |
 
 ## Dreigingen en maatregelen
 
@@ -81,6 +87,20 @@ voorstel, [A] aanname, [Q] open vraag.
 | JG-E1 | G3 | Een dubbelrol geeft samen meer dan elk apart | Het doel bepaalt het domein; elke query blijft binnen één domein | J4, gebouwd | V-J21; wie in beide werkt, ziet per lijst één domein |
 | JG-E3 | G3 | Een rol van een nieuw domein telt vanzelf als een rol van de Wmo en krijgt zo toegang tot Wmo-zaken | Elke rol staat met haar domein in de code en in de trigger op `teamlid`; een onbekende rol kan in geen enkel team (ADR-0042, aanvulling 2026-12-25) | AUD-054, gebouwd | `migratie-0079.integratie.test.ts`, `domeingrenzen.test.ts` |
 | JG-E2 | G2 | Iemand zet de toets uit bij een storing of voor een demo | Geen instelling om hem uit te zetten; de nagebootste bron start niet zonder expliciete keuze | J3, gebouwd | configuratie zonder bron: API start niet |
+| JG-S7 | G7 | Iemand die geen aanbieder van de gemeente is, vraagt hulp aan voor een kind, of een aanbieder noemt een verwijzer die er niet was | Alleen een afzender uit de inrichting van deze gemeente; de consulent beantwoordt of er een geldige verwijzing is; twee mensen beslissen, en elke ouder met gezag krijgt het besluit. Wie het bericht echt stuurde, bewijst de PoC niet [Q] | 2 | V-J34, V-J35 |
+| JG-S8 | G8 | Iemand zonder gezag belt en laat hulp beginnen voor een kind | De consulent ziet of de beller volgens de bron gezag heeft, en legt vast wie belde; zonder vastgesteld gezag een reden en een taak; het besluit wacht op het gezag; de hulp stopt op de einddatum | 4 | V-J39, V-J40 |
+| JG-S9 | G1, G3 | Een pgb voor hulp die er niet is, of voor iemand die het budget niet kan beheren | Drie voorwaarden met een motivering; twee mensen; hoogstens een jaar; de SVB betaalt pas na een overeenkomst. Het heronderzoek ontbreekt: niet voor echt gebruik | 5 | V-J41, V-J42 |
+| JG-T10 | G7 | Hetzelfde verzoek geeft twee zaken of twee toewijzingen | Uniek op afzender, identificatie en dagtekening; één zaak per gevraagd product; het scherm toont een lopende toewijzing van hetzelfde product | 2 | V-J34, met twee verwerkingen tegelijk |
+| JG-T11 | G3 | Spoedhulp loopt door zonder dat iemand een besluit neemt | Verplichte einddatum van hoogstens twaalf weken; een uiterste beslisdag in de werkvoorraad; een taak twee weken voor het einde; verlengen kan niet | 4 | V-J39, V-J40 |
+| JG-T12 | G3 | Het bedrag van een pgb klopt niet, of het tarief wijzigt tussen voorstel en besluit | Het systeem rekent, in centen; tarieven hebben een ingangsdag en een geschiedenis; wijzigt het bedrag, dan vervalt de aanbieding | 5 | V-J41 |
+| JG-R7 | G3 | Een verzoek verdwijnt: het is `buiten het platform` afgehandeld en niemand weet hoe | Uitkomst, toelichting en bevestiging zijn verplicht en niet te wijzigen; de teamleider ziet de aantallen per reden; een bericht zonder zaak staat in een lijst | 2, 3 | V-J34, V-J38 |
+| JG-I23 | G7 | Het antwoord aan de aanbieder zegt te veel over het gezin | Alleen de code van de standaard, en bij woonplaats de gemeente; geen toelichting, gezag of oordeel | 2, 3 | V-J36, V-J37 |
+| JG-I24 | G3 | De brief aan de ene ouder verraadt waar de andere woont of dat die er is | Elke ouder een eigen brief die alleen hemzelf noemt; geen adres in de brief of op het scherm; het besluit noemt niet wie er nog meer een brief kreeg | 2 | V-J35, met een merkadres |
+| JG-I25 | G2, G7 | De gezagsbron wordt over een gezin bevraagd na een verzoek van een derde | Pas als de consulent de zaak behandelt, met een vaststelling en een auditregel | 2 | V-J33 telt de bevragingen |
+| JG-I26 | G8 | Een consulent zoekt via spoed een kind op zonder dat er spoed is | Een apart recht; alleen op BSN; alleen naam, geboortedatum en inschrijving; elke zoekvraag een auditregel; de teamleider ziet het aantal zoekvragen zonder start | 4 | V-J39 |
+| JG-I27 | G9 | De melding aan de SVB zegt meer dan nodig, of gaat uit met een ouder die geen gezag meer heeft | Alleen het kind, de ouder die aanvroeg, het bedrag en de periode; geen budgetplan, hulpverlener of motivering; een verse toets vlak voor elke poging | 5 | V-J43 |
+| JG-D4 | G7 | Een aanbieder stuurt heel veel of heel grote berichten | Een grens aan de grootte en aan het aantal per ronde; ontvangen gaat los van verwerken; een domein dat faalt, houdt de andere niet tegen | 2 | `verzendproces.test.ts` |
+| JG-E4 | G8 | Wie het recht op spoed heeft, gebruikt het om de tweede persoon te omzeilen | Alleen tijdelijke hulp; vervolghulp vraagt een volledige beoordeling en een ander die vaststelt; de teamleider ziet elke start van het team | 4 | V-J39, V-J40 |
 
 ## Wat blijft over
 
@@ -96,3 +116,6 @@ voorstel, [A] aanname, [Q] open vraag.
   2026-12-23, GC-200). Het kind heeft dan ook eigen rechten; of het zelf bericht moet krijgen, is een vraag voor de jurist.
 - [Q] Is een bericht eenmaal weg, dan haalt het systeem het niet terug, ook niet als het gezag daarna verandert.
 - [Q] Een DPIA is nodig voor echt gebruik (B-020 art. 35 lid 3). Voor de PoC met verzonnen gegevens niet.
+- [Q] Of een verzoek echt van de genoemde aanbieder komt, hangt in het echt af van de aansluiting (G7). De nagebootste keten bewijst daar niets over.
+- [A] Bij spoed vertrouwt de gemeente op wat iemand aan de telefoon zegt. De consulent belt zo nodig terug; het systeem dwingt dat niet af.
+- [A] Het overzicht van spoedstarts helpt alleen als de teamleider ernaar kijkt.

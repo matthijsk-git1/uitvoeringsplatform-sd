@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
@@ -125,7 +125,7 @@ describe('doorsturen (R-095)', () => {
     open();
     await stuurDoor();
     expect(await screen.findByText(/^Leg eerst bij Woonplaats van het kind vast/)).toBeDefined();
-    expect(document.activeElement?.id).toBe('doorsturen-soort-keuze');
+    await waitFor(() => expect(document.activeElement?.id).toBe('doorsturen-soort-keuze'));
   });
 
   it.each([
@@ -210,7 +210,7 @@ describe('sluiten en weer openen (R-096)', () => {
     klik('Zaak sluiten');
     klik('Ja, sluit de zaak');
     expect(await screen.findByText(/^Met dit nummer is geen andere zaak over dit kind gevonden/)).toBeDefined();
-    expect(document.activeElement?.id).toBe('sluiten-andere-zaak');
+    await waitFor(() => expect(document.activeElement?.id).toBe('sluiten-andere-zaak'));
   });
 
   it('na een overlijden gaat er niets meer uit, en is er geen brief', async () => {
@@ -345,7 +345,7 @@ describe('op de andere schermen', () => {
     const regel = (await screen.findByRole('link', { name: '2026-000041' })).closest('tr');
     expect(regel?.textContent).toMatch(/17 februari 2027.*er loopt al een zaak over hetzelfde/);
     expect(naarEinde('2026-000041')).toBe('/jeugd/aanvragen/JA-1/einde');
-    expect(document.activeElement?.id).toBe('gesloten-zonder-besluit');
+    await waitFor(() => expect(document.activeElement?.id).toBe('gesloten-zonder-besluit'));
   });
 
   it('zijn er geen, dan staat dat er', async () => {

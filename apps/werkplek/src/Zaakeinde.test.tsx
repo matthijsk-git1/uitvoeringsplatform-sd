@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { SLUITREDENEN } from './bff/zaakeinde';
@@ -152,7 +152,7 @@ describe('doorsturen (R-091)', () => {
     klik('Doorsturen vastleggen');
     klik('Ja, leg het doorsturen vast');
     expect(await screen.findByText(tekst)).toBeDefined();
-    expect(metFocus()).toBe(veld);
+    await waitFor(() => expect(metFocus()).toBe(veld));
   });
 
   it('ligt het besluit intussen bij een ander, dan haalt het scherm de stand opnieuw op', async () => {

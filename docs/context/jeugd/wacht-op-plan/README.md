@@ -6,8 +6,8 @@ de specificatie staat in `tests/specificaties/jeugdhulp-aanvragen.feature`, goed
 cases zijn nog geen golden cases. Claude Code zet ze over naar `golden-cases/`, met het eerstvolgende GC-nummer; de merge door
 Matthijs is de goedkeuring (ADR-0006, aanvulling 2026-12-22).
 
-V-J33 tot en met V-J43 (2027-01-02) horen bij R-110 tot en met R-124: de verwijzing door een arts, spoed en het pgb (ADR-0058, ADR-0059 en ADR-0060). Die regels zijn
-nog niet gebouwd. Elke bouwstap zet de eigen cases over naar `golden-cases/`.
+V-J33 tot en met V-J43 (2027-01-02) horen of hoorden bij R-110 tot en met R-124: de verwijzing door een arts, spoed en het pgb (ADR-0058, ADR-0059 en ADR-0060). Elke
+bouwstap zet de eigen cases over naar `golden-cases/`. V-J33, V-J34 en V-J35 zijn nu GC-350, GC-351 en GC-352.
 
 De personen zijn verzonnen: Olga, Pim en Zeger (ouders), Kai (het kind), Jasmijn en Jelle (jeugdconsulenten), Joost
 (jeugdteamleider), Jamila (jeugdbesluitvormer) en Jorien (jeugdconsulent in Heuvelstad). De testpersonen met een
@@ -41,9 +41,6 @@ test-BSN komen uit de testset van RvIG (B-030); welke, staat in de kop van de sp
 | V-J24 | Het gezag eindigt tussen de lijst en de download | R-039, R-042 |
 | V-J25 | Het gezag is in onderzoek | R-039, R-043 |
 | V-J26 | Een ouder ziet wie de aanvraag voor zijn kind zag | R-037, R-039, R-041; R-024 van wmo-melding |
-| V-J33 | Een verzoek van een aanbieder wordt een zaak | R-110, R-111, R-112 |
-| V-J34 | Hetzelfde verzoek nog een keer, en een verzoek dat niet klopt | R-110 |
-| V-J35 | Toekennen na een verwijzing, met een brief aan beide ouders | R-113, R-114 |
 | V-J36 | Het kind hoort bij een andere gemeente | R-112, R-115 |
 | V-J37 | Een verzoek in onderzoek zetten | R-112 |
 | V-J38 | Een verwijzing voor een kind van twaalf | R-111, R-116 |

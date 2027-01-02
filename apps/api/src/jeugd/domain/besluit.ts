@@ -32,6 +32,9 @@ import {
 } from './afwijzing.js';
 import type { RedenAndereOuder } from './andere-ouder.js';
 import { type Gezagsuitkomst, LEEFTIJDSGRENS } from './bevoegdheid.js';
+import type { RedenGezag } from './gezagsdragers.js';
+import type { RedenVerwijzingstoets } from './verwijzingstoets.js';
+import type { Verwijzertype } from './verzoek.js';
 import type { RedenWoonplaats } from './woonplaats.js';
 
 // R-043 Het besluit (docs/context/jeugd/regels.md).
@@ -45,10 +48,13 @@ import type { RedenWoonplaats } from './woonplaats.js';
 // - B-061 OP003 [F]: geen berichtenverkeer als dat de veiligheid ernstig in gevaar brengt; OP130 [F]: een telefoonnummer van de
 //   ouder is als contactgegeven genoeg (R-044).
 // - Toekennen, in natura, of afwijzen (R-093; ADR-0055, optie 1A), en twee mensen voor voorbereiden en vaststellen: eigen productregel [P].
+// - Na een verwijzing (R-114; ADR-0058): er is geen aanvraag van een ouder. Het besluit noemt de verwijzing en, als het anders is dan gevraagd, wat de aanbieder
+//   vroeg. Deze stap kan alleen toekennen; afwijzen volgt met R-115.
 // - Niet behandelen (R-094; B-007 art. 4:5 [F]): alleen een motivering. Wat er ontbreekt, komt uit de vraag om aanvulling (`./aanvulvraag.ts`).
 
 /** De versie van de vaste tekst; ze gaat mee in het besluit. */
 export const SJABLOONVERSIE = '2026-12';
+export const SJABLOONVERSIE_NA_VERWIJZING = 'na verwijzing 2027-01';
 export const SJABLOONVERSIE_AFWIJZING = 'afwijzing 2026-12';
 export const SJABLOONVERSIE_NIET_BEHANDELEN = 'niet behandelen 2026-12';
 
@@ -81,6 +87,8 @@ export interface Besluitinhoud {
   readonly redenNietViaBerichtenverkeer: string | null;
   /** Tien cijfers; alleen als de consulent dit het juiste contactgegeven vindt. Nooit loggen. */
   readonly telefoonOuder: string | null;
+  /** Alleen na een verwijzing: de ouder met gezag die met de toewijzing meegaat (persoon-ID), als de consulent die moest kiezen (R-114). */
+  readonly gezagsdrager: string | null;
 }
 
 /** Genoeg om te weten welk soort besluit het is. */
@@ -98,6 +106,7 @@ export const LEGE_BESLUITINHOUD: Besluitinhoud = {
   omvang: { volume: null, eenheid: null, frequentie: null },
   redenNietViaBerichtenverkeer: null,
   telefoonOuder: null,
+  gezagsdrager: null,
 };
 
 export interface Besluitinvoer {
@@ -117,6 +126,7 @@ export interface Besluitinvoer {
   /** Verplicht als `nietViaBerichtenverkeer` waar is; anders telt ze niet. */
   readonly redenNietViaBerichtenverkeer?: string | undefined;
   readonly telefoonOuder?: string | undefined;
+  readonly gezagsdrager?: string | undefined;
 }
 
 /**
@@ -131,6 +141,8 @@ export type Besluitfout =
   | 'toekenning met gegevens van een afwijzing'
   | 'afwijzing met gegevens van een toekenning'
   | 'niet behandelen met andere gegevens'
+  | 'na een verwijzing alleen toekennen'
+  | 'onbekende gezagsdrager'
   | Jeugdafwijzingsfout
   | 'onbekende aanbieder'
   | 'motivering te lang'
@@ -183,6 +195,8 @@ export interface Besluitfeiten {
   readonly aanvraagdatum: Kalenderdatum;
   readonly vandaag: Kalenderdatum;
   readonly artikelVerordening: Verordeningsartikel;
+  /** Na een verwijzing de ouders met gezag uit wie de consulent kan kiezen; undefined als een ouder aanvroeg. */
+  readonly gezagsdragers?: readonly string[] | undefined;
 }
 
 type Besluittoets =
@@ -197,6 +211,7 @@ const heeftDelenVanEenToekenning = (invoer: Besluitinvoer): boolean =>
     invoer.omvang.eenheid,
     invoer.omvang.frequentie,
     invoer.telefoonOuder,
+    invoer.gezagsdrager,
   ].some((waarde) => tekst(waarde) !== null) ||
   (invoer.omvang.volume ?? null) !== null ||
   invoer.nietViaBerichtenverkeer === true;
@@ -206,6 +221,9 @@ export function toetsBesluitinvoer(invoer: Besluitinvoer, feiten: Besluitfeiten)
   const fout = (f: Besluitfout) => ({ geldig: false, fout: f }) as const;
   const uitkomst = kies(UITKOMSTEN, invoer.uitkomst);
   if (uitkomst === undefined) return fout('onbekende uitkomst');
+  if (feiten.gezagsdragers !== undefined && (uitkomst ?? 'toekenning') !== 'toekenning') {
+    return fout('na een verwijzing alleen toekennen');
+  }
   const motivering = tekst(invoer.motivering);
   if (motivering !== null && motivering.length > MOTIVERING_MAX) return fout('motivering te lang');
   if (uitkomst === 'niet behandelen') {
@@ -215,7 +233,7 @@ export function toetsBesluitinvoer(invoer: Besluitinvoer, feiten: Besluitfeiten)
   }
   if (uitkomst !== 'afwijzing') {
     if (invoer.afwijzing != null) return fout('toekenning met gegevens van een afwijzing');
-    return toetsToekenning(invoer, motivering, feiten.aanbieders);
+    return toetsToekenning(invoer, motivering, feiten);
   }
   if (heeftDelenVanEenToekenning(invoer)) return fout('afwijzing met gegevens van een toekenning');
   const toets = toetsJeugdafwijzing(invoer.afwijzing ?? {}, feiten);
@@ -226,7 +244,7 @@ export function toetsBesluitinvoer(invoer: Besluitinvoer, feiten: Besluitfeiten)
 function toetsToekenning(
   invoer: Besluitinvoer,
   motivering: string | null,
-  aanbieders: readonly string[],
+  { aanbieders, gezagsdragers = [] }: Pick<Besluitfeiten, 'aanbieders' | 'gezagsdragers'>,
 ): Besluittoets {
   const fout = (f: Besluitfout) => ({ geldig: false, fout: f }) as const;
   const aanbieder = kies(aanbieders, invoer.aanbieder);
@@ -253,6 +271,8 @@ function toetsToekenning(
   if (reden !== null && reden.length > REDEN_MAX) return fout('reden te lang');
   const telefoonOuder = leesTelefoonnummer(invoer.telefoonOuder);
   if (telefoonOuder === undefined) return fout('geen Nederlands telefoonnummer');
+  const gezagsdrager = kies(gezagsdragers, invoer.gezagsdrager);
+  if (gezagsdrager === undefined) return fout('onbekende gezagsdrager');
   return {
     geldig: true,
     inhoud: {
@@ -265,6 +285,7 @@ function toetsToekenning(
       omvang: { volume, eenheid, frequentie },
       redenNietViaBerichtenverkeer: reden,
       telefoonOuder,
+      gezagsdrager,
     },
   };
 }
@@ -359,7 +380,13 @@ export function toetsTerugstuurreden(
 export type RedenBevoegdheid = 'aanvrager niet bevoegd' | 'gezagsbron niet bereikbaar';
 
 export type RedenNietVaststellen =
-  'eigen zaak' | 'gemeente niet ingesteld' | RedenBevoegdheid | RedenAndereOuder | RedenWoonplaats;
+  | 'eigen zaak'
+  | 'gemeente niet ingesteld'
+  | RedenBevoegdheid
+  | RedenAndereOuder
+  | RedenWoonplaats
+  | RedenGezag
+  | RedenVerwijzingstoets;
 
 const BEVOEGDHEID: Readonly<Record<Gezagsuitkomst, RedenBevoegdheid | null>> = {
   bevoegd: null,
@@ -387,6 +414,19 @@ export function redenNietVaststellen(feiten: {
   return redenVoorBevoegdheid(feiten.bevoegdheid) ?? feiten.andereOuder ?? feiten.woonplaats;
 }
 
+/** Hetzelfde na een verwijzing (R-114): er is geen aanvrager, en geen vraag vooraf aan een andere ouder. */
+export function redenNietVaststellenNaVerwijzing(
+  feiten: Pick<Parameters<typeof redenNietVaststellen>[0], 'eigenZaak' | 'ondertekend' | 'woonplaats'> & {
+    /** Wat er met het gezag op dit moment in de weg staat. */
+    readonly gezag: RedenGezag | null;
+    readonly toets: RedenVerwijzingstoets | null;
+  },
+): RedenNietVaststellen | null {
+  if (feiten.eigenZaak) return 'eigen zaak';
+  if (!feiten.ondertekend) return 'gemeente niet ingesteld';
+  return feiten.toets ?? feiten.woonplaats ?? feiten.gezag;
+}
+
 /** Buiten de feestdagentabel een fout, geen gok (ADR-0015). */
 export const laatsteDagVoorBezwaar = (bekendgemaakt: Kalenderdatum): Kalenderdatum =>
   zesWekenVanaf(bekendgemaakt).laatsteDag;
@@ -400,8 +440,9 @@ export interface VasteTekst {
   readonly mandaatbesluit: string | null;
 }
 
-function voorschriftBij(concept: Soortbesluit | null, artikel: Verordeningsartikel): string {
+function voorschriftBij(concept: Soortbesluit | null, artikel: Verordeningsartikel, naVerwijzing: boolean): string {
   if (concept?.uitkomst === 'niet behandelen') return VOORSCHRIFT_NIET_BEHANDELEN;
+  if (naVerwijzing) return 'Jeugdwet, art. 2.3 en art. 2.6 lid 1 onder e';
   return concept?.afwijzing ? voorschriftBijAfwijzing(concept.afwijzing, artikel) : 'Jeugdwet, art. 2.3';
 }
 
@@ -413,10 +454,16 @@ export function vasteTekst(gegevens: {
   /** Van het laatste concept, of null zolang dat er niet is. */
   readonly concept?: Soortbesluit | null;
   readonly artikelVerordening?: Verordeningsartikel;
+  /** Begon de zaak met een verwijzing (R-111)? */
+  readonly naVerwijzing?: boolean;
 }): VasteTekst {
   const college = `het college van burgemeester en wethouders van ${gegevens.gemeente}`;
   return {
-    wettelijkVoorschrift: voorschriftBij(gegevens.concept ?? null, gegevens.artikelVerordening ?? null),
+    wettelijkVoorschrift: voorschriftBij(
+      gegevens.concept ?? null,
+      gegevens.artikelVerordening ?? null,
+      gegevens.naVerwijzing ?? false,
+    ),
     rechtsmiddelen: `U kunt binnen zes weken na de dag waarop dit besluit is bekendgemaakt bezwaar maken bij ${college} (Awb, art. 6:7 en 3:45).`,
     namens: gegevens.functie === null ? null : `namens ${college}, ${gegevens.functie}`,
     mandaatbesluit: gegevens.mandaatbesluit,
@@ -463,6 +510,15 @@ export interface Jeugdtoekenning extends Besluitdelen {
   readonly ingangsdatum: Kalenderdatum;
   readonly einddatum: Kalenderdatum;
   readonly omvang: { readonly volume: number; readonly eenheid: Eenheid; readonly frequentie: Frequentie };
+  /** Alleen na een verwijzing (R-114). Dan is `aanvraagdatum` de dag waarop het verzoek van de aanbieder binnenkwam. */
+  readonly naVerwijzing?: NaVerwijzing | undefined;
+}
+
+export interface NaVerwijzing {
+  /** Wat voor arts er verwees; nooit zijn naam. */
+  readonly verwijzer: Verwijzertype;
+  /** Wat de aanbieder vroeg, als het besluit daarvan afwijkt; anders null. */
+  readonly afwijking: string | null;
 }
 
 /** Een afwijzing (R-093): zonder aanbieder, periode en omvang. */
@@ -504,6 +560,11 @@ export const VASTGESTELD_BESLUIT_VELDEN = [
   'rechtsmiddelen',
   'namens',
   'mandaatbesluit',
+] as const satisfies readonly (keyof Jeugdtoekenning)[];
+
+export const VASTGESTELD_NA_VERWIJZING_VELDEN = [
+  ...VASTGESTELD_BESLUIT_VELDEN,
+  'naVerwijzing',
 ] as const satisfies readonly (keyof Jeugdtoekenning)[];
 
 export const VASTGESTELDE_AFWIJZING_VELDEN = [
@@ -582,6 +643,7 @@ export function stelBesluitOp(
     /** Alleen bij een toekenning niet null. */
     readonly aanbieder: string | null;
     readonly artikelVerordening: Verordeningsartikel;
+    readonly naVerwijzing?: NaVerwijzing | null;
   },
   inhoud: Besluitinhoud,
   dagtekening: Kalenderdatum,
@@ -629,16 +691,26 @@ export function stelBesluitOp(
   }
   if (ingangsdatum === null || einddatum === null || over.aanbieder === null) return undefined;
   if (volume === null || eenheid === null || frequentie === null || inhoud.aanbieder === null) return undefined;
+  const wat =
+    `in natura: ${volume} ${eenheid} ${frequentie}, van ${formatteerLang(ingangsdatum)} tot en met ` +
+    `${formatteerLang(einddatum)}, door ${over.aanbieder}.`;
+  const toekenning = { aanbieder: over.aanbieder, ingangsdatum, einddatum, omvang: { volume, eenheid, frequentie } };
+  const { naVerwijzing } = over;
+  if (naVerwijzing) {
+    return {
+      ...deel,
+      ...toekenning,
+      sjabloonversie: SJABLOONVERSIE_NA_VERWIJZING,
+      besluit:
+        `Op ${formatteerLang(aanvraagdatum)} vroeg ${over.aanbieder} ons om ${voorziening} voor ${kind}, na een verwijzing door de ` +
+        `${naVerwijzing.verwijzer}. Wij kennen die hulp toe, ${wat}`,
+      naVerwijzing,
+    };
+  }
   return {
     ...deel,
+    ...toekenning,
     sjabloonversie: SJABLOONVERSIE,
-    aanbieder: over.aanbieder,
-    besluit:
-      `Op uw aanvraag van ${formatteerLang(over.datumVanOntvangst)} kennen wij ${over.voorziening} toe voor ` +
-      `${over.kind}, in natura: ${volume} ${eenheid} ${frequentie}, van ${formatteerLang(ingangsdatum)} tot en met ` +
-      `${formatteerLang(einddatum)}, door ${over.aanbieder}.`,
-    ingangsdatum,
-    einddatum,
-    omvang: { volume, eenheid, frequentie },
+    besluit: `Op uw aanvraag van ${formatteerLang(aanvraagdatum)} kennen wij ${voorziening} toe voor ${kind}, ${wat}`,
   };
 }

@@ -172,6 +172,13 @@ describe('oudsteTaak (R-084)', () => {
     expect(oudsteTaak({ ...zaak, afgesloten })).toBe('2027-03-06');
   });
 
+  it('na een verwijzing (R-114): vanaf het antwoord van de bron, de blokkade of de dag van ontvangst', () => {
+    const zaak = { ...GEEN, gezagOnzekerOp: '2027-03-05T23:30:00.000Z', geblokkeerdSinds: '2027-03-04T10:00:00.000Z' };
+    expect(oudsteTaak({ ...zaak, taken: ['gezag vaststellen'] })).toBe('2027-03-06');
+    expect(oudsteTaak({ ...zaak, taken: ['gezag vaststellen', 'blokkade bij een ouder'] })).toBe('2027-03-04');
+    expect(oudsteTaak({ ...zaak, taken: ['buiten het platform afhandelen'] })).toBe('2027-02-08');
+  });
+
   it('na het besluit: de andere ouder inlichten, de toewijzing en een antwoord na het sluiten', () => {
     const na: Taakgegevens = { ...GEEN, bekendgemaakt: true };
     const besluit = { ...toets('2027-03-15T10:00:00.000Z', 'bevoegd'), handeling: 'vaststellen' as const };

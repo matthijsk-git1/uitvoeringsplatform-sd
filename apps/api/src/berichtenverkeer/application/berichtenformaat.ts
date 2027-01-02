@@ -12,7 +12,7 @@ export interface Formaatfout {
 /** Het bericht past niet in het formaat van de keten. De melding noemt elementen, geen waarden. */
 export class OngeldigBericht extends Error {
   constructor(
-    readonly soort: 'toewijzingsbericht' | 'retourbericht',
+    readonly soort: 'toewijzingsbericht' | 'retourbericht' | 'verzoek',
     readonly fouten: readonly Formaatfout[],
   ) {
     super(`ongeldig ${soort}: ${fouten.map((f) => `${f.element}: ${f.fout}`).join('; ')}`);

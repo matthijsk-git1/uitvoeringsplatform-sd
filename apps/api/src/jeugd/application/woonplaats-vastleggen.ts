@@ -1,11 +1,11 @@
 import { toetsWoonplaats, type Woonplaatsuitkomst } from '../domain/woonplaats.js';
 import { waaromVast } from './besluitstukken.js';
-import { JeugdinvoerGeweigerd, JeugdstandPastNiet, werkAanEigenAanvraag } from './eigen-aanvraag.js';
+import { JeugdinvoerGeweigerd, JeugdstandPastNiet, werkAanAanvraagVanOuder } from './eigen-aanvraag.js';
 import type { Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Jeugdwerktransacties } from './jeugdwerkopslag.js';
 
 // R-047 De jeugdconsulent legt vast in welke gemeente het kind zijn woonplaats heeft, vóór het besluit
-// (docs/context/jeugd/regels.md). Alles is toevoegen; de laatste rij telt.
+// (docs/context/jeugd/regels.md). Alles is toevoegen; de laatste rij telt. Na een verwijzing hoort deze vraag bij de toets (R-113).
 
 export class WoonplaatsVastleggen {
   constructor(
@@ -19,7 +19,7 @@ export class WoonplaatsVastleggen {
     id: string,
     invoer: { readonly uitkomst: string; readonly grond: string },
   ): Promise<{ readonly id: string; readonly uitkomst: Woonplaatsuitkomst }> {
-    return werkAanEigenAanvraag(this.transacties, consulent, id, 'woonplaats vastleggen', async (opslag) => {
+    return werkAanAanvraagVanOuder(this.transacties, consulent, id, 'woonplaats vastleggen', async (opslag) => {
       const toets = toetsWoonplaats(invoer);
       if (!toets.geldig) return { weigering: new JeugdinvoerGeweigerd(toets.fout) };
       const vast = await waaromVast(opslag, id);

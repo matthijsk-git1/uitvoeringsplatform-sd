@@ -11,6 +11,7 @@ it('elk objecttype van Jeugd staat in de lijst van de ouder, of er staat bij waa
   expect([...IN_DE_LIJST, ...Object.keys(NIET_IN_DE_LIJST)].sort()).toEqual([...vanJeugd].sort());
 });
 
-it('wat bij het dossier hoort, staat in de lijst', () => {
-  expect([...IN_DE_LIJST].sort()).toEqual([...OBJECTTYPES_VAN_HET_DOSSIER].sort());
+it('wat bij het dossier van een aanvraag van een ouder hoort, staat in de lijst', () => {
+  const vanEenOuder = OBJECTTYPES_VAN_HET_DOSSIER.filter((o) => o !== 'jeugdontvangenbericht');
+  expect([...IN_DE_LIJST].sort()).toEqual([...vanEenOuder].sort());
 });

@@ -11,11 +11,11 @@ import {
   eigenAanvraag,
   JeugdinvoerGeweigerd,
   JeugdstandPastNiet,
-  werkAanEigenAanvraag,
+  werkAanAanvraagVanOuder,
 } from './eigen-aanvraag.js';
 import { waaromVast } from './besluitstukken.js';
 import { auditregelVanMedewerker, JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './jeugdmedewerker.js';
-import type { Beoordelingsrij, Jeugdwerktransacties } from './jeugdwerkopslag.js';
+import { type Beoordelingsrij, isVanEenOuder, type Jeugdwerktransacties } from './jeugdwerkopslag.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { jeugdzaakkopVan, type MetJeugdzaakkop } from './zaakkop.js';
@@ -74,7 +74,9 @@ export class Beoordelen {
   /** Met de kop van de zaak; opslaan geeft die niet. */
   async inzien(consulent: Jeugdmedewerker, id: string): Promise<BeoordelingVoorDeConsulent & MetJeugdzaakkop> {
     const gevonden = await this.transacties.binnen(consulent.gemeente, async (opslag) => {
-      const aanvraag = await eigenAanvraag(opslag, consulent, id);
+      const eigen = await eigenAanvraag(opslag, consulent, id);
+      // Na een verwijzing is er geen beoordeling, maar de toets van R-113.
+      const aanvraag = eigen && isVanEenOuder(eigen) ? eigen : undefined;
       const handeling = aanvraag ? 'raadplegen' : 'raadplegen geweigerd';
       await opslag.schrijfAudit(auditregelVanMedewerker(consulent, handeling, id, BEOORDELEN, BEOORDELING));
       return (
@@ -96,7 +98,7 @@ export class Beoordelen {
     gezien: number,
     invoer: Beoordeling,
   ): Promise<BeoordelingVoorDeConsulent> {
-    return werkAanEigenAanvraag(
+    return werkAanAanvraagVanOuder(
       this.transacties,
       consulent,
       id,

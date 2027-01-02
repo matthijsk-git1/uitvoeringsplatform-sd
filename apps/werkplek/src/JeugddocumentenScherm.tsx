@@ -65,6 +65,8 @@ export function JeugddocumentenScherm({ id }: { id: string }) {
   const documenten = stand.soort === 'gevonden' ? stand.documenten : [];
   const zetDocumenten = (nieuw: Jeugddocument[]) =>
     zetStand((huidig) => (huidig.soort === 'gevonden' ? { ...huidig, documenten: nieuw } : huidig));
+  // Na een verwijzing van een arts is er geen ouder die aanvroeg, en niets in het portaal (R-111).
+  const vanEenOuder = stand.soort === 'gevonden' && stand.zaakkop.aanvrager !== null;
   const naam = (d: Jeugddocument) => `${documenten.findIndex((x) => x.id === d.id) + 1}. ${hoofdletter(d.soort)}`;
 
   return (
@@ -98,20 +100,25 @@ export function JeugddocumentenScherm({ id }: { id: string }) {
             <Vrijgeeflijst
               documenten={documenten}
               leeg="Er zijn nog geen documenten bij deze aanvraag."
-              uitleg="Een document opent niet in de werkplek: de browser slaat het op. De ouder ziet een document pas als je het vrijgeeft."
+              uitleg={`Een document opent niet in de werkplek: de browser slaat het op. ${
+                vanEenOuder
+                  ? 'De ouder ziet een document pas als je het vrijgeeft.'
+                  : 'Na een verwijzing zien de ouders niets in het portaal, ook geen documenten.'
+              }`}
+              kanVrijgeven={vanEenOuder}
               bijschrift={`Documenten bij aanvraag ${stand.zaaknummer}`}
               kolommen={[
                 { kop: 'Document', smal: 'vrij' },
                 { kop: 'Toegevoegd op' },
                 { kop: 'Bestand' },
-                { kop: 'Ziet de ouder het?' },
+                ...(vanEenOuder ? [{ kop: 'Ziet de ouder het?' }] : []),
               ]}
               naam={naam}
               adres={(d) => jeugddocumentAdres(id, d.id)}
               cellen={(d) => [
                 dagVan(d.toegevoegdOp),
                 bestandInWoorden(d),
-                d.vrijgegevenOp === null ? 'nee' : `ja, sinds ${dagVan(d.vrijgegevenOp)}`,
+                ...(vanEenOuder ? [d.vrijgegevenOp === null ? 'nee' : `ja, sinds ${dagVan(d.vrijgegevenOp)}`] : []),
               ]}
               isVrijgegeven={(d) => d.vrijgegevenOp !== null}
               aanWie="de ouder"
@@ -138,7 +145,9 @@ export function JeugddocumentenScherm({ id }: { id: string }) {
             id={id}
             onToegevoegd={(d) => {
               zetDocumenten([...documenten, d]);
-              meld({ bevestiging: 'Het document is toegevoegd. De ouder ziet het pas als je het vrijgeeft.' });
+              meld({
+                bevestiging: `Het document is toegevoegd.${vanEenOuder ? ' De ouder ziet het pas als je het vrijgeeft.' : ''}`,
+              });
             }}
             onOnzeker={() => {
               meld({ fout: onzeker('het document is toegevoegd') });

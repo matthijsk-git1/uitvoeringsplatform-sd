@@ -28,7 +28,7 @@ RUN for b in Basisschema.xsd WMO301.xsd WMO302.xsd; do \
       test -f "apps/api/iwmo-xsd/$b" || { echo "FOUT: apps/api/iwmo-xsd/$b ontbreekt:" \
         "draai eerst bash scripts/ci/iwmo-xsd.sh (ADR-0039)" >&2; exit 1; }; \
     done; \
-    for b in basisschema.xsd JW301.xsd JW302.xsd; do \
+    for b in basisschema.xsd JW301.xsd JW302.xsd JW315.xsd JW316.xsd; do \
       test -f "apps/api/ijw-xsd/$b" || { echo "FOUT: apps/api/ijw-xsd/$b ontbreekt:" \
         "draai eerst bash scripts/ci/ijw-xsd.sh (ADR-0044)" >&2; exit 1; }; \
     done

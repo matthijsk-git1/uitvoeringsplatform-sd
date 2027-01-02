@@ -177,7 +177,7 @@ describe('de andere ouder met gezag (R-040)', () => {
       await screen.findByText('Deze aanvraag is niet (meer) aan jou toegewezen. De uitkomst is niet vastgelegd.'),
     ).toBeTruthy();
     expect((await screen.findByRole('alert')).textContent).toMatch(/niet gevonden of niet aan jou toegewezen/);
-    expect(screen.queryByText(jeugdzaak.hulpvraag)).toBeNull();
+    expect(screen.queryByText(String(jeugdzaak.hulpvraag))).toBeNull();
   });
 });
 

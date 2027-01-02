@@ -2,7 +2,14 @@ import type { Beschikking, BeschikkingMetKop } from '../../apps/werkplek/src/bff
 import type { BeoordelingMetKop, Jeugdbeoordeling } from '../../apps/werkplek/src/bff/jeugdbeoordeling.ts';
 import type { BesluitMetKop, JeugdbesluitVoorbereiden } from '../../apps/werkplek/src/bff/jeugdbesluit.ts';
 import type { Verslag, VerslagMetKop } from '../../apps/werkplek/src/bff/verslag.ts';
-import { kai, kaiGesloten, kaiStaatStil, kaiZonderTermijn } from '../../apps/werkplek/src/voorbeelden/jeugdzaakkop.ts';
+import type { Jeugdverwijzingstoets, VerwijzingstoetsMetKop } from '../../apps/werkplek/src/bff/jeugdverwijzing.ts';
+import {
+  kai,
+  kaiGesloten,
+  kaiNaVerwijzing,
+  kaiStaatStil,
+  kaiZonderTermijn,
+} from '../../apps/werkplek/src/voorbeelden/jeugdzaakkop.ts';
 import {
   beslistermijnLoopt,
   beslistermijnStaatStil,
@@ -36,7 +43,13 @@ export const beoordelingMetKop = (beoordeling: Jeugdbeoordeling): BeoordelingMet
   zaakkop: kai,
 });
 
+export const verwijzingstoetsMetKop = (toets: Jeugdverwijzingstoets): VerwijzingstoetsMetKop => ({
+  ...toets,
+  zaakkop: kaiNaVerwijzing,
+});
+
 export function jeugdbesluitMetKop(besluit: JeugdbesluitVoorbereiden): BesluitMetKop {
+  if (besluit.verwijzing !== null) return { ...besluit, zaakkop: kaiNaVerwijzing };
   if (['ingetrokken', 'doorgestuurd', 'gesloten'].includes(besluit.stand)) return { ...besluit, zaakkop: kaiGesloten };
   if (besluit.stand === 'bekendgemaakt') return { ...besluit, zaakkop: kaiZonderTermijn };
   return { ...besluit, zaakkop: besluit.beslissing.staatStil ? kaiStaatStil : kai };

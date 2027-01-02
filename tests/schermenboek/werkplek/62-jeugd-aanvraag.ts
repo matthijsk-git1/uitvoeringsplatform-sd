@@ -4,6 +4,7 @@ import { jeugdintrekkingsbrief } from '../../../apps/werkplek/src/voorbeelden/je
 import {
   jeugdzaak,
   jeugdzaakBesluitTeruggestuurd,
+  jeugdzaakBuitenHetPlatform,
   jeugdzaakBesluitTeVersturen,
   jeugdzaakBijnaTwaalfZonderPortaal,
   jeugdzaakGeblokkeerd,
@@ -19,6 +20,10 @@ import {
   jeugdzaakMetBezwaar,
   jeugdzaakMetWoonplaats,
   jeugdzaakNaHetBesluit,
+  jeugdzaakNaVerwijzingGeblokkeerd,
+  jeugdzaakNaVerwijzingGetoetst,
+  jeugdzaakNaVerwijzingInBehandeling,
+  jeugdzaakNaVerwijzingTegengehouden,
   jeugdzaakTeSluiten,
   jeugdzaakToewijzingAfgekeurd,
   jeugdzaakToewijzingAfgerond,
@@ -30,16 +35,18 @@ import {
   jeugdzaakZonderBesluitGesloten,
   jeugdzaakZonderBezwaar,
 } from '../../../apps/werkplek/src/voorbeelden/jeugdzaak.ts';
+import { gezagVastgesteld } from '../../../apps/werkplek/src/voorbeelden/jeugdgezag-opgevraagd.ts';
 import { ok, type Scherm } from '../scherm.ts';
 
 // Eén aanvraag voor jeugdhulp, voor de jeugdconsulent bij wie ze ligt (R-041 van jeugd): de hulpvraag, het kind, de
 // ouder die aanvroeg, het gezag en de beslistermijn. Met gezamenlijk gezag legt de consulent vast wat er over de andere ouder
 // bekend is (R-040), en een blokkade houdt de ouder in het portaal tegen (R-039). Vóór het besluit legt hij vast waar het
 // kind zijn woonplaats heeft (R-047), en als er niets meer openstaat sluit hij het dossier (R-046). Zonder toegang hetzelfde als
-// bij een nummer dat niet bestaat.
+// bij een nummer dat niet bestaat. Begon de zaak met een verwijzing van een arts (R-111 tot en met R-114), dan staat er wat de aanbieder vroeg.
 
 const ZAAK = `GET /api/jeugd/aanvragen/${jeugdzaak.id}`;
 const ADRES = `/jeugd/aanvragen/${jeugdzaak.id}`;
+const GEZAG_OPVRAGEN = `POST /api/jeugd/aanvragen/${jeugdzaak.id}/gezag`;
 const ANDERE_OUDER = `POST /api/jeugd/aanvragen/${jeugdzaak.id}/andere-ouder`;
 const WOONPLAATS = `POST /api/jeugd/aanvragen/${jeugdzaak.id}/woonplaats`;
 const OPNIEUW_VERSTUREN = 'POST /api/jeugd/aanvragen/JA-1/toewijzing/opnieuw-versturen';
@@ -433,6 +440,47 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [ZAAK]: { status: 404 } },
       klaar: (pagina) => pagina.getByRole('alert').getByText(/niet gevonden of niet aan jou toegewezen/),
+    },
+    {
+      naam: 'na-verwijzing',
+      beschrijving:
+        'Begonnen met een verwijzing van de huisarts: wat de aanbieder vroeg, en eerst de toets en het gezag',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakNaVerwijzingInBehandeling) },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Naar de toets' }),
+    },
+    {
+      naam: 'na-verwijzing-gezag-opgevraagd',
+      beschrijving: 'Het gezag is opgevraagd: twee ouders, die elk een brief krijgen',
+      adres: ADRES,
+      bff: {
+        [ZAAK]: (eerder) =>
+          ok(eerder.includes(GEZAG_OPVRAGEN) ? jeugdzaakNaVerwijzingGetoetst : jeugdzaakNaVerwijzingInBehandeling),
+        [GEZAG_OPVRAGEN]: ok(gezagVastgesteld),
+      },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Gezag opvragen' }).click(),
+      klaar: (pagina) => pagina.getByText(/^Het gezag is vastgesteld\./),
+    },
+    {
+      naam: 'na-verwijzing-tegengehouden',
+      beschrijving: 'De toets en het gezag houden toekennen tegen, elk met waarom',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakNaVerwijzingTegengehouden) },
+      klaar: (pagina) => pagina.getByText(/past niet binnen het contract/).first(),
+    },
+    {
+      naam: 'na-verwijzing-blokkade',
+      beschrijving: 'Voor een van de ouders geldt een blokkade: er gaat geen brief, ook niet naar de ander',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakNaVerwijzingGeblokkeerd) },
+      klaar: (pagina) => pagina.getByText(/geldt een blokkade\./),
+    },
+    {
+      naam: 'buiten-het-platform',
+      beschrijving: 'Een verwijzer die het systeem nog niet verwerkt: de consulent handelt de zaak erbuiten af',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakBuitenHetPlatform) },
+      klaar: (pagina) => pagina.getByText(/Handel haar buiten het systeem af/),
     },
     {
       naam: 'niet-opgehaald',

@@ -15,7 +15,7 @@ import { datum, tijdstip } from './opmaak';
 
 type Antwoord = NonNullable<Jeugdzaak['gezag']>['antwoord'];
 
-const GEZAG: Record<Antwoord, string> = {
+export const GEZAG: Record<Antwoord, string> = {
   'eenhoofdig ouderlijk gezag': 'Eén ouder heeft het gezag',
   'gezamenlijk ouderlijk gezag': 'Twee ouders hebben samen het gezag',
   'gezamenlijk gezag': 'Een ouder en iemand die geen ouder is, hebben samen het gezag',

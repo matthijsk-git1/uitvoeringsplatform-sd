@@ -15,7 +15,7 @@ export class Standaardberichten<S extends string = string> implements Retourleze
 
   maakToewijzingsbericht(bericht: Toewijzingsbericht): string {
     const { standaard } = this.xsd;
-    return this.#getoetst('toewijzingsbericht', standaard.heen, () =>
+    return this.getoetst('toewijzingsbericht', standaard.heen, () =>
       schrijfToewijzing(standaard, bericht, this.xsd.versies[standaard.heen]),
     );
   }
@@ -29,13 +29,21 @@ export class Standaardberichten<S extends string = string> implements Retourleze
 
   /** Voor de nagebootste keten (ADR-0038): het retourbericht op een heenbericht, ook getoetst. */
   maakRetourbericht(retour: Retour): string {
-    const { standaard } = this.xsd;
-    return this.#getoetst('retourbericht', standaard.retour, () =>
-      schrijfRetour(standaard, retour, {
-        heen: this.xsd.versies[standaard.heen],
-        retour: this.xsd.versies[standaard.retour],
-      }),
+    const { heen, retour: terug } = this.xsd.standaard;
+    return this.schrijfAntwoord(heen, terug, retour);
+  }
+
+  /** Een retourbericht van de soort `terug` op een bericht van de soort `heen`, getoetst. */
+  protected schrijfAntwoord(heen: S, terug: S, retour: Retour): string {
+    const { standaard, versies } = this.xsd;
+    return this.getoetst('retourbericht', terug, () =>
+      schrijfRetour(standaard, terug, retour, { heen: versies[heen], retour: versies[terug] }),
     );
+  }
+
+  /** Voor de nagebootste keten: is dit een geldig bericht dat de gemeente mag aanbieden? */
+  neemtAan(inhoud: string): boolean {
+    return this.headerVanToewijzing(inhoud) !== undefined;
   }
 
   /** Voor de nagebootste keten: de header van een geldig toewijzingsbericht, of undefined als het niet geldig is. */
@@ -47,7 +55,7 @@ export class Standaardberichten<S extends string = string> implements Retourleze
     return gelezen.geldig ? gelezen.uitkomst : undefined;
   }
 
-  #getoetst(wat: OngeldigBericht['soort'], soort: S, schrijf: () => string): string {
+  protected getoetst(wat: OngeldigBericht['soort'], soort: S, schrijf: () => string): string {
     let xml: string;
     try {
       xml = schrijf();

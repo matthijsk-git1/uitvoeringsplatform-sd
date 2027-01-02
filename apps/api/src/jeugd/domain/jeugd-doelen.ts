@@ -42,6 +42,13 @@ export const JEUGD_DOELEN = [
     grondslag: 'B-024, art. 7.4.0 lid 1 onder a en c; B-060, art. 6c.1',
     omschrijving: 'De gemeente geeft de aanbieder wat hij nodig heeft om de toegekende jeugdhulp te leveren.',
   },
+  {
+    code: 'verzoek om jeugdhulp ontvangen',
+    domein: 'jeugd',
+    grondslag: 'B-024, art. 2.6 lid 1 onder e en art. 7.4.0',
+    omschrijving:
+      'De gemeente ontvangt een verzoek van een aanbieder na een verwijzing, antwoordt erop en maakt er een zaak van.',
+  },
 ] as const satisfies readonly Doelomschrijving[];
 
 type JeugdDoel = (typeof JEUGD_DOELEN)[number]['code'];
@@ -52,5 +59,5 @@ export const JEUGD_DOELEN_PER_ROL = {
   jeugdconsulent: ['jeugdhulp beoordelen'],
   jeugdteamleider: ['jeugd werk verdelen'],
   jeugdbesluitvormer: ['jeugdbesluit nemen'],
-  systeem: ['jeugdhulp laten leveren'],
+  systeem: ['jeugdhulp laten leveren', 'verzoek om jeugdhulp ontvangen'],
 } as const satisfies Readonly<Record<string, readonly JeugdDoel[]>>;

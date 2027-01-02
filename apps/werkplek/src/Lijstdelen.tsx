@@ -106,11 +106,20 @@ export function WachtOp({ wie, eigen = false, jeugd = false }: { wie: string; ei
 }
 
 /** Het nummer met het team eronder, voor een teamleider: zo is er naast de termijn plaats voor wie aan zet is. */
-export function NummerMetTeam({ zaaknummer, team }: { zaaknummer: string; team: string }) {
+export function NummerMetTeam({
+  zaaknummer,
+  team,
+  begin,
+}: {
+  zaaknummer: string;
+  team: string;
+  /** Hoe de zaak begon, als dat iets zegt. */
+  begin?: string | undefined;
+}) {
   return (
     <>
       <strong>{zaaknummer}</strong>
-      <span className="lijst__team">{team}</span>
+      <span className="lijst__team">{begin === undefined ? team : `${team}, ${begin}`}</span>
     </>
   );
 }

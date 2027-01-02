@@ -14,6 +14,7 @@ import type {
   JeugdaanvulvraagVoorDeOuder,
   JeugdreactievraagVoorDeOuder,
   JeugdzaakVoorDeConsulent,
+  ZaakInDeTeamlijst,
 } from '../../dsl/poorten-jeugd.ts';
 import { TEKSTEN } from '../../dsl/poorten-jeugd.ts';
 import { VraagJeugdhulpInHetPortaalViaDeApi, WerkMetJeugdViaDeApi } from '../api/jeugd-via-de-api.ts';
@@ -497,6 +498,77 @@ export class WerkMetJeugdViaDeBrowser extends WerkMetJeugdViaDeApi {
     await pagina.getByRole('button', { name: 'Ja, het besluit is verstuurd', exact: true }).click();
     await this.#klaar(pagina, /^Vastgelegd: het besluit is verstuurd op /);
     return { brief };
+  }
+
+  override async inDeTeamlijst(aanvraag: string): Promise<ZaakInDeTeamlijst | null> {
+    const pagina = await this.#open('/jeugd/team');
+    const nummer = await nummerOpHetScherm(pagina, aanvraag);
+    await pagina.getByRole('searchbox', { name: 'Zoek op zaaknummer' }).fill(nummer);
+    const rij = pagina.getByRole('row').filter({ hasText: nummer });
+    await rij.waitFor();
+    const tekst = await rij.innerText();
+    const dag = /\b\d{1,2} [a-z]+ \d{4}\b/.exec(tekst)?.[0];
+    return {
+      naVerwijzing: tekst.includes('na een verwijzing'),
+      uiterlijk: dag === undefined ? null : kalenderdatum(dag),
+    };
+  }
+
+  override async verzoekZonderZaak(referentie: string): Promise<string | null> {
+    const pagina = await this.#open('/jeugd/team');
+    const rij = pagina
+      .getByRole('table', { name: /^Verzoeken van aanbieders waar geen zaak van kwam/ })
+      .getByRole('row')
+      .filter({ hasText: referentie });
+    await rij.waitFor();
+    return (await rij.innerText()).includes('De BRP kent het kind niet.') ? 'kind onbekend' : rij.innerText();
+  }
+
+  override async toetsVerwijzing(aanvraag: string, pastBinnenHetContract: boolean): Promise<void> {
+    const { pagina } = await this.#overzicht(aanvraag);
+    await pagina.getByRole('link', { name: 'Naar de toets', exact: true }).first().click();
+    const formulier = pagina.getByRole('form', { name: 'Toets van de verwijzing', exact: true });
+    const kies = (vraag: RegExp, antwoord: string) =>
+      formulier.getByRole('group', { name: vraag }).getByRole('radio', { name: antwoord, exact: true }).check();
+    await kies(/^Waar heeft het kind zijn woonplaats/, 'In deze gemeente');
+    await kies(/^Waarop rust dat/, 'Het woonadres van het kind');
+    await kies(/^Is er een verwijzing van een arts/, 'Ja');
+    await kies(/^Past het verzoek binnen het contract/, pastBinnenHetContract ? 'Ja' : 'Nee');
+    await formulier.getByRole('button', { name: 'Toets opslaan', exact: true }).click();
+    await this.#klaar(pagina, /^De toets is opgeslagen als versie 1\./);
+  }
+
+  override async vraagGezagOp(aanvraag: string): Promise<void> {
+    const { pagina } = await this.#overzicht(aanvraag);
+    await pagina.getByRole('button', { name: 'Gezag opvragen', exact: true }).click();
+    await this.#klaar(pagina, /^Het gezag is vastgesteld\./);
+  }
+
+  /** Van de zaak naar het scherm waar de brieven de deur uit gaan. */
+  async #brieven(aanvraag: string): Promise<Page> {
+    const pagina = await this.#open(`${pad('/jeugd/aanvragen', aanvraag)}/besluit`);
+    await pagina.getByRole('region', { name: 'Verzending vastleggen', exact: true }).waitFor();
+    return pagina;
+  }
+
+  override async openBriefAan(aanvraag: string, ouder: string): Promise<string> {
+    const pagina = await this.#brieven(aanvraag);
+    await pagina.getByRole('button', { name: new RegExp(`^Brief openen aan ${ouder} `) }).click();
+    return pagina.getByRole('article', { name: 'Besluit over jeugdhulp voor uw kind', exact: true }).innerText();
+  }
+
+  override async legVerzendingVast(aanvraag: string, dag: string): Promise<'vastgelegd' | Geweigerd> {
+    const pagina = await this.#brieven(aanvraag);
+    const formulier = pagina.getByRole('form', { name: 'Verzending', exact: true });
+    // Zolang er nog een brief dicht is, staat er geen formulier; de weigering van de API toetst de API-run.
+    if (await pagina.getByText('Dit kan als je de brief aan elke ouder met gezag hebt geopend.').isVisible()) {
+      return { geweigerd: 'brief nog niet geopend' };
+    }
+    await formulier.getByRole('textbox').or(formulier.locator('input[type=date]')).first().fill(dag);
+    await formulier.getByRole('button', { name: 'Verzending vastleggen', exact: true }).click();
+    await pagina.getByRole('button', { name: /^Ja, .* is verstuurd$/ }).click();
+    await this.#klaar(pagina, /^Vastgelegd: het besluit is verstuurd op /);
+    return 'vastgelegd';
   }
 
   override async legIntrekkenVast(aanvraag: string, dag: string): Promise<'ingetrokken' | Geweigerd> {

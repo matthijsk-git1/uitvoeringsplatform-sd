@@ -2,7 +2,7 @@ import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type AndereOuderUitkomst, toetsAndereOuder } from '../domain/andere-ouder.js';
 import { type Blokkadereden, toetsBlokkade } from '../domain/blokkade.js';
-import { JeugdinvoerGeweigerd, JeugdstandPastNiet, werkAanEigenAanvraag } from './eigen-aanvraag.js';
+import { JeugdinvoerGeweigerd, JeugdstandPastNiet, werkAanAanvraagVanOuder } from './eigen-aanvraag.js';
 import type { Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Jeugdwerktransacties } from './jeugdwerkopslag.js';
 
@@ -24,7 +24,7 @@ export class GezagBehandelen {
     invoer: { readonly uitkomst: string; readonly dag: string; readonly manier: string },
   ): Promise<{ readonly id: string; readonly uitkomst: AndereOuderUitkomst }> {
     const tijdstip = this.nu();
-    return werkAanEigenAanvraag(
+    return werkAanAanvraagVanOuder(
       this.transacties,
       consulent,
       id,
@@ -52,7 +52,7 @@ export class GezagBehandelen {
     id: string,
     invoer: { readonly reden: string },
   ): Promise<{ readonly id: string; readonly geblokkeerd: true }> {
-    return werkAanEigenAanvraag(this.transacties, consulent, id, 'blokkeren', async (opslag, aanvraag) => {
+    return werkAanAanvraagVanOuder(this.transacties, consulent, id, 'blokkeren', async (opslag, aanvraag) => {
       const toets = toetsBlokkade(invoer.reden);
       if (!toets.geldig) return { weigering: new JeugdinvoerGeweigerd(toets.fout) };
       if ((await this.#wissel(opslag, consulent, aanvraag, toets.reden)) === 'al zo') {
@@ -64,7 +64,7 @@ export class GezagBehandelen {
 
   /** Daarna beslist de bron weer. */
   hefBlokkadeOp(consulent: Jeugdmedewerker, id: string): Promise<{ readonly id: string; readonly geblokkeerd: false }> {
-    return werkAanEigenAanvraag(this.transacties, consulent, id, 'blokkade opheffen', async (opslag, aanvraag) =>
+    return werkAanAanvraagVanOuder(this.transacties, consulent, id, 'blokkade opheffen', async (opslag, aanvraag) =>
       (await this.#wissel(opslag, consulent, aanvraag, null)) === 'al zo'
         ? { weigering: new JeugdstandPastNiet('geen blokkade') }
         : { klaar: { id, geblokkeerd: false } },

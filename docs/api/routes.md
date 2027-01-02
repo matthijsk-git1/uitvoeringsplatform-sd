@@ -658,6 +658,26 @@ Op dezelfde aanvraag, na het oppakken (anders 409 `nog niet opgepakt`):
 
 De taken `andere ouder` en `kind twaalf geworden` zijn afgeleid en staan in de werkvoorraad en bij de aanvraag.
 
+## Jeugd: een zaak na een verwijzing
+
+Een aanbieder kan na een verwijzing door een arts om een toewijzing vragen (R-110 tot en met R-114 van jeugd, ADR-0058, migratie 0138). Het verzoek komt als bericht
+binnen, niet via een route. `GET /jeugd/werkvoorraad`, `GET /jeugd/teams` en `GET /jeugd/aanvragen/:id` noemen `weg`: `portaal` of `verwijzing`. Na een verwijzing zijn `hulpvraag` en
+`aanvrager` null, geeft `verwijzing` wat de aanbieder vroeg, wat het gezag tegenhoudt en welke ouders het gezag hebben, en zijn `beoordeling`, `woonplaats`, `andere-ouder`, `blokkade`
+en `intrekking` er niet, en kan een document niet worden vrijgegeven (409 `geen aanvraag van een ouder`).
+
+- `GET /jeugd/verzoeken-zonder-zaak` (rol `jeugdteamleider`: verzoeken van de laatste acht weken waar geen zaak van kwam, met `ontvangenOp`, `aanbieder`, `referentie` en
+  `reden`; niets over het kind; een auditregel per bericht)
+- `GET` en `PUT /jeugd/aanvragen/:id/verwijzing` (de consulent van de aanvraag: de toets met `versie`, `woonplaats`, `verwijzing`, `contract` en bij elk een toelichting. De
+  `GET` geeft ook `bekend` (leeftijd, product, of er al een toewijzing loopt) en `zaakkop`. 409 `beoordeling veranderd`; 422 met `reden`; 404 of 409 `geen zaak na een verwijzing` als
+  een ouder aanvroeg; 409 `buiten het platform afhandelen`; R-113)
+- `POST /jeugd/aanvragen/:id/gezag` (zonder inhoud: vraagt de bron wie het gezag heeft; 200 met `uitkomst`: `vastgesteld`, `niet vastgesteld` of `bron niet
+  bereikbaar`; niet meer na het bekendmaken; R-114)
+- `POST /jeugd/aanvragen/:id/besluit/brief/:ouder` (de brief aan één ouder met gezag, met alleen die naam en zonder adres. Vraagt het gezag opnieuw op: 409 `gezag veranderd` als deze
+  ouder het niet meer heeft, 422 met `reden` als het niet vaststaat of er een blokkade geldt. `.../besluit/verzending` kan pas als elke brief is geopend: 409 `brief nog niet
+  geopend`; R-114)
+- `PUT .../besluit` kent na een verwijzing alleen een toekenning (422 `na een verwijzing alleen toekennen`), alleen de aanbieder van het verzoek, en `gezagsdrager`: welke
+  ouder met de toewijzing meegaat, nodig als `teKiezenGezagsdragers` er meer dan één noemt
+
 ## Jeugd: besluit, toewijzing en sluiten
 
 Het besluit (R-043 en R-047 van jeugd, migraties 0049 tot en met 0051), voor de consulent van de aanvraag:

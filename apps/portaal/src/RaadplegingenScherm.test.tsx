@@ -199,7 +199,10 @@ describe('wie zag mijn gegevens (P5, R-024)', () => {
       ),
     ).toBeTruthy();
     // Dezelfde zin voor iedereen: hij zegt dus niet of er een aanvraag is, of waarom die ontbreekt (JG-I1).
-    expect(screen.getByText(/deed een andere ouder de aanvraag, is het kind twaalf jaar of ouder/i)).toBeTruthy();
+    const grens = screen.getByText(/deed een andere ouder de aanvraag/i);
+    expect(grens.textContent).toMatch(/is het kind twaalf jaar of ouder/);
+    // Ook hulp die met een verwijzing begon staat er niet in, en dat leest iedereen: zo zegt het scherm niets over deze ene persoon (JG-I1).
+    expect(grens.textContent).toMatch(/vroeg een aanbieder om de hulp na een verwijzing van een arts/);
     // Het narekenen staat niet per inwoner in de audit (R-067 van inkomen); ook dat leest iedereen.
     expect(screen.getByText(/controleert soms alle berekeningen van bijzondere bijstand tegelijk/)).toBeTruthy();
     expect(screen.queryByText(/nog niet volledig/)).toBeNull();

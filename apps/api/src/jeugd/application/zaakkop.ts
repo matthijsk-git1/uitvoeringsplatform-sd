@@ -18,7 +18,8 @@ import type { Jeugdwerkopslag } from './jeugdwerkopslag.js';
 export interface Jeugdzaakkop {
   /** Nooit loggen. */
   readonly kind: { readonly naam: string; readonly leeftijd: number | null };
-  readonly aanvrager: { readonly naam: string };
+  /** Null na een verwijzing: dan is er geen aanvrager (R-111). */
+  readonly aanvrager: { readonly naam: string } | null;
   readonly stand: Jeugdstand;
   /** Hoe dringend het besluit is (R-038); null als er geen beslistermijn loopt. */
   readonly termijn: LopendeTermijn | null;
@@ -36,12 +37,12 @@ export const JEUGDZAAKKOP_VELDEN = {
 } as const satisfies {
   readonly zaakkop: readonly (keyof Jeugdzaakkop)[];
   readonly kind: readonly (keyof Jeugdzaakkop['kind'])[];
-  readonly aanvrager: readonly (keyof Jeugdzaakkop['aanvrager'])[];
+  readonly aanvrager: readonly (keyof NonNullable<Jeugdzaakkop['aanvrager']>)[];
 };
 
 /** De beslistermijn zoals ze nu loopt: niet na het bekendmaken en niet na het sluiten (R-038). */
 export const termijnVan = (
-  aanvraag: Pick<EigenAanvraag, 'datumVanOntvangst' | 'uitstel' | 'aanvulling' | 'geslotenOp'>,
+  aanvraag: Pick<EigenAanvraag, 'weg' | 'datumVanOntvangst' | 'uitstel' | 'aanvulling' | 'geslotenOp'>,
   besluit: Besluitstand,
   vandaag: Kalenderdatum,
   grenzen: readonly Signaalgrensrij[],
@@ -64,7 +65,7 @@ export async function jeugdzaakkopVan(
       naam: naamVan(kind),
       leeftijd: kind?.geboortedatum ? leeftijdOp(kalenderdatum(kind.geboortedatum), vandaag) : null,
     },
-    aanvrager: { naam: naamVan(await opslag.wieIs(aanvraag.aanvrager)) },
+    aanvrager: aanvraag.aanvrager === null ? null : { naam: naamVan(await opslag.wieIs(aanvraag.aanvrager)) },
     stand: standVan(aanvraag.toewijzing, aanvraag.geslotenOp),
     termijn: termijnVan(aanvraag, besluit, vandaag, await opslag.signaalgrenzen()),
   };

@@ -6,6 +6,7 @@ import {
 } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit-vastgesteld.ts';
 import {
   afwijzingTerVaststelling,
+  naVerwijzingTerVaststelling,
   nietBehandelenTerVaststelling,
   terVaststelling,
   terVaststellingMetBezwaar,
@@ -133,6 +134,14 @@ export const scherm: Scherm = {
         await pagina.getByRole('button', { name: 'Terugsturen naar de consulent' }).click();
       },
       klaar: (pagina) => pagina.getByRole('status').getByText(/^Het besluit is teruggestuurd/),
+    },
+    {
+      naam: 'na-verwijzing',
+      beschrijving:
+        'Na een verwijzing (R-113, R-114): de toets in de plaats van de beoordeling, en wie een brief krijgt',
+      adres: ADRES,
+      bff: { [EEN]: ok(naVerwijzingTerVaststelling) },
+      klaar: (pagina) => pagina.getByText('Verwezen door'),
     },
     {
       naam: 'geen-gezag-meer',

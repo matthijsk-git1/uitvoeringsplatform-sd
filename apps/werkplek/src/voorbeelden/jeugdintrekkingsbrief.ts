@@ -8,7 +8,7 @@ export const schema = jeugdintrekkingsbriefSchema;
 
 export const jeugdintrekkingsbrief: Jeugdintrekkingsbrief = {
   zaaknummer: jeugdzaak.zaaknummer,
-  aan: jeugdzaak.aanvrager.naam,
+  aan: 'Olga Synthetisch',
   dagtekening: '2027-03-15',
   aanvraagdatum: jeugdzaak.datumVanOntvangst,
   voorziening: jeugdzaak.voorziening,

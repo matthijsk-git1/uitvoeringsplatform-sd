@@ -1,4 +1,4 @@
-# V-J33: Een verzoek van een aanbieder wordt een zaak
+# GC-350: Een verzoek van een aanbieder wordt een zaak
 
 - Regel: R-110, R-111 en R-112
 - Bron: B-024 art. 2.6 lid 1 onder e, B-061 OP090, OP274 en OP307, B-062 [F].
@@ -14,5 +14,5 @@
   7. De audit noemt het ontvangen en het maken van de zaak, met een systeemactor en zonder BSN of naam.
   8. Ligt de BRP die ochtend stil, dan gaat de JW316 toch weg en ontstaat de zaak later, met dezelfde datum van ontvangst.
 - Toelichting:
-  - Concept, opgesteld door Claude Code voor de eigenaar. Alle personen, organisaties en nummers zijn verzonnen.
-- Opgesteld door / datum: voorstel van Claude Code / 2027-01-02 (nog niet beoordeeld)
+  - Alle personen, organisaties en nummers zijn verzonnen.
+- Opgesteld door / datum: Claude Code / 2027-01-02

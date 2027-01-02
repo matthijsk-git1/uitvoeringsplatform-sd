@@ -20,6 +20,7 @@ import type {
   Aanbieding,
   JeugdaanvraagMetToewijzing,
   Jeugdwerkopslag,
+  Jeugdzaak,
   Jeugdwerktransacties,
   NieuweBeoordeling,
   NieuweBlokkade,
@@ -30,6 +31,14 @@ import type {
   Teamoverdracht,
   LaatsteGezag,
 } from './jeugdwerkopslag.js';
+import type { Verwijzing } from '../domain/verwijzing.js';
+import { parseBsn } from '../../personen/domain/koppelen.js';
+import type {
+  NieuweBriefopening,
+  NieuweGezagsvraag,
+  Verwijzingstoetsrij,
+  VerzoekZonderZaak,
+} from './verwijzingsopslag.js';
 import { zaaknummerBij } from '../../testhulp/zaaknummer.testhulp.js';
 
 /** Een aanvraag jeugdhulp met verzonnen inhoud. */
@@ -56,7 +65,7 @@ const GEEN_GRENZEN = { eersteDag: null, laatsteDag: null };
 
 /** Het werk van Jeugd per gemeente in het geheugen: alles of niets, en schrijven zonder lock faalt (LES-0015). */
 export class GeheugenJeugdwerk implements Jeugdwerktransacties {
-  aanvragen: { gemeente: string; aanvraag: Jeugdaanvraag }[] = [];
+  aanvragen: { gemeente: string; aanvraag: Jeugdaanvraag | Jeugdzaak }[] = [];
   toewijzingen: NieuweToewijzing[] = [];
   /** Voor de terugblik; de vraag zelf staat in de integratietest. */
   afgerond: AfgerondeAanvragen = { besluiten: [], antwoorden: [] };
@@ -99,6 +108,15 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   teams: { gemeente: string; id: string; naam: string; leiders: string[]; consulenten: string[] }[] = [];
   namen: Record<string, string> = {};
   personen: Record<string, PersoonInHetKort> = {};
+  /** Wat de aanbieder vroeg, per zaak na een verwijzing (R-110). */
+  verwijzingen: Record<string, Verwijzing> = {};
+  /** De zaken waarvoor er al een toewijzing van hetzelfde product loopt. */
+  looptAl = new Set<string>();
+  verwijzingstoetsen: Verwijzingstoetsrij[] = [];
+  gezagsvragen: NieuweGezagsvraag[] = [];
+  briefopeningen: NieuweBriefopening[] = [];
+  /** Zonder gemeente: van Vlietdorp. */
+  verzoekenZonderZaak: (VerzoekZonderZaak & { readonly gemeente?: string })[] = [];
   /** De berichten waarover de kennisgever klaar is. */
   gemaild = new Set<string>();
   sluitingen: Parameters<Jeugdwerkopslag['voegSluitingToe']>[0][] = [];
@@ -138,6 +156,10 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       vaststellingen: [...this.vaststellingen],
       afsluitingen: [...this.afsluitingen],
       sluitingen: [...this.sluitingen],
+      verwijzingstoetsen: [...this.verwijzingstoetsen],
+      gezagsvragen: [...this.gezagsvragen],
+      briefopeningen: [...this.briefopeningen],
+      personen: { ...this.personen },
       audit: [...this.audit],
     };
     const terug = this.aanbieder.kopie();
@@ -202,6 +224,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         const sluithandeling = this.#laatsteSluithandeling(aanvraag.id);
         const zonderBesluit = sluithandeling?.handeling === 'gesloten' ? sluithandeling : undefined;
         return {
+          weg: 'portaal',
           ...aanvraag,
           uitstel: [...aanvraag.uitstel, ...this.uitstel.filter((u) => u.aanvraag === aanvraag.id)],
           aanvulling: this.aanvullingVan(aanvraag.id) ?? aanvraag.aanvulling,
@@ -531,6 +554,59 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
             doel: regel.doel,
           }));
       },
+      personen: {
+        metBsn: async (bsn) =>
+          Object.entries(this.aanbieder.bsn).flatMap(([id, nummer]) =>
+            nummer === bsn
+              ? [
+                  {
+                    id,
+                    bsn,
+                    achternaam: this.personen[id]?.achternaam ?? null,
+                    geboortedatum: this.personen[id]?.geboortedatum ?? null,
+                  },
+                ]
+              : [],
+          ),
+        metAchternaamEnGeboortedatum: async () => [],
+        voegHerkomstToe: async () => undefined,
+        voegToe: async ({ id, bsn, voornamen, achternaam, geboortedatum }) => {
+          this.personen[id] = { voornamen, achternaam, geboortedatum };
+          if (bsn !== null) this.aanbieder.bsn[id] = bsn;
+        },
+        bsnVan: async (persoon) => {
+          const bsn = this.aanbieder.bsn[persoon];
+          return bsn === undefined ? null : parseBsn(bsn);
+        },
+        voornamenVan: async (persoon) => this.personen[persoon]?.voornamen ?? null,
+        wieIs: async (persoon) => this.personen[persoon] ?? null,
+      },
+      verwijzing: async (aanvraag) => this.verwijzingen[aanvraag],
+      looptAl: async (_, aanvraag) => this.looptAl.has(aanvraag),
+      laatsteVerwijzingstoets: async (aanvraag) =>
+        this.verwijzingstoetsen.filter((t) => t.aanvraag === aanvraag).at(-1),
+      voegVerwijzingstoetsToe: async (toets) => {
+        eis(`aanvraag:${toets.aanvraag}`);
+        // Zoals de vreemde sleutel van migratie 0138.
+        if (!this.beoordelingen.some((b) => b.aanvraag === toets.aanvraag && b.versie === toets.versie)) {
+          throw new Error('een toets zonder versie van de beoordeling');
+        }
+        this.verwijzingstoetsen.push(toets);
+      },
+      gezagsvragen: async (aanvraag) => this.gezagsvragen.filter((v) => v.aanvraag === aanvraag),
+      voegGezagsvraagToe: async (vraag) => {
+        eis(`aanvraag:${vraag.aanvraag}`);
+        this.gezagsvragen.push(vraag);
+      },
+      briefopeningen: async (aanvraag) => this.briefopeningen.filter((o) => o.aanvraag === aanvraag),
+      voegBriefopeningToe: async (opening) => {
+        eis(`aanvraag:${opening.aanvraag}`);
+        this.briefopeningen.push(opening);
+      },
+      verzoekenZonderZaak: async (vanaf) =>
+        this.verzoekenZonderZaak.filter(
+          (v) => (v.gemeente ?? 'vlietdorp') === gemeente && dagInNederland(v.ontvangenOp) >= vanaf,
+        ),
       schrijfAudit: async (regel) => void this.schrijfAudit(gemeente, regel),
     };
   }

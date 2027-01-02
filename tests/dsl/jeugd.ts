@@ -42,6 +42,10 @@ let berichtenViaHetPortaal = true;
 let verstuurd: { readonly dag: string; readonly brief: string } | undefined;
 let ingetrokken: string | undefined;
 let eerdereAanvraag: string | undefined;
+/** Een zaak die met een verzoek van een aanbieder begon (R-111), en de referentie van dat verzoek. */
+let zaakNaVerwijzing: string | undefined;
+let referentieVanHetVerzoek: string | undefined;
+let brievenAanDeOuders: Readonly<Record<string, string>> = {};
 let nummerBijHetSluiten: string | undefined;
 let weigering: (Geweigerd & { readonly openstaand?: readonly string[] }) | undefined;
 export function nieuwScenario(): void {
@@ -55,6 +59,9 @@ export function nieuwScenario(): void {
   verstuurd = undefined;
   ingetrokken = undefined;
   eerdereAanvraag = undefined;
+  zaakNaVerwijzing = undefined;
+  referentieVanHetVerzoek = undefined;
+  brievenAanDeOuders = {};
   nummerBijHetSluiten = undefined;
   weigering = undefined;
 }
@@ -66,7 +73,7 @@ function uitEenEerdereStap<T>(waarde: T | undefined, wat: string): T {
 const deAanvraag = (): Aangevraagd => uitEenEerdereStap(aanvraag, 'aanvraag jeugdhulp');
 
 /** Het nummer van de aanvraag van dit scenario. */
-export const nummerVanDeAanvraag = (): string => deAanvraag().aanvraag;
+export const nummerVanDeAanvraag = (): string => zaakNaVerwijzing ?? deAanvraag().aanvraag;
 
 /** De dag van ontvangst van de aanvraag van dit scenario, zoals "Wie zag mijn gegevens" hem bij de regel zet (R-037). */
 export const datumVanDeJeugdaanvraag = (): string => deAanvraag().ontvangenOp;
@@ -706,3 +713,85 @@ export const PersoonInHetBerichtVan = (naam: string) =>
 
 /** Wie de aanvraag nu behandelt. */
 export const behandelaar = (): string => uitEenEerdereStap(consulent, 'jeugdconsulent van de aanvraag');
+
+// Een zaak na een verwijzing door een arts (jeugdhulp-na-verwijzing.feature; R-110 tot en met R-114)
+
+/** De aanbieder stuurt, de ketenverzender haalt op, en de API maakt er een zaak van. */
+export const LaatEenAanbiederOmJeugdhulpVragen = (gemeente: string, kind: string | 'onbekend') =>
+  Interaction.where(`#actor laat een aanbieder in ${gemeente} na een verwijzing om hulp vragen`, async (actor) => {
+    const beheer = BeheerJeugdtestgegevens.as(actor);
+    referentieVanHetVerzoek = await beheer.stuurVerzoekVanEenAanbieder(gemeente, kind);
+    const zaak = await beheer.wachtOpDeZaakVan(gemeente, referentieVanHetVerzoek, WACHT_OP_DE_VERZENDER_MS);
+    if ((zaak === null) !== (kind === 'onbekend')) throw new Error(`Onverwacht ${zaak === null ? 'geen' : 'een'} zaak`);
+    zaakNaVerwijzing = zaak ?? undefined;
+  });
+
+export const referentieVanDeAanbieder = (): string => uitEenEerdereStap(referentieVanHetVerzoek, 'verzoek');
+
+export const DeZaakInDeTeamlijst = () =>
+  Question.about('de zaak in de lijst van het Jeugdteam', (actor) =>
+    WerkMetJeugd.as(actor).inDeTeamlijst(nummerVanDeAanvraag()),
+  );
+
+/** Vijf werkdagen na vandaag (R-112). Een feestdag schuift hem op, hoogstens drie in deze dagen; welke dag precies, staat in GC-350. */
+export const isBinnenVijfWerkdagen = (uiterlijk: string | null): boolean => {
+  if (uiterlijk === null) return false;
+  const doordeweeks = (dag: string) => ![0, 6].includes(new Date(`${dag}T00:00:00Z`).getUTCDay());
+  let werkdagen = 0;
+  for (let dag = dagErna(vandaag(), 1); dag <= uiterlijk; dag = dagErna(dag, 1)) if (doordeweeks(dag)) werkdagen += 1;
+  return doordeweeks(uiterlijk) && werkdagen >= 5 && werkdagen <= 8;
+};
+
+export const WaaromErGeenZaakVanHetVerzoekKwam = () =>
+  Question.about('waarom er van het verzoek geen zaak kwam', (actor) =>
+    WerkMetJeugd.as(actor).verzoekZonderZaak(referentieVanDeAanbieder()),
+  );
+
+export const ToetsDeVerwijzing = (pastBinnenHetContract: boolean) =>
+  Interaction.where(`#actor toetst de verwijzing`, (actor) =>
+    WerkMetJeugd.as(actor).toetsVerwijzing(nummerVanDeAanvraag(), pastBinnenHetContract),
+  );
+
+export const VraagHetGezagOp = () =>
+  Interaction.where(`#actor vraagt op wie het gezag heeft`, (actor) =>
+    WerkMetJeugd.as(actor).vraagGezagOp(nummerVanDeAanvraag()),
+  );
+
+export const BereidEenToekenningNaVerwijzingVoor = () =>
+  Interaction.where(`#actor bereidt een toekenning voor van wat de aanbieder vroeg`, (actor) =>
+    WerkMetJeugd.as(actor).bereidToekenningNaVerwijzingVoor(nummerVanDeAanvraag()),
+  );
+
+export const BiedDeToekenningNaVerwijzingAan = () =>
+  Interaction.where(`#actor biedt de toekenning aan`, async (actor) => {
+    const uitkomst = await WerkMetJeugd.as(actor).biedBesluitAan(nummerVanDeAanvraag());
+    if (uitkomst !== 'aangeboden') throw new Error(`Aanbieden is geweigerd: ${uitkomst.geweigerd}`);
+  });
+
+export const ProbeerDeToekenningNaVerwijzingAanTeBieden = () =>
+  Interaction.where(`#actor probeert de toekenning aan te bieden`, async (actor) => {
+    const uitkomst = await WerkMetJeugd.as(actor).biedBesluitAan(nummerVanDeAanvraag());
+    weigering = uitkomst === 'aangeboden' ? { geweigerd: '(niet geweigerd)' } : uitkomst;
+  });
+
+export const OpenDeBriefAan = (ouder: string) =>
+  Interaction.where(`#actor opent de brief aan ${ouder}`, async (actor) => {
+    const brief = await WerkMetJeugd.as(actor).openBriefAan(nummerVanDeAanvraag(), ouder);
+    brievenAanDeOuders = { ...brievenAanDeOuders, [ouder]: brief };
+  });
+
+export const ProbeerHetVersturenVanDeBrievenVastTeLeggen = () =>
+  Interaction.where(`#actor probeert vast te leggen dat de brieven zijn verstuurd`, async (actor) => {
+    const uitkomst = await WerkMetJeugd.as(actor).legVerzendingVast(nummerVanDeAanvraag(), vandaag());
+    weigering = uitkomst === 'vastgelegd' ? { geweigerd: '(niet geweigerd)' } : uitkomst;
+  });
+
+export const LegHetVersturenVanDeBrievenVast = () =>
+  Interaction.where(`#actor legt vast dat alle brieven vandaag zijn verstuurd`, async (actor) => {
+    const dag = vandaag();
+    const uitkomst = await WerkMetJeugd.as(actor).legVerzendingVast(nummerVanDeAanvraag(), dag);
+    if (uitkomst !== 'vastgelegd') throw new Error(`Vastleggen is geweigerd: ${uitkomst.geweigerd}`);
+    verstuurd = { dag, brief: Object.values(brievenAanDeOuders).join('\n') };
+  });
+
+export const deBriefAan = (ouder: string): string => uitEenEerdereStap(brievenAanDeOuders[ouder], `brief aan ${ouder}`);

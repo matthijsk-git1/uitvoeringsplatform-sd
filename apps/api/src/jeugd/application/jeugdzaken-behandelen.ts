@@ -13,10 +13,11 @@ import { geldendeAanvulling } from '../domain/aanvulvraag.js';
 import { type Besluitstand, eindigdeZonderBesluit } from '../domain/besluit.js';
 import type { Blokkade } from '../domain/blokkade.js';
 import { LEEFTIJDSGRENS } from '../domain/bevoegdheid.js';
+import type { Gezagsvraagrij } from '../domain/gezagsdragers.js';
 import { ZES_WEKEN_IN_DAGEN } from '../../kalender/domain/zes-weken.js';
 import type { Jeugdsluitreden } from '../domain/zaakeinde.js';
 import { leeftijdOp, verjaardag } from '../../kalender/domain/leeftijd.js';
-import { type Jeugdtaak, openTaken } from '../domain/taken.js';
+import { type Jeugdtaak, openTaken, openTakenNaVerwijzing } from '../domain/taken.js';
 import type { LopendeTermijn } from '../domain/termijnstatus.js';
 import { type Jeugdstand, opBeslisdatum, standVan } from '../domain/toewijzen.js';
 import { type RedenWoonplaats, type Woonplaats, woonplaatsHoudtTegen } from '../domain/woonplaats.js';
@@ -35,6 +36,7 @@ import {
 } from './jeugdmedewerker.js';
 import type {
   JeugdaanvraagMetToewijzing,
+  Jeugdweg,
   Jeugdwerkopslag,
   Jeugdwerktransacties,
   LaatsteGezag,
@@ -42,6 +44,7 @@ import type {
 } from './jeugdwerkopslag.js';
 import { type ToewijzingVoorDeConsulent, toewijzingVoorDeConsulent } from './toewijzing-volgen.js';
 import { termijnVan } from './zaakkop.js';
+import { standNaVerwijzing, type VerwijzingVoorDeConsulent, verwijzingVoorDeConsulent } from './na-verwijzing.js';
 
 // R-041 Behandelen (docs/context/jeugd/regels.md): de jeugdconsulent ziet en behandelt alleen de aanvragen die nu aan hem
 // zijn toegewezen. Rol, doel en toewijzing samen, bij elk verzoek opnieuw en in dezelfde transactie als het werk. Elke
@@ -53,6 +56,8 @@ export interface JeugdwerkRegel {
   readonly id: string;
   /** Het zaaknummer (R-051 van wmo-melding). */
   readonly zaaknummer: string;
+  /** Hoe de zaak begon (R-111). */
+  readonly weg: Jeugdweg;
   readonly datumVanOntvangst: Kalenderdatum;
   readonly voorziening: string;
   readonly beslissing: Beslissing;
@@ -74,7 +79,10 @@ export interface VastgelegdeUitkomst extends UitkomstOverDeAndereOuder {
 }
 
 export interface JeugdzaakVoorDeConsulent extends JeugdwerkRegel {
-  readonly hulpvraag: string;
+  /** Null na een verwijzing: dan staat er een verzoek van een aanbieder. */
+  readonly hulpvraag: string | null;
+  /** Alleen na een verwijzing (R-111). */
+  readonly verwijzing: VerwijzingVoorDeConsulent | null;
   readonly kind: {
     readonly naam: string;
     readonly leeftijd: number | null;
@@ -84,7 +92,8 @@ export interface JeugdzaakVoorDeConsulent extends JeugdwerkRegel {
      */
     readonly wordtTwaalfOp: Kalenderdatum | null;
   };
-  readonly aanvrager: { readonly naam: string };
+  /** Null na een verwijzing (R-111). */
+  readonly aanvrager: { readonly naam: string } | null;
   /** Stemde de ouder in met berichten over deze aanvraag via het portaal (B-007 art. 2:8)? */
   readonly instemmingPortaal: boolean;
   /** Wat de bron het laatst over dit gezag zei; null als ze nog nooit antwoordde. */
@@ -116,6 +125,7 @@ export interface JeugdzaakVoorDeConsulent extends JeugdwerkRegel {
 export const JEUGDWERK_VELDEN = [
   'id',
   'zaaknummer',
+  'weg',
   'datumVanOntvangst',
   'voorziening',
   'beslissing',
@@ -128,6 +138,7 @@ export const JEUGDWERK_VELDEN = [
 export const JEUGDZAAK_VELDEN = [
   ...JEUGDWERK_VELDEN,
   'hulpvraag',
+  'verwijzing',
   'kind',
   'aanvrager',
   'instemmingPortaal',
@@ -164,47 +175,56 @@ export async function voortgangVan(
   aanvraag: JeugdaanvraagMetToewijzing,
   vandaag: Kalenderdatum,
 ) {
-  const paar = { ouder: aanvraag.aanvrager, jeugdige: aanvraag.jeugdige };
-  const kind = await opslag.wieIs(paar.jeugdige);
+  const kind = await opslag.wieIs(aanvraag.jeugdige);
   const geboren = kind?.geboortedatum ? kalenderdatum(kind.geboortedatum) : null;
   const leeftijd = geboren && leeftijdOp(geboren, vandaag);
-  const gezag = (await opslag.laatsteAntwoordOverGezag(paar)) ?? null;
+  const naVerwijzing = await standNaVerwijzing(opslag, aanvraag, geboren);
+  const gezag = await laatsteGezag(opslag, aanvraag, naVerwijzing?.gezag);
   const besluit = await leesBesluit(opslag, aanvraag, vandaag);
   // Bij een afwijzing (R-093) en bij niet behandelen (R-094) komt er geen hulp waar de andere ouder bezwaar tegen kan hebben.
   const concept = besluit.stukken.laatste?.inhoud ?? null;
   const andereOuder =
-    (concept === null || concept.uitkomst === 'toekenning') && gezag !== null && andereOuderNodig(gezag.antwoord);
+    naVerwijzing === null &&
+    (concept === null || concept.uitkomst === 'toekenning') &&
+    gezag !== null &&
+    andereOuderNodig(gezag.antwoord);
   const uitkomsten = [...(await opslag.uitkomstenAndereOuder(aanvraag.id))].sort((a, b) => b.nummer - a.nummer);
   const laatsteUitkomst = uitkomsten[0]?.uitkomst;
   const afgesloten = await opslag.taakafsluitingen(aanvraag.id);
   const vastgelegd = await opslag.aanbiedertoewijzing(aanvraag.id);
   const naarAanbieder = toewijzingVoorDeConsulent(vastgelegd, afgesloten);
   const toetsen = await opslag.toetsenBijHandelingen(aanvraag.id);
-  const taken =
-    aanvraag.retourenBijSluiten !== null
-      ? takenVanGesloten(aanvraag.retourenBijSluiten, vastgelegd, afgesloten)
-      : openTaken({
-          andereOuderNodig: andereOuder,
-          laatsteUitkomst,
-          leeftijd,
-          teruggestuurd: besluit.teruggestuurd !== null,
-          opnieuwAanbieden:
-            besluit.inrichtingVeranderd ||
-            besluit.aanbodVeranderd ||
-            besluit.productBeeindigd ||
-            besluit.aanvullingOntvangen ||
-            besluit.nietBehandelenVoorbij,
-          teVersturen: besluit.stand === 'vastgesteld, nog te versturen',
-          bekendgemaakt: besluit.stand === 'bekendgemaakt',
-          toetsen,
-          toewijzing: naarAanbieder.reden,
-          afgesloten,
+  const overHetBesluit = {
+    teruggestuurd: besluit.teruggestuurd !== null,
+    opnieuwAanbieden:
+      besluit.inrichtingVeranderd ||
+      besluit.aanbodVeranderd ||
+      besluit.productBeeindigd ||
+      besluit.aanvullingOntvangen ||
+      besluit.nietBehandelenVoorbij,
+    teVersturen: besluit.stand === 'vastgesteld, nog te versturen',
+    bekendgemaakt: besluit.stand === 'bekendgemaakt',
+    toewijzing: naarAanbieder.reden,
+  };
+  const open = (): Jeugdtaak[] =>
+    naVerwijzing === null
+      ? openTaken({ ...overHetBesluit, andereOuderNodig: andereOuder, laatsteUitkomst, leeftijd, toetsen, afgesloten })
+      : openTakenNaVerwijzing({
+          ...overHetBesluit,
+          buitenDezeRonde: naVerwijzing.buitenDezeRonde !== null,
+          gezagOnzeker: naVerwijzing.gezagOnzekerOp !== null,
+          geblokkeerd: naVerwijzing.geblokkeerdSinds !== null,
         });
+  const taken =
+    aanvraag.retourenBijSluiten === null
+      ? open()
+      : takenVanGesloten(aanvraag.retourenBijSluiten, vastgelegd, afgesloten);
   return {
     kind,
     geboren,
     leeftijd,
     gezag,
+    naVerwijzing,
     andereOuder,
     uitkomsten,
     laatsteUitkomst,
@@ -225,6 +245,16 @@ export async function voortgangVan(
   };
 }
 
+/** Wat de bron het laatst zei: over de ouder die aanvroeg, of na een verwijzing over wie het gezag heeft (R-114). */
+async function laatsteGezag(
+  opslag: Jeugdwerkopslag,
+  { aanvrager, jeugdige }: JeugdaanvraagMetToewijzing,
+  vraag: Gezagsvraagrij | undefined,
+): Promise<LaatsteGezag | null> {
+  if (aanvrager !== null) return (await opslag.laatsteAntwoordOverGezag({ ouder: aanvrager, jeugdige })) ?? null;
+  return vraag ? { antwoord: vraag.antwoord, inOnderzoek: vraag.inOnderzoek, op: vraag.tijdstip } : null;
+}
+
 /** Wie nu aan zet is (R-041), voor de lijst van de teamleider: verder komt er niets uit de zaak mee. */
 export const wachtOpBij = async (
   opslag: Jeugdwerkopslag,
@@ -238,13 +268,12 @@ export async function zaakdeelVan(
   aanvraag: JeugdaanvraagMetToewijzing,
   vandaag: Kalenderdatum,
 ): Promise<Zaakdeel> {
-  const paar = { ouder: aanvraag.aanvrager, jeugdige: aanvraag.jeugdige };
+  const { aanvrager, jeugdige } = aanvraag;
   const voortgang = await voortgangVan(opslag, aanvraag, vandaag);
   const { kind, geboren, leeftijd, gezag, andereOuder: nodig, uitkomsten, laatsteUitkomst, naarAanbieder } = voortgang;
   const { taken } = voortgang;
   const { stand: besluit, stukken } = voortgang.besluit;
   const { geslotenOp } = aanvraag;
-  const ouder = await opslag.wieIs(paar.ouder);
   const wordtTwaalfOp = geboren && leeftijd === LEEFTIJDSGRENS - 1 ? verjaardag(geboren, LEEFTIJDSGRENS) : null;
   const woonplaats = await opslag.laatsteWoonplaats(aanvraag.id);
   const toewijzing = naarAanbieder && {
@@ -256,6 +285,7 @@ export async function zaakdeelVan(
   return {
     id: aanvraag.id,
     zaaknummer: aanvraag.zaaknummer,
+    weg: aanvraag.weg,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
     voorziening: naamVanVoorziening(aanvraag.voorziening),
     beslissing: beslissingVoor(aanvraag, vandaag),
@@ -265,7 +295,8 @@ export async function zaakdeelVan(
     wachtOp: voortgang.wachtOp,
     taken,
     kind: { naam: naamVan(kind), leeftijd, wordtTwaalfOp },
-    aanvrager: { naam: naamVan(ouder) },
+    aanvrager: aanvrager === null ? null : { naam: naamVan(await opslag.wieIs(aanvrager)) },
+    verwijzing: voortgang.naVerwijzing && verwijzingVoorDeConsulent(voortgang.naVerwijzing),
     instemmingPortaal: aanvraag.instemmingPortaalOp !== null,
     gezag,
     andereOuder: {
@@ -278,7 +309,9 @@ export async function zaakdeelVan(
         vastgelegdOp: tijdstip,
       })),
     },
-    blokkade: (await opslag.laatsteBlokkade(paar))?.blokkade ?? null,
+    // Na een verwijzing staat een blokkade bij de ouder om wie het gaat.
+    blokkade:
+      aanvrager === null ? null : ((await opslag.laatsteBlokkade({ ouder: aanvrager, jeugdige }))?.blokkade ?? null),
     intrekking: stukken.intrekking ?? null,
     woonplaats: {
       houdtTegen: woonplaatsHoudtTegen(woonplaats?.uitkomst, voortgang.concept),
@@ -312,6 +345,7 @@ export const takenVan = async (
 const alsRegel = (zaak: Zaakdeel): JeugdwerkRegel => ({
   id: zaak.id,
   zaaknummer: zaak.zaaknummer,
+  weg: zaak.weg,
   datumVanOntvangst: zaak.datumVanOntvangst,
   voorziening: zaak.voorziening,
   beslissing: zaak.beslissing,

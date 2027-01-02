@@ -2,6 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import type { Page, Request } from 'playwright';
 import { legVast, nieuwScenario } from '../drivers/context.ts';
 import { BeheerInkomenstestgegevensViaDeDatabase } from '../drivers/database/inkomenstestgegevens.ts';
+import { BeheerJeugdtestgegevensViaDeDatabase } from '../drivers/database/jeugdtestgegevens.ts';
 import { BeheerTestgegevensViaDeDatabase, sluitDatabases } from '../drivers/database/testgegevens-via-de-database.ts';
 import {
   bewaarSporen,
@@ -163,6 +164,7 @@ try {
   try {
     await beheer.ruimOp();
     await new BeheerInkomenstestgegevensViaDeDatabase().ruimOp();
+    await new BeheerJeugdtestgegevensViaDeDatabase().ruimOp();
   } finally {
     await sluitDatabases();
   }

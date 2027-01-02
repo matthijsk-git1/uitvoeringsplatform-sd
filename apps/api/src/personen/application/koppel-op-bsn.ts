@@ -3,7 +3,7 @@ import type { Doel } from '../../autorisatie/domain/doel.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { beslisKoppeling, type Bsn, type Koppelgrond } from '../domain/koppelen.js';
 import type { Brp } from './brp.js';
-import type { Herkomstsoort, Personenopslag } from './personenopslag.js';
+import { BsnBestaatAl, type Herkomstsoort, type Personenopslag } from './personenopslag.js';
 
 // R-006 Koppelen van een persoon met een BSN (docs/context/wmo-melding/regels.md); ADR-0024 P4, ADR-0025. Voor elk domein
 // hetzelfde (ADR-0042): een persoon hoort bij de gemeente, niet bij een domein. Wat de persoon in een zaak is, legt het
@@ -99,4 +99,14 @@ export async function koppelOpBsn(
   await opslag.schrijfAudit(koppelregel('persoon aanmaken', persoon));
   await opslag.schrijfAudit(koppelregel('koppelen', persoon));
   return { persoon, nieuw: true, grond: beslissing.grond, koppelherkomst };
+}
+
+/** Maakte een ander tegelijk dezelfde persoon aan, dan vindt een tweede poging die (RG2 van R-006). `werk` is één transactie. */
+export async function metTweedePoging<T>(werk: () => Promise<T>): Promise<T> {
+  try {
+    return await werk();
+  } catch (fout) {
+    if (!(fout instanceof BsnBestaatAl)) throw fout;
+    return werk();
+  }
 }

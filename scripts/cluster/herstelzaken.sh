@@ -100,13 +100,25 @@ insert into jeugdzaaksluiting (aanvraag, volgnummer, handeling, reden, actor, ti
   ('$m-JA', 1, 'gesloten', 'overleden', '$m-U2', '2027-02-09T12:30:00Z'),
   ('$m-JA', 2, 'heropend', null, '$m-U2', '2027-02-09T12:40:00Z');
 insert into jeugdsluiting (aanvraag, actor, tijdstip, retouren_gezien) values ('$m-JA', '$m-U2', '2027-02-18T09:00:00Z', 1);
+insert into jeugdontvangenbericht (id, soort, afzender, identificatie, dagtekening, inhoud, uitkomst, ontvangen_op)
+  values ('$m-JO', 'JW315', '00000000', (('x' || left(md5('$m-JO'), 6))::bit(24)::int % 9000000 + 1000000)::text, '2027-02-08', '<proef/>', 'goedgekeurd', '2027-02-08T09:15:00Z');
+insert into jeugdverzoek (id, bericht, volgnummer, aanvraag, aanbieder, referentie, verwijzer_type, ingangsdatum, verwerkt_op)
+  values ('$m-JVZ', '$m-JO', 1, '$m-JA', '$aanbieder', 'PROEF', 'huisarts', '2027-04-01', '2027-02-08T09:16:00Z');
+insert into jeugdverwijzingstoets (aanvraag, versie, verwijzing, contract) values ('$m-JA', 1, true, true);
+insert into jeugdgezagsvraag (id, aanvraag, handeling, bron, antwoord, in_onderzoek, uitkomst, tijdstip)
+  values ('$m-JG', '$m-JA', 'vaststellen', 'proef', 'eenhoofdig ouderlijk gezag', false, 'vastgesteld', '2027-02-16T10:00:00Z');
+insert into jeugdgezagsdrager (vraag, ouder) values ('$m-JG', '$m-OUDER');
+insert into jeugdbriefopening (vraag, ouder, aanvraag, actor, tijdstip) values ('$m-JG', '$m-OUDER', '$m-JA', '$m-U2', '2027-02-16T10:01:00Z');
 SQL
 }
 
 # Haalt de Jeugdzaak van dit merkteken weer weg, en verder niets.
 jeugdzaak_weg_sql() { # merkteken
   local m="$1" tabel
-  echo "delete from jeugdsluiting where aanvraag = '$m-JA'; delete from jeugdintrekking where aanvraag = '$m-JA';
+  echo "delete from jeugdbriefopening where aanvraag = '$m-JA'; delete from jeugdgezagsdrager where vraag = '$m-JG';
+    delete from jeugdgezagsvraag where id = '$m-JG'; delete from jeugdverwijzingstoets where aanvraag = '$m-JA';
+    delete from jeugdverzoek where id = '$m-JVZ'; delete from jeugdontvangenbericht where id = '$m-JO';
+    delete from jeugdsluiting where aanvraag = '$m-JA'; delete from jeugdintrekking where aanvraag = '$m-JA';
     delete from jeugdtaakafsluiting where aanvraag = '$m-JA';
     delete from jeugdtoewijzingstaak where id = '$m-JTT'; delete from jeugdretourbericht where bericht = '$m-JU';
     delete from jeugdverzendpoging where bericht = '$m-JU'; delete from jeugduitgaandbericht where id = '$m-JU';

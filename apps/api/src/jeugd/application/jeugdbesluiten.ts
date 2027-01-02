@@ -2,20 +2,27 @@ import type { NietBehandelen } from '../../afwijzen/domain/aanvulling.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import type { Aanbod } from '../../berichtenverkeer/domain/aanbod.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
+import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { metTweedePoging } from '../../personen/application/koppel-op-bsn.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { formatteerLang, type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type AanvullingInJeugdbesluit, aanvullingOmTeTonen } from '../domain/aanvulvraag.js';
 import { houdtHetBesluitTegen } from '../domain/andere-ouder.js';
 import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Bevoegdheid, Gezagsuitkomst } from '../domain/bevoegdheid.js';
+import type { RedenGezag } from '../domain/gezagsdragers.js';
+import { afwijkingVan } from '../domain/verwijzing.js';
+import { LEGE_VERWIJZINGSTOETS, toetsHoudtTegen } from '../domain/verwijzingstoets.js';
 import {
   type Bekendmakingskanaal,
   type Besluitinhoud,
   isIngesteld,
   kanaalVoor,
   maakBekend,
+  type NaVerwijzing,
   type RedenNietVaststellen,
   redenNietVaststellen,
+  redenNietVaststellenNaVerwijzing,
   stelBesluitOp,
   toetsTerugstuurreden,
   type VasteTekst,
@@ -32,6 +39,7 @@ import {
   JeugdaanvraagNietGevonden,
   type Jeugdmedewerker,
 } from './jeugdmedewerker.js';
+import { isVanEenOuder } from './jeugdwerkopslag.js';
 import type {
   Beoordelingsrij,
   Besluitconcept,
@@ -39,7 +47,15 @@ import type {
   Jeugdwerkopslag,
   Jeugdwerktransacties,
 } from './jeugdwerkopslag.js';
+import type { GezagsdragersVragen } from './gezagsdragers-vragen.js';
+import { redenTegenGezag } from './gezagsdragers-vragen.js';
 import { type JeugdzaakVoorDeConsulent, zaakdeelVan } from './jeugdzaken-behandelen.js';
+import {
+  standNaVerwijzing,
+  verwijzingBij,
+  type VerwijzingTerVaststelling,
+  verwijzingTerVaststelling,
+} from './na-verwijzing.js';
 import type { KinderenToetsen } from './kinderen-toetsen.js';
 import { gesteldeVragen, omTeTonen, type ReactieverzoekInBesluit } from './reactievragen.js';
 import type { Toewijzingsberichten } from './toewijzingsberichten.js';
@@ -82,7 +98,7 @@ export interface JeugdbesluitTerVaststelling extends JeugdbesluitInDeLijst {
   /** De versie van de beoordeling die bij het aanbieden hoort; vaststellen kan alleen met wat de besluitvormer zag. */
   readonly beoordelingsversie: number;
   /** Zonder het telefoonnummer van de ouder: dat heeft hij niet nodig. */
-  readonly concept: Omit<Besluitinhoud, 'aanbieder' | 'telefoonOuder'> & {
+  readonly concept: Omit<Besluitinhoud, 'aanbieder' | 'telefoonOuder' | 'gezagsdrager'> & {
     /** Alleen bij een toekenning niet null. */
     readonly aanbieder: string | null;
   };
@@ -97,6 +113,8 @@ export interface JeugdbesluitTerVaststelling extends JeugdbesluitInDeLijst {
   readonly gezag: JeugdzaakVoorDeConsulent['gezag'];
   readonly andereOuder: JeugdzaakVoorDeConsulent['andereOuder'];
   readonly woonplaats: JeugdzaakVoorDeConsulent['woonplaats'];
+  /** Alleen na een verwijzing (R-114). */
+  readonly verwijzing: VerwijzingTerVaststelling | null;
   /** Hoe het besluit de ouder bereikt; per post maakt vaststellen het nog niet bekend. */
   readonly kanaal: Bekendmakingskanaal;
   /**
@@ -120,6 +138,7 @@ export const JEUGDBESLUIT_TER_VASTSTELLING_VELDEN = [
   'gezag',
   'andereOuder',
   'woonplaats',
+  'verwijzing',
   'kanaal',
   'houdtTegen',
 ] as const satisfies readonly (keyof JeugdbesluitTerVaststelling)[];
@@ -211,19 +230,48 @@ async function aangebodenEnGezien(
   return ligt;
 }
 
+/** Wat de bron op dit moment zegt: over de ouder die aanvroeg, of na een verwijzing over wie het gezag heeft. Null: nog niet gevraagd. */
+type Gezagsoordeel =
+  | { readonly bevoegdheid: Pick<Bevoegdheid<Gezagsuitkomst>, 'uitkomst' | 'andereOuderNodig'> }
+  | { readonly gezag: RedenGezag | null };
+
+const eigenZaak = (besluitvormer: Jeugdmedewerker, { voorbereiders }: Aangeboden) =>
+  voorbereiders.includes(besluitvormer.id);
+
+/** Wat het vaststellen na een verwijzing tegenhoudt (R-114). */
+async function redenTegenNaVerwijzing(
+  opslag: Jeugdwerkopslag,
+  besluitvormer: Jeugdmedewerker,
+  ligt: Aangeboden,
+  gezag: RedenGezag | null,
+): Promise<RedenNietVaststellen | null> {
+  const { id } = ligt.aanvraag;
+  return redenNietVaststellenNaVerwijzing({
+    eigenZaak: eigenZaak(besluitvormer, ligt),
+    ondertekend: isIngesteld(await opslag.ondertekening()),
+    toets: toetsHoudtTegen((await opslag.laatsteVerwijzingstoets(id))?.toets ?? LEGE_VERWIJZINGSTOETS),
+    woonplaats: woonplaatsHoudtTegen((await opslag.laatsteWoonplaats(id))?.uitkomst, ligt.concept.inhoud),
+    gezag,
+  });
+}
+
 /** Wat het vaststellen tegenhoudt. Een blokkade gaat voor wat de bron zei, ook als ze er net bij kwam (V-J6). */
 async function redenTegen(
   opslag: Jeugdwerkopslag,
   besluitvormer: Jeugdmedewerker,
-  { aanvraag, concept, voorbereiders }: Aangeboden,
-  bevoegdheid: Pick<Bevoegdheid<Gezagsuitkomst>, 'uitkomst' | 'andereOuderNodig'>,
+  ligt: Aangeboden,
+  oordeel: Gezagsoordeel,
 ): Promise<RedenNietVaststellen | null> {
+  const { aanvraag, concept } = ligt;
+  if ('gezag' in oordeel) return redenTegenNaVerwijzing(opslag, besluitvormer, ligt, oordeel.gezag);
+  if (!isVanEenOuder(aanvraag)) throw new Error('Een zaak na een verwijzing heeft geen aanvrager om te toetsen');
+  const { bevoegdheid } = oordeel;
   const blokkade = await opslag.laatsteBlokkade({ ouder: aanvraag.aanvrager, jeugdige: aanvraag.jeugdige });
   // Bij een afwijzing (R-093) en bij niet behandelen (R-094) komt er geen hulp waar de andere ouder bezwaar tegen kan hebben.
   const andereOuderNodig = concept.inhoud.uitkomst === 'toekenning' && bevoegdheid.andereOuderNodig;
   const uitkomsten = [...(await opslag.uitkomstenAndereOuder(aanvraag.id))].sort((a, b) => a.nummer - b.nummer);
   return redenNietVaststellen({
-    eigenZaak: voorbereiders.includes(besluitvormer.id),
+    eigenZaak: eigenZaak(besluitvormer, ligt),
     ondertekend: isIngesteld(await opslag.ondertekening()),
     bevoegdheid: blokkade?.blokkade ? 'niet bevoegd' : bevoegdheid.uitkomst,
     andereOuder: houdtHetBesluitTegen(andereOuderNodig, uitkomsten.at(-1)?.uitkomst),
@@ -235,6 +283,8 @@ export class Jeugdbesluiten {
   constructor(
     private readonly transacties: Jeugdwerktransacties,
     private readonly toets: Pick<KinderenToetsen, 'vanDeAanvrager'>,
+    /** Na een verwijzing (R-114): wie het gezag heeft. */
+    private readonly gezag: Pick<GezagsdragersVragen, 'vraag'>,
     private readonly berichten: Pick<Toewijzingsberichten, 'wijsToe'>,
     /** Het tijdstip van nu, ISO met tijdzone. */
     private readonly nu: () => string,
@@ -276,6 +326,8 @@ export class Jeugdbesluiten {
         concept.inhoud;
       const zaak = await zaakdeelVan(opslag, aanvraag, this.#vandaag());
       const kanaal = kanaalVoor({ instemming: zaak.instemmingPortaal, leeftijd: zaak.kind.leeftijd });
+      // De leeftijd doet hier niet meer ter zake: wat buiten deze ronde valt, kan niet worden aangeboden.
+      const verwezen = await standNaVerwijzing(opslag, aanvraag, null);
       return {
         id,
         zaaknummer: aanvraag.zaaknummer,
@@ -296,18 +348,23 @@ export class Jeugdbesluiten {
         },
         reactieverzoeken: omTeTonen(await gesteldeVragen(opslag, id), this.#vandaag()),
         aanvulling: aanvullingOmTeTonen(aanvraag.aanvulling, this.#vandaag()),
-        vast: await vasteTekstVan(opslag, besluitvormer.gemeente, concept.inhoud),
+        vast: await vasteTekstVan(opslag, besluitvormer.gemeente, concept.inhoud, aanvraag.weg),
         beoordeling: beoordeling.beoordeling,
         kind: { naam: zaak.kind.naam, leeftijd: zaak.kind.leeftijd },
         aanvrager: zaak.aanvrager,
         gezag: zaak.gezag,
         andereOuder: zaak.andereOuder,
         woonplaats: zaak.woonplaats,
+        verwijzing: verwezen && verwijzingTerVaststelling(verwezen, concept.inhoud, ligt.aanbod),
         kanaal,
-        houdtTegen: await redenTegen(opslag, besluitvormer, ligt, {
-          uitkomst: 'bevoegd',
-          andereOuderNodig: zaak.andereOuder.nodig,
-        }),
+        houdtTegen: await redenTegen(
+          opslag,
+          besluitvormer,
+          ligt,
+          verwezen === null
+            ? { bevoegdheid: { uitkomst: 'bevoegd', andereOuderNodig: zaak.andereOuder.nodig } }
+            : { gezag: verwezen.gezagHoudtTegen },
+        ),
       };
     });
     if ('weigering' in gevonden) {
@@ -333,76 +390,105 @@ export class Jeugdbesluiten {
     const vooraf = await this.transacties.binnen(gemeente, async (opslag) => {
       const ligt = await ligtKlaar(opslag);
       if ('weigering' in ligt) return geweigerd(opslag, ligt.weigering);
-      const reden = await redenTegen(opslag, besluitvormer, ligt, { uitkomst: 'bevoegd', andereOuderNodig: false });
-      return reden === null ? undefined : geweigerd(opslag, new JeugdinvoerGeweigerd(reden));
+      const { aanvraag } = ligt;
+      const reden = await redenTegen(
+        opslag,
+        besluitvormer,
+        ligt,
+        isVanEenOuder(aanvraag) ? { bevoegdheid: { uitkomst: 'bevoegd', andereOuderNodig: false } } : { gezag: null },
+      );
+      return reden === null ? { aanvraag } : geweigerd(opslag, new JeugdinvoerGeweigerd(reden));
     });
-    if (vooraf !== undefined) throw vooraf.weigering;
-    const aanvrager = await this.toets.vanDeAanvrager(gemeente, id, 'vaststellen', tijdstip);
-    if (aanvrager === undefined) throw new Error('Een aangeboden aanvraag jeugdhulp is verdwenen');
+    if ('weigering' in vooraf) throw vooraf.weigering;
+    const oordeelNu = await this.#vraagGezag(gemeente, vooraf.aanvraag, tijdstip);
 
+    const stelVast = () =>
+      this.transacties.binnen(gemeente, async (opslag) => {
+        await opslag.vergrendelAanvraag(id);
+        const ligt = await ligtKlaar(opslag);
+        if ('weigering' in ligt) return geweigerd(opslag, ligt.weigering);
+        const { aanvraag, concept, aanbod } = ligt;
+        const reden = await redenTegen(opslag, besluitvormer, ligt, await oordeelNu(opslag));
+        if (reden !== null) return geweigerd(opslag, new JeugdinvoerGeweigerd(reden));
+
+        const zaak = await zaakdeelVan(opslag, aanvraag, dagtekening);
+        const vastgesteld = stelBesluitOp(
+          await vasteTekstVan(opslag, gemeente, concept.inhoud, aanvraag.weg),
+          {
+            datumVanOntvangst: aanvraag.datumVanOntvangst,
+            voorziening: zaak.voorziening,
+            kind: zaak.kind.naam,
+            aanbieder: await naamVanAanbieder(opslag, ligt),
+            artikelVerordening: await opslag.artikelVerordening(),
+            naVerwijzing: isVanEenOuder(aanvraag) ? null : await naVerwijzing(opslag, ligt),
+          },
+          concept.inhoud,
+          dagtekening,
+          ligt.nietBehandelen,
+        );
+        if (vastgesteld === undefined) throw new Error('Een aangeboden besluit is niet volledig');
+        const nieuw = {
+          aanvraag: id,
+          concept: concept.versie,
+          actor: besluitvormer.id,
+          programmaversie: this.programmaversie,
+          rol: ROL,
+        } as const;
+        // B-007 art. 2:8: via het portaal alleen met instemming, en alleen als de ouder het daar kan openen. Per post maakt pas de
+        // verzending het besluit bekend.
+        // Na een verwijzing is er geen aanvrager, en gaat er aan elke ouder met gezag een brief (R-114).
+        const perPost = kanaalVoor({ instemming: zaak.instemmingPortaal, leeftijd: zaak.kind.leeftijd }) === 'post';
+        if (!isVanEenOuder(aanvraag) || perPost) {
+          await opslag.voegBesluitToe({ ...nieuw, besluit: vastgesteld, kanaal: 'post', bekendgemaaktOp: null });
+          await opslag.schrijfAudit(regel(VASTSTELLEN_VOOR_POST));
+          return { klaar: { id, dagtekening, bezwaarTot: null } };
+        }
+        const besluit = maakBekend(vastgesteld, dagtekening);
+        await opslag.voegBesluitToe({ ...nieuw, besluit, kanaal: 'portaal', bekendgemaaktOp: tijdstip });
+        // B-007 art. 3:41: aan de aanvrager. [Q] De andere ouder met gezag: daarvoor een taak (R-040).
+        await opslag.voegBerichtToe({
+          id: this.nieuwId(),
+          aanvraag: id,
+          persoon: aanvraag.aanvrager,
+          soort: 'besluit',
+          inhoud: besluit,
+          toegankelijkOp: tijdstip,
+        });
+        await opslag.schrijfAudit(regel(VASTSTELLEN));
+        // Een afwijzing (R-093) en niet behandelen (R-094) hebben geen aanbieder.
+        if (concept.inhoud.uitkomst === 'toekenning') {
+          await this.berichten.wijsToe(opslag, gemeente, aanvraag, concept.inhoud, aanbod, tijdstip);
+        }
+        return { klaar: { id, dagtekening, bezwaarTot: besluit.bezwaarTot } };
+      });
     const uitkomst = await metAuditBijBezet(
-      () =>
-        this.transacties.binnen(gemeente, async (opslag) => {
-          await opslag.vergrendelAanvraag(id);
-          const ligt = await ligtKlaar(opslag);
-          if ('weigering' in ligt) return geweigerd(opslag, ligt.weigering);
-          const { aanvraag, concept, aanbod } = ligt;
-          await opslag.vergrendelBlokkade({ ouder: aanvraag.aanvrager, jeugdige: aanvraag.jeugdige });
-          await aanvrager.legVast(opslag);
-          const reden = await redenTegen(opslag, besluitvormer, ligt, aanvrager.bevoegdheid);
-          if (reden !== null) return geweigerd(opslag, new JeugdinvoerGeweigerd(reden));
-
-          const zaak = await zaakdeelVan(opslag, aanvraag, dagtekening);
-          const vastgesteld = stelBesluitOp(
-            await vasteTekstVan(opslag, gemeente, concept.inhoud),
-            {
-              datumVanOntvangst: aanvraag.datumVanOntvangst,
-              voorziening: zaak.voorziening,
-              kind: zaak.kind.naam,
-              aanbieder: await naamVanAanbieder(opslag, ligt),
-              artikelVerordening: await opslag.artikelVerordening(),
-            },
-            concept.inhoud,
-            dagtekening,
-            ligt.nietBehandelen,
-          );
-          if (vastgesteld === undefined) throw new Error('Een aangeboden besluit is niet volledig');
-          const nieuw = {
-            aanvraag: id,
-            concept: concept.versie,
-            actor: besluitvormer.id,
-            programmaversie: this.programmaversie,
-            rol: ROL,
-          } as const;
-          // B-007 art. 2:8: via het portaal alleen met instemming, en alleen als de ouder het daar kan openen. Per post maakt pas de
-          // verzending het besluit bekend.
-          if (kanaalVoor({ instemming: zaak.instemmingPortaal, leeftijd: zaak.kind.leeftijd }) === 'post') {
-            await opslag.voegBesluitToe({ ...nieuw, besluit: vastgesteld, kanaal: 'post', bekendgemaaktOp: null });
-            await opslag.schrijfAudit(regel(VASTSTELLEN_VOOR_POST));
-            return { klaar: { id, dagtekening, bezwaarTot: null } };
-          }
-          const besluit = maakBekend(vastgesteld, dagtekening);
-          await opslag.voegBesluitToe({ ...nieuw, besluit, kanaal: 'portaal', bekendgemaaktOp: tijdstip });
-          // B-007 art. 3:41: aan de aanvrager. [Q] De andere ouder met gezag: daarvoor een taak (R-040).
-          await opslag.voegBerichtToe({
-            id: this.nieuwId(),
-            aanvraag: id,
-            persoon: aanvraag.aanvrager,
-            soort: 'besluit',
-            inhoud: besluit,
-            toegankelijkOp: tijdstip,
-          });
-          await opslag.schrijfAudit(regel(VASTSTELLEN));
-          // Een afwijzing (R-093) en niet behandelen (R-094) hebben geen aanbieder.
-          if (concept.inhoud.uitkomst === 'toekenning') {
-            await this.berichten.wijsToe(opslag, gemeente, aanvraag, concept.inhoud, aanbod, tijdstip);
-          }
-          return { klaar: { id, dagtekening, bezwaarTot: besluit.bezwaarTot } };
-        }),
+      () => metTweedePoging(stelVast),
       auditInNieuweTransactie(this.transacties, gemeente, regel(`${VASTSTELLEN} bezet`)),
     );
     if ('weigering' in uitkomst) throw uitkomst.weigering;
     return uitkomst.klaar;
+  }
+
+  /** Vraagt de bron nu, buiten een transactie. Wat daaruit komt, legt het antwoord vast en oordeelt onder de lock, met de blokkades van dat moment. */
+  async #vraagGezag(
+    gemeente: GemeenteId,
+    aanvraag: JeugdaanvraagMetToewijzing,
+    tijdstip: string,
+  ): Promise<(opslag: Jeugdwerkopslag) => Promise<Gezagsoordeel>> {
+    const { id, jeugdige } = aanvraag;
+    if (!isVanEenOuder(aanvraag)) {
+      const gevraagd = await this.gezag.vraag(gemeente, aanvraag, 'vaststellen', tijdstip);
+      return async (opslag) => ({
+        gezag: await redenTegenGezag(opslag, await gevraagd.legVast(opslag), jeugdige),
+      });
+    }
+    const aanvrager = await this.toets.vanDeAanvrager(gemeente, id, 'vaststellen', tijdstip);
+    if (aanvrager === undefined) throw new Error('Een aangeboden aanvraag jeugdhulp is verdwenen');
+    return async (opslag) => {
+      await opslag.vergrendelBlokkade({ ouder: aanvraag.aanvrager, jeugdige });
+      await aanvrager.legVast(opslag);
+      return { bevoegdheid: aanvrager.bevoegdheid };
+    };
   }
 
   /**
@@ -454,6 +540,12 @@ export class Jeugdbesluiten {
   #vandaag(): Kalenderdatum {
     return kalenderdatum(dagInNederland(this.nu()));
   }
+}
+
+/** Wat het besluit over de verwijzing zegt, en over het verschil met wat er is gevraagd (R-114). */
+async function naVerwijzing(opslag: Jeugdwerkopslag, { aanvraag, concept, aanbod }: Aangeboden): Promise<NaVerwijzing> {
+  const verwijzing = await verwijzingBij(opslag, aanvraag.id);
+  return { verwijzer: verwijzing.verwijzer.type, afwijking: afwijkingVan(verwijzing, concept.inhoud, aanbod) };
 }
 
 /** Alleen een toekenning heeft een aanbieder. */

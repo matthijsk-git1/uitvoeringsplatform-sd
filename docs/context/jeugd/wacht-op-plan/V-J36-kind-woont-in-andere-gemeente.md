@@ -3,7 +3,7 @@
 - Regel: R-112 en R-115
 - Bron: B-024 art. 1.1, 2.3 lid 1 en 8.2.1 lid 1, B-061 OP274 en OP359, B-007 art. 4:8 lid 1 [F].
 - Peildatum: 2027-02-04 (donderdag)
-- Gegeven: [A] De zaak uit V-J33. Jasmijn stelt vast dat Kai zijn woonplaats in Heuvelstad heeft.
+- Gegeven: [A] De zaak uit GC-350. Jasmijn stelt vast dat Kai zijn woonplaats in Heuvelstad heeft.
 - Verwacht:
   1. De uiterste antwoorddag is woensdag 2027-02-10. Zet Jasmijn het verzoek in onderzoek, dan is ze woensdag 2027-02-17, en niet acht weken.
   2. Toekennen kan niet; een afwijzing op `andere gemeente` wel, en alleen met Heuvelstad erbij.

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { GEEN_GEZAGSVRAAG } from './besluitroute.testhulp.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { parseGemeente } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
@@ -71,7 +72,7 @@ beforeEach(async () => {
   zaken = new JeugdzakenBehandelen(opslag, klok);
   gezag = new GezagBehandelen(opslag, klok);
   voorbereiden = new BesluitVoorbereiden(opslag, berichten, klok);
-  besluiten = new Jeugdbesluiten(opslag, toets, berichten, klok, () => 'bericht-2', 'proefversie');
+  besluiten = new Jeugdbesluiten(opslag, toets, GEEN_GEZAGSVRAAG, berichten, klok, () => 'bericht-2', 'proefversie');
   opslag.personen = {
     'p-kind': { voornamen: 'Kai', achternaam: 'Synthetisch', geboortedatum: '2016-05-01' },
     'p-ouder': { voornamen: 'Olga', achternaam: 'Synthetisch', geboortedatum: '1990-01-01' },

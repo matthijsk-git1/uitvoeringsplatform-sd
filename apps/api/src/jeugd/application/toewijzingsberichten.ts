@@ -15,11 +15,13 @@ import {
   type PersoonVoorBericht,
   redenZonderBericht,
   stelToewijzingsberichtOp,
+  woontBij,
 } from '../domain/aanbiedertoewijzing.js';
 import type { Besluitinhoud } from '../domain/besluit.js';
+import { gezagsdragersVan, gezagsdragerVoorBericht, type Kandidaat } from '../domain/gezagsdragers.js';
 import type { Berichtaanleiding } from './aanbiedertoewijzingsopslag.js';
-import type { Jeugdaanvraag } from './jeugdopslag.js';
-import type { Jeugdwerkopslag } from './jeugdwerkopslag.js';
+import type { Jeugdwerkopslag, Jeugdzaak } from './jeugdwerkopslag.js';
+import { verwijzingBij } from './na-verwijzing.js';
 
 // R-044 De toewijzing en het JW301 (docs/context/jeugd/regels.md; ADR-0044): op drie momenten, met dezelfde code. Bij het aanbieden
 // een proef, zodat de consulent al vóór het besluit ziet wat er mist; bij het bekendmaken in dezelfde transactie als het
@@ -35,7 +37,15 @@ export interface Toewijzingsformaat {
   maakToewijzingsbericht(bericht: Toewijzingsbericht): string;
 }
 
-type Aanvraagdeel = Pick<Jeugdaanvraag, 'id' | 'voorziening' | 'aanvrager' | 'jeugdige'>;
+type Aanvraagdeel = Pick<Jeugdzaak, 'id' | 'voorziening' | 'aanvrager' | 'jeugdige'>;
+
+/** Wie er als ouder met de toewijzing meegaat. */
+interface Gezagsdragerkeuze {
+  /** Persoon-ID; null als de aanbieder de gezagsdrager al kent. */
+  readonly gezagsdrager: string | null;
+  /** Wonen er meer ouders bij het kind, of geen, dan moet de consulent kiezen. */
+  readonly teKiezen: boolean;
+}
 
 const voorBericht = (p: BrpPersoon | undefined): PersoonVoorBericht | undefined =>
   p && {
@@ -66,9 +76,11 @@ export class Toewijzingsberichten {
     inhoud: Besluitinhoud,
     tijdstip: string,
   ): Promise<readonly Berichtgebrek[]> {
-    const toewijzing = await this.#toewijzing(opslag, aanvraag, inhoud, null, tijdstip, 1);
+    const keuze = await this.#kiesGezagsdrager(opslag, gemeente, aanvraag, inhoud.gezagsdrager);
+    const toewijzing = await this.#toewijzing(opslag, aanvraag, inhoud, null, tijdstip, 1, keuze);
     if (toewijzing === undefined) return ['gemeente niet ingesteld'];
     if (toewijzing.redenNietViaBerichtenverkeer !== null) return [];
+    if (keuze?.teKiezen) return ['gezagsdrager kiezen'];
     const uitkomst = await this.#xml(opslag, gemeente, aanvraag, toewijzing, inhoud.telefoonOuder, tijdstip, '1');
     return 'ontbreekt' in uitkomst ? uitkomst.ontbreekt : [];
   }
@@ -90,6 +102,8 @@ export class Toewijzingsberichten {
       vastgelegd,
       tijdstip,
       await opslag.volgendToewijzingsnummer(),
+      // Verhuisde er sinds het aanbieden iemand, dan is er toch een ouder: het besluit is al genomen.
+      await this.#kiesGezagsdrager(opslag, gemeente, aanvraag, inhoud.gezagsdrager),
     );
     if (toewijzing === undefined) throw new Error('Een volledig besluit gaf geen toewijzing');
     await opslag.voegAanbiedertoewijzingToe(toewijzing);
@@ -149,15 +163,48 @@ export class Toewijzingsberichten {
     vastgelegd: Aanbod | null,
     toegewezenOp: string,
     toewijzingsnummer: number,
+    keuze: Gezagsdragerkeuze | null,
   ): Promise<Aanbiedertoewijzing | undefined> {
     const product =
       vastgelegd ??
       (inhoud.aanbieder === null
         ? undefined
         : await opslag.jeugdproduct(aanvraag.voorziening, inhoud.aanbieder, inhoud.ingangsdatum));
-    const bij = { id: this.nieuwId(), aanvraag: aanvraag.id, toewijzingsnummer, toegewezenOp };
+    const bij = {
+      id: this.nieuwId(),
+      aanvraag: aanvraag.id,
+      toewijzingsnummer,
+      toegewezenOp,
+      gezagsdrager: keuze?.gezagsdrager ?? null,
+      referentieAanbieder: aanvraag.aanvrager === null ? (await verwijzingBij(opslag, aanvraag.id)).referentie : null,
+    };
     return product && maakAanbiedertoewijzing(bij, product, inhoud);
   }
+
+  /** R-114: alleen na een verwijzing; null als een ouder aanvroeg, want dan gaat die mee. */
+  async #kiesGezagsdrager(
+    opslag: Jeugdwerkopslag,
+    gemeente: GemeenteId,
+    { id, aanvrager, jeugdige }: Aanvraagdeel,
+    gekozen: string | null,
+  ): Promise<Gezagsdragerkeuze | null> {
+    if (aanvrager !== null) return null;
+    if ((await verwijzingBij(opslag, id)).gezagsdragerBekend === true) return { gezagsdrager: null, teKiezen: false };
+    const kind = await this.#uitDeBrp(gemeente, await opslag.bsnVan(jeugdige));
+    const kandidaten: Kandidaat[] = [];
+    for (const ouder of gezagsdragersVan(await opslag.gezagsvragen(id))) {
+      const gegevens = await this.#uitDeBrp(gemeente, await opslag.bsnVan(ouder));
+      const bijHetKind = kind !== undefined && gegevens !== undefined && woontBij(gegevens, kind);
+      kandidaten.push({ ouder, bijHetKind });
+    }
+    const gezagsdrager = gezagsdragerVoorBericht(kandidaten, gekozen);
+    const terugval = kandidaten.find((k) => k.ouder === gekozen) ?? kandidaten[0];
+    if (terugval === undefined) throw new Error('Een toewijzing na een verwijzing zonder ouder met gezag');
+    return { gezagsdrager: gezagsdrager ?? terugval.ouder, teKiezen: gezagsdrager === undefined };
+  }
+
+  #uitDeBrp = async (gemeente: GemeenteId, bsn: string | null): Promise<PersoonVoorBericht | undefined> =>
+    bsn === null ? undefined : voorBericht(await this.brp.bevraag(gemeente, parseBsn(bsn)));
 
   async #xml(
     opslag: Jeugdwerkopslag,
@@ -174,15 +221,15 @@ export class Toewijzingsberichten {
     if (afzender === null || ontvanger === undefined) return { ontbreekt: ['gemeente niet ingesteld'] };
     const bsnKind = await opslag.bsnVan(aanvraag.jeugdige);
     if (bsnKind === null) throw new Error('Een jeugdige zonder BSN in de administratie');
-    const bsnOuder = await opslag.bsnVan(aanvraag.aanvrager);
-    const uitDeBrp = async (bsn: string | null) =>
-      bsn === null ? undefined : voorBericht(await this.brp.bevraag(gemeente, parseBsn(bsn)));
+    // Null: na een verwijzing, en de aanbieder kent de gezagsdrager al (R-114).
+    const ouder = aanvraag.aanvrager ?? toewijzing.gezagsdrager;
+    const bsnOuder = ouder === null ? null : await opslag.bsnVan(ouder);
     const opgesteld = stelToewijzingsberichtOp(
       toewijzing,
       { afzender, ontvanger, identificatie, dagtekening: dagInNederland(tijdstip) },
       {
-        kind: { bsn: bsnKind, gegevens: await uitDeBrp(bsnKind) },
-        ouder: { bsn: bsnOuder, gegevens: await uitDeBrp(bsnOuder) },
+        kind: { bsn: bsnKind, gegevens: await this.#uitDeBrp(gemeente, bsnKind) },
+        ouder: ouder === null ? null : { bsn: bsnOuder, gegevens: await this.#uitDeBrp(gemeente, bsnOuder) },
         telefoonOuder,
       },
     );

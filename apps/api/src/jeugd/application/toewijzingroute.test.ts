@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Bewaarcategorie } from '../../archief/domain/bewaartermijn.js';
 import type { Aanbieding, Keten } from '../../berichtenverkeer/application/keten.js';
 import type { Toewijzingsbericht } from '../../berichtenverkeer/domain/toewijzingsbericht.js';
+import { GEEN_GEZAGSVRAAG } from './besluitroute.testhulp.js';
 import { OngeldigBericht } from '../../berichtenverkeer/application/berichtenformaat.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { parseGemeente } from '../../gemeente/gemeente.js';
@@ -101,7 +102,15 @@ async function opzet(): Promise<void> {
       await o.voegVaststellingToe({ ...toets, ...zei });
     },
   });
-  besluiten = new Jeugdbesluiten(opslag, { vanDeAanvrager }, berichten, klok, () => 'bericht-1', 'proefversie');
+  besluiten = new Jeugdbesluiten(
+    opslag,
+    { vanDeAanvrager },
+    GEEN_GEZAGSVRAAG,
+    berichten,
+    klok,
+    () => 'bericht-1',
+    'proefversie',
+  );
   perPost = new BesluitPerPost(opslag, { vanDeAanvrager }, berichten, klok);
   opnieuw = new ToewijzingOpnieuwVersturen(opslag, berichten, klok);
   zelfAfronden = new ToewijzingZelfAfronden(opslag, klok);

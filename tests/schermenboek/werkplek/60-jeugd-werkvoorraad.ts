@@ -4,6 +4,7 @@ import {
   groteJeugdwerkvoorraad,
   jeugdwerkvoorraad,
   jeugdwerkvoorraadMetBesluit,
+  jeugdwerkvoorraadNaVerwijzing,
   jeugdwerkvoorraadStaatStil,
   legeJeugdwerkvoorraad,
 } from '../../../apps/werkplek/src/voorbeelden/jeugdwerkvoorraad.ts';
@@ -34,6 +35,13 @@ export const scherm: Scherm = {
       adres: '/',
       bff: { [LIJST]: ok(jeugdwerkvoorraadStaatStil) },
       klaar: (pagina) => pagina.getByText('staat stil, wacht op stukken'),
+    },
+    {
+      naam: 'na-verwijzing',
+      beschrijving: 'Een zaak die met een verwijzing van de huisarts begon: dat staat bij de ontvangst (R-111)',
+      adres: '/',
+      bff: { [LIJST]: ok(jeugdwerkvoorraadNaVerwijzing) },
+      klaar: (pagina) => pagina.getByText(/na een verwijzing/).first(),
     },
     {
       naam: 'opgepakt',

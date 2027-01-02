@@ -13,6 +13,7 @@ import {
   type JeugddoorsturingVoorDeOuder,
   type JeugdsluitingVoorDeOuder,
   type Jeugdsluitwijze,
+  type ZaakInDeTeamlijst,
   TEKSTEN,
   VraagJeugdhulpInHetPortaal,
   WerkMetJeugd,
@@ -244,6 +245,61 @@ export class WerkMetJeugdViaDeApi extends WerkMetJeugd {
     const brief = await this.#doe<unknown>('POST', aanvraag, '/besluit/brief', {});
     await this.#doe('POST', aanvraag, '/besluit/verzending', { dag });
     return { brief: JSON.stringify(brief) };
+  }
+
+  async inDeTeamlijst(aanvraag: string): Promise<ZaakInDeTeamlijst | null> {
+    const teams = await gelukt<
+      { aanvragen: { id: string; weg: string; beslissing: { einddatum: string | null } }[] }[]
+    >(this.#verzoek, 'GET', '/jeugd/teams');
+    const zaak = teams.flatMap((team) => team.aanvragen).find(({ id }) => id === aanvraag);
+    return zaak === undefined
+      ? null
+      : { naVerwijzing: zaak.weg === 'verwijzing', uiterlijk: zaak.beslissing.einddatum };
+  }
+
+  async verzoekZonderZaak(referentie: string): Promise<string | null> {
+    const pad = '/jeugd/verzoeken-zonder-zaak';
+    const verzoeken = await gelukt<{ referentie: string; reden: string }[]>(this.#verzoek, 'GET', pad);
+    return verzoeken.find((verzoek) => verzoek.referentie === referentie)?.reden ?? null;
+  }
+
+  async toetsVerwijzing(aanvraag: string, pastBinnenHetContract: boolean): Promise<void> {
+    const { versie } = await this.#doe<{ versie: number }>('GET', aanvraag, '/verwijzing');
+    await this.#doe('PUT', aanvraag, '/verwijzing', {
+      versie,
+      woonplaats: { uitkomst: 'in deze gemeente', grond: 'woonadres' },
+      woonplaatsToelichting: '',
+      verwijzing: true,
+      verwijzingToelichting: '',
+      contract: pastBinnenHetContract,
+      contractToelichting: TEKSTEN.toelichting,
+    });
+  }
+
+  async vraagGezagOp(aanvraag: string): Promise<void> {
+    const { uitkomst } = await this.#doe<{ uitkomst: string }>('POST', aanvraag, '/gezag', {});
+    if (uitkomst !== 'vastgesteld') throw new Error(`Het gezag is niet vastgesteld: ${uitkomst}`);
+  }
+
+  async bereidToekenningNaVerwijzingVoor(aanvraag: string): Promise<void> {
+    await this.#doe('PUT', aanvraag, '/besluit', { ...TOEKENNING, gezagsdrager: '', versie: 0 });
+  }
+
+  async openBriefAan(aanvraag: string, ouder: string): Promise<string> {
+    const { verwijzing } = await this.#doe<{
+      verwijzing: { gezagsdragers: { id: string; naam: string }[] } | null;
+    }>('GET', aanvraag, '');
+    const id = verwijzing?.gezagsdragers.find(({ naam }) => naam.startsWith(`${ouder} `))?.id;
+    if (id === undefined) throw new Error(`${ouder} krijgt volgens de zaak geen brief`);
+    return JSON.stringify(await this.#doe<unknown>('POST', aanvraag, `/besluit/brief/${encodeURIComponent(id)}`, {}));
+  }
+
+  async legVerzendingVast(aanvraag: string, dag: string): Promise<'vastgelegd' | Geweigerd> {
+    const pad = `/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/besluit/verzending`;
+    const { status, tekst } = await this.#verzoek('POST', pad, { dag });
+    if (status === 200) return 'vastgelegd';
+    if (status === 409 || status === 422) return { geweigerd: (JSON.parse(tekst) as { reden: string }).reden };
+    throw new Error(`POST ${pad}: onverwacht ${status}`);
   }
 
   async legIntrekkenVast(aanvraag: string, dag: string): Promise<'ingetrokken' | Geweigerd> {

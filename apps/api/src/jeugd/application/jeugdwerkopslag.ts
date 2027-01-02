@@ -32,6 +32,7 @@ import type { Aanbiedertoewijzingsopslag } from './aanbiedertoewijzingsopslag.js
 import type { Jeugddocument } from './jeugddocument.js';
 import type { Jeugddossieropslag } from './jeugddossieropslag.js';
 import type { Jeugdzaakeindeopslag } from './jeugdzaakeinde-opslag.js';
+import type { Verwijzingsopslag } from './verwijzingsopslag.js';
 import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Bevoegdheidsvaststelling, Jeugdaanvraag } from './jeugdopslag.js';
 import type { AfgerondeAanvraag } from '../domain/verloop.js';
@@ -47,8 +48,25 @@ export interface LaatsteGezag {
   readonly op: string;
 }
 
+/** Hoe een Jeugdzaak begon (R-111): de ouder vroeg aan, of een aanbieder stuurde een verzoek na een verwijzing. */
+export const JEUGDWEGEN = ['portaal', 'verwijzing'] as const;
+export type Jeugdweg = (typeof JEUGDWEGEN)[number];
+
+/** Na een verwijzing zijn er geen hulpvraag en geen aanvrager: wie het gezag heeft, zegt de bron (R-111, R-114). */
+export interface Jeugdzaak extends Omit<Jeugdaanvraag, 'hulpvraag' | 'aanvrager'> {
+  readonly weg: Jeugdweg;
+  readonly hulpvraag: string | null;
+  readonly aanvrager: string | null;
+}
+
+/** Een zaak die een ouder begon. */
+export type VanEenOuder<T extends Pick<Jeugdzaak, 'weg'> = JeugdaanvraagMetToewijzing> = T &
+  Pick<Jeugdaanvraag, 'hulpvraag' | 'aanvrager'> & { readonly weg: 'portaal' };
+
+export const isVanEenOuder = <T extends Jeugdzaak>(zaak: T): zaak is VanEenOuder<T> => zaak.aanvrager !== null;
+
 /** Een aanvraag met wie haar nu heeft; null als ze nog niet is toegewezen. */
-export interface JeugdaanvraagMetToewijzing extends Jeugdaanvraag {
+export interface JeugdaanvraagMetToewijzing extends Jeugdzaak {
   readonly toewijzing: HuidigeToewijzing | null;
   /** Wanneer het dossier is gesloten (R-046, R-096), als ISO-tijdstip; null zolang het open is. */
   readonly geslotenOp: string | null;
@@ -334,7 +352,8 @@ export interface ConsulentVanEenTeam {
   readonly naam: string | null;
 }
 
-export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossieropslag, Jeugdzaakeindeopslag {
+export interface Jeugdwerkopslag
+  extends Aanbiedertoewijzingsopslag, Jeugddossieropslag, Jeugdzaakeindeopslag, Verwijzingsopslag {
   /**
    * De lock op het team, dezelfde als die van het beheer: een lidmaatschap eindigt niet terwijl iemand toewijst (ADR-0033;
    * R-023, BH8). Altijd vóór de lock op een aanvraag.

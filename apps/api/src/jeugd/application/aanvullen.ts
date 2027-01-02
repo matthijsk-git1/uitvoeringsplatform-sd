@@ -19,7 +19,7 @@ import {
 } from '../domain/aanvulvraag.js';
 import { type Bekendmakingskanaal, kanaalVoor, redenVoorBevoegdheid } from '../domain/besluit.js';
 import { leesBesluit, redenNietMeerTeWijzigen, waaromVast } from './besluitstukken.js';
-import { JeugdinvoerGeweigerd, JeugdstandPastNiet, werkAanEigenAanvraag } from './eigen-aanvraag.js';
+import { JeugdinvoerGeweigerd, JeugdstandPastNiet, werkAanAanvraagVanOuder } from './eigen-aanvraag.js';
 import { gezagOnderSlot, type Toets, vraagGezag } from './gezag-vragen.js';
 import type { Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Jeugdwerktransacties } from './jeugdwerkopslag.js';
@@ -107,7 +107,7 @@ export class JeugdaanvraagAanvullen {
     const wat = { handeling: VRAGEN, tijdstip } as const;
     const aanvrager = await vraagGezag(this.transacties, this.toets, consulent, id, wat, kan);
 
-    return werkAanEigenAanvraag(this.transacties, consulent, id, VRAGEN, async (opslag, aanvraag) => {
+    return werkAanAanvraagVanOuder(this.transacties, consulent, id, VRAGEN, async (opslag, aanvraag) => {
       const mag = await kan(opslag, aanvraag);
       if ('weigering' in mag) return mag;
       const reden = redenVoorBevoegdheid(await gezagOnderSlot(opslag, aanvraag, aanvrager));
@@ -159,7 +159,7 @@ export class JeugdaanvraagAanvullen {
     const wat = { handeling: OPENEN, tijdstip } as const;
     const aanvrager = await vraagGezag(this.transacties, this.toets, consulent, id, wat, kan);
 
-    return werkAanEigenAanvraag(this.transacties, consulent, id, OPENEN, async (opslag, aanvraag) => {
+    return werkAanAanvraagVanOuder(this.transacties, consulent, id, OPENEN, async (opslag, aanvraag) => {
       const mag = await kan(opslag, aanvraag);
       if ('weigering' in mag) return mag;
       const reden = redenVoorBevoegdheid(await gezagOnderSlot(opslag, aanvraag, aanvrager));
@@ -191,7 +191,7 @@ export class JeugdaanvraagAanvullen {
   ): Promise<JeugdstukVastgelegd> {
     const tijdstip = this.nu();
     const vandaag = kalenderdatum(dagInNederland(tijdstip));
-    return werkAanEigenAanvraag(this.transacties, consulent, id, VASTLEGGEN, async (opslag, aanvraag) => {
+    return werkAanAanvraagVanOuder(this.transacties, consulent, id, VASTLEGGEN, async (opslag, aanvraag) => {
       const vast = await waaromVast(opslag, id);
       if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
       if (aanvraag.aanvulling === null) return { weigering: new JeugdstandPastNiet('geen aanvulling gevraagd') };

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Kysely } from 'kysely';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Schema } from '../database/schema.js';
+import { GEEN_GEZAGSVRAAG } from './application/besluitroute.testhulp.js';
 import { leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
@@ -80,7 +81,7 @@ beforeAll(async () => {
   zaken = new JeugdzakenBehandelen(opslag, klok);
   verdelen = new JeugdwerkVerdelen(opslag, klok);
   voorbereiden = new BesluitVoorbereiden(opslag, berichten, klok);
-  besluiten = new Jeugdbesluiten(opslag, toets, berichten, klok, randomUUID, 'proefversie');
+  besluiten = new Jeugdbesluiten(opslag, toets, GEEN_GEZAGSVRAAG, berichten, klok, randomUUID, 'proefversie');
   perPost = new BesluitPerPost(opslag, toets, berichten, klok);
   reactieEnUitstel = new ReactieEnUitstel(opslag, toets, klok, randomUUID);
   aanvullen = new JeugdaanvraagAanvullen(opslag, toets, klok, randomUUID);

@@ -114,6 +114,7 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   'jeugd werk verdelen': 'een aanvraag voor jeugdhulp aan een consulent toewijzen, zonder de inhoud',
   'jeugdbesluit nemen': 'een besluit over jeugdhulp nemen',
   'jeugdhulp laten leveren': 'de aanbieder laten weten welke jeugdhulp is toegekend',
+  'verzoek om jeugdhulp ontvangen': 'een verzoek van een aanbieder om jeugdhulp ontvangen',
   // De doelen van Inkomen (R-072 van inkomen). [P] Idem. Alleen Inkomen zelf leest deze regels (ADR-0050, migratie 0086).
   'bijstand aanvragen': 'bijzondere bijstand aanvragen',
   'bijstand zaak volgen': 'uw eigen aanvragen bijzondere bijstand volgen',

@@ -1,5 +1,5 @@
 #!/bin/bash
-# De XSD's van iJw 3.2.0 (B-062) staan niet in de repository (ADR-0044, optie 3A). Dit script haalt de drie bestanden die
+# De XSD's van iJw 3.2.0 (B-062) staan niet in de repository (ADR-0044, optie 3A). Dit script haalt de vijf bestanden die
 # het platform gebruikt op uit de openbare repository van het Zorginstituut, op een vaste tag, toetst per bestand de sha256 en
 # zet ze in apps/api/ijw-xsd/ (in .gitignore). De unittests van de adapter ijw, de build van het image van de API en de
 # API zelf lezen ze daar.
@@ -9,15 +9,17 @@
 # Ligt een bestand er al met de juiste checksum (ook uit de cache van CI), dan haalt het dat niet op. Past één bestand
 # niet, dan verandert er niets in de map.
 #
-# Leest: IJW_XSD_MAP (waar de XSD's komen), IJW_XSD_BASIS en IJW_XSD_SHA256 (drie checksums in de volgorde hieronder;
+# Leest: IJW_XSD_MAP (waar de XSD's komen), IJW_XSD_BASIS en IJW_XSD_SHA256 (vijf checksums in de volgorde hieronder;
 # alleen voor de test, scripts/ci/test-ijw-xsd.sh). Vereist curl.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-BESTANDEN=(basisschema.xsd JW301.xsd JW302.xsd)
+BESTANDEN=(basisschema.xsd JW301.xsd JW302.xsd JW315.xsd JW316.xsd)
 STANDAARD_SHA256="f5be0f4fc68d30549fabf090cf5940aaeb3a02b8053c6ed99404cf7144a408db
 122a1e3831d1368ac9567a5ade65a809fbad6521b89462efe1eaaba66aa75d49
-ce8c041dc12bccd7f9b8d2a25997586bc2bab9f37eecd280f01883fea0ca1f4c"
+ce8c041dc12bccd7f9b8d2a25997586bc2bab9f37eecd280f01883fea0ca1f4c
+f0ed0de869d27f57ec8e5a082e26d050a7e9691bdd345d318ddfd64a03bfd91b
+295707e78d19124ab080feaae0c44c1ef40403efdc0cb931c71f529975618dac"
 BASIS="${IJW_XSD_BASIS:-https://repository.istandaarden.nl/istandaarden/ijw/xsd/-/raw/3.2.0/xsd}"
 MAP="${IJW_XSD_MAP:-apps/api/ijw-xsd}"
 # Ruim boven de 112 kB van het basisschema; een download die groter is, is iets anders.
@@ -37,7 +39,7 @@ klopt() { # bestand, sha256
 }
 
 command -v curl >/dev/null 2>&1 || fout "curl ontbreekt"
-# shellcheck disable=SC2206  # drie losse woorden
+# shellcheck disable=SC2206  # losse woorden
 SHA256=(${IJW_XSD_SHA256:-$STANDAARD_SHA256})
 [ "${#SHA256[@]}" -eq "${#BESTANDEN[@]}" ] || fout "IJW_XSD_SHA256 heeft geen ${#BESTANDEN[@]} checksums"
 mkdir -p "$MAP"

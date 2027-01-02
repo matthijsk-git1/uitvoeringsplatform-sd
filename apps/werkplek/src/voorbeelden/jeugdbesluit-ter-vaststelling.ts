@@ -2,11 +2,18 @@ import { type JeugdbesluitTerVaststelling, jeugdbesluitTerVaststellingSchema } f
 import { volledigeBeoordeling } from './jeugdbeoordeling';
 import {
   afwijzendJeugdbesluit,
+  bekendgemaaktNaVerwijzing,
   conceptJeugdbesluit,
+  conceptNaVerwijzing,
   jeugdaanvraagNietBehandelen,
   reactieVanDeOuderVastgelegd,
 } from './jeugdbesluit';
-import { jeugdzaakMetBezwaar, jeugdzaakMetWoonplaats, jeugdzaakZonderBezwaar } from './jeugdzaak';
+import {
+  jeugdzaakMetBezwaar,
+  jeugdzaakMetWoonplaats,
+  jeugdzaakNaVerwijzingGetoetst,
+  jeugdzaakZonderBezwaar,
+} from './jeugdzaak';
 
 // Eén besluit zoals de jeugdbesluitvormer het leest (`GET /api/jeugd/besluiten/:id`, R-043 van jeugd). Alleen synthetisch. Elke
 // andere export dan `schema` is een voorbeeld.
@@ -52,6 +59,7 @@ export const terVaststelling: JeugdbesluitTerVaststelling = {
   },
   kind: { naam: 'Kai Synthetisch', leeftijd: 7 },
   aanvrager,
+  verwijzing: null,
   gezag,
   andereOuder,
   woonplaats: jeugdzaakMetWoonplaats.woonplaats,
@@ -116,4 +124,52 @@ export const nietBehandelenTerVaststelling: JeugdbesluitTerVaststelling = {
   },
   aanvulling: jeugdaanvraagNietBehandelen.aanvulling,
   vast: jeugdaanvraagNietBehandelen.vast,
+};
+
+const { verwijzing: verwezen } = jeugdzaakNaVerwijzingGetoetst;
+if (verwezen === null) throw new Error('Het voorbeeld van een verwijzing ontbreekt');
+
+const leeg = {
+  hulpvraag: '',
+  problemen: '',
+  nodigeHulp: '',
+  eigenMogelijkheden: '',
+  andereWet: '',
+  betrokkenheidKind: '',
+  verantwoordelijke: '',
+};
+
+/** Na een verwijzing (R-113, R-114): de toets in de plaats van de beoordeling, en een voorstel dat afwijkt van wat is gevraagd. */
+export const naVerwijzingTerVaststelling: JeugdbesluitTerVaststelling = {
+  ...terVaststelling,
+  datumVanOntvangst: jeugdzaakNaVerwijzingGetoetst.datumVanOntvangst,
+  beslissing: jeugdzaakNaVerwijzingGetoetst.beslissing,
+  versie: 1,
+  beoordelingsversie: 1,
+  beoordeling: leeg,
+  concept: {
+    ...terVaststelling.concept,
+    ingangsdatum: '2027-03-22',
+    einddatum: '2027-09-19',
+    omvang: bekendgemaaktNaVerwijzing.omvang,
+    motivering: bekendgemaaktNaVerwijzing.besluit?.motivering ?? null,
+  },
+  vast: conceptNaVerwijzing.vast,
+  aanvrager: null,
+  gezag: jeugdzaakNaVerwijzingGetoetst.gezag,
+  andereOuder: jeugdzaakNaVerwijzingGetoetst.andereOuder,
+  verwijzing: {
+    verwijzer: 'huisarts',
+    gevraagd: verwezen.gevraagd,
+    afwijking: 'De aanbieder vroeg om 2 uur per week.',
+    toets: {
+      verwijzing: true,
+      verwijzingToelichting: 'De brief van de huisarts zit bij de documenten. (synthetisch)',
+      contract: true,
+      contractToelichting: null,
+      woonplaatsToelichting: null,
+    },
+    gezagsdragers: ['Olga Synthetisch', 'Pim Synthetisch'],
+  },
+  kanaal: 'post',
 };

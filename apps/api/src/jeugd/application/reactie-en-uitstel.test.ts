@@ -51,7 +51,7 @@ const beslisdatum = (o: Opzet, id: string) => {
   const { aanvraag } = o.opslag.aanvragen.find((a) => a.aanvraag.id === id) ?? {};
   if (aanvraag === undefined) throw new Error('geen aanvraag');
   const uitstel = o.opslag.uitstel.filter((u) => u.aanvraag === id);
-  return beslissingVoor({ ...aanvraag, uitstel }, kalenderdatum('2027-02-17')).einddatum;
+  return beslissingVoor({ weg: 'portaal', ...aanvraag, uitstel }, kalenderdatum('2027-02-17')).einddatum;
 };
 
 describe('R-094 eerst laten reageren', () => {

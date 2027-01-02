@@ -68,6 +68,12 @@ const NIET_VASTSTELLEN: Readonly<Record<string, string>> = {
   'woonplaats niet vastgelegd': 'Er is nog niet vastgelegd in welke gemeente het kind zijn woonplaats heeft.',
   'woonplaats in een andere gemeente':
     'Het kind heeft zijn woonplaats in een andere gemeente. Toekennen kan dan niet; afwijzen op die grond wel.',
+  'gezag niet vastgesteld':
+    'Het staat niet vast wie het gezag heeft. De consulent vraagt het opnieuw op, of zoekt het uit.',
+  'blokkade bij een ouder': 'Voor een ouder met gezag geldt een blokkade. De consulent zoekt uit of die nog klopt.',
+  'geen geldige verwijzing': 'Er is geen verwijzing van een arts die mag verwijzen. Toekennen kan dan niet.',
+  'past niet binnen het contract':
+    'Het verzoek past niet binnen het contract of de verordening. Toekennen kan dan niet.',
   'grond past niet bij de woonplaats':
     'De gronden van de afwijzing passen niet bij de vastgelegde woonplaats van het kind. Kies de grond over een andere gemeente als het kind daar woont, en anders niet.',
   'artikel verordening ontbreekt':
@@ -82,6 +88,19 @@ const NIET_VASTSTELLEN: Readonly<Record<string, string>> = {
 
 export const waaromNietVaststellen = (reden: string): string =>
   uit(NIET_VASTSTELLEN, reden) ?? 'Het besluit kan nu niet worden vastgesteld.';
+
+/** Na een verwijzing kan het systeem nog alleen toekennen (ADR-0058, stap 2). */
+const NOG_NIET_AFWIJZEN =
+  'Een verzoek van een aanbieder afwijzen kan nog niet in dit systeem: regel het antwoord aan de aanbieder erbuiten.';
+
+/** Hetzelfde na een verwijzing, waar afwijzen nog niet kan. */
+export const waaromNietNaVerwijzing = (reden: string): string => {
+  const waarom =
+    reden === 'woonplaats in een andere gemeente'
+      ? 'Het kind heeft zijn woonplaats in een andere gemeente. Toekennen kan dan niet.'
+      : waaromNietVaststellen(reden);
+  return `${waarom} ${NOG_NIET_AFWIJZEN}`;
+};
 
 /** Waarom de ouder een aanvraag nu niet kan intrekken (R-049; `RedenNietIntrekken` in de API). */
 const NIET_INTREKKEN: Readonly<Record<string, string>> = {
@@ -105,6 +124,8 @@ const GEEN_BERICHT: Readonly<Record<string, string>> = {
   'naam van de ouder': 'De BRP geeft geen achternaam van de ouder.',
   'contactgegeven van de ouder':
     'De ouder deelt volgens de BRP geen adres met het kind. Bepaal welk telefoonnummer nodig en veilig is, en vul het in.',
+  'gezagsdrager kiezen':
+    'De ouders wonen allebei bij het kind, of geen van beiden. Kies welke ouder als gezagsdrager meegaat naar de aanbieder.',
   'bericht niet geldig': 'Met deze gegevens is geen geldig bericht te maken. Neem contact op met beheer.',
 };
 
@@ -112,6 +133,9 @@ const GEEN_BERICHT: Readonly<Record<string, string>> = {
 const DEELNAMEN: Readonly<Record<string, string>> = {
   gevraagd: 'wat de gemeente vroeg',
   gevraagdOp: 'wanneer de gemeente dat vroeg',
+  'toets woonplaats': 'waar het kind zijn woonplaats heeft',
+  'toets verwijzing': 'of er een geldige verwijzing is',
+  'toets contract': 'of het verzoek binnen het contract past',
   steuntOpAfwijkendeGegevens: 'of de afwijzing steunt op gegevens die afwijken van wat de ouder zelf gaf',
 };
 
@@ -157,6 +181,11 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
     'De aanvraag niet behandelen kan niet meer: alles is er, of de vier weken na de laatste dag zijn voorbij. De consulent kiest een ander besluit.',
   'aanvulling ontvangen':
     'Na het aanbieden kwam er een aanvulling van de aanvraag binnen. De consulent controleert het concept en biedt het opnieuw aan.',
+  'geen zaak na een verwijzing': 'Deze zaak begon met een aanvraag van een ouder, niet met een verwijzing.',
+  'geen aanvraag van een ouder': 'Deze zaak begon met een verwijzing. Er is geen ouder die de aanvraag deed.',
+  'gezag veranderd':
+    'Deze ouder heeft volgens de gezagsbron nu geen gezag meer over het kind, en krijgt geen brief. Hieronder staat wie wel.',
+  'buiten het platform afhandelen': 'Deze zaak kan niet in dit systeem worden beoordeeld. Handel haar erbuiten af.',
   'taak staat niet open': 'De taak was al afgehandeld of is niet meer nodig.',
   'taak verdwijnt vanzelf':
     'Het bericht staat nog klaar. De taak verdwijnt vanzelf zodra het bericht bij de aanbieder is.',

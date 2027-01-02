@@ -6,9 +6,10 @@ import { groteJeugdwerkvoorraad, jeugdwerkvoorraad } from './jeugdwerkvoorraad';
 
 export const schema = jeugdteamsSchema;
 
-const [eerste, tweede] = jeugdwerkvoorraad.map(({ id, zaaknummer, datumVanOntvangst, beslissing, termijn }) => ({
+const [eerste, tweede] = jeugdwerkvoorraad.map(({ id, zaaknummer, weg, datumVanOntvangst, beslissing, termijn }) => ({
   id,
   zaaknummer,
+  weg,
   datumVanOntvangst,
   beslissing,
   termijn,
@@ -39,6 +40,12 @@ export const jeugdteamsMetEmailsignaal: Jeugdteams = jeugdteams.map((t) => ({
   emailNietVerstuurd: [{ id: eerste.id, zaaknummer: eerste.zaaknummer }],
 }));
 
+/** Eén aanvraag begon met een verwijzing van een arts (R-111). */
+export const jeugdteamsNaVerwijzing: Jeugdteams = jeugdteams.map((t) => ({
+  ...t,
+  aanvragen: t.aanvragen.map((a, i) => (i === 1 ? { ...a, weg: 'verwijzing' } : a)),
+}));
+
 /** Twee teams met samen twintig aanvragen, elk team in de volgorde van de API; de helft ligt nog bij niemand. */
 export const groteJeugdteams: Jeugdteams = [0, 1].map((team) => ({
   id: team === 0 ? 'jeugd' : 'jeugd-oost',
@@ -53,9 +60,10 @@ export const groteJeugdteams: Jeugdteams = [0, 1].map((team) => ({
   andereTeams: [],
   aanvragen: groteJeugdwerkvoorraad
     .filter((_, i) => i % 2 === team)
-    .map(({ id, zaaknummer, datumVanOntvangst, beslissing, termijn, besluit, wachtOp }, i) => ({
+    .map(({ id, zaaknummer, weg, datumVanOntvangst, beslissing, termijn, besluit, wachtOp }, i) => ({
       id,
       zaaknummer,
+      weg,
       datumVanOntvangst,
       beslissing,
       termijn,

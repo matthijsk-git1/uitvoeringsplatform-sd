@@ -13,17 +13,20 @@ import {
   VASTGESTELDE_AFWIJZING_VELDEN,
   type VastgesteldJeugdbesluit,
 } from '../domain/besluit.js';
+import { alleBrievenGeopendOp, gezagsdragersVan } from '../domain/gezagsdragers.js';
 import { JEUGDBESLUIT, leesBesluit } from './besluitstukken.js';
 import {
   BEOORDELEN,
+  alleenVanEenOuder,
   type EigenAanvraag,
+  GEEN_AANVRAAG_VAN_EEN_OUDER,
   JeugdinvoerGeweigerd,
   JeugdstandPastNiet,
   teBehandelen,
   werkAanEigenAanvraag,
 } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, type Jeugdmedewerker } from './jeugdmedewerker.js';
-import type { Jeugdwerkopslag, Jeugdwerktransacties } from './jeugdwerkopslag.js';
+import { isVanEenOuder, type Jeugdwerkopslag, type Jeugdwerktransacties } from './jeugdwerkopslag.js';
 import type { KinderenToetsen } from './kinderen-toetsen.js';
 import type { Toewijzingsberichten } from './toewijzingsberichten.js';
 
@@ -74,7 +77,7 @@ export interface JeugdbesluitVerzonden {
 }
 
 /** Het vastgestelde besluit dat nog verstuurd moet worden, of waarom dat er niet is. */
-async function teVersturen(
+export async function teVersturen(
   opslag: Jeugdwerkopslag,
   aanvraag: EigenAanvraag,
   vandaag: Kalenderdatum,
@@ -88,6 +91,24 @@ async function teVersturen(
 }
 
 const waaromNiets = (stand: Besluitstand) => (stand === 'bekendgemaakt' ? 'al bekendgemaakt' : 'nog niet vastgesteld');
+
+const dagVan = (tijdstip: string): Kalenderdatum => kalenderdatum(dagInNederland(tijdstip));
+
+async function geopendVoorDeAanvrager(opslag: Jeugdwerkopslag, aanvraag: string): Promise<Kalenderdatum[]> {
+  const toetsen = await opslag.toetsenBijHandelingen(aanvraag);
+  return toetsen.filter((t) => t.handeling === OPENEN && t.uitkomst === 'bevoegd').map((t) => dagVan(t.tijdstip));
+}
+
+/** R-114: één dag van versturen voor alle brieven, dus pas als de brief aan elke ouder met gezag is geopend. */
+async function geopendVoorElkeOuder(opslag: Jeugdwerkopslag, aanvraag: string): Promise<Kalenderdatum[]> {
+  const ouders = gezagsdragersVan(await opslag.gezagsvragen(aanvraag));
+  const openingen = await opslag.briefopeningen(aanvraag);
+  const klaar = alleBrievenGeopendOp(
+    ouders,
+    openingen.map(({ ouder, tijdstip }) => ({ ouder, dag: dagVan(tijdstip) })),
+  );
+  return klaar === null ? [] : [klaar];
+}
 
 export class BesluitPerPost {
   constructor(
@@ -107,7 +128,12 @@ export class BesluitPerPost {
     // Eerst zonder de bron: wat al niet kan, vraagt geen gezag op.
     const vooraf = await this.transacties.binnen(gemeente, async (opslag) => {
       const mag = await teBehandelen(opslag, consulent, id, OPENEN);
-      const ligt = 'weigering' in mag ? mag : await teVersturen(opslag, mag.aanvraag, vandaag);
+      const ligt =
+        'weigering' in mag
+          ? mag
+          : isVanEenOuder(mag.aanvraag)
+            ? await teVersturen(opslag, mag.aanvraag, vandaag)
+            : { weigering: new JeugdstandPastNiet(GEEN_AANVRAAG_VAN_EEN_OUDER) };
       if (!('weigering' in ligt)) return undefined;
       const handeling = `${OPENEN} geweigerd`;
       await opslag.schrijfAudit(auditregelVanMedewerker(consulent, handeling, id, BEOORDELEN, JEUGDBESLUIT));
@@ -122,7 +148,7 @@ export class BesluitPerPost {
       consulent,
       id,
       OPENEN,
-      async (opslag, aanvraag) => {
+      alleenVanEenOuder(async (opslag, aanvraag) => {
         const ligt = await teVersturen(opslag, aanvraag, vandaag);
         if ('weigering' in ligt) return ligt;
         const paar = { ouder: aanvraag.aanvrager, jeugdige: aanvraag.jeugdige };
@@ -137,7 +163,7 @@ export class BesluitPerPost {
         return {
           klaar: { zaaknummer: aanvraag.zaaknummer, aan: naamVan(await opslag.wieIs(paar.ouder)), ...ligt.besluit },
         };
-      },
+      }),
       JEUGDBESLUIT,
     );
   }
@@ -155,12 +181,11 @@ export class BesluitPerPost {
       async (opslag, aanvraag) => {
         const ligt = await teVersturen(opslag, aanvraag, vandaag);
         if ('weigering' in ligt) return ligt;
-        const toetsen = await opslag.toetsenBijHandelingen(id);
         const toets = toetsVerzenddag(dag, {
           dagtekening: ligt.besluit.dagtekening,
-          briefGeopendOp: toetsen
-            .filter((t) => t.handeling === OPENEN && t.uitkomst === 'bevoegd')
-            .map((t) => kalenderdatum(dagInNederland(t.tijdstip))),
+          briefGeopendOp: isVanEenOuder(aanvraag)
+            ? await geopendVoorDeAanvrager(opslag, id)
+            : await geopendVoorElkeOuder(opslag, id),
           vandaag,
         });
         if (!toets.geldig) return { weigering: new JeugdinvoerGeweigerd(toets.fout) };

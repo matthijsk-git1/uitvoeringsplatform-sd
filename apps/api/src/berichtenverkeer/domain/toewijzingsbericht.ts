@@ -51,6 +51,8 @@ export interface ClientInBericht {
 
 export interface ToegewezenProduct {
   readonly toewijzingsnummer: number;
+  /** De referentie uit het verzoek van de aanbieder, als hij erom vroeg (R-114 van jeugd; B-061 TR379). */
+  readonly referentieAanbieder?: string | undefined;
   /** De productcategorie uit de lijst van de gemeente, twee cijfers (R-031, R-044). */
   readonly categorie: string;
   /** De productcode van de gemeente, hoogstens vijf posities. */
@@ -93,5 +95,7 @@ export interface Toewijzingsbericht {
   readonly client: ClientInBericht;
   /** Zonder: het bericht noemt geen relaties. */
   readonly relaties?: readonly RelatieInBericht[] | undefined;
+  /** De aanbieder zei dat hij de gezagsdrager kent; dan hoeft die niet mee (B-061 OP002x1). Alleen Jeugd. */
+  readonly gezagsdragerBekend?: boolean | undefined;
   readonly product: ToegewezenProduct;
 }

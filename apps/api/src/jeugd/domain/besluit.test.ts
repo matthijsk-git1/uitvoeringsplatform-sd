@@ -12,12 +12,14 @@ import {
   MOTIVERING_MAX,
   ontbreektInBesluit,
   redenNietVaststellen,
+  redenNietVaststellenNaVerwijzing,
   standVanBesluit,
   toetsTerugstuurreden,
   stelBesluitOp,
   toetsBesluitinvoer,
   toetsVerzenddag,
   VASTGESTELD_NIET_BEHANDELEN_VELDEN,
+  VASTGESTELD_NA_VERWIJZING_VELDEN,
   VASTGESTELDE_AFWIJZING_VELDEN,
   vasteTekst,
 } from './besluit.js';
@@ -106,6 +108,28 @@ it('GC-219: een ingangsdatum met het jaartal 0027 of 2014 kan niet; de eerste da
   expect(fout({ ingangsdatum: '2015-01-01' })).toBeNull();
 });
 
+describe('de invoer na een verwijzing (R-114)', () => {
+  const na = (anders: object, gezagsdragers: readonly string[] = ['p-olga', 'p-pim']) => {
+    const toets = toetsBesluitinvoer({ ...VOL, ...anders }, { ...FEITEN, gezagsdragers });
+    return toets.geldig ? toets.inhoud.gezagsdrager : toets.fout;
+  };
+
+  it('kiest alleen uit de ouders met gezag, en mag leeg blijven', () => {
+    expect(na({})).toBeNull();
+    expect(na({ gezagsdrager: '' })).toBeNull();
+    expect(na({ gezagsdrager: 'p-pim' })).toBe('p-pim');
+    expect(na({ gezagsdrager: 'p-ander' })).toBe('onbekende gezagsdrager');
+    expect(fout({ gezagsdrager: 'p-olga' })).toBe('onbekende gezagsdrager');
+  });
+
+  it('alleen toekennen', () => {
+    expect(na({ uitkomst: 'toekenning' })).toBeNull();
+    for (const uitkomst of ['afwijzing', 'niet behandelen']) {
+      expect(na({ uitkomst })).toBe('na een verwijzing alleen toekennen');
+    }
+  });
+});
+
 describe('de stand', () => {
   const NIETS = {
     versie: 0,
@@ -189,6 +213,19 @@ describe('wat vaststellen tegenhoudt', () => {
 
   it('de eigen zaak gaat voor: dan staat er niets over de ouders in het antwoord', () => {
     expect(redenNietVaststellen({ ...GOED, eigenZaak: true, bevoegdheid: 'niet bevoegd' })).toBe('eigen zaak');
+  });
+
+  // R-114: na een verwijzing is er geen aanvrager; wie het gezag heeft, moet vaststaan.
+  it.each([
+    [{}, null],
+    [{ eigenZaak: true, gezag: 'gezag niet vastgesteld' }, 'eigen zaak'],
+    [{ ondertekend: false }, 'gemeente niet ingesteld'],
+    [{ toets: 'geen geldige verwijzing', woonplaats: 'woonplaats niet vastgelegd' }, 'geen geldige verwijzing'],
+    [{ woonplaats: 'woonplaats in een andere gemeente' }, 'woonplaats in een andere gemeente'],
+    [{ gezag: 'blokkade bij een ouder' }, 'blokkade bij een ouder'],
+  ] as const)('na een verwijzing: %j geeft "%s"', (anders, reden) => {
+    const goed = { eigenZaak: false, ondertekend: true, toets: null, woonplaats: null, gezag: null } as const;
+    expect(redenNietVaststellenNaVerwijzing({ ...goed, ...anders })).toBe(reden);
   });
 });
 
@@ -376,6 +413,21 @@ describe('de tekst van het besluit', () => {
     expect(stelBesluitOp(vast(), aanvraag, LEGE_BESLUITINHOUD, dag)).toBeUndefined();
     expect(stelBesluitOp(vast({ functie: null }), aanvraag, vol(), dag)).toBeUndefined();
     expect(stelBesluitOp(vast({ mandaatbesluit: null }), aanvraag, vol(), dag)).toBeUndefined();
+  });
+
+  it('na een verwijzing: het verzoek en het soort arts, een eigen sjabloon en voorschrift, en niet "uw aanvraag" (R-114)', () => {
+    const naVerwijzing = { verwijzer: 'huisarts', afwijking: null } as const;
+    const dag = kalenderdatum('2027-03-15');
+    const besluit = stelBesluitOp(vast({ naVerwijzing: true }), { ...aanvraag, naVerwijzing }, vol(), dag);
+    expect(Object.keys(besluit ?? {}).sort()).toEqual([...VASTGESTELD_NA_VERWIJZING_VELDEN].sort());
+    expect(besluit).toMatchObject({
+      sjabloonversie: 'na verwijzing 2027-01',
+      wettelijkVoorschrift: 'Jeugdwet, art. 2.3 en art. 2.6 lid 1 onder e',
+      naVerwijzing,
+      besluit:
+        'Op 8 februari 2027 vroeg Aanbieder Vlietdorp (synthetisch) ons om ambulante jeugdhulp voor Kai Synthetisch, na een verwijzing door de huisarts. Wij ' +
+        'kennen die hulp toe, in natura: 2 uur per week, van 1 april 2027 tot en met 30 september 2027, door Aanbieder Vlietdorp (synthetisch).',
+    });
   });
 });
 

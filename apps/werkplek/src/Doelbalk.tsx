@@ -488,6 +488,13 @@ export const DOELEN = {
       'Je ziet en schrijft de beoordeling van deze aanvraag voor jeugdhulp (Jeugdwet, art. 7.4.0 lid 1, voor art. 2.3).',
     audit: 'Openen en elke keer opslaan komen met dit doel in de audittrail, zonder wat je schreef.',
   },
+  // R-113 van jeugd: `GET` en `PUT /jeugd/aanvragen/:id/verwijzing` (verwijzing-toetsen.ts), ook bij een weigering. Nagekeken op 2027-01-02.
+  jeugdverwijzing: {
+    code: 'jeugdhulp beoordelen',
+    uitleg:
+      'Je ziet het verzoek van de aanbieder na een verwijzing en schrijft de toets (Jeugdwet, art. 7.4.0 lid 1, voor art. 2.3).',
+    audit: 'Openen en elke keer opslaan komen met dit doel in de audittrail, zonder wat je schreef.',
+  },
   jeugddocumenten: {
     code: 'jeugdhulp beoordelen',
     uitleg:
@@ -528,7 +535,7 @@ export const DOELEN = {
       'verdeelt het werk (R-041 van jeugd).',
     audit:
       'Elk team en elke aanvraag in de lijst komt met dit doel in de audittrail, elke toewijzing en overdracht aan ' +
-      'een ander team ook, en een poging die de API inhoudelijk weigert.',
+      'een ander team ook, een verzoek van een aanbieder zonder zaak, en een poging die de API inhoudelijk weigert.',
   },
   // Waar ligt het werk (ADR-0053): `GET /jeugd/teams/stappen` schrijft per team `stappen raadplegen`, en `GET /jeugd/teams/:team/stappen/:stap` per
   // aanvraag `raadplegen` (jeugdstappen-bekijken.ts; nagekeken op 2026-12-30).

@@ -119,7 +119,7 @@ async function kort(
     voornaam: (await opslag.personen.voornamenVan(aanvraag.jeugdige)) ?? '',
     voorziening: naamVanVoorziening(aanvraag.voorziening),
     datumVanOntvangst: aanvraag.datumVanOntvangst,
-    beslissing: beslissingVoor(aanvraag, vandaag),
+    beslissing: beslissingVoor({ ...aanvraag, weg: 'portaal' }, vandaag),
     besluit: besluitBij(vanSoort('besluit'), await opslag.besluitPerPost(aanvraag.id)),
     intrekking: intrekking ? { ...intrekking, bericht: vanSoort('aanvraag ingetrokken')?.id ?? null } : null,
     einde: eindeBij(await opslag.einde(aanvraag.id), aanvraag.id, berichten),

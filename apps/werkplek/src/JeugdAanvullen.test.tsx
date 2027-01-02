@@ -239,9 +239,10 @@ describe('zolang de termijn stilstaat, in de lijsten van Jeugd (R-041)', () => {
       jeugdteams.map((t) => ({
         ...t,
         aanvragen: jeugdwerkvoorraadStaatStil.map(
-          ({ id, zaaknummer, datumVanOntvangst, beslissing, termijn, stand, wachtOp }) => ({
+          ({ id, zaaknummer, weg, datumVanOntvangst, beslissing, termijn, stand, wachtOp }) => ({
             id,
             zaaknummer,
+            weg,
             datumVanOntvangst,
             beslissing,
             termijn,

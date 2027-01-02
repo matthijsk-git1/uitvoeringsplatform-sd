@@ -75,16 +75,17 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdverzendo
         .select(['aanvraag', 'ouder', 'bsn_ouder', 'jeugdige', 'bsn_jeugdige', 'geblokkeerd'])
         .where('id', '=', bericht)
         .executeTakeFirst();
-      return (
-        rij && {
-          aanvraag: rij.aanvraag,
-          ouder: rij.ouder,
-          bsnOuder: parseBsn(rij.bsn_ouder),
-          jeugdige: rij.jeugdige,
-          bsnJeugdige: parseBsn(rij.bsn_jeugdige),
-          geblokkeerd: rij.geblokkeerd,
-        }
-      );
+      if (rij === undefined) return undefined;
+      const { aanvraag, ouder, jeugdige } = rij;
+      if (aanvraag === null || ouder === null || jeugdige === null) return null;
+      return {
+        aanvraag,
+        ouder,
+        bsnOuder: parseBsn(rij.bsn_ouder ?? ''),
+        jeugdige,
+        bsnJeugdige: parseBsn(rij.bsn_jeugdige ?? ''),
+        geblokkeerd: rij.geblokkeerd,
+      };
     },
     verloopVan: async (bericht) => ({
       bericht: verloopUit(await berichtenMetVerloop(trx).where('b.id', '=', bericht).executeTakeFirstOrThrow()),
@@ -96,7 +97,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdverzendo
         .select('toewijzing')
         .where('id', '=', bericht)
         .executeTakeFirstOrThrow();
+      if (toewijzing === null) return false;
       await trx.insertInto('jeugdtoewijzingstaak').values({ toewijzing, bericht, reden, tijdstip }).execute();
+      return true;
     },
     voegVaststellingToe: (vaststelling) => voegVaststellingToe(trx, vaststelling),
     voegPogingToe: async (poging) => {
@@ -172,10 +175,13 @@ export class JeugdverzendOpslag implements Verzendtransacties<Jeugdverzendopslag
     const rijen = await this.databases
       .voor(gemeente)
       .selectFrom('jeugdverzendpoging as p')
+      .innerJoin('jeugduitgaandbericht as b', 'b.id', 'p.bericht')
       .leftJoin('jeugdretourbericht as r', 'r.bericht', 'p.bericht')
       .select('p.bericht')
       .where('p.uitkomst', '=', 'aangenomen')
       .where('r.bericht', 'is', null)
+      // Op een retourbericht van de gemeente zelf (JW316, R-110) komt geen antwoord.
+      .where('b.ontvangen', 'is', null)
       // [A] De oudste aanname eerst, zoals bij de Wmo; vóór een echte keten moet de verzender rouleren ([Q] in ADR-0038).
       .orderBy('p.tijdstip')
       .orderBy('p.bericht')

@@ -15,13 +15,15 @@ import {
 } from '../domain/besluit.js';
 import { magZonderVolledigeBeoordeling } from '../domain/afwijzing.js';
 import type { Berichtgebrek } from '../domain/aanbiedertoewijzing.js';
+import type { Toetsvraag } from '../domain/verwijzingstoets.js';
 import { JeugdinvoerGeweigerd } from './eigen-aanvraag.js';
-import type { Jeugdaanvraag } from './jeugdopslag.js';
 import type {
   AanbiedingMetUitkomst,
   Beoordelingsrij,
   Besluitstukken,
+  Jeugdweg,
   Jeugdwerkopslag,
+  Jeugdzaak,
   Terugsturing,
 } from './jeugdwerkopslag.js';
 
@@ -31,7 +33,7 @@ export const JEUGDBESLUIT = 'jeugdbesluit';
 
 /** Er mist iets in het besluit, de beoordeling of het bericht voor de aanbieder: 422 met precies wat (V-J12, V-J16). */
 export class JeugdbesluitOnvolledig extends JeugdinvoerGeweigerd {
-  constructor(readonly ontbreekt: readonly (Besluitdeel | NaamVanDeel | Berichtgebrek)[]) {
+  constructor(readonly ontbreekt: readonly (Besluitdeel | NaamVanDeel | Berichtgebrek | Toetsvraag)[]) {
     super('onvolledig');
     this.name = 'JeugdbesluitOnvolledig';
   }
@@ -70,7 +72,7 @@ export interface Besluitoverzicht {
   readonly teruggestuurd: Terugsturing | null;
   /** De laatste versie van de beoordeling. */
   readonly beoordeling: Beoordelingsrij | undefined;
-  /** Wat er nog in de beoordeling moet (V-J12); leeg als ze onvolledig mag zijn: het gezin werkt niet mee (R-093), of de aanvraag wordt niet behandeld (R-094). */
+  /** Wat er nog in de beoordeling moet (V-J12); leeg na een verwijzing, want daar is de toets van R-113, en als ze onvolledig mag zijn: het gezin werkt niet mee (R-093), of de aanvraag wordt niet behandeld (R-094). */
   readonly beoordelingOntbreekt: readonly NaamVanDeel[];
 }
 
@@ -84,7 +86,7 @@ const magBeoordelingOntbreken = ({ uitkomst, afwijzing }: Soortbesluit): boolean
 /** Alles wat over het besluit is vastgelegd, en de stand die daaruit volgt op deze dag. */
 export async function leesBesluit(
   opslag: Pick<Jeugdwerkopslag, 'besluitstukken' | 'laatsteBeoordeling' | 'ondertekening' | 'artikelVerordening'>,
-  { id, aanvulling: laatsteAanvulling }: Pick<Jeugdaanvraag, 'id' | 'aanvulling'>,
+  { id, weg, aanvulling: laatsteAanvulling }: Pick<Jeugdzaak, 'id' | 'weg' | 'aanvulling'>,
   vandaag: Kalenderdatum,
 ): Promise<Besluitoverzicht> {
   const stukken = await opslag.besluitstukken(id);
@@ -119,9 +121,10 @@ export async function leesBesluit(
   return {
     stukken,
     beoordeling,
-    beoordelingOntbreekt: magBeoordelingOntbreken(concept)
-      ? []
-      : ontbreektInBeoordeling(beoordeling?.beoordeling ?? LEGE_BEOORDELING),
+    beoordelingOntbreekt:
+      weg === 'verwijzing' || magBeoordelingOntbreken(concept)
+        ? []
+        : ontbreektInBeoordeling(beoordeling?.beoordeling ?? LEGE_BEOORDELING),
     stand,
     eerderAangeboden: vanNu.length > 0,
     teruggestuurd: stand === 'concept' || stand === 'teruggestuurd' ? terug : null,
@@ -159,10 +162,12 @@ export const vasteTekstVan = async (
   gemeente: GemeenteId,
   /** Het laatste concept, of null zolang dat er niet is. */
   concept: Soortbesluit | null,
+  weg: Jeugdweg,
 ): Promise<VasteTekst> =>
   vasteTekst({
     gemeente: naamVanGemeente(gemeente),
     ...(await opslag.ondertekening()),
     concept,
     artikelVerordening: await opslag.artikelVerordening(),
+    naVerwijzing: weg === 'verwijzing',
   });

@@ -8,6 +8,7 @@ import type { Papierfout } from '../../inkomen/domain/papieren-aanvraag.js';
 import type { Vervolgbesluitfout } from '../../inkomen/domain/vervolgbesluit.js';
 import type { Beoordelingsfout as JeugdBeoordelingsfout } from '../../jeugd/domain/beoordeling.js';
 import type { Besluitfout as JeugdBesluitfout } from '../../jeugd/domain/besluit.js';
+import type { Toetsfout as JeugdToetsfout } from '../../jeugd/domain/verwijzingstoets.js';
 import { dagenTussen, type Kalenderdatum, plusDagen, plusMaanden } from '../../kalender/domain/kalenderdatum.js';
 import type { Registratiefout } from '../../wmo-aanvraag/domain/aanvraag.js';
 import type { Aanvulverzoekfout, Ontvangstfout } from '../../afwijzen/domain/aanvulling.js';
@@ -54,6 +55,7 @@ export const SCHERMEN = {
     '/jeugd',
     '/jeugd/aanvragen/:id',
     '/jeugd/aanvragen/:id/beoordeling',
+    '/jeugd/aanvragen/:id/verwijzing',
     '/jeugd/aanvragen/:id/documenten',
     '/jeugd/aanvragen/:id/besluit',
     '/jeugd/aanvragen/:id/einde',
@@ -260,6 +262,17 @@ export const FORMULIEREN = {
       'verantwoordelijke met een nummer': true,
     }),
   },
+  jeugdverwijzing: {
+    rol: 'jeugdconsulent',
+    onderdelen: ['woonplaats', 'grond', 'verwijzing', 'contract', 'toelichting'],
+    redenen: redenen<JeugdToetsfout>({
+      'uitkomst ontbreekt': true,
+      'onbekende uitkomst': true,
+      'grond ontbreekt': true,
+      'onbekende grond': true,
+      'toelichting te lang': true,
+    }),
+  },
   jeugdbesluit: {
     rol: 'jeugdconsulent',
     onderdelen: [
@@ -268,6 +281,7 @@ export const FORMULIEREN = {
       'einddatum',
       'omvang',
       'motivering',
+      'gezagsdrager',
       'telefoonnummer van de ouder',
       'reden buiten berichtenverkeer',
       'uitkomst',
@@ -278,6 +292,8 @@ export const FORMULIEREN = {
     ],
     redenen: redenen<JeugdBesluitfout>({
       'onbekende uitkomst': true,
+      'na een verwijzing alleen toekennen': true,
+      'onbekende gezagsdrager': true,
       'niet behandelen met andere gegevens': true,
       'toekenning met gegevens van een afwijzing': true,
       'afwijzing met gegevens van een toekenning': true,

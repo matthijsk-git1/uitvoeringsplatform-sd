@@ -857,8 +857,8 @@ Wat voor de Wmo en Jeugd gelijk is, staat bij R-088 tot en met R-092 van wmo-aan
 
 ## Verwijzing door een arts, spoed en pgb (R-110 tot en met R-124)
 
-Vastgelegd op 2027-01-02 bij ADR-0058, ADR-0059 en ADR-0060 (akkoord van Matthijs op die dag). **Nog niets hiervan is gebouwd.** Elke regel geldt vanaf de dag dat hij
-gebouwd is. De wettelijke delen zijn gelezen in de versie van 2027-01-01. Waar deze regels een bestaande regel raken (R-037 tot en met R-047, R-084, R-093 tot en met R-096),
+Vastgelegd op 2027-01-02 bij ADR-0058, ADR-0059 en ADR-0060 (akkoord van Matthijs op die dag). **R-110 tot en met R-114 zijn gebouwd voor een toekenning; de rest nog
+niet.** Elke regel geldt vanaf de dag dat hij gebouwd is. De wettelijke delen zijn gelezen in de versie van 2027-01-01. Waar deze regels een bestaande regel raken (R-037 tot en met R-047, R-084, R-093 tot en met R-096),
 verandert die tekst pas in de pull request van de bouwstap.
 
 Wat voor alle drie geldt [P]: één voorziening, ambulante jeugdhulp, voor een kind onder de twaalf. Alle aansluitingen zijn nagebootst.
@@ -872,23 +872,28 @@ Wat voor alle drie geldt [P]: één voorziening, ambulante jeugdhulp, voor een k
     onderhanden verzoek per cliënt per aanbieder.
   - B-062 [F]: de JW315 en de JW316.
   - Ontvangen en verwerken in twee stappen, en één zaak per product: eigen productregel [P] (ADR-0058).
-- Geldig: vanaf de dag dat hij gebouwd is.
+- Geldig: vanaf 2027-01-02.
 - Regel:
   - Een JW315 is **ontvangen** als hij is bewaard. Het systeem toetst hem aan de XSD en aan wat het zelf kan nagaan: is de ontvanger deze gemeente, en is de afzender een aanbieder uit
-    haar inrichting. Daarna staat een JW316 klaar: zonder codes als het klopt, met codes als het niet klopt. Een afgekeurd bericht wordt niet verder verwerkt.
+    haar inrichting. Daarna staat een JW316 klaar: zonder codes als het klopt, met codes als het niet klopt. Een afgekeurd bericht wordt niet verder verwerkt, en de
+    inhoud ervan blijft niet bewaard. [P]
   - Is het bericht zo kapot dat de afzender of de identificatie niet te lezen is, dan is er geen antwoord mogelijk. Het systeem telt het en meldt het in de log, zonder inhoud.
   - Hetzelfde bericht nog een keer (zelfde afzender, identificatie en dagtekening) geeft geen tweede zaak en geen tweede JW316.
   - Een goedgekeurd bericht wordt **verwerkt**: per gevraagd product één zaak, bij het Jeugdteam dat nieuwe aanvragen krijgt. Het kind wordt op BSN gekoppeld, zoals bij elke aanvraag (R-037).
+    Hoort er volgens de BRP een andere geboortedatum bij dat BSN, dan geldt het kind als onbekend: een tikfout mag nooit bij een ander kind terechtkomen. [P]
     De **datum van ontvangst** is de dag waarop het bericht is bewaard, in Nederlandse tijd.
   - Lukt het verwerken niet omdat de BRP zwijgt, dan probeert het systeem het opnieuw. Kent de BRP het kind niet, of heeft de gemeente geen Jeugdteam, dan ontstaat er geen zaak en staat het
     verzoek in een lijst `verzoeken zonder zaak` bij de jeugdteamleider, met de reden. Het antwoord aan de aanbieder regelt de gemeente dan zelf.
   - Het ontvangen vraagt de gezagsbron niets.
   - Audit: `verzoek ontvangen` op het bericht en `zaak maken uit verzoek` op de zaak, met een systeemactor en het doel `verzoek om jeugdhulp ontvangen`. Nooit een BSN of naam.
 - Open vragen:
-  - [Q] Welke retourcode hoort bij welke fout? De bouwstap haalt ze uit de standaard; wat daar niet staat, gaat naar de servicedesk iStandaarden.
+  - [Q] Welke retourcode hoort bij welke fout? `9056` voor een identificatie die al is gebruikt, staat in de standaard (B-061). Voor een onbekende afzender, een andere ontvanger en een bericht
+    dat niet in de XSD past, gebruikt het systeem `0001` [A]. Servicedesk iStandaarden.
   - [Q] Hoelang blijft een bericht bewaard dat is afgekeurd of geen zaak werd? Archivaris.
-- Concept-cases: V-J33, V-J34.
-- Code: nog niet gebouwd (stap 2).
+- Golden cases: GC-350, GC-351.
+- Code: `domain/verzoek.ts`, `application/jeugdontvanger.ts` (in het proces van de ketenverzender), `application/verzoeken-verwerken.ts` en `verzoekenronde.ts` (in de API),
+  `application/verzoeken-zonder-zaak.ts` en `adapters/ijw/verzoek-315.ts`, met migratie 0138. In de werkplek `JeugdVerzoeken.tsx`. De specificatie van R-110 tot en met R-114:
+  `tests/specificaties/jeugdhulp-na-verwijzing.feature`
 
 ## R-111 Een zaak zonder aanvrager
 
@@ -897,22 +902,25 @@ Wat voor alle drie geldt [P]: één voorziening, ambulante jeugdhulp, voor een k
   - B-057, BW art. 1:245 [F]: wie het gezag heeft, vertegenwoordigt het kind. B-058, UAVG art. 5 lid 4 [F]: vanaf twaalf heeft een kind ook eigen rechten.
   - B-007 art. 2:8 [F]: elektronisch alleen als de geadresseerde dat liet weten.
   - Dezelfde tabel met een andere weg, en alleen brieven: eigen productregel [P] (ADR-0058).
-- Geldig: vanaf de dag dat hij gebouwd is.
+- Geldig: vanaf 2027-01-02.
 - Regel:
   - Een Jeugdzaak heeft één **weg**: `portaal`, `verwijzing` of `spoed`. Bij `portaal` is er altijd precies één aanvrager en een hulpvraag. Bij de andere twee is er nooit een aanvrager.
   - Bij `verwijzing` staat op de zaak: de aanbieder, zijn referentie, de verwijzer (het type, en de naam of AGB-code als het bericht die heeft), het gevraagde product, de periode, de omvang en het
-    commentaar van de aanbieder. Alleen de consulent met de zaak leest dat.
+    commentaar van de aanbieder. Alleen de consulent met de zaak leest dat; de besluitvormer ziet
+    wat er is gevraagd en het type verwijzer, niet de naam of het commentaar.
   - Deze ronde verwerkt alleen de verwijzers `huisarts` (02), `jeugdarts` (03) en `medisch specialist` (05). Elk ander type gaat volgens R-116.
   - Is het kind op de datum van ontvangst twaalf of ouder, dan gaat de zaak ook volgens R-116. Wordt het twaalf tijdens de behandeling, dan loopt ze gewoon door: alles gaat toch al per brief.
   - Verdelen, oppakken, overdragen en wie de zaak ziet, gaan zoals bij R-041. De lijsten tonen de weg van de zaak.
   - Het portaal toont een zaak zonder aanvrager aan niemand. "Wie zag mijn gegevens" ook niet; de vaste zin daar noemt ook hulp na een verwijzing en na spoed.
+  - Een document vrijgeven kan niet: er is geen ouder die aanvroeg. [P]
   - Intrekken (R-049), een aanvulling vragen aan de ouder (R-094) en doorsturen (R-095) kunnen niet: er is geen aanvraag van een ouder. Is een verzoek dubbel of is het kind
     overleden, dan gaat het volgens R-116: de aanbieder moet een antwoord hebben. Na een spoedstart kan sluiten volgens R-096 alleen als het kind is overleden; er is dan hulp verstrekt, dus de
     bewaartermijn van R-046 geldt. [P]
 - Open vragen:
   - [Q] Moet een ouder een verwijzing in het portaal kunnen volgen? Deze ronde niet.
-- Concept-cases: V-J33, V-J38.
-- Code: nog niet gebouwd (stap 2 en 3).
+- Golden case: GC-350. Concept-case: V-J38.
+- Code: `domain/verwijzing.ts`, `application/na-verwijzing.ts` en `application/jeugdzaken-behandelen.ts`. In de werkplek `JeugdVerwijzing.tsx`; in het portaal de vaste zin in
+  `RaadplegingenScherm.tsx`. Nog niet gebouwd: wat volgens R-116 gaat (stap 3). Tot dan ziet de consulent waarom zo'n zaak niet verder kan, en is er geen besluit mogelijk
 
 ## R-112 De termijnen na een verzoek
 
@@ -922,7 +930,7 @@ Wat voor alle drie geldt [P]: één voorziening, ambulante jeugdhulp, voor een k
   - B-024 art. 8.2.1 lid 1 en B-060 art. 1a.1 [F]: op de vraag welke gemeente verantwoordelijk is, in ieder geval binnen twee weken. B-061 OP359 [F]: dat geldt ook voor een afwijzing om die reden.
   - B-007 art. 4:13 [F]: een redelijke termijn voor een besluit, in ieder geval voorbij na acht weken.
   - De telwijze en het niet opschuiven: eigen productregel [P].
-- Geldig: vanaf de dag dat hij gebouwd is.
+- Geldig: vanaf 2027-01-02.
 - Regel:
   - De **uiterste antwoorddag** is de vijfde werkdag na de datum van ontvangst. De dag van ontvangst is dag 0, zoals bij de retourtermijn (R-045).
   - Zet de consulent het verzoek **in onderzoek**, dan gaat er een JW319 met dat antwoord weg en is de uiterste antwoorddag acht weken na de dagtekening van het verzoek. Dat kan één keer, en niet
@@ -935,7 +943,8 @@ Wat voor alle drie geldt [P]: één voorziening, ambulante jeugdhulp, voor een k
 - Open vragen:
   - [Q] Jurist: geldt een verzoek van een aanbieder als aanvraag in de zin van de Awb, en begint de beslistermijn dan op de dag van ontvangst?
 - Concept-case: V-J37.
-- Code: nog niet gebouwd (stap 2 en 3).
+- Golden case: GC-350.
+- Code: `domain/verwijzing.ts` en `application/beslissing.ts`. Nog niet gebouwd: in onderzoek zetten en de twee weken bij een andere gemeente (stap 3).
 
 ## R-113 De toets van een verwijzing
 
@@ -944,7 +953,7 @@ Wat voor alle drie geldt [P]: één voorziening, ambulante jeugdhulp, voor een k
   - B-024 art. 1.1 en 2.3 lid 1 [F]: een jeugdige met zijn woonplaats in de gemeente. B-061 OP296 [F]: het verzoek past binnen het contract.
   - B-136 art. 6a lid 6 [F]: er zijn gemeenten die ook soort, omvang en duur mogen nagaan.
   - Geen inhoudelijke beoordeling: eigen productregel [P] (ADR-0058, akkoord van Matthijs op 2027-01-02).
-- Geldig: vanaf de dag dat hij gebouwd is.
+- Geldig: vanaf 2027-01-02.
 - Regel:
   - De consulent beantwoordt drie vragen, elk met ja of nee en zo nodig een toelichting: heeft het kind zijn woonplaats in deze gemeente (R-047), is er een verwijzing van een arts die mag
     verwijzen, en past het verzoek binnen het contract en de verordening. Dit komt in de plaats van de beoordeling van R-042.
@@ -955,8 +964,8 @@ Wat voor alle drie geldt [P]: één voorziening, ambulante jeugdhulp, voor een k
     verwijzing nee, dan gaat de zaak volgens R-116: de standaard heeft daar geen reden van afwijzing voor (B-062 [F]).
 - Open vragen:
   - [Q] Een gemeente die wel inhoudelijk wil toetsen, kan dat niet vastleggen. Dat vraagt een eigen besluit.
-- Concept-cases: V-J35, V-J36.
-- Code: nog niet gebouwd (stap 2).
+- Golden case: GC-352. Concept-case: V-J36.
+- Code: `domain/verwijzingstoets.ts` en `application/verwijzing-toetsen.ts`. In de werkplek `JeugdverwijzingScherm.tsx`. Na een nee is er nog geen uitweg (stap 3)
 
 ## R-114 Het besluit na een verwijzing
 
@@ -966,12 +975,12 @@ Wat voor alle drie geldt [P]: één voorziening, ambulante jeugdhulp, voor een k
   - B-007 art. 3:41, 3:45, 3:46, 6:7 en 6:8 lid 1 [F]: bekendmaken aan de belanghebbenden, motiveren, en bezwaar binnen zes weken.
   - B-061 IV094 en TR379 [F]: de toewijzing volgt het oordeel van de gemeente en draagt de referentie van de aanbieder. OP002x1 [F]: kent de aanbieder de gezagsdrager al, dan hoeft die niet mee.
   - Altijd een beschikking, met twee mensen, en een brief aan elke ouder met gezag: eigen productregel [P] (ADR-0058, akkoord van Matthijs op 2027-01-02).
-- Geldig: vanaf de dag dat hij gebouwd is.
+- Geldig: vanaf 2027-01-02.
 - Regel:
   - Na een verwijzing volgt **altijd** een besluit, ook bij een toekenning zonder wijziging. Voorbereiden, aanbieden, terugsturen, vaststellen, de ondertekening en de scheiding van functies gaan zoals
     bij R-043. Wie een antwoord bij R-113 gaf, stelt het besluit niet vast.
-  - Het concept begint met wat de aanbieder vroeg. De consulent mag het product, de periode en de omvang wijzigen om het binnen het contract of de verordening te laten passen. Dan is een motivering
-    verplicht, en noemt het besluit het verschil.
+  - Het concept begint met wat de aanbieder vroeg. De consulent mag het product, de periode en de omvang wijzigen om het binnen het contract of de verordening te laten passen. Het besluit
+    noemt dan wat er was gevraagd. Een motivering is altijd verplicht, zoals bij R-043; bij een wijziging legt zij ook het verschil uit.
   - **Wie de brief krijgt:** elke ouder die volgens de gezagsbron op dat moment het ouderlijk gezag heeft (ADR-0043, aanvulling 2027-01-02). Ieder krijgt een eigen brief, die de andere ouder en diens adres niet
     noemt. Er is geen vraag vooraf of er bezwaar is. Geldt er een blokkade voor een van hen (R-039), dan krijgt de consulent eerst een taak.
   - Staat het gezag niet vast, dan kan het besluit niet worden vastgesteld en krijgt de consulent een taak `gezag vaststellen`. Lukt dat niet, dan gaat de zaak volgens R-116.
@@ -982,8 +991,9 @@ Wat voor alle drie geldt [P]: één voorziening, ambulante jeugdhulp, voor een k
 - Open vragen:
   - [Q] Jurist: is een beschikking na een verwijzing altijd nodig?
   - [Q] Jurist: is een brief aan beide ouders genoeg, zonder vraag vooraf?
-- Concept-case: V-J35.
-- Code: nog niet gebouwd (stap 2).
+- Golden case: GC-352.
+- Code: `domain/gezagsdragers.ts`, `application/gezagsdragers-vragen.ts`, `application/gezag-opvragen.ts`, `application/brief-na-verwijzing.ts` en `application/jeugdbesluiten.ts`. In de
+  werkplek `JeugdbesluitScherm.tsx` en `JeugdBesluitVersturen.tsx`. Nog niet gebouwd: een ouder blokkeren vanuit een zaak na een verwijzing; een blokkade uit een andere zaak telt wel
 
 ## R-115 Een verzoek afwijzen
 

@@ -1,4 +1,5 @@
 import { type JeugdbesluitVoorbereiden, jeugdbesluitVoorbereidenSchema } from '../bff/jeugdbesluit';
+import { jeugdzaakNaVerwijzing, jeugdzaakNaVerwijzingGetoetst, jeugdzaakNaVerwijzingTeVersturen } from './jeugdzaak';
 
 // Het besluit zoals de jeugdconsulent het voorbereidt (`GET` en `PUT /api/jeugd/aanvragen/:id/besluit`, R-043 van jeugd). Alleen
 // synthetisch: de aanbieders en de functie bestaan niet. Elke andere export dan `schema` is een voorbeeld.
@@ -48,6 +49,8 @@ export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
   omvang: { volume: null, eenheid: null, frequentie: null },
   redenNietViaBerichtenverkeer: null,
   telefoonOuder: null,
+  gezagsdrager: null,
+  verwijzing: null,
   vast: {
     wettelijkVoorschrift: 'Jeugdwet, art. 2.3',
     rechtsmiddelen:
@@ -436,4 +439,90 @@ export const bekendgemaaktNietBehandelen: JeugdbesluitVoorbereiden = {
     namens: 'namens het college van burgemeester en wethouders van Vlietdorp, teammanager sociaal domein',
     mandaatbesluit: 'Mandaatbesluit sociaal domein Vlietdorp 2026 (synthetisch)',
   },
+};
+
+const verwezen = jeugdzaakNaVerwijzingGetoetst.verwijzing;
+if (verwezen === null) throw new Error('Het voorbeeld van een verwijzing ontbreekt');
+const { gevraagd: verzoek, gezagsdragers } = verwezen;
+
+/** Na een verwijzing (R-114): het concept begint met wat de aanbieder vroeg. Nog niets getoetst, en het gezag nog niet opgevraagd. */
+export const leegBesluitNaVerwijzing: JeugdbesluitVoorbereiden = {
+  ...leegJeugdbesluit,
+  datumVanOntvangst: jeugdzaakNaVerwijzing.datumVanOntvangst,
+  beslissing: jeugdzaakNaVerwijzing.beslissing,
+  aanbieders: leegJeugdbesluit.aanbieders.slice(0, 1),
+  afwijzingsgronden: [],
+  aanbieder: 'jeugdhulp-de-vlinder',
+  ingangsdatum: '2027-03-22',
+  einddatum: '2027-09-19',
+  omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+  verwijzing: {
+    gevraagd: verzoek,
+    onbeantwoord: ['toets woonplaats', 'toets verwijzing', 'toets contract'],
+    toetsHoudtTegen: null,
+    gezagHoudtTegen: 'gezag niet vastgesteld',
+    buitenDezeRonde: null,
+    gezagsdragers: [],
+    teKiezenGezagsdragers: [],
+  },
+  vast: { ...leegJeugdbesluit.vast, wettelijkVoorschrift: 'Jeugdwet, art. 2.3 en art. 2.6 lid 1 onder e' },
+  ontbreekt: ['motivering'],
+  beoordelingOntbreekt: [],
+};
+
+/** Alles getoetst en ingevuld; de aanbieder kent nog geen ouder, dus de consulent kan er een kiezen. */
+export const conceptNaVerwijzing: JeugdbesluitVoorbereiden = {
+  ...leegBesluitNaVerwijzing,
+  stand: 'concept',
+  versie: 1,
+  opgeslagenOp: '2027-03-17T10:30:00.000Z',
+  uitkomst: 'toekenning',
+  motivering: 'De huisarts verwees Kai, en de gevraagde hulp past binnen het contract. (synthetisch)',
+  verwijzing: leegBesluitNaVerwijzing.verwijzing && {
+    ...leegBesluitNaVerwijzing.verwijzing,
+    onbeantwoord: [],
+    gezagHoudtTegen: null,
+    gezagsdragers,
+    teKiezenGezagsdragers: gezagsdragers.map(({ id, naam }) => ({ id, naam })),
+  },
+  ontbreekt: [],
+  woonplaatsHoudtTegen: null,
+};
+
+/** Vastgesteld: twee ouders, en één brief is al geopend. */
+export const teVersturenNaVerwijzing: JeugdbesluitVoorbereiden = {
+  ...conceptNaVerwijzing,
+  stand: 'vastgesteld, nog te versturen',
+  verwijzing: conceptNaVerwijzing.verwijzing && {
+    ...conceptNaVerwijzing.verwijzing,
+    gezagsdragers: jeugdzaakNaVerwijzingTeVersturen.verwijzing?.gezagsdragers ?? [],
+  },
+};
+
+/** Toegekend is één uur, terwijl de aanbieder er twee vroeg: dat staat in het besluit. */
+export const bekendgemaaktNaVerwijzing: JeugdbesluitVoorbereiden = {
+  ...conceptNaVerwijzing,
+  stand: 'bekendgemaakt',
+  omvang: { volume: 1, eenheid: 'uur', frequentie: 'per week' },
+  besluit: {
+    sjabloonversie: 'na verwijzing 2027-01',
+    dagtekening: '2027-03-18',
+    aanvraagdatum: '2027-03-15',
+    voorziening: 'ambulante jeugdhulp',
+    kind: 'Kai Synthetisch',
+    aanbieder: 'Jeugdhulp De Vlinder (synthetisch)',
+    besluit:
+      'Op 15 maart 2027 vroeg Jeugdhulp De Vlinder (synthetisch) ons om ambulante jeugdhulp voor Kai Synthetisch, na een verwijzing door de huisarts. Wij kennen die hulp toe, in natura: 1 uur per week, van 22 maart 2027 tot en met 19 september 2027, door Jeugdhulp De Vlinder (synthetisch).',
+    ingangsdatum: '2027-03-22',
+    einddatum: '2027-09-19',
+    omvang: { volume: 1, eenheid: 'uur', frequentie: 'per week' },
+    naVerwijzing: { verwijzer: 'huisarts', afwijking: 'De aanbieder vroeg om 2 uur per week.' },
+    motivering: 'Kai krijgt op school ook al begeleiding. Daarom is een uur per week genoeg. (synthetisch)',
+    wettelijkVoorschrift: leegBesluitNaVerwijzing.vast.wettelijkVoorschrift,
+    rechtsmiddelen: leegJeugdbesluit.vast.rechtsmiddelen,
+    bezwaarTot: '2027-04-30',
+    namens: 'namens het college van burgemeester en wethouders van Vlietdorp, teammanager sociaal domein',
+    mandaatbesluit: 'Mandaatbesluit sociaal domein Vlietdorp 2026 (synthetisch)',
+  },
+  verzondenOp: '2027-03-19',
 };

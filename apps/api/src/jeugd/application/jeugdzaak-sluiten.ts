@@ -7,6 +7,7 @@ import {
   type EigenAanvraag,
   JeugdinvoerGeweigerd,
   JeugdstandPastNiet,
+  werkAanAanvraagVanOuder,
   werkAanEigenAanvraag,
   type Werkuitkomst,
 } from './eigen-aanvraag.js';
@@ -129,7 +130,7 @@ export class JeugdzaakSluiten {
             (opslag, aanvraag) => kan(opslag, aanvraag, false),
           );
 
-    return werkAanEigenAanvraag<JeugdzaakIsGesloten>(
+    return werkAanAanvraagVanOuder<JeugdzaakIsGesloten>(
       this.transacties,
       consulent,
       id,

@@ -12,6 +12,16 @@ import {
   woonplaatsSchema,
 } from './jeugd';
 import { beoordelingsdelenSchema } from './jeugdbeoordeling';
+import {
+  buitenDezeRondeSchema,
+  gevraagdSchema,
+  gezagHoudtTegenSchema,
+  gezagsdragersSchema,
+  toetsHoudtTegenSchema,
+  toetsSchema,
+  toetsvragenSchema,
+  verwijzertypeSchema,
+} from './verwijzing';
 import { stuurHandeling } from './handeling';
 import type { Jeugdhandeling } from './jeugdhandeling';
 import { haal } from '../sessie';
@@ -143,6 +153,8 @@ const toekenningSchema = besluitdelenSchema
     ingangsdatum: z.string(),
     einddatum: z.string(),
     omvang: z.object({ volume: z.number(), eenheid: z.string(), frequentie: z.string() }).strict(),
+    /** Alleen na een verwijzing (R-114 van jeugd): wat voor arts er verwees, en wat de aanbieder vroeg als het besluit daarvan afwijkt. */
+    naVerwijzing: z.object({ verwijzer: verwijzertypeSchema, afwijking: z.string().nullable() }).strict().optional(),
   })
   .strict();
 const afwijzingSchema = besluitdelenSchema
@@ -229,6 +241,22 @@ export const jeugdbesluitVoorbereidenSchema = z
     ),
     /** Alleen voor het bericht aan de aanbieder; de besluitvormer ziet het niet. */
     telefoonOuder: z.string().nullable(),
+    /** Alleen na een verwijzing: de ouder met gezag die met de toewijzing meegaat, als de consulent die koos (R-114). */
+    gezagsdrager: z.string().nullable(),
+    /** Alleen na een verwijzing (`BESLUIT_NA_VERWIJZING_VELDEN` in de API). */
+    verwijzing: z
+      .object({
+        gevraagd: gevraagdSchema,
+        onbeantwoord: toetsvragenSchema,
+        toetsHoudtTegen: toetsHoudtTegenSchema,
+        gezagHoudtTegen: gezagHoudtTegenSchema,
+        buitenDezeRonde: buitenDezeRondeSchema,
+        gezagsdragers: gezagsdragersSchema,
+        /** Leeg als er niets te kiezen is. */
+        teKiezenGezagsdragers: z.array(z.object({ id: z.string(), naam: z.string() }).strict()),
+      })
+      .strict()
+      .nullable(),
     vast: vastSchema,
     ontbreekt: z.array(z.string()),
     beoordelingOntbreekt: z.array(z.string()),
@@ -266,7 +294,21 @@ export const jeugdbesluitTerVaststellingSchema = regelSchema
     vast: vastSchema,
     beoordeling: beoordelingsdelenSchema,
     kind: kindSchema,
-    aanvrager: aanvragerSchema,
+    /** Null na een verwijzing (R-111). */
+    aanvrager: aanvragerSchema.nullable(),
+    /** Alleen na een verwijzing (`VERWIJZING_TER_VASTSTELLING_VELDEN` in de API): zonder het commentaar van de aanbieder en de naam van de arts. */
+    verwijzing: z
+      .object({
+        verwijzer: verwijzertypeSchema,
+        gevraagd: gevraagdSchema,
+        /** In één zin wat de aanbieder vroeg, als het concept daarvan afwijkt. */
+        afwijking: z.string().nullable(),
+        toets: toetsSchema,
+        /** De namen van wie de brief krijgt. */
+        gezagsdragers: z.array(z.string()),
+      })
+      .strict()
+      .nullable(),
     gezag: gezagSchema,
     andereOuder: andereOuderSchema,
     woonplaats: woonplaatsSchema,
@@ -309,6 +351,8 @@ export interface Toekenningsinvoer {
   einddatum: string;
   omvang: { volume: number | null; eenheid: string; frequentie: string };
   telefoonOuder: string;
+  /** Alleen na een verwijzing, als er te kiezen is (R-114). */
+  gezagsdrager?: string;
   /** Leeg: de toewijzing gaat als bericht naar de aanbieder. */
   redenNietViaBerichtenverkeer: string;
   /** Aan als er een reden is ingevuld (R-044). */
@@ -357,6 +401,10 @@ export const biedBesluitAan = (aanvraag: string, versie: number): Promise<Jeugdh
 /** De brief van een vastgesteld besluit; de API vraagt eerst opnieuw wie het gezag heeft, en legt het openen vast. */
 export const openBesluitbrief = (aanvraag: string): Promise<Jeugdhandeling<Besluitbrief>> =>
   stuurHandeling('POST', `${pad(aanvraag)}/brief`, undefined, besluitbriefSchema);
+
+/** De brief aan één ouder met gezag, na een verwijzing (R-114); ook hier eerst de vraag aan de gezagsbron. */
+export const openBriefAanOuder = (aanvraag: string, ouder: string): Promise<Jeugdhandeling<Besluitbrief>> =>
+  stuurHandeling('POST', `${pad(aanvraag)}/brief/${encodeURIComponent(ouder)}`, undefined, besluitbriefSchema);
 
 /** De dag waarop de brief op de post ging; daarmee is het besluit bekendgemaakt. Niet terug te draaien. */
 export const legVerzendingVast = (aanvraag: string, dag: string): Promise<Jeugdhandeling<JeugdbesluitVerzonden>> =>

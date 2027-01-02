@@ -60,6 +60,8 @@ export interface Teamdomein<A extends Teamaanvraag> {
   /** Is het besluit bekendgemaakt? Dan staat de aanvraag onderaan. */
   besloten: (aanvraag: A) => boolean;
   stand: (aanvraag: A) => string;
+  /** Hoe de aanvraag begon, als dat iets zegt: bij Jeugd na een verwijzing (R-111 van jeugd). */
+  begin?: (aanvraag: A) => string | undefined;
   /** Wat er in dit domein onder de lijst staat, met de namen van de eigen teams. */
   onder?: (namen: Teamnamen) => ReactNode;
 }
@@ -238,7 +240,12 @@ export function AanvraagteamScherm<A extends Teamaanvraag>({ domein }: { domein:
                   return {
                     sleutel: a.id,
                     cellen: [
-                      <NummerMetTeam key="nummer" zaaknummer={a.zaaknummer} team={namen.team(a.team) ?? a.team} />,
+                      <NummerMetTeam
+                        key="nummer"
+                        zaaknummer={a.zaaknummer}
+                        team={namen.team(a.team) ?? a.team}
+                        begin={domein.begin?.(a)}
+                      />,
                       <Aanvraagtermijn
                         key="termijn"
                         aanvraag={a}

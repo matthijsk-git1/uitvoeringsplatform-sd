@@ -293,6 +293,22 @@ for gemeente in $gemeenten; do
       # Hoe vaak de schermen gebruikt zijn (R-087): het tellen aan, verzonnen aantallen, en genoeg consulenten om te tellen.
       docker compose -f infra/compose/docker-compose.yml --env-file .env exec -T postgres \
         psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_ADMIN_USER" -d gemeente_vlietdorp <infra/demo/schermgebruik.sql
+      # Een nagebootste aanbieder vraagt na een verwijzing door de huisarts hulp voor Esmee (R-110 van jeugd; testpersoon uit B-030). Eén keer per omgeving.
+      docker compose -f infra/compose/docker-compose.yml --env-file .env exec -T postgres \
+        psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_ADMIN_USER" -d gemeente_vlietdorp <<SQL
+insert into nagebootst_verzoekbericht (id, inhoud)
+select 'DEMO00000001', replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(
+    \$xml\$$(cat infra/demo/verzoek-jeugdhulp.xml)\$xml\$,
+    '%AFZENDER%', a.agb_code), '%ONTVANGER%', g.gemeentecode), '%IDENTIFICATIE%', 'DEMO00000001'),
+    '%DAGTEKENING%', to_char(now() at time zone 'Europe/Amsterdam', 'YYYY-MM-DD')), '%BSN%', '999999941'), '%GEBOORTEDATUM%', '2020-05-01'),
+    '%ACHTERNAAM%', 'Ederveen'), '%VOORNAMEN%', 'Esmee'), '%REFERENTIE%', 'DEMO-VERWIJZING-1'), '%CATEGORIE%', p.categorie), '%CODE%', p.code),
+    '%INGANGSDATUM%', to_char(now() + interval '14 days', 'YYYY-MM-DD')), '%EINDDATUM%', to_char(now() + interval '194 days', 'YYYY-MM-DD'))
+  from jeugdproduct p join aanbieder a on a.id = p.aanbieder cross join gemeente_instelling g
+  where p.voorziening = 'jeugdhulp-ambulant' and a.agb_code is not null and g.gemeentecode is not null
+    and not exists (select 1 from jeugdontvangenbericht where identificatie = 'DEMO00000001')
+  order by p.id limit 1
+  on conflict (id) do nothing;
+SQL
       echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, met de wijk Noord; tara ook van het standaardteam, zonder automatisch verdelen, en fatima en daan als consulent; namen van tara, fatima en daan; Team Jeugd: joost teamleider, jasmijn en jelle als consulent; Team Inkomen: imke teamleider, ivo en ilona als consulent)"
       verwachting="$verwachting  vlietdorp    fatima     6 meldingen: DEMO-VD-001 tot en met 006
   vlietdorp    daan       2 meldingen: DEMO-VD-007 en 008
@@ -305,7 +321,8 @@ for gemeente in $gemeenten; do
                           ook toetser en besluitvormer (ADR-0037; Vlietdorp toetst elke beschikking), nog zonder scherm
   (DEMO-VD-009 is aan niemand toegewezen en hoort bij geen consulent te staan)
   vlietdorp    joost      teamleider van Team Jeugd: in de werkplek elke aanvraag voor jeugdhulp uit het portaal, zonder
-                          de inhoud, om toe te wijzen of te herverdelen; geen melding van de Wmo
+                          de inhoud, om toe te wijzen of te herverdelen; geen melding van de Wmo; ook een zaak voor Esmee na
+                          een verwijzing door de huisarts, die een nagebootste aanbieder stuurde (kort na de start)
   vlietdorp    jasmijn    jeugdconsulent in Team Jeugd: ziet een aanvraag pas als joost haar toewijst; jelle ook
   vlietdorp    jamila     jeugdbesluitvormer: stelt een besluit over jeugdhulp vast dat jasmijn of jelle aanbood; geen
                           beschikking van de Wmo
@@ -396,7 +413,8 @@ wacht_op() { # naam, url, logbestand
 }
 
 stap "API, BFF's, werkplek, portaal, kennisgever, ketenverzender en betaalproces starten (logs in $logs)"
-HOST=127.0.0.1 PORT=3000 node apps/api/dist/main.js >"$logs/api.log" 2>&1 &
+# De verzoeken van aanbieders (R-110 van jeugd) elke 10 seconden, zoals de ketenverzender.
+JEUGDVERZOEKEN_INTERVAL_SECONDEN=10 HOST=127.0.0.1 PORT=3000 node apps/api/dist/main.js >"$logs/api.log" 2>&1 &
 pids="$pids $!"
 wacht_op API http://127.0.0.1:3000/health "$logs/api.log"
 HOST=127.0.0.1 BFF_PORT=3001 API_URL=http://127.0.0.1:3000 WERKPLEK_URL=http://localhost:5173 \

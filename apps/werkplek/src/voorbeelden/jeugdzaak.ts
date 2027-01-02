@@ -1,4 +1,5 @@
 import { type Jeugddossier, type Jeugdtoewijzing, type Jeugdzaak, jeugdzaakSchema } from '../bff/jeugd';
+import type { Verwijzing } from '../bff/verwijzing';
 
 // Eén aanvraag voor jeugdhulp zoals de jeugdconsulent haar ziet (`GET /api/jeugd/aanvragen/:id`, R-041 van jeugd).
 // Alleen synthetische namen. Elke andere export dan `schema` is een voorbeeld.
@@ -9,6 +10,7 @@ export const schema = jeugdzaakSchema;
 export const jeugdzaak: Jeugdzaak = {
   id: 'JA-1',
   zaaknummer: '2026-000041',
+  weg: 'portaal',
   datumVanOntvangst: '2027-02-08',
   voorziening: 'ambulante jeugdhulp',
   beslissing: {
@@ -23,6 +25,7 @@ export const jeugdzaak: Jeugdzaak = {
   taken: [],
   wachtOp: 'consulent',
   hulpvraag: 'Mijn kind slaapt slecht en wil niet naar school. (synthetisch)',
+  verwijzing: null,
   kind: { naam: 'Kai Synthetisch', leeftijd: 7, wordtTwaalfOp: null },
   aanvrager: { naam: 'Olga Synthetisch' },
   instemmingPortaal: true,
@@ -395,3 +398,113 @@ export const jeugdzaakZonderBesluitGesloten: Jeugdzaak = {
 };
 
 export const jeugdzaakDoorgestuurd: Jeugdzaak = { ...jeugdzaakZonderBesluitGesloten, besluit: 'doorgestuurd' };
+
+// Een zaak die met een verwijzing van de huisarts begon (R-111 tot en met R-114 van jeugd; ADR-0058): zonder aanvrager en zonder hulpvraag.
+const verwijzing: Verwijzing = {
+  aanbieder: 'Jeugdhulp De Vlinder (synthetisch)',
+  verwijzer: { type: 'huisarts', naam: 'Huisartsenpraktijk De Linde (synthetisch)', code: null },
+  gevraagd: {
+    referentie: 'DV-2027-77',
+    categorie: '45',
+    code: '45A04',
+    ingangsdatum: '2027-03-22',
+    einddatum: '2027-09-19',
+    omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+    budget: null,
+  },
+  commentaar: 'Het eerste gesprek kan al in de week van 22 maart. (synthetisch)',
+  gezagsdragerBekend: false,
+  buitenDezeRonde: null,
+  onbeantwoord: ['toets woonplaats', 'toets verwijzing', 'toets contract'],
+  toetsHoudtTegen: null,
+  gezag: null,
+  gezagHoudtTegen: 'gezag niet vastgesteld',
+  gezagsdragers: [],
+};
+const olga = { id: 'p-olga', naam: 'Olga Synthetisch', geblokkeerd: false, briefGeopendOp: null };
+const pim = { id: 'p-pim', naam: 'Pim Synthetisch', geblokkeerd: false, briefGeopendOp: null };
+
+/** Toegewezen en nog niet opgepakt: nog niets getoetst en het gezag nog niet opgevraagd. */
+export const jeugdzaakNaVerwijzing: Jeugdzaak = {
+  ...jeugdzaak,
+  weg: 'verwijzing',
+  datumVanOntvangst: '2027-03-15',
+  beslissing: {
+    einddatum: '2027-03-22',
+    uitleg:
+      'De aanbieder moet uiterlijk op 22 maart 2027 een toewijzing of een antwoord hebben: vijf werkdagen na het verzoek van 15 maart 2027 (iJw 3.2, OP274).',
+    staatStil: false,
+  },
+  termijn: { status: 'let op', resterendeDagen: 6 },
+  hulpvraag: null,
+  verwijzing,
+  aanvrager: null,
+  instemmingPortaal: false,
+  gezag: null,
+};
+
+export const jeugdzaakNaVerwijzingInBehandeling: Jeugdzaak = { ...jeugdzaakNaVerwijzing, stand: 'in behandeling' };
+
+/** Alles getoetst, en twee ouders met gezag die elk een brief krijgen. */
+export const jeugdzaakNaVerwijzingGetoetst: Jeugdzaak = {
+  ...jeugdzaakNaVerwijzingInBehandeling,
+  woonplaats: jeugdzaakMetWoonplaats.woonplaats,
+  gezag: { antwoord: 'gezamenlijk ouderlijk gezag', inOnderzoek: false, op: '2027-03-16T09:05:00.000Z' },
+  verwijzing: {
+    ...verwijzing,
+    onbeantwoord: [],
+    gezag: { uitkomst: 'vastgesteld', op: '2027-03-16T09:05:00.000Z' },
+    gezagHoudtTegen: null,
+    gezagsdragers: [olga, pim],
+  },
+};
+
+/** De toets houdt het toekennen tegen, en het gezag is in onderzoek. */
+export const jeugdzaakNaVerwijzingTegengehouden: Jeugdzaak = {
+  ...jeugdzaakNaVerwijzingGetoetst,
+  woonplaats: jeugdzaakInAndereGemeente.woonplaats,
+  taken: ['gezag vaststellen'],
+  gezag: { antwoord: 'eenhoofdig ouderlijk gezag', inOnderzoek: true, op: '2027-03-16T09:05:00.000Z' },
+  verwijzing: {
+    ...verwijzing,
+    onbeantwoord: [],
+    toetsHoudtTegen: 'past niet binnen het contract',
+    gezag: { uitkomst: 'niet vastgesteld', op: '2027-03-16T09:05:00.000Z' },
+    gezagHoudtTegen: 'gezag niet vastgesteld',
+  },
+};
+
+/** Voor een van de ouders geldt een blokkade, van een eerdere aanvraag. */
+export const jeugdzaakNaVerwijzingGeblokkeerd: Jeugdzaak = {
+  ...jeugdzaakNaVerwijzingGetoetst,
+  taken: ['blokkade bij een ouder'],
+  verwijzing: {
+    ...verwijzing,
+    onbeantwoord: [],
+    gezag: { uitkomst: 'vastgesteld', op: '2027-03-16T09:05:00.000Z' },
+    gezagHoudtTegen: 'blokkade bij een ouder',
+    gezagsdragers: [olga, { ...pim, geblokkeerd: true }],
+  },
+};
+
+/** Een verwijzer die deze ronde nog niet kan: handel de zaak buiten het platform af. */
+export const jeugdzaakBuitenHetPlatform: Jeugdzaak = {
+  ...jeugdzaakNaVerwijzingInBehandeling,
+  taken: ['buiten het platform afhandelen'],
+  verwijzing: {
+    ...verwijzing,
+    verwijzer: { type: 'gecertificeerde instelling', naam: 'Instelling Zuid (synthetisch)', code: null },
+    buitenDezeRonde: 'andere verwijzer',
+  },
+};
+
+/** Vastgesteld: de brief aan Olga is geopend, die aan Pim nog niet. */
+export const jeugdzaakNaVerwijzingTeVersturen: Jeugdzaak = {
+  ...jeugdzaakNaVerwijzingGetoetst,
+  besluit: 'vastgesteld, nog te versturen',
+  taken: ['besluit versturen'],
+  verwijzing: jeugdzaakNaVerwijzingGetoetst.verwijzing && {
+    ...jeugdzaakNaVerwijzingGetoetst.verwijzing,
+    gezagsdragers: [{ ...olga, briefGeopendOp: '2027-03-18T08:30:00.000Z' }, pim],
+  },
+};

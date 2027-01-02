@@ -7,14 +7,21 @@ import { Objectopslag } from '../objectopslag/objectopslag.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
 import { kiesGezagsbron } from '../personen/adapters/gezagsbron-keuze.js';
 import { JeugdOpslag } from './adapters/database/jeugd-opslag.js';
+import { VerwerkOpslag } from './adapters/database/verwerk-opslag.js';
 import { JeugdwerkOpslag } from './adapters/database/jeugdwerk-opslag.js';
 import { JeugdPortaalController } from './adapters/http/jeugd-portaal.controller.js';
 import { JeugdWerkplekController } from './adapters/http/jeugd-werkplek.controller.js';
 import { JeugdbesluitController } from './adapters/http/jeugdbesluit.controller.js';
+import { JeugdverwijzingController } from './adapters/http/jeugdverwijzing.controller.js';
 import { JeugddocumentenController } from './adapters/http/jeugddocumenten.controller.js';
 import { IjwBerichten } from './adapters/ijw/ijw-berichten.js';
 import { IjwXsd } from './adapters/ijw/xsd.js';
 import { HmacKindsleutels, leesKindsleutelGeheim } from './adapters/kindsleutel.js';
+import { BriefNaVerwijzing } from './application/brief-na-verwijzing.js';
+import { GezagOpvragen } from './application/gezag-opvragen.js';
+import { GezagsdragersVragen } from './application/gezagsdragers-vragen.js';
+import { VerwijzingToetsen } from './application/verwijzing-toetsen.js';
+import { VerzoekenZonderZaak } from './application/verzoeken-zonder-zaak.js';
 import { Beoordelen } from './application/beoordelen.js';
 import { BesluitPerPost } from './application/besluit-per-post.js';
 import { BesluitVoorbereiden } from './application/besluit-voorbereiden.js';
@@ -42,7 +49,9 @@ import { ReactieEnUitstel } from './application/reactie-en-uitstel.js';
 import { KinderenTonen } from './application/kinderen-tonen.js';
 import { ToewijzingOpnieuwVersturen, ToewijzingZelfAfronden } from './application/toewijzing-volgen.js';
 import { Toewijzingsberichten } from './application/toewijzingsberichten.js';
+import { VerzoekenVerwerken } from './application/verzoeken-verwerken.js';
 import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
+import { leesVerzoekeninterval, Verzoekenronde } from './verzoekenronde.js';
 
 // De context jeugd (ADR-0042, optie 1A): koppelt de applicatielaag aan de adapters, met expliciete tokens. Zonder
 // `GEZAGSBRON` en zonder `KINDSLEUTEL_GEHEIM` start de API niet (ADR-0043; JG-E2), en ook niet zonder de XSD's van iJw
@@ -53,6 +62,7 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
     JeugdWerkplekController,
     JeugdzaakeindeController,
     JeugdbesluitController,
+    JeugdverwijzingController,
     JeugddocumentenController,
   ],
   providers: [
@@ -105,6 +115,23 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
     },
     { provide: IjwXsd, useFactory: () => IjwXsd.laad() },
     {
+      // Loopt in dit proces; Nest start en stopt haar.
+      provide: Verzoekenronde,
+      useFactory: (databases: GemeenteDatabases, xsd: IjwXsd) =>
+        new Verzoekenronde(
+          databases.gemeenten,
+          new VerzoekenVerwerken(
+            new VerwerkOpslag(databases),
+            new IjwBerichten(xsd),
+            new GesimuleerdeBrp(SYNTHETISCHE_BRP),
+            () => nuAlsTijdstip(),
+            randomUUID,
+          ),
+          leesVerzoekeninterval(process.env),
+        ),
+      inject: [GemeenteDatabases, IjwXsd],
+    },
+    {
       provide: Toewijzingsberichten,
       useFactory: (xsd: IjwXsd) =>
         new Toewijzingsberichten(new GesimuleerdeBrp(SYNTHETISCHE_BRP), new IjwBerichten(xsd), randomUUID),
@@ -123,16 +150,55 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
     },
     {
       provide: Jeugdbesluiten,
-      useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen, berichten: Toewijzingsberichten) =>
+      useFactory: (
+        opslag: JeugdwerkOpslag,
+        toets: KinderenToetsen,
+        gezag: GezagsdragersVragen,
+        berichten: Toewijzingsberichten,
+      ) =>
         new Jeugdbesluiten(
           opslag,
           toets,
+          gezag,
           berichten,
           () => nuAlsTijdstip(),
           randomUUID,
           leesProgrammaversie(process.env),
         ),
-      inject: [JeugdwerkOpslag, KinderenToetsen, Toewijzingsberichten],
+      inject: [JeugdwerkOpslag, KinderenToetsen, GezagsdragersVragen, Toewijzingsberichten],
+    },
+    {
+      provide: GezagsdragersVragen,
+      useFactory: (databases: GemeenteDatabases, opslag: JeugdwerkOpslag) =>
+        new GezagsdragersVragen(
+          kiesGezagsbron(process.env, databases),
+          new GesimuleerdeBrp(SYNTHETISCHE_BRP),
+          opslag,
+          randomUUID,
+        ),
+      inject: [GemeenteDatabases, JeugdwerkOpslag],
+    },
+    {
+      provide: GezagOpvragen,
+      useFactory: (opslag: JeugdwerkOpslag, gezag: GezagsdragersVragen) =>
+        new GezagOpvragen(opslag, gezag, () => nuAlsTijdstip()),
+      inject: [JeugdwerkOpslag, GezagsdragersVragen],
+    },
+    {
+      provide: BriefNaVerwijzing,
+      useFactory: (opslag: JeugdwerkOpslag, gezag: GezagsdragersVragen) =>
+        new BriefNaVerwijzing(opslag, gezag, () => nuAlsTijdstip()),
+      inject: [JeugdwerkOpslag, GezagsdragersVragen],
+    },
+    {
+      provide: VerwijzingToetsen,
+      useFactory: (opslag: JeugdwerkOpslag) => new VerwijzingToetsen(opslag, () => nuAlsTijdstip()),
+      inject: [JeugdwerkOpslag],
+    },
+    {
+      provide: VerzoekenZonderZaak,
+      useFactory: (opslag: JeugdwerkOpslag) => new VerzoekenZonderZaak(opslag, () => nuAlsTijdstip()),
+      inject: [JeugdwerkOpslag],
     },
     {
       provide: BesluitPerPost,
@@ -253,10 +319,14 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
   exports: [Jeugdberichten, Jeugdraadplegingen],
 })
 export class JeugdModule implements OnModuleDestroy {
-  constructor(private readonly xsd: IjwXsd) {}
+  constructor(
+    private readonly xsd: IjwXsd,
+    private readonly verzoekenronde: Verzoekenronde,
+  ) {}
 
-  /** De validators houden geheugen buiten de garbage collector vast (libxml2-wasm). */
-  onModuleDestroy(): void {
+  /** De validators houden geheugen buiten de garbage collector vast (libxml2-wasm). Eerst is de lopende ronde klaar: die leest er berichten mee. */
+  async onModuleDestroy(): Promise<void> {
+    await this.verzoekenronde.onModuleDestroy();
     this.xsd.sluit();
   }
 }

@@ -21,6 +21,16 @@ import {
 } from './bff/jeugd';
 import { BEOORDELINGSDELEN, MAX_ONDERDEEL, MAX_VERANTWOORDELIJKE } from './bff/jeugdbeoordeling';
 import { EENHEDEN, FREQUENTIES, MOTIVERING_MAX, REDEN_MAX } from './bff/jeugdbesluit';
+import { PRODUCTSTANDEN, REDENEN_ZONDER_ZAAK, TOETSTOELICHTING_MAX } from './bff/jeugdverwijzing';
+import {
+  GEZAGSVASTSTELLINGEN,
+  JEUGDWEGEN,
+  REDENEN_BUITEN_DEZE_RONDE,
+  REDENEN_GEZAG,
+  REDENEN_VERWIJZINGSTOETS,
+  TOETSVRAGEN,
+  VERWIJZERTYPES,
+} from './bff/verwijzing';
 import { INTREKWEGEN } from './bff/intrekking';
 import { JEUGDDOCUMENTSOORTEN } from './bff/jeugddocumenten';
 import { intrekveldfout } from './Intrekformulier';
@@ -94,6 +104,20 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
     expect([...eigen, ...TAKEN_DIE_VANZELF_VERDWIJNEN, ...AF_TE_SLUITEN_TAKEN]).toEqual([...JEUGDTAKEN]);
   });
 
+  it('elke vaste waarde bij een zaak na een verwijzing kent de werkplek (R-110 tot en met R-114)', () => {
+    const [verzoek, toets, gezag] = [domein('verzoek'), domein('verwijzingstoets'), domein('gezagsdragers')];
+    expect(lijst(api('jeugd/application/jeugdwerkopslag'), 'JEUGDWEGEN')).toEqual([...JEUGDWEGEN]);
+    expect(lijst(verzoek, 'VERWIJZERTYPES')).toEqual([...VERWIJZERTYPES]);
+    expect(lijst(verzoek, 'REDENEN_ZONDER_ZAAK')).toEqual([...REDENEN_ZONDER_ZAAK]);
+    expect(typewaarden(verzoek, 'RedenBuitenDezeRonde')).toEqual([...REDENEN_BUITEN_DEZE_RONDE]);
+    expect(lijst(toets, 'TOETSVRAGEN')).toEqual([...TOETSVRAGEN]);
+    expect(typewaarden(toets, 'RedenVerwijzingstoets')).toEqual([...REDENEN_VERWIJZINGSTOETS]);
+    expect(toets).toContain(`export const TOELICHTING_MAX = ${TOETSTOELICHTING_MAX};`);
+    expect(lijst(gezag, 'GEZAGSVASTSTELLINGEN')).toEqual([...GEZAGSVASTSTELLINGEN]);
+    expect(typewaarden(gezag, 'RedenGezag')).toEqual([...REDENEN_GEZAG]);
+    expect(lijst(domein('verwijzing'), 'PRODUCTSTANDEN')).toEqual([...PRODUCTSTANDEN]);
+  });
+
   it('elke invoerfout over de andere ouder, de blokkade en de woonplaats heeft een tekst bij een veld', () => {
     const fouten = [domein('andere-ouder'), domein('blokkade'), domein('woonplaats')].flatMap((bron) =>
       [...bron.matchAll(/(?:fout\(|fout: )'([^']+)'/g)].map((m) => m[1] ?? ''),
@@ -119,7 +143,7 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
   it('wat er voor een bericht aan de aanbieder mist, heeft elk een eigen zin; de rest staat als veld in een rij', () => {
     const gebreken = lijst(domein('aanbiedertoewijzing'), 'BERICHTGEBREKEN');
 
-    expect(gebreken).toHaveLength(9);
+    expect(gebreken).toHaveLength(10);
     expect(new Set(gebreken.map((g) => watOntbreekt([g]))).size).toBe(gebreken.length);
     for (const gebrek of gebreken) expect(watOntbreekt([gebrek]), gebrek).not.toMatch(/^Nog niet ingevuld/);
     expect(watOntbreekt(['omvang', 'ouder niet in de BRP', 'motivering'])).toBe(
@@ -134,9 +158,11 @@ describe('de keuzes en grenzen van Jeugd in de werkplek', () => {
       ...redenen('besluit', 'RedenNietVaststellen'),
       ...redenen('andere-ouder', 'RedenAndereOuder'),
       ...redenen('woonplaats', 'RedenWoonplaats'),
+      ...redenen('gezagsdragers', 'RedenGezag').filter((reden) => reden !== 'gezagsbron niet bereikbaar'),
+      ...redenen('verwijzingstoets', 'RedenVerwijzingstoets'),
     ];
 
-    expect(alle.length).toBe(10);
+    expect(alle.length).toBe(14);
     expect(new Set(alle.map(waaromNietVaststellen)).size).toBe(alle.length);
     for (const reden of alle) expect(waaromNietVaststellen(reden), reden).not.toBe(waaromNietVaststellen('x'));
   });

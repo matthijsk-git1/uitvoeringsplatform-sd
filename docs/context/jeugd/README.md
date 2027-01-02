@@ -1,10 +1,11 @@
 # Context: jeugd (jeugdhulp aanvragen, besluiten en inzetten)
 
-Stand 2027-01-02. De regels R-037 tot en met R-047, R-049, R-084, R-093 tot en met R-096 en R-110 tot en met R-124 staan in `regels.md`, als concept. De laatste reeks, over de verwijzing door een arts, spoed en het pgb, is ontworpen en nog niet gebouwd. De golden cases zijn GC-196, GC-198, GC-200, GC-202, GC-204 en GC-206; de latere staan in `golden-cases/`. De module `apps/api/src/jeugd/` bestaat sinds J3: een ouder met gezag vraagt aan en ziet de aanvraag; een ouder zonder
+Stand 2027-01-02. De regels R-037 tot en met R-047, R-049, R-084, R-093 tot en met R-096 en R-110 tot en met R-124 staan in `regels.md`, als concept. De laatste reeks gaat over de verwijzing door een arts, spoed en het pgb; daarvan zijn R-110 tot en met R-114 gebouwd voor een toekenning. De golden cases zijn GC-196, GC-198, GC-200, GC-202, GC-204 en GC-206; de latere staan in `golden-cases/`. De module `apps/api/src/jeugd/` bestaat sinds J3: een ouder met gezag vraagt aan en ziet de aanvraag; een ouder zonder
 gezag krijgt niets. Sinds J4 verdeelt een jeugdteamleider de aanvragen en pakt een jeugdconsulent ze op; wie alleen voor de Wmo
 werkt, ziet er niets van. Sinds J5 legt de jeugdconsulent bij gezamenlijk gezag de uitkomst over de andere ouder vast, blokkeert zo
 nodig de aanvrager, beoordeelt en deelt documenten. Sinds J6 legt hij de woonplaats vast en biedt hij een besluit aan, stelt de
-jeugdbesluitvormer het vast, en leest de ouder het in het portaal. Dit is de eigen context voor Jeugd, het tweede domein (JB2 in
+jeugdbesluitvormer het vast, en leest de ouder het in het portaal. Sinds 2027-01-02 komt er ook een verzoek van een aanbieder
+binnen, na een verwijzing door een arts (R-110 tot en met R-114, ADR-0058). Dit is de eigen context voor Jeugd, het tweede domein (JB2 in
 `docs/ontwerp/plan-jeugd-als-tweede-domein.md`). Ze deelt geen regels met `wmo-melding` en `wmo-aanvraag`.
 
 De route: een ouder met gezag vraagt in het portaal één jeugdhulpvoorziening aan voor een kind onder de twaalf. Wordt
@@ -18,10 +19,10 @@ draaien (R-096). Wat er niet in zit, staat in het plan onder "Grenzen".
 
 | Bestand | Wat erin staat |
 | --- | --- |
-| `regels.md` | De regels R-037 tot en met R-047, R-049, R-084, R-093 tot en met R-096, en R-110 tot en met R-124 (nog niet gebouwd). De nummers lopen door na `docs/context/archief/regels.md` |
+| `regels.md` | De regels R-037 tot en met R-047, R-049, R-084, R-093 tot en met R-096, en R-110 tot en met R-124 (gebouwd tot en met R-114). De nummers lopen door na `docs/context/archief/regels.md` |
 | `woordenlijst.md` | De begrippen van deze context, ook voor de code |
-| `golden-cases/` | GC-196: een blokkade na een herstel. GC-198: een besluit per post. GC-200: een besluit na de twaalfde verjaardag. GC-202: een ouder stemt later alsnog in met het portaal. GC-204: een ouder trekt de aanvraag in. GC-206: dezelfde aanvraag nog een keer verstuurd. GC-296 en GC-297: in welke stap een aanvraag ligt, en hoelang. GC-300: hoelang elke stap duurde. GC-310 tot en met GC-315: afwijzen, eerst laten reageren en uitstel. GC-317: om een aanvulling vragen en niet behandelen. GC-322 en GC-323: doorsturen, sluiten zonder besluit en heropenen. Het formaat staat in `docs/context/wmo-melding/golden-cases/README.md` |
-| `wacht-op-plan/` | De concept-cases V-J1 tot en met V-J26 en V-J33 tot en met V-J43; geen golden cases |
+| `golden-cases/` | GC-196: een blokkade na een herstel. GC-198: een besluit per post. GC-200: een besluit na de twaalfde verjaardag. GC-202: een ouder stemt later alsnog in met het portaal. GC-204: een ouder trekt de aanvraag in. GC-206: dezelfde aanvraag nog een keer verstuurd. GC-296 en GC-297: in welke stap een aanvraag ligt, en hoelang. GC-300: hoelang elke stap duurde. GC-310 tot en met GC-315: afwijzen, eerst laten reageren en uitstel. GC-317: om een aanvulling vragen en niet behandelen. GC-322 en GC-323: doorsturen, sluiten zonder besluit en heropenen. GC-350, GC-351 en GC-352: een verzoek van een aanbieder, een verzoek dat dubbel is of niet klopt, en toekennen met een brief aan beide ouders. Het formaat staat in `docs/context/wmo-melding/golden-cases/README.md` |
+| `wacht-op-plan/` | De concept-cases V-J1 tot en met V-J26 en V-J36 tot en met V-J43; geen golden cases |
 
 De bronnen staan in `docs/bronnen/bronregister.md` (B-024, B-057 tot en met B-072 en B-130 tot en met B-138).
 
@@ -35,7 +36,7 @@ De bronnen staan in `docs/bronnen/bronregister.md` (B-024, B-057 tot en met B-07
 5. Bouwen: J2 tot en met J10 zijn gebouwd. Het bewijs over beide domeinen staat in
    [`docs/reviews/2026-12-22-bewijsrapport-jeugd.md`](../../reviews/2026-12-22-bewijsrapport-jeugd.md).
 6. Verwijzing, spoed en pgb: ontworpen op 2027-01-02 in ADR-0058, ADR-0059 en ADR-0060, met R-110 tot en met R-124. De bouw gaat in vier stappen, elk een pull request:
-   verwijzing ontvangen en toekennen; afwijzen, onderzoeken en buiten het platform afhandelen; spoed met het besluit erna; het pgb.
+   verwijzing ontvangen en toekennen; afwijzen, onderzoeken en buiten het platform afhandelen; spoed met het besluit erna; het pgb. De eerste stap is gebouwd.
 
 Sinds J2 bewaakt `apps/api/src/regel-ids.test.ts` de nummers in `regels.md`. Sinds 2026-12-23 telt
 `golden-cases/` mee in `voorbeeldcasussen-dekking.test.ts`.

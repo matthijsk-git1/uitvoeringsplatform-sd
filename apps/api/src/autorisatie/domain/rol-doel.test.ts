@@ -60,6 +60,7 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['systeem', 'levering door aanbieder'],
     // ADR-0044, optie 2A: hetzelfde voor Jeugd, met een eigen doel (R-044 van jeugd).
     ['systeem', 'jeugdhulp laten leveren'],
+    ['systeem', 'verzoek om jeugdhulp ontvangen'],
     // ADR-0048: bewaarde berekeningen narekenen, en verder niets van Inkomen (R-067 van inkomen).
     ['systeem', 'berekeningen narekenen'],
     // ADR-0049: het betaalproces biedt een vrijgegeven opdracht aan (R-069 van inkomen). Vrijgeven doet alleen de uitkeringsadministrateur.

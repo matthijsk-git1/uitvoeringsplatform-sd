@@ -25,6 +25,7 @@ gevonden_betaling_uitkomst|Hoort bij een herstel, niet bij een zaak; test-herste
 controle|Inrichting, zonder tekst voor het merkteken van de proef; hangt niet aan een zaak; hieronder apart vergeleken
 kysely_migration|Van de migraties; test-herstel-schema.sh toetst de stand na het herstel
 kysely_migration_lock|Van de migraties; hangt niet aan een zaak
+nagebootst_verzoekbericht|Wat de nagebootste aanbieder stuurde en nog niet is opgehaald (ADR-0058); hangt niet aan een zaak, en de ketenverzender haalt een rij meteen weg
 parameter|Inrichting uit een bestand (ADR-0048); hangt niet aan een zaak
 signaalgrens|Inrichting, zonder tekst voor het merkteken van de proef; hangt niet aan een zaak; hieronder apart vergeleken
 te_vernietigen_object|Het herstel bewaart de stand van ervoor; test-herstel-schema.sh, geval 7

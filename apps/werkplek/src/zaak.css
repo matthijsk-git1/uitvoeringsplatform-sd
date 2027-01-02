@@ -33,6 +33,11 @@
   margin: 0 0 1rem;
 }
 
+/* Twee antwoorden bij één kop, zoals elke ouder die een brief krijgt: onder elkaar, niet onder de kop. */
+.zaak .uitvoeringsplatform-gegevens dd + dd {
+  grid-column: 2;
+}
+
 .zaak__termijnen dt,
 .zaak .uitvoeringsplatform-gegevens dt {
   color: var(--uitvoeringsplatform-color-ondersteunend);
@@ -49,6 +54,10 @@
 
 .zaak .uitvoeringsplatform-uitleg {
   color: var(--uitvoeringsplatform-color-ondersteunend);
+}
+
+.zaak .uitvoeringsplatform-uitleg + .uitvoeringsplatform-uitleg {
+  margin-block-start: 0.5rem;
 }
 
 .zaak .uitvoeringsplatform-uitleg + .nl-button {
@@ -183,5 +192,8 @@
   .zaak__termijnen dt:not(:first-child),
   .zaak .uitvoeringsplatform-gegevens dt:not(:first-child) {
     margin-block-start: 0.5rem;
+  }
+  .zaak .uitvoeringsplatform-gegevens dd + dd {
+    grid-column: auto;
   }
 }

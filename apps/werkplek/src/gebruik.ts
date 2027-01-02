@@ -119,6 +119,16 @@ export const FORMULIEREN = {
       'beoordeling-verantwoordelijke': 'verantwoordelijke',
     },
   },
+  jeugdverwijzing: {
+    opslaan: ['PUT /api/jeugd/aanvragen/*/verwijzing'],
+    velden: {
+      'toets-woonplaats': 'woonplaats',
+      'toets-grond': 'grond',
+      'toets-verwijzing': 'verwijzing',
+      'toets-contract': 'contract',
+      'toelichting-': 'toelichting',
+    },
+  },
   jeugdbesluit: {
     opslaan: ['PUT /api/jeugd/aanvragen/*/besluit'],
     velden: {
@@ -134,6 +144,7 @@ export const FORMULIEREN = {
       'jeugdbesluit-eenheid': 'omvang',
       'jeugdbesluit-frequentie': 'omvang',
       'jeugdbesluit-motivering': 'motivering',
+      'jeugdbesluit-gezagsdrager': 'gezagsdrager',
       'jeugdbesluit-telefoonOuder': 'telefoonnummer van de ouder',
       'jeugdbesluit-redenNietViaBerichtenverkeer': 'reden buiten berichtenverkeer',
     },

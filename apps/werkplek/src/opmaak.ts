@@ -167,6 +167,10 @@ export const taaksoort: Record<Taak['soort'], string> = {
   retourbericht: 'Retourbericht',
 };
 
+/** Hoe een zaak van Jeugd begon; een aanvraag van een ouder is het gewone geval en krijgt geen woord (R-111 van jeugd). */
+export const beginVanJeugdwerk = (weg: 'portaal' | 'verwijzing'): string | undefined =>
+  weg === 'verwijzing' ? 'na een verwijzing' : undefined;
+
 /** De stand van een aanvraag voor jeugdhulp in een lijst; na het bekendmaken telt alleen dat nog, tot het dossier dicht is (R-043 en R-046). */
 export const standVanJeugdwerk = (stand: string, bekendgemaakt: boolean): string =>
   bekendgemaakt && stand !== 'gesloten' ? 'besluit bekendgemaakt' : stand;

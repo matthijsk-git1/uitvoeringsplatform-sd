@@ -43,6 +43,8 @@ export interface VrijgeeflijstProps<D extends { id: string }> extends Vrijgeefaf
   gevolg: string;
   zaakwoord: Zaakwoord;
   geefVrij: (document: D) => Promise<Vrijgave<D>>;
+  /** Is er niemand om aan vrij te geven, dan staat er geen knop en geen kolom voor. */
+  kanVrijgeven?: boolean;
 }
 
 /** Het ID van de link naar een document, voor de focus na een handeling. */
@@ -63,6 +65,7 @@ export function Vrijgeeflijst<D extends { id: string }>({
   gevolg,
   zaakwoord,
   geefVrij,
+  kanVrijgeven = true,
   onVrijgegeven,
   onAlVrijgegeven,
   onOnzeker,
@@ -121,7 +124,7 @@ export function Vrijgeeflijst<D extends { id: string }>({
             variant="overzicht"
             bijschrift={bijschrift}
             bijschriftVerborgen
-            kolommen={[...kolommen, { kop: 'Vrijgeven', verborgen: true, smal: 'acties' }]}
+            kolommen={kanVrijgeven ? [...kolommen, { kop: 'Vrijgeven', verborgen: true, smal: 'acties' }] : kolommen}
             rijen={documenten.map((d) => ({
               sleutel: d.id,
               cellen: [
@@ -129,18 +132,22 @@ export function Vrijgeeflijst<D extends { id: string }>({
                   {naam(d)}
                 </Link>,
                 ...cellen(d),
-                !isVrijgegeven(d) && (
-                  <Button
-                    key="knop"
-                    id={knopId(d)}
-                    purpose="secondary"
-                    aria-label={`Vrijgeven: ${naam(d)}`}
-                    disabled={bezig}
-                    onClick={() => zetBevestigen(d)}
-                  >
-                    Vrijgeven
-                  </Button>
-                ),
+                ...(kanVrijgeven
+                  ? [
+                      !isVrijgegeven(d) && (
+                        <Button
+                          key="knop"
+                          id={knopId(d)}
+                          purpose="secondary"
+                          aria-label={`Vrijgeven: ${naam(d)}`}
+                          disabled={bezig}
+                          onClick={() => zetBevestigen(d)}
+                        >
+                          Vrijgeven
+                        </Button>
+                      ),
+                    ]
+                  : []),
               ],
             }))}
           />

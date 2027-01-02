@@ -16,6 +16,10 @@ import {
   vraagAanDeOuderNogNietOpDePost,
   andereProductcodeJeugdbesluit,
   bekendgemaaktJeugdbesluit,
+  bekendgemaaktNaVerwijzing,
+  conceptNaVerwijzing,
+  leegBesluitNaVerwijzing,
+  teVersturenNaVerwijzing,
   conceptJeugdbesluit,
   geslotenJeugdbesluit,
   gestopteAanbiederJeugdbesluit,
@@ -27,7 +31,11 @@ import {
   teruggestuurdJeugdbesluit,
   teVersturenJeugdbesluit,
 } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit.ts';
-import { jeugdafwijzingsbrief, jeugdbesluitBrief } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit-brief.ts';
+import {
+  briefNaVerwijzing,
+  jeugdafwijzingsbrief,
+  jeugdbesluitBrief,
+} from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit-brief.ts';
 import { jeugdaanvulbrief } from '../../../apps/werkplek/src/voorbeelden/jeugdaanvulbrief.ts';
 import { jeugdreactiebrief } from '../../../apps/werkplek/src/voorbeelden/jeugdreactiebrief.ts';
 import { ok, type Scherm } from '../scherm.ts';
@@ -41,6 +49,7 @@ const BESLUIT = 'GET /api/jeugd/aanvragen/JA-1/besluit';
 const OPSLAAN = 'PUT /api/jeugd/aanvragen/JA-1/besluit';
 const AANBIEDEN = 'POST /api/jeugd/aanvragen/JA-1/besluit/aanbieden';
 const BRIEF = 'POST /api/jeugd/aanvragen/JA-1/besluit/brief';
+const BRIEF_AAN_OLGA = 'POST /api/jeugd/aanvragen/JA-1/besluit/brief/p-olga';
 const REACTIEBRIEF = 'POST /api/jeugd/aanvragen/JA-1/besluit/reactieverzoek/brief';
 const AANVULBRIEF = 'POST /api/jeugd/aanvragen/JA-1/besluit/aanvulverzoek/brief';
 const VERZENDING = 'POST /api/jeugd/aanvragen/JA-1/besluit/verzending';
@@ -348,6 +357,40 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [BESLUIT]: ok(jeugdbesluitMetKop(geslotenJeugdbesluit)) },
       klaar: (pagina) => pagina.getByRole('link', { name: 'Bekijk waarom, of open de zaak weer' }),
+    },
+    {
+      naam: 'na-verwijzing-leeg',
+      beschrijving:
+        'Na een verwijzing (R-114): het concept begint met wat de aanbieder vroeg, en eerst de toets en het gezag',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(leegBesluitNaVerwijzing)) },
+      klaar: (pagina) => pagina.getByText('Wat de aanbieder vroeg', { exact: true }),
+    },
+    {
+      naam: 'na-verwijzing-concept',
+      beschrijving: 'Alles ingevuld: aanbieden kan, met de keuze welke ouder meegaat naar de aanbieder',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(conceptNaVerwijzing)) },
+      klaar: (pagina) => pagina.getByLabel(/^Welke ouder gaat als gezagsdrager mee/),
+    },
+    {
+      naam: 'na-verwijzing-brief',
+      beschrijving:
+        'Vastgesteld: een brief per ouder met gezag, hier die aan Olga. Er staat niet in dat er nog een ouder is',
+      adres: ADRES,
+      bff: {
+        [BESLUIT]: ok(jeugdbesluitMetKop(teVersturenNaVerwijzing)),
+        [BRIEF_AAN_OLGA]: ok(briefNaVerwijzing),
+      },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen aan Olga Synthetisch' }).click(),
+      klaar: (pagina) => pagina.getByRole('article', { name: 'Besluit over jeugdhulp voor uw kind' }),
+    },
+    {
+      naam: 'na-verwijzing-bekendgemaakt',
+      beschrijving: 'Toegekend is minder dan gevraagd: in het besluit staat wat de aanbieder vroeg',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(bekendgemaaktNaVerwijzing)) },
+      klaar: (pagina) => pagina.getByText('De aanbieder vroeg om 2 uur per week.'),
     },
     {
       naam: 'niet-gevonden',

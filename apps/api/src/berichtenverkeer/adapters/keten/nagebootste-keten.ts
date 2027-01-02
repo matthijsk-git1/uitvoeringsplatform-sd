@@ -5,7 +5,7 @@ import type { Standaardberichten } from '../istandaard/standaardberichten.js';
 
 // De nagebootste keten (ADR-0038, optie 5A): een adapter in het proces van de verzender. Er gaat niets naar buiten.
 // Ze doet wat het berichtenverkeer doet, voor zover de PoC dat nodig heeft:
-// - bij het aanbieden toetst ze de XML tegen de XSD van het toewijzingsbericht, zoals VECOZO (B-046); een bericht dat niet past,
+// - bij het aanbieden toetst ze de XML tegen de XSD van haar soort, zoals VECOZO (B-046); een bericht dat niet past,
 //   is een technische fout;
 // - het retourbericht heeft de header van het heenbericht (het domein levert hem, zonder persoonsgegevens), zonder retourcodes (goedgekeurd) of met een
 //   retourcode op de header (afgekeurd), getoetst tegen de XSD (B-002 en B-061, IV028).
@@ -40,7 +40,7 @@ export class NagebootsteKeten implements Keten {
 
   async biedAan(gemeente: GemeenteId, bericht: BerichtVoorDeKeten): Promise<Aanbieding> {
     if ((await this.aanwijzing(gemeente, bericht.id)) === 'transportfout') return 'transportfout';
-    return this.berichten.headerVanToewijzing(bericht.inhoud) === undefined ? 'transportfout' : 'aangenomen';
+    return this.berichten.neemtAan(bericht.inhoud) ? 'aangenomen' : 'transportfout';
   }
 
   async haalRetourOp(gemeente: GemeenteId, bericht: AangenomenBericht): Promise<string | undefined> {

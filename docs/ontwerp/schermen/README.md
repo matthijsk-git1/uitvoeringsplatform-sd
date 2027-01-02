@@ -1030,6 +1030,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad Jeugd, De ouder geeft nog een aanvulling: de termijn staat stil, zonder uiterste datum (R-094)](werkplek/jeugd-werkvoorraad--staat-stil.png)
 
+#### Een zaak die met een verwijzing van de huisarts begon: dat staat bij de ontvangst (R-111)
+
+![Werkvoorraad Jeugd, Een zaak die met een verwijzing van de huisarts begon: dat staat bij de ontvangst (R-111)](werkplek/jeugd-werkvoorraad--na-verwijzing.png)
+
 #### 2026-000041 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop
 
 ![Werkvoorraad Jeugd, 2026-000041 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop](werkplek/jeugd-werkvoorraad--opgepakt.png)
@@ -1216,6 +1220,26 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Aanvraag jeugdhulp, Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin](werkplek/jeugd-aanvraag--niet-gevonden.png)
 
+#### Begonnen met een verwijzing van de huisarts: wat de aanbieder vroeg, en eerst de toets en het gezag
+
+![Aanvraag jeugdhulp, Begonnen met een verwijzing van de huisarts: wat de aanbieder vroeg, en eerst de toets en het gezag](werkplek/jeugd-aanvraag--na-verwijzing.png)
+
+#### Het gezag is opgevraagd: twee ouders, die elk een brief krijgen
+
+![Aanvraag jeugdhulp, Het gezag is opgevraagd: twee ouders, die elk een brief krijgen](werkplek/jeugd-aanvraag--na-verwijzing-gezag-opgevraagd.png)
+
+#### De toets en het gezag houden toekennen tegen, elk met waarom
+
+![Aanvraag jeugdhulp, De toets en het gezag houden toekennen tegen, elk met waarom](werkplek/jeugd-aanvraag--na-verwijzing-tegengehouden.png)
+
+#### Voor een van de ouders geldt een blokkade: er gaat geen brief, ook niet naar de ander
+
+![Aanvraag jeugdhulp, Voor een van de ouders geldt een blokkade: er gaat geen brief, ook niet naar de ander](werkplek/jeugd-aanvraag--na-verwijzing-blokkade.png)
+
+#### Een verwijzer die het systeem nog niet verwerkt: de consulent handelt de zaak erbuiten af
+
+![Aanvraag jeugdhulp, Een verwijzer die het systeem nog niet verwerkt: de consulent handelt de zaak erbuiten af](werkplek/jeugd-aanvraag--buiten-het-platform.png)
+
 #### De aanvraag is niet op te halen
 
 ![Aanvraag jeugdhulp, De aanvraag is niet op te halen](werkplek/jeugd-aanvraag--niet-opgehaald.png)
@@ -1229,6 +1253,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Twee teams in één lijst, met zoeken, filters en vijftien regels per pagina
 
 ![Teamwerkvoorraad Jeugd, Twee teams in één lijst, met zoeken, filters en vijftien regels per pagina](werkplek/jeugd-team--lange-lijst.png)
+
+#### Een zaak die met een verwijzing begon, en onder de lijst de verzoeken van aanbieders waar geen zaak van kwam (R-110)
+
+![Teamwerkvoorraad Jeugd, Een zaak die met een verwijzing begon, en onder de lijst de verzoeken van aanbieders waar geen zaak van kwam (R-110)](werkplek/jeugd-team--na-verwijzing.png)
 
 #### Toegewezen vanuit het filter Niet toegewezen: de aanvraag valt buiten de selectie, met de weg erheen
 
@@ -1323,6 +1351,36 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Niet aan jou toegewezen, of het nummer bestaat niet
 
 ![Beoordeling jeugdhulp, Niet aan jou toegewezen, of het nummer bestaat niet](werkplek/jeugd-beoordeling--niet-gevonden.png)
+
+### Toets van de verwijzing
+
+#### Nog niets beantwoord: de drie vragen, het verzoek en wat het systeem weet
+
+![Toets van de verwijzing, Nog niets beantwoord: de drie vragen, het verzoek en wat het systeem weet](werkplek/jeugd-verwijzing--leeg.png)
+
+#### Drie keer beantwoord, en niets houdt toekennen tegen
+
+![Toets van de verwijzing, Drie keer beantwoord, en niets houdt toekennen tegen](werkplek/jeugd-verwijzing--volledig.png)
+
+#### Opgeslagen dat het verzoek niet past: toekennen kan niet
+
+![Toets van de verwijzing, Opgeslagen dat het verzoek niet past: toekennen kan niet](werkplek/jeugd-verwijzing--houdt-tegen.png)
+
+#### De woonplaats zonder grond: de API weigert (422) en dat staat bij de vraag
+
+![Toets van de verwijzing, De woonplaats zonder grond: de API weigert (422) en dat staat bij de vraag](werkplek/jeugd-verwijzing--fout-bij-veld.png)
+
+#### Een ander scherm sloeg intussen op (409): niets gaat verloren
+
+![Toets van de verwijzing, Een ander scherm sloeg intussen op (409): niets gaat verloren](werkplek/jeugd-verwijzing--veranderd.png)
+
+#### Een andere verwijzer dan een arts: er valt hier niets te toetsen
+
+![Toets van de verwijzing, Een andere verwijzer dan een arts: er valt hier niets te toetsen](werkplek/jeugd-verwijzing--buiten-het-platform.png)
+
+#### Niet aan jou toegewezen, het nummer bestaat niet, of een ouder deed de aanvraag: dezelfde zin
+
+![Toets van de verwijzing, Niet aan jou toegewezen, het nummer bestaat niet, of een ouder deed de aanvraag: dezelfde zin](werkplek/jeugd-verwijzing--niet-gevonden.png)
 
 ### Documenten jeugdhulp
 
@@ -1492,6 +1550,22 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden (jeugd), De zaak is gesloten: er komt geen besluit, tenzij ze weer opengaat (R-096)](werkplek/jeugd-besluit--zaak-gesloten.png)
 
+#### Na een verwijzing (R-114): het concept begint met wat de aanbieder vroeg, en eerst de toets en het gezag
+
+![Besluit voorbereiden (jeugd), Na een verwijzing (R-114): het concept begint met wat de aanbieder vroeg, en eerst de toets en het gezag](werkplek/jeugd-besluit--na-verwijzing-leeg.png)
+
+#### Alles ingevuld: aanbieden kan, met de keuze welke ouder meegaat naar de aanbieder
+
+![Besluit voorbereiden (jeugd), Alles ingevuld: aanbieden kan, met de keuze welke ouder meegaat naar de aanbieder](werkplek/jeugd-besluit--na-verwijzing-concept.png)
+
+#### Vastgesteld: een brief per ouder met gezag, hier die aan Olga. Er staat niet in dat er nog een ouder is
+
+![Besluit voorbereiden (jeugd), Vastgesteld: een brief per ouder met gezag, hier die aan Olga. Er staat niet in dat er nog een ouder is](werkplek/jeugd-besluit--na-verwijzing-brief.png)
+
+#### Toegekend is minder dan gevraagd: in het besluit staat wat de aanbieder vroeg
+
+![Besluit voorbereiden (jeugd), Toegekend is minder dan gevraagd: in het besluit staat wat de aanbieder vroeg](werkplek/jeugd-besluit--na-verwijzing-bekendgemaakt.png)
+
 #### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
 
 ![Besluit voorbereiden (jeugd), Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin](werkplek/jeugd-besluit--niet-gevonden.png)
@@ -1605,6 +1679,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Teruggestuurd: de consulent is aan zet, en de beslistermijn loopt door
 
 ![Besluit vaststellen (jeugd), Teruggestuurd: de consulent is aan zet, en de beslistermijn loopt door](werkplek/jeugd-vaststellen--teruggestuurd.png)
+
+#### Na een verwijzing (R-113, R-114): de toets in de plaats van de beoordeling, en wie een brief krijgt
+
+![Besluit vaststellen (jeugd), Na een verwijzing (R-113, R-114): de toets in de plaats van de beoordeling, en wie een brief krijgt](werkplek/jeugd-vaststellen--na-verwijzing.png)
 
 #### De gezagsbron zegt nu dat de ouder geen gezag heeft (422): niets vastgesteld
 

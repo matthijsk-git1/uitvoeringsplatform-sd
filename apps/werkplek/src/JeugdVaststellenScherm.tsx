@@ -26,9 +26,11 @@ import { useFocusNa } from './focus-na';
 import { Schrijfindeling } from './Schrijfscherm';
 import { BEOORDELINGSVELDEN } from './JeugdbeoordelingScherm';
 import { omvangInWoorden, VasteDelen } from './Jeugdbesluitdelen';
+import { hoofdletter } from './Jeugdhandeling';
 import { waaromNietVaststellen, weigering } from './jeugdeisen';
 import { Gezagsgegevens } from './JeugdGezag';
 import { Woonplaatsgegevens } from './JeugdWoonplaats';
+import { Gevraagdregels, uiterlijkKop, verwijzerInWoorden } from './JeugdVerwijzing';
 import { datum, uitersteBeslisdatum } from './opmaak';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 import './verslag.css';
@@ -278,13 +280,13 @@ function TerVaststelling({
                 <dd>
                   {b.kind.naam}, {b.kind.leeftijd === null ? 'leeftijd onbekend' : `${b.kind.leeftijd} jaar`}
                 </dd>
-                <dt>Aangevraagd door</dt>
-                <dd>{b.aanvrager.naam}</dd>
+                <dt>{b.aanvrager === null ? 'Begonnen met' : 'Aangevraagd door'}</dt>
+                <dd>{b.aanvrager === null ? 'een verwijzing' : b.aanvrager.naam}</dd>
                 <dt>Voorziening</dt>
                 <dd>{b.voorziening}</dd>
                 <dt>Ontvangen op</dt>
                 <dd>{datum(b.datumVanOntvangst)}</dd>
-                <dt>Besluit uiterlijk</dt>
+                <dt>{uiterlijkKop(b.verwijzing !== null)}</dt>
                 <dd>{uitersteBeslisdatum(b.beslissing)}</dd>
               </dl>
               <p className="uitvoeringsplatform-uitleg">{b.beslissing.uitleg}</p>
@@ -341,19 +343,24 @@ function TerVaststelling({
             <Reactieverzoeken taal={JEUGD_REACTIE} verzoeken={b.reactieverzoeken} />
           </Kaart>
         )}
-        <Kaart titel="Beoordeling">
-          <dl className="uitvoeringsplatform-gegevens">
-            {BEOORDELINGSDELEN.flatMap((deel) => [
-              <dt key={`${deel}-naam`}>{BEOORDELINGSVELDEN[deel].label}</dt>,
-              <dd key={deel} className="uitvoeringsplatform-vrije-tekst">
-                {b.beoordeling[deel]}
-              </dd>,
-            ])}
-          </dl>
-        </Kaart>
-        <Kaart titel="Gezag">
-          <Gezagsgegevens zaak={b} />
-        </Kaart>
+        {b.verwijzing && <Verwijzingsregels verwijzing={b.verwijzing} />}
+        {b.verwijzing === null && (
+          <Kaart titel="Beoordeling">
+            <dl className="uitvoeringsplatform-gegevens">
+              {BEOORDELINGSDELEN.flatMap((deel) => [
+                <dt key={`${deel}-naam`}>{BEOORDELINGSVELDEN[deel].label}</dt>,
+                <dd key={deel} className="uitvoeringsplatform-vrije-tekst">
+                  {b.beoordeling[deel]}
+                </dd>,
+              ])}
+            </dl>
+          </Kaart>
+        )}
+        {b.verwijzing === null && (
+          <Kaart titel="Gezag">
+            <Gezagsgegevens zaak={b} />
+          </Kaart>
+        )}
         <Kaart titel="Woonplaats van het kind">
           <Woonplaatsgegevens woonplaats={b.woonplaats} />
         </Kaart>
@@ -412,13 +419,16 @@ function TerVaststelling({
         ) : (
           <>
             <Paragraph>
-              Bij het vaststellen vraagt het systeem de gezagsbron opnieuw of de ouder nu het gezag heeft.
+              Bij het vaststellen vraagt het systeem de gezagsbron opnieuw{' '}
+              {b.verwijzing ? 'wie nu het gezag heeft' : 'of de ouder nu het gezag heeft'}.
             </Paragraph>
             {perPost && (
               <Paragraph>
-                {(b.kind.leeftijd ?? 0) >= 12
-                  ? 'Het kind is twaalf of ouder. De ouder kan de aanvraag dan niet meer in het portaal bekijken.'
-                  : 'De ouder stemde niet in met berichten via het portaal.'}{' '}
+                {b.verwijzing
+                  ? 'Na een verwijzing krijgt elke ouder met gezag een brief.'
+                  : (b.kind.leeftijd ?? 0) >= 12
+                    ? 'Het kind is twaalf of ouder. De ouder kan de aanvraag dan niet meer in het portaal bekijken.'
+                    : 'De ouder stemde niet in met berichten via het portaal.'}{' '}
                 Na het vaststellen verstuurt de consulent het besluit per post; pas dan is het bekendgemaakt.
               </Paragraph>
             )}
@@ -433,6 +443,60 @@ function TerVaststelling({
             </div>
           </>
         )}
+      </Kaart>
+    </>
+  );
+}
+
+const JA_NEE = { true: 'Ja', false: 'Nee', null: 'nog niet beantwoord' } as const;
+
+/** Na een verwijzing (R-113, R-114): wat de aanbieder vroeg en wat de consulent toetste, in de plaats van de beoordeling. */
+function Verwijzingsregels({
+  verwijzing: { verwijzer, gevraagd, afwijking, toets, gezagsdragers },
+}: {
+  verwijzing: NonNullable<JeugdbesluitTerVaststelling['verwijzing']>;
+}) {
+  const antwoord = (waarde: boolean | null, toelichting: string | null) => (
+    <>
+      <dd>{JA_NEE[`${waarde}`]}</dd>
+      {toelichting !== null && <dd className="uitvoeringsplatform-vrije-tekst">{toelichting}</dd>}
+    </>
+  );
+  return (
+    <>
+      <Kaart titel="Verwijzing">
+        <dl className="uitvoeringsplatform-gegevens">
+          <dt>Verwezen door</dt>
+          <dd>{hoofdletter(verwijzerInWoorden(verwijzer))}</dd>
+          <Gevraagdregels gevraagd={gevraagd} />
+        </dl>
+        {afwijking !== null && (
+          <Paragraph>Het voorstel wijkt af van wat is gevraagd. In het besluit komt te staan: {afwijking}</Paragraph>
+        )}
+      </Kaart>
+      <Kaart titel="Toets van de verwijzing">
+        <dl className="uitvoeringsplatform-gegevens">
+          <dt>Is er een verwijzing van een arts die mag verwijzen?</dt>
+          {antwoord(toets.verwijzing, toets.verwijzingToelichting)}
+          <dt>Past het verzoek binnen het contract en de verordening?</dt>
+          {antwoord(toets.contract, toets.contractToelichting)}
+          {toets.woonplaatsToelichting !== null && (
+            <>
+              <dt>Toelichting bij de woonplaats</dt>
+              <dd className="uitvoeringsplatform-vrije-tekst">{toets.woonplaatsToelichting}</dd>
+            </>
+          )}
+        </dl>
+      </Kaart>
+      <Kaart titel="Gezag">
+        <dl className="uitvoeringsplatform-gegevens">
+          <dt>Krijgt een brief met het besluit</dt>
+          {gezagsdragers.length === 0 ? (
+            <dd>nog niet bekend</dd>
+          ) : (
+            gezagsdragers.map((naam, i) => <dd key={`${i} ${naam}`}>{naam}</dd>)
+          )}
+        </dl>
       </Kaart>
     </>
   );

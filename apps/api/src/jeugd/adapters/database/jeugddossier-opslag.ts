@@ -17,6 +17,7 @@ export const OBJECTTYPES_VAN_HET_DOSSIER = [
   'jeugdbericht',
   'jeugdtoewijzing',
   'jeugduitgaandbericht',
+  'jeugdontvangenbericht',
 ] as const;
 
 export const jeugddossieropslagIn = (trx: Transaction<Schema>, gemeente: GemeenteId): Jeugddossieropslag => ({
@@ -72,6 +73,10 @@ export const jeugddossieropslagIn = (trx: Transaction<Schema>, gemeente: Gemeent
         join jeugduitgaandbericht u on u.id = a.object_id
         join jeugdaanbiedertoewijzing t on t.id = u.toewijzing and t.aanvraag = ${aanvraag}
         where a.objecttype = 'jeugduitgaandbericht'
+        union all
+        select a.id from audit a
+        join jeugdverzoek v on v.bericht = a.object_id and v.aanvraag = ${aanvraag}
+        where a.objecttype = 'jeugdontvangenbericht'
       )
       select a.tijdstip, a.handeling, a.actortype, a.objecttype, a.doel
       from van_het_dossier z

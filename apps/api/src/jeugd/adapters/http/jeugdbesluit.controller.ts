@@ -66,6 +66,8 @@ const conceptSchema = z.strictObject({
   nietViaBerichtenverkeer: z.boolean().default(false),
   redenNietViaBerichtenverkeer: z.string().max(2_000).default(''),
   telefoonOuder: keuze,
+  // Alleen na een verwijzing (R-114): de ouder die met de toewijzing meegaat, als er iets te kiezen is.
+  gezagsdrager: keuze,
 });
 // Wat er niet klopt, zegt het domein (R-094): 422 met de reden.
 const reactieverzoekSchema = z.strictObject({

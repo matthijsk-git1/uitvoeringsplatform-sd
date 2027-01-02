@@ -13,7 +13,12 @@ import { vandaagInNederland } from '../../../klok.js';
 import { leesOndertekening } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
 import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { GEZAGSANTWOORDEN } from '../../../personen/domain/gezag.js';
-import type { Besluitconcept, Jeugdwerkopslag, Jeugdwerktransacties } from '../../application/jeugdwerkopslag.js';
+import {
+  type Besluitconcept,
+  JEUGDWEGEN,
+  type Jeugdwerkopslag,
+  type Jeugdwerktransacties,
+} from '../../application/jeugdwerkopslag.js';
 import { ANDERE_OUDER_UITKOMSTEN, CONTACTMANIEREN } from '../../domain/andere-ouder.js';
 import { BEVOEGDHEIDSUITKOMSTEN, BRONANTWOORDEN } from '../../domain/bevoegdheid.js';
 import { BLOKKADEREDENEN } from '../../domain/blokkade.js';
@@ -34,10 +39,9 @@ import { jeugddossieropslagIn } from './jeugddossier-opslag.js';
 import { aanvulopslagIn } from './aanvulling-opslag.js';
 import { jeugdeindeVan, jeugdzaakeindeopslagIn } from './jeugdzaakeinde-opslag.js';
 import { reactieopslagIn } from './reactie-en-uitstel-opslag.js';
+import { verwijzingsopslagIn } from './verwijzing-opslag.js';
 import { leesProductenPerAanbieder } from './producten-lezen.js';
 import {
-  aanvraagUit,
-  aanvragenVanJeugd,
   blokkadeVan,
   documentenVanJeugd,
   documentUit,
@@ -46,6 +50,8 @@ import {
   vergrendelJeugdblokkade,
   voegBerichtToe,
   voegVaststellingToe,
+  zaakUit,
+  zakenVanJeugd,
   zonderDatabasefout,
 } from './jeugd-opslag.js';
 import { leesAfgerondeAanvragen } from './afgeronde-aanvragen-lezen.js';
@@ -55,7 +61,8 @@ import { leesAfgerondeAanvragen } from './afgeronde-aanvragen-lezen.js';
 // handelingen op elkaar, ook die alleen iets toevoegen.
 
 const metToewijzing = (trx: Transaction<Schema>) =>
-  aanvragenVanJeugd(trx)
+  zakenVanJeugd(trx)
+    .leftJoin('jeugdbetrokkenheid as o', (join) => join.onRef('o.aanvraag', '=', 'a.id').on('o.rol', '=', 'aanvrager'))
     .leftJoinLateral(
       (eb) =>
         eb
@@ -72,6 +79,9 @@ const metToewijzing = (trx: Transaction<Schema>) =>
     )
     .leftJoin('gesloten_jeugddossier as s', 's.aanvraag', 'a.id')
     .select([
+      'a.weg',
+      'a.hulpvraag',
+      'o.persoon as aanvrager',
       'nu.nummer as toewijzing',
       'nu.consulent as consulent',
       'p.nummer as opgepakt',
@@ -84,7 +94,10 @@ const metToewijzing = (trx: Transaction<Schema>) =>
 type Rij = Awaited<ReturnType<ReturnType<typeof metToewijzing>['execute']>>[number];
 
 const uitRij = (rij: Rij) => ({
-  ...aanvraagUit(rij),
+  ...zaakUit(rij),
+  weg: uitLijst(JEUGDWEGEN, rij.weg),
+  hulpvraag: rij.hulpvraag,
+  aanvrager: rij.aanvrager,
   toewijzing:
     rij.toewijzing === null || rij.consulent === null
       ? null
@@ -133,6 +146,7 @@ const conceptUit = (rij: Selectable<JeugdbesluitconceptTabel>): Besluitconcept =
     },
     redenNietViaBerichtenverkeer: rij.reden_niet_via_berichtenverkeer,
     telefoonOuder: rij.telefoon_ouder,
+    gezagsdrager: rij.gezagsdrager,
   },
   tijdstip: rij.tijdstip.toISOString(),
 });
@@ -155,6 +169,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
     ...reactieopslagIn(trx),
     ...aanvulopslagIn(trx),
     ...jeugdzaakeindeopslagIn(trx),
+    ...verwijzingsopslagIn(trx),
     artikelVerordening: async () =>
       (await trx.selectFrom('gemeente_instelling').select('jeugd_verordening_artikel').executeTakeFirst())
         ?.jeugd_verordening_artikel ?? null,
@@ -642,6 +657,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
           omvang_frequentie: inhoud.omvang.frequentie,
           reden_niet_via_berichtenverkeer: inhoud.redenNietViaBerichtenverkeer,
           telefoon_ouder: inhoud.telefoonOuder,
+          gezagsdrager: inhoud.gezagsdrager,
           uitkomst: inhoud.uitkomst,
           afwijzingsgronden: inhoud.afwijzing && [...inhoud.afwijzing.gronden],
           gevraagd: inhoud.afwijzing?.gevraagd ?? null,

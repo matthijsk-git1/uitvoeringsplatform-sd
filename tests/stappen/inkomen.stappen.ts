@@ -49,6 +49,11 @@ import {
   ZetInHetTeamVanInkomen,
   ZonderHetOudeDossierUit,
   DeBijstandsaanvraagInDeStap,
+  DatumsHorenBijDeBrief,
+  DeBriefOvernemen,
+  DeVraagStaatBijDeBerichten,
+  ErKwamGisterenEenBrief,
+  NeemDeBriefOver,
 } from '../dsl/inkomen.ts';
 import { IdVanMedewerker } from '../dsl/archief.ts';
 import { TESTBEHEER, TIMEOUT_PER_INLOG_MS } from './serenity.ts';
@@ -208,6 +213,35 @@ Then('krijgt {string} niet te zien waar het werk van het team van Inkomen ligt',
   actorCalled(consulent).attemptsTo(
     Ensure.that(DeBijstandsaanvraagInDeStap('Besluit voorbereiden'), equals('geweigerd')),
   ),
+);
+
+// bijzondere-bijstand-op-papier.feature
+
+Given(
+  'van {string} kwam gisteren een brief met een aanvraag voor bijzondere bijstand, zonder het vermogen en zonder rekeningnummer',
+  (inwoner: string) => testbeheer().attemptsTo(ErKwamGisterenEenBrief(inwoner)),
+);
+
+const neemtDeBriefOver = (consulent: string) => actorCalled(consulent).attemptsTo(NeemDeBriefOver());
+When('{string} die brief overneemt', neemtDeBriefOver);
+Given('{string} heeft die brief overgenomen', neemtDeBriefOver);
+
+Then(
+  'ziet {string} gisteren als dag van ontvangst van die aanvraag bijzondere bijstand, met de uiterste beslisdatum die daarbij hoort',
+  (consulent: string) => actorCalled(consulent).attemptsTo(Ensure.that(DatumsHorenBijDeBrief(), isTrue())),
+);
+
+When('{string} de inwoner vraagt om een opgave van het vermogen en van het rekeningnummer', (consulent: string) =>
+  actorCalled(consulent).attemptsTo(VraagOmStukken(['opgave vermogen', 'opgave rekeningnummer'])),
+);
+
+Then(
+  'staat de vraag om stukken niet bij de berichten van {string}, omdat die alleen berichten per post krijgt',
+  (inwoner: string) => actorCalled(inwoner).attemptsTo(Ensure.that(DeVraagStaatBijDeBerichten(), isFalse())),
+);
+
+Then('kan consulent {string} die brief met een aanvraag voor bijzondere bijstand niet overnemen', (consulent: string) =>
+  actorCalled(consulent).attemptsTo(Ensure.that(DeBriefOvernemen(), equals('geweigerd'))),
 );
 
 // bijzondere-bijstand-besluiten.feature

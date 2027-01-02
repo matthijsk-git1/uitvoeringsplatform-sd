@@ -4,6 +4,7 @@ import {
   BeheerInkomenstestgegevens,
   type Bijstandskeuzes,
   type BijstandBevestigd,
+  type Bijstandsbrief,
   type Bijstandsstuk,
   VraagBijstandInHetPortaal,
   type UitzonderingVanVernietigen,
@@ -25,6 +26,7 @@ const ONBEKEND_NUMMER = 'IA-00000000-0000-4000-8000-000000000000';
 
 // Per scenario.
 let aanvraag: Aangevraagd | undefined;
+let brief: Bijstandsbrief | undefined;
 let oudDossier: string | undefined;
 let run: Vernietigingsrun | undefined;
 /** De motivering van het eerste besluit in dit scenario. */
@@ -35,6 +37,7 @@ export const onthoudMotivering = (tekst: string): void => {
 };
 export function nieuwScenario(): void {
   aanvraag = undefined;
+  brief = undefined;
   oudDossier = undefined;
   run = undefined;
   motivering = MOTIVERING;
@@ -140,12 +143,54 @@ export const DeBijstandsaanvraagInDeStap = (stap: string) =>
     BehandelBijstand.as(actor).inDeStap(deAanvraag().aanvraag, stap),
   );
 
-/** Twee weken; hoogstens acht mag (R-063). */
-const laatsteDag = (): string => {
+const overDagen = (dagen: number): string => {
   const dag = new Date(`${vandaag()}T00:00:00Z`);
-  dag.setUTCDate(dag.getUTCDate() + 14);
+  dag.setUTCDate(dag.getUTCDate() + dagen);
   return dag.toISOString().slice(0, 10);
 };
+/** Twee weken; hoogstens acht mag (R-063). */
+const laatsteDag = (): string => overDagen(14);
+
+// bijzondere-bijstand-op-papier.feature (R-097)
+
+function deBrief(): Bijstandsbrief {
+  if (brief === undefined) throw new Error('Geen brief uit een eerdere stap');
+  return brief;
+}
+
+/** Nog geen handeling in het systeem: de brief ligt op een bureau. */
+export const ErKwamGisterenEenBrief = (inwoner: string) =>
+  Interaction.where(`#actor weet dat er gisteren een brief van ${inwoner} kwam`, () => {
+    brief = { inwoner, ontvangenOp: overDagen(-1) };
+  });
+
+export const NeemDeBriefOver = () =>
+  Interaction.where(`#actor neemt de brief met een aanvraag voor bijzondere bijstand over`, async (actor) => {
+    const uitkomst = await BehandelBijstand.as(actor).neemBriefOver(deBrief());
+    if (uitkomst === 'geweigerd') throw new Error(`${actor.name} mag de brief niet overnemen`);
+    // Er is geen bevestiging voor de inwoner op een scherm; de datums leest de consulent bij de aanvraag.
+    aanvraag = { ...uitkomst, ontvangenOp: deBrief().ontvangenOp, beslissingUiterlijk: '', vervolg: '', dagen: [] };
+  });
+
+/** Een poging. */
+export const DeBriefOvernemen = () =>
+  Question.about('wat er gebeurt bij het overnemen van de brief', async (actor) => {
+    const uitkomst = await BehandelBijstand.as(actor).neemBriefOver(deBrief());
+    return uitkomst === 'geweigerd' ? uitkomst : 'aangenomen';
+  });
+
+/** De dag waarop de brief kwam telt, niet die van het overnemen; acht weken daarna, of de eerste werkdag (R-061 en R-097). */
+export const DatumsHorenBijDeBrief = () =>
+  Question.about('of de datums van de aanvraag bij de dag van de brief horen', async (actor) => {
+    const { ontvangenOp, beslissingUiterlijk } = await BehandelBijstand.as(actor).datumsVan(deAanvraag().aanvraag);
+    return ontvangenOp === deBrief().ontvangenOp && hoortBij(ontvangenOp, beslissingUiterlijk, 56);
+  });
+
+export const DeVraagStaatBijDeBerichten = () =>
+  Question.about(
+    'of de vraag om stukken bij de berichten staat',
+    async (actor) => (await VraagBijstandInHetPortaal.as(actor).vraagOmStukkenBij(deAanvraag().aanvraag)) !== null,
+  );
 
 export const VraagOmStukken = (stukken: readonly Bijstandsstuk[]) =>
   Interaction.where(`#actor vraagt de inwoner om ${stukken.join(' en ')}`, (actor) =>

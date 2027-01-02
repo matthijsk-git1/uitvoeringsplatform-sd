@@ -138,10 +138,17 @@ vrije_poort() { node -e "const s=require('net').createServer().listen(0,'127.0.0
 # Het betaalproces en het nagebootste financiële systeem naast de specificaties (ADR-0049): de scenario's van
 # bijzondere-bijstand-toekennen.feature wachten tot een vrijgegeven betaling is uitgevoerd. Elke seconde een ronde, en het
 # systeem voert een opdracht na een seconde uit, zodat een stap binnen zijn time-out klaar is (LES-0016). Ook naast de
-# browserrun. Er gaat geen geld ergens heen. Daarna: geen BSN of rekeningnummer in de logs en geen mislukte ronde.
+# browserrun. Er gaat geen geld ergens heen. Daarna: geen BSN of rekeningnummer in de logs, geen mislukte ronde en geen
+# mislukte betaling. Opdrachten van vóór de start tellen daarbij niet: de integratietests laten er achter in een stand die
+# het nagebootste systeem niet kent, en dan hoort het betaalproces te weigeren.
 betaler_naast_starten() { # naam van de run
-  local poort_systeem
+  local poort_systeem gemeente
   poort_systeem=$(vrije_poort)
+  eerdere_betalingen="$envbestand.betalingen-$1"
+  for gemeente in vlietdorp heuvelstad; do
+    dc exec -T postgres sh -c "psql -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d gemeente_$gemeente -Atc 'select kenmerk from betaalopdracht'" </dev/null ||
+      nok "de betaalopdrachten van vóór de specificaties lezen in $gemeente ($1)" >&2
+  done >"$eerdere_betalingen"
   betaler_log="$envbestand.betaler-$1.log"
   financieel_log="$envbestand.financieel-$1.log"
   node apps/api/dist/financieel-nagebootst/inrichten-cli.js >/dev/null || {
@@ -165,11 +172,11 @@ betaler_naast_stoppen() { # omschrijving van de run
     kill "$betaler_pid" >/dev/null 2>&1
     wait "$betaler_pid" 2>/dev/null
     betaler_pid=
-    if grep -Eq "ronde mislukt|betaling [^ ]+ mislukt" "$betaler_log"; then
-      nok "geen mislukte ronde van het betaalproces naast de specificaties ($1)"
-      tail -5 "$betaler_log"
+    if grep -E "ronde mislukt|betaling [^ ]+ mislukt" "$betaler_log" | grep -vFf "$eerdere_betalingen" >"$betaler_log.mislukt"; then
+      nok "geen mislukte ronde of betaling van het betaalproces naast de specificaties ($1)"
+      tail -5 "$betaler_log.mislukt"
     else
-      ok "geen mislukte ronde van het betaalproces naast de specificaties ($1)"
+      ok "geen mislukte ronde of betaling van het betaalproces naast de specificaties ($1)"
     fi
   fi
   if [ -n "$financieel_pid" ]; then
@@ -182,7 +189,7 @@ betaler_naast_stoppen() { # omschrijving van de run
   else
     ok "geen BSN of rekeningnummer in de logs van de betaling naast de specificaties ($1)"
   fi
-  rm -f "$betaler_log" "$financieel_log"
+  rm -f "$betaler_log" "$betaler_log.mislukt" "$financieel_log" "$eerdere_betalingen"
 }
 opruimen() {
   [ -n "$api_pid" ] && kill "$api_pid" >/dev/null 2>&1

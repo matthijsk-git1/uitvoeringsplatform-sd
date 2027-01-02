@@ -993,8 +993,18 @@ describe('elke route met elke rol (V-J21, V-J23)', () => {
   it('de lijsten in een andere gemeente zijn leeg, en overdragen geeft 404 met een auditregel daar', async () => {
     await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
     const vanaf = opslag.audit.length;
+    opslag.verzoekenZonderZaak = [
+      {
+        bericht: 'JO-1',
+        ontvangenOp: NU,
+        naamAanbieder: 'De Brug (synthetisch)',
+        referentie: 'DB-1',
+        reden: 'kind onbekend',
+      },
+    ];
     for (const [pad, sub, rol] of [
       ['/werkvoorraad', 'u-jasmijn', 'jeugdconsulent'],
+      ['/verzoeken-zonder-zaak', 'u-joost', 'jeugdteamleider'],
       ['/teams', 'u-joost', 'jeugdteamleider'],
       ['/mijn-teams', 'u-joost', 'jeugdteamleider'],
       ['/besluiten', 'u-jamila', 'jeugdbesluitvormer'],

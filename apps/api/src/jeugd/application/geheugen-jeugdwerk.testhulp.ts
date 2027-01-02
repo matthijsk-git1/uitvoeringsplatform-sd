@@ -115,7 +115,8 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   verwijzingstoetsen: Verwijzingstoetsrij[] = [];
   gezagsvragen: NieuweGezagsvraag[] = [];
   briefopeningen: NieuweBriefopening[] = [];
-  verzoekenZonderZaak: VerzoekZonderZaak[] = [];
+  /** Zonder gemeente: van Vlietdorp. */
+  verzoekenZonderZaak: (VerzoekZonderZaak & { readonly gemeente?: string })[] = [];
   /** De berichten waarover de kennisgever klaar is. */
   gemaild = new Set<string>();
   sluitingen: Parameters<Jeugdwerkopslag['voegSluitingToe']>[0][] = [];
@@ -603,7 +604,9 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         this.briefopeningen.push(opening);
       },
       verzoekenZonderZaak: async (vanaf) =>
-        this.verzoekenZonderZaak.filter((v) => dagInNederland(v.ontvangenOp) >= vanaf),
+        this.verzoekenZonderZaak.filter(
+          (v) => (v.gemeente ?? 'vlietdorp') === gemeente && dagInNederland(v.ontvangenOp) >= vanaf,
+        ),
       schrijfAudit: async (regel) => void this.schrijfAudit(gemeente, regel),
     };
   }

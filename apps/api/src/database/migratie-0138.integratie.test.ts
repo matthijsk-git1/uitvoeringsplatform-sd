@@ -214,8 +214,8 @@ describe('migratie 0138', () => {
     await inTransactie(async (trx) => {
       await ontvangen(trx, 'OB-1');
       await retour(trx, '900000000138');
-      expect(await foutVan(trx, () => retour(trx, '900000000138'))).toMatch(/een_retour/);
-      expect(await foutVan(trx, () => retour(trx, '900000000138', { aanleiding: 'bekendmaking' }))).toMatch(
+      expect(await foutVan(trx, () => retour(trx, '900000000139'))).toMatch(/een_retour/);
+      expect(await foutVan(trx, () => retour(trx, '900000000139', { aanleiding: 'bekendmaking' }))).toMatch(
         /past_bij_aanleiding/,
       );
       const rij = await trx

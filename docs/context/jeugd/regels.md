@@ -892,7 +892,7 @@ Wat voor alle drie geldt [P]: één voorziening, ambulante jeugdhulp, voor een k
   - [Q] Hoelang blijft een bericht bewaard dat is afgekeurd of geen zaak werd? Archivaris.
 - Golden cases: GC-350, GC-351.
 - Code: `domain/verzoek.ts`, `application/jeugdontvanger.ts` (in het proces van de ketenverzender), `application/verzoeken-verwerken.ts` en `verzoekenronde.ts` (in de API),
-  `application/verzoeken-zonder-zaak.ts` en `adapters/ijw/verzoek-315.ts`, met migratie 0137. In de werkplek `JeugdVerzoeken.tsx`. De specificatie van R-110 tot en met R-114:
+  `application/verzoeken-zonder-zaak.ts` en `adapters/ijw/verzoek-315.ts`, met migratie 0138. In de werkplek `JeugdVerzoeken.tsx`. De specificatie van R-110 tot en met R-114:
   `tests/specificaties/jeugdhulp-na-verwijzing.feature`
 
 ## R-111 Een zaak zonder aanvrager

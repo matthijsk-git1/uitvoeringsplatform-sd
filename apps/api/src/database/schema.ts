@@ -2168,7 +2168,7 @@ export interface JeugdaanvraagTabel {
   /** Het nummer voor mensen, zoals 2026-000123 (R-051; migratie 0080). De database geeft het; het geeft nooit toegang. */
   zaaknummer: ColumnType<string, string | undefined, never>;
   team: string;
-  /** portaal | verwijzing (R-111; migratie 0137) */
+  /** portaal | verwijzing (R-111; migratie 0138) */
   weg: string;
   ontvangen_op: ColumnType<Date, string, never>;
   /** Kalenderdatum JJJJ-MM-DD in Nederlandse tijd; dag 0 van de beslistermijn (R-038). */
@@ -2339,7 +2339,7 @@ export interface JeugdbesluitconceptTabel {
   gevraagd: ColumnType<string | null, string | null | undefined, never>;
   gevraagd_op: ColumnType<string[] | null, string[] | null | undefined, never>;
   steunt_op_afwijkende_gegevens: ColumnType<boolean | null, boolean | null | undefined, never>;
-  /** Wie er als gezagsdrager in de JW301 gaat, als er geen aanvrager is (R-114; migratie 0137). */
+  /** Wie er als gezagsdrager in de JW301 gaat, als er geen aanvrager is (R-114; migratie 0138). */
   gezagsdrager: ColumnType<string | null, string | null | undefined, never>;
   actor: string;
   tijdstip: ColumnType<Date, string, never>;
@@ -2454,20 +2454,20 @@ export interface JeugdaanbiedertoewijzingTabel {
   omvang_eenheid: string;
   omvang_frequentie: string;
   reden_niet_via_berichtenverkeer: string | null;
-  /** De referentie uit het verzoek van de aanbieder (R-114; migratie 0137). */
+  /** De referentie uit het verzoek van de aanbieder (R-114; migratie 0138). */
   referentie_aanbieder: ColumnType<string | null, string | null | undefined, never>;
   /** De ouder in de JW301 als er geen aanvrager is; null als er niemand in staat, of als het de aanvrager is. */
   gezagsdrager: ColumnType<string | null, string | null | undefined, never>;
 }
 
-/** De uitgaande berichten van Jeugd: een JW301 bij een toewijzing, of een JW316 bij een ontvangen bericht (migratie 0137). */
+/** De uitgaande berichten van Jeugd: een JW301 bij een toewijzing, of een JW316 bij een ontvangen bericht (migratie 0138). */
 export interface JeugduitgaandberichtTabel extends Omit<UitgaandBerichtTabel, 'id' | 'soort' | 'toewijzing'> {
   id: string;
   toewijzing: ColumnType<string | null, string | undefined, never>;
   ontvangen: ColumnType<string | null, string | undefined, never>;
 }
 
-/** Een bericht van een aanbieder zoals het binnenkwam (R-110; migratie 0137). */
+/** Een bericht van een aanbieder zoals het binnenkwam (R-110; migratie 0138). */
 export interface JeugdontvangenberichtTabel {
   id: string;
   /** JW315 */
@@ -2483,7 +2483,7 @@ export interface JeugdontvangenberichtTabel {
   ontvangen_op: ColumnType<Date, string, never>;
 }
 
-/** Eén gevraagd product, met de zaak of waarom er geen is (R-110, R-111; migratie 0137). */
+/** Eén gevraagd product, met de zaak of waarom er geen is (R-110, R-111; migratie 0138). */
 export interface JeugdverzoekTabel {
   id: string;
   bericht: string;
@@ -2509,7 +2509,7 @@ export interface JeugdverzoekTabel {
   verwerkt_op: ColumnType<Date, string, never>;
 }
 
-/** De antwoorden over de verwijzing en het contract, bij een versie van de beoordeling (R-113; migratie 0137). */
+/** De antwoorden over de verwijzing en het contract, bij een versie van de beoordeling (R-113; migratie 0138). */
 export interface JeugdverwijzingstoetsTabel {
   aanvraag: string;
   versie: number;
@@ -2520,7 +2520,7 @@ export interface JeugdverwijzingstoetsTabel {
   woonplaats_toelichting: string | null;
 }
 
-/** Wat de bron zei over wie het gezag heeft, zonder ouder die iets vroeg (ADR-0043, aanvulling 2027-01-02; migratie 0137). */
+/** Wat de bron zei over wie het gezag heeft, zonder ouder die iets vroeg (ADR-0043, aanvulling 2027-01-02; migratie 0138). */
 export interface JeugdgezagsvraagTabel {
   id: string;
   nummer: Generated<string>;
@@ -2538,7 +2538,7 @@ export interface JeugdgezagsdragerTabel {
   ouder: string;
 }
 
-/** Een ouder met gezag van wie de consulent de brief opende (R-114; migratie 0137). */
+/** Een ouder met gezag van wie de consulent de brief opende (R-114; migratie 0138). */
 export interface JeugdbriefopeningTabel {
   vraag: string;
   ouder: string;
@@ -2547,7 +2547,7 @@ export interface JeugdbriefopeningTabel {
   tijdstip: ColumnType<Date, string, never>;
 }
 
-/** Wat de nagebootste aanbieder stuurde en nog niet is opgehaald (ADR-0058; migratie 0137). */
+/** Wat de nagebootste aanbieder stuurde en nog niet is opgehaald (ADR-0058; migratie 0138). */
 export interface NagebootstVerzoekberichtTabel {
   id: Generated<string>;
   inhoud: string;
@@ -2571,7 +2571,7 @@ export interface JeugdberichtTeVerzendenView {
   gemaakt_op: ColumnType<Date, never, never>;
   aanvraag: ColumnType<string | null, never, never>;
   toegewezen_op: ColumnType<Date | null, never, never>;
-  /** Null als er geen ouder in het bericht staat: een retourbericht, of een toewijzing zonder gezagsdrager (migratie 0137). */
+  /** Null als er geen ouder in het bericht staat: een retourbericht, of een toewijzing zonder gezagsdrager (migratie 0138). */
   ouder: ColumnType<string | null, never, never>;
   bsn_ouder: ColumnType<string | null, never, never>;
   jeugdige: ColumnType<string | null, never, never>;

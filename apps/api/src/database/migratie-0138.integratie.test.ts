@@ -1,10 +1,10 @@
 import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beheerdatabase, zetJeugdaanvraagKlaar, zetJeugdbesluitKlaar } from '../testhulp/jeugd.testhulp.js';
-import * as m0137 from './migraties/0137-jeugd-verzoek-van-een-aanbieder.js';
+import * as m0138 from './migraties/0138-jeugd-verzoek-van-een-aanbieder.js';
 import type { Schema } from './schema.js';
 
-// Migratie 0137 (R-110 tot en met R-114 in docs/context/jeugd/regels.md; ADR-0058): een ontvangen verzoek, een zaak zonder aanvrager, het gezag bij
+// Migratie 0138 (R-110 tot en met R-114 in docs/context/jeugd/regels.md; ADR-0058): een ontvangen verzoek, een zaak zonder aanvrager, het gezag bij
 // zo'n zaak en het retourbericht: wat de database zelf afdwingt en wat elke rol mag. Als beheerrol in een transactie die altijd teruggaat (LES-0011).
 let db: Kysely<Schema>;
 
@@ -17,13 +17,13 @@ afterAll(async () => {
 
 class TerugDraaien extends Error {}
 
-/** Met de aanvraag `JA-0137` van `ouder-0137`, en `VA-0137`: een zaak uit een verwijzing voor hetzelfde kind. */
+/** Met de aanvraag `JA-0138` van `ouder-0138`, en `VA-0138`: een zaak uit een verwijzing voor hetzelfde kind. */
 async function inTransactie(werk: (trx: Transaction<Schema>) => Promise<void>): Promise<void> {
   await expect(
     db.transaction().execute(async (trx) => {
-      await zetJeugdaanvraagKlaar(trx, '0137', { bsnKind: '999990019', bsnOuder: '999990020' });
-      await verwijzing(trx, 'VA-0137');
-      await betrokken(trx, 'VA-0137', 'jeugdige', 'kind-0137');
+      await zetJeugdaanvraagKlaar(trx, '0138', { bsnKind: '999990019', bsnOuder: '999990020' });
+      await verwijzing(trx, 'VA-0138');
+      await betrokken(trx, 'VA-0138', 'jeugdige', 'kind-0138');
       await werk(trx);
       throw new TerugDraaien();
     }),
@@ -47,7 +47,7 @@ const verwijzing = (trx: Transaction<Schema>, id: string, anders: object = {}) =
     .insertInto('jeugdaanvraag')
     .values({
       id,
-      team: 'jeugd-0137',
+      team: 'jeugd-0138',
       weg: 'verwijzing',
       ontvangen_op: OP,
       datum_van_ontvangst: '2027-02-10',
@@ -60,7 +60,7 @@ const verwijzing = (trx: Transaction<Schema>, id: string, anders: object = {}) =
 const betrokken = (trx: Transaction<Schema>, aanvraag: string, rol: string, persoon: string) =>
   trx
     .insertInto('jeugdbetrokkenheid')
-    .values({ aanvraag, rol, persoon, koppelgrond: 'bsn', koppelherkomst: 'h-0137' })
+    .values({ aanvraag, rol, persoon, koppelgrond: 'bsn', koppelherkomst: 'h-0138' })
     .execute();
 const ontvangen = (trx: Transaction<Schema>, id: string, anders: object = {}) =>
   trx
@@ -83,7 +83,7 @@ const gezagsvraag = (trx: Transaction<Schema>, id: string, anders: object = {}) 
     .insertInto('jeugdgezagsvraag')
     .values({
       id,
-      aanvraag: 'VA-0137',
+      aanvraag: 'VA-0138',
       handeling: 'gezag opvragen',
       bron: 'nagebootst',
       antwoord: 'gezamenlijk ouderlijk gezag',
@@ -108,7 +108,7 @@ const retour = (trx: Transaction<Schema>, id: string, anders: object = {}) =>
     })
     .execute();
 
-describe('migratie 0137', () => {
+describe('migratie 0138', () => {
   it('een zaak uit een verwijzing heeft geen hulpvraag en geen aanvrager; een aanvraag uit het portaal wel een hulpvraag', async () => {
     await inTransactie(async (trx) => {
       expect(await foutVan(trx, () => verwijzing(trx, 'VA-2', { hulpvraag: 'Toch een' }))).toMatch(/past_bij_weg/);
@@ -120,7 +120,7 @@ describe('migratie 0137', () => {
           verwijzing(trx, 'VA-2', { weg: 'portaal', hulpvraag: 'Ja', voorziening: 'jeugdhulp-overig' }),
         ),
       ).toMatch(/past_bij_weg/);
-      expect(await foutVan(trx, () => betrokken(trx, 'VA-0137', 'aanvrager', 'ouder-0137'))).toContain(
+      expect(await foutVan(trx, () => betrokken(trx, 'VA-0138', 'aanvrager', 'ouder-0138'))).toContain(
         'heeft geen aanvrager',
       );
     });
@@ -130,7 +130,7 @@ describe('migratie 0137', () => {
     await inTransactie(async (trx) => {
       await trx
         .insertInto('aanbieder')
-        .values({ id: 'aanb-0137', naam: 'Proefaanbieder', agb_code: '98765432' } as never)
+        .values({ id: 'aanb-0138', naam: 'Proefaanbieder', agb_code: '98765432' } as never)
         .onConflict((c) => c.doNothing())
         .execute();
       const aanbieder = (await trx.selectFrom('aanbieder').select('id').executeTakeFirstOrThrow()).id;
@@ -176,11 +176,11 @@ describe('migratie 0137', () => {
           })
           .execute();
       expect(await foutVan(trx, () => verzoek(1, {}))).toMatch(/zaak_of_reden/);
-      await verzoek(1, { aanvraag: 'VA-0137' });
+      await verzoek(1, { aanvraag: 'VA-0138' });
       await verzoek(2, { reden_zonder_zaak: 'kind onbekend' });
       expect(await foutVan(trx, () => verzoek(3, { reden_zonder_zaak: 'geen zin' }))).toMatch(/reden_geldig/);
       expect(await foutVan(trx, () => verzoek(2, { reden_zonder_zaak: 'kind onbekend' }))).toMatch(/pkey|per_product/);
-      expect(await foutVan(trx, () => verzoek(3, { aanvraag: 'VA-0137' }))).toMatch(/een_per_zaak/);
+      expect(await foutVan(trx, () => verzoek(3, { aanvraag: 'VA-0138' }))).toMatch(/een_per_zaak/);
       expect(await foutVan(trx, () => verzoek(3, { reden_zonder_zaak: 'kind onbekend', omvang_volume: 2 }))).toMatch(
         /omvang_heel/,
       );
@@ -190,7 +190,7 @@ describe('migratie 0137', () => {
   it('gezag is alleen vastgesteld met ouderlijk gezag dat niet in onderzoek is, en een brief hoort bij wie de bron noemde', async () => {
     await inTransactie(async (trx) => {
       await gezagsvraag(trx, 'GV-1');
-      await trx.insertInto('jeugdgezagsdrager').values({ vraag: 'GV-1', ouder: 'ouder-0137' }).execute();
+      await trx.insertInto('jeugdgezagsdrager').values({ vraag: 'GV-1', ouder: 'ouder-0138' }).execute();
       expect(await foutVan(trx, () => gezagsvraag(trx, 'GV-2', { in_onderzoek: true }))).toMatch(/uitkomst_geldig/);
       expect(await foutVan(trx, () => gezagsvraag(trx, 'GV-2', { antwoord: 'voogdij' }))).toMatch(/uitkomst_geldig/);
       expect(
@@ -203,17 +203,17 @@ describe('migratie 0137', () => {
           .insertInto('jeugdbriefopening')
           .values({ vraag: 'GV-1', ouder, aanvraag, actor: 'u-jasmijn', tijdstip: OP })
           .execute();
-      expect(await foutVan(trx, () => opening('VA-0137', 'ouder-0137'))).toMatch(/foreign key/);
-      await zetJeugdbesluitKlaar(trx, '0137b');
-      await opening('JA-0137b', 'ouder-0137');
-      expect(await foutVan(trx, () => opening('JA-0137b', 'kind-0137'))).toMatch(/pkey|gezagsdrager/);
+      expect(await foutVan(trx, () => opening('VA-0138', 'ouder-0138'))).toMatch(/foreign key/);
+      await zetJeugdbesluitKlaar(trx, '0138b');
+      await opening('JA-0138b', 'ouder-0138');
+      expect(await foutVan(trx, () => opening('JA-0138b', 'kind-0138'))).toMatch(/pkey|gezagsdrager/);
     });
   });
 
   it('een uitgaand bericht hoort bij een toewijzing of bij een ontvangen bericht, en per ontvangen bericht is er één antwoord', async () => {
     await inTransactie(async (trx) => {
       await ontvangen(trx, 'OB-1');
-      await retour(trx, '900000000137');
+      await retour(trx, '900000000138');
       expect(await foutVan(trx, () => retour(trx, '900000000138'))).toMatch(/een_retour/);
       expect(await foutVan(trx, () => retour(trx, '900000000138', { aanleiding: 'bekendmaking' }))).toMatch(
         /past_bij_aanleiding/,
@@ -221,7 +221,7 @@ describe('migratie 0137', () => {
       const rij = await trx
         .selectFrom('jeugdbericht_te_verzenden')
         .selectAll()
-        .where('id', '=', '900000000137')
+        .where('id', '=', '900000000138')
         .executeTakeFirst();
       expect(rij).toMatchObject({ toewijzing: null, ouder: null, bsn_ouder: null, geblokkeerd: false });
     });
@@ -276,19 +276,19 @@ describe('migratie 0137', () => {
             || pg_get_viewdef('jeugdbericht_te_verzenden'::regclass) as tekst`.execute(trx)
         ).rows[0]?.tekst;
       const na = await standen();
-      await m0137.up(trx);
+      await m0138.up(trx);
       expect(await standen()).toBe(na);
       // Eerst weg wat andere tests in deze database achterlieten.
       await sql`truncate jeugdontvangenbericht cascade`.execute(trx);
-      expect(await foutVan(trx, () => m0137.down(trx))).toContain('zonder aanvrager');
+      expect(await foutVan(trx, () => m0138.down(trx))).toContain('zonder aanvrager');
       await ontvangen(trx, 'OB-1');
-      expect(await foutVan(trx, () => m0137.down(trx))).toContain('berichten van aanbieders ontvangen');
+      expect(await foutVan(trx, () => m0138.down(trx))).toContain('berichten van aanbieders ontvangen');
       await sql`truncate jeugdaanvraag, jeugdontvangenbericht cascade`.execute(trx);
-      await m0137.down(trx);
-      await m0137.down(trx);
+      await m0138.down(trx);
+      await m0138.down(trx);
       expect(await standen()).not.toMatch(/weg = 'portaal'|gezagsdrager/);
       expect(await foutVan(trx, () => verwijzing(trx, 'VA-4', { hulpvraag: 'x' }))).toMatch(/weg_geldig/);
-      await m0137.up(trx);
+      await m0138.up(trx);
       expect(await standen()).toBe(na);
       await verwijzing(trx, 'VA-4');
     });

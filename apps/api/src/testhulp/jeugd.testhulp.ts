@@ -6,7 +6,7 @@ import { type GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeen
 import { JeugdOpslag } from '../jeugd/adapters/database/jeugd-opslag.js';
 import { NIET_IN_DE_LIJST } from '../jeugd/adapters/database/raadplegingen-opslag.js';
 import * as m0136 from '../database/migraties/0136-jeugd-doorsturen-en-sluiten.js';
-import * as m0137 from '../database/migraties/0137-jeugd-verzoek-van-een-aanbieder.js';
+import * as m0138 from '../database/migraties/0138-jeugd-verzoek-van-een-aanbieder.js';
 import type { Gezagsaanwijzing } from '../personen/adapters/nagebootste-gezagsbron.js';
 
 // Wat een integratietest van Jeugd als beheerrol klaarzet (R-037, R-039 van jeugd; migratie 0045): het Jeugdteam van de
@@ -102,13 +102,13 @@ const JEUGDTABELLEN = [
 
 /**
  * Alleen in een transactie die teruggaat: een migratie met Jeugdtabellen kan pas terug als er niets in staat. Ook de leden van Inkomen gaan weg, want
- * migratie 0046 kent hun rollen nog niet (0087). De migraties 0137 en 0136 gaan meteen terug: hun views en verwijzingen houden het terugdraaien van de oudere
+ * migratie 0046 kent hun rollen nog niet (0087). De migraties 0138 en 0136 gaan meteen terug: hun views en verwijzingen houden het terugdraaien van de oudere
  * tabellen tegen.
  */
 export async function maakJeugdLeeg(trx: Transaction<Schema>): Promise<void> {
   await sql`delete from teamlid where rol like 'jeugd%' or rol like 'inkomens%'`.execute(trx);
   await sql`truncate ${sql.join(JEUGDTABELLEN.map((tabel) => sql.table(tabel)))}`.execute(trx);
-  await m0137.down(trx);
+  await m0138.down(trx);
   await m0136.down(trx);
 }
 

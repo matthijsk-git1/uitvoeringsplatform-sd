@@ -7,7 +7,7 @@ import type { Ontvangstopslag, Ontvangsttransacties, Verzoekenbron } from '../..
 import type { Berichtkenmerk } from '../../domain/verzoek.js';
 import { zonderDatabasefout } from './jeugd-opslag.js';
 
-// Wat er van een aanbieder binnenkomt (R-110; migratie 0137). Draait als de rol ketenverzender_<gemeente>: die voegt een ontvangen bericht toe, maar leest de inhoud
+// Wat er van een aanbieder binnenkomt (R-110; migratie 0138). Draait als de rol ketenverzender_<gemeente>: die voegt een ontvangen bericht toe, maar leest de inhoud
 // niet terug. Verwerken doet de API.
 
 export class OntvangstOpslag implements Ontvangsttransacties {
@@ -77,7 +77,7 @@ export class OntvangstOpslag implements Ontvangsttransacties {
   }
 }
 
-/** Wat de nagebootste aanbieder stuurde (migratie 0137). Vervalt met de nabootsing: bij een echte keten komt hier het ophalen bij VECOZO. */
+/** Wat de nagebootste aanbieder stuurde (migratie 0138). Vervalt met de nabootsing: bij een echte keten komt hier het ophalen bij VECOZO. */
 export class NagebootsteVerzoeken implements Verzoekenbron {
   constructor(private readonly databases: GemeenteDatabases) {}
 

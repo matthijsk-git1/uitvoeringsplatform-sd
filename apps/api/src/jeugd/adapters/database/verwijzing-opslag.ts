@@ -9,7 +9,7 @@ import { GEZAGSHANDELINGEN, GEZAGSVASTSTELLINGEN } from '../../domain/gezagsdrag
 import { REDENEN_ZONDER_ZAAK, VERWIJZERTYPES } from '../../domain/verzoek.js';
 import { uitLijst } from './jeugd-opslag.js';
 
-// Wat er bij een zaak na een verwijzing is vastgelegd (R-111, R-113, R-114; migratie 0137), als de app-rol.
+// Wat er bij een zaak na een verwijzing is vastgelegd (R-111, R-113, R-114; migratie 0138), als de app-rol.
 
 export function verwijzingsopslagIn(trx: Transaction<Schema>): Verwijzingsopslag {
   return {

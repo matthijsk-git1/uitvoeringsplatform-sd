@@ -5,7 +5,7 @@ import type { GevraagdProduct, RedenZonderZaak } from '../domain/verzoek.js';
 import type { Verwijzing } from '../domain/verwijzing.js';
 import type { Verwijzingstoets } from '../domain/verwijzingstoets.js';
 
-// Poort naar wat er alleen bij een zaak na een verwijzing is vastgelegd (R-111, R-113, R-114; migratie 0137). Alleen toevoegen.
+// Poort naar wat er alleen bij een zaak na een verwijzing is vastgelegd (R-111, R-113, R-114; migratie 0138). Alleen toevoegen.
 
 export interface Verwijzingstoetsrij {
   readonly aanvraag: string;

@@ -4,7 +4,7 @@ import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js'
 import type { TeVerwerkenBericht, Verwerkopslag, Verwerktransacties } from '../../application/verzoeken-verwerken.js';
 import { jeugdopslagIn, zonderDatabasefout } from './jeugd-opslag.js';
 
-// Van een bewaard verzoek een zaak maken (R-110, R-111; migratie 0137), als de app-rol.
+// Van een bewaard verzoek een zaak maken (R-110, R-111; migratie 0138), als de app-rol.
 
 export class VerwerkOpslag implements Verwerktransacties {
   constructor(private readonly databases: GemeenteDatabases) {}
@@ -24,7 +24,7 @@ export class VerwerkOpslag implements Verwerktransacties {
         .limit(hoogstens)
         .execute(),
     );
-    // De inhoud van een goedgekeurd bericht is er altijd (een check in migratie 0137).
+    // De inhoud van een goedgekeurd bericht is er altijd (een check in migratie 0138).
     return rijen.map((r) => ({ id: r.id, inhoud: r.inhoud ?? '', ontvangenOp: r.ontvangen_op.toISOString() }));
   }
 

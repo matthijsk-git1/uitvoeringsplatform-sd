@@ -587,7 +587,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         this.verwijzingstoetsen.filter((t) => t.aanvraag === aanvraag).at(-1),
       voegVerwijzingstoetsToe: async (toets) => {
         eis(`aanvraag:${toets.aanvraag}`);
-        // Zoals de vreemde sleutel van migratie 0137.
+        // Zoals de vreemde sleutel van migratie 0138.
         if (!this.beoordelingen.some((b) => b.aanvraag === toets.aanvraag && b.versie === toets.versie)) {
           throw new Error('een toets zonder versie van de beoordeling');
         }

@@ -62,14 +62,18 @@ export function JeugdaanvragenLijst() {
   );
 }
 
-/** De dag die er nu toe doet: van het intrekken (R-049), van het besluit (R-043), of anders tot wanneer de gemeente beslist (R-038). */
-function Uitkomst({ intrekking, besluit, beslissing }: EigenJeugdaanvraag) {
+const EINDE_OP = { doorgestuurd: 'Doorgestuurd op', gesloten: 'Gesloten op' } as const;
+
+/** De dag die er nu toe doet: van het intrekken (R-049), van het doorsturen of sluiten zonder besluit (R-095, R-096), van het besluit (R-043), of anders tot wanneer de gemeente beslist (R-038). */
+function Uitkomst({ intrekking, einde, besluit, beslissing }: EigenJeugdaanvraag) {
   const [wat, dag] =
     intrekking !== null
       ? ['Ingetrokken op', datum(intrekking.ingetrokkenOp)]
-      : besluit !== null
-        ? ['Besluit van', datum(besluit.dagtekening)]
-        : ['Beslissing uiterlijk op', beslissingUiterlijk(beslissing, 'iets van u')];
+      : einde !== null
+        ? [EINDE_OP[einde.soort], datum(einde.op)]
+        : besluit !== null
+          ? ['Besluit van', datum(besluit.dagtekening)]
+          : ['Beslissing uiterlijk op', beslissingUiterlijk(beslissing, 'iets van u')];
   return (
     <>
       <dt>{wat}</dt>

@@ -3,10 +3,16 @@ import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';
 import { ACUTE_NOOD, VERTROUWENSPERSOON } from '../domain/ontvangstbevestiging.js';
-import { JEUGDVOORZIENINGEN } from '../domain/voorziening.js';
+import { naamVanVoorziening } from '../domain/voorziening.js';
 import { type Beslissing, beslissingVoor } from './beslissing.js';
 import type { Jeugdbericht } from './jeugdbericht.js';
-import type { BesluitPerPostVerzonden, Jeugdaanvraag, Jeugdopslag, Jeugdtransacties } from './jeugdopslag.js';
+import type {
+  BesluitPerPostVerzonden,
+  Jeugdaanvraag,
+  Jeugdeinde,
+  Jeugdopslag,
+  Jeugdtransacties,
+} from './jeugdopslag.js';
 import {
   auditregelVanOuder,
   bekendKind,
@@ -43,13 +49,22 @@ export interface EigenJeugdaanvraag {
     | null;
   /** De ouder trok de aanvraag in (R-049): de dag, en het bericht met de bevestiging als dat er is. */
   readonly intrekking: { readonly ingetrokkenOp: string; readonly bericht: string | null } | null;
+  /**
+   * De gemeente stuurde de aanvraag door of sloot de zaak zonder besluit (R-095, R-096): de dag, en het bericht erover als dat er is. [P] Zonder bericht
+   * staat hier niet waarom: bij een overlijden past geen uitleg in een lijst.
+   */
+  readonly einde: {
+    readonly soort: Jeugdeinde['soort'];
+    readonly op: Kalenderdatum;
+    readonly bericht: string | null;
+  } | null;
 }
 
 /** Een aanvraag met wat de ouder zelf schreef. */
 export interface EigenJeugdaanvraagDetail extends EigenJeugdaanvraag {
   readonly hulpvraag: string;
   readonly instemmingPortaal: boolean;
-  /** Kan de ouder nog alsnog instemmen? Tot het besluit is vastgesteld of de aanvraag is ingetrokken. */
+  /** Kan de ouder nog alsnog instemmen? Tot het besluit is vastgesteld of de zaak zonder besluit eindigde. */
   readonly kanNogInstemmen: boolean;
   readonly vertrouwenspersoon: { readonly uitleg: string };
   readonly acuteNood: { readonly uitleg: string };
@@ -64,6 +79,7 @@ export const EIGEN_JEUGDAANVRAAG_VELDEN = [
   'beslissing',
   'besluit',
   'intrekking',
+  'einde',
   'hulpvraag',
   'instemmingPortaal',
   'kanNogInstemmen',
@@ -76,6 +92,16 @@ function besluitBij(bericht: Jeugdbericht | undefined, perPost: BesluitPerPostVe
     return { dagtekening: bericht.inhoud.dagtekening, bericht: bericht.id, verzondenOp: null };
   }
   return perPost === undefined ? null : { ...perPost, bericht: null };
+}
+
+/** Het bericht hoort bij deze keer: een zaak kan vaker sluiten, en na een overlijden gaat er geen bericht uit. */
+function eindeBij(einde: Jeugdeinde | undefined, aanvraag: string, berichten: readonly Jeugdbericht[]) {
+  if (einde === undefined) return null;
+  const soort = einde.soort === 'gesloten' ? 'zaak gesloten' : 'doorgestuurd';
+  const bericht = berichten.find(
+    (b) => b.aanvraag === aanvraag && b.soort === soort && Date.parse(b.toegankelijkOp) === Date.parse(einde.op),
+  );
+  return { soort: einde.soort, op: dagInNederland(einde.op), bericht: bericht?.id ?? null };
 }
 
 async function kort(
@@ -91,11 +117,12 @@ async function kort(
     id: aanvraag.id,
     zaaknummer: aanvraag.zaaknummer,
     voornaam: (await opslag.personen.voornamenVan(aanvraag.jeugdige)) ?? '',
-    voorziening: JEUGDVOORZIENINGEN.find((v) => v.id === aanvraag.voorziening)?.naam ?? aanvraag.voorziening,
+    voorziening: naamVanVoorziening(aanvraag.voorziening),
     datumVanOntvangst: aanvraag.datumVanOntvangst,
     beslissing: beslissingVoor(aanvraag, vandaag),
     besluit: besluitBij(vanSoort('besluit'), await opslag.besluitPerPost(aanvraag.id)),
     intrekking: intrekking ? { ...intrekking, bericht: vanSoort('aanvraag ingetrokken')?.id ?? null } : null,
+    einde: eindeBij(await opslag.einde(aanvraag.id), aanvraag.id, berichten),
   };
 }
 
@@ -177,7 +204,7 @@ export class EigenJeugdaanvragen {
         await opslag.berichtenVan(aanvraag.aanvrager),
         kalenderdatum(dagInNederland(tijdstip)),
       );
-      const staatVast = regel.intrekking !== null || (await opslag.isVastgesteld(id));
+      const staatVast = regel.intrekking !== null || regel.einde !== null || (await opslag.isVastgesteld(id));
       return { ...regel, kanNogInstemmen: aanvraag.instemmingPortaalOp === null && !staatVast };
     });
     if (aanvraag === undefined || gevonden === undefined) throw new NietBeschikbaar();

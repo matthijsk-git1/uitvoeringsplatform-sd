@@ -1,5 +1,5 @@
 import type { Jeugdtaak, Jeugdzaak } from './bff/jeugd';
-import { isVastgesteld } from './bff/jeugd';
+import { wachtOpBesluit } from './bff/jeugd';
 import { EerstNodig, type Punt } from './EerstNodig';
 import { AndereOuderVastleggen, andereOuderHoudtTegen, BlokkadeOpheffen } from './JeugdGezag';
 import type { Handelprops } from './Jeugdhandeling';
@@ -31,9 +31,6 @@ const GEWICHT: Record<Jeugdtaak, Gewicht> = {
   'toewijzing: bericht niet geldig': 'de toewijzing',
   'retourbericht na sluiten': 'aandacht',
 };
-
-/** Kan er nog een besluit komen? Na het vaststellen of het intrekken houdt niets dat meer tegen. */
-const wachtOpBesluit = (zaak: Jeugdzaak): boolean => zaak.intrekking === null && !isVastgesteld(zaak.besluit);
 
 /** Staat de knop in het blok, dan staat hij niet ook nog in de kaart. */
 export const inHetBlok = (zaak: Jeugdzaak) => ({

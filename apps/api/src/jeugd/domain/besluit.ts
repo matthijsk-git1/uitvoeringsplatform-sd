@@ -289,6 +289,8 @@ export const BESLUITSTANDEN = [
   'vastgesteld, nog te versturen',
   'bekendgemaakt',
   'ingetrokken',
+  'doorgestuurd',
+  'gesloten',
 ] as const;
 export type Besluitstand = (typeof BESLUITSTANDEN)[number];
 
@@ -309,6 +311,10 @@ export const isIngesteld = ({ functie, mandaatbesluit }: Ondertekening): boolean
 export const isOpHuidigeOndertekening = (aangebodenOp: Ondertekening | null, nu: Ondertekening): boolean =>
   aangebodenOp === null || (aangebodenOp.functie === nu.functie && aangebodenOp.mandaatbesluit === nu.mandaatbesluit);
 
+/** Een aanvraag waar geen besluit op komt, zolang dat zo is: de ouder trok haar in, of de zaak eindigde anders (R-049, R-095, R-096). */
+export const eindigdeZonderBesluit = (stand: Besluitstand): boolean =>
+  stand === 'ingetrokken' || stand === 'doorgestuurd' || stand === 'gesloten';
+
 /** De stand volgt uit wat er is gebeurd en staat nergens (ADR-0029). */
 export function standVanBesluit(verloop: {
   /** De laatste versie van het concept; 0 als er nog geen is. */
@@ -324,8 +330,11 @@ export function standVanBesluit(verloop: {
   readonly bekendgemaakt: boolean;
   /** Trok de ouder de aanvraag in (R-049)? Dan komt er geen besluit. */
   readonly ingetrokken: boolean;
+  /** Eindigde de zaak anders zonder besluit: doorgestuurd (R-095), of nu gesloten (R-096)? */
+  readonly einde: 'doorgestuurd' | 'gesloten' | null;
 }): Besluitstand {
   if (verloop.ingetrokken) return 'ingetrokken';
+  if (verloop.einde !== null) return verloop.einde;
   if (verloop.bekendgemaakt) return 'bekendgemaakt';
   if (verloop.vastgesteld) return 'vastgesteld, nog te versturen';
   if (verloop.versie === 0) return 'geen concept';
@@ -415,7 +424,8 @@ export function vasteTekst(gegevens: {
 }
 
 /** [F] B-007 art. 2:8 en 3:41: via het portaal alleen met instemming van de ouder, en anders per post. */
-export type Bekendmakingskanaal = 'portaal' | 'post';
+export const BEKENDMAKINGSKANALEN = ['portaal', 'post'] as const;
+export type Bekendmakingskanaal = (typeof BEKENDMAKINGSKANALEN)[number];
 
 /**
  * [P] Is het kind twaalf, dan is het portaal dicht voor de ouder (R-039): een bericht daar kan hij niet openen, dus het besluit gaat per

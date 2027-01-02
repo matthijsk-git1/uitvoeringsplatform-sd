@@ -4,6 +4,7 @@ import { beheerdatabase, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhul
 import * as m0132 from './migraties/0132-jeugd-reactie-en-uitstel.js';
 import * as m0134 from './migraties/0134-jeugd-aanvulling-en-niet-behandelen.js';
 import type { Schema } from './schema.js';
+import { haalLatereJeugdberichtenWeg } from '../testhulp/latere-berichten.testhulp.js';
 
 // Migratie 0132 (R-094 in docs/context/jeugd/regels.md; ADR-0055): de vraag om een reactie, de reactie en uitstel met instemming bij Jeugd en
 // het uitstel in `lopende_termijnen` (R-077; sinds 0134 anders, zie daar). Als beheerrol in een transactie die altijd teruggaat (LES-0011).
@@ -137,7 +138,7 @@ describe('migratie 0132: laten reageren en uitstel bij Jeugd', () => {
       await sql`truncate jeugdreactieverzoek, jeugdbeslisuitstel, jeugdaanvulverzoek, jeugdbesluitconcept cascade`.execute(
         trx,
       );
-      await sql`delete from jeugdbericht where soort in ('reactie gevraagd', 'aanvulling gevraagd')`.execute(trx);
+      await haalLatereJeugdberichtenWeg(trx, 'aanvraag ingetrokken');
       await m0134.down(trx);
       await m0132.up(trx);
       for (const leg of [vraag, uitstel]) {

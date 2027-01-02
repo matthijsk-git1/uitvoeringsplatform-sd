@@ -9,11 +9,16 @@ import {
   type JeugdreactievraagVoorDeOuder,
   type JeugdzaakVoorDeConsulent,
   type JeugdhulpAfronding,
+  type Jeugddoorsturing,
+  type JeugddoorsturingVoorDeOuder,
+  type JeugdsluitingVoorDeOuder,
+  type Jeugdsluitwijze,
   TEKSTEN,
   VraagJeugdhulpInHetPortaal,
   WerkMetJeugd,
 } from '../../dsl/poorten-jeugd.ts';
 import { gebruikersnaam, gemeenteVan } from '../context.ts';
+import { zaaknummerVan } from '../database/zaaknummers.ts';
 import { gebruikerId } from './aanmelden.ts';
 import { alsTekst, type Antwoord, gelukt, metToken, type Verzoek } from './verzoek.ts';
 import { aanvraagInStap } from './waar-ligt-het-werk.ts';
@@ -191,6 +196,10 @@ export class WerkMetJeugdViaDeApi extends WerkMetJeugd {
     await this.#doe('PUT', aanvraag, '/besluit', concept);
   }
 
+  async aanvragenTerVaststelling(): Promise<readonly string[]> {
+    return (await gelukt<{ id: string }[]>(this.#verzoek, 'GET', '/jeugd/besluiten')).map((b) => b.id);
+  }
+
   async besluitTerVaststelling(aanvraag: string): Promise<string> {
     return JSON.stringify(
       await gelukt<unknown>(this.#verzoek, 'GET', `/jeugd/besluiten/${encodeURIComponent(aanvraag)}`),
@@ -243,6 +252,34 @@ export class WerkMetJeugdViaDeApi extends WerkMetJeugd {
     if (status === 200) return 'ingetrokken';
     if (status === 422) return { geweigerd: (JSON.parse(tekst) as { reden: string }).reden };
     throw new Error(`POST ${pad}: onverwacht ${status}`);
+  }
+
+  async legWoonplaatsElders(aanvraag: string): Promise<void> {
+    await this.#doe('POST', aanvraag, '/woonplaats', { uitkomst: 'in een andere gemeente', grond: 'woonadres' });
+  }
+
+  async stuurDoor(aanvraag: string, { naar, op, reden }: Jeugddoorsturing): Promise<'doorgestuurd' | Geweigerd> {
+    const pad = `/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/doorsturen`;
+    const { status, tekst } = await this.#verzoek('POST', pad, { soort: 'andere gemeente', naar, dag: op, reden });
+    if (status === 201) return 'doorgestuurd';
+    if (status === 422) return { geweigerd: (JSON.parse(tekst) as { reden: string }).reden };
+    throw new Error(`POST ${pad}: onverwacht ${status}`);
+  }
+
+  async sluitZaak(aanvraag: string, waarom: Jeugdsluitwijze): Promise<string | null> {
+    const andereZaak =
+      waarom.reden === 'dubbel'
+        ? await zaaknummerVan(gemeenteVan(this.#medewerker), waarom.aanvraagDieDoorloopt)
+        : null;
+    await this.#doe('POST', aanvraag, '/sluiten-zonder-besluit', {
+      reden: waarom.reden,
+      andereZaak: andereZaak ?? undefined,
+    });
+    return andereZaak;
+  }
+
+  async heropenZaak(aanvraag: string): Promise<void> {
+    await this.#doe('POST', aanvraag, '/heropenen', {});
   }
 
   async verstuurToewijzingOpnieuw(aanvraag: string): Promise<void> {
@@ -395,8 +432,10 @@ export class VraagJeugdhulpInHetPortaalViaDeApi extends VraagJeugdhulpInHetPorta
 
   async beslissingUiterlijk(aanvraag: string): Promise<string | null> {
     const pad = `/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}`;
-    const { beslissing } = await gelukt<{ beslissing: { einddatum: string | null } }>(this.#verzoek, 'GET', pad);
-    return beslissing.einddatum;
+    type Eigen = { beslissing: { einddatum: string | null }; einde: unknown };
+    const { beslissing, einde } = await gelukt<Eigen>(this.#verzoek, 'GET', pad);
+    // Zoals het scherm: na doorsturen of sluiten komt er geen besluit meer (R-095 en R-096).
+    return einde === null ? beslissing.einddatum : null;
   }
 
   async intrekkingBij(aanvraag: string): Promise<JeugdintrekkingVoorDeOuder | null> {
@@ -408,6 +447,25 @@ export class VraagJeugdhulpInHetPortaalViaDeApi extends VraagJeugdhulpInHetPorta
     const pad = `/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}`;
     const { intrekking } = await gelukt<{ intrekking: { ingetrokkenOp: string } | null }>(this.#verzoek, 'GET', pad);
     return intrekking?.ingetrokkenOp ?? null;
+  }
+
+  async doorsturingBij(aanvraag: string): Promise<JeugddoorsturingVoorDeOuder | null> {
+    type Inhoud = { kind: string; naar: string; doorgestuurdOp: string; reden: string };
+    const bericht = await this.#berichtMet<Inhoud>(aanvraag, 'doorgestuurd');
+    if (bericht === null) return null;
+    const { kind, naar, doorgestuurdOp, reden } = bericht.inhoud;
+    return { kind, naar, op: doorgestuurdOp, reden };
+  }
+
+  async sluitingBij(aanvraag: string): Promise<JeugdsluitingVoorDeOuder | null> {
+    const bericht = await this.#berichtMet<JeugdsluitingVoorDeOuder>(aanvraag, 'zaak gesloten');
+    return bericht === null ? null : { geslotenOp: bericht.inhoud.geslotenOp, reden: bericht.inhoud.reden };
+  }
+
+  async doorgestuurdOp(aanvraag: string): Promise<string | null> {
+    const pad = `/portaal/jeugd/aanvragen/${encodeURIComponent(aanvraag)}`;
+    const { einde } = await gelukt<{ einde: { soort: string; op: string } | null }>(this.#verzoek, 'GET', pad);
+    return einde?.soort === 'doorgestuurd' ? einde.op : null;
   }
 
   async besluitVerstuurdOp(aanvraag: string): Promise<string | null> {

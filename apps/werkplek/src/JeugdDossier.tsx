@@ -1,7 +1,7 @@
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
-import type { Jeugddossier } from './bff/jeugd';
+import { type Jeugddossier, type Jeugdzaak } from './bff/jeugd';
 import { sluitDossier } from './bff/jeugdhandeling';
 import { type Handelprops, Openklapper, useHandeling } from './Jeugdhandeling';
 import { datum, tijdstip } from './opmaak';
@@ -15,6 +15,20 @@ const OPENSTAAND: Record<Jeugddossier['openstaand'][number], string> = {
   'mail niet verstuurd': 'De e-mail aan de ouder over een bericht is nog niet verstuurd.',
   'open taak': 'Er staat nog een taak open.',
 };
+
+/** Waarom er geen categorie is. Voor een zaak zonder besluit is nog niet beslist hoe lang ze blijft (R-049, R-095 en R-096). */
+function geenCategorie(besluit: Jeugdzaak['besluit']): string {
+  switch (besluit) {
+    case 'ingetrokken':
+      return 'Geen categorie: hoe lang een dossier blijft na het intrekken van de aanvraag, is nog niet beslist.';
+    case 'doorgestuurd':
+      return 'Geen categorie: hoe lang een dossier blijft na het doorsturen van de aanvraag, is nog niet beslist.';
+    case 'gesloten':
+      return 'Geen categorie: hoe lang een dossier blijft dat zonder besluit is gesloten, is nog niet beslist.';
+    default:
+      return 'Geen categorie: de gemeente heeft voor Jeugd geen bewaartermijn ingericht.';
+  }
+}
 
 /** Het gesloten dossier, en hoe lang de gemeente het bewaart. */
 export function JeugdDossier({ zaak }: Pick<Handelprops, 'zaak'>) {
@@ -52,12 +66,7 @@ export function JeugdDossier({ zaak }: Pick<Handelprops, 'zaak'>) {
         </dl>
       )}
       {bewaring === 'geen categorie' && (
-        <Paragraph>
-          {zaak.intrekking === null
-            ? 'Geen categorie: de gemeente heeft voor Jeugd geen bewaartermijn ingericht.'
-            : 'Geen categorie: hoe lang een dossier blijft na het intrekken van de aanvraag, is nog niet beslist.'}{' '}
-          Het dossier wordt niet vernietigd.
-        </Paragraph>
+        <Paragraph>{geenCategorie(zaak.besluit)} Het dossier wordt niet vernietigd.</Paragraph>
       )}
     </Kaart>
   );

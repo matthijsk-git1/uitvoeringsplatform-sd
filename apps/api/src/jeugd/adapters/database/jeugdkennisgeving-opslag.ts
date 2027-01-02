@@ -48,7 +48,7 @@ const opslagIn = (
       .select(['aanvraag', 'persoon', 'bsn_ouder', 'jeugdige', 'bsn_jeugdige', 'geboortedatum', 'geblokkeerd'])
       .where('id', '=', bericht)
       .executeTakeFirst();
-    // Weg uit de view betekent al afgehandeld; dat kan niet, want dit bericht heeft het slot.
+    // `metSlot` keek al, maar een zaak kan daarna nog sluiten (R-096). Dan gaat er niets uit.
     if (rij === undefined) throw new Error('Een bericht van Jeugd zonder open kennisgeving');
     return magNogZien(
       bron,
@@ -78,6 +78,10 @@ const opslagIn = (
     await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
   },
 });
+
+const staatOpen = async (trx: Transaction<Schema>, bericht: string): Promise<boolean> =>
+  (await trx.selectFrom('jeugdbericht_voor_kennisgeving').select('id').where('id', '=', bericht).executeTakeFirst()) !==
+  undefined;
 
 export class JeugdkennisgevingOpslag implements Kennisgevingsbron {
   readonly objecttype = 'jeugdbericht';
@@ -128,7 +132,8 @@ export class JeugdkennisgevingOpslag implements Kennisgevingsbron {
       .voor(gemeente)
       .transaction()
       .execute(async (trx) =>
-        (await krijgtSlot(trx, bericht))
+        // Na het slot nog een keer kijken: na een overlijden sluit de zaak, en dan gaat er niets meer uit (R-096). `magNog` leest dezelfde view.
+        (await krijgtSlot(trx, bericht)) && (await staatOpen(trx, bericht))
           ? werk(opslagIn(trx, gemeente, this.bron, this.nieuwId, this.#openToetsen))
           : undefined,
       );

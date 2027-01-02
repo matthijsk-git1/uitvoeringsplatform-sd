@@ -15,7 +15,7 @@ import { verjaardag } from '../../kalender/domain/leeftijd.js';
 import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js';
 import { geldendeAanvulling } from '../domain/aanvulvraag.js';
 import { LEEFTIJDSGRENS } from '../domain/bevoegdheid.js';
-import type { Besluitstand } from '../domain/besluit.js';
+import { type Besluitstand, eindigdeZonderBesluit } from '../domain/besluit.js';
 import { JEUGDSTAPPEN, type Jeugdstap, ligtIn, oudsteTaak, WACHT_OP_PER_STAP } from '../domain/stap.js';
 import { lopendeTermijn, type Termijnstatus } from '../domain/termijnstatus.js';
 import type { WachtOp } from '../domain/wacht-op.js';
@@ -182,7 +182,7 @@ async function plaats(
     datumVanOntvangst: a.datumVanOntvangst,
     uitstel: a.uitstel,
     aanvulling: a.aanvulling,
-    loopt: !gesloten && besluit !== 'bekendgemaakt' && besluit !== 'ingetrokken',
+    loopt: !gesloten && besluit !== 'bekendgemaakt' && !eindigdeZonderBesluit(besluit),
     begin: ligtIn({
       gesloten,
       toegewezen: a.toewijzing !== null,

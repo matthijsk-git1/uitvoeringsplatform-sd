@@ -171,13 +171,16 @@ export function rolInLijst(spoor: Auditspoor): RolInLijst {
 }
 
 /**
- * Een brief openen toont wat er al vastligt (R-030 van wmo-aanvraag; R-049 van jeugd). Een proefberekening bewaart niets, en narekenen wijzigt de
+ * Een brief openen toont wat er al vastligt (R-030 van wmo-aanvraag; R-049 en R-094 t/m R-096 van jeugd). Een proefberekening bewaart niets, en narekenen wijzigt de
  * berekening niet (R-067 van inkomen).
  */
 const BEKIJKEN: readonly string[] = [
   'raadplegen',
   'brief openen',
   'intrekkingsbrief openen',
+  'reactiebrief openen',
+  'aanvulbrief openen',
+  'eindebrief openen',
   'proefberekenen',
   'narekenen geeft iets anders',
 ];

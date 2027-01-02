@@ -169,6 +169,8 @@ interface Verdeelwerk {
   readonly weiger: (weigering: Error) => Promise<{ readonly weigering: Error }>;
 }
 
+const isHeropenbaar = (a: JeugdaanvraagMetToewijzing): boolean => a.geslotenZonderBesluit !== null;
+
 export class JeugdwerkVerdelen {
   constructor(
     private readonly transacties: Jeugdwerktransacties,
@@ -297,13 +299,16 @@ export class JeugdwerkVerdelen {
     const vanConsulent = (a: JeugdaanvraagMetToewijzing) => a.team === team && a.toewijzing?.consulent === van;
     // Altijd in dezelfde volgorde, zodat twee opdrachten niet op elkaar blijven wachten.
     const bijConsulent = (await opslag.aanvragenInTeams([team])).filter(vanConsulent);
-    const ids = (await zonderAfgedane(opslag, bijConsulent)).map((a) => a.id);
+    const metWerk = await zonderAfgedane(opslag, bijConsulent);
+    // Een zaak die zonder besluit dicht is, gaat mee: alleen wie haar heeft, kan haar heropenen (R-096).
+    const ids = bijConsulent.filter((a) => isHeropenbaar(a) || metWerk.includes(a)).map((a) => a.id);
     const overgedragen: JeugdaanvraagMetToewijzing[] = [];
     for (const id of ids.sort(opId)) {
       await opslag.vergrendelAanvraag(id);
       // Opnieuw lezen: de consulent kan het dossier net hebben gesloten. Wie haar heeft, kan niet veranderen: het team is vergrendeld.
       const aanvraag = await opslag.aanvraag(id);
-      if (aanvraag === undefined || !vanConsulent(aanvraag) || (await isAfgedaan(opslag, aanvraag))) continue;
+      if (aanvraag === undefined || !vanConsulent(aanvraag)) continue;
+      if (!isHeropenbaar(aanvraag) && (await isAfgedaan(opslag, aanvraag))) continue;
       await opslag.voegToewijzingToe({
         aanvraag: id,
         nummer: await opslag.volgendNummer(id),

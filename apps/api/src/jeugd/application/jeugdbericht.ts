@@ -4,8 +4,9 @@ import type { Jeugdbesluit } from '../domain/besluit.js';
 import type { Jeugdintrekkingsbevestiging } from '../domain/intrekking.js';
 import type { Jeugdreactievraag } from '../domain/reactievraag.js';
 import type { Ontvangstbevestiging } from '../domain/ontvangstbevestiging.js';
+import type { Jeugddoorstuurbevestiging, Jeugdsluitbevestiging } from '../domain/zaakeinde.js';
 
-// R-037, R-043, R-049 en R-094 Een bericht voor een ouder in het portaal (docs/context/jeugd/regels.md; ADR-0031, aanvulling 2026-12-22): een
+// R-037, R-043, R-049 en R-094 t/m R-096 Een bericht voor een ouder in het portaal (docs/context/jeugd/regels.md; ADR-0031, aanvulling 2026-12-22): een
 // momentopname die nooit verandert. Openen vraagt elke keer een verse toets van het gezag.
 
 export const JEUGDBERICHTSOORTEN = [
@@ -14,6 +15,8 @@ export const JEUGDBERICHTSOORTEN = [
   'aanvraag ingetrokken',
   'reactie gevraagd',
   'aanvulling gevraagd',
+  'doorgestuurd',
+  'zaak gesloten',
 ] as const;
 export type Jeugdberichtsoort = (typeof JEUGDBERICHTSOORTEN)[number];
 
@@ -34,6 +37,8 @@ export type Jeugdbericht = Basis &
     | { readonly soort: 'aanvraag ingetrokken'; readonly inhoud: Jeugdintrekkingsbevestiging }
     | { readonly soort: 'reactie gevraagd'; readonly inhoud: Jeugdreactievraag }
     | { readonly soort: 'aanvulling gevraagd'; readonly inhoud: Jeugdaanvulvraag }
+    | { readonly soort: 'doorgestuurd'; readonly inhoud: Jeugddoorstuurbevestiging }
+    | { readonly soort: 'zaak gesloten'; readonly inhoud: Jeugdsluitbevestiging }
   );
 
 /** De datum die de mail noemt: tot wanneer de gemeente beslist, tot wanneer bezwaar kan, of tot wanneer de ouder kan reageren of aanvullen. Null als de mail er geen noemt. */
@@ -47,6 +52,8 @@ export function datumVoorDeMail(bericht: Jeugdbericht): Kalenderdatum | null {
     case 'aanvulling gevraagd':
       return bericht.inhoud.uiterlijk;
     case 'aanvraag ingetrokken':
+    case 'doorgestuurd':
+    case 'zaak gesloten':
       return null;
   }
 }

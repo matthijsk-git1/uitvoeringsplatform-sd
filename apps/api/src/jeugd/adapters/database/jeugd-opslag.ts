@@ -23,6 +23,7 @@ import type { Jeugddocument } from '../../application/jeugddocument.js';
 import { JEUGDDOCUMENTSOORTEN } from '../../domain/document.js';
 import { jeugdvoorziening } from '../../domain/voorziening.js';
 import { aanvullingUit, type AanvullingRij, laatsteAanvulling } from './aanvulling-opslag.js';
+import { jeugdeindeVan } from './jeugdzaakeinde-opslag.js';
 import { leesSporen } from './raadplegingen-opslag.js';
 
 // De tabellen van Jeugd (migratie 0045; ADR-0042, optie 1A) in één transactie per gemeente. De app-rol leest en voegt toe.
@@ -93,9 +94,12 @@ export const aanvragenVanJeugd = (trx: Transaction<Schema>) =>
       laatsteAanvulling.as('aanvulling'),
     ]);
 
+/** Waar de lock op een aanvraag op zit. */
+export const sleutelVanJeugdaanvraag = (aanvraag: string) => `jeugdaanvraag:${aanvraag}`;
+
 /** De lock van elke schrijvende handeling op een aanvraag. De app-rol wijzigt hier niets, dus geen rij-lock. */
 export async function vergrendelJeugdaanvraag(trx: Transaction<Schema>, aanvraag: string): Promise<void> {
-  await sql`select pg_advisory_xact_lock(hashtextextended(${`jeugdaanvraag:${aanvraag}`}, 0))`.execute(trx);
+  await sql`select pg_advisory_xact_lock(hashtextextended(${sleutelVanJeugdaanvraag(aanvraag)}, 0))`.execute(trx);
 }
 
 /** De lock op een ouder en een kind, van wie een blokkade vastlegt en van wie daarop beslist. */
@@ -303,6 +307,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
         .executeTakeFirst();
       return rij && { ingetrokkenOp: rij.ingetrokken_op };
     },
+    einde: (aanvraag) => jeugdeindeVan(trx, aanvraag),
     voegInstemmingToe: async (instemming) => {
       await trx.insertInto('jeugdinstemming').values(instemming).execute();
     },

@@ -817,7 +817,8 @@ De wettelijke delen zijn gelezen op 2026-12-31 (Wmo `2026-07-01_0`, Awb `2026-12
     - De werkvoorraad, de lijst Besluiten en "mijn zaak" in het portaal tonen de nieuwe uiterste datum. De cliënt ziet waarom die later is.
   - Een reactie hoort bij de vraag die de consulent voor zich had. Stelde een ander scherm intussen een nieuwe vraag, dan is het `409`, `er is een nieuwere
     vraag` [P].
-  - Audit: `reactie vragen`, `reactie vastleggen` en `uitstel vastleggen`, elk ook geweigerd, zonder de inhoud.
+  - Audit: `reactie vragen`, `brief openen`, `reactie vastleggen` en `uitstel vastleggen`, elk ook geweigerd, zonder de inhoud. `brief openen` is bij de Wmo
+    dezelfde handeling voor elke brief; Jeugd heeft er een per soort brief, omdat het gezag per brief wordt getoetst.
 - Open vragen: [Q] Jurist: is een e-mail schriftelijk genoeg voor uitstel?
 - Golden cases: GC-308 en GC-309
 - Code: `apps/api/src/afwijzen/domain/reactieverzoek.ts` en `uitstel.ts`, gedeeld met Jeugd; in `apps/api/src/wmo-aanvraag/` tellen de dagen mee in `domain/beslistermijn.ts`; de use cases in
@@ -848,7 +849,7 @@ De wettelijke delen zijn gelezen op 2026-12-31 (Wmo `2026-07-01_0`, Awb `2026-12
   - De brief noemt wat er ontbreekt, wanneer de gemeente erom vroeg, artikel 4:5, dat een nieuwe aanvraag kan, en hoe en tot wanneer bezwaar kan. Verder
     loopt het besluit zoals bij R-088, zonder gronden en zonder de vraag van R-089.
   - Bij de Wmo is dit zeldzaam: het onderzoek is al gedaan vóór de aanvraag. Werkt de cliënt niet mee aan onderzoek, dan past `werkt niet mee`.
-  - Audit: `aanvulling vragen` en `aanvulling vastleggen`, elk ook geweigerd.
+  - Audit: `aanvulling vragen`, `brief openen` en `aanvulling vastleggen`, elk ook geweigerd.
 - Keuzes bij het bouwen (stap 4) [P]:
   - Hoogstens tien stukken, elk hoogstens 200 tekens, en geen twee gelijke.
   - Was de beslistermijn al voorbij op de dag van de vraag, dan zet de vraag niets stil. Komt alles nog dezelfde dag, dan komt er ook niets bij.

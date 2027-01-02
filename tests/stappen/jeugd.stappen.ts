@@ -95,10 +95,24 @@ import {
   ZetHetJeugdteam,
   ZieHetGedeeldeDocument,
   DeAanvraagJeugdhulpInDeStap,
+  DagWaaropDeAanvraagIsDoorgestuurd,
+  deJeugddoorsturing,
+  HetDoorsturenInHetBericht,
+  HetSluitenInHetBericht,
+  LegWoonplaatsInEenAndereGemeenteVast,
+  LigtHetBesluitOverJeugdhulpTerVaststelling,
+  nummerVanDeEerdereAanvraag,
+  OpenDeJeugdzaakWeer,
+  ProbeerDeAanvraagJeugdhulpDoorTeSturen,
+  SluitDeDubbeleJeugdzaak,
+  SluitDeJeugdzaakNaOverlijden,
+  StuurDeAanvraagJeugdhulpDoor,
+  VraagEerderDezelfdeJeugdhulpAan,
 } from '../dsl/jeugd.ts';
 import { type Jeugdketengedrag, TEKSTEN } from '../dsl/poorten-jeugd.ts';
 import { MeldZichVoorZichzelf, meldingVan } from '../dsl/portaal.ts';
 import { WijsDeMeldingToe } from '../dsl/verslag.ts';
+import { vandaag } from '../dsl/raadplegingen.ts';
 import { LegVast } from '../dsl/werkvoorraad.ts';
 import { gemeenteVan } from './aanvraag.stappen.ts';
 import { bekend, laatste } from './gedeeld.ts';
@@ -861,6 +875,84 @@ Then(
         AuditOverDeAanvraagJeugdhulp(naam, wie),
         contain({ handeling: 'aanvraag intrekken', doel: 'jeugdhulp beoordelen' }),
       ),
+    ),
+);
+
+// --- Doorsturen, sluiten en weer openen (R-095 en R-096; ADR-0055) ---
+
+Given('{string} heeft vastgelegd dat {string} in een andere gemeente woont', (wie: string, kind: string) =>
+  actorCalled(wie).attemptsTo(LegWoonplaatsInEenAndereGemeenteVast(kind)),
+);
+
+When('{string} vastlegt dat zij/hij de aanvraag jeugdhulp vandaag naar die gemeente doorstuurde', (wie: string) =>
+  actorCalled(wie).attemptsTo(StuurDeAanvraagJeugdhulpDoor()),
+);
+
+When('{string} de aanvraag jeugdhulp naar een andere gemeente probeert door te sturen', (wie: string) => {
+  wieProbeerde = wie;
+  return actorCalled(wie).attemptsTo(ProbeerDeAanvraagJeugdhulpDoorTeSturen());
+});
+
+Then('wordt dat geweigerd omdat het kind volgens de vastlegging niet in een andere gemeente woont', () =>
+  geweigerdOmdat('woonplaats niet in een andere gemeente'),
+);
+
+Then(
+  'leest {string} in een bericht naar welke gemeente de aanvraag jeugdhulp voor {string} ging en waarom',
+  (ouder: string, kind: string) =>
+    actorCalled(ouder).attemptsTo(Ensure.that(HetDoorsturenInHetBericht(), equals({ ...deJeugddoorsturing(), kind }))),
+);
+
+Then(
+  'ziet {string} bij haar/zijn aanvraag jeugdhulp dat ze vandaag is doorgestuurd, zonder uiterste beslisdatum',
+  (ouder: string) =>
+    actorCalled(ouder).attemptsTo(
+      Ensure.that(DagWaaropDeAanvraagIsDoorgestuurd(), equals(vandaag())),
+      Ensure.that(DeUitersteBeslisdatumVolgensDeOuder(), equals(null)),
+    ),
+);
+
+Given('{string} heeft dezelfde jeugdhulp voor {string} al eerder aangevraagd', (ouder: string, kind: string) =>
+  actorCalled(ouder).attemptsTo(VraagEerderDezelfdeJeugdhulpAan(kind)),
+);
+
+When('{string} de zaak over jeugdhulp sluit omdat de eerdere aanvraag doorloopt', (wie: string) =>
+  actorCalled(wie).attemptsTo(SluitDeDubbeleJeugdzaak()),
+);
+
+When('{string} de zaak over jeugdhulp sluit omdat {string} is overleden', (wie: string, kind: string) =>
+  actorCalled(wie).attemptsTo(SluitDeJeugdzaakNaOverlijden(kind)),
+);
+
+When('{string} de zaak over jeugdhulp weer opent', (wie: string) => actorCalled(wie).attemptsTo(OpenDeJeugdzaakWeer()));
+
+Then(
+  'leest {string} in een bericht dat de zaak over jeugdhulp vandaag is gesloten, met het nummer van de eerdere aanvraag',
+  (ouder: string) => {
+    const sluiting = HetSluitenInHetBericht().as((s) => {
+      if (s === null) throw new Error(`${ouder} heeft geen bericht dat de zaak over jeugdhulp is gesloten`);
+      return s;
+    });
+    return actorCalled(ouder).attemptsTo(
+      Ensure.that(sluiting.geslotenOp, equals(vandaag())),
+      Ensure.that(sluiting.reden, includes(nummerVanDeEerdereAanvraag())),
+    );
+  },
+);
+
+Then('heeft {string} geen bericht dat de zaak over jeugdhulp is gesloten', (ouder: string) =>
+  actorCalled(ouder).attemptsTo(Ensure.that(HetSluitenInHetBericht(), equals(null))),
+);
+
+Then('ziet {string} de toekenning van jeugdhulp niet meer bij de besluiten om vast te stellen', (wie: string) =>
+  actorCalled(wie).attemptsTo(Ensure.that(LigtHetBesluitOverJeugdhulpTerVaststelling(), isFalse())),
+);
+
+Then(
+  'staat in de audittrail van gemeente {string} dat {string} bij de aanvraag jeugdhulp {string} deed',
+  (naam: string, wie: string, handeling: string) =>
+    testbeheer().attemptsTo(
+      Ensure.that(AuditOverDeAanvraagJeugdhulp(naam, wie), contain({ handeling, doel: 'jeugdhulp beoordelen' })),
     ),
 );
 

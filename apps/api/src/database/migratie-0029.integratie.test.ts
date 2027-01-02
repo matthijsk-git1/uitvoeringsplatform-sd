@@ -436,6 +436,8 @@ describe('migratie 0029: aanvraag en beschikking', () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       // Een vraag om een reactie, uitstel (migratie 0130) en een vraag om aanvulling (0133) verwijzen naar de aanvraag; 0133 weigert zolang er niet behandeld is.
       await sql`truncate reactieverzoek, beslisuitstel, aanvulverzoek, conceptbeschikking cascade`.execute(trx);
+      // Een product van Jeugd verwijst naar een aanbieder. Als eerste, want hiermee gaat ook migratie 0136 terug.
+      await maakJeugdLeeg(trx);
       // Migratie 0135 leest de intrekkingen in een eigen view, voor de tellingen van 0117, 0119 en 0122; terug gaat ze dus als eerste.
       await sql`truncate doorsturing, zaaksluiting`.execute(trx);
       await m0135.down(trx);
@@ -458,8 +460,6 @@ describe('migratie 0029: aanvraag en beschikking', () => {
 
       // De toewijzing aan de aanbieder (migratie 0032) verwijst naar de beschikking en de voorziening: die gaat eerst weg.
       // De taak `retourbericht` (migratie 0034) verwijst naar het uitgaande bericht van migratie 0032.
-      // Een product van Jeugd verwijst naar een aanbieder.
-      await maakJeugdLeeg(trx);
       // Een beschikking per post houdt migratie 0059 tegen.
       await sql`truncate beschikking cascade`.execute(trx);
       // Een ingetrokken aanvraag houdt migratie 0061 tegen.

@@ -56,6 +56,10 @@ export class JeugdInstemmen {
             const aanvraag = await opslag.aanvraag(id);
             if (aanvraag === undefined) return new NietBeschikbaar();
             if ((await opslag.intrekking(id)) !== undefined) return new JeugdstandPastNiet('ingetrokken');
+            const einde = await opslag.einde(id);
+            if (einde !== undefined) {
+              return new JeugdstandPastNiet(einde.soort === 'gesloten' ? 'zaak gesloten' : 'doorgestuurd');
+            }
             if (aanvraag.instemmingPortaalOp !== null) return new JeugdstandPastNiet('al ingestemd');
             if (await opslag.isVastgesteld(id)) return new JeugdstandPastNiet('al vastgesteld');
             await opslag.voegInstemmingToe({ aanvraag: id, ouder: aanvraag.aanvrager, tijdstip });

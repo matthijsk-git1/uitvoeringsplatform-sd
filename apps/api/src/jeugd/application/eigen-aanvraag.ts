@@ -49,13 +49,16 @@ export class JeugdstandPastNiet extends Error {
 
 /**
  * [P] Aan een gesloten dossier verandert niets meer (R-046), behalve wat de ouder nog kan zien en een antwoord van de aanbieder dat te
- * laat kwam. De brief die een intrekking bevestigt, bestaat pas als het dossier dicht is (R-049).
+ * laat kwam. De brief die een intrekking, een doorsturing of een sluiting bevestigt, bestaat pas als het dossier dicht is (R-049, R-095,
+ * R-096). En een zaak die zonder besluit dicht is, kan weer open.
  */
 const OOK_NA_SLUITEN: readonly string[] = [
   'blokkeren',
   'blokkade opheffen',
   'taak afhandelen',
   'intrekkingsbrief openen',
+  'eindebrief openen',
+  'zaak heropenen',
 ];
 
 /**

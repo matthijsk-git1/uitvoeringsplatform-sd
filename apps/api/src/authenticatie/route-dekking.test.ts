@@ -137,6 +137,11 @@ describe('dekking van de routes', () => {
       'JeugddocumentenController.haal',
       'JeugddocumentenController.lijst',
       'JeugddocumentenController.voegToe',
+      'JeugdzaakeindeController.heropen',
+      'JeugdzaakeindeController.openBrief',
+      'JeugdzaakeindeController.sluit',
+      'JeugdzaakeindeController.stuurDoor',
+      'JeugdzaakeindeController.zaakeinde',
       // R-006 (AUD-076): een taak bij één melding, zoals het afhandelen.
       'TakenController.geenDubbele',
       'TakenController.handelAf',

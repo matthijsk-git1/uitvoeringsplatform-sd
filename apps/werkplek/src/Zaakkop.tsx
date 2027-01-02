@@ -198,7 +198,8 @@ export function JeugdZaakkop({ id, zaak, ...rest }: Kopprops & { id: string; zaa
     <Zaakkop
       {...rest}
       soort="Aanvraag"
-      delen={JEUGD}
+      // Zoals bij de Wmo: het tabblad staat er alleen als je daar bent.
+      delen={rest.deel === 'Doorsturen of sluiten' ? [...JEUGD, rest.deel] : JEUGD}
       adres={(pad) => jeugdaanvraagscherm(id) + pad}
       zaaknummer={zaak?.zaaknummer}
       badges={

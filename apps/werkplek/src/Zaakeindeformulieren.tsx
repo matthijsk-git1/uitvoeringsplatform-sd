@@ -19,8 +19,29 @@ import { WEGNAAM } from './Intrekformulier';
 import { datum } from './opmaak';
 import { useWaarschuwBijVertrek } from './useWaarschuwBijVertrek';
 
-// Vastleggen dat de gemeente een zaak doorstuurt, sluit of weer opent (R-091 en R-092 van wmo-aanvraag; ADR-0055). Elk met eerst een bevestiging
-// die het gevolg noemt. De lijsten, de dagen en de lengtes toetst de API; hier alleen wat leeg is.
+// Vastleggen dat de gemeente een zaak doorstuurt, sluit of weer opent (R-091 en R-092 van wmo-aanvraag, R-095 en R-096 van jeugd; ADR-0055). Elk met eerst
+// een bevestiging die het gevolg noemt. De lijsten, de dagen en de lengtes toetst de API; hier alleen wat leeg is.
+
+/** De woorden van een domein. */
+export interface Eindetaal {
+  /** Van wie de zaak is. */
+  wie: 'inwoner' | 'ouder';
+  /** Wat de bevestigingsvraag zegt over wat er daarna uitgaat; een hele zin. */
+  krijgtBevestiging: string;
+  /** De reden `overleden` als keuze. */
+  overleden: string;
+  andereZaak: { uitleg: string; nietGevonden: string };
+}
+
+export const WMO_EINDE: Eindetaal = {
+  wie: 'inwoner',
+  krijgtBevestiging: 'De inwoner krijgt een bevestiging.',
+  overleden: 'De inwoner is overleden',
+  andereZaak: {
+    uitleg: 'Een andere zaak van dezelfde inwoner. De inwoner leest dit nummer in de bevestiging.',
+    nietGevonden: 'Met dit nummer is geen andere zaak van deze inwoner gevonden die nog loopt. Controleer het nummer.',
+  },
+};
 
 /** Legt vast. Undefined als het scherm verdergaat; anders de vaste reden van een 422, en de zin als die bij geen veld hoort. */
 type Vastleggen<T> = (invoer: T) => Promise<{ reden: string; tekst: string } | undefined>;
@@ -119,12 +140,19 @@ export const DOORSTUURFOUTEN: Readonly<Record<string, Veldfout>> = {
   },
   'reden ontbreekt': GEEN_REDEN,
   'reden te lang': { veld: DOORSTUURVELD.reden, tekst: 'De tekst is te lang: hoogstens 2.000 tekens.' },
+  // Alleen bij Jeugd (R-095).
+  'woonplaats niet in een andere gemeente': {
+    veld: DOORSTUURVELD.soort,
+    tekst: 'Leg eerst bij Woonplaats van het kind vast dat het in een andere gemeente woont.',
+  },
 };
 
 export function Doorstuurformulier({
+  taal,
   betreft,
   vastleggen,
 }: {
+  taal: Eindetaal;
   betreft: 'melding' | 'aanvraag';
   vastleggen: Vastleggen<Doorstuurinvoer>;
 }) {
@@ -198,7 +226,7 @@ export function Doorstuurformulier({
         <Veld
           id={DOORSTUURVELD.reden}
           label="Waarom stuurde je door?"
-          uitleg="Gewone tekst. De inwoner leest dit in de bevestiging."
+          uitleg={`Gewone tekst. De ${taal.wie} leest dit in de bevestiging.`}
           fout={f.tekstBij(DOORSTUURVELD.reden)}
         >
           {(koppeling) => (
@@ -227,22 +255,30 @@ export function Doorstuurformulier({
           onAnnuleren={() => f.annuleer(DOORSTUURVELD.knop)}
         >
           Je legt vast dat je de {betreft} op {datum(f.vraag.dag)} doorstuurde naar {f.vraag.naar}. De zaak is daarmee
-          afgerond, zonder besluit. De inwoner krijgt een bevestiging. Dit kan niet worden teruggedraaid.
+          afgerond, zonder besluit. {taal.krijgtBevestiging} Dit kan niet worden teruggedraaid.
         </Bevestiging>
       )}
     </>
   );
 }
 
-const REDENNAAM: Record<Sluitreden, string> = {
-  'cliënt wil niet verder': 'De inwoner wil niet verder',
-  'geen aanvraag gedaan': 'De inwoner deed geen aanvraag',
-  dubbel: 'Er loopt al een zaak over hetzelfde',
-  overleden: 'De inwoner is overleden',
+const redennaam = (reden: Sluitreden, taal: Eindetaal): string => {
+  switch (reden) {
+    case 'cliënt wil niet verder':
+      return 'De inwoner wil niet verder';
+    case 'geen aanvraag gedaan':
+      return 'De inwoner deed geen aanvraag';
+    case 'dubbel':
+      return 'Er loopt al een zaak over hetzelfde';
+    case 'overleden':
+      return taal.overleden;
+  }
 };
 /** In een zin, achter "Reden:". */
-export const sluitredenInWoorden = (reden: Sluitreden): string =>
-  REDENNAAM[reden].charAt(0).toLowerCase() + REDENNAAM[reden].slice(1);
+export const sluitredenInWoorden = (reden: Sluitreden, taal: Eindetaal): string => {
+  const naam = redennaam(reden, taal);
+  return naam.charAt(0).toLowerCase() + naam.slice(1);
+};
 
 const SLUITVELD = {
   reden: 'sluiten-reden-keuze',
@@ -255,7 +291,7 @@ const KIES_REDEN = { veld: SLUITVELD.reden, tekst: 'Kies waarom je de zaak sluit
 const GEEN_LATEN_WETEN = { veld: SLUITVELD.dag, tekst: 'Vul de dag in waarop de inwoner dit liet weten.' };
 const GEEN_WEG = { veld: SLUITVELD.weg, tekst: 'Kies hoe de inwoner dit liet weten.' };
 /** De weigeringen van de API (`Sluitfout`), elk bij het veld. */
-export const SLUITFOUTEN: Readonly<Record<string, Veldfout>> = {
+const sluitfouten = (taal: Eindetaal): Readonly<Record<string, Veldfout>> => ({
   'onbekende reden van sluiten': KIES_REDEN,
   'er is een aanvraag': {
     veld: SLUITVELD.reden,
@@ -281,17 +317,19 @@ export const SLUITFOUTEN: Readonly<Record<string, Veldfout>> = {
   'onbekende manier van laten weten': GEEN_WEG,
   'andere zaak niet gevonden': {
     veld: SLUITVELD.andereZaak,
-    tekst: 'Met dit nummer is geen andere zaak van deze inwoner gevonden die nog loopt. Controleer het nummer.',
+    tekst: taal.andereZaak.nietGevonden,
   },
-};
+});
 
 export function Sluitformulier({
+  taal,
   redenen,
   geenAanvraagVanaf,
   vastleggen,
 }: {
+  taal: Eindetaal;
   redenen: readonly Sluitreden[];
-  /** Null zonder verslag. */
+  /** Null zonder verslag, en bij Jeugd. */
   geenAanvraagVanaf: string | null;
   vastleggen: Vastleggen<Sluitinvoer>;
 }) {
@@ -299,7 +337,7 @@ export function Sluitformulier({
   const [dag, zetDag] = useState('');
   const [weg, zetWeg] = useState<Intrekweg>();
   const [andereZaak, zetAndereZaak] = useState('');
-  const f = useVastleggen(vastleggen, SLUITFOUTEN);
+  const f = useVastleggen(vastleggen, sluitfouten(taal));
 
   function vraagBevestiging(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
@@ -337,7 +375,7 @@ export function Sluitformulier({
                 : undefined
             }
             fout={f.tekstBij(SLUITVELD.reden)}
-            opties={redenen.map((r) => ({ waarde: r, label: REDENNAAM[r] }))}
+            opties={redenen.map((r) => ({ waarde: r, label: redennaam(r, taal) }))}
             gekozen={reden}
             onKies={(gekozen) => {
               if (!f.staatStil) zetReden(gekozen);
@@ -376,7 +414,7 @@ export function Sluitformulier({
           <Veld
             id={SLUITVELD.andereZaak}
             label="Zaaknummer van de zaak die doorloopt"
-            uitleg="Een andere zaak van dezelfde inwoner. De inwoner leest dit nummer in de bevestiging."
+            uitleg={taal.andereZaak.uitleg}
             fout={f.tekstBij(SLUITVELD.andereZaak)}
           >
             {(koppeling) => (
@@ -407,10 +445,10 @@ export function Sluitformulier({
           onJa={() => void f.ja(SLUITVELD.knop)}
           onAnnuleren={() => f.annuleer(SLUITVELD.knop)}
         >
-          Reden: {sluitredenInWoorden(f.vraag.reden)}. Er komt geen besluit en er loopt geen termijn meer.{' '}
+          Reden: {sluitredenInWoorden(f.vraag.reden, taal)}. Er komt geen besluit en er loopt geen termijn meer.{' '}
           {f.vraag.reden === 'overleden'
-            ? 'Er gaat niets meer naar de inwoner: geen bericht, geen brief, en ook geen mail die nog klaarstond.'
-            : 'De inwoner krijgt een bevestiging met de reden.'}{' '}
+            ? `Er gaat niets meer naar de ${taal.wie}: geen bericht, geen brief, en ook geen mail die nog klaarstond.`
+            : taal.krijgtBevestiging}{' '}
           Je kunt de zaak later weer openen.
         </Bevestiging>
       )}
@@ -421,7 +459,7 @@ export function Sluitformulier({
 const HEROPENKNOP = 'heropenen-knop';
 
 /** Weer openen: geen invoer, alleen de vraag. */
-export function Heropenen({ vastleggen }: { vastleggen: Vastleggen<true> }) {
+export function Heropenen({ taal, vastleggen }: { taal: Eindetaal; vastleggen: Vastleggen<true> }) {
   const f = useVastleggen(vastleggen, {});
   return (
     <>
@@ -439,8 +477,8 @@ export function Heropenen({ vastleggen }: { vastleggen: Vastleggen<true> }) {
           onJa={() => void f.ja(HEROPENKNOP)}
           onAnnuleren={() => f.annuleer(HEROPENKNOP)}
         >
-          De zaak staat dan weer waar ze stond. De termijnen schuiven niet op: een termijn kan intussen voorbij zijn. De
-          inwoner krijgt hier geen bericht van.
+          De zaak staat dan weer waar ze stond. De termijnen schuiven niet op: een termijn kan intussen voorbij zijn. De{' '}
+          {taal.wie} krijgt hier geen bericht van.
         </Bevestiging>
       )}
     </>

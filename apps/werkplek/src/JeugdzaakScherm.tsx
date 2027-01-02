@@ -5,7 +5,14 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useCallback, useEffect, useState } from 'react';
-import { haalJeugdzaak, isVastgesteld, type Jeugdzaak, pakJeugdaanvraagOp } from './bff/jeugd';
+import {
+  eindigdeZonderBesluit,
+  haalJeugdzaak,
+  jeugdaanvraagscherm,
+  type Jeugdzaak,
+  pakJeugdaanvraagOp,
+  wachtOpBesluit,
+} from './bff/jeugd';
 import { useFocusNa } from './focus-na';
 import { JeugdDossier } from './JeugdDossier';
 import { JeugdGezag, JeugdToegang } from './JeugdGezag';
@@ -15,7 +22,7 @@ import { inHetBlok, JeugdEerstNodig } from './JeugdEerstNodig';
 import { JeugdMinderVaak } from './JeugdMinderVaak';
 import { JeugdToewijzing } from './JeugdToewijzing';
 import { JeugdWoonplaats } from './JeugdWoonplaats';
-import { datum, uitersteBeslisdatum } from './opmaak';
+import { datum, tijdstip, uitersteBeslisdatum } from './opmaak';
 import { JeugdZaakkop } from './Zaakkop';
 import './zaak.css';
 
@@ -101,6 +108,7 @@ export function JeugdzaakScherm({ id }: { id: string }) {
       )}
       {zaak && (
         <>
+          <Zaakeinde zaak={zaak} />
           <JeugdEerstNodig zaak={zaak} onAfloop={afloop} />
           <div className="zaak__overzicht">
             <div className="zaak__kolom">
@@ -118,7 +126,7 @@ export function JeugdzaakScherm({ id }: { id: string }) {
                   <dd>{zaak.voorziening}</dd>
                   <dt>Ontvangen op</dt>
                   <dd>{datum(zaak.datumVanOntvangst)}</dd>
-                  {zaak.intrekking === null && (
+                  {!eindigdeZonderBesluit(zaak.besluit) && (
                     <>
                       <dt>Besluit uiterlijk</dt>
                       <dd>{uitersteBeslisdatum(zaak.beslissing)}</dd>
@@ -135,7 +143,9 @@ export function JeugdzaakScherm({ id }: { id: string }) {
                   <dt>Berichten via het portaal</dt>
                   <dd>{zaak.instemmingPortaal ? 'ja' : 'nee'}</dd>
                 </dl>
-                {zaak.intrekking === null && <p className="uitvoeringsplatform-uitleg">{zaak.beslissing.uitleg}</p>}
+                {!eindigdeZonderBesluit(zaak.besluit) && (
+                  <p className="uitvoeringsplatform-uitleg">{zaak.beslissing.uitleg}</p>
+                )}
                 <BesluitPerPost zaak={zaak} />
               </Kaart>
               {zaak.intrekking !== null && <Ingetrokken aanvraag={zaak.id} intrekking={zaak.intrekking} />}
@@ -150,9 +160,24 @@ export function JeugdzaakScherm({ id }: { id: string }) {
   );
 }
 
+/** De gemeente stuurde de aanvraag door of sloot de zaak (R-095 en R-096 van jeugd). Waarom, staat op het scherm daarvan. */
+function Zaakeinde({ zaak: { id, besluit, dossier } }: { zaak: Jeugdzaak }) {
+  if ((besluit !== 'doorgestuurd' && besluit !== 'gesloten') || dossier.geslotenOp === null) return null;
+  return (
+    <Mededeling soort="info">
+      {besluit === 'gesloten'
+        ? `Deze zaak is gesloten op ${tijdstip(dossier.geslotenOp)}, zonder besluit. `
+        : `Deze aanvraag is doorgestuurd. Dat is vastgelegd op ${tijdstip(dossier.geslotenOp)}. `}
+      <Link href={`${jeugdaanvraagscherm(id)}/einde`}>
+        {besluit === 'gesloten' ? 'Bekijk waarom, of open de zaak weer' : 'Bekijk waarheen en waarom'}
+      </Link>
+    </Mededeling>
+  );
+}
+
 /** Dat het besluit straks per post gaat, zodat de consulent het niet pas op het eind hoort (R-043 van jeugd). */
 function BesluitPerPost({ zaak }: { zaak: Jeugdzaak }) {
-  if (zaak.instemmingPortaal || isVastgesteld(zaak.besluit) || zaak.intrekking !== null) return null;
+  if (zaak.instemmingPortaal || !wachtOpBesluit(zaak)) return null;
   return (
     <p className="uitvoeringsplatform-uitleg">
       De ouder stemde niet in met berichten via het portaal. Het besluit gaat daarom per post: na het vaststellen druk

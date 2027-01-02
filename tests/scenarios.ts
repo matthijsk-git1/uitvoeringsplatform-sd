@@ -319,6 +319,10 @@ export const UITGEVOERD: readonly string[] = [
   'Komt de aanvulling van de ouder niet, dan kan de gemeente de aanvraag jeugdhulp niet behandelen',
   'Een ouder trekt de aanvraag jeugdhulp in voordat het besluit er is',
   'Een van twee ouders met gezag kan de aanvraag jeugdhulp niet alleen intrekken',
+  'Woont het kind in een andere gemeente, dan stuurt de consulent de aanvraag jeugdhulp door',
+  'Zonder vastgelegde woonplaats in een andere gemeente kan de aanvraag jeugdhulp daar niet heen',
+  'Een dubbele zaak over jeugdhulp sluiten, en weer openen als dat een vergissing was',
+  'Is het kind overleden, dan gaat er over jeugdhulp niets meer uit',
   'De aanbieder krijgt alleen wat nodig is',
   'Een afgekeurde toewijzing van jeugdhulp herstellen',
   'Een toewijzing van jeugdhulp zelf afronden als de ouder geen gezag meer heeft',
@@ -491,8 +495,8 @@ const STAPPEN_VIA_DE_WMO =
 
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   // jeugdhulp-aanvragen.feature. Elk scenario dat hier niet staat, loopt ook via de browser: in het portaal aanvragen, zien of juist niet zien, en
-  // alsnog instemmen; in de werkplek de andere ouder, vaststellen, terugsturen, per post versturen, intrekken, de toewijzing opnieuw versturen
-  // of zelf afronden, herverdelen en het dossier sluiten.
+  // alsnog instemmen; in de werkplek de andere ouder, vaststellen, terugsturen, per post versturen, intrekken, doorsturen, de zaak sluiten en weer
+  // openen, de toewijzing opnieuw versturen of zelf afronden, herverdelen en het dossier sluiten.
   'Het gezag is niet te bepalen': JEUGD_NIET_AANGEBODEN,
   'Het gezag eindigt voordat de ouder een document ophaalt': JEUGD_NIET_AANGEBODEN,
   'Zonder uitkomst over de andere ouder komt er geen besluit': jeugdLooptAl(
@@ -540,6 +544,16 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
     'intrekken',
     'Een ouder trekt de aanvraag jeugdhulp in voordat het besluit er is',
     'R-049',
+  ),
+  'Zonder vastgelegde woonplaats in een andere gemeente kan de aanvraag jeugdhulp daar niet heen': jeugdLooptAl(
+    'doorsturen',
+    'Woont het kind in een andere gemeente, dan stuurt de consulent de aanvraag jeugdhulp door',
+    'R-095',
+  ),
+  'Is het kind overleden, dan gaat er over jeugdhulp niets meer uit': jeugdLooptAl(
+    'een zaak sluiten',
+    'Een dubbele zaak over jeugdhulp sluiten, en weer openen als dat een vergissing was',
+    'R-096',
   ),
   'De aanbieder krijgt alleen wat nodig is': JEUGD_ZONDER_SCHERM,
   'Een taak over de toewijzing van jeugdhulp sluit niet zonder uitkomst': jeugdLooptAl(

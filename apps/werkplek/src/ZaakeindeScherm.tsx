@@ -2,7 +2,7 @@ import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import type { Uitkomst } from './bff/besluit';
 import {
   type Eindebrief,
@@ -17,17 +17,23 @@ import {
 } from './bff/zaakeinde';
 import { voorFormulier, waarom } from './besluitweigering';
 import { Briefkaart } from './Briefkaart';
-import { useFocusNa } from './focus-na';
 import { intrekwegInWoorden } from './Intrekformulier';
 import { datum } from './opmaak';
 import { Uitkomstplek } from './Uitkomstplek';
 import { WmoZaakkop } from './Zaakkop';
-import { Doorstuurformulier, Heropenen, Sluitformulier, sluitredenInWoorden } from './Zaakeindeformulieren';
+import {
+  type Afloop,
+  Doorgestuurdkaart,
+  doorWie,
+  Geenzaak,
+  type RondAf,
+  UITKOMST,
+  useEindestand,
+} from './Zaakeindedelen';
+import { Doorstuurformulier, Heropenen, Sluitformulier, sluitredenInWoorden, WMO_EINDE } from './Zaakeindeformulieren';
 
 // Een zaak doorsturen, sluiten zonder besluit of weer openen (R-091 en R-092; ADR-0055). Eén verzoek bij het openen (`GET /api/meldingen/:id/einde`), dus
 // één auditregel. De API zegt wat kan; het scherm rekent niets uit.
-
-const UITKOMST = 'einde-uitkomst';
 
 /** Waarom er niets meer te doorsturen of te sluiten valt. De andere redenen hebben een eigen kaart. */
 const KAN_NIET: Partial<Record<KanNiet, string>> = {
@@ -37,46 +43,19 @@ const KAN_NIET: Partial<Record<KanNiet, string>> = {
   'al bekendgemaakt': 'De inwoner heeft het besluit al. Doorsturen of sluiten kan niet meer.',
 };
 
-const doorWie = (naam: string | null): string => (naam === null ? '' : ` door ${naam}`);
+/** Na een 409 haalt het scherm de stand opnieuw op: dan hoeft de medewerker de pagina niet te vernieuwen. `nietGedaan` is een zin zonder punt. */
+function afloopVan<T>(u: Uitkomst<T>, nietGedaan: string): Afloop<T> {
+  if ('gelukt' in u) return u;
+  const tekst = `${nietGedaan}. ${waarom(u)}`;
+  return u.status === 409
+    ? { veranderd: tekst.replace(' Vernieuw de pagina om de stand te zien.', '') }
+    : { reden: u.status === 422 ? u.reden : '', tekst };
+}
 
 export function ZaakeindeScherm({ id, peildatum }: { id: string; peildatum: string | undefined }) {
-  const [stand, zetStand] = useState<Zaakeinde | 'niet gevonden' | 'fout'>();
-  const [bericht, zetBericht] = useState('');
-  const focusNa = useFocusNa();
-
-  const laad = useCallback(
-    () =>
-      haalZaakeinde(id, peildatum).then(
-        (gevonden) => gevonden ?? ('niet gevonden' as const),
-        () => 'fout' as const,
-      ),
-    [id, peildatum],
+  const { stand, zaak, bericht, rondAf } = useEindestand(
+    useCallback(() => haalZaakeinde(id, peildatum), [id, peildatum]),
   );
-  useEffect(() => {
-    let actief = true;
-    void laad().then((nieuw) => {
-      if (actief) zetStand(nieuw);
-    });
-    return () => {
-      actief = false;
-    };
-  }, [laad]);
-
-  async function verder(tekst: string) {
-    zetStand(await laad());
-    zetBericht(tekst);
-    focusNa(UITKOMST);
-  }
-
-  /** Gelukt of intussen anders: opnieuw ophalen en zeggen wat er is. Een andere weigering hoort bij het formulier. */
-  async function rondAf<T>(uitkomst: Uitkomst<T>, gelukt: (antwoord: T) => string, nietGedaan: string) {
-    if ('gelukt' in uitkomst) await verder(gelukt(uitkomst.gelukt));
-    else if (uitkomst.status === 409) await verder(`${nietGedaan}. ${standVeranderd(uitkomst)}`);
-    else return { reden: uitkomst.status === 422 ? uitkomst.reden : '', tekst: `${nietGedaan}. ${waarom(uitkomst)}` };
-    return undefined;
-  }
-
-  const zaak = typeof stand === 'object' ? stand : undefined;
   return (
     <>
       <WmoZaakkop
@@ -87,39 +66,13 @@ export function ZaakeindeScherm({ id, peildatum }: { id: string; peildatum: stri
         zaak={zaak}
       />
       <Uitkomstplek id={UITKOMST} bericht={bericht} />
-      {stand === undefined && <Paragraph>Bezig met laden…</Paragraph>}
-      {stand === 'niet gevonden' && (
-        <Mededeling soort="fout" rol="alert">
-          Deze melding is niet gevonden of niet aan jou toegewezen.
-        </Mededeling>
-      )}
-      {stand === 'fout' && (
-        <Mededeling soort="fout" rol="alert">
-          De gegevens konden niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.
-        </Mededeling>
-      )}
+      <Geenzaak stand={stand} soort="melding" />
       {zaak && <Inhoud melding={id} zaak={zaak} rondAf={rondAf} />}
     </>
   );
 }
 
-/** Na een 409 is de stand al opnieuw opgehaald: dan hoeft de medewerker de pagina niet te vernieuwen. */
-const standVeranderd = (u: Exclude<Uitkomst<unknown>, { gelukt: unknown }>): string =>
-  waarom(u).replace(' Vernieuw de pagina om de stand te zien.', '');
-
-function Inhoud({
-  melding,
-  zaak,
-  rondAf,
-}: {
-  melding: string;
-  zaak: Zaakeinde;
-  rondAf: <T>(
-    uitkomst: Uitkomst<T>,
-    gelukt: (antwoord: T) => string,
-    nietGedaan: string,
-  ) => Promise<{ reden: string; tekst: string } | undefined>;
-}) {
+function Inhoud({ melding, zaak, rondAf }: { melding: string; zaak: Zaakeinde; rondAf: RondAf }) {
   const { betreft, doorsturing, verloop } = zaak;
   const laatste = verloop.at(-1);
   const gesloten = zaak.heropenenKan && laatste?.handeling === 'gesloten' ? laatste : undefined;
@@ -132,21 +85,7 @@ function Inhoud({
           <Paragraph>{kanNiet}</Paragraph>
         </Kaart>
       )}
-      {doorsturing && (
-        <Kaart titel="Doorgestuurd">
-          <dl className="uitvoeringsplatform-gegevens">
-            <dt>Naar</dt>
-            <dd>{`${doorsturing.naar} (${doorsturing.soort})`}</dd>
-            <dt>Doorgestuurd op</dt>
-            <dd>{datum(doorsturing.doorgestuurdOp)}</dd>
-            <dt>Waarom</dt>
-            <dd className="uitvoeringsplatform-vrije-tekst">{doorsturing.reden}</dd>
-            <dt>Vastgelegd</dt>
-            <dd>{`Op ${datum(doorsturing.vastgelegdOp)}${doorWie(doorsturing.door)}`}</dd>
-          </dl>
-          <Paragraph>{hoeDeInwonerHetHoort(doorsturing.kanaal)}</Paragraph>
-        </Kaart>
-      )}
+      {doorsturing && <Doorgestuurdkaart doorsturing={doorsturing} hoe={hoeDeInwonerHetHoort(doorsturing.kanaal)} />}
       {gesloten && (
         <Kaart titel="De zaak is gesloten">
           <Paragraph>{handelingInWoorden(gesloten)}</Paragraph>
@@ -156,11 +95,11 @@ function Inhoud({
             dan gaat de zaak vanzelf open.
           </Paragraph>
           <Heropenen
+            taal={WMO_EINDE}
             vastleggen={async () =>
               rondAf(
-                await heropenZaak(melding),
+                afloopVan(await heropenZaak(melding), 'De zaak is niet geopend'),
                 () => 'De zaak is weer open en staat in je werkvoorraad.',
-                'De zaak is niet geopend',
               )
             }
           />
@@ -180,13 +119,13 @@ function Inhoud({
               : 'Twijfel je, of is de inwoner het er niet mee eens? Stuur dan niet door, maar zeg dat de inwoner een aanvraag kan doen. Daarop volgt een besluit, en daartegen kan de inwoner bezwaar maken.'}
           </Mededeling>
           <Doorstuurformulier
+            taal={WMO_EINDE}
             betreft={betreft}
             vastleggen={async (invoer) =>
               rondAf(
-                await stuurDoor(melding, invoer),
+                afloopVan(await stuurDoor(melding, invoer), 'Het doorsturen is niet vastgelegd'),
                 ({ doorgestuurdOp, kanaal }) =>
                   `Vastgelegd: de ${betreft} is doorgestuurd op ${datum(doorgestuurdOp)}. ${bevestigingVolgt(kanaal)}`,
-                'Het doorsturen is niet vastgelegd',
               )
             }
           />
@@ -209,14 +148,14 @@ function Inhoud({
             Je kunt de zaak later weer openen.
           </Paragraph>
           <Sluitformulier
+            taal={WMO_EINDE}
             redenen={zaak.sluitredenen}
             geenAanvraagVanaf={zaak.geenAanvraagVanaf}
             vastleggen={async (invoer) =>
               rondAf(
-                await sluitZaak(melding, invoer),
+                afloopVan(await sluitZaak(melding, invoer), 'De zaak is niet gesloten'),
                 ({ kanaal }) =>
                   `De zaak is gesloten. ${kanaal === null ? 'Er gaat niets meer naar de inwoner.' : bevestigingVolgt(kanaal)}`,
-                'De zaak is niet gesloten',
               )
             }
           />
@@ -253,7 +192,7 @@ function handelingInWoorden(h: Sluithandeling): string {
       ? `Weer geopend op ${datum(h.dag)}, omdat er een aanvraag kwam.`
       : `Weer geopend op ${datum(h.dag)}${doorWie(h.door)}.`;
   }
-  const reden = h.reden === null ? '' : ` Reden: ${sluitredenInWoorden(h.reden)}.`;
+  const reden = h.reden === null ? '' : ` Reden: ${sluitredenInWoorden(h.reden, WMO_EINDE)}.`;
   const latenWeten =
     h.latenWeten === null
       ? ''

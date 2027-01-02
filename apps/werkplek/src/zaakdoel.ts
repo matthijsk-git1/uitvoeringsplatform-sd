@@ -16,6 +16,7 @@ export const ZAAKSCHERMEN = {
   jeugdbeoordeling: '/jeugd/aanvragen/:nummer/beoordeling',
   jeugddocumenten: '/jeugd/aanvragen/:nummer/documenten',
   jeugdbesluit: '/jeugd/aanvragen/:nummer/besluit',
+  jeugdzaakeinde: '/jeugd/aanvragen/:nummer/einde',
   'jeugdbesluit-nemen': '/jeugd/besluiten/:nummer',
   bijstandsaanvraag: '/bijstand/aanvragen/:nummer',
   bijstandsbeoordeling: '/bijstand/aanvragen/:nummer/beoordeling',

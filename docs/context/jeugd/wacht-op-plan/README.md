@@ -1,7 +1,7 @@
 # Concept-cases: jeugd
 
-Voorstellen van Claude Code (2026-12-22) bij de regels R-037 tot en met R-047, aangevuld op 2026-12-31 met V-J31 en
-V-J32 bij R-095 en R-096 (ADR-0055), die nog niet zijn gebouwd. V-J27, V-J28 en V-J29 zijn nu GC-310, GC-311 en GC-312, en V-J30 is GC-317. De andere regels zijn gebouwd (J3 tot en met J9) en
+Voorstellen van Claude Code (2026-12-22) bij de regels R-037 tot en met R-047, en later
+aangevuld bij ADR-0055. V-J27, V-J28 en V-J29 zijn nu GC-310, GC-311 en GC-312, V-J30 is GC-317, en V-J31 en V-J32 zijn GC-322 en GC-323. De regels zijn gebouwd (J3 tot en met J9) en
 de specificatie staat in `tests/specificaties/jeugdhulp-aanvragen.feature`, goedgekeurd door Matthijs op 2026-12-22. Deze
 cases zijn nog geen golden cases. Claude Code zet ze over naar `golden-cases/`, met het eerstvolgende GC-nummer; de merge door
 Matthijs is de goedkeuring (ADR-0006, aanvulling 2026-12-22).
@@ -38,5 +38,3 @@ test-BSN komen uit de testset van RvIG (B-030); welke, staat in de kop van de sp
 | V-J24 | Het gezag eindigt tussen de lijst en de download | R-039, R-042 |
 | V-J25 | Het gezag is in onderzoek | R-039, R-043 |
 | V-J26 | Een ouder ziet wie de aanvraag voor zijn kind zag | R-037, R-039, R-041; R-024 van wmo-melding |
-| V-J31 | Een aanvraag jeugdhulp doorsturen | R-095, R-047, R-039 |
-| V-J32 | Een Jeugdzaak sluiten als dubbel of na overlijden | R-096, R-040, R-046 |

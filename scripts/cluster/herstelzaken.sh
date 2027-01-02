@@ -94,6 +94,11 @@ insert into jeugdtaakafsluiting (aanvraag, taak, tijdstip, actor, toewijzingstaa
   values ('$m-JA', 'toewijzing', '2027-02-17T09:00:00Z', '$m-U2', '$m-JTT', 'anders', 'Synthetische toelichting $m');
 insert into jeugdintrekking (aanvraag, ingetrokken_op, weg, actor, tijdstip)
   values ('$m-JA', '2027-02-18', 'telefoon', '$m-U2', '2027-02-18T09:00:00Z');
+insert into jeugddoorsturing (aanvraag, soort, naar, doorgestuurd_op, reden, actor, tijdstip)
+  values ('$m-JA', 'andere gemeente', 'Proefgemeente', '2027-02-17', 'Synthetisch', '$m-U2', '2027-02-17T11:00:00Z');
+insert into jeugdzaaksluiting (aanvraag, volgnummer, handeling, reden, actor, tijdstip) values
+  ('$m-JA', 1, 'gesloten', 'overleden', '$m-U2', '2027-02-09T12:30:00Z'),
+  ('$m-JA', 2, 'heropend', null, '$m-U2', '2027-02-09T12:40:00Z');
 insert into jeugdsluiting (aanvraag, actor, tijdstip, retouren_gezien) values ('$m-JA', '$m-U2', '2027-02-18T09:00:00Z', 1);
 SQL
 }
@@ -106,7 +111,7 @@ jeugdzaak_weg_sql() { # merkteken
     delete from jeugdtoewijzingstaak where id = '$m-JTT'; delete from jeugdretourbericht where bericht = '$m-JU';
     delete from jeugdverzendpoging where bericht = '$m-JU'; delete from jeugduitgaandbericht where id = '$m-JU';
     delete from jeugdkennisgeving where bericht = '$m-JB'; delete from jeugddocumentvrijgave where document = '$m-JD';"
-  for tabel in jeugdaanvulontvangst jeugdaanvulverzoek jeugdreactie jeugdreactieverzoek jeugdbeslisuitstel jeugdaanbiedertoewijzing jeugdketen_aanwijzing jeugdbericht jeugdbesluit_verzending jeugdbesluit \
+  for tabel in jeugdzaaksluiting jeugddoorsturing jeugdaanvulontvangst jeugdaanvulverzoek jeugdreactie jeugdreactieverzoek jeugdbeslisuitstel jeugdaanbiedertoewijzing jeugdketen_aanwijzing jeugdbericht jeugdbesluit_verzending jeugdbesluit \
     jeugdterugsturing jeugdaanbieding jeugdbesluitconcept jeugdwoonplaats jeugdbeoordeling jeugddocument \
     jeugdandereouder jeugdblokkade \
     jeugdoppakking jeugdtoewijzing jeugdinstemming jeugdbevoegdheid jeugdbetrokkenheid; do

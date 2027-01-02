@@ -22,6 +22,7 @@ export const SCHERMNAAM: Readonly<Record<string, string>> = {
   '/jeugd/aanvragen/:id/beoordeling': 'Beoordeling',
   '/jeugd/aanvragen/:id/documenten': 'Documenten',
   '/jeugd/aanvragen/:id/besluit': 'Besluit voorbereiden',
+  '/jeugd/aanvragen/:id/einde': 'Doorsturen of sluiten',
   '/jeugd/team': 'Teamwerkvoorraad',
   '/jeugd/team/waar-ligt-het-werk': 'Waar ligt het werk',
   '/jeugd/team/waar-ligt-het-werk/:team/:stap': 'Zaken in een stap',

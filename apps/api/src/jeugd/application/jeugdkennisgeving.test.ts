@@ -13,7 +13,7 @@ import { type Gezagsaanwijzing, NagebootsteGezagsbron } from '../../personen/ada
 import { TESTINWONERS, TESTKINDEREN } from '../../personen/adapters/testinwoners.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { openTaken } from '../domain/taken.js';
-import { JEUGDBERICHTSOORTEN } from './jeugdbericht.js';
+import { JEUGDBERICHTSOORTEN, type Jeugdberichtsoort } from './jeugdbericht.js';
 import { type BerichtOmTeToetsen, magNogZien, tekstBij } from './jeugdkennisgeving.js';
 import type { Bevoegdheidsvaststelling } from './jeugdopslag.js';
 
@@ -211,16 +211,19 @@ describe('de mail bij een bericht van Jeugd (ADR-0031, aanvulling 2026-12-22)', 
     expect(mails).toHaveLength(1);
   });
 
+  const ZONDER_TERMIJN = new Set<Jeugdberichtsoort>(['aanvraag ingetrokken', 'doorgestuurd', 'zaak gesloten']);
+
   it('de mail noemt geen kind, geen nummer en niet dat het om jeugdhulp gaat', () => {
     for (const soort of JEUGDBERICHTSOORTEN) {
       const { watHetIs, watHetBetekent, termijn } = tekstBij(soort, BEZWAAR_TOT);
       const tekst = `${watHetIs} ${watHetBetekent} ${termijn ?? ''}`;
       expect(tekst, soort).not.toMatch(/jeugd|kind|zoon|dochter|ouder|gezag|JA-|Wmo/i);
       // R-049: de bevestiging van een intrekking heeft geen termijn, en de mail zegt niet dat er is ingetrokken.
-      if (soort === 'aanvraag ingetrokken') expect(tekst).not.toMatch(/ingetrokken|intrek|2027/);
+      // Zo ook bij doorsturen en sluiten (R-095, R-096).
+      if (ZONDER_TERMIJN.has(soort)) expect(tekst).not.toMatch(/ingetrokken|intrek|doorgestuurd|gesloten|2027/);
       else expect(tekst, soort).toContain('26 april 2027');
     }
-    expect(tekstBij('aanvraag ingetrokken', null)).toEqual(tekstBij('aanvraag ingetrokken', BEZWAAR_TOT));
+    for (const soort of ZONDER_TERMIJN) expect(tekstBij(soort, null)).toEqual(tekstBij(soort, BEZWAAR_TOT));
     expect(() => tekstBij('besluit', null)).toThrow(/zonder de datum/);
   });
 

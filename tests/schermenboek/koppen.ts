@@ -37,7 +37,7 @@ export const beoordelingMetKop = (beoordeling: Jeugdbeoordeling): BeoordelingMet
 });
 
 export function jeugdbesluitMetKop(besluit: JeugdbesluitVoorbereiden): BesluitMetKop {
-  if (besluit.stand === 'ingetrokken') return { ...besluit, zaakkop: kaiGesloten };
+  if (['ingetrokken', 'doorgestuurd', 'gesloten'].includes(besluit.stand)) return { ...besluit, zaakkop: kaiGesloten };
   if (besluit.stand === 'bekendgemaakt') return { ...besluit, zaakkop: kaiZonderTermijn };
   return { ...besluit, zaakkop: besluit.beslissing.staatStil ? kaiStaatStil : kai };
 }

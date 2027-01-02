@@ -7,7 +7,11 @@ import {
   eigenBijstandsaanvragenDieWachten,
   geenBijstandsaanvragen,
 } from '../../../apps/portaal/src/voorbeelden/eigen-bijstandsaanvragen.ts';
-import { eigenJeugdaanvragen, geenJeugdaanvragen } from '../../../apps/portaal/src/voorbeelden/eigen-jeugdaanvragen.ts';
+import {
+  eigenJeugdaanvragen,
+  eigenJeugdaanvragenMetEinde,
+  geenJeugdaanvragen,
+} from '../../../apps/portaal/src/voorbeelden/eigen-jeugdaanvragen.ts';
 import {
   eigenMeldingen,
   geenMeldingen,
@@ -56,6 +60,14 @@ export const scherm: Scherm = {
       adres: '/',
       bff: { [LIJST]: ok(eigenMeldingen), [JEUGD]: { status: 500 }, ...zonderBijstand },
       klaar: (pagina) => pagina.getByRole('alert').getByText(/aanvragen voor jeugdhulp konden niet/),
+    },
+    {
+      naam: 'jeugdzaken-geeindigd',
+      beschrijving:
+        'De ene zaak over jeugdhulp is gesloten, de andere aanvraag doorgestuurd (R-095 en R-096 van jeugd)',
+      adres: '/',
+      bff: { [LIJST]: ok(geenMeldingen), [JEUGD]: ok(eigenJeugdaanvragenMetEinde), ...zonderBijstand },
+      klaar: (pagina) => pagina.getByText('Doorgestuurd op', { exact: true }),
     },
     {
       naam: 'met-bijzondere-bijstand',

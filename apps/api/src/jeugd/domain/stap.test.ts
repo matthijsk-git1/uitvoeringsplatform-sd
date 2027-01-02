@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { plekOp } from '../../doorlooptijd/domain/stap.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { BESLUITSTANDEN } from './besluit.js';
+import { BESLUITSTANDEN, eindigdeZonderBesluit } from './besluit.js';
 import { JEUGDSTAPPEN, ligtIn, oudsteTaak, type Stapgegevens, type Taakgegevens, WACHT_OP_PER_STAP } from './stap.js';
 import { wachtOp } from './wacht-op.js';
 
@@ -87,12 +87,14 @@ describe('ligtIn (R-084)', () => {
   });
 
   it('een ingetrokken aanvraag ligt nergens meer, behalve met een open taak', () => {
-    expect(ligt({ ...toegewezen, besluit: 'ingetrokken' })).toBeNull();
+    for (const besluit of ['ingetrokken', 'doorgestuurd', 'gesloten'] as const) {
+      expect(ligt({ ...toegewezen, besluit })).toBeNull();
+    }
     expect(ligt({ ...toegewezen, besluit: 'ingetrokken', openTaakSinds: d('2027-03-30') })).toEqual(['taak', 1]);
   });
 
   it('zegt over wie aan zet is hetzelfde als R-041, zolang het besluit niet bekend is', () => {
-    for (const besluit of BESLUITSTANDEN.filter((b) => b !== 'bekendgemaakt' && b !== 'ingetrokken')) {
+    for (const besluit of BESLUITSTANDEN.filter((b) => b !== 'bekendgemaakt' && !eindigdeZonderBesluit(b))) {
       for (const openTaak of [false, true]) {
         // Na een terugsturing ligt het bij de consulent: die vraag was al beantwoord of verstreken toen het werd aangeboden.
         for (const wachtOpAanvulling of besluit === 'teruggestuurd' ? [false] : [false, true]) {

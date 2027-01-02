@@ -335,7 +335,7 @@ const STUK: Readonly<Record<Documentsoort, Stuktekst>> = {
   // Alleen om te tonen: een medewerker voegt de scan toe.
   'aanvraag op papier': {
     naam: 'Uw aanvraag op papier',
-    kort: 'Uw aanvraag',
+    kort: 'Uw aanvraag op papier',
     kies: 'Kies uw aanvraag',
     knop: 'Aanvraag versturen',
     veld: 'aanvraag-op-papier',
@@ -386,7 +386,9 @@ function OntvangenStukken({ stukken, voluit = false }: { stukken: readonly Bijst
     <ul className="uitvoeringsplatform-linklijst">
       {stukken.map(({ id, soort, toegevoegdOp }) => (
         <li key={id}>
-          {voluit ? `${STUK[soort].naam}, ontvangen op` : `${STUK[soort].kort} is ontvangen op`} {dagVan(toegevoegdOp)}
+          {voluit ? `${STUK[soort].naam}, ` : `${STUK[soort].kort} is `}
+          {/* De brief kwam misschien eerder: de dag van ontvangst staat bij de aanvraag (R-097). */}
+          {soort === 'aanvraag op papier' ? 'toegevoegd' : 'ontvangen'} op {dagVan(toegevoegdOp)}
           {voluit ? '' : '.'}
         </li>
       ))}

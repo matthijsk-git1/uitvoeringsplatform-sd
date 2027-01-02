@@ -16,7 +16,12 @@ import {
   bijstandsaanvraagOpPapier,
   bijstandsaanvraagZonderPortaal,
 } from './voorbeelden/bijstandsaanvraag';
-import { besluitVanDeRaad, bewijsVanInkomen, bewijsVanTeruggave } from './voorbeelden/bijstandsdocument';
+import {
+  aanvraagOpPapier,
+  besluitVanDeRaad,
+  bewijsVanInkomen,
+  bewijsVanTeruggave,
+} from './voorbeelden/bijstandsdocument';
 
 // Eén eigen aanvraag voor bijzondere bijstand (`/bijstand/aanvragen/:id`, R-060 tot en met R-062 van inkomen).
 
@@ -80,6 +85,12 @@ describe('mijn aanvraag voor bijzondere bijstand (R-060)', () => {
     expect(screen.getByLabelText('Kies het bestand met uw rekeningnummer')).toBeTruthy();
     expect(screen.getByText(/^Of uw vermogen meer is dan/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ik wil berichten in dit portaal krijgen' })).toBeTruthy();
+  });
+
+  it('na het besluit: de dag waarop de gemeente de scan toevoegde, heet geen dag van ontvangst (R-097)', async () => {
+    opAanvraag(200, { ...bijstandsaanvraagMetBesluit, documenten: [aanvraagOpPapier] });
+
+    expect(await screen.findByText(/^Uw aanvraag op papier, toegevoegd op 10 februari 2027$/)).toBeTruthy();
   });
 
   it('niet gevonden of van een ander: geen onderscheid', async () => {

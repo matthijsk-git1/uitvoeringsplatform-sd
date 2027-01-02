@@ -95,14 +95,16 @@ describe('de aanvrager opzoeken', () => {
   it.each([
     ['bsn onbekend', /Bij dit BSN is niemand gevonden/],
     ['bsn klopt niet', /Dit BSN klopt niet/],
-  ])('%s: de fout staat bij het veld', async (reden, tekst) => {
+  ])('%s: de fout staat bij het veld, en het BSN is weg', async (reden, tekst) => {
     bff.routes[OPZOEKEN] = geweigerd(422, reden);
     open();
     await screen.findByLabelText('BSN van de aanvrager');
     vul('BSN van de aanvrager', BSN);
     klik('Opzoeken');
     expect(await screen.findByText(tekst)).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByLabelText('BSN van de aanvrager'));
+    const veld = screen.getByLabelText<HTMLInputElement>('BSN van de aanvrager');
+    expect(document.activeElement).toBe(veld);
+    expect(veld.value).toBe('');
   });
 
   it('wie niet in een team van Inkomen zit, leest dat (403)', async () => {

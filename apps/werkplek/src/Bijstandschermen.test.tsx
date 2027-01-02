@@ -303,6 +303,8 @@ describe('een aanvraag op papier (R-097, V-I39)', () => {
     expect(bij('Inkomen in januari 2027')).toBe('€ 1.448,05');
     expect(bij('Vermogen')).toBe('staat niet in de aanvraag');
     expect(screen.getByRole('link', { name: 'Aanvraag op papier' })).toBeTruthy();
+    // De brief kwam op 8 februari; twee dagen later kwam de scan in het systeem.
+    expect(screen.getByText(/^Toegevoegd op 10 februari 2027\./)).toBeTruthy();
     expect(
       screen.getByText(/Nog niet bekend: met wie de inwoner woont, het vermogen en het rekeningnummer\./),
     ).toBeTruthy();

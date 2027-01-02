@@ -49,8 +49,9 @@ export function PapierenAanvragerZoeken({ onGekozen }: { onGekozen: (gekozen: Ge
       'De aanvrager is niet opgezocht',
       BSN_VORM.test(opgegeven) ? {} : { bsn: BSN_FOUT },
     );
+    // Leeg zodra er een antwoord is, ook na een weigering (dreigingsmodel contactmoment, CM10).
+    if (BSN_VORM.test(opgegeven)) zetBsn('');
     if (!aanvrager) return;
-    zetBsn('');
     zetGevonden({ bsn: opgegeven, aanvrager });
     focusNa(GEVONDEN);
   }

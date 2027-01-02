@@ -280,6 +280,15 @@ Daarna de toewijzing aan de aanbieder (R-044 en R-045). Edwina en Esmee staan op
 18. Open bij Jasmijn de aanvraag. De kaart **Toewijzing aan de aanbieder** zegt eerst dat het bericht klaarstaat. Ververs na een halve minuut: de
     nagebootste aanbieder heeft het geaccepteerd. Of de hulp is begonnen, weet het systeem niet.
 
+**Na een verwijzing door de huisarts** (R-110 tot en met R-114, ADR-0058). `pnpm lokaal` laat één keer een nagebootste aanbieder hulp vragen voor Esmee. Na hooguit
+twintig seconden is er een zaak. Edwina en Ewald zien daar in het portaal niets van.
+
+- Log in als `joost`. De zaak staat in **Teamwerkvoorraad Jeugd** met "na een verwijzing" en een uiterste dag van vijf werkdagen. Wijs haar toe aan Jasmijn.
+- Log in als `jasmijn` en pak de zaak op. Ze leest de aanbieder, de huisarts en wat er is gevraagd. Kies **Naar de toets** en beantwoord de drie vragen met ja: of de
+  hulp nodig is, vraagt het scherm niet. Kies op de zaak **Gezag opvragen**.
+- Open **Besluit**. Wat de aanbieder vroeg, staat er al. Vul de motivering in, sla op en bied aan. Laat `jamila` vaststellen.
+- Jasmijn opent nu bij **Besluit** de brief aan Edwina en die aan Ewald. Pas daarna kan ze één dag van versturen vastleggen, en gaat de toewijzing naar de aanbieder.
+
 Tot slot het dossier (R-046). Onder **Minder vaak nodig** zegt **Dossier sluiten** wat er nog openstaat; staat er niets meer, dan verschijnt de
 knop.
 

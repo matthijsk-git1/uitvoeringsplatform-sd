@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Toewijzingsbericht } from '../../berichtenverkeer/domain/toewijzingsbericht.js';
+import { GeheugenInhoudsopslag } from '../../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { BrpPersoon } from '../../personen/application/brp.js';
 import type { GezagOverKind } from '../../personen/application/gezagsbron.js';
@@ -16,6 +17,7 @@ import { gezin, toewijzingsberichtenInDeTest } from './geheugen-toewijzing.testh
 import { GezagOpvragen } from './gezag-opvragen.js';
 import { GezagsdragersVragen } from './gezagsdragers-vragen.js';
 import { JEUGDBESLUIT_TER_VASTSTELLING_VELDEN, Jeugdbesluiten } from './jeugdbesluiten.js';
+import { JeugddocumentenBehandelen } from './jeugddocumenten-consulent.js';
 import { JEUGDZAAK_VELDEN, JeugdzakenBehandelen } from './jeugdzaken-behandelen.js';
 import type { KinderenToetsen } from './kinderen-toetsen.js';
 import {
@@ -234,6 +236,20 @@ describe('V-J33: wat de consulent ziet', () => {
       await expect(werk()).rejects.toThrow('Aanvraag niet gevonden');
     }
     expect(gevraagd).toBe(0);
+  });
+
+  it('een document vrijgeven kan niet: er is geen ouder die aanvroeg, en niets in het portaal', async () => {
+    await zaak();
+    const documenten = new JeugddocumentenBehandelen(
+      opslag,
+      new GeheugenInhoudsopslag(),
+      () => nu,
+      () => 'JD-1',
+    );
+    opslag.documenten.push({ id: 'JD-1', aanvraag: 'JA-1', vrijgegevenOp: null } as never);
+    expect(await weigering(documenten.geefVrij(JASMIJN, 'JA-1', 'JD-1'))).toBe('geen aanvraag van een ouder');
+    expect(opslag.documenten[0]?.vrijgegevenOp).toBeNull();
+    expect(audit()).toContain('u-jasmijn: vrijgeven geweigerd jeugdaanvraag');
   });
 });
 

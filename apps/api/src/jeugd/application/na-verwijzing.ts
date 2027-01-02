@@ -166,7 +166,7 @@ export const verwijzingVoorDeConsulent = (stand: StandNaVerwijzing): VerwijzingV
 /** Wat de consulent bij het besluit nodig heeft. */
 export interface VerwijzingBijHetBesluit extends Pick<
   VerwijzingVoorDeConsulent,
-  'gevraagd' | 'onbeantwoord' | 'toetsHoudtTegen' | 'gezagHoudtTegen' | 'buitenDezeRonde'
+  'gevraagd' | 'onbeantwoord' | 'toetsHoudtTegen' | 'gezagHoudtTegen' | 'buitenDezeRonde' | 'gezagsdragers'
 > {
   /** Uit wie hij de gezagsdrager voor de toewijzing kiest; leeg als de aanbieder die al kent of als er maar één is. */
   readonly teKiezenGezagsdragers: readonly Pick<GezagsdragerOpDeZaak, 'id' | 'naam'>[];
@@ -178,6 +178,7 @@ export const BESLUIT_NA_VERWIJZING_VELDEN = [
   'toetsHoudtTegen',
   'gezagHoudtTegen',
   'buitenDezeRonde',
+  'gezagsdragers',
   'teKiezenGezagsdragers',
 ] as const satisfies readonly (keyof VerwijzingBijHetBesluit)[];
 
@@ -187,6 +188,7 @@ export const verwijzingBijHetBesluit = (stand: StandNaVerwijzing): VerwijzingBij
   toetsHoudtTegen: stand.toetsHoudtTegen,
   gezagHoudtTegen: stand.gezagHoudtTegen,
   buitenDezeRonde: stand.buitenDezeRonde,
+  gezagsdragers: stand.gezagsdragers,
   teKiezenGezagsdragers:
     stand.verwijzing.gezagsdragerBekend === true || stand.gezagsdragers.length < 2
       ? []

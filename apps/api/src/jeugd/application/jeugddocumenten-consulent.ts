@@ -8,6 +8,7 @@ import {
   JeugdinvoerGeweigerd,
   JeugdstandPastNiet,
   teBehandelen,
+  werkAanAanvraagVanOuder,
   werkAanEigenAanvraag,
 } from './eigen-aanvraag.js';
 import { type Jeugddocument, JEUGDDOCUMENT } from './jeugddocument.js';
@@ -138,9 +139,9 @@ export class JeugddocumentenBehandelen {
     });
   }
 
-  /** De aanvrager ziet het vanaf zijn volgende verzoek, zolang R-039 slaagt. */
+  /** De aanvrager ziet het vanaf zijn volgende verzoek, zolang R-039 slaagt. Na een verwijzing is er geen aanvrager, en niets in het portaal (R-111). */
   geefVrij(consulent: Jeugdmedewerker, aanvraag: string, id: string): Promise<JeugddocumentVoorDeConsulent> {
-    return werkAanEigenAanvraag(this.transacties, consulent, aanvraag, 'vrijgeven', async (opslag) => {
+    return werkAanAanvraagVanOuder(this.transacties, consulent, aanvraag, 'vrijgeven', async (opslag) => {
       const document = await documentBij(opslag, aanvraag, id);
       if (document === undefined) return { weigering: new JeugdaanvraagNietGevonden() };
       const object = { objecttype: JEUGDDOCUMENT, objectId: id };

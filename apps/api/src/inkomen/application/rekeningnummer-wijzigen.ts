@@ -42,7 +42,7 @@ export interface BetalingVoorDeConsulent extends MetBijstandszaakkop {
   readonly aanvraag: string;
   /** Het zaaknummer (R-051 van wmo-melding). */
   readonly zaaknummer: string;
-  /** Welk rekeningnummer er nu geldt, niet het nummer zelf; voor `gezien` bij het vastleggen. */
+  /** Welk rekeningnummer er nu geldt, niet het nummer zelf; voor `gezien` bij het vastleggen. 0 als er nog geen is, na een aanvraag op papier (R-097). */
   readonly rekening: number;
   /** Null zolang er geen betaalopdracht is. */
   readonly stand: Betaalstand | null;
@@ -79,7 +79,8 @@ export interface Rekeninginvoer {
 
 interface Rekeningzaak {
   readonly aanvraag: EigenAanvraag;
-  readonly rekening: Betaalrekening;
+  /** Ontbreekt zolang er geen nummer is. */
+  readonly rekening: Betaalrekening | undefined;
   readonly opdracht: Betaalopdracht | undefined;
 }
 
@@ -121,7 +122,7 @@ export class RekeningnummerWijzigen {
     return this.#metNummer(consulent, id, invoer, 'vervangen', async (opslag, zaak, nummer) => {
       const { opdracht } = zaak;
       if (opdracht === undefined) throw new Error('Vervangen zonder opdracht');
-      if (nummer !== zaak.rekening.rekeningnummer) await this.#legNummerVast(opslag, consulent, zaak, nummer);
+      if (nummer !== zaak.rekening?.rekeningnummer) await this.#legNummerVast(opslag, consulent, zaak, nummer);
       const kenmerk = betaalkenmerk(this.nieuwId());
       const { aanvraag, besluit, bedrag, naam } = opdracht;
       const vastgelegd = { rekeningnummer: nummer, actor: consulent.id, tijdstip: this.nu() };
@@ -157,7 +158,7 @@ export class RekeningnummerWijzigen {
           const reden = vervolg === 'wijzigen' ? 'betaling loopt al' : 'niets te vervangen';
           return { weigering: new InkomensstandPastNiet(reden) };
         }
-        if (zaak.rekening.volgnummer !== gezien) {
+        if (nummerVan(zaak.rekening) !== gezien) {
           return { weigering: new InkomensstandPastNiet('rekeningnummer veranderd') };
         }
         const nummer = leesRekeningnummer(rekeningnummer);
@@ -165,7 +166,7 @@ export class RekeningnummerWijzigen {
         if ((await opslag.geweigerdeRekeningnummers(id)).includes(nummer)) {
           return { weigering: new InkomensinvoerGeweigerd('rekeningnummer al geweigerd') };
         }
-        if (vervolg === 'wijzigen' && nummer === zaak.rekening.rekeningnummer) {
+        if (vervolg === 'wijzigen' && nummer === zaak.rekening?.rekeningnummer) {
           return { weigering: new InkomensinvoerGeweigerd('rekeningnummer niet veranderd') };
         }
         await werk(opslag, zaak, nummer);
@@ -180,7 +181,7 @@ export class RekeningnummerWijzigen {
     { aanvraag, rekening }: Rekeningzaak,
     rekeningnummer: Rekeningnummer,
   ): Promise<void> {
-    const volgnummer = rekening.volgnummer + 1;
+    const volgnummer = nummerVan(rekening) + 1;
     await opslag.voegInkomensrekeningToe({
       aanvraag: aanvraag.id,
       volgnummer,
@@ -196,7 +197,7 @@ export class RekeningnummerWijzigen {
     { gemeente }: Inkomensmedewerker,
     aanvraag: EigenAanvraag,
   ): Promise<BetalingVoorDeConsulent> {
-    const rekening = await geldende(opslag, aanvraag.id);
+    const rekening = await opslag.inkomensrekening(aanvraag.id);
     const opdracht = await opslag.laatsteBetaalopdracht(aanvraag.id);
     const { betaaldOp, toelichting } = opdracht?.afhandeling ?? {};
     const vandaag = dagInNederland(this.nu());
@@ -204,7 +205,7 @@ export class RekeningnummerWijzigen {
       zaakkop: await bijstandszaakkopVan(opslag, gemeente, aanvraag, vandaag),
       aanvraag: aanvraag.id,
       zaaknummer: aanvraag.zaaknummer,
-      rekening: rekening.volgnummer,
+      rekening: nummerVan(rekening),
       stand: opdracht ? betaalstandVan(opdracht) : null,
       weigerreden: opdracht?.weigerreden ?? null,
       afhandeling: betaaldOp === undefined || toelichting === undefined ? null : { betaaldOp, toelichting },
@@ -215,11 +216,7 @@ export class RekeningnummerWijzigen {
   }
 }
 
-async function geldende(opslag: Inkomenswerkopslag, aanvraag: string): Promise<Betaalrekening> {
-  const rekening = await opslag.inkomensrekening(aanvraag);
-  if (rekening === undefined) throw new Error('Een aanvraag zonder rekeningnummer');
-  return rekening;
-}
+const nummerVan = (rekening: Betaalrekening | undefined): number => rekening?.volgnummer ?? 0;
 
 /** Eerst de aanvraag, dan de lock van het betaalproces, en pas dan lezen hoe het ervoor staat (LES-0015). */
 async function leesOnderLock(
@@ -237,7 +234,7 @@ async function leesOnderLock(
   return {
     klaar: {
       aanvraag,
-      rekening: await geldende(opslag, id),
+      rekening: await opslag.inkomensrekening(id),
       opdracht: gevonden && (await opslag.laatsteBetaalopdracht(id)),
     },
   };

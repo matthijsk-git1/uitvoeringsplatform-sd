@@ -858,7 +858,7 @@ describe('bijzondere bijstand in de werkplek, over HTTP', () => {
       body: { rekening: 1, stand: null, mogelijk: 'wijzigen' },
     });
     const wijzig = async (body: unknown) => vraag(`${pad}/rekeningnummer`, await ivo(), body);
-    for (const body of [{ gezien: 1 }, { gezien: 0, rekeningnummer: 'NL20INGB0001234567' }]) {
+    for (const body of [{ gezien: 1 }, { gezien: -1, rekeningnummer: 'NL20INGB0001234567' }]) {
       expect((await wijzig(body)).status).toBe(400);
     }
     const fout = await wijzig({ gezien: 1, rekeningnummer: 'NL21INGB0001234567' });

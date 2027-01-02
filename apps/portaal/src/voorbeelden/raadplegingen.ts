@@ -166,6 +166,14 @@ export const raadplegingenMetBijstand: Raadpleging[] = [
     doel: 'een aanvraag voor bijzondere bijstand aan een consulent toewijzen, zonder de inhoud',
     aantal: 1,
   },
+  {
+    ...bijstand,
+    datum: '2027-02-08',
+    rol: 'inkomensteamleider',
+    wat: 'vastgelegd',
+    doel: 'een aanvraag voor bijzondere bijstand invoeren die op papier binnenkwam',
+    aantal: 1,
+  },
   ...raadplegingen,
 ];
 

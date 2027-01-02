@@ -108,11 +108,12 @@ export async function schrijfBetaalrekening(trx: Transaction<Schema>, rekening: 
   await trx.insertInto('betaalrekening').values(rekening).execute();
 }
 
-/** Dezelfde mensen als in de trigger `betaalvrijgave_bewaak` (migratie 0104). */
+/** Dezelfde mensen als in de trigger `betaalvrijgave_bewaak` (migraties 0104 en 0137). */
 const BETROKKENEN = sql<string[]>`array(
   select vastgesteld_door from inkomensbesluit where aanvraag = o.aanvraag and volgnummer = o.besluit
   union select actor from inkomensbesluitconcept where aanvraag = o.aanvraag and volgnummer = o.besluit
   union select actor from inkomensaanbieding where aanvraag = o.aanvraag and volgnummer = o.besluit
+  union select ingevoerd_door from inkomensaanvraag where id = o.aanvraag and ingevoerd_door is not null
   union select actor from inkomensbeoordeling where aanvraag = o.aanvraag
   union select actor from inkomensberekening where aanvraag = o.aanvraag
   union select vastgelegd_door from inkomensfeit where aanvraag = o.aanvraag and herkomst = 'medewerker'

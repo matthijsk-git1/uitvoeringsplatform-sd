@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import {
   BehandelBijstand,
   type BijstandBevestigd,
+  type Bijstandsbrief,
   type Bijstandskeuzes,
   type Bijstandsstuk,
   type GelezenBesluit,
@@ -8,6 +10,7 @@ import {
   VraagBijstandInHetPortaal,
   type UitzonderingVanVernietigen,
 } from '../../dsl/poorten-inkomen.ts';
+import { bsnVan } from '../bsn.ts';
 import { gemeenteVan } from '../context.ts';
 import { betaalkenmerkVan } from '../database/inkomenstestgegevens.ts';
 import { medewerkerId } from '../database/testgegevens-via-de-database.ts';
@@ -21,6 +24,9 @@ import { aanvraagInStap } from './waar-ligt-het-werk.ts';
 export const INGEVULD = { maandinkomen: '1448,05', rekeningnummer: 'NL91 ABNA 0417 1643 00' } as const;
 /** Een klein synthetisch bestand. */
 export const BESLUIT_VAN_DE_RAAD = Buffer.from('%PDF-1.4 synthetisch besluit van de Raad voor de specificaties');
+
+/** De scan van een brief (R-097); synthetisch. */
+export const SCAN = Buffer.from('%PDF-1.4 synthetische brief voor de specificaties');
 
 const AANVRAGEN = '/portaal/inkomen/aanvragen';
 const aanvraagpad = (aanvraag: string): string => `${AANVRAGEN}/${encodeURIComponent(aanvraag)}`;
@@ -198,6 +204,32 @@ export class BehandelBijstandViaDeApi extends BehandelBijstand {
 
   async inDeStap(aanvraag: string, stap: string): Promise<string | null> {
     return aanvraagInStap(this.#verzoek, '/inkomen', this.#medewerker, aanvraag, stap);
+  }
+
+  async neemBriefOver({ inwoner, ontvangenOp }: Bijstandsbrief): Promise<{ aanvraag: string } | 'geweigerd'> {
+    const antwoord = await this.#verzoek('POST', '/inkomen/papieren-aanvragen', {
+      bsn: bsnVan(inwoner),
+      weg: 'post',
+      ontvangenOp,
+      leefvorm: 'alleen',
+      maandinkomen: Math.round(Number(INGEVULD.maandinkomen.replace(',', '.')) * 100),
+      vermogen: null,
+      rekeningnummer: null,
+      kantoor: null,
+      scan: SCAN.toString('base64'),
+      inzending: randomUUID(),
+    });
+    if (antwoord.status === 403) return 'geweigerd';
+    if (antwoord.status !== 201) throw new Error(`De brief is niet overgenomen: ${antwoord.status}`);
+    return { aanvraag: (JSON.parse(antwoord.tekst) as { id: string }).id };
+  }
+
+  async datumsVan(aanvraag: string) {
+    const { datumVanOntvangst, beslissing } = await gelukt<{
+      datumVanOntvangst: string;
+      beslissing: { einddatum: string };
+    }>(this.#verzoek, 'GET', werkpad(aanvraag));
+    return { ontvangenOp: datumVanOntvangst, beslissingUiterlijk: beslissing.einddatum };
   }
 
   async geefAan(aanvraag: string, consulent: string): Promise<void> {

@@ -108,6 +108,9 @@ describe('aanvragen (R-060)', () => {
         koppelherkomst: expect.any(String),
         buitenDeRoute: [],
         instemmingPortaalOp: nu,
+        weg: 'portaal',
+        kantoor: null,
+        ingevoerdDoor: null,
         inzending: undefined,
       },
     ]);
@@ -212,6 +215,7 @@ describe('de eigen aanvragen (R-072)', () => {
     expect(detail).toEqual({
       id: tweede.id,
       zaaknummer: tweede.zaaknummer,
+      weg: 'portaal',
       datumVanOntvangst: '2027-02-08',
       beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('5 april 2027'), staatStil: false },
       behandeling: null,

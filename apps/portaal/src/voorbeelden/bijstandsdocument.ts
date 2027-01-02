@@ -26,3 +26,10 @@ export const bewijsVanTeruggave: Bijstandsdocument = {
   soort: 'bewijs van teruggave',
   toegevoegdOp: '2027-05-10T10:00:00.000Z',
 };
+
+/** De scan van een aanvraag op papier, door een medewerker toegevoegd (R-097). */
+export const aanvraagOpPapier: Bijstandsdocument = {
+  id: 'ID-4',
+  soort: 'aanvraag op papier',
+  toegevoegdOp: '2027-02-10T09:30:00.000Z',
+};

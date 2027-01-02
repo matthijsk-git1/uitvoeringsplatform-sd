@@ -89,6 +89,9 @@ const afwijking = (bedrag: number, reden = 'Onevenredig voor deze inwoner'): Bes
   reden,
 });
 
+/** Zoals na een aanvraag via het portaal. */
+const BEKEND = { woonsituatie: true, rekeningnummer: true };
+
 describe('wat er uit de beoordeling en de berekening volgt', () => {
   it('V-I1 en V-I3: een toekenning van het berekende bedrag', () => {
     expect(uit(V_I1)).toEqual({ soort: 'toekenning', bedrag: 19_600, drempelkeuze: false, afwijkenTot: null });
@@ -133,8 +136,8 @@ describe('wat er uit de beoordeling en de berekening volgt', () => {
 
 describe('wat de consulent kiest', () => {
   it('weigeren om het drempelbedrag is een keuze, en alleen als het voorstel daarom vraagt', () => {
-    expect(ontbreektInBesluit(uit(V_I5), keuzes())).toEqual(['keuze over het drempelbedrag']);
-    expect(ontbreektInBesluit(uit(V_I5), keuzes({ weigertOmDrempel: false }))).toEqual([]);
+    expect(ontbreektInBesluit(uit(V_I5), keuzes(), BEKEND)).toEqual(['keuze over het drempelbedrag']);
+    expect(ontbreektInBesluit(uit(V_I5), keuzes({ weigertOmDrempel: false }), BEKEND)).toEqual([]);
     expect(kernVan(ruimte(V_I5), keuzes({ weigertOmDrempel: false }))).toEqual({ soort: 'toekenning', bedrag: 10_500 });
     expect(kernVan(ruimte(V_I5), keuzes({ weigertOmDrempel: true }))).toEqual({
       soort: 'afwijzing',
@@ -167,12 +170,36 @@ describe('wat de consulent kiest', () => {
   });
 
   it('een motivering hoort er altijd bij, maar een concept mag nog zonder', () => {
-    expect(ontbreektInBesluit(uit(V_I1), GEEN_KEUZES)).toEqual(['motivering']);
-    expect(ontbreektInBesluit({ soort: 'geen', reden: 'berekening nodig' }, keuzes())).toEqual([]);
+    expect(ontbreektInBesluit(uit(V_I1), GEEN_KEUZES, BEKEND)).toEqual(['motivering']);
+    expect(ontbreektInBesluit({ soort: 'geen', reden: 'berekening nodig' }, keuzes(), BEKEND)).toEqual([]);
     expect(besluitfout(ruimte(V_I1), GEEN_KEUZES)).toBeNull();
     expect(besluitfout(ruimte(V_I1), keuzes({ motivering: 'x'.repeat(MAX_MOTIVERING + 1) }))).toBe(
       'motivering te lang',
     );
+  });
+});
+
+describe('R-097: na een aanvraag op papier kan er iets ontbreken', () => {
+  const zonder = (wat: 'woonsituatie' | 'rekeningnummer') => ({ ...BEKEND, [wat]: false });
+  const afwijzing = voorstelUit({ uitkomst: 'afwijzen', wegens: 'kosten' }, null);
+
+  it('zonder woonsituatie is er geen inhoudelijk besluit', () => {
+    expect(ontbreektInBesluit(uit(V_I1), keuzes(), zonder('woonsituatie'))).toEqual(['woonsituatie']);
+    expect(ontbreektInBesluit(afwijzing, keuzes(), zonder('woonsituatie'))).toEqual(['woonsituatie']);
+  });
+
+  it('zonder rekeningnummer is er geen toekenning, en wel een afwijzing', () => {
+    expect(ontbreektInBesluit(uit(V_I1), keuzes(), zonder('rekeningnummer'))).toEqual(['rekeningnummer']);
+    expect(ontbreektInBesluit(afwijzing, keuzes(), zonder('rekeningnummer'))).toEqual([]);
+    const geweigerd = keuzes({ weigertOmDrempel: true });
+    expect(ontbreektInBesluit(uit(V_I5), geweigerd, zonder('rekeningnummer'))).toEqual([]);
+    const meer = keuzes({ afwijking: afwijking(1) });
+    expect(ontbreektInBesluit(uit(V_I4), meer, zonder('rekeningnummer'))).toEqual(['rekeningnummer']);
+  });
+
+  it('niet behandelen kan ook zonder allebei', () => {
+    const geen = { woonsituatie: false, rekeningnummer: false };
+    expect(ontbreektInBesluit(uit(V_I1), keuzes({ nietBehandelen: true }), geen)).toEqual([]);
   });
 });
 
@@ -192,8 +219,8 @@ describe('V-I28: niet behandelen als gevraagde stukken uitbleven (B-007 art. 4:5
     // Zonder die keuze verandert er niets aan het voorstel.
     expect(kernVan(kan, keuzes())).toBeNull();
     expect(kernVan({ ...kan, voorstel: uit(V_I1) }, keuzes())).toEqual({ soort: 'toekenning', bedrag: 19_600 });
-    expect(ontbreektInBesluit(uit(V_I5), NB)).toEqual([]);
-    expect(ontbreektInBesluit(geen, { ...NB, motivering: ' ' })).toEqual(['motivering']);
+    expect(ontbreektInBesluit(uit(V_I5), NB, BEKEND)).toEqual([]);
+    expect(ontbreektInBesluit(geen, { ...NB, motivering: ' ' }, BEKEND)).toEqual(['motivering']);
   });
 
   it('het kan alleen als er stukken uitbleven, en zonder de keuzes van een inhoudelijk besluit', () => {

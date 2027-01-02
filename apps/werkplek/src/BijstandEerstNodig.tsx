@@ -1,9 +1,9 @@
 import { Link } from '@nl-design-system-candidate/link-react/css';
-import { type Bijstandszaak, bijstandsaanvraagscherm } from './bff/inkomen';
+import { type Bijstandszaak, bijstandsaanvraagscherm, type Opgave } from './bff/inkomen';
 import { EerstNodig, type Punt } from './EerstNodig';
 import { hoofdletter } from './Jeugdhandeling';
 import { datum } from './opmaak';
-import { aanvulstand, BUITEN_DE_ROUTE, ontbrekend } from './opmaak-bijstand';
+import { aanvulstand, BUITEN_DE_ROUTE, isVastgesteld, ontbrekend, opsomming } from './opmaak-bijstand';
 
 // Het blok "Eerst nodig" bij een aanvraag voor bijzondere bijstand (AUD-060): wat het besluit, de bekendmaking of de betaling tegenhoudt, en wat er na het
 // besluit nog te doen is. Wat er speelt, leidt de API af (R-062, R-063 en R-068 tot en met R-071 van inkomen); hier staat alleen hoe zwaar het weegt [P].
@@ -49,10 +49,38 @@ function puntBijDeStukken({ aanvulling, besluit }: Bijstandszaak, naarBesluit: P
   ];
 }
 
+const OPGAVE: Readonly<Record<Opgave, string>> = {
+  'opgave woonsituatie': 'met wie de inwoner woont',
+  'opgave vermogen': 'het vermogen',
+  'opgave rekeningnummer': 'het rekeningnummer',
+};
+
+/** Een aanvraag op papier zei niet alles (R-097). Invullen doet niemand voor de inwoner: de consulent vraagt erom. */
+function puntOnbekend(zaak: Bijstandszaak): Punt[] {
+  const { ontbrekendeOpgaven: open, aanvulling, id } = zaak;
+  if (open.length === 0 || zaak.buitenDeRoute.length > 0 || isVastgesteld(zaak)) return [];
+  const adres = bijstandsaanvraagscherm(id);
+  const alleenRekening = open.every((o) => o === 'opgave rekeningnummer');
+  return [
+    {
+      sleutel: 'onbekend',
+      soort: 'aandacht',
+      naam: 'de aanvraag zegt niet alles',
+      tekst: `Nog niet bekend: ${opsomming(open.map((o) => OPGAVE[o]))}. ${aanvulling === null ? 'Vraag de inwoner erom en leg het antwoord daarna vast.' : 'Leg het vast zodra de inwoner antwoordt.'}`,
+      actie: (
+        <Link href={`${adres}/${alleenRekening ? 'betaling' : 'beoordeling'}`}>
+          {alleenRekening ? 'Naar de betaling' : 'Naar de beoordeling'}
+        </Link>
+      ),
+    },
+  ];
+}
+
 export function BijstandEerstNodig({ zaak }: { zaak: Bijstandszaak }) {
   const naarBesluit = <Link href={`${bijstandsaanvraagscherm(zaak.id)}/besluit`}>Naar het besluit</Link>;
   const punten: Punt[] = [
     ...puntBuitenDeRoute(zaak.buitenDeRoute),
+    ...puntOnbekend(zaak),
     ...puntBijDeStukken(zaak, zaak.buitenDeRoute.length === 0 ? naarBesluit : undefined),
   ];
   if (zaak.besluit === 'teruggestuurd') {

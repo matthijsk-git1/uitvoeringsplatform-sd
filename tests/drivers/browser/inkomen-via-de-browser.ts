@@ -1,6 +1,7 @@
 import type { Locator, Page } from 'playwright';
 import type {
   BijstandBevestigd,
+  Bijstandsbrief,
   Bijstandskeuzes,
   Bijstandsstuk,
   GelezenBesluit,
@@ -14,8 +15,10 @@ import {
   INGEVULD,
   NIEUW_KENMERK,
   RAADSBESLUIT,
+  SCAN,
   VraagBijstandInHetPortaalViaDeApi,
 } from '../api/inkomen-via-de-api.ts';
+import { bsnVan } from '../bsn.ts';
 import { gemeenteVan } from '../context.ts';
 import { betaalkenmerkVan } from '../database/inkomenstestgegevens.ts';
 import { zaaknummerVan } from '../database/zaaknummers.ts';
@@ -103,11 +106,18 @@ export class VraagBijstandInHetPortaalViaDeBrowser extends VraagBijstandInHetPor
       .count();
   }
 
-  /** Opent het nieuwste bericht met deze link; geeft null als het bij een andere aanvraag hoort. */
+  /** Opent het nieuwste bericht met deze link; geeft null als het er niet is of bij een andere aanvraag hoort. */
   async #bericht(link: RegExp, kop: string, terug: string, aanvraag: string): Promise<Page | null> {
     const pagina = await this.#open('/berichten');
+    // Wie nog geen bericht heeft, ziet een zin in plaats van de lijst.
+    await pagina
+      .getByRole('listitem')
+      .filter({ has: pagina.getByRole('link', { name: / van \d{1,2} \p{L}+ \d{4}$/u }) })
+      .or(pagina.getByText('Er zijn nog geen berichten.'))
+      .first()
+      .waitFor();
     const links = pagina.getByRole('link', { name: link });
-    await links.first().waitFor();
+    if ((await links.count()) === 0) return null;
     // De nieuwste staat bovenaan; Kees kan er uit eerdere runs meer hebben (LES-0011).
     await links.first().click();
     await pagina.getByRole('heading', { level: 1, name: kop }).waitFor();
@@ -185,6 +195,8 @@ async function leesBesluit(besluit: Locator): Promise<GelezenBesluit> {
 const STUK: Readonly<Record<Bijstandsstuk, string>> = {
   'besluit van de Raad': 'Besluit van de Raad voor Rechtsbijstand',
   'bewijs van inkomen': 'Bewijs van inkomen',
+  'opgave vermogen': 'Opgave van het vermogen',
+  'opgave rekeningnummer': 'Opgave van het rekeningnummer',
 };
 
 const inEuros = (centen: number): string => (centen / 100).toFixed(2).replace('.', ',');
@@ -219,19 +231,62 @@ export class BehandelBijstandViaDeBrowser extends BehandelBijstandViaDeApi {
     this.#medewerker = medewerker;
   }
 
+  /** Het BSN staat alleen in het veld (CM10). Zonder de rol is het scherm er niet; dat toetst de API-run. */
+  override async neemBriefOver({ inwoner, ontvangenOp }: Bijstandsbrief): Promise<{ aanvraag: string }> {
+    const pagina = await this.#sessie.pagina();
+    await pagina.goto(this.#sessie.url('/bijstand/papieren-aanvraag'));
+    const zoeken = pagina.getByRole('form', { name: 'Aanvrager opzoeken' });
+    await zoeken.getByLabel('BSN van de aanvrager').fill(bsnVan(inwoner));
+    await zoeken.getByRole('button', { name: 'Opzoeken' }).click();
+    await pagina.getByRole('button', { name: 'Ja, dit klopt' }).click();
+    const formulier = pagina.getByRole('form', { name: 'De brief overnemen' });
+    await formulier
+      .getByLabel('Scan van de brief')
+      .setInputFiles({ name: 'brief.pdf', mimeType: 'application/pdf', buffer: SCAN });
+    await formulier.getByRole('radio', { name: 'Per post' }).check();
+    await formulier.getByLabel('Dag waarop de gemeente de brief ontving').fill(ontvangenOp);
+    const kies = (vraag: string | RegExp, antwoord: string) =>
+      formulier.getByRole('group', { name: vraag }).getByRole('radio', { name: antwoord }).check();
+    await kies('Met wie woont de inwoner?', 'Woont alleen');
+    await kies(/^Wat was het inkomen in /, 'Dit staat in de brief');
+    await formulier.getByLabel(/^Netto inkomen in /).fill(INGEVULD.maandinkomen);
+    await kies('Hoeveel vermogen heeft de inwoner?', 'Dit staat niet in de brief');
+    await kies('Noemt de brief het rekeningnummer van de inwoner?', 'Nee');
+    await kies('Wie stuurde de brief?', 'De inwoner zelf');
+    const aangenomen = pagina.waitForResponse(
+      (r) => r.url().endsWith('/api/inkomen/papieren-aanvragen') && r.request().method() === 'POST',
+    );
+    await formulier.getByRole('button', { name: 'Aanvraag aannemen' }).click();
+    // Het scherm noemt alleen het zaaknummer; het ID staat in het antwoord.
+    const { id, zaaknummer } = (await (await aangenomen).json()) as { id: string; zaaknummer: string };
+    await pagina.getByRole('status').getByText(`De aanvraag is aangenomen met zaaknummer ${zaaknummer}.`).waitFor();
+    return { aanvraag: id };
+  }
+
+  override async datumsVan(aanvraag: string) {
+    const pagina = await this.#open(aanvraag);
+    return {
+      ontvangenOp: kalenderdatum(await waardeBij(pagina, 'Ontvangen op')),
+      beslissingUiterlijk: kalenderdatum(await waardeBij(pagina, 'Besluit uiterlijk')),
+    };
+  }
+
   override async vraagOmStukken(aanvraag: string, stukken: readonly Bijstandsstuk[], uiterlijk: string): Promise<void> {
     const pagina = await this.#sessie.pagina();
     await pagina.goto(this.#sessie.url(pad('/bijstand/aanvragen', aanvraag)));
     await pagina.getByRole('button', { name: 'Om stukken vragen' }).click();
     const formulier = pagina.getByRole('form', { name: 'Om stukken vragen' });
     for (const [stuk, naam] of Object.entries(STUK)) {
-      await formulier.getByRole('checkbox', { name: naam }).setChecked((stukken as readonly string[]).includes(stuk));
+      const keuze = formulier.getByRole('checkbox', { name: naam });
+      const gevraagd = (stukken as readonly string[]).includes(stuk);
+      // Een opgave staat er alleen als ze in een aanvraag op papier ontbrak (R-097).
+      if (gevraagd || (await keuze.count()) > 0) await keuze.setChecked(gevraagd);
     }
     await formulier.getByLabel('Laatste dag om ze te sturen').fill(uiterlijk);
     await formulier.getByRole('button', { name: 'Vraag versturen' }).click();
     await pagina
       .getByRole('status')
-      .getByText(/^De vraag om stukken staat in het portaal van de inwoner\./)
+      .getByText(/^De vraag om stukken (staat in het portaal van de inwoner|is vastgelegd)\./)
       .waitFor();
   }
 

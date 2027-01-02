@@ -131,6 +131,26 @@ function watEerstMoet(b: Bijstandsbesluit, naarDeMotivering: () => void): Punt[]
       ),
     });
   }
+  // Wat een aanvraag op papier niet zei, moet voor het besluit bekend zijn (R-097).
+  if (b.ontbreekt.includes('woonsituatie')) {
+    punten.push({
+      sleutel: 'woonsituatie',
+      ...houdtTegen,
+      naam: 'woonsituatie niet bekend',
+      tekst: 'De gemeente weet nog niet met wie de inwoner woont. Vraag ernaar en leg het vast.',
+      actie: <Link href={`${adres}/beoordeling`}>Naar de beoordeling</Link>,
+    });
+  }
+  if (b.ontbreekt.includes('rekeningnummer')) {
+    punten.push({
+      sleutel: 'rekeningnummer',
+      ...houdtTegen,
+      naam: 'rekeningnummer niet bekend',
+      tekst:
+        'Zonder rekeningnummer van de inwoner kan de gemeente geen bijstand toekennen. Vraag ernaar en leg het vast.',
+      actie: <Link href={`${adres}/betaling`}>Naar de betaling</Link>,
+    });
+  }
   if (!b.ingesteld) {
     punten.push({
       sleutel: 'ondertekening',

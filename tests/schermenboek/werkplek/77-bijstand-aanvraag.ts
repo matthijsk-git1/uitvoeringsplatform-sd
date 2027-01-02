@@ -2,6 +2,7 @@ import {
   bijstandszaak,
   bijstandszaakBuitenDeRoute,
   bijstandszaakInBehandeling,
+  bijstandszaakOpPapier,
   bijstandszaakStukkenPerPost,
   bijstandszaakWachtOpStukken,
 } from '../../../apps/werkplek/src/voorbeelden/bijstandszaak.ts';
@@ -63,6 +64,15 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [ZAAK]: ok(bijstandszaakBuitenDeRoute) },
       klaar: (pagina) => pagina.getByText('Aandacht: deze aanvraag past niet in de route.'),
+    },
+    {
+      naam: 'op-papier',
+      beschrijving:
+        'Een aanvraag op papier van het kantoor van de advocaat: hoe ze binnenkwam, wat de brief niet zei en de vraag erom',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(bijstandszaakOpPapier) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Om stukken vragen' }).click(),
+      klaar: (pagina) => pagina.getByLabel('Opgave van het vermogen'),
     },
     {
       naam: 'niet-gevonden',

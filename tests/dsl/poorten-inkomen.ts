@@ -50,8 +50,15 @@ export interface GelezenBesluit {
   readonly bezwaarTot: string;
 }
 
-/** De stukken die de specificatie noemt. */
-export type Bijstandsstuk = 'besluit van de Raad' | 'bewijs van inkomen';
+/** De stukken die de specificatie noemt. Een opgave is er alleen voor wat een brief niet zei (R-097). */
+export type Bijstandsstuk = 'besluit van de Raad' | 'bewijs van inkomen' | 'opgave vermogen' | 'opgave rekeningnummer';
+
+/** Een aanvraag op papier die per post kwam (R-097): ze noemt met wie de inwoner woont en het inkomen, maar geen vermogen en geen rekeningnummer. */
+export interface Bijstandsbrief {
+  readonly inwoner: string;
+  /** JJJJ-MM-DD. */
+  readonly ontvangenOp: string;
+}
 
 export interface GevraagdeStukken {
   /** JJJJ-MM-DD. */
@@ -64,6 +71,10 @@ export interface GevraagdeStukken {
 export abstract class BehandelBijstand extends Ability {
   /** Als teamleider: wat er bij deze aanvraag staat in deze stap van het team, als tekst; null als ze er niet in ligt, `geweigerd` zonder de rol. */
   abstract inDeStap(aanvraag: string, stap: string): Promise<string | null>;
+  /** De brief overnemen, als medewerker van Inkomen. Geeft de aanvraag die ontstaat, of `geweigerd` als de medewerker dit niet mag. */
+  abstract neemBriefOver(brief: Bijstandsbrief): Promise<{ readonly aanvraag: string } | 'geweigerd'>;
+  /** De dag van ontvangst en de uiterste beslisdatum, zoals de consulent ze ziet. */
+  abstract datumsVan(aanvraag: string): Promise<Pick<BijstandBevestigd, 'ontvangenOp' | 'beslissingUiterlijk'>>;
   /** De aanvraag ligt nog bij niemand. */
   abstract geefAan(aanvraag: string, consulent: string): Promise<void>;
   abstract pakOp(aanvraag: string): Promise<void>;

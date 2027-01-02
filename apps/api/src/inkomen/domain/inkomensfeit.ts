@@ -73,9 +73,13 @@ export function geldendFeit<S extends Feitsoort>(
     );
 }
 
+/** Van wie een feit of een rekeningnummer komt. `op papier`: de inwoner gaf het zelf op, en een medewerker nam het over uit de brief (R-097). */
+export const FEITHERKOMSTEN = ['inwoner', 'op papier', 'medewerker'] as const;
+export type Feitherkomst = (typeof FEITHERKOMSTEN)[number];
+
 /** Een feit zoals het in de zaak staat: ook van wie het komt, en wanneer het is vastgelegd. */
 export type VastgelegdFeit = Inkomensfeit & {
-  readonly herkomst: 'inwoner' | 'medewerker';
+  readonly herkomst: Feitherkomst;
   /** ISO-tijdstip. */
   readonly vastgelegdOp: string;
 };

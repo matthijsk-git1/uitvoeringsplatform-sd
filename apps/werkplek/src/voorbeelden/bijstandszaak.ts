@@ -33,6 +33,9 @@ export const bijstandszaak: Bijstandszaak = {
     getoondeGrens: 826_500,
     vermogen: null,
   },
+  weg: 'portaal',
+  kantoor: null,
+  ontbrekendeOpgaven: [],
   instemmingPortaal: true,
   documenten: [],
   aanvulling: null,
@@ -61,6 +64,32 @@ export const bijstandszaakBuitenDeRoute: Bijstandszaak = {
   inwoner: { naam: 'Nora Synthetisch', leeftijd: null },
   antwoorden: { ...bijstandszaak.antwoorden, leefvorm: 'met partner', vermogen: 900_000 },
   instemmingPortaal: false,
+};
+
+/** Op papier, gestuurd door het kantoor van de advocaat; de brief zegt alleen het inkomen (V-I39). */
+export const bijstandszaakOpPapier: Bijstandszaak = {
+  ...bijstandszaak,
+  stand: 'in behandeling',
+  weg: 'post',
+  kantoor: { naam: 'Advocatenkantoor Voorbeeld', wilBetaling: false },
+  antwoorden: {
+    leefvorm: null,
+    inkomensmaand: '2027-01-01',
+    maandinkomen: 144_805,
+    getoondeGrens: null,
+    vermogen: null,
+  },
+  ontbrekendeOpgaven: ['opgave woonsituatie', 'opgave vermogen', 'opgave rekeningnummer'],
+  instemmingPortaal: false,
+  documenten: [
+    {
+      id: 'ID-2',
+      soort: 'aanvraag op papier',
+      mediatype: 'application/pdf',
+      grootte: 512_000,
+      toegevoegdOp: '2027-02-10T09:30:00.000Z',
+    },
+  ],
 };
 
 const stilstaand = {

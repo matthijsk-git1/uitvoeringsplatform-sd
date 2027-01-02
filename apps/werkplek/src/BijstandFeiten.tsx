@@ -50,14 +50,38 @@ const NAAM: Readonly<Record<Soort, string>> = {
   leefvorm: 'Met wie de inwoner woont',
 };
 
+/** Wat het formulier vastlegt: een verbetering van `oud`, of wat een aanvraag op papier niet zei (R-097). */
+interface VastTeLeggen {
+  readonly soort: Soort;
+  readonly geldtVanaf: string;
+  /** Bij het inkomen: de laatste maand waar het over gaat. */
+  readonly laatsteMaand: string;
+  readonly oud: Inkomstenfeit | undefined;
+}
+
+const teVerbeteren = (oud: Inkomstenfeit): VastTeLeggen => ({
+  soort: oud.soort,
+  geldtVanaf: oud.geldtVanaf,
+  laatsteMaand: oud.soort === 'inkomen' ? laatsteMaand(oud) : oud.geldtVanaf,
+  oud,
+});
+
+const naamVanDeHandeling = ({ soort, oud }: VastTeLeggen): string =>
+  `${hoofdletter(soort)} ${oud === undefined ? 'vastleggen' : 'verbeteren'}`;
+
 const knopId = (soort: Soort) => `feit-${soort}`;
 const FORMULIER = 'feit-formulier';
 
 export function BijstandFeiten(props: Blokprops) {
-  const [open, zetOpen] = useState<Inkomstenfeit>();
+  const [open, zetOpen] = useState<VastTeLeggen>();
   const focusNa = useFocusNa();
   const feiten = props.beoordeling.feiten.filter(isInkomstenfeit);
   const eerder = feiten.filter((f) => !f.telt);
+  const { nogOnbekend, vermogensgrens } = props.beoordeling;
+  const vastTeLeggen: VastTeLeggen[] = [
+    ...feiten.filter((f) => f.telt).map(teVerbeteren),
+    ...nogOnbekend.map((n) => ({ ...n, laatsteMaand: n.geldtVanaf, oud: undefined })),
+  ].filter((f) => f.soort !== 'vermogen' || vermogensgrens !== null);
   return (
     <Kaart variant="overzicht" titel="Gegevens van de inwoner">
       <p className="uitvoeringsplatform-uitleg">Zoals het was op de dag van aanvraag.</p>
@@ -72,12 +96,20 @@ export function BijstandFeiten(props: Blokprops) {
               <span className="uitvoeringsplatform-uitleg">{herkomst(feit)}</span>
             </dd>,
           ])}
+        {nogOnbekend.map(({ soort }) => [
+          <dt key={`${soort}-naam`}>{NAAM[soort]}</dt>,
+          <dd key={soort}>
+            nog niet bekend
+            <br />
+            <span className="uitvoeringsplatform-uitleg">Het staat niet in de aanvraag. Vraag de inwoner erom.</span>
+          </dd>,
+        ])}
       </dl>
       {open ? (
         <Formulier
           key={open.soort}
           {...props}
-          oud={open}
+          wat={open}
           onVastgelegd={(beoordeling, bericht) => {
             zetOpen(undefined);
             props.onVastgelegd(beoordeling, bericht);
@@ -89,21 +121,19 @@ export function BijstandFeiten(props: Blokprops) {
         />
       ) : isVastgesteld(props.beoordeling.zaakkop) ? null : (
         <div className="uitvoeringsplatform-verslag__knoppen">
-          {feiten
-            .filter((f) => f.telt && !(f.soort === 'vermogen' && props.beoordeling.vermogensgrens === null))
-            .map((feit) => (
-              <Button
-                key={feit.soort}
-                id={knopId(feit.soort)}
-                purpose="secondary"
-                onClick={() => {
-                  zetOpen(feit);
-                  focusNa(FORMULIER);
-                }}
-              >
-                {hoofdletter(feit.soort)} verbeteren
-              </Button>
-            ))}
+          {vastTeLeggen.map((wat) => (
+            <Button
+              key={wat.soort}
+              id={knopId(wat.soort)}
+              purpose="secondary"
+              onClick={() => {
+                zetOpen(wat);
+                focusNa(FORMULIER);
+              }}
+            >
+              {naamVanDeHandeling(wat)}
+            </Button>
+          ))}
         </div>
       )}
       {eerder.length > 0 && (
@@ -125,17 +155,20 @@ export function BijstandFeiten(props: Blokprops) {
 const herkomst = (feit: Bijstandsfeit): string =>
   feit.herkomst === 'inwoner'
     ? 'Opgegeven door de inwoner.'
-    : `Vastgelegd door een medewerker, bekend sinds ${datum(feit.bekendOp)}.`;
+    : feit.herkomst === 'op papier'
+      ? 'Overgenomen uit de aanvraag op papier.'
+      : `Vastgelegd door een medewerker, bekend sinds ${datum(feit.bekendOp)}.`;
 
 const VELDEN = ['vervangt', 'leefvorm', 'keuze', 'bedrag', 'bekendOp'] as const;
 
 function Formulier({
   beoordeling,
-  oud,
+  wat,
   onVastgelegd,
   onAnnuleren,
-}: Blokprops & { oud: Inkomstenfeit; onAnnuleren: () => void }) {
+}: Blokprops & { wat: VastTeLeggen; onAnnuleren: () => void }) {
   const { aanvraag, feiten, vermogensgrens } = beoordeling;
+  const { soort, oud } = wat;
   const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling(VELDEN);
   const [bedrag, zetBedrag] = useState('');
   const [keuze, zetKeuze] = useState<string>();
@@ -144,12 +177,12 @@ function Formulier({
   useWaarschuwBijVertrek(bedrag !== '' || bekendOp !== '' || keuze !== undefined || leefvorm !== undefined);
 
   const centen = leesBedrag(bedrag);
-  const metBedrag = oud.soort === 'inkomen' || (oud.soort === 'vermogen' && keuze === 'boven');
+  const metBedrag = soort === 'inkomen' || (soort === 'vermogen' && keuze === 'boven');
   const opties =
-    oud.soort === 'inkomen'
+    soort === 'inkomen'
       ? [
-          { waarde: 'een maand', label: `Het inkomen in ${maand(laatsteMaand(oud))}` },
-          { waarde: 'drie maanden', label: `Het gemiddelde van ${drieMaanden(laatsteMaand(oud))}` },
+          { waarde: 'een maand', label: `Het inkomen in ${maand(wat.laatsteMaand)}` },
+          { waarde: 'drie maanden', label: `Het gemiddelde van ${drieMaanden(wat.laatsteMaand)}` },
         ]
       : [
           { waarde: 'niet boven', label: `Niet meer dan ${toonBedrag(vermogensgrens ?? 0)}` },
@@ -157,18 +190,19 @@ function Formulier({
         ];
 
   function nieuw(): Pick<NieuwFeit, 'geldtVanaf' | 'waarde'> {
-    if (oud.soort === 'leefvorm') {
-      return { geldtVanaf: oud.geldtVanaf, waarde: { soort: 'leefvorm', leefvorm: leefvorm ?? oud.leefvorm } };
+    if (soort === 'leefvorm') {
+      if (leefvorm === undefined) throw new Error('Vastleggen zonder keuze');
+      return { geldtVanaf: wat.geldtVanaf, waarde: { soort, leefvorm } };
     }
-    if (oud.soort === 'vermogen') {
+    if (soort === 'vermogen') {
       const waarde = {
-        soort: 'vermogen' as const,
+        soort,
         getoondeGrens: vermogensgrens ?? 0,
         bedrag: metBedrag ? centen : null,
       };
-      return { geldtVanaf: oud.geldtVanaf, waarde };
+      return { geldtVanaf: wat.geldtVanaf, waarde };
     }
-    const laatste = laatsteMaand(oud);
+    const laatste = wat.laatsteMaand;
     return keuze === 'drie maanden'
       ? {
           geldtVanaf: plusMaanden(laatste, -2),
@@ -184,18 +218,19 @@ function Formulier({
         legFeitVast(aanvraag, {
           gezien: Math.max(0, ...feiten.map((f) => f.volgnummer)),
           bekendOp,
-          vervangt: oud.volgnummer,
+          vervangt: oud?.volgnummer ?? null,
           ...nieuw(),
         }),
-      `${NAAM[oud.soort]} is niet vastgelegd`,
+      `${NAAM[soort]} is niet vastgelegd`,
       {
-        ...(oud.soort === 'leefvorm' && leefvorm === undefined && { leefvorm: 'Kies met wie de inwoner woont.' }),
-        ...(oud.soort !== 'leefvorm' && keuze === undefined && { keuze: 'Maak een keuze.' }),
+        ...(soort === 'leefvorm' && leefvorm === undefined && { leefvorm: 'Kies met wie de inwoner woont.' }),
+        ...(soort !== 'leefvorm' && keuze === undefined && { keuze: 'Maak een keuze.' }),
         ...(metBedrag && centen === null && { bedrag: GEEN_BEDRAG }),
         ...(bekendOp === '' && { bekendOp: GEEN_DAG }),
       },
     );
-    if (klaar) onVastgelegd(klaar, `${NAAM[oud.soort]} is vastgelegd. Wat er stond, blijft bewaard.`);
+    if (klaar)
+      onVastgelegd(klaar, `${NAAM[soort]} is vastgelegd.${oud === undefined ? '' : ' Wat er stond, blijft bewaard.'}`);
   }
 
   return (
@@ -206,11 +241,11 @@ function Formulier({
       ref={formulier}
       noValidate
       onSubmit={(e) => void verstuur(e)}
-      aria-label={`${hoofdletter(oud.soort)} verbeteren`}
+      aria-label={naamVanDeHandeling(wat)}
     >
-      <Paragraph>Nu staat er: {feitInWoorden(oud)}.</Paragraph>
+      {oud !== undefined && <Paragraph>Nu staat er: {feitInWoorden(oud)}.</Paragraph>}
       {melding}
-      {oud.soort === 'leefvorm' ? (
+      {soort === 'leefvorm' ? (
         <div data-veld="leefvorm">
           <Keuzegroep
             id="feit-leefvorm-keuze"
@@ -225,9 +260,9 @@ function Formulier({
         <div data-veld="keuze">
           <Keuzegroep
             id="feit-keuze"
-            legenda={oud.soort === 'inkomen' ? 'Welk inkomen telt?' : 'Hoeveel vermogen was er?'}
+            legenda={soort === 'inkomen' ? 'Welk inkomen telt?' : 'Hoeveel vermogen was er?'}
             uitleg={
-              oud.soort === 'inkomen'
+              soort === 'inkomen'
                 ? 'Wisselt het inkomen sterk, neem dan het gemiddelde van drie maanden.'
                 : 'Vraag het bedrag alleen als het boven de grens ligt.'
             }
@@ -242,7 +277,7 @@ function Formulier({
         <div data-veld="bedrag">
           <Bedragveld
             id="feit-bedrag"
-            label={oud.soort === 'inkomen' ? 'Netto inkomen per maand, met vakantietoeslag' : 'Vermogen'}
+            label={soort === 'inkomen' ? 'Netto inkomen per maand, met vakantietoeslag' : 'Vermogen'}
             fout={foutBij('bedrag')}
             waarde={bedrag}
             onWijzig={tenzijBezig(zetBedrag)}

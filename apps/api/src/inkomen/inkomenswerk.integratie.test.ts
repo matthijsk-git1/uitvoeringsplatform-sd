@@ -18,6 +18,7 @@ import {
   zetBijstandsaanvraagKlaar,
   zetInkomensstuk,
   zetInkomensteam,
+  zetRekeningnummer,
 } from '../testhulp/inkomen.testhulp.js';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import { InkomensOpslag } from './adapters/database/inkomens-opslag.js';
@@ -119,6 +120,7 @@ beforeEach(async () => {
   INES = wie('ines', 'inkomensbesluitvormer');
   await beheer.transaction().execute(async (trx) => {
     ({ team, aanvraag, persoon } = await zetBijstandsaanvraagKlaar(trx, run));
+    await zetRekeningnummer(trx, aanvraag, persoon);
     await trx
       .insertInto('teamlid')
       .values([IVO, IMRE, TESSA].map((m) => ({ team, medewerker: m.id, rol: m.rollen[0] ?? '' })))
@@ -670,9 +672,11 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         await biedAan();
         eerste = aanvraag;
         const run = randomUUID().slice(0, 8);
-        ({ aanvraag } = await beheer
-          .transaction()
-          .execute((trx) => zetBijstandsaanvraagKlaar(trx, run, { team, persoon, dag: '2027-06-14' })));
+        ({ aanvraag } = await beheer.transaction().execute(async (trx) => {
+          const klaar = await zetBijstandsaanvraagKlaar(trx, run, { team, persoon, dag: '2027-06-14' });
+          await zetRekeningnummer(trx, klaar.aanvraag, persoon);
+          return klaar;
+        }));
         await biedAan();
       }
       const verbruik = () =>
@@ -742,17 +746,6 @@ describe('bijzondere bijstand verdelen en behandelen op een echte database', () 
         );
         nora = { id: `sub-${persoon}`, gemeente: VLIETDORP, rollen: ['inwoner'], bsn: parseBsn(nummer) };
         instemmen = new BijstandInstemmen(new InkomensOpslag(databases), () => nu);
-        await beheer
-          .insertInto('inkomensrekening')
-          .values({
-            aanvraag,
-            volgnummer: 1,
-            rekeningnummer: 'NL91ABNA0417164300',
-            herkomst: 'inwoner',
-            vastgelegd_door: persoon,
-            vastgelegd_op: '2027-02-08T09:15:00Z',
-          })
-          .execute();
       });
       const bekendmakingen = () =>
         beheer

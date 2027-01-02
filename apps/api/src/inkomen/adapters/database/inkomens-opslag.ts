@@ -28,12 +28,14 @@ import type { NakomendStuk, Stukafhandeling } from '../../application/inkomenswe
 import { type Centen, centen } from '../../domain/centen.js';
 import { INKOMENSDOCUMENTSOORTEN } from '../../domain/document.js';
 import {
+  FEITHERKOMSTEN,
   type Feitwaarde,
   type Inkomensfeit,
   INTREKKINGSREDENEN,
   TERUGBETALERS,
   type VastgelegdFeit,
 } from '../../domain/inkomensfeit.js';
+import { AANVRAAGWEGEN } from '../../domain/papieren-aanvraag.js';
 import { leesRekeningnummer } from '../../domain/rekeningnummer.js';
 import { LEEFVORMEN, REDENEN_BUITEN_DE_ROUTE } from '../../domain/route.js';
 import { leesAanvullingen } from './aanvulling-opslag.js';
@@ -70,6 +72,9 @@ export const aanvragenVanInkomen = (trx: Transaction<Schema>) =>
       'a.persoon',
       'a.buiten_de_route',
       'a.instemming_portaal_op',
+      'a.weg',
+      'a.kantoor',
+      'a.kantoor_wil_betaling',
       'later.tijdstip as later_ingestemd_op',
     ]);
 
@@ -84,6 +89,8 @@ export const aanvraagUit = (rij: Aanvraagrij): Inkomensaanvraag => ({
   persoon: rij.persoon,
   buitenDeRoute: rij.buiten_de_route.map((reden) => uitLijst(REDENEN_BUITEN_DE_ROUTE, reden)),
   instemmingPortaalOp: (rij.instemming_portaal_op ?? rij.later_ingestemd_op)?.toISOString() ?? null,
+  weg: uitLijst(AANVRAAGWEGEN, rij.weg),
+  kantoor: rij.kantoor === null ? null : { naam: rij.kantoor, wilBetaling: rij.kantoor_wil_betaling === true },
 });
 
 const documenten = (trx: Transaction<Schema>) =>
@@ -302,7 +309,7 @@ export async function leesFeiten(trx: Transaction<Schema>, aanvraag: string): Pr
     geldtVanaf: kalenderdatum(rij.geldt_vanaf),
     bekendOp: kalenderdatum(rij.bekend_op),
     vervangt: rij.vervangt,
-    herkomst: uitLijst(HERKOMSTEN, rij.herkomst),
+    herkomst: uitLijst(FEITHERKOMSTEN, rij.herkomst),
     vastgelegdOp: rij.vastgelegd_op.toISOString(),
   }));
 }
@@ -320,6 +327,17 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopsla
           .where('t.domein', '=', 'inkomen')
           .executeTakeFirst()
       )?.id,
+    rollenBijInkomen: async (medewerker) =>
+      (
+        await trx
+          .selectFrom('teamlid as l')
+          .innerJoin('team as t', 't.id', 'l.team')
+          .select('l.rol')
+          .distinct()
+          .where('l.medewerker', '=', medewerker)
+          .where('t.domein', '=', 'inkomen')
+          .execute()
+      ).map((rij) => rij.rol),
     parameters: () => leesParameters(trx),
     voegAanvraagToe: async (a) => {
       const { zaaknummer } = await trx
@@ -327,7 +345,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopsla
         .values({
           id: a.id,
           team: a.team,
-          weg: 'portaal',
+          weg: a.weg,
           kostensoort: 'eigen bijdrage rechtsbijstand',
           ontvangen_op: a.ontvangenOp,
           datum_van_ontvangst: a.datumVanOntvangst,
@@ -337,6 +355,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Inkomensopsla
           buiten_de_route: [...a.buitenDeRoute],
           instemming_portaal_op: a.instemmingPortaalOp,
           inzending: a.inzending ?? null,
+          ingevoerd_door: a.ingevoerdDoor,
+          kantoor: a.kantoor?.naam ?? null,
+          kantoor_wil_betaling: a.kantoor?.wilBetaling ?? null,
         })
         .returning('zaaknummer')
         .executeTakeFirstOrThrow();

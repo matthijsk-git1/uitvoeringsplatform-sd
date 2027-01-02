@@ -5,7 +5,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { type FormEvent, useState } from 'react';
 import { legOntvangstVast, vraagOmStukken } from './bff/bijstandsbeoordeling';
-import { type Aanvulling, AANVULSTUKKEN, type Aanvulstuk, type Bijstandszaak } from './bff/inkomen';
+import { type Aanvulling, AANVULSTUKKEN, type Aanvulstuk, type Bijstandszaak, OPGAVEN } from './bff/inkomen';
 import { useBijstandshandeling } from './Bijstandhandeling';
 import { useFocusNa } from './focus-na';
 import { Datumveld, GEEN_DAG } from './Invoervelden';
@@ -72,13 +72,17 @@ export function BijstandStukken({ zaak, onVastgelegd }: Stukkenprops) {
   );
 }
 
+const isOpgave = (stuk: Aanvulstuk): boolean => OPGAVEN.some((o) => o === stuk);
+
 const VRAAGVELDEN = ['stukken', 'uiterlijk'] as const;
 
 function Vraagformulier({ zaak, onVastgelegd, onAnnuleren }: Stukkenprops & { onAnnuleren: () => void }) {
   const { bezig, doe, tenzijBezig, foutBij, melding, formulier } = useBijstandshandeling(VRAAGVELDEN);
-  // Standaard het besluit van de Raad en een bewijs van inkomen; de nota alleen bij twijfel (R-063, U1). Wat er al is, staat uit.
+  // Een opgave is er alleen voor wat een aanvraag op papier niet zei (R-097).
+  const keuzes = AANVULSTUKKEN.filter((s) => !isOpgave(s) || zaak.ontbrekendeOpgaven.some((o) => o === s));
+  // Standaard het besluit van de Raad, een bewijs van inkomen en elke opgave; de nota alleen bij twijfel (R-063, U1). Wat er al is, staat uit.
   const [gekozen, zetGekozen] = useState<readonly Aanvulstuk[]>(() =>
-    (['besluit van de Raad', 'bewijs van inkomen'] as const).filter((s) => !zaak.documenten.some((d) => d.soort === s)),
+    keuzes.filter((s) => s !== 'nota van de advocaat' && !zaak.documenten.some((d) => d.soort === s)),
   );
   const [uiterlijk, zetUiterlijk] = useState('');
   const fout = foutBij('stukken');
@@ -86,7 +90,7 @@ function Vraagformulier({ zaak, onVastgelegd, onAnnuleren }: Stukkenprops & { on
   async function verstuur(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
     const klaar = await doe(
-      () => vraagOmStukken(zaak.id, { stukken: AANVULSTUKKEN.filter((s) => gekozen.includes(s)), uiterlijk }),
+      () => vraagOmStukken(zaak.id, { stukken: keuzes.filter((s) => gekozen.includes(s)), uiterlijk }),
       'De vraag om stukken is niet verstuurd',
       {
         ...(gekozen.length === 0 && { stukken: 'Kies minstens één stuk.' }),
@@ -123,7 +127,7 @@ function Vraagformulier({ zaak, onVastgelegd, onAnnuleren }: Stukkenprops & { on
               {fout}
             </p>
           )}
-          {AANVULSTUKKEN.map((soort) => (
+          {keuzes.map((soort) => (
             <label key={soort}>
               <input
                 type="checkbox"
@@ -223,7 +227,11 @@ function Ontvangstformulier({
       'De ontvangst is niet vastgelegd',
       ontvangenOp === '' ? { datum: GEEN_DAG } : {},
     );
-    if (klaar) onVastgelegd(`Vastgelegd: ${DOCUMENTTEKST[soort]} is ontvangen op ${datum(ontvangenOp)}.`);
+    if (!klaar) return;
+    const daarna = isOpgave(soort)
+      ? ` Leg nu bij ${soort === 'opgave rekeningnummer' ? 'Betaling' : 'Beoordeling'} vast wat de inwoner opgaf.`
+      : '';
+    onVastgelegd(`Vastgelegd: ${DOCUMENTTEKST[soort]} is ontvangen op ${datum(ontvangenOp)}.${daarna}`);
   }
 
   return (

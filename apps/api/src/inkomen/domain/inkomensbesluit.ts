@@ -170,10 +170,26 @@ export function isZelfdeKern(a: Besluitkern, b: Besluitkern): boolean {
   }
 }
 
-export type Besluitdeel = 'motivering' | 'keuze over het drempelbedrag';
+export type Besluitdeel = 'woonsituatie' | 'rekeningnummer' | 'motivering' | 'keuze over het drempelbedrag';
 
-/** Wat er nog moet voordat aanbieden kan, in de volgorde van het scherm. */
-export const ontbreektInBesluit = (voorstel: Besluitvoorstel, keuzes: Besluitkeuzes): readonly Besluitdeel[] => [
+/** Wat op een aanvraag op papier kan ontbreken (R-097), en voor een besluit bekend moet zijn. */
+export interface Bekend {
+  readonly woonsituatie: boolean;
+  readonly rekeningnummer: boolean;
+}
+
+/**
+ * Wat er nog moet voordat aanbieden kan, in de volgorde van het scherm.
+ * - Zonder de woonsituatie is niet te zeggen of de inwoner alleen aanvraagt (B-073 art. 3, 11 lid 4 en 43 lid 2 [F]; R-062).
+ * - Zonder rekeningnummer is een toekenning niet te betalen [P] (R-069).
+ */
+export const ontbreektInBesluit = (
+  voorstel: Besluitvoorstel,
+  keuzes: Besluitkeuzes,
+  bekend: Bekend,
+): readonly Besluitdeel[] => [
+  ...(!keuzes.nietBehandelen && voorstel.soort !== 'geen' && !bekend.woonsituatie ? (['woonsituatie'] as const) : []),
+  ...(!bekend.rekeningnummer && wordtToekenning(voorstel, keuzes) ? (['rekeningnummer'] as const) : []),
   ...(!keuzes.nietBehandelen && voorstel.soort !== 'geen' && voorstel.drempelkeuze && keuzes.weigertOmDrempel === null
     ? (['keuze over het drempelbedrag'] as const)
     : []),
@@ -188,6 +204,9 @@ export interface Ondertekening {
 
 /** Zonder allebei biedt niemand iets aan en stelt niemand iets vast. */
 export const isIngesteld = (o: Ondertekening): boolean => o.functie !== null && o.mandaatbesluit !== null;
+
+const wordtToekenning = (voorstel: Besluitvoorstel, { nietBehandelen, weigertOmDrempel, afwijking }: Besluitkeuzes) =>
+  !nietBehandelen && weigertOmDrempel !== true && (voorstel.soort === 'toekenning' || afwijking !== null);
 
 export const isZelfdeOndertekening = (a: Ondertekening, b: Ondertekening): boolean =>
   a.functie === b.functie && a.mandaatbesluit === b.mandaatbesluit;

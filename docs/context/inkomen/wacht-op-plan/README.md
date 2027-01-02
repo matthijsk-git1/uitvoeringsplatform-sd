@@ -1,6 +1,6 @@
 # Concept-cases: inkomen
 
-Voorstellen van Claude Code (2026-12-24, aangevuld op 2026-12-26 en 2026-12-27) bij de regels R-060 tot en met R-073 en R-085. Dit zijn geen golden cases: de regels zijn niet nagelezen door
+Voorstellen van Claude Code (2026-12-24, aangevuld tot en met 2027-01-02) bij de regels R-060 tot en met R-073, R-085 en R-097. Dit zijn geen golden cases: de regels zijn niet nagelezen door
 een jurist of uitkeringsadministrateur. De bedragen van V-I1, V-I3 tot en met V-I7, V-I17, V-I19 en V-I22 staan in de unittests van de rekenregels.
 
 De landelijke bedragen komen uit B-076 en B-079. Het beleid van Vlietdorp en Heuvelstad is verzonnen; het staat in de tabel bij R-065. De
@@ -20,7 +20,7 @@ personen zijn verzonnen: Nora (inwoner), Ivo (inkomensconsulent), Ines (inkomens
 | V-I9 | Het financiële systeem antwoordt niet | R-069 |
 | V-I10 | Een herstel uit een back-up betaalt niet opnieuw | R-069 |
 | V-I11 | Voorbereiden, vaststellen en vrijgeven door drie mensen | R-068, R-069 |
-| V-I12 | Een advocaat vraagt aan en wil zelf betaald worden | R-060, R-069 |
+| V-I12 | Een advocaat vraagt aan en wil zelf betaald worden | R-060, R-069, R-097 |
 | V-I13 | Aanvragen nadat de toevoeging er al was | R-064 |
 | V-I14 | Wmo en Jeugd zien niets van een inkomenszaak | R-072 |
 | V-I15 | Sluiten, bewaren en een openstaande vordering | R-071 |
@@ -47,3 +47,4 @@ personen zijn verzonnen: Nora (inwoner), Ivo (inkomensconsulent), Ines (inkomens
 | V-I36 | De inwoner ziet wie zijn aanvraag voor bijzondere bijstand zag | R-072 |
 | V-I37 | In welke stap een aanvraag ligt, en hoelang | R-085 |
 | V-I38 | Hoelang elke stap duurde bij een aanvraag die klaar is | R-085 |
+| V-I39 | Een aanvraag op papier waarin iets ontbreekt | R-061, R-063, R-097 |

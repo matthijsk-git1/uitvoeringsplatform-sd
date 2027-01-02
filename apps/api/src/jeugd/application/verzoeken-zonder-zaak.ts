@@ -12,7 +12,7 @@ import type { Jeugdwerktransacties } from './jeugdwerkopslag.js';
 const DOEL: Doel = 'jeugd werk verdelen';
 export const JEUGDVERZOEK = 'jeugdontvangenbericht';
 /** [P] Acht weken: zolang kan een verzoek volgens de standaard hoogstens open staan (B-061 OP274). */
-const ZICHTBAAR_IN_DAGEN = 56;
+const ZICHTBAAR_IN_WEKEN = 8;
 
 export interface VerzoekInDeLijst {
   readonly ontvangenOp: Kalenderdatum;
@@ -38,7 +38,7 @@ export class VerzoekenZonderZaak {
   /** Het nieuwste eerst; een auditregel per bericht. */
   async lijst(teamleider: Jeugdmedewerker): Promise<VerzoekInDeLijst[]> {
     if (!heeftDoel(teamleider, 'jeugdteamleider', DOEL)) throw new GeenJeugdrol();
-    const vanaf = plusDagen(kalenderdatum(dagInNederland(this.nu())), -ZICHTBAAR_IN_DAGEN);
+    const vanaf = plusDagen(kalenderdatum(dagInNederland(this.nu())), -7 * ZICHTBAAR_IN_WEKEN);
     return this.transacties.binnen(teamleider.gemeente, async (opslag) => {
       const verzoeken = await opslag.verzoekenZonderZaak(vanaf);
       for (const bericht of new Set(verzoeken.map((v) => v.bericht))) {

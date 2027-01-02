@@ -189,9 +189,10 @@ const totVersturen = async (invoer: object = INVOER) => {
 const verstuur = (dag = '2027-02-09') => perPost.legVerzendingVast(JASMIJN, 'JA-1', dag);
 const bericht = () => JSON.parse(opslag.aanbieder.berichten.at(-1)?.inhoud ?? '{}') as Toewijzingsbericht;
 
-describe('GC-350: wat de consulent ziet', () => {
-  it('de verwijzing in plaats van een hulpvraag, zonder aanvrager, met de antwoorddag als termijn', async () => {
+describe('wat de consulent ziet (R-111, R-112)', () => {
+  it('GC-350: de verwijzing in plaats van een hulpvraag, zonder aanvrager, met de antwoorddag als termijn', async () => {
     const gezien = await zaak();
+    expect(gezien.datumVanOntvangst).toBe('2027-02-03');
     expect(Object.keys(gezien).sort()).toEqual([...JEUGDZAAK_VELDEN].sort());
     expect(gezien).toMatchObject({
       weg: 'verwijzing',
@@ -352,7 +353,7 @@ describe('R-114 wie het gezag heeft', () => {
   });
 });
 
-describe('GC-352: toekennen na een verwijzing', () => {
+describe('toekennen na een verwijzing (R-114)', () => {
   it('het concept begint met wat er is gevraagd, zonder motivering', async () => {
     await vraagGezag();
     const concept = await voorbereiden.inzien(JASMIJN, 'JA-1');
@@ -400,8 +401,14 @@ describe('GC-352: toekennen na een verwijzing', () => {
     expect(JSON.stringify(ter)).not.toMatch(/Huisarts Proef|Commentaar/);
   });
 
-  it('2 tot en met 5: twee brieven, één dag van versturen, en één toewijzing met Olga', async () => {
-    await totVersturen();
+  it('GC-352: pas vast te stellen met vastgesteld gezag, dan twee brieven, één dag van versturen, en één toewijzing met Olga', async () => {
+    await totVaststellen();
+    bronZegt = async () => ({ ...SAMEN, inOnderzoek: true });
+    expect(await weigering(stelVast())).toBe('gezag niet vastgesteld');
+    expect((await zaak()).taken).toEqual(['gezag vaststellen']);
+    bronZegt = async () => SAMEN;
+    nu = '2027-02-09T10:00:00.000Z';
+    await stelVast();
     expect(opslag.besluiten).toMatchObject([{ kanaal: 'post', bekendgemaaktOp: null }]);
     expect(opslag.berichten).toEqual([]);
     expect((await zaak()).taken).toEqual(['besluit versturen']);
@@ -514,8 +521,8 @@ describe('R-114 een blokkade, en gezag dat verandert', () => {
   });
 });
 
-describe('GC-351 punt 4: verzoeken zonder zaak', () => {
-  it('de teamleider ziet ze acht weken, zonder iets over het kind; een consulent niet', async () => {
+describe('verzoeken zonder zaak (R-110)', () => {
+  it('GC-351: de teamleider ziet ze acht weken, zonder iets over het kind; een consulent niet', async () => {
     const lijst = new VerzoekenZonderZaak(opslag, () => nu);
     const verzoek = { naamAanbieder: 'De Brug (synthetisch)', referentie: 'DB-78', reden: 'kind onbekend' } as const;
     opslag.verzoekenZonderZaak = [

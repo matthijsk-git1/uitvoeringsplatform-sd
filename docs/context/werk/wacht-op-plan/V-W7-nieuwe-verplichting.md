@@ -6,7 +6,7 @@
 - Gegeven: [A] Het plan van V-W1 loopt. Joris wil erin zetten dat Tess elke week naar een sollicitatietraining moet.
 - Verwacht:
   1. Het systeem vraagt of Tess dit moet doen. Joris zegt ja.
-  2. Het plan is zo niet op te slaan. Het systeem zegt dat er eerst een besluit nodig is, met een brief en bezwaar.
+  2. Het plan is zo niet op te slaan. Het systeem zegt dat er eerst een besluit nodig is, met een brief en bezwaar. De soort is `wijziging`.
   3. Kiest Joris in plaats daarvan `eigen stap`, dan staat in het plan dat niet nakomen geen gevolg heeft.
   4. Is het besluit bekend, dan verwijst de afspraak in versie 2 ernaar. Versie 1 blijft leesbaar.
 - Toelichting:

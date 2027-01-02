@@ -2,8 +2,8 @@
 
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case.
 
-Stand 2027-01-02: **voorstel, niets gebouwd en niet nagelezen door een deskundige.** De keuzes met [P] wachten op Matthijs (WB1 tot en met WB7 in `docs/ontwerp/plan-hulp-bij-werk.md`). De vragen staan
-met een nummer in `open-vragen.md`.
+Stand 2027-01-02: **voorstel, niets gebouwd en niet nagelezen door een deskundige.** Matthijs koos op 2027-01-02 voor alle adviezen WB1 tot en met WB7 in
+`docs/ontwerp/plan-hulp-bij-werk.md`. De vragen staan met een nummer in `open-vragen.md`.
 
 Geldigheid, voor alle regels hieronder: [P] aanvragen vanaf 2027-01-01. Let op: de officiële tekst van de Participatiewet per 2027-01-01 (B-073) mist op 2027-01-02 nog de wijzigingen in art. 6, 7, 8a, 9, 10, 17
 en 18, terwijl die wel gelden (B-074). Waar het verschil telt, staat B-074 erbij.
@@ -90,14 +90,15 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - B-151 r.o. 4.3 en B-152 r.o. 4.4 [F]: de gemeente maakt duidelijk waaruit de voorziening bestaat, waarom die voor deze inwoner past en welk tijdpad geldt.
   - Twee mensen: eigen productregel [P], zoals bij de andere domeinen.
 - Regel:
-  - De soorten in deze route zijn `toekenning`, `gedeeltelijke toekenning`, `afwijzing`, `niet behandelen` en `beëindiging`. Elk besluit is een nieuwe rij in een reeks bij de aanvraag, zoals in ADR-0047 [P].
+  - De soorten in deze route zijn `toekenning`, `gedeeltelijke toekenning`, `afwijzing`, `niet behandelen`, `wijziging` en `beëindiging`. Elk besluit is een nieuwe rij in een reeks bij de aanvraag (ADR-0061) [P].
+  - Een `wijziging` komt na een toekenning, als de hulp of een verplichting verandert. Ze bevat de hele nieuwe stand, en de brief zegt wat er anders is [P] (W10).
   - Een andere cursus dan de inwoner vroeg, of minder, is een `gedeeltelijke toekenning`. De brief zegt waarom [P].
   - Een toekenning noemt altijd vier dingen: waaruit de hulp bestaat, waarom die past, wanneer ze begint en hoelang ze duurt. Ontbreekt er een, dan is aanbieden niet mogelijk [P].
   - De werkconsulent bereidt voor, de werkbesluitvormer stelt vast. Dat is nooit dezelfde persoon [P].
   - Er is geen besluit zonder mens, en het systeem stelt geen afwijzing voor [P].
   - Geen geld meer is in deze versie geen reden om af te wijzen. Een verordening kan een plafond kennen (B-154 art. 2.4 [F]); dat is een vraag [P] (W5).
   - Stopt de gemeente de hulp eerder dan is toegekend, dan is dat een `beëindiging`. De inwoner mag eerst reageren (B-007 art. 4:8 [F]) [P].
-- Open vragen: W1, W5.
+- Open vragen: W1, W5, W10.
 - Concept-cases: V-W1, V-W2, V-W6, V-W7, V-W12, V-W13.
 
 ## R-135 Het plan van aanpak
@@ -115,7 +116,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - `hulp`: wat de gemeente doet;
     - `eigen stap`: wat de inwoner zelf wil doen. Niet nakomen heeft geen gevolg;
     - `verplichting`: wat de inwoner moet doen. Die kan alleen in het plan staan als ze in een bekendgemaakt besluit staat.
-  - Het systeem vraagt bij elke nieuwe of gewijzigde afspraak of de inwoner dit moet doen. Is het antwoord ja, dan is er eerst een nieuw besluit nodig, met een brief en bezwaar (R-134) [P].
+  - Het systeem vraagt bij elke nieuwe of gewijzigde afspraak of de inwoner dit moet doen. Is het antwoord ja, dan is er eerst een `wijziging` nodig, met een brief en bezwaar (R-134) [P].
+  - Bij elke eigen stap leest de inwoner dat die niet hoeft [P].
   - Bij een verplichting staat welke gevolgen de wet noemt. Het systeem legt geen gevolg op en stelt er geen voor [P].
   - Elke wijziging is een nieuwe versie. Een oudere versie blijft leesbaar zoals ze was [P].
   - De inwoner ziet elke versie in het portaal en kan reageren. Hij kan zeggen dat hij het eens is, of niet, met een toelichting. Zijn akkoord is geen voorwaarde om verder te gaan; een reactie is wel een taak voor de

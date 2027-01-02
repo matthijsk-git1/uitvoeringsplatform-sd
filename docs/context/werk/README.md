@@ -1,7 +1,7 @@
 # Context: werk (hulp bij werk aanvragen, één smalle route)
 
 Stand 2027-01-02: **ontwerp, niets gebouwd.** Matthijs koos op 2027-01-02 deze route als eerste flow voor het domein Werk. De grenzen en keuzes (WB1 tot en met WB7) staan in
-[`docs/ontwerp/plan-hulp-bij-werk.md`](../../ontwerp/plan-hulp-bij-werk.md) en wachten op zijn akkoord. Een jurist, een privacyfunctionaris en een consulent werk hebben niets nagelezen.
+[`docs/ontwerp/plan-hulp-bij-werk.md`](../../ontwerp/plan-hulp-bij-werk.md); hij ging er op dezelfde dag mee akkoord. Een jurist, een privacyfunctionaris en een consulent werk hebben niets nagelezen.
 
 De route: een inwoner met algemene bijstand vraagt in het portaal hulp bij werk, in de eerste versie een cursus of opleiding. De gemeente onderzoekt wat nodig is en neemt een besluit. Daarna maken inwoner en
 consulent een plan van aanpak, evalueren ze dat op een afgesproken dag en stellen ze het zo nodig bij. Is het doel bereikt of stopt de hulp, dan sluit het dossier. Alles onder het recht vanaf
@@ -28,7 +28,6 @@ Komt zoiets toch voor, dan gaat de aanvraag naar een mens (R-132).
 
 ## Hoe verder
 
-1. Matthijs kiest over WB1 tot en met WB7.
-2. De keuzes die het datamodel of de autorisatie raken, komen in eigen ADR's, met een eigen akkoord.
-3. Deskundigen lezen `regels.md` en `open-vragen.md` na. Open vragen houden de bouw niet op, wel gebruik met echte gegevens.
-4. Bouwen begint pas na een apart besluit van Matthijs. Bij de eerste bouwstap komt `werk/regels.md` in `apps/api/src/regel-ids.test.ts`.
+1. De keuzes die het datamodel of de autorisatie raken, staan in ADR-0061 en ADR-0062, elk met een eigen akkoord.
+2. Deskundigen lezen `regels.md` en `open-vragen.md` na. Open vragen houden de bouw niet op, wel gebruik met echte gegevens.
+3. Bouwen begint pas na een apart besluit van Matthijs. Bij de eerste bouwstap komt `werk/regels.md` in `apps/api/src/regel-ids.test.ts`.

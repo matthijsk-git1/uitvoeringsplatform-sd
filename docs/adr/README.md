@@ -63,3 +63,5 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0058](0058-verzoek-van-een-aanbieder.md) | Jeugd: een verzoek van een aanbieder ontvangen, en een zaak zonder aanvrager | besloten |
 | [0059](0059-hulp-voor-het-besluit.md) | Jeugd: spoedhulp die begint vóór het besluit | besloten |
 | [0060](0060-persoonsgebonden-budget-jeugd.md) | Jeugd: een persoonsgebonden budget toekennen en melden bij de SVB | besloten |
+| [0061](0061-werk-plan-besluit-en-evaluatie.md) | Werk: een plan met versies naast een reeks besluiten, en een evaluatie die terugkomt | voorgesteld |
+| [0062](0062-werk-als-eigen-context.md) | Werk als eigen context, met eigen rollen en een eigen databaserol | voorgesteld |

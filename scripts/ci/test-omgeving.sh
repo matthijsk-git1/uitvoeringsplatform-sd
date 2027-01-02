@@ -310,7 +310,8 @@ if pnpm --silent --filter @uitvoeringsplatform/api build; then
     fi
   fi
   deel="API"
-  HOST=127.0.0.1 PORT="$api_poort" node apps/api/dist/main.js >"$envbestand.api.log" 2>&1 &
+  # Elke seconde een ronde over de verzoeken van aanbieders (R-110 van jeugd), zoals bij de ketenverzender naast de specificaties.
+  JEUGDVERZOEKEN_INTERVAL_SECONDEN=1 HOST=127.0.0.1 PORT="$api_poort" node apps/api/dist/main.js >"$envbestand.api.log" 2>&1 &
   api_pid=$!
   if curl -s -o /dev/null --max-time 5 --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$api_poort/health"; then
     export API_URL="http://127.0.0.1:$api_poort"

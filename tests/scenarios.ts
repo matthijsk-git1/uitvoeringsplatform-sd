@@ -334,6 +334,11 @@ export const UITGEVOERD: readonly string[] = [
   'Een aanvraag jeugdhulp herverdelen terwijl iemand eraan werkt',
   'De teamleider van Jeugd ziet in welke stap een aanvraag jeugdhulp ligt',
   'Een jeugdconsulent ziet niet waar het werk van het Jeugdteam ligt',
+  // jeugdhulp-na-verwijzing.feature (R-110 tot en met R-114 van jeugd; ADR-0058)
+  'Een verzoek van een aanbieder wordt een zaak bij het Jeugdteam',
+  'Kent de BRP het kind niet, dan komt er geen zaak en ziet de teamleider het verzoek',
+  'Na een verwijzing krijgt elke ouder met gezag een eigen brief met het besluit',
+  'Past het verzoek niet binnen het contract, dan kan de hulp niet worden toegekend',
   // bijzondere-bijstand-aanvragen.feature (R-060 tot en met R-062 en R-072 van inkomen; ADR-0047 en ADR-0050)
   'Een inwoner vraagt bijzondere bijstand aan',
   'Het besluit van de Raad voor Rechtsbijstand komt later',
@@ -564,6 +569,12 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een jeugddossier met een open taak sluiten kan niet': JEUGD_NIET_AANGEBODEN,
   'De Wmo ziet niets van Jeugd': JEUGD_NIET_AANGEBODEN,
   'Jeugd ziet niets van de Wmo': JEUGD_NIET_AANGEBODEN,
+  // jeugdhulp-na-verwijzing.feature. De andere drie lopen ook via de browser.
+  'Past het verzoek niet binnen het contract, dan kan de hulp niet worden toegekend': jeugdLooptAl(
+    'de verwijzing toetsen',
+    'Na een verwijzing krijgt elke ouder met gezag een eigen brief met het besluit',
+    'R-113',
+  ),
   'De teamleider van Jeugd ziet in welke stap een aanvraag jeugdhulp ligt': STAPPEN_VIA_DE_WMO,
   'Een jeugdconsulent ziet niet waar het werk van het Jeugdteam ligt': JEUGD_NIET_AANGEBODEN,
   // bijzondere-bijstand-aanvragen.feature. Via de browser lopen "Een inwoner vraagt bijzondere bijstand aan" en "Het besluit van de Raad voor
@@ -745,6 +756,8 @@ export const IN_HET_CLUSTER: readonly string[] = [
   'De teamleider geeft akkoord',
   // jeugdhulp-aanvragen.feature: van de aanvraag in het portaal tot het besluit, het bericht en de toewijzing.
   'Een toekenning van jeugdhulp vaststellen en bekendmaken',
+  // jeugdhulp-na-verwijzing.feature: de ketenverzender haalt het bericht van de aanbieder op, en de API maakt er een zaak van.
+  'Een verzoek van een aanbieder wordt een zaak bij het Jeugdteam',
   // bijzondere-bijstand-aanvragen.feature: aanvragen als de databaserol van Inkomen, en het besluit van de Raad in de eigen opslag.
   'Het besluit van de Raad voor Rechtsbijstand komt later',
   // bijzondere-bijstand-behandelen.feature: verdelen, oppakken en om stukken vragen als de databaserol van Inkomen, met het bericht in het portaal.

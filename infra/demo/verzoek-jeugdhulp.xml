@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Bericht xmlns="http://www.istandaarden.nl/ijw/3_2/jw315/schema" xmlns:ijw="http://www.istandaarden.nl/ijw/3_2/basisschema/schema">
+  <Header>
+    <BerichtCode>446</BerichtCode>
+    <BerichtVersie>3</BerichtVersie>
+    <BerichtSubversie>2</BerichtSubversie>
+    <Afzender>%AFZENDER%</Afzender>
+    <Ontvanger>%ONTVANGER%</Ontvanger>
+    <BerichtIdentificatie>
+      <ijw:Identificatie>%IDENTIFICATIE%</ijw:Identificatie>
+      <ijw:Dagtekening>%DAGTEKENING%</ijw:Dagtekening>
+    </BerichtIdentificatie>
+    <XsdVersie>
+      <ijw:BasisschemaXsdVersie>1.0.0</ijw:BasisschemaXsdVersie>
+      <ijw:BerichtXsdVersie>1.0.0</ijw:BerichtXsdVersie>
+    </XsdVersie>
+  </Header>
+  <Client>
+    <Bsn>%BSN%</Bsn>
+    <Geboortedatum><ijw:Datum>%GEBOORTEDATUM%</ijw:Datum></Geboortedatum>
+    <Geslacht>0</Geslacht>
+    <Naam>
+      <ijw:Geslachtsnaam><ijw:Achternaam>%ACHTERNAAM%</ijw:Achternaam></ijw:Geslachtsnaam>
+      <ijw:Voornamen>%VOORNAMEN%</ijw:Voornamen>
+    </Naam>
+    <GezagsdragerBekend>2</GezagsdragerBekend>
+    <AangevraagdeProducten>
+      <AangevraagdProduct>
+        <ReferentieAanbieder>%REFERENTIE%</ReferentieAanbieder>
+        <Product><ijw:Categorie>%CATEGORIE%</ijw:Categorie><ijw:Code>%CODE%</ijw:Code></Product>
+        <ToewijzingIngangsdatum>%INGANGSDATUM%</ToewijzingIngangsdatum>
+        <ToewijzingEinddatum>%EINDDATUM%</ToewijzingEinddatum>
+        <Omvang><ijw:Volume>2</ijw:Volume><ijw:Eenheid>04</ijw:Eenheid><ijw:Frequentie>2</ijw:Frequentie></Omvang>
+        <Verwijzer><ijw:Type>02</ijw:Type><ijw:Naam>Huisartsenpraktijk De Linde (synthetisch)</ijw:Naam></Verwijzer>
+        <Commentaar>Synthetisch: de huisarts verwees het kind voor begeleiding thuis.</Commentaar>
+      </AangevraagdProduct>
+    </AangevraagdeProducten>
+  </Client>
+</Bericht>

@@ -65,6 +65,12 @@ export interface Jeugddoorsturing {
   readonly reden: string;
 }
 
+/** Hoe de zaak begon, en wanneer er uiterlijk een antwoord of besluit moet zijn (JJJJ-MM-DD; null als de termijn stilstaat). */
+export interface ZaakInDeTeamlijst {
+  readonly naVerwijzing: boolean;
+  readonly uiterlijk: string | null;
+}
+
 /** Waarom de consulent de zaak sluit (R-096); bij `dubbel` met de aanvraag die doorloopt. */
 export type Jeugdsluitwijze =
   { readonly reden: 'dubbel'; readonly aanvraagDieDoorloopt: string } | { readonly reden: 'overleden' };
@@ -134,6 +140,20 @@ export abstract class WerkMetJeugd extends Ability {
   abstract sluitDossier(
     aanvraag: string,
   ): Promise<'gesloten' | (Geweigerd & { readonly openstaand: readonly string[] })>;
+  /** Als teamleider: de zaak in de lijst van het team; null als ze er niet in staat (R-111, R-112). */
+  abstract inDeTeamlijst(aanvraag: string): Promise<ZaakInDeTeamlijst | null>;
+  /** Als teamleider: waarom er van het verzoek met deze referentie geen zaak kwam; null als het niet in de lijst staat (R-110). */
+  abstract verzoekZonderZaak(referentie: string): Promise<string | null>;
+  /** Beantwoordt de drie vragen over de verwijzing: de woonplaats en de verwijzing met ja, en of het verzoek binnen het contract past (R-113). */
+  abstract toetsVerwijzing(aanvraag: string, pastBinnenHetContract: boolean): Promise<void>;
+  /** Vraagt de bron wie het gezag heeft; geen uitkomst is een fout (R-114). */
+  abstract vraagGezagOp(aanvraag: string): Promise<void>;
+  /** Slaat een volledig concept op dat toekent wat de aanbieder vroeg (R-114). */
+  abstract bereidToekenningNaVerwijzingVoor(aanvraag: string): Promise<void>;
+  /** Opent de brief met het vastgestelde besluit aan deze ouder; geeft de tekst. */
+  abstract openBriefAan(aanvraag: string, ouder: string): Promise<string>;
+  /** Legt vast dat alle brieven op `dag` (JJJJ-MM-DD) zijn verstuurd; of waarom dat nog niet kan. */
+  abstract legVerzendingVast(aanvraag: string, dag: string): Promise<'vastgelegd' | Geweigerd>;
   /** De teamleider geeft de aanvraag van de ene consulent aan de andere. */
   abstract herverdeel(aanvraag: string, van: string, naar: string): Promise<void>;
 }
@@ -253,6 +273,13 @@ export abstract class BeheerJeugdtestgegevens extends Ability {
   /** De laatste dag waarop hulp van deze aanbieders nog kan ingaan (JJJJ-MM-DD); `ruimOp` zet de oude terug. */
   abstract laatAanbiedersStoppen(gemeente: string, laatsteDag: string): Promise<void>;
   abstract wijsToe(gemeente: string, aanvraag: string, consulent: string): Promise<void>;
+  /**
+   * Zet een verzoek klaar zoals een aanbieder het na een verwijzing door de huisarts stuurt, voor een kind op naam of een kind dat de BRP niet
+   * kent. Geeft de referentie van de aanbieder (R-110).
+   */
+  abstract stuurVerzoekVanEenAanbieder(gemeente: string, kind: string | 'onbekend'): Promise<string>;
+  /** Wacht tot het verzoek is verwerkt; geeft de zaak, of null als er geen van kwam. Een verzoek dat niet op tijd is verwerkt, is een fout. */
+  abstract wachtOpDeZaakVan(gemeente: string, referentie: string, wachtMs: number): Promise<string | null>;
   /** Zet de vraag om een aanvulling zo ver terug dat de laatste dag gisteren was (R-094). */
   abstract laatAanvultermijnVerstrijken(gemeente: string, aanvraag: string): Promise<void>;
   abstract aantalAanvragenVoor(kind: string): Promise<number>;

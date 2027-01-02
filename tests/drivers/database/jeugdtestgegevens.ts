@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { sql } from 'kysely';
 import { type Testinwoner, TESTINWONERS, TESTKINDEREN } from '../../../apps/api/src/personen/adapters/testinwoners.ts';
 import {
@@ -10,6 +12,7 @@ import {
 } from '../../dsl/poorten-jeugd.ts';
 import { gebruikerId } from '../api/aanmelden.ts';
 import { gebruikersnaam, gemeentecode, gemeenteVan, legVast } from '../context.ts';
+import { ONBEKEND_BSN } from '../bsn.ts';
 import {
   alsBeheerder,
   laatAanvulvraagVerstrijken,
@@ -24,6 +27,9 @@ import {
 
 /** Het team dat `stelJeugdteamInAlsTestgegeven` instelt voor nieuwe aanvragen. */
 const JEUGDTEAM = 'jeugd';
+
+/** Een verzoek om toewijzing (JW315 van iJw 3.2, B-062), met plaatshouders; `pnpm lokaal` zet er de demo mee klaar. */
+const VERZOEK = readFileSync(new URL('../../../infra/demo/verzoek-jeugdhulp.xml', import.meta.url), 'utf8');
 
 const PERSONEN: Readonly<Record<string, Testinwoner>> = { ...TESTINWONERS, ...TESTKINDEREN };
 /** "Kyona" -> de persoon uit de testset van RvIG. */
@@ -135,6 +141,54 @@ export class BeheerJeugdtestgegevensViaDeDatabase extends BeheerJeugdtestgegeven
       values (${aanvraag}, 1, ${await medewerkerId(consulent)}, 'testgegevens', now())`.execute(
       alsBeheerder(gemeentecode(gemeente)),
     );
+  }
+
+  async stuurVerzoekVanEenAanbieder(gemeente: string, kind: string): Promise<string> {
+    const db = alsBeheerder(gemeentecode(gemeente));
+    const { rows } = await sql<{ afzender: string; ontvanger: string; categorie: string; code: string }>`
+      select a.agb_code as afzender, g.gemeentecode as ontvanger, p.categorie, p.code
+      from jeugdproduct p join aanbieder a on a.id = p.aanbieder cross join gemeente_instelling g
+      where p.voorziening = 'jeugdhulp-ambulant' and p.aanbieder = ${`aanbieder-${gemeentecode(gemeente)}`}
+      order by p.id desc limit 1`.execute(db);
+    const bij = rows[0];
+    if (!bij) throw new Error(`Geen aanbieder van ambulante jeugdhulp in ${gemeente}`);
+    const identificatie = randomUUID().replaceAll('-', '').slice(0, 12);
+    const referentie = `AV-${identificatie}`;
+    const over =
+      kind === 'onbekend'
+        ? { bsn: ONBEKEND_BSN, geboortedatum: '2019-01-01', geslachtsnaam: 'Synthetisch', voornamen: 'Onbekend' }
+        : testpersoon(kind);
+    const waarden: Readonly<Record<string, string>> = {
+      AFZENDER: bij.afzender,
+      ONTVANGER: bij.ontvanger,
+      CATEGORIE: bij.categorie,
+      CODE: bij.code,
+      IDENTIFICATIE: identificatie,
+      DAGTEKENING: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' }),
+      REFERENTIE: referentie,
+      BSN: over.bsn,
+      GEBOORTEDATUM: over.geboortedatum,
+      ACHTERNAAM: over.geslachtsnaam,
+      VOORNAMEN: over.voornamen,
+      INGANGSDATUM: '2027-04-01',
+      EINDDATUM: '2027-09-30',
+    };
+    const inhoud = VERZOEK.replace(/%([A-Z]+)%/g, (_, naam: string) => waarden[naam] ?? '');
+    await sql`insert into nagebootst_verzoekbericht (id, inhoud) values (${identificatie}, ${inhoud})`.execute(db);
+    return referentie;
+  }
+
+  async wachtOpDeZaakVan(gemeente: string, referentie: string, wachtMs: number): Promise<string | null> {
+    const db = alsBeheerder(gemeentecode(gemeente));
+    const einde = Date.now() + wachtMs;
+    for (;;) {
+      const { rows } = await sql<{ aanvraag: string | null }>`
+        select aanvraag from jeugdverzoek where referentie = ${referentie}`.execute(db);
+      const verzoek = rows[0];
+      if (verzoek) return verzoek.aanvraag;
+      if (Date.now() >= einde) throw new Error(`Het verzoek ${referentie} is niet op tijd verwerkt`);
+      await new Promise((klaar) => setTimeout(klaar, 250));
+    }
   }
 
   async aantalAanvragenVoor(kind: string): Promise<number> {

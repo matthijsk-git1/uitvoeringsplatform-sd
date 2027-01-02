@@ -59,7 +59,7 @@ const vastgelegd = {
   bekendOp: z.string(),
   /** Bij een correctie: het volgnummer van het gegeven dat niet klopte. */
   vervangt: z.number().int().nullable(),
-  herkomst: z.enum(['inwoner', 'medewerker']),
+  herkomst: z.enum(['inwoner', 'medewerker', 'op papier']),
   vastgelegdOp: z.string(),
   /** Rust de beoordeling erop? */
   telt: z.boolean(),
@@ -107,6 +107,10 @@ export const bijstandsbeoordelingSchema = z
     uitkomst: uitkomstSchema.nullable(),
     buitenDeRoute: z.array(z.enum(REDENEN_BUITEN_DE_ROUTE)),
     feiten: z.array(feitSchema),
+    /** Wat een aanvraag op papier niet zei; `geldtVanaf` is de dag waarvoor het nodig is (R-097). */
+    nogOnbekend: z.array(
+      z.object({ soort: z.enum(['inkomen', 'vermogen', 'leefvorm']), geldtVanaf: z.string() }).strict(),
+    ),
     /** Null zolang de eigen bijdrage niet uit een besluit van de Raad is overgenomen. */
     raadsbesluit: z
       .object({

@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. De nummers R-050 tot en met R-059 zijn
 vrijgelaten voor het lopende werk aan Wmo en Jeugd.
 
-Stand 2026-12-29: **gebouwd, niet nagelezen door een jurist of uitkeringsadministrateur.** R-060 tot en met R-073 en R-085 werken in de API, het portaal en de werkplek. Het financiële systeem is nagebootst: er gaat geen geld ergens heen. Wat bewezen is en wat niet, staat in het [bewijsrapport](../../reviews/2026-12-27-bewijsrapport-bijzondere-bijstand.md). De keuzes met [P]
+Stand 2027-01-02: **gebouwd, niet nagelezen door een jurist of uitkeringsadministrateur.** R-060 tot en met R-073, R-085 en R-097 werken in de API, het portaal en de werkplek. Het financiële systeem is nagebootst: er gaat geen geld ergens heen. Wat bewezen is en wat niet, staat in het [bewijsrapport](../../reviews/2026-12-27-bewijsrapport-bijzondere-bijstand.md). De keuzes met [P]
 zijn op hoofdlijnen akkoord (IB1 tot en met IB8 in `docs/ontwerp/plan-bijzondere-bijstand.md`, 2026-12-24); de uitwerking staat in ADR's met een eigen akkoord. De vragen staan met een nummer in
 `open-vragen.md`; hieronder staat waar ze horen.
 
@@ -28,7 +28,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - B-073 art. 44 lid 1, 2 en 3 [F]: bijstand kan ingaan vanaf de dag van de melding; dient iemand daarna verwijtbaar laat in, dan kan de dag van aanvraag tellen.
   - B-090 r.o. 4.4.2 [F]: aanvragen vóór de toevoeging mag. Dat de eigen bijdrage dan nog niet bekend is, is geen beletsel.
   - B-020 art. 5 lid 1 onder c [F]: niet meer gegevens dan nodig.
-  - Eén kostensoort, alleen via het portaal: eigen productregel [P] (IB1, IB2).
+  - Eén kostensoort: eigen productregel [P] (IB1, IB2). Een aanvraag op papier staat in R-097.
   - B-103 art. 2 onder 15, art. 9 en de bijlage, en B-104 [F]: een rekening in euro's heeft een IBAN met een controlegetal, en wie betaalt, bepaalt niet in welk land van de EU de rekening is.
 - Regel:
   - De inwoner vraagt zelf aan, ingelogd, voor één kostensoort: de eigen bijdrage bij één toevoeging. Hij voegt het besluit van de Raad
@@ -53,7 +53,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     Stemde hij in met berichten via het portaal (B-007 art. 2:8 [F]), dan staat ze daar ook als bericht, en krijgt hij een e-mail als hij een adres opgaf (R-021 van wmo-melding).
   - Koos hij niet voor het portaal, dan kan hij later alsnog instemmen, voor deze ene aanvraag en tot het besluit is vastgesteld [P], zoals bij de Wmo en Jeugd (ADR-0031). Wat de gemeente
     daarvoor per post stuurde, komt niet alsnog als bericht. Een instemming intrekken kan nog niet, ook bij de andere domeinen.
-  - Vraagt een advocaat aan, dan valt dat buiten het portaal: een medewerker neemt de aanvraag aan. Ontbreken van een machtiging is geen
+  - Vraagt een advocaat aan, dan valt dat buiten het portaal: een medewerker neemt de aanvraag aan (R-097). Ontbreken van een machtiging is geen
     reden om haar niet te behandelen.
 - Open vragen: J1 (vroeger melden dan aanvragen), P1 (welke gegevens mag het formulier vragen).
 - Concept-cases: V-I1, V-I12, V-I24, V-I25.
@@ -87,10 +87,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Regel:
   - Het formulier vraagt met wie de inwoner woont: alleen, met een partner, met een kind of met anderen. Alleen het eerste past. Over de ander vraagt het niets [P].
   - De leeftijd komt uit de BRP, op de dag van aanvraag. Staat er geen geboortedatum, of is de pensioenleeftijd van dat jaar niet bekend in het systeem, dan is er twijfel.
+  - Wil het kantoor van de advocaat het geld zelf krijgen, dan past de aanvraag ook niet in de route (R-097; V-I12) [P].
   - Past iemand niet in de route, of is er twijfel, dan wijst het systeem **niet** af. De aanvraag krijgt de stand `buiten de route` met de
     reden, en een medewerker behandelt haar buiten het systeem. De beslistermijn loopt door.
   - Een afwijzing omdat iemand geen recht heeft, is altijd een besluit van een mens, met motivering (R-068).
-- Concept-cases: V-I16.
+- Concept-cases: V-I12, V-I16.
 
 ## R-063 De volgorde van de beoordeling
 
@@ -408,7 +409,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Bron: B-073 art. 65 [F]: geheimhouding met een korte lijst uitzonderingen; Wmo en Jeugd staan daar niet bij. B-020 art. 5 [F]. ADR-0042 als voorbeeld; eigen rollen en
   een eigen databaserol: eigen productregel [P] (IB3, O4).
 - Regel:
-  - Vier rollen, met eigen doelen: `inkomensconsulent` (`bijstand beoordelen`) en `inkomensteamleider` (`inkomen werk verdelen`, en `bewaartermijn inkomen bewaken` van R-073) in een team; `inkomensbesluitvormer` (`inkomensbesluit nemen`) en
+  - Vier rollen, met eigen doelen: `inkomensconsulent` (`bijstand beoordelen`, en `bijstandsaanvraag aannemen` van R-097) en `inkomensteamleider` (`inkomen werk verdelen`, `bewaartermijn inkomen bewaken` van R-073, en
+    `bijstandsaanvraag aannemen als teamleider` van R-097) in een team; `inkomensbesluitvormer` (`inkomensbesluit nemen`) en
     `uitkeringsadministrateur` (`bijstand betalen`) voor de hele gemeente, buiten de teams (akkoord van Matthijs op 2026-12-26; ADR-0042, aanvulling 2026-12-26).
   - Het systeem zelf heeft één doel, `berekeningen narekenen` (R-067), en geen toegang tot andere handelingen (akkoord van Matthijs op 2026-12-26).
   - Een medewerker ziet een zaak alleen met een rol van dit domein en een toewijzing. Een Wmo- of Jeugdrol geeft geen toegang, ook geen teken dát er een zaak is.
@@ -429,7 +431,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     besluit wacht op vaststellen (R-068) de `besluitvormer`; zolang de gemeente op stukken wacht (R-063) de `inwoner`; tot de bekendmaking de `consulent`. Daarna: met een ander rekeningnummer dat nodig is
     (R-069) of een taak na het besluit (R-070) de `consulent`; als een besluit over terugvorderen wacht op vaststellen de `besluitvormer`; zolang de betaling niet klaar is (R-069) de
     `uitkeringsadministrateur`; en anders de `consulent`. Het zegt niets over de inhoud van de zaak.
-  - De consulent ziet het rekeningnummer niet: dat is pas nodig bij het betalen [P]. Geeft de inwoner een ander nummer door, dan legt de consulent dat vast zonder het oude te zien.
+  - De consulent ziet het rekeningnummer niet: dat is pas nodig bij het betalen [P]. Wie een brief overneemt, typt het wel (R-097). Geeft de inwoner een ander nummer door, dan legt de consulent dat vast zonder het oude te zien.
   - Elk scherm van een aanvraag begint voor de consulent met dezelfde kop: het nummer, de naam van de inwoner, de stand en de termijn (AUD-060). De kop zegt nooit iets over geld of over de rechtszaak [P].
   - Buiten de route (R-062) biedt het scherm geen berekening of besluit aan, tenzij er al een concept ligt: dan kan de consulent dat nog lezen [P].
   - Het besluit van de Raad kan iets zeggen over de rechtszaak. Alleen de consulent en de besluitvormer van die zaak kunnen het openen.
@@ -515,3 +517,40 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Concept-cases: V-I37 en V-I38. De specificatie: `tests/specificaties/bijzondere-bijstand-behandelen.feature`.
 - Code: `apps/api/src/inkomen/domain/stap.ts` en `verloop.ts`, `application/inkomensstappen-bekijken.ts` en, gedeeld met de Wmo en Jeugd, `apps/api/src/doorlooptijd/`; `apps/werkplek/src/StappenScherm.tsx`
   (`/bijstand/team/waar-ligt-het-werk`) en `ZakenInStapScherm.tsx`.
+
+## R-097 Een aanvraag op papier
+
+- Bron:
+  - B-073 art. 41 lid 2 en 43 lid 1, en B-007 art. 4:1 [F]: wie schriftelijk aanvraagt bij de gemeente, heeft aangevraagd. Het portaal is geen plicht.
+  - B-007 art. 4:13 [F]: de beslistermijn hangt aan de ontvangst van de aanvraag, niet aan de dag waarop iemand haar invoert.
+  - B-007 art. 4:5 en 4:15 [F]: ontbreekt er iets, dan vraagt de gemeente erom, en staat de termijn stil (R-061, R-063).
+  - B-083 r.o. 4.2.5 tot en met 4.3 [F]: van een advocaat vraagt de gemeente geen machtiging om aan te vragen. Betalen aan de advocaat vraagt een verklaring van de inwoner.
+  - B-007 art. 2:8 [F]: berichten via het portaal alleen als de inwoner daarmee instemde. Een brief is geen instemming.
+  - B-020 art. 5 lid 1 onder c [F]: niet meer gegevens dan nodig.
+  - Wie aanneemt, wat verplicht is en hoe het opzoeken gaat: eigen productregel [P] (akkoord van Matthijs op 2027-01-02).
+- Geldig: aanvragen ontvangen vanaf 2027-01-01, zoals alle regels hierboven. Een brief van een eerdere dag neemt het systeem niet aan: er is voor die dag geen vermogensgrens bekend.
+- Regel:
+  - Een `inkomensconsulent` of `inkomensteamleider` die in een team van Inkomen zit, neemt een brief aan die per post kwam of aan de balie is afgegeven. De rol zonder team is niet genoeg (403).
+  - De medewerker typt het BSN over uit de brief. Het systeem toont de naam, de geboortedatum en het adres uit de BRP, en de medewerker vergelijkt die met de brief en bevestigt dat het klopt. Er ontstaat dan nog
+    niets. Staat er geen BSN in de brief, dan vraagt de medewerker het eerst na, buiten het systeem.
+  - Verplicht zijn de scan van de brief en de dag van ontvangst. Die dag telt voor de beslistermijn (R-061), de draagkracht (R-065), de vraag of iemand op tijd is (R-064) en de leeftijd (R-062).
+  - Van de rest neemt de medewerker over wat er staat: met wie de inwoner woont, het inkomen, het vermogen en het rekeningnummer. **Staat het er niet, dan kiest hij dat het er niet in staat.** Niemand vult
+    iets in wat de inwoner niet zei. Het inkomen gaat over de kalendermaand vóór de ontvangst, en het scherm toont de vermogensgrens van die dag.
+  - Een overgenomen feit heeft de herkomst `op papier`. Voor de vraag wie mag vaststellen (R-068) en vrijgeven (R-069) telt de medewerker die het overnam als voorbereider.
+  - De aanvraag komt bij het team zonder consulent, zoals een aanvraag uit het portaal. De teamleider verdeelt haar (R-072).
+  - De inwoner ziet de aanvraag ook in het portaal, met wat er uit de brief is overgenomen en wat er niet in stond. Daar kan hij alsnog instemmen met berichten (R-060). Tot dan gaat alles per post.
+  - **Wat ontbreekt**, vraagt de consulent met de gewone brief (R-063). Daarvoor zijn er drie stukken bij: een opgave van de woonsituatie, van het vermogen en van het rekeningnummer. Hij kan er alleen om vragen zolang
+    het antwoord er niet is. Het inkomen vraagt hij met een bewijs van inkomen. Het antwoord legt hij vast als feit of rekeningnummer.
+    - Zonder woonsituatie is er geen inhoudelijk besluit: het systeem kan dan niet weten of iemand in de route past (R-062) [P].
+    - Zonder rekeningnummer is er geen toekenning, want die is niet te betalen; een afwijzing kan wel [P].
+    - Blijft een gevraagde opgave uit, dan kan de gemeente besluiten niet te behandelen, zoals bij elk ander stuk dan het besluit van de Raad (R-063).
+  - **Kwam de brief van een advocaat**, dan blijft het de aanvraag van de inwoner. De gemeente vraagt geen machtiging. Het systeem bewaart de naam van het kantoor, en of het kantoor het geld zelf wil krijgen. Wil het dat,
+    dan gaat de aanvraag buiten de route (R-062). Het systeem betaalt nooit aan het kantoor.
+  - Elke keer opzoeken geeft een auditregel met objecttype `inkomensopzoeking`, ook als er niemand is gevonden. Het BSN en de naam van het kantoor staan nooit in een URL, een log, een foutmelding of de audit.
+  - Wie twee keer klikt, krijgt één aanvraag (ADR-0046). Voor een tweede brief van dezelfde inwoner waarschuwt het systeem niet [P]: wie aanneemt, ziet geen andere zaken (R-072).
+- Gevolgen om te kennen:
+  - De inwoner kan een opgave in het portaal alleen als bestand sturen, niet als antwoord op een vraag.
+  - Het systeem stuurt geen ontvangstbevestiging. Wil de gemeente die sturen, dan doet ze dat zelf.
+- Open vragen: J21 (een brief zonder handtekening), P10 (opzoeken zonder dat er een aanvraag komt).
+- Concept-cases: V-I12, V-I39. De specificatie: `tests/specificaties/bijzondere-bijstand-op-papier.feature`.
+- Code: `apps/api/src/inkomen/domain/papieren-aanvraag.ts`, `application/papieren-aanvraag-aannemen.ts` en migratie 0137; `apps/werkplek/src/PapierenAanvraagScherm.tsx` (`/bijstand/papieren-aanvraag`).

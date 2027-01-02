@@ -7,6 +7,7 @@ import {
   klaargezet,
   nogGeenBetaling,
   rekeningnummerGeweigerd,
+  rekeningnummerOnbekend,
   teruggeboekt,
   uitgevoerd,
   vervangen,
@@ -108,4 +109,14 @@ it('niet aan jou toegewezen: geen tabbladen en een duidelijke melding', async ()
   window.history.replaceState({}, '', '/bijstand/aanvragen/IA-1/betaling');
   render(<App />);
   expect((await screen.findByRole('alert')).textContent).toMatch(/niet aan jou toegewezen/);
+});
+
+it('een rekeningnummer dat nog niet bekend is, leg je voor het eerst vast (R-097)', async () => {
+  bff.routes[`POST ${API}/rekeningnummer`] = ok(nogGeenBetaling);
+  await open(rekeningnummerOnbekend);
+  expect(screen.getByRole('form', { name: 'Rekeningnummer' })).toBeTruthy();
+  expect(screen.getByText(/nog niet bekend/)).toBeTruthy();
+  legVast(NUMMER);
+  expect(await screen.findByText('Het rekeningnummer is vastgelegd.')).toBeTruthy();
+  expect(lichamen(`POST ${API}/rekeningnummer`)).toEqual([{ gezien: 0, rekeningnummer: NUMMER }]);
 });

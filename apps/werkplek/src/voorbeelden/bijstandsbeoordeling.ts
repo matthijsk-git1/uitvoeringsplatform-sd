@@ -36,11 +36,24 @@ export const legeBeoordeling: Bijstandsbeoordeling = {
       geldtVanaf: '2027-02-08',
     },
   ],
+  nogOnbekend: [],
   raadsbesluit: null,
   opTijd: null,
   melding: null,
   vermogensgrens: 826_500,
   zaakkop: kopInBehandeling,
+};
+
+/** Na een aanvraag op papier die alleen het inkomen noemt (V-I39). */
+export const beoordelingNaPapier: Bijstandsbeoordeling = {
+  ...legeBeoordeling,
+  feiten: [
+    { ...opgegeven, volgnummer: 1, soort: 'inkomen', bedrag: 180_000, geldtVanaf: '2027-01-01', herkomst: 'op papier' },
+  ],
+  nogOnbekend: [
+    { soort: 'leefvorm', geldtVanaf: '2027-02-08' },
+    { soort: 'vermogen', geldtVanaf: '2027-02-08' },
+  ],
 };
 
 /** Het besluit van de Raad is overgenomen, op tijd en zonder signalen (V-I3). */

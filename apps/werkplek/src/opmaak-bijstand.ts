@@ -29,7 +29,7 @@ export const isEerderBekend = (
 export const voorstelUiterlijk = (beslissing: Beslissing | null, bekendTotEnMet: string | null): string =>
   isEerderBekend(beslissing, bekendTotEnMet) ? datum(bekendTotEnMet) : besluitUiterlijk(beslissing);
 
-export const LEEFVORMTEKST: Readonly<Record<Bijstandszaak['antwoorden']['leefvorm'], string>> = {
+export const LEEFVORMTEKST: Readonly<Record<NonNullable<Bijstandszaak['antwoorden']['leefvorm']>, string>> = {
   alleen: 'woont alleen',
   'met partner': 'met een partner',
   'met kind': 'met een kind of kinderen, zonder partner',
@@ -42,12 +42,24 @@ export const BUITEN_DE_ROUTE: Readonly<Record<Bijstandszaak['buitenDeRoute'][num
   'jonger dan 21': 'De inwoner was op de dag van aanvraag jonger dan 21 jaar.',
   pensioenleeftijd: 'De inwoner had op de dag van aanvraag de pensioenleeftijd.',
   'leeftijd niet te bepalen': 'De leeftijd op de dag van aanvraag is niet te bepalen.',
+  'kantoor vraagt betaling': 'Het kantoor van de advocaat vraagt om het geld zelf te krijgen.',
+};
+
+/** Hoe de aanvraag binnenkwam (R-097). */
+export const WEGTEKST: Readonly<Record<Bijstandszaak['weg'], string>> = {
+  portaal: 'via het portaal',
+  post: 'op papier, per post',
+  balie: 'op papier, aan de balie',
 };
 
 export const DOCUMENTTEKST: Readonly<Record<Documentsoort, string>> = {
   'besluit van de Raad': 'Besluit van de Raad voor Rechtsbijstand',
   'bewijs van inkomen': 'Bewijs van inkomen',
   'nota van de advocaat': 'Nota van de advocaat',
+  'opgave woonsituatie': 'Opgave van de woonsituatie',
+  'opgave vermogen': 'Opgave van het vermogen',
+  'opgave rekeningnummer': 'Opgave van het rekeningnummer',
+  'aanvraag op papier': 'Aanvraag op papier',
   'bewijs van teruggave': 'Bewijs dat de inwoner geld terugkreeg',
 };
 
@@ -97,9 +109,13 @@ export function vervolgfeitInWoorden(feit: Vervolgfeit): string {
   }
 }
 
+/** "a", "a en b" of "a, b en c". */
+export const opsomming = (delen: readonly string[]): string =>
+  delen.length < 2 ? delen.join('') : `${delen.slice(0, -1).join(', ')} en ${delen.at(-1)}`;
+
 /** Welke gevraagde stukken er niet zijn. */
 export const ontbrekend = (stukken: readonly Documentsoort[]): string =>
-  `${stukken.join(' en ')} ${stukken.length === 1 ? 'ontbreekt' : 'ontbreken'}`;
+  `${opsomming(stukken.map((s) => (s.startsWith('opgave ') ? DOCUMENTTEKST[s].toLowerCase() : s)))} ${stukken.length === 1 ? 'ontbreekt' : 'ontbreken'}`;
 
 /** Een bedrag in centen zoals het in een invoerveld staat. */
 export const alsInvoer = (centen: number): string => (centen / 100).toFixed(2).replace('.', ',');

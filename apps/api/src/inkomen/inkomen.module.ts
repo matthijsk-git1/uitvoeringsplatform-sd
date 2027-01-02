@@ -17,6 +17,7 @@ import { InkomenBetaalstopController } from './adapters/http/inkomen-betaalstop.
 import { InkomenBetalingenController } from './adapters/http/inkomen-betalingen.controller.js';
 import { InkomenVernietigingController } from './adapters/http/inkomen-vernietiging.controller.js';
 import { InkomenPortaalController } from './adapters/http/inkomen-portaal.controller.js';
+import { InkomenPapierController } from './adapters/http/inkomen-papier.controller.js';
 import { InkomenWerkplekController } from './adapters/http/inkomen-werkplek.controller.js';
 import { InkomensdocumentToevoegen } from './application/inkomensdocument-toevoegen.js';
 import { BijstandAanvullen } from './application/bijstand-aanvullen.js';
@@ -29,6 +30,7 @@ import { BijstandBetalen } from './application/bijstand-betalen.js';
 import { BijstandVervolgen } from './application/bijstand-vervolgen.js';
 import { InkomensdossierSluiten } from './application/dossier-sluiten.js';
 import { InkomensVernietigingslijst } from './application/vernietigingslijst.js';
+import { PapierenAanvraagAannemen } from './application/papieren-aanvraag-aannemen.js';
 import { StukNaBesluitToevoegen } from './application/stuk-na-besluit-toevoegen.js';
 import { VervolgbesluitVoorbereiden } from './application/vervolgbesluit-voorbereiden.js';
 import { RekeningnummerWijzigen } from './application/rekeningnummer-wijzigen.js';
@@ -51,6 +53,7 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
   controllers: [
     InkomenPortaalController,
     InkomenWerkplekController,
+    InkomenPapierController,
     InkomenBetalingenController,
     InkomenBetaalstopController,
     InkomenVernietigingController,
@@ -70,6 +73,18 @@ export const INKOMEN_DATABASES = Symbol('INKOMEN_DATABASES');
       useFactory: (opslag: InkomensOpslag) =>
         new BijstandAanvragen(opslag, new GesimuleerdeBrp(SYNTHETISCHE_BRP), () => nuAlsTijdstip(), randomUUID),
       inject: [InkomensOpslag],
+    },
+    {
+      provide: PapierenAanvraagAannemen,
+      useFactory: (opslag: InkomensOpslag, inhoud: InkomensInhoudsopslag) =>
+        new PapierenAanvraagAannemen(
+          opslag,
+          inhoud,
+          new GesimuleerdeBrp(SYNTHETISCHE_BRP),
+          () => nuAlsTijdstip(),
+          randomUUID,
+        ),
+      inject: [InkomensOpslag, InkomensInhoudsopslag],
     },
     {
       provide: InkomensInhoudsopslag,

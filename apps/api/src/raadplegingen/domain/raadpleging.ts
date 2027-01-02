@@ -118,6 +118,9 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   'bijstand aanvragen': 'bijzondere bijstand aanvragen',
   'bijstand zaak volgen': 'uw eigen aanvragen bijzondere bijstand volgen',
   'bijstand beoordelen': 'een aanvraag voor bijzondere bijstand beoordelen',
+  'bijstandsaanvraag aannemen': 'een aanvraag voor bijzondere bijstand invoeren die op papier binnenkwam',
+  'bijstandsaanvraag aannemen als teamleider':
+    'een aanvraag voor bijzondere bijstand invoeren die op papier binnenkwam',
   'inkomen werk verdelen': 'een aanvraag voor bijzondere bijstand aan een consulent toewijzen, zonder de inhoud',
   'inkomensbesluit nemen': 'een besluit over bijzondere bijstand nemen',
   'bijstand betalen': 'bijzondere bijstand betalen',

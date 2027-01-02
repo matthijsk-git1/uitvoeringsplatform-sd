@@ -7,7 +7,12 @@ import {
   groteBijstandswerkvoorraad,
   legeBijstandswerkvoorraad,
 } from './voorbeelden/bijstandswerkvoorraad';
-import { bijstandszaak, bijstandszaakBuitenDeRoute, bijstandszaakInBehandeling } from './voorbeelden/bijstandszaak';
+import {
+  bijstandszaak,
+  bijstandszaakBuitenDeRoute,
+  bijstandszaakInBehandeling,
+  bijstandszaakOpPapier,
+} from './voorbeelden/bijstandszaak';
 import { consulentInDrieDomeinen, inkomensconsulent, inkomensteamleider, jeugdconsulent } from './voorbeelden/ik';
 import { naarIlona } from './voorbeelden/inkomen-toegewezen';
 import {
@@ -90,7 +95,10 @@ describe('de werkvoorraad van de inkomensconsulent', () => {
       ],
     ]);
     expect(screen.getByText(/bijstand beoordelen/)).toBeTruthy();
-    expect(links()).toEqual([['Mijn werkvoorraad', '/bijstand']]);
+    expect(links()).toEqual([
+      ['Mijn werkvoorraad', '/bijstand'],
+      ['Aanvraag op papier aannemen', '/bijstand/papieren-aanvraag'],
+    ]);
     expect(gevraagd()).toEqual([WERKVOORRAAD]);
   });
 
@@ -284,13 +292,35 @@ describe('het team van de inkomensteamleider', () => {
   });
 });
 
+describe('een aanvraag op papier (R-097, V-I39)', () => {
+  it('zegt hoe ze binnenkwam, van welk kantoor, en wat er niet in staat', async () => {
+    bff.routes[ZAAK] = ok(bijstandszaakOpPapier);
+    open('/bijstand/aanvragen/IA-1');
+
+    expect(await screen.findByText('op papier, per post')).toBeTruthy();
+    expect(bij('Gestuurd door')).toBe('Advocatenkantoor Voorbeeld');
+    expect(bij('Met wie de inwoner woont')).toBe('staat niet in de aanvraag');
+    expect(bij('Inkomen in januari 2027')).toBe('€ 1.448,05');
+    expect(bij('Vermogen')).toBe('staat niet in de aanvraag');
+    expect(screen.getByRole('link', { name: 'Aanvraag op papier' })).toBeTruthy();
+    // De brief kwam op 8 februari; twee dagen later kwam de scan in het systeem.
+    expect(screen.getByText(/^Toegevoegd op 10 februari 2027\./)).toBeTruthy();
+    expect(
+      screen.getByText(/Nog niet bekend: met wie de inwoner woont, het vermogen en het rekeningnummer\./),
+    ).toBeTruthy();
+  });
+});
+
 describe('de grens met de andere domeinen in de kop', () => {
   it('wie in drie domeinen werkt, ziet de links van dit domein en kiest bovenaan een ander', async () => {
     bff.ingelogd(consulentInDrieDomeinen);
     open('/bijstand');
 
     expect(await screen.findByText('Vlietdorp · Bijzondere bijstand')).toBeTruthy();
-    expect(links()).toEqual([['Mijn werkvoorraad', '/bijstand']]);
+    expect(links()).toEqual([
+      ['Mijn werkvoorraad', '/bijstand'],
+      ['Aanvraag op papier aannemen', '/bijstand/papieren-aanvraag'],
+    ]);
     expect(links('Domeinen')).toEqual([
       ['Wmo', '/'],
       ['Jeugd', '/jeugd'],

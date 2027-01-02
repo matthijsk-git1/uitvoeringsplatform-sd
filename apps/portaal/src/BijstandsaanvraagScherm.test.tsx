@@ -13,9 +13,15 @@ import {
   bijstandsaanvraagMetBesluit,
   bijstandsaanvraagMetBesluitVanDeRaad,
   bijstandsaanvraagMetNakomendStuk,
+  bijstandsaanvraagOpPapier,
   bijstandsaanvraagZonderPortaal,
 } from './voorbeelden/bijstandsaanvraag';
-import { besluitVanDeRaad, bewijsVanInkomen, bewijsVanTeruggave } from './voorbeelden/bijstandsdocument';
+import {
+  aanvraagOpPapier,
+  besluitVanDeRaad,
+  bewijsVanInkomen,
+  bewijsVanTeruggave,
+} from './voorbeelden/bijstandsdocument';
 
 // Eén eigen aanvraag voor bijzondere bijstand (`/bijstand/aanvragen/:id`, R-060 tot en met R-062 van inkomen).
 
@@ -65,6 +71,26 @@ describe('mijn aanvraag voor bijzondere bijstand (R-060)', () => {
     expect(bij('Vermogen')).toBe('€ 9.000,00');
     expect(screen.getByText('U krijgt het besluit per post, niet via dit portaal.')).toBeTruthy();
     expect(screen.queryByText(/afgewezen|afwijzing/i)).toBeNull();
+  });
+
+  it('V-I39: op papier staat er wat de brief zegt, en niets wat er niet in stond (R-097)', async () => {
+    opAanvraag(200, bijstandsaanvraagOpPapier);
+
+    expect(await screen.findByRole('heading', { name: 'Wat er in uw aanvraag op papier staat' })).toBeTruthy();
+    expect(bij('Ontvangen op')).toBe('8 februari 2027, per post');
+    expect(bij('Inkomen')).toBe('staat niet in uw aanvraag');
+    expect(bij('Vermogen')).toBe('staat niet in uw aanvraag');
+    expect(bij('Rekeningnummer')).toBe('nog niet bekend bij de gemeente');
+    // Waar de gemeente om vroeg, kan de inwoner ook hier sturen.
+    expect(screen.getByLabelText('Kies het bestand met uw rekeningnummer')).toBeTruthy();
+    expect(screen.getByText(/^Of uw vermogen meer is dan/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ik wil berichten in dit portaal krijgen' })).toBeTruthy();
+  });
+
+  it('na het besluit: de dag waarop de gemeente de scan toevoegde, heet geen dag van ontvangst (R-097)', async () => {
+    opAanvraag(200, { ...bijstandsaanvraagMetBesluit, documenten: [aanvraagOpPapier] });
+
+    expect(await screen.findByText(/^Uw aanvraag op papier, toegevoegd op 10 februari 2027$/)).toBeTruthy();
   });
 
   it('niet gevonden of van een ander: geen onderscheid', async () => {

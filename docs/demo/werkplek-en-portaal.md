@@ -329,6 +329,15 @@ Na het besluit verandert er iets:
 13. `ilona` zoekt het op, pakt het op en legt bij **Na het besluit** vast dat de toevoeging is ingetrokken. Het dossier is daarmee vanzelf weer open: het
     tabblad **Dossier** zegt dat sluiten nog niet kan, en waarom.
 
+**Een aanvraag op papier** (R-097, toegevoegd op 2027-01-02):
+
+14. Log in als `ivo` en kies in de kop **Aanvraag op papier aannemen**. Typ het BSN van Kees (`apps/api/src/personen/adapters/testinwoners.ts`) en vergelijk
+    naam, geboortedatum en adres. Kies een verzonnen PDF als scan, **Per post** en gisteren als dag van ontvangst, maar niet vóór 1 januari 2027. Vul het
+    inkomen in en kies bij vermogen en rekeningnummer dat ze er niet in staan. Het scherm noemt daarna het zaaknummer.
+15. `imke` wijst de aanvraag toe aan Ivo. Hij ziet wat er nog niet bekend is. Na **Om stukken vragen** staat er een brief om af te drukken, want Kees koos niet voor het
+    portaal. Zonder rekeningnummer houdt **Besluit** een toekenning tegen.
+16. `kees` ziet de aanvraag in het portaal, met wat er uit de brief is overgenomen. Bij **Wie zag mijn gegevens** staat dat een consulent haar invoerde.
+
 Log in als `fatima` (Wmo) en open het adres van de aanvraag: "niet gevonden". Elke poging staat in de audit.
 
 **Wat dit niet laat zien.** Of een inwoner een teruggevorderd bedrag betaalt. De vernietigingslijst van

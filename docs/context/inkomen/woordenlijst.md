@@ -1,6 +1,6 @@
 # Woordenlijst: inkomen
 
-Voorstel bij de regels R-060 tot en met R-073. De namen in de kolom Code zijn het voorstel van vóór de bouw [P]; de meeste staan zo in de code, een paar niet. Een begrip uit de
+Voorstel bij de regels R-060 tot en met R-073, R-085 en R-097. De namen in de kolom Code zijn het voorstel van vóór de bouw [P]; de meeste staan zo in de code, een paar niet. Een begrip uit de
 Wmo of Jeugd geldt hier niet vanzelf: een aanvraag bijzondere bijstand is geen melding en geen aanvraag om een voorziening.
 
 | Begrip | Code | Betekenis | Bron |
@@ -19,6 +19,10 @@ Wmo of Jeugd geldt hier niet vanzelf: een aanvraag bijzondere bijstand is geen m
 | Draagkrachtperiode | `draagkrachtperiode` | De periode waarover inkomen en vermogen tellen. Het college bepaalt begin en duur. | B-073 art. 35 lid 1 [F] |
 | Verbruikte draagkracht | `draagkrachtverbruik` | Het deel van de draagkracht dat in dezelfde periode al voor andere kosten is gebruikt. | R-065 [P] |
 | Melding | `gemeldOp` | De dag waarop de inwoner liet weten dat hij bijstand wil aanvragen. Iets anders dan een Wmo-melding. | B-073 art. 44 lid 2 [F] |
+| Aanvraag op papier | `papierenAanvraag` | Een aanvraag die per post kwam of aan de balie is afgegeven, en die een medewerker invoert. | B-073 art. 41 lid 2 en 43 lid 1, B-007 art. 4:1 [F] |
+| Aannemen | `neemAan` | Een aanvraag op papier invoeren. Niet hetzelfde als oppakken: wie aanneemt, behandelt haar niet vanzelf. | R-097 [P] |
+| Opgave | `opgave …` | Een antwoord dat op papier ontbrak en waar de gemeente om vraagt: de woonsituatie, het vermogen of het rekeningnummer. | R-097 [P] |
+| Kantoor | `kantoor` | Het kantoor van de advocaat die de brief stuurde. De aanvraag blijft van de inwoner. | B-083 [F] |
 | Drempelbedrag | `drempelbedrag` | Tot dit bedrag aan kosten in twaalf maanden mag de gemeente weigeren. | B-073 art. 35 lid 2 [F] |
 | Bijstandsnorm | `bijstandsnorm` | Het landelijke maandbedrag waaraan het inkomen wordt gemeten. | B-073 art. 21, B-076 [F] |
 | Parameter | `parameter` | Een bedrag of percentage met een ingangsdatum en een bron, landelijk of van de gemeente. | O2 in het plan [P] |

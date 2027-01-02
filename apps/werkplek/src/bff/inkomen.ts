@@ -21,16 +21,32 @@ export const REDENEN_BUITEN_DE_ROUTE = [
   'jonger dan 21',
   'pensioenleeftijd',
   'leeftijd niet te bepalen',
+  'kantoor vraagt betaling',
 ] as const;
 export const LEEFVORMEN = ['alleen', 'met partner', 'met kind', 'met anderen'] as const;
+/** Hoe de aanvraag binnenkwam (R-097). */
+export const AANVRAAGWEGEN = ['portaal', 'post', 'balie'] as const;
+/** Wat de inwoner nog moet opgeven als een aanvraag op papier het niet zei (R-097). */
+export const OPGAVEN = ['opgave woonsituatie', 'opgave vermogen', 'opgave rekeningnummer'] as const;
 /** Waar de consulent vóór het besluit om kan vragen (R-063). */
-export const AANVULSTUKKEN = ['besluit van de Raad', 'bewijs van inkomen', 'nota van de advocaat'] as const;
+export const AANVULSTUKKEN = [
+  'besluit van de Raad',
+  'bewijs van inkomen',
+  'nota van de advocaat',
+  'opgave woonsituatie',
+  'opgave vermogen',
+  'opgave rekeningnummer',
+] as const;
 /** Wat er na een toekenning nog bij kan (V-I34). */
 export const STUKKEN_NA_BESLUIT = ['besluit van de Raad', 'bewijs van teruggave'] as const;
 export const DOCUMENTSOORTEN = [
   'besluit van de Raad',
   'bewijs van inkomen',
   'nota van de advocaat',
+  'opgave woonsituatie',
+  'opgave vermogen',
+  'opgave rekeningnummer',
+  'aanvraag op papier',
   'bewijs van teruggave',
 ] as const;
 export const AANVULSTANDEN = ['wacht', 'compleet', 'termijn verstreken'] as const;
@@ -111,17 +127,23 @@ export const aanvullingSchema = z
 export const bijstandszaakSchema = werkregelSchema
   .extend({
     inwoner: z.object({ naam: z.string(), leeftijd: z.number().nullable() }).strict(),
-    /** Wat de inwoner zelf invulde. */
+    weg: z.enum(AANVRAAGWEGEN),
+    /** Het kantoor van de advocaat die de brief stuurde; null als dat niet zo is. */
+    kantoor: z.object({ naam: z.string(), wilBetaling: z.boolean() }).strict().nullable(),
+    /** Wat de inwoner zelf invulde of schreef; null waar een brief niets zegt. */
     antwoorden: z
       .object({
-        leefvorm: z.enum(LEEFVORMEN),
-        inkomensmaand: z.string(),
-        maandinkomen: centenSchema,
-        getoondeGrens: centenSchema,
-        /** Null als het niet boven de getoonde grens ligt. */
+        leefvorm: z.enum(LEEFVORMEN).nullable(),
+        inkomensmaand: z.string().nullable(),
+        maandinkomen: centenSchema.nullable(),
+        /** Null als het vermogen niet bekend is. */
+        getoondeGrens: centenSchema.nullable(),
+        /** Null als het niet boven de getoonde grens ligt, of niet bekend is. */
         vermogen: centenSchema.nullable(),
       })
       .strict(),
+    /** Wat een brief niet zei en de gemeente nog niet weet. */
+    ontbrekendeOpgaven: z.array(z.enum(OPGAVEN)),
     instemmingPortaal: z.boolean(),
     documenten: z.array(
       z
@@ -187,6 +209,7 @@ export type Bijstandszaakkop = z.infer<typeof bijstandszaakkopSchema>;
 export type Bijstandsdocument = Bijstandszaak['documenten'][number];
 export type Documentsoort = Bijstandsdocument['soort'];
 export type Aanvulstuk = (typeof AANVULSTUKKEN)[number];
+export type Opgave = (typeof OPGAVEN)[number];
 export type StukNaBesluit = (typeof STUKKEN_NA_BESLUIT)[number];
 export type Beslissing = Bijstandszaak['beslissing'];
 export type Aanvulling = z.infer<typeof aanvullingSchema>;

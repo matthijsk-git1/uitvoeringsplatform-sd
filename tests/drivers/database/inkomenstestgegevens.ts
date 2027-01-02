@@ -47,9 +47,14 @@ export async function laatAanvragenVoorBijstandToeAlsTestgegeven(gemeente: strin
       })
       .execute();
   }
-  await vulParametersAan(gemeente, [
-    { naam: 'vermogensgrens alleenstaande', niveau: 'landelijk', eenheid: 'centen', waarde: 826_500 },
-  ]);
+  // Ook voor gisteren: een brief kan de dag ervoor zijn gekomen, in het vorige halve jaar (R-097).
+  for (const dagen of [0, 1]) {
+    await vulParametersAan(
+      gemeente,
+      [{ naam: 'vermogensgrens alleenstaande', niveau: 'landelijk', eenheid: 'centen', waarde: 826_500 }],
+      dagInNederland(-dagen),
+    );
+  }
 }
 
 interface Testparameter {
@@ -69,10 +74,14 @@ const REKENPARAMETERS: readonly Testparameter[] = [
   { naam: 'drempelbedrag toepassen', niveau: 'gemeente', eenheid: 'ja of nee', waarde: 0 },
 ];
 
-/** Alleen wat voor vandaag ontbreekt, voor dit halve jaar. De stand op de eerste dag van de maand telt (R-065). */
-async function vulParametersAan(gemeente: string, parameters: readonly Testparameter[]): Promise<void> {
+/** Alleen wat voor deze dag ontbreekt, voor dat halve jaar. De stand op de eerste dag van de maand telt (R-065). */
+async function vulParametersAan(
+  gemeente: string,
+  parameters: readonly Testparameter[],
+  dag = dagInNederland(),
+): Promise<void> {
   const db = alsBeheerder(gemeentecode(gemeente));
-  const peildag = `${dagInNederland().slice(0, 7)}-01`;
+  const peildag = `${dag.slice(0, 7)}-01`;
   const geldend = await db
     .selectFrom('parameter')
     .select('naam')

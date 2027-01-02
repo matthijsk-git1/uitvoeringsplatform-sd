@@ -2,11 +2,18 @@ import type { Documentinhoud, Inhoudsopslag } from '../../documentinhoud/applica
 import type { Mediatype } from '../../documentinhoud/domain/inhoud.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
-import { type Antwoorden, antwoordenUit } from '../domain/aanvraagformulier.js';
-import type { Inkomensdocumentsoort } from '../domain/document.js';
+import { antwoordenUit, type Opgegeven } from '../domain/aanvraagformulier.js';
+import type { Inkomensdocumentsoort, Opgavestuk } from '../domain/document.js';
+import type { Aanvraagweg, Kantoor } from '../domain/papieren-aanvraag.js';
 import { type Inkomensstand, opBeslisdatum } from '../domain/toewijzen.js';
 import { InkomensaanvraagNietGevonden } from './aanvrager.js';
-import { type AanvullingVoorDeConsulent, leesAanvulling, toonAanvulling } from './aanvulling-lezen.js';
+import {
+  type AanvullingVoorDeConsulent,
+  leesAanvulling,
+  ontbrekendeOpgaven,
+  toonAanvulling,
+} from './aanvulling-lezen.js';
+import { grensUit } from './beoordeling-lezen.js';
 import { BEOORDELEN, CONSULENT, eigenAanvraag, leesBijEigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, GeenInkomensrol, heeftDoel, type Inkomensmedewerker } from './inkomensmedewerker.js';
 import type { Inkomensdocument } from './inkomensopslag.js';
@@ -38,8 +45,13 @@ export interface BijstandszaakVoorDeConsulent extends BijstandswerkRegel {
   /** ISO-tijdstip, of null zolang het dossier open is (R-071). */
   readonly geslotenOp: string | null;
   readonly inwoner: InwonerBijDeAanvraag;
-  /** Wat de inwoner zelf invulde. Het rekeningnummer staat er niet bij: dat is pas nodig bij het betalen (B-020 art. 5 lid 1 onder c). */
-  readonly antwoorden: Antwoorden;
+  readonly weg: Aanvraagweg;
+  /** Van welk kantoor de brief kwam (R-097); anders null. */
+  readonly kantoor: Kantoor | null;
+  /** Wat de inwoner zelf opgaf; null waar een brief niets zegt. Het rekeningnummer staat er niet bij: dat is pas nodig bij het betalen (B-020 art. 5 lid 1 onder c). */
+  readonly antwoorden: Opgegeven;
+  /** Wat de brief niet zei en de gemeente nog niet weet (R-097). */
+  readonly ontbrekendeOpgaven: readonly Opgavestuk[];
   /** Stemde de inwoner in met berichten via het portaal (B-007 art. 2:8)? */
   readonly instemmingPortaal: boolean;
   readonly documenten: readonly DocumentBijDeAanvraag[];
@@ -51,7 +63,10 @@ export const BIJSTANDSZAAK_VELDEN = [
   ...BIJSTANDSWERK_VELDEN,
   'geslotenOp',
   'inwoner',
+  'weg',
+  'kantoor',
   'antwoorden',
+  'ontbrekendeOpgaven',
   'instemmingPortaal',
   'documenten',
   'aanvulling',
@@ -132,10 +147,15 @@ export class BijstandBehandelen {
         ...regelVan(aanvraag, feiten, aanvulling, voortgang, vandaag, await opslag.signaalgrenzen()),
         geslotenOp: aanvraag.geslotenOp,
         inwoner: await inwonerVan(opslag, aanvraag),
+        weg: aanvraag.weg,
+        kantoor: aanvraag.kantoor,
         antwoorden: antwoordenUit(feiten),
+        ontbrekendeOpgaven: await ontbrekendeOpgaven(opslag, aanvraag, vandaag),
         instemmingPortaal: aanvraag.instemmingPortaalOp !== null,
         documenten: documenten.map(toonDocument),
-        aanvulling: aanvulling ? toonAanvulling(aanvraag, aanvulling, vandaag) : null,
+        aanvulling: aanvulling
+          ? toonAanvulling(aanvraag, aanvulling, grensUit(await opslag.parameters(), aanvraag), vandaag)
+          : null,
       };
       await opslag.schrijfAudit(auditregelVanMedewerker(consulent, 'raadplegen', id, BEOORDELEN));
       return zaak;

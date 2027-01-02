@@ -22,11 +22,11 @@ export function pasInstellingenToe(app: INestApplication): void {
     antwoord.setHeader('Cache-Control', 'no-store');
     verder();
   });
-  // Alleen een document toevoegen (bij een melding, een aanvraag jeugdhulp of een aanvraag bijstand) en een persoonlijk plan indienen mogen een grote body hebben (ADR-0030,
-  // R-020); het verslag tot 1 MB (hieronder); elders blijft 100 kB. Vóór de parser van NestJS, die bij app.listen wordt geregistreerd.
+  // Alleen een document toevoegen (bij een melding, een aanvraag jeugdhulp of een aanvraag bijstand), een persoonlijk plan indienen en een aanvraag op papier
+  // aannemen mogen een grote body hebben (ADR-0030, R-020; R-097 van inkomen); het verslag tot 1 MB (hieronder); elders blijft 100 kB. Vóór de parser van NestJS, die bij app.listen wordt geregistreerd.
   app.use(
     groteJsonOp(
-      /^\/((meldingen|jeugd\/aanvragen|(portaal\/)?inkomen\/aanvragen)\/[^/]+\/documenten|portaal\/meldingen\/[^/]+\/persoonlijk-plan)\/?$/,
+      /^\/((meldingen|jeugd\/aanvragen|(portaal\/)?inkomen\/aanvragen)\/[^/]+\/documenten|portaal\/meldingen\/[^/]+\/persoonlijk-plan|inkomen\/papieren-aanvragen)\/?$/,
     ),
   );
   // Een vol concept van het verslag past niet altijd in 100 kB: zeven onderwerpen in tekens van meer bytes

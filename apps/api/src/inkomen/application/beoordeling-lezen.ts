@@ -1,8 +1,15 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { inkomensmaand } from '../domain/aanvraagformulier.js';
 import { type Beoordeling, type Beoordelingsuitkomst, LEGE_BEOORDELING, uitkomstVan } from '../domain/beoordeling.js';
-import { centen, type Centen } from '../domain/centen.js';
-import { feitenVoorDeBeoordeling, type Inkomensfeit, type VastgelegdFeit } from '../domain/inkomensfeit.js';
+import type { Centen } from '../domain/centen.js';
+import {
+  feitenVoorDeBeoordeling,
+  type Feitsoort,
+  type Inkomensfeit,
+  type VastgelegdFeit,
+} from '../domain/inkomensfeit.js';
 import { isOpTijd, type OpTijd } from '../domain/op-tijd.js';
+import { vermogensgrensOp } from '../domain/papieren-aanvraag.js';
 import { parameterVoor } from '../domain/parameters.js';
 import {
   kostenOntstaanOp,
@@ -27,6 +34,12 @@ export interface OvergenomenRaadsbesluit extends Raadsbesluit {
   readonly nieuwBesluitTotEnMet: Kalenderdatum | null;
 }
 
+/** Wat de gemeente van de inwoner zelf moet weten, en na een aanvraag op papier kan ontbreken (R-097). `geldtVanaf` is de dag waarvoor het gegeven nodig is. */
+export interface NogOnbekend {
+  readonly soort: Exclude<Feitsoort, 'eigen bijdrage'>;
+  readonly geldtVanaf: Kalenderdatum;
+}
+
 export interface BeoordelingVoorDeConsulent {
   readonly aanvraag: string;
   /** Het zaaknummer (R-051 van wmo-melding). */
@@ -41,6 +54,8 @@ export interface BeoordelingVoorDeConsulent {
   readonly buitenDeRoute: readonly RedenBuitenDeRoute[];
   /** Alle feiten op volgorde van vastleggen; `telt` als de beoordeling erop rust. */
   readonly feiten: readonly (VastgelegdFeit & { readonly telt: boolean })[];
+  /** Leeg bij een aanvraag via het portaal: daar is alles ingevuld. */
+  readonly nogOnbekend: readonly NogOnbekend[];
   /** Null zolang de eigen bijdrage niet uit een besluit van de Raad is overgenomen. */
   readonly raadsbesluit: OvergenomenRaadsbesluit | null;
   /** Null zolang niet bekend is wanneer de kosten ontstonden. */
@@ -60,6 +75,7 @@ export const BEOORDELING_VELDEN = [
   'uitkomst',
   'buitenDeRoute',
   'feiten',
+  'nogOnbekend',
   'raadsbesluit',
   'opTijd',
   'melding',
@@ -72,8 +88,7 @@ export function grensUit(
   parameters: Awaited<ReturnType<Inkomenswerkopslag['parameters']>>,
   aanvraag: Pick<EigenAanvraag, 'datumVanOntvangst'>,
 ): Centen | null {
-  const rij = parameterVoor(parameters, 'vermogensgrens alleenstaande', aanvraag.datumVanOntvangst);
-  return rij && centen(rij.waarde);
+  return vermogensgrensOp(parameters, aanvraag.datumVanOntvangst);
 }
 
 /** De beoordeling zoals ze nu is; ook de berekening rust hierop (R-067). */
@@ -120,6 +135,13 @@ export async function leesBeoordeling(
           }),
     buitenDeRoute,
     feiten: feiten.map((f) => ({ ...f, telt: nummers.has(f.volgnummer) })),
+    nogOnbekend: [
+      ...(tellend.inkomen === null
+        ? [{ soort: 'inkomen', geldtVanaf: inkomensmaand(datumVanOntvangst) } as const]
+        : []),
+      ...(tellend.vermogen === null ? [{ soort: 'vermogen', geldtVanaf: datumVanOntvangst } as const] : []),
+      ...(tellend.leefvorm === null ? [{ soort: 'leefvorm', geldtVanaf: datumVanOntvangst } as const] : []),
+    ],
     raadsbesluit: besluit
       ? {
           ...besluit,

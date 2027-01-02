@@ -1,5 +1,6 @@
 import { MAX_HERKOMST, MAX_TOELICHTING } from './bff/bijstandsbeoordeling';
 import type { Handeling } from './bff/handeling';
+import { GEEN_TEAM, MAX_KANTOOR } from './bff/papierenaanvraag';
 
 // Wat het scherm zegt als de API iets bij een aanvraag voor bijzondere bijstand weigert: bij het veld (422), of boven het formulier (409, 503, geen
 // duidelijk antwoord). De API geeft een vaste `reden` (ADR-0028, aanvulling 2026-12-04; `Invoerreden` en `Standreden` in bijstand-beoordelen.ts).
@@ -75,7 +76,10 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
   // Om stukken vragen (R-063).
   'geen stuk gekozen': { veld: 'stukken', tekst: 'Kies minstens één stuk.' },
   'stuk dubbel': { veld: 'stukken', tekst: 'Kies elk stuk één keer.' },
-  'stuk is er al': { veld: 'stukken', tekst: 'Het besluit van de Raad is al overgenomen. Vraag daar niet meer om.' },
+  'stuk is er al': {
+    veld: 'stukken',
+    tekst: 'Een van deze stukken heb je niet meer nodig: het gegeven is al bekend. Vernieuw de pagina.',
+  },
   'uiterste dag niet na vandaag': { veld: 'uiterlijk', tekst: 'Kies een dag na vandaag.' },
   'uiterste dag te ver weg': { veld: 'uiterlijk', tekst: 'Kies een dag binnen acht weken.' },
   'stuk niet gevraagd': { veld: 'datum', tekst: 'Om dit stuk is niet gevraagd. Vernieuw de pagina.' },
@@ -84,9 +88,25 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
   onvolledig: { veld: 'aanbieden', tekst: 'Er ontbreekt nog iets aan het besluit.' },
   'gemeente niet ingesteld': {
     veld: 'aanbieden',
-    tekst: 'De functie of het mandaatbesluit voor de ondertekening ontbreekt. Neem contact op met beheer.',
+    tekst:
+      'De inrichting van de gemeente is niet af, zoals de functie of het mandaatbesluit voor de ondertekening. Neem contact op met beheer.',
   },
   'eigen zaak': { veld: 'aanbieden', tekst: 'Je werkte zelf aan deze aanvraag. Een ander moet dit doen.' },
+  // Een aanvraag op papier aannemen (R-097).
+  'bsn klopt niet': { veld: 'bsn', tekst: 'Dit BSN klopt niet. Kijk het na in de brief en typ het opnieuw.' },
+  'bsn onbekend': {
+    veld: 'bsn',
+    tekst: 'Bij dit BSN is niemand gevonden. Kijk het na in de brief, of vraag het na bij de inwoner.',
+  },
+  'geen naam van het kantoor': { veld: 'kantoor', tekst: 'Vul de naam van het kantoor in.' },
+  'naam van het kantoor te lang': {
+    veld: 'kantoor',
+    tekst: `De naam van het kantoor heeft hoogstens ${MAX_KANTOOR} tekens.`,
+  },
+  [GEEN_TEAM]: {
+    veld: 'team',
+    tekst: 'Alleen wie in een team van Inkomen zit, kan een aanvraag op papier aannemen. Vraag de beheerder.',
+  },
   // Het besluit versturen (R-068).
   'verzenddag is geen datum': { veld: 'dag', tekst: 'Vul de dag in waarop de brief op de post ging.' },
   'verzenddag in de toekomst': {
@@ -143,6 +163,8 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
 };
 
 const STAND_PAST_NIET: Readonly<Record<string, string>> = {
+  'al ontvangen':
+    'Met dit formulier is al een aanvraag aangenomen, met andere gegevens. Zoek haar eerst op bij de teamleider voordat je het opnieuw probeert.',
   'nog niet opgepakt': 'Pak de aanvraag eerst op.',
   'buiten de route': 'De aanvraag past niet in de route. Behandel haar buiten dit systeem.',
   'beoordeling veranderd':

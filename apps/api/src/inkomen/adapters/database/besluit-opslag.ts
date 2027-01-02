@@ -57,7 +57,7 @@ export async function leesBesluitstukken(
     .where('aanvraag', '=', aanvraag)
     .where('volgnummer', '=', volgnummer)
     .execute();
-  // Wie beoordeelde, rekende of een feit vastlegde, bereidde het besluit ook voor: het rust erop.
+  // Wie beoordeelde, rekende, een feit vastlegde of een aanvraag op papier aannam (R-097), bereidde het besluit ook voor: het rust erop.
   const eerder = await trx
     .selectFrom('inkomensbeoordeling')
     .select('actor')
@@ -69,6 +69,13 @@ export async function leesBesluitstukken(
         .select('vastgelegd_door as actor')
         .where('aanvraag', '=', aanvraag)
         .where('herkomst', '=', 'medewerker'),
+    )
+    .union(
+      trx
+        .selectFrom('inkomensaanvraag')
+        .select((eb) => eb.ref('ingevoerd_door').$notNull().as('actor'))
+        .where('id', '=', aanvraag)
+        .where('ingevoerd_door', 'is not', null),
     )
     .execute();
   const rij = concepten.at(-1);
@@ -102,7 +109,7 @@ export async function leesBesluitstukken(
               ? null
               : { bedrag: kern.bedrag, reden: rij.afwijking_reden },
         },
-        rustOp: { beoordeling: rij.beoordeling ?? 0, berekening: rij.berekening, feit: rij.feit },
+        rustOp: { beoordeling: rij.beoordeling ?? 0, berekening: rij.berekening, feit: rij.feit ?? 0 },
         tijdstip: rij.tijdstip.toISOString(),
       },
     aanbieding: aanbieding && {
@@ -145,7 +152,8 @@ export async function schrijfBesluitconcept(
       // Niet behandelen kan ook als er nog niets is beoordeeld, en een later besluit rust alleen op de berekening en de feiten.
       beoordeling: rustOp.beoordeling === 0 ? null : rustOp.beoordeling,
       berekening: rustOp.berekening,
-      feit: rustOp.feit,
+      // Op papier kan er niets zijn opgegeven (R-097).
+      feit: rustOp.feit === 0 ? null : rustOp.feit,
       weigert_om_drempel: keuzes.weigertOmDrempel,
       afwijking_reden: keuzes.afwijking?.reden ?? null,
       motivering: keuzes.motivering,

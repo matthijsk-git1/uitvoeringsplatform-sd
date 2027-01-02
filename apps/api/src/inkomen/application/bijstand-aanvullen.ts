@@ -3,9 +3,14 @@ import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { schrijfAanvulbrief } from '../domain/aanvulbrief.js';
 import { aanvulfout, type Aanvulverzoek, standVanDeAanvulling } from '../domain/aanvulling.js';
-import type { Aanvulstuk } from '../domain/document.js';
-import { type AanvullingVoorDeConsulent, leesAanvulling, toonAanvulling } from './aanvulling-lezen.js';
-import { leesBeoordeling } from './beoordeling-lezen.js';
+import { type Aanvulstuk, isOpgave } from '../domain/document.js';
+import {
+  type AanvullingVoorDeConsulent,
+  leesAanvulling,
+  ontbrekendeOpgaven,
+  toonAanvulling,
+} from './aanvulling-lezen.js';
+import { grensUit, leesBeoordeling } from './beoordeling-lezen.js';
 import { vergrendelOpgepakte } from './bijstand-beoordelen.js';
 import { BEOORDELEN, type EigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
 import { InkomensinvoerGeweigerd, InkomensstandPastNiet } from './inkomensfouten.js';
@@ -44,7 +49,11 @@ export class BijstandAanvullen {
       if (buitenDeRoute.length > 0) return new InkomensstandPastNiet('buiten de route');
       const fout = aanvulfout(gevraagd, vandaag);
       if (fout !== null) return new InkomensinvoerGeweigerd(fout);
-      if (raadsbesluit !== null && gevraagd.stukken.includes('besluit van de Raad')) {
+      // Een opgave is alleen te vragen zolang het antwoord er niet is (R-097; B-020 art. 5 lid 1 onder c).
+      const ontbreekt = await ontbrekendeOpgaven(opslag, aanvraag, vandaag);
+      const isEr = (stuk: Aanvulstuk) =>
+        stuk === 'besluit van de Raad' ? raadsbesluit !== null : isOpgave(stuk) && !ontbreekt.includes(stuk);
+      if (gevraagd.stukken.some(isEr)) {
         return new InkomensinvoerGeweigerd('stuk is er al');
       }
       const verzoek: Aanvulverzoek = { ...gevraagd, gevraagdOp: vandaag, tijdstip };
@@ -54,7 +63,11 @@ export class BijstandAanvullen {
           id: this.nieuwId(),
           aanvraag: id,
           soort: 'aanvulling gevraagd',
-          inhoud: schrijfAanvulbrief(verzoek, aanvraag.datumVanOntvangst),
+          inhoud: schrijfAanvulbrief(
+            verzoek,
+            aanvraag.datumVanOntvangst,
+            grensUit(await opslag.parameters(), aanvraag),
+          ),
           toegankelijkOp: tijdstip,
         });
       }
@@ -109,7 +122,7 @@ export class BijstandAanvullen {
         if (gedaan) await opslag.schrijfAudit(regel(handeling));
         const aanvulling = await leesAanvulling(opslag, id);
         if (aanvulling === undefined) throw new Error('De aanvulling is niet opgeslagen');
-        return { klaar: toonAanvulling(aanvraag, aanvulling, vandaag) };
+        return { klaar: toonAanvulling(aanvraag, aanvulling, grensUit(await opslag.parameters(), aanvraag), vandaag) };
       },
     );
   }

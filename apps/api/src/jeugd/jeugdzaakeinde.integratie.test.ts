@@ -7,6 +7,8 @@ import { leesConfiguratie, leesKennisgeverConfiguratie } from '../gemeente/confi
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import type { Gezagsbron } from '../personen/application/gezagsbron.js';
+import { parseBsn } from '../personen/domain/koppelen.js';
+import { vrijeTestnummers } from '../testhulp/bsn.testhulp.js';
 import { beheerdatabase, nietInDeLijst, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
 import { JeugdkennisgevingOpslag } from './adapters/database/jeugdkennisgeving-opslag.js';
 import { JeugdOpslag } from './adapters/database/jeugd-opslag.js';
@@ -274,5 +276,47 @@ describe('een Jeugdzaak die zonder besluit eindigt, op een echte database', () =
     expect(await open()).not.toContain(bericht);
     expect(await mail.metSlot(VLIETDORP, bericht, async () => 'aan de beurt')).toBeUndefined();
     expect((await ouderZiet()).berichten).toHaveLength(1);
+  });
+
+  it('sluit de zaak na een overlijden terwijl de kennisgever op de gezagsbron wacht, dan gaat de mail niet uit', async () => {
+    await alsDubbel(eerste, tweede);
+    await sluiten.heropen(JASMIJN, eerste);
+    const gebruikt = new Set((await beheer.selectFrom('persoon').select('bsn').execute()).map((p) => p.bsn));
+    const [kind, ouder] = vrijeTestnummers().filter((n) => !gebruikt.has(n)) as [string, string];
+    const zetBsn = (persoon: string, bsn: string | null) =>
+      beheer
+        .updateTable('persoon')
+        .set({ bsn, bsn_herkomst: bsn && `h-${run}` })
+        .where('id', '=', persoon)
+        .execute();
+    await zetBsn(`kind-${run}`, kind);
+    await zetBsn(`ouder-${run}`, ouder);
+    const bron: Gezagsbron = {
+      naam: 'proef',
+      gezagOver: async () => {
+        await sluiten.sluit(JASMIJN, eerste, { reden: 'overleden' });
+        return {
+          kind: parseBsn(kind),
+          antwoord: 'eenhoofdig ouderlijk gezag',
+          gezagsdragers: [parseBsn(ouder)],
+          inOnderzoek: false,
+        };
+      },
+      kinderenVan: async () => [],
+    };
+    const mail = new JeugdkennisgevingOpslag(kennisgeverdatabases, bron, randomUUID);
+    const { id: bericht } = await beheer
+      .selectFrom('jeugdbericht')
+      .select('id')
+      .where('aanvraag', '=', eerste)
+      .executeTakeFirstOrThrow();
+    try {
+      await expect(
+        mail.metSlot(VLIETDORP, bericht, async (opslag) => opslag.magNog?.(bericht, '2027-02-17T10:05:00.000Z')),
+      ).rejects.toThrow('De zaak sloot tijdens de toets van het gezag');
+    } finally {
+      await zetBsn(`kind-${run}`, null);
+      await zetBsn(`ouder-${run}`, null);
+    }
   });
 });

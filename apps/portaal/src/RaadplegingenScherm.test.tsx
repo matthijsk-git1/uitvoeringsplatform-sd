@@ -139,7 +139,8 @@ describe('wie zag mijn gegevens (P5, R-024)', () => {
     ]);
     fireEvent.change(keuze, { target: { value: opties[1]?.value } });
     const over = screen.getByRole('list', { name: 'Wie uw gegevens zag' });
-    expect(dagen(over)).toHaveLength(4);
+    expect(dagen(over)).toHaveLength(5);
+    expect(over.textContent).toContain('een aanvraag voor bijzondere bijstand invoeren die op papier binnenkwam');
     expect(over.textContent).not.toContain('Consulent Wmo');
   });
 

@@ -96,7 +96,11 @@ function Aanvraag({ aanvraag, ververs }: { aanvraag: Bijstandsaanvraag; ververs:
         <dt>Aangevraagd</dt>
         <dd>{KOSTENSOORT}</dd>
         <dt>Ontvangen op</dt>
-        <dd>{datum(aanvraag.datumVanOntvangst)}</dd>
+        <dd>
+          {datum(aanvraag.datumVanOntvangst)}
+          {aanvraag.weg === 'post' && ', per post'}
+          {aanvraag.weg === 'balie' && ', aan de balie'}
+        </dd>
         <dt>{loopt ? 'Beslissing uiterlijk op' : 'Besluit bekendgemaakt op'}</dt>
         <dd>{loopt ? beslissingUiterlijk(aanvraag.beslissing, 'uw stukken') : datum(beslotenOp)}</dd>
         <dt>Berichten via dit portaal</dt>
@@ -178,23 +182,46 @@ function Aanvraag({ aanvraag, ververs }: { aanvraag: Bijstandsaanvraag; ververs:
           )}
         </>
       )}
-      <Kaart titel="Wat u heeft ingevuld">
-        <dl className="uitvoeringsplatform-gegevens">
-          <dt>Met wie u woont</dt>
-          <dd>{LEEFVORMTEKST[aanvraag.leefvorm]}</dd>
-          <dt>Inkomen in {maand(aanvraag.inkomensmaand)}</dt>
-          <dd>{toonBedrag(aanvraag.maandinkomen)}</dd>
-          <dt>Vermogen</dt>
-          <dd>
-            {aanvraag.vermogen === null
-              ? `niet meer dan ${toonBedrag(aanvraag.getoondeGrens)}`
-              : toonBedrag(aanvraag.vermogen)}
-          </dd>
-          <dt>Rekeningnummer</dt>
-          <dd>{aanvraag.rekeningnummer}</dd>
-        </dl>
-      </Kaart>
+      <Opgegeven {...aanvraag} />
     </>
+  );
+}
+
+/** Wat de inwoner zelf opgaf, in het portaal of in een brief (R-097). Wat er niet in de brief stond, vult niemand in. */
+function Opgegeven({
+  weg,
+  leefvorm,
+  inkomensmaand,
+  maandinkomen,
+  vermogen,
+  getoondeGrens,
+  rekeningnummer,
+}: Bijstandsaanvraag) {
+  const nietGenoemd = 'staat niet in uw aanvraag';
+  return (
+    <Kaart titel={weg === 'portaal' ? 'Wat u heeft ingevuld' : 'Wat er in uw aanvraag op papier staat'}>
+      {weg !== 'portaal' && (
+        <Paragraph>
+          Een medewerker van de gemeente nam dit over. Klopt er iets niet? Neem dan contact op met de gemeente.
+        </Paragraph>
+      )}
+      <dl className="uitvoeringsplatform-gegevens">
+        <dt>Met wie u woont</dt>
+        <dd>{leefvorm === null ? nietGenoemd : LEEFVORMTEKST[leefvorm]}</dd>
+        <dt>{inkomensmaand === null ? 'Inkomen' : `Inkomen in ${maand(inkomensmaand)}`}</dt>
+        <dd>{maandinkomen === null ? nietGenoemd : toonBedrag(maandinkomen)}</dd>
+        <dt>Vermogen</dt>
+        <dd>
+          {vermogen !== null
+            ? toonBedrag(vermogen)
+            : getoondeGrens === null
+              ? nietGenoemd
+              : `niet meer dan ${toonBedrag(getoondeGrens)}`}
+        </dd>
+        <dt>Rekeningnummer</dt>
+        <dd>{rekeningnummer ?? 'nog niet bekend bij de gemeente'}</dd>
+      </dl>
+    </Kaart>
   );
 }
 
@@ -283,6 +310,35 @@ const STUK: Readonly<Record<Documentsoort, Stuktekst>> = {
     kies: 'Kies de nota van uw advocaat',
     knop: 'Nota versturen',
     veld: 'nota-van-de-advocaat',
+  },
+  'opgave woonsituatie': {
+    naam: 'Met wie u woont',
+    kort: 'Uw antwoord',
+    kies: 'Kies het bestand met uw antwoord over met wie u woont',
+    knop: 'Antwoord over uw woonsituatie versturen',
+    veld: 'opgave-woonsituatie',
+  },
+  'opgave vermogen': {
+    naam: 'Uw vermogen',
+    kort: 'Uw antwoord',
+    kies: 'Kies het bestand met uw antwoord over uw vermogen',
+    knop: 'Antwoord over uw vermogen versturen',
+    veld: 'opgave-vermogen',
+  },
+  'opgave rekeningnummer': {
+    naam: 'Uw rekeningnummer',
+    kort: 'Uw antwoord',
+    kies: 'Kies het bestand met uw rekeningnummer',
+    knop: 'Rekeningnummer versturen',
+    veld: 'opgave-rekeningnummer',
+  },
+  // Alleen om te tonen: een medewerker voegt de scan toe.
+  'aanvraag op papier': {
+    naam: 'Uw aanvraag op papier',
+    kort: 'Uw aanvraag',
+    kies: 'Kies uw aanvraag',
+    knop: 'Aanvraag versturen',
+    veld: 'aanvraag-op-papier',
   },
   'bewijs van teruggave': {
     naam: 'Bewijs dat u geld terugkreeg',

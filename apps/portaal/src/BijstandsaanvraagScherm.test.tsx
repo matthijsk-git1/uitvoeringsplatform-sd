@@ -13,6 +13,7 @@ import {
   bijstandsaanvraagMetBesluit,
   bijstandsaanvraagMetBesluitVanDeRaad,
   bijstandsaanvraagMetNakomendStuk,
+  bijstandsaanvraagOpPapier,
   bijstandsaanvraagZonderPortaal,
 } from './voorbeelden/bijstandsaanvraag';
 import { besluitVanDeRaad, bewijsVanInkomen, bewijsVanTeruggave } from './voorbeelden/bijstandsdocument';
@@ -65,6 +66,20 @@ describe('mijn aanvraag voor bijzondere bijstand (R-060)', () => {
     expect(bij('Vermogen')).toBe('€ 9.000,00');
     expect(screen.getByText('U krijgt het besluit per post, niet via dit portaal.')).toBeTruthy();
     expect(screen.queryByText(/afgewezen|afwijzing/i)).toBeNull();
+  });
+
+  it('V-I39: op papier staat er wat de brief zegt, en niets wat er niet in stond (R-097)', async () => {
+    opAanvraag(200, bijstandsaanvraagOpPapier);
+
+    expect(await screen.findByRole('heading', { name: 'Wat er in uw aanvraag op papier staat' })).toBeTruthy();
+    expect(bij('Ontvangen op')).toBe('8 februari 2027, per post');
+    expect(bij('Inkomen')).toBe('staat niet in uw aanvraag');
+    expect(bij('Vermogen')).toBe('staat niet in uw aanvraag');
+    expect(bij('Rekeningnummer')).toBe('nog niet bekend bij de gemeente');
+    // Waar de gemeente om vroeg, kan de inwoner ook hier sturen.
+    expect(screen.getByLabelText('Kies het bestand met uw rekeningnummer')).toBeTruthy();
+    expect(screen.getByText(/^Of uw vermogen meer is dan/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ik wil berichten in dit portaal krijgen' })).toBeTruthy();
   });
 
   it('niet gevonden of van een ander: geen onderscheid', async () => {

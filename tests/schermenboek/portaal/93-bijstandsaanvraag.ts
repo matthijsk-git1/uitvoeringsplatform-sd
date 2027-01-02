@@ -9,6 +9,7 @@ import {
   bijstandsaanvraagMetBesluit,
   bijstandsaanvraagMetBesluitVanDeRaad,
   bijstandsaanvraagMetNakomendStuk,
+  bijstandsaanvraagOpPapier,
   bijstandsaanvraagZonderPortaal,
 } from '../../../apps/portaal/src/voorbeelden/bijstandsaanvraag.ts';
 import { besluitVanDeRaad } from '../../../apps/portaal/src/voorbeelden/bijstandsdocument.ts';
@@ -105,6 +106,14 @@ export const scherm: Scherm = {
       adres,
       bff: { [AANVRAAG]: ok(bijstandsaanvraagZonderPortaal) },
       klaar: (pagina) => pagina.getByRole('button', { name: 'Ik wil berichten in dit portaal krijgen' }),
+    },
+    {
+      naam: 'op-papier',
+      beschrijving:
+        'Een aanvraag op papier die bijna niets zei: wat er niet in stond, en wat de gemeente nog moet weten (R-097, V-I39)',
+      adres,
+      bff: { [AANVRAAG]: ok(bijstandsaanvraagOpPapier) },
+      klaar: (pagina) => pagina.getByRole('heading', { name: 'Wat er in uw aanvraag op papier staat' }),
     },
     {
       naam: 'toegekend',

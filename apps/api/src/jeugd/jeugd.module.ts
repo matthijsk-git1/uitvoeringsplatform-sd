@@ -7,6 +7,7 @@ import { Objectopslag } from '../objectopslag/objectopslag.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
 import { kiesGezagsbron } from '../personen/adapters/gezagsbron-keuze.js';
 import { JeugdOpslag } from './adapters/database/jeugd-opslag.js';
+import { VerwerkOpslag } from './adapters/database/verwerk-opslag.js';
 import { JeugdwerkOpslag } from './adapters/database/jeugdwerk-opslag.js';
 import { JeugdPortaalController } from './adapters/http/jeugd-portaal.controller.js';
 import { JeugdWerkplekController } from './adapters/http/jeugd-werkplek.controller.js';
@@ -42,7 +43,9 @@ import { ReactieEnUitstel } from './application/reactie-en-uitstel.js';
 import { KinderenTonen } from './application/kinderen-tonen.js';
 import { ToewijzingOpnieuwVersturen, ToewijzingZelfAfronden } from './application/toewijzing-volgen.js';
 import { Toewijzingsberichten } from './application/toewijzingsberichten.js';
+import { VerzoekenVerwerken } from './application/verzoeken-verwerken.js';
 import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
+import { leesVerzoekeninterval, Verzoekenronde } from './verzoekenronde.js';
 
 // De context jeugd (ADR-0042, optie 1A): koppelt de applicatielaag aan de adapters, met expliciete tokens. Zonder
 // `GEZAGSBRON` en zonder `KINDSLEUTEL_GEHEIM` start de API niet (ADR-0043; JG-E2), en ook niet zonder de XSD's van iJw
@@ -104,6 +107,23 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
       inject: [JeugdwerkOpslag, Toewijzingsberichten],
     },
     { provide: IjwXsd, useFactory: () => IjwXsd.laad() },
+    {
+      // Loopt in dit proces; Nest start en stopt haar.
+      provide: Verzoekenronde,
+      useFactory: (databases: GemeenteDatabases, xsd: IjwXsd) =>
+        new Verzoekenronde(
+          databases.gemeenten,
+          new VerzoekenVerwerken(
+            new VerwerkOpslag(databases),
+            new IjwBerichten(xsd),
+            new GesimuleerdeBrp(SYNTHETISCHE_BRP),
+            () => nuAlsTijdstip(),
+            randomUUID,
+          ),
+          leesVerzoekeninterval(process.env),
+        ),
+      inject: [GemeenteDatabases, IjwXsd],
+    },
     {
       provide: Toewijzingsberichten,
       useFactory: (xsd: IjwXsd) =>
@@ -253,10 +273,14 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
   exports: [Jeugdberichten, Jeugdraadplegingen],
 })
 export class JeugdModule implements OnModuleDestroy {
-  constructor(private readonly xsd: IjwXsd) {}
+  constructor(
+    private readonly xsd: IjwXsd,
+    private readonly verzoekenronde: Verzoekenronde,
+  ) {}
 
-  /** De validators houden geheugen buiten de garbage collector vast (libxml2-wasm). */
-  onModuleDestroy(): void {
+  /** De validators houden geheugen buiten de garbage collector vast (libxml2-wasm). Eerst is de lopende ronde klaar: die leest er berichten mee. */
+  async onModuleDestroy(): Promise<void> {
+    await this.verzoekenronde.onModuleDestroy();
     this.xsd.sluit();
   }
 }

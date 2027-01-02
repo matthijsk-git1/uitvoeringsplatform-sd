@@ -3,7 +3,7 @@ import { type Doorstuurinvoer, type Doorsturing, toetsDoorsturing } from '../../
 import type { Bekendmakingskanaal } from '../domain/besluit.js';
 import { bevestigJeugddoorsturing, redenNietDoorsturen } from '../domain/zaakeinde.js';
 import { leesBesluit, redenNietMeerTeWijzigen } from './besluitstukken.js';
-import { JeugdinvoerGeweigerd, JeugdstandPastNiet, werkAanEigenAanvraag } from './eigen-aanvraag.js';
+import { JeugdinvoerGeweigerd, JeugdstandPastNiet, werkAanAanvraagVanOuder } from './eigen-aanvraag.js';
 import { type Toets, vraagGezag } from './gezag-vragen.js';
 import type { Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Jeugdwerktransacties } from './jeugdwerkopslag.js';
@@ -64,7 +64,7 @@ export class JeugdaanvraagDoorsturen {
       kan,
     );
 
-    return werkAanEigenAanvraag(this.transacties, consulent, id, DOORSTUREN, async (opslag, aanvraag) => {
+    return werkAanAanvraagVanOuder(this.transacties, consulent, id, DOORSTUREN, async (opslag, aanvraag) => {
       const mag = await kan(opslag, aanvraag);
       if ('weigering' in mag) return mag;
       const doorsturing = mag.klaar;

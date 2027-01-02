@@ -20,6 +20,7 @@ import type {
   Aanbieding,
   JeugdaanvraagMetToewijzing,
   Jeugdwerkopslag,
+  Jeugdzaak,
   Jeugdwerktransacties,
   NieuweBeoordeling,
   NieuweBlokkade,
@@ -56,7 +57,7 @@ const GEEN_GRENZEN = { eersteDag: null, laatsteDag: null };
 
 /** Het werk van Jeugd per gemeente in het geheugen: alles of niets, en schrijven zonder lock faalt (LES-0015). */
 export class GeheugenJeugdwerk implements Jeugdwerktransacties {
-  aanvragen: { gemeente: string; aanvraag: Jeugdaanvraag }[] = [];
+  aanvragen: { gemeente: string; aanvraag: Jeugdaanvraag | Jeugdzaak }[] = [];
   toewijzingen: NieuweToewijzing[] = [];
   /** Voor de terugblik; de vraag zelf staat in de integratietest. */
   afgerond: AfgerondeAanvragen = { besluiten: [], antwoorden: [] };
@@ -202,6 +203,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         const sluithandeling = this.#laatsteSluithandeling(aanvraag.id);
         const zonderBesluit = sluithandeling?.handeling === 'gesloten' ? sluithandeling : undefined;
         return {
+          weg: 'portaal',
           ...aanvraag,
           uitstel: [...aanvraag.uitstel, ...this.uitstel.filter((u) => u.aanvraag === aanvraag.id)],
           aanvulling: this.aanvullingVan(aanvraag.id) ?? aanvraag.aanvulling,

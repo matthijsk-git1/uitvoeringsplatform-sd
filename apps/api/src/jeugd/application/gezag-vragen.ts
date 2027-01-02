@@ -1,6 +1,12 @@
 import type { Gezagsuitkomst } from '../domain/bevoegdheid.js';
 import type { GetoetsteGemeentehandeling } from '../domain/taken.js';
-import { BEOORDELEN, type EigenAanvraag, teBehandelen, type Werkuitkomst } from './eigen-aanvraag.js';
+import {
+  alleenVanEenOuder,
+  BEOORDELEN,
+  type EigenAanvraagVanOuder,
+  teBehandelen,
+  type Werkuitkomst,
+} from './eigen-aanvraag.js';
 import { auditregelVanMedewerker, JEUGDAANVRAAG, type Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Jeugdwerkopslag, Jeugdwerktransacties } from './jeugdwerkopslag.js';
 import type { GetoetsteAanvrager, KinderenToetsen } from './kinderen-toetsen.js';
@@ -9,7 +15,7 @@ import type { GetoetsteAanvrager, KinderenToetsen } from './kinderen-toetsen.js'
 // de bron vragen buiten een transactie, en daarna onder de lock nog een keer alles.
 
 /** Wat er zonder het gezag al over te zeggen is: eerst zonder de bron, en onder de lock nog een keer. */
-export type Toets<T> = (opslag: Jeugdwerkopslag, aanvraag: EigenAanvraag) => Promise<Werkuitkomst<T>>;
+export type Toets<T> = (opslag: Jeugdwerkopslag, aanvraag: EigenAanvraagVanOuder) => Promise<Werkuitkomst<T>>;
 
 /** Eerst zonder de bron: wat al niet kan, vraagt geen gezag op. Dat is dan een weigering met een auditregel. */
 export async function vraagGezag(
@@ -30,7 +36,7 @@ export async function vraagGezag(
   const { handeling, inDeAudit = handeling, objecttype = JEUGDAANVRAAG, tijdstip } = wat;
   const weigering = await transacties.binnen(gemeente, async (opslag) => {
     const mag = await teBehandelen(opslag, consulent, id, inDeAudit);
-    const uitkomst = 'weigering' in mag ? mag : await kan(opslag, mag.aanvraag);
+    const uitkomst = 'weigering' in mag ? mag : await alleenVanEenOuder(kan)(opslag, mag.aanvraag);
     if ('klaar' in uitkomst) return undefined;
     const regel = auditregelVanMedewerker(consulent, `${inDeAudit} geweigerd`, id, BEOORDELEN, objecttype);
     await opslag.schrijfAudit(regel);
@@ -45,7 +51,7 @@ export async function vraagGezag(
 /** Legt de toets vast. Een blokkade die er net bij kwam, gaat voor wat de bron zei (V-J6). */
 export async function gezagOnderSlot(
   opslag: Jeugdwerkopslag,
-  { aanvrager: ouder, jeugdige }: EigenAanvraag,
+  { aanvrager: ouder, jeugdige }: EigenAanvraagVanOuder,
   getoetst: GetoetsteAanvrager,
 ): Promise<Gezagsuitkomst> {
   await opslag.vergrendelBlokkade({ ouder, jeugdige });

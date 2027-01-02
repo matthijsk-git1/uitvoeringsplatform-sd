@@ -1,7 +1,7 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Bekendmakingskanaal } from '../domain/besluit.js';
 import { kanaalBijEinde, type OverDeAanvraag } from '../domain/zaakeinde.js';
-import { type EigenAanvraag, JeugdinvoerGeweigerd } from './eigen-aanvraag.js';
+import { type EigenAanvraag, type EigenAanvraagVanOuder, JeugdinvoerGeweigerd } from './eigen-aanvraag.js';
 import { gezagOnderSlot } from './gezag-vragen.js';
 import type { Jeugdwerkopslag } from './jeugdwerkopslag.js';
 import { zaakdeelVan } from './jeugdzaken-behandelen.js';
@@ -13,7 +13,7 @@ import type { GetoetsteAanvrager } from './kinderen-toetsen.js';
 /** Hoe de ouder het hoort. Zwijgt de bron, dan gebeurt er niets: of er iets uit mag, is dan niet te zeggen. */
 export async function kanaalNaToets(
   opslag: Jeugdwerkopslag,
-  aanvraag: EigenAanvraag,
+  aanvraag: EigenAanvraagVanOuder,
   aanvrager: GetoetsteAanvrager,
   zaak: Awaited<ReturnType<typeof zaakdeelVan>>,
 ): Promise<{ readonly kanaal: Bekendmakingskanaal | null } | { readonly weigering: Error }> {

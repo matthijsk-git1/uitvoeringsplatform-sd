@@ -17,7 +17,7 @@ import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
 import { type Bekendmakingskanaal, kanaalVoor, redenVoorBevoegdheid } from '../domain/besluit.js';
 import { type Jeugdreactievraag, JEUGDREACTIEVRAAG_VELDEN, stelJeugdreactievraagOp } from '../domain/reactievraag.js';
 import { JEUGDBESLUIT, leesBesluit, redenNietMeerTeWijzigen, waaromVast } from './besluitstukken.js';
-import { JeugdinvoerGeweigerd, JeugdstandPastNiet, werkAanEigenAanvraag } from './eigen-aanvraag.js';
+import { JeugdinvoerGeweigerd, JeugdstandPastNiet, werkAanAanvraagVanOuder } from './eigen-aanvraag.js';
 import { gezagOnderSlot, type Toets, vraagGezag } from './gezag-vragen.js';
 import type { Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Jeugdwerktransacties, VastgelegdReactieverzoek } from './jeugdwerkopslag.js';
@@ -118,7 +118,7 @@ export class ReactieEnUitstel {
     const wat = { handeling: VRAGEN, objecttype: JEUGDBESLUIT, tijdstip } as const;
     const aanvrager = await vraagGezag(this.transacties, this.toets, consulent, id, wat, kan);
 
-    return werkAanEigenAanvraag(
+    return werkAanAanvraagVanOuder(
       this.transacties,
       consulent,
       id,
@@ -180,7 +180,7 @@ export class ReactieEnUitstel {
     const wat = { handeling: OPENEN, objecttype: JEUGDBESLUIT, tijdstip } as const;
     const aanvrager = await vraagGezag(this.transacties, this.toets, consulent, id, wat, kan);
 
-    return werkAanEigenAanvraag(
+    return werkAanAanvraagVanOuder(
       this.transacties,
       consulent,
       id,
@@ -217,7 +217,7 @@ export class ReactieEnUitstel {
   ): Promise<ReactieVastgelegd> {
     const tijdstip = this.nu();
     const vandaag = kalenderdatum(dagInNederland(tijdstip));
-    return werkAanEigenAanvraag(
+    return werkAanAanvraagVanOuder(
       this.transacties,
       consulent,
       id,
@@ -248,7 +248,7 @@ export class ReactieEnUitstel {
   legUitstelVast(consulent: Jeugdmedewerker, id: string, invoer: Uitstelinvoer): Promise<UitstelVastgelegd> {
     const tijdstip = this.nu();
     const vandaag = kalenderdatum(dagInNederland(tijdstip));
-    return werkAanEigenAanvraag(this.transacties, consulent, id, UITSTELLEN, async (opslag, aanvraag) => {
+    return werkAanAanvraagVanOuder(this.transacties, consulent, id, UITSTELLEN, async (opslag, aanvraag) => {
       const vast = await waaromVast(opslag, id);
       if (vast !== null) return { weigering: new JeugdstandPastNiet(vast) };
       const { datumVanOntvangst, uitstel } = aanvraag;

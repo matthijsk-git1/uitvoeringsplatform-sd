@@ -163,7 +163,10 @@ export class GeheugenJeugdwachtrij implements Verzendtransacties<Jeugdverzendops
         if (verloop === undefined) throw new Error('onbekend bericht in de test');
         return { bericht: verloop, taken: aanbieder.taken.filter((t) => t.bericht === id) };
       },
-      voegToewijzingstaakToe: async (taak) => aanbieder.voegTaakToe({ ...taak, toewijzing: toewijzing.id }),
+      voegToewijzingstaakToe: async (taak) => {
+        await aanbieder.voegTaakToe({ ...taak, toewijzing: toewijzing.id });
+        return true;
+      },
       voegVaststellingToe: async (v) => void this.werk.vaststellingen.push(v),
       voegPogingToe: async (poging) => void aanbieder.pogingen.push(poging),
       legUitkomstVast: async (_, volgnummer, uitkomst) => {

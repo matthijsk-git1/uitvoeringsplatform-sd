@@ -13,7 +13,12 @@ import { vandaagInNederland } from '../../../klok.js';
 import { leesOndertekening } from '../../../ondertekening/adapters/database/ondertekening-lezen.js';
 import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { GEZAGSANTWOORDEN } from '../../../personen/domain/gezag.js';
-import type { Besluitconcept, Jeugdwerkopslag, Jeugdwerktransacties } from '../../application/jeugdwerkopslag.js';
+import {
+  type Besluitconcept,
+  JEUGDWEGEN,
+  type Jeugdwerkopslag,
+  type Jeugdwerktransacties,
+} from '../../application/jeugdwerkopslag.js';
 import { ANDERE_OUDER_UITKOMSTEN, CONTACTMANIEREN } from '../../domain/andere-ouder.js';
 import { BEVOEGDHEIDSUITKOMSTEN, BRONANTWOORDEN } from '../../domain/bevoegdheid.js';
 import { BLOKKADEREDENEN } from '../../domain/blokkade.js';
@@ -36,8 +41,6 @@ import { jeugdeindeVan, jeugdzaakeindeopslagIn } from './jeugdzaakeinde-opslag.j
 import { reactieopslagIn } from './reactie-en-uitstel-opslag.js';
 import { leesProductenPerAanbieder } from './producten-lezen.js';
 import {
-  aanvraagUit,
-  aanvragenVanJeugd,
   blokkadeVan,
   documentenVanJeugd,
   documentUit,
@@ -46,6 +49,8 @@ import {
   vergrendelJeugdblokkade,
   voegBerichtToe,
   voegVaststellingToe,
+  zaakUit,
+  zakenVanJeugd,
   zonderDatabasefout,
 } from './jeugd-opslag.js';
 import { leesAfgerondeAanvragen } from './afgeronde-aanvragen-lezen.js';
@@ -55,7 +60,8 @@ import { leesAfgerondeAanvragen } from './afgeronde-aanvragen-lezen.js';
 // handelingen op elkaar, ook die alleen iets toevoegen.
 
 const metToewijzing = (trx: Transaction<Schema>) =>
-  aanvragenVanJeugd(trx)
+  zakenVanJeugd(trx)
+    .leftJoin('jeugdbetrokkenheid as o', (join) => join.onRef('o.aanvraag', '=', 'a.id').on('o.rol', '=', 'aanvrager'))
     .leftJoinLateral(
       (eb) =>
         eb
@@ -72,6 +78,9 @@ const metToewijzing = (trx: Transaction<Schema>) =>
     )
     .leftJoin('gesloten_jeugddossier as s', 's.aanvraag', 'a.id')
     .select([
+      'a.weg',
+      'a.hulpvraag',
+      'o.persoon as aanvrager',
       'nu.nummer as toewijzing',
       'nu.consulent as consulent',
       'p.nummer as opgepakt',
@@ -84,7 +93,10 @@ const metToewijzing = (trx: Transaction<Schema>) =>
 type Rij = Awaited<ReturnType<ReturnType<typeof metToewijzing>['execute']>>[number];
 
 const uitRij = (rij: Rij) => ({
-  ...aanvraagUit(rij),
+  ...zaakUit(rij),
+  weg: uitLijst(JEUGDWEGEN, rij.weg),
+  hulpvraag: rij.hulpvraag,
+  aanvrager: rij.aanvrager,
   toewijzing:
     rij.toewijzing === null || rij.consulent === null
       ? null

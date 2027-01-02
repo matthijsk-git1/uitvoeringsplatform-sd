@@ -26,6 +26,7 @@ import { LEVEREN } from './toewijzingsberichten.js';
 // - vlak voor elke poging een verse toets van het gezag (R-039, V-J17). Het bericht noemt de ouder als gezagsdrager; klopt dat niet meer,
 //   of zwijgt de bron, dan blijft het bericht klaarstaan en krijgt de consulent een taak die zegt waarom;
 // - [P] de leeftijd telt niet: ook een kind dat twaalf is of wordt, krijgt de hulp waarover is besloten (AUD-002);
+// - staat er geen ouder in het bericht, dan valt er geen gezag te toetsen en mag het weg (R-110, R-114);
 // - een taak noemt een nieuwe reden, en alleen dan komt er een bij. De auditregel komt er bij elke toets.
 
 export const JEUGDBERICHT_NAAR_AANBIEDER = 'jeugduitgaandbericht';
@@ -42,13 +43,19 @@ export interface BerichtOmTeVerzenden {
 
 /** Binnen de transactie met het slot op één bericht. */
 export interface Jeugdverzendopslag extends Verzendopslag, Pick<Jeugdopslag, 'voegVaststellingToe'> {
-  /** Undefined als het bericht al is aangenomen: dan leest de verzender niets meer over het gezin. */
-  teToetsen(bericht: string): Promise<BerichtOmTeVerzenden | undefined>;
+  /**
+   * Undefined als het bericht al is aangenomen: dan leest de verzender niets meer over het gezin. Null als er geen ouder in staat (R-110, R-114): een
+   * retourbericht, of een toewijzing waarvan de aanbieder de gezagsdrager al kent.
+   */
+  teToetsen(bericht: string): Promise<BerichtOmTeVerzenden | null | undefined>;
   /** Wat er met dit bericht gebeurde, met zijn taken in volgorde van tijd. */
   verloopVan(
     bericht: string,
   ): Promise<{ readonly bericht: BerichtMetVerloop; readonly taken: readonly Toewijzingstaak[] }>;
-  voegToewijzingstaakToe(taak: Omit<Toewijzingstaak, 'id' | 'bericht'> & { readonly bericht: string }): Promise<void>;
+  /** False bij een bericht zonder toewijzing: een retourbericht heeft geen zaak om een taak bij te zetten. */
+  voegToewijzingstaakToe(
+    taak: Omit<Toewijzingstaak, 'id' | 'bericht'> & { readonly bericht: string },
+  ): Promise<boolean>;
 }
 
 async function meldTaak(
@@ -59,8 +66,7 @@ async function meldTaak(
 ): Promise<boolean> {
   const verloop = await opslag.verloopVan(bericht);
   if (!isNieuweReden(verloop.taken, verloop.bericht, reden)) return false;
-  await opslag.voegToewijzingstaakToe({ bericht, reden, tijdstip });
-  return true;
+  return opslag.voegToewijzingstaakToe({ bericht, reden, tijdstip });
 }
 
 export class Jeugdverzender extends Verzendproces<Jeugdverzendopslag> {
@@ -85,6 +91,7 @@ export class Jeugdverzender extends Verzendproces<Jeugdverzendopslag> {
         magWeg: async (gemeente: GemeenteId, id: string, tijdstip: string, opslag: Jeugdverzendopslag) => {
           const bericht = await opslag.teToetsen(id);
           if (bericht === undefined) throw new Error('Een bericht van Jeugd zonder ouder en kind in de database');
+          if (bericht === null) return true;
           const over = await gezagVolgens(bron, gemeente, bericht.bsnJeugdige);
           const getoetst = gezagsoordeelOver(bericht.bsnOuder, bericht, over);
           const { uitkomst } = getoetst.bevoegdheid;

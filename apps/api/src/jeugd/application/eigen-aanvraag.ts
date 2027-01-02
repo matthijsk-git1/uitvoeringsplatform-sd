@@ -9,7 +9,13 @@ import {
   JeugdaanvraagNietGevonden,
   type Jeugdmedewerker,
 } from './jeugdmedewerker.js';
-import type { JeugdaanvraagMetToewijzing, Jeugdwerkopslag, Jeugdwerktransacties } from './jeugdwerkopslag.js';
+import {
+  isVanEenOuder,
+  type JeugdaanvraagMetToewijzing,
+  type Jeugdwerkopslag,
+  type Jeugdwerktransacties,
+  type VanEenOuder,
+} from './jeugdwerkopslag.js';
 
 // R-041 Wat een jeugdconsulent aan een aanvraag mag doen (docs/context/jeugd/regels.md): alleen als ze nu aan hem is toegewezen,
 // getoetst onder de lock en in dezelfde transactie als het werk (LES-0015). Wordt de zaak intussen herverdeeld, dan is er niets
@@ -118,3 +124,26 @@ export async function werkAanEigenAanvraag<T>(
   if ('weigering' in uitkomst) throw uitkomst.weigering;
   return uitkomst.klaar;
 }
+
+/** R-111: na een verwijzing is er geen aanvraag van een ouder, dus ook niets om in te trekken, aan te vullen, door te sturen of uit te stellen. */
+export const GEEN_AANVRAAG_VAN_EEN_OUDER = 'geen aanvraag van een ouder';
+
+export type EigenAanvraagVanOuder = VanEenOuder<EigenAanvraag>;
+
+/** Alleen voor een zaak die een ouder begon; bij een andere zaak een weigering. */
+export const alleenVanEenOuder =
+  <T>(werk: (opslag: Jeugdwerkopslag, aanvraag: EigenAanvraagVanOuder) => Promise<Werkuitkomst<T>>) =>
+  async (opslag: Jeugdwerkopslag, aanvraag: EigenAanvraag): Promise<Werkuitkomst<T>> =>
+    isVanEenOuder(aanvraag)
+      ? werk(opslag, aanvraag)
+      : { weigering: new JeugdstandPastNiet(GEEN_AANVRAAG_VAN_EEN_OUDER) };
+
+/** Zoals `werkAanEigenAanvraag`, voor wat alleen kan met de ouder die aanvroeg. */
+export const werkAanAanvraagVanOuder = <T>(
+  transacties: Jeugdwerktransacties,
+  consulent: Jeugdmedewerker,
+  id: string,
+  handeling: string,
+  werk: (opslag: Jeugdwerkopslag, aanvraag: EigenAanvraagVanOuder) => Promise<Werkuitkomst<T>>,
+  objecttype: string = JEUGDAANVRAAG,
+): Promise<T> => werkAanEigenAanvraag(transacties, consulent, id, handeling, alleenVanEenOuder(werk), objecttype);

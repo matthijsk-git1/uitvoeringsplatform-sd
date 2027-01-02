@@ -21,7 +21,7 @@ import type {
 } from '../../application/jeugdopslag.js';
 import type { Jeugddocument } from '../../application/jeugddocument.js';
 import { JEUGDDOCUMENTSOORTEN } from '../../domain/document.js';
-import { jeugdvoorziening } from '../../domain/voorziening.js';
+import { voorzieningVanZaak } from '../../domain/voorziening.js';
 import { aanvullingUit, type AanvullingRij, laatsteAanvulling } from './aanvulling-opslag.js';
 import { jeugdeindeVan } from './jeugdzaakeinde-opslag.js';
 import { leesSporen } from './raadplegingen-opslag.js';
@@ -36,17 +36,16 @@ interface AanvraagRij {
   ontvangen_op: Date;
   datum_van_ontvangst: string;
   voorziening: string;
-  hulpvraag: string;
   instemming_portaal_op: Date | null;
   jeugdige: string;
-  aanvrager: string;
   /** Als JSON uit de database, of null zonder uitstel. */
   uitstel: Record<keyof Uitstelperiode, string>[] | null;
   aanvulling: AanvullingRij | null;
 }
 
-export function aanvraagUit(rij: AanvraagRij): Jeugdaanvraag {
-  const voorziening = jeugdvoorziening(rij.voorziening);
+/** Wat een zaak altijd heeft, ook zonder ouder die aanvroeg (R-111). */
+export function zaakUit(rij: AanvraagRij): Omit<Jeugdaanvraag, 'hulpvraag' | 'aanvrager'> {
+  const voorziening = voorzieningVanZaak(rij.voorziening);
   if (voorziening === undefined) throw new Error('Onbekende voorziening van een aanvraag jeugdhulp in de database');
   return {
     id: rij.id,
@@ -55,10 +54,8 @@ export function aanvraagUit(rij: AanvraagRij): Jeugdaanvraag {
     ontvangenOp: rij.ontvangen_op.toISOString(),
     datumVanOntvangst: kalenderdatum(rij.datum_van_ontvangst),
     voorziening: voorziening.id,
-    hulpvraag: rij.hulpvraag,
     instemmingPortaalOp: rij.instemming_portaal_op?.toISOString() ?? null,
     jeugdige: rij.jeugdige,
-    aanvrager: rij.aanvrager,
     uitstel: (rij.uitstel ?? []).map((u) => ({
       ingestemdOp: kalenderdatum(u.ingestemdOp),
       eersteDag: kalenderdatum(u.eersteDag),
@@ -68,11 +65,10 @@ export function aanvraagUit(rij: AanvraagRij): Jeugdaanvraag {
   };
 }
 
-export const aanvragenVanJeugd = (trx: Transaction<Schema>) =>
+export const zakenVanJeugd = (trx: Transaction<Schema>) =>
   trx
     .selectFrom('jeugdaanvraag as a')
     .innerJoin('jeugdbetrokkenheid as j', (join) => join.onRef('j.aanvraag', '=', 'a.id').on('j.rol', '=', 'jeugdige'))
-    .innerJoin('jeugdbetrokkenheid as o', (join) => join.onRef('o.aanvraag', '=', 'a.id').on('o.rol', '=', 'aanvrager'))
     .leftJoin('jeugdinstemming as i', 'i.aanvraag', 'a.id')
     .select((eb) => [
       'a.id',
@@ -81,11 +77,9 @@ export const aanvragenVanJeugd = (trx: Transaction<Schema>) =>
       'a.ontvangen_op',
       'a.datum_van_ontvangst',
       'a.voorziening',
-      'a.hulpvraag',
       // Bij het aanvragen gegeven, of later alsnog (R-037).
       eb.fn.coalesce('a.instemming_portaal_op', 'i.tijdstip').as('instemming_portaal_op'),
       'j.persoon as jeugdige',
-      'o.persoon as aanvrager',
       // Het uitstel telt in elke beslistermijn (R-094), dus het hoort bij de aanvraag zelf.
       sql<AanvraagRij['uitstel']>`(
         select json_agg(json_build_object(
@@ -93,6 +87,19 @@ export const aanvragenVanJeugd = (trx: Transaction<Schema>) =>
         from jeugdbeslisuitstel u where u.aanvraag = a.id)`.as('uitstel'),
       laatsteAanvulling.as('aanvulling'),
     ]);
+
+/** Alleen wat een ouder aanvroeg: een zaak na een verwijzing bestaat niet voor de routes van de ouder (R-111). */
+const aanvragenVanOuders = (trx: Transaction<Schema>) =>
+  zakenVanJeugd(trx)
+    .innerJoin('jeugdbetrokkenheid as o', (join) => join.onRef('o.aanvraag', '=', 'a.id').on('o.rol', '=', 'aanvrager'))
+    .select(['o.persoon as aanvrager', sql<string>`a.hulpvraag`.as('hulpvraag')])
+    .where('a.weg', '=', 'portaal');
+
+const aanvraagUit = (rij: AanvraagRij & Pick<Jeugdaanvraag, 'aanvrager' | 'hulpvraag'>): Jeugdaanvraag => ({
+  ...zaakUit(rij),
+  aanvrager: rij.aanvrager,
+  hulpvraag: rij.hulpvraag,
+});
 
 /** Waar de lock op een aanvraag op zit. */
 export const sleutelVanJeugdaanvraag = (aanvraag: string) => `jeugdaanvraag:${aanvraag}`;
@@ -207,7 +214,7 @@ const berichtUit = (rij: Awaited<ReturnType<ReturnType<typeof berichten>['execut
     // De inhoud is precies wat `voegBerichtToe` schreef; de app-rol kan haar niet wijzigen.
   }) as Jeugdbericht;
 
-function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
+export function jeugdopslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
   return {
     personen: personenopslagIn(trx),
     ...voorkeurIn(trx),
@@ -241,7 +248,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
       return zaaknummer;
     },
     aanvraagBijInzending: async (inzending) => {
-      const rij = await aanvragenVanJeugd(trx)
+      const rij = await aanvragenVanOuders(trx)
         .select('a.instemming_portaal_op as bij_het_aanvragen')
         .where('a.inzending', '=', inzending)
         .executeTakeFirst();
@@ -264,12 +271,12 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
     voegVaststellingToe: (v) => voegVaststellingToe(trx, v),
     isGeblokkeerd: async (ouder, jeugdige) => (await blokkadeVan(trx, ouder, jeugdige))?.soort === 'geblokkeerd',
     aanvraag: async (id) => {
-      const rij = await aanvragenVanJeugd(trx).where('a.id', '=', id).executeTakeFirst();
+      const rij = await aanvragenVanOuders(trx).where('a.id', '=', id).executeTakeFirst();
       return rij && aanvraagUit(rij);
     },
     aanvragenVan: async (aanvrager) =>
       (
-        await aanvragenVanJeugd(trx)
+        await aanvragenVanOuders(trx)
           .where('o.persoon', '=', aanvrager)
           .orderBy('a.ontvangen_op', 'desc')
           .orderBy('a.id')
@@ -347,7 +354,7 @@ export class JeugdOpslag implements Jeugdtransacties {
       this.#databases
         .voor(gemeente)
         .transaction()
-        .execute((trx) => werk(opslagIn(trx, gemeente))),
+        .execute((trx) => werk(jeugdopslagIn(trx, gemeente))),
     );
   }
 }

@@ -21,7 +21,7 @@ import {
   eigenAanvraag,
   JeugdinvoerGeweigerd,
   JeugdstandPastNiet,
-  werkAanEigenAanvraag,
+  werkAanAanvraagVanOuder,
 } from './eigen-aanvraag.js';
 import { gezagOnderSlot, type Toets, vraagGezag } from './gezag-vragen.js';
 import { nummerVoorDeOuder } from './jeugdzaak-sluiten.js';
@@ -200,7 +200,7 @@ export class JeugdzaakeindeInzien {
       { handeling: OPENEN, tijdstip: this.nu() },
       kan,
     );
-    return werkAanEigenAanvraag(this.transacties, consulent, id, OPENEN, async (opslag, aanvraag) => {
+    return werkAanAanvraagVanOuder(this.transacties, consulent, id, OPENEN, async (opslag, aanvraag) => {
       const mag = await kan(opslag, aanvraag);
       if ('weigering' in mag) return mag;
       const reden = redenVoorBevoegdheid(await gezagOnderSlot(opslag, aanvraag, aanvrager));

@@ -10,7 +10,7 @@ import {
   redenNietIntrekken,
 } from '../domain/intrekking.js';
 import { waaromVast } from './besluitstukken.js';
-import { JeugdinvoerGeweigerd, JeugdstandPastNiet, werkAanEigenAanvraag } from './eigen-aanvraag.js';
+import { JeugdinvoerGeweigerd, JeugdstandPastNiet, werkAanAanvraagVanOuder } from './eigen-aanvraag.js';
 import { gezagOnderSlot, type Toets, vraagGezag } from './gezag-vragen.js';
 import type { Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Jeugdwerktransacties, VastgelegdeIntrekking } from './jeugdwerkopslag.js';
@@ -91,7 +91,7 @@ export class JeugdaanvraagIntrekken {
       kan,
     );
 
-    return werkAanEigenAanvraag(this.transacties, consulent, id, INTREKKEN_IN_DE_AUDIT, async (opslag, aanvraag) => {
+    return werkAanAanvraagVanOuder(this.transacties, consulent, id, INTREKKEN_IN_DE_AUDIT, async (opslag, aanvraag) => {
       const mag = await kan(opslag, aanvraag);
       if ('weigering' in mag) return mag;
       const uitkomst = await gezagOnderSlot(opslag, aanvraag, aanvrager);
@@ -136,7 +136,7 @@ export class JeugdaanvraagIntrekken {
       kan,
     );
 
-    return werkAanEigenAanvraag(this.transacties, consulent, id, OPENEN, async (opslag, aanvraag) => {
+    return werkAanAanvraagVanOuder(this.transacties, consulent, id, OPENEN, async (opslag, aanvraag) => {
       const mag = await kan(opslag, aanvraag);
       if ('weigering' in mag) return mag;
       const reden = redenVoorBevoegdheid(await gezagOnderSlot(opslag, aanvraag, aanvrager));

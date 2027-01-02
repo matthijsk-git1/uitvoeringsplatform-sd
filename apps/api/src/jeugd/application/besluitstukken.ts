@@ -112,6 +112,7 @@ export async function leesBesluit(
     vastgesteld: stukken.vastgesteld !== undefined,
     bekendgemaakt: stukken.bekendmaking !== undefined,
     ingetrokken: stukken.intrekking !== undefined,
+    einde: stukken.einde,
   });
   /** De laatste aanbieding, als die er is en niet is teruggestuurd, maar niet meer geldt. */
   const vervallen = stand === 'concept' && terug === null ? laatsteAanbieding : undefined;
@@ -136,7 +137,8 @@ export async function leesBesluit(
 /** Waarom er aan het besluit niets meer verandert, of null zolang het nog kan. */
 export const redenNietMeerTeWijzigen = (stand: Besluitstand): string | null => {
   if (stand === 'bekendgemaakt') return 'al bekendgemaakt';
-  if (stand === 'ingetrokken') return 'ingetrokken';
+  if (stand === 'ingetrokken' || stand === 'doorgestuurd') return stand;
+  if (stand === 'gesloten') return 'zaak gesloten';
   return stand === 'vastgesteld, nog te versturen' ? 'al vastgesteld' : null;
 };
 
@@ -145,8 +147,9 @@ export async function waaromVast(
   opslag: Pick<Jeugdwerkopslag, 'besluitstukken'>,
   aanvraag: string,
 ): Promise<string | null> {
-  const { vastgesteld, bekendmaking, intrekking } = await opslag.besluitstukken(aanvraag);
+  const { vastgesteld, bekendmaking, intrekking, einde } = await opslag.besluitstukken(aanvraag);
   if (intrekking !== undefined) return redenNietMeerTeWijzigen('ingetrokken');
+  if (einde !== null) return redenNietMeerTeWijzigen(einde);
   if (bekendmaking !== undefined) return redenNietMeerTeWijzigen('bekendgemaakt');
   return vastgesteld === undefined ? null : redenNietMeerTeWijzigen('vastgesteld, nog te versturen');
 }

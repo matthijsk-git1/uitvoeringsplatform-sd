@@ -27,9 +27,11 @@ import type { Blokkade, Blokkadereden } from '../domain/blokkade.js';
 import type { AfTeSluitenTaak, ToetsBijHandeling } from '../domain/taken.js';
 import type { Woonplaats } from '../domain/woonplaats.js';
 import type { Herverdeelreden, HuidigeToewijzing } from '../domain/toewijzen.js';
+import type { Jeugdsluitreden } from '../domain/zaakeinde.js';
 import type { Aanbiedertoewijzingsopslag } from './aanbiedertoewijzingsopslag.js';
 import type { Jeugddocument } from './jeugddocument.js';
 import type { Jeugddossieropslag } from './jeugddossieropslag.js';
+import type { Jeugdzaakeindeopslag } from './jeugdzaakeinde-opslag.js';
 import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Bevoegdheidsvaststelling, Jeugdaanvraag } from './jeugdopslag.js';
 import type { AfgerondeAanvraag } from '../domain/verloop.js';
@@ -48,8 +50,10 @@ export interface LaatsteGezag {
 /** Een aanvraag met wie haar nu heeft; null als ze nog niet is toegewezen. */
 export interface JeugdaanvraagMetToewijzing extends Jeugdaanvraag {
   readonly toewijzing: HuidigeToewijzing | null;
-  /** Wanneer het dossier is gesloten (R-046), als ISO-tijdstip; null zolang het open is. */
+  /** Wanneer het dossier is gesloten (R-046, R-096), als ISO-tijdstip; null zolang het open is. */
   readonly geslotenOp: string | null;
+  /** Waarom de zaak nu zonder besluit dicht is (R-096); dan kan ze weer open. Anders null, ook na R-046. */
+  readonly geslotenZonderBesluit: Jeugdsluitreden | null;
   /** Hoeveel antwoorden van de aanbieder er bij het sluiten waren; null zolang het dossier open is. */
   readonly retourenBijSluiten: number | null;
 }
@@ -300,6 +304,8 @@ export interface Besluitstukken {
   readonly verzondenOp: Kalenderdatum | undefined;
   /** De intrekking van de aanvraag (R-049); dan is er geen besluit en komt er geen. */
   readonly intrekking: VastgelegdeIntrekking | undefined;
+  /** Of de zaak anders zonder besluit eindigde, zolang dat zo is (R-095, R-096). */
+  readonly einde: 'doorgestuurd' | 'gesloten' | null;
 }
 
 export interface Taakafsluiting {
@@ -328,7 +334,7 @@ export interface ConsulentVanEenTeam {
   readonly naam: string | null;
 }
 
-export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossieropslag {
+export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossieropslag, Jeugdzaakeindeopslag {
   /**
    * De lock op het team, dezelfde als die van het beheer: een lidmaatschap eindigt niet terwijl iemand toewijst (ADR-0033;
    * R-023, BH8). Altijd vóór de lock op een aanvraag.

@@ -12,6 +12,7 @@ import { type Besluitmomenten, haalBesluitmomenten } from './bff/besluit';
 import { BffFout } from './bff/basis';
 import { haalMedewerker } from './bff/medewerker';
 import { type Bewaring, haalMelding, type Melding } from './bff/melding';
+import { isKlaar } from './bff/werkvoorraad';
 import { datum, onderzoek, uitersteBeslisdatum } from './opmaak';
 import { pakOpMetMelding } from './oppakken';
 import { WmoZaakkop } from './Zaakkop';
@@ -131,6 +132,13 @@ export function ZaakScherm({
       )}
       {melding && (
         <>
+          <Zaakeinde melding={melding} peildatum={peildatum} />
+          {melding.verslagVerouderd && !isKlaar(melding) && (
+            <Mededeling soort="info">
+              Toen de aanvraag kwam, was het verslag ouder dan een half jaar. Ga na of het nog klopt voordat je het
+              besluit voorbereidt.
+            </Mededeling>
+          )}
           <OpenTaken melding={melding} ik={ik} peildatum={peildatum} />
           <div className="zaak__overzicht">
             <Termijnen melding={melding} />
@@ -153,6 +161,25 @@ export function ZaakScherm({
         </>
       )}
     </div>
+  );
+}
+
+const eindescherm = (melding: Melding, peildatum: string | undefined): string =>
+  metPeildatum(`/meldingen/${encodeURIComponent(melding.id)}/einde`, peildatum);
+
+/** De zaak eindigde zonder besluit (R-091 en R-092 van wmo-aanvraag). Waarom, staat op het scherm daarvan. */
+function Zaakeinde({ melding, peildatum }: { melding: Melding; peildatum: string | undefined }) {
+  if (melding.einde === null) return null;
+  const { soort, op } = melding.einde;
+  return (
+    <Mededeling soort="info">
+      {soort === 'gesloten'
+        ? `Deze zaak is gesloten op ${datum(op)}, zonder besluit. `
+        : `Deze zaak is doorgestuurd op ${datum(op)}. `}
+      <Link href={eindescherm(melding, peildatum)}>
+        {soort === 'gesloten' ? 'Bekijk waarom, of open de zaak weer' : 'Bekijk waarheen en waarom'}
+      </Link>
+    </Mededeling>
   );
 }
 
@@ -220,6 +247,15 @@ function Zaakverloop({ melding: m, peildatum }: { melding: Melding; peildatum: s
     { dag: m.aanvraagdatum, titel: 'Aanvraag ontvangen', uitleg: 'De beslistermijn begint bij de aanvraag.' },
     { dag: m.onderzoek.dag, titel: 'Verslag verstrekt', uitleg: 'Het onderzoek is uitgevoerd.' },
     { dag: m.meldingsdatum, titel: 'Melding ontvangen', uitleg: 'Start van de melding bij de gemeente.' },
+    ...(m.einde === null
+      ? []
+      : [
+          {
+            dag: m.einde.op,
+            titel: m.einde.soort === 'gesloten' ? 'Zaak gesloten' : 'Zaak doorgestuurd',
+            uitleg: 'Zonder besluit.',
+          },
+        ]),
     ...gegroepeerdeMijlpalen([...m.documentmomenten, ...m.verslagmomenten, ...(besluit ?? []).slice().reverse()]),
   ].flatMap(({ dag, titel, uitleg }) => (dag === null ? [] : [{ dag, titel, uitleg }]));
   mijlpalen.sort((a, b) => b.dag.localeCompare(a.dag));
@@ -287,8 +323,14 @@ function Termijnen({ melding: m }: { melding: Melding }) {
         <dt>Onderzoek uitgevoerd</dt>
         <dd>{onderzoek(m.onderzoek)}</dd>
       </dl>
-      {m.status === 'afgerond' && <Paragraph>Er loopt geen termijn meer.</Paragraph>}
-      {m.einddatum === null && m.status !== 'afgerond' ? (
+      {isKlaar(m) && (
+        <Paragraph>
+          {m.status === 'gesloten'
+            ? 'Er loopt geen termijn zolang de zaak gesloten is.'
+            : 'Er loopt geen termijn meer.'}
+        </Paragraph>
+      )}
+      {m.einddatum === null && !isKlaar(m) ? (
         // Is de einddatum niet te bepalen, dan is de uitleg direct nodig.
         <p className="uitvoeringsplatform-uitleg">{m.uitleg}</p>
       ) : (
@@ -302,15 +344,24 @@ function Termijnen({ melding: m }: { melding: Melding }) {
 }
 
 // Intrekken doe je bij het besluit, met een eigen raadpleging (R-048 van wmo-aanvraag). Is de beschikking al vastgesteld en moet ze nog
-// op de post, dan kan het niet meer.
+// op de post, dan kan het niet meer. Doorsturen en sluiten (R-091 en R-092) hebben een eigen scherm.
 function MinderVaak({ melding: m, peildatum }: { melding: Melding; peildatum: string | undefined }) {
   const vastgesteld = m.taken.some((t) => t.soort === 'besluit versturen');
-  if (m.aanvraagdatum === null || m.status === 'afgerond' || vastgesteld) return null;
+  if (isKlaar(m) || vastgesteld) return null;
   return (
     <Kaart variant="overzicht" titel="Minder vaak nodig">
-      <Link href={`${metPeildatum(`/meldingen/${encodeURIComponent(m.id)}/besluit`, peildatum)}#${INTREKKEN}`}>
-        Aanvraag intrekken
-      </Link>
+      <ul>
+        {m.aanvraagdatum !== null && (
+          <li>
+            <Link href={`${metPeildatum(`/meldingen/${encodeURIComponent(m.id)}/besluit`, peildatum)}#${INTREKKEN}`}>
+              Aanvraag intrekken
+            </Link>
+          </li>
+        )}
+        <li>
+          <Link href={eindescherm(m, peildatum)}>Doorsturen of sluiten</Link>
+        </li>
+      </ul>
     </Kaart>
   );
 }

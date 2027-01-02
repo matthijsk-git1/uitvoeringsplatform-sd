@@ -15,7 +15,7 @@ import {
   type Teamwerkvoorraadregel,
   type WaaromBijTeam,
 } from './bff/teamwerkvoorraad';
-import { WACHT_OP } from './bff/werkvoorraad';
+import { isKlaar, WACHT_OP } from './bff/werkvoorraad';
 import { Emailsignaal } from './Emailsignaal';
 import { type Afloop, HerverdeelFormulier, handelingVoor } from './HerverdeelFormulier';
 import { type Bericht, berichtNaAfloop } from './herverdeelbericht';
@@ -61,7 +61,7 @@ const TERMIJNEN = [
   { waarde: 'staat stil', label: 'Staat stil' },
   { waarde: 'onderzoek uitgevoerd', label: 'Onderzoek uitgevoerd' },
   { waarde: 'onbekend', label: 'Onbekend' },
-  { waarde: 'afgerond', label: 'Afgerond met open taak' },
+  { waarde: 'afgerond', label: 'Afgerond of gesloten met open taak' },
 ];
 
 /** De eigen teams: nog niet binnen, binnen, of niet op te halen. */
@@ -78,7 +78,7 @@ const BERICHT_ID = 'herverdelen-bericht';
 
 /** Wat er met de termijn gebeurt als deze melding naar een ander gaat. */
 function termijnBijVerdelen(melding: Teamwerkvoorraadregel): string {
-  if (melding.status === 'afgerond') return 'De melding blijft afgerond.';
+  if (isKlaar(melding)) return `De melding blijft ${melding.status}.`;
   if (melding.termijnstatus === 'onderzoek uitgevoerd') return 'Het onderzoek is al uitgevoerd.';
   if (melding.termijnstatus === 'staat stil') return 'De beslistermijn staat stil.';
   return melding.termijn === 'beslistermijn'
@@ -98,7 +98,7 @@ const HERKOMST: Record<WaaromBijTeam, string> = {
 
 const alsTeamregel = (melding: Teamwerkvoorraadregel) => ({
   ...melding,
-  termijnkeuze: melding.status === 'afgerond' ? 'afgerond' : (melding.termijnstatus ?? 'onbekend'),
+  termijnkeuze: isKlaar(melding) ? 'afgerond' : (melding.termijnstatus ?? 'onbekend'),
 });
 
 /** Hoe elk eigen team vandaag verdeelt (R-076), zodat een teamleider weet of er iets toe te wijzen blijft. Alleen de beheerder wijzigt dat. */
@@ -247,7 +247,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
       )}
       {(teamwerkvoorraad || fout) && (
         <Lijstkaart
-          titel={keuze.termijn === 'afgerond' ? 'Afgerond met open taak' : 'Meldingen van mijn teams'}
+          titel={keuze.termijn === 'afgerond' ? 'Afgerond of gesloten met open taak' : 'Meldingen van mijn teams'}
           tabbladen={<Teamtabs domein="Wmo" huidig="lijst" peildatum={peildatum} />}
           kop={
             selectie.length > 0
@@ -275,15 +275,15 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
                     cellen: [
                       <NummerMetTeam key="nummer" zaaknummer={m.zaaknummer} team={namen?.team(m.team) ?? m.team} />,
                       <Fragment key="termijn">
-                        {m.status === 'afgerond' ? <DataBadge>Open taak</DataBadge> : <TermijnBadge melding={m} />}
+                        {isKlaar(m) ? <DataBadge>Open taak</DataBadge> : <TermijnBadge melding={m} />}
                         {/* Zonder badge zegt alleen de uitleg waarom er geen termijn staat. */}
-                        {(metUitleg || (m.status !== 'afgerond' && !m.termijnstatus)) && (
+                        {(metUitleg || (!isKlaar(m) && !m.termijnstatus)) && (
                           <p className="uitvoeringsplatform-uitleg">
                             Gemeld op <time dateTime={m.meldingsdatum}>{datum(m.meldingsdatum)}</time>. {m.uitleg}
                           </p>
                         )}
                       </Fragment>,
-                      m.status === 'afgerond' ? (
+                      isKlaar(m) ? (
                         'Geen termijn'
                       ) : m.einddatum ? (
                         <time key="einde" dateTime={m.einddatum}>

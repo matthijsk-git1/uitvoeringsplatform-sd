@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
 import * as m0130 from './migraties/0130-reactie-en-uitstel.js';
 import type { Schema } from './schema.js';
+import { haalLatereBerichtenWeg } from '../testhulp/latere-berichten.testhulp.js';
 
 // Migratie 0130 (R-089 in docs/context/wmo-aanvraag/regels.md; ADR-0055): de vraag om een reactie, de reactie, uitstel met instemming en de nieuwe
 // soort bericht: wat de database zelf afdwingt en wat elke rol mag. Als beheerrol in een transactie die altijd teruggaat (LES-0011).
@@ -165,10 +166,8 @@ describe('migratie 0130: eerst laten reageren, en uitstel met instemming', () =>
   it('up en down mogen twee keer; down weigert zolang er iets is vastgelegd, en een bericht houdt zijn dag', async () => {
     await inTransactie(async (trx) => {
       await sql`truncate reactieverzoek, beslisuitstel cascade`.execute(trx);
-      // De soort van migratie 0133 kent 0130 niet.
-      await sql`delete from kennisgevingverzending
-        where bericht in (select id from bericht where soort = 'aanvulling gevraagd')`.execute(trx);
-      await sql`delete from bericht where soort = 'aanvulling gevraagd'`.execute(trx);
+      // De soorten van latere migraties kent 0130 niet.
+      await haalLatereBerichtenWeg(trx, 'reactie gevraagd');
       await m0130.up(trx);
       for (const leg of [vraag, uitstel]) {
         await sql`savepoint vol`.execute(trx);

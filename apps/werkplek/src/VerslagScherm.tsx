@@ -844,6 +844,8 @@ function nietGedeeld(uitkomst: Exclude<Delen, { uitkomst: 'gedeeld' | 'al gedeel
     case 'concept veranderd':
       // Alleen als ook opnieuw ophalen niet lukte; anders zegt `deel` het (CONCEPT_VERANDERD_DELEN).
       return 'Het verslag is niet gedeeld: het is intussen opgeslagen, in een ander tabblad of door een collega, en kon niet opnieuw worden opgehaald. Vernieuw de pagina om te zien wat er is opgeslagen.';
+    case 'zaak gesloten':
+      return 'Het verslag is niet gedeeld: de zaak is gesloten. Open haar eerst weer, vanaf het overzicht.';
     case 'niet gevonden':
       return 'Het verslag is niet gedeeld: deze melding is niet gevonden of niet (meer) aan jou toegewezen.';
     case 'bezet':

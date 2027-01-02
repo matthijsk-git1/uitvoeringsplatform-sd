@@ -27,10 +27,12 @@ import {
 import { JEUGD_TEAMROLLEN } from '../../domain/jeugdteam.js';
 import { AFRONDINGSUITKOMSTEN } from '../../domain/afronding.js';
 import { AF_TE_SLUITEN_TAKEN, GETOETSTE_GEMEENTEHANDELINGEN } from '../../domain/taken.js';
+import { JEUGDSLUITREDENEN } from '../../domain/zaakeinde.js';
 import { WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from '../../domain/woonplaats.js';
 import { aanbiedertoewijzingsopslagIn } from './aanbiedertoewijzing-opslag.js';
 import { jeugddossieropslagIn } from './jeugddossier-opslag.js';
 import { aanvulopslagIn } from './aanvulling-opslag.js';
+import { jeugdeindeVan, jeugdzaakeindeopslagIn } from './jeugdzaakeinde-opslag.js';
 import { reactieopslagIn } from './reactie-en-uitstel-opslag.js';
 import { leesProductenPerAanbieder } from './producten-lezen.js';
 import {
@@ -68,12 +70,13 @@ const metToewijzing = (trx: Transaction<Schema>) =>
     .leftJoin('jeugdoppakking as p', (join) =>
       join.onRef('p.aanvraag', '=', 'a.id').onRef('p.nummer', '=', 'nu.nummer'),
     )
-    .leftJoin('jeugdsluiting as s', 's.aanvraag', 'a.id')
+    .leftJoin('gesloten_jeugddossier as s', 's.aanvraag', 'a.id')
     .select([
       'nu.nummer as toewijzing',
       'nu.consulent as consulent',
       'p.nummer as opgepakt',
-      's.tijdstip as gesloten',
+      's.gesloten_op as gesloten',
+      's.reden as gesloten_zonder_besluit',
       's.retouren_gezien',
     ])
     .orderBy('a.id');
@@ -87,6 +90,8 @@ const uitRij = (rij: Rij) => ({
       ? null
       : { nummer: rij.toewijzing, consulent: rij.consulent, opgepakt: rij.opgepakt !== null },
   geslotenOp: rij.gesloten?.toISOString() ?? null,
+  geslotenZonderBesluit:
+    rij.gesloten_zonder_besluit === null ? null : uitLijst(JEUGDSLUITREDENEN, rij.gesloten_zonder_besluit),
   retourenBijSluiten: rij.retouren_gezien,
 });
 
@@ -149,6 +154,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
     ...jeugddossieropslagIn(trx, gemeente),
     ...reactieopslagIn(trx),
     ...aanvulopslagIn(trx),
+    ...jeugdzaakeindeopslagIn(trx),
     artikelVerordening: async () =>
       (await trx.selectFrom('gemeente_instelling').select('jeugd_verordening_artikel').executeTakeFirst())
         ?.jeugd_verordening_artikel ?? null,
@@ -569,6 +575,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .select(['i.ingetrokken_op', 'i.weg', 'i.tijdstip', 'b.id as bericht'])
         .where('i.aanvraag', '=', aanvraag)
         .executeTakeFirst();
+      const einde = await jeugdeindeVan(trx, aanvraag);
       const laatste = concepten.at(-1);
       return {
         laatste: laatste && conceptUit(laatste),
@@ -592,6 +599,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         vastgesteld: besluit?.inhoud as VastgesteldJeugdbesluit | undefined,
         bekendmaking: besluit && bekendgemaakt(besluit),
         verzondenOp: besluit?.verzonden_op ? kalenderdatum(besluit.verzonden_op) : undefined,
+        einde: einde?.soort ?? null,
         intrekking: intrekking && {
           ingetrokkenOp: kalenderdatum(intrekking.ingetrokken_op),
           weg: uitLijst(INTREKWEGEN, intrekking.weg),

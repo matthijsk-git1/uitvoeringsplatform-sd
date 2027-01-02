@@ -64,6 +64,10 @@ export const meldingSchema = werkvoorraadregelSchema.extend({
   /** Van wie de melding kwam (R-010, AUD-067); null als er nog niemand was. */
   vorigeConsulent: vorigeConsulentSchema.nullable(),
   taken: z.array(taakSchema),
+  /** Doorgestuurd of gesloten zonder besluit (R-091 en R-092 van wmo-aanvraag), of null. */
+  einde: z.object({ soort: z.enum(['doorgestuurd', 'gesloten']), op: z.string() }).nullable(),
+  /** Was het verslag op de dag van de aanvraag ouder dan een half jaar (R-092)? */
+  verslagVerouderd: z.boolean(),
   bewaring: bewaringSchema.nullable(),
 });
 

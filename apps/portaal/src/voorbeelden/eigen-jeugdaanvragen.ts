@@ -1,6 +1,8 @@
 import { type EigenJeugdaanvraag, eigenJeugdaanvragenSchema } from '../bff';
 import {
   jeugdaanvraag,
+  jeugdaanvraagDoorgestuurd,
+  jeugdaanvraagGesloten,
   jeugdaanvraagIngetrokken,
   jeugdaanvraagMetBesluit,
   jeugdaanvraagWachtOpAanvulling,
@@ -13,7 +15,8 @@ import {
 
 export const schema = eigenJeugdaanvragenSchema;
 
-const { id, zaaknummer, voornaam, voorziening, datumVanOntvangst, beslissing, besluit, intrekking } = jeugdaanvraag;
+const { id, zaaknummer, voornaam, voorziening, datumVanOntvangst, beslissing, besluit, intrekking, einde } =
+  jeugdaanvraag;
 
 const aanvraag: EigenJeugdaanvraag = {
   id,
@@ -24,6 +27,7 @@ const aanvraag: EigenJeugdaanvraag = {
   beslissing,
   besluit,
   intrekking,
+  einde,
 };
 
 export const eigenJeugdaanvragen: EigenJeugdaanvraag[] = [aanvraag];
@@ -34,6 +38,12 @@ export const eigenJeugdaanvragenMetBesluit: EigenJeugdaanvraag[] = [
 
 export const eigenJeugdaanvragenIngetrokken: EigenJeugdaanvraag[] = [
   { ...aanvraag, intrekking: jeugdaanvraagIngetrokken.intrekking },
+];
+
+/** De gemeente sloot de ene zaak als dubbel (R-096) en stuurde de andere aanvraag door (R-095). */
+export const eigenJeugdaanvragenMetEinde: EigenJeugdaanvraag[] = [
+  { ...aanvraag, einde: jeugdaanvraagGesloten.einde },
+  { ...aanvraag, id: 'JA-9', zaaknummer: '2026-000019', einde: jeugdaanvraagDoorgestuurd.einde },
 ];
 
 /** De gemeente wacht op een aanvulling (R-094). */

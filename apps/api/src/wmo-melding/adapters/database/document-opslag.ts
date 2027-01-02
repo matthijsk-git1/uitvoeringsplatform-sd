@@ -11,6 +11,7 @@ import { parseStatus } from '../../domain/status.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { wieIsCliënt } from './client-lezen.js';
 import { termijnfeitenVan } from './termijnfeiten-lezen.js';
+import { eindeVan } from './zaakeinde.js';
 
 // Documenten in één transactie per gemeente (R-018; ADR-0030). De app-rol voegt alleen toe; de inhoud
 // staat in de objectopslag.
@@ -85,6 +86,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Documentopsla
       )
         .map((r) => r.rol)
         .filter((rol): rol is Betrokkenheidsrol => rol === 'cliënt' || rol === 'melder namens'),
+    eindeVan: (melding) => eindeVan(trx, melding),
     documenten: async (melding) =>
       (
         await metVrijgave()

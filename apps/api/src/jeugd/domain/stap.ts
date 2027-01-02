@@ -68,6 +68,8 @@ export function ligtIn(zaak: Stapgegevens): Begin<Jeugdstap> | null {
   switch (zaak.besluit) {
     case 'bekendgemaakt':
     case 'ingetrokken':
+    case 'doorgestuurd':
+    case 'gesloten':
       if (taak !== null) return taak;
       return zaak.wachtOpAanbiederSinds === null ? null : { stap: 'antwoord', sinds: zaak.wachtOpAanbiederSinds };
     case 'vastgesteld, nog te versturen':

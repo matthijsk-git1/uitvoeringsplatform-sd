@@ -11,6 +11,7 @@ import { GETOETSTE_GEMEENTEHANDELINGEN } from '../domain/taken.js';
 import { Geheugentoewijzingen } from './geheugen-toewijzing.testhulp.js';
 import type { Jeugddocument } from './jeugddocument.js';
 import type { Jeugdbericht } from './jeugdbericht.js';
+import type { Jeugdsluithandeling, VastgelegdeJeugddoorsturing } from './jeugdzaakeinde-opslag.js';
 import type { Bevoegdheidsvaststelling, Jeugdaanvraag } from './jeugdopslag.js';
 import { aantalRetouren } from './jeugddossier.js';
 import type {
@@ -78,6 +79,10 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   besluiten: Parameters<Jeugdwerkopslag['voegBesluitToe']>[0][] = [];
   verzendingen: Parameters<Jeugdwerkopslag['voegVerzendingToe']>[0][] = [];
   intrekkingen: Parameters<Jeugdwerkopslag['voegIntrekkingToe']>[0][] = [];
+  doorsturingen: ({ readonly aanvraag: string } & VastgelegdeJeugddoorsturing)[] = [];
+  sluithandelingen: ({ readonly aanvraag: string } & Jeugdsluithandeling)[] = [];
+  /** Aanvragen waarvan een ander de lock heeft: `vergrendelOokAanvraag` geeft dan meteen `MeldingBezet`. */
+  bezetteAanvragen = new Set<string>();
   berichten: Jeugdbericht[] = [];
   vaststellingen: Bevoegdheidsvaststelling[] = [];
   afsluitingen: Parameters<Jeugdwerkopslag['voegTaakafsluitingToe']>[0][] = [];
@@ -127,6 +132,8 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       besluiten: [...this.besluiten],
       verzendingen: [...this.verzendingen],
       intrekkingen: [...this.intrekkingen],
+      doorsturingen: [...this.doorsturingen],
+      sluithandelingen: [...this.sluithandelingen],
       berichten: [...this.berichten],
       vaststellingen: [...this.vaststellingen],
       afsluitingen: [...this.afsluitingen],
@@ -173,6 +180,8 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
     };
   }
 
+  #laatsteSluithandeling = (aanvraag: string) => this.sluithandelingen.filter((s) => s.aanvraag === aanvraag).at(-1);
+
   #opslag(gemeente: GemeenteId): Jeugdwerkopslag {
     const sloten = new Set<string>();
     const vergrendel = async (slot: string) => {
@@ -190,6 +199,8 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
           .filter((t) => t.aanvraag === aanvraag.id)
           .sort((a, b) => b.nummer - a.nummer)[0];
         const sluiting = this.sluitingen.find((s) => s.aanvraag === aanvraag.id);
+        const sluithandeling = this.#laatsteSluithandeling(aanvraag.id);
+        const zonderBesluit = sluithandeling?.handeling === 'gesloten' ? sluithandeling : undefined;
         return {
           ...aanvraag,
           uitstel: [...aanvraag.uitstel, ...this.uitstel.filter((u) => u.aanvraag === aanvraag.id)],
@@ -201,8 +212,9 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
                 opgepakt: this.oppakkingen.some((o) => o.aanvraag === aanvraag.id && o.nummer === laatste.nummer),
               }
             : null,
-          geslotenOp: sluiting?.tijdstip ?? null,
-          retourenBijSluiten: sluiting?.retourenGezien ?? null,
+          geslotenOp: sluiting?.tijdstip ?? zonderBesluit?.op ?? null,
+          geslotenZonderBesluit: zonderBesluit?.reden ?? null,
+          retourenBijSluiten: sluiting?.retourenGezien ?? (zonderBesluit ? 0 : null),
         };
       });
     return {
@@ -415,6 +427,11 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
               ? verzending && maakBekend(besluit.besluit, verzending.verzondenOp)
               : (besluit?.besluit as Jeugdbesluit | undefined),
           verzondenOp: verzending?.verzondenOp,
+          einde: this.doorsturingen.some((d) => d.aanvraag === aanvraag)
+            ? 'doorgestuurd'
+            : this.#laatsteSluithandeling(aanvraag)?.handeling === 'gesloten'
+              ? 'gesloten'
+              : null,
           intrekking: intrekking && {
             ingetrokkenOp: intrekking.ingetrokkenOp,
             weg: intrekking.weg,
@@ -423,6 +440,22 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
           },
         };
       },
+      doorsturing: async (aanvraag) => this.doorsturingen.find((d) => d.aanvraag === aanvraag),
+      voegDoorsturingToe: async (aanvraag, doorsturing) => {
+        eis(`aanvraag:${aanvraag}`);
+        this.doorsturingen.push({ aanvraag, ...doorsturing });
+      },
+      sluithandelingen: async (aanvraag) => this.sluithandelingen.filter((s) => s.aanvraag === aanvraag),
+      voegSluithandelingToe: async (aanvraag, handeling) => {
+        eis(`aanvraag:${aanvraag}`);
+        this.sluithandelingen.push({ aanvraag, ...handeling });
+      },
+      aanvraagMetZaaknummer: async (zaaknummer) => alles.find((a) => a.zaaknummer === zaaknummer)?.id,
+      vergrendelOokAanvraag: async (aanvraag) => {
+        if (this.bezetteAanvragen.has(aanvraag)) throw new MeldingBezet();
+        await vergrendel(`aanvraag:${aanvraag}`);
+      },
+      naamVanMedewerker: async (id) => this.namen[id] ?? null,
       aanvragenMetAanbieding: async () =>
         alles.filter(
           ({ id }) =>

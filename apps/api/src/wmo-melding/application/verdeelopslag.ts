@@ -5,7 +5,7 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Adres, Gevonden, Zoekadres } from '../../wijk/domain/wijk.js';
 import type { Afwezigheid } from '../domain/afwezigheid.js';
 import type { Herverdeelreden } from '../domain/herverdelen.js';
-import type { Status } from '../domain/status.js';
+import type { Status, Toonstatus } from '../domain/status.js';
 import type { Teamrol } from '../domain/team.js';
 import type { GeenConsulentReden, Verdeelregel } from '../domain/verdelen.js';
 
@@ -102,7 +102,7 @@ export interface Verdeelopslag {
   andereMeldingenIn(
     team: string,
     behalve: string,
-  ): Promise<{ readonly toegewezenAan: string | null; readonly status: Status }[]>;
+  ): Promise<{ readonly toegewezenAan: string | null; readonly status: Toonstatus }[]>;
   /** Tijdstip (ISO) van de laatste toewijzing per consulent; null als die er nooit een kreeg. */
   laatsteToewijzingen(consulenten: readonly string[]): Promise<Map<string, string | null>>;
   wijsToe(melding: string, consulent: string): Promise<void>;
@@ -123,7 +123,13 @@ export interface Verdeelopslag {
     team: string,
     consulent: string,
   ): Promise<
-    { readonly id: string; readonly zaaknummer: string; readonly status: Status; readonly openTaak?: boolean }[]
+    {
+      readonly id: string;
+      readonly zaaknummer: string;
+      readonly status: Status;
+      readonly gesloten?: boolean;
+      readonly openTaak?: boolean;
+    }[]
   >;
   voegToewijzingToe(toewijzing: NieuweToewijzing): Promise<void>;
   voegSignaalToe(signaal: NieuwSignaal): Promise<void>;

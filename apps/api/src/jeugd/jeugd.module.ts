@@ -22,6 +22,10 @@ import { DossierSluiten } from './application/dossier-sluiten.js';
 import { EigenJeugdaanvragen } from './application/eigen-jeugdaanvragen.js';
 import { GezagBehandelen } from './application/gezag-behandelen.js';
 import { JeugdInstemmen } from './application/jeugd-instemmen.js';
+import { JeugdaanvraagDoorsturen } from './application/aanvraag-doorsturen.js';
+import { JeugdzaakSluiten } from './application/jeugdzaak-sluiten.js';
+import { JeugdzaakeindeInzien } from './application/jeugdzaakeinde-inzien.js';
+import { JeugdzaakeindeController } from './adapters/http/jeugdzaakeinde.controller.js';
 import { JeugdaanvraagIntrekken } from './application/jeugdaanvraag-intrekken.js';
 import { Jeugdberichten } from './application/jeugdberichten.js';
 import { Jeugdbesluiten } from './application/jeugdbesluiten.js';
@@ -44,7 +48,13 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
 // `GEZAGSBRON` en zonder `KINDSLEUTEL_GEHEIM` start de API niet (ADR-0043; JG-E2), en ook niet zonder de XSD's van iJw
 // (`bash scripts/ci/ijw-xsd.sh`; ADR-0044): anders faalt pas het eerste besluit.
 @Module({
-  controllers: [JeugdPortaalController, JeugdWerkplekController, JeugdbesluitController, JeugddocumentenController],
+  controllers: [
+    JeugdPortaalController,
+    JeugdWerkplekController,
+    JeugdzaakeindeController,
+    JeugdbesluitController,
+    JeugddocumentenController,
+  ],
   providers: [
     { provide: JeugdOpslag, useFactory: (d: GemeenteDatabases) => new JeugdOpslag(d), inject: [GemeenteDatabases] },
     {
@@ -134,6 +144,24 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
       provide: JeugdaanvraagIntrekken,
       useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen) =>
         new JeugdaanvraagIntrekken(opslag, toets, () => nuAlsTijdstip(), randomUUID),
+      inject: [JeugdwerkOpslag, KinderenToetsen],
+    },
+    {
+      provide: JeugdaanvraagDoorsturen,
+      useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen) =>
+        new JeugdaanvraagDoorsturen(opslag, toets, () => nuAlsTijdstip(), randomUUID),
+      inject: [JeugdwerkOpslag, KinderenToetsen],
+    },
+    {
+      provide: JeugdzaakSluiten,
+      useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen) =>
+        new JeugdzaakSluiten(opslag, toets, () => nuAlsTijdstip(), randomUUID),
+      inject: [JeugdwerkOpslag, KinderenToetsen],
+    },
+    {
+      provide: JeugdzaakeindeInzien,
+      useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen) =>
+        new JeugdzaakeindeInzien(opslag, toets, () => nuAlsTijdstip()),
       inject: [JeugdwerkOpslag, KinderenToetsen],
     },
     {

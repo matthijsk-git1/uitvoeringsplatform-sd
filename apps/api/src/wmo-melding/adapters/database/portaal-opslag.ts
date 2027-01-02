@@ -3,6 +3,7 @@ import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js'
 import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import type { Bsn } from '../../../personen/domain/koppelen.js';
 import type { OpgeslagenMelding, OpgeslagenZaak, PortaalLezer } from '../../application/eigen-zaak-inzien.js';
+import { eindeVan, isGesloten } from './zaakeinde.js';
 import type { Betrokkenheidsrol } from '../../application/zaakopslag.js';
 
 /** Wat het portaal leest, in de database van één gemeente (R-007). */
@@ -36,6 +37,7 @@ export class PortaalOpslag implements PortaalLezer {
     const rij = await db
       .selectFrom('melding')
       .select(['id', 'zaaknummer', 'meldingsdatum', 'status', 'hulpvraag'])
+      .select(isGesloten('melding.id').as('gesloten'))
       .where('id', '=', melding)
       .executeTakeFirst();
     if (!rij) return undefined;
@@ -54,23 +56,28 @@ export class PortaalOpslag implements PortaalLezer {
       .where('herkomst', '=', 'inwoner')
       .orderBy('toegevoegd_op')
       .execute();
+    const { gesloten, ...rest } = rij;
     return {
-      ...rij,
+      ...rest,
+      status: gesloten ? 'gesloten' : rij.status,
+      einde: await eindeVan(db, melding),
       eersteVerstrekking: eerste?.eerste ? new Date(eerste.eerste).toISOString() : null,
       persoonlijkePlannen: plannen.map((p) => new Date(p.toegevoegd_op).toISOString()),
     };
   }
 
   async meldingenAlsCliënt(gemeente: GemeenteId, persoon: string): Promise<OpgeslagenMelding[]> {
-    return this.#databases
+    const rijen = await this.#databases
       .voor(gemeente)
       .selectFrom('melding')
       .innerJoin('betrokkenheid', 'betrokkenheid.melding', 'melding.id')
       .select(['melding.id', 'melding.zaaknummer', 'melding.meldingsdatum', 'melding.status'])
+      .select(isGesloten('melding.id').as('gesloten'))
       .where('betrokkenheid.persoon', '=', persoon)
       .where('betrokkenheid.rol', '=', 'cliënt')
       .orderBy('melding.meldingsdatum', 'desc')
       .orderBy('melding.id')
       .execute();
+    return rijen.map(({ gesloten, ...rij }) => ({ ...rij, status: gesloten ? 'gesloten' : rij.status }));
   }
 }

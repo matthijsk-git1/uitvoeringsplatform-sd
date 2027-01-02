@@ -7,7 +7,7 @@ import { metPeildatum } from './adres';
 import type { Cliënt } from './bff/client';
 import { jeugdaanvraagscherm, type Jeugdzaakkop as Jeugdkop } from './bff/jeugd';
 import { bijstandsaanvraagscherm, type Bijstandszaakkop } from './bff/inkomen';
-import type { Zaakkop as Wmokop } from './bff/werkvoorraad';
+import { isKlaar, type Zaakkop as Wmokop } from './bff/werkvoorraad';
 import { Cliëntregel } from './Clientregel';
 import { datum } from './opmaak';
 import { termijnstandVanBijstand, werkstand } from './opmaak-bijstand';
@@ -27,6 +27,7 @@ export type Zaakdeel =
   | 'Berekening'
   | 'Documenten'
   | 'Besluit'
+  | 'Doorsturen of sluiten'
   | 'Betaling'
   | 'Na het besluit'
   | 'Terugvorderen'
@@ -39,6 +40,7 @@ const PAD: Record<Zaakdeel, string> = {
   Berekening: '/berekening',
   Documenten: '/documenten',
   Besluit: '/besluit',
+  'Doorsturen of sluiten': '/einde',
   Betaling: '/betaling',
   'Na het besluit': '/vervolg',
   Terugvorderen: '/vervolgbesluit',
@@ -165,7 +167,8 @@ export function WmoZaakkop({
     <Zaakkop
       {...rest}
       soort="Melding"
-      delen={WMO}
+      // Doorsturen en sluiten zijn zeldzaam: het tabblad staat er alleen als je daar bent, vanaf het overzicht kom je er.
+      delen={rest.deel === 'Doorsturen of sluiten' ? [...WMO, rest.deel] : WMO}
       adres={(pad) => metPeildatum(`/meldingen/${encodeURIComponent(id)}${pad}`, peildatum)}
       zaaknummer={zaak?.zaaknummer}
       badges={
@@ -174,8 +177,8 @@ export function WmoZaakkop({
             <Badge wat="Status">
               <DataBadge>{zaak.zaakkop.status}</DataBadge>
             </Badge>
-            {/* Na het afronden loopt er geen termijn meer; Termijnen op het overzicht zegt hoe het ging. */}
-            {zaak.zaakkop.termijnstatus !== null && zaak.zaakkop.status !== 'afgerond' && (
+            {/* Na het afronden of sluiten loopt er geen termijn meer; Termijnen op het overzicht zegt hoe het ging. */}
+            {zaak.zaakkop.termijnstatus !== null && !isKlaar(zaak.zaakkop) && (
               <Badge wat="Termijn">
                 <TermijnBadge melding={zaak.zaakkop} />
               </Badge>
@@ -195,7 +198,8 @@ export function JeugdZaakkop({ id, zaak, ...rest }: Kopprops & { id: string; zaa
     <Zaakkop
       {...rest}
       soort="Aanvraag"
-      delen={JEUGD}
+      // Zoals bij de Wmo: het tabblad staat er alleen als je daar bent.
+      delen={rest.deel === 'Doorsturen of sluiten' ? [...JEUGD, rest.deel] : JEUGD}
       adres={(pad) => jeugdaanvraagscherm(id) + pad}
       zaaknummer={zaak?.zaaknummer}
       badges={

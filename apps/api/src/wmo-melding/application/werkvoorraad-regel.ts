@@ -6,7 +6,7 @@ import type { Signaalgrensrij } from '../../signaalgrens/domain/signaalgrens.js'
 import { bepaalLopendeTermijn, looptBeslistermijn, type NaamLopendeTermijn } from '../domain/lopende-termijn.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
-import type { Status } from '../domain/status.js';
+import { isKlaar, type Toonstatus, toonstatus } from '../domain/status.js';
 import { ONDERZOEK_UITGEVOERD, type Termijnstatus, uitgevoerdOpPeildatum } from '../domain/termijnstatus.js';
 import { wachtOp, type WachtOp } from '../domain/wacht-op.js';
 import { sorteerWerkvoorraad } from '../domain/werkvoorraad-volgorde.js';
@@ -22,7 +22,7 @@ export interface WerkvoorraadRegel {
   /** Het nummer van de zaak, zoals de inwoner het ook ziet (R-051). */
   readonly zaaknummer: string;
   readonly meldingsdatum: Kalenderdatum;
-  readonly status: Status;
+  readonly status: Toonstatus;
   /** Welke termijn nu loopt: zonder aanvraag de onderzoekstermijn, met een aanvraag de beslistermijn (R-027). */
   readonly termijn: NaamLopendeTermijn;
   /** Het einde van de lopende termijn; null als de feestdagentabel het jaar niet dekt (ADR-0015), of als de beslistermijn stilstaat (`staat stil`). */
@@ -56,6 +56,9 @@ export function eindeOnderzoekstermijn(meldingsdatum: Kalenderdatum): Kalenderda
   );
 }
 
+/** Wat een regel zegt als er geen termijn meer loopt. */
+export const GEEN_TERMIJN_MEER = { einddatum: null, termijnstatus: null, resterendeDagen: null } as const;
+
 export function regelVoor(
   melding: MeldingGegevens,
   peildatum: Kalenderdatum,
@@ -77,7 +80,15 @@ export function regelVoor(
     uitstel: melding.uitstel,
     aanvulling: melding.aanvulling,
   };
-  const vast = { id: melding.id, zaaknummer: melding.zaaknummer, meldingsdatum, status: melding.status };
+  const vast = { id: melding.id, zaaknummer: melding.zaaknummer, meldingsdatum, status: toonstatus(melding) };
+  if (melding.gesloten === true) {
+    return {
+      ...vast,
+      termijn: looptBeslistermijn(termijnen, peildatum) ? 'beslistermijn' : 'onderzoekstermijn',
+      ...GEEN_TERMIJN_MEER,
+      uitleg: 'De zaak is gesloten: er loopt geen termijn.',
+    };
+  }
   try {
     const lopend = bepaalLopendeTermijn(termijnen, peildatum, grenzen);
     return {
@@ -140,9 +151,9 @@ function opTermijn<T extends WerkvoorraadRegel>(regels: readonly T[]): T[] {
  */
 export function sorteer<T extends WerkvoorraadRegel>(regels: readonly T[]): T[] {
   const uitgevoerd = (r: T) => r.termijnstatus === ONDERZOEK_UITGEVOERD.status;
-  // Een afgeronde melding (alleen in de teamwerkvoorraad, met een open taak; ADR-0038, optie 6A) heeft geen termijn
+  // Een afgeronde of gesloten zaak (alleen in de teamwerkvoorraad, met een open taak; ADR-0038, optie 6A) heeft geen termijn
   // meer en komt na alles wat nog loopt.
-  const afgerond = (r: T) => r.status === 'afgerond';
+  const afgerond = (r: T) => isKlaar(r.status);
   return [
     ...opTermijn(regels.filter((r) => !uitgevoerd(r) && !afgerond(r))),
     ...opTermijn(regels.filter((r) => uitgevoerd(r) && !afgerond(r))),

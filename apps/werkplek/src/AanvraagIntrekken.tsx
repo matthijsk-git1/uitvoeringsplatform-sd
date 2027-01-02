@@ -22,6 +22,8 @@ function waarom(u: Exclude<Uitkomst<unknown>, { gelukt: unknown }>): string {
 /** De stand is intussen anders: het scherm haalt hem opnieuw op en zegt waarom er niets is vastgelegd. */
 const INTUSSEN: Record<string, string> = {
   ingetrokken: 'Deze aanvraag was al ingetrokken.',
+  doorgestuurd: 'De aanvraag is doorgestuurd. Intrekken kan niet meer.',
+  'zaak gesloten': 'De zaak is gesloten. Open haar eerst weer, vanaf het overzicht.',
   'al vastgesteld': 'De beschikking is al vastgesteld. Intrekken kan niet meer.',
   'al bekendgemaakt': 'De beschikking is al vastgesteld en bekendgemaakt. Intrekken kan niet meer.',
 };

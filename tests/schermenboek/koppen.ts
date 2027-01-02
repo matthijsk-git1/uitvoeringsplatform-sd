@@ -21,7 +21,12 @@ export const verslagMetKop = (verslag: Verslag): VerslagMetKop => ({
 
 export function beschikkingMetKop(beschikking: Beschikking): BeschikkingMetKop {
   if (beschikking.aanvraag === null) return { ...beschikking, zaakkop: onderzoekUitgevoerd };
-  const klaar = beschikking.intrekking !== null || (beschikking.vastgesteld?.bekendgemaaktOp ?? null) !== null;
+  if (beschikking.stand === 'gesloten')
+    return { ...beschikking, zaakkop: { ...beslistermijnLoopt, status: 'gesloten', termijnstatus: null } };
+  const klaar =
+    beschikking.stand === 'doorgestuurd' ||
+    beschikking.intrekking !== null ||
+    (beschikking.vastgesteld?.bekendgemaaktOp ?? null) !== null;
   const loopt = beschikking.aanvraag.beslistermijn.staatStil ? beslistermijnStaatStil : beslistermijnLoopt;
   return { ...beschikking, zaakkop: klaar ? zaakAfgerond : loopt };
 }
@@ -32,7 +37,7 @@ export const beoordelingMetKop = (beoordeling: Jeugdbeoordeling): BeoordelingMet
 });
 
 export function jeugdbesluitMetKop(besluit: JeugdbesluitVoorbereiden): BesluitMetKop {
-  if (besluit.stand === 'ingetrokken') return { ...besluit, zaakkop: kaiGesloten };
+  if (['ingetrokken', 'doorgestuurd', 'gesloten'].includes(besluit.stand)) return { ...besluit, zaakkop: kaiGesloten };
   if (besluit.stand === 'bekendgemaakt') return { ...besluit, zaakkop: kaiZonderTermijn };
   return { ...besluit, zaakkop: besluit.beslissing.staatStil ? kaiStaatStil : kai };
 }

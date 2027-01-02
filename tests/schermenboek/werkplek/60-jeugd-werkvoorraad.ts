@@ -1,4 +1,5 @@
 import { consulentInTweeDomeinen, jeugdconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
+import { geslotenJeugdzaken } from '../../../apps/werkplek/src/voorbeelden/jeugdgesloten.ts';
 import {
   groteJeugdwerkvoorraad,
   jeugdwerkvoorraad,
@@ -13,6 +14,7 @@ import { ok, type Scherm } from '../scherm.ts';
 // De voorbeelden zijn die van de componenttests (`apps/werkplek/src/Jeugdschermen.test.tsx`).
 
 const LIJST = 'GET /api/jeugd/werkvoorraad';
+const GESLOTEN = 'GET /api/jeugd/werkvoorraad/gesloten';
 const OPPAKKEN = 'POST /api/jeugd/aanvragen/JA-1/oppakken';
 
 export const scherm: Scherm = {
@@ -78,6 +80,14 @@ export const scherm: Scherm = {
       bff: { [LIJST]: ok(groteJeugdwerkvoorraad) },
       handeling: (pagina) => pagina.getByRole('radio', { name: 'Let op' }).check(),
       klaar: (pagina) => pagina.getByText(/^1 van 20 aanvragen/),
+    },
+    {
+      naam: 'gesloten-zaken',
+      beschrijving: 'Zaken die je zonder besluit sloot, met de weg om ze weer te openen (R-096)',
+      adres: '/',
+      bff: { [LIJST]: ok(legeJeugdwerkvoorraad), [GESLOTEN]: ok(geslotenJeugdzaken) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Gesloten zaken tonen' }).click(),
+      klaar: (pagina) => pagina.getByRole('table', { name: /^Zaken die zonder besluit zijn gesloten/ }),
     },
     {
       naam: 'leeg',

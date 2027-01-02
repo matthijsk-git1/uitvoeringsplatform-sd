@@ -63,6 +63,8 @@ describe('scheiding tussen gemeenten', () => {
       openTaak: false,
       // Geen uitstel (R-089; voor de lopende termijn).
       uitstel: [],
+      // Niet doorgestuurd en niet gesloten (R-091, R-092).
+      gesloten: false,
     });
     expect(await opslag.haal(heuvelstad, id)).toBeUndefined();
   });

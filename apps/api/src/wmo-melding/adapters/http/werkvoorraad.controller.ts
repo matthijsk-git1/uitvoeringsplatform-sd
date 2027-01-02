@@ -39,7 +39,8 @@ import {
   type Teamwerkvoorraad,
   TeamwerkvoorraadBekijken,
 } from '../../application/teamwerkvoorraad-bekijken.js';
-import { AlVerstrekt } from '../../application/verslag-verstrekken.js';
+import { ZaakGeeindigd } from '../../application/persoonlijk-plan.js';
+import { AlVerstrekt, ZaakGesloten } from '../../application/verslag-verstrekken.js';
 import { GeenConsulent, type Werkvoorraad, WerkvoorraadBekijken } from '../../application/werkvoorraad-bekijken.js';
 import { type Overgedragen, TeamNietGevonden, WerkOverdragen } from '../../application/werk-overdragen.js';
 import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
@@ -76,6 +77,8 @@ export function statusVoorWeigering(fout: unknown): 404 | 409 | 422 | undefined 
   if (fout instanceof MeldingNietGevonden || fout instanceof TeamNietGevonden) return 404;
   if (
     fout instanceof AlVerstrekt ||
+    fout instanceof ZaakGesloten ||
+    fout instanceof ZaakGeeindigd ||
     fout instanceof AlAfgehandeld ||
     fout instanceof AlVrijgegeven ||
     fout instanceof AlGeregistreerd ||
@@ -93,8 +96,14 @@ export function alsHttpFout(fout: unknown): unknown {
   const status = statusVoorWeigering(fout);
   if (status === 404) return new NotFoundException();
   // Herverdelen op een verouderde lijst (besluit 11; ADR-0027, aanvulling 2026-12-06), reageren op een verouderd verslag
-  // (GC-209) of een gewijzigde inzending met dezelfde sleutel (ADR-0046): de reden als veld naast de zin.
-  if (fout instanceof ToewijzingVeranderd || fout instanceof VerslagVeranderd || fout instanceof InzendingAlOntvangen) {
+  // (GC-209), een gewijzigde inzending met dezelfde sleutel (ADR-0046) of een gesloten of doorgestuurde zaak (R-091 en R-092 van wmo-aanvraag): de reden als veld naast de zin.
+  if (
+    fout instanceof ToewijzingVeranderd ||
+    fout instanceof VerslagVeranderd ||
+    fout instanceof InzendingAlOntvangen ||
+    fout instanceof ZaakGesloten ||
+    fout instanceof ZaakGeeindigd
+  ) {
     return new ConflictException({
       ...(new ConflictException(fout.message).getResponse() as object),
       reden: fout.reden,

@@ -2,7 +2,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { type FormEvent, useState } from 'react';
-import { isVastgesteld, type Jeugdzaak, WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from './bff/jeugd';
+import { type Jeugdzaak, wachtOpBesluit, WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from './bff/jeugd';
 import { legWoonplaatsVast } from './bff/jeugdhandeling';
 import { type Handelprops, hoofdletter, Knoppen, Openklapper, useHandeling } from './Jeugdhandeling';
 import { waaromNietVaststellen } from './jeugdeisen';
@@ -52,9 +52,7 @@ export function JeugdWoonplaats({ zaak, onAfloop, knopStaatBoven }: Handelprops 
   return (
     <Kaart variant="overzicht" titel="Woonplaats van het kind">
       <Woonplaatsgegevens woonplaats={{ ...zaak.woonplaats, houdtTegen: null }} />
-      {!knopStaatBoven && zaak.intrekking === null && !isVastgesteld(zaak.besluit) && (
-        <WoonplaatsVastleggen zaak={zaak} onAfloop={onAfloop} />
-      )}
+      {!knopStaatBoven && wachtOpBesluit(zaak) && <WoonplaatsVastleggen zaak={zaak} onAfloop={onAfloop} />}
     </Kaart>
   );
 }

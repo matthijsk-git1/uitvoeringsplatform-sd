@@ -1295,7 +1295,10 @@ async function lidVanHetPortaalteam(gemeente: string, medewerker: string, rol: T
   tijdelijk.leden.push({ gemeente, medewerker });
 }
 
-/** Open meldingen in het portaalteam die aan deze consulent zijn toegewezen: de telling van C-R02. */
+/**
+ * Open meldingen in het portaalteam die aan deze consulent zijn toegewezen: de telling van C-R02. Een gesloten zaak telt niet mee (R-092 van
+ * wmo-aanvraag), ook niet als een ander scenario haar achterliet.
+ */
 const openInHetPortaalteam = async (gemeente: string, consulent: string): Promise<number> =>
   (
     await alsBeheerder(gemeente)
@@ -1304,6 +1307,7 @@ const openInHetPortaalteam = async (gemeente: string, consulent: string): Promis
       .where('team', '=', STANDAARDTEAM)
       .where('toegewezen_aan', '=', consulent)
       .where('status', '<>', 'afgerond')
+      .where(sql<boolean>`not exists (select 1 from gesloten_melding g where g.melding = melding.id)`)
       .execute()
   ).length;
 

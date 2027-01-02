@@ -44,8 +44,8 @@ wijst een zaak aan met het ID, en er is geen route die op nummer zoekt.
   laatste wijziging en de vroegste dag van vernietigen, afgeleid uit de audit, of null bij "geen categorie" (R-034,
   ADR-0040; migratie 0037); optioneel `?peildatum=JJJJ-MM-DD`, ADR-0015). De werkvoorraad geeft per melding ook `wachtOp`, wie nu aan zet is
   (`consulent`, `inwoner`, `toetser`, `besluitvormer`; R-004), en `taken`, de soorten van de open taken
-- `GET /werkvoorraad/afgerond` (consulent: de eigen meldingen die in de laatste zes weken zijn afgerond, R-004; per melding `id`, `zaaknummer`,
-  `meldingsdatum`, `afgerondOp` en `wijze`, met een auditregel; optioneel `?peildatum=JJJJ-MM-DD`)
+- `GET /werkvoorraad/afgerond` (consulent: de eigen meldingen die in de laatste zes weken zijn afgerond of gesloten, R-004; per melding `id`, `zaaknummer`,
+  `meldingsdatum`, `afgerondOp` en `wijze`: `besluit bekendgemaakt`, `aanvraag ingetrokken`, `doorgestuurd` of `zaak gesloten`, met een auditregel; optioneel `?peildatum=JJJJ-MM-DD`)
 - `POST /meldingen/:id/oppakken` (consulent, R-004; 409 als de melding niet meer kan worden opgepakt)
 - `GET` en `PUT /meldingen/:id/verslag` (het concept van het verslag, consulent met toewijzing, R-012, ADR-0028; `cliënt`,
   R-052; zonder verslag één auditregel op de melding). De `GET` geeft ook `zaakkop`: de status en de termijn zoals in de werkvoorraad, met
@@ -265,7 +265,7 @@ De aanvraag (R-025, ADR-0037; module `wmo-aanvraag`):
   via het portaal; 204, 409 met `al ingestemd`, `al vastgesteld` of `ingetrokken`, anders 404; migratie 0060)
 - `GET /portaal/meldingen/:id/aanvraag` (alleen de cliënt: de voorzieningen, de instemming met het portaal, `kanNogInstemmen`, en met een
   aanvraag wat is aangevraagd, de uiterste beslisdatum en `besluit`: null tot het bekendmaken, daarna `dagtekening`,
-  `bekendgemaaktOp` en `kanaal`, `portaal` of `post`; anders 404 met een auditregel)
+  `bekendgemaaktOp` en `kanaal`, `portaal` of `post`; `einde`: null, of `soort` (`gesloten` of `doorgestuurd`) en `op`, R-091 en R-092; anders 404 met een auditregel)
 - `POST /meldingen/:id/aanvraag` (de consulent van de melding registreert een aanvraag per post, e-mail of balie:
   `voorziening`, `weg`, `dagVanOntvangst`)
 - `POST /meldingen/:id/aanvraag/intrekking` (de consulent van de melding: de cliënt trok de aanvraag in, met `dag`, JJJJ-MM-DD,
@@ -274,6 +274,24 @@ De aanvraag (R-025, ADR-0037; module `wmo-aanvraag`):
   de reden bij een dag of manier die niet kan, of `geen aanvraag`; R-048, migratie 0061)
 - `POST /meldingen/:id/aanvraag/intrekking/brief` (de bevestiging om af te drukken, met de naam van de cliënt en zonder adres; 409
   `niet in deze stand` als er niet is ingetrokken of de bevestiging in het portaal staat)
+- `GET /meldingen/:id/einde` (de consulent van de melding, doel `besluit voorbereiden`: hoe de zaak eindigde en wat nu kan; R-091 en R-092, migratie 0135. `betreft`
+  (`melding` of `aanvraag`) met `ontvangenOp`, `doorsturing` (naar wie, wanneer, waarom, door wie en het `kanaal`, of null), `verloop` (elke keer sluiten en heropenen, de
+  oudste eerst), `doorsturenKanNiet` en `sluitenKanNiet` (waarom niet, of null), `heropenenKan`, `sluitredenen`, `geenAanvraagVanaf`, en `cliënt` en `zaakkop`, R-052;
+  optioneel `?peildatum=JJJJ-MM-DD` voor de kop)
+- `POST /meldingen/:id/doorsturen` (R-091: vastleggen dat de melding of aanvraag is doorgestuurd, met `soort` (`andere gemeente` of `andere instantie`), `naar`, `dag`
+  en `reden`; één keer en niet terug te draaien, en er gaat niets naar buiten. 201 met `doorgestuurdOp` en `kanaal`; de melding is dan `afgerond`. 422 met `reden`;
+  409 `besluit aangeboden`, `al vastgesteld`, `al bekendgemaakt`, `ingetrokken`, `doorgestuurd` of `zaak gesloten`)
+- `POST /meldingen/:id/sluiten` (R-092: de zaak sluiten zonder besluit, met `reden`: `cliënt wil niet verder` (met `dag` en `weg`, zoals bij intrekken), `geen aanvraag
+  gedaan`, `dubbel` (met `andereZaak`, een zaaknummer) of `overleden`; de eerste twee alleen zonder aanvraag. 201 met `geslotenOp`, `reden` en `kanaal`, null bij
+  `overleden`: dan gaat er niets uit. 422 met `reden`, ook `andere zaak niet gevonden` voor elk nummer dat niet past; 409 zoals bij doorsturen, behalve `besluit
+  aangeboden`. 503 als de zaak die doorloopt bezet is)
+- `POST /meldingen/:id/heropenen` (R-092, zonder inhoud: de gesloten zaak staat weer waar ze stond; 201 met `heropendOp`; 409 `zaak niet gesloten` of `doorgestuurd`. Doet
+  de cliënt of de consulent een aanvraag bij een zaak die zonder aanvraag is gesloten, dan gaat ze vanzelf open)
+- `POST /meldingen/:id/einde/brief` (de bevestiging om af te drukken, met de naam van de cliënt en zonder adres: `doorsturing` of `sluiting`; 409 `niet in deze stand` als
+  de bevestiging in het portaal staat, na `overleden`, of als de zaak open is)
+
+Is de zaak gesloten of doorgestuurd, dan weigeren de andere routes van de aanvraag en het besluit, en verstrekken van het verslag, met 409 `zaak gesloten` of
+`doorgestuurd` (ADR-0055). `GET /meldingen/:id`, `GET /teamwerkvoorraad` en `GET /portaal/meldingen` geven dan de status `gesloten` of `afgerond`.
 
 409 bij een tweede aanvraag, 422 met `reden` bij een fout in de inhoud of als aanvragen nog niet kan (R-016), 404 als
 het niet mag, elk met een auditregel.
@@ -302,7 +320,7 @@ De conceptbeschikking (R-028), voor de consulent van de melding:
   dezelfde inhoud wordt dan een nieuwe versie van het concept. Bij een afwijzing 422 met `reden` `reactie nog niet gevraagd` of `reactie afwachten` zolang de
   inwoner eerst mag reageren (R-089). Bij `niet behandelen` 422 `niet behandelen past niet` buiten de vier weken, of als er niets meer ontbreekt (R-090)
 - `POST /meldingen/:id/beschikking/reactieverzoek` (R-089, migratie 0130: de inwoner om een reactie vragen, met `afwijking` en `uiterlijk`, JJJJ-MM-DD; geeft
-  `gevraagdOp`, `uiterlijk` en `kanaal`: `portaal` is een bericht `reactie gevraagd`, `post` een brief. 422 met `reden`, ook als het opgeslagen concept geen
+  `aanvraag`, `melding`, `uiterlijk` en `kanaal`: `portaal` is een bericht `reactie gevraagd`, `post` een brief. 422 met `reden`, ook als het opgeslagen concept geen
   afwijzing op afwijkende gegevens is; 409 `reactie al gevraagd` zolang er een vraag loopt, en `al aangeboden`)
 - `POST /meldingen/:id/beschikking/reactieverzoek/brief` (de laatste vraag met de naam van de inwoner om af te drukken, zonder adres; 409 `niet in deze stand` als
   de vraag in het portaal staat)
@@ -392,7 +410,8 @@ Portaal (rol `inwoner`, BSN uit de claim `bsn` van de gesimuleerde DigiD, ADR-00
 - `GET /portaal/meldingen/:id/documenten` en `.../documenten/:doc` (alleen de cliënt, alleen wat is vrijgegeven, de
   inhoud als bijlage; anders 404, R-018)
 - `POST /portaal/meldingen/:id/persoonlijk-plan` (alleen de cliënt; nooit geweigerd om de datum, R-020, R-VB3; optioneel
-  `inzending`, een uuid: hetzelfde bestand nog een keer geeft hetzelfde antwoord, een ander bestand 409 `al ontvangen`, ADR-0046)
+  `inzending`, een uuid: hetzelfde bestand nog een keer geeft hetzelfde antwoord, een ander bestand 409 `al ontvangen`, ADR-0046;
+  409 `doorgestuurd` of `zaak gesloten` als de zaak zonder besluit eindigde, R-091 en R-092)
 - `GET /portaal/berichten` en `GET /portaal/berichten/:id` (de eigen berichten, zoals de ontvangstbevestiging en het
   bericht bij elke verstrekte versie van het verslag, met `nieuwereVersie`; R-014, R-021)
 - `GET` en `PUT /portaal/kennisgeving` (e-mailadres en aan of uit voor de kennisgeving, Awb 2:10, ADR-0031)
@@ -588,9 +607,10 @@ elk verzoek opnieuw uit de gezagsbron):
   bij een onbekende voorziening, 400 bij een extra veld; optioneel `inzending` zoals bij een melding, met 409
   `al ontvangen`; optioneel `emailadres` samen met `instemmingPortaal`, met 422 `geen geldig e-mailadres`, zoals bij een melding)
 - `GET /portaal/jeugd/aanvragen` en `GET /portaal/jeugd/aanvragen/:id` (alleen de aanvrager, zolang hij nu bevoegd is;
-  anders 404, zonder reden, met een auditregel; `kanNogInstemmen` zegt of instemmen nog kan)
+  anders 404, zonder reden, met een auditregel; `kanNogInstemmen` zegt of instemmen nog kan; `einde`: null, of `soort` (`doorgestuurd` of `gesloten`),
+  `op` en `bericht`, het ID van het bericht erover of null, R-095 en R-096 van jeugd)
 - `POST /portaal/jeugd/aanvragen/:id/instemming` (zonder inhoud: later alsnog instemmen met berichten over deze aanvraag; 204,
-  409 met `al ingestemd`, `al vastgesteld` of `ingetrokken`, anders 404; migratie 0060)
+  409 met `al ingestemd`, `al vastgesteld`, `ingetrokken`, `doorgestuurd` of `zaak gesloten`, anders 404; migratie 0060)
 
 De auditregel noemt in `namens` het kind. De API start niet zonder `GEZAGSBRON=nagebootst` en `KINDSLEUTEL_GEHEIM`
 (minstens 32 tekens); een rij in `nagebootste_gezagsbron_aanwijzing` (alleen de beheerrol schrijft; migratie 0045)
@@ -706,6 +726,21 @@ Aanbieden weigert (422 met `ontbreekt`) als er nu geen geldige JW301 te maken is
   `gezagsbron niet bereikbaar` of `andere ouder heeft ook het gezag` (R-049 van jeugd, migratie 0062)
 - `POST /jeugd/aanvragen/:id/intrekking/brief` (de bevestiging om af te drukken, met de naam van de ouder en zonder adres; kan ook na
   het sluiten. Toetst het gezag opnieuw; 409 `niet ingetrokken` of `staat in het portaal`)
+- `GET /jeugd/werkvoorraad/gesloten` (rol `jeugdconsulent`: de eigen zaken die in de laatste zes weken zonder besluit zijn gesloten, met `id`, `zaaknummer`, `voorziening`,
+  `geslotenOp` en `reden`; R-096 van jeugd; een auditregel per zaak)
+- `GET /jeugd/aanvragen/:id/einde` (de consulent van de aanvraag: hoe de zaak eindigde en wat nu kan; R-095 en R-096 van jeugd, migratie 0136. Zoals
+  `GET /meldingen/:id/einde`, met `andereGemeenteKanNiet` erbij: waarom doorsturen naar een andere gemeente niet kan, of null)
+- `POST /jeugd/aanvragen/:id/doorsturen` (R-095: vastleggen dat de aanvraag is doorgestuurd, met `soort` (`andere gemeente` of `andere instantie`), `naar`, `dag` en
+  `reden`; één keer en niet terug te draaien, en er gaat niets naar buiten. Toetst het gezag opnieuw en sluit het dossier. 201 met `doorgestuurdOp` en `kanaal`, null als
+  de ouder niet bevoegd is. 422 met `reden`, ook `woonplaats niet in een andere gemeente` en `gezagsbron niet bereikbaar`; 409 `nog niet opgepakt`, `besluit aangeboden`, `al
+  vastgesteld`, `al bekendgemaakt`, `ingetrokken`, `doorgestuurd` of `zaak gesloten`)
+- `POST /jeugd/aanvragen/:id/sluiten-zonder-besluit` (R-096: met `reden`, `dubbel` (met `andereZaak`, een zaaknummer) of `overleden`. 201 met `geslotenOp`, `reden` en
+  `kanaal`. 422 met `reden`, ook `andere zaak niet gevonden` voor elk nummer dat niet past; 409 zoals bij doorsturen, behalve `besluit aangeboden`. 503 als de zaak die
+  doorloopt bezet is)
+- `POST /jeugd/aanvragen/:id/heropenen` (R-096, zonder inhoud: de gesloten zaak staat weer waar ze stond; 201 met `heropendOp`; 409 met de reden als ze niet zonder besluit
+  gesloten is)
+- `POST /jeugd/aanvragen/:id/einde/brief` (de bevestiging om af te drukken, met de naam van de ouder en zonder adres. Toetst het gezag opnieuw; 409 als er geen brief bij
+  hoort)
 - `GET /jeugd/aanvragen/:id` geeft in `dossier` wat er openstaat, tot wanneer bezwaar kan, en na het sluiten de
   bewaring (8.1.2, twintig jaar, nooit eerder begonnen dan de einddatum van de toekenning; R-046 van jeugd, migratie
   0053: `bewaarcategorie` per domein)

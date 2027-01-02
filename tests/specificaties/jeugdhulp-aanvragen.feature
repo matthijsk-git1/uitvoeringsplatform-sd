@@ -26,6 +26,8 @@
 #   niet veranderd.
 # Aangevuld op 2027-01-01 met twee scenario's over een aanvulling vragen en niet behandelen (R-094; ADR-0055; GC-317). De bestaande scenario's zijn
 #   niet veranderd.
+# Aangevuld op 2027-01-01 met vier scenario's over doorsturen, sluiten en weer openen (R-095 en R-096; ADR-0055; GC-322 en GC-323). De bestaande
+#   scenario's zijn niet veranderd.
 
 Functionaliteit: Jeugdhulp aanvragen voor een kind
   Een ouder met gezag vraagt jeugdhulp aan voor een kind. De gemeente beoordeelt en besluit, en de aanbieder krijgt de
@@ -261,6 +263,48 @@ Functionaliteit: Jeugdhulp aanvragen voor een kind
     Dan wordt dat geweigerd omdat de andere ouder ook het gezag heeft
     En is het jeugddossier nog open
     En heeft "Edwina" geen bericht dat de aanvraag jeugdhulp is ingetrokken
+
+  # --- Doorsturen, sluiten en weer openen (R-095, R-096) -----------------------------------
+
+  # R-095, R-047, R-039; B-007 art. 2:3 lid 1, B-024 art. 1.1 [F]; ADR-0055 [P]. GC-322. API en browser.
+  Scenario: Woont het kind in een andere gemeente, dan stuurt de consulent de aanvraag jeugdhulp door
+    Gegeven "Jasmijn" beoordeelt de aanvraag van "Karolien" voor "Kyona"
+    En "Jasmijn" heeft vastgelegd dat "Kyona" in een andere gemeente woont
+    Als "Jasmijn" vastlegt dat zij de aanvraag jeugdhulp vandaag naar die gemeente doorstuurde
+    Dan leest "Karolien" in een bericht naar welke gemeente de aanvraag jeugdhulp voor "Kyona" ging en waarom
+    En ziet "Karolien" bij haar aanvraag jeugdhulp dat ze vandaag is doorgestuurd, zonder uiterste beslisdatum
+    En is het jeugddossier gesloten zonder bewaartermijn
+    En heeft "Jasmijn" bij de aanvraag jeugdhulp geen taken
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Jasmijn" bij de aanvraag jeugdhulp "doorsturen" deed
+
+  # R-095, R-047; B-024 art. 2.3 lid 1 [F]; ADR-0055 [P]. GC-322. Alleen via de API.
+  Scenario: Zonder vastgelegde woonplaats in een andere gemeente kan de aanvraag jeugdhulp daar niet heen
+    Gegeven "Jasmijn" beoordeelt de aanvraag van "Karolien" voor "Kyona"
+    Als "Jasmijn" de aanvraag jeugdhulp naar een andere gemeente probeert door te sturen
+    Dan wordt dat geweigerd omdat het kind volgens de vastlegging niet in een andere gemeente woont
+    En is het jeugddossier nog open
+
+  # R-096, R-040, R-038; ADR-0055 [P]. GC-323. API en browser.
+  Scenario: Een dubbele zaak over jeugdhulp sluiten, en weer openen als dat een vergissing was
+    Gegeven "Karolien" heeft dezelfde jeugdhulp voor "Kyona" al eerder aangevraagd
+    En "Jasmijn" beoordeelt de aanvraag van "Karolien" voor "Kyona"
+    Als "Jasmijn" de zaak over jeugdhulp sluit omdat de eerdere aanvraag doorloopt
+    Dan leest "Karolien" in een bericht dat de zaak over jeugdhulp vandaag is gesloten, met het nummer van de eerdere aanvraag
+    En is het jeugddossier gesloten zonder bewaartermijn
+    Als "Jasmijn" de zaak over jeugdhulp weer opent
+    Dan is het jeugddossier nog open
+    En leest "Karolien" bij haar aanvraag jeugdhulp weer de uiterste beslisdatum
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Jasmijn" bij de aanvraag jeugdhulp "zaak sluiten" deed
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Jasmijn" bij de aanvraag jeugdhulp "zaak heropenen" deed
+
+  # R-096, R-043; ADR-0055 [P]. GC-323. Alleen via de API.
+  Scenario: Is het kind overleden, dan gaat er over jeugdhulp niets meer uit
+    Gegeven "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    Als "Jasmijn" de zaak over jeugdhulp sluit omdat "Kyona" is overleden
+    Dan ziet "Jamila" de toekenning van jeugdhulp niet meer bij de besluiten om vast te stellen
+    En heeft "Karolien" geen besluit bij de berichten
+    En heeft "Karolien" geen bericht dat de zaak over jeugdhulp is gesloten
+    En heeft de jeugdhulpaanbieder nog geen toewijzing voor die aanvraag
 
   # --- De aanbieder (R-044, R-045) --------------------------------------------------------
 

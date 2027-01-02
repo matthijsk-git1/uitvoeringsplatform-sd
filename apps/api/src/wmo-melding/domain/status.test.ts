@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inTeamwerkvoorraad, inWerkvoorraad, pakOp, parseStatus } from './status.js';
+import { inTeamwerkvoorraad, inWerkvoorraad, isKlaar, pakOp, parseStatus, toonstatus } from './status.js';
 
 describe('R-004 status van een melding', () => {
   it('nieuw + oppakken: in behandeling, met uitleg', () => {
@@ -35,6 +35,23 @@ describe('R-004 status van een melding', () => {
     expect(inTeamwerkvoorraad('in behandeling', true)).toBe(true);
     expect(inTeamwerkvoorraad('afgerond', false)).toBe(false);
     expect(inTeamwerkvoorraad('afgerond', true)).toBe(true);
+  });
+
+  it('gesloten is afgeleid: de bewaarde status blijft, en telt weer na het heropenen (R-092 van wmo-aanvraag)', () => {
+    expect(toonstatus({ status: 'in behandeling', gesloten: true })).toBe('gesloten');
+    expect(toonstatus({ status: 'in behandeling', gesloten: false })).toBe('in behandeling');
+    expect(toonstatus({ status: 'nieuw' })).toBe('nieuw');
+    expect(['nieuw', 'in behandeling', 'afgerond', 'gesloten'].filter((s) => isKlaar(s as 'nieuw'))).toEqual([
+      'afgerond',
+      'gesloten',
+    ]);
+    expect(inWerkvoorraad('gesloten')).toBe(false);
+    expect(inTeamwerkvoorraad('gesloten', false)).toBe(false);
+    expect(inTeamwerkvoorraad('gesloten', true)).toBe(true);
+  });
+
+  it('een gesloten zaak oppakken: geweigerd, en de status verandert niet', () => {
+    expect(pakOp('nieuw', true)).toMatchObject({ uitkomst: 'geweigerd', status: 'nieuw' });
   });
 
   it('kent precies drie statussen', () => {

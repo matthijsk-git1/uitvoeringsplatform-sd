@@ -41,6 +41,8 @@ const eigenMeldingSchema = z.object({
   status: z.string(),
   onderzoekstermijn: leestermijnSchema,
 });
+/** De gemeente stuurde de zaak door (R-091 van wmo-aanvraag) of sloot haar zonder besluit (R-092). De reden staat in het bericht of de brief. */
+const eindeSchema = z.object({ soort: z.enum(['doorgestuurd', 'gesloten']), op: z.string() }).nullable();
 export const eigenZaakSchema = eigenMeldingSchema.extend({
   hulpvraag: z.string().nullable(),
   verslagVerstrekt: z.boolean(),
@@ -54,6 +56,7 @@ export const eigenZaakSchema = eigenMeldingSchema.extend({
    * lid 1 onder d): het criterium, zonder datum. Null zolang de zaak geen categorie heeft.
    */
   bewaartermijn: z.object({ jaren: z.number().int().positive(), grondslag: z.string() }).nullable(),
+  einde: eindeSchema,
 });
 // De aanvraag bij "mijn zaak" (R-025, R-030): zonder aanvraag de lijst met voorzieningen om uit te kiezen en of de
 // inwoner instemde met berichten via het portaal; met een aanvraag wat is aangevraagd, de uiterste beslisdatum en of
@@ -77,6 +80,7 @@ export const eigenAanvraagSchema = z.object({
   instemmingPortaal: z.boolean(),
   /** Kan de inwoner na het aanvragen nog alsnog instemmen? Tot het besluit is vastgesteld. */
   kanNogInstemmen: z.boolean(),
+  einde: eindeSchema,
 });
 /** De ontvangstbevestiging na het aanvragen (R-025; Awb art. 2:17). */
 export const aangevraagdSchema = z.object({
@@ -127,6 +131,18 @@ const intrekkingsbevestigingSchema = z.object({
   gevolg: z.string(),
   daarna: z.string(),
 });
+/**
+ * Wat in de bevestiging staat als de gemeente de zaak doorstuurt (R-091 van wmo-aanvraag, R-095 van jeugd) of sluit (R-092, R-096), met de zinnen uit
+ * de API.
+ */
+const eindebevestigingSchema = z.object({
+  reden: z.string(),
+  gevolg: z.string(),
+  daarna: z.string(),
+});
+const doorstuurbevestigingSchema = eindebevestigingSchema.extend({ naar: z.string(), doorgestuurdOp: z.string() });
+const sluitbevestigingSchema = eindebevestigingSchema.extend({ geslotenOp: z.string() });
+const overEenWmozaak = { betreft: z.enum(['melding', 'aanvraag']), ontvangenOp: z.string() };
 /** Wat in elk besluit staat, bij de Wmo en bij Jeugd. */
 const besluitdelenSchema = z.object({
   dagtekening: z.string(),
@@ -236,6 +252,20 @@ const wmoBerichtInDeLijstSchema = z.discriminatedUnion('soort', [
     soort: z.literal('aanvulling gevraagd'),
     toegankelijkOp: z.string(),
   }),
+  z.object({
+    domein: z.literal('wmo'),
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('doorgestuurd'),
+    toegankelijkOp: z.string(),
+  }),
+  z.object({
+    domein: z.literal('wmo'),
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('zaak gesloten'),
+    toegankelijkOp: z.string(),
+  }),
 ]);
 const wmoBerichtSchema = z.discriminatedUnion('soort', [
   z.object({
@@ -315,6 +345,22 @@ const wmoBerichtSchema = z.discriminatedUnion('soort', [
     soort: z.literal('aanvulling gevraagd'),
     toegankelijkOp: z.string(),
     inhoud: aanvulvraagSchema.extend(metVoorziening),
+  }),
+  z.object({
+    domein: z.literal('wmo'),
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('doorgestuurd'),
+    toegankelijkOp: z.string(),
+    inhoud: doorstuurbevestigingSchema.extend(overEenWmozaak),
+  }),
+  z.object({
+    domein: z.literal('wmo'),
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('zaak gesloten'),
+    toegankelijkOp: z.string(),
+    inhoud: sluitbevestigingSchema.extend(overEenWmozaak),
   }),
 ]);
 const voorkeurSchema = z.object({ adres: z.string().nullable(), wilKennisgeving: z.boolean() });
@@ -418,12 +464,19 @@ const eigenJeugdaanvraagSchema = z.object({
     .nullable(),
   /** De ouder trok de aanvraag in (R-049 van jeugd): er komt geen besluit. Zonder bericht komt de bevestiging per brief. */
   intrekking: z.object({ ingetrokkenOp: z.string(), bericht: z.string().nullable() }).nullable(),
+  /**
+   * De gemeente stuurde de aanvraag door (R-095 van jeugd) of sloot de zaak zonder besluit (R-096). De reden staat in het bericht; is er geen, dan zegt
+   * de API niet waarom.
+   */
+  einde: z
+    .object({ soort: z.enum(['doorgestuurd', 'gesloten']), op: z.string(), bericht: z.string().nullable() })
+    .nullable(),
 });
 export const eigenJeugdaanvragenSchema = z.array(eigenJeugdaanvraagSchema);
 export const jeugdaanvraagSchema = eigenJeugdaanvraagSchema.extend({
   hulpvraag: z.string(),
   instemmingPortaal: z.boolean(),
-  /** Kan de ouder nog alsnog instemmen? Tot het besluit is vastgesteld of de aanvraag is ingetrokken. */
+  /** Kan de ouder nog alsnog instemmen? Tot het besluit is vastgesteld of de zaak zonder besluit eindigde. */
   kanNogInstemmen: z.boolean(),
   vertrouwenspersoon: uitlegSchema,
   acuteNood: uitlegSchema,
@@ -454,9 +507,18 @@ const jeugdberichtBasis = {
 };
 const jeugdberichtInDeLijstSchema = z.object({
   ...jeugdberichtBasis,
-  soort: z.enum(['ontvangstbevestiging', 'besluit', 'aanvraag ingetrokken', 'reactie gevraagd', 'aanvulling gevraagd']),
+  soort: z.enum([
+    'ontvangstbevestiging',
+    'besluit',
+    'aanvraag ingetrokken',
+    'reactie gevraagd',
+    'aanvulling gevraagd',
+    'doorgestuurd',
+    'zaak gesloten',
+  ]),
 });
 const overEenKind = { voorziening: z.string(), kind: z.string() };
+const overEenJeugdaanvraag = { aanvraagdatum: z.string(), ...overEenKind };
 const jeugdberichtSchema = z.discriminatedUnion('soort', [
   z.object({
     ...jeugdberichtBasis,
@@ -488,6 +550,16 @@ const jeugdberichtSchema = z.discriminatedUnion('soort', [
     ...jeugdberichtBasis,
     soort: z.literal('aanvulling gevraagd'),
     inhoud: aanvulvraagSchema.extend(overEenKind),
+  }),
+  z.object({
+    ...jeugdberichtBasis,
+    soort: z.literal('doorgestuurd'),
+    inhoud: doorstuurbevestigingSchema.extend(overEenJeugdaanvraag),
+  }),
+  z.object({
+    ...jeugdberichtBasis,
+    soort: z.literal('zaak gesloten'),
+    inhoud: sluitbevestigingSchema.extend(overEenJeugdaanvraag),
   }),
 ]);
 // Bijzondere bijstand (R-060 tot en met R-062 van inkomen; ADR-0047, ADR-0050). Alle bedragen in centen. Past iemand niet in de route, dan
@@ -635,6 +707,8 @@ export type BerichtInDeLijst = z.infer<typeof berichtInDeLijstSchema>;
 export type Bericht = z.infer<typeof berichtSchema>;
 export type Reactievraag = z.infer<typeof reactievraagSchema>;
 export type Aanvulvraag = z.infer<typeof aanvulvraagSchema>;
+/** Wat er in de bevestiging van een einde zonder besluit staat, zonder waar het over gaat. */
+export type Einde = z.infer<typeof doorstuurbevestigingSchema> | z.infer<typeof sluitbevestigingSchema>;
 export type WmoBericht = z.infer<typeof wmoBerichtSchema>;
 export type Jeugdbericht = z.infer<typeof jeugdberichtSchema>;
 export type Besluittekst =

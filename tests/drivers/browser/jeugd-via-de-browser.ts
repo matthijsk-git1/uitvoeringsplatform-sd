@@ -5,8 +5,12 @@ import type {
   JeugdaanvraagBevestigd,
   JeugdbesluitVoorDeOuder,
   JeugddossierVoorDeConsulent,
+  Jeugddoorsturing,
+  JeugddoorsturingVoorDeOuder,
   JeugdhulpAfronding,
   JeugdintrekkingVoorDeOuder,
+  JeugdsluitingVoorDeOuder,
+  Jeugdsluitwijze,
   JeugdaanvulvraagVoorDeOuder,
   JeugdreactievraagVoorDeOuder,
   JeugdzaakVoorDeConsulent,
@@ -21,8 +25,8 @@ import { nummerOpHetScherm } from './werkplek/browser.ts';
 
 // Browserdriver van Jeugd (ADR-0006). Elke handeling met een scherm waar een scenario over gaat, loopt hier over dat scherm
 // (ADR-0006, aanvulling 2026-12-30): in het portaal aanvragen, alsnog instemmen en lezen wat er bij de eigen aanvraag en in de berichten staat; in
-// de werkplek de andere ouder vastleggen, vaststellen, terugsturen, per post versturen, intrekken, de toewijzing opnieuw versturen of zelf
-// afronden, herverdelen en het dossier sluiten. Wat een scenario alleen klaarzet (oppakken, de beoordeling, het concept, aanbieden), gaat met
+// de werkplek de andere ouder vastleggen, vaststellen, terugsturen, per post versturen, intrekken, doorsturen, de zaak sluiten en weer openen,
+// de toewijzing opnieuw versturen of zelf afronden, herverdelen en het dossier sluiten. Wat een scenario alleen klaarzet (oppakken, de beoordeling, het concept, aanbieden), gaat met
 // dezelfde verzoeken als in de API-driver, maar door de BFF heen en met de sessie van de ingelogde browser: zo werkt het ook tegen het
 // cluster, waar de API niet van buiten te bereiken is. De schermen daarvoor toetsen axe (`tests/toegankelijkheid/werkplek/70-jeugd.ts`), de
 // componenttests en het schermenboek.
@@ -220,7 +224,41 @@ export class VraagJeugdhulpInHetPortaalViaDeBrowser extends VraagJeugdhulpInHetP
       ingetrokkenOp: kalenderdatum(await waardeBij(pagina, 'Ingetrokken op')),
     };
   }
+
+  override async doorgestuurdOp(aanvraag: string): Promise<string | null> {
+    return datumAlsErStaat(await this.#aanvraag(aanvraag), 'Doorgestuurd op');
+  }
+
+  /** Van de eigen aanvraag naar de bevestiging bij de berichten; null als er geen is. */
+  async #bevestiging(aanvraag: string, kop: string): Promise<Page | null> {
+    const pagina = await this.#aanvraag(aanvraag);
+    const link = pagina.getByRole('link', { name: 'Lees de bevestiging' });
+    if ((await link.count()) === 0) return null;
+    await link.click();
+    await pagina.getByRole('heading', { level: 1, name: kop }).waitFor();
+    return pagina;
+  }
+
+  override async doorsturingBij(aanvraag: string): Promise<JeugddoorsturingVoorDeOuder | null> {
+    const pagina = await this.#bevestiging(aanvraag, 'Uw aanvraag voor jeugdhulp is doorgestuurd');
+    if (pagina === null) return null;
+    return {
+      kind: await waardeBij(pagina, 'Voor'),
+      naar: await waardeBij(pagina, 'Doorgestuurd naar'),
+      op: kalenderdatum(await waardeBij(pagina, 'Doorgestuurd op')),
+      reden: await waaromIn(pagina),
+    };
+  }
+
+  override async sluitingBij(aanvraag: string): Promise<JeugdsluitingVoorDeOuder | null> {
+    const pagina = await this.#bevestiging(aanvraag, 'Uw zaak over jeugdhulp is gesloten');
+    if (pagina === null) return null;
+    return { geslotenOp: kalenderdatum(await waardeBij(pagina, 'Gesloten op')), reden: await waaromIn(pagina) };
+  }
 }
+
+const waaromIn = async (pagina: Page): Promise<string> =>
+  (await pagina.getByRole('region', { name: 'Waarom?' }).getByRole('paragraph').first().innerText()).trim();
 
 /** De stand van de toewijzing, van de zin op het scherm. Een andere zin blijft zoals hij er staat. */
 const STANDEN: Readonly<Record<string, string>> = {
@@ -473,6 +511,63 @@ export class WerkMetJeugdViaDeBrowser extends WerkMetJeugdViaDeApi {
     const geweigerd = pagina.getByText(/^Het intrekken is niet vastgelegd/);
     await gelukt.or(geweigerd).waitFor();
     return (await gelukt.isVisible()) ? 'ingetrokken' : { geweigerd: (await geweigerd.innerText()).trim() };
+  }
+
+  /** Het tabblad "Doorsturen of sluiten". Waar iets niet kan, staat er geen formulier; die weigeringen toetsen de API-run en de componenttest. */
+  async #zaakeinde(aanvraag: string): Promise<Page> {
+    const pagina = await this.#open(`${pad('/jeugd/aanvragen', aanvraag)}/einde`);
+    await pagina.getByRole('heading', { level: 1 }).waitFor();
+    return pagina;
+  }
+
+  override async legWoonplaatsElders(aanvraag: string): Promise<void> {
+    const { pagina } = await this.#overzicht(aanvraag);
+    await pagina.getByRole('button', { name: 'Woonplaats vastleggen', exact: true }).click();
+    const formulier = pagina.getByRole('form', { name: 'Woonplaats van het kind', exact: true });
+    await formulier.getByRole('radio', { name: 'In een andere gemeente', exact: true }).check();
+    await formulier.getByRole('radio', { name: 'Het woonadres van het kind', exact: true }).check();
+    await formulier.getByRole('button', { name: 'Vastleggen', exact: true }).click();
+    await this.#klaar(pagina, /^De woonplaats van het kind is vastgelegd\./);
+  }
+
+  override async stuurDoor(
+    aanvraag: string,
+    { naar, op, reden }: Jeugddoorsturing,
+  ): Promise<'doorgestuurd' | Geweigerd> {
+    const pagina = await this.#zaakeinde(aanvraag);
+    const formulier = pagina.getByRole('form', { name: 'Doorsturen vastleggen', exact: true });
+    await formulier.getByRole('radio', { name: 'Een andere gemeente', exact: true }).check();
+    await formulier.getByLabel('Naam van de gemeente of instantie').fill(naar);
+    await formulier.getByLabel('Dag waarop je doorstuurde').fill(op);
+    await formulier.getByLabel('Waarom stuurde je door?').fill(reden);
+    await formulier.getByRole('button', { name: 'Doorsturen vastleggen', exact: true }).click();
+    await pagina.getByRole('button', { name: 'Ja, leg het doorsturen vast', exact: true }).click();
+    await this.#klaar(pagina, /^Vastgelegd: de aanvraag is doorgestuurd op /);
+    return 'doorgestuurd';
+  }
+
+  override async sluitZaak(aanvraag: string, waarom: Jeugdsluitwijze): Promise<string | null> {
+    const pagina = await this.#zaakeinde(aanvraag);
+    const formulier = pagina.getByRole('form', { name: 'Zaak sluiten', exact: true });
+    let andereZaak: string | null = null;
+    if (waarom.reden === 'dubbel') {
+      andereZaak = await nummerOpHetScherm(pagina, waarom.aanvraagDieDoorloopt);
+      await formulier.getByRole('radio', { name: 'Er loopt al een zaak over hetzelfde', exact: true }).check();
+      await formulier.getByLabel('Zaaknummer van de zaak die doorloopt').fill(andereZaak);
+    } else {
+      await formulier.getByRole('radio', { name: 'Het kind is overleden', exact: true }).check();
+    }
+    await formulier.getByRole('button', { name: 'Zaak sluiten', exact: true }).click();
+    await pagina.getByRole('button', { name: 'Ja, sluit de zaak', exact: true }).click();
+    await this.#klaar(pagina, /^De zaak is gesloten\./);
+    return andereZaak;
+  }
+
+  override async heropenZaak(aanvraag: string): Promise<void> {
+    const pagina = await this.#zaakeinde(aanvraag);
+    await pagina.getByRole('button', { name: 'Zaak weer openen', exact: true }).click();
+    await pagina.getByRole('button', { name: 'Ja, open de zaak', exact: true }).click();
+    await this.#klaar(pagina, /^De zaak is weer open /);
   }
 
   override async verstuurToewijzingOpnieuw(aanvraag: string): Promise<void> {

@@ -41,6 +41,8 @@ let vastgesteld: { readonly bezwaarTot: string | null } | undefined;
 let berichtenViaHetPortaal = true;
 let verstuurd: { readonly dag: string; readonly brief: string } | undefined;
 let ingetrokken: string | undefined;
+let eerdereAanvraag: string | undefined;
+let nummerBijHetSluiten: string | undefined;
 let weigering: (Geweigerd & { readonly openstaand?: readonly string[] }) | undefined;
 export function nieuwScenario(): void {
   aanvraag = undefined;
@@ -52,6 +54,8 @@ export function nieuwScenario(): void {
   berichtenViaHetPortaal = true;
   verstuurd = undefined;
   ingetrokken = undefined;
+  eerdereAanvraag = undefined;
+  nummerBijHetSluiten = undefined;
   weigering = undefined;
 }
 
@@ -152,6 +156,12 @@ export const VraagJeugdhulpAan = (kind: string) =>
     const voor = vandaag();
     const bevestigd = await VraagJeugdhulpInHetPortaal.as(actor).vraagAan(kind, berichtenViaHetPortaal);
     aanvraag = { ...bevestigd, ouder: actor.name, kind, dagen: [voor, vandaag()] };
+  });
+
+/** Een aanvraag vóór die van het scenario; die van het scenario komt hierna. */
+export const VraagEerderDezelfdeJeugdhulpAan = (kind: string) =>
+  Interaction.where(`#actor vraagt jeugdhulp aan voor ${kind}, en doet dat later nog een keer`, async (actor) => {
+    eerdereAanvraag = (await VraagJeugdhulpInHetPortaal.as(actor).vraagAan(kind, true)).aanvraag;
   });
 
 export const WilJeugdhulpAanvragen = (kind: string) =>
@@ -314,6 +324,11 @@ export const HetAangebodenBesluitOverJeugdhulp = () =>
     WerkMetJeugd.as(actor).besluitTerVaststelling(nummerVanDeAanvraag()),
   );
 
+export const LigtHetBesluitOverJeugdhulpTerVaststelling = () =>
+  Question.about('of het besluit over jeugdhulp bij de besluiten om vast te stellen staat', async (actor) =>
+    (await WerkMetJeugd.as(actor).aanvragenTerVaststelling()).includes(nummerVanDeAanvraag()),
+  );
+
 export const DeTekstVanHetBesluitOverJeugdhulp = () =>
   Question.about('de tekst van het besluit bij de berichten', async (actor) => {
     return (await VraagJeugdhulpInHetPortaal.as(actor).besluitBij(nummerVanDeAanvraag()))?.tekst ?? '';
@@ -365,6 +380,56 @@ export const ProbeerIntrekkenVanJeugdhulpVastTeLeggen = (ouder: string) =>
     const uitkomst = await WerkMetJeugd.as(actor).legIntrekkenVast(nummerVanDeAanvraag(), vandaag());
     weigering = uitkomst === 'ingetrokken' ? { geweigerd: '(niet geweigerd)' } : uitkomst;
   });
+
+// Doorsturen, sluiten en weer openen (R-095 en R-096)
+
+export const LegWoonplaatsInEenAndereGemeenteVast = (kind: string) =>
+  Interaction.where(`#actor legt vast dat ${kind} in een andere gemeente woont`, (actor) =>
+    WerkMetJeugd.as(actor).legWoonplaatsElders(nummerVanDeAanvraag()),
+  );
+
+/** Wat de consulent vandaag vastlegt, en de ouder hoort te lezen. */
+export const deJeugddoorsturing = () => ({
+  naar: 'Gemeente Duinrade (synthetisch)',
+  op: vandaag(),
+  reden: TEKSTEN.waaromDoorgestuurd,
+});
+
+export const StuurDeAanvraagJeugdhulpDoor = () =>
+  Interaction.where(`#actor legt vast dat de aanvraag jeugdhulp vandaag is doorgestuurd`, async (actor) => {
+    const uitkomst = await WerkMetJeugd.as(actor).stuurDoor(nummerVanDeAanvraag(), deJeugddoorsturing());
+    if (uitkomst !== 'doorgestuurd') throw new Error(`Doorsturen is geweigerd: ${uitkomst.geweigerd}`);
+  });
+
+export const ProbeerDeAanvraagJeugdhulpDoorTeSturen = () =>
+  Interaction.where(`#actor probeert de aanvraag jeugdhulp door te sturen`, async (actor) => {
+    const uitkomst = await WerkMetJeugd.as(actor).stuurDoor(nummerVanDeAanvraag(), deJeugddoorsturing());
+    weigering = uitkomst === 'doorgestuurd' ? { geweigerd: '(niet geweigerd)' } : uitkomst;
+  });
+
+export const SluitDeDubbeleJeugdzaak = () =>
+  Interaction.where(`#actor sluit de zaak over jeugdhulp, want de eerdere aanvraag loopt door`, async (actor) => {
+    const aanvraagDieDoorloopt = uitEenEerdereStap(eerdereAanvraag, 'eerdere aanvraag jeugdhulp');
+    const nummer = await WerkMetJeugd.as(actor).sluitZaak(nummerVanDeAanvraag(), {
+      reden: 'dubbel',
+      aanvraagDieDoorloopt,
+    });
+    nummerBijHetSluiten = nummer ?? undefined;
+  });
+
+export const SluitDeJeugdzaakNaOverlijden = (kind: string) =>
+  Interaction.where(`#actor sluit de zaak over jeugdhulp, want ${kind} is overleden`, async (actor) => {
+    await WerkMetJeugd.as(actor).sluitZaak(nummerVanDeAanvraag(), { reden: 'overleden' });
+  });
+
+export const OpenDeJeugdzaakWeer = () =>
+  Interaction.where(`#actor opent de zaak over jeugdhulp weer`, (actor) =>
+    WerkMetJeugd.as(actor).heropenZaak(nummerVanDeAanvraag()),
+  );
+
+/** Het zaaknummer van de eerdere aanvraag, zoals de consulent het bij het sluiten opgaf. */
+export const nummerVanDeEerdereAanvraag = (): string =>
+  uitEenEerdereStap(nummerBijHetSluiten, 'zaaknummer bij het sluiten');
 
 export const VerstuurDeJeugdtoewijzingOpnieuw = () =>
   Interaction.where(`#actor verstuurt de toewijzing van jeugdhulp opnieuw`, (actor) =>
@@ -528,6 +593,23 @@ export const HetIntrekkenInHetBericht = () =>
 export const DagWaaropDeAanvraagIsIngetrokken = () =>
   Question.about('wanneer de aanvraag volgens de eigen aanvraag is ingetrokken', (actor) =>
     VraagJeugdhulpInHetPortaal.as(actor).ingetrokkenOp(nummerVanDeAanvraag()),
+  );
+
+/** De bevestiging van het doorsturen in het bericht van de ouder, met het kind op voornaam. */
+export const HetDoorsturenInHetBericht = () =>
+  Question.about('het doorsturen bij de berichten', async (actor) => {
+    const bericht = await VraagJeugdhulpInHetPortaal.as(actor).doorsturingBij(nummerVanDeAanvraag());
+    return bericht === null ? null : { ...bericht, kind: bericht.kind.split(' ')[0] };
+  });
+
+export const DagWaaropDeAanvraagIsDoorgestuurd = () =>
+  Question.about('wanneer de aanvraag volgens de eigen aanvraag is doorgestuurd', (actor) =>
+    VraagJeugdhulpInHetPortaal.as(actor).doorgestuurdOp(nummerVanDeAanvraag()),
+  );
+
+export const HetSluitenInHetBericht = () =>
+  Question.about('het sluiten van de zaak bij de berichten', (actor) =>
+    VraagJeugdhulpInHetPortaal.as(actor).sluitingBij(nummerVanDeAanvraag()),
   );
 
 /** De dag die bij het vastleggen is ingevuld. */

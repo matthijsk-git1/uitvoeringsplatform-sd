@@ -53,8 +53,8 @@ export type BewaringVanDossier = Omit<BewaringVanZaak, 'vroegsteDagVanVernietige
 /** Alleen voor een gesloten dossier: een open dossier heeft geen categorie. */
 export function bewaringVanDossier(
   /**
-   * Is er niets toegekend: trok de ouder de aanvraag in (R-049), wees de gemeente haar af (R-093), of behandelde zij haar niet (R-094)? [Q] Welke categorie dan geldt, weet de
-   * archivaris; tot dan geen.
+   * Is er niets toegekend: trok de ouder de aanvraag in (R-049), wees de gemeente haar af (R-093), behandelde zij haar niet (R-094), of stuurde of sloot
+   * zij haar zonder besluit (R-095, R-096)? [Q] Welke categorie dan geldt, weet de archivaris; tot dan geen.
    */
   nietsToegekend: boolean,
   /** Tot wanneer de voorziening is toegekend, of null als dat niet vastligt. */

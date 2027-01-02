@@ -23,6 +23,10 @@ export interface Veldfout {
 
 const STAND: Readonly<Record<string, string>> = {
   ingetrokken: 'De inwoner trok de aanvraag in.',
+  doorgestuurd: 'De zaak is doorgestuurd.',
+  'zaak gesloten': 'De zaak is gesloten.',
+  'zaak niet gesloten': 'De zaak is al weer open.',
+  'besluit aangeboden': 'Het besluit ligt bij een ander.',
   'al vastgesteld': 'De beschikking is al vastgesteld.',
   'al bekendgemaakt': 'De beschikking is al vastgesteld en bekendgemaakt.',
   'al aangeboden': 'Het besluit is al aangeboden.',

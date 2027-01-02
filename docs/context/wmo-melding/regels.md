@@ -121,13 +121,14 @@ Code verwijst naar het regel-ID.
   - Opnieuw oppakken van een melding `in behandeling` wijzigt niets en is geen fout (S4).
   - `afgerond` is definitief; oppakken wordt geweigerd. Een melding wordt `afgerond` als de
     beschikking op de aanvraag is bekendgemaakt, in dezelfde transactie (R-030, besluit 4 van
-    briefing E) [P], of als de cliënt de aanvraag introk (R-048 van wmo-aanvraag, ADR-0045) [P]. Een
-    andere overgang naar `afgerond` is er niet. Doorsturen (R-091) en sluiten zonder aanvraag (R-092) van
-    wmo-aanvraag zijn besloten op 2026-12-31 (ADR-0055) en nog niet gebouwd.
-  - De werkvoorraad bevat alleen meldingen die niet `afgerond` zijn.
-  - Een `afgerond`e melding ziet de toegewezen consulent nog zes weken in een aparte lijst, **Afgerond** [P] (AUD-065, akkoord 2026-12-26).
+    briefing E) [P], of als de cliënt de aanvraag introk (R-048 van wmo-aanvraag, ADR-0045) [P], of als de consulent
+    de melding doorstuurde (R-091 van wmo-aanvraag, ADR-0055) [P]. Een andere overgang naar `afgerond` is er niet.
+  - Sluit de consulent de zaak zonder besluit (R-092 van wmo-aanvraag), dan verandert de status niet. Het scherm toont dan `gesloten`, afgeleid uit de laatste
+    keer sluiten of heropenen. Gaat de zaak weer open, dan heeft ze de status van ervoor [P].
+  - De werkvoorraad bevat alleen meldingen die niet `afgerond` en niet gesloten zijn.
+  - Een `afgerond`e of gesloten melding ziet de toegewezen consulent nog zes weken in een aparte lijst, **Afgerond** [P] (AUD-065, akkoord 2026-12-26).
     Zo lang duurt de bezwaartermijn (B-007, Awb art. 6:7 en 6:8 lid 1 [F]), geteld zoals in R-030, dus met de Algemene termijnenwet.
-    Die begint bij het bekendmaken (per post: de verzending), of op de dag waarop de consulent de intrekking vastlegde. De lijst noemt nummer,
+    Die begint bij het bekendmaken (per post: de verzending), of op de dag waarop de consulent de intrekking, het doorsturen of het sluiten vastlegde. De lijst noemt nummer,
     meldingsdatum, wanneer en hoe er is afgerond, en niets over de cliënt of het besluit. Ze wordt pas opgehaald als de consulent haar
     opent, met een auditregel `raadplegen` per getoonde melding en doel `onderzoek`.
   - **Wacht op** [P] (AUD-065, akkoord 2026-12-26). Het systeem leidt af wie nu aan zet is, uit wat er al is vastgelegd; niemand houdt het bij en
@@ -144,12 +145,12 @@ Code verwijst naar het regel-ID.
   - Een geslaagd oppakken en een geweigerde poging schrijven een auditregel (`oppakken`,
     `oppakken geweigerd`) met doel `onderzoek` (R-005; tot ADR-0024 `melding behandelen`); een
     statuswijziging en haar auditregel gaan samen in één transactie (S5).
-- Golden cases: GC-012, GC-013, GC-014 en GC-015; GC-254 (wacht op); GC-316 (wacht op een aanvulling); GC-255 (de lijst Afgerond)
+- Golden cases: GC-012, GC-013, GC-014 en GC-015; GC-254 (wacht op); GC-316 (wacht op een aanvulling); GC-255 (de lijst Afgerond); GC-318 en GC-319 (doorgestuurd en gesloten)
 - Code: `apps/api/src/wmo-melding/domain/wacht-op.ts` en `afgerond.ts`, met `application/afgerond-bekijken.ts`;
   `apps/api/src/wmo-melding/domain/status.ts`, use case
   `apps/api/src/wmo-melding/application/melding-oppakken.ts`; de overgang naar `afgerond` via
   `rondAf` in `apps/api/src/wmo-melding/application/meldingpoort.ts`, aangeroepen door
-  `apps/api/src/wmo-aanvraag/application/vaststellen.ts` en `aanvraag-intrekken.ts`
+  `vaststellen.ts`, `aanvraag-intrekken.ts` en `zaak-doorsturen.ts` in `apps/api/src/wmo-aanvraag/application/`
 
 ## R-005 Doel van een raadpleging of handeling
 
@@ -863,6 +864,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     geweigerd`; het portaal zegt dat het vorige plan is ontvangen en verstuurt dit bij een volgende klik (GC-217).
   - Weigeren: niet de cliënt `404`; een ander type of te groot `422`; met een auditregel `toevoegen
     geweigerd`.
+  - Is de zaak doorgestuurd of gesloten (R-091 en R-092 van wmo-aanvraag), dan is er geen onderzoek waar het plan bij hoort: `409`, met de reden en een
+    auditregel. Het portaal zegt dat het plan niet is verstuurd. Gaat de zaak weer open, dan kan het weer [P].
 - Open vragen:
   - [Q] Een virusscan: nu komt een bestand van de inwoner bij de consulent (dreigingsmodel documenten,
     DOC9).
@@ -1597,7 +1600,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Naast de stand van nu (R-083) ziet de teamleider per eigen team hoelang de stappen duurden bij zaken die klaar zijn. Dat telt over de laatste drie maanden, tot en met de
     peildatum (GC-301).
   - **Een zaak is klaar** op de dag waarop haar besluit bekend werd: in het portaal meteen, per post op de dag van verzending (R-031 van wmo-aanvraag). Zaken zonder besluit
-    tellen niet mee, ook geen ingetrokken aanvragen.
+    tellen niet mee, ook geen ingetrokken aanvragen en geen doorgestuurde of gesloten zaken.
   - Een stap loopt tot de dag waarop de volgende begint. **Kwam een stap terug, dan tellen de rondes bij elkaar op** (GC-298, GC-299). Gaat een zaak na de bekendmaking naar een andere
     consulent of een ander team, dan verandert dat de dagen niet.
   - Toetst de gemeente niet meer, dan blijft de stap Toetsen staan zolang er een duur voor is.

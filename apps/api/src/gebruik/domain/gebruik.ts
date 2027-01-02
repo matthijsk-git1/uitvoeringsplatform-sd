@@ -39,6 +39,7 @@ export const SCHERMEN = {
     '/meldingen/:id/verslag',
     '/meldingen/:id/documenten',
     '/meldingen/:id/besluit',
+    '/meldingen/:id/einde',
   ],
   teamleider: [
     '/team',
@@ -54,6 +55,7 @@ export const SCHERMEN = {
     '/jeugd/aanvragen/:id/beoordeling',
     '/jeugd/aanvragen/:id/documenten',
     '/jeugd/aanvragen/:id/besluit',
+    '/jeugd/aanvragen/:id/einde',
   ],
   jeugdteamleider: [
     '/jeugd/team',

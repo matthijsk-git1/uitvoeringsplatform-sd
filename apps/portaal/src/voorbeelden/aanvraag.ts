@@ -18,6 +18,7 @@ export const nogGeenAanvraag: EigenAanvraag = {
   voorzieningen,
   instemmingPortaal: true,
   kanNogInstemmen: false,
+  einde: null,
 };
 
 /** Nog geen aanvraag, en de inwoner stemde niet in met berichten via het portaal (besluit 9). */
@@ -41,6 +42,7 @@ export const aanvraagGedaan: EigenAanvraag = {
   voorzieningen,
   instemmingPortaal: true,
   kanNogInstemmen: false,
+  einde: null,
 };
 
 /** Aangevraagd zonder in te stemmen met berichten via het portaal: dat kan nog tot het besluit is vastgesteld. */
@@ -86,6 +88,18 @@ export const aanvraagIngetrokkenPerPost: EigenAanvraag = {
     intrekking: { ingetrokkenOp: '2026-11-20', kanaal: 'post' },
   },
   instemmingPortaal: false,
+};
+
+/** De gemeente stuurde de aanvraag door (R-091 van wmo-aanvraag): er komt geen besluit, en de beslistermijn staat er niet meer. */
+export const aanvraagDoorgestuurd: EigenAanvraag = {
+  ...aanvraagGedaan,
+  einde: { soort: 'doorgestuurd', op: '2026-11-19' },
+};
+
+/** De gemeente sloot de zaak terwijl er een aanvraag lag (R-092 van wmo-aanvraag). */
+export const aanvraagInGeslotenZaak: EigenAanvraag = {
+  ...aanvraagGedaan,
+  einde: { soort: 'gesloten', op: '2026-11-23' },
 };
 
 /** De aanvraag bij een oude zaak: de uiterste beslisdatum is niet te bepalen (#505). */

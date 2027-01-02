@@ -25,12 +25,12 @@ import { type EigenAanvraag, EigenAanvraagInzien } from '../../application/eigen
 
 // Invoer aan de grens altijd met Zod (security.md). Alleen de vorm; of de voorziening, de weg en de dag kloppen,
 // toetst de use case, zodat een fout in de inhoud 422 met een auditregel geeft en geen 400 zonder (R-025).
-const veld = (max: number) => z.string().max(max).optional();
+export const veld = (max: number) => z.string().max(max).optional();
 const aanvraagSchema = z.strictObject({ voorziening: veld(64), instemmingPortaal: z.boolean().optional() });
 const intrekkingSchema = z.strictObject({ dag: veld(100), weg: veld(20) });
 const registratieSchema = z.strictObject({ voorziening: veld(64), weg: veld(20), dagVanOntvangst: veld(10) });
 
-function leesBody<T>(schema: z.ZodType<T>, waarde: unknown): T {
+export function leesBody<T>(schema: z.ZodType<T>, waarde: unknown): T {
   const uitkomst = schema.safeParse(waarde ?? {});
   if (!uitkomst.success) throw new BadRequestException('Ongeldig verzoek');
   return uitkomst.data;
@@ -41,7 +41,7 @@ function leesBody<T>(schema: z.ZodType<T>, waarde: unknown): T {
  * vaste waarde naast de zin (zoals `InvoerMetReden`, ADR-0028); mag niet of bestaat niet 404. Zonder gegevens van de
  * melding of de persoon.
  */
-function alsHttpFoutVanAanvraag(fout: unknown): unknown {
+export function alsHttpFoutVanAanvraag(fout: unknown): unknown {
   if (fout instanceof AlAangevraagd) return new ConflictException(fout.message);
   if (fout instanceof StandVeranderd) {
     return new ConflictException({

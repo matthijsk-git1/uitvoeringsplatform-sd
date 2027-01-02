@@ -60,8 +60,9 @@ const naamVanDocument = ({ soort }: EigenJeugddocument) => soort.charAt(0).toUpp
 
 function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
   const [ingestemd, zetIngestemd] = useState(false);
-  // Er komt nog een besluit: er is er geen, en de aanvraag is niet ingetrokken (R-049).
-  const loopt = aanvraag.besluit === null && aanvraag.intrekking === null;
+  const { besluit, intrekking, einde } = aanvraag;
+  // Er komt nog een besluit: er is er geen, en de zaak eindigde niet zonder (R-049, R-095 en R-096).
+  const loopt = besluit === null && intrekking === null && einde === null;
   return (
     <>
       <Schermkop titel="Jeugdhulp" zaaknummer={aanvraag.zaaknummer}>{`Jeugdhulp voor ${aanvraag.voornaam}`}</Schermkop>
@@ -82,6 +83,12 @@ function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
           <>
             <dt>Ingetrokken op</dt>
             <dd>{datum(aanvraag.intrekking.ingetrokkenOp)}</dd>
+          </>
+        )}
+        {einde !== null && (
+          <>
+            <dt>{einde.soort === 'doorgestuurd' ? 'Doorgestuurd op' : 'Gesloten op'}</dt>
+            <dd>{datum(einde.op)}</dd>
           </>
         )}
         {aanvraag.besluit !== null && (
@@ -123,6 +130,19 @@ function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
           )}
         </Paragraph>
       )}
+      {einde !== null && (
+        <Paragraph>
+          {einde.soort === 'doorgestuurd'
+            ? 'De gemeente heeft uw aanvraag doorgestuurd en behandelt haar niet verder.'
+            : 'De gemeente heeft deze zaak gesloten.'}{' '}
+          U krijgt er geen besluit over.{' '}
+          {einde.bericht === null ? (
+            'Heeft u een vraag? Neem dan contact op met de gemeente.'
+          ) : (
+            <Link href={`/berichten/${encodeURIComponent(einde.bericht)}`}>Lees de bevestiging</Link>
+          )}
+        </Paragraph>
+      )}
       {aanvraag.besluit !== null && (
         <Paragraph>
           {aanvraag.besluit.bericht === null ? (
@@ -141,7 +161,8 @@ function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
         naam={naamVanDocument}
         adres={jeugddocumentUrl}
       />
-      <Vervolg {...aanvraag} beslissing={loopt ? aanvraag.beslissing : null} />
+      {/* Is de zaak gesloten, dan loopt er een andere, of het kind is overleden (R-096): dan hoort hier niets over acute nood. */}
+      {einde?.soort !== 'gesloten' && <Vervolg {...aanvraag} beslissing={loopt ? aanvraag.beslissing : null} />}
     </>
   );
 }

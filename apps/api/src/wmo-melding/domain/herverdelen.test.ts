@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  krijgtOverdrachtstaak,
   HERVERDEELREDENEN,
   teOverdragen,
   naarHuidigeConsulent,
@@ -41,6 +42,14 @@ describe('R-010 reden bij herverdelen en overdragen (C-R05)', () => {
 });
 
 describe('R-010 overdragen bij afwezigheid (C-R06)', () => {
+  it('een gesloten zaak gaat mee, en geeft alleen een taak als er nog iets open staat (R-092 van wmo-aanvraag)', () => {
+    const dicht = { status: 'in behandeling', gesloten: true } as const;
+    expect(teOverdragen([dicht])).toEqual([dicht]);
+    expect(krijgtOverdrachtstaak(dicht)).toBe(false);
+    expect(krijgtOverdrachtstaak({ ...dicht, openTaak: true })).toBe(true);
+    expect(krijgtOverdrachtstaak({ gesloten: false })).toBe(true);
+  });
+
   it('alles wat niet afgerond is, gaat over', () => {
     expect(
       teOverdragen([

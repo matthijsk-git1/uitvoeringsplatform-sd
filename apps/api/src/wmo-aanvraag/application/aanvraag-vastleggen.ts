@@ -14,7 +14,10 @@ import {
   type Weg,
 } from '../domain/aanvraag.js';
 import type { Intrekfout } from '../../intrekking/domain/intrekking.js';
+import type { Doorstuurfout } from '../../zaakeinde/domain/doorsturen.js';
+import type { Sluitfout } from '../../zaakeinde/domain/sluiten.js';
 import type { Aanvraagopslag, OpgeslagenAanvraag } from './aanvraagopslag.js';
+import { StandVeranderd } from './dossier.js';
 
 // R-025: wat aanvragen in het portaal en registreren door de consulent delen. De toegang toetst elke use case zelf,
 // vóór deze stappen; hier de regels die voor beide wegen gelden, in de volgorde van R-025: één aanvraag per melding
@@ -35,7 +38,10 @@ export type Weigerreden =
   | Registratiefout
   /** Bij intrekken (R-048). */
   | 'geen aanvraag'
-  | Intrekfout;
+  | Intrekfout
+  /** Bij doorsturen (R-091) en sluiten (R-092). */
+  | Doorstuurfout
+  | Sluitfout;
 
 /** De aanvraag kan niet (422), met een vaste reden naast de zin; nooit gegevens van de melding of de persoon. */
 export class AanvraagGeweigerd extends OngeldigeInvoer {
@@ -94,7 +100,7 @@ export async function alAangevraagd(
 /**
  * Legt de aanvraag vast binnen de transactie die de melding al vergrendelde, of geeft de weigering. De aanroeper
  * toetste al dat er nog geen aanvraag is (`alAangevraagd`). Schrijft bij
- * het slagen de aanvraag, zo nodig het bericht, en de auditregel; de auditregel van een weigering schrijft de
+ * het slagen de aanvraag, zo nodig het heropenen en het bericht, en de auditregel; de auditregel van een weigering schrijft de
  * aanroeper (die kent de handeling).
  */
 export async function legAanvraagVast(
@@ -102,6 +108,8 @@ export async function legAanvraagVast(
   melding: MeldingGegevens & { readonly eersteVerstrekking: string | null },
   nieuw: TeLeggenAanvraag,
 ): Promise<Uitkomst> {
+  const einde = await opslag.eindeVan(melding.id);
+  if (einde?.soort === 'doorgestuurd') return { weigering: new StandVeranderd('doorgestuurd') };
   const voorziening: Voorziening | undefined =
     nieuw.voorziening === undefined ? undefined : await opslag.voorziening(nieuw.voorziening);
   if (voorziening === undefined) return { weigering: new AanvraagGeweigerd('onbekende voorziening') };
@@ -129,6 +137,18 @@ export async function legAanvraagVast(
   };
   const bevestiging = bevestigOntvangstAanvraag(aanvraag);
   await opslag.voegAanvraagToe(aanvraag);
+  // R-092: een aanvraag bij een gesloten zaak opent haar weer; de inwoner hoeft niet opnieuw te melden.
+  if (einde?.soort === 'gesloten') {
+    const heropening = { ...nieuw.audit('aanvraag', aanvraag.id), handeling: 'zaak heropenen' };
+    await opslag.voegSluithandelingToe(melding.id, {
+      volgnummer: (await opslag.sluithandelingen(melding.id)).length + 1,
+      handeling: 'heropend',
+      bijAanvraag: true,
+      door: heropening.actor,
+      op: nieuw.bericht.toegankelijkOp,
+    });
+    await opslag.schrijfAudit({ ...heropening, objecttype: 'melding', objectId: melding.id });
+  }
   // Alsnog instemmen bij het aanvragen (besluit 9): pas nu de aanvraag slaagt, en alleen als de cliënt nog niet
   // instemde. Hoort bij de handeling aanvragen; geen eigen auditregel (zoals bij het melden, ADR-0028).
   if (nieuw.instemmingPortaalOp !== undefined && !(await opslag.heeftInstemming(nieuw.cliënt))) {

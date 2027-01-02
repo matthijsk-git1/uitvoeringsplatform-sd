@@ -11,7 +11,16 @@ import { BffFout, bezetTekst } from './bff';
 // dan komt er geen besluit.
 // [Q] Een instemming intrekken kan nog niet; daarom staat dat er vooraf bij.
 
-type Melding = 'te laat' | 'ingetrokken' | 'fout' | { bezet: string } | null;
+/** Waarom instemmen geen zin meer heeft, per reden van de API. */
+const KAN_NIET_MEER: Record<string, string> = {
+  'al vastgesteld': 'Dit kan niet meer. U krijgt het besluit op uw aanvraag per post.',
+  ingetrokken: 'Dit kan niet meer. Uw aanvraag is ingetrokken.',
+  // R-091 en R-092 van wmo-aanvraag.
+  doorgestuurd: 'Dit kan niet meer. De gemeente heeft uw aanvraag doorgestuurd.',
+  'zaak gesloten': 'Dit kan niet meer. De gemeente heeft uw zaak gesloten.',
+};
+
+type Melding = { kanNietMeer: string } | 'fout' | { bezet: string } | null;
 
 export function AlsnogInstemmen({
   gevolg,
@@ -37,8 +46,10 @@ export function AlsnogInstemmen({
       const bezet = bezetTekst(fout, 'Uw keuze is niet opgeslagen', 'Uw aanvraag');
       if (bezet !== null) zetMelding({ bezet });
       else if (fout instanceof BffFout && fout.reden === 'al ingestemd') naAfloop();
-      else if (fout instanceof BffFout && fout.reden === 'al vastgesteld') zetMelding('te laat');
-      else zetMelding(fout instanceof BffFout && fout.reden === 'ingetrokken' ? 'ingetrokken' : 'fout');
+      else {
+        const kanNietMeer = fout instanceof BffFout && fout.reden ? KAN_NIET_MEER[fout.reden] : undefined;
+        zetMelding(kanNietMeer === undefined ? 'fout' : { kanNietMeer });
+      }
     } finally {
       zetBezig(false);
     }
@@ -46,11 +57,9 @@ export function AlsnogInstemmen({
 
   return (
     <Kaart titel="Wilt u het besluit in dit portaal lezen?">
-      {melding === 'te laat' || melding === 'ingetrokken' ? (
+      {typeof melding === 'object' && melding !== null && 'kanNietMeer' in melding ? (
         <Mededeling soort="info" rol="alert">
-          {melding === 'te laat'
-            ? 'Dit kan niet meer. U krijgt het besluit op uw aanvraag per post.'
-            : 'Dit kan niet meer. Uw aanvraag is ingetrokken.'}
+          {melding.kanNietMeer}
         </Mededeling>
       ) : (
         <>

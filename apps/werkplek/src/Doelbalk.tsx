@@ -310,6 +310,15 @@ export const DOELEN = {
       'Deze raadpleging komt met dit doel in de audittrail; een aanvraag registreren, het concept opslaan en ' +
       'aanbieden ook.',
   },
+  // `GET /meldingen/:id/einde` en wat daaronder valt (zaakeinde.controller.ts). Nagekeken op 2027-01-01.
+  zaakeinde: {
+    code: 'besluit voorbereiden',
+    uitleg:
+      'Je ziet hoe deze zaak eindigde en legt vast dat je haar doorstuurt, sluit of weer opent (Wmo 2015, art. 5.1.1 lid 1, voor ' +
+      'art. 2.3.5).',
+    audit:
+      'Openen, doorsturen, sluiten, weer openen en een brief openen komen met dit doel in de audittrail, zonder de reden of de ontvanger.',
+  },
   // Besluiten (PL6), `/besluiten` en `/besluiten/:aanvraag`: `GET /besluiten` schrijft per getoonde zaak `raadplegen`
   // met het doel van de rol waarmee ze getoond wordt: `besluit toetsen` voor wat op de toets wacht, `besluit nemen`
   // voor wat op vaststellen wacht (besluiten.ts, vaststellen.ts; nagekeken op 2026-12-10). [A] Een scherm met twee
@@ -484,6 +493,15 @@ export const DOELEN = {
       'art. 2.3).',
     audit:
       'Openen, elke keer opslaan, aanbieden en per post versturen komen met dit doel in de audittrail, zonder wat je schreef.',
+  },
+  // `GET /jeugd/aanvragen/:id/einde` en wat daaronder valt (jeugdzaakeinde.controller.ts). Nagekeken op 2027-01-01.
+  jeugdzaakeinde: {
+    code: 'jeugdhulp beoordelen',
+    uitleg:
+      'Je ziet hoe deze zaak eindigde en legt vast dat je haar doorstuurt, sluit of weer opent (Jeugdwet, art. 7.4.0 lid 1, voor ' +
+      'art. 2.3).',
+    audit:
+      'Openen, doorsturen, sluiten, weer openen en een brief openen komen met dit doel in de audittrail, zonder de reden of de ontvanger.',
   },
   jeugdbesluitNemen: {
     code: 'jeugdbesluit nemen',

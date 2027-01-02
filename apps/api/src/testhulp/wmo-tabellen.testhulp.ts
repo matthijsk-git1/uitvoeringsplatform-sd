@@ -28,6 +28,10 @@ export const WMO_TABELLEN = {
     'contactmomentmelding',
     'bericht',
     'kennisgevingverzending',
+    'doorsturing',
+    'zaaksluiting',
+    'gesloten_melding',
+    'bericht_zonder_mail',
   ],
   'wmo-aanvraag': [
     'voorziening',

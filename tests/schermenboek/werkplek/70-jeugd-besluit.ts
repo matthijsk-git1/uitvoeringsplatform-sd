@@ -17,6 +17,7 @@ import {
   andereProductcodeJeugdbesluit,
   bekendgemaaktJeugdbesluit,
   conceptJeugdbesluit,
+  geslotenJeugdbesluit,
   gestopteAanbiederJeugdbesluit,
   ingetrokkenJeugdbesluit,
   jeugdbesluitZonderOndertekening,
@@ -340,6 +341,13 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [BESLUIT]: ok(jeugdbesluitMetKop(ingetrokkenJeugdbesluit)) },
       klaar: (pagina) => pagina.getByText(/ingetrokken/).first(),
+    },
+    {
+      naam: 'zaak-gesloten',
+      beschrijving: 'De zaak is gesloten: er komt geen besluit, tenzij ze weer opengaat (R-096)',
+      adres: ADRES,
+      bff: { [BESLUIT]: ok(jeugdbesluitMetKop(geslotenJeugdbesluit)) },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Bekijk waarom, of open de zaak weer' }),
     },
     {
       naam: 'niet-gevonden',

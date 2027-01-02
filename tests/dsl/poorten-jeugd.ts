@@ -13,6 +13,7 @@ export const TEKSTEN = {
   afwijking: 'Synthetisch: AFWIJKINGSTEKST van de consulent.',
   reactie: 'Synthetisch: REACTIETEKST van een ouder.',
   stuk: 'Synthetisch: STUKTEKST van de consulent.',
+  waaromDoorgestuurd: 'Synthetisch: DOORSTUURTEKST van de consulent.',
 } as const;
 
 /** Geweigerd, met de reden zoals het platform hem noemt. */
@@ -57,6 +58,17 @@ export interface JeugddossierVoorDeConsulent {
 }
 
 /** Wat een medewerker met Jeugd doet, en wat hij van het andere domein te zien krijgt. */
+/** Naar welke gemeente de aanvraag ging, op welke dag (JJJJ-MM-DD) en waarom (R-095). */
+export interface Jeugddoorsturing {
+  readonly naar: string;
+  readonly op: string;
+  readonly reden: string;
+}
+
+/** Waarom de consulent de zaak sluit (R-096); bij `dubbel` met de aanvraag die doorloopt. */
+export type Jeugdsluitwijze =
+  { readonly reden: 'dubbel'; readonly aanvraagDieDoorloopt: string } | { readonly reden: 'overleden' };
+
 export abstract class WerkMetJeugd extends Ability {
   /** Als teamleider: wat er bij deze aanvraag staat in deze stap van het team, als tekst; null als ze er niet in ligt, `geweigerd` zonder de rol. */
   abstract inDeStap(aanvraag: string, stap: string): Promise<string | null>;
@@ -92,6 +104,8 @@ export abstract class WerkMetJeugd extends Ability {
   abstract legAanvullingVast(aanvraag: string, dag: string): Promise<void>;
   /** Een concept om de aanvraag niet te behandelen; zonder woonplaats en beoordeling, want die hoeven dan niet (R-094). */
   abstract bereidNietBehandelenVoor(aanvraag: string): Promise<void>;
+  /** De aanvragen waarvan het besluit op de besluitvormer wacht. */
+  abstract aanvragenTerVaststelling(): Promise<readonly string[]>;
   /** Wat de besluitvormer bij het aangeboden besluit leest, als tekst. */
   abstract besluitTerVaststelling(aanvraag: string): Promise<string>;
   /** Geeft de laatste dag voor bezwaar (JJJJ-MM-DD; null als het besluit nog op de post moet), of waarom het niet mag. */
@@ -104,6 +118,14 @@ export abstract class WerkMetJeugd extends Ability {
   abstract verstuurBesluitPerPost(aanvraag: string, dag: string): Promise<{ readonly brief: string }>;
   /** De ouder trok de aanvraag op `dag` (JJJJ-MM-DD) per telefoon in; of waarom het niet mag (R-049). */
   abstract legIntrekkenVast(aanvraag: string, dag: string): Promise<'ingetrokken' | Geweigerd>;
+  /** Legt vast dat het kind zijn woonplaats in een andere gemeente heeft, om het woonadres (R-047). */
+  abstract legWoonplaatsElders(aanvraag: string): Promise<void>;
+  /** Legt vast dat de aanvraag naar een andere gemeente is doorgestuurd; of waarom dat niet mag (R-095). */
+  abstract stuurDoor(aanvraag: string, doorsturing: Jeugddoorsturing): Promise<'doorgestuurd' | Geweigerd>;
+  /** Sluit de zaak zonder besluit (R-096); geeft het zaaknummer dat de consulent opgaf, of null. */
+  abstract sluitZaak(aanvraag: string, waarom: Jeugdsluitwijze): Promise<string | null>;
+  /** Opent een gesloten zaak weer (R-096). */
+  abstract heropenZaak(aanvraag: string): Promise<void>;
   abstract verstuurToewijzingOpnieuw(aanvraag: string): Promise<void>;
   /** Trekt het wachtende bericht aan de aanbieder in, en zegt hoe het met de hulp verder gaat (R-044). */
   abstract rondToewijzingZelfAf(aanvraag: string, afronding: JeugdhulpAfronding): Promise<void>;
@@ -141,6 +163,18 @@ export interface JeugdintrekkingVoorDeOuder {
   readonly ingetrokkenOp: string;
 }
 
+/** De bevestiging dat de aanvraag is doorgestuurd, zoals de ouder die in het bericht leest (R-095). */
+export interface JeugddoorsturingVoorDeOuder extends Jeugddoorsturing {
+  readonly kind: string;
+}
+
+/** De bevestiging dat de zaak is gesloten, zoals de ouder die in het bericht leest (R-096). */
+export interface JeugdsluitingVoorDeOuder {
+  /** JJJJ-MM-DD */
+  readonly geslotenOp: string;
+  readonly reden: string;
+}
+
 /** Wat een ouder in het portaal met Jeugd doet. */
 export abstract class VraagJeugdhulpInHetPortaal extends Ability {
   /** Voor welke kinderen het portaal nu een aanvraag aanbiedt, op voornaam. */
@@ -169,6 +203,12 @@ export abstract class VraagJeugdhulpInHetPortaal extends Ability {
   abstract intrekkingBij(aanvraag: string): Promise<JeugdintrekkingVoorDeOuder | null>;
   /** De dag waarop de aanvraag volgens de eigen aanvraag is ingetrokken (JJJJ-MM-DD), of null. */
   abstract ingetrokkenOp(aanvraag: string): Promise<string | null>;
+  /** De bevestiging van het doorsturen bij de berichten, of null. */
+  abstract doorsturingBij(aanvraag: string): Promise<JeugddoorsturingVoorDeOuder | null>;
+  /** De bevestiging dat de zaak is gesloten bij de berichten, of null. */
+  abstract sluitingBij(aanvraag: string): Promise<JeugdsluitingVoorDeOuder | null>;
+  /** De dag waarop de aanvraag volgens de eigen aanvraag is doorgestuurd (JJJJ-MM-DD), of null. */
+  abstract doorgestuurdOp(aanvraag: string): Promise<string | null>;
   /** De ID's van de gedeelde documenten bij de aanvraag. */
   abstract gedeeldeDocumenten(aanvraag: string): Promise<readonly string[]>;
   abstract haalDocumentOp(aanvraag: string, document: string): Promise<'opgehaald' | 'geweigerd'>;

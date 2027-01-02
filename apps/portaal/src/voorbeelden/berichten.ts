@@ -1,15 +1,19 @@
 import { type BerichtInDeLijst, berichtenSchema } from '../bff';
 import {
   aanvraagIngetrokken,
+  meldingDoorgestuurd,
+  zaakGesloten,
   aanvullingGevraagd,
   beschikking,
   bijstandsaanvullingGevraagd,
   bijstandsbesluit,
   bijstandsontvangstbevestiging,
+  jeugdaanvraagDoorgestuurd,
   jeugdaanvullingGevraagd,
   jeugdbesluit,
   jeugdontvangstbevestiging,
   jeugdreactieGevraagd,
+  jeugdzaakGesloten,
   ontvangstbevestiging,
   ontvangstbevestigingAanvraag,
   reactieGevraagd,
@@ -78,6 +82,13 @@ export const berichtenMetAanvulvraag: BerichtInDeLijst[] = [inDeLijst(aanvulling
 /** Na het intrekken van de aanvraag (R-048): ook de bevestiging, bovenaan. */
 export const berichtenMetIntrekking: BerichtInDeLijst[] = [inDeLijst(aanvraagIngetrokken), ...berichtenMetAanvraag];
 
+/** De gemeente stuurde de melding door (R-091) en sloot een andere keer de zaak (R-092): de nieuwste eerst. */
+export const berichtenMetEinde: BerichtInDeLijst[] = [
+  inDeLijst(zaakGesloten),
+  inDeLijst(meldingDoorgestuurd),
+  ...berichtenMetAanvraag,
+];
+
 /** Berichten van twee domeinen door elkaar, de nieuwste eerst (ADR-0031, aanvulling 2026-12-22). */
 export const berichtenVanTweeDomeinen: BerichtInDeLijst[] = [
   ...[jeugdbesluit, jeugdontvangstbevestiging].map(({ domein, id, aanvraag, soort, toegankelijkOp }) => ({
@@ -115,6 +126,11 @@ export const berichtenVanDrieDomeinen: BerichtInDeLijst[] = [
   },
   ...berichtenVanTweeDomeinen,
 ];
+
+/** De gemeente sloot een zaak als dubbel (R-096 van jeugd) en stuurde een aanvraag door (R-095): de nieuwste eerst. */
+export const berichtenMetJeugdeinde: BerichtInDeLijst[] = [jeugdzaakGesloten, jeugdaanvraagDoorgestuurd].map(
+  ({ domein, id, aanvraag, soort, toegankelijkOp }) => ({ domein, id, aanvraag, soort, toegankelijkOp }),
+);
 
 /** De gemeente vroeg de ouder om een reactie (R-094 van jeugd). */
 export const berichtenMetReactievraagJeugd: BerichtInDeLijst[] = [

@@ -386,3 +386,12 @@ export const jeugdzaakIngetrokkenPerPost: Jeugdzaak = {
   instemmingPortaal: false,
   intrekking: jeugdzaakIngetrokken.intrekking && { ...jeugdzaakIngetrokken.intrekking, kanaal: 'post' },
 };
+
+/** De gemeente sloot de zaak (R-096); dat is terug te draaien. */
+export const jeugdzaakZonderBesluitGesloten: Jeugdzaak = {
+  ...jeugdzaakIngetrokken,
+  besluit: 'gesloten',
+  intrekking: null,
+};
+
+export const jeugdzaakDoorgestuurd: Jeugdzaak = { ...jeugdzaakZonderBesluitGesloten, besluit: 'doorgestuurd' };

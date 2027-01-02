@@ -254,4 +254,17 @@ describe('opnieuw versturen na een verloren antwoord (AUD-026; ADR-0046)', () =>
     const [eerste, tweede] = inzendingen();
     expect(tweede).not.toBe(eerste);
   });
+
+  it.each(['doorgestuurd', 'zaak gesloten'])(
+    'een persoonlijk plan bij een zaak die intussen eindigde (409, %s): niet verstuurd, en nog een keer heeft geen zin',
+    async (reden) => {
+      bff.routes['POST /api/portaal/meldingen/M-1/persoonlijk-plan'] = () => ({ status: 409, lichaam: { reden } });
+      await klaarOmEenPlanInTeDienen();
+      fireEvent.click(knop('Plan versturen'));
+
+      const melding = await screen.findByText(/Uw plan is niet verstuurd/);
+      expect(melding.textContent).toContain('De gemeente behandelt deze zaak niet meer');
+      expect(screen.queryByText(/was al ontvangen/)).toBeNull();
+    },
+  );
 });

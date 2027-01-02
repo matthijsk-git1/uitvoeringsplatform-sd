@@ -12,6 +12,7 @@ import {
   BesluitenController,
   ToewijzingController,
 } from './adapters/http/beschikking.controller.js';
+import { ZaakeindeController } from './adapters/http/zaakeinde.controller.js';
 import { IwmoBerichten } from './adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from './adapters/iwmo/xsd.js';
 import { AanvraagAanvullen } from './application/aanvullen.js';
@@ -27,13 +28,22 @@ import { ToewijzingOpnieuwVersturen } from './application/opnieuw-versturen.js';
 import { ReactieEnUitstel } from './application/reactie-en-uitstel.js';
 import { ToewijzingBijBekendmaken } from './application/toewijzing-bij-bekendmaken.js';
 import { BeschikkingVaststellen } from './application/vaststellen.js';
+import { ZaakDoorsturen } from './application/zaak-doorsturen.js';
+import { ZaakSluiten } from './application/zaak-sluiten.js';
+import { ZaakeindeInzien } from './application/zaakeinde-inzien.js';
 
 // De context wmo-aanvraag (ADR-0037, optie 1A): koppelt de applicatielaag aan de adapters, met expliciete tokens.
 // De melding komt via de poort van wmo-melding; alleen de adapters van deze module gebruiken die.
 // De XSD's van iWmo 3.2 worden bij de start gelezen (ADR-0039): ontbreken ze of klopt een checksum niet, dan start de
 // API niet, met de aanwijzing `bash scripts/ci/iwmo-xsd.sh`. Zo faalt niet pas het eerste bekendmaken (R-031).
 @Module({
-  controllers: [AanvraagController, BeschikkingController, BesluitenController, ToewijzingController],
+  controllers: [
+    AanvraagController,
+    BeschikkingController,
+    BesluitenController,
+    ToewijzingController,
+    ZaakeindeController,
+  ],
   providers: [
     { provide: IwmoXsd, useFactory: () => IwmoXsd.laad() },
     {
@@ -69,6 +79,24 @@ import { BeschikkingVaststellen } from './application/vaststellen.js';
       provide: AanvraagIntrekken,
       useFactory: (databases: GemeenteDatabases) =>
         new AanvraagIntrekken(new AanvraagOpslag(databases), () => nuAlsTijdstip(), randomUUID),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: ZaakDoorsturen,
+      useFactory: (databases: GemeenteDatabases) =>
+        new ZaakDoorsturen(new AanvraagOpslag(databases), () => nuAlsTijdstip(), randomUUID),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: ZaakSluiten,
+      useFactory: (databases: GemeenteDatabases) =>
+        new ZaakSluiten(new AanvraagOpslag(databases), () => nuAlsTijdstip(), randomUUID),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: ZaakeindeInzien,
+      useFactory: (databases: GemeenteDatabases) =>
+        new ZaakeindeInzien(new AanvraagOpslag(databases), () => nuAlsTijdstip()),
       inject: [GemeenteDatabases],
     },
     {

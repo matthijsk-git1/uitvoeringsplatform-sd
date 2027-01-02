@@ -137,6 +137,11 @@ describe('dekking van de routes', () => {
       'JeugddocumentenController.haal',
       'JeugddocumentenController.lijst',
       'JeugddocumentenController.voegToe',
+      'JeugdzaakeindeController.heropen',
+      'JeugdzaakeindeController.openBrief',
+      'JeugdzaakeindeController.sluit',
+      'JeugdzaakeindeController.stuurDoor',
+      'JeugdzaakeindeController.zaakeinde',
       // R-006 (AUD-076): een taak bij één melding, zoals het afhandelen.
       'TakenController.geenDubbele',
       'TakenController.handelAf',
@@ -154,6 +159,11 @@ describe('dekking van de routes', () => {
       'WerkvoorraadController.inzien',
       'WerkvoorraadController.naarAnderTeam',
       'WerkvoorraadController.pakOp',
+      'ZaakeindeController.heropen',
+      'ZaakeindeController.openBrief',
+      'ZaakeindeController.sluit',
+      'ZaakeindeController.stuurDoor',
+      'ZaakeindeController.zaakeinde',
     ]);
   });
 });

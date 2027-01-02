@@ -1,6 +1,8 @@
 import type { Page } from 'playwright';
 import {
   berichten,
+  berichtenMetEinde,
+  berichtenMetJeugdeinde,
   berichtenMetVerslag,
   berichtenNaHerstel,
   berichtenVanDrieDomeinen,
@@ -37,6 +39,21 @@ export const scherm: Scherm = {
       adres: '/berichten',
       bff: { [BERICHTEN]: ok(berichtenMetVerslag), [VOORKEUR]: ok(kennisgeving) },
       klaar: (pagina) => pagina.getByRole('link', { name: /^Verslag van het onderzoek van / }).first(),
+    },
+    {
+      naam: 'met-einde',
+      beschrijving:
+        'De gemeente stuurde een melding door en sloot een zaak: van beide een bericht (R-091 en R-092 van wmo-aanvraag)',
+      adres: '/berichten',
+      bff: { [BERICHTEN]: ok(berichtenMetEinde), [VOORKEUR]: ok(kennisgeving) },
+      klaar: (pagina) => pagina.getByRole('link', { name: /^Uw zaak is gesloten/ }),
+    },
+    {
+      naam: 'met-jeugdeinde',
+      beschrijving: 'Hetzelfde bij jeugdhulp, zonder naam van het kind (R-095 en R-096 van jeugd)',
+      adres: '/berichten',
+      bff: { [BERICHTEN]: ok(berichtenMetJeugdeinde), [VOORKEUR]: ok(kennisgeving) },
+      klaar: (pagina) => pagina.getByRole('link', { name: /^Uw zaak over jeugdhulp is gesloten/ }),
     },
     {
       naam: 'twee-domeinen',

@@ -15,6 +15,8 @@ import {
   type ReactieOpHetVerslag,
   type RaadplegingVoorDeInwoner,
   type AanvulvraagVoorDeInwoner,
+  type Doorsturing,
+  type SluitingVoorDeInwoner,
   type ReactievraagVoorDeInwoner,
   type UitkomstInzien,
   type UitkomstKennisgeving,
@@ -289,7 +291,8 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     const pad = `/portaal/meldingen/${encodeURIComponent(melding)}/aanvraag`;
     const antwoord = await this.#vraag(pad);
     if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
-    const { aanvraag } = (await antwoord.json()) as {
+    const { aanvraag, einde } = (await antwoord.json()) as {
+      einde: { soort: string } | null;
       aanvraag: {
         aanvraagdatum: string;
         voorziening: { naam: string };
@@ -307,7 +310,8 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
       voorziening: voorziening.naam,
       besluitVerstuurdOp,
       ingetrokkenOp,
-      uitersteDatum: beslistermijn.einddatum,
+      // Zoals het scherm: na doorsturen of sluiten loopt er geen termijn (R-091 en R-092).
+      uitersteDatum: einde === null ? beslistermijn.einddatum : null,
     };
   }
 
@@ -360,6 +364,22 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     if (bericht === null) return null;
     const { afwijking, uiterlijk } = (JSON.parse(bericht.tekst) as { inhoud: ReactievraagVoorDeInwoner }).inhoud;
     return { afwijking, uiterlijk };
+  }
+
+  async doorsturingBij(melding: string): Promise<Doorsturing | null> {
+    const bericht = await this.#bericht(melding, 'doorgestuurd');
+    if (bericht === null) return null;
+    const { inhoud } = JSON.parse(bericht.tekst) as {
+      inhoud: { naar: string; doorgestuurdOp: string; reden: string };
+    };
+    return { naar: inhoud.naar, op: inhoud.doorgestuurdOp, reden: inhoud.reden };
+  }
+
+  async sluitingBij(melding: string): Promise<SluitingVoorDeInwoner | null> {
+    const bericht = await this.#bericht(melding, 'zaak gesloten');
+    if (bericht === null) return null;
+    const { geslotenOp, reden, daarna } = (JSON.parse(bericht.tekst) as { inhoud: SluitingVoorDeInwoner }).inhoud;
+    return { geslotenOp, reden, daarna };
   }
 
   async aanvulvraagBij(melding: string): Promise<AanvulvraagVoorDeInwoner | null> {

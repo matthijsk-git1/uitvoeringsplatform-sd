@@ -1,7 +1,7 @@
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
-import { isVastgesteld, type Jeugdzaak } from './bff/jeugd';
+import { type Jeugdzaak, wachtOpBesluit } from './bff/jeugd';
 import { openIntrekkingsbrief, trekAanvraagIn } from './bff/jeugdhandeling';
 import { Briefkaart } from './Briefkaart';
 import { Intrekformulier, Intrekkingstekst, intrekveldfout, intrekwegInWoorden } from './Intrekformulier';
@@ -16,8 +16,7 @@ import { datum, tijdstip } from './opmaak';
 const NIET_GEDAAN = 'Het intrekken is niet vastgelegd';
 
 /** Vastleggen kan tot het besluit vaststaat. */
-export const magIntrekken = (zaak: Jeugdzaak): boolean =>
-  zaak.intrekking === null && zaak.stand === 'in behandeling' && !isVastgesteld(zaak.besluit);
+export const magIntrekken = (zaak: Jeugdzaak): boolean => zaak.stand === 'in behandeling' && wachtOpBesluit(zaak);
 
 export function AanvraagIntrekken({ zaak, onAfloop }: Handelprops) {
   return (

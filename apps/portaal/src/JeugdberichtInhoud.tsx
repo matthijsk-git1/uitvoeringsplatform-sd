@@ -3,12 +3,13 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Aanvulvraag } from './Aanvulvraag';
 import { Besluittekst } from './Besluittekst';
 import type { Jeugdbericht } from './bff';
+import { Eindebevestiging } from './Eindebevestiging';
 import { Intrekkingsbevestiging } from './Intrekkingsbevestiging';
 import { Vervolg } from './JeugdaanvraagScherm';
 import { datum } from './opmaak';
 import { Reactievraag } from './Reactievraag';
 
-// Een bericht over een aanvraag voor jeugdhulp (R-037, R-043, R-049, R-093 en R-094 van jeugd). In de lijst staat niet over welk kind het
+// Een bericht over een aanvraag voor jeugdhulp (R-037, R-043, R-049 en R-093 tot en met R-096 van jeugd). In de lijst staat niet over welk kind het
 // gaat; in het besluit, in de bevestiging van een intrekking en in een vraag aan de ouder wel.
 
 export const JEUGDBERICHT: Record<Jeugdbericht['soort'], { inDeLijst: string; kop: string }> = {
@@ -29,6 +30,11 @@ export const JEUGDBERICHT: Record<Jeugdbericht['soort'], { inDeLijst: string; ko
     inDeLijst: 'Vraag om uw aanvraag voor jeugdhulp aan te vullen',
     kop: 'Wij hebben nog iets van u nodig',
   },
+  doorgestuurd: {
+    inDeLijst: 'Uw aanvraag voor jeugdhulp is doorgestuurd',
+    kop: 'Uw aanvraag voor jeugdhulp is doorgestuurd',
+  },
+  'zaak gesloten': { inDeLijst: 'Uw zaak over jeugdhulp is gesloten', kop: 'Uw zaak over jeugdhulp is gesloten' },
 };
 
 export function JeugdberichtInhoud({ bericht }: { bericht: Jeugdbericht }) {
@@ -67,6 +73,17 @@ export function JeugdberichtInhoud({ bericht }: { bericht: Jeugdbericht }) {
       )}
       {bericht.soort === 'aanvulling gevraagd' && (
         <Aanvulvraag vraag={bericht.inhoud} waarvoor={`${bericht.inhoud.voorziening} voor ${bericht.inhoud.kind}`} />
+      )}
+      {(bericht.soort === 'doorgestuurd' || bericht.soort === 'zaak gesloten') && (
+        <Eindebevestiging
+          inhoud={bericht.inhoud}
+          betreft="aanvraag"
+          gegevens={[
+            ['Voor', bericht.inhoud.kind],
+            ['Aangevraagd', bericht.inhoud.voorziening],
+            ['Aanvraagdatum', datum(bericht.inhoud.aanvraagdatum)],
+          ]}
+        />
       )}
       <Paragraph>
         <Link href={`/jeugd/aanvragen/${encodeURIComponent(bericht.aanvraag)}`}>Bekijk uw aanvraag</Link>

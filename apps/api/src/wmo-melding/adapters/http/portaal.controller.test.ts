@@ -18,7 +18,7 @@ import { Bewaringlezer } from '../../application/bewaring.js';
 import { EigenGegevensInzien, GeenGegevensInDeBrp } from '../../application/eigen-gegevens-inzien.js';
 import { CorrectieInzien, CorrectieVragen } from '../../application/correctie-vragen.js';
 import { DocumentenVoorDeInwoner } from '../../application/documenten-inwoner.js';
-import { PersoonlijkPlanIndienen } from '../../application/persoonlijk-plan.js';
+import { PersoonlijkPlanIndienen, ZaakGeeindigd } from '../../application/persoonlijk-plan.js';
 import { PostvakController } from '../../../berichten/postvak.controller.js';
 import { Postvak } from '../../../berichten/postvak.js';
 import { Berichten } from '../../application/berichten.js';
@@ -121,9 +121,12 @@ const documenten = {
 
 /** Met deze sleutel is al een ander plan ontvangen (ADR-0046). */
 const AL_ONTVANGEN = '7a1d5a5e-3c1b-4a37-8f3e-0d6b9f2c4e55';
+/** Deze melding is intussen doorgestuurd (R-091 van wmo-aanvraag). */
+const DOORGESTUURD = 'M-5';
 const plannen: { id: string; grootte: number; inzending?: string | undefined }[] = [];
 const plan = {
   indienen: async (_inwoner: Inwoner, id: string, inhoud: Uint8Array, inzending?: string) => {
+    if (id === DOORGESTUURD) throw new ZaakGeeindigd('doorgestuurd');
     if (id !== 'M-1') throw new MeldingNietGevonden();
     if (inzending === AL_ONTVANGEN) throw new InzendingAlOntvangen();
     plannen.push({ id, grootte: inhoud.byteLength, inzending });
@@ -579,6 +582,10 @@ describe('routes van het portaal (ADR-0025)', () => {
     const al = await metSleutel(AL_ONTVANGEN);
     expect(al.status).toBe(409);
     expect(await al.json()).toMatchObject({ reden: 'al ontvangen' });
+
+    const weg = await stuurPlan(DOORGESTUURD, JSON.stringify({ inhoud: 'JVBERi0=' }), token);
+    expect(weg.status).toBe(409);
+    expect(await weg.json()).toMatchObject({ reden: 'doorgestuurd' });
   });
 
   it('berichten en kennisgeving: 200, 404, 422, 400 bij een ongeldig ID of veld, 401 zonder token (R-021)', async () => {

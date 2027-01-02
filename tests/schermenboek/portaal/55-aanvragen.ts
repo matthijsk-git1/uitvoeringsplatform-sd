@@ -7,7 +7,7 @@ import {
 } from '../../../apps/portaal/src/voorbeelden/aanvraag.ts';
 import { kees } from '../../../apps/portaal/src/voorbeelden/eigen-gegevens.ts';
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
-import { zaak } from '../../../apps/portaal/src/voorbeelden/zaak.ts';
+import { doorgestuurdeZaak, zaak } from '../../../apps/portaal/src/voorbeelden/zaak.ts';
 import { type Antwoord, nietGevonden, ok, type Scherm } from '../scherm.ts';
 
 // Een aanvraag doen bij een eigen melding (R-025): de voorziening kiezen, de naam en het adres uit de BRP, de
@@ -101,6 +101,13 @@ export const scherm: Scherm = {
       adres,
       bff: { [AANVRAAG]: ok(aanvraagGedaan), [GEGEVENS]: ok(kees) },
       klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'U heeft al een aanvraag gedaan' }),
+    },
+    {
+      naam: 'doorgestuurd',
+      beschrijving: 'De gemeente stuurde de melding door: hier kan geen aanvraag meer (R-091)',
+      adres,
+      bff: { [AANVRAAG]: ok({ ...nogGeenAanvraag, einde: doorgestuurdeZaak.einde }), [GEGEVENS]: ok(kees) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'U kunt hier geen aanvraag meer doen' }),
     },
     {
       naam: 'niet-gevonden',

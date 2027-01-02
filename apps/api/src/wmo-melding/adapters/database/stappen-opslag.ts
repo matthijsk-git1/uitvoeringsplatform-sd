@@ -9,6 +9,7 @@ import { TAAKSOORTEN } from '../../domain/taak.js';
 import { leesAfgerondeZaken } from './afgeronde-zaken-lezen.js';
 import type { MeldingOpslag } from './melding-opslag.js';
 import { nietVervallen } from './open-taak.js';
+import { isGesloten, nietStilgelegd } from './zaakeinde.js';
 
 const iso = (tijdstip: Date | string | null) => (tijdstip === null ? null : new Date(tijdstip).toISOString());
 
@@ -63,7 +64,7 @@ export class StappenOpslag implements StappenLezer {
     });
   }
 
-  /** Eén rij per melding waar nog iets op wacht. Een afgeronde melding zonder open taak en zonder onbeantwoord bericht blijft weg. */
+  /** Eén rij per melding waar nog iets op wacht. Een afgeronde of gesloten zaak zonder open taak en zonder onbeantwoord bericht blijft weg. */
   #momenten(gemeente: GemeenteId, teams: readonly string[]) {
     return this.#databases
       .voor(gemeente)
@@ -72,6 +73,7 @@ export class StappenOpslag implements StappenLezer {
           .selectFrom('melding')
           .where('melding.team', 'in', teams)
           .select(['melding.id', 'melding.status'])
+          .select(isGesloten('melding.id').as('gesloten'))
           .select((eb) => [
             eb
               .selectFrom('toewijzing as t')
@@ -131,6 +133,7 @@ export class StappenOpslag implements StappenLezer {
               .where('taakafhandeling.taak', 'is', null)
               .where('taak.soort', 'in', TAAKSOORTEN)
               .where(nietVervallen)
+              .where(nietStilgelegd)
               .as('open_taak'),
             // Het laatste bericht aan de aanbieder, zolang er geen retourbericht is en er geen taak over kwam (R-032 en R-033 van wmo-aanvraag).
             eb
@@ -163,7 +166,7 @@ export class StappenOpslag implements StappenLezer {
       .selectAll()
       .where((eb) =>
         eb.or([
-          eb('status', '<>', 'afgerond'),
+          eb.and([eb('status', '<>', 'afgerond'), eb('gesloten', '=', false)]),
           eb('open_taak', 'is not', null),
           eb('wacht_op_aanbieder', 'is not', null),
         ]),

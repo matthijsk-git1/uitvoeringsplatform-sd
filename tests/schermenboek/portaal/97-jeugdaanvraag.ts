@@ -2,6 +2,8 @@ import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import {
   jeugdaanvraag,
   jeugdaanvraagBesluitPerPost,
+  jeugdaanvraagDoorgestuurd,
+  jeugdaanvraagGeslotenZonderBericht,
   jeugdaanvraagIngetrokken,
   jeugdaanvraagIngetrokkenPerPost,
   jeugdaanvraagMetBesluit,
@@ -83,6 +85,20 @@ export const scherm: Scherm = {
       adres,
       bff: { [AANVRAAG]: ok(jeugdaanvraagIngetrokkenPerPost), [DOCUMENTEN]: ok(geenJeugddocumenten) },
       klaar: (pagina) => pagina.getByText(/^U heeft deze aanvraag ingetrokken\./),
+    },
+    {
+      naam: 'doorgestuurd',
+      beschrijving: 'Doorgestuurd: geen beslisdatum meer, met de link naar de bevestiging (R-095)',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagDoorgestuurd), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Lees de bevestiging' }),
+    },
+    {
+      naam: 'gesloten-zonder-bericht',
+      beschrijving: 'Gesloten zonder bericht: geen reden, en niets over acute nood (R-096)',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagGeslotenZonderBericht), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByText(/^De gemeente heeft deze zaak gesloten\./),
     },
     {
       naam: 'niet-gevonden',

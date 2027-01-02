@@ -7,6 +7,8 @@ import {
   type AfgerondeZaak,
   type Afwijzingsconcept,
   type AanvulvraagVoorDeInwoner,
+  type Doorsturing,
+  type Sluitwijze,
   type BesluitInDeLijst,
   type BesluitVoorDeToets,
   type Conceptstand,
@@ -1375,6 +1377,29 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   async trekAanvraagIn(melding: string, dag: string): Promise<void> {
     const pad = `/meldingen/${encodeURIComponent(melding)}/aanvraag/intrekking`;
     const antwoord = await this.#vraag(pad, 'POST', { dag, weg: 'telefoon' });
+    if (antwoord.status !== 201) throw new Error(`POST ${pad}: ${antwoord.status}`);
+  }
+
+  async stuurDoor(melding: string, { naar, op, reden }: Doorsturing): Promise<UitkomstBesluit> {
+    const pad = `/meldingen/${encodeURIComponent(melding)}/doorsturen`;
+    const antwoord = await this.#vraag(pad, 'POST', { soort: 'andere gemeente', naar, dag: op, reden });
+    if (antwoord.status === 201) return { stand: 'doorgestuurd' };
+    if (antwoord.status === 409)
+      return { geweigerd: ((await antwoord.json()) as { reden: string }).reden, ontbreekt: [] };
+    throw new Error(`POST ${pad}: ${antwoord.status}`);
+  }
+
+  async sluitZaak(melding: string, waarom: Sluitwijze): Promise<void> {
+    const pad = `/meldingen/${encodeURIComponent(melding)}/sluiten`;
+    const invoer =
+      waarom.reden === 'overleden' ? waarom : { reden: 'cliënt wil niet verder', dag: waarom.dag, weg: 'telefoon' };
+    const antwoord = await this.#vraag(pad, 'POST', invoer);
+    if (antwoord.status !== 201) throw new Error(`POST ${pad}: ${antwoord.status}`);
+  }
+
+  async heropenZaak(melding: string): Promise<void> {
+    const pad = `/meldingen/${encodeURIComponent(melding)}/heropenen`;
+    const antwoord = await this.#vraag(pad, 'POST', {});
     if (antwoord.status !== 201) throw new Error(`POST ${pad}: ${antwoord.status}`);
   }
 

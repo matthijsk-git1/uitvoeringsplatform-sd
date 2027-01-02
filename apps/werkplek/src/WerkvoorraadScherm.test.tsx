@@ -627,6 +627,8 @@ describe('de lijst Afgerond (R-004, AUD-065)', () => {
     ).toEqual([
       ['2026-000022', '14 september 2026', '12 november 2026', 'besluit bekendgemaakt'],
       ['2026-000021', '7 september 2026', '29 oktober 2026', 'aanvraag ingetrokken'],
+      ['2026-000020', '19 oktober 2026', '22 oktober 2026', 'doorgestuurd'],
+      ['2026-000019', '6 juli 2026', '8 oktober 2026', 'zaak gesloten'],
     ]);
     expect(apiPaden().at(-1)).toBe('/api/werkvoorraad/afgerond?peildatum=2026-11-16');
     expect(tabs()[1]?.getAttribute('aria-current')).toBe('page');

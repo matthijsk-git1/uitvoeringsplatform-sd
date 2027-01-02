@@ -33,7 +33,8 @@ type Stand =
   | { soort: 'niet gevonden' }
   | { soort: 'fout' }
   | { soort: 'formulier'; aanvraag: EigenAanvraag; gegevens: EigenGegevens | undefined }
-  | { soort: 'al aangevraagd'; aanvraag: NonNullable<EigenAanvraag['aanvraag']> }
+  | { soort: 'al aangevraagd'; aanvraag: NonNullable<EigenAanvraag['aanvraag']>; einde: EigenAanvraag['einde'] }
+  | { soort: 'doorgestuurd' }
   | { soort: 'ontvangen'; aangevraagd: Aangevraagd };
 
 type Melding = 'kies' | 'nog niet' | 'fout' | { bezet: string } | null;
@@ -52,7 +53,9 @@ export function AanvraagScherm({ id }: { id: string }) {
     Promise.all([haalEigenAanvraag(id), haalEigenGegevens()]).then(
       ([aanvraag, gegevens]) => {
         if (aanvraag === undefined) zetStand({ soort: 'niet gevonden' });
-        else if (aanvraag.aanvraag !== null) zetStand({ soort: 'al aangevraagd', aanvraag: aanvraag.aanvraag });
+        else if (aanvraag.aanvraag !== null)
+          zetStand({ soort: 'al aangevraagd', aanvraag: aanvraag.aanvraag, einde: aanvraag.einde });
+        else if (aanvraag.einde?.soort === 'doorgestuurd') zetStand({ soort: 'doorgestuurd' });
         else zetStand({ soort: 'formulier', aanvraag, gegevens });
       },
       () => zetStand({ soort: 'fout' }),
@@ -78,9 +81,10 @@ export function AanvraagScherm({ id }: { id: string }) {
       const bezet = bezetTekst(fout, 'Uw aanvraag is niet verstuurd');
       if (bezet !== null) zetMelding({ bezet });
       else if (fout instanceof BffFout && fout.status === 409) {
-        // Intussen is er al een aanvraag (PL2): laat zien wat er ligt.
+        // Intussen is er al een aanvraag (PL2), of de gemeente stuurde de melding door (R-091): laat zien wat er ligt.
         const nu = await haalEigenAanvraag(id).catch(() => undefined);
-        if (nu?.aanvraag) zetStand({ soort: 'al aangevraagd', aanvraag: nu.aanvraag });
+        if (nu?.aanvraag) zetStand({ soort: 'al aangevraagd', aanvraag: nu.aanvraag, einde: nu.einde });
+        else if (nu?.einde?.soort === 'doorgestuurd') zetStand({ soort: 'doorgestuurd' });
         else zetMelding('fout');
       } else if (fout instanceof BffFout && fout.status === 404) zetStand({ soort: 'niet gevonden' });
       else zetMelding(fout instanceof BffFout && fout.status === 422 ? 'nog niet' : 'fout');
@@ -116,9 +120,23 @@ export function AanvraagScherm({ id }: { id: string }) {
             melding hoort één aanvraag.
           </Paragraph>
           <Paragraph>
-            {stand.aanvraag.intrekking === null
-              ? stand.aanvraag.beslistermijn.uitleg
-              : 'Deze aanvraag is ingetrokken. Wilt u toch ondersteuning, dan kunt u een nieuwe melding doen.'}
+            {stand.aanvraag.intrekking !== null
+              ? 'Deze aanvraag is ingetrokken. Wilt u toch ondersteuning, dan kunt u een nieuwe melding doen.'
+              : stand.einde === null
+                ? stand.aanvraag.beslistermijn.uitleg
+                : stand.einde.soort === 'doorgestuurd'
+                  ? 'De gemeente heeft deze aanvraag doorgestuurd. U krijgt er van deze gemeente geen besluit over.'
+                  : 'De gemeente heeft deze zaak gesloten. Wilt u toch verder? Neem dan contact op met de gemeente.'}
+          </Paragraph>
+        </>
+      )}
+      {stand.soort === 'doorgestuurd' && (
+        <>
+          <Schermkop titel="U kunt hier geen aanvraag meer doen" />
+          <Paragraph>
+            De gemeente heeft uw melding doorgestuurd en behandelt haar niet verder. Waarheen en waarom, leest u in de
+            bevestiging die u kreeg. Wilt u toch ondersteuning van deze gemeente, dan kunt u{' '}
+            <Link href="/melden">een nieuwe melding doen</Link>.
           </Paragraph>
         </>
       )}

@@ -59,6 +59,8 @@ export const STANDEN = [
   'vastgesteld, nog te versturen',
   'bekendgemaakt',
   'ingetrokken',
+  'doorgestuurd',
+  'gesloten',
 ] as const;
 export type Stand = (typeof STANDEN)[number];
 
@@ -279,6 +281,8 @@ export interface Verloop {
   readonly toets: Toetsinstelling;
   /** Trok de cliënt de aanvraag in (R-048)? Dan komt er geen besluit. */
   readonly ingetrokken: boolean;
+  /** De zaak eindigde zonder besluit (R-091, R-092), zolang dat zo is. Weggelaten: niet. */
+  readonly einde?: 'doorgestuurd' | 'gesloten' | null;
   /** Is de beschikking vastgesteld (R-030)? Zonder bekendmaking moet ze nog op de post. */
   readonly vastgesteld: boolean;
   readonly bekendgemaakt: boolean;
@@ -382,6 +386,7 @@ export function zagLaatsteVerslag(gezien: number | null | undefined, laatsteVers
  */
 export function standVan(verloop: Verloop): Stand {
   if (verloop.ingetrokken) return 'ingetrokken';
+  if (verloop.einde != null) return verloop.einde;
   if (verloop.bekendgemaakt) return 'bekendgemaakt';
   if (verloop.vastgesteld) return 'vastgesteld, nog te versturen';
   if (!verloop.aangeboden) return 'concept';

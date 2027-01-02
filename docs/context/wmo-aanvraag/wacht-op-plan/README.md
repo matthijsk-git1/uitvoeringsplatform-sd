@@ -1,14 +1,5 @@
 # Concept-cases: Wmo-aanvraag
 
-Voorstellen van Claude Code (2026-12-31) bij de regels R-091 en R-092 (ADR-0055). Die zijn nog niet gebouwd. Wie een regel bouwt, zet
-de case over naar `golden-cases/`, met het eerstvolgende GC-nummer en een test; de merge door Matthijs is de goedkeuring (ADR-0006, aanvulling
-2026-12-22).
-
-De personen zijn verzonnen: Kees (cliënt), Fatima (consulent) en Tara (toetser en besluitvormer). De personen en de gemeente zijn die van de golden cases.
-
-| Case | Wat ze toont | Regels |
-| --- | --- | --- |
-| V-Z7 | Een melding doorsturen naar een andere gemeente | R-091, R-004 |
-| V-Z8 | Een zaak zonder aanvraag sluiten, en de cliënt vraagt toch aan | R-092, R-004, R-027 |
-| V-Z9 | Een dubbele zaak sluiten, en een vergissing herstellen | R-092 |
-| V-Z10 | De cliënt is overleden | R-092, R-021 van wmo-melding |
+Hier staan nu geen cases. De tien van R-088 tot en met R-092 (ADR-0055) zijn gebouwd en staan in `golden-cases/`: GC-305 tot en met GC-309, GC-316 en GC-318
+tot en met GC-321. Een volgende case die op een plan wacht, komt hier; wie de regel bouwt, zet haar over, met het eerstvolgende GC-nummer en een test. De merge
+door Matthijs is de goedkeuring (ADR-0006, aanvulling 2026-12-22).

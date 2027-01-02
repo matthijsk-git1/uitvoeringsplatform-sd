@@ -12,7 +12,7 @@ export const scherm: Scherm = {
   toestanden: [
     {
       naam: 'vol',
-      beschrijving: 'Eén melding met een bekendgemaakt besluit en één met een ingetrokken aanvraag',
+      beschrijving: 'De vier manieren waarop een zaak klaar is: besluit, ingetrokken, doorgestuurd en gesloten',
       adres,
       bff: { [LIJST]: ok(afgerond) },
       klaar: (pagina) => pagina.getByRole('table', { name: /^Afgeronde meldingen/ }),

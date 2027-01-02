@@ -17,6 +17,8 @@ import {
   type ReactieOpHetVerslag,
   type RaadplegingVoorDeInwoner,
   type AanvulvraagVoorDeInwoner,
+  type Doorsturing,
+  type SluitingVoorDeInwoner,
   type ReactievraagVoorDeInwoner,
   type UitkomstInzien,
   type UitkomstKennisgeving,
@@ -179,7 +181,8 @@ const waardeBij = (binnen: Page | ReturnType<Page['locator']>, begrip: string) =
 
 /** De twee zinnen in de kaart Aanvraag bij "mijn zaak": er is een aanvraag, of vaststaat dat er geen is. */
 const AANVRAAG_GEDAAN = /^U heeft op .+ aangevraagd\.$/;
-const GEEN_AANVRAAG = /^U kunt (nu een aanvraag doen|een aanvraag doen zodra)/;
+const GEEN_AANVRAAG =
+  /^(U kunt (nu een aanvraag doen|een aanvraag doen zodra|hier geen aanvraag meer doen)|Wilt u toch verder\?)/;
 
 export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
   readonly #inwoner: string;
@@ -291,10 +294,11 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     if (await geen.isVisible()) return [];
     const zaken: EigenZaak[] = [];
     for (const kaart of await lijst.getByRole('listitem').all()) {
+      const uiterlijk = waardeBij(kaart, 'Onderzoek uiterlijk klaar op');
       zaken.push({
         melding: meldingUitLink(await kaart.getByRole('link').getAttribute('href')),
         status: (await waardeBij(kaart, 'Status').innerText()).trim(),
-        onderzoekUiterlijk: kalenderdatum(await waardeBij(kaart, 'Onderzoek uiterlijk klaar op').innerText()),
+        onderzoekUiterlijk: (await uiterlijk.count()) === 0 ? null : kalenderdatum(await uiterlijk.innerText()),
       });
     }
     return zaken;
@@ -730,6 +734,33 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
       afwijking: (await kaart('Welke gegevens zijn anders?').innerText()).trim(),
       uiterlijk: kalenderdatum(uiterlijk),
     };
+  }
+
+  async doorsturingBij(melding: string): Promise<Doorsturing | null> {
+    const geopend = await this.#openBerichtBij(melding, /^Uw zaak is doorgestuurd van /);
+    if (geopend === null) return null;
+    const { pagina } = geopend;
+    return {
+      naar: (await waardeBij(pagina, 'Doorgestuurd naar').innerText()).trim(),
+      op: kalenderdatum(await waardeBij(pagina, 'Doorgestuurd op').innerText()),
+      reden: await this.#alinea(pagina, 'Waarom?', 0),
+    };
+  }
+
+  async sluitingBij(melding: string): Promise<SluitingVoorDeInwoner | null> {
+    const geopend = await this.#openBerichtBij(melding, /^Uw zaak is gesloten van /);
+    if (geopend === null) return null;
+    const { pagina } = geopend;
+    return {
+      geslotenOp: kalenderdatum(await waardeBij(pagina, 'Gesloten op').innerText()),
+      reden: await this.#alinea(pagina, 'Waarom?', 0),
+      daarna: await this.#alinea(pagina, 'Wat gebeurt er nu?', 1),
+    };
+  }
+
+  async #alinea(pagina: Page, kaart: string, nummer: number): Promise<string> {
+    const alinea = pagina.getByRole('region', { name: kaart }).getByRole('paragraph').nth(nummer);
+    return (await alinea.innerText()).trim();
   }
 
   async aanvulvraagBij(melding: string): Promise<AanvulvraagVoorDeInwoner | null> {

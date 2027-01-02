@@ -6,6 +6,7 @@ import {
   bijstandsaanvullingGevraagd,
   bijstandsbesluit,
   bijstandsontvangstbevestiging,
+  jeugdaanvraagDoorgestuurd,
   jeugdaanvraagIngetrokken,
   jeugdaanvullingGevraagd,
   jeugdafwijzing,
@@ -13,6 +14,8 @@ import {
   jeugdhulpNietBehandeld,
   jeugdontvangstbevestiging,
   jeugdreactieGevraagd,
+  jeugdzaakGesloten,
+  meldingDoorgestuurd,
   nietBehandeld,
   ontvangstbevestiging,
   ontvangstbevestigingAanvraag,
@@ -21,6 +24,7 @@ import {
   verslagVersie1Vervangen,
   verslagVersie2,
   voorkeurOpnieuwInstellen,
+  zaakGesloten,
 } from '../../../apps/portaal/src/voorbeelden/bericht.ts';
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import { nietGevonden, ok, type Scherm } from '../scherm.ts';
@@ -104,6 +108,20 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByText('Niet behandeld', { exact: true }),
     },
     {
+      naam: 'doorgestuurd',
+      beschrijving: 'De gemeente stuurde de melding door: naar wie en waarom (R-091)',
+      adres: `/berichten/${meldingDoorgestuurd.id}`,
+      bff: { [api(meldingDoorgestuurd.id)]: ok(meldingDoorgestuurd) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw melding is doorgestuurd' }),
+    },
+    {
+      naam: 'zaak-gesloten',
+      beschrijving: 'De gemeente sloot de zaak zonder besluit: waarom, en wat er nog kan (R-092)',
+      adres: `/berichten/${zaakGesloten.id}`,
+      bff: { [api(zaakGesloten.id)]: ok(zaakGesloten) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw zaak is gesloten' }),
+    },
+    {
       naam: 'aanvraag-ingetrokken',
       beschrijving: 'De bevestiging dat de aanvraag is ingetrokken (R-048)',
       adres: `/berichten/${aanvraagIngetrokken.id}`,
@@ -159,6 +177,20 @@ export const scherm: Scherm = {
       adres: `/berichten/${jeugdaanvraagIngetrokken.id}`,
       bff: { [api(jeugdaanvraagIngetrokken.id)]: ok(jeugdaanvraagIngetrokken) },
       klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag voor jeugdhulp is ingetrokken' }),
+    },
+    {
+      naam: 'jeugd-doorgestuurd',
+      beschrijving: 'De gemeente stuurde de aanvraag voor jeugdhulp door: naar wie en waarom (R-095 van jeugd)',
+      adres: `/berichten/${jeugdaanvraagDoorgestuurd.id}`,
+      bff: { [api(jeugdaanvraagDoorgestuurd.id)]: ok(jeugdaanvraagDoorgestuurd) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag voor jeugdhulp is doorgestuurd' }),
+    },
+    {
+      naam: 'jeugd-zaak-gesloten',
+      beschrijving: 'De gemeente sloot de zaak als dubbel, met het nummer van de andere zaak (R-096 van jeugd)',
+      adres: `/berichten/${jeugdzaakGesloten.id}`,
+      bff: { [api(jeugdzaakGesloten.id)]: ok(jeugdzaakGesloten) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw zaak over jeugdhulp is gesloten' }),
     },
     {
       naam: 'voorkeur-opnieuw-instellen',

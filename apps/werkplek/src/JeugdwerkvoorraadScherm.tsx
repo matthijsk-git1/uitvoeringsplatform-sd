@@ -6,10 +6,11 @@ import {
   type Jeugdwerkvoorraad,
   pakJeugdaanvraagOp,
 } from './bff/jeugd';
+import { JeugdGesloten } from './JeugdGesloten';
 import { JEUGDTAAK } from './JeugdTaken';
 import { standVanJeugdwerk, termijnstandVanJeugd } from './opmaak';
 
-// De werkvoorraad van de jeugdconsulent (R-041 van jeugd), `GET /api/jeugd/werkvoorraad`.
+// De werkvoorraad van de jeugdconsulent (R-041 van jeugd), `GET /api/jeugd/werkvoorraad`, en daaronder wat zonder besluit dichtging (R-096).
 
 const JEUGD: Werkdomein<Jeugdwerkvoorraad[number]> = {
   titel: 'Werkvoorraad Jeugd',
@@ -36,4 +37,9 @@ const JEUGD: Werkdomein<Jeugdwerkvoorraad[number]> = {
   ],
 };
 
-export const JeugdwerkvoorraadScherm = () => <AanvraagwerkvoorraadScherm domein={JEUGD} />;
+export const JeugdwerkvoorraadScherm = () => (
+  <>
+    <AanvraagwerkvoorraadScherm domein={JEUGD} />
+    <JeugdGesloten />
+  </>
+);

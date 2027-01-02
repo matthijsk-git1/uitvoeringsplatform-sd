@@ -7,6 +7,7 @@ import * as m0025 from './migraties/0025-bericht-bij-het-verslag.js';
 import * as m0030 from './migraties/0030-bericht-bij-de-aanvraag.js';
 import * as m0031 from './migraties/0031-bericht-beschikking.js';
 import type { Schema } from './schema.js';
+import { haalLatereBerichtenWeg } from '../testhulp/latere-berichten.testhulp.js';
 
 // Migratie 0025 (ADR-0031 en ADR-0028, aanvullingen 2026-12-06): een bericht `verslag` dat naar een verstrekte versie
 // verwijst. De database is al gemigreerd. De test werkt in één transactie als beheerrol, zet waar nodig de stand van
@@ -66,14 +67,7 @@ async function probeer(trx: Transaction<Schema>, stap: () => Promise<unknown>): 
  * LES-0011) gaan daarom eerst weg, met hun verzendingen; de transactie gaat aan het eind terug.
  */
 async function terugNaar0025(trx: Transaction<Schema>): Promise<void> {
-  await sql`delete from kennisgevingverzending where bericht in (select id from bericht
-    where soort in ('ontvangstbevestiging aanvraag', 'beschikking', 'aanvraag ingetrokken', 'reactie gevraagd', 'aanvulling gevraagd'))`.execute(
-    trx,
-  );
-  await sql`delete from bericht
-    where soort in ('ontvangstbevestiging aanvraag', 'beschikking', 'aanvraag ingetrokken', 'reactie gevraagd', 'aanvulling gevraagd')`.execute(
-    trx,
-  );
+  await haalLatereBerichtenWeg(trx, 'verslag');
   await m0031.down(trx);
   await m0030.down(trx);
 }

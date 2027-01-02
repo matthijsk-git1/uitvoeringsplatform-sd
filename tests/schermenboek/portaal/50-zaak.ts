@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
 import {
+  aanvraagDoorgestuurd,
   aanvraagGedaan,
   aanvraagIngetrokken,
   aanvraagMetBesluit,
@@ -13,6 +14,8 @@ import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import { planOntvangen } from '../../../apps/portaal/src/voorbeelden/plan.ts';
 import {
   afgerondeZaak,
+  doorgestuurdeZaak,
+  geslotenZaak,
   oudeZaak,
   zaak,
   zaakMetPlan,
@@ -184,6 +187,29 @@ export const scherm: Scherm = {
       bff: metPlan({ status: 500 }),
       handeling: stuurPlan,
       klaar: (pagina) => pagina.getByRole('alert').getByText(/Uw plan kon niet worden verstuurd/),
+    },
+    {
+      naam: 'gesloten',
+      beschrijving:
+        'De gemeente sloot de zaak; een aanvraag kan nog, en dan gaat ze weer open (R-092 van wmo-aanvraag)',
+      adres,
+      bff: {
+        [ZAAK]: ok(geslotenZaak),
+        [AANVRAAG]: ok({ ...nogGeenAanvraag, einde: geslotenZaak.einde }),
+        [DOCUMENTEN]: ok(geenDocumenten),
+      },
+      klaar: (pagina) => pagina.getByText(/De gemeente opent uw zaak dan weer\.$/),
+    },
+    {
+      naam: 'doorgestuurd',
+      beschrijving: 'De gemeente stuurde de aanvraag door: geen beslisdatum meer (R-091 van wmo-aanvraag)',
+      adres,
+      bff: {
+        [ZAAK]: ok(doorgestuurdeZaak),
+        [AANVRAAG]: ok(aanvraagDoorgestuurd),
+        [DOCUMENTEN]: ok(geenDocumenten),
+      },
+      klaar: (pagina) => pagina.getByText(/hulp bij het huishouden aangevraagd\.$/),
     },
     {
       naam: 'documenten-fout',

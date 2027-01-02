@@ -3,8 +3,11 @@ import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { consulentC15 } from '../../../apps/werkplek/src/voorbeelden/medewerker.ts';
 import {
   afgerondeMeldingMetBewaring,
+  doorgestuurdeMelding,
+  geslotenMelding,
   meldingInBehandeling,
   meldingMetAanvraag,
+  meldingMetOudVerslag,
   meldingNaDeTermijn,
   meldingZonderEinddatum,
   meldingZonderHulpvraag,
@@ -40,6 +43,29 @@ export const scherm: Scherm = {
         'GET /api/ik': ok(consulentC15),
       },
       klaar: (pagina) => pagina.getByRole('region', { name: 'Eerst nodig' }),
+    },
+    {
+      naam: 'gesloten',
+      beschrijving:
+        'De zaak is gesloten zonder besluit: dat staat bovenaan, en er loopt geen termijn (R-092 van wmo-aanvraag)',
+      adres: adres(geslotenMelding.id),
+      bff: { [`GET /api/meldingen/${geslotenMelding.id}`]: ok(geslotenMelding) },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Bekijk waarom, of open de zaak weer' }),
+    },
+    {
+      naam: 'doorgestuurd',
+      beschrijving: 'De zaak is doorgestuurd naar wie erover gaat (R-091 van wmo-aanvraag)',
+      adres: adres(doorgestuurdeMelding.id),
+      bff: { [`GET /api/meldingen/${doorgestuurdeMelding.id}`]: ok(doorgestuurdeMelding) },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Bekijk waarheen en waarom' }),
+    },
+    {
+      naam: 'oud-verslag',
+      beschrijving:
+        'De aanvraag kwam meer dan een half jaar na het verslag: ga na of het nog klopt (R-092 van wmo-aanvraag)',
+      adres: adres(meldingMetOudVerslag.id),
+      bff: { [`GET /api/meldingen/${meldingMetOudVerslag.id}`]: ok(meldingMetOudVerslag) },
+      klaar: (pagina) => pagina.getByText(/was het verslag ouder dan een half jaar\./),
     },
     {
       naam: 'afgehandelde-taken',

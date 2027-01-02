@@ -20,14 +20,12 @@ import { type Versie, type Verslagtransacties, verslagbericht } from './verslago
 // - geen verslag, een leeg onderwerp, of geen instemming van de cliënt met het portaal (B-007 art. 2:8):
 //   422, een invoerfout (besluiten-briefing-c.md punt 9), met de reden als veld (NietVerstrekt; ADR-0028,
 //   aanvulling 2026-11-14);
+// - de zaak is gesloten: 409 (R-092 van wmo-aanvraag);
 // - al verstrekt: 409; een nieuwe versie hoort bij een correctie (bouwstap D2);
 // - het concept is opgeslagen na het `bijgewerkt` dat de consulent zag: 409 met de reden `concept veranderd`
 //   (ConceptVeranderd; besluit B5, #257; ADR-0028, aanvulling 2026-12-04). Zo verstrekt niemand wat een ander
 //   tabblad of een collega intussen opsloeg zonder het te hebben gezien (dreigingsmodel verslag T2).
 // Elke weigering schrijft `verstrekken geweigerd`; op het verslag als dat er is, anders op de melding.
-// Bij de versie ontstaat in dezelfde transactie een bericht `verslag` voor de cliënt, dat naar de versie verwijst; daarop
-// volgt de kennisgeving (B-007 art. 2:10 lid 1; R-021; ADR-0028 en ADR-0031, aanvullingen 2026-12-06). Hoort bij
-// `verstrekken`; geen eigen auditregel.
 // Bij de versie ontstaat in dezelfde transactie een bericht `verslag` voor de cliënt, dat naar de versie verwijst; daarop
 // volgt de kennisgeving (B-007 art. 2:10 lid 1; R-021; ADR-0028 en ADR-0031, aanvullingen 2026-12-06). Hoort bij
 // `verstrekken`; geen eigen auditregel.
@@ -41,6 +39,15 @@ export class AlVerstrekt extends Error {
   constructor() {
     super('Het verslag is al verstrekt');
     this.name = 'AlVerstrekt';
+  }
+}
+
+/** De zaak is gesloten (R-092 van wmo-aanvraag): eerst heropenen. */
+export class ZaakGesloten extends Error {
+  readonly reden = 'zaak gesloten';
+  constructor() {
+    super('De zaak is gesloten');
+    this.name = 'ZaakGesloten';
   }
 }
 
@@ -93,9 +100,11 @@ export class VerslagVerstrekken {
             return { weigering };
           };
           // ADR-0033: eerst de lock op de melding. Een tweede verstrekking wacht hier en ziet daarna de versie.
-          if (!magBehandelen(medewerker, await opslag.vergrendelMelding(melding), DOEL)) {
+          const gegevens = await opslag.vergrendelMelding(melding);
+          if (!magBehandelen(medewerker, gegevens, DOEL)) {
             return weiger(new MeldingNietGevonden(), 'melding', melding);
           }
+          if (gegevens.gesloten === true) return weiger(new ZaakGesloten(), 'melding', melding);
           const verslag = await opslag.verslagVan(melding);
           const concept = verslag === undefined ? undefined : await opslag.concept(verslag);
           if (verslag === undefined || concept === undefined) {

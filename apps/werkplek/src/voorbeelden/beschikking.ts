@@ -320,6 +320,12 @@ export const ingetrokken: BeschikkingMetAanvraag = {
   intrekking: { ingetrokkenOp: '2026-11-20', weg: 'telefoon' },
 };
 
+/** De zaak is gesloten terwijl er een concept lag (R-092): er komt geen besluit, tenzij de zaak weer opengaat. */
+export const geslotenAanvraag: BeschikkingMetAanvraag = { ...conceptVolledig, stand: 'gesloten' };
+
+/** De aanvraag is doorgestuurd naar wie erover gaat (R-091). */
+export const doorgestuurdeAanvraag: BeschikkingMetAanvraag = { ...conceptVolledig, stand: 'doorgestuurd' };
+
 /** Ingetrokken zonder instemming met het portaal, nog zonder concept: de consulent drukt de bevestiging af (R-048). */
 export const ingetrokkenPerPost: BeschikkingMetAanvraag = { ...ingetrokken, concept: null, kanaal: 'post' };
 

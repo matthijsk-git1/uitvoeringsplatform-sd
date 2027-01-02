@@ -25,7 +25,9 @@ import {
   jeugdzaakToewijzingOpnieuw,
   jeugdzaakToewijzingUitkomstOnbekend,
   jeugdzaakToewijzingWacht,
+  jeugdzaakDoorgestuurd,
   jeugdzaakZonderBericht,
+  jeugdzaakZonderBesluitGesloten,
   jeugdzaakZonderBezwaar,
 } from '../../../apps/werkplek/src/voorbeelden/jeugdzaak.ts';
 import { ok, type Scherm } from '../scherm.ts';
@@ -410,6 +412,20 @@ export const scherm: Scherm = {
       bff: { [ZAAK]: ok(jeugdzaakIngetrokkenPerPost), [INTREKKINGSBRIEF]: ok(jeugdintrekkingsbrief) },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Brief openen' }).click(),
       klaar: (pagina) => pagina.getByRole('article', { name: 'Uw aanvraag voor jeugdhulp is ingetrokken' }),
+    },
+    {
+      naam: 'gesloten',
+      beschrijving: 'De zaak is gesloten zonder besluit: dat staat bovenaan, met de weg om haar weer te openen (R-096)',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakZonderBesluitGesloten) },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Bekijk waarom, of open de zaak weer' }),
+    },
+    {
+      naam: 'doorgestuurd',
+      beschrijving: 'De aanvraag is doorgestuurd naar wie erover gaat (R-095)',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakDoorgestuurd) },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Bekijk waarheen en waarom' }),
     },
     {
       naam: 'niet-gevonden',

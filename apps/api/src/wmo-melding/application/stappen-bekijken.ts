@@ -17,6 +17,7 @@ import {
 import type { Begin } from '../../doorlooptijd/domain/stap.js';
 import { terugblikVanaf } from '../../doorlooptijd/domain/terugblik.js';
 import { ligtIn, type Stap, type StapWachtOp, WACHT_OP_PER_STAP, zichtbareStappen } from '../domain/stap.js';
+import { isKlaar, toonstatus } from '../domain/status.js';
 import { teamsAlsTeamleider } from '../domain/team.js';
 import { type AfgerondeZaak, trajectAntwoord, trajectTotBesluit } from '../domain/verloop.js';
 import type { AuditSchrijver, MeldingGegevens, Medewerker, TeamsLezer } from './poorten.js';
@@ -77,7 +78,7 @@ const dag = (tijdstip: string | null) => (tijdstip === null ? null : dagInNederl
 function beginVan({ melding, momenten }: Zaakmomenten, vandaag: Kalenderdatum): Begin<Stap> | null {
   const wacht = wachtOpStukken(melding.aanvulling, vandaag);
   return ligtIn({
-    afgerond: melding.status === 'afgerond',
+    afgerond: isKlaar(toonstatus(melding)),
     toegewezen: melding.toegewezenAan !== null,
     ontvangenOp: kalenderdatum(melding.meldingsdatum),
     eersteConsulentOp: dag(momenten.eersteConsulent),
@@ -104,13 +105,13 @@ const geplaatst =
     begin: beginVan(z, vandaag),
   });
 
-/** Bij een afgeronde zaak loopt er geen termijn meer. */
+/** Bij een afgeronde of gesloten zaak loopt er geen termijn meer. */
 function termijnVan(
   melding: MeldingGegevens,
   peildatum: Kalenderdatum,
   grenzen: readonly Signaalgrensrij[],
 ): Staptermijn<Termijnnaam, Status> {
-  if (melding.status === 'afgerond') return GEEN_TERMIJN;
+  if (isKlaar(toonstatus(melding))) return GEEN_TERMIJN;
   const { termijn, einddatum, termijnstatus, resterendeDagen } = regelVoor(melding, peildatum, grenzen);
   return { termijn, einddatum, termijnstatus, resterendeDagen };
 }

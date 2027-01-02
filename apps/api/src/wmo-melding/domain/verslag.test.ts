@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { LETTERS, ONDERWERPEN, onderzoekUitgevoerd, standVan, toetsConcept, toetsVerstrekken } from './verslag.js';
+import {
+  isVerouderd,
+  LETTERS,
+  ONDERWERPEN,
+  onderzoekUitgevoerd,
+  standVan,
+  toetsConcept,
+  toetsVerstrekken,
+} from './verslag.js';
 
 const document = readFileSync(
   new URL('../../../../../docs/context/wmo-melding/zeven-onderwerpen.md', import.meta.url),
@@ -130,5 +138,14 @@ describe('R-014 verstrekken: alle zeven onderwerpen ingevuld of niet van toepass
     expect(standVan({ inhoud: 'x', nietVanToepassingReden: null })).toBe('ingevuld');
     expect(standVan({ inhoud: null, nietVanToepassingReden: 'y' })).toBe('niet van toepassing');
     expect(standVan({ inhoud: null, nietVanToepassingReden: null })).toBe('leeg');
+  });
+});
+
+describe('R-092 van wmo-aanvraag: is het verslag bij de aanvraag ouder dan een half jaar?', () => {
+  it.each([
+    ['2027-08-01', false],
+    ['2027-08-02', true],
+  ])('verstrekt op 2027-02-01, aangevraagd op %s: %s', (aanvraagdatum, verouderd) => {
+    expect(isVerouderd(kalenderdatum('2027-02-01'), kalenderdatum(aanvraagdatum))).toBe(verouderd);
   });
 });

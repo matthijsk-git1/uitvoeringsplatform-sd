@@ -15,8 +15,8 @@ import { gezagVolgens, oordeelOver } from './kinderen-toetsen.js';
 
 /** Wat de mail vanaf 2027-01-01 over het bericht zegt (B-007 art. 2:10 lid 2). */
 export function tekstBij(soort: Jeugdberichtsoort, datum: Kalenderdatum | null): Kennisgevingstekst {
-  // R-049 [P]: de mail zegt niet dat er is ingetrokken; dat leest de ouder na het inloggen.
-  if (soort === 'aanvraag ingetrokken') {
+  // R-049, R-095 en R-096 [P]: de mail zegt niet dat er is ingetrokken, doorgestuurd of gesloten; dat leest de ouder na het inloggen.
+  if (soort === 'aanvraag ingetrokken' || soort === 'doorgestuurd' || soort === 'zaak gesloten') {
     return {
       watHetIs: 'Een bevestiging bij een aanvraag van u.',
       watHetBetekent: 'In het bericht leest u wat de gemeente heeft vastgelegd. U hoeft niets te doen.',

@@ -93,6 +93,7 @@ describe('toewijzen, zien en oppakken', () => {
       },
       weg: 'portaal',
       kantoor: null,
+      ontbrekendeOpgaven: [],
       instemmingPortaal: false,
       documenten: [],
       aanvulling: null,

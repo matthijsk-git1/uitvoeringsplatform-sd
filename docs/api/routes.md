@@ -495,7 +495,7 @@ Verdelen, oppakken en openen (R-072 van inkomen, ADR-0050; migratie 0092). Dezel
   waarom de aanvraag buiten de route valt; geen BSN en geen rekeningnummer)
 - `GET /inkomen/aanvragen/:id/documenten/:document` (de consulent van nu: de inhoud als bijlage, met een auditregel op het document)
 - `POST /inkomen/aanvragen/:id/oppakken` (de consulent van nu; nog een keer verandert niets)
-- `GET /inkomen/aanvragen/:id/beoordeling` (de consulent van nu: de vier `antwoorden` met `versie`, wat eruit volgt in `uitkomst` (`onvolledig` met `ontbreekt`, `afwijzen` met
+- `GET /inkomen/aanvragen/:id/beoordeling` (de consulent van nu: de vier `antwoorden` met `versie`, `nogOnbekend` (wat na een aanvraag op papier nog ontbreekt: `soort` en `geldtVanaf`, R-097), wat eruit volgt in `uitkomst` (`onvolledig` met `ontbreekt`, `afwijzen` met
   `wegens`, of `rekenen`; null buiten de route), alle `feiten` met `telt`, het overgenomen `raadsbesluit` met `signalen`, `opTijd`, een eerdere `melding` en de `vermogensgrens`)
 - `PUT /inkomen/aanvragen/:id/beoordeling` (`versie` zoals het scherm haar toonde, en `kosten`, `noodzaak`, `omstandigheden` en `uitzondering`, elk met `antwoord` (`ja`, `nee` of null) en
   `toelichting`; onvolledig mag)

@@ -60,7 +60,9 @@ beforeEach(() => {
   opslag = new GeheugenInkomensopslag();
   opslag.teamrollen = { 'u-ivo': ['inkomensconsulent'], 'u-imke': ['inkomensteamleider'] };
   inhoud = new GeheugenInhoudsopslag();
-  const brp = { bevraag: async (_: unknown, bsn: string) => (bsn === BSN ? alsBrpPersoon(TESTINWONERS.karolien) : undefined) };
+  const brp = {
+    bevraag: async (_: unknown, bsn: string) => (bsn === BSN ? alsBrpPersoon(TESTINWONERS.karolien) : undefined),
+  };
   papier = new PapierenAanvraagAannemen(
     opslag,
     inhoud,
@@ -191,7 +193,13 @@ describe('aannemen (R-097)', () => {
 
   it('de teamleider heeft een eigen doel, zodat de inwoner de juiste rol ziet', async () => {
     await papier.neemAan(IMKE, BRIEF);
-    expect(audit()[0]).toMatchObject(['u-imke', 'aannemen', 'inkomensaanvraag', expect.any(String), `${DOEL} als teamleider`]);
+    expect(audit()[0]).toMatchObject([
+      'u-imke',
+      'aannemen',
+      'inkomensaanvraag',
+      expect.any(String),
+      `${DOEL} als teamleider`,
+    ]);
   });
 
   it.each<[string, Partial<Papierinvoer>, InkomensinvoerGeweigerd['reden']]>([

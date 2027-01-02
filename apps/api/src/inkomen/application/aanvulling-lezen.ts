@@ -2,6 +2,8 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Aanvulbrief, schrijfAanvulbrief } from '../domain/aanvulbrief.js';
 import { type Aanvulling, standVanDeAanvulling, type StandVanDeAanvulling } from '../domain/aanvulling.js';
 import type { Centen } from '../domain/centen.js';
+import type { Opgavestuk } from '../domain/document.js';
+import { feitenVoorDeBeoordeling } from '../domain/inkomensfeit.js';
 import type { EigenAanvraag } from './eigen-aanvraag.js';
 import type { Inkomenswerkopslag } from './inkomenswerkopslag.js';
 
@@ -48,3 +50,17 @@ export const leesAanvulling = async (
   opslag: Pick<Inkomenswerkopslag, 'aanvullingen'>,
   aanvraag: string,
 ): Promise<Aanvulling | undefined> => (await opslag.aanvullingen([aanvraag])).get(aanvraag);
+
+/** Wat op een aanvraag op papier ontbrak en nog niet bekend is (R-097). Leeg bij een aanvraag via het portaal: daar is alles ingevuld. */
+export async function ontbrekendeOpgaven(
+  opslag: Pick<Inkomenswerkopslag, 'feiten' | 'inkomensrekening'>,
+  { id, datumVanOntvangst }: Pick<EigenAanvraag, 'id' | 'datumVanOntvangst'>,
+  vandaag: Kalenderdatum,
+): Promise<readonly Opgavestuk[]> {
+  const { leefvorm, vermogen } = feitenVoorDeBeoordeling(await opslag.feiten(id), datumVanOntvangst, vandaag);
+  return [
+    ...(leefvorm === null ? (['opgave woonsituatie'] as const) : []),
+    ...(vermogen === null ? (['opgave vermogen'] as const) : []),
+    ...((await opslag.inkomensrekening(id)) === undefined ? (['opgave rekeningnummer'] as const) : []),
+  ];
+}

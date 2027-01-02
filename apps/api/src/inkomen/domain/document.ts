@@ -19,9 +19,10 @@ export type Aanvulstuk = (typeof AANVULSTUKKEN)[number];
 
 /** Wat de inwoner in het portaal altijd invult, en alleen op een aanvraag op papier kan ontbreken. */
 export type Opgavestuk = Extract<Aanvulstuk, `opgave ${string}`>;
+export const isOpgave = (stuk: Aanvulstuk): stuk is Opgavestuk => stuk.startsWith('opgave ');
 
 /** De scan van de brief of het formulier waarmee de inwoner aanvroeg. */
-export const AANVRAAG_OP_PAPIER = 'aanvraag op papier';
+export const AANVRAAG_OP_PAPIER = 'aanvraag op papier' satisfies Inkomensdocumentsoort;
 
 /** Wat na een toekenning kan, van de inwoner of per post. */
 export const STUKKEN_NA_BESLUIT = ['besluit van de Raad', 'bewijs van teruggave'] as const;
@@ -34,7 +35,7 @@ export const INKOMENSDOCUMENTSOORTEN = [
   'opgave woonsituatie',
   'opgave vermogen',
   'opgave rekeningnummer',
-  AANVRAAG_OP_PAPIER,
+  'aanvraag op papier',
   'bewijs van teruggave',
 ] as const;
 export type Inkomensdocumentsoort = (typeof INKOMENSDOCUMENTSOORTEN)[number];

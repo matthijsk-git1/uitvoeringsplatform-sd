@@ -160,7 +160,9 @@ export class GeheugenInkomensopslag implements Inkomenstransacties {
       },
       heeftBesluit: async (aanvraag) => this.vastgesteld.has(aanvraag) || this.besluiten.has(aanvraag),
       bekendgemaakteBesluiten: async (ids) => new Map([...this.besluiten].filter(([id]) => ids.includes(id))),
-      feiten: async (aanvraag) => this.feiten.filter((f) => f.vastlegging.aanvraag === aanvraag)
+      feiten: async (aanvraag) =>
+        this.feiten
+          .filter((f) => f.vastlegging.aanvraag === aanvraag)
           .map(({ feit, vastlegging: { herkomst, op } }) => ({ ...feit, herkomst, vastgelegdOp: op })),
       rekeningnummers: async (aanvraag) =>
         this.rekeningen.filter((r) => r.vastlegging.aanvraag === aanvraag).map((r) => r.nummer),

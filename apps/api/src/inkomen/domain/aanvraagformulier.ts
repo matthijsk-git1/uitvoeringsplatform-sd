@@ -78,9 +78,7 @@ export const zijnDezelfdeAntwoorden = (a: Opgegeven, b: Antwoorden): boolean =>
 export function antwoordenUit(feiten: readonly VastgelegdFeit[]): Opgegeven {
   const eerste = <S extends Inkomensfeit['soort']>(soort: S) =>
     feiten
-      .filter(
-        (f): f is Extract<VastgelegdFeit, { soort: S }> => f.soort === soort && f.herkomst !== 'medewerker',
-      )
+      .filter((f): f is Extract<VastgelegdFeit, { soort: S }> => f.soort === soort && f.herkomst !== 'medewerker')
       .sort((a, b) => a.volgnummer - b.volgnummer)[0];
   const inkomen = eerste('inkomen');
   const vermogen = eerste('vermogen');

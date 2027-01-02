@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Centen, centen } from './centen.js';
-import { type Briefgegevens, feitenUitDeBrief, MAX_KANTOOR, papierfout, vermogensgrensOp } from './papieren-aanvraag.js';
+import {
+  type Briefgegevens,
+  feitenUitDeBrief,
+  MAX_KANTOOR,
+  papierfout,
+  vermogensgrensOp,
+} from './papieren-aanvraag.js';
 import { VERMOGENSGRENS_2027 } from '../application/geheugen-inkomensopslag.testhulp.js';
 
 // R-097 (docs/context/inkomen/regels.md): een aanvraag op papier. Verzonnen gegevens.

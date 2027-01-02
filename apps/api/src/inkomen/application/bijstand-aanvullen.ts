@@ -3,9 +3,13 @@ import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { schrijfAanvulbrief } from '../domain/aanvulbrief.js';
 import { aanvulfout, type Aanvulverzoek, standVanDeAanvulling } from '../domain/aanvulling.js';
-import type { Aanvulstuk } from '../domain/document.js';
-import { feitenVoorDeBeoordeling } from '../domain/inkomensfeit.js';
-import { type AanvullingVoorDeConsulent, leesAanvulling, toonAanvulling } from './aanvulling-lezen.js';
+import { type Aanvulstuk, isOpgave } from '../domain/document.js';
+import {
+  type AanvullingVoorDeConsulent,
+  leesAanvulling,
+  ontbrekendeOpgaven,
+  toonAanvulling,
+} from './aanvulling-lezen.js';
 import { grensUit, leesBeoordeling } from './beoordeling-lezen.js';
 import { vergrendelOpgepakte } from './bijstand-beoordelen.js';
 import { BEOORDELEN, type EigenAanvraag, werkOnderLock } from './eigen-aanvraag.js';
@@ -23,20 +27,6 @@ const AANVULLING = 'inkomensaanvulling';
 export interface OntvangenBuitenHetPortaal {
   readonly soort: Aanvulstuk;
   readonly ontvangenOp: Kalenderdatum;
-}
-
-/** Een opgave is alleen te vragen zolang het antwoord er niet is (R-097; B-020 art. 5 lid 1 onder c). */
-async function bekendeOpgaven(
-  opslag: Inkomenswerkopslag,
-  { id, datumVanOntvangst }: EigenAanvraag,
-  vandaag: Kalenderdatum,
-): Promise<readonly Aanvulstuk[]> {
-  const { leefvorm, vermogen } = feitenVoorDeBeoordeling(await opslag.feiten(id), datumVanOntvangst, vandaag);
-  return [
-    ...(leefvorm === null ? [] : (['opgave woonsituatie'] as const)),
-    ...(vermogen === null ? [] : (['opgave vermogen'] as const)),
-    ...((await opslag.inkomensrekening(id)) === undefined ? [] : (['opgave rekeningnummer'] as const)),
-  ];
 }
 
 export class BijstandAanvullen {
@@ -59,11 +49,11 @@ export class BijstandAanvullen {
       if (buitenDeRoute.length > 0) return new InkomensstandPastNiet('buiten de route');
       const fout = aanvulfout(gevraagd, vandaag);
       if (fout !== null) return new InkomensinvoerGeweigerd(fout);
-      const bekend = [
-        ...(raadsbesluit === null ? [] : ['besluit van de Raad']),
-        ...(await bekendeOpgaven(opslag, aanvraag, vandaag)),
-      ];
-      if (gevraagd.stukken.some((stuk) => bekend.includes(stuk))) {
+      // Een opgave is alleen te vragen zolang het antwoord er niet is (R-097; B-020 art. 5 lid 1 onder c).
+      const ontbreekt = await ontbrekendeOpgaven(opslag, aanvraag, vandaag);
+      const isEr = (stuk: Aanvulstuk) =>
+        stuk === 'besluit van de Raad' ? raadsbesluit !== null : isOpgave(stuk) && !ontbreekt.includes(stuk);
+      if (gevraagd.stukken.some(isEr)) {
         return new InkomensinvoerGeweigerd('stuk is er al');
       }
       const verzoek: Aanvulverzoek = { ...gevraagd, gevraagdOp: vandaag, tijdstip };
@@ -73,7 +63,11 @@ export class BijstandAanvullen {
           id: this.nieuwId(),
           aanvraag: id,
           soort: 'aanvulling gevraagd',
-          inhoud: schrijfAanvulbrief(verzoek, aanvraag.datumVanOntvangst, grensUit(await opslag.parameters(), aanvraag)),
+          inhoud: schrijfAanvulbrief(
+            verzoek,
+            aanvraag.datumVanOntvangst,
+            grensUit(await opslag.parameters(), aanvraag),
+          ),
           toegankelijkOp: tijdstip,
         });
       }

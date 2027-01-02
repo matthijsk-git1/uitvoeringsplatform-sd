@@ -130,6 +130,8 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
   rekeningen: Record<string, Rekeningnummer> = {};
   /** Wat een medewerker daarna vastlegde. */
   inkomensrekeningen: NieuweInkomensrekening[] = [];
+  /** Aanvragen op papier zonder rekeningnummer in de brief (R-097); bij elke andere aanvraag geldt dat van Nora. */
+  zonderRekeningnummer: readonly string[] = [];
   betaalopdrachten: NieuweBetaalopdracht[] = [];
   /** Een nieuw rekeningnummer na het klaarzetten. */
   betaalrekeningen: Omit<NieuweBetaalrekening, 'tijdstip'>[] = [];
@@ -632,10 +634,10 @@ export class GeheugenInkomenswerk implements Inkomenswerktransacties {
       },
       voegBerichtToe: async (bericht) => void this.berichten.push(bericht),
       inkomensrekening: async (aanvraag) =>
-        this.inkomensrekeningen.filter((r) => r.aanvraag === aanvraag).at(-1) ?? {
-          volgnummer: 1,
-          rekeningnummer: this.rekeningen[aanvraag] ?? REKENING_VAN_NORA,
-        },
+        this.inkomensrekeningen.filter((r) => r.aanvraag === aanvraag).at(-1) ??
+        (this.zonderRekeningnummer.includes(aanvraag)
+          ? undefined
+          : { volgnummer: 1, rekeningnummer: this.rekeningen[aanvraag] ?? REKENING_VAN_NORA }),
       voegInkomensrekeningToe: async (rekening) => {
         eis(rekening.aanvraag);
         this.inkomensrekeningen.push(rekening);

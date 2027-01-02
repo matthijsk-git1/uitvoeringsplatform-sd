@@ -46,7 +46,11 @@ export const MAX_KANTOOR = 200;
 
 /** Waarom deze aanvraag zo niet kan worden aangenomen, of null. `grens` is de vermogensgrens op de dag van ontvangst, null als die niet bekend is. */
 export function papierfout(
-  { ontvangenOp, vermogen, kantoor }: Pick<Briefgegevens, 'vermogen'> & {
+  {
+    ontvangenOp,
+    vermogen,
+    kantoor,
+  }: Pick<Briefgegevens, 'vermogen'> & {
     readonly ontvangenOp: Kalenderdatum;
     readonly kantoor: Kantoor | null;
   },
@@ -67,7 +71,8 @@ export function gegevensUitDeBrief(feiten: readonly Inkomensfeit[]): Briefgegeve
   const gegevens = { leefvorm: null, maandinkomen: null, vermogen: null } satisfies Briefgegevens;
   return feiten.reduce<Briefgegevens>((tot, feit) => {
     if (feit.soort === 'inkomen') return { ...tot, maandinkomen: feit.bedrag };
-    if (feit.soort === 'vermogen') return { ...tot, vermogen: { getoondeGrens: feit.getoondeGrens, bedrag: feit.bedrag } };
+    if (feit.soort === 'vermogen')
+      return { ...tot, vermogen: { getoondeGrens: feit.getoondeGrens, bedrag: feit.bedrag } };
     return feit.soort === 'leefvorm' ? { ...tot, leefvorm: feit.leefvorm } : tot;
   }, gegevens);
 }

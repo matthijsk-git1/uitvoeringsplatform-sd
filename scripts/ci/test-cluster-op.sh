@@ -175,10 +175,10 @@ chmod +x "$map/bin/docker" "$map/bin/kind" "$map/bin/kubectl" "$map/bin/flux" "$
 mkdir -p "$map/iwmo-bron" "$map/iwmo-xsd"
 for b in Basisschema.xsd WMO301.xsd WMO302.xsd; do echo "<proef/>" >"$map/iwmo-bron/$b"; done
 (cd "$map/iwmo-bron" && python3 -m zipfile -c "$map/iwmo-xsd/iwmo-3.2-xsd.zip" Basisschema.xsd WMO301.xsd WMO302.xsd)
-# Voor iJw (ADR-0044) hetzelfde: drie bestanden die er al liggen.
+# Voor iJw (ADR-0044) hetzelfde: vijf bestanden die er al liggen.
 mkdir -p "$map/ijw-xsd"
-for b in basisschema.xsd JW301.xsd JW302.xsd; do echo "<proef/>" >"$map/ijw-xsd/$b"; done
-ijw_sha=$(for b in basisschema.xsd JW301.xsd JW302.xsd; do
+for b in basisschema.xsd JW301.xsd JW302.xsd JW315.xsd JW316.xsd; do echo "<proef/>" >"$map/ijw-xsd/$b"; done
+ijw_sha=$(for b in basisschema.xsd JW301.xsd JW302.xsd JW315.xsd JW316.xsd; do
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$map/ijw-xsd/$b"; else shasum -a 256 "$map/ijw-xsd/$b"; fi | cut -d' ' -f1
 done)
 iwmo_sha=$(if command -v sha256sum >/dev/null 2>&1; then sha256sum "$map/iwmo-xsd/iwmo-3.2-xsd.zip"; else shasum -a 256 "$map/iwmo-xsd/iwmo-3.2-xsd.zip"; fi | cut -d' ' -f1)

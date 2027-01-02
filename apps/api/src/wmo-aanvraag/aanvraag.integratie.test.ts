@@ -6,7 +6,7 @@ import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configurat
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { parseBsn } from '../personen/domain/koppelen.js';
-import { TESTBSN_A, TESTBSN_B, vrijeTestnummers } from '../testhulp/bsn.testhulp.js';
+import { KEES_GEGEVENS, MARIEKE_GEGEVENS, TESTBSN_A, TESTBSN_B, vrijeTestnummers } from '../testhulp/bsn.testhulp.js';
 import { MeldingOpslag } from '../wmo-melding/adapters/database/melding-opslag.js';
 import { PortaalOpslag } from '../wmo-melding/adapters/database/portaal-opslag.js';
 import { RaadplegingenOpslag } from '../wmo-melding/adapters/database/raadplegingen-opslag.js';
@@ -84,6 +84,26 @@ afterAll(async () => {
   await ongeduldig?.onModuleDestroy();
 });
 
+const ZONDER_GEGEVENS = {
+  voornamen: null,
+  achternaam: null,
+  geboortedatum: null,
+  straat: null,
+  huisnummer: null,
+  postcode: null,
+  woonplaats: null,
+};
+/**
+ * Kees en Marieke krijgen de gegevens die de API zelf ook opslaat. Loopt deze test als eerste, dan werken de specificaties daarna met deze persoon: zonder
+ * geboortedatum past een aanvraag voor bijzondere bijstand van Marieke niet in de route (R-062 van inkomen).
+ */
+function gegevensBij(bsn: string | null) {
+  if (bsn !== TESTBSN_A && bsn !== TESTBSN_B) return ZONDER_GEGEVENS;
+  const { voornamen, achternaam, geboortedatum, straat, huisnummer, postcode, woonplaats } =
+    bsn === TESTBSN_A ? KEES_GEGEVENS : MARIEKE_GEGEVENS;
+  return { voornamen, achternaam, geboortedatum, straat, huisnummer, postcode, woonplaats };
+}
+
 async function nieuwePersoon(bsn: string | null): Promise<string | undefined> {
   const herkomst = (
     await vd.insertInto('herkomst').values({ soort: 'invoer' }).returning('id').executeTakeFirstOrThrow()
@@ -93,13 +113,7 @@ async function nieuwePersoon(bsn: string | null): Promise<string | undefined> {
     .values({
       bsn,
       bsn_herkomst: bsn === null ? null : herkomst,
-      voornamen: null,
-      achternaam: null,
-      geboortedatum: null,
-      straat: null,
-      huisnummer: null,
-      postcode: null,
-      woonplaats: null,
+      ...gegevensBij(bsn),
       gegevens_herkomst: herkomst,
     })
     .onConflict((c) => c.doNothing())

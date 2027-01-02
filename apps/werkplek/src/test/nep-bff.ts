@@ -4,7 +4,7 @@ import type { Ik } from '../bff/ik';
 import { plekVan } from '../gebruik';
 import { gemeenten } from '../voorbeelden/gemeenten';
 import { consulent } from '../voorbeelden/ik';
-import { kai } from '../voorbeelden/jeugdzaakkop';
+import { kai, kaiNaVerwijzing } from '../voorbeelden/jeugdzaakkop';
 import { inOnderzoek } from '../voorbeelden/zaakkop';
 
 // Een nep-BFF voor de componenttests: per methode en pad een antwoord. Alles gaat via de BFF (ADR-0018);
@@ -39,6 +39,7 @@ export interface NepBff {
 const KOPPEN: readonly [RegExp, unknown][] = [
   [/^\/api\/meldingen\/[^/]+\/(verslag|documenten|beschikking)$/, inOnderzoek],
   [/^\/api\/jeugd\/aanvragen\/[^/]+\/(beoordeling|documenten|besluit)$/, kai],
+  [/^\/api\/jeugd\/aanvragen\/[^/]+\/verwijzing$/, kaiNaVerwijzing],
 ];
 function metZaakkop(methode: string, pad: string, lichaam: unknown): unknown {
   const kop = methode === 'GET' && KOPPEN.find(([vorm]) => vorm.test(pad))?.[1];
@@ -81,6 +82,8 @@ export function gebruikNepBff(): NepBff {
     bff.routes = {
       'GET /auth/ik': () => ({ status: 401 }),
       'GET /auth/gemeenten': ok(gemeenten),
+      // De teamlijst van Jeugd vraagt er altijd om; bijna altijd zijn ze er niet (R-110 van jeugd).
+      'GET /api/jeugd/verzoeken-zonder-zaak': ok([]),
     };
     vi.stubGlobal('fetch', async (pad: string, init?: RequestInit) => {
       const methode = init?.method ?? 'GET';

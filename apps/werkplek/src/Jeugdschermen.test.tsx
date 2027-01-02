@@ -255,7 +255,7 @@ describe('één aanvraag', () => {
   it('de hulpvraag, het kind, de aanvrager en de beslistermijn; openen pakt niet op', async () => {
     open('/jeugd/aanvragen/JA-1');
 
-    expect(await screen.findByText(jeugdzaak.hulpvraag)).toBeTruthy();
+    expect(await screen.findByText(String(jeugdzaak.hulpvraag))).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'Aanvraag 2026-000041' })).toBeTruthy();
     expect(screen.getByText('Kind: Kai Synthetisch, 7 jaar · aangevraagd door Olga Synthetisch')).toBeTruthy();
     for (const tekst of ['8 februari 2027', '5 april 2027']) {
@@ -515,7 +515,7 @@ describe('Wmo en Jeugd naast elkaar in de werkplek (V-J21)', () => {
     expect(links()).toEqual([['Mijn werkvoorraad', '/jeugd']]);
     expect(screen.getByRole('link', { name: 'Jeugd' }).getAttribute('aria-current')).toBe('true');
     expect(screen.getByRole('link', { name: 'Wmo' }).hasAttribute('aria-current')).toBe(false);
-    await screen.findByText(jeugdzaak.hulpvraag);
+    await screen.findByText(String(jeugdzaak.hulpvraag));
     expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).every((v) => v.pad.startsWith('/api/jeugd'))).toBe(
       true,
     );

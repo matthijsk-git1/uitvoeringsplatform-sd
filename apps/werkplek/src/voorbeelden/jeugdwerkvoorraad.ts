@@ -11,6 +11,7 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
   {
     id: 'JA-2',
     zaaknummer: '2026-000042',
+    weg: 'portaal',
     datumVanOntvangst: '2027-02-02',
     voorziening: 'ambulante jeugdhulp',
     beslissing: {
@@ -28,6 +29,7 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
   {
     id: 'JA-1',
     zaaknummer: '2026-000041',
+    weg: 'portaal',
     datumVanOntvangst: '2027-02-08',
     voorziening: 'ambulante jeugdhulp',
     beslissing: {
@@ -45,6 +47,7 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
   {
     id: 'JA-9',
     zaaknummer: '2026-000049',
+    weg: 'portaal',
     datumVanOntvangst: '2028-12-20',
     voorziening: 'ambulante jeugdhulp',
     beslissing: {
@@ -80,6 +83,25 @@ export const jeugdwerkvoorraadMetBesluit: Jeugdwerkvoorraad = jeugdwerkvoorraad.
   termijn: null,
   besluit: 'bekendgemaakt',
   taken: ['bevoegdheid veranderd', 'bekendmaking aan de andere ouder'],
+}));
+
+/** Eén aanvraag die met een verwijzing van een arts begon (R-111): de termijn is die van het antwoord aan de aanbieder. */
+export const jeugdwerkvoorraadNaVerwijzing: Jeugdwerkvoorraad = jeugdwerkvoorraad.slice(0, 2).map((a, i) => ({
+  ...a,
+  ...(i === 0
+    ? {
+        weg: 'verwijzing',
+        datumVanOntvangst: '2027-03-15',
+        beslissing: {
+          einddatum: '2027-03-22',
+          uitleg:
+            'De aanbieder moet uiterlijk op 22 maart 2027 een toewijzing of een antwoord hebben: vijf werkdagen na het verzoek van 15 maart 2027 (iJw 3.2, OP274).',
+          staatStil: false,
+        },
+        termijn: { status: 'let op', resterendeDagen: 6 },
+        taken: ['gezag vaststellen'],
+      }
+    : {}),
 }));
 
 const [letOp, ruim, onbekend] = jeugdwerkvoorraad;

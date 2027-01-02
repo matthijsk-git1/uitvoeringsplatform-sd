@@ -8,6 +8,7 @@ import {
   type Teamoverdracht,
 } from './herverdelen';
 import { intrekwegSchema } from './intrekking';
+import { jeugdwegSchema, verwijzingSchema } from './verwijzing';
 import { anderTeamSchema, collegaSchema, type MijnTeams } from './mijn-teams';
 import { zaakverwijzingSchema } from './zaakverwijzing';
 import { haal } from '../sessie';
@@ -70,6 +71,9 @@ export const JEUGDTAKEN = [
   'besluit teruggestuurd',
   'besluit opnieuw aanbieden',
   'besluit versturen',
+  'gezag vaststellen',
+  'blokkade bij een ouder',
+  'buiten het platform afhandelen',
   ...TAKEN_DIE_VANZELF_VERDWIJNEN,
   ...AF_TE_SLUITEN_TAKEN,
 ] as const;
@@ -107,6 +111,8 @@ const jeugdwerkregelSchema = z
     id: z.string(),
     /** Het nummer waaronder ouder en gemeente de zaak kennen (R-051 van wmo-melding); alleen om te tonen. */
     zaaknummer: z.string(),
+    /** Hoe de zaak begon (R-111 van jeugd). */
+    weg: jeugdwegSchema,
     datumVanOntvangst: z.string(),
     voorziening: z.string(),
     beslissing: beslissingSchema,
@@ -269,9 +275,12 @@ const dossierSchema = z
 /** Eén aanvraag met de inhoud, voor de jeugdconsulent bij wie ze ligt. Nooit een BSN, en de verjaardag alleen in het jaar voor de twaalfde. */
 export const jeugdzaakSchema = jeugdwerkregelSchema
   .extend({
-    hulpvraag: z.string(),
+    /** Null na een verwijzing: dan staat er een verzoek van een aanbieder (R-111 van jeugd). */
+    hulpvraag: z.string().nullable(),
+    verwijzing: verwijzingSchema.nullable(),
     kind: kindSchema.extend({ wordtTwaalfOp: z.string().nullable() }).strict(),
-    aanvrager: aanvragerSchema,
+    /** Null na een verwijzing. */
+    aanvrager: aanvragerSchema.nullable(),
     instemmingPortaal: z.boolean(),
     gezag: gezagSchema,
     andereOuder: andereOuderSchema,
@@ -297,7 +306,13 @@ export const jeugdzaakSchema = jeugdwerkregelSchema
 
 /** De kop bij de beoordeling, de documenten en het besluit (`JEUGDZAAKKOP_VELDEN` in de API; R-041 van jeugd). */
 export const jeugdzaakkopSchema = z
-  .object({ kind: kindSchema.strict(), aanvrager: aanvragerSchema, stand: standSchema, termijn: lopendeTermijnSchema })
+  .object({
+    kind: kindSchema.strict(),
+    /** Null na een verwijzing (R-111 van jeugd): daaraan ziet de kop hoe de zaak begon. */
+    aanvrager: aanvragerSchema.nullable(),
+    stand: standSchema,
+    termijn: lopendeTermijnSchema,
+  })
   .strict();
 export type Jeugdzaakkop = z.infer<typeof jeugdzaakkopSchema>;
 
@@ -305,6 +320,7 @@ const jeugdteamregelSchema = z
   .object({
     id: z.string(),
     zaaknummer: z.string(),
+    weg: jeugdwegSchema,
     datumVanOntvangst: z.string(),
     beslissing: beslissingSchema,
     termijn: lopendeTermijnSchema,

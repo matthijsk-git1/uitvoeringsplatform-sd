@@ -50,6 +50,7 @@ import { JeugddocumentenScherm } from './JeugddocumentenScherm';
 import { JeugdteamScherm } from './JeugdteamScherm';
 import { JeugdVaststellenScherm } from './JeugdVaststellenScherm';
 import { JeugdwerkvoorraadScherm } from './JeugdwerkvoorraadScherm';
+import { JeugdverwijzingScherm } from './JeugdverwijzingScherm';
 import { JeugdzaakeindeScherm } from './JeugdzaakeindeScherm';
 import { JeugdzaakScherm } from './JeugdzaakScherm';
 import { Kop } from './Kop';
@@ -227,6 +228,10 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/jeugd/aanvragen/:id', null, DOELEN.jeugdzaak, ({ parameters }) => <JeugdzaakScherm id={parameters.id} />),
   scherm('/jeugd/aanvragen/:id/beoordeling', null, DOELEN.jeugdbeoordeling, ({ parameters }) => (
     <JeugdbeoordelingScherm id={parameters.id} />
+  )),
+  // Na een verwijzing van een arts komt de toets in de plaats van de beoordeling (R-113 van jeugd, ADR-0058).
+  scherm('/jeugd/aanvragen/:id/verwijzing', null, DOELEN.jeugdverwijzing, ({ parameters }) => (
+    <JeugdverwijzingScherm id={parameters.id} />
   )),
   scherm('/jeugd/aanvragen/:id/documenten', null, DOELEN.jeugddocumenten, ({ parameters }) => (
     <JeugddocumentenScherm id={parameters.id} />

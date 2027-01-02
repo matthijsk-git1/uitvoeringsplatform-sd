@@ -19,9 +19,10 @@ import { JeugdGezag, JeugdToegang } from './JeugdGezag';
 import type { Handelprops } from './Jeugdhandeling';
 import { Ingetrokken } from './JeugdIntrekken';
 import { inHetBlok, JeugdEerstNodig } from './JeugdEerstNodig';
+import { BrievenNaVerwijzing, GezagNaVerwijzing, uiterlijkKop, Verwijzingskaart } from './JeugdVerwijzing';
 import { JeugdMinderVaak } from './JeugdMinderVaak';
 import { JeugdToewijzing } from './JeugdToewijzing';
-import { JeugdWoonplaats } from './JeugdWoonplaats';
+import { JeugdWoonplaats, Woonplaatsgegevens } from './JeugdWoonplaats';
 import { datum, tijdstip, uitersteBeslisdatum } from './opmaak';
 import { JeugdZaakkop } from './Zaakkop';
 import './zaak.css';
@@ -112,12 +113,35 @@ export function JeugdzaakScherm({ id }: { id: string }) {
           <JeugdEerstNodig zaak={zaak} onAfloop={afloop} />
           <div className="zaak__overzicht">
             <div className="zaak__kolom">
-              <Kaart variant="overzicht" titel="Hulpvraag">
-                <Paragraph className="uitvoeringsplatform-vrije-tekst">{zaak.hulpvraag}</Paragraph>
-              </Kaart>
+              {zaak.verwijzing ? (
+                <Verwijzingskaart variant="overzicht" verwijzing={zaak.verwijzing} />
+              ) : (
+                <Kaart variant="overzicht" titel="Hulpvraag">
+                  <Paragraph className="uitvoeringsplatform-vrije-tekst">{zaak.hulpvraag}</Paragraph>
+                </Kaart>
+              )}
               <JeugdToewijzing zaak={zaak} onAfloop={afloop} />
-              <JeugdGezag zaak={zaak} onAfloop={afloop} knopStaatBoven={inHetBlok(zaak).andereOuder} />
-              <JeugdWoonplaats zaak={zaak} onAfloop={afloop} knopStaatBoven={inHetBlok(zaak).woonplaats} />
+              {zaak.verwijzing ? (
+                <>
+                  <GezagNaVerwijzing
+                    zaak={zaak}
+                    verwijzing={zaak.verwijzing}
+                    onAfloop={afloop}
+                    knopStaatBoven={zaak.verwijzing.gezagHoudtTegen !== null}
+                  />
+                  {/* Vastleggen gaat hier met de toets van de verwijzing (R-113). */}
+                  {zaak.woonplaats.vastgelegd !== null && (
+                    <Kaart variant="overzicht" titel="Woonplaats van het kind">
+                      <Woonplaatsgegevens woonplaats={{ ...zaak.woonplaats, houdtTegen: null }} />
+                    </Kaart>
+                  )}
+                </>
+              ) : (
+                <>
+                  <JeugdGezag zaak={zaak} onAfloop={afloop} knopStaatBoven={inHetBlok(zaak).andereOuder} />
+                  <JeugdWoonplaats zaak={zaak} onAfloop={afloop} knopStaatBoven={inHetBlok(zaak).woonplaats} />
+                </>
+              )}
             </div>
             <div className="zaak__kolom">
               <Kaart variant="overzicht" titel="Aanvraag">
@@ -128,7 +152,7 @@ export function JeugdzaakScherm({ id }: { id: string }) {
                   <dd>{datum(zaak.datumVanOntvangst)}</dd>
                   {!eindigdeZonderBesluit(zaak.besluit) && (
                     <>
-                      <dt>Besluit uiterlijk</dt>
+                      <dt>{uiterlijkKop(zaak.verwijzing !== null)}</dt>
                       <dd>{uitersteBeslisdatum(zaak.beslissing)}</dd>
                     </>
                   )}
@@ -140,8 +164,12 @@ export function JeugdzaakScherm({ id }: { id: string }) {
                       <dd>{datum(zaak.dossier.bezwaarTot)}</dd>
                     </>
                   )}
-                  <dt>Berichten via het portaal</dt>
-                  <dd>{zaak.instemmingPortaal ? 'ja' : 'nee'}</dd>
+                  {zaak.verwijzing === null && (
+                    <>
+                      <dt>Berichten via het portaal</dt>
+                      <dd>{zaak.instemmingPortaal ? 'ja' : 'nee'}</dd>
+                    </>
+                  )}
                 </dl>
                 {!eindigdeZonderBesluit(zaak.besluit) && (
                   <p className="uitvoeringsplatform-uitleg">{zaak.beslissing.uitleg}</p>
@@ -149,7 +177,7 @@ export function JeugdzaakScherm({ id }: { id: string }) {
                 <BesluitPerPost zaak={zaak} />
               </Kaart>
               {zaak.intrekking !== null && <Ingetrokken aanvraag={zaak.id} intrekking={zaak.intrekking} />}
-              <JeugdToegang zaak={zaak} onAfloop={afloop} />
+              {zaak.verwijzing === null && <JeugdToegang zaak={zaak} onAfloop={afloop} />}
               <JeugdDossier zaak={zaak} />
               <JeugdMinderVaak zaak={zaak} onAfloop={afloop} />
             </div>
@@ -178,6 +206,7 @@ function Zaakeinde({ zaak: { id, besluit, dossier } }: { zaak: Jeugdzaak }) {
 /** Dat het besluit straks per post gaat, zodat de consulent het niet pas op het eind hoort (R-043 van jeugd). */
 function BesluitPerPost({ zaak }: { zaak: Jeugdzaak }) {
   if (zaak.instemmingPortaal || !wachtOpBesluit(zaak)) return null;
+  if (zaak.verwijzing !== null) return zaak.verwijzing.buitenDezeRonde === null ? <BrievenNaVerwijzing /> : null;
   return (
     <p className="uitvoeringsplatform-uitleg">
       De ouder stemde niet in met berichten via het portaal. Het besluit gaat daarom per post: na het vaststellen druk

@@ -4,6 +4,7 @@ import { EerstNodig, type Punt } from './EerstNodig';
 import { AndereOuderVastleggen, andereOuderHoudtTegen, BlokkadeOpheffen } from './JeugdGezag';
 import type { Handelprops } from './Jeugdhandeling';
 import { JEUGDTAAK, Taakactie } from './JeugdTaken';
+import { puntenNaVerwijzing } from './JeugdVerwijzing';
 import { WoonplaatsVastleggen, woonplaatsHoudtTegen } from './JeugdWoonplaats';
 import { datum, tijdstip } from './opmaak';
 
@@ -19,6 +20,9 @@ const GEWICHT: Record<Jeugdtaak, Gewicht> = {
   'besluit teruggestuurd': 'het besluit',
   'besluit opnieuw aanbieden': 'het besluit',
   'besluit versturen': 'de bekendmaking',
+  'gezag vaststellen': 'het besluit',
+  'blokkade bij een ouder': 'het besluit',
+  'buiten het platform afhandelen': 'het besluit',
   'bevoegdheid veranderd': 'aandacht',
   'bekendmaking aan de andere ouder': 'aandacht',
   'toewijzing: afgekeurd': 'de toewijzing',
@@ -43,8 +47,49 @@ const metKleineLetter = (tekst: string): string => tekst.charAt(0).toLowerCase()
 export function JeugdEerstNodig({ zaak, onAfloop }: Handelprops) {
   const handelprops = { zaak, onAfloop };
   const blok = inHetBlok(zaak);
-  const punten: Punt[] = [];
+  const punten: Punt[] = zaak.verwijzing
+    ? puntenNaVerwijzing(zaak, zaak.verwijzing, onAfloop)
+    : puntenBijDeOuder(zaak, onAfloop);
+  for (const taak of zaak.taken) {
+    // Wat er over de andere ouder uitkwam, staat er dan al, met de reden en de knop.
+    if (taak === 'andere ouder' && blok.andereOuder) continue;
+    // Na een verwijzing staat het gezag er al, met wat de consulent kan doen.
+    if (taak === 'gezag vaststellen' || taak === 'blokkade bij een ouder') continue;
+    const gewicht = GEWICHT[taak];
+    const { naam, uitleg } = JEUGDTAAK[taak];
+    punten.push({
+      sleutel: taak,
+      ...(gewicht === 'aandacht' ? { soort: gewicht } : { soort: 'houdt tegen', houdt: gewicht }),
+      naam: metKleineLetter(naam),
+      tekst: uitleg,
+      actie: <Taakactie taak={taak} {...handelprops} />,
+    });
+  }
+  if (zaak.blokkade !== null) {
+    punten.push({
+      sleutel: 'blokkade',
+      soort: 'aandacht',
+      naam: 'ouder geblokkeerd',
+      tekst: `De ouder die aanvroeg is geblokkeerd sinds ${tijdstip(zaak.blokkade.sinds)}, en kan in het portaal niets meer voor dit kind, ook niet bij een andere aanvraag. Reden: ${zaak.blokkade.reden}.`,
+      actie: <BlokkadeOpheffen {...handelprops} />,
+    });
+  }
+  if (zaak.verwijzing === null && zaak.kind.wordtTwaalfOp !== null && wachtOpBesluit(zaak)) {
+    punten.push({
+      sleutel: 'wordt twaalf',
+      soort: 'informatie',
+      naam: 'kind wordt twaalf',
+      tekst: `Het kind wordt twaalf op ${datum(zaak.kind.wordtTwaalfOp)}. Vanaf die dag ziet de ouder de aanvraag niet meer in het portaal${zaak.instemmingPortaal ? ', en gaat het besluit per post' : ''}.`,
+    });
+  }
+  return <EerstNodig punten={punten} />;
+}
 
+/** Het gezag van de ouder die aanvroeg, de andere ouder en de woonplaats. */
+function puntenBijDeOuder(zaak: Jeugdzaak, onAfloop: Handelprops['onAfloop']): Punt[] {
+  const handelprops = { zaak, onAfloop };
+  const blok = inHetBlok(zaak);
+  const punten: Punt[] = [];
   if (blok.woonplaats && zaak.woonplaats.houdtTegen !== null) {
     punten.push({
       sleutel: 'woonplaats',
@@ -74,35 +119,5 @@ export function JeugdEerstNodig({ zaak, onAfloop }: Handelprops) {
       actie: <AndereOuderVastleggen {...handelprops} />,
     });
   }
-  for (const taak of zaak.taken) {
-    // Wat er over de andere ouder uitkwam, staat er dan al, met de reden en de knop.
-    if (taak === 'andere ouder' && blok.andereOuder) continue;
-    const gewicht = GEWICHT[taak];
-    const { naam, uitleg } = JEUGDTAAK[taak];
-    punten.push({
-      sleutel: taak,
-      ...(gewicht === 'aandacht' ? { soort: gewicht } : { soort: 'houdt tegen', houdt: gewicht }),
-      naam: metKleineLetter(naam),
-      tekst: uitleg,
-      actie: <Taakactie taak={taak} {...handelprops} />,
-    });
-  }
-  if (zaak.blokkade !== null) {
-    punten.push({
-      sleutel: 'blokkade',
-      soort: 'aandacht',
-      naam: 'ouder geblokkeerd',
-      tekst: `De ouder die aanvroeg is geblokkeerd sinds ${tijdstip(zaak.blokkade.sinds)}, en kan in het portaal niets meer voor dit kind, ook niet bij een andere aanvraag. Reden: ${zaak.blokkade.reden}.`,
-      actie: <BlokkadeOpheffen {...handelprops} />,
-    });
-  }
-  if (zaak.kind.wordtTwaalfOp !== null && wachtOpBesluit(zaak)) {
-    punten.push({
-      sleutel: 'wordt twaalf',
-      soort: 'informatie',
-      naam: 'kind wordt twaalf',
-      tekst: `Het kind wordt twaalf op ${datum(zaak.kind.wordtTwaalfOp)}. Vanaf die dag ziet de ouder de aanvraag niet meer in het portaal${zaak.instemmingPortaal ? ', en gaat het besluit per post' : ''}.`,
-    });
-  }
-  return <EerstNodig punten={punten} />;
+  return punten;
 }

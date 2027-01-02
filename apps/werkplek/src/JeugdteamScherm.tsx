@@ -6,7 +6,8 @@ import {
   type Jeugdteam,
   wijsJeugdaanvraagToe,
 } from './bff/jeugd';
-import { standVanJeugdwerk, termijnstandVanJeugd } from './opmaak';
+import { JeugdVerzoeken } from './JeugdVerzoeken';
+import { beginVanJeugdwerk, standVanJeugdwerk, termijnstandVanJeugd } from './opmaak';
 
 // Het werk van de eigen Jeugdteams (R-041 van jeugd), `GET /api/jeugd/teams`: geen kind, ouder, voorziening of hulpvraag.
 
@@ -27,6 +28,8 @@ const JEUGD: Teamdomein<Jeugdteam['aanvragen'][number]> = {
   termijnstand: (a) => termijnstandVanJeugd(a.stand, a.bekendgemaakt),
   besloten: (a) => a.bekendgemaakt,
   stand: (a) => standVanJeugdwerk(a.stand, a.bekendgemaakt),
+  begin: (a) => beginVanJeugdwerk(a.weg),
+  onder: () => <JeugdVerzoeken />,
 };
 
 export const JeugdteamScherm = () => <AanvraagteamScherm domein={JEUGD} />;

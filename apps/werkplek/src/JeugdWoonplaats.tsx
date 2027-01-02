@@ -13,7 +13,7 @@ import { tijdstip } from './opmaak';
 
 type Grond = (typeof WOONPLAATS_GRONDEN)[number];
 
-const GRONDEN: Record<Grond, string> = {
+export const GRONDEN: Record<Grond, string> = {
   woonadres: 'Het woonadres van het kind',
   'woonadres voor het verblijf': 'Het woonadres vlak voordat het kind ergens anders ging verblijven',
   'inschrijving van de moeder bij de geboorte': 'De inschrijving van de moeder bij de geboorte',

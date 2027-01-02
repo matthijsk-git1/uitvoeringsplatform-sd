@@ -11,11 +11,13 @@ import { AanvraagIntrekken, magIntrekken } from './JeugdIntrekken';
  */
 export function JeugdMinderVaak({ zaak, onAfloop }: Handelprops) {
   if (zaak.dossier.geslotenOp !== null) return null;
+  // Na een verwijzing is er geen aanvraag van een ouder om in te trekken of door te sturen (R-111 van jeugd).
+  const vanEenOuder = zaak.weg === 'portaal' && magIntrekken(zaak);
   return (
     <Kaart variant="overzicht" titel="Minder vaak nodig">
-      {magIntrekken(zaak) && <AanvraagIntrekken zaak={zaak} onAfloop={onAfloop} />}
+      {vanEenOuder && <AanvraagIntrekken zaak={zaak} onAfloop={onAfloop} />}
       <DossierSluiten zaak={zaak} onAfloop={onAfloop} />
-      {magIntrekken(zaak) && (
+      {vanEenOuder && (
         <p>
           <Link href={`${jeugdaanvraagscherm(zaak.id)}/einde`}>Doorsturen of sluiten zonder besluit</Link>
         </p>

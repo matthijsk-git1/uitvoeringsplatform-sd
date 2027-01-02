@@ -14,6 +14,19 @@ export const omvangInWoorden = (omvang: {
   frequentie: string | null;
 }): string => [omvang.volume, omvang.eenheid, omvang.frequentie].filter((d) => d !== null).join(' ') || 'niet ingevuld';
 
+/** Wat de aanbieder vroeg, als het besluit daarvan afwijkt (R-114); ook in de brief. */
+export const Afwijking = ({
+  van: { naVerwijzing },
+}: {
+  van: { naVerwijzing?: { afwijking: string | null } | undefined };
+}) =>
+  naVerwijzing && naVerwijzing.afwijking !== null ? (
+    <>
+      <dt>Wat de aanbieder vroeg</dt>
+      <dd>{naVerwijzing.afwijking}</dd>
+    </>
+  ) : null;
+
 /** Wat het systeem in het besluit zet, uit de wet en de instelling van de gemeente. */
 export function VasteDelen({
   vast,
@@ -90,6 +103,7 @@ export function BekendgemaaktJeugdbesluit({
             <dd>
               {datum(besluit.ingangsdatum)} tot en met {datum(besluit.einddatum)}
             </dd>
+            <Afwijking van={besluit} />
           </>
         )}
         <dt>Motivering</dt>

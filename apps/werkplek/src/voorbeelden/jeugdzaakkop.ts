@@ -15,6 +15,14 @@ export const kai: Jeugdzaakkop = {
 /** De gemeente wacht op een aanvulling van de aanvraag (R-094). */
 export const kaiStaatStil: Jeugdzaakkop = { ...kai, termijn: { status: 'staat stil', resterendeDagen: null } };
 
+/** Na een verwijzing is er geen aanvrager (R-111). */
+export const kaiNaVerwijzing: Jeugdzaakkop = {
+  ...kai,
+  kind: { naam: 'Kai Synthetisch', leeftijd: 7 },
+  aanvrager: null,
+  termijn: { status: 'let op', resterendeDagen: 6 },
+};
+
 /** Na het bekendmaken loopt er geen termijn meer. */
 export const kaiZonderTermijn: Jeugdzaakkop = { ...kai, termijn: null };
 

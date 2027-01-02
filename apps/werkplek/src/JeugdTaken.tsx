@@ -41,6 +41,21 @@ export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
     uitleg:
       'Het besluit is vastgesteld en gaat per post naar de ouder. Druk de brief af, en leg vast wanneer hij is verstuurd. Pas dan is het besluit bekendgemaakt.',
   },
+  'gezag vaststellen': {
+    naam: 'Gezag vaststellen',
+    uitleg:
+      'Volgens de gezagsbron staat niet vast welke ouder het gezag heeft. Zonder dat kan er geen besluit en geen brief uit. Zoek het uit, en vraag het gezag daarna opnieuw op.',
+  },
+  'blokkade bij een ouder': {
+    naam: 'Blokkade bij een ouder',
+    uitleg:
+      'Voor een ouder met gezag geldt een blokkade. Zolang die er is, gaat er geen brief naar een van de ouders. Zoek uit of de blokkade nog klopt.',
+  },
+  'buiten het platform afhandelen': {
+    naam: 'Buiten het platform afhandelen',
+    uitleg:
+      'Dit systeem verwerkt nu alleen verwijzingen van een huisarts, een jeugdarts of een medisch specialist, voor een kind onder de twaalf. Deze verwijzing valt daarbuiten. Handel haar buiten het systeem af, en antwoord de aanbieder zelf.',
+  },
   'bevoegdheid veranderd': {
     naam: 'Bevoegdheid veranderd',
     uitleg:

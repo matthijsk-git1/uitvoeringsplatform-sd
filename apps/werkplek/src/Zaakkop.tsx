@@ -23,6 +23,7 @@ import './zaakkop.css';
 export type Zaakdeel =
   | 'Overzicht'
   | 'Verslag'
+  | 'Verwijzing'
   | 'Beoordeling'
   | 'Berekening'
   | 'Documenten'
@@ -36,6 +37,7 @@ export type Zaakdeel =
 const PAD: Record<Zaakdeel, string> = {
   Overzicht: '',
   Verslag: '/verslag',
+  Verwijzing: '/verwijzing',
   Beoordeling: '/beoordeling',
   Berekening: '/berekening',
   Documenten: '/documenten',
@@ -48,6 +50,8 @@ const PAD: Record<Zaakdeel, string> = {
 };
 const WMO: readonly Zaakdeel[] = ['Overzicht', 'Verslag', 'Documenten', 'Besluit'];
 const JEUGD: readonly Zaakdeel[] = ['Overzicht', 'Beoordeling', 'Documenten', 'Besluit'];
+/** Na een verwijzing van een arts komt de toets in de plaats van de beoordeling (R-113 van jeugd). */
+const JEUGD_NA_VERWIJZING: readonly Zaakdeel[] = ['Overzicht', 'Verwijzing', 'Documenten', 'Besluit'];
 /** De documenten staan bij bijzondere bijstand op het overzicht. */
 const BIJSTAND: readonly Zaakdeel[] = ['Overzicht', 'Beoordeling', 'Berekening', 'Besluit', 'Betaling'];
 /** Buiten de route is er in dit systeem niets te berekenen, te besluiten of te betalen. */
@@ -192,14 +196,19 @@ export function WmoZaakkop({
   );
 }
 
-/** De kop van een aanvraag voor jeugdhulp (R-041 van jeugd): het kind en de ouder die aanvroeg, zonder geboortedatum. */
+/**
+ * De kop van een aanvraag voor jeugdhulp (R-041 van jeugd): het kind en de ouder die aanvroeg, zonder geboortedatum. Na een verwijzing is er geen aanvrager
+ * (R-111).
+ */
 export function JeugdZaakkop({ id, zaak, ...rest }: Kopprops & { id: string; zaak: JeugdzaakInDeKop | undefined }) {
+  const naVerwijzing = zaak ? zaak.zaakkop.aanvrager === null : rest.deel === 'Verwijzing';
+  const delen = naVerwijzing ? JEUGD_NA_VERWIJZING : JEUGD;
   return (
     <Zaakkop
       {...rest}
       soort="Aanvraag"
       // Zoals bij de Wmo: het tabblad staat er alleen als je daar bent.
-      delen={rest.deel === 'Doorsturen of sluiten' ? [...JEUGD, rest.deel] : JEUGD}
+      delen={rest.deel === 'Doorsturen of sluiten' ? [...delen, rest.deel] : delen}
       adres={(pad) => jeugdaanvraagscherm(id) + pad}
       zaaknummer={zaak?.zaaknummer}
       badges={
@@ -225,7 +234,7 @@ export function JeugdZaakkop({ id, zaak, ...rest }: Kopprops & { id: string; zaa
       wie={
         zaak && (
           <Paragraph>
-            {`Kind: ${zaak.zaakkop.kind.naam}, ${zaak.zaakkop.kind.leeftijd === null ? 'leeftijd onbekend' : `${zaak.zaakkop.kind.leeftijd} jaar`} · aangevraagd door ${zaak.zaakkop.aanvrager.naam}`}
+            {`Kind: ${zaak.zaakkop.kind.naam}, ${zaak.zaakkop.kind.leeftijd === null ? 'leeftijd onbekend' : `${zaak.zaakkop.kind.leeftijd} jaar`} · ${zaak.zaakkop.aanvrager === null ? 'na een verwijzing' : `aangevraagd door ${zaak.zaakkop.aanvrager.naam}`}`}
           </Paragraph>
         )
       }

@@ -16,6 +16,11 @@ import { JeugddocumentenController } from './adapters/http/jeugddocumenten.contr
 import { IjwBerichten } from './adapters/ijw/ijw-berichten.js';
 import { IjwXsd } from './adapters/ijw/xsd.js';
 import { HmacKindsleutels, leesKindsleutelGeheim } from './adapters/kindsleutel.js';
+import { BriefNaVerwijzing } from './application/brief-na-verwijzing.js';
+import { GezagOpvragen } from './application/gezag-opvragen.js';
+import { GezagsdragersVragen } from './application/gezagsdragers-vragen.js';
+import { VerwijzingToetsen } from './application/verwijzing-toetsen.js';
+import { VerzoekenZonderZaak } from './application/verzoeken-zonder-zaak.js';
 import { Beoordelen } from './application/beoordelen.js';
 import { BesluitPerPost } from './application/besluit-per-post.js';
 import { BesluitVoorbereiden } from './application/besluit-voorbereiden.js';
@@ -143,16 +148,55 @@ import { leesVerzoekeninterval, Verzoekenronde } from './verzoekenronde.js';
     },
     {
       provide: Jeugdbesluiten,
-      useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen, berichten: Toewijzingsberichten) =>
+      useFactory: (
+        opslag: JeugdwerkOpslag,
+        toets: KinderenToetsen,
+        gezag: GezagsdragersVragen,
+        berichten: Toewijzingsberichten,
+      ) =>
         new Jeugdbesluiten(
           opslag,
           toets,
+          gezag,
           berichten,
           () => nuAlsTijdstip(),
           randomUUID,
           leesProgrammaversie(process.env),
         ),
-      inject: [JeugdwerkOpslag, KinderenToetsen, Toewijzingsberichten],
+      inject: [JeugdwerkOpslag, KinderenToetsen, GezagsdragersVragen, Toewijzingsberichten],
+    },
+    {
+      provide: GezagsdragersVragen,
+      useFactory: (databases: GemeenteDatabases, opslag: JeugdwerkOpslag) =>
+        new GezagsdragersVragen(
+          kiesGezagsbron(process.env, databases),
+          new GesimuleerdeBrp(SYNTHETISCHE_BRP),
+          opslag,
+          randomUUID,
+        ),
+      inject: [GemeenteDatabases, JeugdwerkOpslag],
+    },
+    {
+      provide: GezagOpvragen,
+      useFactory: (opslag: JeugdwerkOpslag, gezag: GezagsdragersVragen) =>
+        new GezagOpvragen(opslag, gezag, () => nuAlsTijdstip()),
+      inject: [JeugdwerkOpslag, GezagsdragersVragen],
+    },
+    {
+      provide: BriefNaVerwijzing,
+      useFactory: (opslag: JeugdwerkOpslag, gezag: GezagsdragersVragen) =>
+        new BriefNaVerwijzing(opslag, gezag, () => nuAlsTijdstip()),
+      inject: [JeugdwerkOpslag, GezagsdragersVragen],
+    },
+    {
+      provide: VerwijzingToetsen,
+      useFactory: (opslag: JeugdwerkOpslag) => new VerwijzingToetsen(opslag, () => nuAlsTijdstip()),
+      inject: [JeugdwerkOpslag],
+    },
+    {
+      provide: VerzoekenZonderZaak,
+      useFactory: (opslag: JeugdwerkOpslag) => new VerzoekenZonderZaak(opslag, () => nuAlsTijdstip()),
+      inject: [JeugdwerkOpslag],
     },
     {
       provide: BesluitPerPost,

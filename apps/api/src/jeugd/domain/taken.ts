@@ -24,6 +24,9 @@ export type Jeugdtaak =
   | 'besluit teruggestuurd'
   | 'besluit opnieuw aanbieden'
   | 'besluit versturen'
+  | 'gezag vaststellen'
+  | 'blokkade bij een ouder'
+  | 'buiten het platform afhandelen'
   | Exclude<AfTeSluitenTaak, 'toewijzing'>
   | `toewijzing: ${Toewijzingsreden}`;
 
@@ -122,6 +125,36 @@ export function openTaken(zaak: {
   ) {
     taken.push('bekendmaking aan de andere ouder');
   }
+  if (zaak.toewijzing !== null) taken.push(`toewijzing: ${zaak.toewijzing}`);
+  return taken;
+}
+
+/**
+ * De taken van een open dossier dat met een verwijzing begon (R-111, R-113, R-114). Er is geen aanvrager, dus geen andere ouder en geen bevoegdheid die
+ * verandert. Dat het kind twaalf wordt, verandert niets: alles gaat toch al per brief.
+ */
+export function openTakenNaVerwijzing(
+  zaak: Pick<
+    Parameters<typeof openTaken>[0],
+    'teruggestuurd' | 'opnieuwAanbieden' | 'teVersturen' | 'bekendgemaakt' | 'toewijzing'
+  > & {
+    /** Kan deze zaak hier niet verder: een andere verwijzer, of een kind van twaalf of ouder? */
+    readonly buitenDezeRonde: boolean;
+    /** Zei de bron het laatst dat het gezag niet vaststaat? */
+    readonly gezagOnzeker: boolean;
+    /** Geldt er een blokkade voor een ouder met gezag (R-039)? */
+    readonly geblokkeerd: boolean;
+  },
+): Jeugdtaak[] {
+  const taken: Jeugdtaak[] = [];
+  if (!zaak.bekendgemaakt) {
+    if (zaak.buitenDezeRonde) taken.push('buiten het platform afhandelen');
+    if (zaak.gezagOnzeker) taken.push('gezag vaststellen');
+    if (zaak.geblokkeerd) taken.push('blokkade bij een ouder');
+  }
+  if (zaak.teruggestuurd) taken.push('besluit teruggestuurd');
+  if (zaak.opnieuwAanbieden) taken.push('besluit opnieuw aanbieden');
+  if (zaak.teVersturen) taken.push('besluit versturen');
   if (zaak.toewijzing !== null) taken.push(`toewijzing: ${zaak.toewijzing}`);
   return taken;
 }

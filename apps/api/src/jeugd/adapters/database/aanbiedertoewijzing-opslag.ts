@@ -159,6 +159,8 @@ export function aanbiedertoewijzingsopslagIn(trx: Transaction<Schema>): Aanbiede
             frequentie: uitLijst(FREQUENTIES, rij.omvang_frequentie),
           },
           redenNietViaBerichtenverkeer: rij.reden_niet_via_berichtenverkeer,
+          referentieAanbieder: rij.referentie_aanbieder,
+          gezagsdrager: rij.gezagsdrager,
         },
         naamAanbieder: rij.naam,
         berichten: berichten.map((b) => ({
@@ -189,6 +191,8 @@ export function aanbiedertoewijzingsopslagIn(trx: Transaction<Schema>): Aanbiede
           omvang_eenheid: t.omvang.eenheid,
           omvang_frequentie: t.omvang.frequentie,
           reden_niet_via_berichtenverkeer: t.redenNietViaBerichtenverkeer,
+          referentie_aanbieder: t.referentieAanbieder,
+          gezagsdrager: t.gezagsdrager,
         })
         .execute();
     },

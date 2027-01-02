@@ -7,6 +7,7 @@ import { BesluitPerPost } from './besluit-per-post.js';
 import { BesluitVoorbereiden } from './besluit-voorbereiden.js';
 import { GeheugenJeugdwerk, jeugdaanvraag } from './geheugen-jeugdwerk.testhulp.js';
 import { toewijzingsberichtenInDeTest } from './geheugen-toewijzing.testhulp.js';
+import type { GezagsdragersVragen } from './gezagsdragers-vragen.js';
 import { GezagBehandelen } from './gezag-behandelen.js';
 import { Jeugdbesluiten } from './jeugdbesluiten.js';
 import type { Jeugdmedewerker } from './jeugdmedewerker.js';
@@ -67,6 +68,13 @@ export const weigering = (werk: Promise<unknown>): Promise<unknown> =>
     (fout: unknown) => (fout instanceof Error && 'reden' in fout ? fout.reden : fout),
   );
 
+/** Voor een route met een ouder die aanvroeg: dan vraagt niemand wie het gezag heeft (R-114). */
+export const GEEN_GEZAGSVRAAG: Pick<GezagsdragersVragen, 'vraag'> = {
+  vraag: async () => {
+    throw new Error('een aanvraag van een ouder vroeg om de gezagsdragers');
+  },
+};
+
 export interface Testbron {
   /** Wat de bron nu zegt. */
   zegt: { antwoord: Bronantwoord; uitkomst: GetoetsteAanvrager['bevoegdheid']['uitkomst'] };
@@ -122,7 +130,7 @@ export async function opzet() {
     beoordelen: new Beoordelen(opslag, nu),
     woonplaats: new WoonplaatsVastleggen(opslag, nu),
     voorbereiden: new BesluitVoorbereiden(opslag, berichten, nu),
-    besluiten: new Jeugdbesluiten(opslag, toets, berichten, nu, () => 'bericht-1', 'proefversie'),
+    besluiten: new Jeugdbesluiten(opslag, toets, GEEN_GEZAGSVRAAG, berichten, nu, () => 'bericht-1', 'proefversie'),
     perPost: new BesluitPerPost(opslag, toets, berichten, nu),
     reactieEnUitstel: new ReactieEnUitstel(opslag, toets, nu, () => `vraag-${(vraag += 1)}`),
     aanvullen: new JeugdaanvraagAanvullen(opslag, toets, nu, () => `vraag-${(vraag += 1)}`),

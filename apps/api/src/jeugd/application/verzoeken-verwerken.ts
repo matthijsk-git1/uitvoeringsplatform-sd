@@ -4,8 +4,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Brp } from '../../personen/application/brp.js';
-import { koppelOpBsn } from '../../personen/application/koppel-op-bsn.js';
-import { BsnBestaatAl } from '../../personen/application/personenopslag.js';
+import { koppelOpBsn, metTweedePoging } from '../../personen/application/koppel-op-bsn.js';
 import { type Bsn, isBsn, parseBsn } from '../../personen/domain/koppelen.js';
 import { type MisluktBericht, perBericht } from '../../wachtrij/per-bericht.js';
 import type { GevraagdProduct, RedenZonderZaak, Verzoekbericht } from '../domain/verzoek.js';
@@ -122,15 +121,9 @@ export class VerzoekenVerwerken {
     if (verzoek === null) throw new Error('Een goedgekeurd verzoek is niet te lezen');
     // Buiten de transactie: zwijgt de BRP, dan houdt niets een verbinding of een slot vast.
     const bsn = await this.#bevestigdBsn(gemeente, verzoek.kind);
-    const werk = () =>
-      this.transacties.binnen(gemeente, (opslag) => this.#maakZaken(gemeente, opslag, bericht, verzoek, bsn));
-    try {
-      return await werk();
-    } catch (fout) {
-      if (!(fout instanceof BsnBestaatAl)) throw fout;
-      // Een ander maakte tegelijk dezelfde persoon aan: de tweede poging vindt die (RG2 van R-006).
-      return werk();
-    }
+    return metTweedePoging(() =>
+      this.transacties.binnen(gemeente, (opslag) => this.#maakZaken(gemeente, opslag, bericht, verzoek, bsn)),
+    );
   }
 
   /** Het BSN als de BRP het kind met deze geboortedatum kent, anders undefined. */

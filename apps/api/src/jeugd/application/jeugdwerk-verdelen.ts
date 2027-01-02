@@ -30,7 +30,7 @@ import {
 import { JeugdstandPastNiet } from './eigen-aanvraag.js';
 import { isAfgedaan, zonderAfgedane } from './jeugddossier.js';
 import { wachtOpBij } from './jeugdzaken-behandelen.js';
-import type { JeugdaanvraagMetToewijzing, Jeugdwerkopslag, Jeugdwerktransacties } from './jeugdwerkopslag.js';
+import type { JeugdaanvraagMetToewijzing, Jeugdweg, Jeugdwerkopslag, Jeugdwerktransacties } from './jeugdwerkopslag.js';
 
 // R-041 Verdelen (docs/context/jeugd/regels.md): de jeugdteamleider ziet van de aanvragen van het eigen team vaste velden
 // zonder de inhoud, en wijst toe. In één transactie met een lock op het team en op de aanvraag.
@@ -70,6 +70,8 @@ export interface JeugdteamRegel {
   readonly id: string;
   /** Het zaaknummer (R-051 van wmo-melding). */
   readonly zaaknummer: string;
+  /** Hoe de zaak begon (R-111). */
+  readonly weg: Jeugdweg;
   readonly datumVanOntvangst: Kalenderdatum;
   readonly beslissing: Beslissing;
   /** Hoe dringend het besluit is (R-038); null als er geen beslistermijn loopt. */
@@ -100,12 +102,13 @@ export interface JeugdteamMetWerk {
 /** Een eigen Jeugdteam met de consulenten op naam, zonder de aanvragen: voor de keuzelijst bij werk overdragen. */
 export type EigenJeugdteam = Pick<JeugdteamMetWerk, 'id' | 'naam' | 'consulenten'>;
 
-/** Vaste velden zonder de inhoud (R-041): geen kind, ouder, voorziening of hulpvraag. Een test bewaakt ze. */
+/** Vaste velden zonder de inhoud (R-041), met hoe de zaak begon (R-111): geen kind, ouder, voorziening of hulpvraag. Een test bewaakt ze. */
 export const JEUGDTEAM_VELDEN = {
   team: ['id', 'naam', 'consulenten', 'aanvragen', 'emailNietVerstuurd', 'andereTeams'],
   aanvraag: [
     'id',
     'zaaknummer',
+    'weg',
     'datumVanOntvangst',
     'beslissing',
     'termijn',
@@ -214,6 +217,7 @@ export class JeugdwerkVerdelen {
             return {
               id: a.id,
               zaaknummer: a.zaaknummer,
+              weg: a.weg,
               datumVanOntvangst: a.datumVanOntvangst,
               beslissing,
               termijn: lopendeTermijn({ ...beslissing, loopt }, vandaag, grenzen),

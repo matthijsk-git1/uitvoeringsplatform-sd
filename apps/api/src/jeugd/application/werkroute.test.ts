@@ -74,6 +74,7 @@ describe('de route: toewijzen, zien, oppakken', () => {
     const regel = {
       id: 'JA-1',
       zaaknummer: '2027-000001',
+      weg: 'portaal',
       datumVanOntvangst: '2027-02-08',
       voorziening: 'ambulante jeugdhulp',
       beslissing: {
@@ -91,6 +92,7 @@ describe('de route: toewijzen, zien, oppakken', () => {
       ...regel,
       stand: 'toegewezen',
       hulpvraag: 'Synthetische hulpvraag MERKWOORD',
+      verwijzing: null,
       // Kai wordt pas morgen acht.
       kind: { naam: 'Kai Synthetisch', leeftijd: 7, wordtTwaalfOp: null },
       aanvrager: { naam: 'Olga Synthetisch' },
@@ -135,7 +137,7 @@ describe('de route: toewijzen, zien, oppakken', () => {
     const zaak = await zaken.inzien(JASMIJN, 'JA-1');
     expect(Object.keys(zaak).sort()).toEqual([...JEUGDZAAK_VELDEN].sort());
     expect(Object.keys(zaak.kind)).toEqual(['naam', 'leeftijd', 'wordtTwaalfOp']);
-    expect(Object.keys(zaak.aanvrager)).toEqual(['naam']);
+    expect(Object.keys(zaak.aanvrager ?? {})).toEqual(['naam']);
   });
 });
 

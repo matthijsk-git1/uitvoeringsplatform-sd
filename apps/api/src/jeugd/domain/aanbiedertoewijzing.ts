@@ -1,5 +1,5 @@
 import type { Aanbod } from '../../berichtenverkeer/domain/aanbod.js';
-import type { Toewijzingsbericht } from '../../berichtenverkeer/domain/toewijzingsbericht.js';
+import type { RelatieInBericht, Toewijzingsbericht } from '../../berichtenverkeer/domain/toewijzingsbericht.js';
 import { dagInNederland, tijdInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Besluitinhoud, Eenheid, Frequentie } from './besluit.js';
@@ -26,6 +26,13 @@ export interface Aanbiedertoewijzing {
   readonly omvang: { readonly volume: number; readonly eenheid: Eenheid; readonly frequentie: Frequentie };
   /** Niet null: er is een toewijzing, maar geen bericht (B-061 OP003 [F]). */
   readonly redenNietViaBerichtenverkeer: string | null;
+  /** Na een verwijzing (R-114): de referentie uit het verzoek van de aanbieder; anders null. */
+  readonly referentieAanbieder: string | null;
+  /**
+   * Na een verwijzing (R-114): de ouder die als gezagsdrager meegaat (persoon-ID), of null als de aanbieder hem al kent. Null bij een aanvraag van een ouder: dan
+   * gaat de aanvrager mee.
+   */
+  readonly gezagsdrager: string | null;
 }
 
 /** Wat de gemeente bij een voorziening en een aanbieder heeft ingesteld. */
@@ -36,7 +43,8 @@ export interface Jeugdproduct extends Aanbod {
 
 /** Undefined als de inhoud niet volledig is; aanbieden toetst dat eerder. */
 export function maakAanbiedertoewijzing(
-  bij: Pick<Aanbiedertoewijzing, 'id' | 'aanvraag' | 'toewijzingsnummer' | 'toegewezenOp'>,
+  bij: Pick<Aanbiedertoewijzing, 'id' | 'aanvraag' | 'toewijzingsnummer' | 'toegewezenOp'> &
+    Partial<Pick<Aanbiedertoewijzing, 'referentieAanbieder' | 'gezagsdrager'>>,
   { aanbieder, categorie, code }: Aanbod,
   { ingangsdatum, einddatum, omvang, redenNietViaBerichtenverkeer }: Besluitinhoud,
 ): Aanbiedertoewijzing | undefined {
@@ -44,6 +52,8 @@ export function maakAanbiedertoewijzing(
   if (ingangsdatum === null || einddatum === null) return undefined;
   if (volume === null || eenheid === null || frequentie === null) return undefined;
   return {
+    referentieAanbieder: null,
+    gezagsdrager: null,
     ...bij,
     aanbieder,
     categorie,
@@ -79,6 +89,7 @@ export const BERICHTGEBREKEN = [
   'ouder niet in de BRP',
   'naam van de ouder',
   'contactgegeven van de ouder',
+  'gezagsdrager kiezen',
   'bericht niet geldig',
 ] as const;
 export type Berichtgebrek = (typeof BERICHTGEBREKEN)[number];
@@ -102,6 +113,10 @@ const adresVan = ({ straat, huisnummer, huisletter, postcode, plaats }: PersoonV
 const zelfdeAdres = (a: PersoonVoorBericht, b: PersoonVoorBericht): boolean =>
   JSON.stringify(Object.values(adresVan(a))) === JSON.stringify(Object.values(adresVan(b)));
 
+/** Staat deze ouder volgens de BRP op het adres van het kind? */
+export const woontBij = (ouder: PersoonVoorBericht, kind: PersoonVoorBericht): boolean =>
+  heeftAdres(ouder) && zelfdeAdres(kind, ouder);
+
 /** [A] Alleen Nederlandse nummers; het landnummer "vanuit Nederland benaderd" (B-062) is dan 0031. */
 const LANDNUMMER = '0031';
 
@@ -114,7 +129,8 @@ const NUMMER_VAN_DE_OUDER = '1';
 /** Wie er in het bericht komt; undefined wat er niet is. */
 export interface Betrokkenen {
   readonly kind: { readonly bsn: string; readonly gegevens: PersoonVoorBericht | undefined };
-  readonly ouder: { readonly bsn: string | null; readonly gegevens: PersoonVoorBericht | undefined };
+  /** Null als de aanbieder de gezagsdrager al kent (R-114; B-061 OP002x1 [F]): dan noemt het bericht geen ouder. */
+  readonly ouder: { readonly bsn: string | null; readonly gegevens: PersoonVoorBericht | undefined } | null;
   /** Het nummer dat de consulent als contactgegeven koos, tien cijfers. */
   readonly telefoonOuder: string | null;
 }
@@ -131,33 +147,22 @@ export function stelToewijzingsberichtOp(
     if (!gevuld(kind.gegevens.geslachtsnaam)) ontbreekt.push('naam van het kind');
     if (!heeftAdres(kind.gegevens)) ontbreekt.push('adres van het kind');
   }
-  if (ouder.bsn === null) ontbreekt.push('ouder zonder BSN');
-  else if (ouder.gegevens === undefined) ontbreekt.push('ouder niet in de BRP');
-  else if (!gevuld(ouder.gegevens.geslachtsnaam)) ontbreekt.push('naam van de ouder');
-  if (kind.gegevens === undefined || ouder.gegevens === undefined) return { ontbreekt };
-
-  const samen = heeftAdres(ouder.gegevens) && zelfdeAdres(kind.gegevens, ouder.gegevens);
-  if (telefoonOuder === null && !samen) ontbreekt.push('contactgegeven van de ouder');
-  if (ontbreekt.length > 0) return { ontbreekt };
+  const relatie = ouder && ouderInBericht(kind.gegevens, ouder, telefoonOuder);
+  if (relatie && 'ontbreekt' in relatie) ontbreekt.push(...relatie.ontbreekt);
+  if (kind.gegevens === undefined || ontbreekt.length > 0) return { ontbreekt };
   const { geboortedatum, geslacht } = kind.gegevens;
   const { toewijzingsnummer, categorie, code, toegewezenOp, ingangsdatum, einddatum, omvang } = toewijzing;
+  const { referentieAanbieder } = toewijzing;
   return {
     bericht: {
       ...bericht,
       client: { bsn: kind.bsn, geboortedatum, geslacht, naam: naamVan(kind.gegevens), adres: adresVan(kind.gegevens) },
-      relaties: [
-        {
-          nummer: NUMMER_VAN_DE_OUDER,
-          soort: 'ouder',
-          naam: naamVan(ouder.gegevens),
-          contact:
-            telefoonOuder === null
-              ? { adres: adresVan(ouder.gegevens) }
-              : { telefoon: { landnummer: LANDNUMMER, nummer: telefoonOuder } },
-        },
-      ],
+      ...(relatie && 'relatie' in relatie
+        ? { relaties: [relatie.relatie] }
+        : { relaties: [], gezagsdragerBekend: true }),
       product: {
         toewijzingsnummer,
+        ...(referentieAanbieder !== null && { referentieAanbieder }),
         categorie,
         code,
         toewijzingsdatum: dagInNederland(toegewezenOp),
@@ -166,6 +171,29 @@ export function stelToewijzingsberichtOp(
         einddatum,
         omvang,
       },
+    },
+  };
+}
+
+/** De ouder zoals hij in het bericht staat, of wat daarvoor mist. Zonder het kind is er geen adres om mee te vergelijken. */
+function ouderInBericht(
+  kind: PersoonVoorBericht | undefined,
+  { bsn, gegevens }: NonNullable<Betrokkenen['ouder']>,
+  telefoon: string | null,
+): { readonly relatie: RelatieInBericht } | { readonly ontbreekt: readonly Berichtgebrek[] } {
+  if (bsn === null) return { ontbreekt: ['ouder zonder BSN'] };
+  if (gegevens === undefined) return { ontbreekt: ['ouder niet in de BRP'] };
+  const ontbreekt: Berichtgebrek[] = gevuld(gegevens.geslachtsnaam) ? [] : ['naam van de ouder'];
+  if (kind !== undefined && telefoon === null && !woontBij(gegevens, kind))
+    ontbreekt.push('contactgegeven van de ouder');
+  if (ontbreekt.length > 0) return { ontbreekt };
+  return {
+    relatie: {
+      nummer: NUMMER_VAN_DE_OUDER,
+      soort: 'ouder',
+      naam: naamVan(gegevens),
+      contact:
+        telefoon === null ? { adres: adresVan(gegevens) } : { telefoon: { landnummer: LANDNUMMER, nummer: telefoon } },
     },
   };
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type Kysely, sql } from 'kysely';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { GEEN_GEZAGSVRAAG } from './application/besluitroute.testhulp.js';
 import { type Gedrag, NagebootsteKeten } from '../berichtenverkeer/adapters/keten/nagebootste-keten.js';
 import type { Keten } from '../berichtenverkeer/application/keten.js';
 import type { Schema } from '../database/schema.js';
@@ -133,7 +134,7 @@ beforeAll(() => {
         }),
     }),
   };
-  besluiten = new Jeugdbesluiten(opslag, toets, berichten, klok, randomUUID, 'proefversie');
+  besluiten = new Jeugdbesluiten(opslag, toets, GEEN_GEZAGSVRAAG, berichten, klok, randomUUID, 'proefversie');
   perPost = new BesluitPerPost(opslag, toets, berichten, klok);
   opnieuw = new ToewijzingOpnieuwVersturen(opslag, berichten, klok);
   zelfAfronden = new ToewijzingZelfAfronden(opslag, klok);

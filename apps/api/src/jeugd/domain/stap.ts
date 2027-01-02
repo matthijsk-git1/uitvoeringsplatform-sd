@@ -102,6 +102,9 @@ export interface Taakgegevens {
   /** Hoeveel daarvan de consulent al zag. */
   readonly retourenGezien: number;
   readonly bekendgemaakt: boolean;
+  /** Na een verwijzing (R-114): wanneer de bron het laatst zei dat het gezag niet vaststaat, en sinds wanneer er een blokkade geldt. */
+  readonly gezagOnzekerOp?: string | null;
+  readonly geblokkeerdSinds?: string | null;
 }
 
 /** Het eerste van de laatste aaneengesloten reeks die voldoet: daar begon wat nu nog speelt. */
@@ -131,6 +134,12 @@ export function oudsteTaak(zaak: Taakgegevens): Kalenderdatum | null {
         return dag(zaak.toetsen.findLast((t) => t.handeling === 'vaststellen')?.tijdstip);
       case 'retourbericht na sluiten':
         return dag(zaak.retouren[zaak.retourenGezien]);
+      case 'gezag vaststellen':
+        return dag(zaak.gezagOnzekerOp);
+      case 'blokkade bij een ouder':
+        return dag(zaak.geblokkeerdSinds);
+      case 'buiten het platform afhandelen':
+        return zaak.ontvangenOp;
       case 'besluit teruggestuurd':
       case 'besluit opnieuw aanbieden':
       case 'besluit versturen':

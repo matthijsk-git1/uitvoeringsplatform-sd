@@ -19,6 +19,8 @@ export const IN_DE_LIJST = [
 
 /** Wat hier bewust niet komt, en waarom. Een test eist dat elk objecttype van Jeugd in één van de twee staat. */
 export const NIET_IN_DE_LIJST = {
+  jeugdontvangenbericht:
+    'een verzoek van een aanbieder (R-110): zo’n zaak heeft geen aanvrager en staat bij niemand in het portaal (R-111)',
   jeugdproduct: 'inrichting van de gemeente (R-050), geen inwoner',
   jeugdraadplegingen: 'de ouder bekeek deze lijst; wat hij zelf deed, staat er nooit in (WZ5 A)',
 } as const;

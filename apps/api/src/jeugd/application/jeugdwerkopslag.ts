@@ -32,6 +32,7 @@ import type { Aanbiedertoewijzingsopslag } from './aanbiedertoewijzingsopslag.js
 import type { Jeugddocument } from './jeugddocument.js';
 import type { Jeugddossieropslag } from './jeugddossieropslag.js';
 import type { Jeugdzaakeindeopslag } from './jeugdzaakeinde-opslag.js';
+import type { Verwijzingsopslag } from './verwijzingsopslag.js';
 import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Bevoegdheidsvaststelling, Jeugdaanvraag } from './jeugdopslag.js';
 import type { AfgerondeAanvraag } from '../domain/verloop.js';
@@ -351,7 +352,8 @@ export interface ConsulentVanEenTeam {
   readonly naam: string | null;
 }
 
-export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossieropslag, Jeugdzaakeindeopslag {
+export interface Jeugdwerkopslag
+  extends Aanbiedertoewijzingsopslag, Jeugddossieropslag, Jeugdzaakeindeopslag, Verwijzingsopslag {
   /**
    * De lock op het team, dezelfde als die van het beheer: een lidmaatschap eindigt niet terwijl iemand toewijst (ADR-0033;
    * R-023, BH8). Altijd vóór de lock op een aanvraag.

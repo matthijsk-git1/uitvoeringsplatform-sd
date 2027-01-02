@@ -53,6 +53,7 @@ export type JeugdzakenInStap = Zaken<Jeugdstap, 'beslistermijn', Termijnstatus>;
 
 interface Geplaatst extends GeplaatsteZaak<Jeugdstap> {
   readonly datumVanOntvangst: Kalenderdatum;
+  readonly weg: JeugdaanvraagMetToewijzing['weg'];
   readonly uitstel: Jeugdaanvraag['uitstel'];
   readonly aanvulling: Jeugdaanvraag['aanvulling'];
   /** Loopt de beslistermijn nog (R-038)? */
@@ -79,6 +80,8 @@ async function leesVerloop(opslag: Jeugdwerkopslag, aanvraag: JeugdaanvraagMetTo
       retouren: berichten.flatMap((b) => b.retour?.ontvangenOp ?? []).sort((a, b) => Date.parse(a) - Date.parse(b)),
       retourenGezien: Math.max(aanvraag.retourenBijSluiten ?? 0, ...v.afgesloten.map((a) => a.retourenGezien ?? 0)),
       bekendgemaakt: v.besluit.stand === 'bekendgemaakt',
+      gezagOnzekerOp: v.naVerwijzing?.gezagOnzekerOp ?? null,
+      geblokkeerdSinds: v.naVerwijzing?.geblokkeerdSinds ?? null,
     }),
     wachtOpAanbiederSinds: stand === 'klaargezet' || stand === 'verzonden' ? dag(berichten.at(-1)?.gemaaktOp) : null,
   };
@@ -180,6 +183,7 @@ async function plaats(
     team: a.team,
     zaaknummer: a.zaaknummer,
     datumVanOntvangst: a.datumVanOntvangst,
+    weg: a.weg,
     uitstel: a.uitstel,
     aanvulling: a.aanvulling,
     loopt: !gesloten && besluit !== 'bekendgemaakt' && !eindigdeZonderBesluit(besluit),

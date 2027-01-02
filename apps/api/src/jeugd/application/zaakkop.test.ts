@@ -46,7 +46,7 @@ describe('de kop bij de beoordeling', () => {
 
     expect(Object.keys(zaakkop)).toEqual(JEUGDZAAKKOP_VELDEN.zaakkop);
     expect(Object.keys(zaakkop.kind)).toEqual(JEUGDZAAKKOP_VELDEN.kind);
-    expect(Object.keys(zaakkop.aanvrager)).toEqual(JEUGDZAAKKOP_VELDEN.aanvrager);
+    expect(Object.keys(zaakkop.aanvrager ?? {})).toEqual(JEUGDZAAKKOP_VELDEN.aanvrager);
     expect(zaakkop.kind).toEqual({ naam: 'Kai Synthetisch', leeftijd: 10 });
     expect(zaakkop.aanvrager).toEqual({ naam: 'Olga Synthetisch' });
     expect(JSON.stringify(zaakkop)).not.toMatch(/bsn|2016-05-01|1990-01-01|p-kind|p-ouder/i);

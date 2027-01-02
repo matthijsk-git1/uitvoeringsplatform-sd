@@ -16,6 +16,7 @@ import {
   standVanToewijzing,
   stelToewijzingsberichtOp,
   TOEWIJZINGSREDENEN,
+  woontBij,
   type Toewijzingsreden,
   type Toewijzingstaak,
 } from './aanbiedertoewijzing.js';
@@ -138,6 +139,32 @@ describe('het bericht (V-J16)', () => {
   it('de reden van de taak: alleen een contactgegeven is iets anders dan een bericht dat niet klopt', () => {
     expect(redenZonderBericht(['contactgegeven van de ouder'])).toBe('contactgegeven beoordelen');
     expect(redenZonderBericht(['naam van de ouder', 'contactgegeven van de ouder'])).toBe('bericht niet geldig');
+  });
+
+  it('na een verwijzing (R-114): met de referentie, en zonder ouder als de aanbieder die al kent', () => {
+    const met = maakAanbiedertoewijzing(
+      { ...BIJ, referentieAanbieder: 'DB-77', gezagsdrager: 'p-olga' },
+      PRODUCT,
+      INHOUD,
+    );
+    if (met === undefined) throw new Error('verwachtte een toewijzing');
+    expect(met).toMatchObject({ referentieAanbieder: 'DB-77', gezagsdrager: 'p-olga' });
+    const kind = { bsn: TESTBSN_B, gegevens: KAI };
+    const zonder = stelToewijzingsberichtOp(met, BERICHT, { kind, ouder: null, telefoonOuder: null });
+    expect(zonder).toMatchObject({
+      bericht: { relaties: [], gezagsdragerBekend: true, product: { referentieAanbieder: 'DB-77' } },
+    });
+    const ouder = { bsn: TESTBSN_A, gegevens: OLGA };
+    const metOuder = stelToewijzingsberichtOp(met, BERICHT, { kind, ouder, telefoonOuder: null });
+    expect('bericht' in metOuder && metOuder.bericht).not.toHaveProperty('gezagsdragerBekend');
+    expect(stelOp({})).not.toHaveProperty('bericht.product.referentieAanbieder');
+  });
+
+  it('wie bij het kind woont: hetzelfde adres, en een leeg adres telt niet', () => {
+    expect(woontBij(OLGA, KAI)).toBe(true);
+    expect(woontBij({ ...OLGA, huisnummer: 99 }, KAI)).toBe(false);
+    const geen = { postcode: '', straat: '', plaats: '' };
+    expect(woontBij({ ...OLGA, ...geen }, { ...KAI, ...geen })).toBe(false);
   });
 
   it('een onvolledig besluit geeft geen toewijzing', () => {

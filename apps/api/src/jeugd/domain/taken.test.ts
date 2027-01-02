@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { REDENEN_DIE_VANZELF_VERDWIJNEN } from './aanbiedertoewijzing.js';
-import { afTeSluiten, openTaken, type ToetsBijHandeling, takenNaSluiten } from './taken.js';
+import { afTeSluiten, openTaken, openTakenNaVerwijzing, type ToetsBijHandeling, takenNaSluiten } from './taken.js';
 
 // R-039 en R-040 De open taken van een aanvraag: afgeleid, nooit opgeslagen (ADR-0029).
 const zaak = {
@@ -100,6 +100,38 @@ describe('de open taken van een aanvraag', () => {
     expect(openTaken({ ...zaak, toetsen: alleen, bekendgemaakt: true })).toEqual([]);
     const afgesloten = [{ taak: 'bekendmaking aan de andere ouder', tijdstip: '2027-03-15T10:00:00.000Z' }] as const;
     expect(openTaken({ ...zaak, toetsen, bekendgemaakt: true, afgesloten })).toEqual([]);
+  });
+});
+
+describe('de open taken na een verwijzing (R-113, R-114)', () => {
+  const ZAAK = {
+    teruggestuurd: false,
+    opnieuwAanbieden: false,
+    teVersturen: false,
+    bekendgemaakt: false,
+    toewijzing: null,
+    buitenDezeRonde: false,
+    gezagOnzeker: false,
+    geblokkeerd: false,
+  };
+
+  it('geen, en elke reden een eigen taak', () => {
+    expect(openTakenNaVerwijzing(ZAAK)).toEqual([]);
+    const alles = { ...ZAAK, buitenDezeRonde: true, gezagOnzeker: true, geblokkeerd: true, teVersturen: true };
+    expect(openTakenNaVerwijzing(alles)).toEqual([
+      'buiten het platform afhandelen',
+      'gezag vaststellen',
+      'blokkade bij een ouder',
+      'besluit versturen',
+    ]);
+  });
+
+  it('na het bekendmaken telt alleen nog de toewijzing', () => {
+    const na = { ...ZAAK, gezagOnzeker: true, geblokkeerd: true, bekendgemaakt: true };
+    expect(openTakenNaVerwijzing(na)).toEqual([]);
+    expect(openTakenNaVerwijzing({ ...na, toewijzing: 'bericht niet geldig' })).toEqual([
+      'toewijzing: bericht niet geldig',
+    ]);
   });
 });
 

@@ -39,6 +39,7 @@ import { jeugddossieropslagIn } from './jeugddossier-opslag.js';
 import { aanvulopslagIn } from './aanvulling-opslag.js';
 import { jeugdeindeVan, jeugdzaakeindeopslagIn } from './jeugdzaakeinde-opslag.js';
 import { reactieopslagIn } from './reactie-en-uitstel-opslag.js';
+import { verwijzingsopslagIn } from './verwijzing-opslag.js';
 import { leesProductenPerAanbieder } from './producten-lezen.js';
 import {
   blokkadeVan,
@@ -145,6 +146,7 @@ const conceptUit = (rij: Selectable<JeugdbesluitconceptTabel>): Besluitconcept =
     },
     redenNietViaBerichtenverkeer: rij.reden_niet_via_berichtenverkeer,
     telefoonOuder: rij.telefoon_ouder,
+    gezagsdrager: rij.gezagsdrager,
   },
   tijdstip: rij.tijdstip.toISOString(),
 });
@@ -167,6 +169,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
     ...reactieopslagIn(trx),
     ...aanvulopslagIn(trx),
     ...jeugdzaakeindeopslagIn(trx),
+    ...verwijzingsopslagIn(trx),
     artikelVerordening: async () =>
       (await trx.selectFrom('gemeente_instelling').select('jeugd_verordening_artikel').executeTakeFirst())
         ?.jeugd_verordening_artikel ?? null,
@@ -654,6 +657,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
           omvang_frequentie: inhoud.omvang.frequentie,
           reden_niet_via_berichtenverkeer: inhoud.redenNietViaBerichtenverkeer,
           telefoon_ouder: inhoud.telefoonOuder,
+          gezagsdrager: inhoud.gezagsdrager,
           uitkomst: inhoud.uitkomst,
           afwijzingsgronden: inhoud.afwijzing && [...inhoud.afwijzing.gronden],
           gevraagd: inhoud.afwijzing?.gevraagd ?? null,

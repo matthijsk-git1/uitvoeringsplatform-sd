@@ -30,7 +30,7 @@ interface Berichtdefinitie extends Xsdbestand {
   readonly code: string;
 }
 
-/** Eén iStandaard: haar XSD's, en welk bericht heen gaat en welk er terugkomt. */
+/** Eén iStandaard: haar XSD's, en met welk bericht de gemeente toewijst en welk er op terugkomt. */
 export interface Standaard<S extends string = string> {
   /** Zoals ze in een melding heet, met de release. */
   readonly naam: string;
@@ -120,7 +120,7 @@ export class BerichtenXsd<S extends string = string> {
       geregistreerd = true;
     }
     const versies: Partial<Record<S, Xsdversies>> = {};
-    for (const soort of [standaard.heen, standaard.retour]) {
+    for (const soort of Object.keys(standaard.berichten) as S[]) {
       const definitie = standaard.berichten[soort];
       const xsd = XmlDocument.fromBuffer(lees(standaard, map, definitie), { url: `${adres}${definitie.bestand}` });
       try {
@@ -149,6 +149,26 @@ export class BerichtenXsd<S extends string = string> {
   ):
     | { readonly geldig: true; readonly uitkomst: T }
     | { readonly geldig: false; readonly fouten: readonly Formaatfout[] } {
+    const gelezen = this.metDocument(xml, (document) => {
+      try {
+        this.#validators.get(soort)?.validate(document);
+      } catch (e) {
+        if (e instanceof XmlValidateError)
+          return { geldig: false, fouten: e.details.map((d) => fout(d.message)) } as const;
+        throw e;
+      }
+      return { geldig: true, uitkomst: gebruik(document) } as const;
+    });
+    return gelezen.geldig ? gelezen.uitkomst : gelezen;
+  }
+
+  /** Leest de XML zonder haar tegen een XSD te toetsen: alleen om te zien van wie een kapot bericht is. */
+  metDocument<T>(
+    xml: string,
+    gebruik: (document: XmlDocument) => T,
+  ):
+    | { readonly geldig: true; readonly uitkomst: T }
+    | { readonly geldig: false; readonly fouten: readonly Formaatfout[] } {
     if (Buffer.byteLength(xml, 'utf8') > BERICHT_MAX_BYTES) {
       return { geldig: false, fouten: [{ element: 'document', fout: 'te groot' }] };
     }
@@ -163,12 +183,6 @@ export class BerichtenXsd<S extends string = string> {
     try {
       if (document.dtd !== null)
         return { geldig: false, fouten: [{ element: 'document', fout: 'een DTD is niet toegestaan' }] };
-      try {
-        this.#validators.get(soort)?.validate(document);
-      } catch (e) {
-        if (e instanceof XmlValidateError) return { geldig: false, fouten: e.details.map((d) => fout(d.message)) };
-        throw e;
-      }
       return { geldig: true, uitkomst: gebruik(document) };
     } finally {
       document.dispose();

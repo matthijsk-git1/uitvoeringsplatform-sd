@@ -13,7 +13,7 @@ import type { Standaard, Xsdversies } from './xsd.js';
 
 // Het toewijzingsbericht van een iStandaard, release 3.2: de WMO301 (B-002, B-056; R-031) en de JW301 (B-061, B-062; R-044
 // van jeugd). De elementen en hun volgorde zijn voor beide gelijk; de naamruimten, de berichtcode en de lijst met
-// productcategorieën verschillen (ADR-0044). Alleen de verplichte delen, het product en zo nodig de relaties: geen communicatie,
+// productcategorieën verschillen (ADR-0044). Alleen de verplichte delen, het product, zo nodig de relaties en na een verzoek de referentie van de aanbieder: geen communicatie,
 // juridische status, wettelijke vertegenwoordiging of commentaar, en van het adres alleen wat de BRP geeft. De codes van de
 // standaard staan alleen hier.
 
@@ -21,8 +21,8 @@ import type { Standaard, Xsdversies } from './xsd.js';
 export const VERSIE = '3';
 export const SUBVERSIE = '2';
 
-const GESLACHT: Readonly<Record<Geslacht, string>> = { onbekend: '0', man: '1', vrouw: '2' };
-const EENHEID: Readonly<Record<Eenheid, string>> = {
+export const GESLACHT: Readonly<Record<Geslacht, string>> = { onbekend: '0', man: '1', vrouw: '2' };
+export const EENHEID: Readonly<Record<Eenheid, string>> = {
   minuut: '01',
   uur: '04',
   etmaal: '14',
@@ -31,7 +31,7 @@ const EENHEID: Readonly<Record<Eenheid, string>> = {
   euro: '83',
   'stuks (inspanning)': '84',
 };
-const FREQUENTIE: Readonly<Record<Frequentie, string>> = {
+export const FREQUENTIE: Readonly<Record<Frequentie, string>> = {
   'per dag': '1',
   'per week': '2',
   'per maand': '4',
@@ -44,8 +44,8 @@ const NAAMGEBRUIK_EIGEN_NAAM = '1';
 /** [F] B-062, `LDT_SoortRelatie`; alleen de soort die een domein gebruikt. */
 const RELATIESOORT = { ouder: '10' } as const;
 
-const optioneel = (naam: string, waarde: string | undefined): Knoop | undefined =>
-  waarde === undefined ? undefined : [naam, waarde];
+export const optioneel = (naam: string, waarde: string | number | null | undefined): Knoop | undefined =>
+  waarde === undefined || waarde === null ? undefined : [naam, waarde];
 
 export function schrijfToewijzing(standaard: Standaard, bericht: Toewijzingsbericht, versies: Xsdversies): string {
   const { ns, code } = standaard.berichten[standaard.heen] as Standaard['berichten'][string];
@@ -148,6 +148,7 @@ export function schrijfToewijzing(standaard: Standaard, bericht: Toewijzingsberi
               'ToegewezenProduct',
               [
                 ['ToewijzingNummer', product.toewijzingsnummer],
+                optioneel('ReferentieAanbieder', product.referentieAanbieder),
                 [
                   'Product',
                   [

@@ -5,6 +5,7 @@ import { type Knoop, document } from './xml.js';
 import type { Standaard, Xsdversies } from './xsd.js';
 
 // Het retourbericht van een iStandaard, release 3.2: de WMO302 (B-002, B-056; R-032) en de JW302 (B-061, B-062; R-045 van jeugd).
+// Ook het retourbericht dat de gemeente zelf geeft op een verzoek (JW316; R-110 van jeugd) heeft deze header.
 // Het neemt de header van het heenbericht over en voegt de eigen identificatie, de dagtekening en zo nodig retourcodes toe.
 
 /** [F] B-056, B-062: "geen opmerking over deze berichtklasse"; staat bij een klasse waar niets mis mee is. */
@@ -28,7 +29,7 @@ export function leesRetour(standaard: Standaard, xml: XmlDocument): Retourberich
   };
 }
 
-/** Wat de nagebootste keten antwoordt: alleen de header, met of zonder retourcodes (IV028, de niveaus 1 en 2). */
+/** Een antwoord op een bericht: alleen de header, met of zonder retourcodes (IV028, de niveaus 1 en 2). */
 export interface Retour extends Berichtheader {
   readonly identificatieRetour: string;
   readonly dagtekeningRetour: string;
@@ -38,10 +39,12 @@ export interface Retour extends Berichtheader {
 
 export function schrijfRetour(
   standaard: Standaard,
+  /** De soort van het retourbericht. */
+  soort: string,
   retour: Retour,
   versies: { readonly heen: Xsdversies; readonly retour: Xsdversies },
 ): string {
-  const { ns, code } = standaard.berichten[standaard.retour] as Standaard['berichten'][string];
+  const { ns, code } = standaard.berichten[soort] as Standaard['berichten'][string];
   const v = (naam: string): string => `${standaard.voorvoegsel}:${naam}`;
   const xsdVersie = (naam: string, versie: Xsdversies): Knoop => [
     naam,

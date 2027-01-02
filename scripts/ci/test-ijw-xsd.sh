@@ -14,6 +14,7 @@ opruimen() {
 }
 trap opruimen EXIT
 fouten=0
+bestanden=(basisschema.xsd JW301.xsd JW302.xsd JW315.xsd JW316.xsd)
 
 sha256() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
@@ -22,12 +23,12 @@ sha256() {
 # De nagebootste site: `goed` met alle bestanden, `anders` met een veranderd JW302, `onvolledig` zonder JW302.
 site="$werk/site"
 mkdir -p "$site/goed" "$site/anders" "$site/onvolledig"
-for b in basisschema.xsd JW301.xsd JW302.xsd; do
+for b in "${bestanden[@]}"; do
   for variant in goed anders onvolledig; do echo "<proef naam=\"$b\"/>" >"$site/$variant/$b"; done
 done
 echo "iets anders" >"$site/anders/JW302.xsd"
 rm "$site/onvolledig/JW302.xsd"
-goed=$(for b in basisschema.xsd JW301.xsd JW302.xsd; do sha256 "$site/goed/$b"; done)
+goed=$(for b in "${bestanden[@]}"; do sha256 "$site/goed/$b"; done)
 
 node -e '
   const { createServer } = require("node:http");
@@ -60,7 +61,7 @@ geval() { # omschrijving, verwacht (slaagt|faalt), variant op de site, map, chec
     echo "FOUT: $1: $uitkomst, verwacht $2 met '$6'"; echo "$uitvoer" | sed 's/^/    /'; fouten=$((fouten + 1)); return
   fi
   if [ "$2" = slaagt ]; then
-    for b in basisschema.xsd JW301.xsd JW302.xsd; do
+    for b in "${bestanden[@]}"; do
       cmp -s "$4/$b" "$site/goed/$b" || { echo "FOUT: $1: $b ontbreekt of is anders"; fouten=$((fouten + 1)); return; }
     done
   elif [ "$(inhoud "$4")" != "$voor" ]; then
@@ -69,13 +70,13 @@ geval() { # omschrijving, verwacht (slaagt|faalt), variant op de site, map, chec
   echo "ok: $1: $uitkomst"
 }
 
-geval "alle checksums kloppen" slaagt goed "$werk/leeg" "$goed" "3 van de 3"
+geval "alle checksums kloppen" slaagt goed "$werk/leeg" "$goed" "5 van de 5"
 geval "alles ligt er al: niets ophalen, ook als de site niets heeft" slaagt niets "$werk/leeg" "$goed" "liggen er al"
 echo "oud" >"$werk/leeg/JW301.xsd"
-geval "een bestand met een andere checksum in de map wordt vervangen" slaagt goed "$werk/leeg" "$goed" "1 van de 3"
+geval "een bestand met een andere checksum in de map wordt vervangen" slaagt goed "$werk/leeg" "$goed" "1 van de 5"
 geval "één bestand op de site is veranderd: niets komt in de map" faalt anders "$werk/anders" "$goed" "JW302.xsd heeft een andere sha256"
 geval "één bestand is er niet: niets komt in de map" faalt onvolledig "$werk/onvolledig" "$goed" "JW302.xsd is niet op te halen"
-geval "te weinig checksums" faalt goed "$werk/weinig" "abc" "geen 3 checksums"
+geval "te weinig checksums" faalt goed "$werk/weinig" "abc" "geen 5 checksums"
 
 if [ "$fouten" -gt 0 ]; then echo "FOUT: $fouten geval(len)"; exit 1; fi
 echo "ok: ijw-xsd.sh neemt alleen bestanden met de juiste checksum"

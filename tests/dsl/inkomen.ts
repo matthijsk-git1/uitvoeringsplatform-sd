@@ -27,12 +27,19 @@ const ONBEKEND_NUMMER = 'IA-00000000-0000-4000-8000-000000000000';
 let aanvraag: Aangevraagd | undefined;
 let oudDossier: string | undefined;
 let run: Vernietigingsrun | undefined;
+/** De motivering van het eerste besluit in dit scenario. */
+let motivering: string;
+/** Voor een scenario met een ander eerste besluit dan de afwijzing hieronder. */
+export const onthoudMotivering = (tekst: string): void => {
+  motivering = tekst;
+};
 export function nieuwScenario(): void {
   aanvraag = undefined;
   oudDossier = undefined;
   run = undefined;
+  motivering = MOTIVERING;
 }
-function deAanvraag(): Aangevraagd {
+export function deAanvraag(): Aangevraagd {
   if (aanvraag === undefined) throw new Error('Geen aanvraag bijzondere bijstand uit een eerdere stap');
   return aanvraag;
 }
@@ -248,7 +255,7 @@ export const HetBesluitStaatOokBijDeBerichten = () =>
     const bericht = await portaal.besluitberichtBij(nummer);
     return (
       bericht !== null &&
-      bericht.tekst.includes(MOTIVERING) &&
+      bericht.tekst.includes(motivering) &&
       bericht.bezwaarTot === (await portaal.besluitBij(nummer))?.bezwaarTot
     );
   });

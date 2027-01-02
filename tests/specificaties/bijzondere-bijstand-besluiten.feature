@@ -4,8 +4,8 @@
 #   Concept-cases: V-I1 en V-I28 in docs/context/inkomen/wacht-op-plan/. Een jurist heeft ze nog niet bevestigd.
 # De mensen: Kees is een gefingeerd persoon uit de testset van RvIG (B-030). Imke, Ivo en Ines zijn testgebruikers.
 # Het team, de ondertekening en de vermogensgrens voor vandaag zijn een testgegeven, zoals in bijzondere-bijstand-aanvragen.feature.
-# Elk inhoudelijk besluit hier is een afwijzing om de kosten: die vraagt geen berekening. De rekenregels gelden vanaf 1 januari 2027 en de API leest de echte
-#   klok (ADR-0015); een toekenning toetsen tot dan de unittests, de integratietests en de componenttests.
+# Elk inhoudelijk besluit hier is een afwijzing om de kosten: die vraagt geen berekening. Een toekenning met berekening en
+#   betaling staat in bijzondere-bijstand-toekennen.feature.
 # Via de browser (ADR-0006): het eerste scenario. De andere alleen via de API; de redenen staan in tests/scenarios.ts.
 
 Functionaliteit: Besluiten over bijzondere bijstand

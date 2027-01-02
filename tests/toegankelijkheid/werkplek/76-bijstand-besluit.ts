@@ -8,7 +8,7 @@ import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 // Het besluit over bijzondere bijstand in de werkplek (R-068 van inkomen, ADR-0047): Ivo beoordeelt een aanvraag met een nee en biedt een afwijzing aan, Ines
 // stuurt haar eerst terug en stelt haar daarna vast, en Ivo legt vast dat de brief op de post ging. Kees koos niet voor berichten via het portaal. Een besluit
 // met een berekening, een keuze over het drempelbedrag en een afwijking staan in het schermenboek en de componenttests (`apps/werkplek/src/Bijstandbesluit.test.tsx`
-// en `Bijstandbesluiten.test.tsx`): rekenen kan pas vanaf 2027. De doelbalk moet het doel van Inkomen noemen.
+// en `Bijstandbesluiten.test.tsx`). De doelbalk moet het doel van Inkomen noemen.
 
 let aanvraag = { id: '', nummer: '' };
 /** Een tweede, waarbij een gevraagd stuk uitbleef (R-063). */

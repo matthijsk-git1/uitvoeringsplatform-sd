@@ -182,7 +182,8 @@ AUD-103 (partner en huishouden) hoeft niet voor deze route: die is er alleen voo
 I5 is te groot voor één pull request en gaat in vijf delen: 5a verdelen, oppakken en openen; 5b beoordelen en feiten vastleggen; 5c de berekening; 5d om aanvulling vragen;
 5e de schermen in de werkplek, in twee pull requests: eerst de werkvoorraad, het team en de aanvraag, daarna beoordelen, rekenen en om stukken vragen. De vraag om stukken
 van 5d staat al in het portaal. [P]
-Twee dingen schuiven door [P]. Het scenario waarin de consulent rekent, kan pas vanaf 1 januari 2027: dan gaan de rekenregels in, en de API leest de echte klok (ADR-0015). De bedragen
+Twee dingen schuiven door [P]. Het scenario waarin de consulent rekent, kan pas vanaf 1 januari 2027: dan gaan de rekenregels in, en de API leest de echte klok (ADR-0015). Dat scenario is er sinds 2027-01-02:
+`bijzondere-bijstand-toekennen.feature`. De bedragen
 en het beleid op het beheerscherm Inrichting komen met I10 (deel 10a, gebouwd); ze staan ook bij elke berekening, met hun bron.
 
 - I2 bestaat uit twee pull requests: eerst de lijst met rollen en het commando, zonder nieuwe rol; daarna de rol `inkomen_<gemeente>` en de audit per domein.
@@ -244,7 +245,7 @@ De vragen kunnen nu naar de deskundigen: ze staan per persoon in
 
 ## Wat ik niet heb kunnen vaststellen
 
-- De Participatiewet in de versie van 2027-01-01 stond op 2026-12-24 nog niet in de bron die ik gebruikte. Ik las de versie van 2026-07-01 met de wijzigingswetten ernaast.
+- De Participatiewet in de versie van 2027-01-01 stond op 2026-12-24 nog niet in de bron die ik gebruikte. Ik las de versie van 2026-07-01 met de wijzigingswetten ernaast. Op 2027-01-02 nagelezen in de versie van 2027-01-01; wat daarvan open is, staat bij B-073 in het bronregister.
 - Van de wijzigingswetten zijn alleen de delen gelezen die deze route raken; de lijst staat in het bronregister.
 - Eén gemeentelijke beleidsregel is te weinig om te zeggen wat gebruikelijk is. Hij laat alleen zien wat kan.
 - Hoe een financieel systeem bij gemeenten antwoordt, is nog een vraag (F2 en F3). De standen in R-069 zijn een aanname.

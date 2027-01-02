@@ -38,11 +38,13 @@ export abstract class VraagBijstandInHetPortaal extends Ability {
   abstract besluitBij(aanvraag: string): Promise<GelezenBesluit | null>;
   /** Hetzelfde besluit bij de berichten, of null zonder bericht. */
   abstract besluitberichtBij(aanvraag: string): Promise<GelezenBesluit | null>;
+  /** Het laatste besluit dat na het eerste kwam (R-070), of null. */
+  abstract laterBesluitBij(aanvraag: string): Promise<GelezenBesluit | null>;
 }
 
 /** Een besluit zoals de inwoner het leest. */
 export interface GelezenBesluit {
-  /** Wat de gemeente besluit en waarom, als tekst. */
+  /** Wat de gemeente besluit, waarom, en hoe ze rekende, als tekst. */
   readonly tekst: string;
   /** JJJJ-MM-DD. */
   readonly bezwaarTot: string;
@@ -58,7 +60,7 @@ export interface GevraagdeStukken {
   readonly ontbreken: number;
 }
 
-/** Wat een teamleider, een consulent en een besluitvormer van Inkomen in de werkplek doen. */
+/** Wat een teamleider, een consulent, een besluitvormer en een uitkeringsadministrateur van Inkomen in de werkplek doen. Bedragen in centen, dagen JJJJ-MM-DD. */
 export abstract class BehandelBijstand extends Ability {
   /** Als teamleider: wat er bij deze aanvraag staat in deze stap van het team, als tekst; null als ze er niet in ligt, `geweigerd` zonder de rol. */
   abstract inDeStap(aanvraag: string, stap: string): Promise<string | null>;
@@ -82,6 +84,28 @@ export abstract class BehandelBijstand extends Ability {
   /** Waarom de laatste versie terugkwam, of null. */
   abstract redenVanTerugsturen(aanvraag: string): Promise<string | null>;
   abstract legVerzendingVast(aanvraag: string, dag: string): Promise<void>;
+  /** Het eerste besluit van de Raad met deze eigen bijdrage, van deze dag en die dag ontvangen. */
+  abstract neemRaadsbesluitOver(aanvraag: string, eigenBijdrage: number, dag: string): Promise<void>;
+  /** Ja op elke vraag van de beoordeling (R-063). */
+  abstract beantwoordAllesMetJa(aanvraag: string): Promise<void>;
+  /** Rekenen zonder andere kosten, en de uitkomst vastleggen. Geeft de bijstand (R-067). */
+  abstract bereken(aanvraag: string): Promise<number>;
+  abstract biedToekenningAan(aanvraag: string, motivering: string): Promise<void>;
+  /** Als uitkeringsadministrateur: de betaling bij deze aanvraag vrijgeven (R-069). */
+  abstract geefBetalingVrij(aanvraag: string): Promise<void>;
+  /** Hoe het met de betaling staat, of null zonder betaling. */
+  abstract betaalstand(aanvraag: string): Promise<string | null>;
+  /** Hoeveel stukken van na het besluit nog niet zijn beoordeeld (V-I34). */
+  abstract aantalTeBeoordelenStukken(aanvraag: string): Promise<number>;
+  /** Uit het stuk dat op beoordeling wacht: een nieuw besluit van de Raad met deze eigen bijdrage. */
+  abstract neemNieuwRaadsbesluitOver(aanvraag: string, eigenBijdrage: number, dag: string): Promise<void>;
+  /** De Raad betaalde de inwoner dit terug (R-070). */
+  abstract legTeruggaveVast(aanvraag: string, bedrag: number, dag: string): Promise<void>;
+  abstract biedTerugvorderingAan(aanvraag: string, bedrag: number, motivering: string): Promise<void>;
+  /** Wat het sluiten van het dossier nu tegenhoudt (R-071); leeg als het kan. */
+  abstract watSluitenTegenhoudt(aanvraag: string): Promise<readonly string[]>;
+  abstract sluitDossier(aanvraag: string): Promise<void>;
+  abstract inDeEigenWerkvoorraad(aanvraag: string): Promise<boolean>;
   /** Hoe dit dossier op de vernietigingslijst van het eigen team staat (R-073), of null als het er niet op staat. */
   abstract opDeVernietigingslijst(aanvraag: string): Promise<'wacht op controle' | 'akkoord' | null>;
   /** Alles wat er op de vernietigingslijst terugkomt, als tekst. */
@@ -108,6 +132,8 @@ export type Inkomensrol = 'inkomensteamleider' | 'inkomensconsulent';
 export abstract class BeheerInkomenstestgegevens extends Ability {
   /** Het team waar aanvragen terechtkomen, wie besluiten ondertekent, en een vermogensgrens voor vandaag. */
   abstract laatAanvragenToe(gemeente: string): Promise<void>;
+  /** De bedragen en het beleid waar een berekening van vandaag op rust (R-065 en R-066). */
+  abstract legRekenbeleidVast(gemeente: string): Promise<void>;
   /** Leden van het team waar aanvragen terechtkomen. */
   abstract maakLid(gemeente: string, leden: Readonly<Record<string, Inkomensrol>>): Promise<void>;
   /** De gemeente vroeg om een bewijs van inkomen, en gisteren was de laatste dag om het te sturen. */

@@ -1,7 +1,7 @@
 import { type Scherm, url } from './scherm.ts';
 
 // De schermen van de uitkeringsadministrateur (R-069 van inkomen): de betalingen, de aansluiting, en het betalen na een herstel. Een betaling ontstaat pas na een toekenning,
-// en rekenen kan vanaf 2027-01-01 op de echte klok. De check wacht daarom op de lijst of op de zin dat er niets openstaat. De gevulde lijst, de bevestigingen
+// en die maakt deze check niet. Hij wacht daarom op de lijst of op de zin dat er niets openstaat. De gevulde lijst, de bevestigingen
 // en het nagaan staan in het schermenboek en in de componenttests (`apps/werkplek/src/Bijstandbetalingen.test.tsx` en de bestanden ernaast).
 
 export const scherm: Scherm = {

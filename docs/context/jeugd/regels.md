@@ -3,7 +3,8 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. Code verwijst naar het
 regel-ID. De nummers lopen door na die van `docs/context/archief/regels.md` (R-034 tot en met R-036).
 
-Stand 2026-12-22: concept. Alle regels zijn gebouwd (J3 tot en met J9). De tekst volgt de besluiten JB1 tot en met JB7 in
+Stand 2027-01-02: concept. De regels R-037 tot en met R-096 zijn gebouwd. R-110 tot en met R-124, over de verwijzing door een arts, spoed en het pgb, zijn dat nog niet (ADR-0058, ADR-0059 en
+ADR-0060). De tekst volgt de besluiten JB1 tot en met JB7 in
 `docs/ontwerp/plan-jeugd-als-tweede-domein.md` (akkoord van Matthijs op 2026-12-22). De concept-cases V-J1 tot en met
 V-J26 staan in `wacht-op-plan/`. Waar deze regels een bestaande regel raken (R-005, R-023, R-034 en R-036), verandert
 die tekst pas in de pull request van de bouwstap.
@@ -853,3 +854,353 @@ Wat voor de Wmo en Jeugd gelijk is, staat bij R-088 tot en met R-092 van wmo-aan
   `werk-aan-zaakeinde.ts` en `jeugdzaakeinde-inzien.ts`, en de lijst in `application/jeugdzaken-behandelen.ts`; migratie 0136, tabel `jeugdzaaksluiting` met de view
   `gesloten_jeugddossier`. In de werkplek `JeugdzaakeindeScherm.tsx` en `JeugdGesloten.tsx`; in het portaal `Eindebevestiging.tsx` en `JeugdaanvraagScherm.tsx`. De
   specificatie: `tests/specificaties/jeugdhulp-aanvragen.feature`
+
+## Verwijzing door een arts, spoed en pgb (R-110 tot en met R-124)
+
+Vastgelegd op 2027-01-02 bij ADR-0058, ADR-0059 en ADR-0060 (akkoord van Matthijs op die dag). **Nog niets hiervan is gebouwd.** Elke regel geldt vanaf de dag dat hij
+gebouwd is. De wettelijke delen zijn gelezen in de versie van 2027-01-01. Waar deze regels een bestaande regel raken (R-037 tot en met R-047, R-084, R-093 tot en met R-096),
+verandert die tekst pas in de pull request van de bouwstap.
+
+Wat voor alle drie geldt [P]: één voorziening, ambulante jeugdhulp, voor een kind onder de twaalf. Alle aansluitingen zijn nagebootst.
+
+## R-110 Een verzoek van een aanbieder ontvangen
+
+- Bron:
+  - B-024, Jeugdwet art. 2.6 lid 1 onder e [F]: jeugdhulp is ook toegankelijk na verwijzing door huisarts, medisch specialist en jeugdarts. Art. 7.4.0 lid 2 [F]: een aanbieder
+    verstrekt het college de gegevens die het voor zijn taak nodig heeft.
+  - B-061 OP307 [F]: een verzoek om toewijzing hoort bij een wettelijke verwijzing of een open beschikking. OP090 [F]: retour binnen drie werkdagen. OP350 en TR374 [F]: één
+    onderhanden verzoek per cliënt per aanbieder.
+  - B-062 [F]: de JW315 en de JW316.
+  - Ontvangen en verwerken in twee stappen, en één zaak per product: eigen productregel [P] (ADR-0058).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - Een JW315 is **ontvangen** als hij is bewaard. Het systeem toetst hem aan de XSD en aan wat het zelf kan nagaan: is de ontvanger deze gemeente, en is de afzender een aanbieder uit
+    haar inrichting. Daarna staat een JW316 klaar: zonder codes als het klopt, met codes als het niet klopt. Een afgekeurd bericht wordt niet verder verwerkt.
+  - Is het bericht zo kapot dat de afzender of de identificatie niet te lezen is, dan is er geen antwoord mogelijk. Het systeem telt het en meldt het in de log, zonder inhoud.
+  - Hetzelfde bericht nog een keer (zelfde afzender, identificatie en dagtekening) geeft geen tweede zaak en geen tweede JW316.
+  - Een goedgekeurd bericht wordt **verwerkt**: per gevraagd product één zaak, bij het Jeugdteam dat nieuwe aanvragen krijgt. Het kind wordt op BSN gekoppeld, zoals bij elke aanvraag (R-037).
+    De **datum van ontvangst** is de dag waarop het bericht is bewaard, in Nederlandse tijd.
+  - Lukt het verwerken niet omdat de BRP zwijgt, dan probeert het systeem het opnieuw. Kent de BRP het kind niet, of heeft de gemeente geen Jeugdteam, dan ontstaat er geen zaak en staat het
+    verzoek in een lijst `verzoeken zonder zaak` bij de jeugdteamleider, met de reden. Het antwoord aan de aanbieder regelt de gemeente dan zelf.
+  - Het ontvangen vraagt de gezagsbron niets.
+  - Audit: `verzoek ontvangen` op het bericht en `zaak maken uit verzoek` op de zaak, met een systeemactor en het doel `verzoek om jeugdhulp ontvangen`. Nooit een BSN of naam.
+- Open vragen:
+  - [Q] Welke retourcode hoort bij welke fout? De bouwstap haalt ze uit de standaard; wat daar niet staat, gaat naar de servicedesk iStandaarden.
+  - [Q] Hoelang blijft een bericht bewaard dat is afgekeurd of geen zaak werd? Archivaris.
+- Concept-cases: V-J33, V-J34.
+- Code: nog niet gebouwd (stap 2).
+
+## R-111 Een zaak zonder aanvrager
+
+- Bron:
+  - B-024 art. 2.6 lid 1 onder e [F]; B-062 [F]: de codes voor het type verwijzer.
+  - B-057, BW art. 1:245 [F]: wie het gezag heeft, vertegenwoordigt het kind. B-058, UAVG art. 5 lid 4 [F]: vanaf twaalf heeft een kind ook eigen rechten.
+  - B-007 art. 2:8 [F]: elektronisch alleen als de geadresseerde dat liet weten.
+  - Dezelfde tabel met een andere weg, en alleen brieven: eigen productregel [P] (ADR-0058).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - Een Jeugdzaak heeft één **weg**: `portaal`, `verwijzing` of `spoed`. Bij `portaal` is er altijd precies één aanvrager en een hulpvraag. Bij de andere twee is er nooit een aanvrager.
+  - Bij `verwijzing` staat op de zaak: de aanbieder, zijn referentie, de verwijzer (het type, en de naam of AGB-code als het bericht die heeft), het gevraagde product, de periode, de omvang en het
+    commentaar van de aanbieder. Alleen de consulent met de zaak leest dat.
+  - Deze ronde verwerkt alleen de verwijzers `huisarts` (02), `jeugdarts` (03) en `medisch specialist` (05). Elk ander type gaat volgens R-116.
+  - Is het kind op de datum van ontvangst twaalf of ouder, dan gaat de zaak ook volgens R-116. Wordt het twaalf tijdens de behandeling, dan loopt ze gewoon door: alles gaat toch al per brief.
+  - Verdelen, oppakken, overdragen en wie de zaak ziet, gaan zoals bij R-041. De lijsten tonen de weg van de zaak.
+  - Het portaal toont een zaak zonder aanvrager aan niemand. "Wie zag mijn gegevens" ook niet; de vaste zin daar noemt ook hulp na een verwijzing en na spoed.
+  - Intrekken (R-049), een aanvulling vragen aan de ouder (R-094) en doorsturen (R-095) kunnen niet: er is geen aanvraag van een ouder. Is een verzoek dubbel of is het kind
+    overleden, dan gaat het volgens R-116: de aanbieder moet een antwoord hebben. Na een spoedstart kan sluiten volgens R-096 alleen als het kind is overleden; er is dan hulp verstrekt, dus de
+    bewaartermijn van R-046 geldt. [P]
+- Open vragen:
+  - [Q] Moet een ouder een verwijzing in het portaal kunnen volgen? Deze ronde niet.
+- Concept-cases: V-J33, V-J38.
+- Code: nog niet gebouwd (stap 2 en 3).
+
+## R-112 De termijnen na een verzoek
+
+- Bron:
+  - B-061 OP274 [F]: per product binnen vijf werkdagen een toewijzing of een antwoord; bij "in onderzoek" binnen acht weken na de dagtekening van het verzoek de uitkomst. TR360 en TR365 [F]:
+    hoogstens één keer "in onderzoek".
+  - B-024 art. 8.2.1 lid 1 en B-060 art. 1a.1 [F]: op de vraag welke gemeente verantwoordelijk is, in ieder geval binnen twee weken. B-061 OP359 [F]: dat geldt ook voor een afwijzing om die reden.
+  - B-007 art. 4:13 [F]: een redelijke termijn voor een besluit, in ieder geval voorbij na acht weken.
+  - De telwijze en het niet opschuiven: eigen productregel [P].
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - De **uiterste antwoorddag** is de vijfde werkdag na de datum van ontvangst. De dag van ontvangst is dag 0, zoals bij de retourtermijn (R-045).
+  - Zet de consulent het verzoek **in onderzoek**, dan gaat er een JW319 met dat antwoord weg en is de uiterste antwoorddag acht weken na de dagtekening van het verzoek. Dat kan één keer, en niet
+    meer als het besluit is aangeboden. Hij legt vast wat hij uitzoekt; dat staat niet in het bericht.
+  - Valt die dag in een weekend of op een feestdag, dan schuift hij **niet** op. Het is een termijn uit de standaard, en zo rekent het systeem nooit te ruim. [P]
+  - Deze dag vervangt bij een verwijzing de uiterste beslisdatum van R-038, met dezelfde termijnstatus. Bij een termijn van vijf werkdagen is die vanaf het begin `let op`.
+  - Legt de consulent vast dat een andere gemeente verantwoordelijk is (R-047), dan is de uiterste antwoorddag hoogstens twee weken na ontvangst, ook als het verzoek in onderzoek staat.
+  - Een antwoord is op tijd als de JW301 of JW319 op die dag **klaarstaat**. Dat is bij het bekendmaken (R-114, R-115).
+  - Gaat de dag voorbij, dan blijft de zaak open en staat ze op `verstreken`. Het systeem stuurt nooit uit zichzelf een antwoord.
+- Open vragen:
+  - [Q] Jurist: geldt een verzoek van een aanbieder als aanvraag in de zin van de Awb, en begint de beslistermijn dan op de dag van ontvangst?
+- Concept-case: V-J37.
+- Code: nog niet gebouwd (stap 2 en 3).
+
+## R-113 De toets van een verwijzing
+
+- Bron:
+  - B-130 [F]: de gemeente accepteert de verwijzing als toegang; de aanbieder bepaalt inhoud, frequentie en duur, binnen het contract en de verordening.
+  - B-024 art. 1.1 en 2.3 lid 1 [F]: een jeugdige met zijn woonplaats in de gemeente. B-061 OP296 [F]: het verzoek past binnen het contract.
+  - B-136 art. 6a lid 6 [F]: er zijn gemeenten die ook soort, omvang en duur mogen nagaan.
+  - Geen inhoudelijke beoordeling: eigen productregel [P] (ADR-0058, akkoord van Matthijs op 2027-01-02).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - De consulent beantwoordt drie vragen, elk met ja of nee en zo nodig een toelichting: heeft het kind zijn woonplaats in deze gemeente (R-047), is er een verwijzing van een arts die mag
+    verwijzen, en past het verzoek binnen het contract en de verordening. Dit komt in de plaats van de beoordeling van R-042.
+  - Het systeem zet erbij wat het zelf weet: de leeftijd, of de aanbieder en het product in de inrichting staan en op de ingangsdatum gelden (R-043), en of er voor dit kind al een toewijzing van hetzelfde
+    product loopt. Het geeft geen oordeel.
+  - Er is geen vraag of de hulp nodig of passend is. Het scherm zegt dat.
+  - Zonder drie antwoorden kan geen besluit worden aangeboden. Is het antwoord over de woonplaats of het contract nee, dan kan alleen een afwijzing (R-115). Is het antwoord over de
+    verwijzing nee, dan gaat de zaak volgens R-116: de standaard heeft daar geen reden van afwijzing voor (B-062 [F]).
+- Open vragen:
+  - [Q] Een gemeente die wel inhoudelijk wil toetsen, kan dat niet vastleggen. Dat vraagt een eigen besluit.
+- Concept-cases: V-J35, V-J36.
+- Code: nog niet gebouwd (stap 2).
+
+## R-114 Het besluit na een verwijzing
+
+- Bron:
+  - B-133 art. 3 lid 1 en B-134 art. 2.1 lid 4 [F]: twee gemeenten leggen de hulp na een verwijzing vast in een beschikking. B-135 art. 3 en B-136 art. 6 [F]: twee noemen die niet. B-061 UP007 [F]:
+    de gemeente legt het recht op hulp vast in een beschikking.
+  - B-007 art. 3:41, 3:45, 3:46, 6:7 en 6:8 lid 1 [F]: bekendmaken aan de belanghebbenden, motiveren, en bezwaar binnen zes weken.
+  - B-061 IV094 en TR379 [F]: de toewijzing volgt het oordeel van de gemeente en draagt de referentie van de aanbieder. OP002x1 [F]: kent de aanbieder de gezagsdrager al, dan hoeft die niet mee.
+  - Altijd een beschikking, met twee mensen, en een brief aan elke ouder met gezag: eigen productregel [P] (ADR-0058, akkoord van Matthijs op 2027-01-02).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - Na een verwijzing volgt **altijd** een besluit, ook bij een toekenning zonder wijziging. Voorbereiden, aanbieden, terugsturen, vaststellen, de ondertekening en de scheiding van functies gaan zoals
+    bij R-043. Wie een antwoord bij R-113 gaf, stelt het besluit niet vast.
+  - Het concept begint met wat de aanbieder vroeg. De consulent mag het product, de periode en de omvang wijzigen om het binnen het contract of de verordening te laten passen. Dan is een motivering
+    verplicht, en noemt het besluit het verschil.
+  - **Wie de brief krijgt:** elke ouder die volgens de gezagsbron op dat moment het ouderlijk gezag heeft (ADR-0043, aanvulling 2027-01-02). Ieder krijgt een eigen brief, die de andere ouder en diens adres niet
+    noemt. Er is geen vraag vooraf of er bezwaar is. Geldt er een blokkade voor een van hen (R-039), dan krijgt de consulent eerst een taak.
+  - Staat het gezag niet vast, dan kan het besluit niet worden vastgesteld en krijgt de consulent een taak `gezag vaststellen`. Lukt dat niet, dan gaat de zaak volgens R-116.
+  - Het besluit gaat per post, zoals bij R-043. De consulent legt voor alle brieven samen **één dag van versturen** vast. Dat kan pas als elke brief met gezag is geopend. Die dag is de dag van bekendmaken.
+  - In dezelfde transactie ontstaat de toewijzing (R-044), met de `ReferentieAanbieder` uit het verzoek en een nummer uit de eigen reeks.
+  - **De gezagsdrager in de JW301:** zei de aanbieder dat hij die kent, dan gaat er niemand mee. Anders gaat de ouder mee die op hetzelfde adres woont als het kind; wonen beide ouders daar, dan kiest de
+    consulent. Woont geen van beiden daar, dan geldt de regel over het contactgegeven uit R-044.
+- Open vragen:
+  - [Q] Jurist: is een beschikking na een verwijzing altijd nodig?
+  - [Q] Jurist: is een brief aan beide ouders genoeg, zonder vraag vooraf?
+- Concept-case: V-J35.
+- Code: nog niet gebouwd (stap 2).
+
+## R-115 Een verzoek afwijzen
+
+- Bron:
+  - B-061 OP274 en OP359, B-062 [F]: een afwijzing gaat met een JW319 en een reden uit een vaste lijst; bij woonplaats met de gemeente die wel verantwoordelijk is.
+  - B-130 en B-135 art. 3 lid 2 [F]: een aanbieder zonder contract hoeft de gemeente niet te vergoeden als een gecontracteerde soortgelijke hulp kan leveren.
+  - B-024 art. 1.1 en 2.3 lid 1 [F]: de woonplaats.
+  - B-007 art. 4:8 lid 1 [F]: wie een besluit niet aanvroeg en er naar verwachting bedenkingen tegen heeft, mag eerst reageren als het steunt op gegevens over hem die hij niet zelf gaf.
+  - Welke redenen het systeem aanbiedt: eigen productregel [P] (ADR-0058).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - De consulent kiest één of meer gronden, met altijd een motivering:
+
+    | Grond | Antwoord in R-113 | Reden in de JW319 |
+    | --- | --- | --- |
+    | `aanbieder zonder contract` | past niet binnen het contract | 3, geen contract |
+    | `past niet binnen het contract` | past niet binnen het contract | 4, past niet binnen contract |
+    | `andere gemeente` | woonplaats in een andere gemeente, met welke | 8, woonplaatsbeginsel, met die gemeente |
+
+  - Het bericht kent één reden. Bij meer gronden gaat de eerste uit deze volgorde mee: `andere gemeente`, `aanbieder zonder contract`, `past niet binnen het contract`.
+  - De andere redenen van de standaard biedt het systeem niet aan. `Zorginhoudelijke afkeur` niet, omdat de gemeente de hulp niet inhoudelijk beoordeelt (R-113). `Past niet binnen budget` en `stapeling`
+    niet, omdat er geen wettelijke grond voor is gevonden om het gezin daarom hulp te weigeren. `Leeftijdsgrens is bereikt` niet, omdat elk kind vanaf twaalf al volgens R-116 gaat.
+  - Bij `aanbieder zonder contract` legt de consulent vast dat een gecontracteerde aanbieder soortgelijke hulp kan leveren, en noemt het besluit dat. Kan dat niet, dan is deze grond niet te kiezen.
+  - **Eerst reageren.** De consulent beantwoordt bij elke afwijzing of ze steunt op gegevens over het kind of de ouders die zij niet zelf gaven. Zo ja, dan krijgen de ouders met gezag eerst een brief met
+    de gelegenheid om te reageren, met de termijn en de vastlegging van R-094. Bij `andere gemeente` is het antwoord altijd ja. [P]
+  - Het besluit gaat zoals bij R-114: twee mensen, per post, aan elke ouder met gezag, met bezwaar. Bij het bekendmaken staat in dezelfde transactie de JW319 klaar.
+  - Afkeur of uitblijven van de JW320 geeft een taak, zoals bij R-045.
+- Open vragen:
+  - [Q] Jurist: mag de JW319 al weg vóór het besluit aan de ouders, als duidelijk is dat een andere gemeente verantwoordelijk is? Nu niet; reageren en twee weken zitten elkaar dan in de weg.
+  - [Q] Hoelang bewaart de gemeente een afgewezen verzoek? Archivaris. Tot dan geen categorie, zoals bij R-093.
+- Concept-case: V-J36.
+- Code: nog niet gebouwd (stap 3).
+
+## R-116 Buiten het platform afhandelen
+
+- Bron: B-061 OP274 [F]: er moet altijd een toewijzing of een afwijzing volgen. B-058 art. 5 lid 4 [F]. Dat het systeem hier niets beslist en een mens vastlegt hoe het afliep: eigen productregel [P]
+  (ADR-0058, akkoord van Matthijs op 2027-01-02).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - Het geldt voor een verzoek met een kind van twaalf of ouder, een andere verwijzer dan de drie artsen (R-111), een dubbel verzoek of een overleden kind, een verwijzing die er volgens de consulent niet is of niet geldt (R-113), of gezag dat niet is vast te stellen of niet bij de ouders ligt.
+  - De zaak komt gewoon bij het team en wordt toegewezen. De consulent krijgt de taak `buiten het platform afhandelen`, met de reden uit die lijst. **Er gaat nooit vanzelf een afwijzing weg.**
+  - Een besluit voorbereiden kan in het systeem dan niet. In onderzoek zetten (R-112) wel, want ook deze aanbieder moet binnen vijf werkdagen iets horen.
+  - De consulent sluit de taak af met een uitkomst, `toegewezen`, `afgewezen` of `anders`, en een toelichting van hoogstens 500 tekens (zoals R-045). Hij bevestigt dat de aanbieder antwoord heeft. Daarmee gaat het
+    dossier dicht, zonder categorie.
+  - De teamleider ziet hoeveel zaken zo zijn afgehandeld, per reden en zonder namen.
+- Open vragen:
+  - [Q] Bij `toegewezen` is er hulp verstrekt, maar staat het besluit ergens anders. Welke bewaartermijn geldt dan hier? Archivaris.
+- Concept-case: V-J38.
+- Code: nog niet gebouwd (stap 3).
+
+## R-117 Spoedhulp starten
+
+- Bron:
+  - B-024 art. 2.6 lid 1 onder b [F]: jeugdhulp is altijd bereikbaar en beschikbaar als onmiddellijk iets moet gebeuren. B-130 [F]: dag en nacht.
+  - B-135 art. 4 lid 7 en B-136 art. 5 lid 6 [F]: in spoedeisende gevallen zo spoedig mogelijk een passende voorziening; volgens de eerste is die tijdelijk.
+  - B-024 art. 7.4.0 lid 1 onder a [F]; B-020, AVG art. 5 lid 1 onder c en f [F].
+  - Eén consulent met een apart recht, en starten zonder vastgesteld gezag: eigen productregel [P] (ADR-0059, akkoord van Matthijs op 2027-01-02).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - Wie de rollen `jeugdconsulent` en `jeugdspoed` heeft en in een Jeugdteam zit, legt spoedhulp vast. Een ander krijgt `403`, met een auditregel.
+  - Hij zoekt het kind op BSN. Het systeem toont alleen de naam, de geboortedatum en of het in de gemeente staat ingeschreven. Elke zoekvraag geeft een auditregel, ook als er niets mee gebeurt. Zoeken op naam kan
+    niet.
+  - Kent de BRP het kind niet, antwoordt ze niet, of is het kind twaalf of ouder, dan kan het niet in het platform. Het scherm zegt dat de hulp dan buiten het platform begint; het houdt niemand tegen om te bellen.
+  - Verplicht zijn: wie belde en in welke hoedanigheid (`ouder`, `verwijzer`, `aanbieder` of `ander`), waarom het niet kan wachten, de aanbieder, het product, de omvang, de start en de einddatum.
+  - De start is vandaag, of hoogstens zeven dagen geleden: de hulp kan zijn begonnen voordat iemand haar vastlegde [P]. De einddatum ligt niet vóór de uiterste beslisdag (R-119), en hoogstens twaalf weken na de
+    start.
+  - Het systeem vraagt het gezag op. Staat het niet vast, dan kan de hulp toch starten, met een verplichte reden. Er ontstaat dan een taak `gezag nagaan`. Heeft de beller volgens de bron geen gezag, dan zegt het scherm
+    dat, en geldt hetzelfde.
+  - Bij het vastleggen ontstaan in één transactie de zaak met de weg `spoed`, de toewijzing aan deze consulent en de tijdelijke toewijzing aan de aanbieder (R-118).
+  - Niemand keurt vooraf goed. De jeugdteamleider ziet elke spoedstart van het eigen team in een overzicht: het zaaknummer, de dag, wie startte, de aanbieder, de einddatum, of het gezag
+    vaststaat en de uiterste beslisdag. Ook het aantal zoekvragen zonder spoedstart, per consulent.
+  - De reden staat bij de zaak. Ze staat niet in de audit, de log, het overzicht of het bericht.
+- Open vragen:
+  - [Q] Jurist: mag vrijwillige spoedhulp starten als het gezag niet is nagegaan?
+  - [Q] Ondernemingsraad (B-111): het aantal zoekvragen per consulent is een cijfer per medewerker, en dat heeft het platform verder nergens. Het staat er omdat hij alleen werkt.
+- Concept-case: V-J39.
+- Code: nog niet gebouwd (stap 4).
+
+## R-118 De tijdelijke toewijzing
+
+- Bron: B-061 OP086 en OP274 [F]; B-062 [F]: de JW301 heeft geen veld voor een beschikking. B-061 OP002 [F]: de gezagsdrager gaat mee. Versturen zonder gezagsdrager als die nog niet vaststaat: eigen productregel [P]
+  (ADR-0059).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - Een spoedstart geeft precies één toewijzing en één JW301, die meteen klaarstaat. Retour, opnieuw versturen en zelf afronden gaan zoals bij R-044 en R-045.
+  - In het bericht staat niets over spoed, de reden of de beller.
+  - Staat het gezag vast, dan gaat de gezagsdrager mee volgens de regel van R-114. Staat het niet vast, dan gaat er geen relatie mee. Ons eigen systeem eist die hier niet; de XSD ook niet.
+  - Voor deze toewijzing houdt een verandering in het gezag het bericht niet tegen, behalve als er een ouder in staat: dan geldt R-039.
+  - De hulp kan eerder beginnen dan het bericht aankomt. De consulent belt de aanbieder zelf; het scherm zegt dat het bericht daar geen vervanging voor is.
+- Open vragen:
+  - [Q] Servicedesk iStandaarden: accepteert een aanbieder een toewijzing zonder gezagsdrager als hij er niet om vroeg?
+- Concept-case: V-J39.
+- Code: nog niet gebouwd (stap 4).
+
+## R-119 Het besluit na spoed
+
+- Bron:
+  - B-135 art. 4 lid 7 en B-136 art. 5 lid 6 [F]: een beschikking binnen vier weken na de start. De wet noemt geen termijn (B-024).
+  - B-007 art. 3:41, 3:46 en 6:7 [F]. B-063 [F]: het onderzoek dat nodig is voor verdere hulp.
+  - Dat het besluit de tijdelijke hulp altijd bevestigt: eigen productregel [P] (ADR-0059).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - De **uiterste beslisdag** is vier weken na de start. De gemeente kan één tot en met acht weken instellen. Die dag schuift niet op voor een weekend of feestdag. [P]
+  - Het besluit **bevestigt de tijdelijke hulp** van de start tot en met de einddatum, en zegt of er **vervolghulp** komt. De tijdelijke hulp achteraf weigeren kan niet: ze is al gegeven.
+  - Zonder vervolghulp is een korte motivering genoeg, en de woonplaats (R-047). Is de woonplaats een andere gemeente, dan houdt dat dit besluit niet tegen; de consulent krijgt een taak om de kosten met die gemeente te
+    bespreken.
+  - Vervolghulp vraagt de volledige beoordeling van R-042, en een woonplaats in deze gemeente. Ze begint op de dag na de einddatum van de tijdelijke hulp, en krijgt een eigen toewijzing (R-044).
+  - Wijst de gemeente vervolghulp af terwijl een ouder erom vroeg, dan gelden de gronden van R-093.
+  - Is het onderzoek niet op tijd klaar, dan gaat het besluit over de tijdelijke hulp alleen. Het noemt dan dat de ouder voor verdere hulp een aanvraag kan doen, en tot wanneer de hulp loopt.
+  - **Het gezag** moet vaststaan. Zo niet, dan kan het besluit niet worden vastgesteld en blijft de taak `gezag nagaan` open. Elke ouder met gezag krijgt een eigen brief, zoals bij R-114.
+  - Bij gezamenlijk gezag kan vervolghulp alleen als de laatste uitkomst over de andere ouder `geen bezwaar gebleken` is (R-040). De andere ouder is wie niet belde; belde geen van beiden, dan geldt het voor allebei. Het
+    bevestigen van de tijdelijke hulp wacht daar niet op.
+  - Twee weken vóór de einddatum krijgt de consulent een taak `tijdelijke hulp loopt af`, als er geen vervolghulp is toegekend. De hulp stopt dan op die dag. Verlengen kan niet.
+  - Het dossier sluiten en bewaren gaat zoals bij R-046: er is hulp verstrekt.
+- Open vragen:
+  - [Q] Jurist: kan de gemeente tijdelijke hulp die al is gegeven, later nog weigeren, bijvoorbeeld als de ouders er niet mee instemden? Nu niet.
+- Concept-case: V-J40.
+- Code: nog niet gebouwd (stap 4).
+
+## R-120 Een pgb wensen
+
+- Bron:
+  - B-024 art. 8.1.1 lid 1 [F]: op wens van de jeugdige of zijn ouders. Art. 8.1.6 [F]: het college licht hen vooraf volledig, objectief en begrijpelijk in over de gevolgen.
+  - B-135 art. 16 en 17 [F]: een plan met een motivering, en vaste punten voor wat een budgethouder moet kunnen. Een openbaar voorbeeld, geen regel voor elke gemeente.
+  - B-130 [F]: na een verwijzing geen aanspraak op een budget. B-135, toelichting [F]: bij spoed nog geen pgb.
+  - Het budgetplan in het portaal: eigen productregel [P] (ADR-0060).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - Bij een aanvraag in het portaal kiest de ouder hoe hij de hulp wil: `via een aanbieder van de gemeente` of `met een pgb`. Vóór die keuze staat de uitleg. Kiest hij een pgb, dan bevestigt hij dat hij de uitleg las; het systeem
+    bewaart welke versie van de tekst dat was.
+  - Het **budgetplan** vraagt: wie de hulp geeft en of dat een `professional` of iemand uit het `eigen netwerk` is, welke hulp en hoe vaak, waarom hulp via een aanbieder van de gemeente niet past, hoe de ouder de kwaliteit bewaakt, en wie de
+    administratie doet. Het vraagt geen BSN, rekeningnummer of contract.
+  - De ouder kan de wens en het plan wijzigen tot het besluit is aangeboden, ook van en naar een pgb. Elke versie blijft staan. Elke keer geldt R-039.
+  - Een wens zonder plan blijft een wens. De consulent vraagt het plan dan op als aanvulling (R-094).
+  - Wil de ouder het niet in het portaal doen, dan is er deze ronde geen andere weg; de gemeente helpt hem dan zelf.
+  - Bij een verwijzing of spoed is er geen wens voor een pgb. Daarna kan de ouder wel een eigen aanvraag doen.
+- Open vragen:
+  - [Q] De tekst van de uitleg stelt Matthijs vast, in begrijpelijk Nederlands.
+  - [Q] Privacyfunctionaris: de naam van iemand uit het eigen netwerk staat in het plan zonder dat diegene dat weet. Moet hij bericht krijgen (B-020)?
+- Concept-case: V-J41.
+- Code: nog niet gebouwd (stap 5).
+
+## R-121 De voorwaarden voor een pgb
+
+- Bron:
+  - B-024 art. 8.1.1 lid 2 [F]: de taken aankunnen, zelf of met hulp; gemotiveerd vinden dat natura niet past; en naar het oordeel van het college gewaarborgde kwaliteit. Lid 3 [F]: de verordening kan voorwaarden stellen aan
+    hulp uit het eigen netwerk. Lid 4 [F]: weigeren voor zover duurder dan natura, of na een eerdere herziening of intrekking.
+  - B-007 art. 3:46 [F]: een motivering.
+  - Dat weigeren hulp in natura niet uitsluit: eigen productregel [P] (ADR-0060).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - Eerst staat vast dat het kind hulp nodig heeft, met de beoordeling van R-042. Pas dan komt de vraag hoe.
+  - De consulent geeft per voorwaarde een oordeel, `voldaan` of `niet voldaan`, met altijd een motivering: `taken aankunnen`, `motivering van de ouder` en `kwaliteit`. Bij de tweede toetst hij of er een motivering is, niet of hij het
+    ermee eens is.
+  - Zijn ze alle drie `voldaan`, dan is het besluit een pgb. Is er één `niet voldaan`, dan kan het geen pgb zijn. Het systeem dwingt dat verband af, en stelt zelf geen oordeel voor.
+  - Hulp uit het `eigen netwerk` kan alleen als de gemeente het artikel uit haar verordening invulde dat dit regelt. Anders is `422`, `artikel eigen netwerk ontbreekt`, en zegt het scherm waarom.
+  - **Weigeren.** Het besluit kent dan hulp in natura toe, met een aanbieder, en zegt welke voorwaarde niet is gehaald en waarom. Wil de ouder geen hulp in natura, dan trekt hij de aanvraag in (R-049) of maakt hij bezwaar.
+  - De gronden van lid 4 biedt het systeem deze ronde niet aan. Duurder dan natura kan niet voorkomen zolang de gemeente haar pgb-tarief niet boven dat van natura zet (R-122); een eerder ingetrokken pgb kent het systeem niet.
+- Open vragen:
+  - [Q] Jurist: hoe ver mag de gemeente gaan bij de motivering van de ouder, als die niets zegt over de hulp die de gemeente zelf kan bieden?
+- Concept-case: V-J42.
+- Code: nog niet gebouwd (stap 5).
+
+## R-122 De hoogte van een pgb
+
+- Bron:
+  - B-024 art. 2.9 onder c [F]: de verordening regelt hoe de hoogte wordt vastgesteld. Art. 8.1.1 lid 1 [F]: het budget stelt in staat de hulp in te kopen.
+  - B-137 [F]: toereikend, ook bij jeugdhulp; een tarief op het minimumloon voor het eigen netwerk is niet alleen daarom onverbindend.
+  - B-135 art. 21 [F]: een lager tarief voor informele hulp. B-131 OP533 [F]: een functiebudget geldt hoogstens één kalenderjaar.
+  - De rekenwijze, het afronden en hoogstens één jaar: eigen productregel [P] (ADR-0060).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - De gemeente legt per product twee tarieven per uur vast, voor een `professional` en voor het `eigen netwerk`, in centen, met een ingangsdag en een geschiedenis (ADR-0051, ADR-0052). Zonder tarief voor die soort kan een pgb niet worden aangeboden.
+  - **Het bedrag** is het aantal uren maal het tarief dat op de ingangsdatum geldt. Het tarief blijft de hele periode gelijk.
+  - De omvang is in uren of minuten, `per week` of `totaal`. Bij `per week` tellen de dagen van de periode, de eerste en de laatste mee, gedeeld door zeven. Pas het totaal wordt afgerond, op hele centen; een halve cent gaat omhoog.
+  - Loopt de periode over de jaarwisseling, dan is er een deel per kalenderjaar, naar het aantal dagen. De delen zijn samen precies het totaal: het laatste deel is wat er overblijft.
+  - De periode is hoogstens één jaar: de einddatum ligt vóór dezelfde dag een jaar later.
+  - Vraagt de hulpverlener uit het plan meer dan het tarief, dan verandert het bedrag niet. Het scherm en het besluit zeggen dat de ouder het verschil zelf betaalt.
+  - Het besluit noemt het aantal uren, het tarief, het bedrag per kalenderjaar en het artikel uit de verordening.
+  - Het systeem toetst niet of het tarief toereikend is, en ook niet of het onder dat van natura blijft. Dat zegt het scherm waar de gemeente het invult.
+- Open vragen:
+  - [Q] Jurist: mag het tarief gelijk blijven als het minimumloon tijdens de periode stijgt?
+- Concept-case: V-J41.
+- Code: nog niet gebouwd (stap 5).
+
+## R-123 Een besluit met een pgb
+
+- Bron: B-007 art. 3:41, 3:45 en 3:46 [F]. B-061 OP043 [F]: geen toewijzing naast een pgb voor hetzelfde product op hetzelfde moment. B-024 art. 8.1.8 lid 1 [F]: de SVB betaalt. De leveringsvorm in hetzelfde besluit: eigen productregel [P] (ADR-0060).
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - Een toekenning heeft één **leveringsvorm**: `natura` of `pgb`. Bij `pgb` is er geen aanbieder en ontstaat er geen toewijzing. Bij `natura` is er geen bedrag.
+  - Alles uit R-043 geldt ook hier: twee mensen, terugsturen, per post, en de uitkomst over de andere ouder (R-040).
+  - Wijzigt het tarief of het artikel na het aanbieden zo dat het bedrag of de grond verandert, dan vervalt de aanbieding (`inrichting veranderd`), zoals bij de ondertekening.
+  - Het besluit noemt ook de plichten: wijzigingen doorgeven (B-024 art. 8.1.2 lid 1 [F]), en dat de SVB betaalt nadat er een zorgovereenkomst is.
+  - Bij het bekendmaken ontstaat in dezelfde transactie de melding aan de SVB (R-124).
+  - Sluiten (R-046) kan als die melding is geaccepteerd of door een mens is afgehandeld. De bewaartermijn is die van een verstrekte voorziening.
+- Open vragen: die van ADR-0060.
+- Concept-cases: V-J41, V-J42.
+- Code: nog niet gebouwd (stap 5).
+
+## R-124 Een pgb melden bij de SVB
+
+- Bron:
+  - B-024 art. 8.1.8 lid 1 en B-060 art. 8b [F]: de SVB betaalt namens het college, volgens de beschikking en de overeenkomst.
+  - B-131 OP090, OP508, OP516, OP532 en OP533, B-132 [F]: de JW501 en JW502, en wat daarin moet.
+  - Dezelfde opvolging als R-045: eigen productregel [P].
+- Geldig: vanaf de dag dat hij gebouwd is.
+- Regel:
+  - Een bekendgemaakt pgb geeft één JW501 aan de nagebootste SVB, met één budget en per kalenderjaar één functiebudget: het bedrag, de periode en zorgfunctie 45 (ambulante jeugdhulp).
+  - **Het kind is de budgethouder, de ouder die aanvroeg is de vertegenwoordiger.** Het kind kan niet zelf handelen (OP516). De ouder is minstens achttien (OP532); is hij dat niet, dan kan het pgb niet worden aangeboden.
+  - Het bericht noemt niet wie de hulp geeft, de motivering, het budgetplan of de andere ouder.
+  - Al bij het aanbieden toetst het systeem of er een geldig bericht te maken is, zoals bij R-044.
+  - Vlak voor elke poging geldt R-039. Klopt het gezag niet, dan blijft het bericht liggen, met een taak.
+  - De standen, de retourtermijn van drie werkdagen, opnieuw versturen en zelf afronden gaan zoals bij R-045. Een budget houdt bij opnieuw versturen dezelfde identificatie.
+  - `Geaccepteerd` betekent dat de SVB de toekenning heeft. Het zegt niet dat er een overeenkomst is of dat er is betaald. Dat staat er zo bij.
+  - Er gaat geen geld ergens heen, en er is geen bedrag over te maken vanuit het platform.
+- Open vragen:
+  - [Q] SVB: wat is er nodig voor een echte aansluiting?
+- Concept-case: V-J43.
+- Code: nog niet gebouwd (stap 5).

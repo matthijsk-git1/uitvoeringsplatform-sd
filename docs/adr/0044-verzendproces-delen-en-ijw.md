@@ -171,6 +171,23 @@ opslag, het formaat, de toets vlak voor het verzenden, en wat er gebeurt bij afk
 - [Q] Wat een echte keten antwoordt op een bericht dat zij al aannam, en hoe je bij haar nagaat of een bericht aankwam. Servicedesk
   iStandaarden.
 
+## Aanvulling 2027-01-02: berichten ontvangen, en iPgb als derde formaat
+
+- Status: besloten. Akkoord van Matthijs op 2027-01-02 (ADR-0058, ADR-0059 en ADR-0060).
+- [F] Tot nu toe kwam er alleen iets binnen waar het platform zelf om vroeg: het retourbericht. Een JW315 komt ongevraagd.
+- **Ontvangen** wordt een tweede deel van de ronde, naast aanbieden en navragen. De poort `Keten` krijgt twee handelingen erbij: wachtende berichten ophalen, en melden dat een bericht
+  is bewaard. Pas na dat melden is het bij de keten weg. Valt het proces ertussen uit, dan komt hetzelfde bericht nog eens, en herkent het systeem het (R-110). [P]
+- Een domein dat niets ontvangt, zoals de Wmo nu, levert dat deel niet. Aan zijn berichten verandert niets.
+- **De wachtrij van Jeugd** kent naast de JW301 ook de JW316 (retour op een verzoek) en de JW319 (antwoord op een verzoek), elk met een eigen koppeling. Op een JW316 komt geen
+  retourbericht. Op een JW319 wel: de JW320, met dezelfde termijn en taken als de JW302 (R-045).
+- **De gezagsdrager in de JW301** mag ontbreken als de aanbieder in het verzoek zei dat hij hem al kent (B-061 OP002x1 [F]), en bij spoed als het gezag nog niet vaststaat [P]. In
+  elk ander geval blijft onze eigen controle hem eisen.
+- **iPgb** wordt het derde formaat, met een eigen `Verzenddomein` voor de SVB. De toets vlak voor het verzenden is die van R-039, want de ouder staat als vertegenwoordiger in
+  het bericht.
+- De XSD's komen via een script met een vaste checksum per bestand (B-062, B-132), zoals in optie 3A.
+- Nadeel: een fout in de gedeelde ronde raakt nu ook het ontvangen. De regel "een domein dat faalt, houdt de andere niet tegen" geldt daarom ook per deel van de ronde.
+- [Q] Servicedesk iStandaarden: hoe bevestigt de gemeente in de echte keten dat ze een bericht heeft, en hoelang blijft het daar anders staan?
+
 ## Open punten
 
 - [Q] Bij gezamenlijk gezag: één gezagsdrager als relatie of beide? Servicedesk iStandaarden.

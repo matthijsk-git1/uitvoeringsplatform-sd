@@ -237,3 +237,14 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
 - Een team van Inkomen kan nieuwe aanvragen krijgen (`gemeente_instelling.inkomensteam`). Leeg betekent: de gemeente gebruikt het domein niet.
 - Daarmee is de [Q] over AUD-104 in de aanvulling van 2026-12-25 beantwoord.
 - [Q] Ziet de besluitvormer of de uitkeringsadministrateur straks te veel, omdat die rol voor de hele gemeente geldt? De audit laat zien wie wat opende. Bij een grote gemeente kan een verdeling nodig zijn.
+
+## Aanvulling 2027-01-02 • Een rol voor spoedhulp, en drie doelen erbij
+
+- Status: besloten. Akkoord van Matthijs op 2027-01-02 (ADR-0058, ADR-0059 en ADR-0060).
+- **De rol `jeugdspoed`** geldt voor de hele gemeente en staat los van een team, zoals `jeugdbesluitvormer`. Ze werkt alleen samen met `jeugdconsulent`: wie haar zonder
+  die rol heeft, kan er niets mee. Ze geeft één doel, `spoedhulp inzetten`: een kind opzoeken op BSN en spoedhulp starten (R-117 van jeugd).
+- Een team houdt dus één rol die behandelt en één die leidt. Een Wmo-rol geeft er geen toegang toe, en `jeugdspoed` geeft geen toegang tot de Wmo of Inkomen.
+- **Twee doelen voor het systeem:** `verzoek om jeugdhulp ontvangen` voor het verwerken van een verzoek van een aanbieder (R-110), en `pgb laten uitvoeren` voor de melding aan
+  de SVB (R-124). Het verstrekken aan de aanbieder houdt het doel `jeugdhulp laten leveren`.
+- Nadeel: weer een rol erbij op alle plekken die rollen kennen. Een rol vergeten op één plek gaf eerder een fout (LES-0019); dezelfde tests bewaken dat nu.
+- De rol en de doelen komen er met de bouw: stap 2 van ADR-0058, stap 4 van ADR-0059 en stap 5 van ADR-0060. Tot dan verandert er niets.

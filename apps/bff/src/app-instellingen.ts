@@ -16,12 +16,12 @@ interface GroteRoute {
 
 /**
  * De routes met een grotere body per app. De ene handeling met een grote body (7 MB; ADR-0030, DOC4): een document
- * toevoegen in de werkplek (bij een melding, een aanvraag jeugdhulp of, na de toekenning, een aanvraag bijstand), een
+ * toevoegen in de werkplek (bij een melding, een aanvraag jeugdhulp of, na de toekenning, een aanvraag bijstand) of een aanvraag bijstand op papier aannemen (R-097 van inkomen), een
  * persoonlijk plan indienen in het portaal (R-020) of een stuk bij een aanvraag bijstand toevoegen (R-060 en R-070 van
  * inkomen). En in de werkplek het concept van het verslag bijwerken en een correctie verwerken, tot 1 MB (dreigingsmodel verslag D2, VS4). Elders,
  * ook op de routes van de andere app, 100 kB.
  */
-const GROTE_ROUTES: Readonly<Record<App, readonly GroteRoute[]>> = {
+export const GROTE_ROUTES: Readonly<Record<App, readonly GroteRoute[]>> = {
   werkplek: [
     {
       pad: /^\/api\/(meldingen|(jeugd|inkomen)\/aanvragen)\/[^/]+\/documenten\/?$/,
